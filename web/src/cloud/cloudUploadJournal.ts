@@ -138,10 +138,9 @@ export class UploadJournal {
     this.workspaceId = workspaceId;
   }
 
-  static async open(workspaceId: string, storageRevision?: number): Promise<UploadJournal> {
+  static async open(workspaceId: string): Promise<UploadJournal> {
     const journal = new UploadJournal(workspaceId);
-    const base = uploadJournalName(workspaceId);
-    journal.db = await openDb(storageRevision === undefined ? base : `${base}/${storageRevision}`);
+    journal.db = await openDb(uploadJournalName(workspaceId));
     if (!journal.db) journal.degraded = true;
     else journal.db.onversionchange = () => journal.close();
     await journal.reload();
