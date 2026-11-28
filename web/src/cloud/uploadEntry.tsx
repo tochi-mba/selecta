@@ -45,11 +45,10 @@ function useStart(): StartUploads | null {
 
 /** Opens the sheet for some songs (or every song on this device) and draws it. `available` is
  * false while the flag is off or no queue can run; then `open` does nothing. */
-export function useUploadToCloud({ request, openStore, onStarted, retainDeviceFiles }: {
+export function useUploadToCloud({ request, openStore, onStarted }: {
   request: Request;
   openStore: () => Promise<MediaStore>;
   onStarted?: (count: number) => void;
-  retainDeviceFiles?: boolean;
 }): { available: boolean; open: (songIds?: readonly number[]) => Promise<void>; sheet: ReactNode; problem: string } {
   const on = useFlag('cloud.move_to_cloud');
   const start = useStart();
@@ -68,7 +67,7 @@ export function useUploadToCloud({ request, openStore, onStarted, retainDeviceFi
     }
   }, [available, openStore]);
   const sheet = available && songs
-    ? <UploadToCloudSheet request={request} songs={songs} start={start} onClose={() => setSongs(null)} onStarted={onStarted} retainDeviceFiles={retainDeviceFiles} />
+    ? <UploadToCloudSheet request={request} songs={songs} start={start} onClose={() => setSongs(null)} onStarted={onStarted} />
     : null;
   return { available, open, sheet, problem };
 }
