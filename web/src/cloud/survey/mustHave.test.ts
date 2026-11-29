@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import shell from '../../../../src/selecta/flags/cloud_admin.json' with { type: 'json' };
+import registry from '../../../../src/selecta/flags/cloud_admin.json' with { type: 'json' };
 import {
   afterStanding, answersOf, BUSY_RETRY_MS, DRAFT_KEY, EMPTY_DRAFT, FEELING_QUESTION, FEELINGS, FIRST_LOOK_MS, keepDraft, MAX_ANSWER, mayAppear, mayStay,
   MEMORY_KEY, parseMemory, quietPage, readDraft, readMemory, RECHECK_MS, remember, settled, SURVEY_FLAG, WORDS, WRITTEN,
@@ -25,7 +25,7 @@ describe('the must-have survey: the questions', () => {
   });
 
   it('uses the flag’s own registry word as its title, so the off sweep can look for it', () => {
-    const flag = (shell.flags as Record<string, { words?: string[]; routes?: string[] }>)[SURVEY_FLAG];
+    const flag = (registry.flags as Record<string, { words?: string[]; routes?: string[] }>)[SURVEY_FLAG];
     expect(flag.words).toEqual([WORDS.title]);
     expect(flag.routes).toEqual(['GET /api/account/survey', 'POST /api/account/survey', 'POST /api/account/survey/dismiss']);
   });
