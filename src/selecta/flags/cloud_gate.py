@@ -104,12 +104,13 @@ def _with_first_room(
 
 def account_decisions(
     conn: Connection, principal, plan: plans.Plan, snapshot, user_prefs, now: float
-) -> tuple[targeting.Decisions, str | None]:
+) -> tuple[targeting.Decisions, dict[str, str | None]]:
     """Every flag for `/api/account`, from the same layers and the same free room as `decide`,
-    with the teasers, and where the free room stands for the account's pages: `available`,
-    `in_use` or `used`. That is None when the plan has Rooms, the feature is off for the
-    account, or Rooms themselves are switched off for it (so nothing is said about a room it
-    could not open or be offered)."""
+    with the teasers, and what the account's pages are told about Rooms: `first_free` is where
+    the free room stands (`available`, `in_use` or `used`) and `plan` the plan that has Rooms.
+    `first_free` is None when the plan has Rooms, the feature is off for the account, or Rooms
+    themselves are switched off for it (so nothing is said about a room it could not open or
+    be offered)."""
     context = _context(principal, plan, now)
     inputs = {
         "build_states": flags.effective(),
@@ -122,8 +123,13 @@ def account_decisions(
     entitled, found = _with_first_room(conn, context, plan, inputs)
     inputs["entitled"] = entitled
     decisions = targeting.decide_all(context, lock_plans=plans.unlocking_plans(), **inputs)
-    offered = found is not None and (decisions.on("rooms") or "rooms" in decisions.locks)
-    return decisions, found.state if found is not None and offered else None
+    if found is None or not (decisions.on("rooms") or "rooms" in decisions.locks):
+        return decisions, {"first_free": None}
+    with_rooms = first_free.rooms_plan()
+    return decisions, {
+        "first_free": found.state,
+        "plan": None if with_rooms is None else with_rooms.id,
+    }
 
 
 def require(conn: Connection, principal, flag_id: str, rules: RulesCache) -> None:

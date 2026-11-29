@@ -40,6 +40,8 @@ type View = {
   /** ADR-0488: a paired big screen is showing now, and which of the room's shared features are
    * on. Absent (an older server) is no screen and none of them. */
   screen?: boolean; social?: social.Features;
+  /** `rooms.guest_invite`: the page may show its one link to SelectaDJ. Absent is no link. */
+  host_invite?: boolean;
 };
 /** What the guest is told while the room has no device to play from; never a device's name. */
 const MUSIC_WORDS: Record<string, { title: string; more: string }> = {
@@ -462,6 +464,16 @@ function statusOf(item: Mine, v: View): { kind: Tone; label: string; detail: str
   }
 }
 
+/** `rooms.guest_invite`: one small link, only once a request of this guest's has been accepted
+ * (never before: a guest who is still waiting is not sold anything). It is a plain link to
+ * SelectaDJ's own front page: nothing is asked, nothing is added to the address, and the room's
+ * address is not passed along as the referrer. It opens beside the room, so the room stays. */
+function hostInvite(v: View): HTMLElement | null {
+  if (!v.host_invite || !v.my_requests.some((item) => item.status === 'accepted' || item.status === 'played')) return null;
+  return h('p', { className: 'g-own', 'data-key': 'own' },
+    h('a', { href: '/', target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer' }, 'Host your own night with SelectaDJ'));
+}
+
 function myRequests(v: View): HTMLElement {
   return h('section', { className: 'g-section', id: 'g-requests', 'aria-label': 'Your requests', 'data-key': 'Your requests' },
     h('h2', {}, 'Your requests', h('span', { className: 'g-tally' }, String(v.my_requests.length))),
@@ -477,7 +489,8 @@ function myRequests(v: View): HTMLElement {
           ? h('button', { type: 'button', className: 'g-quiet g-small-button', ...working(leaving), 'aria-label': `Withdraw ${songLine(item.song)}`, onclick: () => void withdraw(item.request_id) }, leaving ? 'Withdrawing...' : 'Withdraw')
           : null,
         social.dedication(v, item));
-    })));
+    })),
+    hostInvite(v));
 }
 
 function searchPanel(): HTMLElement {

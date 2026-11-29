@@ -16,7 +16,7 @@ import { CopyWords, RoomQrScreen, RoomShare, useCopyLink } from './RoomShare';
 import { RoomRecap } from './RoomRecap';
 import { RoomSocial, type SocialSettings } from './RoomSocial';
 import { flagOn } from '../flags';
-import { RoomStart } from './RoomStart';
+import { RoomStart, type FreeRoom } from './RoomStart';
 import { noteRoom, ROOM_EVENT, useRoomLive, type RoomAsk, type RoomControl } from './useRoomSession';
 import './rooms.css';
 import { useNeedsConnection } from '../cloud/connection';
@@ -40,6 +40,14 @@ import '../cloud/connection.css';
 // which plan has it. What happened after a press is said in a toast, never in a line that stays
 // on the page. Guests and screens show whether they are really here from the server's heartbeat,
 // updated by the 3 s poll (paused while the tab is hidden); changes are announced politely.
+//
+// The first room is on us (flag `rooms.first_free`): a plan without Rooms has one free room.
+// The server says where it stands with each read of the room (`first_free`), and each room
+// says whether it is the free one. Before it opens, RoomStart says it is free and what that
+// means. While it is open the host is told once, in one calm line, that this is their free
+// room, and Close says that closing uses it up. Afterwards the page keeps tonight in numbers
+// and says plainly that the free room is used and which plan has Rooms. With the flag off the
+// server says none of this and the page is exactly as it was.
 
 type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Item = RoomAsk & { status: string };
@@ -60,7 +68,11 @@ type Panel = {
   dedication_lines?: { id: string; words: string }[];
   /** false when the host adds each accepted request to the mix in this browser */
   renders_apply?: boolean; bounds?: LimitBounds;
+  /** `rooms.first_free`: this room is the host's one free room */
+  first_free?: boolean;
 };
+/** Where the free-room line has been shown, by room: it is said once on each device. */
+const FREE_SEEN = 'selecta.room.free.';
 
 const POLL_MS = 3000;
 const ANNOUNCE_EVERY_MS = 10_000;
@@ -68,14 +80,20 @@ const SAID_MS = 2500;
 /** How recently a guest joined, in seconds, for their mark to pop in as they appear. */
 const JUST_JOINED_S = 15;
 
-export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn = true, playHereOn = true, freshOnly = false, origin = window.location.origin }: {
+export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn = true, playHereOn = true, freshOnly = false, origin = window.location.origin, onPlans }: {
   api: Api; workspaceId: string; locked?: string; votesOn?: boolean; displayOn?: boolean; playHereOn?: boolean; origin?: string;
   /** ADR-0422 (rooms.nickname_confirm): a poll that overlapped one of the host's own changes is dropped. */
   freshOnly?: boolean;
+  /** Opens Plan & billing, where this shell can: the used free room then offers the way there. */
+  onPlans?: () => void;
 }) {
   // ADR-0422: bumped when a host change goes out and when it's answered; a poll that saw either is stale.
   const hostChanges = useRef(0);
   const [panel, setPanel] = useState<Panel | null>(null);
+  // `rooms.first_free`: where this account's free room stands and its terms, from the room read
+  const [first, setFirst] = useState<FreeRoom | null>(null);
+  const [freeNote, setFreeNote] = useState(false);
+  const noted = useRef('');
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [pairing, setPairing] = useState('');
@@ -130,9 +148,9 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   const load = useCallback(async () => {
     const asked = hostChanges.current;
     try {
-      const answer = await api<{ room: Panel | null }>('/rooms/current', {}, workspaceId);
+      const answer = await api<{ room: Panel | null; first_free?: FreeRoom | null }>('/rooms/current', {}, workspaceId);
       if (freshOnly && asked !== hostChanges.current) return;
-      setPanel(answer.room); setLoaded(true); setLoadError('');
+      setPanel(answer.room); setFirst(answer.first_free ?? null); setLoaded(true); setLoadError('');
       // the Requests drawer and this page list the same requests from this one read
       noteRoom(answer.room);
     } catch (problem) { setLoadError((problem as Error).message || 'Check your connection.'); setLoaded(true); }
@@ -142,15 +160,18 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   useEffect(() => { void load(); }, [load]);
   useVisiblePoll(load, POLL_MS, !locked || !!panel);
 
-  const act = async (path: string, init: RequestInit = { method: 'POST' }, success = '') => {
+  const act = async (path: string, init: RequestInit = { method: 'POST' }, success: string | ((next: Panel) => string) = '') => {
     hostChanges.current += 1;
     try {
       const next = await api<Panel>(path, init, workspaceId);
       hostChanges.current += 1;
       const ended = next.room.status === 'ended';
       setPanel(ended ? null : next);
+      // the free room is open, or used, from this answer on: the next read says the same
+      if (next.first_free) setFirst((now) => now && { ...now, state: ended ? 'used' : 'in_use' });
       noteRoom(ended ? null : next);
-      if (success) showToast(success);
+      const said = typeof success === 'function' ? success(next) : success;
+      if (said) showToast(said);
       // the shell's room session (useRoomSession) hears at once that the room opened, changed or ended
       window.dispatchEvent(new Event(ROOM_EVENT));
       return true;
@@ -160,7 +181,31 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   const link = panel?.join_path ? `${origin}${panel.join_path}` : '';
   const { copied, copy } = useCopyLink(link, showProblem);
 
+  // The free room's one line: shown on the first visit to that room on this device, and for
+  // the whole of that visit, so it never leaves while it is being read. A browser that keeps
+  // nothing shows it each visit.
+  const freeRoomId = panel?.first_free ? panel.room.id : '';
+  useEffect(() => {
+    if (!freeRoomId || noted.current === freeRoomId) return;
+    noted.current = freeRoomId;
+    let seen = false;
+    try { seen = localStorage.getItem(FREE_SEEN + freeRoomId) === '1'; localStorage.setItem(FREE_SEEN + freeRoomId, '1'); } catch { /* nothing is kept here: the line shows each visit */ }
+    setFreeNote(!seen);
+  }, [freeRoomId]);
+
+  const tell = (words: string, problem?: boolean) => (problem ? showProblem(words) : showToast(words));
+  // The free room is spent: the plan that has Rooms, said plainly, with the way to it where
+  // this shell has one. The same card whether the plan locks Rooms or the room has just ended.
+  const used = first?.state === 'used' && (
+    <section className="room-panel room-card room-invite" aria-labelledby="room-title" data-testid="free-room-used">
+      <h2 id="room-title">Rooms <span className="room-plan">{first.plan_label}</span></h2>
+      <p className="room-lede">You’ve hosted your free room. Rooms are part of {first.plan_label}.</p>
+      {onPlans && <p><button type="button" onClick={onPlans}>Explore {first.plan_label}</button></p>}
+    </section>
+  );
+
   if (locked && !panel) {
+    if (used) return used;
     const plan = `${locked[0]?.toUpperCase()}${locked.slice(1)}`;
     return (
       <section className="room-panel room-card room-invite" aria-labelledby="room-title">
@@ -184,11 +229,14 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
 
   if (!panel) {
     if (loadError) return <section className="room-panel" aria-labelledby="room-title"><h2 id="room-title" className="visually-hidden">Room</h2><Problem retry={load}>Couldn’t load your room. {loadError}</Problem></section>;
-    const start = <RoomStart offline={offline ?? ''} open={(name) => act('/rooms', { method: 'POST', body: JSON.stringify({ name, settings: {} }) }, `${name} is open. Share the code to let guests in.`).then((ok) => { if (ok) setJustOpened(true); return ok; })} />;
+    const opened = (name: string) => (next: Panel) => (next.first_free ? `${name} is open. This is your free room. Share the code to let guests in.` : `${name} is open. Share the code to let guests in.`);
+    // the free room is used: its totals stay, and the form that would open another gives way
+    // to the plain line about it
+    const start = used || <RoomStart offline={offline ?? ''} free={first?.state === 'available' ? first : null} open={(name) => act('/rooms', { method: 'POST', body: JSON.stringify({ name, settings: {} }) }, opened(name)).then((ok) => { if (ok) setJustOpened(true); return ok; })} />;
     // ADR-0488: the rooms this account has hosted leave their totals above the form for the next
     // (read again when a room has just ended here)
     if (!flagOn('rooms.recap')) return start;
-    return <><RoomRecap key={lastRoom.current} api={api} workspaceId={workspaceId} tell={(words, problem) => (problem ? showProblem(words) : showToast(words))} />{start}</>;
+    return <><RoomRecap key={lastRoom.current} api={api} workspaceId={workspaceId} tell={tell} />{start}</>;
   }
 
   const room = panel.room;
@@ -222,9 +270,17 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
     confirmLabel: 'Make a new code',
     run: () => act(`${base}/code`, { method: 'POST', body: JSON.stringify({ remove_everyone: false }) }, 'New code made. The old one no longer works.'),
   });
+  // closing the free room uses it up, so the question says so instead of offering another
+  const planLabel = first?.plan_label ?? 'Premium';
+  // the limits this room opened with, as the room itself holds them; never numbers written here
+  const freeGuests = settings.max_guests ?? first?.max_guests;
+  const freeHours = settings.max_hours ?? first?.max_hours;
+  const freeTerms = freeGuests && freeHours ? `: up to ${freeGuests} guests, for up to ${freeHours} hours` : '';
   const close = () => setConfirm({
     title: `Close ${room.name}?`,
-    body: 'Everyone leaves, the code stops working and requests still waiting are withdrawn. Songs already in your mix stay. You can open a new room afterwards.',
+    body: panel.first_free
+      ? `Everyone leaves, the code stops working and requests still waiting are withdrawn. Songs already in your mix stay. This is your free room, and closing it uses it up: the next room needs ${planLabel}.`
+      : 'Everyone leaves, the code stops working and requests still waiting are withdrawn. Songs already in your mix stay. You can open a new room afterwards.',
     confirmLabel: 'Close room',
     run: () => act(`${base}/end`, { method: 'POST' }, `${room.name} is closed.`),
   });
@@ -300,6 +356,11 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
           </Menu>
         </div>
       </header>
+      {panel.first_free && freeNote && (
+        <p className="room-note room-free-note" data-testid="free-room-note">
+          This is your free room{freeTerms}. Closing it uses it up, and rooms after this one are part of {planLabel}.
+        </p>
+      )}
       {!hostAdds && panel.music_paused && <p className="room-note">Guests see "The music's paused" until a device plays.{playHereOn ? ' Press Play here on a device to start.' : ''}</p>}
       {loadError && <p className="room-note" role="status">Trying to reach your room again{ELLIPSIS}</p>}
       <p className="visually-hidden" role="status" aria-live="polite" data-testid="room-presence-said">{presenceSaid}</p>
@@ -356,7 +417,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
           <h3 id="settings-title">Settings</h3>
           <span className="room-count">Saved as you change them</span>
         </header>
-        <RoomSettings settings={settings} bounds={panel.bounds} votesOn={votesOn} saved={saved} save={save} locked={isLocked} onLock={lock}>
+        <RoomSettings settings={settings} bounds={panel.bounds} votesOn={votesOn} inviteOn={flagOn('rooms.guest_invite')} saved={saved} save={save} locked={isLocked} onLock={lock}>
           {displayOn && (
             <SettingsSection title="Display screens" saved={false} wide>
               <p className="room-help">Show the QR code and what is playing on a TV. Open {host}/display on it, then type its code here.</p>
@@ -382,7 +443,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
             api={api} workspaceId={workspaceId} base={base} settings={{ ...SOCIAL_DEFAULTS, ...settings }} screens={displayOn ? panel.displays : 0}
             on={{ keeps: flagOn('rooms.keeps'), reactions: flagOn('rooms.reactions'), rounds: flagOn('rooms.rounds'), dedications: flagOn('rooms.dedications'), recap: flagOn('rooms.recap') }}
             saved={saved === 'together' || saved === 'rounds' || saved === 'screen' ? saved : null} save={save}
-            tell={(words, problem) => (problem ? showProblem(words) : showToast(words))}
+            tell={tell}
             lines={panel.dedication_lines ?? []} asks={[...panel.inbox, ...panel.coming_up]} onChanged={() => void load()}
           />
         </RoomSettings>

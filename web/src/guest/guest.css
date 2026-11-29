@@ -153,6 +153,10 @@ h1:focus { outline: none; }
 .g-card > .g-error { margin: var(--space-3) 0 0; padding: var(--space-snug) var(--space-3); border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
 .g-keeps summary { display: inline-flex; align-items: center; min-height: var(--control-height); font-size: var(--text-sm); color: var(--soft); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; list-style: none; border-radius: var(--radius-sm); }
 .g-keeps summary::-webkit-details-marker { display: none; }
+/* rooms.guest_invite: one quiet link under a guest's accepted requests. It is as tall as any
+   control, so a thumb finds it, and it never moves anything above it. */
+.g-own { margin: var(--space-2) 0 0; text-align: center; }
+.g-own a { display: inline-flex; align-items: center; min-height: var(--control-height); padding: 0 var(--space-2); font-size: var(--text-sm); color: var(--soft); text-decoration: underline; text-underline-offset: 2px; border-radius: var(--radius-sm); }
 .g-keeps p { margin: 0; text-align: left; }
 .g-waitline { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--soft); margin: 0; }
 .g-banner { border: 1px solid var(--selected); border-radius: var(--radius); padding: var(--space-snug) var(--space-3); animation: g-settle var(--motion-reveal) var(--motion-ease) backwards; }
@@ -310,6 +314,7 @@ button[aria-busy="true"]::after { content: ''; position: absolute; inset: auto 0
 .g-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-2); margin: var(--space-3) 0 0; }
 .g-choice { font-weight: var(--weight-label); min-height: 48px; }
 @media (hover: hover) {
+  .g-own a:hover { color: var(--ink); }
   .g-primary:hover:not(:disabled, [aria-disabled="true"]) { background: color-mix(in srgb, var(--primary-fill) 90%, var(--primary-ink)); }
   .g-quiet:hover:not(:disabled, [aria-disabled="true"]), .g-vote:hover, .g-choice:hover, .g-name:hover { border-color: var(--ink); }
   .g-leave .g-quiet:hover { color: var(--ink); border-color: transparent; }

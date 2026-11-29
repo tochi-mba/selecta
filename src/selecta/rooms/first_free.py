@@ -28,7 +28,7 @@ How it stays honest and hard to game:
 With `rooms.first_free_memory` on (off by default), the email's keyed hash is also kept in
 `room_free_spent`, which outlives the account: someone who erases their account and signs up
 again with the same email has still had their free room. That keeps something after erasure, so
-it waits for the privacy notice to say so (to-do T-20261129-1c3e).
+it waits for the privacy notice to say so (to-do T-20261129-7a91).
 
 While the free room is available or open, the workspace is entitled to the Rooms plan's `rooms`
 flags (`extra_flags`), so every gate, every guest feature and every page treats it as a host with

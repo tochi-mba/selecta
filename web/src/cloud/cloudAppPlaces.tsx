@@ -3,6 +3,7 @@ import { DevicesPanel } from '../devices/DevicesPanel';
 import { RoomPanel } from '../rooms/RoomPanel';
 import type { MoreDestinationId } from '../shell/manifest';
 import { flagListed, flagOn } from '../flags';
+import { navigate } from '../router';
 import { CloudSongProblems } from './CloudSongProblems';
 import { SettingsLayout } from './AccountLayout';
 import type { AccountProblem } from './accountStates';
@@ -38,7 +39,7 @@ export function morePanelFor({ account, api, settingsPanel, billing, uploads, pl
       case 'account': return settingsPanel;
       case 'billing': return billing;
       case 'devices': return <SettingsLayout current="devices" places={places}><DevicesPanel api={api} workspaceId={account.workspace.id} titled={false} /></SettingsLayout>;
-      case 'rooms': return <RoomPanel api={api} workspaceId={account.workspace.id} locked={account.feature_locks.rooms} votesOn={flagOn('rooms.votes')} displayOn={flagOn('rooms.display')} playHereOn={flagOn('devices')} freshOnly={account.features['rooms.nickname_confirm'] === true} />;
+      case 'rooms': return <RoomPanel api={api} workspaceId={account.workspace.id} locked={account.feature_locks.rooms} votesOn={flagOn('rooms.votes')} displayOn={flagOn('rooms.display')} playHereOn={flagOn('devices')} freshOnly={account.features['rooms.nickname_confirm'] === true} onPlans={() => navigate('/account/billing')} />;
       case 'uploads': return uploads;
       case 'workspace':
       case 'listening_room': return null;

@@ -670,7 +670,7 @@ def create_cloud_app(
             billing_now = standing.for_account(conn, principal, entitlement, now)
             preferences = flag_rules.user_preferences(conn, principal.user.id)
             # the plan's features, plus a free room still this workspace's (`rooms.first_free`)
-            decisions, first_room = cloud_gate.account_decisions(
+            decisions, rooms_now = cloud_gate.account_decisions(
                 conn, principal, plan, snapshot, preferences, now
             )
             # Single source of truth across hosted grant, workspace storage mode, and meters.
@@ -725,7 +725,7 @@ def create_cloud_app(
             "feature_locks": dict(decisions.locks),
             "feature_rule_version": decisions.version,
             # `rooms.first_free`: available, in_use or used; None when it doesn't apply
-            "rooms": {"first_free": first_room},
+            "rooms": rooms_now,
         }
 
     @app.get("/api/account/labs")

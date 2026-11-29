@@ -9,6 +9,7 @@ import { CURRENT_MIX_EVENT } from './currentMix';
 import { DEFAULT_SPEAKER_EVENT, HOLDINGS_EVENT } from '../devices/useHoldings';
 import { CloudListen } from '../rooms/CloudListen';
 import { ROOM_EVENT } from '../rooms/useRoomSession';
+import { RoomsCard, roomsCardShown } from '../rooms/RoomsCard';
 import { ROOM_ROUND_EVENT } from '../rooms/useRoomRounds';
 import { LUCY_TURNS_EVENT, LucyCloudSettings } from '../views/LucyCloudSettings';
 import { LUCY_USAGE_EVENT } from './lucyUsage';
@@ -22,7 +23,7 @@ import { OverviewHeroArt, RailNav } from './CloudRailFeel';
 export { AccountStrip } from './AccountPage';
 import { AccountProblem, accountProblem } from './accountStates';
 import { musicHomeOf, setMusicHome, setUploadsFromDevice } from '../copy';
-import { Account, apiOrigin, CloudError, holdsHostedStorage, idempotencyKey, withIdempotencyKey, isOverQuota, lockedTo, messageOf, statusWords, Page, pageShown, planName } from './api';
+import { Account, apiOrigin, CloudError, holdsHostedStorage, idempotencyKey, withIdempotencyKey, isOverQuota, messageOf, statusWords, Page, pageShown, planName } from './api';
 import { noteAuthProblem, sessionEnded } from './authTrail';
 import { BlockedCode, blockedCode, callbackProblem, refusalMessage, SUSPENDED_NOTICE, withoutCallbackError } from './authConfig';
 import { Billing } from './Billing';
@@ -749,7 +750,7 @@ export function CloudApp() {
       <AccountStrip email={user.email} plan={planName(account)} workspace={account.workspace.name} onSignOut={signOutHere} onStaffConsole={showsAdmin(account) ? openAdmin : undefined} />,
       framed && businessEntry,
       <WorkspaceNameOffer account={account} rename={async (name) => { await api('/account/workspace-name', { method: 'PUT', body: JSON.stringify({ name }) }, account.workspace.id); await refreshAccount(); }} />,
-      framed && lockedTo(account, 'rooms') && <RoomsCard account={account} go={goShell} />,
+      framed && roomsCardShown(account) && <RoomsCard account={account} go={goShell} toRooms={() => navigate('/rooms')} />,
       !framed && flagOn('devices') && <DevicesPanel api={api} workspaceId={account.workspace.id} />,
     ]}
     lucy={[lucySettings && <LucyCloudSettings request={workspaceRequest} features={account.features} />]}
@@ -885,18 +886,6 @@ function Overview({ account, go }: { account: Account; go: (page: Page) => void 
     <div className="cloud-cards" data-stagger="auto"><StorageMeter account={account} /><section className="cloud-card" data-lift="" data-glow=""><p className="cloud-eyebrow cloud-caps">Current plan</p><h2>{planName(account)}</h2><p>{holdsHostedStorage(account) ? 'Storage and processing limits are managed with your plan.' : 'Your plan sets what SelectaDJ does for you.'}</p><button onClick={() => go('billing')}>Manage plan</button></section>{uploads && <section className="cloud-card" data-lift="" data-glow=""><p className="cloud-eyebrow cloud-caps">Your music</p><h2>Library and uploads</h2><p>Browse private files or add tracks to your workspace.</p><div className="cloud-actions"><button onClick={() => go('library')}>Open library</button><button onClick={() => go('uploads')}>Upload tracks</button></div></section>}</div>
     <RoomsCard account={account} go={go} />
   </>;
-}
-
-/** Rooms on the overview: an invitation when the account has Rooms, a locked teaser naming the
- * plan when only a plan unlocks it, and nothing at all when it's switched off. */
-function RoomsCard({ account, go }: { account: Account; go: (page: Page) => void }) {
-  const plan = lockedTo(account, 'rooms');
-  if (plan) {
-    const name = `${plan[0]?.toUpperCase() ?? ''}${plan.slice(1)}`;
-    return <section className="cloud-card cloud-locked"><div><p className="cloud-eyebrow cloud-caps">{name} feature</p><h2>Host a request room</h2><p>Share a QR code so guests can add requests to your set. Rooms are part of {name}.</p></div><button onClick={() => go('billing')}>Explore {name}</button></section>;
-  }
-  if (!flagOn('rooms')) return null;
-  return <section className="cloud-card cloud-locked"><div><p className="cloud-eyebrow cloud-caps">Rooms</p><h2>Host a request room</h2><p>Share a QR code so guests can add requests to your set.</p></div><button onClick={() => go('listen')}>Open a room</button></section>;
 }
 
 function normalizedJoin(path: string) {

@@ -13,6 +13,10 @@ import type { SocialGroup, SocialSettings } from './RoomSocial';
 export type RoomSettingsValue = {
   join_mode: string; request_mode: string; votes: boolean; names_shown: boolean; display: boolean;
   replay_cooldown_minutes?: number;
+  /** the plan limits copied into the room when it opened */
+  max_guests?: number; max_hours?: number;
+  /** `rooms.guest_invite`: guests see the one link to SelectaDJ after a request is accepted */
+  host_invite?: boolean;
 } & LimitSettings & Partial<SocialSettings>;
 export type SettingsGroup = 'join' | 'requests' | 'limits' | SocialGroup;
 
@@ -44,10 +48,12 @@ export function SettingsSection({ title, saved, wide, children }: { title: strin
 
 const Group = SettingsSection;
 
-export function RoomSettings({ settings, bounds, votesOn, saved, save, locked, onLock, children }: {
+export function RoomSettings({ settings, bounds, votesOn, inviteOn = false, saved, save, locked, onLock, children }: {
   settings: RoomSettingsValue;
   bounds?: LimitBounds;
   votesOn: boolean;
+  /** `rooms.guest_invite` is on for this account: the host can take the link off their room */
+  inviteOn?: boolean;
   /** the group whose last change the server has just kept */
   saved: SettingsGroup | null;
   save: (change: Partial<RoomSettingsValue>, group: SettingsGroup) => void;
@@ -96,6 +102,14 @@ export function RoomSettings({ settings, bounds, votesOn, saved, save, locked, o
               <input type="checkbox" checked={settings.votes} onChange={(event) => save({ votes: event.target.checked }, 'requests')} /> Guests can vote
             </label>
             <p className="room-help">Guests can back a song someone else asked for.</p>
+          </>
+        )}
+        {inviteOn && settings.request_mode !== 'off' && (
+          <>
+            <label className="room-check">
+              <input type="checkbox" checked={settings.host_invite ?? true} onChange={(event) => save({ host_invite: event.target.checked }, 'requests')} /> Guests see a link to SelectaDJ
+            </label>
+            <p className="room-help">Once a request of theirs is accepted, one small link: “Host your own night with SelectaDJ”. It asks them for nothing.</p>
           </>
         )}
       </Group>

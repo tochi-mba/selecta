@@ -50,6 +50,10 @@ export type Account = {
   };
   features: Record<string, boolean>;
   feature_locks: Record<string, string>;
+  /** `rooms.first_free`: where the account's one free room stands, and the plan that has Rooms.
+   * `first_free` is null (or the whole part absent, from an older server) when the plan has
+   * Rooms, the feature is off, or Rooms are switched off for the account. */
+  rooms?: { first_free?: 'available' | 'in_use' | 'used' | null; plan?: string | null };
 };
 
 export type MusicHomeCopy = {
