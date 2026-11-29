@@ -9,7 +9,7 @@
 
 # The base is pinned by its multi-arch index digest (Docker Hub, read 2026-11-11) so a re-pushed
 # tag can't change the image; bump the tag and the digest together.
-FROM python:3.12.10-slim-bookworm@sha256:fd95fa221297a88e1cf49c55ec1828edd7c5a428187e67b5d1805692d11588db
+FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
