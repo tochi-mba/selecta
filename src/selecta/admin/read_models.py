@@ -100,7 +100,8 @@ def _wait_p95(conn: Connection, since: float) -> dict[str, float]:
 def refresh(conn: Connection) -> float:
     """Recompute every aggregate the Overview shows. Returns the as-of time written."""
     now = db_now(conn)
-    for (pool, lane), count in _grouped(conn, jobs.c.pool, jobs.c.lane, jobs.c.state == "queued"):
+    for (pool, lane), count in _grouped(conn, jobs.c.pool, jobs.c.lane,
+                                        condition=jobs.c.state == "queued"):
         report(conn, "jobs.waiting", count, {"pool": pool, "lane": lane}, now)
     oldest = conn.execute(
         sa.select(jobs.c.pool, sa.func.min(jobs.c.queued_at))
