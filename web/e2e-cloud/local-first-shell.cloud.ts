@@ -22,10 +22,11 @@ test('a local-first account sees the shared music destinations', async ({ page, 
     await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   }
   await expect(page.getByRole('navigation', { name: 'Cloud workspace' })).toHaveCount(0);
-  // the catalogue songs the seed registered, in the shared Library, and Connect music in its
-  // header (a menu: a folder or single songs, 02889fe5)
+  // the catalogue songs the seed registered, in the shared Library, and Add music in its header
+  // (a menu: a folder or single songs, 02889fe5; named Add music since library.places is on by
+  // default, and every test person holds the cloud library grant it needs)
   await expect(page.getByRole('button', { name: /^Details for Local song 1 / })).toBeVisible();
-  const connect = page.getByRole('main').getByRole('button', { name: 'Connect music', exact: true });
+  const connect = page.getByRole('main').getByRole('button', { name: 'Add music', exact: true });
   await connect.click();
   await expect(page.getByRole('menuitem', { name: 'Choose a folder' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Choose songs' })).toBeVisible();
