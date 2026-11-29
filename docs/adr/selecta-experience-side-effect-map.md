@@ -34,6 +34,8 @@ Keys ending in `<...>` are prefixes: one key per workspace, conversation, room, 
 | `selecta.sound` | local | `web/src/player.ts` | Volume and mute | Listen |
 | `selecta-now` | local | `web/src/lib.ts` | Where playback was, so a reload resumes without a surprise | Listen |
 | `selecta.listen` | local | `web/src/views/Now.tsx` | Listen display choices (spectrum shape and the like) | Listen |
+| `selecta.blendsHeard` | local | `web/src/views/firstListen.ts` | How many blends this device has ever heard to the end, so the reason for a transition sits open for the first three (`listen.why_first_blends`) and folds away after. A count, nothing about the songs | Listen |
+| `selecta.firstRecapSeen` | local | `web/src/views/firstListen.ts` | That this device has shown the first-listen recap (`listen.first_recap`), so it is shown once and not after every mix. It holds a mark, nothing about what was heard | Listen |
 | `selecta.setUp` | local | `web/src/App.tsx` | That first-run setup has been finished | Onboarding |
 | `selecta.startedAMix` | local | `web/src/views/Setup.tsx` | That a first mix has been started | Onboarding |
 | `selecta.firstHandoffSeen` | local | `web/src/views/FirstHandoff.tsx` | That the first handoff explanation has been seen, so it is not shown again | Onboarding |
