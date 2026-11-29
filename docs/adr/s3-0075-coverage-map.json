@@ -15,11 +15,11 @@
   "outside-route-tree": "Only mounted outside the local app routes (the control gallery specimen page, the device harness or the Cloud site), per the inventory fixture gap."
  },
  "totals": {
-  "states": 230,
+  "states": 233,
   "captured": 72,
   "uncovered": {
-   "in-flight": 43,
-   "needs-driver": 105,
+   "in-flight": 44,
+   "needs-driver": 107,
    "outside-route-tree": 10
   }
  },
