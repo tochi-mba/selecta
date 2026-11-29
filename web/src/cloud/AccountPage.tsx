@@ -1,4 +1,5 @@
 import { Fragment, ReactNode } from 'react';
+import { listed } from '../shell/manifest';
 import { Icon } from '../ui/Icon';
 import { Badge, SETTINGS_ANCHORS, SettingsGroup, SettingsLayout, SettingsPlace } from './AccountLayout';
 
@@ -45,12 +46,21 @@ function some(nodes: ReactNode[] | undefined) {
   return kept.length ? kept : null;
 }
 
-export function AccountPage({ places, profile, lucy, data, advanced, danger }: {
+/** The line under Data & privacy, naming only what the group holds for this account: the copy
+ * always, the Music storage choice where the account has one, and what stays on this device only
+ * where that card is drawn here (it lives in Workspace otherwise). */
+export function dataGroupAbout(has: { musicStorage?: boolean; deviceData?: boolean } = {}): string {
+  return `${listed(['Take a copy of what SelectaDJ keeps for you', !!has.musicStorage && 'choose where your music is kept', !!has.deviceData && 'see what stays on this device'])}.`;
+}
+
+export function AccountPage({ places, profile, lucy, data, dataAbout = dataGroupAbout(), advanced, danger }: {
   /** the section list; left out in a frame that has no settings pages */
   places?: SettingsPlace[];
   profile: ReactNode[];
   lucy?: ReactNode[];
   data: ReactNode[];
+  /** the line under Data & privacy (dataGroupAbout) */
+  dataAbout?: string;
   advanced?: ReactNode[];
   danger?: ReactNode[];
 }) {
@@ -61,7 +71,7 @@ export function AccountPage({ places, profile, lucy, data, advanced, danger }: {
     <SettingsLayout current="profile" places={places}>
       <SettingsGroup id={SETTINGS_ANCHORS.profile} title="Profile" about="Who is signed in on this device.">{some(profile)}</SettingsGroup>
       {lucyCards && <SettingsGroup id={SETTINGS_ANCHORS.lucy} title="Lucy" about="Your AI mixing assistant: when it helps, and what it may see.">{lucyCards}</SettingsGroup>}
-      <SettingsGroup id={SETTINGS_ANCHORS.data} title="Data & privacy" about="Take a copy of what SelectaDJ keeps for you, and see what stays on this device.">{some(data)}</SettingsGroup>
+      <SettingsGroup id={SETTINGS_ANCHORS.data} title="Data & privacy" about={dataAbout}>{some(data)}</SettingsGroup>
       {advancedCards && <SettingsGroup id={SETTINGS_ANCHORS.advanced} title="Advanced" about="Previews and checks. Most people never need these.">{advancedCards}</SettingsGroup>}
       {dangerCards && <SettingsGroup id="settings-danger" tone="danger" title="Danger zone">{dangerCards}</SettingsGroup>}
     </SettingsLayout>

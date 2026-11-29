@@ -14,7 +14,7 @@ import { LUCY_USAGE_EVENT } from './lucyUsage';
 import { accountFlagOn, flagOn, setAccountFeatures, useFlags } from '../flags';
 import { AccountDanger, AccountData } from './AccountData';
 import { SettingsLayout, settingsPlaces } from './AccountLayout';
-import { AccountPage, AccountStrip } from './AccountPage';
+import { AccountPage, AccountStrip, dataGroupAbout } from './AccountPage';
 import { CatalogLookups } from './CatalogLookups';
 export { AccountStrip } from './AccountPage';
 import { AccountProblem, accountProblem } from './accountStates';
@@ -663,8 +663,12 @@ export function CloudApp() {
       roomsCardShown(account) && <RoomsCard account={account} go={goShell} toRooms={() => navigate('/rooms')} />,
     ]}
     lucy={[lucySettings && <LucyCloudSettings request={workspaceRequest} features={account.features} />]}
+    dataAbout={dataGroupAbout({
+      musicStorage: accountFlagOn('account.music_storage', account.features) && account.experience?.music_storage?.can_use_cloud === true,
+      deviceData: localFirst && flagOn('cloud.local_media') && !flagOn('cloud.workspace'),
+    })}
     data={[
-      <AccountData token={getAccessToken} workspaceId={account.workspace.id} features={account.features} withAudio={holdsHostedStorage(account)} />,
+      <AccountData token={getAccessToken} workspaceId={account.workspace.id} features={account.features} withAudio={holdsHostedStorage(account)} deviceMusic={localFirst && flagOn('library.places')} />,
       accountFlagOn('account.music_storage', account.features) && <MusicStorageSection api={api} workspaceId={account.workspace.id} onModeChanged={() => void refreshAccount()} />,
       localFirst && isHostedAccount(account) && accountFlagOn('cloud.stored_media', account.features) && <ReconciliationPanel request={workspaceRequest} />,
       localFirst && flagOn('cloud.local_media') && !flagOn('cloud.workspace') && <DeviceDataCard workspaceId={account.workspace.id} onCleared={() => window.location.reload()} />,

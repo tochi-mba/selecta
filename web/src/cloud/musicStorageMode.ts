@@ -64,8 +64,20 @@ export async function handleStorageModeEvent(payload: { mode?: string; revision?
   window.dispatchEvent(new CustomEvent(STORAGE_MODE_EVENT, { detail: payload }));
 }
 
+/** What is left of saving the cloud library to this device, while that is still going on.
+ *
+ * Only for a switch to On this device: a song with a copy in the cloud library waits until that
+ * copy is saved here, or found already here, and checked (RestoreCloudLibrary reports each one), so
+ * the number goes down as the work is done. Songs that were never uploaded need nothing, and are
+ * not counted. A switch to Cloud storage uploads nothing by itself: its count is taken once, at the
+ * switch, and no upload moves it afterwards, so a line for it would promise progress that never
+ * comes (docs/todo, "Switching to Cloud storage starts a transfer nothing carries out"). Nothing
+ * is said for it. */
 export function migrationProgressLine(migration: StorageMigrationSummary | null): string | null {
-  if (!migration || migration.total === 0) return null;
-  const where = migration.target_mode === 'cloud' ? 'in Cloud' : 'on this device';
-  return `${migration.verified} of ${migration.total} songs ready ${where}`;
+  if (!migration || migration.target_mode !== 'device' || migration.status !== 'active') return null;
+  const left = migration.total - migration.verified;
+  if (left <= 0) return null;
+  return left === 1
+    ? '1 song in your cloud library has not been checked on this device yet.'
+    : `${left.toLocaleString()} songs in your cloud library have not been checked on this device yet.`;
 }

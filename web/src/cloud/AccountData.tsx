@@ -73,7 +73,12 @@ export function settingsWords(features: Record<string, boolean> = {}) {
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
 }
 
-export function AccountData({ token, workspaceId, features, withAudio = true }: { token: () => Promise<string>; workspaceId: string; features?: Record<string, boolean>; withAudio?: boolean }) {
+export function AccountData({ token, workspaceId, features, withAudio = true, deviceMusic = false }: {
+  token: () => Promise<string>; workspaceId: string; features?: Record<string, boolean>; withAudio?: boolean;
+  /** library.places: the account also keeps music on its devices, so the file holds the songs
+   * in its cloud library and says the files on its devices are not in it */
+  deviceMusic?: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [done, setDone] = useState<number | null>(null);
@@ -102,10 +107,13 @@ export function AccountData({ token, workspaceId, features, withAudio = true }: 
       actions={<button type="button" disabled={!!offline} aria-disabled={busy || undefined} aria-busy={busy || undefined} onClick={() => void start()}>{!busy && <Icon name="download" size="toolbar" />}{label}</button>}
     >
       <ul className="acct-includes" aria-label="What is in the file">
-        {withAudio && <li><Icon name="check" size="compact" /><span><b>Your original audio</b>, exactly as you added it.</span></li>}
+        {withAudio && (deviceMusic
+          ? <li><Icon name="check" size="compact" /><span><b>The songs in your cloud library</b>, as the original files you uploaded.</span></li>
+          : <li><Icon name="check" size="compact" /><span><b>Your original audio</b>, exactly as you added it.</span></li>)}
         <li><Icon name="check" size="compact" /><span><b>Your settings</b> ({settingsWords(features)}), as settings.json.</span></li>
         <li><Icon name="check" size="compact" /><span><b>Your mixes</b>, as mixes.json: what SelectaDJ Cloud keeps about each one.</span></li>
         {!withAudio && <li data-kept="no"><Icon name="minus" size="compact" /><span><b>Not your music files.</b> They stay on your own devices, so they are not in it.</span></li>}
+        {withAudio && deviceMusic && <li data-kept="no"><Icon name="minus" size="compact" /><span><b>Not the music on your devices.</b> Those files stay where they are, so they are not in it.</span></li>}
       </ul>
       {busy && <div className="acct-progress"><Meter label="Your export" value={progress?.total ? progress.received : undefined} max={progress?.total ?? 100} valueText={progressWords} /></div>}
       {offline && <p className="needs-connection">{offline}</p>}
