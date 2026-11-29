@@ -577,7 +577,7 @@ FIELD_GUIDES: dict[str, tuple[str, ...]] = {
     ),
     "SELECTA_WORKOS_WEBHOOK_SECRET": (
         "WorkOS Dashboard > Webhooks > Create endpoint.",
-        "Endpoint URL: the environment API URL plus /api/webhooks/workos. Select user.updated, user.deleted, authentication.email_verification_succeeded, session.revoked, and password_reset.succeeded (or the equivalent password-reset event WorkOS offers). Do not select email_verification.created. Create the endpoint, then reveal/copy its signing secret—not its endpoint ID.",
+        "Endpoint URL: the environment API URL plus /api/webhooks/workos. Select user.updated, user.deleted, authentication.email_verification_succeeded, session.revoked, and password_reset.succeeded (or the equivalent password-reset event WorkOS offers). Do not select email_verification.created. Create the endpoint, then reveal/copy its signing secret, not its endpoint ID.",
     ),
     "SELECTA_STAFF_ORGANIZATION_ID": (
         "WorkOS Dashboard > Organizations > Create organization (name it SelectaDJ Staff, with the environment in the staging name).",
