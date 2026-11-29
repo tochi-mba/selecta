@@ -19,28 +19,88 @@ import { LibraryFindings } from './LiveFindings';
 
 const GB = 1024 ** 3;
 
-type Memory = { tried: number; clean: number; warned: number; failed: number; liked: number; disliked: number };
+type Memory = {
+  tried: number; clean: number; warned: number; failed: number; liked: number; disliked: number;
+  crowd_blends?: number;
+};
+
+type RatingsTaste = {
+  taste?: Record<string, number>;
+  summary?: Memory;
+};
+
+const MOVE_LABELS: Record<string, string> = {
+  bass_swap_blend: 'Blend',
+  filter_sweep: 'Filter sweep',
+  loop_room: 'Loop and blend',
+  tempo_bridge: 'Tempo bridge',
+  tempo_ramp: 'Tempo ramp',
+  drop_swap: 'Drop swap',
+  hp_tension_cut: 'Filter drop',
+  vinyl_brake: 'Vinyl brake',
+  loop_roll_build: 'Loop roll',
+  cut_on_one: 'Cut',
+  echo_out: 'Echo out',
+  delay_throw: 'Delay throw',
+  reverb_wash: 'Reverb wash',
+  vocal_ride: 'Vocal ride',
+  stem_arrange: 'Strip and land',
+  stem_intertwine: 'Intertwined stems',
+  word_blend: 'Word blend',
+  word_exchange: 'Call and response',
+  phrase_roll: 'Phrase roll',
+  word_cut: 'Word cut',
+};
 
 /** What Selecta has measured from rendering, kept apart from what a person thinks of it. A clean check
  * means nothing went wrong that a check can find, which isn't the same as sounding good. */
 export function MemoryPanel() {
   const { get } = useApi();
   const [memory, setMemory] = useState<Memory | null>(null);
+  const [taste, setTaste] = useState<Record<string, number>>({});
   const [failed, setFailed] = useState(false);
-  const load = useCallback(() => get<Memory>('/memory').then((value) => { setMemory(value); setFailed(false); }).catch(() => setFailed(true)), []);
+  const load = useCallback(() => {
+    const main = get<Memory>('/memory').then((value) => { setMemory(value); setFailed(false); }).catch(() => setFailed(true));
+    void get<RatingsTaste>('/memory/ratings')
+      .then((value) => { if (value?.taste) setTaste(value.taste); })
+      .catch(() => undefined);
+    return main;
+  }, [get]);
   useEffect(() => { void load(); }, [load]);
   if (failed) return <Problem retry={load}>Couldn’t load learning history.</Problem>;
   if (!memory) return <Skeleton variant="metrics" label="Loading learning history" retry={() => void load()} />;
   if (!memory.tried) return <section className="panel"><h2>Learning starts with listening</h2><p className="hint">{words().learningStaysHere}</p></section>;
   const rated = memory.liked + memory.disliked;
+  const crowdBlends = memory.crowd_blends ?? 0;
+  const tasteEntries = Object.entries(taste).sort((one, other) => other[1] - one[1]);
   return (
     <section className="panel stack">
       <h2>What it’s learned</h2>
       <p>
         SelectaDJ remembers {memory.tried} hand-over{memory.tried === 1 ? '' : 's'} it has tried: {memory.clean} came out clean,{' '}
         {memory.warned} with a warning, and {memory.failed} that can’t work.
-        {rated > 0 && ` You’ve rated ${rated}.`} Mixes and suggestions use all of this, and it stays even when old seams are cleared to save space.
+        {rated > 0 && ` You’ve rated ${rated}.`}
+        {crowdBlends > 0 && ` Plus ${crowdBlends} crowd-loved blend${crowdBlends === 1 ? '' : 's'} from your rooms.`}
+        {' '}Mixes and suggestions use all of this, and it stays even when old seams are cleared to save space.
       </p>
+      {tasteEntries.length > 0 && (
+        <div className="stack" aria-label="Learned transition taste">
+          <h3>Your transition taste</h3>
+          <ul className="taste-list">
+            {tasteEntries.map(([move, factor]) => {
+              const pct = Math.max(10, Math.min(100, Math.round((factor / 1.6) * 100)));
+              const tone = factor > 1.05 ? 'Preferred' : factor < 0.95 ? 'Dialed back' : 'Balanced';
+              return (
+                <li key={move} className="taste-row">
+                  <span><b>{MOVE_LABELS[move] ?? move.replace(/_/g, ' ')}</b></span>
+                  <Meter value={pct} max={100} label={`${MOVE_LABELS[move] ?? move}: ${tone}`} />
+                  <small className="hint">{tone}</small>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       <p className="hint">
         “Clean” and “warning” are automatic checks on the audio. They can’t say how something sounds. Only your Good and Bad ratings and listening studies can, and those are one person’s ear, not proof.
       </p>

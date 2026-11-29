@@ -158,10 +158,12 @@ def test_advanced_harmonic_rules_and_pro_dj_recipes_produce_valid_scripts():
     exit_cue = a.exit_cues()[0]
     entry_cue = b.entry_cues()[0]
 
-    for move_name in ("drop_swap", "hp_tension_cut", "vinyl_brake"):
+    for move_name in ("drop_swap", "hp_tension_cut", "vinyl_brake", "loop_roll_build"):
         assert move_name in recipes
         script = recipes[move_name].make(a, b, exit_cue, entry_cue, 4)
         assert script is not None and script.style == move_name
         serialized = to_dict(script)
         assert serialized["style"] == move_name
         assert serialized["duration"] > 0
+        if move_name == "loop_roll_build":
+            assert len(script.extras) == 4

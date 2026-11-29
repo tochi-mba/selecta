@@ -70,6 +70,7 @@ MOVE_NAMES = {
     "drop_swap": "drop swap",
     "hp_tension_cut": "filter drop",
     "vinyl_brake": "vinyl brake",
+    "loop_roll_build": "loop roll",
 }
 HANDOFF_WEIGHT = 0.45
 MIX_FIT_WEIGHT = 0.25

@@ -315,3 +315,67 @@ def vinyl_brake(
         overlap=(cut, cut),
         meta={"cut": cut, "brake_seconds": brake_seconds},
     )
+
+
+def loop_roll_build(
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
+) -> TransitionScript | None:
+    """Classic club loop-roll build: tightens A's final bar into 1/2 -> 1/4 -> 1/8 -> 1/8 bar
+    repeats with a rising high-pass sweep, then releases straight into B's drop on beat 1."""
+    beat = a.period
+    bar = beat * a.beats_per_bar
+    lead = max(bar * 2.0, 3.0)
+    if exit_cue.time < lead or beat < 0.25:
+        return None
+    cut = lead
+    roll_start = cut - bar
+    src_roll = exit_cue.time - bar
+    if src_roll < 0:
+        return None
+    taper = 0.006
+    # 1/2 bar (2 beats), 1/4 bar (1 beat), 1/8 bar (0.5 beat), 1/8 bar (0.5 beat)
+    slices = (
+        (0.0, 2.0 * beat, 140.0, 500.0),
+        (2.0 * beat, 1.0 * beat, 500.0, 1100.0),
+        (3.0 * beat, 0.5 * beat, 1100.0, 1800.0),
+        (3.5 * beat, 0.5 * beat, 1800.0, 2600.0),
+    )
+    extras: list[Part] = []
+    for offset, dur, hp_from, hp_to in slices:
+        t0 = roll_start + offset
+        t1 = t0 + dur
+        extras.append(
+            Part(
+                song=a,
+                warp=Warp.identity(t0, src_roll, dur + taper),
+                gain=Curve(
+                    [
+                        (t0, 0.0),
+                        (t0 + taper, 1.0),
+                        (max(t0 + taper, t1 - taper), 1.0),
+                        (t1 + taper, 0.0),
+                    ]
+                ),
+                highpass=sweep(t0, t1, hp_from, hp_to, steps=12),
+            )
+        )
+    b_start = cut - _DECLICK * 1.5
+    return TransitionScript(
+        style="loop_roll_build",
+        duration=cut + _AFTER_SECONDS,
+        a=Part(
+            song=a,
+            warp=Warp.identity(0.0, exit_cue.time - lead, roll_start + taper),
+            gain=Curve([(roll_start - taper, 1.0), (roll_start + taper, 0.0)]),
+        ),
+        b=Part(
+            song=b,
+            warp=Warp.identity(
+                b_start, entry_cue.time - _DECLICK * 1.5, _AFTER_SECONDS + _DECLICK * 1.5
+            ),
+            gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
+        ),
+        overlap=(cut, cut),
+        extras=extras,
+        meta={"cut": cut, "roll_start": roll_start, "slices": len(extras)},
+    )

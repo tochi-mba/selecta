@@ -166,16 +166,25 @@ def test_with_the_flags_off_candidates_are_what_they_were(label):
         "move.drop_swap": False,
         "move.hp_tension_cut": False,
         "move.vinyl_brake": False,
+        "move.loop_roll_build": False,
     }
     with flags.bound(off):
         assert as_rows(enumerate_candidates(a, b)) == kept
+
+
+_NEW_MOVES_OFF = {
+    "move.drop_swap": False,
+    "move.hp_tension_cut": False,
+    "move.vinyl_brake": False,
+    "move.loop_roll_build": False,
+}
 
 
 @pytest.mark.parametrize("label", ["long outro, same tempo", "long outro, 3.2 percent"])
 def test_loop_room_on_leaves_a_pair_with_room_of_its_own_alone(label):
     a, b = pairs()[label]
     kept = json.loads(BASELINE.read_text("utf-8"))[label]
-    with flags.bound(LOOP_ON):
+    with flags.bound({**_NEW_MOVES_OFF, **LOOP_ON}):
         found = enumerate_candidates(a, b)
     assert "loop_room" not in {c.recipe.name for c in found}
     assert as_rows(found) == kept

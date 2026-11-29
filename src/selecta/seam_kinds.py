@@ -74,6 +74,10 @@ MOVES: dict[str, tuple[str, str]] = {
         "Vinyl brake",
         "Powers A down like a turntable over two beats into B's downbeat.",
     ),
+    "loop_roll_build": (
+        "Loop roll",
+        "Tightens A's final bar into accelerating beat rolls with a filter sweep into B's drop.",
+    ),
 }
 
 WORD_MOVES = {"word_blend", "word_exchange", "phrase_roll", "word_cut"}

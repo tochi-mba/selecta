@@ -36,12 +36,12 @@ export function setMoveTaste(taste: Record<string, number>): void {
 
 /** Cached reader for the account's learned transition taste (`GET /api/memory/ratings`).
  * Silently returns an empty map when planning is off or the server cannot be reached. */
-export function accountTasteReader(request: Request, within = TASTE_WITHIN_MS): () => Promise<Record<string, number>> {
+export function accountTasteReader(request: Request, within = TASTE_WITHIN_MS): (force?: boolean) => Promise<Record<string, number>> {
   let cached: Record<string, number> | null = null;
   let loadedAt = 0;
-  return async () => {
+  return async (force = false) => {
     if (!planningOn()) return {};
-    if (cached && Date.now() - loadedAt < TASTE_TTL_MS) return cached;
+    if (!force && cached && Date.now() - loadedAt < TASTE_TTL_MS) return cached;
     try {
       const answer = await askWithin<RatingsAnswer>(request, '/memory/ratings', {}, within);
       const next = answer?.taste && typeof answer.taste === 'object' ? answer.taste : {};

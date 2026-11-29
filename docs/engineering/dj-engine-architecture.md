@@ -33,6 +33,7 @@ Beyond standard Camelot same-key (`0`) and adjacent (`±1`) compatibility:
 - `drop_swap` *(default ON)* — Rides A to the phrase line with a 1-beat high-pass reverb breath, kills A on beat 1, and slams straight into B's drop/chorus.
 - `hp_tension_cut` *(default ON)* — Sweeps A's high-pass filter from 90 Hz to 2.4 kHz over 4 bars to drain the low end and build tension, then snaps full-spectrum B in on beat 1.
 - `vinyl_brake` *(default ON)* — Quadratic turntable motor-off deceleration over 2 beats with gentle low-pass roll-off into B's downbeat (works across any tempo/genre jump).
+- `loop_roll_build` *(default ON)* — Tightens A's final bar into accelerating `1/2 -> 1/4 -> 1/8 -> 1/8` beat rolls (`TransitionScript.extras`) with a rising high-pass sweep (`140 Hz -> 2.6 kHz`) straight into B's drop on beat 1.
 - `cut_on_one`, `echo_out`, `delay_throw`, `reverb_wash` — Core phrase-aligned cuts and tempo-synced tails.
 
 ### Stem & Wordplay Moves

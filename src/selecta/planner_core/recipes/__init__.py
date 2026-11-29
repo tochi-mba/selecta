@@ -64,6 +64,7 @@ def all_recipes() -> dict[str, Recipe]:
         drop_swap,
         echo_out,
         hp_tension_cut,
+        loop_roll_build,
         reverb_wash,
         vinyl_brake,
     )
@@ -161,6 +162,15 @@ def all_recipes() -> dict[str, Recipe]:
                 vinyl_brake,
                 False,
                 description="Power A down like a turntable over two beats into B's downbeat",
+            )
+        )
+    if flags.on("move.loop_roll_build"):
+        recipes.append(
+            Recipe(
+                "loop_roll_build",
+                loop_roll_build,
+                False,
+                description="Tighten A's final bar into accelerating beat rolls into B's drop",
             )
         )
     return {recipe.name: recipe for recipe in recipes}

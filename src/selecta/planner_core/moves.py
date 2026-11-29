@@ -22,6 +22,7 @@ MOVE_FLAGS = {
     "drop_swap": "move.drop_swap",
     "hp_tension_cut": "move.hp_tension_cut",
     "vinyl_brake": "move.vinyl_brake",
+    "loop_roll_build": "move.loop_roll_build",
     "word_cut": "move.word_cut",
     "word_blend": "move.word_blend",
     "phrase_roll": "move.phrase_roll",

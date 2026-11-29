@@ -67,6 +67,10 @@
       "label": "Vinyl brake",
       "about": "Powers the song down like a turntable over two beats, landing cleanly on the next song's downbeat."
     },
+    "move.loop_roll_build": {
+      "label": "Loop roll",
+      "about": "Tightens the last bar into faster 1/2, 1/4, and 1/8 beat rolls with a rising filter sweep, then releases straight into the next song's drop."
+    },
     "move.word_cut": {
       "label": "Word cut",
       "about": "One song sets a phrase up, and the next one sings it.",

@@ -154,14 +154,17 @@ def _style_fit(recipe: Recipe, a: SongInfo, b: SongInfo, bars: int, gap: float) 
     if recipe.name == "reverb_wash":
         return 0.3
     if recipe.name == "drop_swap":
-        # Shines on energetic dance/afro/hiphop drops and energy lifts
-        return 0.58 if (b.energy >= a.energy or rap or b.family == "dance") else 0.42
+        # Shines on energetic dance/afro/hiphop drops when a beatmatched blend/bridge doesn't fit
+        return 0.49 if (b.energy >= a.energy or rap or b.family == "dance") else 0.40
     if recipe.name == "hp_tension_cut":
         # Open-format & club tension builder when tempo gap rules out a blend
-        return 0.56 if gap > 0.04 else 0.46
+        return 0.48 if gap > 0.04 else 0.41
     if recipe.name == "vinyl_brake":
         # Best reserved for genuine tempo/genre jumps (classic open-format reset)
-        return 0.54 if gap > 0.08 or a.family != b.family else 0.32
+        return 0.47 if gap > 0.08 or a.family != b.family else 0.30
+    if recipe.name == "loop_roll_build":
+        # Peak club tension builder for dance/afro/pop energy lifts
+        return 0.49 if (b.energy > a.energy and b.family in {"dance", "afro", "pop"}) else 0.38
     return 0.5
 
 
@@ -407,6 +410,7 @@ def styles_for_language(language: str, stems: str = "sometimes") -> set[str] | N
             "drop_swap",
             "hp_tension_cut",
             "vinyl_brake",
+            "loop_roll_build",
         },
     }
     family = families.get(language)
