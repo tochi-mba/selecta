@@ -27,7 +27,7 @@ Walked with Playwright on the local stack at 1440x900, 1024x768 and 390x844, as 
 ### 7B.3 Shape of the console
 
 - **One shell:** an environment bar (name and colour: Local, Staging, Production) that never scrolls away; the page header (breadcrumbs, title, the page's two or three most used actions, a "?" help button); the mode bar ("Viewing" or "Making changes, 14 min left"); a search box that recognises what is pasted; a bell for alerts and waiting actions; the command palette on Ctrl+K or Cmd+K.
-- **Navigation:** Overview, Customers, Billing, Jobs, Workers, AI, Flags, Content, Staff and security, Communications, System, Business pilots. A page is listed only when the person's roles hold its read permission and its feature flag is on. Every page, tab, filter and record has a URL; reloading keeps it and re-enters the console when the sign-in is still fresh.
+- **Navigation:** Overview, Customers, Billing, Must-have survey, Jobs, Workers, AI, Flags, Content, Staff and security, Communications, System, Business pilots. A page is listed only when the person's roles hold its read permission and its feature flag is on. Every page, tab, filter and record has a URL; reloading keeps it and re-enters the console when the sign-in is still fresh.
 - **One grammar:** the same table (sort, filter chips, column choice, saved views, copy id, row opens the record, keyboard navigation, sticky header, numbers right-aligned in tabular figures, status as a small quiet badge), the same record layout (breadcrumbs; identity and actions on top; a wide column of changing things; a narrow column of stable facts with copyable ids), the same verbs (Suspend, Restore, Retry, Cancel, Revoke, Grant, Extend), relative times with the exact local time on hover.
 - **Restraint:** colour only for meaning (status, danger, the one primary action); no box around everything; skeletons that match the final layout; every page has loading, empty, error and stale states.
 - **Phone at 390 px:** tables become cards, the header actions stay reachable, emergency controls and alerts work one-handed, tours become bottom sheets.
@@ -69,6 +69,14 @@ The customer record (`/admin/customers/<user id>/<tab>`): header with email, pla
 Support actions and their rules are in §7B.5. Impersonation is **not built**: a "view as" would show a customer's library and history to staff, which the privacy design (doc 12) forbids without consent machinery we do not have. Rejected for launch; support uses the read-only record and, for audio, the existing consented content grant.
 
 **Billing** (`billing.subscriptions.read`). Tabs: Reconciliation (our status, price and period end against Stripe's, from the nightly reconcile's last run; mismatches first; "Re-sync" per row), Past due and grace (since when, grace ends, last payment error), Events (Stripe events by status; failed and stuck first; "Retry processing"), Disputes (lost or open, from the subscription mirror), Price map (each configured price: plan, version, interval; prices our subscriptions use that the map lacks are an error).
+
+**Must-have survey** (`platform.dashboard.read` for the counts, `accounts.read_metadata` for what members wrote; flag `admin.must_have_survey`, which needs `admin.console`). How much members would miss SelectaDJ, by Sean Ellis's question as Superhuman used it (`docs/research/worth-paying-for.md` section 4.6). Read only; no account is ever named.
+
+- **One sentence first:** "44% would be very disappointed without SelectaDJ (4 of the 9 who still use it). That meets the 40% bar." It is green only when the bar is met with at least 40 answers; under 40 it adds that the share is a direction, not a result. Members who chose "I no longer use it" are left out of the share, and the same count over everyone who answered is shown beside it.
+- **Plan filter:** the plan each member was on when they answered (kept with the answer, so a later change of plan does not move it). The choice is in the address (`?plan=premium`).
+- **Answers:** how many chose each of the four answers and each one's share, who is asked (the owner of a personal workspace with transitions made on at least three days, a week or more apart; once; never while music plays or a room is open), how many said Not now once (asked once more two weeks later) or twice (never asked again), and how long answers are kept.
+- **What members wrote:** the three open questions (who would benefit most, the main benefit, how to improve), grouped by the first answer: Very disappointed first and open (what they love), Somewhat disappointed next and open (what holds them back), then Not disappointed and I no longer use it, closed until opened. Each row is the plan, the day and the words, newest first, 25 at a time. A role without `accounts.read_metadata` sees the counts and one line saying why the words are not shown, and the page never asks the server for them. Every read of the words is in the audit log, as any sensitive read is.
+- Routes: `GET /api/admin/survey/must-have` and `GET /api/admin/survey/must-have/answers` (`selecta/survey/routes.py`). The member's side is flag `account.must_have_survey` (doc 12 section 12.4 for what is kept and for how long).
 
 **Jobs and workers** (`jobs.read`, `workers.read`). Jobs: state and type as selects, workspace and id as text; columns id, type, state, pool and lane, attempts, created, error class. Job record with attempts, dependencies and costs; actions Retry, Cancel, Hold, Release. Workers: pool, slots, last seen, hold; Drain, Pause, Resume.
 
@@ -147,6 +155,8 @@ The tier is declared in code next to the action (`selecta/admin/tiers.py`) and e
 | Sign out everywhere | yes | yes | | | | | | |
 | Grant time (overrides) | yes | yes | | | | yes | | |
 | Billing: read | yes | yes | | | yes | yes | | yes |
+| Must-have survey: the counts and the share | yes | yes | yes | yes | yes | yes | yes | yes |
+| Must-have survey: what members wrote | yes | yes | | | yes | yes | | |
 | Billing: re-sync, retry events | yes | yes | | | | yes | | |
 | Jobs and workers: read | yes | yes | yes | yes | yes | | yes | yes |
 | Workers page: read (the worker list needs workers read) | yes | yes | yes | yes | yes | | yes | yes |

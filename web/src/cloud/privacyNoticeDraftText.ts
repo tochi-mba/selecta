@@ -23,6 +23,7 @@ export const PRIVACY_NOTICE_DRAFT: NoticeSection[] = [
       'Billing: your plan and payment status; card details are held by Stripe, not by us (contract and legal obligation).',
       'Lucy: the messages you send, and the song titles and artists Lucy needs to answer; lyric snippets and a listening summary only if you turn them on (contract, and consent for the optional parts). They are not used to train models.',
       'Rooms guests: a random guest id, a hashed IP address, the nickname shown in the room, and the requests and votes made, to run the room for its host (legitimate interests). There is no free text.',
+      'Survey answers: if you choose to answer a short survey about SelectaDJ, we keep what you answered, the plan you were on and the date, with your account, to decide what to build next (legitimate interests). Answering is optional. Your answers are kept for up to 2 years, are in Download my data, and are deleted with your account.',
       'Security records: an audit log of sign-ins and changes that holds random ids, never names, emails or content (legitimate interests: keeping accounts safe).',
     ],
   },

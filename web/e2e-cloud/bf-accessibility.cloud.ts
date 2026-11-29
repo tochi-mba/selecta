@@ -201,7 +201,7 @@ test('the staff console pages pass WCAG AA', async ({ page, request }) => {
   const found: string[] = [];
   // the redesigned console's pages are links (59906603, e1d2d27a)
   for (const [id, label] of [
-    ['site.admin.overview', 'Overview'], ['site.admin.customers', 'Customers'], ['site.admin.billing', 'Billing'],
+    ['site.admin.overview', 'Overview'], ['site.admin.customers', 'Customers'], ['site.admin.billing', 'Billing'], ['site.admin.survey', 'Must-have survey'],
     ['site.admin.jobs', 'Jobs'], ['site.admin.workers', 'Workers'], ['site.admin.ai', 'AI'], ['site.admin.flags', 'Flags'], ['site.admin.content', 'Content'],
     ['site.admin.emergency', 'Emergency'], ['site.admin.security', 'Staff and security'],
     ['site.admin.communications', 'Communications'], ['site.admin.system', 'System'],
