@@ -71,7 +71,7 @@ export async function handleStorageModeEvent(payload: { mode?: string; revision?
  * the number goes down as the work is done. Songs that were never uploaded need nothing, and are
  * not counted. A switch to Cloud storage uploads nothing by itself: its count is taken once, at the
  * switch, and no upload moves it afterwards, so a line for it would promise progress that never
- * comes (docs/todo, "Switching to Cloud storage starts a transfer nothing carries out"). Nothing
+ * comes (T-20261129-39ab). Nothing
  * is said for it. */
 export function migrationProgressLine(migration: StorageMigrationSummary | null): string | null {
   if (!migration || migration.target_mode !== 'device' || migration.status !== 'active') return null;
