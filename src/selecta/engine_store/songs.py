@@ -101,8 +101,8 @@ _CATALOGUE = _Songs(
     audio_id=local_songs.c.audio_id,
     artist=local_songs.c.artist,
     title=local_songs.c.title,
-    # the catalogue keeps no genre, and no path: nothing about the device leaves it
-    genre=sa.null(),
+    # Musical metadata stays clean; raw device paths never leave the device.
+    genre=local_songs.c.genre,
     duration=local_songs.c.duration_s,
     path=sa.literal(""),
     live=local_songs.c.deleted_at.is_(None),

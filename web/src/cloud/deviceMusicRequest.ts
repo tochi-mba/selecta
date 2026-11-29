@@ -485,7 +485,7 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
   const account = accountMixes(cloud, sources.workspaceId);
   // the account's idea cards on Make a Mix, built by its planner (accountIdeas.ts)
   const ideas = sources.workspaceId ? accountIdeas(cloud, sources.workspaceId) : undefined;
-  const mixes = sources.recipes ? mixFamily(sources.recipes, playable, () => !!sources.controller?.(), placeOf, lovedInRooms, planOrder, account, ideas) : null;
+  const mixes = sources.recipes ? mixFamily(sources.recipes, playable, () => !!sources.controller?.(), placeOf, lovedInRooms ? () => lovedNow().then((m) => m ?? new Map()) : undefined, planOrder, account, ideas) : null;
   const discoveries = sources.tonal ? discoveriesFamily({
     ...sources.tonal,
     // T-20261126-9a31: the account's own sweep over what this device measured, in spare time
