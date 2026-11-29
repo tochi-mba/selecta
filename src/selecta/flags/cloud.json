@@ -408,6 +408,36 @@
       "kind": "release",
       "owner": "billing"
     },
+    "billing.plan_jobs": {
+      "label": "Plan cards that sell the job",
+      "about": "Each paid plan's card leads with the job it does (your own DJ, planning with you; host the night), and what every plan shares is said once under the cards.",
+      "requires": ["billing.checkout"],
+      "surfaces": ["cloud.billing"],
+      "words": ["Every plan includes"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.price_anchor": {
+      "label": "Prices beside a night out",
+      "about": "Premium's card compares its price with the cost of a night rather than with other apps, and each monthly price has a small per-day figure beside it.",
+      "requires": ["billing.checkout"],
+      "surfaces": ["cloud.billing"],
+      "words": ["less than a round of drinks"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.cancel_terms": {
+      "label": "How cancelling works, before checkout",
+      "about": "One line by Continue says where to cancel, that the plan runs to the end of the paid period, and that nothing in the library is deleted.",
+      "requires": ["billing.checkout", "billing.portal"],
+      "surfaces": ["cloud.billing"],
+      "words": ["Cancel any time from this page"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "billing"
+    },
     "account.workspace_name": {
       "label": "Workspace name",
       "about": "Rename the personal workspace from its starting name, offered once on Workspace.",
