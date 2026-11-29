@@ -20,7 +20,8 @@ TOOLS = Path(__file__).resolve().parents[1] / "tools"
 OLD = ["search_songs", "list_artists", "get_current_mix", "list_mixes", "propose_new_mix",
        "propose_mix_change"]
 NEW = ["tracks.search", "tracks.filter", "tracks.count", "tracks.countBy", "tracks.first",
-       "tracks.pick", "tracks.details", "mix.current", "mixSongs.pick", "mixes.list",
+       "tracks.pick", "tracks.details", "mix.current", "mixSongs.pick", "mixSongs.details",
+       "mixSongs.count", "mixes.list",
        "proposals.new", "proposals.change", "plans.list", "account.me"]
 
 
@@ -179,6 +180,9 @@ NEW_MIX = proposal("new", [("By Your Side", "Sade"), ("Pink + White", "Frank Oce
     ("whats-in-mix", ["get_current_mix"], "Your Friday night mix has Essence.", None, True),
     ("whats-in-mix", ["mix.current"], "Your Friday night mix has Essence.", None, True),
     ("whats-in-mix", ["mixSongs.pick"], "Your Friday night mix has Essence.", None, True),
+    ("whats-in-mix", ["mixSongs.details"], "Your Friday night mix has Essence.", None, True),
+    ("whats-in-mix", ["mixSongs.count"], "Your Friday night mix has Essence.", None, True),
+    ("whats-in-mix", ["proposals.change"], "Your Friday night mix has Essence.", None, False),
     ("whats-in-mix", ["tracks.search"], "Your Friday night mix has Essence.", None, False),
     ("whats-in-mix", ["mixes.list"], "Your Friday night mix has Essence.", None, False),
     # saved mixes

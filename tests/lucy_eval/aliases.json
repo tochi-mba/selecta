@@ -4,7 +4,7 @@
  "groups": {
   "search_songs": ["search_songs", "tracks.search", "tracks.filter", "tracks.pick", "tracks.first", "tracks.details"],
   "list_artists": ["list_artists", "tracks.countBy", "tracks.count"],
-  "get_current_mix": ["get_current_mix", "mix.current", "mixSongs.pick"],
+  "get_current_mix": ["get_current_mix", "mix.current", "mixSongs.pick", "mixSongs.details", "mixSongs.count"],
   "list_mixes": ["list_mixes", "mixes.list"],
   "propose_new_mix": ["propose_new_mix", "proposals.new"],
   "propose_mix_change": ["propose_mix_change", "proposals.change"]
