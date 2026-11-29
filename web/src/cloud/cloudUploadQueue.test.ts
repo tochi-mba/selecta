@@ -196,12 +196,13 @@ describe('pacing the work', () => {
   }, 20_000);
 
   it('plans a song again once its two-day hold has lapsed', async () => {
-    let lapse = true;
-    const { server } = await setup({ holdSeconds: () => (lapse ? -60 : 2 * 24 * 3600) }, [{ id: 1, text: 'held too long' }]);
+    // the first plan's hold has already lapsed and the next one's has not: counted by the server,
+    // because the queue plans again at once and a test that watches for "one plan so far" can miss it
+    let planned = 0;
+    const { server } = await setup({ holdSeconds: () => (planned++ === 0 ? -60 : 2 * 24 * 3600) }, [{ id: 1, text: 'held too long' }]);
     await startUpload({ songIds: [1] });
-    await vi.waitFor(() => expect(server.calls.filter((call) => call.path === '/uploads/plan')).toHaveLength(1));
-    lapse = false;
     await finished();
+    expect(server.calls.filter((call) => call.path === '/uploads/plan')).toHaveLength(2);
     expect(server.routes()).toContain('DELETE /uploads/{id}');
     expect(server.sessions.get('s1')?.status).toBe('cancelled');
     expect(server.sessions.get('s2')?.status).toBe('accepted');
@@ -264,10 +265,12 @@ describe('pacing the work', () => {
 
 describe('pause, resume and cancel', () => {
   it('pauses with the part on its way dropped, and resumes where it stopped', async () => {
-    const { server } = await setup({ partSize: 2, putDelay: 15 }, [{ id: 1, text: 'abcdefgh' }, { id: 2, text: 'ijklmnop' }]);
+    // the member presses Pause as the first song's first part sets off, so a part is on its way
+    let pressed: Promise<void> | null = null;
+    const { server } = await setup({ partSize: 2, putDelay: 15, onPutStart: () => { pressed ??= pauseUploads(); } }, [{ id: 1, text: 'abcdefgh' }, { id: 2, text: 'ijklmnop' }]);
     await startUpload({ songIds: [1, 2] });
-    await vi.waitFor(() => expect(server.puts.length).toBeGreaterThan(0));
-    await pauseUploads();
+    await vi.waitFor(() => expect(pressed).not.toBeNull());
+    await pressed;
     expect(uploadSnapshot().phase).toBe('paused');
     expect(uploadSnapshot().words).toBe('Uploads paused. 2 songs wait.');
     await new Promise((resolve) => setTimeout(resolve, 60));
@@ -301,14 +304,15 @@ describe('pause, resume and cancel', () => {
 describe('carrying on', () => {
   it('resumes from the journal after a reload, skipping the parts already sent', async () => {
     const specs = [{ id: 1, text: 'aaaaaa' }, { id: 2, text: 'bbbbbb' }, { id: 3, text: 'cccccc' }];
-    const { server } = await setup({ partSize: 2, putDelay: 10 }, specs);
+    // the tab goes away as the fourth part lands: the first song is whole, the second has one part of three
+    let left: Promise<void> | null = null;
+    const leave = () => { unbind?.(); unbind = null; return endUploadQueue(); };
+    const { server } = await setup({ partSize: 2, putDelay: 10, onPutLanded: (landed) => { if (landed === 4) left ??= leave(); } }, specs);
     await startUpload({ songIds: [1, 2, 3] });
-    await vi.waitFor(() => expect(server.puts.length).toBeGreaterThanOrEqual(4));
-    // the tab goes away part way
-    unbind?.();
-    unbind = null;
-    await endUploadQueue();
+    await vi.waitFor(() => expect(left).not.toBeNull());
+    await left;
     const sent = server.puts.length;
+    expect(sent).toBeGreaterThanOrEqual(4);
     expect(sent).toBeLessThan(9);
     // the next visit opens the same index and journal from IndexedDB
     store = await MediaStore.open(WS);
