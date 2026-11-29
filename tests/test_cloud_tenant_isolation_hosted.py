@@ -101,7 +101,7 @@ def test_the_export_by_catalogue_song_never_reaches_another_accounts_songs(world
     assert _rows_of(engine, world["alice_ws"]) == before
     assert not set(world["objects"].touched) & world["alice_keys"]
 
-    flags.use(None)  # the build's defaults: cloud.one_mixer is off
+    flags.use("-cloud.one_mixer")  # explicitly off: catalogue song ids are refused
     off = export(ALICE, alice_song, alice_song)
     assert (off.status_code, off.json()["detail"]["code"]) == (400, "invalid_songs")
 

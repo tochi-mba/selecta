@@ -192,7 +192,9 @@ def test_any_doubt_about_a_price_shows_the_built_in_ones(live, stripe, break_it,
     assert set(found.public()) == {"source", "currency", "prices_include_vat", "plans"}
 
 
-@pytest.mark.parametrize("setting", ["", "not json", "[]", json.dumps({"price_x": {"plan": "gold"}})])
+@pytest.mark.parametrize(
+    "setting", ["", "not json", "[]", json.dumps({"price_x": {"plan": "gold"}})]
+)
 def test_a_price_map_that_cannot_be_read_shows_the_built_in_ones(live, stripe, monkeypatch,
                                                                  setting):
     monkeypatch.setenv("SELECTA_STRIPE_PRICES", setting)

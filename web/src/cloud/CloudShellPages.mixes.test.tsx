@@ -8,9 +8,6 @@ import type { StudioActivity } from './deviceStudio';
 // mixers themselves are stood in by markers, so this file tests only which one the page draws.
 
 vi.mock('../views/Mixes', () => ({ Mixes: () => <section aria-label="Shared mixer" /> }));
-vi.mock('./hosted/HostedMakeAMix', () => ({
-  HostedMakeAMix: ({ browserMixer }: { browserMixer: unknown }) => <section aria-label="Cloud library card">{browserMixer ? 'with the browser mixer a press away' : ''}</section>,
-}));
 vi.mock('../views/Mix', async () => {
   const react = await import('react');
   const { ExportElsewhere: offer } = await import('../views/exportElsewhere');
@@ -42,18 +39,10 @@ afterEach(() => {
 });
 
 describe('Make a Mix for an account with songs in both places', () => {
-  it('with cloud.one_mixer off, keeps the separate card, the shared mixer one press away', () => {
-    setFlags({ 'cloud.one_mixer': false, 'cloud.hosted_render': true });
-    page({ page: 'mixes', tab: 'browse' });
-    expect(screen.getByRole('region', { name: 'Cloud library card' })).toHaveTextContent('with the browser mixer a press away');
-    expect(screen.queryByRole('region', { name: 'Shared mixer' })).toBeNull();
-  });
-
-  it('with cloud.one_mixer on, draws the shared mixer and no card', () => {
+  it('draws the shared mixer for every account', () => {
     setFlags({ 'cloud.one_mixer': true, 'cloud.hosted_render': true });
     page({ page: 'mixes', tab: 'browse' });
     expect(screen.getByRole('region', { name: 'Shared mixer' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Cloud library card' })).toBeNull();
   });
 
   it('draws the shared mixer for an account without the cloud studio, whatever the flag', () => {

@@ -1,69 +1,55 @@
 import { LoginRequiredError, useAuth } from '@workos-inc/authkit-react';
-import { FormEvent, ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyPage as lazy } from '../ui/staleBuild';
-import { DevicesPanel } from '../devices/DevicesPanel';
 import { DeviceCheck, showsDeviceCheck } from '../devices/DeviceCheck';
 import { PLAYBACK_COMMAND_EVENT } from '../devices/usePlaybackDevice';
 import { START_ANSWER_EVENT, START_ASK_EVENT } from '../devices/playOn';
 import { CURRENT_MIX_EVENT } from './currentMix';
 import { DEFAULT_SPEAKER_EVENT, HOLDINGS_EVENT } from '../devices/useHoldings';
-import { CloudListen } from '../rooms/CloudListen';
 import { ROOM_EVENT } from '../rooms/useRoomSession';
 import { RoomsCard, roomsCardShown } from '../rooms/RoomsCard';
 import { ROOM_ROUND_EVENT } from '../rooms/useRoomRounds';
 import { LUCY_TURNS_EVENT, LucyCloudSettings } from '../views/LucyCloudSettings';
 import { LUCY_USAGE_EVENT } from './lucyUsage';
 import { accountFlagOn, flagOn, setAccountFeatures, useFlags } from '../flags';
-import { DESTINATIONS } from '../shell/manifest';
 import { AccountDanger, AccountData } from './AccountData';
 import { SettingsLayout, settingsPlaces } from './AccountLayout';
 import { AccountPage, AccountStrip } from './AccountPage';
 import { CatalogLookups } from './CatalogLookups';
-import { OverviewHeroArt, RailNav } from './CloudRailFeel';
 export { AccountStrip } from './AccountPage';
 import { AccountProblem, accountProblem } from './accountStates';
 import { musicHomeOf, setMusicHome, setUploadsFromDevice } from '../copy';
 import { Account, apiOrigin, CloudError, holdsHostedStorage, idempotencyKey, withIdempotencyKey, isOverQuota, messageOf, statusWords, Page, pageShown, planName } from './api';
 import { noteAuthProblem, sessionEnded } from './authTrail';
-import { BlockedCode, blockedCode, callbackProblem, refusalMessage, SUSPENDED_NOTICE, withoutCallbackError } from './authConfig';
+import { BlockedCode, blockedCode, callbackProblem, refusalMessage, withoutCallbackError } from './authConfig';
 import { Billing } from './Billing';
 import { PrivacyNoticeDraft, showsPrivacyDraft } from './PrivacyNoticeDraft';
 import { checkoutBody, checkoutProblem, Consent, consentVersionFor, rememberPlanBeforeCheckout, useCheckoutReturn } from './checkout';
-import { CloudTransportDock, singleAudioOwner } from './CloudTransportDock';
 import { ACCOUNT_STATES_FLAG, BUSINESS_FLAG, BUSINESS_JOIN_PATH, isBusinessPath, resolveRoute } from './cloudRoutes';
 import { parseBusinessPath } from '../business/context';
-import { AccountProblemNote, NotFound, SuspendedPanel } from './CloudStates';
 import { AccountProblemPage, BlockedAccount, GateLoading, OfflineWait, SignInAgain, VerifyEmail, WorkspaceCheck } from './Gate';
 import { Welcome } from './Welcome';
 import { CloudEvent, useCloudEvents } from './events';
 import { ROOM_REQUEST_EVENT } from './deviceMusicRequests';
 import { CATALOGUE_CHANGED_EVENT } from './deviceMusicRequest';
 import { LIBRARY_STATES_FLAG } from './libraryState';
-import { LibraryPanel } from './Library';
-import { MakeCloudMix } from './MakeCloudMix';
 import { StorageMeter } from './Meters';
-import { blockedByQuota, OverQuotaBanner } from './OverQuota';
-import { BillingStandingNotice } from './BillingStanding';
+import { blockedByQuota } from './OverQuota';
 import { LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
 import { WorkspaceNameOffer } from './WorkspaceNameOffer';
 import { MustHaveSurvey } from './survey/MustHaveSurvey';
-import { setProblemReporter, SUPPORT_EMAIL } from '../support';
+import { setProblemReporter } from '../support';
 import { UploadsPanel } from './Uploads';
 import { isHostedAccount } from './deviceMusicGate';
 import { DeviceMusicLabs } from './labs/DeviceMusicLabs';
 import { ReconciliationPanel } from './migration/ReconciliationPanel';
-import { accountNotices, morePanelFor, RENEWING_WORDS } from './cloudAppPlaces';
-import { musicHomesFor, oneShellFor } from './musicHomes';
-import { NoticeStack } from './NoticeStack';
+import { accountNotices, morePanelFor } from './cloudAppPlaces';
+import { musicHomesFor } from './musicHomes';
 import { navigate, useLocationText } from '../router';
-import { Action, LiveRegion, Section } from '../ui/controls';
-import { Toaster } from '../ui/toasts';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DeviceDataCard } from './DeviceDataCard';
 import { forgetWorkspaceOnDevice } from './deviceData';
-import type { HostedView } from './HostedShell';
 import { isOnline, onReconnect, reportOk, useConnection } from './connection';
-import { ConnectionBanner } from './ConnectionBanner';
 import { endUploadQueue } from './cloudUploadQueue';
 import { forgetAccountMeasured } from './accountFacts';
 import { resetTransport } from './cloudTransport';
@@ -79,15 +65,11 @@ import '../business/business.css';
 
 // The staff console is its own bundle, loaded only when a staff member opens it.
 const AdminArea = lazy(() => import('../admin/AdminArea'));
-// The local-first shell (ADR-0462/0463) and the browser engine it carries load only for an account
-// that has the local-first experience with `cloud.local_first` on; everyone else never fetches it.
+// The unified Cloud shell (ADR-0462/0463).
 const CloudShell = lazy(() => import('./CloudShell').then((module) => ({ default: module.CloudShell })));
 // The venue tablet posture flow (ADR-0460) carries the browser engine too, so it loads only with
 // `cloud.venue_tablet` on.
 const VenuePosture = lazy(() => import('./venue/VenuePosture').then((module) => ({ default: module.VenuePosture })));
-// The hosted pages on the shared shell (`cloud.hosted_shell`): the shell loads only with the flag
-// on, so the legacy rail's bundle is unchanged with it off. It carries no engine.
-const HostedShell = lazy(() => import('./HostedShell').then((module) => ({ default: module.HostedShell })));
 // SelectaDJ for Business (ADR-0453 D2): the workspace at `/b/{org}`, the invitation page and the
 // switcher are their own chunks, fetched only for an account with `business.workspaces` on.
 const BusinessApp = lazy(() => import('../business/BusinessApp'));
@@ -141,17 +123,7 @@ export const SIGN_IN_TIMING = { waits: [1500, 3000, 6000], patienceMs: 30_000, o
  * kept account on screen is asked again by itself: first after `firstMs`, doubling to `maxMs`. */
 export const ACCOUNT_RETRY = { firstMs: 5_000, maxMs: 60_000 };
 
-const PATHS: Record<Page, string> ={ home: '/', listen: '/listen', library: '/library', uploads: '/upload', billing: '/account/billing', settings: '/account' };
-const sharedLabel = (id: 'listen' | 'library') => DESTINATIONS.find((destination) => destination.id === id)!.label;
-const LABELS: Record<Page, string> = { home: 'Overview', listen: sharedLabel('listen'), library: sharedLabel('library'), uploads: 'Add music', billing: 'Plan & billing', settings: 'Settings' };
-/** The page the hosted dock is beside in the shared shell: Make a Mix was part of Listen, and the
- * account places are the account's pages. */
-function dockPage(view: HostedView): Page {
-  if (typeof view !== 'object') return view === 'mixes' ? 'listen' : view;
-  if ('missing' in view) return 'home';
-  return view.more === 'uploads' ? 'uploads' : view.more === 'billing' ? 'billing' : 'settings';
-}
-const TITLES: Record<Page, string> = { home: 'Your music workspace', listen: 'Listen', library: 'Your library', uploads: 'Add music', billing: 'Plan & billing', settings: 'Account settings' };
+const PATHS: Record<Page, string> = { home: '/', listen: '/listen', library: '/library', uploads: '/upload', billing: '/account/billing', settings: '/account' };
 
 export function CloudApp() {
   const { isLoading, user, getAccessToken, signIn, signUp, signOut: authSignOut } = useAuth();
@@ -186,18 +158,14 @@ export function CloudApp() {
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [blocked, setBlocked] = useState<BlockedCode | null>(null);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
-  const [page, setPage] = useState<Page>(() => pageFor(window.location.pathname));
   const [running, setRunning] = useState<ReadonlySet<Operation>>(() => new Set());
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [libraryVersion, setLibraryVersion] = useState(0);
   const [inAdmin, setInAdmin] = useState(() => window.location.pathname.startsWith('/admin'));
   // Exact routes (`cloud.account_states`): the address itself is the state, read on every move.
   const [path, setPath] = useState(() => window.location.pathname);
   const [problem, setProblem] = useState<{ kind: AccountProblem; message: string } | null>(null);
   const [retrying, setRetrying] = useState(false);
-  const moved = useRef(false);
-  const titleRef = useRef<HTMLHeadingElement>(null);
   // AuthKit sent the person back without signing them in: say why, then clean the address.
   const [signInProblem] = useState(() => callbackProblem(window.location.search));
   useEffect(() => {
@@ -432,7 +400,7 @@ export function CloudApp() {
 
   // After sign-in, AuthKit's redirect callback moves to the page the person started from.
   useEffect(() => {
-    const follow = () => { setPage(pageFor(window.location.pathname)); setPath(window.location.pathname); };
+    const follow = () => { setPath(window.location.pathname); };
     window.addEventListener('popstate', follow);
     return () => window.removeEventListener('popstate', follow);
   }, []);
@@ -466,7 +434,7 @@ export function CloudApp() {
       void handleStorageModeEvent((event.payload ?? {}) as { mode?: string; revision?: number });
       void refreshAccount();
     }
-    if (event.topic.startsWith('upload.') || event.topic.startsWith('asset.')) { void refreshAccount(); setLibraryVersion((value) => value + 1); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); }
+    if (event.topic.startsWith('upload.') || event.topic.startsWith('asset.')) { void refreshAccount(); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); }
     // the browser-first catalogue is kept until the library changes (deviceMusicRequest.ts)
     if (/^(upload|asset|library|local_media)\./.test(event.topic)) window.dispatchEvent(new Event(CATALOGUE_CHANGED_EVENT));
   }, [refreshAccount]);
@@ -577,9 +545,7 @@ export function CloudApp() {
     });
   };
 
-  // Asked first, on the shared overlay stack: the rail's Delete account opens the dialog, and the
-  // Account page's own confirmation (AccountDanger) calls deleteAccount once it has been answered.
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Account page's confirmation (AccountDanger) calls deleteAccount once answered.
   const deleteAccount = async () => {
     await operate('delete', async () => {
       await api('/account', { method: 'DELETE' }, account?.workspace.id);
@@ -588,65 +554,14 @@ export function CloudApp() {
       signOut({ returnTo: window.location.origin });
     });
   };
-  const deleteDialog = confirmingDelete && (
-    <ConfirmDialog
-      destructive
-      title="Delete your SelectaDJ Cloud account?"
-      body={`It is hidden and you are signed out at once. It is erased for good after 30 days; until then, write to ${SUPPORT_EMAIL} to keep it. A paid plan is cancelled straight away, with no refund for the rest of the period, and does not come back if the account is restored.`}
-      confirmLabel="Delete my account"
-      cancelLabel="Keep my account"
-      working="Deleting…"
-      onConfirm={async () => {
-        // the dialog stays open and says why when the server refuses
-        await api('/account', { method: 'DELETE' }, account?.workspace.id);
-        if (account) await forgetWorkspaceOnDevice(account.workspace.id);
-        signOut({ returnTo: window.location.origin });
-      }}
-      onClose={() => setConfirmingDelete(false)}
-    />
-  );
 
-  const choosePage = (next: Page) => {
-    setPage(next); setNotice(''); setError('');
-    if (window.location.pathname !== PATHS[next]) window.history.pushState({}, '', PATHS[next]);
-    setPath(PATHS[next]);
-    moved.current = true;
-    // a new page starts at its top, as the shared shells' pages do
-    window.scrollTo?.(0, 0);
-  };
   const exact = flagOn(ACCOUNT_STATES_FLAG);
   const route = resolveRoute(path);
-  // With exact routes, an address whose page is switched off shows the overview and says so in
-  // the address too, never a page that doesn't match it.
-  const routedPage = route.kind === 'page' ? route.page : null;
   const localFirst = account !== null && deviceMusicDecided(account);
-  // `cloud.one_shell`: every account in the Cloud shell, with music on devices only where it is
-  // decided on; `cloud.local_first` off then means cloud only, never the older pages
-  const oneShell = account !== null && oneShellFor(account);
-  const cloudShell = localFirst || oneShell;
-  // `cloud.hosted_shell`: every other account's pages in the shared shell, which routes them itself.
-  // The server decides every registry flag in the account's snapshot; this one moves the whole
-  // frame, so it is drawn only when decided on, never because an answer did not mention it.
-  const hostedShell = account !== null && !cloudShell && account.features['cloud.hosted_shell'] === true && flagOn('cloud.hosted_shell');
-  // The shared shells move with the router, not choosePage, so a message about one page is not
-  // left standing on the next.
   const place = useLocationText().split('?')[0];
   useEffect(() => {
-    if (!hostedShell) return;
     setError(''); setNotice('');
-  }, [hostedShell, place]);
-  useEffect(() => {
-    if (!exact || hostedShell || !account || !routedPage || pageShown(account, routedPage)) return;
-    window.history.replaceState({}, '', `/${window.location.search}${window.location.hash}`);
-    setPath('/');
-  }, [exact, hostedShell, account, routedPage]);
-  // Keyboard and screen reader users land on the new page's title after choosing a page, in one
-  // line, as pageStart does in the shared shells (never the whole content read aloud).
-  useEffect(() => {
-    if (!moved.current) return;
-    moved.current = false;
-    titleRef.current?.focus({ preventScroll: true });
-  }, [path, page]);
+  }, [place]);
   // An unreachable account tries again by itself when the connection comes back.
   useEffect(() => {
     if (!exact || problem?.kind !== 'offline') return;
@@ -686,19 +601,18 @@ export function CloudApp() {
   if (needsOnboarding) return <WorkspaceCheck email={user.email} confirmed={ageConfirmed} onConfirmed={setAgeConfirmed} busy={busy('onboarding')} error={error} onSubmit={(event) => void completeOnboarding(event)} onSignOut={() => signOut({ returnTo: window.location.origin })} />;
 
   // No account could be read at all: say why, instead of an empty workspace (AV-0420-03).
-  if (exact && !account && problem) return <AccountProblemPage kind={problem.kind} retrying={retrying} email={user.email} onRetry={() => void retryAccount()} onSignOut={() => signOut({ returnTo: window.location.origin })} />;
-  // Until the account and its features are known, which frame and plan apply is not known either:
-  // hold the loading screen rather than draw the legacy rail with a guessed "Free plan".
-  if (!account && !problem) return <GateLoading label="Opening SelectaDJ…" />;
+  if (!account && problem) return <AccountProblemPage kind={problem.kind} retrying={retrying} email={user.email} onRetry={() => void retryAccount()} onSignOut={() => signOut({ returnTo: window.location.origin })} />;
+  // Until the account and its features are known, hold the loading screen.
+  if (!account) return <GateLoading label="Opening SelectaDJ…" />;
 
   if ((exact ? route.kind === 'admin' : inAdmin) && showsAdmin(account)) {
-    const leave = () => { setInAdmin(false); window.history.pushState({}, '', '/'); setPage('home'); setPath('/'); };
+    const leave = () => { setInAdmin(false); window.history.pushState({}, '', '/'); setPath('/'); };
     return <Suspense fallback={<main className="cloud-runtime-message"><p>Opening the staff console…</p></main>}><AdminArea token={getAccessToken} onLeave={leave} origin={apiOrigin} email={user.email} features={account?.features ?? null} onSignInAgain={() => void signIn({ state: { returnTo: `${window.location.pathname}${window.location.search}` } })} /></Suspense>;
   }
 
   // The business workspace (`/b/{org}`) and its invitation page, only with the flag on; off, the
   // address is not found like any other and nothing business is fetched.
-  const openPath = (next: string) => { window.history.pushState({}, '', next); setPath(next); setPage(pageFor(next)); };
+  const openPath = (next: string) => { window.history.pushState({}, '', next); setPath(next); };
   if (account && account.features?.['business.signups'] === true && path.replace(/\/+$/, '') === '/business/pricing') {
     return <Suspense fallback={<main className="cloud-runtime-message"><p>Loading prices…</p></main>}><BusinessPricing api={api} onLeave={() => openPath('/')} /></Suspense>;
   }
@@ -736,23 +650,17 @@ export function CloudApp() {
     void whatTabsAreDoing().then((busy) => { const warning = signOutWarning(busy); if (warning) setSignOutAsk(warning); else void leave(); });
   };
   const openAdmin = () => { setInAdmin(true); window.history.pushState({}, '', '/admin'); setPath('/admin'); };
-  // Both shared shells have their own router: a hosted page moves to the same address there,
-  // which they serve from More (Account, Plan & billing, Add music) or their own pages.
   const goShell = (next: Page) => navigate(PATHS[next]);
-  // the shared shells have no rail, so the account page says who is signed in and offers leaving
-  const framed = cloudShell || hostedShell;
-  // Account, Plan & billing and Devices share one section list; the legacy frame has no pages for it.
-  const lucySettings = !!account && accountFlagOn('lucy', account.features) && accountFlagOn('account.lucy_settings', account.features);
-  const labsShown = !!account && (flagOn('cloud.local_first_labs') || account.experience?.local_first === true);
-  const places = account && framed ? settingsPlaces({ devices: flagOn('devices'), lucy: lucySettings, advanced: showsDeviceCheck(account.features) || flagOn('cloud.venue_tablet') || labsShown }) : undefined;
-  const settingsPanel = account ? <AccountPage
+  const lucySettings = accountFlagOn('lucy', account.features) && accountFlagOn('account.lucy_settings', account.features);
+  const labsShown = flagOn('cloud.local_first_labs') || account.experience?.local_first === true;
+  const places = settingsPlaces({ devices: flagOn('devices'), lucy: lucySettings, advanced: showsDeviceCheck(account.features) || flagOn('cloud.venue_tablet') || labsShown });
+  const settingsPanel = <AccountPage
     places={places}
     profile={[
       <AccountStrip email={user.email} plan={planName(account)} workspace={account.workspace.name} onSignOut={signOutHere} onStaffConsole={showsAdmin(account) ? openAdmin : undefined} />,
-      framed && businessEntry,
+      businessEntry,
       <WorkspaceNameOffer account={account} rename={async (name) => { await api('/account/workspace-name', { method: 'PUT', body: JSON.stringify({ name }) }, account.workspace.id); await refreshAccount(); }} />,
-      framed && roomsCardShown(account) && <RoomsCard account={account} go={goShell} toRooms={() => navigate('/rooms')} />,
-      !framed && flagOn('devices') && <DevicesPanel api={api} workspaceId={account.workspace.id} />,
+      roomsCardShown(account) && <RoomsCard account={account} go={goShell} toRooms={() => navigate('/rooms')} />,
     ]}
     lucy={[lucySettings && <LucyCloudSettings request={workspaceRequest} features={account.features} />]}
     data={[
@@ -768,108 +676,26 @@ export function CloudApp() {
       showsDeviceCheck(account.features) && <DeviceCheck />,
       flagOn('cloud.venue_tablet') && <Suspense fallback={null}><VenuePosture workspaceId={account.workspace.id} places={{ localFirst, devices: flagOn('devices'), rooms: flagOn('rooms'), library: localFirst || pageShown(account, 'library') }} /></Suspense>,
     ]}
-    danger={[(exact || hostedShell || oneShell) && <AccountDanger busy={busy('everywhere') || busy('delete')} onSignOutEverywhere={signOutEverywhere} onDelete={deleteAccount} />]}
-  /> : null;
-  const billing = account && <SettingsLayout current="billing" places={places}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={() => void openPortal()} /></SettingsLayout>;
-  const uploads = account && <UploadsPanel api={api} workspaceId={account.workspace.id} setError={setError} setNotice={setNotice} blocked={quotaBlock} onAccepted={() => { void refreshAccount(); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); }} perFile={flagOn(LIBRARY_STATES_FLAG)} side={flagOn('cloud.page_layout') ? <StorageMeter account={account} /> : undefined} />;
-  // The account places behind More, and the account's notices for a shared shell's banner (cloudAppPlaces.tsx)
-  const morePanel = morePanelFor({ account, api, settingsPanel, billing, uploads, places, oneShell });
+    danger={[<AccountDanger busy={busy('everywhere') || busy('delete')} onSignOutEverywhere={signOutEverywhere} onDelete={deleteAccount} />]}
+  />;
+  const billing = <SettingsLayout current="billing" places={places}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={() => void openPortal()} /></SettingsLayout>;
+  const uploads = <UploadsPanel api={api} workspaceId={account.workspace.id} setError={setError} setNotice={setNotice} blocked={quotaBlock} onAccepted={() => { void refreshAccount(); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); }} perFile={flagOn(LIBRARY_STATES_FLAG)} side={flagOn('cloud.page_layout') ? <StorageMeter account={account} /> : undefined} />;
+  // The account places behind More, and the account's notices for the Cloud shell's banner (cloudAppPlaces.tsx)
+  const morePanel = morePanelFor({ account, api, settingsPanel, billing, uploads, places, oneShell: true });
   const { all: shellNotices, groups: noticeGroups } = accountNotices({
-    account, connectionBanner: flagOn(OFFLINE_SHELL) && !cloudShell, exact, go: goShell, problem, onRetry: () => void retryAccount(),
+    account, connectionBanner: false, exact, go: goShell, problem, onRetry: () => void retryAccount(),
     onBillingPage: place === PATHS.billing, portalBusy: busy('portal'), onPortal: () => void openPortal(), renewing, polling: stream === 'polling' && !connectionDown,
   });
   // account.must_have_survey: one quiet question for a member who has really used SelectaDJ; it
   // draws nothing until it is due and the moment is quiet (survey/MustHaveSurvey.tsx)
-  const survey = account && !account.user.suspended && <MustHaveSurvey api={api} account={account} />;
+  const survey = !account.user.suspended && <MustHaveSurvey api={api} account={account} />;
   const shellFeedback = <><Feedback error={problem && error === problem.message ? '' : error} notice={notice} />{survey}</>;
 
-  // ADR-0462/0463: an account with the local-first experience, and `cloud.local_first` on, gets the
-  // shared shell. With either off, everything below renders exactly as before. `cloud.one_shell`:
-  // every account gets it, in one place in the tree, so the Labs switch only changes its homes.
-  if (account && cloudShell) {
-    return (
-      <Suspense fallback={<GateLoading label="Opening SelectaDJ…" />}>
-        <CloudShell api={api} account={account} more={morePanel} notices={shellNotices} accountNotices={noticeGroups} feedback={shellFeedback} onSignOut={signOutHere} musicHomes={oneShell ? musicHomesFor(account, localFirst) : undefined} />
-        {signOutAsk && <ConfirmDialog title="Sign out?" body={signOutAsk} confirmLabel="Sign out" cancelLabel="Cancel" onConfirm={() => void leave()} onClose={() => setSignOutAsk(null)} />}
-      </Suspense>
-    );
-  }
-
-  // `cloud.hosted_shell`: the same hosted pages, inside the shared shell. Off, the legacy rail below.
-  if (account && hostedShell) {
-    const hostedPage = (view: HostedView): ReactNode => {
-      if (typeof view === 'object') return 'more' in view ? morePanel(view.more) : <NotFound path={view.missing} go={goShell} />;
-      switch (view) {
-        case 'home': return <><div className="cloud-top"><p className="cloud-eyebrow">{account.workspace.name}</p><span className="cloud-plan-chip">{planName(account)} plan</span></div><Overview account={account} go={goShell} /></>;
-        case 'listen': return <CloudListen api={api} account={account} />;
-        case 'mixes': return <MakeCloudMix api={api} account={account} />;
-        case 'library': return <LibraryPanel api={api} workspaceId={account.workspace.id} setError={setError} refreshAccount={refreshAccount} go={goShell} reload={libraryVersion} truthful={flagOn(LIBRARY_STATES_FLAG)} account={account} />;
-      }
-    };
-    return (
-      <Suspense fallback={<GateLoading label="Opening SelectaDJ…" />}>
-        <HostedShell
-          account={account}
-          signedIn={{ email: user.email, plan: planName(account), onSignOut: signOutHere, onStaffConsole: showsAdmin(account) ? openAdmin : undefined }}
-          page={hostedPage}
-          notices={flagOn('cloud.page_layout') ? <NoticeStack {...noticeGroups} info={<>{noticeGroups.info}{shellFeedback}</>} /> : <>{shellNotices}{shellFeedback}</>}
-          dock={singleAudioOwner(account) ? (view) => <CloudTransportDock api={api} account={account} page={dockPage(view)} reload={libraryVersion} /> : undefined}
-          footer={<footer className="cloud-footer">SelectaDJ Cloud · Your originals remain private to your workspace.<CloudCredit /></footer>}
-        />
-        {deleteDialog}
-        {signOutAsk && <ConfirmDialog title="Sign out?" body={signOutAsk} confirmLabel="Sign out" cancelLabel="Cancel" onConfirm={() => void leave()} onClose={() => setSignOutAsk(null)} />}
-      </Suspense>
-    );
-  }
-  // A page whose feature is off isn't there: its address shows the overview instead.
-  const wanted: Page = exact ? routedPage ?? 'home' : page;
-  const shown: Page = pageShown(account, wanted) ? wanted : 'home';
-  // An address no page answers (or the console, for anyone not staff) is said to be not found
-  // once the account is known; before that the page simply waits for it.
-  const notFound = exact && account !== null && (route.kind === 'not-found' || (route.kind === 'admin' && !showsAdmin(account)));
-  const view: Page | null = notFound ? null : shown;
   return (
-    <div className="cloud-shell" data-stream={stream}>
-      <aside className="cloud-rail">
-        <button className="cloud-brand" title="Return to Cloud home" onClick={() => choosePage('home')}><span className="cloud-mark" aria-hidden="true">S</span><span>SelectaDJ{' '}<span className="cloud-brand-sub">REX Technologies</span></span></button>
-        <RailNav>
-          {(Object.keys(LABELS) as Page[]).filter((target) => pageShown(account, target)).map((target) => (
-            <button key={target} aria-current={view === target ? 'page' : undefined} onClick={() => choosePage(target)}>{LABELS[target]}</button>
-          ))}
-        </RailNav>
-        <div className="cloud-rail-bottom">{businessEntry}{showsAdmin(account) && <button onClick={openAdmin}>Staff console</button>}<span>{user.email}</span>{exact && <button onClick={signOutHere}>Sign out</button>}
-          <Action run={signOutEverywhere} disabled={busy('everywhere')}>Sign out everywhere</Action>
-          <button className="cloud-delete-account" onClick={() => setConfirmingDelete(true)} disabled={busy('delete')}>Delete account</button></div>
-      </aside>
-      <main className="cloud-main">
-        <header className="cloud-top"><div><p className={account ? 'cloud-eyebrow' : 'cloud-eyebrow cloud-caps'}>{account?.workspace.name ?? 'Your workspace'}</p><h1 ref={titleRef} tabIndex={-1}>{notFound ? 'Page not found' : TITLES[shown]}</h1></div>{/* the plan is said only once the account says it, never guessed */}{account && <span className="cloud-plan-chip">{planName(account)} plan</span>}</header>
-        {account?.user.suspended && (exact ? <SuspendedPanel go={choosePage} /> : <div className="cloud-feedback" role="status">{SUSPENDED_NOTICE}</div>)}
-        {exact && account && problem && <AccountProblemNote kind={problem.kind} onRetry={() => void retryAccount()} />}
-        <OverQuotaBanner account={account} go={choosePage} />
-        {account && view !== 'billing' && <BillingStandingNotice account={account} place="shell" busy={busy('portal')} onPortal={() => void openPortal()} />}
-        {renewing && <p className="cloud-stream-note" role="status">{RENEWING_WORDS}</p>}
-        {stream === 'polling' && !connectionDown && <p className="cloud-stream-note" role="status">Live updates are paused on this network, so this page checks for changes every few seconds.</p>}
-        {flagOn(OFFLINE_SHELL) && <ConnectionBanner />}
-        <Feedback error={exact && problem && error === problem.message ? '' : error} notice={notice} />{survey}
-        {notFound && <NotFound path={path} go={choosePage} />}
-        {account && singleAudioOwner(account) && <CloudTransportDock api={api} account={account} page={shown} reload={libraryVersion} />}
-        {/* each page in its own Section: one that fails to draw says so, and the rail stays */}
-        <Section key={view ?? 'not-found'} name={notFound ? 'This page' : TITLES[shown]}>
-          {view === 'home' && account && <Overview account={account} go={choosePage} />}
-          {view === 'listen' && account && <CloudListen api={api} account={account} />}
-          {view === 'listen' && account && <MakeCloudMix api={api} account={account} />}
-          {view === 'library' && account && <LibraryPanel api={api} workspaceId={account.workspace.id} setError={setError} refreshAccount={refreshAccount} go={choosePage} reload={libraryVersion} truthful={flagOn(LIBRARY_STATES_FLAG)} account={account} />}
-          {view === 'uploads' && uploads}
-          {view === 'billing' && billing}
-          {view === 'settings' && settingsPanel}
-        </Section>
-        <footer className="cloud-footer">SelectaDJ Cloud · Your originals remain private to your workspace.<CloudCredit /></footer>
-      </main>
-      <Toaster />
+    <Suspense fallback={<GateLoading label="Opening SelectaDJ…" />}>
+      <CloudShell api={api} account={account} more={morePanel} notices={shellNotices} accountNotices={noticeGroups} feedback={shellFeedback} onSignOut={signOutHere} musicHomes={musicHomesFor(account, localFirst)} />
       {signOutAsk && <ConfirmDialog title="Sign out?" body={signOutAsk} confirmLabel="Sign out" cancelLabel="Cancel" onConfirm={() => void leave()} onClose={() => setSignOutAsk(null)} />}
-      <LiveRegion />
-      {deleteDialog}
-    </div>
+    </Suspense>
   );
 }
 
@@ -881,15 +707,6 @@ export function CloudCredit() {
 function Feedback({ error, notice }: { error: string; notice: string }) {
   if (!error && !notice) return null;
   return <div className={error ? 'cloud-feedback error' : 'cloud-feedback'} role={error ? 'alert' : 'status'}>{error || notice}</div>;
-}
-
-function Overview({ account, go }: { account: Account; go: (page: Page) => void }) {
-  const uploads = flagOn('cloud.uploads');
-  return <>
-    {uploads && <section className="cloud-hero"><div><p className="cloud-eyebrow cloud-caps">Made for your next set</p><h2>Your library starts here.</h2><p>Add your tracks and SelectaDJ will prepare them for your next mix.</p><button className="primary" onClick={() => go('uploads')}>Add music</button></div><OverviewHeroArt /></section>}
-    <div className="cloud-cards" data-stagger="auto"><StorageMeter account={account} /><section className="cloud-card" data-lift="" data-glow=""><p className="cloud-eyebrow cloud-caps">Current plan</p><h2>{planName(account)}</h2><p>{holdsHostedStorage(account) ? 'Storage and processing limits are managed with your plan.' : 'Your plan sets what SelectaDJ does for you.'}</p><button onClick={() => go('billing')}>Manage plan</button></section>{uploads && <section className="cloud-card" data-lift="" data-glow=""><p className="cloud-eyebrow cloud-caps">Your music</p><h2>Library and uploads</h2><p>Browse private files or add tracks to your workspace.</p><div className="cloud-actions"><button onClick={() => go('library')}>Open library</button><button onClick={() => go('uploads')}>Upload tracks</button></div></section>}</div>
-    <RoomsCard account={account} go={go} />
-  </>;
 }
 
 function normalizedJoin(path: string) {

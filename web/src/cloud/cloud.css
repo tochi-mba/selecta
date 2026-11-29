@@ -1,8 +1,6 @@
-/* SelectaDJ Cloud: the account, billing and meters, uploads, the hosted library, the local-first
-   onboarding spine, the cutover notice and the reconciliation report. Every value is a meaning from
-   tokens.css: surfaces by role, type by role, corners by role, lime only through a role (focus,
-   selected, working, motif). Widths use the canonical breakpoints (styles/breakpoints.ts).
-   The .cloud-shell and .cloud-rail rules are the legacy frame, kept for cloud.hosted_shell off. */
+/* SelectaDJ Cloud: the account, billing and meters, uploads, the onboarding spine, the cutover
+   notice and the reconciliation report. Every value is a meaning from tokens.css: surfaces by role,
+   type by role, corners by role, lime only through a role (focus, selected, working, motif). */
 
 /* words and actions shared by every Cloud page */
 .cloud-eyebrow {
@@ -27,57 +25,7 @@
 .cloud-hint,
 .cloud-stream-note { color: var(--text-soft); font-size: var(--text-sm); margin: 0; }
 .cloud-footer { margin-top: auto; padding-top: var(--space-loose); color: var(--text-soft); font-size: var(--text-xs); }
-
-/* the legacy frame: a rail on the left of the page (cloud.hosted_shell off) */
-.cloud-shell {
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: var(--rail-open) minmax(0, 1fr);
-  background: var(--surface-base);
-}
-.cloud-rail {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  padding: var(--space-5) var(--space-4);
-  border-right: var(--separator) solid var(--edge-decorative);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  background: var(--surface-panel);
-}
-.cloud-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-snug);
-  text-align: left;
-  border: 0;
-  background: none;
-  padding: var(--space-1);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-heading);
-}
-.cloud-brand-sub {
-  display: block;
-  font: var(--type-eyebrow);
-  letter-spacing: var(--tracking-eyebrow);
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--text-soft);
-}
 .cloud-credit { display: block; margin-top: var(--space-dense); font: var(--type-caption); color: var(--text-soft); }
-.cloud-rail nav { display: grid; gap: var(--space-dense); }
-.cloud-rail nav button,
-.cloud-rail-bottom button { border: 0; text-align: left; background: transparent; color: var(--text-soft); }
-.cloud-rail nav button[aria-current='page'] {
-  background: var(--surface-control);
-  color: var(--text);
-  font-weight: var(--weight-strong);
-  box-shadow: inset var(--marker) 0 0 var(--selected);
-}
-.cloud-rail-bottom { margin-top: auto; display: grid; gap: var(--space-2); overflow-wrap: anywhere; font-size: var(--text-xs); }
-.cloud-rail-bottom span { color: var(--text-soft); }
-.cloud-rail-bottom .cloud-delete-account { color: var(--danger); }
 .cloud-main {
   width: min(var(--content-browse), 100%);
   margin: 0 auto;
@@ -109,41 +57,6 @@
   margin: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
 }
-
-/* home: the hero and the cards */
-.cloud-hero {
-  min-height: 270px;
-  position: relative;
-  overflow: hidden;
-  border-radius: calc(var(--radius) * 1.5);
-  padding: clamp(var(--space-5), 4vw, var(--space-7));
-  background: var(--surface-control);
-  display: flex;
-  align-items: center;
-}
-.cloud-hero > div:first-child { max-width: 30rem; position: relative; z-index: 1; }
-.cloud-hero h2 { font: var(--type-page); margin: 0 0 var(--space-snug); }
-.cloud-hero p:not(.cloud-eyebrow) { color: var(--text-soft); }
-/* artwork, so it takes the quieter motif colour, never the lime of an action */
-.cloud-hero-art {
-  position: absolute;
-  right: 8%;
-  top: 12%;
-  width: min(220px, 100%);
-  height: 220px;
-  border: var(--separator) solid color-mix(in srgb, var(--motif) 45%, transparent);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: var(--motif);
-  font-size: var(--text-hero);
-  opacity: 0.55;
-}
-.cloud-hero-art i,
-.cloud-hero-art b,
-.cloud-hero-art em { position: absolute; border: var(--separator) solid currentColor; border-radius: 50%; inset: 20px; }
-.cloud-hero-art b { inset: 43px; }
-.cloud-hero-art em { inset: 67px; }
 .cloud-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-cozy); }
 .cloud-card,
 .cloud-legal,
@@ -654,26 +567,9 @@
 }
 .cloud-reconcile-partial p { margin: 0; }
 
-/* narrow: the legacy rail folds into a bar over the page */
 @media (max-width: 900px) {
-  .cloud-shell { grid-template-columns: 1fr; }
-  .cloud-rail {
-    position: static;
-    height: auto;
-    border-right: 0;
-    border-bottom: var(--separator) solid var(--edge-decorative);
-    padding: var(--space-3) var(--space-4);
-    gap: var(--space-snug);
-  }
-  .cloud-brand { display: none; }
-  .cloud-rail nav { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: var(--space-dense); }
-  .cloud-rail nav button { text-align: center; padding: var(--space-dense) var(--space-1); font-size: var(--text-sm); min-height: 40px; }
-  .cloud-rail-bottom { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
-  .cloud-rail-bottom span { display: none; }
-  .cloud-rail-bottom button { font-size: var(--text-xs); min-height: 32px; padding: var(--space-1) var(--space-2); }
   .cloud-main { padding: var(--space-5) var(--space-4); }
   .cloud-cards { grid-template-columns: 1fr; }
-  .cloud-hero-art { right: -52px; opacity: 0.25; }
 }
 
 /* phone: rows and headings stack, actions take the full width */
@@ -705,10 +601,4 @@
   .cloud-legal,
   .cloud-plan-card,
   .cloud-upload-panel { padding: var(--space-4); }
-}
-
-/* a finger needs the full 44px the narrow rail's denser rows give up for a mouse */
-@media (pointer: coarse) {
-  .cloud-rail nav button,
-  .cloud-rail-bottom button { min-height: var(--control-height); }
 }

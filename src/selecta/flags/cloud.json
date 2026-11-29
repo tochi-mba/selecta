@@ -268,7 +268,7 @@
       "requires": ["cloud.local_first", "cloud.stored_media"],
       "surfaces": ["cloud.listen"],
       "modes": ["cloud"],
-      "default": false,
+      "default": true,
       "kind": "release",
       "owner": "playback"
     },

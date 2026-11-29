@@ -146,31 +146,6 @@ describe('with cloud.one_shell on, every account opens the Cloud shell', () => {
   });
 });
 
-describe('with cloud.one_shell off, the routing is exactly as before', () => {
-  it('gives a cloud library account the older pages in the shared shell', async () => {
-    account = member({ device: false, cloud: true, oneShell: false });
-    render(<CloudApp />);
-    const nav = await mainNav();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
-    expect(nav.querySelector('[aria-label="My Mixes"]')).toBeNull();
-    expect(screen.queryByText(CLOUD_ONLY_FOOTER)).toBeNull();
-  });
-
-  it('gives the legacy rail when the server never names it, as an older server does', async () => {
-    account = { ...member({ device: false, cloud: true }), features: { 'cloud.local_first': false, 'cloud.hosted_media': true } };
-    render(<CloudApp />);
-    expect(await screen.findByRole('navigation', { name: 'Cloud workspace' })).toBeVisible();
-    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
-  });
-
-  it('keeps a device-music account in the Cloud shell with its device places', async () => {
-    account = member({ device: true, cloud: false, oneShell: false });
-    window.history.replaceState({}, '', '/library');
-    render(<CloudApp />);
-    expect(link(await mainNav(), 'Workspace')).not.toBeNull();
-  });
-});
-
 describe('the cloud-only profile', () => {
   it('never sweeps this device or watches folders, and uses Connect music pointing to upload', async () => {
     account = member({ device: false, cloud: true, workspace: 'ws-cloud' });
@@ -254,15 +229,5 @@ describe('the Labs switch, music on your devices', () => {
     expect(screen.queryByRole('navigation', { name: 'Cloud workspace' })).toBeNull();
     expect(await screen.findByText(CLOUD_ONLY_FOOTER)).toBeInTheDocument();
     expect(screen.queryByText(/Choose (a|your music) folder/)).toBeNull();
-  });
-
-  it('is the contrast: with cloud.one_shell off, leaving swaps the frame', async () => {
-    events = flagsChanged;
-    account = member({ device: true, cloud: true, oneShell: false });
-    window.history.replaceState({}, '', '/library');
-    render(<CloudApp />);
-    const nav = await mainNav();
-    account = member({ device: false, cloud: true, localFirst: false, oneShell: false });
-    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBe(nav), { timeout: 8000 });
   });
 });
