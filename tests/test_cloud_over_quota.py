@@ -15,6 +15,7 @@ from cloud_world import HEADERS, ORIGINALS, add_asset, add_playback_file, signed
 
 from selecta.billing.plans import plan_for
 from selecta.persistence import transaction
+from selecta.storage import personal_rights
 from selecta.storage.keys import original_key
 from selecta.storage.schema import assets
 from selecta.usage import quota
@@ -41,6 +42,12 @@ def test_an_over_quota_workspace_is_named_and_refused_new_uploads(tmp_path, monk
         assert storage["over_by_bytes"] == len(SONG) - 500
         assert account["usage"]["exports_month"]["blocked"] is True
 
+        # a personal account's first upload waits for the rights statement (cloud.move_to_cloud);
+        # this is about what a full library is refused once that is confirmed
+        agreed = world.client.post("/api/uploads/rights", headers=HEADERS, json={
+            "version": personal_rights.STATEMENT_VERSION,
+            "wording_sha256": personal_rights.WORDING_SHA256})
+        assert agreed.status_code == 200, agreed.text
         planned = world.client.post(
             "/api/uploads/plan",
             headers=HEADERS,

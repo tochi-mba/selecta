@@ -23,6 +23,7 @@ from selecta.api_cloud import create_cloud_app
 from selecta.identity.tokens import BadSignature, Claims
 from selecta.persistence import new_id
 from selecta.storage import api as storage_api
+from selecta.storage import personal_rights
 from selecta.storage.ids import MAX_ID_LENGTH, is_id, require_id
 from selecta.storage.keys import derived_key
 from selecta.storage.objects import ObjectHead
@@ -247,6 +248,11 @@ def test_a_malformed_derived_key_looks_exactly_like_another_accounts_key(app, ke
 
 def test_well_formed_ids_still_reach_the_routes(app):
     client = app["client"]
+    # a personal account's first upload waits for the rights statement (cloud.move_to_cloud)
+    agreed = client.post("/api/uploads/rights", headers=_auth(), json={
+        "version": personal_rights.STATEMENT_VERSION,
+        "wording_sha256": personal_rights.WORDING_SHA256})
+    assert agreed.status_code == 200, agreed.text
     planned = client.post("/api/uploads/plan", headers=_auth(),
                           json={"files": [{"name": "song.flac", "size": 10}]})
     session_id = planned.json()["uploads"][0]["session"]["id"]
