@@ -160,7 +160,14 @@ def test_the_new_moves_are_on_by_default_and_absent_when_disabled():
 def test_with_the_flags_off_candidates_are_what_they_were(label):
     a, b = pairs()[label]
     kept = json.loads(BASELINE.read_text("utf-8"))[label]
-    with flags.bound({"move.loop_room": False, "move.tempo_bridge": False}):
+    off = {
+        "move.loop_room": False,
+        "move.tempo_bridge": False,
+        "move.drop_swap": False,
+        "move.hp_tension_cut": False,
+        "move.vinyl_brake": False,
+    }
+    with flags.bound(off):
         assert as_rows(enumerate_candidates(a, b)) == kept
 
 

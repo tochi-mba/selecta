@@ -278,7 +278,8 @@ def test_a_pair_by_catalogue_ids_makes_the_mix_seam_and_pays_for_it_once(pair):
     asked = ask(pair)
     assert asked["state"] == "queued" and asked["planned_move"] == "blend"
     queued = seam_jobs(pair.engine)
-    assert len(queued) == 1 and queued[0][0].startswith("hosted-seam:") and queued[0][1] == "interactive"
+    assert len(queued) == 1
+    assert queued[0][0].startswith("hosted-seam:") and queued[0][1] == "interactive"
     paid = used(pair.engine, hosted_caps.TRANSITIONS)
     assert paid > 0
     # asked again (the next poll, another tab) and by a server mix of the same two songs: the

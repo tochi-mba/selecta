@@ -130,3 +130,38 @@ def test_room_learn_from_guests_toggle_controls_crowd_marks(tmp_path):
     assert blends_on == 1
     assert len(marks_on) == 1
     assert marks_on[0]["song_id"] == 1 and marks_on[0]["next_song_id"] == 2
+
+
+def test_advanced_harmonic_rules_and_pro_dj_recipes_produce_valid_scripts():
+    from selecta.analysis.key import camelot_diagonal_lift, camelot_power_leap
+    from selecta.planner_core.recipes import all_recipes
+    from selecta.planner_core.recipes.blend import _low_curves
+    from selecta.render.script_json import to_dict
+
+    # +7 Perfect Fifth power leap
+    assert camelot_power_leap("8A", "3A") is True
+    assert camelot_power_leap("6B", "1B") is True
+    assert camelot_power_leap("8A", "3B") is False
+    # +1 Minor -> Major brightening diagonal
+    assert camelot_diagonal_lift("8A", "9B") is True
+    assert camelot_diagonal_lift("12A", "1B") is True
+    assert camelot_diagonal_lift("8B", "9A") is False
+
+    # Constant-power bass swap keeps midpoint headroom below linear 0.6 per track
+    a_low, b_low = _low_curves(10.0, 0.5)
+    assert abs(float(a_low.values[1]) - 0.58) < 1e-6
+    assert abs(float(b_low.values[1]) - 0.58) < 1e-6
+
+    recipes = all_recipes()
+    a = song_info(1, seed=1, title="Track A", artist="DJ A", bpm=126.0)
+    b = song_info(2, seed=2, title="Track B", artist="DJ B", bpm=96.0)
+    exit_cue = a.exit_cues()[0]
+    entry_cue = b.entry_cues()[0]
+
+    for move_name in ("drop_swap", "hp_tension_cut", "vinyl_brake"):
+        assert move_name in recipes
+        script = recipes[move_name].make(a, b, exit_cue, entry_cue, 4)
+        assert script is not None and script.style == move_name
+        serialized = to_dict(script)
+        assert serialized["style"] == move_name
+        assert serialized["duration"] > 0

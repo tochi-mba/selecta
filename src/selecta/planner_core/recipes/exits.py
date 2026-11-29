@@ -8,8 +8,10 @@ never into a hole. Where B enters is the planner's job.
 
 from __future__ import annotations
 
+import numpy as np
+
 from selecta.analysis.song import Cue, SongInfo
-from selecta.render.script import Curve, Echo, Part, TransitionScript, Warp, Wash, fade_in
+from selecta.render.script import Curve, Echo, Part, TransitionScript, Warp, Wash, fade_in, sweep
 
 _DECLICK = 0.008
 _LEAD_IN_BARS = 2
@@ -195,4 +197,121 @@ def reverb_wash(
         ),
         overlap=(lead, lead + fade_time),
         meta={"cut": lead, "wash_wet": wash.wet, "wash_decay_seconds": wash.decay_seconds},
+    )
+
+
+def drop_swap(
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
+) -> TransitionScript | None:
+    """Fake-out drop swap: ride A right to the phrase boundary with a 1-beat high-pass reverb
+    breath, kill A on beat 1, and slam straight into B's drop or chorus."""
+    lead = _lead_in(a, exit_cue)
+    beat = a.period
+    cut = lead
+    breath_start = max(0.0, cut - beat)
+    b_start = cut - _DECLICK * 1.5
+    wash = Wash(wet=0.22, decay_seconds=0.85, damping=0.5, return_highpass_hz=450.0)
+    return TransitionScript(
+        style="drop_swap",
+        duration=cut + _AFTER_SECONDS,
+        a=Part(
+            song=a,
+            warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
+            gain=Curve([(cut - _DECLICK * 0.25, 1.0), (cut + _DECLICK, 0.0)]),
+            highpass=sweep(breath_start, cut, 120.0, 1800.0, steps=16),
+            wash=wash,
+            wash_send=Curve(
+                [
+                    (max(0.0, breath_start - 0.02), 0.0),
+                    (breath_start, 1.0),
+                    (cut, 1.0),
+                    (cut + 0.02, 0.0),
+                ]
+            ),
+        ),
+        b=Part(
+            song=b,
+            warp=Warp.identity(
+                b_start, entry_cue.time - _DECLICK * 1.5, _AFTER_SECONDS + _DECLICK * 1.5
+            ),
+            gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
+        ),
+        overlap=(cut, cut),
+        meta={"cut": cut, "breath_start": breath_start},
+    )
+
+
+def hp_tension_cut(
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 4, **options
+) -> TransitionScript | None:
+    """High-pass tension cut: sweep A's low end away over the final bars so the room feels
+    weightless, then snap full-spectrum B in on beat 1 so B's bass hits twice as hard."""
+    bar_seconds = a.period * a.beats_per_bar
+    sweep_bars = max(2, min(int(bars) or 4, 4))
+    lead = max(bar_seconds * sweep_bars, 3.0)
+    if exit_cue.time - lead < 0:
+        lead = _lead_in(a, exit_cue)
+    cut = lead
+    sweep_start = max(0.0, cut - min(bar_seconds * sweep_bars, lead))
+    b_start = cut - _DECLICK * 1.5
+    return TransitionScript(
+        style="hp_tension_cut",
+        duration=cut + _AFTER_SECONDS,
+        a=Part(
+            song=a,
+            warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
+            gain=Curve([(cut - _DECLICK * 0.25, 1.0), (cut + _DECLICK, 0.0)]),
+            highpass=sweep(sweep_start, cut, 90.0, 2400.0, steps=32),
+        ),
+        b=Part(
+            song=b,
+            warp=Warp.identity(
+                b_start, entry_cue.time - _DECLICK * 1.5, _AFTER_SECONDS + _DECLICK * 1.5
+            ),
+            gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
+        ),
+        overlap=(cut, cut),
+        meta={"cut": cut, "sweep_start": sweep_start, "bars": sweep_bars},
+    )
+
+
+def vinyl_brake(
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
+) -> TransitionScript | None:
+    """Turntable motor-off power-down over A's final two beats, landing cleanly on B's downbeat.
+    Works across any tempo or genre jump."""
+    lead = _lead_in(a, exit_cue)
+    beat = a.period
+    brake_seconds = min(beat * 2.0, lead * 0.6)
+    if brake_seconds < 0.35:
+        return None
+    brake_start = lead - brake_seconds
+    # Piecewise quadratic deceleration: speed drops from 1.0 down to 0.12 across brake_seconds.
+    steps = 12
+    fracs = np.linspace(0.0, 1.0, steps + 1)
+    # Integral of v(u) = 1 - 0.88 * u^2 over [0, u] is u - (0.88 / 3) * u^3
+    source_progress = brake_seconds * (fracs - (0.88 / 3.0) * (fracs**3))
+    out_times = np.concatenate(([0.0], brake_start + brake_seconds * fracs))
+    src_start = exit_cue.time - lead
+    src_times = np.concatenate(([src_start], src_start + brake_start + source_progress))
+    cut = lead
+    b_start = cut - _DECLICK * 1.5
+    return TransitionScript(
+        style="vinyl_brake",
+        duration=cut + _AFTER_SECONDS,
+        a=Part(
+            song=a,
+            warp=Warp(out_times, src_times),
+            gain=Curve([(cut - _DECLICK * 2, 1.0), (cut + _DECLICK, 0.0)]),
+            lowpass=sweep(brake_start, cut, 14000.0, 900.0, steps=16),
+        ),
+        b=Part(
+            song=b,
+            warp=Warp.identity(
+                b_start, entry_cue.time - _DECLICK * 1.5, _AFTER_SECONDS + _DECLICK * 1.5
+            ),
+            gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
+        ),
+        overlap=(cut, cut),
+        meta={"cut": cut, "brake_seconds": brake_seconds},
     )

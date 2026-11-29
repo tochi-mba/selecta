@@ -77,6 +77,28 @@ def camelot_energy_boost(a: str, b: str) -> bool:
     return letter_a == letter_b and (number_b - number_a) % 12 == 2
 
 
+def camelot_power_leap(a: str, b: str) -> bool:
+    """True for a +7 clockwise Camelot jump in the same mode (Perfect Fifth peak-hour leap,
+    e.g. 8A -> 3A or 8B -> 1B). Best paired with sharp cuts/drops rather than long blends."""
+    try:
+        number_a, letter_a = int(a[:-1]), a[-1]
+        number_b, letter_b = int(b[:-1]), b[-1]
+    except (ValueError, IndexError):
+        return False
+    return letter_a == letter_b and (number_b - number_a) % 12 == 7
+
+
+def camelot_diagonal_lift(a: str, b: str) -> bool:
+    """True for a brightening diagonal (+1 clockwise + Minor -> Major, e.g. 8A -> 9B).
+    Shares nearly all scale notes while lifting the room from minor into major."""
+    try:
+        number_a, letter_a = int(a[:-1]), a[-1]
+        number_b, letter_b = int(b[:-1]), b[-1]
+    except (ValueError, IndexError):
+        return False
+    return letter_a == "A" and letter_b == "B" and (number_b - number_a) % 12 == 1
+
+
 def chroma_key(chroma_profile: np.ndarray) -> str:
     """Krumhansl-Schmuckler template match on an averaged 12-bin chroma."""
     profile = chroma_profile - chroma_profile.mean()

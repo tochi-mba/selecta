@@ -55,6 +55,18 @@
       "label": "Reverb wash",
       "about": "The song dissolves into a room as the next one arrives."
     },
+    "move.drop_swap": {
+      "label": "Drop swap",
+      "about": "Rides the build to the phrase line with a quick breath, then slams straight into the next song's drop."
+    },
+    "move.hp_tension_cut": {
+      "label": "Filter drop",
+      "about": "Sweeps the low end away over four bars to build tension, then snaps the next song in full-spectrum on beat one."
+    },
+    "move.vinyl_brake": {
+      "label": "Vinyl brake",
+      "about": "Powers the song down like a turntable over two beats, landing cleanly on the next song's downbeat."
+    },
     "move.word_cut": {
       "label": "Word cut",
       "about": "One song sets a phrase up, and the next one sings it.",

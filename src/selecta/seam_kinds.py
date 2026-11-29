@@ -62,6 +62,18 @@ MOVES: dict[str, tuple[str, str]] = {
     "echo_out": ("Echo out", "A's last beat rings on as B lands under it."),
     "delay_throw": ("Delay throw", "A's last word is thrown into a delay as B slams in."),
     "reverb_wash": ("Reverb wash", "A dissolves into a room as B arrives."),
+    "drop_swap": (
+        "Drop swap",
+        "Rides A to the phrase line with a breath, then slams straight into B's drop.",
+    ),
+    "hp_tension_cut": (
+        "Filter drop",
+        "Sweeps A's low end away to build tension, then snaps B in full on beat one.",
+    ),
+    "vinyl_brake": (
+        "Vinyl brake",
+        "Powers A down like a turntable over two beats into B's downbeat.",
+    ),
 }
 
 WORD_MOVES = {"word_blend", "word_exchange", "phrase_roll", "word_cut"}

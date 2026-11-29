@@ -13,7 +13,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from selecta import flags
-from selecta.analysis.key import camelot_distance, camelot_energy_boost
+from selecta.analysis.key import (
+    camelot_diagonal_lift,
+    camelot_distance,
+    camelot_energy_boost,
+)
 from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core.fit import (
     CLOSE_TEMPO,
@@ -73,12 +77,14 @@ def tempo_gap(a: SongInfo, b: SongInfo) -> float:
 
 def _key_penalty(a: SongInfo, b: SongInfo, bars: int) -> float:
     """Key barely matters for a cut, and matters a lot for a long overlap with tonal content.
-    A +2 clockwise Camelot jump on a short swap (<= 8 bars) is a deliberate whole-tone energy lift
-    rather than a clash."""
+    A +2 clockwise Camelot jump or +1 Minor->Major brightening diagonal on a short swap (<= 8 bars)
+    is a deliberate energy lift rather than a clash."""
     if bars <= 2:
         return 0.0
     distance = camelot_distance(a.camelot, b.camelot)
-    if bars <= 8 and camelot_energy_boost(a.camelot, b.camelot):
+    if bars <= 8 and camelot_diagonal_lift(a.camelot, b.camelot):
+        harm = 0.12
+    elif bars <= 8 and camelot_energy_boost(a.camelot, b.camelot):
         harm = 0.15
     else:
         harm = {0: 0.0, 1: 0.0, 2: 0.4, 3: 0.75}.get(distance, 1.0)
@@ -147,6 +153,15 @@ def _style_fit(recipe: Recipe, a: SongInfo, b: SongInfo, bars: int, gap: float) 
         return 0.4
     if recipe.name == "reverb_wash":
         return 0.3
+    if recipe.name == "drop_swap":
+        # Shines on energetic dance/afro/hiphop drops and energy lifts
+        return 0.58 if (b.energy >= a.energy or rap or b.family == "dance") else 0.42
+    if recipe.name == "hp_tension_cut":
+        # Open-format & club tension builder when tempo gap rules out a blend
+        return 0.56 if gap > 0.04 else 0.46
+    if recipe.name == "vinyl_brake":
+        # Best reserved for genuine tempo/genre jumps (classic open-format reset)
+        return 0.54 if gap > 0.08 or a.family != b.family else 0.32
     return 0.5
 
 
@@ -384,8 +399,15 @@ def styles_for_language(language: str, stems: str = "sometimes") -> set[str] | N
     planner doesn't draw on yet. Stem recipes will return here, gated by `stems`, once they're real.
     """
     families = {
-        "seamless": {"bass_swap_blend", "filter_sweep", "tempo_ramp"},
-        "punchy": {"cut_on_one", "echo_out", "delay_throw"},
+        "seamless": {"bass_swap_blend", "filter_sweep", "tempo_ramp", "loop_room", "tempo_bridge"},
+        "punchy": {
+            "cut_on_one",
+            "echo_out",
+            "delay_throw",
+            "drop_swap",
+            "hp_tension_cut",
+            "vinyl_brake",
+        },
     }
     family = families.get(language)
     if family is None:

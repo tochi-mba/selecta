@@ -124,6 +124,9 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `move.echo_out` | **Echo out.** The last beat rings on as the next song lands under it. |  |
 | `move.delay_throw` | **Delay throw.** The last word is thrown into a delay as the next song slams in. |  |
 | `move.reverb_wash` | **Reverb wash.** The song dissolves into a room as the next one arrives. |  |
+| `move.drop_swap` | **Drop swap.** Rides the build to the phrase line with a quick breath, then slams straight into the next song's drop. |  |
+| `move.hp_tension_cut` | **Filter drop.** Sweeps the low end away over four bars to build tension, then snaps the next song in full-spectrum on beat one. |  |
+| `move.vinyl_brake` | **Vinyl brake.** Powers the song down like a turntable over two beats, landing cleanly on the next song's downbeat. |  |
 | `move.word_cut` | **Word cut.** One song sets a phrase up, and the next one sings it. | `stems`, `lyrics.word_timing` |
 | `move.word_blend` | **Word blend.** A vocal ride that hands over on a phrase both songs share. | `stems`, `lyrics.word_timing` |
 | `move.phrase_roll` | **Phrase roll.** A phrase repeats, faster and faster, into the next song singing it. | `stems`, `lyrics.word_timing` |

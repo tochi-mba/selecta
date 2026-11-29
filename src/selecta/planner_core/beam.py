@@ -11,7 +11,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from selecta.analysis.key import camelot_distance, camelot_energy_boost
+from selecta.analysis.key import (
+    camelot_diagonal_lift,
+    camelot_distance,
+    camelot_energy_boost,
+    camelot_power_leap,
+)
 from selecta.analysis.song import SongInfo
 from selecta.planner_core.arc import target_energy
 from selecta.planner_core.choose import enumerate_candidates, styles_for_language
@@ -62,6 +67,9 @@ MOVE_NAMES = {
     "echo_out": "echo out",
     "delay_throw": "delay throw",
     "reverb_wash": "reverb wash",
+    "drop_swap": "drop swap",
+    "hp_tension_cut": "filter drop",
+    "vinyl_brake": "vinyl brake",
 }
 HANDOFF_WEIGHT = 0.45
 MIX_FIT_WEIGHT = 0.25
@@ -98,11 +106,14 @@ def _quick_score(
     fit = 1.0 - abs(level - target_energy(progress, arc, energy_arc))
     tempo = max(0.0, 1.0 - folded_gap(a, b) / 0.2)
     key = 1.0 - min(camelot_distance(a.camelot, b.camelot), 4) / 4.0
-    lift = (
-        0.06
-        if progress < 0.85 and b.energy > a.energy and camelot_energy_boost(a.camelot, b.camelot)
-        else 0.0
-    )
+    lift = 0.0
+    if progress < 0.85 and b.energy > a.energy:
+        if camelot_diagonal_lift(a.camelot, b.camelot) or camelot_energy_boost(
+            a.camelot, b.camelot
+        ):
+            lift = 0.06
+        elif progress >= 0.45 and camelot_power_leap(a.camelot, b.camelot):
+            lift = 0.05
     distance = space.distance(a, b) if space is not None else None
     timbre = 1.0 - min(distance, 2.0) / 2.0 if distance is not None else 0.5
     score = 0.25 * fit + 0.3 * tempo + 0.2 * key + 0.25 * timbre + lift

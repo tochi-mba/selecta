@@ -42,8 +42,11 @@ def _swap_time(timing: BlendTiming, bars: int, beats_per_bar: int, swap_at: floa
 
 
 def _low_curves(swap: float, beat: float) -> tuple[Curve, Curve]:
-    a_low = Curve([(swap - beat / 2, 1.0), (swap + beat / 2, 0.0)])
-    b_low = Curve([(swap - beat / 2, 0.0), (swap + beat / 2, 1.0)])
+    """Constant-power bass swap across one beat with a gentle -1.5 dB crossover dip at the
+    midpoint so coherent kicks never double the sub-bass headroom."""
+    half = beat / 2.0
+    a_low = Curve([(swap - half, 1.0), (swap, 0.58), (swap + half, 0.0)])
+    b_low = Curve([(swap - half, 0.0), (swap, 0.58), (swap + half, 1.0)])
     return a_low, b_low
 
 
