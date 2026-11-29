@@ -172,15 +172,14 @@ describe('with cloud.one_shell off, the routing is exactly as before', () => {
 });
 
 describe('the cloud-only profile', () => {
-  it('never sweeps this device, watches folders or offers Connect music, and adds music by uploading', async () => {
+  it('never sweeps this device or watches folders, and uses Connect music pointing to upload', async () => {
     account = member({ device: false, cloud: true, workspace: 'ws-cloud' });
     window.history.replaceState({}, '', '/library');
     render(<CloudApp />);
-    expect(await screen.findByRole('heading', { name: 'Upload your first songs' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Connect music to your cloud library' })).toBeInTheDocument();
     const main = screen.getByRole('main');
-    expect(within(main).getByRole('link', { name: 'Upload music' })).toHaveAttribute('href', '/upload');
+    expect(within(main).getByRole('link', { name: 'Connect music' })).toHaveAttribute('href', '/upload');
     await settle();
-    expect(screen.queryByText(/Connect music/)).toBeNull();
     expect(screen.queryByText(/Choose (a|your music) folder/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Onboarding' })).toBeNull();
     expect(sweptFor('ws-cloud')).toBe(0);
@@ -206,7 +205,7 @@ describe('the cloud-only profile', () => {
     expect(screen.queryByTestId('library-here')).toBeNull();
     expect(screen.queryByRole('button', { name: 'On this device' })).toBeNull();
     expect(screen.queryByText(/on this device/i)).toBeNull();
-    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Upload music' })).toHaveAttribute('href', '/upload');
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Connect music' })).toHaveAttribute('href', '/upload');
   });
 
   it('says to upload on an empty Make a Mix and Listen, never to connect a folder', async () => {
@@ -254,7 +253,7 @@ describe('the Labs switch, music on your devices', () => {
     expect(screen.getByRole('navigation', { name: 'Main' })).toBe(nav);
     expect(screen.queryByRole('navigation', { name: 'Cloud workspace' })).toBeNull();
     expect(await screen.findByText(CLOUD_ONLY_FOOTER)).toBeInTheDocument();
-    expect(screen.queryByText(/Connect music/)).toBeNull();
+    expect(screen.queryByText(/Choose (a|your music) folder/)).toBeNull();
   });
 
   it('is the contrast: with cloud.one_shell off, leaving swaps the frame', async () => {

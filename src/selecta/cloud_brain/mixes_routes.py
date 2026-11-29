@@ -82,14 +82,21 @@ class OrderBody(_Strict):
     name: str | None = Field(default=None, max_length=200)
 
 
+class ReviewAckBody(_Strict):
+    pair_keys: list[str] | None = Field(default=None, max_length=MOST_SONGS)
+
+
 class MixChanged(Exception):
     """The page's view of the mix (`x-mix-order`) is no longer the mix."""
 
 
 def cloud_state(key: str, prepared: bool = False) -> dict:
-    """A seam in a Cloud account's mix: nothing on these tables is rendered ahead, so none, with
-    the words: prepared in the cloud library when the cloud studio made it, else live."""
-    return {"status": "none", "key": key, "why": PREPARED_IN_CLOUD if prepared else WORKED_OUT_LIVE}
+    """A seam in a Cloud account's mix: `ready` when the cloud studio prepared it, else live."""
+    return {
+        "status": "ready" if prepared else "none",
+        "key": key,
+        "why": PREPARED_IN_CLOUD if prepared else WORKED_OUT_LIVE,
+    }
 
 
 def _states(mixes: StoreMixes):
@@ -103,11 +110,8 @@ def _states(mixes: StoreMixes):
     def state(key: str) -> dict:
         nonlocal attested
         if attested is None:
-            # a hosted session's own seams ("w" keys, hosted_seams.worker_seam_key) are never a
-            # mix's, so they are left out of the read
             attested = set(mixes.connection.execute(sa.select(made.c.key).where(
-                mixes.store.mine(made), made.c.studio == stored.WORKER,
-                made.c.key.notlike("w%"))).scalars())
+                mixes.store.mine(made), made.c.studio == stored.WORKER)).scalars())
         return cloud_state(key, key in attested)
 
     return state
@@ -116,14 +120,32 @@ def _states(mixes: StoreMixes):
 def payload(mixes: StoreMixes, draft: int | None = None) -> dict:
     """`GET /api/mix` as Desktop answers it, without what only Desktop has (an estimate, a place
     in the render line, request marks)."""
+    from selecta.engine_store import mix_render_reviews
+
     items = mix.read_mix(mixes, None, draft, status=_states(mixes))
-    answer = {
+    answer: dict[str, Any] = {
         "mix": items,
         "name": mix.mix_name(mixes, draft),
         "can_undo": mix.can_undo(mixes, draft),
     }
     if draft is not None:
         answer["draft"] = {"id": draft, "place": None}
+    if len(items) >= 2 and mixes.store.workspace_id:
+        pair_keys = [
+            mix_render_reviews.pair_key_for(items[i]["song_id"], items[i + 1]["song_id"])
+            for i in range(len(items) - 1)
+        ]
+        try:
+            review = mix_render_reviews.review_for_mix(
+                mixes.connection,
+                mixes.store.workspace_id,
+                mix_render_reviews.mix_key_for(draft),
+                pair_keys,
+            )
+            if review["needs_listen_through"]:
+                answer["render_review"] = review
+        except sa.exc.SQLAlchemyError:
+            pass
     return answer
 
 
@@ -136,6 +158,9 @@ def drafts_payload(mixes: StoreMixes) -> dict:
     for row in rows:
         items = mix.read_mix(mixes, None, row["id"], loaded[row["id"]], state)
         states = [item["seam"]["state"] for item in items[1:]]
+        ready_count = sum(1 for st in states if st.get("status") == "ready")
+        failed_count = sum(1 for st in states if st.get("status") == "failed")
+        waiting_count = max(0, len(states) - ready_count - failed_count)
         stored = mix._stored(row)
         summaries.append(
             {
@@ -144,9 +169,9 @@ def drafts_payload(mixes: StoreMixes) -> dict:
                 "songs": len(items),
                 "seconds": sum(item["duration"] or 0 for item in items),
                 "seams": len(states),
-                "ready": 0,
-                "failed": 0,
-                "waiting": len(states),
+                "ready": ready_count,
+                "failed": failed_count,
+                "waiting": waiting_count,
                 "rendering": False,
                 "place": None,
                 "eta": None,
@@ -521,6 +546,25 @@ def install(
                     mix.rename_draft(mixes, draft, body.name)
             answer = payload(mixes, draft)
             return answer if draft is not None else _told(mixes, request, answer)
+
+    @app.post("/api/mix/render-review/ack")
+    def ack_render_review(
+        body: ReviewAckBody,
+        request: Request,
+        claims: Claims = Depends(current_claims),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+    ) -> dict:
+        """Mark rendered transition changes as listened-through for this mix."""
+        from selecta.engine_store import mix_render_reviews
+
+        with writing(request, claims) as mixes:
+            cleared = mix_render_reviews.acknowledge_mix_review(
+                mixes.connection,
+                mixes.store.workspace_id,
+                mix_render_reviews.mix_key_for(draft),
+                body.pair_keys,
+            )
+            return {**payload(mixes, draft), "acknowledged": cleared}
 
 
 class _Open:

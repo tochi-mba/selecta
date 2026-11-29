@@ -181,7 +181,9 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
   const hero = cards?.find((card) => card.key === 'pick');
   const ready = cards?.filter((card) => card.ready && card.key !== 'pick') ?? [];
   const waiting = cards?.filter((card) => !card.ready && card.key !== 'christmas') ?? [];
-  const visibleGroups = feelingGroup === 'All' ? GROUPS : GROUPS.filter((group) => group === feelingGroup);
+  const extraGroups = [...new Set(ready.map((card) => card.group).filter((group) => group && !GROUPS.includes(group)))];
+  const allGroups = [...GROUPS, ...extraGroups];
+  const visibleGroups = feelingGroup === 'All' ? allGroups : allGroups.filter((group) => group === feelingGroup);
   const left = Math.max((counts.music ?? 0) - (counts.analysed ?? 0), 0);
   const readinessAvailable = Number.isFinite(counts.ready);
   const readyCount = counts.ready;
@@ -348,7 +350,7 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
           )}
           {!!ready.length && (
             <div className="chips vibe-filters" role="group" aria-label="Filter mix feelings">
-              {['All', ...GROUPS].map((group) => {
+              {['All', ...allGroups].map((group) => {
                 const count = group === 'All' ? ready.length : ready.filter((card) => card.group === group).length;
                 if (group !== 'All' && count === 0) return null;
                 return (

@@ -59,3 +59,7 @@ A member who has uploaded for a year keeps exactly their product on flag day, le
 ## Governance
 
 Accepted by the owner on 2026-11-17: grandfather all who uploaded, never force migration, never delete. Any future narrowing of the grandfathered population or retirement of the hosted plane is a new ADR with its own owner decision; this programme's tasks cannot be cited as authority for either.
+
+## Amendment (2026-11-29): Durable Migration & Recovery Instead of Indefinite Coexistence
+
+Indefinite split-mode coexistence is superseded by one active workspace storage mode (`device` or `cloud`), with both copies remaining accessible during durable migration and recovery (`workspace_storage_migrations`, `workspace_storage_migration_items`). Switching `cloud -> device` never auto-deletes cloud originals, reconnects existing files on the chosen destination before downloading missing originals with SHA-256 verification, and provides an archive-download + reconnect fallback for browsers without File System Access.

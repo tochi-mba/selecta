@@ -210,16 +210,88 @@ def _live_songs(
 
 
 def _facts(conn: Connection, workspace_id: str, hashes: Sequence[str]) -> dict[str, SongFacts]:
-    if not hashes:
+    wanted = sorted({h for h in hashes if h})
+    if not wanted:
         return {}
+    found: dict[str, SongFacts] = {}
+    # Primary source: engine_store.analysis joined with local_songs (worker & device facts).
+    try:
+        from selecta.engine_store.schema import analysis
+        from selecta.local_media.schema import local_songs
+
+        with conn.begin_nested():
+            rows = conn.execute(
+                sa.select(
+                    local_songs.c.content_sha256,
+                    analysis.c.bpm,
+                    analysis.c.camelot,
+                    analysis.c.energy,
+                )
+                .select_from(
+                    local_songs.join(
+                        analysis,
+                        sa.and_(
+                            analysis.c.song_id == local_songs.c.id,
+                            analysis.c.workspace_id == local_songs.c.workspace_id,
+                        ),
+                    )
+                )
+                .where(
+                    local_songs.c.workspace_id == workspace_id,
+                    local_songs.c.deleted_at.is_(None),
+                    local_songs.c.content_sha256.in_(wanted),
+                )
+            ).all()
+        for sha, bpm, camelot, energy in rows:
+            if sha and (bpm is not None or camelot is not None or energy is not None):
+                found[str(sha)] = SongFacts(
+                    bpm=float(bpm) if isinstance(bpm, (int, float)) else None,
+                    camelot=str(camelot) if isinstance(camelot, str) and camelot else None,
+                    energy=float(energy) if isinstance(energy, (int, float)) else None,
+                )
+    except sa.exc.SQLAlchemyError:
+        pass
+    # Secondary source: succeeded analyse.song job results before engine_store backfill runs.
+    missing = [sha for sha in wanted if sha not in found]
+    if missing:
+        try:
+            from selecta.hosted_render import analysis_hash
+            from selecta.work.schema import jobs
+
+            by_input = {analysis_hash(sha): sha for sha in missing}
+            with conn.begin_nested():
+                job_rows = conn.execute(
+                    sa.select(jobs.c.result).where(
+                        jobs.c.workspace_id == workspace_id,
+                        jobs.c.type == "analyse.song",
+                        jobs.c.state == "succeeded",
+                    )
+                ).scalars()
+            for result in job_rows:
+                if not isinstance(result, dict):
+                    continue
+                sha = by_input.get(str(result.get("input_hash") or ""))
+                if not sha or sha in found:
+                    continue
+                bpm = result.get("bpm")
+                camelot = result.get("camelot")
+                energy = result.get("energy")
+                if any(v is not None for v in (bpm, camelot, energy)):
+                    found[sha] = SongFacts(
+                        bpm=float(bpm) if isinstance(bpm, (int, float)) else None,
+                        camelot=str(camelot) if isinstance(camelot, str) and camelot else None,
+                        energy=float(energy) if isinstance(energy, (int, float)) else None,
+                    )
+        except sa.exc.SQLAlchemyError:
+            pass
+    # Legacy/test compatibility: explicit `song_facts` artifacts still override if present.
     rows = conn.execute(
         sa.select(artifacts.c.input_hash, artifacts.c.provenance).where(
             artifacts.c.workspace_id == workspace_id,
             artifacts.c.kind == FACTS_KIND,
-            artifacts.c.input_hash.in_(sorted(set(hashes))),
+            artifacts.c.input_hash.in_(wanted),
         )
     ).all()
-    found: dict[str, SongFacts] = {}
     for input_hash, record in rows:
         values = (record or {}).get("facts") or {}
         bpm = values.get("bpm")
@@ -310,7 +382,7 @@ def _all_revisions(conn: Connection, workspace_id: str) -> list[tuple[MixContrac
 
 def revisions(conn: Connection, workspace_id: str, mix_id: str) -> list[MixContract]:
     chain = [c for c, _at in _all_revisions(conn, workspace_id) if c.mix_id == mix_id]
-    return sorted(chain, key=lambda contract: contract.number)
+    return sorted(chain, key=lambda contract: (contract.number, contract.revision))
 
 
 def _with_availability(conn: Connection, workspace_id: str, contract: MixContract) -> dict:
@@ -348,6 +420,12 @@ def edit(
     """A new revision made from the latest one. `base_revision` must be the latest, so an edit
     made from an older view is refused (`stale_revision`) instead of silently overwriting."""
     with transaction(engine, workspace_id) as conn:
+        if conn.dialect.name == "postgresql":
+            conn.execute(
+                sa.select(artifacts.c.id)
+                .where(artifacts.c.workspace_id == workspace_id, artifacts.c.kind == KIND)
+                .with_for_update()
+            ).all()
         chain = revisions(conn, workspace_id, mix_id)
         if not chain:
             raise CloudMixError("mix_not_found", "That mix is not in this account.", 404)
@@ -372,7 +450,17 @@ def edit(
             contract = latest.edited(songs=songs, name=None if name is None else name.strip())
         except ContractError as error:
             raise CloudMixError("invalid_mix", str(error)) from error
-        _store(conn, workspace_id, contract, user_id)
+        try:
+            with conn.begin_nested():
+                _store(conn, workspace_id, contract, user_id)
+        except sa.exc.IntegrityError as error:
+            current = revisions(conn, workspace_id, mix_id)
+            raise CloudMixError(
+                "stale_revision",
+                "This mix changed since you opened it. Reload it to see the newest version.",
+                409,
+                latest=current[-1].revision if current else latest.revision,
+            ) from error
         return _with_availability(conn, workspace_id, contract)
 
 

@@ -62,3 +62,7 @@ An account the owner has granted hosted mode notices nothing: uploads, analysis,
 ## Governance
 
 Accepted by the owner on 2026-11-17: hosted mode preserved, admin-granted only, gate on writes and processing only. Any future retirement, sale or plan attachment of hosted mode needs a new ADR; nothing here authorises data deletion, R2 purges, worker shutdown or price changes.
+
+## Amendment (2026-11-29): Composition with Explicit Workspace Storage Mode
+
+`cloud.hosted_media` remains the admin-controlled availability grant and kill switch, while `workspaces.music_storage_mode` records the workspace's active mode (`device` vs `cloud`). Switching a workspace to `device` mode immediately fences writes and hosted processing jobs (`music_storage.fence_device_mode`) while keeping authorized reads, playback URLs, exports, and explicit deletion of existing cloud originals open (`cloud.stored_media`). Temporary outages, quota caps, kill switches, and expiring staff previews never mutate `music_storage_mode`.

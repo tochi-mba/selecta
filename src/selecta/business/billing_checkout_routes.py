@@ -22,8 +22,10 @@ from typing import Any, Literal
 from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.engine import Engine
+from starlette.concurrency import run_in_threadpool
 
 from selecta import flags
+from selecta.admin import state as emergency_state
 from selecta.billing.webhooks import SignatureError, parse_event
 from selecta.business import billing, billing_b2b, billing_ops
 from selecta.business.billing_catalogue import load_price_map
@@ -140,18 +142,32 @@ def install_routes(
         secrets = [s.strip() for s in os.environ.get(SECRET_ENV, "").split(",") if s.strip()]
         if not secrets:
             raise HTTPException(status_code=503, detail={"code": "billing_not_configured"})
-        payload = await request.body()
+        content_length = request.headers.get("content-length")
+        if content_length and (not content_length.isdigit() or int(content_length) > 1_000_000):
+            raise HTTPException(status_code=413, detail={"code": "webhook_too_large"})
+        body = bytearray()
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body) > 1_000_000:
+                raise HTTPException(status_code=413, detail={"code": "webhook_too_large"})
         try:
-            event = parse_event(payload, request.headers.get("stripe-signature"), secrets)
+            event = parse_event(bytes(body), request.headers.get("stripe-signature"), secrets)
         except SignatureError as error:
             raise HTTPException(status_code=400, detail={"code": "bad_signature"}) from error
-        return handle(event)
+        return await run_in_threadpool(handle, event)
 
     def handle(event: dict) -> dict:
         client = stripe()
         obj = (event.get("data") or {}).get("object") or {}
         meta = obj.get("metadata") or {}
         with transaction(engine) as conn:
+            if emergency_state.load(conn).billing_safe_mode:
+                raise HTTPException(
+                    status_code=503,
+                    detail={"code": "billing_safe_mode",
+                            "message": "Billing changes are paused for a short while."},
+                    headers={"Retry-After": "60"},
+                )
             now = float(db_now(conn))
             if (event.get("type") == "checkout.session.completed"
                     and meta.get("kind") == billing_ops.CHECKOUT_KIND):

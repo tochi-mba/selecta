@@ -645,6 +645,7 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
     currentMixName: data.name,
     canUndo: data.can_undo,
     mixEta: data.eta,
+    renderReview: data.render_review,
     refreshMix,
     setMixData,
     refreshStatus: refreshStatusQuietly,
@@ -753,6 +754,7 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
                 mixName={draftData.name}
                 canUndo={draftData.can_undo}
                 mixEta={draftData.eta}
+                renderReview={draftData.render_review}
                 draftPlace={draftData.draft?.place ?? null}
                 refreshMix={refreshDraft}
                 setMixData={setDraftMix}

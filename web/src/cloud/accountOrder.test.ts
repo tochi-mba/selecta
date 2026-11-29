@@ -92,13 +92,13 @@ describe('the order from the account', () => {
     expect(await accountOrderPlanner(account.request, 'ws-1')(ids, { start: null, end: null, steering })).toBeNull();
   });
 
-  it('keeps today\'s order when the answer is slower than the bound', async () => {
+  it('fails cleanly instead of silently serving alphabetical order when the answer is slower than the bound', async () => {
     const slow = (async <T,>(path: string): Promise<T> => {
       if (path.startsWith('/song-facts?')) return { songs: ids.map((song_id) => ({ song_id, implementation: 'web-dsp-1', source: 'device' })) } as T;
       return new Promise<T>(() => undefined);
     });
     const began = Date.now();
-    expect(await accountOrderPlanner(slow, 'ws-1', 60)(ids, { start: null, end: null, steering })).toBeNull();
+    await expect(accountOrderPlanner(slow, 'ws-1', 60)(ids, { start: null, end: null, steering })).rejects.toMatchObject({ status: 503 });
     expect(Date.now() - began).toBeLessThan(2_000);
   });
 
@@ -128,7 +128,7 @@ describe('Make a Mix with the account\'s planner', () => {
     return { store: recipeStore(cloud, 'ws-mix'), made };
   }
 
-  it('builds the mix in the planner\'s order, and in today\'s when the planner has none', async () => {
+  it('builds the mix in the planner\'s order, falls back only when planner returns null, and propagates errors', async () => {
     const planned: OrderPlanner = async (ids) => [...ids].reverse();
     const one = recipes();
     await mixFamily(one.store, async () => songs, undefined, undefined, undefined, planned).answer('POST', '/vibes/pick/build', new URLSearchParams())!;
@@ -137,7 +137,9 @@ describe('Make a Mix with the account\'s planner', () => {
     await mixFamily(two.store, async () => songs, undefined, undefined, undefined, async () => null).answer('POST', '/vibes/pick/build', new URLSearchParams())!;
     expect(two.made[0]).toEqual([1, 2, 3, 4]);
     const three = recipes();
-    await mixFamily(three.store, async () => songs, undefined, undefined, undefined, async () => { throw new Error('offline'); }).answer('POST', '/vibes/pick/build', new URLSearchParams())!;
-    expect(three.made[0]).toEqual([1, 2, 3, 4]);
+    await expect(
+      mixFamily(three.store, async () => songs, undefined, undefined, undefined, async () => { throw new Error('offline'); }).answer('POST', '/vibes/pick/build', new URLSearchParams())!,
+    ).rejects.toThrow('offline');
+    expect(three.made).toHaveLength(0);
   });
 });

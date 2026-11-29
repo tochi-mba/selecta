@@ -272,7 +272,21 @@ def physical_targets(deletion: Deletion) -> PhysicalTargets:
     )
 
 
-def mark_physical_done(conn: Connection, deletion_id: str) -> bool:
+def deleted_shas_for_deletion(conn: Connection, deletion: Deletion) -> list[str]:
+    """The content hashes of erased assets affected by ``deletion``."""
+    if deletion.kind not in (DeletionKind.SONG, DeletionKind.ACCOUNT):
+        return []
+    query = sa.select(assets.c.sha256).where(
+        assets.c.workspace_id == deletion.workspace_id, assets.c.deleted_at.is_not(None)
+    )
+    if deletion.kind is DeletionKind.SONG:
+        query = query.where(assets.c.id == deletion.ref)
+    return [str(sha) for sha in conn.execute(query).scalars() if sha]
+
+
+def mark_physical_done(
+    conn: Connection, deletion_id: str, *, drop_shared: bool = True
+) -> bool:
     """Record that the live objects are erased, and drop the upload sessions that held the
     person's file names. False if it was already recorded."""
     row = conn.execute(sa.select(deletions).where(deletions.c.id == deletion_id)).mappings().first()
@@ -298,7 +312,8 @@ def mark_physical_done(conn: Connection, deletion_id: str) -> bool:
         conn.execute(sessions.where(upload_sessions.c.id == deletion.ref))
     elif deletion.kind is DeletionKind.ACCOUNT:
         conn.execute(sessions)
-    _drop_shared_derivations(conn, deletion)
+    if drop_shared:
+        _drop_shared_derivations(conn, deletion)
     return True
 
 
@@ -307,14 +322,9 @@ def _drop_shared_derivations(conn: Connection, deletion: Deletion) -> None:
     those bytes and shared by fingerprint goes too."""
     from selecta.storage.shared_derivations import drop_unreferenced
 
-    if deletion.kind not in (DeletionKind.SONG, DeletionKind.ACCOUNT):
-        return
-    query = sa.select(assets.c.sha256).where(
-        assets.c.workspace_id == deletion.workspace_id, assets.c.deleted_at.is_not(None)
-    )
-    if deletion.kind is DeletionKind.SONG:
-        query = query.where(assets.c.id == deletion.ref)
-    drop_unreferenced(conn, [str(sha) for sha in conn.execute(query).scalars()])
+    shas = deleted_shas_for_deletion(conn, deletion)
+    if shas:
+        drop_unreferenced(conn, shas)
 
 
 def mark_backup_done(conn: Connection, deletion_id: str) -> bool:

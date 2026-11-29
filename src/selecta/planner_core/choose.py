@@ -9,6 +9,7 @@ Rendering and auditing live in `selecta.planner.choose`.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from selecta import flags
@@ -232,6 +233,36 @@ SHORT_OVERLAP_BARS = 4
 SHORT_OVERLAP_COST = 0.5
 LEVEL_FALL_FREE_DB = 2.5
 LEVEL_RISE_FREE_DB = 1.5
+OUTRO_INTRO_MAX_ENERGY = 0.65
+
+
+def _safe_outro_intro_blend(
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int
+) -> bool:
+    """When vocals are unknown and no vocal separator is active (e.g., hosted Cloud without
+    lyrics), allow beatmatched blends into B's low-energy intro from A's outro/break or late
+    structural exits, while still blocking mid-song overlaps into verses/choruses."""
+    if bars > 16:
+        return False
+    in_intro = (
+        entry_cue.kind in ("song start", "intro")
+        or b.section_label_at(entry_cue.bar) == "intro"
+    )
+    if not in_intro:
+        return False
+    entry_slice = b.energy_bars[entry_cue.bar : entry_cue.bar + bars]
+    if entry_slice.size and float(entry_slice.mean()) > OUTRO_INTRO_MAX_ENERGY:
+        return False
+    exit_label = a.section_label_at(max(exit_cue.bar - 1, 0))
+    if exit_cue.kind == "outro" or exit_label in ("outro", "break"):
+        exit_slice = a.energy_bars[max(exit_cue.bar - bars, 0) : exit_cue.bar]
+        return not (exit_slice.size and float(exit_slice.mean()) > OUTRO_INTRO_MAX_ENERGY)
+    return (
+        bars <= 8
+        and exit_cue.kind in ("after chorus", "after section")
+        and a.duration > 0
+        and exit_cue.time >= a.duration * 0.65
+    )
 
 
 def enumerate_candidates(
@@ -242,6 +273,10 @@ def enumerate_candidates(
     exits: list[Cue] | None = None,
     entries: list[Cue] | None = None,
     gates: Gates | None = None,
+    *,
+    used_moves: Mapping[str, int] | None = None,
+    avoid_moves: set[str] | frozenset[str] | None = None,
+    preferred_moves: set[str] | frozenset[str] | None = None,
 ) -> list[Candidate]:
     """Every transition worth trying between two songs, best first. A planner checking many pairs
     can pass in a few cues per song, which is far quicker than working them out each time.
@@ -260,8 +295,13 @@ def enumerate_candidates(
     )
 
     candidates: list[Candidate] = []
+    avoid = avoid_moves or frozenset()
+    preferred = preferred_moves or frozenset()
+    used = used_moves or {}
     for recipe in recipes.values():
         if style and recipe.name != style:
+            continue
+        if style is None and recipe.name in avoid:
             continue
         if recipe.on_request and recipe.name != style:
             continue
@@ -272,17 +312,39 @@ def enumerate_candidates(
                 effective = gap if recipe.max_gap is not None else blend_gap
                 if not can_beatmatch or effective > (recipe.max_gap or gates.tempo):
                     continue
-                if not (a.vocals_known and b.vocals_known) and bars > 4 and not sense_on():
-                    # without lyrics or ears, a long overlap can't be checked for two voices
-                    continue
             for exit_cue in exits:
                 if recipe.beatmatched and exit_cue.bar < bars + 4:
                     continue
                 for entry_cue in entries:
+                    if (
+                        recipe.beatmatched
+                        and not (a.vocals_known and b.vocals_known)
+                        and bars > 4
+                        and not sense_on()
+                        and not _safe_outro_intro_blend(a, b, exit_cue, entry_cue, bars)
+                    ):
+                        # without lyrics or ears, restrict long overlaps to outro->intro zones
+                        continue
                     candidate = _score(
                         recipe, a, b, exit_cue, entry_cue, bars, gap, blend_gap, gates
                     )
                     if candidate is not None:
+                        delta = 0.0
+                        if recipe.name in preferred:
+                            delta += 0.12
+                        prior = int(used.get(recipe.name, 0))
+                        if prior > 0 and style is None:
+                            delta -= min(prior, 4) * 0.08
+                        if delta != 0.0:
+                            candidate = Candidate(
+                                recipe=candidate.recipe,
+                                exit_cue=candidate.exit_cue,
+                                entry_cue=candidate.entry_cue,
+                                bars=candidate.bars,
+                                score=candidate.score + delta,
+                                reasons=candidate.reasons,
+                                options=candidate.options,
+                            )
                         candidates.append(candidate)
     if style is None and any(c.recipe.name == "loop_room" for c in candidates):
         candidates = _without_needless_loops(candidates)

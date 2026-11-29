@@ -90,22 +90,48 @@ def prepared(engine: Engine, work, workspace_id: str, ids: Sequence[str], *,
 
 def read_songs(conn: Connection, workspace_id: str, ids: Sequence[str], playback: dict,
                read_object: Callable[[str, Path], Path] | None):
-    """The songs in order, each with its analysis key, loudness and playback file's SHA-256,
+    """The songs in order, each with its analysis key, loudness, genre and playback file's SHA-256,
     and (hash, analysis key, audio id) of each analysed one, for `keep_in_store`."""
+    from selecta.local_media.schema import local_songs
+
     render = hosted_render
     by_id = {song["id"]: song for song in render._songs(conn, workspace_id, ids)}
     songs = [by_id[i] for i in ids if i in by_id]
+    shas = list({song["sha256"].lower() for song in songs if song.get("sha256")})
+    genre_by_sha: dict[str, str] = {}
+    if shas:
+        for row in conn.execute(
+            sa.select(local_songs.c.content_sha256, local_songs.c.genre).where(
+                local_songs.c.workspace_id == workspace_id,
+                local_songs.c.content_sha256.in_(shas),
+                local_songs.c.deleted_at.is_(None),
+                local_songs.c.genre.is_not(None),
+            )
+        ):
+            if isinstance(row.genre, str) and row.genre.strip():
+                genre_by_sha.setdefault(str(row.content_sha256).lower(), row.genre.strip())
+    digests = [render.analysis_hash(song["sha256"]) for song in songs]
+    art_by = render._artifacts_map(conn, workspace_id, "analysis", digests)
+    job_by = render._latest_jobs_map(conn, workspace_id, render.ANALYSE, digests)
+    pb_hashes = [
+        playback[s["id"]].input_hash
+        for s in songs
+        if s["id"] in playback and playback[s["id"]].status == "ready"
+    ]
+    pb_by = render._artifacts_map(conn, workspace_id, "playback", pb_hashes)
     analysed: list[tuple[str, str, str | None]] = []
-    for song in songs:
-        digest = render.analysis_hash(song["sha256"])
-        row = render._artifact(conn, workspace_id, "analysis", digest)
+    for song, digest in zip(songs, digests, strict=True):
+        genre = genre_by_sha.get(song["sha256"].lower())
+        if genre:
+            song["genre"] = genre
+        row = art_by.get(digest)
         song["analysis_key"] = render._first_key(row["keys"]) if row is not None else None
-        job = render._latest_job(conn, workspace_id, render.ANALYSE, digest)
+        job = job_by.get(digest)
         result = (job["result"] if job is not None else None) or {}
         song["loudness"] = render._loudness(result, song["analysis_key"], read_object)
         made = playback.get(song["id"])
         if made is not None and made.status == "ready":
-            found = render._artifact(conn, workspace_id, "playback", made.input_hash)
+            found = pb_by.get(made.input_hash)
             song["file_sha256"] = found["checksum"] if found is not None else None
         elif made is not None and made.status == "direct":
             song["file_sha256"] = song["sha256"]
@@ -115,11 +141,11 @@ def read_songs(conn: Connection, workspace_id: str, ids: Sequence[str], playback
 
 
 def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move: str | None,
-         brain: dict | None, retry: bool):
+         brain: dict | None, retry: bool, mix_context: dict[str, Any] | None = None):
     """Where one hand-off stands: (its entry, what to make or None, the rendered seam for
     `keep_in_store` or None)."""
     render = hosted_render
-    core, pair = render._core_part(brain, a, b)
+    core, pair = render._core_part(brain, a, b, mix_context)
     digest = render.seam_hash(a["sha256"], b["sha256"], move, core)
     row = render._artifact(conn, workspace_id, "seam", digest)
     rendered = None if row is None else {
@@ -134,7 +160,7 @@ def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move
     if row is None and not (a["analysis_key"] and b["analysis_key"]):
         state = {"state": "waiting_for_analysis"}
     elif why is not None:
-        wanted = (index, a, b, move, job, pair)
+        wanted = (index, a, b, move, job, pair, mix_context)
         state = {"state": "queued"}
     result = (job["result"] if job is not None else None) or {}
     seam = {"index": index, "planned_move": move, **state, "row": row,
@@ -148,9 +174,11 @@ def make(engine: Engine, work, workspace_id: str, wanted: tuple, lane, created_b
     """`look`'s job for a hand-off. A first job takes this account's measured seconds for the
     move from today's transition allowance (`hosted_caps`); a renewal or Try again takes
     nothing. Returns (why it wasn't made, whether the allowance was the reason)."""
-    _index, a, b, move, old, pair = wanted
+    _index, a, b, move, old, pair, *rest = wanted
+    mix_context = rest[0] if rest else None
     return hosted_render._make_paid(
-        engine, work, hosted_render._seam_spec(workspace_id, a, b, move, lane, created_by, pair),
+        engine, work,
+        hosted_render._seam_spec(workspace_id, a, b, move, lane, created_by, pair, mix_context),
         old, hosted_caps.TRANSITIONS, durations.expected(hosted_render.SEAM, move))
 
 
@@ -299,15 +327,19 @@ def _song_levels(a: dict, b: dict) -> dict[str, float] | None:
 
 
 def worker_gain_db(loudness: tuple[float, float] | None) -> float | None:
-    """`SongInfo.gain_db` for this loudness, exactly: the level a worker renders a song at
-    (unlike `hosted_render.gain_db`, neither rounded nor held in an export's range)."""
+    """`SongInfo.gain_db` for this loudness, clamped and rounded identically to
+    `hosted_render.gain_db` so preview playback and exported mixes match in loudness."""
     from selecta.analysis.song import PEAK_CEILING_DB, TARGET_LUFS
+    from selecta.hosted_render import GAIN_RANGE_DB
 
     if loudness is None:
         return None
     lufs, peak = loudness
     gain = float(min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peak))
-    return gain if math.isfinite(gain) else None
+    if not math.isfinite(gain):
+        return None
+    low, high = GAIN_RANGE_DB
+    return round(float(min(high, max(low, gain))), 3)
 
 
 def _finite(value: Any) -> bool:

@@ -27,6 +27,7 @@ READS = frozenset({"GET", "HEAD", "OPTIONS"})
 ALWAYS_WRITABLE = (
     re.compile(r"^/api/admin/"),
     re.compile(r"^/api/webhooks/"),
+    re.compile(r"^/api/business/billing/stripe-webhook$"),
     re.compile(r"^/api/account/sign-out-everywhere$"),
 )
 UPLOAD_STARTS = (
@@ -36,6 +37,11 @@ UPLOAD_STARTS = (
 BILLING_CHANGES = (
     re.compile(r"^/api/billing/checkout$"),
     re.compile(r"^/api/billing/portal$"),
+    re.compile(r"^/api/billing/lucy-packs/checkout$"),
+    re.compile(r"^/api/billing/lucy-packs/confirm$"),
+    re.compile(r"^/api/business/billing/checkout$"),
+    re.compile(r"^/api/business/billing/checkout/complete$"),
+    re.compile(r"^/api/business/billing/downgrade$"),
 )
 
 

@@ -65,7 +65,7 @@ export function UploadChip({ workspaceId }: { workspaceId: string }) {
       : <>{cancel}{view}</>;
   } else {
     line = <p className="cloud-upload-chip-words">{live.words}</p>;
-    actions = <>{choose}{view}{!live.choose.length && <button type="button" className="quiet" onClick={() => { setOpen(false); void clearFinishedUploads(); }}>Done</button>}</>;
+    actions = <>{choose}{view}<button type="button" className="quiet" onClick={() => { setOpen(false); void clearFinishedUploads(); }}>Done</button></>;
   }
   return (
     <>

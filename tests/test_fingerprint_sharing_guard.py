@@ -29,6 +29,7 @@ USER_ENTERED = {"title", "artist", "album", "rating", "name", "label", "note", "
 # Cross-tenant tables keyed by content, and the module that declares each.
 SHARED_BY_FINGERPRINT: dict[str, str] = {
     "shared_derivations": "selecta.storage.schema",
+    "shared_seam_renders": "selecta.storage.seam_cache_schema",
 }
 
 # Platform tables whose hash column is only a checksum of public bytes the server fetched itself

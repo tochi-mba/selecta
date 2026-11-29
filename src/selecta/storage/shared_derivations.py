@@ -164,16 +164,21 @@ def write_shared(
         )
     ).first()
     if exists is None:
-        conn.execute(
-            sa.insert(shared_derivations).values(
-                content_sha256=sha256,
-                kind=kind,
-                analysis_version=analysis_version,
-                payload=dict(payload),
-                source=source,
-                created_at=db_now(conn),
-            )
-        )
+        try:
+            with conn.begin_nested():
+                conn.execute(
+                    sa.insert(shared_derivations).values(
+                        content_sha256=sha256,
+                        kind=kind,
+                        analysis_version=analysis_version,
+                        payload=dict(payload),
+                        source=source,
+                        created_at=db_now(conn),
+                    )
+                )
+        except sa.exc.IntegrityError:
+            # First verified writer wins under concurrent inserts.
+            pass
     return True
 
 

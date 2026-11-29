@@ -52,12 +52,19 @@ def facts_of(side: Mapping[str, Any]) -> dict[str, Any]:
             "lyric": dict(lyric) if lyric else None}
 
 
-def hash_part(a_side: Mapping[str, Any], b_side: Mapping[str, Any]) -> dict[str, str]:
-    """What a core seam adds to its input hash: the mark and a digest of both sides' extra
-    facts, so a correction or new lyrics make a new seam. The server and the worker both use
-    this (`hosted_render.seam_hash`, `engine_handlers.render_seam`)."""
+def hash_part(
+    a_side: Mapping[str, Any],
+    b_side: Mapping[str, Any],
+    mix_context: Mapping[str, Any] | None = None,
+) -> dict[str, str]:
+    """What a core seam adds to its input hash: the mark, a digest of both sides' extra facts,
+    and (only when present) a digest of surrounding mix context so older seams stay found."""
     text = json.dumps([facts_of(a_side), facts_of(b_side)], sort_keys=True)
-    return {"brain": MARK, "facts": hashlib.sha256(text.encode()).hexdigest()}
+    part = {"brain": MARK, "facts": hashlib.sha256(text.encode()).hexdigest()}
+    if mix_context:
+        ctx_text = json.dumps(dict(mix_context), sort_keys=True)
+        part["context"] = hashlib.sha256(ctx_text.encode()).hexdigest()
+    return part
 
 
 def song_from_facts(
@@ -112,21 +119,42 @@ def _all_flags_with(changes: Mapping[str, bool]) -> dict[str, bool]:
 
 
 def core_seam(
-    a: SongInfo, b: SongInfo, style: str | None = None, *, cache: SongCache | None = None
+    a: SongInfo,
+    b: SongInfo,
+    style: str | None = None,
+    *,
+    cache: SongCache | None = None,
+    leave_after: float | None = None,
+    used_moves: Mapping[str, int] | None = None,
+    avoid_moves: set[str] | frozenset[str] | None = None,
+    preferred_moves: set[str] | frozenset[str] | None = None,
+    render_fn=None,
 ) -> Take:
-    """The planner core's choice for this pair (module notes). `style` narrows the candidates
-    to one move, as the Desktop's `choose_transition(a, b, style)` does, when it names a move
-    the core can plan that has a place here; otherwise every move is weighed."""
+    """The planner core's choice for this pair (module notes), receiving surrounding mix context
+    (move variety, ratings memory, and ``leave_after``) so hosted seams match local selection."""
     from selecta import flags
     from selecta.planner.choose import choose_transition, enumerate_candidates
+    from selecta.planner_core.choose import exits_after
     from selecta.planner_core.recipes import all_recipes
 
     cache = cache or SongCache()
+    exits = exits_after(a, leave_after)
+    used_dict = dict(used_moves) if used_moves else None
     with flags.bound(_all_flags_with({"analysis.vocal_sense": False})):
         asked = style if style in all_recipes() else None
-        if asked is not None and not enumerate_candidates(a, b, asked):
+        if asked is not None and not enumerate_candidates(a, b, asked, exits=exits):
             asked = None
-        choice = choose_transition(a, b, asked, cache=cache)
+        choice = choose_transition(
+            a,
+            b,
+            asked,
+            cache=cache,
+            exits=exits,
+            used_moves=used_dict,
+            avoid_moves=avoid_moves,
+            preferred_moves=preferred_moves,
+            render_fn=render_fn,
+        )
     tried = [
         {"move": attempt.candidate.recipe.name,
          "why": "no script there" if attempt.report is None

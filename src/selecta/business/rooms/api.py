@@ -95,10 +95,20 @@ def install_routes(
                     "message": "Rooms aren't available right now."}) from error
         return built[0]
 
-    def resolve_actor(request: Request, conn, organisation_id: str, workspace_id: str):
+    def resolve_actor(
+        request: Request,
+        conn,
+        organisation_id: str,
+        workspace_id: str,
+        *,
+        claims=None,
+        device_actor=None,
+    ):
         if actor_resolver is not None:
             return actor_resolver(request, conn, organisation_id=organisation_id,
                                   workspace_id=workspace_id)
+        if device_actor is not None:
+            return device_actor
         from selecta.business.access import guard
 
         token = request.headers.get(DEVICE_HEADER)
@@ -106,8 +116,8 @@ def install_routes(
             return guard.device_actor(conn, token=token)
         from selecta.business.content.claims import user_id_for
 
-        claims = current_claims(request)
-        return guard.actor_for(conn, user_id=user_id_for(conn, claims),
+        resolved_claims = claims if claims is not None else current_claims(request)
+        return guard.actor_for(conn, user_id=user_id_for(conn, resolved_claims),
                                organisation_id=organisation_id, workspace_id=workspace_id)
 
     def staff(request: Request, zone_id: str | None, permissions: tuple[str, ...],
@@ -117,14 +127,31 @@ def install_routes(
             if not flag_on(needed):
                 raise flag_off(needed)
         rooms = service()
+        claims = None
+        device_actor = None
         try:
-            with transaction(engine) as conn:
-                where = (directory.zone(conn, zone_id) if zone_id
-                         else directory.venue(conn, venue_id))
-                if where is None:
-                    raise HTTPException(status_code=404, detail={
-                        "code": "not_found", "message": "There's no such zone or venue."})
-                actor = resolve_actor(request, conn, where.organisation_id, where.workspace_id)
+            # Authenticate before resolving any zone or venue so unauthenticated callers
+            # cannot probe zone/venue existence via 404 vs 401 responses.
+            if actor_resolver is None:
+                token = request.headers.get(DEVICE_HEADER)
+                if token:
+                    from selecta.business.access import guard
+
+                    with transaction(engine) as auth_conn:
+                        device_actor = guard.device_actor(auth_conn, token=token)
+                else:
+                    claims = current_claims(request)
+            with transaction(engine) as lookup_conn:
+                where = (directory.zone(lookup_conn, zone_id) if zone_id
+                         else directory.venue(lookup_conn, venue_id))
+            if where is None:
+                raise HTTPException(status_code=404, detail={
+                    "code": "not_found", "message": "There's no such zone or venue."})
+            with transaction(engine, where.workspace_id) as conn:
+                actor = resolve_actor(
+                    request, conn, where.organisation_id, where.workspace_id,
+                    claims=claims, device_actor=device_actor,
+                )
                 last: BusinessError | None = None
                 for permission in permissions:
                     try:

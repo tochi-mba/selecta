@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { MediaStore } from '../media/store';
+import { setTabBusy } from './accountTabs';
 import type { Api } from './api';
-import { bindUploadQueue, startUpload } from './cloudUploadQueue';
+import { bindUploadQueue, startUpload, subscribeUploads, uploadSnapshot } from './cloudUploadQueue';
 import { bindUploadStart, uploadConsentCheck, type Request } from './uploadConsent';
 
 // The shell's hook for the upload queue (`cloud.move_to_cloud`): binds it to the signed-in
@@ -37,7 +38,15 @@ export function useCloudUploadQueue(given: {
       onAvailabilityChanged: () => latest.current.onAvailabilityChanged(),
     });
     bindUploadStart(async (songs, choice) => { await startUpload({ songIds: songs.map((song) => song.songId), keepHere: choice.keepHere }); });
+    const syncBusy = () => {
+      const state = uploadSnapshot();
+      setTabBusy({ uploading: !state.elsewhere && (state.phase === 'running' || state.phase === 'asking') });
+    };
+    syncBusy();
+    const unsubBusy = subscribeUploads(syncBusy);
     return () => {
+      unsubBusy();
+      setTabBusy({ uploading: false });
       bindUploadStart(null);
       unbind();
     };

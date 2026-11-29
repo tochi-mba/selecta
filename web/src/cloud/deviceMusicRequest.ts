@@ -281,11 +281,13 @@ export function libraryPage(songs: CatalogueSong[], search: URLSearchParams, kno
 
 /** The status the shared shell and views read, from what the catalogue knows. */
 export function statusFrom(songs: CatalogueSong[], known: Availability = NO_AVAILABILITY, steering: Status['steering'] = DEFAULT_STEERING): Status {
-  const available = songs.filter((song) => (song.available_on ?? 0) > 0).length;
-  const ready = songs.filter((song) => !song.set_aside && ['here', 'hosted'].includes(availabilityOf(song, known))).length;
-  const setAside = songs.filter((song) => song.set_aside).length;
+  const active = songs.filter((song) => !song.set_aside);
+  const ready = active.filter((song) => !song.never && ['here', 'hosted'].includes(availabilityOf(song, known))).length;
+  const analysed = known.facts ? active.filter((song) => known.facts?.has(song.id)).length : 0;
+  const missing = active.filter((song) => availabilityOf(song, known) === 'nowhere').length;
+  const setAside = songs.length - active.length;
   return {
-    counts: { total: songs.length, music: songs.length - setAside, analysed: 0, ready, lyrics: 0, set_aside: setAside, missing: songs.length - available },
+    counts: { total: songs.length, music: active.length, analysed, ready, lyrics: 0, set_aside: setAside, missing },
     // library.places: how many songs are kept where ("missing" is `none` there)
     ...(known.cloud ? { places: placeCounts(songs.map((song) => ({ song, places: placesOf(song, known) })), !!known.elsewhere) } : {}),
     steering,
@@ -485,7 +487,7 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
   const account = accountMixes(cloud, sources.workspaceId);
   // the account's idea cards on Make a Mix, built by its planner (accountIdeas.ts)
   const ideas = sources.workspaceId ? accountIdeas(cloud, sources.workspaceId) : undefined;
-  const mixes = sources.recipes ? mixFamily(sources.recipes, playable, () => !!sources.controller?.(), placeOf, lovedInRooms, planOrder, account, ideas) : null;
+  const mixes = sources.recipes ? mixFamily(sources.recipes, playable, () => !!sources.controller?.(), placeOf, lovedInRooms ? () => lovedNow().then((m) => m ?? new Map()) : undefined, planOrder, account, ideas) : null;
   const discoveries = sources.tonal ? discoveriesFamily({
     ...sources.tonal,
     // T-20261126-9a31: the account's own sweep over what this device measured, in spare time
