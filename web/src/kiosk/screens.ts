@@ -18,7 +18,7 @@ export type PairingProps = { code: string | null; deviceName: string; origin?: s
 export function KioskPairing({ code, deviceName, origin, onDone }: PairingProps): HTMLElement {
   const qr = h('div', { className: 'k-qr' });
   if (code) {
-    const link = `${origin ?? (typeof location === 'undefined' ? '' : location.origin)}${PAIR_PATH}?code=${encodeURIComponent(code)}`;
+    const link = `${origin ?? (typeof location === 'undefined' ? '' : location.origin)}${PAIR_PATH}`;
     qr.innerHTML = qrSvg(link, C.pairQrLabel); // our own SVG; the label is escaped by qrSvg
     qr.dataset.link = link;
   }
