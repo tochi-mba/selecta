@@ -212,9 +212,10 @@ Rollback at steps 1 to 4 is the flag alone (ADR-0487 rule 7). Choose the smalles
 
 What happens: once the rule change is live, the workspace is back on the turn model from its
 next Lucy turn. The monthly turn counters were written all along, so that month's counts are
-intact and nothing is lost or given back twice. What members see: the monthly Lucy turns they
-had before, with this month's use already counted, in place of the session and week meters
-(ADR-0484). Their conversations are untouched. The tests that prove cutover and roll back on a
+intact and nothing is lost or given back twice. What members see: one "This month" line with
+the share of Lucy left, this month's use already counted, in place of the session and week
+lines (ADR-0484). They are never shown a count of turns, so do not quote one to a member; say
+the share and the day it comes back. Their conversations are untouched. The tests that prove cutover and roll back on a
 passed-in clock are in `tests/test_cloud_lucy_usage_rollout.py`.
 
 After a rollback, add a dated row to the step ledger saying why, and record any gate it reopens

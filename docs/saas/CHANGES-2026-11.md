@@ -44,6 +44,11 @@ ends with everything that needs you.*
 - Those three are fixed (2026-11-25): the meter reads what the gateway counts, messages count as
   quick turns and deep plans as the plans say, and at the dollar ceiling Lucy says it is the plan's
   monthly limit on her AI, not the turns. A test now fails if the two allowance tables disagree.
+- **Never in turns (2026-11-29, your words: "we don't use turns for Lucy anymore").** Nothing a
+  person reads describes Lucy in turns, counts or by model name, on either allowance: the meter
+  shows a share left ("This month", or the session and the week), the plan cards use level
+  words, and Lucy's own words, her prompt, the venue pool's refusal and the draft notice email
+  speak of a share. Accounts are still counted by the month underneath until they are switched.
 - Needs you, later: the real sizes once four weeks of shadow data exist (LM-0487-03), pack prices
   and the refund wording if packs are to be sold (LM-0486-01, -02), and the words of the notice
   members get before they switch (LM-0487-05). Chapter: [09 §9.8](09-lucy-ai-gateway.md).

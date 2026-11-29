@@ -54,7 +54,8 @@ Unchanged principle from today's design and worth restating: model output never 
 Current implementation: `GET` and `PUT /api/account/lucy` (flag `account.lucy_settings`,
 `selecta.lucy.cloud_settings`) read and change only Use Lucy, the phases and the two sharing
 choices, stored per user under `lucy:` ids in the user preferences table. The answer adds the
-plan's tier ("Lucy Basic", "Lucy Standard", "Lucy Advanced") and this month's turn meter. A body
+plan's tier ("Lucy Basic", "Lucy Standard", "Lucy Advanced") and this month's use, which the page
+shows only as a share left, never as a count of turns (ADR-0484 rule 4). A body
 naming a provider, model, key or budget is refused (422), and an unknown phase is refused by name.
 Conversation history is kept in Cloud (§9.7); Lucy's memory facts and listening history are not, so the memory row is not offered and `GET /api/lucy-cloud/memory` says so.
 
@@ -87,6 +88,8 @@ Accepted by the owner on 2026-11-25 and being built behind flags that are off fo
 - **Plans as multipliers** of one base allowance, written once in the plan catalogue ([ADR-0485](../adr/adr-0485-plan-multipliers-and-one-allowance-catalogue.md)).
 - **Extra usage** in prepaid packs, deferred until the owner decides ([ADR-0486](../adr/adr-0486-extra-usage-credits.md)).
 - **Measured before it is sized.** Shadow metering on beta accounts sets every number; the 40% rule and the prices do not change ([ADR-0487](../adr/adr-0487-lucy-usage-measurement-migration-and-rollout.md)).
+
+**Update 2026-11-29 (owner: "we don't use turns for Lucy anymore").** Nothing a person reads describes Lucy in turns, counts, tokens or by model name, whichever allowance their account is on (ADR-0484 rule 4, ADR-0485 rule 4). The session and week code above is built and runs in shadow; no workspace is switched until the measured sizes are set ([rollout runbook](../operations/lucy-usage-rollout-runbook.md)). Until then an account is still counted by the month underneath, and is shown only a share: the meter says "This month" with the percentage left and the day it comes back, plan cards use level words ("more of Lucy than Free"), and Lucy's own words and her prompt speak of a share (`src/selecta/lucy/cloud_agent.py`, `cloud_prompt.py`). The turn counts and model names in §9.1, the "Usage shown" row of §9.5 and [§3.1](02-plans-and-economics.md) are internal accounting and routing, not customer words.
 
 Faults found in the present model while writing the set are listed in [ADR-0480](../adr/adr-0480-lucy-usage-goal-evidence-and-boundaries.md) and filed in `docs/todo/items/`. The market research behind the design is in [docs/research/ai-chat-usage-limits.md](../research/ai-chat-usage-limits.md).
 

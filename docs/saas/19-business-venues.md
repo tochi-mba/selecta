@@ -181,6 +181,8 @@ Full decision: [ADR-0448](../adr/adr-0448-business-entitlements-storage-seats-we
 | Lucy | 300 quick turns, 30 planning turns, 5 deep plans per venue per month, pooled |
 | SLO | 99.9% of opening minutes without SelectaDJ-caused silence; 99.5% of transitions ready 60 s early; credits 10% per 0.1% below, capped at 50% |
 
+*Update 2026-11-29: the Lucy row above is the pool's internal accounting. A venue is never told a count of turns: when a pool is used up, the refusal says the month's share of Lucy for that kind of ask is used and the day it comes back (`take_lucy_turn` in `src/selecta/business/entitlements.py`; ADR-0484 rule 4, rule 10 for venue pools).*
+
 ### 19.10 What the owner must decide
 
 | Decision | Options | Proposal |

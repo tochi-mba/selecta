@@ -12,7 +12,7 @@ lives, and one account can hold songs in both Cloud places. The words are in
 
 | | Desktop | Cloud, music on this device | Cloud, music in your cloud library |
 |---|---|---|---|
-| Where the audio lives | On the person's computer; never uploaded | On the member's device; never uploaded. The account holds song facts (measurements), never audio or file paths | Uploaded to the account's private object storage |
+| Where the audio lives | On the person's computer; never uploaded | On the member's device. Nothing uploads it; a member with a cloud library may choose "Upload to your cloud library" for songs they pick, which copies them there and leaves the file on the device as it is (ADR-0489). Otherwise the account holds song facts (measurements), never audio or file paths | Uploaded to the account's private object storage |
 | Who measures | The Desktop engine, on that computer | The device studio: the member's browser, saving song facts to the account | The cloud studio: SelectaDJ's workers, running the Desktop engine |
 | Who chooses the order and transitions | The Desktop planner | The account's planner on the Cloud server, from song facts (`cloud.brain`; without it, the browser's own simpler order) | The account's planner on the Cloud server |
 | Who renders | The Desktop engine | The device studio, ahead of time where its flag is on; otherwise the browser works each transition out as it plays | The cloud studio |
@@ -31,7 +31,7 @@ every account opens the one Cloud shell either way.
 
 | Concern | Desktop | Cloud |
 |---|---|---|
-| Music and storage | Music stays on this PC; Selecta never uploads it. | Music on a device stays on it. Music in the cloud library is private to the account and workspace in tenant-isolated object storage. |
+| Music and storage | Music stays on this PC; SelectaDJ never uploads it. | Music on a device stays on it, and is uploaded only when a member with a cloud library chooses to upload songs they pick (ADR-0489); the file on the device is never moved or changed. Music in the cloud library is private to the account and workspace in tenant-isolated object storage. |
 | Network boundary | The app serves only the local loopback origin and needs no account. | Authenticated public APIs use explicit browser origins, short-lived access, and private signed object URLs. |
 | Processing | Analysis, rendering, lyrics, and Lucy use only the local adapters the user enables. | Remote work is fenced, metered, plan-bounded, and processed only by allowlisted workers and models. |
 | Product control | Existing local flags, privacy copy, folders, backups, and offline behavior remain unchanged. | Plan entitlements, server-side flags, deletion/retention, billing, and audit controls apply. |

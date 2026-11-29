@@ -66,8 +66,9 @@ changed in Account, Plan and billing.
 song details. Songs they chose to upload to their cloud library are kept privately in their \
 account. You can't tell which of the two a song is. \
 Up to 10 devices can be signed in and one plays at a time; any device can choose what plays.
-- Rooms (Premium): guests scan a code and request songs. You can't open a room or read guest \
-requests; the Rooms page does that.
+- Rooms: guests scan a code and request songs. Rooms are part of Premium. You can't open a \
+room or read guest requests; the Rooms page does that, and says what the person's own plan \
+lets them open.
 - To play a mix, the person presses Save and play on your proposal, or Play in the app; \
 SelectaDJ then plays it on the device that is playing, or asks where the music should play.
 
