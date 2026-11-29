@@ -198,7 +198,7 @@ FORBIDDEN_ARGS = [
     ("reorder", {"order": ["https://cdn.example/a.mp3"]}),
     ("reorder", {"order": ["C:\\Users\\me\\a.flac"]}),
     ("reorder", {"src": "blob:abc"}),
-    ("skip", {"song_index": 1, "path": "/tmp"}),
+    ("skip", {"song_index": 1, "path": "/tmp"}),  # noqa: S108
     ("set_programme", {"songs": [1], "stream": "x"}),
 ]
 

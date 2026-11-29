@@ -73,6 +73,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,6 +81,18 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.12.15" # matches infra/docker/service.Dockerfile
+      - name: Install OpenTofu
+        env:
+          TOFU_VERSION: 1.9.1
+          TOFU_SHA256: 0b56d9022fd39359c8083a512a024584f96a6d7b21011898b2db10356b13c4f5
+        run: |
+          archive="tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL --retry 3 -o "$archive" \
+            "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/${archive}"
+          echo "${TOFU_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "$archive" tofu
+          sudo install -m 0755 tofu /usr/local/bin/tofu
+          rm -f "$archive" tofu
       - name: Short-lived credentials over OIDC
         env:
           SELECTA_CREDENTIAL_BROKER_URL: ${{ vars.SELECTA_CREDENTIAL_BROKER_URL }}
@@ -88,7 +101,12 @@ jobs:
         env:
           SELECTA_ENVIRONMENT: staging
           TAG: ${{ needs.image.outputs.tag }}
-        run: bash infra/deploy/release.sh
+          REGISTRY_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          bash infra/deploy/release.sh
       - name: Smoke test
         env:
           API: ${{ vars.SELECTA_STAGING_API_URL }}
@@ -107,6 +125,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,6 +133,18 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.12.15" # matches infra/docker/service.Dockerfile
+      - name: Install OpenTofu
+        env:
+          TOFU_VERSION: 1.9.1
+          TOFU_SHA256: 0b56d9022fd39359c8083a512a024584f96a6d7b21011898b2db10356b13c4f5
+        run: |
+          archive="tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL --retry 3 -o "$archive" \
+            "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/${archive}"
+          echo "${TOFU_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "$archive" tofu
+          sudo install -m 0755 tofu /usr/local/bin/tofu
+          rm -f "$archive" tofu
       - name: Short-lived credentials over OIDC
         env:
           SELECTA_CREDENTIAL_BROKER_URL: ${{ vars.SELECTA_CREDENTIAL_BROKER_URL }}
@@ -122,7 +153,12 @@ jobs:
         env:
           SELECTA_ENVIRONMENT: production
           TAG: ${{ needs.image.outputs.tag }}
-        run: bash infra/deploy/release.sh
+          REGISTRY_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          bash infra/deploy/release.sh
       - name: Smoke test
         env:
           API: ${{ vars.SELECTA_PRODUCTION_API_URL }}

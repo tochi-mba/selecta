@@ -40,7 +40,7 @@ Considered earlier and **not to be used** in cloud mode: Essentia models and lib
 | uvicorn | 0.54.0 | BSD-3-Clause | |
 | httpx | 0.28.1 | BSD-3-Clause | |
 | anthropic | 2.6.0 | Apache-2.0 | |
-| weftai, weftai-providers | 0.7.0 | MIT | |
+| weftai | 0.7.0 | MIT | |
 | psutil | 7.2.2 | BSD-3-Clause | |
 | typer | 0.27.3 | MIT | |
 | rich | 15.0.0 | MIT | |

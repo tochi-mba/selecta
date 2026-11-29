@@ -231,6 +231,10 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `POST /api/account/sign-out-everywhere` | Revokes every session |
 | `POST /api/account/problem-report` | One log line with the reference a broken page showed, and a count by kind; nothing stored |
 | `PUT /api/account/workspace-name` | Renames the personal workspace (owner only); offered once on Workspace (`account.workspace_name`) |
+| `PUT /api/account/music-storage` | Switches the workspace music storage mode between device and cloud, starting a migration if needed |
+| `POST /api/account/music-storage/migration/lease` | Claims or renews a lease to run an active storage-mode migration |
+| `POST /api/account/music-storage/migration/item` | Records progress for one song transferred during a storage-mode migration |
+| `POST /api/mix/render-review/ack` | Acknowledges a completed cloud mix render review notice |
 | `DELETE /api/account` | Hides the account and queues its deletion |
 | `POST /api/webhooks/workos` | Stores and acts on a WorkOS event once |
 | `POST /api/admin/session` | Starts a privileged admin session |
@@ -442,26 +446,18 @@ Metadata only: no audio leaves the member's devices. Dark in the build until `cl
 | `POST /internal/workers/attempts/{attempt_id}/complete` | Completes an attempt |
 | `POST /internal/workers/attempts/{attempt_id}/fail` | Fails an attempt |
 
-### Business venues and Autopilot (`src/selecta/routes/business_hours.py`, `src/selecta/routes/autopilot.py`) - Venue operations
+### Business venues (`src/selecta/routes/business_hours.py`) - Venue operations
 
 | Route | Side effect |
 |---|---|
-| `DELETE /api/autopilot/venues/{venue_id}/overrides/{override_id}` | Revokes an Autopilot override |
 | `DELETE /api/business/venues/{venue_id}/hour-exceptions/{exception_id}` | Removes one venue-hours exception |
-| `POST /api/autopilot/sessions` | Creates an Autopilot session |
-| `POST /api/autopilot/sessions/{session_id}/controls/{control}` | Issues a guarded session control, preserving staff takeover |
-| `POST /api/autopilot/sessions/{session_id}/transitions` | Records or starts an authorized session transition |
-| `POST /api/autopilot/venues/{venue_id}/candidates` | Sets candidates for the venue |
-| `POST /api/autopilot/venues/{venue_id}/overrides` | Adds a timed policy override |
-| `POST /api/autopilot/venues/{venue_id}/policies` | Creates a venue policy revision |
 | `POST /api/business/venues/{venue_id}/close-now` | Closes the venue early |
 | `POST /api/business/venues/{venue_id}/close-now/{override_id}/undo` | Undoes a close-now override |
 | `POST /api/business/venues/{venue_id}/hour-exceptions` | Adds an opening-hours exception |
 | `POST /api/business/venues/{venue_id}/stay-open-late` | Extends the current opening window |
-| `PUT /api/autopilot/venues/{venue_id}/setup/{step}` | Changes a specific venue setup step |
 | `PUT /api/business/venues/{venue_id}/hours` | Replaces the weekly opening hours |
 
-### Business, Autopilot, Cloud mixes and venue-room mutations (ADR-0418, ADR-0441-0454)
+### Business, Cloud mixes and venue-room mutations (ADR-0418, ADR-0441-0454)
 
 These endpoints preserve separate Cloud, business and venue ownership. Each request still requires its feature gate, credentials and tenant scope; a route's presence here does not authorise a caller.
 
@@ -473,7 +469,6 @@ These endpoints preserve separate Cloud, business and venue ownership. Each requ
 | `PATCH /api/business/venues/{venue_id}` | Updates a venue's saved details |
 | `PATCH /api/business/zones/{zone_id}` | Updates a zone's saved configuration |
 | `PATCH /api/zones/{zone_id}/room` | Updates a standing venue room |
-| `POST /api/autopilot/transitions/check` | Records or evaluates a proposed Autopilot transition |
 | `POST /api/business/crates` | Creates a venue crate |
 | `POST /api/business/orgs` | Creates a business organisation workspace |
 | `POST /api/business/venues` | Creates a venue in an organisation |
@@ -486,8 +481,6 @@ These endpoints preserve separate Cloud, business and venue ownership. Each requ
 | `POST /api/venue-rooms/{code}/join` | Adds a guest to a venue room |
 | `POST /api/venue-rooms/{code}/requests` | Submits a guest song request |
 | `POST /api/venue-rooms/{code}/requests/{request_id}/vote` | Records a guest vote |
-| `POST /api/venue/staff/{session_id}/commands` | Issues a venue staff playback command |
-| `POST /api/venue/staff/{session_id}/stop` | Stops an authorised venue staff session |
 | `POST /api/zones/{zone_id}/requests/{request_id}/approve` | Approves a standing-room request |
 | `POST /api/zones/{zone_id}/requests/{request_id}/pass` | Passes over a standing-room request |
 | `POST /api/zones/{zone_id}/room/guests/{guest_id}/ban` | Bans a venue-room guest |

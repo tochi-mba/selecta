@@ -37,7 +37,6 @@ from selecta import cloud_brain, flags, ratelimit
 from selecta.admin import guard as admin_guard
 from selecta.admin import wiring as admin_wiring
 from selecta.admin.state import EmergencyCache
-from selecta.autopilot import routes_autopilot as autopilot_routes
 from selecta.billing import api as billing_api
 from selecta.billing import plans, standing, stripe_sync
 from selecta.business import admin_routes as business_admin_routes
@@ -539,7 +538,9 @@ def create_cloud_app(
         """Stream this workspace's durable outbox events; reconnect with Last-Event-ID."""
         if after < 0:
             raise HTTPException(status_code=400, detail={"code": "invalid_event_cursor"})
-        principal = _principal(engine, claims, request.headers.get("x-workspace-id"))
+        principal = await asyncio.to_thread(
+            _principal, engine, claims, request.headers.get("x-workspace-id")
+        )
         cursor_header = request.headers.get("last-event-id")
         if cursor_header:
             try:
@@ -934,10 +935,6 @@ def create_cloud_app(
         cloud_routes.install_routes(
             app, engine=engine, current_claims=current_claims, principal_for=_principal
         )
-    # Autopilot venue mode and venue policy (ADR-0424, ADR-0425); refused while the flags are off.
-    autopilot_routes.install_routes(
-        app, engine=engine, current_claims=current_claims, principal_for=_principal
-    )
     cloud_proxy_routes.install_routes(
         app, engine=engine, current_claims=current_claims, principal_for=_principal,
         object_client_factory=storage_api.r2_client, buckets=storage_api.buckets(),

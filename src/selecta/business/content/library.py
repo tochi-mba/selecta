@@ -27,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from collections import OrderedDict
 from collections.abc import Iterable
 from threading import Lock
 
@@ -39,7 +40,8 @@ from selecta.business.content.names import normalise
 
 LIMIT = 20_000
 CACHE_S = 10.0
-_cache: dict[str, tuple[float, dict[str, SongFacts], dict[str, int]]] = {}
+_CACHE_MAX = 256
+_cache: OrderedDict[str, tuple[float, dict[str, SongFacts], dict[str, int]]] = OrderedDict()
 _lock = Lock()
 
 
@@ -238,6 +240,9 @@ def _cached(conn: Connection, workspace_id: str) -> tuple[dict[str, SongFacts], 
     songs, local_ids = load(conn, workspace_id)
     with _lock:
         _cache[workspace_id] = (now, songs, local_ids)
+        _cache.move_to_end(workspace_id)
+        while len(_cache) > _CACHE_MAX:
+            _cache.popitem(last=False)
     return songs, local_ids
 
 

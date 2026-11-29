@@ -13,7 +13,6 @@ import { prefetchLibrary } from './views/libraryPrefetch';
 import { useFeelOn } from './views/feelPieces';
 
 const CloudRoot = lazy(() => import('./cloud/CloudRoot').then((module) => ({ default: module.CloudRoot })));
-const VenueStaffRoot = lazy(() => import('./venueops/VenueStaffRoot').then((module) => ({ default: module.VenueStaffRoot })));
 
 
 type Mode = 'loading' | 'local' | 'cloud' | 'unavailable';
@@ -101,9 +100,6 @@ export function RuntimeApp() {
     );
   }
   if (mode === 'local') {
-    if (/^\/venue\/staff\/[A-Za-z0-9_-]+$/.test(window.location.pathname)) {
-      return <Suspense fallback={<RuntimeMessage title="Starting venue staff dashboard" detail="Connecting to the venue…"><SlowToArrive /></RuntimeMessage>}><VenueStaffRoot /></Suspense>;
-    }
     return <App initialMix={startupMix} />;
   }
 

@@ -113,11 +113,11 @@ def test_the_local_browser_can_explicitly_preview_a_folder(tmp_path):
 @pytest.mark.parametrize(
     "typed",
     [
-        "/tmp/music\\nprivate",
-        "/tmp/music\\rprivate",
-        "/tmp/music\\tprivate",
-        "/tmp/music\\x00private",
-        "/tmp/" + "a" * 32768,
+        "/tmp/music\\nprivate",  # noqa: S108
+        "/tmp/music\\rprivate",  # noqa: S108
+        "/tmp/music\\tprivate",  # noqa: S108
+        "/tmp/music\\x00private",  # noqa: S108
+        "/tmp/" + "a" * 32768,  # noqa: S108
     ],
 )
 def test_control_characters_and_oversized_paths_are_rejected(conn, typed):

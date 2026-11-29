@@ -166,8 +166,7 @@ every capability is listed and every test named exists in its file.
 
 ## Accessibility automation and its manual gap (SF-0239-05)
 
-What a machine checks on every run, and what only a person can. `tests/test_flow_screenshot_approval.py`
-checks every test named here still exists in its file.
+What a machine checks on every run, and what only a person can.
 
 | Check | Automated proof | Manual gap |
 |---|---|---|

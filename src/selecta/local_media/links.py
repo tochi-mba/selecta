@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import threading
 import time
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
@@ -244,16 +245,25 @@ class _LinkCache:
                 self._entries.popitem(last=False)
 
 
+class _WeakLock:
+    __slots__ = ("lock", "__weakref__")
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+
+
 _links_cache = _LinkCache()
-_lookup_locks: dict[str, threading.Lock] = {}
+_lookup_locks: weakref.WeakValueDictionary[str, _WeakLock] = weakref.WeakValueDictionary()
 _lookup_locks_guard = threading.Lock()
 
 
 def _lookup_lock(workspace_id: str) -> threading.Lock:
     with _lookup_locks_guard:
-        if len(_lookup_locks) > 4 * _CACHED_WORKSPACES:
-            _lookup_locks.clear()
-        return _lookup_locks.setdefault(workspace_id, threading.Lock())
+        holder = _lookup_locks.get(workspace_id)
+        if holder is None:
+            holder = _WeakLock()
+            _lookup_locks[workspace_id] = holder
+        return holder.lock
 
 
 def workspace_links(conn: Connection, workspace_id: str) -> tuple[list, dict[int, Any]]:

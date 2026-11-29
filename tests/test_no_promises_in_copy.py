@@ -47,8 +47,6 @@ NOT_A_PROMISE = {
         "advice to retry while a room is busy",
     ("business/alerts.py", "soon"): "a licence's end date is close: a fact about the venue",
     ("business/billing_emails.py", "soon"): "a renewal date is close: a fact about the bill",
-    ("venueops/health.py", "A licence the night depends on expires soon."):
-        "a licence's end date is close: a fact about the venue",
 }
 
 

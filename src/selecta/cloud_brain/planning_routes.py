@@ -410,31 +410,22 @@ def _release_years(store: EngineStore, song_ids: list[int]) -> dict[int, int]:
 
 
 def _word_phrases(store: EngineStore, song_ids: list[int]) -> dict[tuple[int, int], str]:
-    if len(song_ids) < 2 or store.library:
+    if len(song_ids) < 2 or store.library or not store.workspace_id:
         return {}
-    try:
-        from selecta.local_media.links_schema import local_word_links
+    from selecta.local_media.links import workspace_links
 
-        wanted = set(song_ids)
-        phrases: dict[tuple[int, int], str] = {}
+    wanted = set(song_ids)
+    phrases: dict[tuple[int, int], str] = {}
+    try:
         with store.read() as connection:
-            rows = connection.execute(
-                sa.select(
-                    local_word_links.c.song_a,
-                    local_word_links.c.song_b,
-                    local_word_links.c.phrase,
-                ).where(
-                    store.mine(local_word_links),
-                    local_word_links.c.song_a.in_(wanted),
-                    local_word_links.c.song_b.in_(wanted),
-                )
-            ).all()
-        for a_id, b_id, phrase in rows:
-            if phrase:
-                phrases.setdefault((int(a_id), int(b_id)), str(phrase))
-        return phrases
-    except Exception:
+            links, _songs = workspace_links(connection, store.workspace_id)
+    except sa.exc.SQLAlchemyError:
         return {}
+    for link in links:
+        a_id, b_id = int(link.song_a), int(link.song_b)
+        if a_id in wanted and b_id in wanted and link.phrase:
+            phrases.setdefault((a_id, b_id), str(link.phrase))
+    return phrases
 
 
 def _anchor_affinity(candidate, anchors: list) -> float:

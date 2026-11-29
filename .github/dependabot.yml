@@ -47,3 +47,20 @@ updates:
         update-types: [version-update:semver-major, version-update:semver-minor]
     commit-message:
       prefix: deps(docker)
+
+  - package-ecosystem: docker
+    directory: /infra/backup
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: deps(docker)
+
+  - package-ecosystem: docker
+    directory: /services/worker
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
+    commit-message:
+      prefix: deps(docker)

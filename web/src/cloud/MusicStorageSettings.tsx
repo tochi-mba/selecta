@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Api } from './api';
+import { RestoreCloudLibrary } from './RestoreCloudLibrary';
 import {
+  STORAGE_MODE_EVENT,
   migrationProgressLine,
+  readMusicStorage,
   switchMusicStorage,
   type MusicStorageMode,
   type MusicStorageState,
@@ -80,5 +83,59 @@ export function MusicStorageSettings({
       {progress && <p role="status">{progress}</p>}
       {error && <p className="warn" role="alert">{error}</p>}
     </section>
+  );
+}
+
+/** Self-contained Account Settings section for workspace storage mode and cloud-to-device restore. */
+export function MusicStorageSection({
+  api,
+  workspaceId,
+  onModeChanged,
+}: {
+  api: Api;
+  workspaceId: string;
+  onModeChanged?: () => void;
+}) {
+  const [state, setState] = useState<MusicStorageState | null>(null);
+
+  const load = useCallback(() => {
+    void readMusicStorage(api, workspaceId)
+      .then((next) => setState(next))
+      .catch(() => setState(null));
+  }, [api, workspaceId]);
+
+  useEffect(() => {
+    load();
+    const onEvent = () => load();
+    window.addEventListener(STORAGE_MODE_EVENT, onEvent);
+    return () => window.removeEventListener(STORAGE_MODE_EVENT, onEvent);
+  }, [load]);
+
+  if (!state) return null;
+  const restoring =
+    state.mode === 'device'
+    && state.migration?.target_mode === 'device'
+    && state.migration?.status === 'active';
+
+  return (
+    <>
+      <MusicStorageSettings
+        api={api}
+        workspaceId={workspaceId}
+        state={state}
+        onChanged={(next) => {
+          setState(next);
+          onModeChanged?.();
+        }}
+      />
+      {restoring && (
+        <RestoreCloudLibrary
+          api={api}
+          workspaceId={workspaceId}
+          modeRevision={state.revision}
+          assets={[]}
+        />
+      )}
+    </>
   );
 }
