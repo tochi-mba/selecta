@@ -71,8 +71,6 @@ Every remaining sheet loads with its own component or entry. All of them take th
 | `business/shell/shell.css` | `business/shell/BusinessShell.tsx` | The business shell. |
 | `business/staff/staff.css` | the staff components | The staff control deck, PIN keypad and approvals; reduced-motion and Still resets use `!important`. |
 | `business/switcher/switcher.css` | `business/switcher/WorkspaceSwitcher.tsx`, `WorkspaceBand.tsx` | The workspace switcher and band. |
-| `venueops/staffDashboard.css` | `venueops/StaffDashboard.tsx` | The ADR-0430 staff dashboard. |
-| `autopilot/autopilot.css` | `autopilot/VenueSetup.tsx` | Venue setup. |
 | `guest/guest.css` | `guest/main.ts` (its own entry) | The Rooms guest page. Loads without `tokens.css` for its bundle budget, so it keeps a token block whose every value is copied from the `tokens.css` token of the same name (`22f6881a`); its reduced-motion reset uses `!important`. |
 | `display/display.css` | `display/main.ts` (its own entry) | The big-screen Room display, with the same copied token block; sizes are em of a body size fitted to the screen, as the Stage's are; its reduced-motion reset uses `!important`. |
 | `kiosk/kiosk.css` | Dedicated kiosk screens and staff panel, shared tokens, fitted room-scale type | `kiosk/main.ts` |

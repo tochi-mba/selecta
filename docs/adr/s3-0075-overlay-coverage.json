@@ -86,6 +86,9 @@
   {"surface":"overlay.confirm","state":"open","uncovered":"needs-driver"},
   {"surface":"overlay.lucy_approve","state":"open","uncovered":"needs-driver"},
   {"surface":"overlay.controller_alternatives","state":"open","uncovered":"outside-route-tree"},{"surface":"overlay.speaker_picker","state":"open","uncovered":"outside-route-tree"},{"surface":"overlay.speaker_picker","state":"partial","uncovered":"outside-route-tree"},{"surface":"overlay.speaker_picker","state":"unavailable","uncovered":"outside-route-tree"},
-  {"surface":"overlay.room_share","state":"open","uncovered":"outside-route-tree"}
+  {"surface":"overlay.room_share","state":"open","uncovered":"outside-route-tree"},
+  {"surface":"overlay.remove_from_cloud","state":"open","uncovered":"needs-driver"},
+  {"surface":"overlay.remove_from_cloud","state":"saving","uncovered":"in-flight"},
+  {"surface":"overlay.remove_from_cloud","state":"failed","uncovered":"needs-driver"}
  ]
 }

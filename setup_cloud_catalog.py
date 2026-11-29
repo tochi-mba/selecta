@@ -399,6 +399,12 @@ STRIPE_TEST_CATALOG = {
     },
 }
 
+# Consumer prices are created saying VAT is included, so GBP 6.99 is what a person pays (UK
+# headline prices must include VAT). Stripe lets a price go from `unspecified` to `inclusive`
+# once and never change again, so this is only ever set, never switched. The site says "Prices
+# include VAT" only when Stripe reports this on every price (src/selecta/billing/live_prices.py).
+STRIPE_CONSUMER_TAX_BEHAVIOR = "inclusive"
+
 STRIPE_BUSINESS_TEST_CATALOG = {
     "business_venue": {
         "name": "SelectaDJ Business venue",

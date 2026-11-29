@@ -1,6 +1,9 @@
 // The SelectaDJ plan prices, kept in one place so the landing page and the plan cards always say
-// the same thing. Amounts are in pence and match the Stripe catalogue that setup_cloud_catalog.py
-// creates (STRIPE_TEST_CATALOG: Standard 699 and 5900, Premium 1299 and 10900, in GBP).
+// the same thing. These are the built-in prices: what is drawn at once, and what stays when the
+// live ones cannot be read. With `billing.live_prices` on, livePrices.ts asks the service for the
+// prices Stripe has now (the ones Checkout charges) and both pages swap to them if they differ.
+// Amounts are in pence and match the Stripe catalogue that setup_cloud_catalog.py creates
+// (STRIPE_TEST_CATALOG: Standard 699 and 5900, Premium 1299 and 10900, in GBP).
 // prices.test.ts reads that file and fails if the two ever drift apart.
 
 export type PlanId = 'free' | 'standard' | 'premium';
@@ -38,11 +41,26 @@ function plan(id: PlanId, name: string, monthPence: number, yearPence: number): 
   };
 }
 
-export const PLAN_PRICES: Readonly<Record<PlanId, PlanPrice>> = {
+export type PlanPrices = Readonly<Record<PlanId, PlanPrice>>;
+
+export const PLAN_PRICES: PlanPrices = {
   free: plan('free', 'Free', 0, 0),
   standard: plan('standard', 'Standard', 699, 5900),
   premium: plan('premium', 'Premium', 1299, 10900),
 };
+
+/** The price list with other amounts for the paid plans, printed the same way. Free stays free,
+ * and the names stay the built-in ones. */
+export function planPrices(pence: Readonly<Record<PaidPlanId, { month: number; year: number }>>): PlanPrices {
+  return {
+    free: PLAN_PRICES.free,
+    standard: plan('standard', PLAN_PRICES.standard.name, pence.standard.month, pence.standard.year),
+    premium: plan('premium', PLAN_PRICES.premium.name, pence.premium.month, pence.premium.year),
+  };
+}
+
+/** Said under the prices only when Stripe reports every price as tax inclusive (livePrices.ts). */
+export const PRICES_INCLUDE_VAT = 'Prices include VAT.';
 
 /** The plans in the order they are shown: cheapest first. */
 export const PLAN_ORDER: readonly PlanId[] = ['free', 'standard', 'premium'];

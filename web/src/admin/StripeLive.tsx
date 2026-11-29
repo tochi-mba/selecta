@@ -5,7 +5,9 @@ import { AdminTable, Badge, CopyId, Empty, Problem, Section, Time, words } from 
 
 type Sub = { id: string; status: string; cancel_at_period_end: boolean; current_period_end: number | null };
 type Invoice = { id: string; number: string | null; status: string; amount_due: number; amount_paid: number; currency: string; created: number; hosted_invoice_url: string | null; refundable: boolean };
-type Live = { connected: boolean; needs?: string; link?: string; error?: string; version?: string; customers?: string[]; subscriptions?: Sub[]; invoices?: Invoice[]; cards?: { brand: string; last4: string }[] };
+type Live = { connected: boolean; needs?: string; link?: string; error?: string; version?: string; customers?: string[]; subscriptions?: Sub[]; invoices?: Invoice[]; cards?: { brand: string; last4: string }[];
+  /** One line when the plan prices the site shows differ from the built-in ones, or Stripe's could not be read (billing.live_prices). */
+  price_note?: string | null };
 
 /** The customer's billing as Stripe has it now, with the Stripe actions (doc 07b §7B.13). */
 export function StripeLive({ userId, email }: { userId: string; email: string }) {
@@ -47,6 +49,7 @@ export function StripeLive({ userId, email }: { userId: string; email: string })
   return (
     <Section title="Stripe, live" help="Read from Stripe just now. Stripe is the source of truth; every change here is re-read from Stripe afterwards."
       actions={<ActionButton permission="billing.subscriptions.manage" onPress={() => void portal()}>Copy a billing portal link</ActionButton>}>
+      {data.price_note && <p className="admin-soft" data-testid="stripe-price-note"><Badge tone="warn">Plan prices</Badge> {data.price_note}</p>}
       <p className="admin-soft">{(data.customers ?? []).map((c) => <CopyId key={c} id={c} label="Stripe customer" />)} {(data.cards ?? []).map((c) => <Badge key={c.last4}>{words(c.brand)} ending {c.last4}</Badge>)}</p>
       <AdminTable caption="Subscriptions in Stripe" rows={data.subscriptions ?? []} rowKey={(s) => s.id} empty={<Empty title="No subscription in Stripe." />}
         cols={[{ key: 'id', label: 'Subscription', render: (s) => <CopyId id={s.id} label="subscription" /> }, { key: 'status', label: 'Status', render: (s) => <Badge tone={s.status === 'active' ? 'ok' : 'warn'}>{words(s.status)}</Badge> },

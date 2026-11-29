@@ -298,7 +298,7 @@ describe('MustHaveSurvey: answering', () => {
       ['Very disappointed', 'Somewhat disappointed', 'Not disappointed', 'I no longer use it'],
     );
     for (const question of WRITTEN) {
-      const box = form.getByRole('textbox', { name: new RegExp(question.label.replace(/[?]/g, '\\?')) });
+      const box = form.getByRole('textbox', { name: new RegExp(question.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) });
       expect(box).toHaveAttribute('maxlength', String(MAX_ANSWER));
       expect(box).not.toBeRequired();
     }

@@ -65,6 +65,9 @@ ACCOUNT = Rule("account", per_minute=600, burst=200)
 # Stricter buckets, on top of the two above, per account (per IP when signed out).
 STRICT: tuple[tuple[re.Pattern[str], str | None, Rule], ...] = (
     (re.compile(r"^/api/billing/(checkout|portal)$"), "POST", Rule("billing", 10, 5)),
+    # the plan prices (billing.live_prices): asked once per page load and open to everyone, so
+    # it is held per IP; the answer comes from memory, never from a call to Stripe
+    (re.compile(r"^/api/billing/prices$"), "GET", Rule("billing_prices", 30, 10)),
     (re.compile(r"^/api/(onboarding/complete|account/sign-out-everywhere)$"), "POST",
      Rule("account_change", 10, 5)),
     (re.compile(r"^/api/account$"), "DELETE", Rule("account_change", 10, 5)),

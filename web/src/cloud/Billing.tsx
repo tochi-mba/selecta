@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { CSSProperties, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { accountFlagOn, FlagId } from '../flags';
 import { Account, bytes, holdsHostedStorage, lockedTo, planName } from './api';
 import { Badge, Notice, SettingsCard } from './AccountLayout';
@@ -13,7 +13,8 @@ import { feelOn, onFeelChange } from '../feel/root';
 import { INDICATOR_CLASS, useSlidingIndicator } from '../feel/indicator';
 import { NumberRoll } from '../feel/numberRoll';
 import { Moment } from '../feel/moment';
-import { PLAN_PRICES, perDayWords } from './prices';
+import { usePriceList } from './livePrices';
+import { perDayWords, PRICES_INCLUDE_VAT, type PlanPrices } from './prices';
 
 // Plan & billing (docs/saas/11-ui-ux.md §11.1): the current plan, the usage meters, and the way
 // to change plan, each in its own titled card. A free account picks a plan, ticks the three UK
@@ -26,12 +27,17 @@ type Paid = 'standard' | 'premium';
 export const DEFAULT_PLAN: Paid = 'standard';
 export const DEFAULT_INTERVAL: Interval = 'month';
 
-// The prices come from prices.ts, the one place the landing page reads them from too, so the
-// plan cards and the landing page can never disagree (T-20261124-797a).
-const PLANS: { id: Paid; name: string; storage: string; month: string; year: string; about: string; featured?: boolean }[] = [
-  { id: 'standard', name: PLAN_PRICES.standard.name, storage: '50 GB', month: PLAN_PRICES.standard.month, year: PLAN_PRICES.standard.year, about: 'More room for your working library.' },
-  { id: 'premium', name: PLAN_PRICES.premium.name, storage: '100 GB', month: PLAN_PRICES.premium.month, year: PLAN_PRICES.premium.year, about: 'Priority processing and guest request rooms.', featured: true },
-];
+// The prices come from the one list the landing page reads too (usePriceList: the built-in
+// prices.ts at once, Stripe's own when `billing.live_prices` is on and they differ), so the plan
+// cards, the checkout summary, the line beside Continue, the yearly comparison and the per-day
+// figure can never disagree with each other or with the landing page (T-20261124-797a).
+type PlanCard = { id: Paid; name: string; storage: string; month: string; year: string; about: string; featured?: boolean };
+function planCards(prices: PlanPrices): PlanCard[] {
+  return [
+    { id: 'standard', name: prices.standard.name, storage: '50 GB', month: prices.standard.month, year: prices.standard.year, about: 'More room for your working library.' },
+    { id: 'premium', name: prices.premium.name, storage: '100 GB', month: prices.premium.month, year: prices.premium.year, about: 'Priority processing and guest request rooms.', featured: true },
+  ];
+}
 
 /** The job each paid plan does, as its card's headline (T-20261126-2e99, flag `billing.plan_jobs`):
  * people buy what fits a job, not a list of allowances (docs/research/worth-paying-for.md §3). The
@@ -205,7 +211,7 @@ function hostedJob(plan: Paid, account: Account): string | null {
 }
 
 /** The headline the checkout summary repeats for the chosen plan. */
-function planHeadline(plan: (typeof PLANS)[number], account: Account, local: boolean, jobs: boolean) {
+function planHeadline(plan: PlanCard, account: Account, local: boolean, jobs: boolean) {
   if (local) return localHeadline(plan.id, account, jobs);
   return (jobs && hostedJob(plan.id, account)) || plan.storage;
 }
@@ -225,7 +231,7 @@ function LocalFirstPlan({ plan, account, jobs }: { plan: Paid; account: Account;
   );
 }
 
-function HostedPlan({ plan, account, jobs }: { plan: (typeof PLANS)[number]; account: Account; jobs: boolean }) {
+function HostedPlan({ plan, account, jobs }: { plan: PlanCard; account: Account; jobs: boolean }) {
   const job = jobs ? hostedJob(plan.id, account) : null;
   return job
     ? <><strong className="cloud-plan-headline">{job}</strong><p>{`${plan.storage} of storage. ${aboutPlan(plan, account)}`}</p></>
@@ -234,7 +240,7 @@ function HostedPlan({ plan, account, jobs }: { plan: (typeof PLANS)[number]; acc
 
 /** What a plan card says it includes, without naming a feature that's switched off for this
  * account (a plan-locked teaser still names it: that's what the plan unlocks). */
-function aboutPlan(plan: (typeof PLANS)[number], account: Account) {
+function aboutPlan(plan: PlanCard, account: Account) {
   const rooms = accountFlagOn('rooms', account.features) || Boolean(lockedTo(account, 'rooms'));
   return plan.id === 'premium' && !rooms ? 'Priority processing.' : plan.about;
 }
@@ -293,7 +299,7 @@ export function yearlyComparison(month: string, year: string): string | null {
  * billed. Only with the feel's motion on, where it grows out of the chosen card each time another
  * plan is picked (feel-account.css); the line beside Continue says the same in words either way,
  * and nothing here waits on the animation. */
-function CheckoutSummary({ plan, price, interval, headline }: { plan: (typeof PLANS)[number]; price: string; interval: Interval; headline: string }) {
+function CheckoutSummary({ plan, price, interval, headline }: { plan: PlanCard; price: string; interval: Interval; headline: string }) {
   return (
     <div className="cloud-checkout-summary" data-from={plan.id === 'standard' ? 'start' : 'end'}>
       <p className="cloud-checkout-summary-kind">You are choosing</p>
@@ -382,8 +388,10 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
   const open = checkoutAvailable(account);
   const local = localFirst ?? sellsLocalFirst(account);
   const includes = currentIncludes(account, local);
+  const { prices, includeVat } = usePriceList();
+  const PLANS = useMemo(() => planCards(prices), [prices]);
   const choice = PLANS.find((plan) => plan.id === chosen)!;
-  const price = (plan: (typeof PLANS)[number]) => (interval === 'month' ? plan.month : plan.year);
+  const price = (plan: PlanCard) => (interval === 'month' ? plan.month : plan.year);
   const openPortal = (from: 'change' | 'invoices') => { setPressed(from); onPortal(); };
   const intervalStrip = useRef<HTMLDivElement>(null);
   useSlidingIndicator(intervalStrip, '[aria-pressed="true"]');
@@ -450,7 +458,7 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
                   <span className="cloud-plan-title">{plan.name}</span>
                   <span className="cloud-plan-kind">{local ? LOCAL_FIRST_AXES[plan.id].eyebrow : plan.featured ? 'Most room to play' : 'For your growing library'}</span>
                 </span>
-                <Price words={price(plan)} day={anchor && interval === 'month' ? perDayWords(PLAN_PRICES[plan.id]) : null} />
+                <Price words={price(plan)} day={anchor && interval === 'month' ? perDayWords(prices[plan.id]) : null} />
                 {interval === 'year' && yearlyComparison(plan.month, plan.year) && <p className="cloud-price-note">{yearlyComparison(plan.month, plan.year)}</p>}
                 {anchor && sellsRooms(plan.id, account, local) && <p className="cloud-price-anchor">{PREMIUM_ANCHOR}</p>}
                 {local
@@ -460,6 +468,8 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
               </label>
             ))}
           </div>
+          {/* only when Stripe reports every price as tax inclusive (billing.live_prices) */}
+          {includeVat && <p className="cloud-hint" data-testid="prices-include-vat">{PRICES_INCLUDE_VAT}</p>}
           {jobs && <p className="cloud-plan-shared" data-testid="every-plan"><b>Every plan includes</b> {everyPlanIncludes(account)}</p>}
           {open ? (
             <>
