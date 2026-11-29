@@ -193,6 +193,11 @@ is the one list of what to hear, with each flag and its default.
 | 8 | Loop and blend, tempo bridge, rhythm fit, ratings calibration | `move.loop_room`, `move.tempo_bridge`, `planner.rhythm_fit`, `planner.calibrated_gates` (all off) | Band weave T-20261126-4918; tonal owner T-20261126-ff7f |
 | 9 | Member copy says where a song lives; a guard against the retired names; one glossary; the safe code renames | | Retiring the older rail, the uploaded-music pages and two players T-20261126-73f9 (one shell built behind `cloud.one_shell`; the removal is T-20261126-fefe) |
 
+Note (2026-11-29): the defaults in the table are the ones each phase shipped with. Since then
+`cloud.one_shell` (phase 6) and `cloud.account_mixes` (phase 7) are on by default
+(`src/selecta/flags/cloud.json`); `core.engine_store` is still off. `docs/flags.md` is the
+current list.
+
 For music on the device, [cloud-device-features.md](../engineering/cloud-device-features.md)
 lists every Desktop feature and what a Cloud account gets.
 

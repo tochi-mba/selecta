@@ -9,7 +9,10 @@ describe('cutover notice (BF-0465-04)', () => {
   it('says calmly that nothing changed, what the default means and the voluntary path', () => {
     render(<CutoverNotice accountId="acct-1" />);
     const notice = screen.getByRole('region', { name: 'Nothing has changed for you' });
-    expect(notice).toHaveTextContent('work exactly as they did');
+    expect(notice).toHaveTextContent('Your cloud library, your mixes and your plan are all still here. Nothing was moved and nothing was removed.');
+    // Make a Mix did change (cloud.one_shell), so the note no longer says everything works as it did
+    expect(notice).toHaveTextContent('Make a Mix is now the same mixer every account has.');
+    expect(notice).not.toHaveTextContent('exactly as they did');
     expect(notice).toHaveTextContent('New accounts now start with music that stays on their own device');
     expect(notice).toHaveTextContent('entirely up to you');
     expect(notice.textContent).not.toMatch(/deprecat|legacy|days left|deadline|countdown|soon|must|will be removed|retire/i);
