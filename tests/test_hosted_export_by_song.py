@@ -132,10 +132,13 @@ def test_a_mix_still_being_made_says_how_far_it_has_got(hosted, monkeypatch):  #
 
 def test_catalogue_songs_are_read_only_with_the_flag_and_only_when_well_formed():
     by_song = [{"song_id": 3}, {"song_id": 4, "move": "blend"}]
-    assert hosted_export.songs_named(by_song) is None  # off by default: the route reads as before
-    flags.use("+cloud.one_mixer")
+    # cloud.one_mixer is on by default since the older Cloud pages were retired
+    assert flags.on("cloud.one_mixer")
     assert hosted_export.songs_named(by_song) == [{"song_id": 3, "move": None},
                                                   {"song_id": 4, "move": "blend"}]
+    flags.use("-cloud.one_mixer")
+    assert hosted_export.songs_named(by_song) is None  # off: the route reads as before
+    flags.use("+cloud.one_mixer")
     # the older form, and anything mixed, is left to the route's own reading
     assert hosted_export.songs_named([{"asset_id": "a"}, {"asset_id": "b"}]) is None
     assert hosted_export.songs_named([{"song_id": 3}, {"asset_id": "b"}]) is None
