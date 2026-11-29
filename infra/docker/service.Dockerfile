@@ -20,10 +20,15 @@ RUN uv export --frozen --no-dev --extra observability --no-emit-project -o /tmp/
 COPY src ./src
 # the build backend reads pyproject's readme, so the package can't build without it
 COPY README.md ./
+# The autoscaler reads its pool sizes from this file. The package is installed into
+# site-packages, so the path it works out from its own location does not exist here:
+# without the copy and the setting below, maintenance leaves autoscaling out and no
+# worker is ever started.
+COPY infra/workers/pools.json ./infra/workers/pools.json
 RUN uv pip install --system --no-cache --no-deps . \
     && useradd --create-home --uid 10001 selecta
 USER selecta
-ENV SELECTA_MODE=cloud PYTHONUNBUFFERED=1
+ENV SELECTA_MODE=cloud PYTHONUNBUFFERED=1 SELECTA_WORKER_POOLS=/app/infra/workers/pools.json
 # Render sets the command per service: `selecta web --no-open --port 10000`,
 # `selecta gateway --port 10000` or `selecta maintain`.
 CMD ["selecta", "web", "--no-open", "--port", "10000"]

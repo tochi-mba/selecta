@@ -264,7 +264,7 @@
     },
     "cloud.one_mixer": {
       "label": "One Make a Mix for songs in both places",
-      "about": "For an account with songs on its devices and in its cloud library, Make a Mix is the same mixer everyone has: the mix it makes becomes the current mix, so Listen, the editor, My Mixes and the mini player follow it, and Listen says when transitions are being got ready without holding up the music. Saving a mix as a file takes songs from both places, reading cloud songs to this device only; songs only on another device are left out by name. When every song is in the cloud library, the file can also be made there. Off: such an account keeps its separate cloud library card, and a file is saved only from songs on this device.",
+      "about": "For an account with songs on its devices and in its cloud library, Make a Mix is the same mixer everyone has: the mix it makes becomes the current mix, so Listen, the editor, My Mixes and the mini player follow it, and Listen says when transitions are being got ready without holding up the music. Saving a mix as a file takes songs from both places, reading cloud songs to this device only; songs only on another device are left out by name. When every song is in the cloud library, the file can also be made there. Off, with cloud.one_shell also off: such an account keeps its separate cloud library card, and a file is saved only from songs on this device. With cloud.one_shell on (the default) every account has the one mixer whatever this flag says.",
       "requires": ["cloud.local_first", "cloud.stored_media"],
       "surfaces": ["cloud.listen"],
       "modes": ["cloud"],
