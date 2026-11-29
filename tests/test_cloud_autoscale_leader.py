@@ -10,6 +10,9 @@ Runs on SQLite and PostgreSQL.
 
 from __future__ import annotations
 
+import sys
+import types
+
 import pytest
 from test_cloud_jobs_support import make_store
 
@@ -218,7 +221,62 @@ def test_the_maintenance_leader_runs_the_tick_behind_its_flag(cloud_engine, monk
     assert ("cpu-heavy", 1) in task.run(None)
 
 
-def test_a_configured_modal_launcher_registers_the_task(sqlite_engine):
+MODAL = {
+    "SELECTA_MODAL_APP": "selecta",
+    "SELECTA_MODAL_TOKEN_ID": "id",
+    "SELECTA_MODAL_TOKEN_SECRET": "secret",
+}
+
+
+def test_a_missing_modal_client_turns_the_task_off_with_the_reason(sqlite_engine, monkeypatch):
+    """Staging once logged "No module named 'modal'" every 30 seconds: say it once, at start."""
+    monkeypatch.setitem(sys.modules, "modal", None)  # makes `import modal` raise ImportError
+    reason = autoscale_leader.maintenance_task(sqlite_engine, env=MODAL)
+    assert isinstance(reason, str)
+    assert "autoscale extra" in reason and "modal client is missing" in reason
+    plan = maintain.cloud_plan(sqlite_engine, env=MODAL)
+    assert "autoscale" not in {task.name for task in plan.tasks}
+    assert "autoscale extra" in plan.disabled["autoscale"]
+
+
+def test_an_unconfigured_launcher_never_imports_modal(monkeypatch):
+    monkeypatch.setitem(sys.modules, "modal", None)
+    assert autoscale_leader.maintenance_task(None, env={}).startswith("set SELECTA_MODAL_APP")
+    autoscale_leader.ModalLauncher().scale("cpu-heavy", 1, CPU, fallback=False)
+
+
+def test_modal_keeps_one_client_and_replaces_it_after_a_failure(monkeypatch):
+    made = []
+
+    class Function:
+        def __init__(self, client):
+            self.client = client
+
+        def update_autoscaler(self, *, min_containers, max_containers):
+            if self.client == "client-2":
+                raise RuntimeError("connection lost")
+
+    fake = types.ModuleType("modal")
+    fake.Client = types.SimpleNamespace(
+        from_credentials=lambda token_id, secret: made.append((token_id, secret))
+        or f"client-{len(made)}")
+    fake.Function = types.SimpleNamespace(
+        from_name=lambda app, name, *, client: Function(client))
+    monkeypatch.setitem(sys.modules, "modal", fake)
+    launcher = autoscale_leader.ModalLauncher("selecta", "id", "secret")
+    assert launcher.client_problem() is None
+    launcher.scale("cpu-heavy", 1, CPU, fallback=False)
+    launcher.scale("cpu-light", 1, CPU, fallback=False)
+    assert made == [("id", "secret")]
+    launcher._client = None
+    with pytest.raises(RuntimeError, match="refused"):
+        launcher.scale("cpu-heavy", 1, CPU, fallback=False)
+    launcher.scale("cpu-heavy", 1, CPU, fallback=False)
+    assert len(made) == 3
+
+
+def test_a_configured_modal_launcher_registers_the_task(sqlite_engine, monkeypatch):
+    monkeypatch.setitem(sys.modules, "modal", types.ModuleType("modal"))
     env = {
         "SELECTA_MODAL_APP": "selecta",
         "SELECTA_MODAL_TOKEN_ID": "id",

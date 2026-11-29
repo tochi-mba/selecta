@@ -2,6 +2,21 @@
   "about": "Machine-readable licence register for Selecta Cloud images (ADR-0405). One row per package in the runtime closure of uv.lock plus the observability extra, which is exactly what the worker image installs; system tools below; models live in model_allowlist.json. Regenerate rows with `python src/selecta/audit/licence_register.py --write`; hand-written status and note are kept. Status: allowed, review (needs a lawyer before paid launch) or blocked. Not legal advice; see docs/saas/licence-register.md.",
   "models": "src/selecta/modes/model_allowlist.json",
   "packages": {
+    "aiohappyeyeballs": {
+      "licence": "Python Software Foundation License",
+      "status": "allowed",
+      "version": "2.7.1"
+    },
+    "aiohttp": {
+      "licence": "Apache-2.0 AND MIT",
+      "status": "allowed",
+      "version": "3.14.5"
+    },
+    "aiosignal": {
+      "licence": "Apache Software License",
+      "status": "allowed",
+      "version": "1.4.0"
+    },
     "alembic": {
       "licence": "MIT",
       "status": "allowed",
@@ -20,17 +35,27 @@
     "anthropic": {
       "licence": "Apache Software License",
       "status": "allowed",
-      "version": "2.6.0"
+      "version": "2.14.0"
     },
     "anyio": {
       "licence": "MIT",
       "status": "allowed",
       "version": "4.16.0"
     },
+    "attrs": {
+      "licence": "MIT",
+      "status": "allowed",
+      "version": "26.1.0"
+    },
     "beat-this": {
       "licence": "MIT",
       "status": "allowed",
       "version": "1.1.0"
+    },
+    "cbor2": {
+      "licence": "MIT",
+      "status": "allowed",
+      "version": "6.3.0"
     },
     "certifi": {
       "licence": "Mozilla Public License 2.0 (MPL 2.0)",
@@ -87,12 +112,17 @@
     "fastapi": {
       "licence": "MIT",
       "status": "allowed",
-      "version": "0.162.1"
+      "version": "0.165.0"
     },
     "filelock": {
       "licence": "MIT",
       "status": "allowed",
       "version": "4.2.9"
+    },
+    "frozenlist": {
+      "licence": "Apache-2.0",
+      "status": "allowed",
+      "version": "1.8.0"
     },
     "fsspec": {
       "licence": "BSD-3-Clause",
@@ -105,15 +135,30 @@
       "status": "allowed",
       "version": "1.76.0"
     },
+    "grpclib": {
+      "licence": "BSD License",
+      "status": "allowed",
+      "version": "0.4.9"
+    },
     "h11": {
       "licence": "MIT License",
       "status": "allowed",
       "version": "0.16.0"
     },
+    "h2": {
+      "licence": "MIT",
+      "status": "allowed",
+      "version": "4.4.1"
+    },
     "hf-xet": {
       "licence": "Apache-2.0",
       "status": "allowed",
       "version": "1.8.0"
+    },
+    "hpack": {
+      "licence": "MIT",
+      "status": "allowed",
+      "version": "4.2.0"
     },
     "httpcore": {
       "licence": "BSD-3-Clause",
@@ -145,6 +190,11 @@
       "licence": "Apache Software License",
       "status": "allowed",
       "version": "2.4.0"
+    },
+    "hyperframe": {
+      "licence": "MIT License",
+      "status": "allowed",
+      "version": "6.1.0"
     },
     "idna": {
       "licence": "BSD-3-Clause",
@@ -185,7 +235,7 @@
     "librosa": {
       "licence": "ISC License (ISCL)",
       "status": "allowed",
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     "llvmlite": {
       "licence": "BSD-2-Clause AND Apache-2.0 WITH LLVM-exception",
@@ -212,6 +262,11 @@
       "status": "allowed",
       "version": "0.1.2"
     },
+    "modal": {
+      "licence": "Apache-2.0",
+      "status": "allowed",
+      "version": "1.6.4"
+    },
     "mpmath": {
       "licence": "BSD License",
       "status": "allowed",
@@ -221,6 +276,11 @@
       "licence": "Apache-2.0",
       "status": "allowed",
       "version": "1.2.4"
+    },
+    "multidict": {
+      "licence": "Apache-2.0",
+      "status": "allowed",
+      "version": "7.2.1"
     },
     "mutagen": {
       "licence": "GPL-2.0-or-later",
@@ -251,7 +311,7 @@
     "numpy": {
       "licence": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
       "status": "allowed",
-      "version": "2.5.4"
+      "version": "2.5.5"
     },
     "opentelemetry-api": {
       "licence": "Apache-2.0",
@@ -319,6 +379,11 @@
       "status": "allowed",
       "version": "1.9.0"
     },
+    "propcache": {
+      "licence": "Apache-2.0",
+      "status": "allowed",
+      "version": "0.5.4"
+    },
     "protobuf": {
       "licence": "BSD-3-Clause",
       "note": "Licence from the project's PyPI page; not installed in the Windows dev environment, so not read from local metadata.",
@@ -334,7 +399,7 @@
       "licence": "LGPL-3.0-only",
       "note": "LGPL-3.0-only, used unmodified as a library.",
       "status": "allowed",
-      "version": "3.3.8"
+      "version": "3.3.9"
     },
     "pycparser": {
       "licence": "BSD-3-Clause",
@@ -405,7 +470,7 @@
       "licence": "Not declared",
       "note": "Runtime SDK added to the image; verify declared licence and redistribution obligations before release.",
       "status": "review",
-      "version": "2.75.0"
+      "version": "3.0.1"
     },
     "setuptools": {
       "licence": "MIT",
@@ -442,7 +507,7 @@
     "sqlalchemy": {
       "licence": "MIT",
       "status": "allowed",
-      "version": "2.1.8"
+      "version": "2.1.9"
     },
     "starlette": {
       "licence": "BSD-3-Clause",
@@ -454,10 +519,20 @@
       "status": "allowed",
       "version": "1.14.0"
     },
+    "synchronicity": {
+      "licence": "Apache Software License",
+      "status": "allowed",
+      "version": "0.12.7"
+    },
     "threadpoolctl": {
       "licence": "BSD-3-Clause",
       "status": "allowed",
       "version": "3.7.0"
+    },
+    "toml": {
+      "licence": "MIT License",
+      "status": "allowed",
+      "version": "0.10.2"
     },
     "torch": {
       "licence": "Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib",
@@ -484,7 +559,17 @@
     "typer": {
       "licence": "MIT",
       "status": "allowed",
-      "version": "0.28.0"
+      "version": "0.29.3"
+    },
+    "types-certifi": {
+      "licence": "Apache Software License",
+      "status": "allowed",
+      "version": "2021.10.8.3"
+    },
+    "types-toml": {
+      "licence": "Apache-2.0",
+      "status": "allowed",
+      "version": "0.10.8.20260518"
     },
     "typing-extensions": {
       "licence": "PSF-2.0",
@@ -511,10 +596,20 @@
       "status": "allowed",
       "version": "0.54.0"
     },
+    "watchfiles": {
+      "licence": "MIT License",
+      "status": "allowed",
+      "version": "1.3.0"
+    },
     "weftai": {
       "licence": "MIT",
       "status": "allowed",
       "version": "0.7.0"
+    },
+    "yarl": {
+      "licence": "Apache-2.0",
+      "status": "allowed",
+      "version": "1.25.1"
     }
   },
   "system_tools": {

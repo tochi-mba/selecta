@@ -5,8 +5,10 @@ interval, one leader with a standby, failures contained, and a clean stop on SIG
 from __future__ import annotations
 
 import signal
+import sys
 import threading
 import time
+import types
 
 import pytest
 import sqlalchemy as sa
@@ -98,6 +100,8 @@ def test_every_core_cloud_task_runs_cleanly_and_missing_secrets_are_named(sqlite
 
 def test_secrets_switch_the_external_tasks_on(sqlite_engine, monkeypatch):
     monkeypatch.setattr("selecta.billing.stripe_sync.load_price_map", lambda: {"price": "x"})
+    # the Modal client is only in the service image (the autoscale extra), not in a test run
+    monkeypatch.setitem(sys.modules, "modal", types.ModuleType("modal"))
     env = {
         "SELECTA_STRIPE_SECRET_KEY": "sk_test_x",
         "SELECTA_WORKOS_API_KEY": "workos_x",

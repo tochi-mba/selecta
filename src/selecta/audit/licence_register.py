@@ -1,10 +1,11 @@
 """The machine-readable licence register for what Cloud images ship (ADR-0405, SC-0405-01).
 
 `src/selecta/modes/licence_register.json` has one row per Python package the Cloud services and
-workers install (the runtime closure of `uv.lock`, plus the `observability` extra), one per
-system tool, and points at `model_allowlist.json` for models. The worker image in
-`infra/modal/selecta_workers.py` installs exactly that closure, so a row per locked package is a
-row per thing in the image. `tests/test_cloud_licence_register.py` fails when a locked package
+workers install (the runtime closure of `uv.lock`, plus the `observability` and `autoscale`
+extras), one per system tool, and points at `model_allowlist.json` for models. The service image
+(`infra/docker/service.Dockerfile`) installs exactly that closure and the worker image in
+`infra/modal/selecta_workers.py` installs it without `autoscale`, so a row per locked package
+covers everything in either image. `tests/test_cloud_licence_register.py` fails when a locked package
 has no row, a row's version is stale, or a weights loader skips the model allowlist.
 
 Run `python src/selecta/audit/licence_register.py --write` after changing dependencies: it adds
@@ -24,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 LOCK = ROOT / "uv.lock"
 REGISTER = ROOT / "src" / "selecta" / "modes" / "licence_register.json"
-EXTRAS = ("observability",)
+EXTRAS = ("observability", "autoscale")
 STATUSES = ("allowed", "review", "blocked")
 PERMISSIVE = re.compile(
     r"^(MIT|MIT-0|BSD|BSD-2-Clause|BSD-3-Clause|0BSD|ISC|Apache|Apache-2\.0|PSF|Zlib|CC0|"

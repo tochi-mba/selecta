@@ -28,3 +28,16 @@ def test_the_pools_file_names_every_pool_the_autoscaler_can_start():
         autoscale_leader.MODAL_FUNCTIONS)
     assert "cpu-heavy" in pools
     assert "cpu-light" in pools
+
+
+def test_the_image_installs_the_modal_client_the_autoscaler_calls():
+    """Without it every scale attempt on staging failed with "No module named 'modal'"."""
+    import tomllib
+
+    export = DOCKERFILE.split("RUN uv export", 1)[1].split("&&", 1)[0]
+    assert "--extra autoscale" in export and "--extra observability" in export
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]
+    assert any(item.startswith("modal") for item in project["optional-dependencies"]["autoscale"])
+    assert not any(item.startswith("modal") for item in project["dependencies"])
+    lock = tomllib.loads((ROOT / "uv.lock").read_text("utf-8"))
+    assert "modal" in {package["name"] for package in lock["package"]}
