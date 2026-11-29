@@ -143,13 +143,3 @@ test('a cloud library account with music on its devices switched off gets the sa
   await expect(nav.getByRole('link', { name: 'This device', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Upload music', exact: true })).toBeVisible();
 });
-
-test('with cloud.one_shell off, a cloud library account keeps its separate Make a Mix card: the way back', async ({ page, request }) => {
-  const user = listener('one-shell-off');
-  await seeded(request, user, { songs: 2, seconds: 12, catalogue: true } as Parameters<typeof seeded>[2]);
-  await asLocalFirst(page, user, { hosted: true, features: { 'cloud.hosted_render': true, 'cloud.one_shell': false, 'cloud.one_mixer': false } });
-  await page.goto('/mixes');
-  await expect(page.getByRole('heading', { name: 'Make a Mix', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Your mix' })).toBeVisible();
-  await expect(page.getByText('Mix it in this browser instead')).toBeVisible();
-});

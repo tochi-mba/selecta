@@ -51,7 +51,7 @@ import { plainMessage } from './resilientRequest';
 import { useAccountMix } from './useAccountMix';
 import { setTabBusy } from './accountTabs';
 import { useWhereToPlay } from '../devices/useWhereToPlay';
-import { footerWords } from './hosted/HostedMakeAMix';
+import { footerWords } from './hosted/hostedWords';
 import { browserFlags } from './browserFlags';
 import { sendingOn } from './accountFacts';
 import { accountMixesOn } from './accountMixes';

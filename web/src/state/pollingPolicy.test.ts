@@ -32,8 +32,6 @@ const OWN_CLIENTS = [
   'devcloud/authkit.tsx',
   'cloud/cloudLibraryMedia.ts', 'cloud/cloudExport.ts', 'cloud/cloudSeams.ts', 'cloud/RestoreCloudLibrary.tsx',
   'devices/audioSpeaker.ts',
-  // the hosted mix player: fetches the signed R2 links its timeline hands it, never the API
-  'cloud/hosted/timelinePlayer.ts',
   // the site's own index.html, read to learn whether a newer build is live (not an API call)
   'ui/staleBuild.tsx',
   // the stem model file, a one-off static download with Range resume, not an API call

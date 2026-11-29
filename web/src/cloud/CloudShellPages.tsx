@@ -42,7 +42,6 @@ import { OnboardingSpine } from './onboarding/OnboardingSpine';
 import { onboardingFinished } from './onboarding/state';
 import type { useImportShellView } from './importSession';
 import { BrowserHarmonicMatches } from './BrowserHarmonicMatches';
-import { HostedMakeAMix } from './hosted/HostedMakeAMix';
 import { oneMixerOn, oneShellOpen } from './musicHomes';
 import { CloudSongsAnalysis } from './CloudSongsAnalysis';
 import { CloudOnlyLibrary } from './CloudOnlyLibrary';
@@ -200,8 +199,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
           cloudOnly={cloudOnly}
         />
       );
-      // cloud.one_mixer: the shared mixer for every account; the old card only with it off
-      return <>{coexisting && on('cloud.hosted_render') && !oneMixer ? <HostedMakeAMix api={api} workspaceId={workspaceId} browserMixer={mixer} othersPlaying={now.phase === 'playing'} stopOthers={() => { if (now.phase === 'playing') void shellPlayer.togglePause(); }} /> : mixer}{cloudAnalysis}{localExport}</>; }
+      return <>{mixer}{cloudAnalysis}{localExport}</>; }
     case 'listen':
       // something is playing on another device and this one does not hold that mix: the remote
       if (remote) return <RemoteListen remote={remote} playableHere={status?.counts.ready ?? 0} ways={playWays} refusal={playback.error} speakerSongs={holdings.speakerSongs} notice={where.notice} onDismissNotice={where.clearNotice} />;

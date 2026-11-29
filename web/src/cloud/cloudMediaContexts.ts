@@ -18,14 +18,6 @@ export const CLOUD_MEDIA_CONTEXTS: MediaContext[] = [
   { file: 'devices/useZoneSpeaker.ts', count: 1, kind: 'audio element',
     owner: 'Business zone speaker; fenced server lease, heartbeat expiry and Cloud transport focus stop competing playback.' },
   {
-    file: 'cloud/Library.tsx', count: 1, kind: 'audio element',
-    owner: 'Library page-local player. Rendered only with cloud.single_audio_owner off; with it on the page plays through the dock.',
-  },
-  {
-    file: 'cloud/CloudTransportDock.tsx', count: 1, kind: 'audio element',
-    owner: 'The dock Library player, above the routes. Claims focus "library" on play; paused when the speaker starts.',
-  },
-  {
     file: 'devices/PlayingBar.tsx', count: 1, kind: 'audio element',
     owner: 'This browser as the session speaker (lease, heartbeat). In the dock with the flag on, claims focus "device" on play.',
   },
@@ -40,10 +32,6 @@ export const CLOUD_MEDIA_CONTEXTS: MediaContext[] = [
   {
     file: 'cloud/BrowserHarmonicMatches.tsx', count: 1, kind: 'audio element',
     owner: 'Harmonic matches preview: plays a short excerpt of each side of a match on a press, then stops. Never plays alongside the mix by itself.',
-  },
-  {
-    file: 'cloud/hosted/timelinePlayer.ts', count: 1, kind: 'audio context',
-    owner: 'The hosted mix player (cloud.hosted_render): made on Play, stopped on Stop, closed when the card goes. Plays only when the person presses Play on a server-rendered mix.',
   },
   {
     file: 'cloud/BrowserDiagnostics.tsx', count: 1, kind: 'audio context',

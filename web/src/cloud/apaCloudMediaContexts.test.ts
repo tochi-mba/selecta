@@ -16,8 +16,8 @@ const scanned = Object.entries(sources).filter(([path]) => key(path) !== 'cloud/
 describe('Cloud media contexts (AV-0419-01)', () => {
   it('scans the Cloud, Rooms and devices sources', () => {
     const files = scanned.map(([path]) => key(path));
-    expect(files).toContain('cloud/Library.tsx');
-    expect(files).toContain('rooms/CloudListen.tsx');
+    expect(files).toContain('cloud/CloudShell.tsx');
+    expect(files).toContain('rooms/RoomPanel.tsx');
     expect(files).toContain('devices/PlayingBar.tsx');
   });
 
