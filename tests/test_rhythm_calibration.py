@@ -5,6 +5,11 @@ temporary homes; no real song, seam or rating is read.
 With both flags off the planner's candidates for a table of synthetic pairs are exactly what the
 code before this work returned: tests/fixtures/rhythm_calibration_baseline.json was written by
 running that earlier `planner_core/choose.py` on the same table, not typed.
+
+Six moves have come since, or been turned on by default: loop room, tempo bridge, drop swap,
+filter drop, vinyl brake and loop roll. Each has its own flag, so every comparison with the
+baseline binds them off (`as_before`). The file is unchanged, so the same comparison also shows
+that those six flags, off, leave the planner's candidates exactly as they were.
 """
 
 from __future__ import annotations
@@ -147,6 +152,36 @@ def as_rows(candidates) -> list[list]:
     ]
 
 
+LATER_MOVES_OFF = {
+    "move.loop_room": False,
+    "move.tempo_bridge": False,
+    "move.drop_swap": False,
+    "move.hp_tension_cut": False,
+    "move.vinyl_brake": False,
+    "move.loop_roll_build": False,
+}
+
+
+def as_before(a, b, also=None, **keywords) -> list[list]:
+    """The candidates for the pair with the moves that came after the baseline off, and any
+    flags in `also` as given."""
+    with flags.bound({**LATER_MOVES_OFF, **(also or {})}):
+        return as_rows(enumerate_candidates(a, b, **keywords))
+
+
+def test_the_later_moves_are_what_the_baseline_leaves_out():
+    """Each of the six is a real flag and, on, adds candidates the baseline does not have, so
+    binding them off is what makes the comparison below mean "as it was"."""
+    a, b = pairs()["four into four"]
+    kept = {row[0] for row in json.loads(BASELINE.read_text("utf-8"))["four into four"]}
+    for flag_id in LATER_MOVES_OFF:
+        assert flag_id in flags.registry(), flag_id
+        assert flag_id.removeprefix("move.") not in kept, flag_id
+    with flags.bound({flag_id: True for flag_id in LATER_MOVES_OFF}):
+        now = {row[0] for row in as_rows(enumerate_candidates(a, b))}
+    assert now - kept, "the later moves add nothing here, so the list above is out of date"
+
+
 # --- Flags off: nothing changes ------------------------------------------------------------------
 
 
@@ -158,7 +193,7 @@ def test_both_flags_are_off_by_default():
 def test_with_the_flags_off_candidates_are_what_they_were(label):
     a, b = pairs()[label]
     kept = json.loads(BASELINE.read_text("utf-8"))[label]
-    assert as_rows(enumerate_candidates(a, b)) == kept
+    assert as_before(a, b) == kept
 
 
 @pytest.mark.parametrize("label", list(pairs()))
@@ -167,7 +202,7 @@ def test_overrides_without_the_flag_change_nothing(label):
     gates = Gates.with_overrides({"tempo": 0.07, "keys": 3, "grid": 0.6})
     assert gates is DEFAULT_GATES
     kept = json.loads(BASELINE.read_text("utf-8"))[label]
-    assert as_rows(enumerate_candidates(a, b, gates=gates)) == kept
+    assert as_before(a, b, gates=gates) == kept
 
 
 def test_with_the_flag_off_no_one_drummer_and_no_pattern_read():
@@ -458,7 +493,7 @@ def test_apply_with_the_flag_off_changes_no_planner_output(tmp_path):
     assert calibration.desktop_gates(home) is None
     a, b = pairs()["four into four, 5 percent"]
     kept = json.loads(BASELINE.read_text("utf-8"))["four into four, 5 percent"]
-    assert as_rows(enumerate_candidates(a, b, gates=calibration.desktop_gates(home))) == kept
+    assert as_before(a, b, gates=calibration.desktop_gates(home)) == kept
 
 
 def test_apply_with_the_flag_on_moves_exactly_that_gate_within_bounds_and_reset_restores(tmp_path):
@@ -472,7 +507,7 @@ def test_apply_with_the_flag_on_moves_exactly_that_gate_within_bounds_and_reset_
         assert Gates.with_overrides({"tempo": 0.5}).tempo == CLOSE_TEMPO_RANGE[1]
         assert calibration.reset(home) and calibration.desktop_gates(home) is None
         kept = json.loads(BASELINE.read_text("utf-8"))["four into four, 5 percent"]
-        assert as_rows(enumerate_candidates(a, b, gates=calibration.desktop_gates(home))) == kept
+        assert as_before(a, b, GATES_ON, gates=calibration.desktop_gates(home)) == kept
 
 
 def test_the_planner_core_is_still_pure():
