@@ -58,6 +58,8 @@ export function TryBlend({ onSignUp, load = fetchModules }: {
   const [problem, setProblem] = useState('');
   const [note, setNote] = useState('');
   const [status, setStatus] = useState('');
+  // whether the engine is on its way, here, or not asked for yet (or it failed to arrive)
+  const [fetchState, setFetching] = useState<'idle' | 'loading' | 'here'>('idle');
   const picker = useRef<HTMLInputElement>(null);
   const modules = useRef<TryBlendModules | null>(null);
   const fetching = useRef<Promise<TryBlendModules> | null>(null);
@@ -78,10 +80,19 @@ export function TryBlend({ onSignUp, load = fetchModules }: {
   // the result takes focus when it arrives, so a keyboard or screen reader user lands on it
   useEffect(() => { if (stage === 'ready') result.current?.focus(); }, [stage]);
 
-  /** Start fetching the engine the moment the visitor reaches for the picker. */
+  /** Start fetching the engine the moment the visitor reaches for the picker. Blend waits for it,
+   * so the sound can be opened inside the Blend press itself: a browser only lets sound be opened
+   * from a press, and an engine that arrived after the press would have missed it. */
   const warm = () => {
-    fetching.current ??= load().then((got) => { modules.current = got; return got; });
-    fetching.current.catch(() => { fetching.current = null; });
+    if (!fetching.current) {
+      setFetching('loading');
+      fetching.current = load().then(
+        (got) => { modules.current = got; if (here.current) setFetching('here'); return got; },
+        (error) => { fetching.current = null; if (here.current) setFetching('idle'); throw error; },
+      );
+      // whoever awaits it hears the failure; nobody else has to
+      fetching.current.catch(() => undefined);
+    }
     return fetching.current;
   };
 
@@ -104,6 +115,7 @@ export function TryBlend({ onSignUp, load = fetchModules }: {
     // the same two files can be chosen again later
     event.target.value = '';
     if (!picked.length) return;
+    void warm();
     forget();
     // one file adds to the one already chosen; two or more replace the choice
     const next = picked.length === 1 && files.length === 1 ? [files[0], picked[0]] : picked.slice(0, 2);
@@ -135,8 +147,18 @@ export function TryBlend({ onSignUp, load = fetchModules }: {
       engine.current ??= modules.current.createTryBlend();
       void engine.current.open();
     }
+    let got: TryBlendModules;
     try {
-      const got = modules.current ?? await warm();
+      got = modules.current ?? await warm();
+    } catch {
+      if (!here.current || asked.current !== mine) return;
+      setStep(null);
+      setStage('choosing');
+      setProblem('SelectaDJ could not load the blend on this connection. Check it, then press Blend them again.');
+      setStatus('');
+      return;
+    }
+    try {
       if (!here.current || asked.current !== mine) return;
       engine.current ??= got.createTryBlend();
       const plan = await engine.current.prepare(files[0], files[1], (next) => {
@@ -209,8 +231,8 @@ export function TryBlend({ onSignUp, load = fetchModules }: {
         {note && <p className="welcome-try-note">{note}</p>}
         <div className="welcome-try-actions">
           {two && (stage === 'choosing' || working) && (
-            <button type="button" className="gate-button primary" aria-busy={working || undefined} aria-disabled={working || undefined} data-working={working || undefined} onClick={() => void blend()}>
-              {working ? 'Blending…' : 'Blend them'}
+            <button type="button" className="gate-button primary" disabled={!working && fetchState === 'loading'} aria-busy={working || undefined} aria-disabled={working || undefined} data-working={working || undefined} onClick={() => void blend()}>
+              {working ? 'Blending…' : fetchState === 'loading' ? 'Getting ready…' : 'Blend them'}
             </button>
           )}
           {two && !working && stage !== 'playing' && <button type="button" className="gate-button" onClick={swap}>Swap the order</button>}

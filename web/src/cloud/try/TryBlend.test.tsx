@@ -92,7 +92,7 @@ describe('Blend two of your songs, on the landing page (cloud.try_blend)', () =>
     const made = doubles((_first, _second, onStep) => { step = onStep; return new Promise<TryPlan>((done) => { ready = done; }); });
     const { pick, engine } = open(made);
     pick(song('first.mp3'), song('second.mp3'));
-    fireEvent.click(screen.getByRole('button', { name: 'Blend them' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Blend them' }));
     await waitFor(() => expect(engine.prepare).toHaveBeenCalledTimes(1));
     expect(engine.prepare.mock.calls[0].slice(0, 2).map((file) => (file as File).name)).toEqual(['first.mp3', 'second.mp3']);
     // the five steps, with the one running marked; a second press starts nothing new
@@ -122,7 +122,7 @@ describe('Blend two of your songs, on the landing page (cloud.try_blend)', () =>
     const signUp = vi.fn();
     const { pick, engine, report, finish } = open(doubles(), signUp);
     pick(song('first.mp3'), song('second.mp3'));
-    fireEvent.click(screen.getByRole('button', { name: 'Blend them' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Blend them' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Play the blend' }));
     expect(engine.play).toHaveBeenCalledTimes(1);
     act(() => report({ phase: 'playing', elapsed: 20, total: 53, mark: 12, window: 31, song: 0 }));
@@ -148,7 +148,7 @@ describe('Blend two of your songs, on the landing page (cloud.try_blend)', () =>
   it('stops on a press and offers the blend again', async () => {
     const { pick, engine } = open();
     pick(song('first.mp3'), song('second.mp3'));
-    fireEvent.click(screen.getByRole('button', { name: 'Blend them' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Blend them' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Play the blend' }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop' })); });
     expect(engine.stop).toHaveBeenCalledTimes(1);
@@ -160,17 +160,41 @@ describe('Blend two of your songs, on the landing page (cloud.try_blend)', () =>
     const made = doubles(async () => { throw new Error('The second song could not be read as audio. Choose a different file.'); });
     const { pick } = open(made);
     pick(song('first.mp3'), song('notes.txt'));
-    fireEvent.click(screen.getByRole('button', { name: 'Blend them' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Blend them' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The second song could not be read as audio. Choose a different file.');
     expect(screen.getByRole('button', { name: 'Choose different songs' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Blend them' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
   });
 
+  it('waits for the engine before offering Blend, so the sound is opened inside the press', async () => {
+    const made = doubles();
+    let arrive: (modules: TryBlendModules) => void = () => undefined;
+    const load = vi.fn(() => new Promise<TryBlendModules>((done) => { arrive = done; }));
+    const { pick } = open({ ...made, load });
+    pick(song('first.mp3'), song('second.mp3'));
+    expect(screen.getByRole('button', { name: 'Getting ready…' })).toBeDisabled();
+    const modules = await made.load();
+    await act(async () => { arrive(modules); });
+    fireEvent.click(screen.getByRole('button', { name: 'Blend them' }));
+    // opened in the press itself, before anything is awaited
+    expect(made.engine.open).toHaveBeenCalledTimes(1);
+    await screen.findByRole('button', { name: 'Play the blend' });
+  });
+
+  it('says so in plain words when the engine cannot be fetched, and tries again on the next press', async () => {
+    const load = vi.fn(async (): Promise<TryBlendModules> => { throw new Error('Failed to fetch dynamically imported module'); });
+    const { pick } = open({ ...doubles(), load });
+    pick(song('first.mp3'), song('second.mp3'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Blend them' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('SelectaDJ could not load the blend on this connection. Check it, then press Blend them again.');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it('lets the engine go when the page leaves', async () => {
     const { pick, engine, unmount } = open();
     pick(song('first.mp3'), song('second.mp3'));
-    fireEvent.click(screen.getByRole('button', { name: 'Blend them' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Blend them' }));
     await screen.findByRole('button', { name: 'Play the blend' });
     unmount();
     expect(engine.dispose).toHaveBeenCalledTimes(1);
