@@ -100,7 +100,7 @@ export function SurveyPage({ route }: { route: AdminRoute }) {
           ]}
         />
         <p className="admin-note">
-          Members are asked once, after transitions were made for them on at least {tally.asked_after.days} days, the first and last at least {tally.asked_after.span_days} days apart, and never while their music plays or a room is open.
+          Members are asked once, after at least {tally.asked_after.blends} transitions were made for them, on at least {tally.asked_after.days} days, the first and last at least {tally.asked_after.span_days} days apart, and never while their music plays or a room is open.
           {' '}{countOf(tally.not_now.once, 'member')} said Not now and may be asked once more; {countOf(tally.not_now.closed, 'member')} said it twice and will not be asked again. Not now is counted for every plan together.
           {' '}Answers are kept for {Math.round(tally.kept_days / 365)} years, or until the account is deleted.
         </p>

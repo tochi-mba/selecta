@@ -128,7 +128,7 @@ describe('the Must-have survey page', () => {
     const rows = within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent));
     expect(rows).toEqual([['Very disappointed', '4', '40%'], ['Somewhat disappointed', '4', '40%'], ['Not disappointed', '1', '10%'], ['I no longer use it', '1', '10%']]);
     expect(screen.getByText(/2 members said Not now and may be asked once more; 1 member said it twice and will not be asked again\./)).toBeInTheDocument();
-    expect(screen.getByText(/on at least 3 days, the first and last at least 7 days apart/)).toBeInTheDocument();
+    expect(screen.getByText(/after at least 8 transitions were made for them, on at least 3 days, the first and last at least 7 days apart/)).toBeInTheDocument();
     expect(screen.getByText(/kept for 2 years, or until the account is deleted/)).toBeInTheDocument();
   });
 

@@ -121,7 +121,7 @@
     },
     "account.must_have_survey": {
       "label": "Must-have survey",
-      "about": "Asks a member who has really used SelectaDJ four short questions, once, at a quiet moment: how they would feel if they could no longer use it, who it suits, its main benefit and what to improve (the last three optional, in their own words). Only the owner of a personal workspace that has had transitions made on at least three days, the first and last a week or more apart, is asked; never while the account's music is playing or a room is open; Not now asks once more two weeks later, and a second Not now ends it. Answers are kept with the account for up to two years, are in Download my data and go when the account is deleted. Off: nobody is asked and the routes answer flag_off; answers already given are kept. The staff console's tally is admin.must_have_survey.",
+      "about": "Asks a member who has really used SelectaDJ four short questions, once, at a quiet moment: how they would feel if they could no longer use it, who it suits, its main benefit and what to improve (the last three optional, in their own words). Only the owner of a personal workspace that has had at least eight transitions made, on at least three days, the first and last a week or more apart, is asked; never while the account's music is playing or a room is open; Not now asks once more two weeks later, and a second Not now ends it. Answers are kept with the account for up to two years, are in Download my data and go when the account is deleted. Off: nobody is asked and the routes answer flag_off; answers already given are kept. The staff console's tally is admin.must_have_survey.",
       "routes": [
         "GET /api/account/survey",
         "POST /api/account/survey",

@@ -38,7 +38,7 @@ export const HELP: Record<AdminPage, PageHelp> = {
     numbers: [
       ['Very disappointed', 'The members who chose “Very disappointed”, as a share of those who still use SelectaDJ. Members who chose “I no longer use it” are left out of this share and counted beside it.'],
       ['The 40% bar', 'Sean Ellis’s test, as Superhuman used it: at 40% or more, enough people would truly miss the product. Under 40 answers the share is a direction, not a result.'],
-      ['Who is asked', 'Only the owner of a personal workspace that has had transitions made on at least three days, a week or more apart. Once, at a quiet moment; never while their music plays or a room is open.'],
+      ['Who is asked', 'Only the owner of a personal workspace that has had at least eight transitions made, on at least three days, a week or more apart. Once, at a quiet moment; never while their music plays or a room is open.'],
       ['Not now', 'A member who says Not now is asked once more two weeks later. A second Not now ends it.'],
       ['Plan', 'The plan the member was on when they answered, so a later change of plan does not move their answer.'],
     ],
