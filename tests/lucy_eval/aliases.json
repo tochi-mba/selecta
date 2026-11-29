@@ -1,0 +1,13 @@
+{
+ "about": "Which step names count as each tool the evaluation's cases name (`tools_any`, `tools_none` in requests.json), so one set of cases scores both of Cloud Lucy's paths: her six named tools, and plans of WeftAI operations. A case names the old tool; a step whose `op` is any name in that tool's group counts as that tool. A name a case uses that has no group here counts only as itself. `ungrouped` lists operations that are real but count as none of the six: they never satisfy `tools_any` and never break `tools_none`. A name seen in a run that is in no group and not in `ungrouped` is listed in the report as unknown, so a new operation is noticed and placed here on purpose. Rules the loader holds this file to: every group holds its own name, and no group holds another group's name (so the six-tool path scores exactly as it did before this file existed).",
+ "version": 1,
+ "groups": {
+  "search_songs": ["search_songs", "tracks.search", "tracks.filter", "tracks.pick", "tracks.first", "tracks.details"],
+  "list_artists": ["list_artists", "tracks.countBy", "tracks.count"],
+  "get_current_mix": ["get_current_mix", "mix.current", "mixSongs.pick"],
+  "list_mixes": ["list_mixes", "mixes.list"],
+  "propose_new_mix": ["propose_new_mix", "proposals.new"],
+  "propose_mix_change": ["propose_mix_change", "proposals.change"]
+ },
+ "ungrouped": ["plans.list", "account.me"]
+}
