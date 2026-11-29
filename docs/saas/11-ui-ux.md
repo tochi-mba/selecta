@@ -21,6 +21,8 @@ The music-first app stays recognisable: same five destinations, same design toke
 | Rooms | Room panel on Listen (QR, code, settings, requests inbox, guests); guest page `/r/{code}`; big-screen display `/display` ([§11A.2](11a-devices-and-rooms.md#11a2-rooms-premium)) |
 | Admin console | [§7.5](07-identity-rbac-admin.md#75-the-admin-console) |
 
+*Update 2026-11-29: the Onboarding, Upload manager and Plan & billing rows above describe an account whose music is in the cloud library. For music on the member's devices the first step is choosing a folder on the device and nothing uploads; every account opens the one Cloud shell (`cloud.one_shell`); Plan & billing shows storage, analysis and export meters only to an account with a cloud library (ADR-0464); and Lucy's meter is the share left, never a count of turns (ADR-0484 rule 4). The storage deletion warning email in the Notifications row has its words and no schedule (T-20261129-ef04). See [three places](README.md#three-places).*
+
 ### 11.2 Changes to existing screens (by file)
 
 | File | Change |

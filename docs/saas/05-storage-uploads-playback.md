@@ -1,5 +1,7 @@
 *Part of the [Selecta Cloud proposal](README.md). Accepted by the owner on 2026-11-09.*
 
+*Update 2026-11-29: this chapter describes music in the cloud library. A Cloud account's music now lives in one of two places, or both: on the member's devices, which is the default (nothing is uploaded; the account holds song details and measurements, never audio), or in the cloud library, for a workspace that holds the `cloud.hosted_media` grant and keeps its music in Cloud storage (`account.music_storage`; ADR-0455, ADR-0456, ADR-0479, ADR-0489). Everything below (storage quotas, upload sizes, the over-quota states, keeping and deleting originals) applies only to cloud library music, and since plan catalogue v2 (ADR-0464) an account whose music is on its devices is never told a storage quota. Who measures, renders and plays each kind of music: [three places](README.md#three-places).*
+
 ## 5. Storage, uploads and playback
 
 ### 5.1 Buckets and keys (Cloudflare R2, EU jurisdiction)

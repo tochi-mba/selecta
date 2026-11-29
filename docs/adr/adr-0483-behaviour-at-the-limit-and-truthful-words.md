@@ -2,7 +2,7 @@
 
 - **Decision:** Accepted (owner, 2026-11-25).
 - **Programme:** Lucy Usage (LM).
-- **Implementation:** Not started. The step-down chain and the built-in planner exist (`_cheaper_route` in `src/selecta/ai/gateway.py`, `builtin_words` in `src/selecta/lucy/cloud_agent.py`); the per-cause words and the session step do not.
+- **Implementation:** In progress, behind flags that are off for everyone; the [checklist](selecta-lucy-usage-implementation-checklist.md) says what is built (status updated 2026-11-29; it read "Not started" after code had landed). At acceptance: The step-down chain and the built-in planner exist (`_cheaper_route` in `src/selecta/ai/gateway.py`, `builtin_words` in `src/selecta/lucy/cloud_agent.py`); the per-cause words and the session step do not.
 - **Source touchpoints:** `src/selecta/ai/gateway.py`, `src/selecta/lucy/cloud_agent.py`, `src/selecta/lucy/cloud_prompt.py`, `web/src/lucy/reducer.ts`, `web/src/cloud/Billing.tsx`.
 
 ## Context

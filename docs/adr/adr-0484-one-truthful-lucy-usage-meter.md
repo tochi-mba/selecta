@@ -2,7 +2,7 @@
 
 - **Decision:** Accepted (owner, 2026-11-25).
 - **Programme:** Lucy Usage (LM).
-- **Implementation:** Not started. Two meters exist (`LucyTurnsMeter` in `web/src/views/LucyCloudSettings.tsx` and the Lucy line in `web/src/cloud/Meters.tsx`); both read `lucy_turn.*` counters through `src/selecta/usage/meters.py`, which the gateway does not write.
+- **Implementation:** In progress, behind flags that are off for everyone; the [checklist](selecta-lucy-usage-implementation-checklist.md) says what is built (status updated 2026-11-29; it read "Not started" after code had landed). At acceptance: Two meters exist (`LucyTurnsMeter` in `web/src/views/LucyCloudSettings.tsx` and the Lucy line in `web/src/cloud/Meters.tsx`); both read `lucy_turn.*` counters through `src/selecta/usage/meters.py`, which the gateway does not write.
 - **Source touchpoints:** `src/selecta/usage/meters.py`, `src/selecta/lucy/cloud_settings.py`, `src/selecta/ai/allowance.py`, `web/src/views/LucyCloudSettings.tsx`, `web/src/cloud/Meters.tsx`, `web/src/cloud/Billing.tsx`.
 
 ## Context
