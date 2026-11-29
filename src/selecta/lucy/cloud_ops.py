@@ -25,7 +25,7 @@ from weftai import FieldSpec, StepExecutionError, collection, ref, value
 from weftai.operation import OperationExample
 from weftai.schema.spec import array_schema, integer_schema, object_schema, string_schema
 
-from selecta.lucy import cloud_port
+from selecta.lucy import cloud_facts_ops, cloud_port
 from selecta.lucy.cloud_port import Mix, MixSong, Track
 from selecta.lucy.core.bundle import Builder, Bundle
 
@@ -249,6 +249,7 @@ def _build() -> Bundle:
                              "summary": "Swaps the second song."}},
                   {"input": {"move": {"from": "$mix[5]", "to": 1}}}],
     )
+    cloud_facts_ops.register(b, _guarded)  # plans.list and account.me, from `cloud_facts`
     for operation in standard:
         if operation.name == "tracks.filter":
             _example(operation, {"from": "$found", "filters": [

@@ -12,7 +12,9 @@ in `MODAL_FUNCTIONS` (the functions `infra/modal/selecta_workers.py` deploys, ch
 `tests/test_cloud_infra.py`), plus a second function for a pool's fallback launch, with
 `Function.update_autoscaler`. It does nothing unless configured: without `SELECTA_MODAL_APP`,
 `SELECTA_MODAL_TOKEN_ID` and `SELECTA_MODAL_TOKEN_SECRET` the task isn't registered and
-`selecta maintain` logs why. The `cloud.autoscale` flag turns the tick off at run time.
+`selecta maintain` logs why. It also says why, once at start, when the Modal client isn't
+installed (the `autoscale` extra, which only the service image has). The `cloud.autoscale` flag
+turns the tick off at run time.
 """
 
 from __future__ import annotations
@@ -86,6 +88,7 @@ class ModalLauncher:
         self.app = (app or "").strip()
         self._token = ((token_id or "").strip(), (token_secret or "").strip())
         self._lookup = lookup
+        self._client: Any = None
         self.no_capacity: set[str] = set()
         """Pools whose last primary scale-up the provider refused; cleared on success."""
 
@@ -98,13 +101,24 @@ class ModalLauncher:
     def configured(self) -> bool:
         return bool(self.app and all(self._token))
 
+    def client_problem(self) -> str | None:
+        """Why Modal can't be called at all, or None. Asked once, when maintenance starts."""
+        if self._lookup is not None:
+            return None
+        try:
+            import modal  # noqa: F401 - imported only when configured: local mode never needs it
+        except ImportError as error:
+            return f"install the autoscale extra: the modal client is missing ({error})"
+        return None
+
     def _function(self, name: str) -> Any:
         if self._lookup is not None:
             return self._lookup(self.app, name)
         import modal  # imported only when configured: local mode never needs it
 
-        client = modal.Client.from_credentials(*self._token)
-        return modal.Function.from_name(self.app, name, client=client)
+        if self._client is None:  # one open connection for the service's life, not one a call
+            self._client = modal.Client.from_credentials(*self._token)
+        return modal.Function.from_name(self.app, name, client=self._client)
 
     def has_capacity(self, pool: str, launch: Launch) -> bool:
         return not (launch.gpu and pool in self.no_capacity)
@@ -122,6 +136,7 @@ class ModalLauncher:
                 min_containers=workers, max_containers=max(workers, 1)
             )
         except Exception as error:
+            self._client = None  # a broken connection is replaced on the next call
             if launch.gpu and not fallback:
                 self.no_capacity.add(pool)
             raise RuntimeError(f"Modal refused to scale {name} to {workers}: {error}") from error
@@ -287,6 +302,9 @@ def maintenance_task(
         modal = ModalLauncher.from_env(env)
         if not modal.configured:
             return "set " + ", ".join(MODAL_ENV)
+        problem = modal.client_problem()
+        if problem:
+            return problem
         launcher = modal
     path = Path(env.get("SELECTA_WORKER_POOLS", "").strip() or POOLS_FILE)
     if not path.is_file():

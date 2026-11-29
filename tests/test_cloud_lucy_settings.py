@@ -20,7 +20,10 @@ def test_cloud_lucy_defaults_expose_only_personal_choices_and_meter(party):
     assert body["phases"] == cloud_settings.DEFAULTS["phases"]
     assert body["privacy"] == cloud_settings.DEFAULTS["privacy"]
     assert body["tier"] == "Lucy Advanced"
-    assert set(body) == {"enabled", "phases", "privacy", "tier", "usage"}
+    # what SelectaDJ's AI provider is sent, and what it is not: the server's own list
+    assert set(body) == {"enabled", "phases", "privacy", "tier", "usage", "data_classes"}
+    assert {item["id"] for item in body["data_classes"] if item["sent"]} >= {
+        "conversation", "catalogue", "mixes"}
     assert not ({"provider", "model", "api_key", "budgets", "spend_cap_usd"} & set(body))
 
 
