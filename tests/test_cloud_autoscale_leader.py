@@ -1,10 +1,10 @@
 """The maintenance leader sizes the pools and tells the launcher (ADR-0396, SC-0396-03).
 
 A fake launcher stands in for Modal: the tick reads the queue, live workers and listeners from the
-database, decides with `autoscale.decide`, records alerts and scales. `ModalLauncher` is checked
-with a fake Modal lookup: it does nothing unless an app and token are configured, scales
-the function `MODAL_FUNCTIONS` names, and moves a GPU pool to its CPU fallback when the
-provider refuses GPUs.
+database, decides with `autoscale.decide`, records alerts and scales, telling the launcher how
+many workers are live. A pool held below its live workers (a spend ceiling, a staff request)
+has the surplus dismissed; a failure to scale is logged once; a pool the licence register blocks
+is left out. `ModalLauncher` itself is checked in `tests/test_cloud_modal_workers.py`.
 Runs on SQLite and PostgreSQL.
 """
 
@@ -54,12 +54,28 @@ class FakeLauncher:
     def __init__(self, gpus: bool = True):
         self.gpus = gpus
         self.scaled: list[tuple[str, int, bool]] = []
+        self.live: dict[str, int] = {}
 
     def has_capacity(self, pool, launch):
         return self.gpus or not launch.gpu
 
-    def scale(self, pool, workers, launch, *, fallback):
+    def scale(self, pool, workers, launch, *, fallback, live=0):
         self.scaled.append((pool, workers, fallback))
+        self.live[pool] = live
+
+
+def _workers(engine, pool: str, n: int, now: float = NOW) -> None:
+    with transaction(engine) as conn:
+        for number in range(n):
+            conn.execute(workers.insert().values(
+                id=f"{pool}-{number}", pool=pool, capabilities={},
+                registered_at=now + number, last_seen_at=now))
+
+
+def _draining(engine) -> set[str]:
+    with transaction(engine) as conn:
+        return set(conn.execute(
+            workers.select().with_only_columns(workers.c.id).where(workers.c.draining)).scalars())
 
 
 def _work(engine, job_type: str, seconds: float, n: int) -> None:
@@ -119,6 +135,7 @@ def test_a_listener_keeps_one_warm_worker_and_live_workers_are_counted(cloud_eng
     launcher = FakeLauncher()
     autoscale_leader.tick(cloud_engine, POOLS, launcher, autoscale_leader.SpendMeter(), now=NOW)
     assert ("cpu-heavy", 1, False) in launcher.scaled
+    assert launcher.live == {"cpu-heavy": 2, "gpu": 0}  # the launcher starts only the missing
 
 
 def test_the_spend_meter_charges_what_was_running_and_resets_each_day():
@@ -141,73 +158,85 @@ def test_the_spend_meter_never_charges_the_same_time_twice():
 
 def test_one_pool_failing_to_scale_does_not_stop_the_others(cloud_engine, caplog):
     class Flaky(FakeLauncher):
-        def scale(self, pool, workers, launch, *, fallback):
-            if pool == "cpu-heavy":
-                raise RuntimeError("provider down")
-            super().scale(pool, workers, launch, fallback=fallback)
+        why = "provider down"
 
-    launcher = Flaky()
-    autoscale_leader.tick(cloud_engine, POOLS, launcher, autoscale_leader.SpendMeter())
-    assert launcher.scaled == [("gpu", 0, False)]
-    assert "Couldn't scale the cpu-heavy pool" in caplog.text
+        def scale(self, pool, workers, launch, *, fallback, live=0):
+            if pool == "cpu-heavy" and self.why:
+                raise RuntimeError(self.why)
+            super().scale(pool, workers, launch, fallback=fallback, live=live)
 
-
-class FakeModal:
-    def __init__(self, refuse: set[str] = frozenset()):
-        self.calls: list[tuple[str, str, int]] = []
-        self.refuse = refuse
-
-    def __call__(self, app, name):
-        modal = self
-
-        class Function:
-            def update_autoscaler(self, *, min_containers, max_containers):
-                if name in modal.refuse:
-                    raise RuntimeError("no capacity")
-                modal.calls.append((app, name, min_containers))
-
-        return Function()
-
-
-def test_modal_does_nothing_unless_configured():
-    fake = FakeModal()
-    launcher = autoscale_leader.ModalLauncher(lookup=fake)
-    assert not launcher.configured
-    launcher.scale("cpu-heavy", 3, CPU, fallback=False)
-    assert fake.calls == []
-    assert isinstance(autoscale_leader.maintenance_task(None, env={}), str)
+    launcher, said = Flaky(), {}
+    meter = autoscale_leader.SpendMeter()
+    with caplog.at_level("INFO"):
+        autoscale_leader.tick(cloud_engine, POOLS, launcher, meter, said=said)
+        assert launcher.scaled == [("gpu", 0, False)]
+        assert "Couldn't scale the cpu-heavy pool: provider down" in caplog.text
+        # Staging once logged the same failure every 30 seconds: say it once, then stay quiet
+        # until the reason changes or the pool scales again.
+        for _ in range(3):
+            autoscale_leader.tick(cloud_engine, POOLS, launcher, meter, said=said)
+        assert caplog.text.count("Couldn't scale the cpu-heavy pool") == 1
+        launcher.why = "no such function"
+        autoscale_leader.tick(cloud_engine, POOLS, launcher, meter, said=said)
+        assert caplog.text.count("Couldn't scale the cpu-heavy pool") == 2
+        launcher.why = ""
+        autoscale_leader.tick(cloud_engine, POOLS, launcher, meter, said=said)
+        autoscale_leader.tick(cloud_engine, POOLS, launcher, meter, said=said)
+    assert caplog.text.count("The cpu-heavy pool scales again") == 1 and said == {}
+    assert all(record.levelname != "ERROR" for record in caplog.records)
 
 
-def test_modal_scales_the_pool_function_and_stops_the_other_launch():
-    fake = FakeModal()
-    launcher = autoscale_leader.ModalLauncher("selecta", "id", "secret", lookup=fake)
-    launcher.scale("cpu-heavy", 3, CPU, fallback=False)
-    launcher.scale("gpu", 2, SLOW_CPU, fallback=True)
-    assert fake.calls == [
-        ("selecta", "cpu_heavy", 3),
-        ("selecta", "gpu_stems_fallback", 2),
-        ("selecta", "gpu_stems", 0),
-    ]
+def test_a_pool_held_by_its_spend_ceiling_dismisses_its_surplus_workers(cloud_engine):
+    _work(cloud_engine, "analyse.song", 10.0, 3)
+    _workers(cloud_engine, "cpu-heavy", 3)
+    # $1 an hour a worker and $1.50 left today: the ceiling pays for one worker, not three.
+    pools = {"cpu-heavy": _pool("cpu-heavy", daily_spend_ceiling_usd=1.5)}
+    launcher = FakeLauncher()
+    [decision] = autoscale_leader.tick(
+        cloud_engine, pools, launcher, autoscale_leader.SpendMeter(), now=NOW)
+    assert decision.workers == 1
+    assert _draining(cloud_engine) == {"cpu-heavy-1", "cpu-heavy-2"}  # the newest go
+    assert launcher.live == {"cpu-heavy": 1}
 
 
-def test_a_pool_without_a_modal_function_fails_loudly():
-    launcher = autoscale_leader.ModalLauncher("selecta", "id", "secret", lookup=FakeModal())
-    with pytest.raises(RuntimeError, match="No Modal function"):
-        launcher.scale("cpu-heavy", 1, CPU, fallback=True)
-    with pytest.raises(RuntimeError, match="No Modal function"):
-        launcher.scale("nowhere", 1, CPU, fallback=False)
+def test_a_staff_stop_dismisses_every_worker_and_falling_demand_dismisses_none(
+    cloud_engine, monkeypatch
+):
+    from selecta.admin import state as admin_state
+
+    _workers(cloud_engine, "cpu-heavy", 2)
+    pools = {"cpu-heavy": _pool("cpu-heavy")}
+    launcher, meter = FakeLauncher(), autoscale_leader.SpendMeter()
+    [decision] = autoscale_leader.tick(cloud_engine, pools, launcher, meter, now=NOW)
+    assert decision.workers == 0 and _draining(cloud_engine) == set()  # idle workers just leave
+    monkeypatch.setattr(admin_state, "scale_requests", lambda conn, now: {"cpu-heavy": 0})
+    autoscale_leader.tick(cloud_engine, pools, launcher, meter, now=NOW)
+    assert _draining(cloud_engine) == {"cpu-heavy-0", "cpu-heavy-1"}
 
 
-def test_a_refused_gpu_scale_up_reports_no_capacity_until_one_succeeds():
-    fake = FakeModal(refuse={"gpu_stems"})
-    launcher = autoscale_leader.ModalLauncher("selecta", "id", "secret", lookup=fake)
-    assert launcher.has_capacity("gpu", T4)
-    with pytest.raises(RuntimeError, match="refused"):
-        launcher.scale("gpu", 1, T4, fallback=False)
-    assert not launcher.has_capacity("gpu", T4)
-    fake.refuse = set()
-    launcher.scale("gpu", 1, T4, fallback=False)
-    assert launcher.has_capacity("gpu", T4)
+def test_the_gpu_pool_is_left_out_while_the_licence_register_blocks_demucs(
+    cloud_engine, monkeypatch, caplog
+):
+    """Staging once tried to start a T4 every 30 seconds because someone was listening."""
+    _work(cloud_engine, "stems.window", 5.0, 2)
+    with transaction(cloud_engine, "ws-a") as conn:
+        conn.execute(playback_sessions.insert().values(
+            workspace_id="ws-a", state="playing", song_index=0, offset_ms=0, seq=0,
+            updated_at=4_000_000_000.0))
+    launcher = FakeLauncher()
+    monkeypatch.setattr(autoscale_leader, "_flag_on", lambda: True)
+    with caplog.at_level("INFO"):
+        task = autoscale_leader.maintenance_task(cloud_engine, env={}, launcher=launcher)
+        assert caplog.text.count("The gpu pool is not scaled in this build") == 1
+        caplog.clear()
+        sized = dict(task.run(None))
+        task.run(None)
+    assert "gpu" not in sized and "gpu" not in {pool for pool, _, _ in launcher.scaled}
+    assert "gpu" not in caplog.text
+    # and when the register allows it, the pool is scaled like any other
+    monkeypatch.setattr(autoscale_leader, "blocked_pools", dict)
+    allowed = autoscale_leader.maintenance_task(cloud_engine, env={}, launcher=launcher)
+    assert "gpu" in dict(allowed.run(None))
 
 
 def test_the_maintenance_leader_runs_the_tick_behind_its_flag(cloud_engine, monkeypatch):
@@ -243,36 +272,6 @@ def test_an_unconfigured_launcher_never_imports_modal(monkeypatch):
     monkeypatch.setitem(sys.modules, "modal", None)
     assert autoscale_leader.maintenance_task(None, env={}).startswith("set SELECTA_MODAL_APP")
     autoscale_leader.ModalLauncher().scale("cpu-heavy", 1, CPU, fallback=False)
-
-
-def test_modal_keeps_one_client_and_replaces_it_after_a_failure(monkeypatch):
-    made = []
-
-    class Function:
-        def __init__(self, client):
-            self.client = client
-
-        def update_autoscaler(self, *, min_containers, max_containers):
-            if self.client == "client-2":
-                raise RuntimeError("connection lost")
-
-    fake = types.ModuleType("modal")
-    fake.Client = types.SimpleNamespace(
-        from_credentials=lambda token_id, secret: made.append((token_id, secret))
-        or f"client-{len(made)}")
-    fake.Function = types.SimpleNamespace(
-        from_name=lambda app, name, *, client: Function(client))
-    monkeypatch.setitem(sys.modules, "modal", fake)
-    launcher = autoscale_leader.ModalLauncher("selecta", "id", "secret")
-    assert launcher.client_problem() is None
-    launcher.scale("cpu-heavy", 1, CPU, fallback=False)
-    launcher.scale("cpu-light", 1, CPU, fallback=False)
-    assert made == [("id", "secret")]
-    launcher._client = None
-    with pytest.raises(RuntimeError, match="refused"):
-        launcher.scale("cpu-heavy", 1, CPU, fallback=False)
-    launcher.scale("cpu-heavy", 1, CPU, fallback=False)
-    assert len(made) == 3
 
 
 def test_a_configured_modal_launcher_registers_the_task(sqlite_engine, monkeypatch):

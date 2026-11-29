@@ -284,13 +284,35 @@ class WorkerRunner:
                 heartbeat_stop.set()
                 heartbeat.join(timeout=max(self.heartbeat_s * 2, 1.0))
 
-    def serve(self, stop: threading.Event) -> None:
-        """Run until ``stop`` is set, sleeping briefly when there is no eligible work."""
+    def serve(
+        self,
+        stop: threading.Event,
+        *,
+        idle_exit_s: float | None = None,
+        claim_for_s: float | None = None,
+    ) -> None:
+        """Run until ``stop`` is set, sleeping briefly when there is no eligible work.
+
+        A worker that is started per demand and billed while it runs (a Modal function call)
+        also leaves by itself: after ``idle_exit_s`` with nothing claimed (a poll that failed
+        counts as nothing), and ``claim_for_s`` after it started, so its host's time limit
+        never ends it in the middle of a job. Both are checked between jobs only."""
+        started = last_work = self.clock()
         while not stop.is_set():
+            now = self.clock()
+            if claim_for_s is not None and now - started >= claim_for_s:
+                log.info("The %s worker has served its time and stops claiming", self.caps.pool)
+                return
+            if idle_exit_s is not None and now - last_work >= idle_exit_s:
+                log.info("The %s pool has been idle for %.0f s: the worker leaves",
+                         self.caps.pool, idle_exit_s)
+                return
             try:
                 result = self.run_once()
                 if result is None:
                     stop.wait(self.idle_s)
+                else:
+                    last_work = self.clock()
             except Exception:  # noqa: BLE001 - one failed poll must not kill a worker process
                 log.exception("Durable worker poll failed for pool %s", self.caps.pool)
                 stop.wait(self.idle_s)

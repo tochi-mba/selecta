@@ -197,6 +197,10 @@ projects:
                 value: selecta-staging-db-dumps
               - key: SELECTA_MODAL_APP
                 value: selecta-workers-staging
+              # The Modal environment the app is deployed in (`modal deploy --env staging`).
+              # Without it the autoscaler looks in the workspace's default environment.
+              - key: SELECTA_MODAL_ENVIRONMENT
+                value: staging
               - key: SELECTA_MAINTENANCE_DATABASE_URL
                 fromDatabase:
                   name: selecta-db-staging
@@ -336,6 +340,8 @@ projects:
                 value: selecta-production-db-dumps
               - key: SELECTA_MODAL_APP
                 value: selecta-workers-production
+              - key: SELECTA_MODAL_ENVIRONMENT
+                value: production
               - key: SELECTA_MAINTENANCE_DATABASE_URL
                 fromDatabase:
                   name: selecta-db-production

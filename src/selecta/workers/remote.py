@@ -103,6 +103,9 @@ class RemoteWorkerClient:
         )
         self._claims: dict[str, Claim] = {}
         self._jobs: dict[str, Job] = {}
+        self.dismissed = threading.Event()
+        """Set when the gateway answers a claim with `stop`: this worker is draining (the
+        autoscaler dismissed it, or staff hold it) and should end instead of polling on."""
 
     @classmethod
     def register(
@@ -258,6 +261,8 @@ class RemoteWorkerClient:
         response = self._request("POST", "/internal/workers/claim")
         info = response.get("claim")
         if info is None:
+            if response.get("stop"):
+                self.dismissed.set()
             return None
         try:
             job = Job.from_row(info["job"])

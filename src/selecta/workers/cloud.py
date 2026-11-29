@@ -3,6 +3,18 @@
 `SELECTA_WORKER_POOL` picks the pool (default cpu-light); the worker registers only the handlers
 whose catalogue pool matches: play.proxy on cpu-light, analyse.song and seam.render on cpu-heavy,
 export.render on export.
+
+A worker started per demand (a Modal function call, `infra/modal/selecta_workers.py`) is billed
+while it runs, so it leaves by itself and nothing has to stop it:
+
+- `SELECTA_WORKER_IDLE_EXIT_S`: it ends after this long with nothing to claim. Unset or 0, it
+  serves until stopped (a worker on a developer's machine).
+- `SELECTA_WORKER_MAX_LIFE_S`: how long its host lets it run (Modal's function timeout). It
+  stops claiming early enough that its longest job (the catalogue's `max_run_s`) still ends
+  inside that time. A worker that is cut off anyway loses nothing: its lease runs out, the
+  reaper puts the job back in line, and the fencing token refuses a late result.
+- the gateway answers a draining worker's claim with `stop` (the autoscaler dismissed it, or
+  staff hold it): it ends after the job in hand.
 """
 
 from __future__ import annotations
@@ -21,10 +33,31 @@ from selecta.workers.audio_handlers import handlers
 from selecta.workers.remote import RemoteWorkerClient
 from selecta.workers.runner import WorkerRunner
 
+LIFE_MARGIN_S = 120.0
+"""Kept free at the end of the worker's life for the last job's uploads and its release."""
+MIN_CLAIM_S = 60.0
+
 
 def handlers_for(pool: str, ffmpeg: str) -> dict:
     every = {**handlers(ffmpeg=ffmpeg), **engine_handlers.handlers(ffmpeg=ffmpeg)}
     return {name: handler for name, handler in every.items() if lookup(name).pool == pool}
+
+
+def _seconds(name: str) -> float | None:
+    """A positive number of seconds from the environment, or None (unset, 0 or not a number)."""
+    try:
+        value = float(os.environ.get(name, "") or 0)
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+def claim_window(registry: dict, life_s: float | None) -> float | None:
+    """How long a worker with `life_s` to live may keep claiming these job types."""
+    if life_s is None:
+        return None
+    longest = max(lookup(name).max_run_s for name in registry)
+    return max(life_s - longest - LIFE_MARGIN_S, MIN_CLAIM_S)
 
 
 def main() -> None:
@@ -49,8 +82,11 @@ def main() -> None:
     )
     stop = threading.Event()
     # Finish the current leased attempt, then stop claiming new work.
-    signal.signal(signal.SIGINT, lambda *_: stop.set())
-    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    try:
+        signal.signal(signal.SIGINT, lambda *_: stop.set())
+        signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    except ValueError:  # not the main thread (a host that runs the body elsewhere)
+        pass
     client = RemoteWorkerClient.register(
         gateway,
         caps,
@@ -65,11 +101,16 @@ def main() -> None:
             )
         ),
     )
+    client.dismissed = stop  # a `stop` from the gateway ends the loop after the job in hand
     try:
         scratch = os.environ.get("SELECTA_WORKER_SCRATCH_ROOT")
         WorkerRunner(
             client, client.caps, registry, scratch_root=Path(scratch) if scratch else None
-        ).serve(stop)
+        ).serve(
+            stop,
+            idle_exit_s=_seconds("SELECTA_WORKER_IDLE_EXIT_S"),
+            claim_for_s=claim_window(registry, _seconds("SELECTA_WORKER_MAX_LIFE_S")),
+        )
     finally:
         client.close()
 

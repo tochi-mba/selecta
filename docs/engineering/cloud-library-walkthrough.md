@@ -150,7 +150,7 @@ Staging today: uploads reach R2 (the buckets exist with app-origin CORS) and say
 | Queues and pools | Nothing to create: jobs live in PostgreSQL (`jobs`), pools come from the catalogue (`work/catalogue.py`) and `pools.json` | - | Ready |
 | R2 buckets | `selecta-staging-originals`, `-derived` (analysis, playback, seam, export files), `-exports`, `-staging`, `-deletion-ledger`, with app-origin CORS on GET/PUT/HEAD | OpenTofu `infra/cloudflare` | Exist |
 | Flags | `cloud.hosted_media` granted per account (console storage switch); `cloud.hosted_render` is on in the build and needs no change; `cloud.uploads` and `cloud.stored_media` on | `flags/cloud.json` | Grant per tester account |
-| Maintenance | `selecta maintain` reaps leases a dead worker left (the dev stack now does this in its worker) and runs the autoscaler when `SELECTA_MODAL_APP`, `SELECTA_MODAL_TOKEN_ID` and `SELECTA_MODAL_TOKEN_SECRET` are set | checklist §4 and §5 | Without the Modal token, nothing starts containers: set `min_containers=1` for a test, or start functions by hand |
+| Maintenance | `selecta maintain` reaps leases a dead worker left (the dev stack now does this in its worker) and runs the autoscaler when `SELECTA_MODAL_APP`, `SELECTA_MODAL_TOKEN_ID` and `SELECTA_MODAL_TOKEN_SECRET` are set | checklist §4 and §5 | Without the Modal token, nothing starts workers. Do not set `min_containers=1` to get one: a warm container runs no worker (see "How workers start and stop" below). Start a call by hand instead (`modal run infra/modal/selecta_workers.py::cpu_heavy --env staging`) |
 | GPU | None needed until Demucs is allowed | - | - |
 
 ### Cost (the repo's rates: `pools.json`, doc 13; measured times from section 2)
@@ -175,12 +175,46 @@ For one hosted customer with 1,000 songs and 10 mixes a month: analysis about $4
 ### The cheapest honest way to get one worker running on staging for testing
 
 1. Confirm the gateway is deployed on Render and reachable (`GET /api/ready` on its host), and read its bootstrap token from the Render dashboard (the operator does this; it is a secret).
-2. Create the Modal secret `selecta-staging-workers` with the three values above, then `modal deploy infra/modal/selecta_workers.py --env staging` with the `gpu_stems` functions left out, and run one `cpu_heavy` and one `cpu_light` container with `modal run` (or set `min_containers=1` for the test hour and back to 0 after). Staging already caps `cpu_heavy` at 2 containers.
+2. Create the Modal secret `selecta-staging-workers` with the three values above, then `modal deploy infra/modal/selecta_workers.py --env staging` with the `gpu_stems` functions left out, and run one `cpu_heavy` and one `cpu_light` worker with `modal run` (a call, which is what a worker is; `min_containers=1` starts a container with no worker in it). Staging already caps `cpu_heavy` at 2 containers.
 3. Grant hosted media to one tester account, upload three songs, and watch the hosted card: analysis, then a server mix, then Play and Export.
 
 Idle cost is zero with `min_containers=0`. A test of 15 songs and one 12-song mix is about 45 cpu-heavy minutes, under $0.20 at the repo's rate. A free alternative for a single test is to run `python -m selecta.workers.cloud` on a developer machine with the same three environment variables and `SELECTA_WORKER_POOL=cpu-heavy` (and a second one with `cpu-light`); it needs the bootstrap token on that machine, so only the owner should do it.
 
 Nothing here was set up: no deploy, no secret, no spend.
+
+### How workers start and stop (2026-11-29, after "0 of 36" on staging)
+
+Staging had the app deployed and the maintenance service holding a Modal token, and still analysed nothing. The autoscaler only called `Function.update_autoscaler(min_containers=N)`. On Modal that keeps N containers warm: each has imported the app file and waits for an input, billed while it waits. The function body, which is the worker loop (`_serve(pool)`: register with the gateway, claim jobs), runs only when the function is called. Nothing called it, so no worker ever registered. Sources: Modal's scaling guide (`min_containers` is "the minimum number of containers that should be kept warm, even when the Function is inactive"), the cold start guide (a warm container is "ready to handle inputs"), and the installed client (`modal/_container_entrypoint.py` runs the body once per input it is handed).
+
+Now a worker is a running call:
+
+- The leader counts what runs (the larger of Modal's own count, calls waiting plus calls running from `Function.get_current_stats()`, and the gateway's live workers plus this leader's starts that have not registered yet) and starts the missing workers with `Function.spawn()`, at most four a pass for one function and none while Modal still has a start waiting for a container (`work/modal_launcher.py`).
+- Nothing is killed. A worker ends after five minutes with nothing to claim (`SELECTA_WORKER_IDLE_EXIT_S`), stops claiming before Modal's one-hour timeout, early enough for its pool's longest job (`SELECTA_WORKER_MAX_LIFE_S` less the catalogue's `max_run_s` less two minutes: 38 minutes of claiming on cpu-heavy, 28 on export, 55 on cpu-light), and ends after the job in hand when the gateway answers its claim with `stop`. A worker cut off anyway loses nothing: the lease runs out in 45 seconds, the reaper puts the job back and the fencing token refuses a late result.
+- When a spend ceiling or a staff request ("Stop all workers", "Start one worker for an hour") holds a pool below its live workers, the leader marks the newest surplus workers draining and the gateway tells each to stop at its next claim. Demand falling away dismisses nobody.
+- A start that ends with an error at once (wrong bootstrap token, missing secret, a worker image older than the gateway) is logged once by the maintenance service, "Couldn't scale the cpu-heavy pool: A worker started as cpu_heavy (app ..., environment ...) stopped at once: ...", and the next start waits one, five, then fifteen minutes.
+- The gpu pool is left out of the pass while `modes/model_allowlist.json` keeps `demucs.htdemucs` in review: no lookup, no start, no log line. It had asked for one worker because the pool keeps a warm worker while anyone is listening (`warm_while_listening` in `pools.json`) and someone was; that asked Modal for a T4 every 30 seconds.
+- The lookup names the Modal environment (`SELECTA_MODAL_ENVIRONMENT`), because `modal deploy --env staging` puts the app where a lookup without one does not look.
+
+What must be set for a first worker on staging (names only; values are secrets or in the Blueprint):
+
+| Where | Setting | Must be |
+|---|---|---|
+| Render, `selecta-maintain-staging` | `SELECTA_MODAL_APP` | `selecta-workers-staging` |
+| | `SELECTA_MODAL_ENVIRONMENT` | `staging` (new; the Blueprint declares it, add it by hand if the service was not synced) |
+| | `SELECTA_MODAL_TOKEN_ID`, `SELECTA_MODAL_TOKEN_SECRET` | a Modal token of the workspace that owns the app |
+| | `SELECTA_WORKER_POOLS` | unset (the image carries `infra/workers/pools.json`) |
+| | `SELECTA_MAINTENANCE_DATABASE_URL` | the staging database, direct |
+| Render, `selecta-gateway-staging` | `SELECTA_WORKER_BOOTSTRAP_TOKEN` | 32 bytes or more; the same value as in the Modal secret |
+| | `SELECTA_WORKER_TOKEN_SECRET` | 32 bytes or more |
+| | `SELECTA_GATEWAY_ALLOWED_HOSTS` | contains the host of the URL the workers use |
+| | `SELECTA_GATEWAY_DATABASE_URL`, the R2 credentials and bucket names | as the API has them |
+| | deployed image | the same commit as the Modal app (the engine build must match) |
+| Modal, environment `staging`, secret `selecta-staging-workers` | `SELECTA_WORKER_GATEWAY_URL` | `https://` and the gateway's public host, no path |
+| | `SELECTA_WORKER_BOOTSTRAP_TOKEN` | the gateway's value, exactly |
+| | `SELECTA_WORKER_STORAGE_HOSTS` | optional: hosts ending `.r2.cloudflarestorage.com` are trusted already |
+| | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | optional |
+| Modal, environment `staging`, app `selecta-workers-staging` | deployed from this commit or later | functions `cpu_light`, `cpu_heavy`, `export`; a deploy also clears the `max_containers=1` override the old autoscaler left |
+| Account | `cloud.hosted_media` granted | or its uploads never queue work |
 
 ## 6. Decisions for the owner
 
