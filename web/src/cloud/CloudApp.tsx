@@ -66,6 +66,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { endUploadQueue } from './cloudUploadQueue';
 import { forgetAccountMeasured } from './accountFacts';
 import { resetTransport } from './cloudTransport';
+import { handleStorageModeEvent } from './musicStorageMode';
 import { forgetAccountSnapshot, rememberAccount, rememberedAccount } from './offlineCache';
 import { syncOfflineShell } from './offlineShell';
 import { canHeal, classify, resilient } from './resilientRequest';
@@ -457,6 +458,10 @@ export function CloudApp() {
     // room session, which reads the room again on whichever page the host is (useRoomSession)
     if (event.topic === 'requests.room' || event.topic.startsWith('room.')) window.dispatchEvent(new Event(ROOM_EVENT));
     if (event.topic === 'room.round') window.dispatchEvent(new CustomEvent(ROOM_ROUND_EVENT, { detail: event.payload })); // ADR-0488
+    if (event.topic === 'workspace.storage_mode_changed') {
+      void handleStorageModeEvent((event.payload ?? {}) as { mode?: string; revision?: number });
+      void refreshAccount();
+    }
     if (event.topic.startsWith('upload.') || event.topic.startsWith('asset.')) { void refreshAccount(); setLibraryVersion((value) => value + 1); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); }
     // the browser-first catalogue is kept until the library changes (deviceMusicRequest.ts)
     if (/^(upload|asset|library|local_media)\./.test(event.topic)) window.dispatchEvent(new Event(CATALOGUE_CHANGED_EVENT));

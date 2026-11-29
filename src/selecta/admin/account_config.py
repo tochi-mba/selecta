@@ -143,6 +143,20 @@ def set_storage_mode(conn: Connection, actor: Actor, user_id: str, *, mode: str,
     saved = flag_rules.save(conn, HOSTED, updated, author=actor.user_id,
                             reason=f"{'Grant' if mode == 'hosted' else 'Remove'} hosted media "
                                    f"for one account: {reason.strip()}")
+    from selecta.identity import music_storage
+
+    if mode == "browser":
+        music_storage.switch_mode(
+            conn,
+            workspace_id,
+            target_mode=music_storage.DEVICE,
+            actor_user_id=actor.user_id,
+            workspace_kind="personal",
+            workspace_role="owner",
+            hosted_media_granted=False,
+            admin_initiated=True,
+            approval_kind="admin_grant",
+        )
     safety.record(conn, actor, "account.storage_mode", resource_type="user",
                   resource_id=user_id, workspace_id=workspace_id, reason=reason.strip(),
                   mode=mode, flag_version=saved.version)

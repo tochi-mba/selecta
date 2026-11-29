@@ -417,6 +417,22 @@
       "kind": "release",
       "owner": "identity"
     },
+    "account.music_storage": {
+      "label": "Workspace music storage mode",
+      "about": "Switch a workspace between On this device and Cloud storage with durable migration state.",
+      "routes": [
+        "GET /api/account/music-storage",
+        "PUT /api/account/music-storage",
+        "GET /api/account/music-storage/migration",
+        "POST /api/account/music-storage/migration/lease",
+        "POST /api/account/music-storage/migration/item"
+      ],
+      "surfaces": ["cloud.settings", "cloud.library"],
+      "words": ["On this device", "Cloud storage"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "identity"
+    },
     "account.new_device_email": {
       "label": "New device email",
       "about": "Email the person once when a new device signs in to their account, with a way to sign out everywhere.",

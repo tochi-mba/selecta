@@ -195,3 +195,7 @@ is the one list of what to hear, with each flag and its default.
 
 For music on the device, [cloud-device-features.md](../engineering/cloud-device-features.md)
 lists every Desktop feature and what a Cloud account gets.
+
+## Amendment (2026-11-29): Shared Studio Across Both Storage Modes & Full-Library Musical Planning
+
+Library `Start a mix from this song`, Make a Mix, Idea cards, and Rooms/Requests all route through the unified musical planner over the full eligible workspace catalogue (with `genre`, `release_year`, and synced lyric phrases preserved in Cloud's catalogue) and share the same Studio surface regardless of whether audio is supplied by the browser or by Cloud storage.

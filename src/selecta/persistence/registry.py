@@ -13,6 +13,7 @@ from selecta.persistence import metadata
 
 TABLE_MODULES: tuple[str, ...] = (
     "selecta.identity.schema",
+    "selecta.identity.storage_mode_schema",
     "selecta.authz.schema",
     "selecta.billing.schema",
     "selecta.usage.schema",

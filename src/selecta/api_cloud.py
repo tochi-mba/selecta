@@ -61,6 +61,7 @@ from selecta.flags import rules as flag_rules
 from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache
 from selecta.identity import accounts as identity_accounts
+from selecta.identity import music_storage, music_storage_routes
 from selecta.identity import routes as identity_routes
 from selecta.identity.tokens import (
     Claims,
@@ -405,6 +406,14 @@ def create_cloud_app(
                     cloud_gate.require(conn, principal, flag_id, rule_cache)
                 except HTTPException as refused:
                     return cohort, refused
+                fenced = music_storage.write_fence_error(
+                    conn, principal.workspace.id, method=request.method,
+                    flag_id=flag_id, rev_header=request.headers.get("x-storage-mode-revision"),
+                )
+                if fenced is not None:
+                    return cohort, HTTPException(
+                        status_code=409, detail={"code": fenced[0], "message": fenced[1]}
+                    )
                 return cohort, None
 
         try:
@@ -656,8 +665,12 @@ def create_cloud_app(
                 now=now,
                 lock_plans=plans.unlocking_plans(),
             )
-            # The meter and the shell read one hosted decision (BF-0456-06, BF-0464-02).
-            hosted = decisions.snapshot().get("cloud.hosted_media") is not False
+            # Single source of truth across hosted grant, workspace storage mode, and meters.
+            hosted_grant = decisions.snapshot().get("cloud.hosted_media") is not False
+            storage_info = music_storage.describe(
+                conn, principal.workspace.id, hosted_media_granted=hosted_grant
+            )
+            hosted = storage_info["cloud_active"]
             usage = meters.meters(
                 conn, principal.workspace.id, plan, principal.user.timezone,
                 hosted_media_granted=hosted, flag_rules=snapshot, now=now,
@@ -699,6 +712,7 @@ def create_cloud_app(
             "experience": {
                 "local_first": decisions.snapshot().get("cloud.local_first") is not False,
                 "hosted": hosted,
+                "music_storage": storage_info,
             },
             "feature_locks": dict(decisions.locks),
             "feature_rule_version": decisions.version,
@@ -798,6 +812,10 @@ def create_cloud_app(
         webhook_secret=settings.workos_webhook_secret,
         staff_organization_id=settings.staff_organization_id,
         require_workos=settings.require_workos,
+    )
+    music_storage_routes.install_routes(
+        app, engine=engine, current_claims=current_claims,
+        principal_for=_principal, rule_cache=rule_cache,
     )
     billing_api.install_routes(
         app,

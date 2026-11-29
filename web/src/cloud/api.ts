@@ -37,7 +37,17 @@ export type Account = {
   billing?: { consent_version: string; checkout_available?: boolean; standing?: BillingStanding | null };
   lucy?: { tier: string };
   /** One server-decided answer for the two independent Cloud grants (BF-0455-03). */
-  experience?: { local_first: boolean; hosted: boolean };
+  experience?: {
+    local_first: boolean;
+    hosted: boolean;
+    music_storage?: {
+      mode: 'device' | 'cloud';
+      explicit_mode: 'device' | 'cloud' | null;
+      revision: number;
+      can_use_cloud: boolean;
+      cloud_active: boolean;
+    };
+  };
   features: Record<string, boolean>;
   feature_locks: Record<string, string>;
 };

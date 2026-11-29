@@ -336,6 +336,15 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/account/labs"): None,
     ("PUT", "/api/account/labs/{flag_id}"): {"enabled": False},
     ("PUT", "/api/account/workspace-name"): {"name": "Tenant check"},
+    ("GET", "/api/account/music-storage"): None,
+    ("PUT", "/api/account/music-storage"): {"mode": "device"},
+    ("GET", "/api/account/music-storage/migration"): None,
+    ("POST", "/api/account/music-storage/migration/lease"): {
+        "mode_revision": 1, "device_id": "dev-tenant",
+    },
+    ("POST", "/api/account/music-storage/migration/item"): {
+        "mode_revision": 1, "song_id": 1, "state": "failed",
+    },
     ("GET", "/api/account/labs/local-first"): None,
     ("POST", "/api/account/labs/local-first/leave"): None,
     ("GET", "/api/account/export"): None,
