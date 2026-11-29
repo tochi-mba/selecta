@@ -139,6 +139,8 @@ export type Entry = {
   askedAgain: boolean;
   /** Bytes already in storage when this go began. */
   base: number;
+  /** Read, asked about and in line for its turn: it still says "waiting", and is not read again. */
+  queued: boolean;
 };
 
 export type Run = {

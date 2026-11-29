@@ -53,7 +53,7 @@
 .up-picker[data-compact] .up-picker-actions { justify-content: flex-start; }
 
 /* a drag is over the page: the whole page says it takes the drop */
-.up-veil { position: fixed; inset: var(--space-3); z-index: 60; display: grid; place-items: center; border: 2px dashed var(--selected); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-raised) 88%, transparent); pointer-events: none; }
+.up-veil { position: fixed; inset: var(--space-3); z-index: var(--layer-sheet); display: grid; place-items: center; border: 2px dashed var(--selected); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-raised) 88%, transparent); pointer-events: none; }
 .up-veil p { margin: 0; padding: var(--space-3) var(--space-5); border-radius: var(--radius-pill); background: var(--surface-raised); border: 1px solid var(--border); font: var(--weight-strong) var(--text-lg) / 1.3 var(--body); }
 
 /* ---- the chosen songs ---- */
@@ -66,8 +66,7 @@
 /* a long list scrolls inside its own frame, so the bar and the buttons above it stay in reach */
 .up-list { list-style: none; margin: 0; padding: 0; max-block-size: min(62vh, 34rem); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius); }
 .up-list:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* rows out of view are not laid out until they are scrolled to */
-.up-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: 56px; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); content-visibility: auto; contain-intrinsic-block-size: auto 56px; }
+.up-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: 56px; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); }
 .up-row + .up-row { border-block-start: 1px solid var(--border); }
 .up-row-words { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-hair); min-width: 0; }
 .up-row-name { font-weight: var(--weight-label); }

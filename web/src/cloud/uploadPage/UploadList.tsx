@@ -14,7 +14,7 @@ export const LIST_STEP = 200;
 
 const NEEDS_SOMETHING = new Set(['failed', 'stopped']);
 
-const Row = memo(function Row({ item, scope }: { item: UploadItem; scope: string }) {
+const Row = memo(function Row({ item, scope, idle }: { item: UploadItem; scope: string; idle: boolean }) {
   const state = stateOf(item);
   const moving = item.state === 'uploading' || item.state === 'finishing';
   const share = item.state === 'finishing' ? 100 : percentOf(item);
@@ -24,7 +24,8 @@ const Row = memo(function Row({ item, scope }: { item: UploadItem; scope: string
         <Truncate text={item.name} className="up-row-name" />
         <p className="up-row-meta">
           <span className="up-row-size">{sizeWords(item.size)}</span>
-          <Status kind={state.kind}>{state.words}</Status>
+          {/* before the start nothing is waiting on anything: the size is all there is to say */}
+          {!(idle && item.state === 'waiting') && <Status kind={state.kind}>{state.words}</Status>}
         </p>
         {item.detail && <p className="up-row-detail">{item.detail}</p>}
       </div>
@@ -40,7 +41,12 @@ const Row = memo(function Row({ item, scope }: { item: UploadItem; scope: string
   );
 });
 
-export function UploadList({ items, scope }: { items: readonly UploadItem[]; scope: string }) {
+export function UploadList({ items, scope, idle }: {
+  items: readonly UploadItem[];
+  scope: string;
+  /** Nothing has started yet. */
+  idle: boolean;
+}) {
   const [shown, setShown] = useState(LIST_STEP);
   const [only, setOnly] = useState(false);
   const attention = useMemo(() => items.filter((item) => NEEDS_SOMETHING.has(item.state)), [items]);
@@ -54,13 +60,13 @@ export function UploadList({ items, scope }: { items: readonly UploadItem[]; sco
       {attention.length > 0 && items.length > attention.length && (
         <div className="up-list-tools">
           <button type="button" className="small quiet" aria-pressed={only} onClick={() => setOnly((was) => !was)}>
-            {only ? 'Show every song' : `Show only the ${attention.length} that ${attention.length === 1 ? 'needs' : 'need'} you`}
+            {only ? 'Show every song' : `Show only the ${attention.length} that ${attention.length === 1 ? 'needs' : 'need'} attention`}
           </button>
         </div>
       )}
       {/* focusable, so a long list scrolls from the keyboard */}
       <ul className="up-list" aria-label="Songs in this upload" tabIndex={list.length > 8 ? 0 : undefined}>
-        {drawn.map((item) => <Row key={item.id} item={item} scope={scope} />)}
+        {drawn.map((item) => <Row key={item.id} item={item} scope={scope} idle={idle} />)}
       </ul>
       {more > 0 && (
         <div className="up-list-more">

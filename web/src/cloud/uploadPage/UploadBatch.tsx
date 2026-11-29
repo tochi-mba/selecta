@@ -99,14 +99,14 @@ export function UploadBatch({ run, scope, storage, hold, links, next }: {
         <div className="up-note up-duplicates" data-tone="info" role="group" aria-label="Songs already in your library">
           <Icon name="music" size="toolbar" />
           <p>{tally.held === 1 ? '1 of these is already in your library.' : `${tally.held} of these are already in your library.`} A copy uses more of your Cloud storage.</p>
-          <button type="button" className="primary" onClick={() => answerDuplicates(scope, 'skip')}>{tally.held === 1 ? 'Skip it' : 'Skip them'}</button>
+          <button type="button" onClick={() => answerDuplicates(scope, 'skip')}>{tally.held === 1 ? 'Skip it' : 'Skip them'}</button>
           <button type="button" onClick={() => answerDuplicates(scope, 'keep')}>{tally.held === 1 ? 'Keep a copy' : 'Keep copies'}</button>
         </div>
       )}
 
-      {phase !== 'running' && phase !== 'ready' && next}
+      {phase === 'done' && next}
 
-      <UploadList items={run.items} scope={scope} />
+      <UploadList items={run.items} scope={scope} idle={phase === 'ready'} />
     </section>
   );
 }
