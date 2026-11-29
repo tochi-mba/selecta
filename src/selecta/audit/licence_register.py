@@ -5,8 +5,8 @@ workers install (the runtime closure of `uv.lock`, plus the `observability` and 
 extras), one per system tool, and points at `model_allowlist.json` for models. The service image
 (`infra/docker/service.Dockerfile`) installs exactly that closure and the worker image in
 `infra/modal/selecta_workers.py` installs it without `autoscale`, so a row per locked package
-covers everything in either image. `tests/test_cloud_licence_register.py` fails when a locked package
-has no row, a row's version is stale, or a weights loader skips the model allowlist.
+covers everything in either image. `tests/test_cloud_licence_register.py` fails when a locked
+package has no row, a row's version is stale, or a weights loader skips the model allowlist.
 
 Run `python src/selecta/audit/licence_register.py --write` after changing dependencies: it adds
 rows for new packages (status `review` unless the licence is plainly permissive), drops rows
