@@ -1,0 +1,520 @@
+[
+ {
+  "type": "turn.accepted",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "seq": 1,
+   "text": "Make a mix with Afrobeats",
+   "device": null
+  }
+ },
+ {
+  "type": "conversation.updated",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "title": "Make a mix with Afrobeats"
+  }
+ },
+ {
+  "type": "message.started",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "message": "<id>",
+   "role": "assistant",
+   "seq": 2
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "interpreting",
+   "cycles": 0,
+   "steps": 0
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "streaming",
+   "cycles": 1,
+   "steps": 0
+  }
+ },
+ {
+  "type": "run.usage",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "tokens_in": 1000,
+   "tokens_out": 50,
+   "cost_usd": 0.000125,
+   "estimated": false
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "running_tools",
+   "cycles": 1,
+   "steps": 0
+  }
+ },
+ {
+  "type": "plan.started",
+  "plan": true,
+  "step": null,
+  "payload": {
+   "steps": [
+    {
+     "id": "s1",
+     "op": "search_songs",
+     "family": "search",
+     "title": "Searching your library",
+     "note": null
+    }
+   ]
+  }
+ },
+ {
+  "type": "step.started",
+  "plan": true,
+  "step": "s1",
+  "payload": {
+   "id": "s1",
+   "op": "search_songs",
+   "family": "search",
+   "title": "Searching your library",
+   "note": null,
+   "status": "running",
+   "attempt": 1,
+   "notices": [],
+   "visual": {}
+  }
+ },
+ {
+  "type": "step.completed",
+  "plan": true,
+  "step": "s1",
+  "payload": {
+   "id": "s1",
+   "op": "search_songs",
+   "family": "search",
+   "title": "Searching your library",
+   "note": null,
+   "status": "completed",
+   "attempt": 1,
+   "count": 3,
+   "notices": [],
+   "visual": {},
+   "error": null
+  }
+ },
+ {
+  "type": "plan.completed",
+  "plan": true,
+  "step": null,
+  "payload": {
+   "ok": true,
+   "duration_ms": "<duration_ms>"
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "evaluating",
+   "cycles": 1,
+   "steps": 1
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "streaming",
+   "cycles": 2,
+   "steps": 1
+  }
+ },
+ {
+  "type": "run.usage",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "tokens_in": 2200,
+   "tokens_out": 90,
+   "cost_usd": 0.000265,
+   "estimated": false
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "running_tools",
+   "cycles": 2,
+   "steps": 1
+  }
+ },
+ {
+  "type": "plan.started",
+  "plan": true,
+  "step": null,
+  "payload": {
+   "steps": [
+    {
+     "id": "s2",
+     "op": "propose_new_mix",
+     "family": "planning",
+     "title": "Proposing a new mix",
+     "note": null
+    }
+   ]
+  }
+ },
+ {
+  "type": "step.started",
+  "plan": true,
+  "step": "s2",
+  "payload": {
+   "id": "s2",
+   "op": "propose_new_mix",
+   "family": "planning",
+   "title": "Proposing a new mix",
+   "note": null,
+   "status": "running",
+   "attempt": 1,
+   "notices": [],
+   "visual": {}
+  }
+ },
+ {
+  "type": "proposal.revision",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "proposal": "<id>",
+   "revision": "<id>",
+   "number": 1,
+   "kind": "plan",
+   "hash": "<id>",
+   "summary": "Two",
+   "songs": 2,
+   "title": "Afro night",
+   "ready_only": false,
+   "current": true,
+   "branch": "main"
+  }
+ },
+ {
+  "type": "step.completed",
+  "plan": true,
+  "step": "s2",
+  "payload": {
+   "id": "s2",
+   "op": "propose_new_mix",
+   "family": "planning",
+   "title": "Proposing a new mix",
+   "note": null,
+   "status": "completed",
+   "attempt": 1,
+   "count": null,
+   "notices": [],
+   "visual": {},
+   "error": null
+  }
+ },
+ {
+  "type": "plan.completed",
+  "plan": true,
+  "step": null,
+  "payload": {
+   "ok": true,
+   "duration_ms": "<duration_ms>"
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "evaluating",
+   "cycles": 2,
+   "steps": 2
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "streaming",
+   "cycles": 3,
+   "steps": 2
+  }
+ },
+ {
+  "type": "run.usage",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "tokens_in": 3500,
+   "tokens_out": 110,
+   "cost_usd": 0.000405,
+   "estimated": false
+  }
+ },
+ {
+  "type": "message.completed",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "message": "<id>",
+   "status": "complete",
+   "content": "Let me look. \n\nI proposed a mix of two songs.",
+   "meta": {
+    "followups": [
+     "Make it shorter",
+     "Leave out the slowest songs"
+    ]
+   }
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "completed",
+   "cycles": 3,
+   "steps": 2
+  }
+ },
+ {
+  "type": "turn.accepted",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "seq": 3,
+   "text": "Now just the first one",
+   "device": null
+  }
+ },
+ {
+  "type": "message.started",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "message": "<id>",
+   "role": "assistant",
+   "seq": 4
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "interpreting",
+   "cycles": 0,
+   "steps": 0
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "streaming",
+   "cycles": 1,
+   "steps": 0
+  }
+ },
+ {
+  "type": "run.usage",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "tokens_in": 900,
+   "tokens_out": 30,
+   "cost_usd": 0.000105,
+   "estimated": false
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "running_tools",
+   "cycles": 1,
+   "steps": 0
+  }
+ },
+ {
+  "type": "plan.started",
+  "plan": true,
+  "step": null,
+  "payload": {
+   "steps": [
+    {
+     "id": "s1",
+     "op": "propose_new_mix",
+     "family": "planning",
+     "title": "Proposing a new mix",
+     "note": null
+    },
+    {
+     "id": "s2",
+     "op": "list_mixes",
+     "family": "history",
+     "title": "Looking at your mixes",
+     "note": null
+    }
+   ]
+  }
+ },
+ {
+  "type": "step.started",
+  "plan": true,
+  "step": "s1",
+  "payload": {
+   "id": "s1",
+   "op": "propose_new_mix",
+   "family": "planning",
+   "title": "Proposing a new mix",
+   "note": null,
+   "status": "running",
+   "attempt": 1,
+   "notices": [],
+   "visual": {}
+  }
+ },
+ {
+  "type": "step.failed",
+  "plan": true,
+  "step": "s1",
+  "payload": {
+   "id": "s1",
+   "op": "propose_new_mix",
+   "family": "planning",
+   "title": "Proposing a new mix",
+   "note": null,
+   "status": "failed",
+   "attempt": 1,
+   "count": null,
+   "notices": [],
+   "visual": {},
+   "error": "A mix needs at least two songs from this library."
+  }
+ },
+ {
+  "type": "step.started",
+  "plan": true,
+  "step": "s2",
+  "payload": {
+   "id": "s2",
+   "op": "list_mixes",
+   "family": "history",
+   "title": "Looking at your mixes",
+   "note": null,
+   "status": "running",
+   "attempt": 1,
+   "notices": [],
+   "visual": {}
+  }
+ },
+ {
+  "type": "step.completed",
+  "plan": true,
+  "step": "s2",
+  "payload": {
+   "id": "s2",
+   "op": "list_mixes",
+   "family": "history",
+   "title": "Looking at your mixes",
+   "note": null,
+   "status": "completed",
+   "attempt": 1,
+   "count": null,
+   "notices": [],
+   "visual": {},
+   "error": null
+  }
+ },
+ {
+  "type": "plan.completed",
+  "plan": true,
+  "step": null,
+  "payload": {
+   "ok": false,
+   "duration_ms": "<duration_ms>"
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "evaluating",
+   "cycles": 1,
+   "steps": 2
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "streaming",
+   "cycles": 2,
+   "steps": 2
+  }
+ },
+ {
+  "type": "run.usage",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "tokens_in": 1850,
+   "tokens_out": 40,
+   "cost_usd": 0.000205,
+   "estimated": false
+  }
+ },
+ {
+  "type": "message.completed",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "message": "<id>",
+   "status": "complete",
+   "content": "A mix needs two songs.",
+   "meta": {
+    "followups": []
+   }
+  }
+ },
+ {
+  "type": "run.state",
+  "plan": false,
+  "step": null,
+  "payload": {
+   "state": "completed",
+   "cycles": 2,
+   "steps": 2
+  }
+ }
+]

@@ -39,6 +39,7 @@ from selecta.lucy import (
     cloud_prompt,
     cloud_store,
     cloud_tools,
+    cloud_weft,
 )
 from selecta.lucy.cloud_turns import (
     HISTORY_CHARS,
@@ -119,14 +120,24 @@ def _seed_once(conn) -> None:
 
 def admit(
     conn, workspace_id: str, conversation_id: str, text: str, *, timezone: str | None,
-    tier: Tier | None = None, rules: Rules | None = None,
+    tier: Tier | None = None, rules: Rules | None = None, proposals_on: bool | None = None,
 ) -> gateway.TurnPlan:
-    """Plan the turn inside the caller's workspace transaction. Raises `gateway.TurnRefused`."""
+    """Plan the turn inside the caller's workspace transaction. Raises `gateway.TurnRefused`.
+
+    Which path the turn takes is decided here, once, and pinned on the run: with
+    `lucy.cloud_plans` on for the account, the tool schema version is the hash of the one plan
+    tool's text (`cloud_weft.versions`), else the plain tools' version. `run_turn` reads the
+    path from that pin. `proposals_on` is the person's own setting, which decides the tool's
+    operations; left out, it is read for the conversation's owner."""
     _seed_once(conn)
+    prompt_version, tool_version = cloud_prompt.PROMPT_VERSION, cloud_tools.TOOL_SCHEMA_VERSION
+    if cloud_weft.plans_on(conn, workspace_id, rules):
+        prompt_version, tool_version = cloud_weft.versions(
+            conn, workspace_id, conversation_id, proposals_on)
     return gateway.plan_turn(
         conn, workspace_id=workspace_id, tier=tier or tier_of(conn, workspace_id),
-        request_class=request_class(text), prompt_version=cloud_prompt.PROMPT_VERSION,
-        tool_schema_version=cloud_tools.TOOL_SCHEMA_VERSION, conversation_id=conversation_id,
+        request_class=request_class(text), prompt_version=prompt_version,
+        tool_schema_version=tool_version, conversation_id=conversation_id,
         timezone=timezone or "UTC", rules=rules,
     )
 
@@ -313,13 +324,23 @@ async def run_turn(job: Job) -> None:
     notes: list[str] = []
     outcome, error_code, final, error = Outcome.COMPLETED, None, "completed", None
     cycles = steps = 0
+    weft: cloud_weft.PlanTurn | None = None
     try:
         events.state("interpreting")
+        if cloud_weft.pinned(plan):
+            # admitted on the plan path (`lucy.cloud_plans`): one data port, runtime and
+            # result store for this turn, shared by every model of the step-down chain
+            weft = cloud_weft.start(job, ctx, events, stopped, notes)
         if plan.is_builtin:
             events.state("streaming")
-            await writer.write(builtin_words(job, ctx))
+            if weft is not None:
+                await weft.builtin(writer)
+                steps = weft.steps_run
+            else:
+                await writer.write(builtin_words(job, ctx))
         else:
-            cycles, steps = await _model_loop(job, ctx, events, writer, usage, notes, attempts)
+            cycles, steps = await _model_loop(job, ctx, events, writer, usage, notes, attempts,
+                                              weft)
             if not writer.text().strip():
                 # never a blank bubble
                 await writer.write("I don't have an answer for that. Could you say it another "
@@ -367,10 +388,17 @@ async def run_turn(job: Job) -> None:
         status = {"completed": "complete", "cancelled": "cancelled",
                   "interrupted": "interrupted"}.get(final, "failed")
         revision = ctx.proposed[-1] if ctx.proposed else None
-        followups = follow_ups(ctx, notes) if final == "completed" else []
+        followups = [] if final != "completed" else (
+            follow_ups(ctx, notes) if weft is None else weft.follow_ups())
         meta: dict[str, Any] = {"note": " | ".join(notes)[-NOTE_CHARS:]} if notes else {}
         if followups:
             meta["followups"] = followups
+        if weft is not None:
+            # named results that hold songs, kept for the next turn of this conversation
+            kept = weft.remembered()
+            if kept:
+                meta[cloud_weft.KEPT_KEY] = kept
+            weft.close()
         with transaction(job.engine, job.workspace_id) as conn:
             if job.capped and plan.enforced and not limit_note:
                 limit_note = "turn"

@@ -41,6 +41,7 @@ from selecta.persistence import db_now, new_id, transaction
 
 if TYPE_CHECKING:
     from selecta.lucy.cloud_agent import Events, Job, Writer
+    from selecta.lucy.cloud_weft import PlanTurn
 
 HISTORY_MESSAGES = 200
 HISTORY_CHARS = {"free": 12_000, "standard": 40_000, "premium": 80_000}
@@ -125,17 +126,20 @@ def _step_down_plans(engine: Engine, plan: gateway.TurnPlan) -> list[gateway.Tur
 
 async def _model_loop(
     job: Job, ctx: cloud_tools.CloudCtx, events: Events, writer: Writer,
-    usage: dict[str, int], notes: list[str], attempts: Attempts,
+    usage: dict[str, int], notes: list[str], attempts: Attempts, weft: PlanTurn | None = None,
 ) -> tuple[int, int]:
     """The model's work for this turn. A failure that isn't the key or a missing header
     (both shared by every model) steps down to the next model, quietly, before nothing has
     been said; the last failure is the person's to hear. `usage` holds the tokens of the
-    attempt in `attempts.plan`; what the attempts before it cost is kept apart."""
+    attempt in `attempts.plan`; what the attempts before it cost is kept apart.
+
+    `weft` is the turn's plan path (`cloud_weft.PlanTurn`) when it was admitted on one: every
+    model of the chain then works through it, so its results and proposals are kept."""
     chain = _step_down_plans(job.engine, job.plan)
     for index, plan in enumerate(chain):
         attempts.plan = plan
         try:
-            return await _one_model(job, ctx, events, writer, usage, notes, plan)
+            return await _one_model(job, ctx, events, writer, usage, notes, plan, weft)
         except ProviderError as problem:
             cloud_health.report_failure(
                 job.engine, problem, conversation=job.conversation_id, turn=job.turn_id,
@@ -155,10 +159,13 @@ async def _model_loop(
 async def _one_model(
     job: Job, ctx: cloud_tools.CloudCtx, events: Events, writer: Writer,
     usage: dict[str, int], notes: list[str], plan: gateway.TurnPlan,
+    weft: PlanTurn | None = None,
 ) -> tuple[int, int]:
     settings = gateway.provider_settings_for(plan)
     provider = job.provider_factory(settings, plan)
     try:
+        if weft is not None:
+            return await weft.model_turns(events, writer, usage, provider, plan)
         return await _model_turns(job, ctx, events, writer, usage, notes, provider, plan)
     finally:
         client = getattr(provider, "client", None)

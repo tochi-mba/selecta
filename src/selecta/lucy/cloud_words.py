@@ -10,6 +10,8 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
@@ -135,8 +137,8 @@ def _lighter_notice(job: Job) -> str | None:
     return None
 
 
-def builtin_words(job: Job, ctx: cloud_tools.CloudCtx) -> str:
-    """What Lucy says when no model answers this turn: why, and what still works."""
+def builtin_why(job: Job) -> str:
+    """Why no model answers this turn, in one or two honest sentences."""
     limited = job.plan.limited
     if limited == "allowance":
         # The month's allowance on an account still measured by the month. Lucy is never
@@ -174,6 +176,12 @@ def builtin_words(job: Job, ctx: cloud_tools.CloudCtx) -> str:
         why = "Lucy's AI is very busy right now, so I can't think this one through."
     else:
         why = "Lucy's AI isn't reachable right now, so I can't think this one through."
+    return why
+
+
+def builtin_words(job: Job, ctx: cloud_tools.CloudCtx) -> str:
+    """What Lucy says when no model answers this turn: why, and what still works."""
+    why = builtin_why(job)
     found = cloud_tools.search_songs(ctx, query=job.text, limit=5)
     songs = found.get("songs") or []
     if songs:
@@ -286,3 +294,118 @@ def _error_of(text: str) -> str:
         return str(json.loads(text).get("error") or "That didn't work.")[:300]
     except ValueError:
         return "That didn't work."
+
+
+# The plan path (`lucy.cloud_plans`, ADR-0490): the same notes, follow-ups and host sentences,
+# read from typed step results and never from JSON text.
+
+NEW_MIX_KIND = "new mix"
+"""`cloud_port.NEW_MIX`: what a proposal's `kind` says for a brand new mix."""
+NOTE_LABELS = 8
+"""Songs one plan step's note names, so a later turn knows what a result held."""
+
+
+@dataclass(frozen=True)
+class StepDone:
+    """One plan step as it ended, from the runtime's own typed result."""
+
+    step: str
+    op: str
+    status: str
+    """completed, failed, skipped or cancelled (`core.cards.status_of`)."""
+    kind: str | None = None
+    """collection or value, for a step that completed."""
+    type: str | None = None
+    """The collection's name (`tracks`, `mixSongs`, `mixes`) when the result is one."""
+    count: int | None = None
+    value: Any = None
+    """A value result: a count, or what a proposal made (songs, minutes, kind)."""
+    labels: tuple[str, ...] = ()
+    """The first few items as "artist - title", for the note."""
+    query: str | None = None
+    """What a `tracks.search` step searched for, cleaned, when it named something."""
+    error: str | None = None
+
+    @property
+    def ok(self) -> bool:
+        return self.status == "completed"
+
+    @property
+    def proposal(self) -> Mapping[str, Any] | None:
+        """What a proposal step made, or None for any other step."""
+        if self.ok and self.op.startswith("proposals.") and isinstance(self.value, Mapping):
+            return self.value
+        return None
+
+
+def _songs_words(count: int | None) -> str:
+    return "1 song" if count == 1 else f"{count or 0} songs"
+
+
+def _things_words(done: StepDone) -> str:
+    if done.type == "mixes":
+        return "1 mix" if done.count == 1 else f"{done.count or 0} mixes"
+    return _songs_words(done.count)
+
+
+def plan_note(done: StepDone) -> str | None:
+    """A short memory of one plan step for later turns: the operation, the name its result is
+    stored under, how many it held and the first few. None for a step that never ran."""
+    if done.status == "failed":
+        return f"{done.op} ${done.step}: failed ({(done.error or 'it did not work')[:120]})"
+    if not done.ok:
+        return None
+    made = done.proposal
+    if made is not None:
+        return (f"{done.op}: proposed {made.get('songs')} songs, about {made.get('minutes')} "
+                f"minutes ({made.get('kind')})")
+    if done.kind == "collection":
+        note = f"{done.op} ${done.step}: {_things_words(done)}"
+        shown = done.labels[:NOTE_LABELS]
+        if not shown:
+            return note
+        more = (done.count or 0) - len(shown)
+        return f"{note}: {'; '.join(shown)}" + (f" and {more} more" if more > 0 else "")
+    return f"{done.op} ${done.step}: {str(done.value)[:80]}"
+
+
+def plan_follow_ups(ctx: cloud_tools.CloudCtx, ran: list[StepDone]) -> list[str]:
+    """`follow_ups` for the plan path: the same asks, after the same kinds of work."""
+    if ctx.proposed:
+        return ["Make it shorter", "Leave out the slowest songs"]
+    if any(done.ok and done.op == "tracks.search" and done.count for done in ran):
+        return ["Make a mix from these"]
+    return []
+
+
+def plan_host_words(ran: list[StepDone]) -> str:
+    """What the host says for a plan that ran when the model may not be asked again (the
+    message reached its cost limit): the proposal made, or how many songs were found. Empty
+    when the plan made or found nothing worth a sentence."""
+    made = next((done.proposal for done in reversed(ran) if done.proposal is not None), None)
+    if made is not None:
+        what = ("a new mix" if made.get("kind") == NEW_MIX_KIND
+                else "a change to your current mix")
+        after = "" if made.get("kind") == NEW_MIX_KIND else ", which would then have"
+        return (f"I proposed {what}{after}: {_songs_words(made.get('songs'))}, about "
+                f"{made.get('minutes')} minutes. It is in the Your mix pane, and nothing is "
+                "saved until you press Save.")
+    found = next((done for done in reversed(ran)
+                  if done.ok and done.type == "tracks" and done.count is not None), None)
+    if found is None:
+        return ""
+    about = f' for "{found.query}"' if found.query else ""
+    if not found.count:
+        return f"I found no songs{about} in your library."
+    return f"I found {_songs_words(found.count)}{about} in your library."
+
+
+def plan_already_ran(ran: list[StepDone]) -> str:
+    """Told to the next model after a step-down: what this message's plans already did, so it
+    uses those results by name and does not do the work again."""
+    lines = [note for note in (plan_note(done) for done in ran if done.ok) if note]
+    if not lines:
+        return ""
+    return ("(Work already done for this message, before a restart: " + " | ".join(lines[-12:])
+            + ". Those results are still stored under their names; use them, do not run the "
+            "same steps again, and do not propose the same thing twice.)")
