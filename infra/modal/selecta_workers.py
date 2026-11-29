@@ -1,9 +1,23 @@
-"""Selecta Cloud workers on Modal, EU region (ADR-0409). Deployed by `.github/workflows/deploy.yml`.
+"""Selecta Cloud workers on Modal, EU region (ADR-0409).
+
+Deployed by step 3 of `infra/deploy/release.sh`. `.github/workflows/deploy.yml` runs that script
+only once the repository variable `SELECTA_CREDENTIAL_BROKER_URL` is set; until then nothing in
+CI deploys this app and it is deployed by hand (the command is below). Deploy it after the API
+and the gateway, from the same commit: the gateway turns away a worker whose engine build
+differs from its own (`work.engine_build`).
 
 Workers never run on Render (its egress would make every upload to R2 expensive) and audio
 never passes through the API or gateway: a worker downloads and uploads through signed R2 URLs
-the gateway hands it. Each function runs `python -m selecta.workers.cloud`, which registers with
-the gateway using the bootstrap token and serves until Modal stops it.
+the gateway hands it.
+
+Each function body is one worker: it runs `selecta.workers.cloud.main`, which registers with the
+gateway using the bootstrap token and claims jobs. Modal runs a function's body only for a call,
+so a worker exists only while a call runs: the maintenance leader starts one call per worker it
+wants (`selecta.work.modal_launcher`, `Function.spawn`). `min_containers` stays 0 everywhere: a
+warm container would only import this file and wait, billed, with no worker in it. Nothing
+stops a worker from outside. It ends by itself after `IDLE_EXIT_S` with nothing to claim, stops
+claiming before `TIMEOUT_S` is up (early enough for its longest job), and ends after the job in
+hand when the gateway tells it to stop. One call is one container (no input concurrency).
 
 The image installs exactly the runtime closure of `uv.lock` plus the `observability` extra, so
 `src/selecta/modes/licence_register.json` has a row for everything in it
@@ -83,6 +97,12 @@ gpu_image = (
 app = modal.App(f"selecta-workers-{ENVIRONMENT}", image=image)
 secrets = [modal.Secret.from_name(f"selecta-{ENVIRONMENT}-workers")]
 
+TIMEOUT_S = 3600
+"""Modal ends a call after this long. The worker is told (SELECTA_WORKER_MAX_LIFE_S) and stops
+claiming before it; a job cut off anyway is put back by its lease running out."""
+IDLE_EXIT_S = 300
+"""A worker with nothing to claim for this long ends, so an idle pool costs nothing."""
+
 # Beta sizing from docs/saas/13-hosting-and-cost.md; scale to zero when idle.
 CPU_LIGHT = {"cpu": 1.0, "memory": 2048, "max_containers": 4 if ENVIRONMENT == "staging" else 20}
 CPU_HEAVY = {"cpu": 4.0, "memory": 8192, "max_containers": 2 if ENVIRONMENT == "staging" else 10}
@@ -94,6 +114,9 @@ EXPORT = {"cpu": 4.0, "memory": 8192, "max_containers": 2 if ENVIRONMENT == "sta
 
 def _serve(pool: str) -> None:
     os.environ["SELECTA_WORKER_POOL"] = pool
+    # The Modal secret may set either; these are the defaults for a worker started per demand.
+    os.environ.setdefault("SELECTA_WORKER_IDLE_EXIT_S", str(IDLE_EXIT_S))
+    os.environ.setdefault("SELECTA_WORKER_MAX_LIFE_S", str(TIMEOUT_S))
     from pathlib import Path
 
     from selecta.workers import model_lock
@@ -102,23 +125,29 @@ def _serve(pool: str) -> None:
     # every baked file checked again before the worker takes a job, as the Dockerfile's entry
     # point does (`verify-then-run`)
     model_lock.verify(model_lock.load_lock(Path(MODEL_LOCK)), Path(MODEL_ROOT))
-    main()
+    try:
+        main()
+    except SystemExit as stopped:
+        # A worker the gateway turns away (an older engine build) exits. Report it as this
+        # call's error, so the leader that started it can say why no worker came up.
+        if stopped.code not in (None, 0):
+            raise RuntimeError(str(stopped.code)) from None
 
 
-@app.function(region=REGION, secrets=secrets, timeout=3600, min_containers=0, **CPU_LIGHT)
+@app.function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **CPU_LIGHT)
 def cpu_light() -> None:
     """Playback proxies and other short CPU jobs."""
     _serve("cpu-light")
 
 
-@app.function(region=REGION, secrets=secrets, timeout=3600, min_containers=0, **CPU_HEAVY)
+@app.function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **CPU_HEAVY)
 def cpu_heavy() -> None:
     """Analysis and renders."""
     _serve("cpu-heavy")
 
 
 @app.function(
-    image=gpu_image, region=REGION, secrets=secrets, timeout=3600, min_containers=0, gpu="T4",
+    image=gpu_image, region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, gpu="T4",
     max_containers=1 if ENVIRONMENT == "staging" else 4,
 )
 def gpu_stems() -> None:
@@ -126,13 +155,13 @@ def gpu_stems() -> None:
     _serve("gpu")
 
 
-@app.function(region=REGION, secrets=secrets, timeout=3600, min_containers=0, **GPU_FALLBACK)
+@app.function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **GPU_FALLBACK)
 def gpu_stems_fallback() -> None:
     """The gpu pool's CPU fallback when Modal has no GPU capacity: the same jobs, slower."""
     _serve("gpu")
 
 
-@app.function(region=REGION, secrets=secrets, timeout=3600, min_containers=0, **EXPORT)
+@app.function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **EXPORT)
 def export() -> None:
     """Full-mix export renders."""
     _serve("export")

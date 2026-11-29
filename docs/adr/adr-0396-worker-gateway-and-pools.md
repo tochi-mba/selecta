@@ -46,3 +46,20 @@ Adding a worker means starting a container with pool settings and a credential; 
 ## Governance
 
 Accepted by the owner on 2026-11-09. Older ADRs keep their statuses; this one only links to them.
+
+## Note (2026-11-29): how the autoscaler starts workers on Modal
+
+The decision above stands: the maintenance leader sizes each pool, and adding a worker means starting a container with pool settings and a credential. This note records how a size is carried out on Modal, because the first way did not work.
+
+The leader used to call `Function.update_autoscaler(min_containers=N)`. Modal keeps that many containers warm, each with the app file imported and waiting for an input, and bills them. It runs a function's body only for a call (Modal's guides on scaling and cold starts; `modal/_container_entrypoint.py` in the client). Our worker loop is the function body, so no worker ever ran and staging analysed nothing.
+
+Since this date a worker is a running function call:
+
+- The leader starts one call per missing worker with `Function.spawn()` (`selecta.work.modal_launcher`). What runs is the larger of Modal's own count (`Function.get_current_stats()`: calls waiting plus calls running) and the gateway's live workers plus the leader's starts that have not registered yet, so overlapping passes, a slow start or a new leader never start a worker twice. At most four start a pass for one function, and none while Modal has a start waiting for a container.
+- The leader stops nothing. A worker ends after five idle minutes, stops claiming before Modal's function timeout (early enough for its pool's longest job), and ends after the job in hand when the gateway answers its claim with `stop`. Leases and fencing cover a worker that is cut off anyway.
+- A spend ceiling or a staff request that holds a pool below its live workers dismisses the newest surplus workers: the leader marks them draining and the gateway tells each to stop at its next claim (SC-0396-05). Demand falling away dismisses nobody.
+- A start that dies at once is reported once with Modal's reason and retried after one, five, then fifteen minutes.
+- A pool whose model the licence register does not allow in Cloud (the gpu pool, until Demucs leaves review, ADR-0405) is left out of the pass: no decision, no start, no alert, no log line.
+- The lookup names the Modal environment (`SELECTA_MODAL_ENVIRONMENT`).
+
+Not verified against a real Modal run: how soon `get_current_stats()` shows a call just spawned, and how Modal reports a worker that exits. Both have a second guard in the code and both are in the owner's staging check (docs/todo).

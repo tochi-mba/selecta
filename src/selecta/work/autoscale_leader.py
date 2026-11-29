@@ -7,14 +7,21 @@ and tells the launcher the new size. The day's spend is estimated from the sizes
 (`SpendMeter`); it restarts at zero when leadership moves, so the provider's own spend limit stays
 the hard stop.
 
-`Launcher` is the interface. `ModalLauncher` scales one deployed Modal function per pool, named
-in `MODAL_FUNCTIONS` (the functions `infra/modal/selecta_workers.py` deploys, checked by
-`tests/test_cloud_infra.py`), plus a second function for a pool's fallback launch, with
-`Function.update_autoscaler`. It does nothing unless configured: without `SELECTA_MODAL_APP`,
-`SELECTA_MODAL_TOKEN_ID` and `SELECTA_MODAL_TOKEN_SECRET` the task isn't registered and
-`selecta maintain` logs why. It also says why, once at start, when the Modal client isn't
-installed (the `autoscale` extra, which only the service image has). The `cloud.autoscale` flag
-turns the tick off at run time.
+`Launcher` is the interface. `modal_launcher.ModalLauncher` carries a decision out on Modal by
+starting one function call per missing worker (a Modal function's body, the worker loop, runs
+only for a call; warm containers run nothing). It never stops a worker: workers leave when their
+pool has been idle, and when a spend ceiling or a staff request holds a pool below what is
+running, `dismiss_surplus` marks the newest workers draining and the gateway tells each to stop
+at its next claim, after the job in hand. It does nothing unless configured: without
+`SELECTA_MODAL_APP`, `SELECTA_MODAL_TOKEN_ID` and `SELECTA_MODAL_TOKEN_SECRET` the task isn't
+registered and `selecta maintain` logs why. It also says why, once at start, when the Modal
+client isn't installed (the `autoscale` extra, which only the service image has). The
+`cloud.autoscale` flag turns the tick off at run time.
+
+A pool this build may not run (`modal_launcher.blocked_pools`: the gpu pool until the licence
+register allows Demucs) is left out of the tick altogether: no decision, no alert, no log line
+each pass. A pool that can't be scaled is reported once, with the provider's reason, and again
+only when the reason changes or it works again.
 """
 
 from __future__ import annotations
@@ -22,10 +29,10 @@ from __future__ import annotations
 import dataclasses
 import logging
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
@@ -42,6 +49,13 @@ from selecta.work.autoscale import (
     load_pools,
     outstanding_work_seconds,
 )
+from selecta.work.modal_launcher import (
+    MODAL_ENV,
+    MODAL_ENVIRONMENT,
+    MODAL_FUNCTIONS,
+    ModalLauncher,
+    blocked_pools,
+)
 from selecta.work.model import JobState
 from selecta.work.schema import jobs, workers
 
@@ -51,16 +65,6 @@ LIVE_WORKER_S = 60.0
 """A worker seen within this long counts as running."""
 LISTENING_S = 120.0
 POOLS_FILE = Path(__file__).resolve().parents[3] / "infra" / "workers" / "pools.json"
-MODAL_ENV = ("SELECTA_MODAL_APP", "SELECTA_MODAL_TOKEN_ID", "SELECTA_MODAL_TOKEN_SECRET")
-MODAL_FUNCTIONS: Mapping[str, tuple[str, str | None]] = {
-    "cpu-light": ("cpu_light", None),
-    "cpu-heavy": ("cpu_heavy", None),
-    "gpu": ("gpu_stems", "gpu_stems_fallback"),
-    "export": ("export", None),
-}
-"""Pool -> (its Modal function, the function for its fallback launch). The one place the
-autoscaler and the Modal app agree on names; `tests/test_cloud_infra.py` parses the app file."""
-
 log = logging.getLogger(__name__)
 
 
@@ -69,84 +73,11 @@ class Launcher(Protocol):
         """False when the provider says it can't start this launch now (no GPUs)."""
         ...
 
-    def scale(self, pool: str, workers: int, launch: Launch, *, fallback: bool) -> None:
-        """Run `workers` workers of this launch for the pool (0 stops them)."""
+    def scale(
+        self, pool: str, workers: int, launch: Launch, *, fallback: bool, live: int = 0
+    ) -> None:
+        """Have `workers` workers of this launch for the pool; `live` are registered now."""
         ...
-
-
-class ModalLauncher:
-    """Scales deployed Modal functions; inert unless an app and a token are configured."""
-
-    def __init__(
-        self,
-        app: str | None = None,
-        token_id: str | None = None,
-        token_secret: str | None = None,
-        *,
-        lookup: Callable[..., Any] | None = None,
-    ):
-        self.app = (app or "").strip()
-        self._token = ((token_id or "").strip(), (token_secret or "").strip())
-        self._lookup = lookup
-        self._client: Any = None
-        self.no_capacity: set[str] = set()
-        """Pools whose last primary scale-up the provider refused; cleared on success."""
-
-    @classmethod
-    def from_env(cls, env: Mapping[str, str]) -> ModalLauncher:
-        app, token_id, secret = (env.get(name, "") for name in MODAL_ENV)
-        return cls(app, token_id, secret)
-
-    @property
-    def configured(self) -> bool:
-        return bool(self.app and all(self._token))
-
-    def client_problem(self) -> str | None:
-        """Why Modal can't be called at all, or None. Asked once, when maintenance starts."""
-        if self._lookup is not None:
-            return None
-        try:
-            import modal  # noqa: F401 - imported only when configured: local mode never needs it
-        except ImportError as error:
-            return f"install the autoscale extra: the modal client is missing ({error})"
-        return None
-
-    def _function(self, name: str) -> Any:
-        if self._lookup is not None:
-            return self._lookup(self.app, name)
-        import modal  # imported only when configured: local mode never needs it
-
-        if self._client is None:  # one open connection for the service's life, not one a call
-            self._client = modal.Client.from_credentials(*self._token)
-        return modal.Function.from_name(self.app, name, client=self._client)
-
-    def has_capacity(self, pool: str, launch: Launch) -> bool:
-        return not (launch.gpu and pool in self.no_capacity)
-
-    def scale(self, pool: str, workers: int, launch: Launch, *, fallback: bool) -> None:
-        if not self.configured:
-            return
-        primary, spare = MODAL_FUNCTIONS.get(pool, (None, None))
-        name, other = (spare, primary) if fallback else (primary, spare)
-        if name is None:
-            raise RuntimeError(f"No Modal function deploys the {pool} pool"
-                               f"{' fallback' if fallback else ''}; see MODAL_FUNCTIONS.")
-        try:
-            self._function(name).update_autoscaler(
-                min_containers=workers, max_containers=max(workers, 1)
-            )
-        except Exception as error:
-            self._client = None  # a broken connection is replaced on the next call
-            if launch.gpu and not fallback:
-                self.no_capacity.add(pool)
-            raise RuntimeError(f"Modal refused to scale {name} to {workers}: {error}") from error
-        if not fallback:
-            self.no_capacity.discard(pool)
-        if other is not None and (fallback or launch.gpu):
-            try:  # Only one launch of a pool runs at a time.
-                self._function(other).update_autoscaler(min_containers=0, max_containers=0)
-            except Exception:  # noqa: BLE001 - a missing function has nothing to stop
-                log.debug("No %s to stop", other)
 
 
 @dataclass
@@ -197,6 +128,26 @@ def live_workers(conn: Connection, now: float) -> dict[str, int]:
     return {pool: int(count) for pool, count in rows}
 
 
+def dismiss_surplus(conn: Connection, pool: str, keep: int, now: float) -> list[str]:
+    """Mark this pool's newest live workers beyond `keep` as draining. Returns their ids.
+
+    The gateway answers a draining worker's next claim with `stop` (`gateway_api`): it finishes
+    the job in hand, claims nothing more and its process ends. Nothing is killed."""
+    ids = conn.execute(
+        sa.select(workers.c.id)
+        .where(
+            workers.c.pool == pool,
+            workers.c.last_seen_at >= now - LIVE_WORKER_S,
+            workers.c.draining.is_(False),
+        )
+        .order_by(workers.c.registered_at.desc(), workers.c.id)
+    ).scalars().all()
+    surplus = list(ids[: max(len(ids) - max(keep, 0), 0)])
+    if surplus:
+        conn.execute(workers.update().where(workers.c.id.in_(surplus)).values(draining=True))
+    return surplus
+
+
 def someone_listening(conn: Connection, now: float) -> bool:
     from selecta.playback.schema import playback_sessions
 
@@ -220,8 +171,14 @@ def tick(
     launcher: Launcher,
     meter: SpendMeter,
     now: float | None = None,
+    said: dict[str, str] | None = None,
 ) -> list[Decision]:
     """One autoscaling pass over every pool: decide, record alerts, then scale.
+
+    `said` remembers, between passes, why each pool last failed to scale, so a failure is logged
+    once (a warning with the reason) and again only when the reason changes or the pool works.
+    When a spend ceiling or a staff request holds a pool below its live workers, the surplus is
+    dismissed (`dismiss_surplus`); demand falling away dismisses nobody, idle workers leave.
 
     A staff request from the console's Workers page (`admin.state.scale_requests`: one worker for
     a test hour, or none) replaces the decided size until it expires. After scaling, the pass
@@ -250,6 +207,13 @@ def tick(
             decision = decide(config, state)
             if name in requested:
                 decision = dataclasses.replace(decision, workers=requested[name])
+            held = name in requested or any(a.kind == ALERT_SPEND for a in decision.alerts)
+            if held and running.get(name, 0) > decision.workers:
+                gone = dismiss_surplus(conn, name, decision.workers, moment)
+                running[name] = running.get(name, 0) - len(gone)
+                if gone:
+                    log.info("Dismissed %d %s workers: the pool is held at %d",
+                             len(gone), name, decision.workers)
             for alert in decision.alerts:
                 if alert.kind == ALERT_SPEND:
                     metrics.add("selecta_spend_ceiling_hits_total", ceiling="compute")
@@ -265,14 +229,21 @@ def tick(
                 )
             decisions.append(decision)
     failed = False
+    said = {} if said is None else said
     for decision in decisions:
         fallback = decision.launch is not pools[decision.pool].primary
         try:
-            launcher.scale(decision.pool, decision.workers, decision.launch, fallback=fallback)
-        except Exception:  # noqa: BLE001 - one pool's provider error mustn't stop the others
-            log.exception("Couldn't scale the %s pool", decision.pool)
+            launcher.scale(decision.pool, decision.workers, decision.launch, fallback=fallback,
+                           live=running.get(decision.pool, 0))
+        except Exception as error:  # noqa: BLE001 - one pool's provider error mustn't stop others
+            reason = str(error) or type(error).__name__
+            if said.get(decision.pool) != reason:
+                said[decision.pool] = reason
+                log.warning("Couldn't scale the %s pool: %s", decision.pool, reason)
             failed = True
             continue
+        if said.pop(decision.pool, None) is not None:
+            log.info("The %s pool scales again", decision.pool)
         meter.set(decision.pool, moment, decision.workers, decision.launch)
     with persistence.transaction(engine) as conn:
         read_models.report(conn, "health.modal", 0.0 if failed else 1.0, None, moment)
@@ -310,21 +281,30 @@ def maintenance_task(
     if not path.is_file():
         return f"set SELECTA_WORKER_POOLS to the pools file ({path} is missing)"
     pools = load_pools(path)
+    for name, why in sorted(blocked_pools().items()):
+        if pools.pop(name, None) is not None:
+            log.info("The %s pool is not scaled in this build: %s", name, why)
     meter = SpendMeter()
+    said: dict[str, str] = {}
 
     def run(_fence) -> object:
         if not _flag_on():
             return 0
-        return [(d.pool, d.workers) for d in tick(engine, pools, launcher, meter)]
+        return [(d.pool, d.workers) for d in tick(engine, pools, launcher, meter, said=said)]
 
     return Task("autoscale", TICK_S, run)
 
 
 __all__ = [
     "FLAG",
+    "MODAL_ENV",
+    "MODAL_ENVIRONMENT",
+    "MODAL_FUNCTIONS",
     "Launcher",
     "ModalLauncher",
     "SpendMeter",
+    "blocked_pools",
+    "dismiss_surplus",
     "live_workers",
     "maintenance_task",
     "p95_wait_seconds",

@@ -366,6 +366,28 @@ def test_the_modal_app_name_is_the_one_maintenance_scales():
     assert 'modal.App(f"selecta-workers-{ENVIRONMENT}"' in source
     for name, env in environments().items():
         assert render_values(env, "maintain")["SELECTA_MODAL_APP"] == f"selecta-workers-{name}"
+        # `release.sh` deploys with `--env <name>`, so that is where the autoscaler must look.
+        assert render_values(env, "maintain")["SELECTA_MODAL_ENVIRONMENT"] == name
+    release = (INFRA / "deploy" / "release.sh").read_text("utf-8")
+    assert 'selecta_workers.py --env "${SELECTA_ENVIRONMENT}"' in release
+
+
+def test_the_modal_functions_are_workers_that_leave_by_themselves():
+    """A worker is a running call, never a warm container: every function keeps
+    `min_containers=0`, tells the worker its time limit and idle limit, and reports a worker the
+    gateway turned away as the call's error."""
+    source = (INFRA / "modal" / "selecta_workers.py").read_text("utf-8")
+    for node in modal_functions().values():
+        text = ast.unparse(node.decorator_list[0])
+        assert "timeout=TIMEOUT_S" in text and "min_containers=0" in text
+        assert "max_containers" in text or "**" in text
+    assert "update_autoscaler" not in source
+    assert 'os.environ.setdefault("SELECTA_WORKER_IDLE_EXIT_S", str(IDLE_EXIT_S))' in source
+    assert 'os.environ.setdefault("SELECTA_WORKER_MAX_LIFE_S", str(TIMEOUT_S))' in source
+    assert "except SystemExit as stopped:" in source
+    cloud = (ROOT / "src" / "selecta" / "workers" / "cloud.py").read_text("utf-8")
+    assert '_seconds("SELECTA_WORKER_IDLE_EXIT_S")' in cloud
+    assert '_seconds("SELECTA_WORKER_MAX_LIFE_S")' in cloud
 
 
 def test_the_worker_reads_the_pool_the_modal_function_names(monkeypatch):
