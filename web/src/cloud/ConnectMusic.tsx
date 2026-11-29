@@ -398,7 +398,7 @@ export const ConnectMusic = forwardRef<ConnectMusicHandle, {
       <div className="ui-card-head">
         <div>
           <h2 className="section-title" id="connect-music-title">Add music</h2>
-          <p className="section-lead">Your files stay on this device. SelectaDJ keeps only each song’s title, artist and a fingerprint.</p>
+          <p className="section-lead">Your files stay on this device. SelectaDJ keeps only each song’s details, like its title, artist and length, and a fingerprint, never the audio.</p>
         </div>
         {buttons}
       </div>
