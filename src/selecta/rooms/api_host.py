@@ -5,6 +5,12 @@ checked with the same targeting decision the site's feature list uses (`flags.cl
 Everything after that acts on a room the host already has, which carries the plan limits copied
 in when it opened, so a host who downgrades mid-party keeps the room until it ends while new
 rooms are refused. Another account's room id gets exactly the answer a made-up one gets.
+
+A plan without Rooms may open one room free (`rooms.first_free`, flag `rooms.first_free`). The
+same gate lets it through while that room is available, because the account is entitled to
+Rooms until it is used. Once it is used, opening another is refused as 403 `free_room_used`
+rather than `plan_required`, so the page can say what happened. `GET /api/rooms/current` says
+where the free room stands (`first_free`), and each room says whether it is the free one.
 """
 
 from __future__ import annotations
@@ -17,14 +23,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy.engine import Engine
 
 from selecta import flags
+from selecta.billing import plans, stripe_sync
 from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
-from selecta.rooms import limits
+from selecta.rooms import first_free, limits
 from selecta.rooms.api_common import item_json, join_path, refusal, too_many
-from selecta.rooms.errors import RoomError
-from selecta.rooms.host_features import SOCIAL
+from selecta.rooms.errors import Refusal, RoomError
+from selecta.rooms.host_features import GUEST_INVITE, SOCIAL
 from selecta.rooms.service import Rooms
 from selecta.rooms.settings import BOUNDS, RoomSettings
 from selecta.rooms.store import Guest, Room
@@ -53,6 +60,9 @@ def settings_json(settings: RoomSettings) -> dict[str, Any]:
     for name, flag_id in SOCIAL.items():
         if not flags.on(flag_id):
             raw[name] = False
+    if not flags.on(GUEST_INVITE):
+        # `rooms.guest_invite` off: the setting is not there at all, as before it existed
+        raw.pop("host_invite", None)
     return raw
 
 
@@ -118,6 +128,8 @@ def host_json(view: HostView) -> dict[str, Any]:
             for screen in view.screens
         ],
         "now": view.now,
+        # `rooms.first_free`: this room is the host's one free room
+        "first_free": view.first_free,
     }
 
 
@@ -146,11 +158,36 @@ def install_routes(
         except RoomError as error:
             raise refusal(error) from error
 
+    def free_room(conn, workspace_id: str) -> first_free.FirstRoom | None:
+        """Where the workspace's free room stands, or None when it has Rooms on its plan, the
+        feature is off for it, or it never gets one."""
+        if not flags.on(first_free.FLAG):
+            return None
+        entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
+        plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
+        return None if first_free.includes_rooms(plan) else first_free.look(conn, workspace_id)
+
+    def opening(request: Request, claims: Claims) -> str:
+        """The workspace that may open a room now. A plan without Rooms whose free room is
+        spent hears that, not only that Rooms are part of another plan."""
+        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        with transaction(engine, found.workspace.id) as conn:
+            try:
+                cloud_gate.require(conn, found, "rooms", rules)
+            except HTTPException as refused:
+                detail = refused.detail if isinstance(refused.detail, dict) else {}
+                locked = detail.get("code") == "plan_required"
+                spent = free_room(conn, found.workspace.id) if locked else None
+                if spent is not None and spent.state == first_free.USED:
+                    raise refusal(RoomError(Refusal.FREE_ROOM_USED)) from refused
+                raise
+        return found.workspace.id
+
     @app.post("/api/rooms", status_code=201)
     def open_room(
         body: OpenBody, request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
-        workspace_id = workspace(request, claims, "rooms")
+        workspace_id = opening(request, claims)
         try:
             opened = rooms().open_room(workspace_id, body.name, body.settings or {})
         except ValueError as error:
@@ -173,7 +210,14 @@ def install_routes(
             # room session), which is what keeps a browser-first room from ending for having
             # "no speaker" between mixes.
             service.host_seen(workspace_id, room.id)
-        return {"room": None if room is None else view(workspace_id, room.id)}
+        with transaction(engine, workspace_id) as conn:
+            free = first_free.terms(free_room(conn, workspace_id))
+        answer: dict[str, Any] = {"room": None if room is None else view(workspace_id, room.id)}
+        if free is not None:
+            # `rooms.first_free`: only said for a plan without Rooms, so everyone else's answer
+            # is exactly as before
+            answer["first_free"] = free
+        return answer
 
     @app.get("/api/rooms/{room_id}")
     def room_panel(

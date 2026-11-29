@@ -1,7 +1,8 @@
 """The ports Rooms and playback use in the cloud app, wired to the real cloud services.
 
 - `CloudPlans`: the workspace's effective plan (Stripe snapshot plus any override) and its Rooms
-  allowance from the plan catalogue. A host on a plan without Rooms is `allowed=False`.
+  allowance from the plan catalogue. A host on a plan without Rooms is `allowed=False`, unless
+  their one free room is still theirs to open (`rooms.first_free`, flag `rooms.first_free`).
 - `CloudSpeakers`: whether the account's playback session has a speaker with a live lease.
 - `OutboxRoomEvents` and `OutboxPlaybackEvents`: every change is written to the outbox in the
   same transaction, so the workspace's event stream (`GET /api/events`) carries it.
@@ -27,6 +28,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta.billing import plans, stripe_sync
 from selecta.persistence import db_now, transaction
 from selecta.playback import session as playback_session
+from selecta.rooms import first_free
 from selecta.rooms.ports import (
     NothingPlaying,
     NowPlayingPort,
@@ -46,10 +48,11 @@ class CloudPlans:
     def rooms_entitlement(self, workspace_id: str) -> RoomEntitlement:
         with transaction(self.engine, workspace_id) as conn:
             entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
-        plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
-        allowance = plan.rooms
-        if allowance is None or "rooms" not in plan.flags or allowance.open_rooms < 1:
-            return RoomEntitlement(allowed=False)
+            plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
+            allowance = plan.rooms
+            if allowance is None or not first_free.includes_rooms(plan):
+                # no Rooms on this plan: the one free room, if it is still there to open
+                return first_free.entitlement(conn, workspace_id)
         return RoomEntitlement(
             allowed=True,
             max_guests=allowance.max_guests,

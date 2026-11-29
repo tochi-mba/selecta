@@ -669,15 +669,9 @@ def create_cloud_app(
             now = db_now(conn)
             billing_now = standing.for_account(conn, principal, entitlement, now)
             preferences = flag_rules.user_preferences(conn, principal.user.id)
-            decisions = targeting.decide_all(
-                feature_context(principal, plan, now),
-                build_states=flags.effective(),
-                rules=snapshot,
-                entitled=plan.flags,
-                plan_gated=plans.plan_gated_flags(),
-                user_prefs=preferences,
-                now=now,
-                lock_plans=plans.unlocking_plans(),
+            # the plan's features, plus a free room still this workspace's (`rooms.first_free`)
+            decisions, first_room = cloud_gate.account_decisions(
+                conn, principal, plan, snapshot, preferences, now
             )
             # Single source of truth across hosted grant, workspace storage mode, and meters.
             hosted_grant = decisions.snapshot().get("cloud.hosted_media") is not False
@@ -730,6 +724,8 @@ def create_cloud_app(
             },
             "feature_locks": dict(decisions.locks),
             "feature_rule_version": decisions.version,
+            # `rooms.first_free`: available, in_use or used; None when it doesn't apply
+            "rooms": {"first_free": first_room},
         }
 
     @app.get("/api/account/labs")

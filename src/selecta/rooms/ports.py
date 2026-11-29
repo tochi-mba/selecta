@@ -73,6 +73,11 @@ class RoomEntitlement:
     max_guests: int = 100
     max_hours: float = 12.0
     renders_per_hour: int = 60
+    # The first room is on us (`rooms.first_free`): `first_free` when opening a room now would
+    # spend the workspace's free one, and where that free room stands (available, in_use, used)
+    # for a workspace whose plan has no Rooms. Both empty for a plan with Rooms.
+    first_free: bool = False
+    first_free_state: str | None = None
 
 
 class PlanPort(Protocol):

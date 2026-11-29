@@ -8,6 +8,10 @@ host's mix, where the host can still cancel them as usual.
 
 A new code stops the old one working at once. Guests already in stay, unless the host also
 chooses to remove everyone; a paired display stays paired because it's tied to the room.
+
+A host whose plan has no Rooms may open one room free (`first_free`, flag `rooms.first_free`).
+That room is spent in the same transaction that opens it, and it is the same room as any other
+from then on: the plan's limits are copied in, and it ends the same three ways.
 """
 
 from __future__ import annotations
@@ -21,7 +25,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.persistence import new_id, transaction
-from selecta.rooms import codes
+from selecta.rooms import codes, first_free
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.planning import pump, withdraw_from_planner
 from selecta.rooms.schema import display_pairings, room_guests, rooms
@@ -97,6 +101,10 @@ def open_room(
 ) -> OpenedRoom:
     entitlement = ctx.plans.rooms_entitlement(workspace_id)
     if not entitlement.allowed:
+        if entitlement.first_free_state == first_free.IN_USE:
+            raise RoomError(Refusal.ALREADY_OPEN, first_free.OPEN_WORDS)
+        if entitlement.first_free_state == first_free.USED:
+            raise RoomError(Refusal.FREE_ROOM_USED)
         raise RoomError(Refusal.NOT_PREMIUM)
     if settings is None:
         settings = RoomSettings()
@@ -110,11 +118,32 @@ def open_room(
         waiting = getattr(ctx.catalog, "songs_waiting_for_a_speaker", None)
         if not (callable(waiting) and waiting(workspace_id, settings.crate) > 0):
             raise RoomError(Refusal.NO_SONGS)
+    try:
+        return _open(ctx, workspace_id, name, settings, entitlement.first_free, now)
+    except first_free.SpentElsewhere:
+        # the same person or email has had a free room in another workspace: say so from now
+        # on, in its own transaction, since the one that tried has rolled back
+        first_free.note_spent(ctx.engine, workspace_id, now)
+        raise
+
+
+def _open(
+    ctx: RoomContext,
+    workspace_id: str,
+    name: str,
+    settings: RoomSettings,
+    free: bool,
+    now: float | None,
+) -> OpenedRoom:
     with transaction(ctx.engine, workspace_id) as conn:
         now = resolve_now(conn, now)
         if current_room_row(conn, workspace_id) is not None:
-            raise RoomError(Refusal.ALREADY_OPEN)
+            raise RoomError(Refusal.ALREADY_OPEN, first_free.OPEN_WORDS if free else None)
         room_id = new_id()
+        if free:
+            # spent here, with the room: two presses at once open one room, and a room that
+            # fails to open below takes this back with it
+            first_free.claim(conn, ctx.pepper, workspace_id, room_id, now)
         for _ in range(CODE_ATTEMPTS):
             seed = codes.new_seed()
             code = codes.derive(seed, ctx.pepper)
@@ -140,6 +169,8 @@ def open_room(
             raise RuntimeError("Couldn't find an unused room code")
         room = load_room(conn, workspace_id, room_id)
         ctx.publish(conn, room, "room.opened")
+        if free:
+            ctx.publish(conn, room, first_free.EVENT, {"state": first_free.IN_USE})
     return OpenedRoom(room, codes.display(code))
 
 
@@ -274,6 +305,9 @@ def end_in(
         withdrawn.append(request.song_request_id)
     expire_displays(conn, room, now)
     ctx.publish(conn, room, "room.ended", {"reason": reason})
+    if first_free.is_free_room(conn, room.workspace_id, room.id):
+        # the host's open pages read the account again: the free room is used now
+        ctx.publish(conn, room, first_free.EVENT, {"state": first_free.USED})
     return withdrawn
 
 

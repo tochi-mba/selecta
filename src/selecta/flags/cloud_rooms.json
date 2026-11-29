@@ -115,6 +115,36 @@
       "default": false,
       "kind": "release",
       "owner": "rooms"
+    },
+    "rooms.first_free": {
+      "label": "The first room is on us",
+      "about": "A workspace whose plan has no Rooms may open one room free, on the terms of the plan that has Rooms, once. It is spent when it opens and stays spent. Off, Rooms are locked for those plans exactly as before.",
+      "surfaces": ["cloud.home", "cloud.listen", "cloud.settings"],
+      "words": ["first room", "free room"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
+    },
+    "rooms.first_free_memory": {
+      "label": "Remember a free room after its account is erased",
+      "about": "Keeps a keyed hash of the email that hosted a free room after that account is erased, so signing up again with the same email does not give another. Off until the privacy notice says so: with it off, nothing about a free room outlives its account.",
+      "requires": ["rooms.first_free"],
+      "modes": ["cloud"],
+      "default": false,
+      "kind": "ops",
+      "owner": "rooms",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A server-side record read when a free room is claimed; no page shows it or changes with it."
+    },
+    "rooms.guest_invite": {
+      "label": "Host your own night link",
+      "about": "After a guest's request has been accepted, their page shows one small link to SelectaDJ. It collects nothing and carries no tracking, and the host can take it off their room.",
+      "requires": ["rooms"],
+      "surfaces": ["cloud.listen"],
+      "words": ["Guests see a link to SelectaDJ"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
     }
   }
 }

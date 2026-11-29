@@ -6,9 +6,10 @@ own site. That decision used to be made once per flag on every guest read, two t
 each. With a handful more features and a room full of phones reading every few seconds, that
 is most of the room's database work.
 
-Here every flag a guest page can see is decided together, in one transaction, and remembered
-per workspace for five seconds. Five seconds is the bound the flag kill switch already promises
-(ADR-0414), so a feature switched off still leaves every guest's phone within that time.
+Here every flag a guest page can see is decided together, in one transaction and from one read
+of the host's plan, rules and choices (`cloud_gate.answers`), and remembered per workspace for
+five seconds. Five seconds is the bound the flag kill switch already promises (ADR-0414), so a
+feature switched off still leaves every guest's phone within that time.
 
 A feature is offered when its flag is on for the host and the host has it on in the room's
 settings: `offered` puts the two together.
@@ -40,7 +41,15 @@ SOCIAL = {
     "dedications": "rooms.dedications",
     "recap": "rooms.recap",
 }
-GUEST_FLAGS = ("rooms.votes", "rooms.nickname_confirm", "rooms.display", *SOCIAL.values())
+# `rooms.guest_invite`: the one link a guest is shown after their request is accepted.
+GUEST_INVITE = "rooms.guest_invite"
+GUEST_FLAGS = (
+    "rooms.votes",
+    "rooms.nickname_confirm",
+    "rooms.display",
+    *SOCIAL.values(),
+    GUEST_INVITE,
+)
 # What a paired screen adds, and the feature each belongs to.
 SCREEN = {
     "rounds": "screen_rounds",
@@ -110,10 +119,10 @@ class HostFeatures:
             host = SimpleNamespace(
                 workspace=SimpleNamespace(id=workspace_id), user=user, staff_roles=frozenset()
             )
-            return {
-                flag_id: bool(cloud_gate.decide(conn, host, flag_id, self.rules).on)
-                for flag_id in GUEST_FLAGS
-            }
+            # one read of the plan, the rules and the host's choices decides them all; asking
+            # flag by flag read each of those again for every flag, on every guest's look
+            decided = cloud_gate.answers(conn, host, self.rules)
+            return {flag_id: bool(decided.get(flag_id, False)) for flag_id in GUEST_FLAGS}
 
 
 def offered(settings: RoomSettings, decided: Mapping[str, bool]) -> dict[str, bool]:
@@ -132,4 +141,12 @@ def on_screen(settings: RoomSettings, features: Mapping[str, bool]) -> dict[str,
     }
 
 
-__all__ = ["GUEST_FLAGS", "SCREEN", "SOCIAL", "HostFeatures", "offered", "on_screen"]
+__all__ = [
+    "GUEST_FLAGS",
+    "GUEST_INVITE",
+    "SCREEN",
+    "SOCIAL",
+    "HostFeatures",
+    "offered",
+    "on_screen",
+]

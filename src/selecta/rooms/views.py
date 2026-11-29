@@ -15,6 +15,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.persistence import transaction
+from selecta.rooms import first_free
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.lifecycle import room_code
 from selecta.rooms.ordering import inbox_order
@@ -114,6 +115,8 @@ class GuestView:
     # ADR-0488: a paired big screen is showing now. The page works the same without one; this
     # only changes what it says about where else to look.
     screen: bool = False
+    # `rooms.guest_invite`: the host has left the "Host your own night" link on in this room
+    host_invite: bool = True
 
 
 @dataclass(frozen=True)
@@ -152,6 +155,7 @@ class HostView:
     renders_apply: bool = True  # False when the host's browser is the planner: nothing renders
     screens: tuple[ScreenSummary, ...] = ()
     now: float = 0.0  # the server's clock, so "last seen 5 min ago" ignores the host's clock
+    first_free: bool = False  # this is the host's one free room (`rooms.first_free`)
 
 
 def is_online(
@@ -288,6 +292,7 @@ def guest_view(ctx: RoomContext, guest_token: str, *, now: float | None = None) 
     settings = room.settings
     base = GuestView(
         screen=screen,
+        host_invite=settings.host_invite,
         room_name=room.name,
         room_status=room.status,
         nickname=guest.nickname,
@@ -403,6 +408,7 @@ def host_view(
             )
         )
         names = nickname_map(conn, room)
+        free = first_free.is_free_room(conn, workspace_id, room.id)
     songs = describe_songs(ctx, room, [*coming_up, *inbox, *unfit])
     return HostView(
         room=room,
@@ -418,4 +424,5 @@ def host_view(
         renders_apply=not getattr(ctx.planner, "takes_every_request", False),
         screens=screens,
         now=now,
+        first_free=free,
     )

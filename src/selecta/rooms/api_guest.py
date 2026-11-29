@@ -43,7 +43,7 @@ from selecta.rooms.api_common import (
     too_many,
 )
 from selecta.rooms.errors import Refusal, RoomError
-from selecta.rooms.host_features import HostFeatures
+from selecta.rooms.host_features import GUEST_INVITE, HostFeatures
 from selecta.rooms.requesting import BATCH_MAX
 from selecta.rooms.schema import room_guests
 from selecta.rooms.service import Rooms
@@ -189,16 +189,24 @@ def install_routes(
             })
 
     def view(token: str, ref: GuestRef) -> dict[str, Any]:
+        # decided once for this look, fresh: a host who loses a feature loses it for their
+        # guests at once
+        host = features.of(ref.workspace_id, fresh=True)
         try:
             seen = rooms().guest_view(token)
             answer = guest_json(seen, guest_status(ref),
-                                host_allows(ref, "rooms.votes"),
-                                host_allows(ref, "rooms.nickname_confirm"))
+                                bool(host.get("rooms.votes")),
+                                bool(host.get("rooms.nickname_confirm")))
         except RoomError as error:
             raise refusal(error) from error
         # ADR-0488: which of the five the room offers, and this guest's own taps and vote. A
         # screen only counts while the host's account may pair one.
-        answer["screen"] = seen.screen and host_allows(ref, "rooms.display")
+        answer["screen"] = seen.screen and bool(host.get("rooms.display"))
+        if host.get(GUEST_INVITE) and seen.host_invite:
+            # `rooms.guest_invite`: the page may show its one link to SelectaDJ once a request
+            # of this guest's has been accepted. Only said when the feature is on and the host
+            # has left it on in this room, so the page is exactly as before otherwise.
+            answer["host_invite"] = True
         answer.update(social.mine(ref))
         # ADR-0475: a browser-first room offers only the speaker's songs, so the guest page says
         # when there is no speaker yet, or it is reconnecting

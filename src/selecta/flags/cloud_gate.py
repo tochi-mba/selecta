@@ -8,6 +8,12 @@ site's feature list comes from, so a route and the screen that shows its button 
 A feature the account's plan doesn't include is refused as 403 `plan_required`, naming the plan
 that unlocks it; any other "no" (a build setting, rule, or opt-out) is 403 `flag_off`, matching
 the stable flag error contract used by local mode and the site.
+
+What the plan includes has one addition: a workspace whose plan has no Rooms is entitled to the
+Rooms flags while its one free room is available, open, or just ended (`rooms.first_free`,
+`_with_first_room`). It is added to `entitled` here, before any layer decides, so the build,
+the rules and a person's own opt-out still switch those features off exactly as they do for a
+plan that has them; nothing is granted past them.
 """
 
 from __future__ import annotations
@@ -23,12 +29,14 @@ from selecta.flags import targeting
 from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache, user_preferences
 from selecta.persistence import db_now
+from selecta.rooms import first_free
 
 
 def decide(conn: Connection, principal, flag_id: str, rules: RulesCache) -> targeting.Decision:
     """The targeting decision for this person in this workspace, inside the caller's
     transaction."""
-    context, inputs = _inputs(conn, principal, rules)
+    # the free room only ever adds Rooms flags, so no other decision reads its ledger
+    context, inputs = _inputs(conn, principal, rules, first_room=first_free.concerns(flag_id))
     return targeting.decide(flag_id, context, **inputs)
 
 
@@ -39,7 +47,22 @@ def answers(conn: Connection, principal, rules: RulesCache) -> dict[str, bool]:
     return targeting.decide_all(context, **inputs).snapshot()
 
 
-def _inputs(conn: Connection, principal, rules: RulesCache) -> tuple[Context, dict]:
+def _context(principal, plan: plans.Plan, now: float) -> Context:
+    return Context(
+        environment=os.environ.get("SELECTA_ENV", "production"),
+        mode="cloud",
+        workspace_id=principal.workspace.id,
+        user_id=principal.user.id,
+        plan=plan.id,
+        plan_version=plan.version,
+        staff_roles=frozenset(role.value for role in principal.staff_roles),
+        account_age_days=max(0.0, (now - principal.user.created_at) / 86_400),
+    )
+
+
+def _inputs(
+    conn: Connection, principal, rules: RulesCache, *, first_room: bool = True
+) -> tuple[Context, dict]:
     # Reuse the request transaction. Opening a second connection here deadlocks a cold cache on
     # SQLite once the request has written, and needlessly spends another pooled connection on
     # PostgreSQL.
@@ -49,17 +72,8 @@ def _inputs(conn: Connection, principal, rules: RulesCache) -> tuple[Context, di
     entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
     plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
     now = db_now(conn)
-    context = Context(
-        environment=os.environ.get("SELECTA_ENV", "production"),
-        mode="cloud",
-        workspace_id=workspace_id,
-        user_id=principal.user.id,
-        plan=plan.id,
-        plan_version=plan.version,
-        staff_roles=frozenset(role.value for role in principal.staff_roles),
-        account_age_days=max(0.0, (now - principal.user.created_at) / 86_400),
-    )
-    return context, {
+    context = _context(principal, plan, now)
+    inputs = {
         "build_states": flags.effective(),
         "rules": snapshot,
         "entitled": plan.flags,
@@ -67,6 +81,49 @@ def _inputs(conn: Connection, principal, rules: RulesCache) -> tuple[Context, di
         "user_prefs": user_preferences(conn, principal.user.id),
         "now": now,
     }
+    if first_room:
+        inputs["entitled"] = _with_first_room(conn, context, plan, inputs)[0]
+    return context, inputs
+
+
+def _with_first_room(
+    conn: Connection, context: Context, plan: plans.Plan, inputs: dict
+) -> tuple[frozenset[str], first_free.FirstRoom | None]:
+    """What the plan includes, plus the Rooms flags of a free room that is still this
+    workspace's (`rooms.first_free`), and where that room stands. `inputs` are the plan's own,
+    so the feature's own flag is decided for this account by every layer, rules included."""
+    extra, found = first_free.extra_flags(
+        conn,
+        context.workspace_id,
+        plan,
+        lambda: targeting.decide(first_free.FLAG, context, **inputs).on,
+        inputs["now"],
+    )
+    return plan.flags | extra, found
+
+
+def account_decisions(
+    conn: Connection, principal, plan: plans.Plan, snapshot, user_prefs, now: float
+) -> tuple[targeting.Decisions, str | None]:
+    """Every flag for `/api/account`, from the same layers and the same free room as `decide`,
+    with the teasers, and where the free room stands for the account's pages: `available`,
+    `in_use` or `used`. That is None when the plan has Rooms, the feature is off for the
+    account, or Rooms themselves are switched off for it (so nothing is said about a room it
+    could not open or be offered)."""
+    context = _context(principal, plan, now)
+    inputs = {
+        "build_states": flags.effective(),
+        "rules": snapshot,
+        "entitled": plan.flags,
+        "plan_gated": plans.plan_gated_flags(),
+        "user_prefs": user_prefs,
+        "now": now,
+    }
+    entitled, found = _with_first_room(conn, context, plan, inputs)
+    inputs["entitled"] = entitled
+    decisions = targeting.decide_all(context, lock_plans=plans.unlocking_plans(), **inputs)
+    offered = found is not None and (decisions.on("rooms") or "rooms" in decisions.locks)
+    return decisions, found.state if found is not None and offered else None
 
 
 def require(conn: Connection, principal, flag_id: str, rules: RulesCache) -> None:
@@ -97,4 +154,4 @@ def require(conn: Connection, principal, flag_id: str, rules: RulesCache) -> Non
     )
 
 
-__all__ = ["answers", "decide", "require"]
+__all__ = ["account_decisions", "answers", "decide", "require"]
