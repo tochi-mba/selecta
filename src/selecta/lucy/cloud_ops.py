@@ -145,8 +145,10 @@ def _mixes(run: Any) -> list[Mix]:
 
 @_guarded
 def _new(run: Any) -> dict[str, Any]:
-    made = run.ctx.data.propose_new(
+    made, notices = run.ctx.data.propose_new(
         run.input["from"].items, name=run.input["name"], summary=run.input.get("summary") or "")
+    for notice in notices:
+        run.notice(notice)
     run.notice(SHOWN)
     return made
 
@@ -219,8 +221,8 @@ def _build() -> Bundle:
     )
     b.define(
         "proposals.new",
-        "Propose a new mix of these songs, in this order (2 to 200). Never-play songs are "
-        "refused, so filter them out first. The person sees it in the Your mix pane; nothing "
+        "Propose a new mix of these songs, in this order (2 to 200). Leave never_play songs "
+        "out unless the person named them. The person sees it in the Your mix pane; nothing "
         "is saved until they press Save.",
         object_schema({"from": ref(Tracks), "name": string_schema(),
                        "summary": string_schema().optional()}),

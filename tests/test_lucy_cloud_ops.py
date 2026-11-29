@@ -218,7 +218,7 @@ def test_too_few_songs_is_refused_in_one_sentence_and_nothing_is_written(cloud):
     assert "p" not in one.finished_steps and "found" in one.finished_steps
 
 
-def test_never_play_and_songs_no_longer_there_are_refused(cloud):
+def test_never_play_songs_are_named_and_songs_no_longer_there_are_refused(cloud):
     ids = songs(cloud, CAROL, LIBRARY)
     never = cloud.client.post(
         "/api/local-media/songs/never", headers=auth(CAROL),
@@ -232,14 +232,18 @@ def test_never_play_and_songs_no_longer_there_are_refused(cloud):
          "input": {"from": "$found", "filters": [{"field": "never_play", "value": False}]}},
         {"id": "q", "op": "proposals.new", "input": {"from": "$ok", "name": "Burna"}},
     ])
-    assert "Marked never play: Burna Boy - Ye." in step(result, "p")["error"]
-    assert step(result, "q")["status"] == "ok" and len(revisions(cloud, CAROL)) == 1
+    # as today: allowed (the person may have named it), and said so Lucy can say it
+    assert step(result, "p")["status"] == "ok"
+    assert step(result, "p")["notices"][0].startswith(
+        "Marked never play and included: Burna Boy - Ye.")
+    assert step(result, "q")["status"] == "ok" and len(revisions(cloud, CAROL)) == 2
+    assert step(result, "q")["notices"] == (cloud_ops.SHOWN,)
     # a song deleted after the turn read it
     gone = cloud_port.Track(id=999_999, title="Ghost", artist="Nobody")
     kept = one.data.songs()[-1]
     with pytest.raises(cloud_port.Refused, match="Not in this library any more: Nobody - Ghost"):
         one.data.propose_new([kept, gone], name="x")
-    assert len(revisions(cloud, CAROL)) == 1
+    assert len(revisions(cloud, CAROL)) == 2
 
 
 def test_the_same_proposal_twice_in_a_turn_writes_one_revision(cloud):
@@ -299,9 +303,10 @@ def test_tempo_and_key_are_fields_only_for_an_account_that_measured_them(cloud):
     bare = turn(cloud, CAROL)
     assert bare.data.track_fields() == cloud_port.BASE_FIELDS
     assert [f.name for f in cloud_ops.Tracks.fields(bare)] == list(cloud_port.BASE_FIELDS)
-    # read from the account's own engine store when the turn is given nothing
+    # nothing measured is read unless the caller passes it in
     ctx = CloudCtx(cloud.engine, cloud.workspaces[CAROL], "u", "c", None)
     assert cloud_port.CloudData(ctx).track_fields() == cloud_port.BASE_FIELDS
+    assert cloud_port.read_measured(cloud.engine, cloud.workspaces[CAROL]) == {}
     measured = turn(cloud, CAROL, measured={ids[0]: {"bpm": 98.04, "key": "8A"},
                                             424_242: {"bpm": 120.0, "key": "1B"}})
     assert measured.data.track_fields() == (*cloud_port.BASE_FIELDS, "bpm", "key")

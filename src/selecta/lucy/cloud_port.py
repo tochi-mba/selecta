@@ -186,7 +186,11 @@ class CloudData:
         self.ctx = ctx
         self.done: dict[str, dict[str, Any]] = {}
         """Proposals written this turn, by what they would store: the first result of each."""
-        self._measured = measured
+        self._measured: Mapping[int, Mapping[str, Any]] = measured or {}
+        """Measured tempo and key by song id, only when the caller passes them in (for
+        example `read_measured(engine, workspace_id)`). Left out, nothing measured is read,
+        no song has a tempo or key, and neither is a field: what the AI provider is sent does
+        not change until the caller chooses."""
         self._fields: tuple[str, ...] | None = None
         self._tracks: dict[int, Track] = {}
         self._where: dict[int, str | None] = {}
@@ -206,8 +210,6 @@ class CloudData:
         return self._all
 
     def measured(self) -> Mapping[int, Mapping[str, Any]]:
-        if self._measured is None:
-            self._measured = read_measured(self.ctx.engine, self.ctx.workspace_id)
         return self._measured
 
     def track_fields(self) -> tuple[str, ...]:
@@ -362,21 +364,22 @@ class CloudData:
     # Proposals -----------------------------------------------------------------------------
 
     def propose_new(self, tracks: Iterable[Track], *, name: str = "",
-                    summary: str = "") -> dict[str, Any]:
+                    summary: str = "") -> tuple[dict[str, Any], list[str]]:
         """Propose a new mix of these songs in this order. The same proposal again in one turn
-        returns the first answer and writes nothing."""
+        returns the first answer and writes nothing. Also what to tell the model: which of the
+        songs are marked never play, so it can say so."""
         chosen = list(tracks)
         ids = list(dict.fromkeys(int(track.id) for track in chosen))
         if len(ids) < 2:
             has = "none" if not ids else "only one"
             raise Refused(f"A mix needs at least two songs and this one would have {has}, so "
                           "nothing was proposed.")
-        self._addable(chosen, ids)
+        notices = self._addable(chosen, ids)
         if len(ids) > MAX_SONGS:
             raise Refused(f"A mix holds at most {MAX_SONGS} songs and this one would have "
                           f"{len(ids)}, so nothing was proposed. Pick fewer.")
         title = policy.clean_text(name)[:NAME_LIMIT].strip() or "Lucy's mix"
-        return self._propose("proposals.new", None, None, title, ids, summary)
+        return self._propose("proposals.new", None, None, title, ids, summary), notices
 
     def propose_change(
         self, *, add: Iterable[Track] = (), position: int | None = None,
@@ -395,7 +398,7 @@ class CloudData:
             before, add=[int(track.id) for track in adding], position=position,
             remove=[int(song.song_id) for song in remove],
             move=[int(song.song_id) for song in move], to=to)
-        self._addable([t for t in adding if t.id in did["added"]], did["added"])
+        notices = self._addable([t for t in adding if t.id in did["added"]], did["added"])
         if did["absent"] and not did["added"] and did["removing"] == len(did["absent"]):
             raise Refused("None of the songs to remove are in the current mix, so nothing was "
                           "proposed. Read it again with mix.current.")
@@ -407,7 +410,6 @@ class CloudData:
         if len(order) > MAX_SONGS:
             raise Refused(f"A mix holds at most {MAX_SONGS} songs and that change would make "
                           f"{len(order)}, so nothing was proposed.")
-        notices = []
         if did["already"]:
             notices.append(f"{did['already']} of the songs to add already in the mix stayed "
                            "where they are.")
@@ -417,8 +419,9 @@ class CloudData:
                              summary)
         return made, notices
 
-    def _addable(self, tracks: list[Track], ids: list[int]) -> None:
-        """Refuse songs that left the library and songs the person marked never play."""
+    def _addable(self, tracks: list[Track], ids: list[int]) -> list[str]:
+        """Refuse songs that left the library. Songs the person marked never play are allowed,
+        as today (the person may have asked for one by name), and each is named in a notice."""
         names = {int(track.id): label(track.artist, track.title) for track in tracks}
 
         def listed(some: list[int]) -> str:
@@ -431,10 +434,12 @@ class CloudData:
                           "Search again and use the fresh result.")
         by_id = self.ctx.by_id()
         never = [song for song in ids if by_id[song].get("never")]
-        if never:
-            raise Refused(f"Marked never play: {listed(never)}. Nothing was proposed. Leave "
-                          "never-play songs out (filter never_play false); the person can add "
-                          "one by hand in the mix editor.")
+        if not never:
+            return []
+        named = "; ".join(names.get(song, "a song") for song in never[:10])
+        more = f" and {len(never) - 10} more" if len(never) > 10 else ""
+        return [f"Marked never play and included: {named}{more}. Keep one only if the person "
+                "asked for it by name, and say that it is marked never play."]
 
     def _propose(self, operation: str, mix_id: str | None, base: str | None, name: str,
                  order: list[int], summary: str) -> dict[str, Any]:
