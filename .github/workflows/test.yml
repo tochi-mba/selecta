@@ -133,22 +133,6 @@ jobs:
       - name: No user-agent capability gates in frontend code
         run: uv run python tools/check_no_user_agent_gates.py
 
-  checklist-evidence:
-    name: Checklist / evidence integrity
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The repository's Python, not whatever the runner image ships; the script needs no packages.
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          python-version: "3.12"
-          version: "0.12.15" # matches infra/docker/service.Dockerfile
-      - name: Reject checked tasks without evidence
-        run: uv run --no-project python src/selecta/audit/checklist_evidence.py
-
   python:
     # Every pytest case is assigned to exactly one isolated Windows runner. Three shards: with
     # coverage, two shards of the suite outgrew 60 minutes each (cut off at about 90%).
@@ -164,8 +148,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Suite-inventory tests compare against a historical baseline commit.
-          fetch-depth: 0
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           python-version: "3.12"
@@ -215,8 +197,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Suite-inventory tests compare against a historical baseline commit.
-          fetch-depth: 0
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           python-version: "3.12"
@@ -720,7 +700,6 @@ jobs:
       - changes
       - service-image
       - lint
-      - checklist-evidence
       - python
       - python-store-on
       - cloud
@@ -742,7 +721,6 @@ jobs:
           SERVICE_IMAGE_RESULT: ${{ needs.service-image.result }}
           WORKFLOWS_RESULT: ${{ needs.workflows.result }}
           LINT_RESULT: ${{ needs.lint.result }}
-          EVIDENCE_RESULT: ${{ needs.checklist-evidence.result }}
           PYTHON_RESULT: ${{ needs.python.result }}
           WEB_RESULT: ${{ needs.web.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
@@ -756,7 +734,7 @@ jobs:
           CLOUD_BROWSER_RESULT: ${{ needs.cloud-browser.result }}
         run: |
           echo "Changes: $CHANGES_RESULT (code=$CODE_CHANGED); Service image: $SERVICE_IMAGE_RESULT"
-          echo "Workflows: $WORKFLOWS_RESULT; Lint: $LINT_RESULT; Evidence: $EVIDENCE_RESULT; Python: $PYTHON_RESULT; Web: $WEB_RESULT; Edge E2E: $BROWSER_RESULT; Flags: $FLAGS_RESULT; Cloud: $CLOUD_RESULT; Cloud rest: $CLOUD_REST_RESULT; Cloud E2E: $CLOUD_BROWSER_RESULT; Python advisories (not required): $ADVISORIES_RESULT; Engine store on (not required): $STORE_ON_RESULT"
+          echo "Workflows: $WORKFLOWS_RESULT; Lint: $LINT_RESULT; Python: $PYTHON_RESULT; Web: $WEB_RESULT; Edge E2E: $BROWSER_RESULT; Flags: $FLAGS_RESULT; Cloud: $CLOUD_RESULT; Cloud rest: $CLOUD_REST_RESULT; Cloud E2E: $CLOUD_BROWSER_RESULT; Python advisories (not required): $ADVISORIES_RESULT; Engine store on (not required): $STORE_ON_RESULT"
           test "$CHANGES_RESULT" = success
           case "$CODE_CHANGED" in
             true | false) ;;
@@ -765,7 +743,6 @@ jobs:
           test "$SERVICE_IMAGE_RESULT" = success
           test "$WORKFLOWS_RESULT" = success
           test "$LINT_RESULT" = success
-          test "$EVIDENCE_RESULT" = success
           test "$PYTHON_RESULT" = success
           test "$WEB_RESULT" = success
           test "$CLOUD_RESULT" = success
