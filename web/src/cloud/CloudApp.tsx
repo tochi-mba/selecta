@@ -46,6 +46,7 @@ import { blockedByQuota, OverQuotaBanner } from './OverQuota';
 import { BillingStandingNotice } from './BillingStanding';
 import { LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
 import { WorkspaceNameOffer } from './WorkspaceNameOffer';
+import { MustHaveSurvey } from './survey/MustHaveSurvey';
 import { setProblemReporter, SUPPORT_EMAIL } from '../support';
 import { UploadsPanel } from './Uploads';
 import { isHostedAccount } from './deviceMusicGate';
@@ -777,7 +778,10 @@ export function CloudApp() {
     account, connectionBanner: flagOn(OFFLINE_SHELL) && !cloudShell, exact, go: goShell, problem, onRetry: () => void retryAccount(),
     onBillingPage: place === PATHS.billing, portalBusy: busy('portal'), onPortal: () => void openPortal(), renewing, polling: stream === 'polling' && !connectionDown,
   });
-  const shellFeedback = <Feedback error={problem && error === problem.message ? '' : error} notice={notice} />;
+  // account.must_have_survey: one quiet question for a member who has really used SelectaDJ; it
+  // draws nothing until it is due and the moment is quiet (survey/MustHaveSurvey.tsx)
+  const survey = account && !account.user.suspended && <MustHaveSurvey api={api} account={account} />;
+  const shellFeedback = <><Feedback error={problem && error === problem.message ? '' : error} notice={notice} />{survey}</>;
 
   // ADR-0462/0463: an account with the local-first experience, and `cloud.local_first` on, gets the
   // shared shell. With either off, everything below renders exactly as before. `cloud.one_shell`:
@@ -846,7 +850,7 @@ export function CloudApp() {
         {renewing && <p className="cloud-stream-note" role="status">{RENEWING_WORDS}</p>}
         {stream === 'polling' && !connectionDown && <p className="cloud-stream-note" role="status">Live updates are paused on this network, so this page checks for changes every few seconds.</p>}
         {flagOn(OFFLINE_SHELL) && <ConnectionBanner />}
-        <Feedback error={exact && problem && error === problem.message ? '' : error} notice={notice} />
+        <Feedback error={exact && problem && error === problem.message ? '' : error} notice={notice} />{survey}
         {notFound && <NotFound path={path} go={choosePage} />}
         {account && singleAudioOwner(account) && <CloudTransportDock api={api} account={account} page={shown} reload={libraryVersion} />}
         {/* each page in its own Section: one that fails to draw says so, and the rail stays */}
