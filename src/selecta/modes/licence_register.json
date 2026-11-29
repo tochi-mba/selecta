@@ -515,11 +515,6 @@
       "licence": "MIT",
       "status": "allowed",
       "version": "0.7.0"
-    },
-    "weftai-providers": {
-      "licence": "MIT",
-      "status": "allowed",
-      "version": "0.7.0"
     }
   },
   "system_tools": {
@@ -527,6 +522,11 @@
       "status": "review",
       "licence": "LGPL-2.1-or-later, or GPL-2.0-or-later when built with GPL parts",
       "note": "The worker image installs Debian's ffmpeg package (GPL build); record the exact build and configure flags per image."
+    },
+    "libatomic1": {
+      "licence": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "note": "Debian GCC runtime library required by pedalboard native extension.",
+      "status": "allowed"
     },
     "libsndfile1": {
       "licence": "LGPL-2.1-or-later",

@@ -2,7 +2,7 @@ name: test
 
 on:
   push:
-    branches: [main, build/v1]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -130,6 +130,8 @@ jobs:
       - run: uv run ruff check .
       - name: No file over 1,000 lines, and no live secret committed
         run: uv run pytest tests/test_file_length.py tests/test_no_committed_secrets.py -q
+      - name: No user-agent capability gates in frontend code
+        run: uv run python tools/check_no_user_agent_gates.py
 
   checklist-evidence:
     name: Checklist / evidence integrity
@@ -252,7 +254,7 @@ jobs:
         shard: [1, 2, 3, 4]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: selecta
           POSTGRES_PASSWORD: selecta
@@ -335,7 +337,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: selecta
           POSTGRES_PASSWORD: selecta
@@ -390,7 +392,9 @@ jobs:
           version: "0.12.15"
           enable-cache: true
       - name: Export the locked dependencies
-        run: uv export --locked --no-hashes --no-emit-project --format requirements-txt -o requirements-audit.txt
+        run: >-
+          uv export --locked --no-hashes --no-emit-project --format requirements-txt
+          | sed -E 's/\+cpu//' > requirements-audit.txt
       - name: Audit them
         run: uvx --from 'pip-audit==2.9.0' pip-audit -r requirements-audit.txt --no-deps --disable-pip --progress-spinner off
 
@@ -582,7 +586,7 @@ jobs:
         shard: [1, 2]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: selecta
           POSTGRES_PASSWORD: selecta

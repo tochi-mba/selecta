@@ -32,8 +32,8 @@ MODEL_LOCK = f"{MODEL_ROOT}/models.lock.json"
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .apt_install("ffmpeg", "libsndfile1")
-    .pip_install("uv")
+    .apt_install("ffmpeg", "libsndfile1", "libatomic1")
+    .pip_install("uv==0.12.15")
     .add_local_file("pyproject.toml", "/src/pyproject.toml", copy=True)
     .add_local_file("uv.lock", "/src/uv.lock", copy=True)
     .add_local_file("README.md", "/src/README.md", copy=True)  # the package build reads it
@@ -51,6 +51,29 @@ image = (
         # where torch looks for it (TORCH_HOME below), so no container downloads it from the
         # model's university server on its first analysis (services/worker/Dockerfile does
         # the same). A changed or unreachable file fails the build, never an analysis.
+        f"python -m selecta.workers.model_lock fetch {MODEL_LOCK} {MODEL_ROOT}",
+    )
+    .env({"SELECTA_MODE": "cloud", "SELECTA_ENVIRONMENT": ENVIRONMENT,
+          "TORCH_HOME": f"{MODEL_ROOT}/torch"})
+)
+
+# Dedicated CUDA image for T4 GPU stems so torch actually accelerates on the provisioned GPU
+# instead of silently running CPU-only PyTorch wheels on a billed T4.
+gpu_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg", "libsndfile1", "libatomic1")
+    .pip_install("uv==0.12.15")
+    .add_local_file("pyproject.toml", "/src/pyproject.toml", copy=True)
+    .add_local_file("uv.lock", "/src/uv.lock", copy=True)
+    .add_local_file("README.md", "/src/README.md", copy=True)
+    .add_local_dir("src", "/src/src", copy=True)
+    .add_local_file("services/worker/models.lock.json", MODEL_LOCK, copy=True)
+    .run_commands(
+        "cd /src && uv export --frozen --no-dev --extra observability --no-emit-project"
+        " | sed -E 's/\\+cpu//' > /tmp/requirements-gpu.txt",
+        "uv pip install --system --extra-index-url https://download.pytorch.org/whl/cu124"
+        " --index-strategy unsafe-best-match -r /tmp/requirements-gpu.txt",
+        "uv pip install --system --no-deps /src",
         f"python -m selecta.workers.model_lock fetch {MODEL_LOCK} {MODEL_ROOT}",
     )
     .env({"SELECTA_MODE": "cloud", "SELECTA_ENVIRONMENT": ENVIRONMENT,
@@ -95,7 +118,7 @@ def cpu_heavy() -> None:
 
 
 @app.function(
-    region=REGION, secrets=secrets, timeout=3600, min_containers=0, gpu="T4",
+    image=gpu_image, region=REGION, secrets=secrets, timeout=3600, min_containers=0, gpu="T4",
     max_containers=1 if ENVIRONMENT == "staging" else 4,
 )
 def gpu_stems() -> None:
