@@ -186,6 +186,8 @@ class Probe:
     """`explicit`, `clean` or `unknown` from the file's advisory tags (ADR-0450), when read."""
     isrc_tag: str | None = None
     """The ISRC from the file's tags (ADR-0449), normalised, when it has one."""
+    tags: dict[str, str] | None = None
+    """The file's own title, artist, album, genre and year, those it has (`sandbox._tags`)."""
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-z0-9]{1,16}", self.format or ""):
@@ -534,6 +536,7 @@ class Uploads:
             conn, session.workspace_id, sha256=probe.sha256, file_name=session.display_name,
             duration_s=float(probe.duration_s), codec=probe.format,
             sample_rate=int(probe.sample_rate), song_id=session.song_id, audio_id=audio_id,
+            tags=probe.tags,
         )
         if session.reservation_id:
             self.quota.commit(conn, session.reservation_id)
