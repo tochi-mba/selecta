@@ -75,6 +75,12 @@ Inputs: R2 Standard $0.015/GB-month; Modal CPU ≈ $0.047/physical-core-hour + $
 
 **Marginal cost shifts.** A default (local-first) account costs roughly zero outside Lucy: metadata rows, SSE traffic and Lucy turns, with the 40% Lucy rule unchanged from §3.1. A hosted-grant account carries today's stack, dominated by storage at R2's $0.015/GB-month: about $0.75/month for a full Standard quota (50 GB) and about $1.50/month for a full Premium quota (100 GB), plus roughly two thirds again for the Infrequent Access backup copy. The hosted population is grandfathered and only shrinks. Sources and re-verification notes are in ADR-0464.
 
+### 3.5 Update 2026-11-29: the first room is on us
+
+*Owner decision of 2026-11-26, from [the research on what makes SelectaDJ worth paying for](../research/worth-paying-for.md) (sections 4.3 and 6). The plan tables above stay as written.*
+
+Rooms are the clearest reason to buy Premium, and nobody could feel one before paying. A workspace on a plan without Rooms (Free and Standard) may open **one room free**, with no card, on Premium's own room terms (`RoomsAllowance` in `billing/plans.py`: guests, hours and request rate, never a second set of numbers). It is counted in events, not days, because a party can be weeks away. Once that room has opened it is spent, however it ends, and Rooms are a Premium feature for that workspace again. What it costs SelectaDJ is next to nothing: a browser-first room renders nothing on the server, so the free room is a few rows and the guests' requests. The rule, its abuse controls and what each page says are in [11A.2](11a-devices-and-rooms.md#11a2-rooms-premium); the flag is `rooms.first_free`.
+
 ---
 
 [← 01-current-state.md](01-current-state.md) · [Contents](README.md#chapters) · [03-architecture.md →](03-architecture.md)
