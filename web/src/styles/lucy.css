@@ -453,7 +453,8 @@
 .lucy-provider-fields { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
 .lucy-consent { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--edge-interactive); border-radius: var(--radius-sm); background: var(--surface); }
 .lucy-consent :is(p, ul) { margin: 0; }
-.lucy-consent ul { padding-left: 1.2em; }
+.lucy-consent ul, .lucy-settings fieldset ul.hint { padding-left: 1.2em; }
+.lucy-settings fieldset ul.hint { margin: 0 0 var(--space-2); }
 .lucy-memory { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
 .lucy-memory h3 { margin: 0; font: var(--type-section); }
 .lucy-memory-group h4 { margin: 0 0 var(--space-1); }

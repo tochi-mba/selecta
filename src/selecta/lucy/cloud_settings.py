@@ -135,6 +135,11 @@ def install_routes(
             "usage": meters.lucy_turns(conn, workspace_id, plan, principal.user.timezone),
         }
         rules = getattr(app.state, "flag_rules", None)
+        # What SelectaDJ's AI provider is sent and what it is not, worked out from the data
+        # itself (`cloud_cansee`), so the settings page never keeps its own copy of the list.
+        from selecta.lucy import cloud_cansee
+
+        result["data_classes"] = cloud_cansee.account_view(conn, principal, rules).data_classes()
         mode = usage_mode.mode_for(conn, workspace_id, rules, now)
         if mode == usage_mode.ENFORCED:
             result["usage_windows"] = usage_units.read_model(

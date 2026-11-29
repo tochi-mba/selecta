@@ -20,7 +20,13 @@ from sqlalchemy.exc import IntegrityError
 from selecta.ai import gateway
 from selecta.authz.roles import WorkspaceAction
 from selecta.identity.tokens import Claims
-from selecta.lucy import cloud_agent, cloud_proposals, cloud_settings, cloud_store
+from selecta.lucy import (
+    cloud_agent,
+    cloud_cansee,
+    cloud_proposals,
+    cloud_settings,
+    cloud_store,
+)
 from selecta.lucy.cloud_proposals import ProposalError
 from selecta.lucy.cloud_store import NotFound
 from selecta.persistence import transaction
@@ -145,8 +151,13 @@ def suggestions(conn, workspace_id: str) -> list[str]:
 
 
 def status_of(choices: dict[str, Any], tier_label: str,
-              asks: list[str] | None = None) -> dict[str, Any]:
-    """The local status shape, with the plan's Lucy level in place of a provider and model."""
+              asks: list[str] | None = None,
+              cansee: cloud_cansee.CanSee | None = None) -> dict[str, Any]:
+    """The local status shape, with the plan's Lucy level in place of a provider and model.
+    `data_classes` (what SelectaDJ's AI provider is sent, and what it is not) is worked out
+    from the data itself (`cloud_cansee`); with no `cansee` given it is what the plain tools
+    send, with devices and Rooms on."""
+    cansee = cloud_cansee.for_account() if cansee is None else cansee
     return {
         "enabled": choices["enabled"],
         "phases": choices["phases"],
@@ -158,24 +169,7 @@ def status_of(choices: dict[str, Any], tier_label: str,
         },
         "budgets": {"max_cycles": 0, "max_steps": 0, "max_seconds": 0, "max_output_tokens": 0,
                     "spend_cap_usd": None},
-        "privacy": {
-            **choices["privacy"],
-            "data_classes": [
-                {"id": "conversation", "label": "What you write to Lucy", "sent": True},
-                {"id": "catalogue", "label": "Song titles, artists, albums and lengths",
-                 "sent": True},
-                {"id": "mixes", "label": "Your mixes' names and songs", "sent": True},
-                {"id": "lyrics", "label": "Lyric snippets", "sent": False},
-                {"id": "history", "label": "Listening history", "sent": False},
-                # the "Right now" block of every message (`lucy.cloud_world`)
-                {"id": "devices", "sent": True,
-                 "label": "Your devices' names, which are open, how many songs each holds "
-                          "and which one is playing"},
-                {"id": "room", "label": "Songs waiting in your open room, with their votes",
-                 "sent": True},
-                {"id": "files", "label": "File names and folders", "sent": False},
-            ],
-        },
+        "privacy": {**choices["privacy"], "data_classes": cansee.data_classes()},
         "event_schema": cloud_store.EVENT_SCHEMA,
         "api_version": 1,
         "suggestions": asks or [],
@@ -241,13 +235,18 @@ def install_routes(
         entitlement = stripe_sync.effective_entitlement(conn, principal.workspace.id)
         return meters.lucy_tier(plans.plan_for(entitlement.plan_id, entitlement.plan_version))
 
+    def can_see(conn, principal) -> cloud_cansee.CanSee:
+        return cloud_cansee.account_view(conn, principal,
+                                         getattr(app.state, "flag_rules", None))
+
     @app.get("/api/lucy-cloud/status")
     def status(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
         principal = who(request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             return status_of(cloud_settings.choices(conn, principal.user.id),
                              tier_label(conn, principal),
-                             suggestions(conn, principal.workspace.id))
+                             suggestions(conn, principal.workspace.id),
+                             cansee=can_see(conn, principal))
 
     @app.put("/api/lucy-cloud/settings")
     def settings(
@@ -261,7 +260,8 @@ def install_routes(
             except ValueError as error:
                 raise HTTPException(status_code=400, detail={
                     "code": "invalid_lucy_choice", "message": str(error)}) from error
-            return status_of(choices, tier_label(conn, principal))
+            return status_of(choices, tier_label(conn, principal),
+                             cansee=can_see(conn, principal))
 
     @app.get("/api/lucy-cloud/conversations")
     def conversations(
@@ -585,16 +585,13 @@ def install_routes(
 
     @app.get("/api/lucy-cloud/memory")
     def memory(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
-        who(request, claims)
+        principal = who(request, claims)
+        with transaction(engine, principal.workspace.id) as conn:
+            sent = can_see(conn, principal).provider_receives()
         return {
             "facts": [],
             "history": {"enabled": False, "events": 0, "top": [], "period": None},
-            "provider_receives": ["What you write to Lucy in this conversation",
-                                  "Song titles, artists, albums and lengths",
-                                  "Your mixes' names and songs",
-                                  "Your devices' names, which are open, how many songs each "
-                                  "holds and which one is playing",
-                                  "Songs waiting in your open room, with their votes"],
+            "provider_receives": sent,
         }
 
 
