@@ -11,6 +11,7 @@ depends on a cron somebody forgot:
 | `reservations` | 60 s | Reservations whose upload ran out (`quota.expire_reservations`) |
 | `lucy_runs` | 60 s | Abandoned Lucy turns, expired usage windows and meter invalidation |
 | `flag_previews` | 10 min | Ended staff flag previews |
+| `survey_retention` | 24 h | Survey answers past their keeping time (`survey.must_have.expire`) |
 | `admin_metrics` | 30 s | The Overview's aggregates (`admin.read_models.refresh`) |
 | `stripe_events` | 60 s | Stored Stripe events, as `billing-maintenance` |
 | `stripe_reconcile` | 24 h | The full subscription sweep, as `billing-maintenance --reconcile` |
@@ -82,6 +83,7 @@ def core_tasks(engine: Engine) -> list[Task]:
     """The tasks that need nothing but the database."""
     from selecta.admin import actions, read_models
     from selecta.flags.rules import expire_previews
+    from selecta.survey import must_have
     from selecta.usage.quota import expire_reservations
 
     return [
@@ -89,6 +91,7 @@ def core_tasks(engine: Engine) -> list[Task]:
         Task("reservations", 60.0, lambda _fence: expire_reservations(engine)),
         Task("lucy_runs", 60.0, _in_transaction(engine, maintain_lucy_runs)),
         Task("flag_previews", 600.0, _in_transaction(engine, expire_previews)),
+        Task("survey_retention", DAY_S, _in_transaction(engine, must_have.expire)),
         Task("admin_metrics", 30.0, _in_transaction(engine, read_models.refresh)),
         Task("usage_reconcile", DAY_S, _in_transaction(engine, usage_reconciliation)),
     ]

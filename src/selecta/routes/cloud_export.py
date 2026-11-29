@@ -3,7 +3,8 @@
 The ZIP holds every original (checked against its stored size and SHA-256), `settings.json` (the
 account, workspace, plan, feature opt-outs, Lucy choices, signed-in devices and the
 upload rights statements the workspace confirmed), `assets.json`,
-`mixes.json`, `song-facts.json` with each song's stored arrays (`cloud_brain.export`) and a
+`mixes.json`, `song-facts.json` with each song's stored arrays (`cloud_brain.export`),
+`survey.json` with the person's own answers to the must-have survey (`survey.must_have`) and a
 manifest. `mixes.json` carries every saved mix with each of its revisions, the mix last chosen
 as current and the workspace's playback session; `library.json` the songs' details (never the
 files on a device); `rooms.json` room totals; and the Lucy files the conversations and usage.
@@ -43,6 +44,7 @@ from selecta.storage.artifacts import DEFAULT_BUCKETS, Buckets, R2ArtifactStore
 from selecta.storage.keys import Bucket, original_key
 from selecta.storage.objects import ObjectClient, R2Error
 from selecta.storage.schema import assets, upload_sessions
+from selecta.survey import must_have as must_have_survey
 
 
 def _safe_filename(name: str) -> str:
@@ -237,6 +239,8 @@ def install_routes(
             engine_rows = song_facts_export.kept(conn, workspace.id)
             # ADR-0489: the upload rights statement this workspace confirmed, each wording
             rights = personal_rights.export_rows(conn, workspace.id)
+            # the must-have survey: this person's own answers, or that they said "Not now"
+            survey = must_have_survey.export_row(conn, workspace.id, principal.user.id)
 
         temp_dir = Path(tempfile.mkdtemp(prefix="selecta-account-export-"))
         archive_path = temp_dir / "selectadj-account-export.zip"
@@ -375,6 +379,11 @@ def install_routes(
                     "settings": "included in settings.json",
                     "lucy_conversations": "included in lucy-conversations.json",
                     "lucy_usage": "included in lucy-usage.json",
+                    "survey": (
+                        "your answers to the must-have survey in survey.json"
+                        if survey
+                        else "survey.json is empty: you have not answered or declined a survey"
+                    ),
                     "mixes": {
                         "saved_mixes": f"{len(kept['saved_mixes'])} revisions in mixes.json",
                         "current_mix": "included in mixes.json",
@@ -402,6 +411,7 @@ def install_routes(
                 # ADR-0476: this person's Lucy conversations, as they read them
                 archive.writestr("lucy-conversations.json", json.dumps(lucy_talk, indent=2))
                 archive.writestr("lucy-usage.json", json.dumps(lucy_usage, indent=2, default=str))
+                archive.writestr("survey.json", json.dumps({"must_have": survey}, indent=2))
         except Exception:
             shutil.rmtree(temp_dir, ignore_errors=True)
             raise

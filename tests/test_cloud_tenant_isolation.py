@@ -332,6 +332,11 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/account/labs/local-first"): None,
     ("POST", "/api/account/labs/local-first/leave"): None,
     ("GET", "/api/account/export"): None,
+    # The must-have survey (survey/routes.py): the caller's own row in the caller's own
+    # workspace; `test_cloud_must_have_survey.py` checks one member never reads another's
+    ("GET", "/api/account/survey"): None,
+    ("POST", "/api/account/survey"): {"feeling": "very_disappointed"},
+    ("POST", "/api/account/survey/dismiss"): None,
     ("GET", "/api/account/lucy"): None,
     # Lucy's conversation in Cloud (ADR-0476): every route names the workspace before anything
     ("GET", "/api/lucy-cloud/status"): None,

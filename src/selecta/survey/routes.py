@@ -37,6 +37,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta.admin import http
 from selecta.authz.check import Actor, authorize
 from selecta.billing import plans, stripe_sync
+from selecta.identity.routes import principal_or_refusal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 from selecta.survey import must_have
@@ -62,7 +63,7 @@ def install_routes(
     *,
     engine: Engine,
     current_claims: Callable[..., Claims],
-    principal_for: Callable[..., Any],
+    principal_for: Callable[..., Any] = principal_or_refusal,
 ) -> None:
     def member(request: Request, claims: Claims):
         return principal_for(engine, claims, request.headers.get("x-workspace-id"))
