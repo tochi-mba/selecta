@@ -87,8 +87,10 @@ def lucy_turns(
         else:
             used += spent
             limit += int(turns.turns)
+        # the purpose is the member's word for the line; which model answers it is never sent
+        # (ADR-0484 rule 4: no page names a model)
         classes.append({
-            "model_class": turns.model_class, "purpose": turns.purpose, "used": spent,
+            "purpose": turns.purpose, "used": spent,
             "limit": None if turns.turns is None else int(turns.turns),
             "resets_at": resets_at, "period": period,
         })
