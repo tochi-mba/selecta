@@ -316,7 +316,8 @@ def modal_functions() -> dict[str, ast.FunctionDef]:
     source = (INFRA / "modal" / "selecta_workers.py").read_text("utf-8")
     return {node.name: node for node in ast.parse(source).body
             if isinstance(node, ast.FunctionDef)
-            and any("app.function" in ast.unparse(d) for d in node.decorator_list)}
+            and any(name in ast.unparse(d) for d in node.decorator_list
+                    for name in ("app.function", "gpu_function"))}
 
 
 def served_pool(node: ast.FunctionDef) -> str:
@@ -487,3 +488,18 @@ def test_the_modal_image_bakes_the_pinned_beat_model_where_torch_looks_for_it():
     (beat,) = model_lock.load_lock(ROOT / "services" / "worker" / "models.lock.json")
     assert beat.model_id == "beat_this.small0"
     assert f"{root}/{beat.path}" == f"{root}/torch/hub/checkpoints/beat_this-small0.ckpt"
+
+
+def test_the_gpu_functions_deploy_only_when_stems_are_allowed_in_cloud():
+    """A gpu function that deploys while Demucs is under review builds a CUDA image nobody may
+    use; on 2026-11-29 that image failed to build and stopped every CPU worker deploying too."""
+    source = (INFRA / "modal" / "selecta_workers.py").read_text("utf-8")
+    functions = modal_functions()
+    for name in ("gpu_stems", "gpu_stems_fallback"):
+        (decorator,) = functions[name].decorator_list
+        assert ast.unparse(decorator).startswith("gpu_function("), name
+    for name in ("cpu_light", "cpu_heavy", "export"):
+        (decorator,) = functions[name].decorator_list
+        assert ast.unparse(decorator).startswith("app.function("), name
+    assert 'models.allowed_in_cloud("demucs.htdemucs")' in source
+    assert "return lambda function: function" in source
