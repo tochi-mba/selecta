@@ -60,6 +60,8 @@ The repo is public and GPL-3.0-or-later. Running GPL code on your servers isn't 
 
 New accounts start with lower daily caps for 7 days; email verification before uploads; one Free account per verified email and device-signal heuristics; per-IP and per-ASN signup rate limits; anomaly alerts (storage filled within hours, analysis caps hit daily, many accounts sharing payment or device signals); progressive restrictions with human review; never punitive on a large legitimate library alone.
 
+**The free room (2026-11-29, flag `rooms.first_free`).** A plan without Rooms may host one room free ([11A.2](11a-devices-and-rooms.md#11a2-rooms-premium)). It sits inside these controls: the owner's email must be verified; it is counted on the server, in the transaction that opens the room; it is one per workspace, per person and per verified email (a keyed hash, `+tag` removed, so an alias is the same host), and stays spent however the room ends; staff rules on the flag can switch it off for everyone, for young accounts or for named ones; and each claim writes an audit row (`rooms.first_free.claimed`). The hash is deleted with the account. Keeping it after erasure is a separate switch, off, that waits for the privacy notice (T-20261129-7a91).
+
 ---
 
 [← 11b-feature-flags.md](11b-feature-flags.md) · [Contents](README.md#chapters) · [13-hosting-and-cost.md →](13-hosting-and-cost.md)
