@@ -66,6 +66,15 @@ export const PREMIUM_ANCHOR = 'It takes the place of a hired DJ for the night, a
  * published (T-20261124-c389), and this line is not part of the versioned consent wording. */
 export const CANCEL_TERMS = 'Cancel any time from this page, in the Stripe billing portal. Your plan runs to the end of the period you paid for, then you’re on Free, and nothing in your library is deleted.';
 
+/** The first room is on us (flag `rooms.first_free`, the Rooms work's; owner 2026-11-26): said on
+ * Premium's card, the plan Rooms belong to, so a host can try one before paying. Only while this
+ * account's free room is still unopened (the server says where it stands), so the line is true
+ * for whoever reads it, and only where the flag is on for the account. */
+export const FIRST_ROOM_FREE = 'Your first room is free on any plan.';
+export function firstRoomFree(account: Pick<Account, 'features' | 'rooms'>): boolean {
+  return accountFlagOn('rooms.first_free', account.features) && account.rooms?.first_free === 'available';
+}
+
 /** What each paid plan sells to a local-first account (ADR-0464, plan catalogue v2): Rooms, Lucy,
  * devices and discovery. Storage is not a plan line for these accounts, because their music stays
  * on their own devices; prices are the same as the hosted cards. `flag` hides an axis whose
@@ -362,6 +371,7 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
   // Starting it again, or cancelling it, is in the portal; another checkout would be a second
   // subscription, so the picker is not offered while the pause lasts.
   const pausedPlan = planPaused(account);
+  const firstRoom = firstRoomFree(account);
   // cloud.offline_shell: checkout and the billing portal open on the server
   const offline = useNeedsConnection();
   const ready = consentComplete(consent) && Boolean(consentVersion) && !busy && !offline;
@@ -446,6 +456,7 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
                 {local
                   ? <LocalFirstPlan plan={plan.id} account={account} jobs={jobs} />
                   : <HostedPlan plan={plan} account={account} jobs={jobs} />}
+                {firstRoom && sellsRooms(plan.id, account, local) && <p className="cloud-plan-first-room">{FIRST_ROOM_FREE}</p>}
               </label>
             ))}
           </div>

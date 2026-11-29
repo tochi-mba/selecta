@@ -119,7 +119,7 @@
     "rooms.first_free": {
       "label": "The first room is on us",
       "about": "A workspace whose plan has no Rooms may open one room free, on the terms of the plan that has Rooms, once. It is spent when it opens and stays spent. Off, Rooms are locked for those plans exactly as before.",
-      "surfaces": ["cloud.home", "cloud.listen", "cloud.settings"],
+      "surfaces": ["cloud.home", "cloud.listen", "cloud.settings", "cloud.billing"],
       "words": ["first room", "free room"],
       "modes": ["cloud"],
       "kind": "release",

@@ -159,6 +159,8 @@
 /* the small per-day figure sits beside the monthly price, never in its place (billing.price_anchor) */
 .cloud-plan-card .cloud-price .cloud-price-day { white-space: nowrap; }
 .cloud-plan-card p.cloud-price-anchor { margin: 0; color: var(--text-soft); font: var(--type-meta); max-width: 48ch; }
+/* the first room is on us, on the card of the plan Rooms belong to (rooms.first_free) */
+.cloud-plan-card p.cloud-plan-first-room { margin: 0; color: var(--text); font: var(--type-meta); }
 /* what every plan has, said once under the cards (billing.plan_jobs) */
 .cloud-plan-shared { margin: 0; color: var(--text-soft); font: var(--type-meta); max-width: 64ch; }
 .cloud-plan-shared b { color: var(--text); font-weight: var(--weight-label); margin-inline-end: var(--space-1); }

@@ -5,8 +5,9 @@ import { cloudAccount, LUCY_WINDOWS } from '../test/cloudAccount';
 import { feelOff } from '../test/feel';
 import { setFlags } from '../flags';
 import cloudFlags from '../../../src/selecta/flags/cloud.json' with { type: 'json' };
+import roomsFlags from '../../../src/selecta/flags/cloud_rooms.json' with { type: 'json' };
 import type { Account, BillingStanding } from './api';
-import { Billing, CANCEL_TERMS, EVERY_PLAN_DEVICES, EVERY_PLAN_TRANSITIONS, everyPlanIncludes, PLAN_JOBS, planPaused, PREMIUM_ANCHOR } from './Billing';
+import { Billing, CANCEL_TERMS, EVERY_PLAN_DEVICES, EVERY_PLAN_TRANSITIONS, everyPlanIncludes, FIRST_ROOM_FREE, firstRoomFree, PLAN_JOBS, planPaused, PREMIUM_ANCHOR } from './Billing';
 import { checkoutProblem } from './checkout';
 import { PLAN_PRICES } from './prices';
 import { CloudError } from './api';
@@ -29,8 +30,8 @@ const CARD_FLAGS = ['billing.plan_jobs', 'billing.price_anchor', 'billing.cancel
 const ALL_OFF = Object.fromEntries(CARD_FLAGS.map((id) => [id, false]));
 const EM_DASH = String.fromCharCode(0x2014);
 
-type Options = { features?: Record<string, boolean>; local?: boolean; plan?: string; locks?: Record<string, string>; standing?: BillingStanding };
-function account({ features = {}, local = false, plan = 'free', locks = {}, standing }: Options = {}): Account {
+type Options = { features?: Record<string, boolean>; local?: boolean; plan?: string; locks?: Record<string, string>; standing?: BillingStanding; rooms?: Account['rooms'] };
+function account({ features = {}, local = false, plan = 'free', locks = {}, standing, rooms }: Options = {}): Account {
   const base = cloudAccount({ plan });
   return {
     ...base,
@@ -38,6 +39,7 @@ function account({ features = {}, local = false, plan = 'free', locks = {}, stan
     feature_locks: locks,
     billing: { ...base.billing!, standing: standing ?? null },
     ...(local ? { experience: { local_first: true, hosted: false } } : {}),
+    ...(rooms ? { rooms } : {}),
   };
 }
 const show = (options: Options = {}) => render(<Billing account={account(options)} busy={false} phase="idle" consentVersion="v1" onCheckout={noop} onPortal={noop} />);
@@ -308,6 +310,55 @@ describe('with all three off, Plan & billing is the page it was', () => {
     const anchor = page({ ...ALL_OFF, 'billing.price_anchor': true });
     expect(anchor).not.toBe(base);
     expect(anchor.replace(/ <small class="cloud-price-day">[^<]*<\/small>/g, '').replace(/<p class="cloud-price-anchor">[^<]*<\/p>/, '')).toBe(base);
+  });
+});
+
+describe('the first room is on us, on Premium’s card (rooms.first_free)', () => {
+  const FREE_ROOM = { first_free: 'available', plan: 'premium' } as const;
+  const line = () => document.querySelector('.cloud-plan-first-room');
+
+  it('says a host’s first room is free on any plan, on the card of the plan Rooms belong to', () => {
+    show({ local: true, rooms: FREE_ROOM });
+    expect(planCard('Premium').querySelector('.cloud-plan-first-room')).toHaveTextContent(/^Your first room is free on any plan\.$/);
+    expect(planCard('Standard').querySelector('.cloud-plan-first-room')).toBeNull();
+    expect(FIRST_ROOM_FREE).toBe('Your first room is free on any plan.');
+  });
+
+  it('a hosted account reads it too, after what Premium includes', () => {
+    show({ rooms: FREE_ROOM });
+    expect(planCard('Premium').lastElementChild).toBe(line());
+    expect(line()).toHaveTextContent(FIRST_ROOM_FREE);
+  });
+
+  it('is only said while the free room is still unopened, so it is true for whoever reads it', () => {
+    for (const first_free of ['in_use', 'used', null] as const) {
+      const view = show({ local: true, rooms: { first_free, plan: 'premium' } });
+      expect(line(), String(first_free)).toBeNull();
+      view.unmount();
+    }
+    // an older server says nothing about a free room, and neither does the card
+    show({ local: true });
+    expect(line()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/first room|free room/i);
+  });
+
+  it('off for the account: the card says nothing about a free room, whatever the server sent', () => {
+    show({ local: true, rooms: FREE_ROOM, features: { 'rooms.first_free': false } });
+    expect(line()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/first room|free room/i);
+    expect(firstRoomFree({ features: { 'rooms.first_free': false }, rooms: FREE_ROOM })).toBe(false);
+    expect(firstRoomFree({ features: {}, rooms: FREE_ROOM })).toBe(true);
+  });
+
+  it('is not said on a card that does not sell Rooms to this account', () => {
+    show({ local: true, rooms: FREE_ROOM, features: { rooms: false } });
+    expect(line()).toBeNull();
+  });
+
+  it('the flag sweeps Plan & billing, and its words are in the line', () => {
+    const flag = (roomsFlags.flags as unknown as Record<string, { surfaces?: string[]; words?: string[] }>)['rooms.first_free'];
+    expect(flag.surfaces).toContain('cloud.billing');
+    expect(flag.words!.some((words) => FIRST_ROOM_FREE.includes(words))).toBe(true);
   });
 });
 
