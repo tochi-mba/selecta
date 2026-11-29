@@ -15,17 +15,20 @@ const noop = () => {};
 const planCard = (plan: string) => screen.getByRole('radio', { name: new RegExp(`^${plan}`) }).closest('label') as HTMLElement;
 
 describe('the meters', () => {
-  it('show storage, analysis today, Lucy turns and exports, each with when it resets', () => {
+  it('show storage, analysis today, the share of Lucy left and exports, each with when it resets', () => {
     render(<Meters account={cloudAccount()} />);
     expect(screen.getByRole('region', { name: 'Storage' })).toHaveTextContent('4.2 GB of 10.0 GB');
     expect(screen.getByRole('region', { name: 'Songs analysed today' })).toHaveTextContent('12 of 150 songs');
     expect(screen.getByRole('region', { name: 'Songs analysed today' })).toHaveTextContent(/Resets .*Wed/);
-    expect(screen.getByRole('region', { name: 'Lucy turns this month' })).toHaveTextContent('9 of 40 turns');
-    expect(screen.getByRole('region', { name: 'Lucy turns this month' })).toHaveTextContent(/Resets (1 Dec|Dec 1)/);
+    // Lucy is a share left with the day it comes back, never a count of turns (ADR-0484 rule 4):
+    // 9 used of 40 is 77% left. Meters.test.tsx holds the meter itself; this holds it on this page.
+    const lucy = screen.getByRole('region', { name: 'Lucy usage' });
+    expect(within(lucy).getByRole('meter', { name: 'This month' })).toHaveAttribute('aria-valuetext', expect.stringMatching(/^77% left, back (1 Dec|Dec 1)$/));
+    expect(lucy.textContent).not.toMatch(/turn/i);
     expect(screen.getByRole('region', { name: 'Exports this month' })).toHaveTextContent('1 of 3 exports');
     expect(screen.getByRole('region', { name: 'Exports this month' })).toHaveTextContent('kept 7 days');
-    const bars = screen.getAllByRole('meter');
-    expect(bars.map((bar) => bar.getAttribute('aria-valuenow'))).toEqual(['42', '8', '23', '33']);
+    const bar = (name: string) => within(screen.getByRole('region', { name })).getByRole('meter').getAttribute('aria-valuenow');
+    expect([bar('Storage'), bar('Songs analysed today'), bar('Exports this month')]).toEqual(['42', '8', '33']);
   });
 
   it('say fair use instead of drawing a bar with no limit', () => {
@@ -258,8 +261,10 @@ describe('Plan & billing for a local-first account (BF-0464-03)', () => {
       expect(card).not.toHaveTextContent(/\bGB\b|storage|library/i);
       expect(card).toHaveTextContent('Lucy');
       expect(card).toHaveTextContent('Discovery');
-      expect(card).toHaveTextContent('Devices');
     }
+    // devices are every plan's, so they are said once under the cards (billing.plan_jobs;
+    // Billing.planCards.test.tsx holds the cards with that flag on and off)
+    expect(screen.getByTestId('every-plan')).toHaveTextContent('up to 10 devices');
     expect(premium).toHaveTextContent('Rooms');
     expect(standard).not.toHaveTextContent('Rooms');
     await userEvent.click(screen.getByRole('button', { name: 'Annual' }));
