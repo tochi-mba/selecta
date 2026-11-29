@@ -20,8 +20,10 @@ from selecta.admin import alerts
 from selecta.admin.account_config import HOSTED, NOTE_ON
 from selecta.admin.schema import platform_alerts
 from selecta.flags import rules as flag_rules
+from selecta.identity import music_storage
 from selecta.identity.storage_mode_schema import workspace_storage_migrations
 from selecta.persistence import named_workspace, transaction
+from selecta.work.schema import outbox_events
 
 
 @pytest.fixture
@@ -176,6 +178,11 @@ def test_the_storage_switch_grants_and_removes_hosted_media(world):
             workspace_storage_migrations.c.workspace_id == workspace)).mappings().one()
     assert (moved["target_mode"], moved["approval_kind"]) == ("device", "admin_grant")
     assert moved["requested_by"] == world.users["owner"]
+    # and the account's own pages are told, under the change's topic and the account's workspace
+    with transaction(world.engine, workspace) as conn:
+        told = conn.execute(sa.select(outbox_events.c.workspace_id).where(
+            outbox_events.c.topic == music_storage.TOPIC)).scalars().all()
+    assert told == [workspace]
 
 
 def test_support_cannot_change_storage_mode(world):
