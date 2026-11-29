@@ -32,6 +32,7 @@ from selecta.authz.check import Actor, authorize
 from selecta.billing import stripe_sync
 from selecta.flags import rules as flag_rules
 from selecta.flags.matching import Rule, RuleKind
+from selecta.persistence import workspace_scope
 from selecta.usage import quota
 
 HOSTED = "cloud.hosted_media"
@@ -146,17 +147,20 @@ def set_storage_mode(conn: Connection, actor: Actor, user_id: str, *, mode: str,
     from selecta.identity import music_storage
 
     if mode == "browser":
-        music_storage.switch_mode(
-            conn,
-            workspace_id,
-            target_mode=music_storage.DEVICE,
-            actor_user_id=actor.user_id,
-            workspace_kind="personal",
-            workspace_role="owner",
-            hosted_media_granted=False,
-            admin_initiated=True,
-            approval_kind="admin_grant",
-        )
+        # The console's transaction names no workspace, and the storage-mode tables refuse every
+        # row until one is named (their row-level security has no system exception).
+        with workspace_scope(conn, workspace_id):
+            music_storage.switch_mode(
+                conn,
+                workspace_id,
+                target_mode=music_storage.DEVICE,
+                actor_user_id=actor.user_id,
+                workspace_kind="personal",
+                workspace_role="owner",
+                hosted_media_granted=False,
+                admin_initiated=True,
+                approval_kind="admin_grant",
+            )
     safety.record(conn, actor, "account.storage_mode", resource_type="user",
                   resource_id=user_id, workspace_id=workspace_id, reason=reason.strip(),
                   mode=mode, flag_version=saved.version)

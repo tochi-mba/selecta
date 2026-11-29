@@ -224,8 +224,24 @@ def test_the_real_client_is_bounded_by_a_short_timeout(monkeypatch):
     assert client._timeout == live_prices.STRIPE_TIMEOUT_SECONDS <= 5
 
 
+def _set_up_script():
+    """`setup_cloud.py` at the repository root, loaded by its path: it is not a package, so a
+    plain import only worked when another test file had loaded it first, or when pytest was
+    started as `python -m pytest` from the root."""
+    import importlib.util
+    import sys
+
+    if "setup_cloud" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("setup_cloud", ROOT / "setup_cloud.py")
+        assert spec and spec.loader
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+    return sys.modules["setup_cloud"]
+
+
 def test_the_built_in_prices_are_the_ones_the_set_up_script_creates():
-    import setup_cloud
+    setup_cloud = _set_up_script()
 
     for plan in ("standard", "premium"):
         assert dict(CATALOGUE[plan]) == setup_cloud.STRIPE_TEST_CATALOG[plan]["prices"]

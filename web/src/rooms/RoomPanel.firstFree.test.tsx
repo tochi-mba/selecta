@@ -76,11 +76,23 @@ describe('before the free room opens', () => {
     await settle();
     current = room();
     await press('Open my free room');
-    expect(calls).toContainEqual({ path: '/rooms', method: 'POST', body: JSON.stringify({ name: 'Party', settings: {} }) });
+    // the room opens with the host's answer to "Let guests' transition reactions shape my DJ engine", ticked to begin with
+    expect(calls).toContainEqual({ path: '/rooms', method: 'POST', body: JSON.stringify({ name: 'Party', settings: { learn_from_guests: true } }) });
     expect(screen.getByText('Party is open. This is your free room. Share the code to let guests in.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'First party' })).toBeInTheDocument();
     // the room's own limits, as it opened with them
     expect(screen.getByTestId('free-room-note')).toHaveTextContent('This is your free room: up to 80 guests, for up to 6 hours. Closing it uses it up, and rooms after this one are part of Premium.');
+  });
+});
+
+describe('what the host chose before opening', () => {
+  it('opens the room without learning from guests when the host unticks it', async () => {
+    mount();
+    await settle();
+    await act(async () => { screen.getByRole('checkbox', { name: /Let guests’ transition reactions shape my DJ engine/ }).click(); });
+    current = room({ first_free: false });
+    await press('Open room');
+    expect(calls).toContainEqual({ path: '/rooms', method: 'POST', body: JSON.stringify({ name: 'Party', settings: { learn_from_guests: false } }) });
   });
 });
 

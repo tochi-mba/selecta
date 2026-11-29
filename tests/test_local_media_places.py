@@ -91,7 +91,8 @@ def test_each_song_says_its_cloud_copy_and_null_when_it_has_none(party, places_o
 
 
 def test_without_the_flag_no_song_has_the_field(party):
-    flags.use("+cloud.local_media")
+    # library.places is on by default since 2026-11-29, so "without" names it off
+    flags.use("+cloud.local_media -library.places")
     try:
         (song,) = _register(party, ALICE, 1)
         _asset(party, ALICE, 1)
@@ -151,7 +152,7 @@ def _live(party, token: str, asset_id: str) -> bool:
 
 
 def test_removal_is_refused_with_the_flag_off(party):
-    flags.use("+cloud.local_media")
+    flags.use("+cloud.local_media -library.places")
     try:
         (song,) = _register(party, ALICE, 1)
         answer = _remove(party, [song])

@@ -138,15 +138,16 @@ def install_routes(
         offset: int = Query(default=0, ge=0, le=1_000_000),
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
-        if feeling not in FEELINGS:
-            raise HTTPException(
-                status_code=400,
-                detail={"code": "bad_feeling", "message": "That is not one of the answers."},
-            )
-
         def read(conn: Connection, actor: Actor) -> dict[str, Any]:
-            # members' own words: a sensitive read, so each one is in the audit log
+            # members' own words: a sensitive read, so each one is in the audit log. The
+            # permission comes before the answer asked for is looked at (SC-0401-01), so staff
+            # without it are refused the same way whatever answer they named.
             authorize(conn, actor, "accounts.read_metadata")
+            if feeling not in FEELINGS:
+                raise HTTPException(
+                    status_code=400,
+                    detail={"code": "bad_feeling", "message": "That is not one of the answers."},
+                )
             return must_have.answers(
                 conn, feeling=feeling, plan=plan or None, limit=limit, offset=offset
             )

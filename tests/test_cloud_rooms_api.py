@@ -186,9 +186,14 @@ def test_cookie_authenticated_writes_reject_a_cross_site_origin(party):
 def test_guest_votes_follow_the_hosts_own_flag_decision_not_the_build(party):
     import sqlalchemy as sa
 
+    from selecta import flags
     from selecta.billing.schema import entitlement_overrides
     from selecta.persistence import transaction
 
+    # without the one free room (rooms.first_free): while it is unused, a workspace on a plan
+    # with no Rooms keeps the Rooms flags (rooms/first_free.py), so dropping to Free would not
+    # take votes away
+    flags.use("-rooms.first_free")
     opened = party.open_room(ALICE)
     room_id, code = opened["room"]["id"], opened["code"]
     guest, _ = join(party, code)

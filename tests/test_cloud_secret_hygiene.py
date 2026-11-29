@@ -59,6 +59,9 @@ NOT_SECRET = {
     ("selecta.storage.sigv4", "SignedRequest", "url"): (
         "a header-signed request's address; the signature is in `headers`, kept out of repr"
     ),
+    ("selecta.storage.uploads", "PlannedFile", "refusal_code"): (
+        "a machine code for why a file was refused (`song_mismatch`), sent to the member's page"
+    ),
     ("selecta.work.claims", "Claim", "fencing_token"): "a public counter that orders attempts",
     ("selecta.work.model", "Attempt", "fencing_token"): "a public counter that orders attempts",
 }

@@ -17,7 +17,8 @@ export async function signedIn(
   expect(seeded.ok(), await seeded.text()).toBeTruthy();
   await page.addInitScript((name) => localStorage.setItem('selecta-e2e-user', name), user);
   await page.goto(path);
-  await expect(page.getByRole('navigation', { name: 'Cloud workspace' })).toBeVisible();
+  // every account opens the shared shell: the older Cloud pages and their rail were retired
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   return (await seeded.json()) as { workspace_id: string; assets: string[] };
 }
 
@@ -33,7 +34,10 @@ export async function asStaff(page: Page, request: APIRequestContext, role = 'ow
 
 /** Open the staff console from the Cloud site and enter an admin session; the console's menu. */
 export async function enterConsole(page: Page, { changes = true }: { changes?: boolean } = {}) {
-  await page.getByRole('button', { name: 'Staff console' }).or(page.getByRole('menuitem', { name: 'Staff console' })).first().click();
+  // the shared shell offers the Staff console on the Account page, reached from the side bar's account menu
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Account: / }).click();
+  await page.getByRole('menuitem', { name: 'Account', exact: true }).click();
+  await page.getByRole('button', { name: 'Staff console' }).click();
   await expect(page).toHaveURL(/\/admin$/);
   // The console enters by itself while the sign-in is fresh; otherwise it asks.
   const nav = page.getByRole('navigation', { name: 'Console pages' });

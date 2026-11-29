@@ -5,10 +5,13 @@ import { cloudAccount } from '../test/cloudAccount';
 import type { ImportEvent, ImportSummary } from '../media';
 import type { Account } from './api';
 import { cancelImportSession, clearImportMarker, clearImportSession, IMPORT_SUSPENDED, importSnapshot, readImportMarker, startImportSession } from './importSession';
+import { CLOUD_ONLY_FOOTER } from './musicHomes';
 
-// ADR-0462/0463 mounting rules: the shared shell only for an account with the local-first
-// experience AND `cloud.local_first` on; otherwise the hosted pages exactly as before. New
-// members meet the onboarding spine; grandfathered hosted accounts see the cutover notice.
+// Mounting rules: every account opens the shared shell, because the older hosted pages are gone
+// (the Cloud shells before it were retired). An account with the local-first experience AND
+// `cloud.local_first` on gets it with music on this device (ADR-0462/0463); any other account gets
+// the same shell cloud only, with no place that belongs to a device's music. New members meet the
+// onboarding spine; grandfathered hosted accounts see the cutover notice.
 
 // The shell is a lazy chunk: its first load in a busy run takes longer than the default second.
 configure({ asyncUtilTimeout: 10_000 });
@@ -79,18 +82,30 @@ afterEach(async () => {
 });
 
 describe('which shell an account gets', () => {
-  it('keeps the hosted pages when the account has no local-first experience', async () => {
+  /** The shared shell with nothing that belongs to a device's music: the cloud-only profile. */
+  const opensCloudOnly = async (uploads: boolean) => {
+    const main = await screen.findByRole('navigation', { name: 'Main' });
+    for (const label of ['Listen', 'Make a Mix', 'My Mixes', 'Library']) expect(main.querySelector(`[aria-label="${label}"]`)).not.toBeNull();
+    expect(main.querySelector('[aria-label="Workspace"]')).toBeNull();
+    // Upload music is there for an account that may keep songs in the cloud library, and only then
+    const upload = main.querySelector('a[aria-label="Upload music"]');
+    if (uploads) expect(upload).toHaveAttribute('href', '/upload');
+    else expect(upload).toBeNull();
+    expect(await screen.findByText(CLOUD_ONLY_FOOTER)).toBeInTheDocument();
+    // the older hosted pages and their navigation no longer exist
+    expect(screen.queryByRole('navigation', { name: 'Cloud workspace' })).toBeNull();
+  };
+
+  it('opens the shared shell cloud only when the account has no local-first experience', async () => {
     account = withExperience(false, true, true);
     render(<CloudApp />);
-    expect(await screen.findByRole('navigation', { name: 'Cloud workspace' })).toBeVisible();
-    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+    await opensCloudOnly(true);
   });
 
-  it('keeps the hosted pages when cloud.local_first is off, even with the experience', async () => {
+  it('opens the shared shell cloud only when cloud.local_first is off, even with the experience', async () => {
     account = withExperience(true, false, false);
     render(<CloudApp />);
-    expect(await screen.findByRole('navigation', { name: 'Cloud workspace' })).toBeVisible();
-    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+    await opensCloudOnly(false);
   });
 
   it('opens the shared shell with the four music destinations when both hold', async () => {

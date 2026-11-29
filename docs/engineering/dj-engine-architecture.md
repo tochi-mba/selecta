@@ -23,18 +23,18 @@ Beyond standard Camelot same-key (`0`) and adjacent (`±1`) compatibility:
 ## 3. Transition Move Catalogue
 
 ### Beatmatched & Tempo-Bridged Moves (`seamless` family)
-- `bass_swap_blend` — 8/16/32-bar beatmatched overlap trading the low end on a phrase line with constant-power headroom (and `one_drummer` high-band handoff when drum clash is detected).
-- `filter_sweep` — High-pass out / low-pass in sweep with phrase-aligned bass trade.
-- `loop_room` *(default ON)* — Loops A's last clean bars when an outro is too short for a natural blend.
-- `tempo_bridge` *(default ON)* — Strips A to its beat and walks tempo over 16 bars to meet B untouched.
-- `tempo_ramp` — Short pitch-fader drift overlap across wider tempo gaps (on request).
+- `bass_swap_blend`: 8/16/32-bar beatmatched overlap trading the low end on a phrase line with constant-power headroom (and `one_drummer` high-band handoff when drum clash is detected).
+- `filter_sweep`: High-pass out / low-pass in sweep with phrase-aligned bass trade.
+- `loop_room` *(default ON)*: Loops A's last clean bars when an outro is too short for a natural blend.
+- `tempo_bridge` *(default ON)*: Strips A to its beat and walks tempo over 16 bars to meet B untouched.
+- `tempo_ramp`: Short pitch-fader drift overlap across wider tempo gaps (on request).
 
 ### Punchy & Open-Format Moves (`punchy` family)
-- `drop_swap` *(default ON, also live in browser)* — Rides A to the phrase line with a 1-beat resonant high-pass reverb breath, kills A on beat 1, and slams straight into B's drop/chorus.
-- `hp_tension_cut` *(default ON, also live in browser)* — Sweeps A's low end out over 2 bars (`70 Hz -> 460 Hz`) with resonant mid/high lift so energy stays high without bass mud, then snaps full-spectrum B in on beat 1.
-- `vinyl_brake` *(default ON, true varispeed in Python & browser offline render)* — Quadratic turntable motor-off varispeed power-down over 2 beats (drops speed & pitch together cleanly without time-stretch artifacts) into B's downbeat.
-- `loop_roll_build` *(default ON)* — Tightens A's final bar into accelerating `1/2 -> 1/4 -> 1/8 -> 1/8` beat rolls (`TransitionScript.extras`) with a resonant rising high-pass sweep straight into B's drop on beat 1.
-- `cut_on_one`, `echo_out`, `delay_throw`, `reverb_wash` — Core phrase-aligned cuts and tempo-synced tails.
+- `drop_swap` *(default ON, also live in browser)*: Rides A to the phrase line with a 1-beat resonant high-pass reverb breath, kills A on beat 1, and slams straight into B's drop/chorus.
+- `hp_tension_cut` *(default ON, also live in browser)*: Sweeps A's low end out over 2 bars (`70 Hz -> 460 Hz`) with resonant mid/high lift so energy stays high without bass mud, then snaps full-spectrum B in on beat 1.
+- `vinyl_brake` *(default ON, true varispeed in Python & browser offline render)*: Quadratic turntable motor-off varispeed power-down over 2 beats (drops speed & pitch together cleanly without time-stretch artifacts) into B's downbeat.
+- `loop_roll_build` *(default ON)*: Tightens A's final bar into accelerating `1/2 -> 1/4 -> 1/8 -> 1/8` beat rolls (`TransitionScript.extras`) with a resonant rising high-pass sweep straight into B's drop on beat 1.
+- `cut_on_one`, `echo_out`, `delay_throw`, `reverb_wash`: Core phrase-aligned cuts and tempo-synced tails.
 
 ## 3.5 Transition Decision Variables & Failure-Mode Guards
 
@@ -61,7 +61,7 @@ Each account's DJ engine dynamically transforms based on its own transition rati
 
 1. **Per-Account `SeamMemory` Everywhere:**
    - Rating a seam Good/Bad (`POST /api/seams/{key}/rate`) updates `SeamMemory` (`move_factor`, `taste`, `pair_value`, `learned_fit`).
-   - All Cloud planning endpoints — `POST /api/planning/candidates`, `POST /api/planning/candidates/script`, `POST /api/planning/order`, and `POST /api/planning/suggest` — load `_memory(store)` so personal ratings immediately reshape move selection and track ordering.
+   - All Cloud planning endpoints (`POST /api/planning/candidates`, `POST /api/planning/candidates/script`, `POST /api/planning/order`, and `POST /api/planning/suggest`) load `_memory(store)` so personal ratings immediately reshape move selection and track ordering.
    - `GET /api/memory/ratings` exposes `taste` (per-move multipliers around `1.0`) and `summary` (including `crowd_blends`), which `web/src/cloud/accountTaste.ts` feeds into browser-side `chooseMove` (`web/src/dsp/seamScript.ts`).
 2. **Per-Room `learn_from_guests` Toggle:**
    - `RoomSettings.learn_from_guests` (default `true`, configurable in both `RoomStart.tsx` when opening a room and live in `RoomSocial.tsx` under **Together**) lets the host decide per room whether guests' **"Loved that blend"** reactions feed into the host's long-term `crowd_marks` and `SeamMemory`.

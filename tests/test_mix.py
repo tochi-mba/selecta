@@ -325,7 +325,8 @@ def test_destination_planning_does_not_return_an_unfinished_route(tmp_path, monk
     from selecta.planner import beam
 
     songs = [_song(tmp_path, f"unreachable-{i}", f"Artist {i}") for i in range(3)]
-    monkeypatch.setattr(beam, "_best_move", lambda *args: None)
+    # no pair has a playable move, however the planner asks (it now also names the move before)
+    monkeypatch.setattr(beam, "_best_move", lambda *args, **keywords: None)
     with pytest.raises(ValueError, match="Could not find a playable route"):
         plan_set(songs, songs[0].id, 3, end_id=songs[-1].id)
     with pytest.raises(ValueError, match="empty library"):

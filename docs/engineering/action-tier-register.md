@@ -56,7 +56,7 @@ ADR-0234 (themes), ADR-0257 to ADR-0259 (Library selection, Explore truthfulness
 | Editor | draft loaded | `Play this mix` | primary | per draft | makes the draft the playing mix | `web/src/views/Mix.tsx` |
 | Editor | song selected | `Play from here` | primary | often | plays the current mix from that song | `web/src/views/EditorRows.tsx` |
 | Editor | song selected | `Add a song after this` | contextual | sometimes | opens the adder after that song | `web/src/views/EditorRows.tsx` |
-| Editor | mix loaded | `Download audio` | advanced | rare | opens the export dialog; renders a file, never changes the mix | `web/src/views/Mix.tsx` |
+| Editor | mix loaded | `Download audio` | advanced | rare | opens the export dialog; renders a file, never changes the mix | `web/src/views/MixActions.tsx` |
 | Editor | mix loaded | `Transition into this song` | contextual | often | selects that seam in the inspector | `web/src/views/EditorRows.tsx` |
 | Editor | seam selected | `Open the Studio` | advanced | sometimes | opens the stem Studio for that seam | `web/src/views/SeamInspector.tsx` |
 | Editor | after a change | `Undo` | contextual | often | restores the previous revision | `web/src/views/Mix.tsx` |

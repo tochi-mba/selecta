@@ -9,10 +9,11 @@ import { endRooms, hostWithRoom } from './helpers';
 // desktop width, in both themes, with reduced motion asked for, and by keyboard alone. The
 // recorded manual pass with a screen reader stays a person's job; nothing here claims it.
 //
-// The surfaces: the local-first shell's four destinations and More, with the cutover note a
-// hosted account sees there (the account answer is amended in the browser to select the shell,
-// as local-first-shell.cloud.ts does, since a rule can never grant past the build); and the
-// hosted Library after the hosted media grant is revoked (uploads gone, stored music kept).
+// The surfaces: the shared shell's four destinations and More with music on this device, with
+// the cutover note a hosted account sees there (the account answer is amended in the browser to
+// select that profile, as local-first-shell.cloud.ts does, since a rule can never grant past the
+// build); the same shell cloud only, on every page; and its Library after the hosted media grant
+// is revoked (uploads gone, stored music kept).
 //
 // Not covered here: the venue tablet's landscape kiosk posture has no Cloud page in this build
 // (`cloud.venue_tablet` ships dark with no UI yet), so there is nothing to check by machine.
@@ -113,18 +114,24 @@ test('the local-first shell is usable by keyboard alone: visible focus, the acco
   await expect(note).toHaveCount(0);
 });
 
-test('the hosted Library with the hosted media grant revoked passes WCAG AA, both themes, 320 px', async ({ page, request }) => {
+test('the Library with the hosted media grant revoked passes WCAG AA, both themes, 320 px', async ({ page, request }) => {
   const user = listener('bf-a11y-revoked');
-  await signedIn(page, request, user, { songs: 1, path: '/library' });
+  // the stored song is in the catalogue, as an accepted upload is, so the shared shell's Library lists it
+  const seeded = await request.post('/test/seed', { data: { user, songs: 1, catalogue: true } });
+  expect(seeded.ok(), await seeded.text()).toBeTruthy();
   const off = await request.post('/test/flags/off', { data: { user, flags: ['cloud.hosted_media'] } });
   expect(off.ok(), await off.text()).toBeTruthy();
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Your library' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Upload tracks' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Listen to Song 1/ })).toBeVisible();
+  await page.addInitScript((name) => localStorage.setItem('selecta-e2e-user', name), user);
+  await page.goto('/library');
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+  // uploads are gone with the grant, from the side bar and from the page
+  await expect(page.getByRole('link', { name: 'Upload music', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Connect music', exact: true })).toHaveCount(0);
+  // the stored song is kept and still listed
+  await expect(page.getByRole('button', { name: /^Details for Song 1 / })).toBeVisible();
   expect(await checked(page, '/library revoked')).toEqual([]);
-  // By keyboard, the stored song still plays.
-  expect(await tabTo(page, /^Listen to Song 1/)).toEqual([]);
+  // By keyboard, the stored song is still reached.
+  expect(await tabTo(page, /^Details for Song 1/)).toEqual([]);
   await request.post('/test/flags/off', { data: { user, flags: [] } });
 });
 
@@ -138,7 +145,7 @@ async function settledCheck(page: Page, id: string): Promise<string[]> {
   return checked(page, id);
 }
 
-test('the hosted Cloud pages pass WCAG AA at 320 px and desktop, both themes, reduced motion', async ({ page, request }) => {
+test('the shared shell, cloud only, passes WCAG AA on every page at 320 px and desktop, both themes, reduced motion', async ({ page, request }) => {
   test.setTimeout(400_000);
   await signedIn(page, request, listener('bf-a11y-hosted'), { songs: 1 });
   const found: string[] = [];
@@ -147,7 +154,7 @@ test('the hosted Cloud pages pass WCAG AA at 320 px and desktop, both themes, re
     ['site.cloud.billing', '/account/billing'], ['site.cloud.not-found', '/an-old-link'],
   ] as const) {
     await page.goto(path);
-    await expect(page.getByRole('navigation', { name: 'Cloud workspace' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
     found.push(...(await settledCheck(page, `${id} ${path}`)));
   }
   expect(found).toEqual([]);
@@ -160,23 +167,8 @@ test('Cloud settings with devices and the venue tablet card pass WCAG AA', async
     features: { ...account.features, devices: true, 'devices.browser_player': true, 'cloud.venue_tablet': true },
   })));
   await signedIn(page, request, listener('bf-a11y-settings'), { songs: 1, path: '/account' });
-  await expect(page.getByRole('heading', { name: 'Account settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
   expect(await settledCheck(page, 'site.cloud.settings')).toEqual([]);
-});
-
-test('the unified hosted shell passes WCAG AA', async ({ page, request }) => {
-  const user = listener('bf-a11y-hosted-shell');
-  const seeded = await request.post('/test/seed', { data: { user } });
-  expect(seeded.ok(), await seeded.text()).toBeTruthy();
-  await page.route('**/api/account', (route) => rewriteJson(route, (account) => ({
-    ...account,
-    experience: { ...(account.experience ?? {}), local_first: false },
-    features: { ...account.features, 'cloud.hosted_shell': true },
-  })));
-  await page.addInitScript((name) => localStorage.setItem('selecta-e2e-user', name), user);
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
-  expect(await settledCheck(page, 'site.cloud.hosted-shell')).toEqual([]);
 });
 
 test('a new local-first member sees the onboarding spine, and it passes WCAG AA', async ({ page, request }) => {

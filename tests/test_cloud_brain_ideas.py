@@ -2,8 +2,10 @@
 
 The cards are made from each song's numbers without its stored arrays, so they are the same cards
 the planner core gives the full songs; a build over a big library plans over the songs that suit
-the idea best (`Vibe.belongs`), keeping a chosen first song, and names nothing it passed over as
-missing or kept out. Synthetic catalogue rows and facts only.
+it best, keeping a chosen first song, and names nothing it passed over as missing or kept out.
+"Suit" is how well a song belongs to the idea (`Vibe.belongs`) plus how close it is in tempo, key
+and energy to the chosen first or last song (`planning_routes._anchor_affinity`), never its
+title. Synthetic catalogue rows and facts only.
 """
 
 # ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
@@ -12,6 +14,7 @@ from __future__ import annotations
 from test_cloud_brain_routes import ALICE, _auth, _infos, cloud  # noqa: F401  (the fixture)
 
 from selecta.cloud_brain import idea_songs, planning
+from selecta.cloud_brain.planning_routes import _anchor_affinity
 from selecta.engine_store import EngineStore
 from selecta.planner_core.vibes import eligible, resolve_vibe, traits_of
 
@@ -51,8 +54,16 @@ def test_a_build_over_a_big_library_plans_the_songs_that_suit_it_best(cloud, mon
     traits = traits_of(songs, {})
     vibe = resolve_vibe("pick")
     fits = eligible(vibe, songs, traits)
-    ranked = sorted(fits, key=lambda s: (-vibe.belongs(s, traits[s.id]), s.id))
+    first = [next(song for song in songs if song.id == ids[-1])]
+
+    def suits(song) -> float:
+        return float(vibe.belongs(song, traits[song.id])) + _anchor_affinity(song, first)
+
+    ranked = sorted(fits, key=lambda s: (-suits(s), s.id))
     allowed = {ids[-1], *[s.id for s in ranked if s.id != ids[-1]][:5]}
+    # the chosen first song counts: by belonging alone a different five would be planned
+    by_idea = sorted(fits, key=lambda s: (-vibe.belongs(s, traits[s.id]), s.id))
+    assert set([s.id for s in by_idea if s.id != ids[-1]][:5]) != allowed - {ids[-1]}
     assert body["order"][0] == ids[-1] and set(body["order"]) <= allowed
     assert (body["not_measured"], body["never_play"], body["set_aside"]) == ([999_999], [], [])
 
