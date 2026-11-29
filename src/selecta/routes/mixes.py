@@ -224,10 +224,7 @@ def add_routes(app, ctx) -> None:
 
             # of the songs the planner would open on anyway, the one with its strongest hand-off
             start = strong_opening(
-                [song for song in fits if song.id != end_id],
-                {song.id: traits[song.id].energy for song in fits},
-                vibe.arc,
-                energy_arc,
+                [song for song in fits if song.id != end_id], traits, vibe.arc, energy_arc
             )
         try:
             planned, seams = build_vibe(

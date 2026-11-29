@@ -12,7 +12,7 @@ shortlist `vibes._opening_song` draws from), so the mix keeps its energy shape. 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from selecta.analysis.song import SongInfo
@@ -31,18 +31,19 @@ def _artist(song: SongInfo) -> str:
 
 def strong_opening(
     found: list[SongInfo],
-    energies: dict[int, float],
+    traits: Mapping[int, Any],
     arc: str,
     energy_arc: Sequence[float] | None = None,
 ) -> int | None:
     """The song to open a first mix on: of the few nearest the start of the energy shape, the one
     with the strongest hand-off into some other artist's song. None when there is nothing to
-    choose between. `energies` is each song's energy as the idea reads it (its traits)."""
+    choose between. `traits` is the idea's own reading of each song (`vibes.Traits`), whose energy
+    is what the planner's opening shortlist is drawn by."""
     if len(found) < 2:
         return None
     start = target_energy(0.0, arc, energy_arc)
     usable = [song for song in found if song.exit_cues()] or list(found)
-    usable.sort(key=lambda song: abs(energies[song.id] - start))
+    usable.sort(key=lambda song: abs(traits[song.id].energy - start))
     riders = _Riders()
 
     def best_out(song: SongInfo) -> float:

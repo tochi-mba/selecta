@@ -47,7 +47,7 @@ export function LiveFindings({ findings }: { findings: readonly Finding[] }) {
   if (!findings.length) return null;
   return (
     <section className="scan-reveals live-findings" aria-labelledby={title} data-live-findings="">
-      <h2 id={title} className="eyebrow">Found in your music so far</h2>
+      <h2 id={title} className="eyebrow">Found in your library so far</h2>
       <ul className="hint">
         {findings.map((finding) => (
           <li key={finding.key} data-finding={finding.kind} data-arrive={moving ? '' : undefined}>
@@ -78,7 +78,8 @@ export function useLibraryFindings(counts: { analysed?: number; lyrics?: number;
     const songs = get<SongRow[]>(`/songs?state=ready&order=analysed&limit=${FINDINGS_SHOWN}`)
       .then((rows) => (Array.isArray(rows) ? rows.map(songFinding).filter((one): one is SongFinding => one !== null) : []))
       .catch(() => [] as SongFinding[]);
-    const links = flagOn('discover.word_links')
+    // word connections keep their own switch for this page (discover.scan_reveals)
+    const links = flagOn('discover.word_links') && flagOn('discover.scan_reveals')
       ? get<LinkList>('/links?limit=6')
         .then((data) => (Array.isArray(data?.links) ? data.links : [])
           .filter((link) => Number.isSafeInteger(link.a) && Number.isSafeInteger(link.b) && link.a !== link.b && !!link.phrase && !!link.title_a && !!link.title_b)
