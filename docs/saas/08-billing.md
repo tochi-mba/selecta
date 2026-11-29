@@ -5,7 +5,7 @@
 ### 8.1 Stripe setup
 
 - Products: SelectaDJ Standard, SelectaDJ Premium. Prices: monthly and annual in GBP (beta), USD and EUR later.
-- **Stripe Checkout** for purchase, **Customer Portal** for upgrades, downgrades, payment methods, invoices and cancellation, **Stripe Tax** for VAT calculation, **Smart Retries** for failed renewals.
+- **Stripe Checkout** for purchase, **Customer Portal** for upgrades, downgrades, pausing, payment methods, invoices and cancellation, **Stripe Tax** for VAT calculation, **Smart Retries** for failed renewals.
 - A server-side plan catalogue maps Stripe price IDs → `plan_id` and version; the client never sends a plan name that is trusted.
 
 #### Current API implementation
@@ -39,8 +39,10 @@ and real Stripe test-mode runs remain to be verified.
 the form sends exactly the version the server will check), `lucy.tier`, and `usage` with four
 meters read from the rows the server enforces with (`selecta.usage.meters`): storage used of the
 limit (with committed, reserved, over-by and state), songs analysed today, exports this month
-(with retention days and whether over-quota blocks them) and Lucy turns this month (per model
-class and summed; a fair-use class has no limit). Each allowance carries its `resets_at`, the
+(with retention days and whether over-quota blocks them) and Lucy's use this month (counted per
+class underneath; a fair-use class has no limit). The page never shows that count: it shows the
+share of Lucy left, as "This month", or the session and the week for an account switched to
+them (ADR-0484 rule 4). Each allowance carries its `resets_at`, the
 account's own local midnight. Writing a new entitlement snapshot version emits an
 `entitlement.changed` outbox event in the same transaction, so a page waiting on a checkout hears
 the change over `/api/events`; re-confirming an unchanged snapshot emits nothing.
@@ -79,6 +81,27 @@ identifier in both settings. Preserve the old wording/version association for ex
 records. This records the implemented text; qualified UK consumer-law review remains a paid-launch
 gate.
 
+#### What the page says about cancelling, beside Continue
+
+Outside the consent form, under the Continue button, Plan & billing says how cancelling works
+(flag `billing.cancel_terms`, `CANCEL_TERMS` in `web/src/cloud/Billing.tsx`): "Cancel any time
+from this page, in the Stripe billing portal. Your plan runs to the end of the period you paid
+for, then you're on Free, and nothing in your library is deleted." Each part is what the code
+does: the portal configuration cancels at the period end (`billing/branding.py`), the entitlement
+is kept until then and Free follows (§8.3, `billing/stripe_sync.py`), and nothing is deleted on
+the way to Free. The line states the cancellation effect and does not change it, so it is not
+part of the versioned consent wording; if the effect ever changes, both change together and the
+consent version moves.
+
+It says nothing about refunds. No refund policy is published yet (T-20261124-c389), so the only
+refund-like right the page states is the statutory 14 days in the consent form. When the policy
+exists, its one-line summary goes beside this line (T-20261129-de56).
+
+The plan cards above it (flags `billing.plan_jobs` and `billing.price_anchor`) lead with the job
+each plan does, say once what every plan includes, and set Premium beside what it takes the
+place of on a night, with a small per-day figure beside each monthly price and never instead of
+it. Prices come from `web/src/cloud/prices.ts`, which a test holds to the Stripe catalogue.
+
 ### 8.2 Event handling
 
 - Webhook endpoint verifies the signature, stores the event id in `stripe_events` (unique), returns 200 fast, and a job processes it.
@@ -92,8 +115,9 @@ gate.
 | Situation | Behaviour |
 |---|---|
 | Upgrade | Immediate, prorated; queued jobs speed up at next dispatch |
-| Downgrade | At period end (portal setting); over-quota read-only if needed |
+| Downgrade | At period end (the portal configuration schedules it: `schedule_at_period_end` for a cheaper price or a shorter interval); over-quota read-only if needed |
 | Cancel | Paid features until period end, then Free |
+| Pause (flag `billing.pause`, §8.8) | Paid features until period end, then Free while Stripe holds the subscription as `paused`; the plan returns when Stripe resumes it |
 | Payment fails | `past_due`: keep paid entitlements for 7 days while Smart Retries run; email the user; then Free limits |
 | Refund / dispute | Billing staff decide; automatic move to Free on dispute loss |
 | Stripe outage | Keep last verified snapshot for up to 72 hours; new purchases wait |
@@ -103,7 +127,7 @@ gate.
 
 - **VAT**: UK VAT registration is required once UK taxable turnover passes £90,000 (voluntary earlier). Selling digital services to **EU consumers** from the UK has **no EU threshold**: EU VAT is due from the first sale, typically via the non-Union One-Stop-Shop. US states tax SaaS variously with economic-nexus thresholds.
   - **Recommendation**: take payments from UK customers only during the private beta; before selling to the EU, either register for non-Union OSS (Stripe Tax calculates; you file) or switch to a merchant of record. Check whether Stripe Managed Payments (Stripe as merchant of record) is available to UK businesses by then; its surcharge is ~3.5% on top of normal fees.
-- **Consumer cancellation rights**: UK consumers have a 14-day cancellation right for digital services unless they expressly ask for immediate access and acknowledge losing the right; capture that consent at checkout. Newer UK subscription-contract rules (DMCC Act 2024) add reminder and easy-exit duties as they commence; the Customer Portal plus renewal reminder emails covers the spirit now.
+- **Consumer cancellation rights**: UK consumers have a 14-day cancellation right for digital services unless they expressly ask for immediate access and acknowledge losing the right; capture that consent at checkout. Newer UK subscription-contract rules (DMCC Act 2024) add reminder and easy-exit duties as they commence; the Customer Portal plus renewal reminder emails covers the spirit now. Stripe's renewal reminder is one Dashboard switch for monthly and yearly plans alike (§8.6); the rules' final reminder timing for monthly plans was not confirmed when this was written, so check it against the switch's lead time before the rules start.
 - **Invoices** with VAT details are produced by Stripe once VAT-registered.
 
 ---
@@ -122,6 +146,7 @@ calm notice (`web/src/cloud/BillingStanding.tsx`), dated in the person's own tim
 | The bank wants a payment confirmed (3D Secure, `incomplete` or `invoice.payment_action_required`) | Your bank wants you to confirm your last payment. | Confirm payment (portal) |
 | Cancelled, running to period end | Your {plan} plan ends on {date}. After that you're on Free. | Keep my plan (portal) |
 | Dropped to Free because payment failed (shown for 30 days) | Your {plan} plan ended on {date} because payment failed. Your music and mixes are still here. | none |
+| Paused in the portal (flag `billing.pause`, §8.8) | Your {plan} plan has been paused since {date} and won't renew while it is. You're on Free until it starts again. Your music and mixes are still here. | Start it again (portal) |
 
 Dismissing hides that one event in this browser for good; a new state or date shows again. A
 member who cannot manage billing is told the workspace owner can update the payment details.
@@ -140,11 +165,24 @@ go once each through the `emails` maintenance task.
 | Card about to expire | Stripe | "Expiring cards": on |
 | Cancelled plan ends in 3 days | SelectaDJ (`billing_plan_ending`) | none in Stripe |
 | Plan ended (payment failed or cancelled) | SelectaDJ (`billing_plan_ended`) | "Canceled subscriptions" email, if offered: **off** |
-| Plan started or changed | SelectaDJ (`billing_plan_now`, no amounts) | none in Stripe; the receipt carries the amount and VAT |
-| Upcoming renewal reminder (yearly) | Stripe | "Upcoming renewals": on for yearly prices |
+| Plan paused (flag `billing.pause`) | SelectaDJ (`billing_plan_paused`, instead of the plan-ended email) | none in Stripe |
+| Plan started or changed, or started again after a pause | SelectaDJ (`billing_plan_now`, no amounts) | none in Stripe; the receipt carries the amount and VAT |
+| Upcoming renewal reminder, monthly and yearly | Stripe | "Send emails about upcoming renewals": **on** (see below) |
 
 The owner must set the two **off** switches before launch; until then a customer gets Stripe's
 failed-payment email and ours for the same failure.
+
+**The renewal reminder is a Dashboard switch, not an API setting** (checked against Stripe's
+documentation on 2026-11-29: [Automate customer emails](https://docs.stripe.com/billing/revenue-recovery/customer-emails)).
+Settings, Billing, Subscriptions and emails, section "Email notifications and customer
+management": turn on "Send emails about upcoming renewals". Stripe documents no choice of
+billing interval for it: one switch covers every subscription that is charged automatically,
+monthly and yearly alike, so there is no "yearly only" setting to leave on. How long before a
+renewal the email goes is the number of days under "Prevent failed payments", "Upcoming renewal
+events" on the same page (the same number times the `invoice.upcoming` webhook; for a
+subscription that already exists, a changed number takes effect from its next billing period).
+Nothing in `setup_cloud.py` or the portal configuration can set either value, and SelectaDJ
+sends no renewal reminder of its own, so nobody gets two.
 
 ### 8.7 Extra Lucy usage in packs (ADR-0486, flag `lucy.extra_usage`)
 
@@ -181,10 +219,58 @@ The rules:
 | Monthly cap | `PACKS_PER_MONTH = 4` packs per workspace per calendar month (UTC), a starting hypothesis; a fifth is refused with `pack_cap_reached`. A refunded pack still counts |
 | Expiry | Units last 365 days from purchase, then stop counting |
 | Refund | An unspent pack is refundable for 14 days (`refundable`, `mark_refunded`). The staff route that returns the money is not built |
-| Spending | `spend` takes from the pack that expires soonest and never below zero. It is not wired into the gateway yet (LM-0486-04) |
+| Spending | `spend` takes from the pack that expires soonest and never below zero. The gateway spends a pack only at a spent week, never a spent session, with the flag granted, a balance that covers the message's whole cap and the member's yes for that week (`src/selecta/ai/usage_extra.py`, LM-0486-04) |
 | Confirmation | One yes per week, stored as `extra_confirmed_week_seq` |
 
 Still open: the consent a buyer gives is sent to Stripe as session metadata and is not stored
 in our database; the cap counts credited packs, so sessions opened at the same time and all
 paid can pass it; the catalogue carries no price to show, so the page must take it from the
 label or from Stripe.
+
+### 8.8 Pausing a plan (flag `billing.pause`)
+
+A member who would otherwise cancel between parties can pause instead. The pause is Stripe's own,
+offered in the customer portal; SelectaDJ builds no pause screen and holds no pause state.
+
+**What Stripe offers** (checked against Stripe's documentation on 2026-11-29; no live call was
+made, so the first real run is the owner's portal set-up in test mode):
+
+- The portal configuration API takes `features[subscription_pause][enabled]` and the lengths a
+  customer may choose (`features[subscription_pause][duration][interval_options]`, up to five,
+  each up to three years). Stripe added it on 2026-10-28
+  ([changelog](https://docs.stripe.com/changelog/endive/2026-10-28/customer-portal-subscription-pausing),
+  [guide](https://docs.stripe.com/customer-management/pause-subscriptions)).
+- The pause starts at the end of the paid period, the subscription's status becomes `paused`,
+  nothing renews while it lasts, and Stripe resumes it by itself after the chosen length, once
+  the resumption payment succeeds. The customer can resume sooner or cancel from the portal.
+- Stripe only shows the pause where all of this holds: its redesigned customer portal; a
+  subscription in flexible billing mode (the default for subscriptions created with API version
+  2025-09-30.clover or later, [billing mode](https://docs.stripe.com/billing/subscriptions/billing-mode));
+  charged automatically; `active` or `past_due`; not already set to cancel; no scheduled change
+  attached (a downgrade waiting for its period end counts); and, in live mode, not paused in the
+  last 12 months.
+- Stripe does not suspend access; that is ours to do.
+
+**What SelectaDJ does:**
+
+- `selecta billing-portal-setup` (and `python setup_cloud.py --provision-stripe-portal-test` for
+  staging) writes the pause into SelectaDJ's portal configuration: 1, 2 or 3 months unless
+  `SELECTA_STRIPE_PORTAL_PAUSE_MONTHS` says otherwise (`1,3,6`; `off` offers none). With the
+  `billing.pause` flag off in the build, the configuration says pausing is off. If Stripe
+  refuses the setting (an account pinned to an older API version, or a portal that cannot pause
+  yet), the portal is set up without it and the command says so.
+- A `paused` subscription grants Free (`billing/stripe_sync.py`, as it always has), so access
+  follows Stripe's status through the `customer.subscription.paused` and
+  `customer.subscription.resumed` events the webhook already takes. Nothing is deleted.
+- `/api/account` says the moment as `billing.standing.state = "paused"` with when it paused
+  (§8.5). Plan & billing and the shell show the notice with "Start it again", which opens the
+  portal; Plan & billing shows the portal card and no plan picker while the pause lasts.
+- `POST /api/billing/checkout` answers `409 subscription_paused` while the workspace has a
+  paused subscription, so a pause can never become a second subscription. This guard does not
+  depend on the flag: staff can pause a subscription from the Dashboard too.
+- The owner gets `billing_plan_paused` instead of "your plan has ended", and `billing_plan_now`
+  when it starts again (§8.6).
+- With the flag off for an account, a paused plan says nothing in the app, as before.
+
+Not built: the notice only appears once the pause has started. Between choosing a pause and the
+period end the plan is still active and only Stripe's portal shows the date (T-20261129-3f80).

@@ -43,7 +43,7 @@ The images and colours are in the brand kit, `web/public/brand/` (see `BRAND.md`
 | Checkout language | `locale=auto` | API. **Built** | Free |
 | Terms checkbox | `consent_collection[terms_of_service]=required`, needs a Terms address in Public details | API, behind `SELECTA_TERMS_URL` and `SELECTA_STRIPE_TERMS_CONSENT=1`. **Built, off** until Terms exist | Free |
 | Custom fields | `custom_fields` (up to 3) | API; **not used**: nothing more to ask | Free |
-| Customer portal | `business_profile.headline`, `privacy_policy_url`, `terms_of_service_url`, `default_return_url`, features (update details, invoices, card, cancel at period end with reasons, switch between our prices) | API. **Built**: `selecta billing-portal-setup` creates or updates it (found again by its metadata), then set `SELECTA_STRIPE_PORTAL_CONFIGURATION` and `/api/billing/portal` uses it | Free |
+| Customer portal | `business_profile.headline`, `privacy_policy_url`, `terms_of_service_url`, `default_return_url`, features (update details, invoices, card, cancel at period end with reasons, switch between our prices with a downgrade starting at the period end, pause for 1, 2 or 3 months: `docs/saas/08-billing.md` §8.8) | API. **Built**: `selecta billing-portal-setup` creates or updates it (found again by its metadata), then set `SELECTA_STRIPE_PORTAL_CONFIGURATION` and `/api/billing/portal` uses it | Free |
 | Customer emails | Successful payments, refunds, payment confirmation (3D Secure link), failed payments, renewal reminders, expiring cards, trial reminders | Dashboard, Settings, Customer emails and revenue recovery. Which ones Stripe sends and which we send: `docs/saas/08-billing.md` §8.6 | Free |
 | Invoices | Default memo, footer, numbering prefix, up to four custom header fields, PDF page size, tax ids | Dashboard, Settings, Billing, Invoices | Free |
 | Public details | Public business name, statement descriptor, support email, phone, address, website, privacy and terms links | Dashboard, Settings, Public details | Free |
@@ -131,9 +131,11 @@ In this order. Nothing here has been changed; each step is for the owner (or wit
    "SelectaDJ is a REX Technologies product. Questions: support@selectadj.app". Numbering:
    account-level prefix `SDJ`.
 5. **Settings, Customer emails.** As `docs/saas/08-billing.md` §8.6: receipts and refunds on,
-   3D Secure link on, expiring cards on, **failed payments off**, cancelled subscriptions off.
+   3D Secure link on, expiring cards on, upcoming renewals on (one switch for monthly and yearly
+   plans), **failed payments off**, cancelled subscriptions off.
 6. **Customer portal.** Run `selecta billing-portal-setup` with the Stripe key (test, then live)
-   and set `SELECTA_STRIPE_PORTAL_CONFIGURATION` on the API to the id it prints.
+   and set `SELECTA_STRIPE_PORTAL_CONFIGURATION` on the API to the id it prints. It also says
+   whether pausing a plan was accepted by Stripe (§8.8 of the billing chapter).
 7. **Custom domain (optional, paid).** `pay.selectadj.app`: add the CNAME and TXT in Cloudflare
    (DNS only), then set `SELECTA_STRIPE_CUSTOM_DOMAIN=pay.selectadj.app` on the API.
 8. **Terms box.** Once Terms are published: set `SELECTA_TERMS_URL` and

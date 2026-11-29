@@ -138,3 +138,83 @@ def test_checklist_hides_configured_names_by_default(capsys):
     assert "ANTHROPIC_API_KEY" not in output
     assert "never print me" not in output
     assert "Get it from:" in output
+
+
+def test_the_consent_version_guide_names_the_version_the_billing_chapter_registers():
+    guide = " ".join(setup_cloud.FIELD_GUIDES["SELECTA_CHECKOUT_CONSENT_VERSION"])
+    chapter = (ROOT / "docs" / "saas" / "08-billing.md").read_text(encoding="utf-8")
+    assert "uk-consumer-checkout-2026-11-20-v1" in guide
+    assert "uk-consumer-checkout-2026-11-20-v1" in chapter
+    assert "consumer-terms-2026-11-v1" not in guide
+
+
+def test_the_stripe_guide_says_which_two_things_only_the_dashboard_can_do():
+    guide = setup_cloud.SETUP_GUIDES["Stripe"][1]
+    assert "Send emails about upcoming renewals" in guide
+    assert "Upcoming renewal events" in guide
+    assert "monthly and yearly" in guide
+    assert "--provision-stripe-portal-test" in guide
+    portal = " ".join(setup_cloud.FIELD_GUIDES["SELECTA_STRIPE_PORTAL_CONFIGURATION"])
+    assert "--provision-stripe-portal-test" in portal
+    assert "SELECTA_STRIPE_PORTAL_PAUSE_MONTHS" in portal
+
+
+def test_the_test_portal_is_made_from_the_same_code_as_the_cli_and_its_id_is_saved(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setenv("SELECTA_SETUP_HOME", str(tmp_path))
+    monkeypatch.delenv("SELECTA_STRIPE_PORTAL_PAUSE_MONTHS", raising=False)
+    prices = {"price_b": {"plan": "premium"}, "price_a": {"plan": "standard"}}
+    setup_cloud.save_values("staging", {
+        "SELECTA_STRIPE_SECRET_KEY": "sk_test_wizard",
+        "SELECTA_STRIPE_PRICES": setup_cloud.json.dumps(prices),
+        "SELECTA_EMAIL_SITE_URL": "https://app.staging.selectadj.app",
+    })
+    calls = []
+
+    def fake_request(key, method, path, fields=None, *, idempotency_key=None):
+        calls.append((method, path, dict(fields or {}), idempotency_key))
+        assert key == "sk_test_wizard"
+        if path.startswith("/v1/prices/"):
+            return {"product": "prod_" + path.rsplit("_", 1)[-1]}
+        if method == "GET":
+            return {"data": []}
+        if any(name.startswith("features[subscription_pause]") for name in fields):
+            # an account whose API version does not know the pause yet
+            raise RuntimeError('Stripe API returned HTTP 400: {"error": {"param": "features"}}')
+        return {"id": "bpc_test_1"}
+
+    monkeypatch.setattr(setup_cloud, "stripe_request", fake_request)
+
+    assert setup_cloud.provision_stripe_test_portal() == "bpc_test_1"
+
+    saved = setup_cloud.load_values("staging")
+    assert saved["SELECTA_STRIPE_PORTAL_CONFIGURATION"] == "bpc_test_1"
+    posts = [call for call in calls if call[0] == "POST"]
+    assert [path for _, path, _, _ in posts] == ["/v1/billing_portal/configurations"] * 2
+    sent = posts[-1][2]
+    assert sent["features[subscription_cancel][mode]"] == "at_period_end"
+    assert sent["default_return_url"] == "https://app.staging.selectadj.app/account/billing"
+    assert sent["features[subscription_update][products][0][prices][0]"] == "price_a"
+    assert all(key for _, _, _, key in posts)
+    output = capsys.readouterr().out
+    assert "Stripe refused the setting for pause" in output
+    assert "sk_test_wizard" not in output
+
+
+def test_the_test_portal_refuses_a_live_key_and_a_vault_without_prices(tmp_path, monkeypatch):
+    monkeypatch.setenv("SELECTA_SETUP_HOME", str(tmp_path))
+    setup_cloud.save_values("staging", {"SELECTA_STRIPE_SECRET_KEY": "sk_live_never"})
+    try:
+        setup_cloud.provision_stripe_test_portal()
+    except ValueError as problem:
+        assert "live keys are refused" in str(problem)
+    else:
+        raise AssertionError("a live key was accepted")
+    setup_cloud.save_values("staging", {"SELECTA_STRIPE_SECRET_KEY": "sk_test_wizard"})
+    try:
+        setup_cloud.provision_stripe_test_portal()
+    except ValueError as problem:
+        assert "--provision-stripe-test first" in str(problem)
+    else:
+        raise AssertionError("a vault without prices was accepted")

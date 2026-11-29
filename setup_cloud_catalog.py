@@ -160,6 +160,13 @@ SETTINGS = (
         "JSON business price/quantity map",
     ),
     s(
+        "SELECTA_STRIPE_PORTAL_CONFIGURATION",
+        "Stripe",
+        "Render value",
+        "SelectaDJ's own customer portal (bpc_...): cancel, pause, switch plan",
+        secret=False,
+    ),
+    s(
         "SELECTA_CHECKOUT_CONSENT_VERSION",
         "Stripe",
         "Render value",
@@ -463,7 +470,12 @@ SETUP_GUIDES = {
         "https://dashboard.stripe.com",
         "Use the Test mode toggle for staging and live mode only for production. The wizard can "
         "create the complete staging consumer and business catalog after the test secret key is "
-        "saved; you should not hand-build its JSON price maps.",
+        "saved; you should not hand-build its JSON price maps. It can also create SelectaDJ's own "
+        "customer portal (--provision-stripe-portal-test). Two things only the Dashboard can do: "
+        "Settings > Billing > Subscriptions and emails > Email notifications and customer "
+        "management > turn on 'Send emails about upcoming renewals' (one switch for monthly and "
+        "yearly plans alike; there is no API for it), and in the same page, Prevent failed "
+        "payments > Upcoming renewal events, choose how many days before a renewal it goes.",
     ),
     "Anthropic": (
         "https://console.anthropic.com",
@@ -627,9 +639,13 @@ FIELD_GUIDES: dict[str, tuple[str, ...]] = {
         "Do not type this JSON manually for staging.",
         "After saving an sk_test_ key, run: python setup_cloud.py --provision-stripe-business-test. It creates/reuses venue, extra-zone and extra-seat recurring prices plus the volume coupon, then saves the map.",
     ),
+    "SELECTA_STRIPE_PORTAL_CONFIGURATION": (
+        "Do not type this by hand for staging.",
+        "After SELECTA_STRIPE_PRICES is saved, run: python setup_cloud.py --provision-stripe-portal-test. It creates or updates SelectaDJ's portal in Stripe test mode (cancel at the period end, downgrade at the period end, pause for 1, 2 or 3 months, switch between our prices) and saves the bpc_... id here. For production, run selecta billing-portal-setup with the live key and copy the id it prints. To offer other pause lengths set SELECTA_STRIPE_PORTAL_PAUSE_MONTHS (for example 1,3,6; off offers none) before running either.",
+    ),
     "SELECTA_CHECKOUT_CONSENT_VERSION": (
         "This identifies the exact checkout consent copy accepted by the customer; it is not supplied by Stripe.",
-        "Use consumer-terms-2026-11-v1 for the currently planned first reviewed version, and set VITE_CHECKOUT_CONSENT_VERSION to exactly the same value. Increment it whenever the reviewed wording changes.",
+        "Use uk-consumer-checkout-2026-11-20-v1, the version docs/saas/08-billing.md registers for the wording Plan & billing shows today, and set VITE_CHECKOUT_CONSENT_VERSION to exactly the same value. Give it a new dated version whenever the consent wording changes.",
     ),
     "SELECTA_IP_HASH_KEY": (
         "This has no dashboard value. Type G and the wizard generates it.",
