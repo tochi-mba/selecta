@@ -24,13 +24,13 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | Flag | What it is | Needs |
 |---|---|---|
 | `core.local_server` | **Local server.** The server on this computer: its status, the local-only checks and the one data folder. **Core:** Everything else talks to it. |  |
-| `core.upgrade_backup` | **Backup before upgrade.** The first time a newer Selecta opens a library, it keeps a copy of the library's database before changing its tables. **Core:** An upgrade must never be the thing that loses a library. |  |
+| `core.upgrade_backup` | **Backup before upgrade.** The first time a newer SelectaDJ opens a library, it keeps a copy of the library's database before changing its tables. **Core:** An upgrade must never be the thing that loses a library. |  |
 | `core.durable_local_jobs` | **Durable local jobs.** Local background work through the durable job store in the library home (work.sqlite), so it survives restarts and crashes. Off by default while the local audio jobs move onto it. |  |
 | `core.engine_store` | **Engine store.** The engine's tables (ratings first) read and written through one storage layer that Desktop and Cloud share, with each account's flags bound to its own requests and jobs. Off by default because it changes how the Desktop database is opened: it stays off until its backup and restore round trip has been proved on a copy of a real library. **Cloud surface:** headless (Storage underneath existing features; it adds no page of its own to the Cloud site.). |  |
 | `core.library` | **Library.** Reading a music folder, setting aside what isn't music, and the Library page with search, filters and sorting. **Core:** Without songs there is nothing to play. |  |
 | `core.analysis` | **Analysis.** Beats, downbeats, key, tempo and energy for every song, in the background. **Core:** A mix can only be planned from analysed songs. |  |
-| `core.playback` | **Playback.** The Listen page, the player, gapless audio, what's coming up, and rendering the transitions it plays. **Core:** Selecta is for listening. |  |
-| `core.make_a_mix` | **Make a Mix.** The Make a Mix page with Selecta's pick, and adding a song to the mix. **Core:** It's the one way every mix starts. |  |
+| `core.playback` | **Playback.** The Listen page, the player, gapless audio, what's coming up, and rendering the transitions it plays. **Core:** SelectaDJ is for listening. |  |
+| `core.make_a_mix` | **Make a Mix.** The Make a Mix page with SelectaDJ's pick, and adding a song to the mix. **Core:** It's the one way every mix starts. |  |
 | `core.mix_undo` | **Undo.** Undoing the last change to a mix. **Core:** Every change to a mix can be taken back. |  |
 | `core.workspace` | **Workspace.** The Workspace overview: what's happening now and what needs you. **Core:** It's where background work is seen and stopped. |  |
 
@@ -46,6 +46,8 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `listen.handoff_phrase` | **Shared words at the hand-off.** While a finished word transition plays, the countdown names the words the two songs share. | `listen.beat_countdown` |
 | `listen.steering` | **Change the next song.** Bigger, Calmer and Something else for whatever plays next. |  |
 | `listen.why_transition` | **Why this transition?.** Explains the move chosen for the coming transition. |  |
+| `listen.why_first_blends` | **Why this transition, open for the first blends.** For the first three blends heard on a device, the reason for the coming transition sits open under Up Next and starts with one plain sentence. After that it folds away into DJ controls as before. Off: it is always folded in DJ controls. | `listen.why_transition` |
+| `listen.first_recap` | **First-listen recap.** When a first listening session ends, or pauses after a couple of blends, a short recap names the best blend, any lyric links heard and how many songs flowed, with a button to keep listening. Only counts of what was really heard, and never an offer to pay. Shown once per device. Off: nothing is shown. |  |
 | `listen.first_handoff` | **First hand-off note.** Once the first finished transition has really been heard, a small note names the two songs it joined. It can be dismissed and never comes back. |  |
 | `listen.media_keys` | **Media keys.** The computer's media keys and lock screen control playback. |  |
 
@@ -63,6 +65,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `mixes.shaping.destination` | **Take me to.** End the mix on a song you choose. | `mixes.shaping` |
 | `mixes.shaping.stem_moves` | **Stem move steering.** Never, Sometimes or Often for moves that need separated stems. | `mixes.shaping`, `stems` |
 | `mixes.shaping.remember_length` | **Remember mix length.** The chosen length (30 min, 1 hour or 2 hours) is kept in this browser for the next visit, like the other shaping choices. | `mixes.shaping` |
+| `mixes.first_peak` | **First mix opens on a strong hand-off.** A member's very first mix opens on the song, among the ones the planner would open with anyway, whose hand-off into another song the planner itself rates highest, so the first blend heard is a strong one. The planner's own hand-off score decides, nothing else. In the SelectaDJ app on a computer, where the planner builds the first mix; a mix made in a browser is ordered as before. Off: the opening song is chosen as for every other mix. |  |
 
 ## Lucy
 
@@ -76,8 +79,8 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `lucy.remote_providers` | **AI services for Lucy.** Planning with Anthropic or an OpenAI-compatible host instead of the built-in planner. | `lucy` |
 | `lucy.listening_history` | **Listening history for Lucy.** What you play is noted so Lucy can know your most-played songs. | `lucy` |
 | `lucy.cloud_conversation` | **Lucy's conversation in Cloud.** Talk to Lucy in the browser about your library and mixes; she proposes changes you can save. | `lucy`, `cloud.local_media` |
-| `lucy.usage_windows` | **Lucy's allowance on a session and a week.** Measures Lucy by what each message costs, on a five-hour session and a weekly limit, in place of turns a month (ADR-0481 to ADR-0484). The build ships on so a rule can grant it, and with no matching rule it is off. **Cloud surface:** unreleased (The session and week meters and their pages are not built yet (ADR-0484)). | `lucy.cloud_conversation` |
-| `lucy.extra_usage` | **Extra Lucy usage in prepaid packs.** Buy a prepaid pack of extra Lucy usage, spent only once the weekly limit is reached (ADR-0486). The build ships on so a rule can grant it, and with no matching rule it is off. **Cloud surface:** unreleased (The pages for buying and seeing extra usage are not built yet (ADR-0486)). | `lucy.usage_windows` |
+| `lucy.usage_windows` | **Lucy's allowance on a session and a week.** Measures Lucy by what each message costs, on a five-hour session and a weekly limit, in place of an allowance for the month (ADR-0481 to ADR-0484). The build ships on so a rule can grant it, and with no matching rule it is off. **Cloud surface:** unreleased (The session and week meter is built into Lucy's settings, Plan and billing and the Lucy page, and shows only for a workspace that has been switched; none is switched until the measured sizes are set (ADR-0487)). | `lucy.cloud_conversation` |
+| `lucy.extra_usage` | **Extra Lucy usage in prepaid packs.** Buy a prepaid pack of extra Lucy usage, spent only once the weekly limit is reached (ADR-0486). The build ships on so a rule can grant it, and with no matching rule it is off. **Cloud surface:** unreleased (A balance shows as a third line on Lucy's meter; there is no page for buying a pack, because packs are not sold until the owner sets their sizes and prices (ADR-0486, LM-0486-01)). | `lucy.usage_windows` |
 | `lucy.usage_shadow` | **Measure Lucy's new allowance in the background.** Records what each Lucy turn would use under the new allowance without changing anything a member sees. Turning it off stops that recording at once. **Cloud surface:** headless (A background measurement of each turn; nothing on a Cloud screen changes). | `lucy.cloud_conversation` |
 
 ## My Mixes
@@ -103,7 +106,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `seam_inspector.exact_cues` | **Exact cues.** Choose the exact bars and phrase a transition leaves and lands on. | `seam_inspector` |
 | `seam_inspector.compare` | **Compare with before.** Hear a transition's earlier finished render beside the new one, once both really exist. | `seam_inspector` |
 | `stem_studio` | **Stem Studio.** Both songs' voice, drums, bass and melody on one grid, heard instantly. | `seam_inspector`, `stems` |
-| `stem_studio.auto_arrange` | **Studio arranging.** Selecta arranges the stems itself, or fine-tunes yours, and says what changed. | `stem_studio` |
+| `stem_studio.auto_arrange` | **Studio arranging.** SelectaDJ arranges the stems itself, or fine-tunes yours, and says what changed. | `stem_studio` |
 | `export` | **Export.** Save the whole mix as an audio file, with a list of exports. | `editor` |
 
 ## Transitions
@@ -143,7 +146,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 
 | Flag | What it is | Needs |
 |---|---|---|
-| `requests` | **Requests.** Ask for a song while a mix plays, and Selecta finds a spot where it fits. |  |
+| `requests` | **Requests.** Ask for a song while a mix plays, and SelectaDJ finds a spot where it fits. |  |
 | `requests.bridges` | **Bridges.** Up to three songs from across the library to reach a request that doesn't fit. | `requests` |
 
 ## Discover
@@ -161,13 +164,13 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 |---|---|---|
 | `library.batch` | **Batch actions.** Select several songs and act on them at once. |  |
 | `library.priority` | **Priority songs.** Songs analysed first, whose stems are kept when the cache is cleared. |  |
-| `library.never_play` | **Never play.** Songs Selecta won't pick when it builds a mix. |  |
+| `library.never_play` | **Never play.** Songs SelectaDJ won't pick when it builds a mix. |  |
 | `library.related_links` | **Connected songs.** A song's details list the word connections found for it, each marked heard and kept or still a candidate. | `discover.word_links` |
 | `library.corrections` | **Corrections.** Fix a song's measured tempo, or say whether it's music. |  |
 | `library.capability_readiness` | **Readiness by capability.** Song details say separately whether a song can play, join mixes, have stems split and show timed lyrics. |  |
 | `library.card_view` | **Card view.** The Library as cards instead of a list. |  |
 | `library.folders` | **Music folders.** The Sources tab: more than one folder, checking for new songs, and stopping watching one. |  |
-| `library.relink` | **Re-link a moved folder.** Point Selecta at a folder that moved, with a preview first. | `library.folders` |
+| `library.relink` | **Re-link a moved folder.** Point SelectaDJ at a folder that moved, with a preview first. | `library.folders` |
 | `library.folder_watching` | **Watching for new songs.** Songs added to a music folder come in by themselves within about a minute. |  |
 | `lyrics.lookup` | **Lyric lookup.** Line-synced lyrics from LRCLIB. Only artist, title, album and duration are sent. |  |
 | `lyrics.display` | **Lyric display.** Shows lyric text in listening and discovery views where its use is permitted. | `lyrics.lookup` |
@@ -178,6 +181,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `library.art_lookup` | **Covers and song details from the web.** For a song whose file has no cover, looks up the release on MusicBrainz and its cover on the Cover Art Archive, and keeps the result in SelectaDJ's own catalogue. Only the artist, title, album and length are sent (ADR-0478). Off by default: the sources' terms are the owner's to clear first. | `library.art_embedded` |
 | `library.audio_identity` | **Songs known by their audio.** A song is known by a hash of its audio alone (docs/engineering/audio-identity.md), so editing a tag, adding artwork or a rating written by another player keeps it the same song with its measurements and corrections. Desktop stores it with the hash job and analysis (it needs core.engine_store for the column); Cloud stores it when a device registers a song and keeps a re-tagged file as the same song. Off: no audio id is computed, sent, stored or matched, and nothing visible changes. **Cloud surface:** headless (Song identity underneath the library; it adds no page or control of its own.). |  |
 | `library.places` | **Where each song is kept.** For an account with a cloud library, the Library says where each song is kept: on this device, in your cloud library, or both, with a filter for each, its size in your cloud library and a way to remove it from there. Adding music offers keeping songs on this device or uploading them. Off: the Library is as before. An account without a cloud library sees nothing new. | `cloud.stored_media` |
+| `library.live_findings` | **Findings while your music is analysed.** While songs are being analysed, a short list names what was just measured: a song's tempo and key, a lyric link, a pair of songs in keys that fit. Every line comes from a real measurement, nothing is delayed to look busy, and screen readers hear a summary now and then, never each line. Off: first run shows its counts as before. |  |
 
 ## Learning
 
@@ -196,9 +200,9 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `workspace.cache_care` | **Cache tidying.** When the seam worker is idle it removes crash leftovers, caches of removed or changed songs, seams from an older engine and stems unused for two weeks, shares identical clips, and compacts the library file. The current mix is never touched. |  |
 | `workspace.song_audio_cache` | **Song audio cache.** A whole song asked for on its own is decoded once into the render cache and served from there, with Range and a tag from its source file. It counts toward the cache limit and goes least recently used first; the current mix's seams are never pushed out for it. Off, each request decodes the song again. |  |
 | `workspace.backup` | **Local backup.** Back up the library's data and restore it on the next start. |  |
-| `workspace.diagnostics` | **Diagnostics.** The raw details of what Selecta is doing, for when something goes wrong. |  |
+| `workspace.diagnostics` | **Diagnostics.** The raw details of what SelectaDJ is doing, for when something goes wrong. |  |
 | `workspace.library_health` | **Library health.** Overview says whether the library can be mixed or what blocks it, and which one thing to do first. |  |
-| `workspace.self_service` | **What went wrong.** Faults Selecta has measured on this PC, each with its confirmed or possible cause and a scoped way to put it right. | `workspace.diagnostics` |
+| `workspace.self_service` | **What went wrong.** Faults SelectaDJ has measured on this PC, each with its confirmed or possible cause and a scoped way to put it right. | `workspace.diagnostics` |
 
 ## Across the app
 
@@ -207,7 +211,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `app.command_palette` | **Command palette.** Ctrl K to search songs and run commands. |  |
 | `app.shortcuts` | **Single-key shortcuts.** Keys like Space, N, M and R work without Ctrl held, listed under ?. |  |
 | `app.activity` | **Activity.** A list of recent changes, each with its own Undo. |  |
-| `app.glossary` | **Music terms.** Plain explanations of the music words Selecta uses, and the small ? beside them. |  |
+| `app.glossary` | **Music terms.** Plain explanations of the music words SelectaDJ uses, and the small ? beside them. |  |
 | `app.theme_choice` | **Theme choice.** Light, dark or match this computer. |  |
 | `app.motion_choice` | **Motion choice.** Still, subtle or expressive movement. The computer's reduced-motion setting always wins. |  |
 | `app.auto_low_motion` | **Lower motion on a struggling device.** When frames keep arriving late, decorative movement switches to Still for this visit. Nothing is hidden, and Workspace can bring full motion back. |  |
@@ -220,7 +224,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `app.feel_ambient` | **Ambient colour.** A soft tint taken from the playing song, which travels to the next song's colour during a blend. Off: no tint. |  |
 | `app.feel_moments` | **Big moments.** A short celebration at rare moments: setup finished, a mix built, the first blend heard, a room opened, a plan upgraded, an export ready. Off: the plain words only. | `app.feel_motion` |
 | `app.feel_haptics` | **Phone taps.** A light tap from the phone on key presses, on phones that can do it. Off: no taps. |  |
-| `app.install` | **Install as an app.** Chrome and Edge can install Selecta as its own window. |  |
+| `app.install` | **Install as an app.** Chrome and Edge can install SelectaDJ as its own window. |  |
 | `app.attention_announce` | **Say when Workspace needs attention.** When storage fills, analysis pauses with songs left, or a song or transition fails, a screen reader hears it once on whatever page is open. The header mark stays either way. |  |
 
 ## Tools
@@ -239,11 +243,11 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | Flag | What it is | Needs |
 |---|---|---|
 | `account.identity` | **Account and sessions.** Read account settings and end sign-in sessions. **Core:** People must be able to view their account and sign out. |  |
-| `account.identity_sync` | **Account sync with WorkOS.** Accept signed WorkOS events that keep emails, revoked sessions and deleted accounts in step. **Core:** Revoked sessions, password resets and deleted users must reach Selecta at once. |  |
+| `account.identity_sync` | **Account sync with WorkOS.** Accept signed WorkOS events that keep emails, revoked sessions and deleted accounts in step. **Core:** Revoked sessions, password resets and deleted users must reach SelectaDJ at once. |  |
 | `account.labs` | **Labs.** Opt into preview features that your plan is allowed to use. |  |
 | `account.deletion` | **Account deletion.** Request account removal and revoke active sessions. **Core:** People must always be able to request deletion of their account. |  |
 | `account.data_export` | **Account data export.** Download a portable copy of available account data and original files. **Core:** People must be able to take a copy of their personal data. |  |
-| `account.lucy_settings` | **Lucy settings in Cloud.** Choose whether to use Lucy, its phases and what it may share; see this month's Lucy turns. | `lucy` |
+| `account.lucy_settings` | **Lucy settings in Cloud.** Choose whether to use Lucy, its phases and what it may share; see how much of Lucy is left. | `lucy` |
 | `cloud.signups` | **New accounts.** Allow new Cloud users to complete account onboarding. |  |
 | `cloud.hosted_media` | **Cloud library.** The umbrella grant for uploading and processing audio in Cloud (ADR-0456). The build ships on so a rule can grant it, and with no matching rule it is off: music on the member's devices is the default and a cloud library is a staff grant (ADR-0455). |  |
 | `cloud.uploads` | **Cloud uploads.** Upload private audio files to a Cloud workspace. | `cloud.hosted_media` |
@@ -271,8 +275,13 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `cloud.brain` | **Planning from song facts.** SelectaDJ's planner runs in Cloud from the facts a member's device measured for their songs (ADR-0479, docs/engineering/cloud-planning.md): a device saves a song's measurements (tempo, beats and bars, sections, key, loudness, per-bar energy and tone numbers; never audio or paths) and the member's tempo and key corrections, and Cloud answers with the ranked transitions between two songs and their scripts, the repair rule's next step, a mix's order and the idea cards. A device reports each seam it rendered (the pair, the option, the audit's verdict, who rendered it, the clip's length and hash; never the clip), any device can see which seams exist for a pair, and the member's Good and Bad on them (POST /api/seams/{key}/rate, GET /api/memory/ratings, which also need this flag) teach the planner. With cloud.account_mixes, the Desktop's mix and draft routes answer for the account too. Off: these routes answer flag_off and nothing is saved or planned. **Cloud surface:** headless (Routes a device and a studio call; with cloud.device_analysis on, the browser sends its measurements and plays the planner's order and transitions, which changes no screen). | `cloud.local_media` |
 | `cloud.account_mixes` | **Your mixes in one place.** The account's mixes come from one place on every device: the current mix and every draft are kept with the account in the same form the Desktop app keeps them (ADR-0479, docs/engineering/engine-store-mixes.md), and the browser reads and changes them through the Desktop's own mix routes, which also need cloud.brain. The account's song requests are kept with it the same way and answer the Desktop's request routes, since a request joins the account's mix. The first time an account uses them, its saved browser mixes and uploaded-music mixes are copied in as drafts once; nothing about them is changed or removed. My Mixes then lists the drafts, a draft opens in the editor, and a change of the current mix reaches every open device. Mixes hold catalogue song ids and transition choices, never audio or file paths. On for every account with the cloud library (it needs cloud.hosted_media, decided per account) and off for every other: there the browser keeps its saved browser mixes as before, and these routes answer flag_off. **Cloud surface:** headless (Changes where a mix is kept, not a page of its own: Make a Mix, the editor and My Mixes are the shared shell's, with the Desktop's drafts list). | `cloud.brain`, `cloud.hosted_media` |
 | `cloud.local_media` | **Local media catalogue.** The metadata-only catalogue of songs on the member's own devices; no audio is uploaded (ADR-0458). |  |
-| `billing.checkout` | **Plan checkout.** Start or change a paid Selecta Cloud subscription. |  |
-| `billing.portal` | **Subscription portal.** Manage or cancel an existing paid Selecta Cloud subscription. |  |
+| `billing.checkout` | **Plan checkout.** Start or change a paid SelectaDJ plan. |  |
+| `billing.portal` | **Subscription portal.** Manage or cancel an existing paid SelectaDJ plan. |  |
+| `billing.plan_jobs` | **Plan cards that sell the job.** Each paid plan's card leads with the job it does (your own DJ, planning with you; host the night), and what every plan shares (the transitions themselves, and devices) is said once under the cards instead of on each. | `billing.checkout` |
+| `billing.price_anchor` | **Prices beside a night out.** Premium's card says what it takes the place of on a night (a hired DJ, a request app, a set planned by hand) rather than comparing it with other apps, and each monthly price has a small per-day figure beside it, never instead of it. | `billing.checkout` |
+| `billing.cancel_terms` | **How cancelling works, before checkout.** One line by Continue says where to cancel, that the plan runs to the end of the paid period and Free follows, and that nothing in the library is deleted. It says nothing about refunds until a refund policy is published. | `billing.checkout`, `billing.portal` |
+| `billing.pause` | **Pause a plan.** A member can pause a paid plan for a month or more in the Stripe billing portal instead of cancelling. While it is paused nothing is charged and they are on Free; the app says so, offers to start it again, and offers no second checkout. Off, the portal is set up without pausing and a paused plan is said nowhere. | `billing.portal`, `billing.standing` |
+| `billing.live_prices` | **Live prices from Stripe.** The landing page, the plan cards and Lucy show the plan prices Stripe has now (the prices named in SELECTA_STRIPE_PRICES, read through a short cache), so the page can never say one price while Checkout charges another. Prices include VAT is said only when Stripe reports every price as tax inclusive. Staff see one line in the customer's Stripe section when Stripe's prices differ from the built-in ones or cannot be read. A visitor's page hears this flag before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off, or whenever Stripe cannot be read: the built-in prices, exactly as before, and Stripe is not asked. |  |
 | `account.workspace_name` | **Workspace name.** Rename the personal workspace from its starting name, offered once on Workspace. |  |
 | `account.music_storage` | **Workspace music storage mode.** Switch a workspace between On this device and Cloud storage with durable migration state. |  |
 | `account.new_device_email` | **New device email.** Email the person once when a new device signs in to their account, with a way to sign out everywhere. **Cloud surface:** headless (An email sent by the maintenance task; nothing on a Cloud screen changes). |  |
@@ -283,7 +292,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `cloud.tracing` | **Job tracing.** OpenTelemetry spans across the API, worker gateway, workers and storage, one trace per job with its id as a span attribute. |  |
 | `cloud.metrics` | **Service metrics.** OpenTelemetry metrics the SLOs and alerts read: lost jobs, webhook-to-entitlement time, queue age, quarantines, spend ceilings, audit writes, reconciliation drift, backups and the maintenance leader. |  |
 | `cloud.error_reporting` | **Error reporting.** Send API, gateway, maintenance and worker errors to Sentry, scrubbed of signed links, tokens and email addresses. Needs SELECTA_SENTRY_DSN; nothing is sent without it. |  |
-| `cloud.email` | **Transactional email.** Email people from SelectaDJ when a long job finishes or their storage goes over quota, through Postmark or Resend. Needs the SELECTA_EMAIL_* settings on the maintenance service. |  |
+| `cloud.email` | **Transactional email.** Email people from SelectaDJ, through Postmark or Resend: a long job finished, storage over quota, a new device signed in, billing notices, and the notice before Lucy's allowance changes. Needs the SELECTA_EMAIL_* settings on the maintenance service. |  |
 | `cloud.export_expiry` | **Export expiry.** The maintenance leader deletes finished exports when their plan's retention runs out (Free 7 days, Standard 30, Premium 90) and gives their bytes back to the quota. |  |
 | `cloud.hosted_caps` | **Cloud studio daily caps.** A cloud library account's first analysis of a song takes one of the plan's daily song analyses, and each new transition takes its measured seconds from the plan's daily transition time (selecta.hosted_caps). Off: nothing is counted or refused. |  |
 | `cloud.derived_gc` | **Derived files collector.** The maintenance leader deletes derived files no artifact row or live job names, from attempts that ended over 6 hours ago, and playback files unused for 30 days (storage.derived_gc). Off: the task runs dry and only reports, so an operator can read `selecta storage gc` first. |  |
@@ -305,8 +314,8 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `cloud.browser_stems` | **Browser stem moves.** Splitting songs into voice, drums, bass and melody on this device, only around each transition, for vocal ride, strip and land and intertwined stems in browser mixes (ADR-0459 Tier 3). Each device reports unsupported until the stem model's licence review and that device's evidence record pass. | `cloud.browser_moves`, `stems` |
 | `cloud.venue_tablet` | **Venue tablet posture.** The single-tablet venue posture: capability checks and readiness guidance for a browser device playing a venue (ADR-0460). | `devices.browser_player` |
 | `cloud.local_export` | **Local export.** Render a mix to a file in the browser player and save it on the member's own device; nothing is uploaded. | `devices.browser_player` |
-| `rooms` | **Rooms.** Let Premium hosts share a request room with guests. |  |
-| `lucy.deep_plan` | **Lucy deep planning.** Use Lucy's premium planning model and larger plan allowance. | `lucy` |
+| `rooms` | **Rooms.** Let Premium hosts share a request room with guests. A host on a plan without Rooms may open one room free first (`rooms.first_free`). |  |
+| `lucy.deep_plan` | **Lucy deep planning.** Marks Premium's level of Lucy, whose allowance includes deep plans (a mix of two hours or more). It gates no route or page of its own: the AI gateway picks Lucy's level from the plan. | `lucy` |
 | `rooms.votes` | **Room votes.** Let room guests vote on song requests. | `rooms` |
 | `rooms.display` | **Room display.** Pair a screen to show the room QR code and playback queue. | `rooms` |
 | `rooms.keeps` | **Keep the songs you liked.** A room guest's heart saves the playing song to a list kept only on their own phone. | `rooms` |
@@ -315,11 +324,21 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `rooms.dedications` | **Room dedications.** A guest adds one line from a fixed list to their own request, shown while the song plays. | `rooms` |
 | `rooms.recap` | **Tonight in numbers.** When a room ends, the host, its guests and a paired screen see the room's totals. | `rooms` |
 | `rooms.cloud_songs` | **Rooms offer songs in your cloud library.** For an account with a cloud library, a room also offers the songs in it, because the device playing the room can play them from there; any signed-in device can then play the room. Songs kept only on another device stay out, as before. Off, a room offers only the songs on the device playing it. | `rooms`, `cloud.stored_media` |
+| `rooms.first_free` | **The first room is on us.** A workspace whose plan has no Rooms may open one room free, on the terms of the plan that has Rooms, once. It is spent when it opens and stays spent. Off, Rooms are locked for those plans exactly as before. |  |
+| `rooms.first_free_memory` | **Remember a free room after its account is erased.** Keeps a keyed hash of the email that hosted a free room after that account is erased, so signing up again with the same email does not give another. Off until the privacy notice says so: with it off, nothing about a free room outlives its account. **Cloud surface:** headless (A server-side record read when a free room is claimed; no page shows it or changes with it.). | `rooms.first_free` |
+| `rooms.guest_invite` | **Host your own night link.** After a guest's request has been accepted, their page shows one small link to SelectaDJ. It collects nothing and carries no tracking, and the host can take it off their room. | `rooms` |
 | `admin.console` | **Staff console.** Show internal tools to authenticated staff with the required permission. |  |
 | `admin.workers` | **Staff console: Workers.** The staff console's Workers page: the cloud studio at a glance per pool, the gateway, autoscaler, storage and flags around the workers, customer waits, processing cost against a budget, and guarded actions (retry, cancel long waits, pause a pool, ask the autoscaler for a worker). | `admin.console` |
+| `account.must_have_survey` | **Must-have survey.** Asks a member who has really used SelectaDJ four short questions, once, at a quiet moment: how they would feel if they could no longer use it, who it suits, its main benefit and what to improve (the last three optional, in their own words). Only the owner of a personal workspace that has had at least eight transitions made, on at least three days, the first and last a week or more apart, is asked; never while the account's music is playing or a room is open; Not now asks once more two weeks later, and a second Not now ends it. Answers are kept with the account for up to two years, are in Download my data and go when the account is deleted. Off: nobody is asked and the routes answer flag_off; answers already given are kept. The staff console's tally is admin.must_have_survey. |  |
+| `admin.must_have_survey` | **Staff console: Must-have survey.** The staff console's Must-have survey page: how many members answered each way, the share who would be very disappointed without SelectaDJ against the 40% bar, the same by plan, and what members wrote, the very disappointed first. The counts need the overview permission; members' own words need the permission to open customer records, and each read of them is in the audit log. No account is named. Off: the page and its two routes are gone; answers stay. | `admin.console` |
 | `cloud.one_shell` | **One Cloud shell for every account.** Every Cloud account opens the same pages, wherever its songs are kept. An account whose songs are only in its cloud library gets them without anything about this device: no connecting music, no folder checks and no This device place. Adding music means uploading, songs play from the cloud library on any device, and Make a Mix is the mixer everyone has, playing through the same player that other devices, Rooms and Lucy can reach. Music on the member's devices then only adds what belongs to a device. It needs the Library to say where songs are kept, so a song can be removed from the cloud library there, and the account's mixes kept in one place, so mixes made on the older pages are in My Mixes. Off: an account without music on its devices keeps its own cloud library pages. | `library.places`, `cloud.account_mixes` |
+| `cloud.welcome_jobs` | **Landing page leads with the job.** The signed-out landing page opens with what a visitor is trying to get done: hosting the night without minding the laptop, and making their own music feel new. Its headline, opening line and the cards under them say those two jobs. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the earlier headline and three benefit cards. |  |
+| `cloud.try_blend` | **Blend two of your songs.** On the signed-out landing page a visitor chooses two audio files and SelectaDJ measures and blends them in the browser, with the engine a member's mix plays through. Nothing is uploaded or stored and no account is needed. The blend plays only when pressed, with the move chosen, why, and the tempo, key and joining point measured. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the landing page has no sound, as before. |  |
+| `cloud.welcome_prices` | **Plans on the landing page.** The signed-out landing page shows Free, Standard and Premium with the monthly price, the yearly total beside it, a small per-day figure beside the monthly price, and one line on what each plan is for. Prices come from the one list the plan cards read. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the landing page shows no price, as before. |  |
+| `cloud.welcome_durability` | **Your files, on the landing page.** The signed-out landing page says the music is the visitor's own files, so no platform can switch it off, and names what SelectaDJ keeps about each song, in the words the Library already uses. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown. |  |
+| `cloud.welcome_promises` | **What SelectaDJ will not do.** The signed-out landing page names the auto DJ faults SelectaDJ's own rules rule out: the same song twice in a mix it builds, a song marked Never play, and a song's pitch sliding when its tempo is matched. Only what the browser engine and the planner guarantee is listed (to-do T-20261126-fd85 records the check). Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown. |  |
 
-## Autopilot and venue
+## Cloud mixes and honest states
 
 | Flag | What it is | Needs |
 |---|---|---|

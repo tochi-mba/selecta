@@ -775,7 +775,7 @@
     },
     "rooms": {
       "label": "Rooms",
-      "about": "Let Premium hosts share a request room with guests.",
+      "about": "Let Premium hosts share a request room with guests. A host on a plan without Rooms may open one room free first (`rooms.first_free`).",
       "routes": [
         "POST /api/rooms",
         "GET /api/rooms/current",
