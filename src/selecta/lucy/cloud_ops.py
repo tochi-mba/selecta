@@ -1,0 +1,297 @@
+"""Cloud Lucy's operations as one WeftAI bundle (`selecta.lucy.core`), for the one runtime.
+
+The six hand-written tools of `cloud_tools` become typed collections and operations: a model
+writes one plan (search, narrow, propose) and results flow between its steps by `$name`, so it
+never copies a song id. Every operation reads and writes only through `run.ctx.data`, a
+`cloud_port.CloudData`; nothing here opens the database or keeps state at module level.
+
+The descriptions are what the model reads, so they are short and concrete. A refusal is one
+plain sentence the model can pass on, and the step fails with exactly that sentence.
+
+Handlers are synchronous and work in memory. `CloudCtx` is not thread-safe, so a host runs
+these with `maxParallel` 1 and never on other threads.
+"""
+
+from __future__ import annotations
+
+import functools
+import logging
+import time
+from collections.abc import Callable
+from typing import Any
+
+import sqlalchemy as sa
+from weftai import FieldSpec, StepExecutionError, collection, ref, value
+from weftai.operation import OperationExample
+from weftai.schema.spec import array_schema, integer_schema, object_schema, string_schema
+
+from selecta.lucy import cloud_port
+from selecta.lucy.cloud_port import Mix, MixSong, Track
+from selecta.lucy.core.bundle import Builder, Bundle
+
+log = logging.getLogger("selecta.lucy.cloud")
+
+SEEDED_MIX = "mix"
+"""The stored result `seed` writes: a plan can use `$mix` or `$mix[2]` with no earlier step."""
+SHOWN = ("Shown to the person in the Your mix pane. Nothing is saved until they press Save. "
+         "Tell them in one or two sentences what you proposed.")
+NO_MIX = "There is no mix yet. Offer to make one."
+
+_TRACK_FIELDS = {
+    "title": FieldSpec("title", lambda t: t.title, aliases=("name", "song")),
+    "artist": FieldSpec("artist", lambda t: t.artist),
+    "album": FieldSpec("album", lambda t: t.album),
+    "minutes": FieldSpec("minutes", lambda t: t.minutes, aliases=("length", "duration", "min")),
+    "never_play": FieldSpec("never_play", lambda t: t.never_play),
+    "where": FieldSpec("where", lambda t: t.where),
+    "bpm": FieldSpec("bpm", lambda t: t.bpm, aliases=("tempo",)),
+    "key": FieldSpec("key", lambda t: t.key),
+}
+
+
+def _track_fields(ctx: Any) -> list[FieldSpec]:
+    """The fields of this account's songs: the data port says whether tempo and key exist."""
+    asked = getattr(getattr(ctx, "data", None), "track_fields", None)
+    names = asked() if callable(asked) else cloud_port.BASE_FIELDS
+    return [_TRACK_FIELDS[name] for name in names if name in _TRACK_FIELDS]
+
+
+Tracks = collection(
+    "tracks",
+    Track,
+    label=lambda t: cloud_port.label(t.artist, t.title),
+    key=lambda t: str(t.id),
+    description="Songs in this person's library (only known facts; unknown is null).",
+    fields=_track_fields,
+)
+MixSongs = collection(
+    "mixSongs",
+    MixSong,
+    label=lambda s: f"{cloud_port.label(s.artist, s.title)} (position {s.position})",
+    key=lambda s: f"{s.position}:{s.song_id}",
+    description="The songs of the current mix, in play order.",
+    fields=lambda _ctx: [
+        FieldSpec("position", lambda s: s.position, aliases=("pos",)),
+        FieldSpec("title", lambda s: s.title, aliases=("name", "song")),
+        FieldSpec("artist", lambda s: s.artist),
+        FieldSpec("minutes", lambda s: s.minutes, aliases=("length", "duration", "min")),
+    ],
+)
+Mixes = collection(
+    "mixes",
+    Mix,
+    label=lambda m: m.name + (" (current)" if m.current else ""),
+    key=lambda m: m.name,
+    description="The person's saved mixes.",
+    fields=lambda _ctx: [
+        FieldSpec("name", lambda m: m.name),
+        FieldSpec("songs", lambda m: m.songs),
+        FieldSpec("current", lambda m: m.current),
+    ],
+)
+
+PROPOSED = value(object_schema({"songs": integer_schema(), "minutes": integer_schema(),
+                                "kind": string_schema()}))
+
+
+def _guarded(handler: Callable[[Any], Any]) -> Callable[[Any], Any]:
+    """A refusal, or a read the database could not answer, as one plain sentence."""
+
+    @functools.wraps(handler)
+    def run(call: Any) -> Any:
+        try:
+            return handler(call)
+        except cloud_port.Refused as refused:
+            raise StepExecutionError(call.step.id, call.step.operation, refused.message) from None
+        except sa.exc.SQLAlchemyError as problem:
+            log.exception("Cloud Lucy: %s could not read the account", call.step.operation)
+            raise StepExecutionError(
+                call.step.id, call.step.operation,
+                "SelectaDJ could not read that just now. Try once more.") from problem
+
+    return run
+
+
+@_guarded
+def _search(run: Any) -> list[Track]:
+    found, notices = run.ctx.data.search(run.input.get("text"), run.input.get("queries"))
+    for notice in notices:
+        run.notice(notice)
+    return found
+
+
+@_guarded
+def _current(run: Any) -> list[MixSong]:
+    mix = run.ctx.data.current_mix()
+    if mix is None:
+        run.notice(NO_MIX)
+        return []
+    run.notice(_mix_words(mix))
+    return list(mix.songs)
+
+
+def _mix_words(mix: cloud_port.CurrentMix) -> str:
+    return (f"The current mix is '{mix.name}': {len(mix.songs)} songs, about "
+            f"{mix.minutes} minutes.")
+
+
+@_guarded
+def _mixes(run: Any) -> list[Mix]:
+    found = run.ctx.data.mixes()
+    if not found:
+        run.notice("There are no saved mixes yet.")
+    return found
+
+
+@_guarded
+def _new(run: Any) -> dict[str, Any]:
+    made, notices = run.ctx.data.propose_new(
+        run.input["from"].items, name=run.input["name"], summary=run.input.get("summary") or "")
+    for notice in notices:
+        run.notice(notice)
+    run.notice(SHOWN)
+    return made
+
+
+def _items(found: Any) -> tuple:
+    return () if found is None else tuple(found.items)
+
+
+@_guarded
+def _change(run: Any) -> dict[str, Any]:
+    move = run.input.get("move") or {}
+    made, notices = run.ctx.data.propose_change(
+        add=_items(run.input.get("add")), position=run.input.get("position"),
+        remove=_items(run.input.get("remove")), move=_items(move.get("from")),
+        to=move.get("to"), summary=run.input.get("summary") or "")
+    for notice in notices:
+        run.notice(notice)
+    run.notice(SHOWN)
+    return made
+
+
+def _change_shape(given: dict[str, Any]) -> tuple[tuple[str | int, ...], str] | None:
+    """Caught when the plan is checked, before anything runs."""
+    if not any(given.get(part) for part in ("add", "remove", "move")):
+        return (), "Say what to change: give add, remove or move"
+    if given.get("position") is not None and not given.get("add"):
+        return ("position",), "position says where added songs go; use move to reorder"
+    return None
+
+
+def _example(operation: Any, payload: dict[str, Any]) -> None:
+    """Give a standard operation an example in this bundle's own words. WeftAI's own examples
+    name fields ('label', 'origin') that no music collection has."""
+    parsed = operation.input.safe_parse(payload)
+    if not parsed.success:
+        raise ValueError(f"{operation.name}: the example does not match its input")
+    operation.examples = [OperationExample(payload)]
+
+
+def _build() -> Bundle:
+    b = Builder("cloud")
+    b.define(
+        "tracks.search",
+        "Songs in the person's library. Start here. `text` keeps the songs that have all of "
+        "its words in their title, artist or album. `queries` runs up to 8 such searches at "
+        "once, one name each, and joins them. Give neither for the whole library. Fields: "
+        "title, artist, album, minutes, never_play, where (device or cloud; not recorded "
+        "means no open device has it now), and bpm and key only where they were measured. "
+        "An empty result means it is not in the library: say so, never invent a song.",
+        object_schema({"text": string_schema().optional(),
+                       "queries": array_schema(string_schema()).optional()}),
+        Tracks, _search, title="Searching your library", family="search",
+        examples=[{"input": {"queries": ["Burna Boy", "Wizkid"]}}],
+    )
+    standard = b.add_standard(Tracks, only={"filter", "count", "countBy", "first", "pick",
+                                           "details"}, family="search", subject="songs")
+    b.define(
+        "mix.current",
+        "The current mix in play order (fields: position, title, artist, minutes). It is "
+        "already stored as $mix, so $mix or $mix[2] works with no step. Empty when there is "
+        "no mix yet.",
+        object_schema({}), MixSongs, _current, title="Reading your current mix",
+        family="revision",
+    )
+    standard += b.add_standard(MixSongs, only={"pick", "count", "details"}, family="revision",
+                               subject="songs in your mix")
+    b.define(
+        "mixes.list", "The person's saved mixes, newest first, and which one is current.",
+        object_schema({}), Mixes, _mixes, title="Looking at your mixes", family="history",
+    )
+    b.define(
+        "proposals.new",
+        "Propose a new mix of these songs, in this order (2 to 200). Leave never_play songs "
+        "out unless the person named them. The person sees it in the Your mix pane; nothing "
+        "is saved until they press Save.",
+        object_schema({"from": ref(Tracks), "name": string_schema(),
+                       "summary": string_schema().optional()}),
+        PROPOSED, _new, tier="propose", title="Proposing a new mix", family="planning",
+        examples=[{"input": {"from": "$picked", "name": "Friday warm-up",
+                             "summary": "Twelve Afrobeats songs, about 45 minutes."}}],
+    )
+    b.define(
+        "proposals.change",
+        "Propose a change to the current mix: `add` songs (at 1-based `position`, else at "
+        "the end), `remove` mix songs, `move` mix songs to position `to`. Removes happen "
+        "first, then adds, then moves. The person sees it and decides; nothing is saved.",
+        object_schema({
+            "add": ref(Tracks).optional(),
+            "position": integer_schema().min(1).optional(),
+            "remove": ref(MixSongs).optional(),
+            "move": object_schema({"from": ref(MixSongs),
+                                   "to": integer_schema().min(1)}).optional(),
+            "summary": string_schema().optional(),
+        }).super_refine(_change_shape),
+        PROPOSED, _change, tier="propose", title="Proposing a change to your mix",
+        family="planning",
+        examples=[{"input": {"remove": "$mix[2]", "add": "$found[1]", "position": 2,
+                             "summary": "Swaps the second song."}},
+                  {"input": {"move": {"from": "$mix[5]", "to": 1}}}],
+    )
+    for operation in standard:
+        if operation.name == "tracks.filter":
+            _example(operation, {"from": "$found", "filters": [
+                {"field": "artist", "op": "contains", "value": "burna"}]})
+        elif operation.name == "tracks.details":
+            _example(operation, {"from": "$found", "fields": ["minutes", "where"]})
+        elif operation.name == "mixSongs.details":
+            _example(operation, {"from": "$mix", "fields": ["minutes"]})
+    return b.build()
+
+
+@functools.cache
+def bundle() -> Bundle:
+    """Cloud Lucy's bundle: built once per process, and never changed after."""
+    return _build()
+
+
+def _everything(_operation: Any) -> bool:
+    return True
+
+
+def _no_proposals(operation: Any) -> bool:
+    return bundle().tier_of(operation.name) != "propose"
+
+
+def include_for(*, proposals_on: bool) -> tuple[Callable[[Any], bool], str]:
+    """Which operations a turn is offered, and the stable name of that choice for
+    `Bundle.bound(include=..., variant=...)`. With proposals turned off in the person's Lucy
+    settings, the propose-tier operations are not offered at all."""
+    return (_everything, "all") if proposals_on else (_no_proposals, "read")
+
+
+def seed(runtime_store: Any, session_id: str, data: cloud_port.CloudData) -> None:
+    """Store the current mix as the result `mix` in this session, so a plan can write `$mix`
+    or `$mix[2]` with no earlier step. No mix is an honest empty result."""
+    mix = data.current_mix()
+    items = () if mix is None else tuple(mix.songs)
+    runtime_store.set(session_id, {
+        "id": SEEDED_MIX, "operation": "mix.current", "kind": "collection",
+        "type": MixSongs.name, "data": items, "items": items, "count": len(items),
+        "notices": (NO_MIX if mix is None else _mix_words(mix),),
+        "storedAt": time.time() * 1000,
+    })
+
+
+__all__ = ["MixSongs", "Mixes", "SEEDED_MIX", "Tracks", "bundle", "include_for", "seed"]
