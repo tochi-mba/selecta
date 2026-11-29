@@ -57,6 +57,8 @@ Keys ending in `<...>` are prefixes: one key per workspace, conversation, room, 
 | `selecta.media-profile.<workspace>` | local | `web/src/cloud/ConnectMusic.tsx` | The workspace's chosen media profile (local-first or hosted), so the shell draws the right home (Cloud, ADR-0463) | Cloud |
 | `selecta.import.<workspace>` | local | `web/src/cloud/importSession.ts` | Whether a workspace import is in progress, so an interrupted import can be resumed safely | Cloud |
 | `selecta.labs.feedback-draft` | local | `web/src/cloud/labs/DeviceMusicLabs.tsx` | Unsubmitted feedback text from the local-first labs page | Cloud |
+| `selecta.survey.must_have` | local | `web/src/cloud/survey/mustHave.ts` | Per person: that they answered or declined the must-have survey for good, or that the server said it is not their time, so this browser does not ask the server again needlessly and a second tab hides its question. The server stays the authority | Cloud account |
+| `selecta.survey.must_have.draft` | session | `web/src/cloud/survey/mustHave.ts` | A half-written answer to the must-have survey, for this person and this tab, so a failed send or a closed drawer loses nothing; removed once the answers are sent | Cloud account |
 | `selecta.onboarding.<workspace>` | local | `web/src/cloud/onboarding/state.ts` | How far local-first Cloud onboarding got, so an interrupted step resumes (Cloud, ADR-0463) | Cloud |
 | `selecta.venue.last-heard.<workspace>` | local | `web/src/cloud/venue/deps.ts` | When a person last confirmed hearing the venue check tone, shown only as history and never trusted as a current check (Cloud, ADR-0460) | Cloud |
 | `selecta.venue.record.<workspace>` | local | `web/src/cloud/venue/deps.ts` | The newest capability record measured on this device, filed under its full tuple (Cloud, ADR-0460) | Cloud |
@@ -231,6 +233,8 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `POST /api/account/sign-out-everywhere` | Revokes every session |
 | `POST /api/account/problem-report` | One log line with the reference a broken page showed, and a count by kind; nothing stored |
 | `PUT /api/account/workspace-name` | Renames the personal workspace (owner only); offered once on Workspace (`account.workspace_name`) |
+| `POST /api/account/survey` | Keeps the member's answers to the must-have survey, with the plan they are on; sent again, the first answers stay (`account.must_have_survey`) |
+| `POST /api/account/survey/dismiss` | Counts one "Not now" for the must-have survey; a second, two weeks or more later, ends the asking |
 | `PUT /api/account/music-storage` | Switches the workspace music storage mode between device and cloud, starting a migration if needed |
 | `POST /api/account/music-storage/migration/lease` | Claims or renews a lease to run an active storage-mode migration |
 | `POST /api/account/music-storage/migration/item` | Records progress for one song transferred during a storage-mode migration |
