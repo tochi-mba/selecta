@@ -393,8 +393,165 @@
 @supports (animation-timeline: view()) {
   .welcome-steps li { animation-timeline: view(); animation-range: entry 0% entry 80%; animation-delay: 0s; }
 }
+/* The parts added on top of the earlier page, each behind its own flag (cloud/welcome/landingFlags.ts):
+   hear a blend first, what SelectaDJ will not do, whose the files are, and the plans. With a flag
+   off its part is not in the page at all, so nothing here changes the page it was. */
+.welcome-eyebrow { margin: 0; color: var(--text-soft); font: var(--type-eyebrow); letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+.welcome-section-lead { margin: 0; max-inline-size: 60ch; color: var(--text-soft); font: var(--type-meta); text-wrap: pretty; }
+:is(.welcome-try, .welcome-promises, .welcome-yours, .welcome-plans) h2 { margin: 0; font: var(--type-section); text-wrap: balance; }
+:is(.welcome-try, .welcome-promises, .welcome-plans) h3 { margin: 0; font: var(--weight-strong) var(--text-md) / 1.3 var(--body); }
+/* "Blend two of your songs" (cloud/try/TryBlend.tsx): the words on one side, the work on the other */
+.welcome-try {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  border: var(--separator) solid var(--edge-interactive);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+}
+.welcome-try-head { display: grid; align-content: start; gap: var(--space-3); min-inline-size: 0; }
+.welcome-try-lead { margin: 0; max-inline-size: 44ch; color: var(--text-soft); text-wrap: pretty; }
+.welcome-try-private { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; color: var(--text); font: var(--type-meta); }
+.welcome-try-private > svg { flex: none; margin-top: var(--space-hair); }
+.welcome-try-body { display: grid; align-content: start; gap: var(--space-4); min-inline-size: 0; }
+.welcome-try-songs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.welcome-try-songs li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius-sm);
+  background: var(--surface-control);
+}
+.welcome-try-number {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: var(--separator) solid var(--edge-interactive);
+  border-radius: 50%;
+  font: var(--type-counter);
+}
+.welcome-try-songs li:first-child .welcome-try-number { border-color: var(--primary-edge); background: var(--primary-fill); color: var(--primary-ink); }
+/* a long file name wraps inside its row and never widens the page */
+.welcome-try-name { min-inline-size: 0; overflow-wrap: anywhere; font: var(--type-meta); color: var(--text); }
+.welcome-try-note,
+.welcome-try-basis { margin: 0; color: var(--text-soft); font: var(--type-meta); text-wrap: pretty; }
+.welcome-try-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.welcome-try-actions .gate-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+/* the five steps the engine really runs, in order: done, the one running, and what is left */
+.welcome-try-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); font: var(--type-meta); }
+.welcome-try-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); color: var(--text-soft); }
+.welcome-try-steps li[data-state='now'] { color: var(--text); font-weight: var(--weight-strong); }
+.welcome-try-steps li[data-state='done'] { color: var(--text); }
+.welcome-try-step-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: 50%;
+}
+.welcome-try-steps li[data-state='now'] .welcome-try-step-mark { border-color: var(--motif); box-shadow: inset 0 0 0 4px var(--surface-panel), inset 0 0 0 10px var(--motif); }
+.welcome-try-steps li[data-state='done'] .welcome-try-step-mark { border-color: var(--primary-edge); background: var(--primary-fill); color: var(--primary-ink); }
+.welcome-try-result {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius-sm);
+  background: var(--surface-base);
+  animation: rise-in var(--motion-slow) var(--motion-ease) backwards;
+}
+.welcome-try-result:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.welcome-try-why { margin: 0; text-wrap: pretty; }
+.welcome-try-facts { margin: 0; display: grid; gap: var(--space-2); font: var(--type-meta); }
+.welcome-try-facts > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-hair); }
+.welcome-try-facts dt { color: var(--text-soft); }
+.welcome-try-facts dd { margin: 0; color: var(--text); }
+.welcome-try-progress { display: grid; gap: var(--space-2); }
+/* the whole preview as one bar: where the blend sits is marked, and the played part fills over it */
+.welcome-try-track { position: relative; block-size: 12px; overflow: hidden; border: var(--separator) solid var(--edge-interactive); border-radius: var(--radius-pill); background: var(--surface-control); }
+.welcome-try-zone { position: absolute; inset-block: 0; inset-inline-start: var(--from, 0%); inline-size: var(--span, 0%); background: var(--motif); opacity: 0.35; }
+.welcome-try-fill { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--span, 0%); background: var(--primary-fill); opacity: 0.85; }
+.welcome-try-legend { display: flex; justify-content: space-between; gap: var(--space-3); margin: 0; color: var(--text-soft); font: var(--type-caption); }
+.welcome-try-next { display: grid; justify-items: start; gap: var(--space-3); padding-top: var(--space-3); border-top: var(--separator) solid var(--edge-decorative); }
+.welcome-try-next p { margin: 0; color: var(--text-soft); font: var(--type-meta); text-wrap: pretty; }
+/* three faults ruled out, each a short card */
+.welcome-promises { display: grid; gap: var(--space-4); padding-block: var(--space-5); }
+.welcome-promises ul,
+.welcome-plans ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.welcome-promises li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: center;
+}
+.welcome-promise-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: var(--separator) solid var(--edge-interactive);
+  border-radius: 50%;
+  color: var(--text-soft);
+}
+.welcome-promises li p { grid-column: 2; margin: 0; max-inline-size: 44ch; color: var(--text-soft); font: var(--type-meta); text-wrap: pretty; }
+/* whose the files are: one quiet band */
+.welcome-yours {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4);
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+}
+.welcome-yours-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius-sm);
+  background: var(--surface-control);
+}
+.welcome-yours p { margin: 0; max-inline-size: 60ch; color: var(--text-soft); text-wrap: pretty; }
+/* the three plans: name, price with its yearly total and per-day figure beside it, and its job */
+.welcome-plans { display: grid; gap: var(--space-4); padding-block: var(--space-5); }
+.welcome-plans li {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+}
+.welcome-plans h3 { display: flex; align-items: center; gap: var(--space-2); }
+.welcome-plan-price { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); row-gap: var(--space-hair); margin: 0; }
+.welcome-plan-price b { font: var(--type-figure); color: var(--text); }
+.welcome-plan-price small,
+.welcome-plan-price span { color: var(--text-soft); font: var(--type-meta); }
+.welcome-plan-for { margin: 0; color: var(--text-soft); font: var(--type-meta); text-wrap: pretty; }
+.welcome-plans-every { margin: 0; color: var(--text); font: var(--type-meta); }
 .welcome .gate-foot { justify-content: space-between; padding-top: var(--space-4); border-top: var(--separator) solid var(--edge-decorative); }
+@media (max-width: 480px) {
+  .welcome-try-actions { flex-direction: column; align-items: stretch; }
+  .welcome-try-actions .gate-button { inline-size: 100%; }
+}
 @media (min-width: 769px) {
+  .welcome-try { padding: var(--space-6); }
+  .welcome-promises ul,
+  .welcome-plans ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .welcome-promises li { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-2); align-content: start; }
+  .welcome-promises li p { grid-column: auto; }
+  .welcome-yours { padding: var(--space-6); }
   .welcome-steps ol { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .welcome-steps li { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-2); }
   .welcome-step-number { grid-row: auto; }
@@ -406,4 +563,5 @@
 }
 @media (min-width: 901px) {
   .welcome-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: var(--space-7); }
+  .welcome-try { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: var(--space-7); }
 }

@@ -50,7 +50,7 @@ function expectOurClient(query: Record<string, string>) {
 
 async function welcome(page: Page, path = '/') {
   await page.goto(`${site}${path}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Your music, mixed seamlessly.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Host the night, not the laptop.' })).toBeVisible();
 }
 
 async function hostedForm(page: Page, address: string, button: string) {

@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from selecta import api, flags
 from selecta.api_cloud import CloudConfigurationError, CloudSettings, create_cloud_app
+from selecta.flags import signed_out
 from selecta.identity.tokens import Claims
 from selecta.modes import Mode, current_mode
 from selecta.persistence import make_engine, metadata
@@ -58,6 +59,8 @@ def test_cloud_health_and_readiness_are_explicit(cloud):
             "service": "selecta",
             "mode": "cloud",
             "status": "ok",
+            # only the features a visitor meets before signing in (flags/signed_out.py)
+            "flags": dict.fromkeys(signed_out.SIGNED_OUT, True),
         }
         result = client.get("/api/ready")
         assert result.status_code == 200

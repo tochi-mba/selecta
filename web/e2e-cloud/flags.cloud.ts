@@ -80,6 +80,7 @@ const NO_SURFACE: Partial<Record<FlagId, string>> = {
  * these are real pages; the entry goes once the sweep can reach them. */
 const BUSINESS_PAGES = 'A SelectaDJ for Business page under /b/{org}, shown only to organisation members while business sign-up is off; business.cloud.ts opens it with its own people (T-20261125-5322).';
 const LOCAL_FIRST_SHELL = 'Shown only inside the local-first shell, which this test build keeps off; local-first-*.cloud.ts open that shell (T-20261125-83f5).';
+const LANDING_PAGE = 'A part of the landing page a signed-out visitor sees, decided by the build before anyone signs in (flags/signed_out.py), so no per-account rule can switch it off; src/cloud/Welcome.test.tsx holds the page to the reflow contract with each one off, and sign-in.cloud.ts opens the page (T-20261129-dddf).';
 const ELSEWHERE: Partial<Record<FlagId, string>> = {
   ...Object.fromEntries(([
     'business.start', 'business.orgs', 'business.zones', 'business.entitlements', 'business.kiosk',
@@ -91,6 +92,9 @@ const ELSEWHERE: Partial<Record<FlagId, string>> = {
   ] as FlagId[]).map((id) => [id, BUSINESS_PAGES])),
   'cloud.browser_harmonic': `Make a Mix's Harmonic matches. ${LOCAL_FIRST_SHELL}`,
   'lucy.cloud_conversation': `Lucy's conversation in the browser. ${LOCAL_FIRST_SHELL}`,
+  ...Object.fromEntries(([
+    'cloud.welcome_jobs', 'cloud.try_blend', 'cloud.welcome_prices', 'cloud.welcome_durability', 'cloud.welcome_promises',
+  ] as FlagId[]).map((id) => [id, LANDING_PAGE])),
 };
 
 type Spec = (typeof REGISTRY)[FlagId] & { modes?: string[]; when_locked?: string; default?: boolean; owner?: string };

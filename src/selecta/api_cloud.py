@@ -54,7 +54,7 @@ from selecta.business import zone_speaker_routes as business_zone_speaker_routes
 from selecta.business.people import routes as business_people_routes
 from selecta.catalog import routes as catalog_routes
 from selecta.devstack import guard as dev_guard
-from selecta.flags import cloud_gate, targeting
+from selecta.flags import cloud_gate, signed_out, targeting
 from selecta.flags import guard as flag_guard
 from selecta.flags import rules as flag_rules
 from selecta.flags.matching import Context
@@ -512,8 +512,15 @@ def create_cloud_app(
         )
 
     @app.get("/api/status")
-    def status() -> dict[str, str]:
-        return {"service": "selecta", "mode": "cloud", "status": "ok"}
+    def status() -> dict[str, object]:
+        # `flags` holds only what a visitor meets before signing in (flags/signed_out.py): the
+        # landing page has no account to ask about, so it reads the build's answer from here
+        return {
+            "service": "selecta",
+            "mode": "cloud",
+            "status": "ok",
+            "flags": signed_out.answers(),
+        }
 
     @app.get("/api/ready")
     def ready():
