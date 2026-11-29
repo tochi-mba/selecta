@@ -1,8 +1,9 @@
 """Cloud Lucy's plan path: one WeftAI tool in place of her six plain tools (ADR-0490).
 
 With `lucy.cloud_plans` on for the account when a turn is admitted, the model is given one tool,
-`selecta`, and writes a plan of steps over the Cloud bundle (`cloud_ops`). This module is the
-host side of that:
+`selecta`, and writes a plan of steps over the Cloud bundle (`cloud_ops`). The flag is on by
+default since 2026-11-29, for every plan, by the owner's decision. This module is the host side
+of that:
 
 - `plans_on` and `versions` are admission's: whether the account is on the plan path, and the
   prompt and tool versions to pin. The tool version is the hash of the exact tool text, so it
@@ -18,7 +19,8 @@ host side of that:
 - Every card is written through `PlanTurn.emit`, which puts the person's words on it
   (`cloud_cards.for_person`): a step's result is written for the model, a card for a person.
 
-Off, none of this runs: `cloud_agent` and `cloud_turns` take their old path unchanged.
+Off, none of this runs: `cloud_agent` and `cloud_turns` take their old path unchanged, which is
+the way back for one release (to-do T-20261129-91b0).
 """
 
 from __future__ import annotations
@@ -183,8 +185,9 @@ def flag_on(conn: Connection, workspace_id: str, rules: Rules | None, flag_id: s
 
 def plans_on(conn: Connection, workspace_id: str, rules: Rules | None,
              now: float | None = None) -> bool:
-    """Whether this workspace's turns run on the plan path (`SELECTA_FLAGS=+lucy.cloud_plans`,
-    and no rule switching it off for the account)."""
+    """Whether this workspace's turns run on the plan path: yes by default, and no where the
+    build has it off (`SELECTA_FLAGS=-lucy.cloud_plans`) or a rule switches it off for the
+    account. Either is the way back to the plain tools."""
     return flag_on(conn, workspace_id, rules, FLAG, now)
 
 
