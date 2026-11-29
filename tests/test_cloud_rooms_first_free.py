@@ -20,9 +20,11 @@ from selecta.billing import plans, stripe_sync
 from selecta.flags import rules as flag_rules
 from selecta.flags.matching import Rule, RuleKind
 from selecta.identity import accounts
+from selecta.identity.deletion_effects import PRESERVED_WORKSPACE_TABLES, AccountDeletionEffects
 from selecta.identity.schema import users, workspace_members, workspaces
 from selecta.identity.tokens import Claims
-from selecta.persistence import db_now, new_id, transaction
+from selecta.persistence import db_now, metadata, new_id, transaction
+from selecta.persistence.registry import load_all_tables
 from selecta.rooms import first_free
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.schema import room_free_grants, room_free_spent, rooms
@@ -358,19 +360,27 @@ def test_an_alias_of_the_same_mailbox_is_the_same_host(party):
 
 
 def erase(party, workspace_id: str) -> None:
-    """What account erasure leaves of a workspace: nothing with its id."""
-    with transaction(party.engine) as conn:
-        conn.execute(sa.delete(rooms).where(rooms.c.workspace_id == workspace_id))
-        conn.execute(
-            sa.delete(room_free_grants).where(room_free_grants.c.workspace_id == workspace_id)
-        )
+    """What account erasure removes for a workspace, chosen exactly as its sweep chooses
+    (`AccountDeletionEffects.delete_workspace_rows`): every table with a workspace, bar the few
+    it keeps."""
+    load_all_tables()
+    with transaction(party.engine, workspace_id) as conn:
+        for table in reversed(metadata.sorted_tables):
+            if "workspace_id" not in table.c or table.name in PRESERVED_WORKSPACE_TABLES:
+                continue
+            conn.execute(table.delete().where(table.c.workspace_id == workspace_id))
 
 
 def test_an_erased_account_leaves_nothing_about_its_free_room_by_default(party):
+    carol = account(party)["user"]["id"]
     host_one(party)
     erase(party, party.workspaces[CAROL])
 
+    assert count(party, room_free_grants) == 0
     assert count(party, room_free_spent) == 0
+    with transaction(party.engine) as conn:
+        left = AccountDeletionEffects._remaining_user_references(conn, carol)
+    assert not [name for name in left if name.startswith("room_free")]
     back = new_person(party, "carol@example.test")
     assert party.app.state.rooms.open_room(back.workspace.id, "Back again").room.live
 

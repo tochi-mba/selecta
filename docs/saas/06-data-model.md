@@ -34,7 +34,7 @@
 | Jobs | `jobs`, `job_dependencies`, `job_attempts`, `fair_heads`, `lane_clock`, `workers`, `artifacts`, `jobs_history` (partitioned) |
 | Lucy | existing 12 `lucy_*` tables + `workspace_id`; `ai_runs`, `ai_usage`, `model_deployments`, `model_routing_versions` |
 | Devices & playback | `devices`, `playback_sessions` (one per account: revision, position anchor, state, active device, lease, sequence), `playback_commands` (short retention) |
-| Rooms | `rooms` (code hash, settings, status, expiry), `room_guests`, `room_requests` (links to `song_requests`), `room_votes`, `room_bans`, `display_pairings` |
+| Rooms | `rooms` (code hash, settings, status, expiry), `room_guests`, `room_requests` (links to `song_requests`), `room_votes`, `room_bans`, `display_pairings`, `room_free_grants` (a workspace's one free room, spent: `rooms.first_free`); and the global `room_free_spent` (keyed email hashes that outlive an account, written only with `rooms.first_free_memory` on) |
 | Feature flags | `flag_rules`, `flag_rule_versions` (immutable, audited), `flag_previews` (staff self-preview), `experiment_exposures`; the flag registry itself stays in the JSON files |
 | Member research | `must_have_survey` (one row per workspace and member: the answer to "How would you feel if you could no longer use SelectaDJ?", three answers in their own words, the plan when they answered, and how often they said "Not now"; `selecta/survey`) |
 | Platform | `outbox_events`, `idempotency_keys`, `audit_events` (append-only, separate role), `config_versions`, `deletions`, `notifications` |
