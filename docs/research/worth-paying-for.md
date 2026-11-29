@@ -340,7 +340,7 @@ Everything below is the evidence for those four, then what it means for SelectaD
 | 10 | Name the spell-breakers SelectaDJ avoids, after checking the planner | Claude | T-20261126-fd85 |
 | 11 | "Your files. No platform can switch them off." | Claude | T-20261126-3767 |
 | 12 | After a guest's request lands, one quiet "Host your own night" link | Claude, after T-20261125-f0d1 | T-20261126-ec51 |
-| 13 | Very-disappointed survey and willingness-to-pay talks with beta members | Owner | T-20261126-63ba |
+| 13 | Very-disappointed survey and willingness-to-pay talks with beta members. The survey is built (flag `account.must_have_survey`; the tally is the staff console's Must-have survey page); the talks are the owner's | Claude for the survey; owner for the talks | T-20261126-63ba (done), T-20261129-e68a |
 
 Fixed on this branch rather than filed: the plan-card fallback words in `LOCAL_FIRST_AXES` that still said "400 turns" and named models, against ADR-0484 rule 4.
 
