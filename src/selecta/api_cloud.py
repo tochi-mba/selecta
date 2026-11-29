@@ -291,7 +291,12 @@ def _bearer(request: Request, verifier: Verifier) -> Claims:
         ) from error
 
 
-# The per-request account check (§7A.3), shared with every package's routes as `principal_for`.
+_SELF_ONLY_ROUTES = frozenset({
+    ("POST", "/api/onboarding/complete"), ("POST", "/api/account/sign-out-everywhere"),
+    ("POST", "/api/account/problem-report"), ("DELETE", "/api/account"),
+    ("POST", "/api/business/pilot-interest"), ("POST", "/api/admin/session"),
+    ("GET", "/api/business/pricing"),
+})
 _principal = identity_routes.principal_or_refusal
 
 
@@ -428,7 +433,8 @@ def create_cloud_app(
             if refused.status_code == 403 and detail.get("code") in {"flag_off", "plan_required"}:
                 return JSONResponse({"detail": detail}, status_code=403)
             if refused.status_code == 404 and detail.get("code") == "workspace_not_found":
-                return JSONResponse({"detail": detail}, status_code=404)
+                if (request.method, request.url.path) not in _SELF_ONLY_ROUTES:
+                    return JSONResponse({"detail": detail}, status_code=404)
         with flags.bound(answers):
             return await call_next(request)
 

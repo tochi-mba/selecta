@@ -19,23 +19,39 @@ depends_on = None
 
 def upgrade() -> None:
     bind = op.get_bind()
-    tables = set(sa.inspect(bind).get_table_names())
+    insp = sa.inspect(bind)
+    tables = set(insp.get_table_names())
     if "local_songs" not in tables:
         return
-    columns = {col["name"] for col in sa.inspect(bind).get_columns("local_songs")}
-    if "genre" not in columns:
-        op.add_column("local_songs", sa.Column("genre", sa.String(128), nullable=True))
-    if "release_year" not in columns:
-        op.add_column("local_songs", sa.Column("release_year", sa.Integer(), nullable=True))
+    columns = {col["name"] for col in insp.get_columns("local_songs")}
+    checks = {c["name"] for c in insp.get_check_constraints("local_songs") if c.get("name")}
+    with op.batch_alter_table("local_songs") as batch:
+        if "genre" not in columns:
+            batch.add_column(sa.Column("genre", sa.String(128), nullable=True))
+        if "release_year" not in columns:
+            batch.add_column(sa.Column("release_year", sa.Integer(), nullable=True))
+        if "ck_local_songs_release_year" not in checks:
+            batch.create_check_constraint(
+                op.f("ck_local_songs_release_year"),
+                "release_year IS NULL OR (release_year >= 1900 AND release_year <= 2200)",
+            )
 
 
 def downgrade() -> None:
     bind = op.get_bind()
-    tables = set(sa.inspect(bind).get_table_names())
+    insp = sa.inspect(bind)
+    tables = set(insp.get_table_names())
     if "local_songs" not in tables:
         return
-    columns = {col["name"] for col in sa.inspect(bind).get_columns("local_songs")}
+    columns = {col["name"] for col in insp.get_columns("local_songs")}
+    checks = [
+        c["name"]
+        for c in insp.get_check_constraints("local_songs")
+        if c.get("name") and "release_year" in str(c.get("sqltext", ""))
+    ]
     with op.batch_alter_table("local_songs") as batch:
+        for ck in checks:
+            batch.drop_constraint(op.f(ck), type_="check")
         if "release_year" in columns:
             batch.drop_column("release_year")
         if "genre" in columns:

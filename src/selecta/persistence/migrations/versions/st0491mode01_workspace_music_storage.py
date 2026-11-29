@@ -31,31 +31,39 @@ def _enable_rls(bind, table_name: str) -> None:
 
 def upgrade() -> None:
     bind = op.get_bind()
-    tables = set(sa.inspect(bind).get_table_names())
+    insp = sa.inspect(bind)
+    tables = set(insp.get_table_names())
     if "workspaces" in tables:
-        columns = {col["name"] for col in sa.inspect(bind).get_columns("workspaces")}
-        if "music_storage_mode" not in columns:
-            op.add_column(
-                "workspaces", sa.Column("music_storage_mode", sa.String(16), nullable=True)
-            )
-        if "music_storage_revision" not in columns:
-            op.add_column(
-                "workspaces",
-                sa.Column(
-                    "music_storage_revision",
-                    sa.BigInteger(),
-                    nullable=False,
-                    server_default=sa.text("1"),
-                ),
-            )
-        if "music_storage_updated_at" not in columns:
-            op.add_column(
-                "workspaces", sa.Column("music_storage_updated_at", sa.Float(), nullable=True)
-            )
-        if "music_storage_updated_by" not in columns:
-            op.add_column(
-                "workspaces", sa.Column("music_storage_updated_by", sa.String(36), nullable=True)
-            )
+        columns = {col["name"] for col in insp.get_columns("workspaces")}
+        checks = {c["name"] for c in insp.get_check_constraints("workspaces") if c.get("name")}
+        with op.batch_alter_table("workspaces") as batch:
+            if "music_storage_mode" not in columns:
+                batch.add_column(sa.Column("music_storage_mode", sa.String(16), nullable=True))
+            if "music_storage_revision" not in columns:
+                batch.add_column(
+                    sa.Column(
+                        "music_storage_revision",
+                        sa.BigInteger(),
+                        nullable=False,
+                        server_default=sa.text("1"),
+                    )
+                )
+            if "music_storage_updated_at" not in columns:
+                batch.add_column(sa.Column("music_storage_updated_at", sa.Float(), nullable=True))
+            if "music_storage_updated_by" not in columns:
+                batch.add_column(
+                    sa.Column("music_storage_updated_by", sa.String(36), nullable=True)
+                )
+            if "ck_workspaces_music_storage_mode" not in checks:
+                batch.create_check_constraint(
+                    op.f("ck_workspaces_music_storage_mode"),
+                    "music_storage_mode IS NULL OR music_storage_mode IN ('device', 'cloud')",
+                )
+            if "ck_workspaces_music_storage_revision_positive" not in checks:
+                batch.create_check_constraint(
+                    op.f("ck_workspaces_music_storage_revision_positive"),
+                    "music_storage_revision >= 1",
+                )
     for table in storage_mode_schema.ALL_TABLES:
         if table.name not in tables:
             table.create(bind)
@@ -64,13 +72,23 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
-    tables = set(sa.inspect(bind).get_table_names())
+    insp = sa.inspect(bind)
+    tables = set(insp.get_table_names())
     for table in reversed(storage_mode_schema.ALL_TABLES):
         if table.name in tables:
             op.drop_table(table.name)
     if "workspaces" in tables:
-        columns = {col["name"] for col in sa.inspect(bind).get_columns("workspaces")}
+        columns = {col["name"] for col in insp.get_columns("workspaces")}
+        checks = [
+            c["name"]
+            for c in insp.get_check_constraints("workspaces")
+            if c.get("name")
+            and ("music_storage_mode" in str(c.get("sqltext", ""))
+                 or "music_storage_revision" in str(c.get("sqltext", "")))
+        ]
         with op.batch_alter_table("workspaces") as batch:
+            for ck in checks:
+                batch.drop_constraint(op.f(ck), type_="check")
             for col in (
                 "music_storage_updated_by",
                 "music_storage_updated_at",
