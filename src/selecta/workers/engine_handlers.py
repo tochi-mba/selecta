@@ -404,7 +404,39 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
     b = _song(ctx, ref.get("b"), "b", 2, ffmpeg, core)
     ctx.progress(1, 2)
     if core:
-        take, engine_name = engine_core.core_seam(a, b, style), engine_core.ENGINE
+        ctx_map = ref.get("mix_context") if isinstance(ref.get("mix_context"), Mapping) else {}
+        leave_after = (
+            float(ctx_map["leave_after"])
+            if isinstance(ctx_map.get("leave_after"), (int, float))
+            else None
+        )
+        used_moves = (
+            {str(k): int(v) for k, v in ctx_map["used_moves"].items()}
+            if isinstance(ctx_map.get("used_moves"), Mapping)
+            else None
+        )
+        avoid_moves = (
+            {str(m) for m in ctx_map["avoid_moves"]}
+            if isinstance(ctx_map.get("avoid_moves"), (list, tuple, set))
+            else None
+        )
+        preferred_moves = (
+            {str(m) for m in ctx_map["preferred_moves"]}
+            if isinstance(ctx_map.get("preferred_moves"), (list, tuple, set))
+            else None
+        )
+        take, engine_name = (
+            engine_core.core_seam(
+                a,
+                b,
+                style,
+                leave_after=leave_after,
+                used_moves=used_moves,
+                avoid_moves=avoid_moves,
+                preferred_moves=preferred_moves,
+            ),
+            engine_core.ENGINE,
+        )
     else:
         # The local app's own move choice (engine_seams): blends and effects placed and
         # beat-tightened as the local app places them, falling back to a clean cut.
@@ -413,7 +445,8 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
     output = ctx.scratch / "seam.flac"
     sf.write(output, take.rendered.audio, SAMPLE_RATE, subtype="PCM_24")
     hashes = {"a": ref["a"]["source_sha256"], "b": ref["b"]["source_sha256"]}
-    extra = engine_core.hash_part(ref["a"], ref["b"]) if core else {}
+    mix_ctx = ref.get("mix_context") if isinstance(ref.get("mix_context"), Mapping) else None
+    extra = engine_core.hash_part(ref["a"], ref["b"], mix_ctx) if core else {}
     input_hash = _hash({**hashes, "style": style, **_versions(), **extra})
     # Where native playback of A hands over to the clip and of B takes over after it, so a
     # player that plays the songs and the clip as separate files can join them (ADR-0446).
@@ -422,12 +455,25 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         "b_source_end": round(take.rendered.script.b_source_end, 4),
         "seconds": round(take.rendered.seconds, 4),
     }
+    checks_payload = [
+        {
+            "name": c.name,
+            "passed": bool(c.passed),
+            "value": round(float(c.value), 3),
+            "limit": round(float(c.limit), 3),
+            **({"unit": c.unit} if getattr(c, "unit", None) else {}),
+            **({"fix": c.fix} if getattr(c, "fix", None) else {}),
+            **({"detail": c.detail} if getattr(c, "detail", None) else {}),
+        }
+        for c in take.report.checks
+    ]
     provenance = build_provenance(
         inputs=hashes,
         versions=_versions(),
         settings={
             "style": style or "auto", "cues": cues, "engine": engine_name, "move": take.move,
             "passed": bool(take.report.passed), "fell_back": take.fell_back,
+            "why": take.why[:300], "tried": take.tried[:8], "checks": checks_payload,
             **_played(take.rendered.script),
         },
     )
@@ -442,11 +488,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         "why": take.why[:300],
         "audit_passed": bool(take.report.passed),
         "fell_back": take.fell_back,
-        "checks": [
-            {"name": c.name, "passed": bool(c.passed), "value": round(float(c.value), 3),
-             "limit": round(float(c.limit), 3)}
-            for c in take.report.checks
-        ],
+        "checks": checks_payload,
         "tried": take.tried[:8],
         "not_on_server": take.skipped,
         "seconds": round(take.rendered.seconds, 3),
