@@ -10,7 +10,9 @@ import { FingerprintLog } from './FingerprintLog';
 
 type Asking = 'forget' | 'everything' | null;
 
-export function DeviceDataCard({ workspaceId, onCleared }: { workspaceId: string; onCleared: () => void }) {
+/** `cloudLibrary` (library.places): an account with Cloud storage, told that its cloud library
+ * is not among the things these two actions clear. */
+export function DeviceDataCard({ workspaceId, onCleared, cloudLibrary = false }: { workspaceId: string; onCleared: () => void; cloudLibrary?: boolean }) {
   const [asking, setAsking] = useState<Asking>(null);
   const [working, setWorking] = useState(false);
   // The safe answer takes focus when a question opens, Escape backs out, and focus returns to the
@@ -46,7 +48,9 @@ export function DeviceDataCard({ workspaceId, onCleared }: { workspaceId: string
     <SettingsCard
       id="cloud-device-data"
       title="What this browser keeps"
-      about="Which of your files are which songs, the folder you connected, and work already done on your music. Clearing it never touches your music files or your account."
+      about={cloudLibrary
+        ? 'Which files on this device are which songs, the folder you connected, and work already done on your music. Clearing it never touches your music files, your cloud library or your account.'
+        : 'Which of your files are which songs, the folder you connected, and work already done on your music. Clearing it never touches your music files or your account.'}
     >
       <div className="cloud-danger-row">
         <div><h3>Forget this account here</h3><p>Removes this account's song list, connected folder and unfinished import from this browser. You would connect your music again next time.</p></div>
@@ -54,7 +58,7 @@ export function DeviceDataCard({ workspaceId, onCleared }: { workspaceId: string
       </div>
       {asking === 'forget' && (
         <div className="cloud-confirm" data-arrive="" role="group" aria-label="Confirm forgetting this account in this browser" onKeyDown={escape}>
-          <p>Forget this account in this browser? Your music files stay where they are. This can’t be undone, and the page reloads afterwards.</p>
+          <p>Forget this account in this browser? Your music files stay where they are{cloudLibrary ? ', and so do the songs in your cloud library' : ''}. This can’t be undone, and the page reloads afterwards.</p>
           <div className="cloud-actions"><button ref={keep} disabled={working} onClick={() => setAsking(null)}>Keep it</button><button className="destructive" disabled={working} aria-busy={working || undefined} onClick={() => void run('forget')}>{working ? 'Forgetting…' : 'Forget this account here'}</button></div>
         </div>
       )}
@@ -64,7 +68,7 @@ export function DeviceDataCard({ workspaceId, onCleared }: { workspaceId: string
       </div>
       {asking === 'everything' && (
         <div className="cloud-confirm" data-arrive="" role="group" aria-label="Confirm clearing everything SelectaDJ keeps in this browser" onKeyDown={escape}>
-          <p>Clear everything SelectaDJ keeps in this browser, for every account? Your music files and accounts stay as they are. This can’t be undone, and the page reloads afterwards.</p>
+          <p>Clear everything SelectaDJ keeps in this browser, for every account? Your music files{cloudLibrary ? ', your cloud library' : ''} and accounts stay as they are. This can’t be undone, and the page reloads afterwards.</p>
           <div className="cloud-actions"><button ref={keep} disabled={working} onClick={() => setAsking(null)}>Keep it</button><button className="destructive" disabled={working} aria-busy={working || undefined} onClick={() => void run('everything')}>{working ? 'Clearing…' : 'Clear everything'}</button></div>
         </div>
       )}

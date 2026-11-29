@@ -25,6 +25,7 @@ import { runningTime } from '../lib';
 import type { Api } from './api';
 import { CloudLibrary } from './CloudLibrary';
 import { CloudWorkspace } from './CloudWorkspace';
+import type { CloudStorageFacts } from './cloudStorageFacts';
 import { UploadEverything } from './uploadEntry';
 import { CannotPlayHere, ListenEmpty, MixesEmpty, NotOnThisAccount, OnlyOnYourComputer, PageNotFound } from './DeviceMusicEmpty';
 import type { useLocalFirstPlayer } from './deviceMusicPlayer';
@@ -116,6 +117,8 @@ export type CloudShellPagesContext = {
   playOn: ReturnType<typeof usePlayOn>;
   /** cloud.one_shell: false with no music on this account's devices (the cloud-only profile) */
   devicesHere: boolean;
+  /** library.places: this account's Cloud storage, for Workspace; null without Cloud storage */
+  cloudStorage: CloudStorageFacts | null;
 };
 
 /** The page CloudShell shows for its route. Moved out of CloudShell.tsx unchanged, so the shell
@@ -176,6 +179,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
         savedMixes={savedMixes}
         fileCheck={fileCheck}
         playback={{ refusal, speaker: playback.view?.speaker ?? null, phase: now.phase }}
+        cloudStorage={at.cloudStorage}
         // cloud.move_to_cloud: draws nothing while the flag is off or no upload queue can run
         uploadAll={on('cloud.move_to_cloud') ? <UploadEverything request={media} openStore={openStore} songsHere={shared.status.counts.ready ?? null} /> : undefined}
       />

@@ -203,7 +203,8 @@
 .lw-storage .ui-card-head > div { flex: 1 1 280px; min-width: 0; }
 .lw-storage-state { color: var(--text-soft); font-size: var(--text-sm); line-height: 1.5; }
 .lw-actions-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.lw-actions-row button { display: inline-flex; align-items: center; gap: var(--icon-gap); }
+.lw-actions-row :is(button, a.button) { display: inline-flex; align-items: center; gap: var(--icon-gap); }
+.lw-storage-state[data-over] { color: var(--status-warning); }
 
 /* diagnostics: one line that says how things stand, then the checks, closed until asked for */
 .lw-health.ui-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-3) var(--space-4); }
@@ -310,7 +311,7 @@
   .lw-health.ui-card { grid-template-columns: minmax(0, 1fr); }
   .lw-health-actions { grid-column: 1; }
   .lw-health-actions button { flex: 1 1 auto; justify-content: center; }
-  .lw-actions-row button { flex: 1 1 auto; justify-content: center; }
+  .lw-actions-row :is(button, a.button) { flex: 1 1 auto; justify-content: center; }
   .lw-group > summary { padding-inline: var(--space-4); }
   .lw-group > :not(summary) { margin-inline: var(--space-4); }
   .lw-facts li { grid-template-columns: auto minmax(0, 1fr); }

@@ -25,6 +25,7 @@ import { LibraryPlacesContext } from '../views/LibraryPlaces';
 import { ConnectMusic, registeredDeviceId } from './ConnectMusic';
 import { forgetCloudLibraryAssets, LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
 import { isHostedAccount } from './deviceMusicGate';
+import { cloudStorageFacts } from './cloudStorageFacts';
 import { lucyTransport as currentLucyTransport, setLucyTransport } from '../lucy/client';
 import { useLocalFirstPlayer } from './deviceMusicPlayer';
 import { BROWSER_MIX_NEEDS } from './deviceMusicMixes';
@@ -481,6 +482,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   const route: ShellRoute = (moreRoute && !(workspacePage && moreRoute.id === 'workspace') ? moreRoute : null) ?? parseRoute(path);
   const moreItems = moreDestinationsFor({ mode: 'cloud', feature: on, experience }).filter((place) => !(workspacePage && place.id === 'workspace'));
   const connected = status?.counts.music ?? 0;
+  // library.places: what Workspace says about this account's Cloud storage, beside this browser's
+  const cloudStorage = placesOn ? cloudStorageFacts(account, moreItems.find((place) => place.id === 'uploads')?.path ?? null) : null;
   // Finish later is remembered on this browser: the spine then opens only when asked for
   const [spine, setSpine] = useState(() => !onboardingFinished(workspaceId) && !onboardingPutOff(workspaceId));
   const [spineAsked, setSpineAsked] = useState(false);
@@ -795,7 +798,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
           api, cloud, request, media, workspaceId, on, route, moreItems, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix,
           data, mixProblem, setMixData, shellPlayer, now, playback, refusal, output, notify, openStore, connect, sweepLapsed, stems, recipes, deviceTrack, book,
           lucyHere, offlineShell, browserHarmonic, workspacePage, coexisting, newMember, spineDeps, setSpine, setSpineAsked, savedMixes, fileCheck, connected, mixReady, localExport, importLive,
-          remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere,
+          remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere, cloudStorage,
         }} /></Section></LibraryPlacesContext.Provider></HolderContext.Provider>
         <footer className="cloud-footer">{devicesHere ? footerWords(coexisting, flagListed('cloud.move_to_cloud')) : CLOUD_ONLY_FOOTER}</footer>
       </Shell>

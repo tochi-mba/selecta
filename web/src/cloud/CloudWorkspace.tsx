@@ -18,6 +18,9 @@ import { bytes } from './api';
 import { OnlyOnYourComputer } from './DeviceMusicEmpty';
 import { readPersistState, subscribePersist, type PersistState } from './persistence';
 import { StorageCard } from './StorageCard';
+import { CloudStorageCard, CLOUD_SONGS_PATH, PLAN_PATH } from './CloudStorageCard';
+import { playableAnywhereHere, type CloudStorageFacts } from './cloudStorageFacts';
+import { countOf } from '../ui/format';
 import { MusicFolders } from './MusicFolders';
 import { onTonalActivity, tonalActivity, tonalActivityWords } from './tonalActivity';
 import { setMeasuringPaused } from './measuringControl';
@@ -34,6 +37,12 @@ import './libraryWorkspace.css';
  * truthfully: what the library holds and what needs the member, how music is connected here, this
  * browser's storage, and what this browser can do. Analysis and Learning are not tabs here at all;
  * their addresses say they belong to SelectaDJ on a computer.
+ *
+ * An account with Cloud storage (library.places, `cloudStorage` given) keeps the songs it uploads
+ * in its cloud library, so each tab says so beside what it says about this browser: Overview counts
+ * the songs that play here from either place and shows Cloud storage used, Sources lists the cloud
+ * library as a source, and Storage leads with Cloud storage. Without `cloudStorage` every tab reads
+ * as it did.
  */
 
 const TABS: { tab: WorkshopTab; label: string; path: string }[] = [
@@ -50,6 +59,12 @@ const SUBS: Partial<Record<WorkshopTab, string>> = {
   diagnostics: 'Whether this browser can do everything SelectaDJ needs.',
 };
 
+/** The same lines for an account with Cloud storage (library.places). */
+const CLOUD_SUBS: Partial<Record<WorkshopTab, string>> = {
+  sources: 'Where your music comes from: this device and your cloud library.',
+  storage: 'Your Cloud storage, and what SelectaDJ keeps in this browser.',
+};
+
 export type FileCheck = { running: boolean; at: number | null };
 export type { PlaybackFacts };
 
@@ -64,7 +79,7 @@ function connectAs(connect: ReactNode, variant: 'card' | 'status', ref: Ref<Conn
   return isValidElement(connect) ? cloneElement(connect as ReactElement<{ variant?: string; ref?: Ref<ConnectMusicHandle>; doneWords?: (summary: ImportSummary) => string }>, { variant, ref, doneWords }) : connect;
 }
 
-export function CloudWorkspace({ tab, status, workspaceId, openStore, connect, stems, stemsShown, measuringKeys, savedMixes, fileCheck, playback, uploadAll }: {
+export function CloudWorkspace({ tab, status, workspaceId, openStore, connect, stems, stemsShown, measuringKeys, savedMixes, fileCheck, playback, uploadAll, cloudStorage = null }: {
   tab: WorkshopTab;
   status: AppStatus;
   workspaceId: string;
@@ -84,6 +99,8 @@ export function CloudWorkspace({ tab, status, workspaceId, openStore, connect, s
   /** cloud.move_to_cloud: "Upload everything on this device" (uploadEntry.tsx), drawn by the
    * shell, or nothing; Sources shows it under the songs open here. */
   uploadAll?: ReactNode;
+  /** library.places: this account's Cloud storage; null or absent, every tab is about this browser only. */
+  cloudStorage?: CloudStorageFacts | null;
 }) {
   const on = useFlags();
   const [degraded, setDegraded] = useState(false);
@@ -102,18 +119,20 @@ export function CloudWorkspace({ tab, status, workspaceId, openStore, connect, s
       <header className="page-header">
         <div className="page-header-text">
           <h1 className="display small">Workspace</h1>
-          <p className="page-lead">{SUBS[tab]}</p>
+          <p className="page-lead">{(cloudStorage && CLOUD_SUBS[tab]) || SUBS[tab]}</p>
         </div>
-        {tab !== 'sources' && <div className="page-header-actions"><PageLink to="/workshop/sources" className="button"><Icon name="plus" size="toolbar" />Connect music</PageLink></div>}
+        {tab !== 'sources' && <div className="page-header-actions"><PageLink to="/workshop/sources" className="button"><Icon name="plus" size="toolbar" />{cloudStorage ? 'Add music' : 'Connect music'}</PageLink></div>}
       </header>
       <LinkTabs label="Workspace" items={TABS} current={here} />
-      {tab === 'overview' && <Overview status={status} workspaceId={workspaceId} connect={connect} degraded={degraded} savedMixes={savedMixes} fileCheck={fileCheck} stemsShown={stemsShown} measuringKeys={measuringKeys} />}
-      {tab === 'sources' && <Sources status={status} workspaceId={workspaceId} connect={connect} uploadAll={uploadAll} />}
+      {tab === 'overview' && <Overview status={status} workspaceId={workspaceId} connect={connect} degraded={degraded} savedMixes={savedMixes} fileCheck={fileCheck} stemsShown={stemsShown} measuringKeys={measuringKeys} cloudStorage={cloudStorage} />}
+      {tab === 'sources' && <Sources status={status} workspaceId={workspaceId} connect={connect} uploadAll={uploadAll} cloudStorage={cloudStorage} />}
       {tab === 'storage' && (
         <div className="lw-stack">
-          <StorageCard degraded={degraded} />
+          {/* library.places: where this account's music is kept comes first, this browser's own storage after */}
+          {cloudStorage && <CloudStorageCard facts={cloudStorage} songs={status.places?.cloud ?? null} />}
+          <StorageCard degraded={degraded} cloudLibrary={!!cloudStorage} />
           {stems}
-          {on('cloud.local_media') && <DeviceDataCard workspaceId={workspaceId} onCleared={() => window.location.reload()} />}
+          {on('cloud.local_media') && <DeviceDataCard workspaceId={workspaceId} onCleared={() => window.location.reload()} cloudLibrary={!!cloudStorage} />}
         </div>
       )}
       {tab === 'diagnostics' && <div className="lw-stack"><BrowserDiagnostics openStore={openStore} playback={playback} /></div>}
@@ -171,7 +190,7 @@ function useFreshNeeds(needs: Need[]) {
   return new Set(feelOn('motion') ? needs.map((need) => need.key).filter((key) => !known.has(key)) : []);
 }
 
-function Overview({ status, workspaceId, connect, degraded, savedMixes, fileCheck, stemsShown, measuringKeys }: {
+function Overview({ status, workspaceId, connect, degraded, savedMixes, fileCheck, stemsShown, measuringKeys, cloudStorage }: {
   status: AppStatus;
   workspaceId: string;
   connect: ReactNode;
@@ -180,6 +199,7 @@ function Overview({ status, workspaceId, connect, degraded, savedMixes, fileChec
   fileCheck: FileCheck;
   stemsShown: boolean;
   measuringKeys: boolean;
+  cloudStorage: CloudStorageFacts | null;
 }) {
   const { counts } = status;
   const importing = useImportSession(workspaceId);
@@ -203,9 +223,21 @@ function Overview({ status, workspaceId, connect, degraded, savedMixes, fileChec
   const playable = devices ? devices.here : counts.ready ?? 0;
   const missing = status.places ? status.places.none : counts.missing ?? 0;
   const running = importing.phase === 'running';
+  // library.places, Cloud storage: a song in the cloud library plays here too, so the tile counts
+  // both places; the folder need below stays about the songs kept on devices
+  const playsHere = (cloudStorage && playableAnywhereHere(status.places)) ?? playable;
 
   const needs: Need[] = [];
-  if (songs === 0 && !running) {
+  if (cloudStorage?.over) {
+    needs.push({ key: 'cloud-over', icon: 'warning', title: 'Your Cloud storage is full', words: `You are ${bytes(cloudStorage.overBy)} over your plan. Uploading waits until there is room.`, action: <PageLink to="/workshop/storage" className="button">Review storage</PageLink> });
+  }
+  if (songs === 0 && !running && cloudStorage?.uploadPath && !cloudStorage.over) {
+    needs.push({
+      key: 'empty', icon: 'music', title: 'Add your music',
+      words: 'Upload songs to your cloud library and they play on all your devices. Or choose the folder your songs are in: those files stay on this device.',
+      action: <div className="lw-source-actions"><PageLink to={cloudStorage.uploadPath} className="button primary">Upload music</PageLink><button type="button" onClick={() => handle.current?.chooseFolder()}>Choose a folder</button></div>,
+    });
+  } else if (songs === 0 && !running) {
     needs.push({ key: 'empty', icon: 'music', title: 'Add your music', words: 'Choose the folder your songs are in. Your files stay on this device.', action: <button type="button" className="primary" onClick={() => handle.current?.chooseFolder()}>Choose a folder</button> });
   } else if (playable < deviceTotal - missing && !running && !interrupted) {
     needs.push({
@@ -223,7 +255,7 @@ function Overview({ status, workspaceId, connect, degraded, savedMixes, fileChec
   if (degraded) {
     needs.push({ key: 'degraded', icon: 'warning', title: 'This browser is not keeping your song list', words: 'You will need to choose your songs again next visit. A private window often causes this.', action: <PageLink to="/workshop/diagnostics" className="button">See why</PageLink> });
   } else if (songs > 0 && (persist === 'not_granted' || persist === 'refused')) {
-    needs.push({ key: 'persist', icon: 'lock', title: 'The browser may clear SelectaDJ’s details', words: 'If this device runs short of space. Your music files are never affected.', action: <PageLink to="/workshop/storage" className="button">Review storage</PageLink> });
+    needs.push({ key: 'persist', icon: 'lock', title: 'The browser may clear SelectaDJ’s details', words: cloudStorage ? 'If this device runs short of space. Your music files and your cloud library are never affected.' : 'If this device runs short of space. Your music files are never affected.', action: <PageLink to="/workshop/storage" className="button">Review storage</PageLink> });
   }
 
   const { fixed, gone } = useFixedNeeds(needs);
@@ -254,8 +286,11 @@ function Overview({ status, workspaceId, connect, degraded, savedMixes, fileChec
       <div className="lw-tiles">
         {/* the figures roll to their values; the words read out are the same as before */}
         <Tile to="/library" label="Songs" value={<NumberRoll value={songs} format={formatCount} />} detail="in your library" />
-        <Tile to="/library?show=ready" label="Playable here" value={<NumberRoll value={playable} format={formatCount} />} detail={songs ? `of ${formatCount(songs)} in this browser` : 'in this browser'} />
-        <Tile to="/workshop/storage" label="Storage used" value={space === null ? null : space.supported ? <NumberRoll value={space.usage ?? 0} format={bytes} /> : 'Not known'} detail={space?.supported ? `of ${bytes(space.quota ?? 0)} allowed` : 'in this browser'} />
+        <Tile to="/library?show=ready" label="Playable here" value={<NumberRoll value={playsHere} format={formatCount} />} detail={songs ? `of ${formatCount(songs)} in this browser` : 'in this browser'} />
+        {cloudStorage
+          // library.places: the storage that holds this account's music is its Cloud storage
+          ? <Tile to="/workshop/storage" label="Cloud storage" value={<NumberRoll value={cloudStorage.used} format={bytes} />} detail={cloudStorage.over ? `${bytes(cloudStorage.overBy)} over your plan` : cloudStorage.limit > 0 ? `of ${bytes(cloudStorage.limit)} on your plan` : 'in your cloud library'} />
+          : <Tile to="/workshop/storage" label="Storage used" value={space === null ? null : space.supported ? <NumberRoll value={space.usage ?? 0} format={bytes} /> : 'Not known'} detail={space?.supported ? `of ${bytes(space.quota ?? 0)} allowed` : 'in this browser'} />}
         <Tile to="/mixes/mine" label="Saved mixes" value={savedMixes === null ? null : <NumberRoll value={savedMixes} format={formatCount} />} detail="in My Mixes" />
       </div>
       {/* progress, an interrupted import and results show here too, and own the pickers */}
@@ -305,7 +340,7 @@ function Overview({ status, workspaceId, connect, degraded, savedMixes, fileChec
 
 /** Where music comes from in this browser: the way to add more, the folder this browser remembers,
  * and how much of the library is open here. */
-function Sources({ status, workspaceId, connect, uploadAll }: { status: AppStatus; workspaceId: string; connect: ReactNode; uploadAll?: ReactNode }) {
+function Sources({ status, workspaceId, connect, uploadAll, cloudStorage }: { status: AppStatus; workspaceId: string; connect: ReactNode; uploadAll?: ReactNode; cloudStorage: CloudStorageFacts | null }) {
   const handle = useRef<ConnectMusicHandle>(null);
   const [folder, setFolder] = useState<StoredFolderHandle | null | undefined>(undefined);
   const [access, setAccess] = useState<string | null>(null);
@@ -324,14 +359,43 @@ function Sources({ status, workspaceId, connect, uploadAll }: { status: AppStatu
     return () => { current = false; };
   }, [workspaceId, live.phase]);
   const songs = status.counts.music ?? 0;
-  const playable = status.counts.ready ?? 0;
+  // library.places, Cloud storage: songs in the cloud library play here as well as this device's
+  const playable = (cloudStorage && playableAnywhereHere(status.places)) ?? status.counts.ready ?? 0;
+  const inCloud = cloudStorage ? status.places?.cloud ?? null : null;
   const watching = useFlag('cloud.music_folders');
+  const restWords = cloudStorage
+    ? 'Songs in your cloud library play on every device. The rest are on your other devices, or need choosing again in this browser.'
+    : 'The rest are on your other devices, or need choosing again in this browser.';
+  // the cloud library as a source of its own, beside the folders on this device
+  const cloudUse = !cloudStorage ? ''
+    : cloudStorage.over ? `You are ${bytes(cloudStorage.overBy)} over your plan’s Cloud storage.`
+      : cloudStorage.limit > 0 ? `${bytes(cloudStorage.used)} of ${bytes(cloudStorage.limit)} of your Cloud storage used.`
+        : `${bytes(cloudStorage.used)} stored.`;
+  const cloudSource = cloudStorage && (
+    <section className="ui-card" aria-labelledby="cloud-library-source-title">
+      <h2 className="section-title" id="cloud-library-source-title">Your cloud library</h2>
+      <ul className="lw-sources">
+        <li>
+          <span className="lw-source-mark" aria-hidden="true"><Icon name="cloud" /></span>
+          <div>
+            <b>{inCloud === null ? 'Songs you upload' : inCloud === 0 ? 'No songs uploaded yet' : `${countOf(inCloud, 'song')} uploaded`}</b>
+            <span>{`Kept in your cloud library, they play on all your devices. ${cloudUse}`}</span>
+          </div>
+          <div className="lw-source-actions">
+            {cloudStorage.uploadPath && !cloudStorage.over && <PageLink to={cloudStorage.uploadPath} className="button">Upload music</PageLink>}
+            {inCloud !== null && inCloud > 0 && <PageLink to={CLOUD_SONGS_PATH} className="button">See these songs</PageLink>}
+            {cloudStorage.over && <PageLink to={PLAN_PATH} className="button">Change your plan</PageLink>}
+          </div>
+        </li>
+      </ul>
+    </section>
+  );
   const openHere = songs > 0 && (
     <li>
       <span className="lw-source-mark" aria-hidden="true"><Icon name="music" /></span>
       <div>
         <b>{`${formatCount(playable)} of ${formatCount(songs)} songs open here`}</b>
-        <span>{playable < songs ? 'The rest are on your other devices, or need choosing again in this browser.' : 'Every song in your library can play in this browser.'}</span>
+        <span>{playable < songs ? restWords : 'Every song in your library can play in this browser.'}</span>
       </div>
       <div className="lw-source-actions"><PageLink to="/library" className="button">Open Library</PageLink></div>
     </li>
@@ -342,6 +406,7 @@ function Sources({ status, workspaceId, connect, uploadAll }: { status: AppStatu
     return (
       <div className="lw-stack">
         {connectAs(connect, 'status', handle, status)}
+        {cloudSource}
         <MusicFolders workspaceId={workspaceId} variant="full" onAddFolder={() => handle.current?.chooseFolder()} onChooseSongs={() => handle.current?.chooseSongs()} />
         {openHere && <section className="ui-card" aria-label="Songs open here"><ul className="lw-sources">{openHere}</ul></section>}
         {uploadAll}
@@ -351,6 +416,7 @@ function Sources({ status, workspaceId, connect, uploadAll }: { status: AppStatu
   return (
     <div className="lw-stack">
       {connectAs(connect, 'card', handle, status)}
+      {cloudSource}
       <section className="ui-card" aria-labelledby="remembered-folder-title">
         <h2 className="section-title" id="remembered-folder-title">Connected in this browser</h2>
         {folder === undefined ? <Skeleton variant="rows" lines={2} label="Looking for your folder" /> : (
