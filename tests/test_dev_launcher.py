@@ -20,7 +20,7 @@ def launcher():
     module = ModuleType("_selecta_dev_launcher")
     module.__file__ = str(path)
     sys.modules[module.__name__] = module
-    exec(compile(source, str(path), "exec"), module.__dict__)
+    exec(compile(source, str(path), "exec"), module.__dict__)  # noqa: S102
     yield module
     sys.modules.pop(module.__name__, None)
 

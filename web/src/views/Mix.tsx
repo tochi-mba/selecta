@@ -26,6 +26,7 @@ import { sameApartFromClock } from './clockMemo';
 import { ViewProps } from './shared';
 import { afterFold, useRowGlide } from './feelPieces';
 import { expandSeam } from './feelEditor';
+import { RenderReviewNotice } from './RenderReviewNotice';
 
 /** A transition is known by the two songs it's between, and a song by which time it appears in the mix,
  * so a selection stays with what was selected as the mix moves around. It remembers their names so it
@@ -826,6 +827,18 @@ function MixView(props: ViewProps) {
     </form>
   );
   const exportPanel = exporting && <ExportPanel mix={mix} mixName={mixName} inDraft={inDraft} guard={guard} setMixData={setMixData} names={status.moves} onClose={() => setExporting(false)} />;
+  const reviewNotice = (
+    <RenderReviewNotice
+      review={props.renderReview}
+      onPreviewAffected={(pairKey) => {
+        const idx = mix.findIndex((item, i) => i > 0 && `${mix[i - 1].song_id}>${item.song_id}` === pairKey);
+        if (idx > 0) { setInspectorTab('listen'); setHearNow(true); selectSeamAt(idx); }
+      }}
+      onDismiss={() => {
+        void post<MixData>(at('/mix/render-review/ack'), {}).then(setMixData).catch(() => {});
+      }}
+    />
+  );
 
   if (layout !== 'classic') {
     return (
@@ -846,7 +859,7 @@ function MixView(props: ViewProps) {
             switcher={analysisAvailable ? <MixSwitcher draftId={draftId} openDraft={openDraft} closeDraft={backToCurrent} /> : null}
             problem={problem} clearProblem={() => setProblem('')} refreshMix={refreshMix}
             adding={adding} setAdding={setAdding} adder={adder} waveformOf={props.waveformOf}
-            below={<>{renameForm}{namingForm}{gone && <p className="notice" role="status">{gone}</p>}{exportPanel}</>}
+            below={<>{reviewNotice}{renameForm}{namingForm}{gone && <p className="notice" role="status">{gone}</p>}{exportPanel}</>}
           />
           {deleteConfirmation}
           {clearConfirmation}
@@ -874,6 +887,7 @@ function MixView(props: ViewProps) {
         viewName={EDITOR_MODES.find((option) => option.id === mode)?.label}
         saving={movingKey !== null}
       />
+      {reviewNotice}
       {renameForm}
       {deleteConfirmation}
       {clearConfirmation}

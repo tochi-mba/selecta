@@ -12,6 +12,7 @@ the organisation workspace sees every zone in it, which is the pilot default.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 
@@ -255,8 +256,14 @@ class SqlZones:
         )
         try:
             return zone_clock.compute(conn, ref, now).state in OPEN_STATES
-        except Exception:  # noqa: BLE001 - unknown hours must never silence a zone
-            return True
+        except Exception as error:
+            msg = str(error).lower()
+            if "no such table" in msg or "does not exist" in msg or "undefinedtable" in msg:
+                return True
+            logging.getLogger(__name__).warning(
+                "zone_clock.compute failed for zone %s; failing closed", zone.id, exc_info=True
+            )
+            return False
 
     def volume_cap(self, conn: Connection, zone: ZoneInfo, now: float) -> int:
         try:
@@ -265,8 +272,14 @@ class SqlZones:
             return MAX_VOLUME
         try:
             cap = zone_volume_cap(conn, zone.workspace_id, zone.venue_id, zone.id, now)
-        except Exception:  # noqa: BLE001 - a broken rule falls back to the plain maximum
-            return MAX_VOLUME
+        except Exception as error:
+            msg = str(error).lower()
+            if "no such table" in msg or "does not exist" in msg or "undefinedtable" in msg:
+                return MAX_VOLUME
+            logging.getLogger(__name__).warning(
+                "zone_volume_cap failed for zone %s; failing safe", zone.id, exc_info=True
+            )
+            return 0
         return MAX_VOLUME if cap is None else max(0, min(MAX_VOLUME, int(cap)))
 
     def set_devices(

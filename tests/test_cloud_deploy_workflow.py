@@ -32,7 +32,11 @@ def test_permissions_default_to_none_and_each_job_asks_for_the_least():
     assert FLOW["permissions"] == {}
     assert JOBS["image"]["permissions"] == {"contents": "read", "packages": "write"}
     for name in ("staging", "production"):
-        assert JOBS[name]["permissions"] == {"contents": "read", "id-token": "write"}
+        assert JOBS[name]["permissions"] == {
+            "contents": "read",
+            "id-token": "write",
+            "packages": "read",
+        }
 
 
 def test_staging_follows_the_image_and_production_waits_for_staging_and_approval():

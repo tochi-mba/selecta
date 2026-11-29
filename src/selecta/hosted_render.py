@@ -31,6 +31,7 @@ import hashlib
 import json
 import re
 import tempfile
+from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -105,10 +106,82 @@ def _songs(conn: Connection, workspace_id: str, ids: Sequence[str] | None = None
     return [by_id[i] for i in ids if i in by_id]
 
 
-def _artifact(conn: Connection, workspace_id: str, kind: str, input_hash: str):
-    return conn.execute(sa.select(artifacts).where(
+def _artifact(
+    conn: Connection, workspace_id: str, kind: str, input_hash: str, *, touch: bool = True
+):
+    row = conn.execute(sa.select(artifacts).where(
         artifacts.c.workspace_id == workspace_id, artifacts.c.kind == kind,
         artifacts.c.input_hash == input_hash)).mappings().first()
+    if row is not None and touch:
+        now = float(db_now(conn))
+        last_used = float(row.get("last_used_at") or 0.0)
+        if now - last_used >= 3600.0:
+            try:
+                with conn.begin_nested():
+                    conn.execute(
+                        sa.update(artifacts)
+                        .where(artifacts.c.id == row["id"])
+                        .values(last_used_at=now)
+                    )
+            except sa.exc.SQLAlchemyError:
+                pass
+    return row
+
+
+def _artifacts_map(
+    conn: Connection, workspace_id: str, kind: str, hashes: Sequence[str]
+) -> dict[str, Any]:
+    """Batch lookup of artifacts by `input_hash` (avoids N+1 queries on large libraries)."""
+    unique = list(dict.fromkeys(h for h in hashes if h))
+    if not unique:
+        return {}
+    rows = conn.execute(
+        sa.select(artifacts).where(
+            artifacts.c.workspace_id == workspace_id,
+            artifacts.c.kind == kind,
+            artifacts.c.input_hash.in_(unique),
+        )
+    ).mappings().all()
+    found = {str(r["input_hash"]): r for r in rows}
+    now = float(db_now(conn))
+    stale_ids = [r["id"] for r in rows if now - float(r.get("last_used_at") or 0.0) >= 3600.0]
+    if stale_ids:
+        try:
+            with conn.begin_nested():
+                conn.execute(
+                    sa.update(artifacts)
+                    .where(artifacts.c.id.in_(stale_ids))
+                    .values(last_used_at=now)
+                )
+        except sa.exc.SQLAlchemyError:
+            pass
+    return found
+
+
+def _latest_jobs_map(
+    conn: Connection, workspace_id: str, kind: str, keys: Sequence[str]
+) -> dict[str, Any]:
+    """Batch lookup of the latest job per `idempotency_key`."""
+    unique = list(dict.fromkeys(k for k in keys if k))
+    if not unique:
+        return {}
+    rows = conn.execute(
+        sa.select(
+            jobs.c.id, jobs.c.idempotency_key, jobs.c.state, jobs.c.error_class,
+            jobs.c.error_detail, jobs.c.result, jobs.c.progress_done, jobs.c.progress_total,
+            jobs.c.started_at, jobs.c.finished_at, jobs.c.input_ref,
+        )
+        .where(
+            jobs.c.workspace_id == workspace_id,
+            jobs.c.type == kind,
+            jobs.c.idempotency_key.in_(unique),
+        )
+        .order_by(jobs.c.created_at.desc(), jobs.c.id.desc())
+    ).mappings().all()
+    latest: dict[str, Any] = {}
+    for row in rows:
+        latest.setdefault(str(row["idempotency_key"]), row)
+    return latest
 
 
 def _latest_job(conn: Connection, workspace_id: str, kind: str, key: str):
@@ -196,15 +269,34 @@ def _make(work: Work, spec: JobSpec, job) -> tuple[str | None, str | None]:
     return work.submit(spec) if job is None else work.renew(spec, job["id"])
 
 
-def _analysis_spec(workspace_id: str, song: dict, created_by: str | None, lane=Lane.STANDARD):
+def _analysis_spec(
+    workspace_id: str,
+    song: dict,
+    created_by: str | None,
+    lane=Lane.STANDARD,
+    shared_hit: dict[str, Any] | None = None,
+):
     key = original_key(workspace_id, song["id"])
+    objects = [key]
+    input_ref: dict[str, Any] = {
+        "source_key": key,
+        "source_sha256": song["sha256"],
+        "objects": objects,
+        "output": _output("analysis", analysis_hash(song["sha256"])),
+    }
+    if shared_hit and shared_hit.get("shared_key") and shared_hit.get("blob_sha256"):
+        shared_key = str(shared_hit["shared_key"])
+        objects.append(shared_key)
+        input_ref["shared_analysis"] = {
+            "shared_key": shared_key,
+            "blob_sha256": str(shared_hit["blob_sha256"]),
+        }
     return JobSpec(
         workspace_id=workspace_id, type=ANALYSE, idempotency_key=analysis_hash(song["sha256"]),
         lane=lane, created_by=created_by,
         # the runtime limit follows the song's length (hosted_limits)
         max_run_s=hosted_limits.analysis_run_s(song.get("duration_s")),
-        input_ref={"source_key": key, "source_sha256": song["sha256"], "objects": [key],
-                   "output": _output("analysis", analysis_hash(song["sha256"]))},
+        input_ref=input_ref,
     )
 
 
@@ -222,17 +314,20 @@ def prepare_songs(engine: Engine, work: Work, workspace_id: str, ids: Sequence[s
     made = {"queued": 0, "ready": 0, "running": 0, "failed": 0, "refused": 0, "replaced": 0,
             "allowance": 0, "too_long": 0}
     with transaction(engine, workspace_id) as conn:
+        songs = _songs(conn, workspace_id, ids)
+        digests = [analysis_hash(song["sha256"]) for song in songs]
+        art_by = _artifacts_map(conn, workspace_id, "analysis", digests)
+        job_by = _latest_jobs_map(conn, workspace_id, ANALYSE, digests)
         wanted, seen = [], set()
-        for song in _songs(conn, workspace_id, ids):
-            digest = analysis_hash(song["sha256"])
+        for song, digest in zip(songs, digests, strict=True):
             if digest in seen:
                 continue
             seen.add(digest)
-            found = _artifact(conn, workspace_id, "analysis", digest)
+            found = art_by.get(digest)
             if found is None and hosted_limits.too_long(song["duration_s"]):
                 made["too_long"] += 1  # never a job that would run into its limit and fail
                 continue
-            job = _latest_job(conn, workspace_id, ANALYSE, digest)
+            job = job_by.get(digest)
             failures = _unsuccessful(conn, workspace_id, ANALYSE, digest) if job else 0
             why = hosted_status.needs_new(found is not None, job, _output("analysis", digest),
                                           unsuccessful=failures, retry=retry, renew_failed=True)
@@ -250,10 +345,21 @@ def prepare_songs(engine: Engine, work: Work, workspace_id: str, ids: Sequence[s
 def _queue_analysis(engine: Engine, work: Work, workspace_id: str, song: dict, job,
                     created_by: str | None) -> str:
     """One song's analysis job, paid from the daily allowance only for its first analysis
-    (`hosted_caps`). Returns which count of `prepare_songs` it adds to."""
-    spec = _analysis_spec(workspace_id, song, created_by)
+    (`hosted_caps`), skipping allowance debit when a verified shared analysis hit exists."""
+    from selecta import hosted_analysis_cache
+
+    shared_hit = None
+    with transaction(engine, workspace_id) as conn:
+        shared_hit = hosted_analysis_cache.lookup_verified_analysis(
+            conn,
+            workspace_id=workspace_id,
+            source_sha256=song["sha256"],
+            spec=hosted_analysis_cache.spec_version(),
+            decoded_duration_s=song.get("duration_s"),
+        )
+    spec = _analysis_spec(workspace_id, song, created_by, shared_hit=shared_hit)
     taken = None
-    if job is None:
+    if job is None and shared_hit is None:
         with transaction(engine, workspace_id) as conn:
             paid = hosted_caps.analysis_paid(conn, workspace_id, song["sha256"])
         if not paid:
@@ -363,15 +469,17 @@ def songs_status(engine: Engine, workspace_id: str) -> dict[str, Any]:
     """
     with transaction(engine, workspace_id) as conn:
         songs = _songs(conn, workspace_id)
+        digests = [analysis_hash(song["sha256"]) for song in songs]
+        art_by = _artifacts_map(conn, workspace_id, "analysis", digests)
+        job_by = _latest_jobs_map(conn, workspace_id, ANALYSE, digests)
         worker = _worker_seen(conn, "cpu-heavy")
         each = _measured(conn, workspace_id, ANALYSE)
         # today's analysis allowance used up: songs with no job yet say so (hosted_caps)
         paused = hosted_caps.used_up(conn, workspace_id, hosted_caps.ANALYSIS)
         out, by_digest = [], {}
-        for song in songs:
-            digest = analysis_hash(song["sha256"])
-            found = _artifact(conn, workspace_id, "analysis", digest)
-            job = _latest_job(conn, workspace_id, ANALYSE, digest)
+        for song, digest in zip(songs, digests, strict=True):
+            found = art_by.get(digest)
+            job = job_by.get(digest)
             state = _state(found, job)
             result = (job["result"] if job is not None else None) or {}
             if state["state"] == "ready":
@@ -559,7 +667,8 @@ def plan_mix(engine: Engine, workspace_id: str, read_object: Callable[[str, Path
     return [{"asset_id": by_number[item.song.id], "move": item.transition} for item in planned]
 
 
-_LOUDNESS: dict[str, tuple[float, float]] = {}
+_LOUDNESS_MAX = 2048
+_LOUDNESS: OrderedDict[str, tuple[float, float]] = OrderedDict()
 
 
 def _loudness(result: dict, analysis_key: str | None,
@@ -571,15 +680,21 @@ def _loudness(result: dict, analysis_key: str | None,
         return float(result["lufs"]), float(result["peak_db"])
     if not analysis_key or read_object is None:
         return None
-    if analysis_key not in _LOUDNESS:
-        import numpy as np
+    cached = _LOUDNESS.get(analysis_key)
+    if cached is not None:
+        _LOUDNESS.move_to_end(analysis_key)
+        return cached
+    import numpy as np
 
-        with tempfile.TemporaryDirectory(prefix="selecta-loudness-") as folder:
-            path = read_object(analysis_key, Path(folder) / "analysis.npz")
-            with np.load(path) as data:
-                summary = json.loads(str(data["summary"]))
-        _LOUDNESS[analysis_key] = (float(summary["lufs"]), float(summary["peak_db"]))
-    return _LOUDNESS[analysis_key]
+    with tempfile.TemporaryDirectory(prefix="selecta-loudness-") as folder:
+        path = read_object(analysis_key, Path(folder) / "analysis.npz")
+        with np.load(path) as data:
+            summary = json.loads(str(data["summary"]))
+    entry = (float(summary["lufs"]), float(summary["peak_db"]))
+    _LOUDNESS[analysis_key] = entry
+    while len(_LOUDNESS) > _LOUDNESS_MAX:
+        _LOUDNESS.popitem(last=False)
+    return entry
 
 
 def gain_db(loudness: tuple[float, float] | None) -> float:
@@ -632,43 +747,59 @@ def _cues(row) -> tuple[float, float, float] | None:
 
 
 def _seam_spec(workspace_id: str, a: dict, b: dict, move: str | None, lane, created_by,
-               facts: tuple[dict, dict] | None = None):
+               facts: tuple[dict, dict] | None = None,
+               mix_context: dict[str, Any] | None = None):
     """`facts` (each side's correction and lyrics, `hosted_brain.side_facts`) marks a
     planner-core seam (`cloud.hosted_brain`); without it the job is exactly the older one."""
     def side(song: dict, analysis_key: str) -> dict:
         name = song["display_name"] or "Untitled"
         artist, _, title = name.rpartition(" - ")
-        return {"source_key": original_key(workspace_id, song["id"]),
-                "source_sha256": song["sha256"], "analysis_key": analysis_key,
-                "title": Path(title or name).stem[:120], "artist": (artist or None)}
+        built: dict[str, Any] = {
+            "source_key": original_key(workspace_id, song["id"]),
+            "source_sha256": song["sha256"],
+            "analysis_key": analysis_key,
+            "title": Path(title or name).stem[:120],
+            "artist": (artist or None),
+        }
+        if isinstance(song.get("genre"), str) and song["genre"].strip():
+            built["genre"] = song["genre"].strip()
+        return built
 
     sa_, sb = side(a, a["analysis_key"]), side(b, b["analysis_key"])
     core = None
+    ctx = mix_context if mix_context else None
     if facts is not None:
         from selecta.workers.engine_core import MARK, hash_part
 
         sa_["facts"], sb["facts"] = facts
-        core = hash_part(sa_, sb)
+        core = hash_part(sa_, sb, ctx)
     digest = seam_hash(a["sha256"], b["sha256"], move, core)
-    input_ref = {"style": move, "a": sa_, "b": sb, "objects": _objects(
+    input_ref: dict[str, Any] = {"style": move, "a": sa_, "b": sb, "objects": _objects(
         sa_["source_key"], sa_["analysis_key"], sb["source_key"], sb["analysis_key"]),
         "output": _output("seam", digest)}
     if core is not None:
         input_ref["brain"] = MARK
+        if ctx is not None:
+            input_ref["mix_context"] = ctx
     return JobSpec(
         workspace_id=workspace_id, type=SEAM, lane=lane, created_by=created_by,
         idempotency_key=f"hosted-seam:{digest}", input_ref=input_ref,
     )
 
 
-def _core_part(facts: dict[str, dict] | None, a: dict, b: dict):
+def _core_part(
+    facts: dict[str, dict] | None,
+    a: dict,
+    b: dict,
+    mix_context: dict[str, Any] | None = None,
+):
     """(the seam's hash part, its sides' facts) for a planner-core seam, or (None, None)."""
     if facts is None:
         return None, None
     from selecta.workers.engine_core import hash_part
 
     pair = (facts.get(a["sha256"].lower()) or {}, facts.get(b["sha256"].lower()) or {})
-    return hash_part({"facts": pair[0]}, {"facts": pair[1]}), pair
+    return hash_part({"facts": pair[0]}, {"facts": pair[1]}, mix_context or None), pair
 
 
 def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dict[str, Any]],
@@ -694,13 +825,70 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
                                      created_by=created_by)
     with transaction(engine, workspace_id) as conn:
         songs, analysed = pairs.read_songs(conn, workspace_id, ids, playback, read_object)
+        pair_shas = [
+            (songs[i]["sha256"].lower(), songs[i + 1]["sha256"].lower())
+            for i in range(len(songs) - 1)
+        ]
+        prefs = (
+            hosted_brain.pair_preferences(engine, workspace_id, pair_shas)
+            if brain is not None and pair_shas
+            else {}
+        )
         seams, wanted, rendered = [], [], []
+        used_moves: dict[str, int] = {}
+        prev_b_end: float | None = None
         for index in range(len(songs) - 1):
-            seam, want, made = pairs.look(conn, workspace_id, index, songs[index],
-                                          songs[index + 1], moves[index + 1], brain, retry)
+            a_song, b_song = songs[index], songs[index + 1]
+            planned_move = moves[index + 1]
+            base_ctx: dict[str, Any] = {}
+            if brain is not None:
+                pair_pref = prefs.get((a_song["sha256"].lower(), b_song["sha256"].lower()))
+                if pair_pref:
+                    base_ctx.update(pair_pref)
+            seam, want, made = pairs.look(
+                conn, workspace_id, index, a_song, b_song, planned_move, brain, retry,
+                mix_context=base_ctx or None,
+            )
+            # Only inject dynamic mix context (leave_after / used_moves) when needed without
+            # invalidating an already-running or non-colliding baseline seam job:
+            # 1) A ready baseline seam collides with prev_b_end (a_source_start <= prev_b_end), or
+            # 2) No baseline job exists yet (want is not None and want[4] is None) AND either
+            #    prev_b_end risks overlap (>= 55s) or prior moves exist for an auto hand-off.
+            need_leave = prev_b_end is not None and (
+                (
+                    seam["state"] == "ready"
+                    and seam.get("row") is not None
+                    and (_cues(seam["row"]) or (prev_b_end + 1.0, 0.0, 0.0))[0] <= prev_b_end
+                )
+                or (want is not None and want[4] is None and prev_b_end >= 55.0)
+            )
+            need_variety = (
+                want is not None
+                and want[4] is None
+                and planned_move is None
+                and bool(used_moves)
+            )
+            if brain is not None and (need_leave or need_variety):
+                dyn_ctx = dict(base_ctx)
+                if need_leave and prev_b_end is not None:
+                    dyn_ctx["leave_after"] = round(prev_b_end, 4)
+                if need_variety:
+                    dyn_ctx["used_moves"] = dict(used_moves)
+                seam, want, made = pairs.look(
+                    conn, workspace_id, index, a_song, b_song, planned_move, brain, retry,
+                    mix_context=dyn_ctx,
+                )
             seams.append(seam)
             wanted += [want] if want is not None else []
             rendered += [made] if made is not None else []
+            if seam["state"] == "ready" and seam.get("row") is not None:
+                cues = _cues(seam["row"])
+                prev_b_end = cues[1] if cues is not None else None
+                chosen_move = seam.get("move")
+                if isinstance(chosen_move, str) and chosen_move:
+                    used_moves[chosen_move] = used_moves.get(chosen_move, 0) + 1
+            else:
+                prev_b_end = None
         slots = fleet.pool_slots(conn, "cpu-heavy", db_now(conn) - WORKER_SEEN_S)
         durations = hosted_estimate.Durations(conn, workspace_id, FIRST_GUESS_S)
     pairs.keep_in_store(engine, workspace_id, analysed, rendered, read_object, client, buckets)

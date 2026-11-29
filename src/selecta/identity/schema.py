@@ -24,6 +24,7 @@ from selecta.persistence import Epoch, Id, metadata
 
 WORKSPACE_KINDS = ("personal", "team", "business")
 MEMBER_ROLES = ("owner", "editor", "viewer", "business_member")
+STORAGE_MODES = ("device", "cloud")
 
 
 def _one_of(column: str, values: tuple[str, ...]) -> str:
@@ -93,7 +94,22 @@ workspaces = sa.Table(
     sa.Column("pilot_until", Epoch, nullable=True),
     # A business organisation's registered name, for invoices and terms (ADR-0442).
     sa.Column("legal_name", sa.String(200), nullable=True),
+    # Explicit active workspace music storage mode ('device' | 'cloud'); NULL follows hosted grant.
+    sa.Column("music_storage_mode", sa.String(16), nullable=True),
+    sa.Column(
+        "music_storage_revision",
+        sa.BigInteger,
+        nullable=False,
+        server_default=sa.text("1"),
+    ),
+    sa.Column("music_storage_updated_at", Epoch, nullable=True),
+    sa.Column("music_storage_updated_by", Id, nullable=True),
     sa.CheckConstraint(_one_of("kind", WORKSPACE_KINDS), name="kind"),
+    sa.CheckConstraint(
+        f"music_storage_mode IS NULL OR {_one_of('music_storage_mode', STORAGE_MODES)}",
+        name="music_storage_mode",
+    ),
+    sa.CheckConstraint("music_storage_revision >= 1", name="music_storage_revision_positive"),
     sa.Index("ix_workspaces_owner_user_id", "owner_user_id"),
     sa.Index(
         "uq_workspaces_personal_owner",

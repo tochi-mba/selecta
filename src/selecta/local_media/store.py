@@ -27,7 +27,7 @@ from selecta.local_media.schema import local_song_availability, local_songs
 from selecta.persistence import db_now
 
 # The metadata a registration may carry, besides the required identity fields.
-OPTIONAL_FIELDS = ("album", "duration_s", "codec", "sample_rate")
+OPTIONAL_FIELDS = ("album", "genre", "release_year", "duration_s", "codec", "sample_rate")
 
 # Availability is a device observation, not a permanent assertion. If a browser does not
 # refresh its report, stop promising that its copy is still playable after 30 days. The next
@@ -55,6 +55,8 @@ def _song_json(row: Any) -> dict[str, Any]:
         "title": row.title,
         "artist": row.artist,
         "album": row.album,
+        "genre": getattr(row, "genre", None),
+        "release_year": getattr(row, "release_year", None),
         "duration_s": row.duration_s,
         "codec": row.codec,
         "sample_rate": row.sample_rate,

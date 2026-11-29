@@ -4,7 +4,7 @@
 // tab asks the others whether any of them is playing, hosting an open room or importing, so the
 // person can be told what signing out will stop.
 
-export type TabBusy = { playing: boolean; room: boolean; importing: boolean };
+export type TabBusy = { playing: boolean; room: boolean; importing: boolean; uploading?: boolean };
 export type AccountMessage =
   | { kind: 'signed-out'; userId: string | null }
   | { kind: 'signed-in'; userId: string; email: string }
@@ -13,7 +13,7 @@ export type AccountMessage =
 
 const NAME = 'selecta-account';
 const STORAGE_KEY = 'selecta.account.message';
-const NOTHING: TabBusy = { playing: false, room: false, importing: false };
+const NOTHING: TabBusy = { playing: false, room: false, importing: false, uploading: false };
 // what this tab is doing now, kept current by the shell
 let here: TabBusy = NOTHING;
 let channel: BroadcastChannel | null = null;
@@ -76,7 +76,12 @@ export function whatTabsAreDoing(waitMs = 300): Promise<TabBusy> {
     const hear = (event: MessageEvent) => {
       const message = event.data as AccountMessage;
       if (message?.kind !== 'busy' || message.id !== id) return;
-      all = { playing: all.playing || message.state.playing, room: all.room || message.state.room, importing: all.importing || message.state.importing };
+      all = {
+        playing: all.playing || message.state.playing,
+        room: all.room || message.state.room,
+        importing: all.importing || message.state.importing,
+        uploading: Boolean(all.uploading || message.state.uploading),
+      };
     };
     asked.addEventListener('message', hear);
     asked.postMessage({ kind: 'busy?', id } satisfies AccountMessage);
@@ -86,7 +91,12 @@ export function whatTabsAreDoing(waitMs = 300): Promise<TabBusy> {
 
 /** The one sentence a sign-out confirms first, or null when nothing would be stopped. */
 export function signOutWarning(busy: TabBusy): string | null {
-  const stops = [busy.playing && 'stops the music', busy.room && 'closes your room for guests', busy.importing && 'pauses adding your music'].filter(Boolean) as string[];
+  const stops = [
+    busy.playing && 'stops the music',
+    busy.room && 'closes your room for guests',
+    busy.importing && 'pauses adding your music',
+    busy.uploading && 'pauses your cloud uploads',
+  ].filter(Boolean) as string[];
   if (!stops.length) return null;
   const said = stops.length === 1 ? stops[0] : `${stops.slice(0, -1).join(', ')} and ${stops.at(-1)}`;
   return `Signing out ${said}.`;

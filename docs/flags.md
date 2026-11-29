@@ -274,6 +274,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `billing.checkout` | **Plan checkout.** Start or change a paid Selecta Cloud subscription. |  |
 | `billing.portal` | **Subscription portal.** Manage or cancel an existing paid Selecta Cloud subscription. |  |
 | `account.workspace_name` | **Workspace name.** Rename the personal workspace from its starting name, offered once on Workspace. |  |
+| `account.music_storage` | **Workspace music storage mode.** Switch a workspace between On this device and Cloud storage with durable migration state. |  |
 | `account.new_device_email` | **New device email.** Email the person once when a new device signs in to their account, with a way to sign out everywhere. **Cloud surface:** headless (An email sent by the maintenance task; nothing on a Cloud screen changes). |  |
 | `cloud.rate_limits` | **API rate limits.** Per-account and per-IP request limits in the Cloud API, with stricter limits for checkout, account changes, search and upload plans. **Cloud surface:** operations (A request limit has no screen; a refused request says why and when to try again). |  |
 | `cloud.idempotency` | **Replayed writes.** A Cloud write sent again with the same Idempotency-Key within 24 hours gets the first answer back instead of doing it twice. **Cloud surface:** operations (Replaying a stored answer has no screen; the person simply never sees a double). |  |
@@ -305,6 +306,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `cloud.venue_tablet` | **Venue tablet posture.** The single-tablet venue posture: capability checks and readiness guidance for a browser device playing a venue (ADR-0460). | `devices.browser_player` |
 | `cloud.local_export` | **Local export.** Render a mix to a file in the browser player and save it on the member's own device; nothing is uploaded. | `devices.browser_player` |
 | `rooms` | **Rooms.** Let Premium hosts share a request room with guests. |  |
+| `lucy.deep_plan` | **Lucy deep planning.** Use Lucy's premium planning model and larger plan allowance. | `lucy` |
 | `rooms.votes` | **Room votes.** Let room guests vote on song requests. | `rooms` |
 | `rooms.display` | **Room display.** Pair a screen to show the room QR code and playback queue. | `rooms` |
 | `rooms.keeps` | **Keep the songs you liked.** A room guest's heart saves the playing song to a list kept only on their own phone. | `rooms` |
@@ -313,7 +315,6 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `rooms.dedications` | **Room dedications.** A guest adds one line from a fixed list to their own request, shown while the song plays. | `rooms` |
 | `rooms.recap` | **Tonight in numbers.** When a room ends, the host, its guests and a paired screen see the room's totals. | `rooms` |
 | `rooms.cloud_songs` | **Rooms offer songs in your cloud library.** For an account with a cloud library, a room also offers the songs in it, because the device playing the room can play them from there; any signed-in device can then play the room. Songs kept only on another device stay out, as before. Off, a room offers only the songs on the device playing it. | `rooms`, `cloud.stored_media` |
-| `lucy.deep_plan` | **Lucy deep planning.** Use Lucy's premium planning model and larger plan allowance. | `lucy` |
 | `admin.console` | **Staff console.** Show internal tools to authenticated staff with the required permission. |  |
 | `admin.workers` | **Staff console: Workers.** The staff console's Workers page: the cloud studio at a glance per pool, the gateway, autoscaler, storage and flags around the workers, customer waits, processing cost against a budget, and guarded actions (retry, cancel long waits, pause a pool, ask the autoscaler for a worker). | `admin.console` |
 | `cloud.one_shell` | **One Cloud shell for every account.** Every Cloud account opens the same pages, wherever its songs are kept. An account whose songs are only in its cloud library gets them without anything about this device: no connecting music, no folder checks and no This device place. Adding music means uploading, songs play from the cloud library on any device, and Make a Mix is the mixer everyone has, playing through the same player that other devices, Rooms and Lucy can reach. Music on the member's devices then only adds what belongs to a device. It needs the Library to say where songs are kept, so a song can be removed from the cloud library there, and the account's mixes kept in one place, so mixes made on the older pages are in My Mixes. Off: an account without music on its devices keeps its own cloud library pages. | `library.places`, `cloud.account_mixes` |
@@ -328,28 +329,6 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `cloud.library_states` | **Truthful Cloud Library states.** Tell loading, failed, empty and ready apart, and report each uploaded file's own result. |  |
 | `rooms.nickname_confirm` | **Confirmed guest nicknames.** Show a guest's nickname as saving, saved or not saved, and ignore older Room updates that arrive late. |  |
 | `mixes.intent_language` | **Plain Make a mix choices.** Separate quick listen from a saved mix and say how long each setting lasts and what it applies to. |  |
-| `autopilot.venue_mode` | **Autopilot venue mode.** Night sessions for a venue with defined autonomy levels, and pause, stop and manual takeover always available. |  |
-| `autopilot.venue_policy` | **Venue music identity.** Versioned venue music policies, schedules, hard limits and timed overrides for Autopilot. | `autopilot.venue_mode` |
-| `autopilot.horizon` | **Rolling musical horizon.** Plan the next stretch of the evening ahead, rank songs deterministically and replan only at safe points. | `autopilot.venue_mode` |
-| `autopilot.safe_transitions` | **Conservative Autopilot transitions.** Check every transition before it plays and fall back to simpler, safer blends when a check fails. | `autopilot.venue_mode` |
-| `autopilot.ai_director` | **AI DJ director.** Let an AI suggest typed, bounded changes to the Autopilot plan that staff can inspect and undo. | `autopilot.venue_mode` |
-
-## Venue operations
-
-| Flag | What it is | Needs |
-|---|---|---|
-| `venue.continuity` | **Venue audio continuity.** Gap and duplicate targets, ready-to-play fallback songs and fenced speaker leases, so a venue night keeps playing through faults. **Cloud surface:** headless (Runtime gap and duplicate targets, fallback preparation and speaker leases have no Cloud screen). | `autopilot.venue_mode` |
-| `venue.fault_injection` | **Venue fault rehearsal.** Inject network, model and render faults on purpose in a test run to prove the night keeps playing. **Cloud surface:** rehearsal (Fault injection is run by the venue test and chaos harness, not by a customer-facing Cloud control). | `venue.continuity` |
-| `venue.speakers` | **Venue speakers and zones.** Name the venue's speakers, group them into zones, and move or reconnect playback without two speakers playing at once. **Cloud surface:** unreleased (Speaker zone and lease models exist, but no speaker management page is mounted in Cloud). | `venue.continuity` |
-| `venue.staff_dashboard` | **Staff dashboard.** One screen for venue staff: what is playing, what is next, typed steering, pending versus applied changes and an always-visible Stop. **Cloud surface:** unreleased (Staff dashboard state and isolated route tests exist, but no staff venue page or routes are mounted in Cloud). | `autopilot.venue_mode` |
-| `venue.moderated_requests` | **Autopilot guest requests.** Guest requests in a venue night go through Room moderation, are planned fairly and tell the guest honestly what happened. **Cloud surface:** headless (The Room-to-Autopilot request planning bridge has no separate shipped Cloud interface). | `autopilot.venue_mode` |
-| `venue.learning` | **Venue learning.** Learn a venue's taste from staff and guest feedback within a cap, with a reset, an explanation and a retention limit. **Cloud surface:** headless (Venue feedback memory, adaptation caps and retention operate in the backend without a Cloud control). | `autopilot.venue_mode` |
-| `venue.rights_gate` | **Venue rights check.** Check music and model rights before each media operation in a venue and refuse the ones that are not cleared. **Cloud surface:** headless (Media and model rights checks are backend safety decisions without a person-facing Cloud page). | `autopilot.venue_mode` |
-| `venue.roles` | **Venue roles.** Owner, manager, staff and guest roles decide who may steer, stop or change a venue night, and revoked devices lose access at once. **Cloud surface:** headless (Role permissions and paired-device revocation are backend authorization services, not Cloud pages). | `autopilot.venue_mode` |
-| `venue.safe_gain` | **Safe venue loudness.** Cap automatic gain changes so Autopilot never makes the room suddenly louder. **Cloud surface:** headless (Automatic gain bounds are applied to venue playback decisions without a Cloud volume panel). | `autopilot.venue_mode` |
-| `venue.health` | **Venue health and alerts.** Audio health signals, operator alert thresholds with runbook links, redacted logs and rehearsed recovery. **Cloud surface:** operations (Audio health monitoring, alerts and recovery rehearsal are operator tooling with no Cloud dashboard). | `autopilot.venue_mode` |
-| `venue.soak` | **Long-session soak tools.** Real venue workloads, gap and resource metrics and long soak and chaos runs that record their evidence. **Cloud surface:** rehearsal (Long-session soak and chaos evidence are generated by the command-line harness, not Cloud UI). | `venue.continuity` |
-| `venue.rollout_gates` | **Venue rollout gates.** Phased rollout order, no-go gates for P0 blockers and a flag-off rollback check before any venue release. **Cloud surface:** operations (Release phase ordering, readiness gates and flag rollback checks run as operational tooling). | `autopilot.venue_mode` |
 
 ## Business
 

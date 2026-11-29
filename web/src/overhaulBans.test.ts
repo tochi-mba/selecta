@@ -18,15 +18,6 @@ const CODE = appSource(/\.tsx?$/);
 /** Source with comments removed, so a sentence about a ban is not a use of it. */
 const code = (file: string) => readSource(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
 
-/**
- * Lines the ban catches in files another agent of the overhaul still owns. Each is reported to the
- * coordinator and leaves this list in the commit that fixes it; the test fails if one is fixed and
- * left here, so the list can only shrink.
- */
-const AWAITING_OWNER: Record<string, string[]> = {
-  glyph: [],
-};
-
 describe('native dialogs (ConfirmDialog replaces them)', () => {
   it('no component calls or holds window.confirm, alert or prompt', () => {
     const uses = CODE.filter((file) => /(?<![\w.])(?:(?:window|globalThis|self)\.)?(?:confirm|alert|prompt)\((?!\)\s*:)|\b(?:window|globalThis)\.(?:confirm|alert|prompt)\b/.test(code(file)));
@@ -47,16 +38,12 @@ describe('glyph icons', () => {
 
   it('no component or script types a symbol where an Icon belongs', () => {
     const found = CODE.filter((file) => GLYPH.test(code(file)) || LONE.test(code(file)));
-    expect(found.filter((file) => !AWAITING_OWNER.glyph.includes(file))).toEqual([]);
+    expect(found).toEqual([]);
   });
 
   it('no stylesheet draws a mark with a typed symbol in content', () => {
     const found = ALL_SHEETS.filter((file) => [...readSheet(file).matchAll(/content:\s*(['"])(.*?)\1/g)].some((match) => GLYPH.test(match[2])));
     expect(found).toEqual([]);
-  });
-
-  it('the files awaiting their owner still have the glyph, so a fix also empties the list', () => {
-    for (const file of AWAITING_OWNER.glyph) expect(GLYPH.test(code(file)), file).toBe(true);
   });
 });
 

@@ -258,13 +258,19 @@ def _ranked(a, b):
 
 
 def test_a_hosted_pair_with_unknown_vocals_gets_the_cores_best_safe_candidate(fake_studio):
-    """No lyrics and no ears: the core's own rule for unknown vocals leaves no move that needs
-    vocal information and no blend over 4 bars (and the families' blend lengths start at 8)."""
+    """No lyrics and no ears: moves needing vocal info stay excluded, mid-song blends into
+    verses/choruses stay excluded, while safe blends into B's intro remain available."""
     a, b = _pair()
     ranked = _ranked(a, b)
     names = {candidate.recipe.name for candidate in ranked}
     assert "delay_throw" not in names
-    assert all(c.bars <= 4 for c in ranked if c.recipe.beatmatched)
+    assert all(
+        c.bars <= 4
+        or c.entry_cue.kind in ("song start", "intro")
+        or b.section_label_at(c.entry_cue.bar) == "intro"
+        for c in ranked
+        if c.recipe.beatmatched
+    )
     fake_studio.verdicts.append(True)
     take = engine_core.core_seam(a, b)
     assert take.move == ranked[0].recipe.name and not take.fell_back

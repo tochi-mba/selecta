@@ -877,15 +877,18 @@ function watchTitle(): () => void {
   return () => { unhear(); document.removeEventListener('visibilitychange', update); showTitle(null); };
 }
 
+let bindGeneration = 0;
+
 /** Bind the queue to the signed-in workspace: opens its journal and carries on a queue a reload
  * or a closed tab left part way. The returned function lets go (sign-out, account switch). */
 export function bindUploadQueue(given: UploadQueueParts): () => void {
+  const myGeneration = ++bindGeneration;
   parts = given;
   bindCloudOnly({ openStore: given.openStore, onAvailabilityChanged: given.onAvailabilityChanged });
   title ??= watchTitle();
   let gone = false;
   void UploadJournal.open(given.workspaceId).then((opened) => {
-    if (gone || parts !== given) { opened.close(); return; }
+    if (gone || myGeneration !== bindGeneration || parts !== given) { opened.close(); return; }
     journal = opened;
     refresh();
     if (flagOn('cloud.move_to_cloud') && opened.all().some((row) => row.state !== 'done' && !row.choose) && !opened.meta.stopped && !opened.meta.cancelled) void claim();
@@ -898,7 +901,9 @@ export function bindUploadQueue(given: UploadQueueParts): () => void {
 
 /** Let go of the queue (the shell went away). A run stops where it is; the journal keeps it. */
 export async function endUploadQueue(): Promise<void> {
+  const gen = bindGeneration;
   const own = parts;
+  const oldJournal = journal;
   claimStop?.abort();
   running?.sending?.abort();
   running?.controller.abort();
@@ -906,6 +911,12 @@ export async function endUploadQueue(): Promise<void> {
   if (own) reportNow(own);
   if (shareTimer) { clearTimeout(shareTimer); shareTimer = null; }
   await claiming?.catch(() => undefined);
+  // If another workspace bound while teardown awaited `claiming`, close only the old journal
+  // and leave the newly bound workspace's queue intact.
+  if (gen !== bindGeneration) {
+    if (oldJournal && oldJournal !== journal) oldJournal.close();
+    return;
+  }
   journal?.close();
   journal = null;
   parts = null;

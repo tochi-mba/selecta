@@ -35,6 +35,7 @@ DECIDER = re.compile(
 # operator-copied evidence record. If one starts controlling a feature, move the decision into
 # a probe-only module and remove its allowance here.
 LABEL_ONLY = {
+    "cloud/install.ts",  # advisory Safari vs in-app browser Add-to-Home-Screen guidance only
     "cloud/venue/deviceIdentity.ts",
     "devices/deviceInfo.ts",
     "devices/DeviceCheck.tsx",

@@ -26,6 +26,7 @@ from selecta.storage.artifacts import DEFAULT_BUCKETS, Buckets
 from selecta.storage.deletion import (
     Deletion,
     DeletionKind,
+    deleted_shas_for_deletion,
     due_physical,
     mark_physical_done,
     physical_targets,
@@ -33,6 +34,7 @@ from selecta.storage.deletion import (
 from selecta.storage.keys import Bucket, is_safe_key, validate_key, workspace_of
 from selecta.storage.objects import ObjectClient, R2Error
 from selecta.storage.schema import assets
+from selecta.storage.shared_derivations import drop_unreferenced
 
 DELETE_BATCH_SIZE = 1000
 
@@ -109,7 +111,8 @@ def song_derivatives(conn: Connection, deletion: Deletion) -> dict[str, list[str
         return {}
     rows = conn.execute(sa.select(artifacts.c.id, artifacts.c["keys"], artifacts.c.provenance)
                         .where(artifacts.c.workspace_id == deletion.workspace_id,
-                               artifacts.c.kind != "export")).all()
+                               artifacts.c.kind.notin_(("export", "mix_revision")),
+                               artifacts.c.protected.is_not(True))).all()
     made: dict[str, list[str]] = {}
     for row in rows:
         if sha not in _inputs(row.provenance):
@@ -175,10 +178,29 @@ def drain_physical_deletions(
         if not ok:
             failed += 1
             continue
+        deleted_shas: list[str] = []
         with transaction(engine, deletion.workspace_id) as conn:
             # the rows go with the objects they named, in the transaction that records the purge
             _forget(conn, deletion.workspace_id, list(derived))
-            mark_physical_done(conn, deletion.id)
+            deleted_shas = deleted_shas_for_deletion(conn, deletion)
+            mark_physical_done(conn, deletion.id, drop_shared=False)
+        if deleted_shas:
+            # ADR-0469: reference counting across all workspaces MUST run in platform context
+            # (outside workspace RLS), otherwise purging in tenant A hides tenant B's live assets.
+            from selecta.render.seam_cache import drop_unreferenced_seams
+
+            orphaned_seams: list[str] = []
+            with transaction(engine) as sys_conn:
+                drop_unreferenced(sys_conn, deleted_shas)
+                orphaned_seams = drop_unreferenced_seams(sys_conn, deleted_shas)
+            if orphaned_seams:
+                try:
+                    _ok_seams, seam_removed = _delete_bucket_targets(
+                        objects, buckets.name(Bucket.DERIVED), orphaned_seams, []
+                    )
+                    objects_deleted += seam_removed
+                except R2Error:
+                    pass
         completed += 1
     return PurgeReport(len(pending), completed, failed, objects_deleted)
 

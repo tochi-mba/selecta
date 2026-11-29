@@ -55,9 +55,8 @@ eight cover a loop that walks in rank order with three to spare. The rule can ju
 (another move after a failure), so any other option's script is asked for by its index."""
 
 MAX_SCRIPTED = 16
-MAX_ORDER_SONGS = 60
-"""The same bound as the hosted plan (`hosted_render.MAX_PLAN_SONGS`): each song's arrays are
-read from storage for every request."""
+MAX_ORDER_SONGS = 120
+"""Upper bound on songs whose per-bar feature arrays are read into a single planning call."""
 
 MAX_COUNT = 100  # the Desktop build's own limit (`routes/mixes.play_vibe`)
 
@@ -181,9 +180,8 @@ def one_script(
     return _entry(index, ranked[index], a, b, True)
 
 
-def _traits(songs: list[SongInfo]):
-    # Cloud's catalogue keeps no release year
-    return traits_of(songs, {})
+def _traits(songs: list[SongInfo], years: dict[int, int] | None = None):
+    return traits_of(songs, years or {})
 
 
 def order(
@@ -197,13 +195,15 @@ def order(
     energy_arc: Sequence[float] | None = None,
     seed: int | None = None,
     memory: SeamMemory | None = None,
+    years: dict[int, int] | None = None,
+    phrases: dict[tuple[int, int], str] | None = None,
 ) -> dict[str, Any]:
     """The order of a mix from these songs, as the Desktop's idea build makes it, and the move
     planned into each song after the first. `memory` is what the workspace's seams taught."""
     vibe = resolve_vibe(idea)
     if vibe is None:
         raise PlanningRefused("unknown_idea", "There's no mix idea by that name.")
-    traits = _traits(songs)
+    traits = _traits(songs, years)
     fits = eligible(vibe, songs, traits)
     if len(fits) < MIN_SONGS:
         raise PlanningRefused(
@@ -218,7 +218,7 @@ def order(
             vibe,
             songs,
             traits,
-            {},
+            phrases or {},
             min(int(count), MAX_COUNT),
             start,
             seed=seed,
@@ -248,9 +248,13 @@ def order(
     }
 
 
-def ideas(songs: list[SongInfo], language: str | None = None) -> list[dict[str, Any]]:
+def ideas(
+    songs: list[SongInfo],
+    language: str | None = None,
+    years: dict[int, int] | None = None,
+) -> list[dict[str, Any]]:
     """The idea cards these songs support, as the Desktop shows them."""
-    traits = _traits(songs)
+    traits = _traits(songs, years)
     chosen = language if language != "balanced" else None
     return [describe(vibe, songs, traits, chosen) for vibe in candidate_vibes(songs, traits)]
 

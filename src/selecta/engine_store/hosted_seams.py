@@ -34,11 +34,17 @@ def record_worker_seam(
     worker_id: str,
     implementation: str,
     passed: bool,
+    why: str | None = None,
+    tried: list[dict[str, Any]] | None = None,
+    checks: list[dict[str, Any]] | None = None,
+    fell_back: bool = False,
+    switch_at: float | None = None,
+    exit_bar: int | None = None,
+    entry_bar: int | None = None,
+    bars: int | None = None,
 ) -> str | None:
     """Keep a hosted seam as this workspace's: the record the first time, and the worker's
-    attestation. `passed` is the worker's audit verdict; `cues` is the artifact's
-    `a_source_start`, `b_source_end` and `seconds`. Returns the seam key, or None when either
-    song isn't in this workspace's catalogue."""
+    attestation, preserving full Transition Inspector metadata."""
     from selecta.planner_core.memory import RULES_VERSION
 
     a, b = song_with_hash(store, a_sha256), song_with_hash(store, b_sha256)
@@ -51,7 +57,14 @@ def record_worker_seam(
         "key": key,
         "request": {"a": a, "b": b, "move": move or "auto"},
         "style": move,
-        "tried": [],
+        "tried": list(tried or []),
+        "why": why or "",
+        "checks": list(checks or []),
+        "fell_back": bool(fell_back),
+        **({"switch_at": float(switch_at)} if switch_at is not None else {}),
+        **({"exit_bar": int(exit_bar)} if exit_bar is not None else {}),
+        **({"entry_bar": int(entry_bar)} if entry_bar is not None else {}),
+        **({"bars": int(bars)} if bars is not None else {}),
         "rules": RULES_VERSION,
         "a_source_start": float(cues["a_source_start"]),
         "b_source_end": float(cues["b_source_end"]),

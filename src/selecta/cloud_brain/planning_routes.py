@@ -120,8 +120,8 @@ class OrderRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # past MAX_ORDER_SONGS the songs that suit the idea best are planned (idea_songs.py)
-    songs: list[int] = Field(min_length=2, max_length=idea_songs.MOST_NAMED)
+    # None means the full eligible workspace catalogue (no client transport truncation).
+    songs: list[int] | None = Field(default=None, min_length=2, max_length=idea_songs.MOST_NAMED)
     idea: str = Field(default="pick", max_length=64)
     count: int = Field(default=12, ge=1, le=planning.MAX_COUNT)
     start: int | None = None
@@ -130,15 +130,18 @@ class OrderRequest(BaseModel):
     stems: Stems = "sometimes"
     energy_arc: list[float] | None = Field(default=None, min_length=2, max_length=16)
     seed: int | None = Field(default=None, ge=0, lt=2**31)
+    # Soft Rooms preference weights (song_id -> room count), never overriding musical fit.
+    loved: dict[int, int] | None = None
 
     @model_validator(mode="after")
     def coherent(self) -> OrderRequest:
-        if len(set(self.songs)) != len(self.songs):
-            raise ValueError("each song may appear once")
-        for name in ("start", "end"):
-            chosen = getattr(self, name)
-            if chosen is not None and chosen not in self.songs:
-                raise ValueError(f"the {name} song must be one of the songs")
+        if self.songs is not None:
+            if len(set(self.songs)) != len(self.songs):
+                raise ValueError("each song may appear once")
+            for name in ("start", "end"):
+                chosen = getattr(self, name)
+                if chosen is not None and chosen not in self.songs:
+                    raise ValueError(f"the {name} song must be one of the songs")
         if self.energy_arc is not None and not all(0 <= p <= 100 for p in self.energy_arc):
             raise ValueError("energy points run from 0 to 100")
         return self
@@ -147,7 +150,7 @@ class OrderRequest(BaseModel):
 class IdeasRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    songs: list[int] = Field(min_length=1, max_length=idea_songs.MOST_NAMED)
+    songs: list[int] | None = Field(default=None, min_length=1, max_length=idea_songs.MOST_NAMED)
     language: Language | None = None
 
 
@@ -278,22 +281,38 @@ def install(
         """The order of a mix from these songs and the move into each, as the Desktop builds
         an idea. Songs not measured yet are named, never dropped silently."""
         store = store_for(request, claims)
-        named = list(dict.fromkeys(body.songs))
+        named = (
+            list(dict.fromkeys(body.songs))
+            if body.songs is not None
+            else _all_workspace_song_ids(store)
+        )
         many = None
         if len(named) > planning.MAX_ORDER_SONGS:
-            many = _best_suited(store, named, body.idea, (body.start, body.end))
-        found, missing = songs_of(store, many[0] if many else named, playable=True)
+            many = _best_suited(
+                store, named, body.idea, (body.start, body.end), loved=body.loved
+            )
+        pool_ids = many[0] if many else named
+        found, missing = songs_of(store, pool_ids, playable=True)
+        # Keep explicitly pinned opener/ending even if marked never_play on the account.
+        found_ids = {song.id for song in found}
+        missing_pinned = [
+            song for song in (body.start, body.end) if song is not None and song not in found_ids
+        ]
+        if missing_pinned:
+            extra_found, _extra_missing = songs_of(store, missing_pinned, playable=False)
+            found.extend(extra_found)
+            found_ids.update(song.id for song in extra_found)
         if many:
             # songs the idea passed over are neither missing nor kept out
             _chosen, measured, left = many
             missing = [song for song in named if song not in measured]
         else:
-            left = set(body.songs) - set(missing) - {song.id for song in found}
+            left = set(named) - set(missing) - found_ids
         aside = facts_store.set_aside(store, sorted(left))
         left_out = sorted(left - aside)
         for name in ("start", "end"):
             chosen = getattr(body, name)
-            if chosen is not None and chosen not in {song.id for song in found}:
+            if chosen is not None and chosen not in found_ids:
                 raise HTTPException(
                     status_code=409,
                     detail={
@@ -301,6 +320,8 @@ def install(
                         "message": f"The {name} song isn't measured, or is kept out of mixes.",
                     },
                 )
+        years = _release_years(store, [song.id for song in found])
+        phrases = _word_phrases(store, [song.id for song in found])
         try:
             answer = planning.order(
                 found,
@@ -313,6 +334,8 @@ def install(
                 None if body.energy_arc is None else [p / 100 for p in body.energy_arc],
                 body.seed,
                 memory=_memory(store),
+                years=years,
+                phrases=phrases,
             )
         except planning.PlanningRefused as error:
             error.extra.update(not_measured=missing, never_play=left_out, set_aside=sorted(aside))
@@ -330,21 +353,130 @@ def install(
         """The mix ideas these songs support, as Desktop's idea cards: over every song named,
         from their numbers alone (idea_songs.py), so a big library costs one read."""
         store = store_for(request, claims)
-        named = list(dict.fromkeys(body.songs))
+        named = (
+            list(dict.fromkeys(body.songs))
+            if body.songs is not None
+            else _all_workspace_song_ids(store)
+        )
         found = idea_songs.summaries(store, named)
         measured = [song.id for song in found]
         out = _never(store, measured) | facts_store.set_aside(store, measured)
         found = [song for song in found if song.id not in out]
         missing = [song for song in named if song not in set(measured)]
-        return {"ideas": planning.ideas(found, body.language), "not_measured": missing}
+        years = _release_years(store, [song.id for song in found])
+        return {"ideas": planning.ideas(found, body.language, years=years), "not_measured": missing}
+
+
+def _all_workspace_song_ids(store: EngineStore) -> list[int]:
+    from selecta.engine_store.schema import analysis
+    from selecta.local_media.schema import local_songs
+
+    with store.read() as connection:
+        rows = connection.execute(
+            sa.select(local_songs.c.id)
+            .select_from(
+                local_songs.join(
+                    analysis,
+                    sa.and_(
+                        analysis.c.song_id == local_songs.c.id,
+                        analysis.c.workspace_id == local_songs.c.workspace_id,
+                    ),
+                )
+            )
+            .where(store.mine(local_songs), local_songs.c.deleted_at.is_(None))
+            .order_by(local_songs.c.id)
+        ).scalars()
+        return [int(song_id) for song_id in rows]
+
+
+def _release_years(store: EngineStore, song_ids: list[int]) -> dict[int, int]:
+    from selecta.local_media.schema import local_songs
+
+    if not song_ids or store.library:
+        return {}
+    found: dict[int, int] = {}
+    with store.read() as connection:
+        for start in range(0, len(song_ids), idea_songs.CHUNK):
+            part = song_ids[start : start + idea_songs.CHUNK]
+            for song_id, year in connection.execute(
+                sa.select(local_songs.c.id, local_songs.c.release_year).where(
+                    store.mine(local_songs),
+                    local_songs.c.id.in_(part),
+                    local_songs.c.release_year.is_not(None),
+                )
+            ):
+                found[int(song_id)] = int(year)
+    return found
+
+
+def _word_phrases(store: EngineStore, song_ids: list[int]) -> dict[tuple[int, int], str]:
+    if len(song_ids) < 2 or store.library or not store.workspace_id:
+        return {}
+    from selecta.local_media.links import workspace_links
+
+    wanted = set(song_ids)
+    phrases: dict[tuple[int, int], str] = {}
+    try:
+        with store.read() as connection:
+            links, _songs = workspace_links(connection, store.workspace_id)
+    except sa.exc.SQLAlchemyError:
+        return {}
+    for link in links:
+        a_id, b_id = int(link.song_a), int(link.song_b)
+        if a_id in wanted and b_id in wanted and link.phrase:
+            phrases.setdefault((a_id, b_id), str(link.phrase))
+    return phrases
+
+
+def _anchor_affinity(candidate, anchors: list) -> float:
+    """Musical compatibility between a candidate track and pinned opener/ending anchor(s)."""
+    from selecta.analysis.key import camelot_distance
+    from selecta.analysis.song import genre_family
+
+    if not anchors:
+        return 0.0
+    best = 0.0
+    for anchor in anchors:
+        score = 0.0
+        # Tempo closeness (including half/double-time match).
+        if anchor.bpm and candidate.bpm:
+            ratios = (
+                abs(candidate.bpm - anchor.bpm) / max(anchor.bpm, 1.0),
+                abs(candidate.bpm * 2.0 - anchor.bpm) / max(anchor.bpm, 1.0),
+                abs(candidate.bpm - anchor.bpm * 2.0) / max(anchor.bpm * 2.0, 1.0),
+            )
+            best_ratio = min(ratios)
+            score += max(0.0, 1.0 - best_ratio / 0.14) * 2.2
+        # Harmonic closeness (Camelot wheel distance 0..6).
+        if anchor.camelot and candidate.camelot:
+            try:
+                dist = camelot_distance(anchor.camelot, candidate.camelot)
+            except Exception:
+                dist = 6
+            score += max(0.0, 1.0 - dist / 4.0) * 1.8
+        # Energy proximity.
+        if anchor.energy is not None and candidate.energy is not None:
+            score += max(0.0, 1.0 - abs(candidate.energy - anchor.energy) / 0.5) * 1.0
+        # Genre family cohesion when genres are known.
+        a_fam = genre_family(getattr(anchor, "genre", None))
+        c_fam = genre_family(getattr(candidate, "genre", None))
+        if a_fam != "other" and a_fam == c_fam:
+            score += 0.8
+        if score > best:
+            best = score
+    return best
 
 
 def _best_suited(
-    store: EngineStore, named: list[int], idea: str, keep: tuple[int | None, ...]
+    store: EngineStore,
+    named: list[int],
+    idea: str,
+    keep: tuple[int | None, ...],
+    *,
+    loved: dict[int, int] | None = None,
 ) -> tuple[list[int], set[int], set[int]]:
-    """Of a big library, the `MAX_ORDER_SONGS` songs that suit the idea best, as its card ranks
-    them (`Vibe.belongs`), and the chosen first and last songs: the songs a build plans over.
-    Also every measured song named, and those kept out of mixes."""
+    """Of a big library, the `MAX_ORDER_SONGS` songs that suit the idea and pinned anchors best
+    (musically — never by title), plus the pinned opener/ending songs."""
     from selecta.planner_core.vibes import eligible, resolve_vibe, traits_of
 
     vibe = resolve_vibe(idea)
@@ -352,15 +484,25 @@ def _best_suited(
         refusal = planning.PlanningRefused("unknown_idea", "There's no mix idea by that name.")
         raise _refused(refusal)
     found = idea_songs.summaries(store, named)
-    ids = [song.id for song in found]
+    by_id = {song.id: song for song in found}
+    ids = list(by_id)
     out = _never(store, ids) | facts_store.set_aside(store, ids)
-    found = [song for song in found if song.id not in out]
-    traits = traits_of(found, {})
-    ranked = sorted(
-        eligible(vibe, found, traits), key=lambda s: (-vibe.belongs(s, traits[s.id]), s.id)
-    )
-    wanted = [song for song in keep if song is not None and song in set(ids)]
-    best = [song.id for song in ranked if song.id not in wanted]
+    pinned_ids = [song for song in keep if song is not None and song in by_id]
+    anchors = [by_id[song] for song in pinned_ids]
+    pool = [song for song in found if song.id not in out]
+    years = _release_years(store, [song.id for song in found])
+    traits = traits_of(found, years)
+    loved_map = loved or {}
+
+    def rank_key(song):
+        belongs = float(vibe.belongs(song, traits[song.id]))
+        affinity = _anchor_affinity(song, anchors)
+        room_soft = min(max(int(loved_map.get(song.id, 0)), 0), 5) * 0.02
+        return (-(affinity + belongs + room_soft), song.id)
+
+    ranked = sorted(eligible(vibe, pool, traits), key=rank_key)
+    wanted = list(dict.fromkeys(pinned_ids))
+    best = [song.id for song in ranked if song.id not in set(wanted)]
     return [*wanted, *best[: planning.MAX_ORDER_SONGS - len(wanted)]], set(ids), out
 
 

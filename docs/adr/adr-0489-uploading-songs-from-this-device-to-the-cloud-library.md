@@ -68,3 +68,7 @@ A member with a cloud library picks songs on this device, or everything, and pre
 ## Governance
 
 Proposed on 2026-11-26 from the plan "Cloud with music in two places", whose phase 6 the owner approved. Older records keep their statuses; ADR-0455, 0457, 0458 and 0465 carry a pointer here.
+
+## Amendment (2026-11-29): Workspace-Level Mode Switching Preserving Rights & Copy Invariants
+
+Workspace storage switching (`device -> cloud`) integrates Personal once-per-workspace upload rights (`personal_rights`) and Business per-batch attestations (ADR-0449) without changing the forbidden-wording rule: member copy never describes uploading as "Moving" local files, disk originals are never modified or deleted, and cloud originals are never auto-deleted on switching back to `device` mode.

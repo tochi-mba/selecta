@@ -46,6 +46,12 @@ export type MixItem = {
 export type Eta = { seconds: number; low: number; high: number; late?: boolean };
 export type MixEta = Eta & { seams: number };
 
+export type RenderReview = {
+  needs_listen_through: boolean;
+  affected_transitions: string[];
+  notice?: string | null;
+};
+
 export type MixData = {
   mix: MixItem[];
   name: string;
@@ -53,6 +59,7 @@ export type MixData = {
   undone?: string | null;
   eta?: MixEta;
   draft?: { id: number; place: number | null };
+  render_review?: RenderReview | null;
 };
 
 export type DraftInfo = {

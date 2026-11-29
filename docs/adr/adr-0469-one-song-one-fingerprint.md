@@ -171,3 +171,7 @@ The owner's library on staging held several chart folders with the same songs. S
 - [x] Amendment 2: checked in a browser on a local stack (the same song in two folders and a longer remix): Library 13 songs from 14 files, two Ocean rows told apart by length, "2 versions" in details, Requests by song with lengths, the editor playing the held version. Owner-delegated check, not owner-verified
 - [x] Amendment 1: Vitest `web/src/media/fingerprints.test.ts` for the derived store, the memo rule, the sample check, the reuse words and the file-name split. Implemented (amendment 2 test commit)
 - [x] Pytest `tests/test_shared_derivations.py`: possession-gated reads, claimed hashes refused, refusal equals absence, verified writes only, user data refused, flag off, reference count, erasure drops rows. Implemented (8af7c9cf; PostgreSQL variants run where a PostgreSQL test database is configured)
+
+## Amendment (2026-11-29): Content-Addressed Shared R2 Analysis & Transition Reuse
+
+Shared binary analysis artifacts and exact deterministic hosted transition clips are stored under tenant-free content-addressed R2 prefixes (`shared/analysis/...` and `shared/seams/...`), never storing any workspace object key or tenant ID inside global tables. Cross-workspace reuse requires server-verified possession of live `assets` rows (both originals for transition clips), runs reference counting in platform/system context outside workspace RLS on deletion, and supplies zero weight to musical selection.

@@ -130,6 +130,60 @@ def side_facts(engine, workspace_id: str, hashes: Sequence[str]) -> dict[str, di
     return found
 
 
+def pair_preferences(
+    engine, workspace_id: str, pairs: Sequence[tuple[str, str]]
+) -> dict[tuple[str, str], dict[str, list[str]]]:
+    """Rated move preferences for each `(a_sha256, b_sha256)` pair in this workspace (`seams`).
+
+    Returns only pairs with explicit verdicts (`avoid_moves` for bad ratings, `preferred_moves`
+    for good ratings), so unrated pairs keep empty context and older seam hashes stay unchanged.
+    """
+    from selecta.engine_store.schema import seams
+
+    hashes = {sha.lower() for pair in pairs for sha in pair if sha}
+    if not hashes:
+        return {}
+    store = EngineStore(engine, workspace_id)
+    ids = catalogue_ids(store, list(hashes))
+    if not ids:
+        return {}
+    by_id = {song_id: sha for sha, song_id in ids.items()}
+    song_ids = list(by_id)
+    out: dict[tuple[str, str], dict[str, set[str]]] = {}
+    with store.read() as connection:
+        rows = connection.execute(
+            sa.select(seams.c.song_a, seams.c.song_b, seams.c.style, seams.c.rating).where(
+                store.mine(seams),
+                seams.c.song_a.in_(song_ids),
+                seams.c.song_b.in_(song_ids),
+                seams.c.rating.is_not(None),
+                seams.c.style.is_not(None),
+            )
+        ).all()
+    for row in rows:
+        a_sha, b_sha = by_id.get(int(row.song_a)), by_id.get(int(row.song_b))
+        if not a_sha or not b_sha:
+            continue
+        bucket = out.setdefault((a_sha, b_sha), {"avoid": set(), "prefer": set()})
+        rating = str(row.rating).lower()
+        if rating in ("bad", "dislike", "down"):
+            bucket["avoid"].add(str(row.style))
+        elif rating in ("good", "like", "up"):
+            bucket["prefer"].add(str(row.style))
+    result: dict[tuple[str, str], dict[str, list[str]]] = {}
+    for key, bucket in out.items():
+        entry: dict[str, list[str]] = {}
+        avoid = sorted(bucket["avoid"] - bucket["prefer"])
+        prefer = sorted(bucket["prefer"])
+        if avoid:
+            entry["avoid_moves"] = avoid
+        if prefer:
+            entry["preferred_moves"] = prefer
+        if entry:
+            result[key] = entry
+    return result
+
+
 def keep_seams(engine, workspace_id: str, ready: Sequence[dict[str, Any]]) -> int:
     """Keep each rendered hosted seam in the seam tables, once (`record_worker_seam`). Each item:
     `a_sha256`, `b_sha256`, `digest` (the hosted seam hash) and `row` (its artifact row). Returns
@@ -177,12 +231,30 @@ def keep_seams(engine, workspace_id: str, ready: Sequence[dict[str, Any]]) -> in
                 worker_id=str(workers.get(row["attempt_id"]) or "cloud-worker"),
                 implementation=f"python-render-{RENDER_VERSION}",
                 passed=bool(settings.get("passed")),
+                why=settings.get("why"),
+                tried=settings.get("tried"),
+                checks=settings.get("checks"),
+                fell_back=bool(settings.get("fell_back")),
+                switch_at=settings.get("switch_at"),
             )
         except Exception:  # noqa: BLE001 - one odd seam never stops the rest
             log.exception("Hosted seam %s was not kept", item["digest"])
             continue
         kept += key is not None
+    # Phase 6: record rendered clip digests against any saved mixes using these transitions
+    # so only mixes whose rendered sound actually changed receive a listen-through notice.
+    from selecta.engine_store import mix_render_reviews
+
+    mix_render_reviews.record_for_hosted_seams(engine, workspace_id, ready)
     return kept
 
 
-__all__ = ["FLAG", "catalogue_ids", "keep_seams", "on", "plan_order", "side_facts"]
+__all__ = [
+    "FLAG",
+    "catalogue_ids",
+    "keep_seams",
+    "on",
+    "pair_preferences",
+    "plan_order",
+    "side_facts",
+]

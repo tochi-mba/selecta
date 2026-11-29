@@ -18,6 +18,7 @@ runs: the horizon is the programme, as before.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime
 from threading import Lock
@@ -32,7 +33,8 @@ from selecta.business.content.pool import horizon_after_change
 
 HORIZON_S = 4 * 3600.0
 MIN_POOL = 20
-_relaxed: dict[str, tuple[str, ...]] = {}
+_RELAXED_MAX = 2_048
+_relaxed: OrderedDict[str, tuple[str, ...]] = OrderedDict()
 _lock = Lock()
 
 
@@ -53,6 +55,9 @@ def _log_change(conn: Connection, zone, relaxed: tuple[str, ...], messages) -> N
     with _lock:
         before = _relaxed.get(zone.id, ())
         _relaxed[zone.id] = relaxed
+        _relaxed.move_to_end(zone.id)
+        while len(_relaxed) > _RELAXED_MAX:
+            _relaxed.popitem(last=False)
     if relaxed and relaxed != before:
         service.log_activity(conn, zone, "content.relaxed", messages,
                              {"relaxed": list(relaxed)})

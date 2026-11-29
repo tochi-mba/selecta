@@ -87,6 +87,9 @@ class Choice:
     fell_back: bool = False
 
 
+_HARD_FAILURES = frozenset({"beat_alignment", "clipping", "silence", "vocal_clash"})
+
+
 def choose_transition(
     a: SongInfo,
     b: SongInfo,
@@ -94,12 +97,27 @@ def choose_transition(
     cache: SongCache | None = None,
     max_repairs: int = MAX_REPAIRS,
     exits: list[Cue] | None = None,
+    *,
+    used_moves: dict[str, int] | None = None,
+    avoid_moves: set[str] | frozenset[str] | None = None,
+    preferred_moves: set[str] | frozenset[str] | None = None,
+    render_fn=None,
 ) -> Choice:
     cache = cache or SongCache()
-    pool = enumerate_candidates(a, b, style, exits=exits)
+    do_render = render_fn or render
+    pool = enumerate_candidates(
+        a,
+        b,
+        style,
+        exits=exits,
+        used_moves=used_moves,
+        avoid_moves=avoid_moves,
+        preferred_moves=preferred_moves,
+    )
     options = [Option.of(candidate) for candidate in pool]
     attempts: list[Attempt] = []
     heard: list[Attempted] = []
+    best_near_miss: tuple[int, Rendered, AuditReport, Candidate] | None = None
     step = next_step(options, heard, max_repairs)
     while step.action == TRY:
         candidate = pool[step.option]
@@ -110,16 +128,28 @@ def choose_transition(
             attempts.append(Attempt(candidate, None))
             heard.append(Attempted(step.option))
         else:
-            rendered = render(script, cache)
+            rendered = do_render(script, cache)
             report = audit(rendered)
             attempts.append(Attempt(candidate, report))
             heard.append(Attempted(step.option, audit_facts(report)))
+            fail_names = {getattr(c, "name", "") for c in report.failures}
+            fail_count = len(report.failures)
+            if (
+                not report.passed
+                and fail_count == 1
+                and not (fail_names & _HARD_FAILURES)
+                and best_near_miss is None
+            ):
+                best_near_miss = (fail_count, rendered, report, candidate)
         step = next_step(options, heard, max_repairs)
         if step.action == ACCEPT:
             return Choice(rendered, report, candidate, attempts)
 
     safe = fallback_candidate(a, b)
     script = safe.recipe.make(a, b, safe.exit_cue, safe.entry_cue, safe.bars)
-    rendered = render(script, cache)
+    rendered = do_render(script, cache)
     report = audit(rendered)
+    if not report.passed and best_near_miss is not None:
+        _, held_rendered, held_report, held_candidate = best_near_miss
+        return Choice(held_rendered, held_report, held_candidate, attempts, fell_back=True)
     return Choice(rendered, report, replace(safe), attempts, fell_back=True)

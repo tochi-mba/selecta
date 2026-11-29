@@ -56,7 +56,10 @@ def key_hash(user_id: str, method: str, path: str, key: str) -> str:
 
 def _who(app: FastAPI, request: Request) -> tuple[str, str] | None:
     """(workspace id, user id) for a signed-in caller, or None to let the route answer."""
+    from fastapi import HTTPException
+
     from selecta.identity import routes as identity_routes
+    from selecta.identity.tokens import TokenError
 
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
     verifier = getattr(app.state, "token_verifier", None)
@@ -68,7 +71,7 @@ def _who(app: FastAPI, request: Request) -> tuple[str, str] | None:
             app.state.database_engine, claims, request.headers.get("x-workspace-id"),
             allow_suspended=True,
         )
-    except Exception:  # noqa: BLE001 - any refusal is the route's to say, with its own code
+    except (HTTPException, TokenError):
         return None
     return principal.workspace.id, principal.user.id
 

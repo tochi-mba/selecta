@@ -42,6 +42,8 @@ class SongRegistration(BaseModel):
     title: str = Field(min_length=1, max_length=512)
     artist: str = Field(min_length=1, max_length=512)
     album: str | None = Field(default=None, max_length=512)
+    genre: str | None = Field(default=None, max_length=128)
+    release_year: int | None = Field(default=None, ge=1900, le=2200)
     duration_s: float | None = Field(default=None, gt=0)
     codec: str | None = Field(default=None, max_length=32)
     sample_rate: int | None = Field(default=None, gt=0)

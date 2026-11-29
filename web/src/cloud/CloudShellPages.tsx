@@ -127,9 +127,8 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
   const { remote, playWays, holdings, where, followsHere, newest, songOrder, playOn } = at;
   // music on this device unless the shell says there is none (cloud.one_shell, cloud only)
   const devicesHere = at.devicesHere !== false;
-  // cloud.one_mixer: the shared mixer for every account, and its file made in the cloud library
-  // (and always in the cloud-only profile, musicHomes.ts)
-  const oneMixer = oneMixerOn();
+  // cloud.one_mixer (and any cloud-only workspace with zero local device files) uses the shared Studio
+  const oneMixer = !devicesHere || oneMixerOn();
   // cloud.one_shell, cloud only: songs come from Upload music, never a folder on this device
   const uploadPlace = devicesHere ? null : moreItems.find((place) => place.id === 'uploads')?.path ?? null;
   const cloudOnly = devicesHere ? undefined : { upload: uploadPlace };

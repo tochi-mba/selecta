@@ -1,7 +1,6 @@
 import { LoginRequiredError, useAuth } from '@workos-inc/authkit-react';
 import { FormEvent, ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyPage as lazy } from '../ui/staleBuild';
-import { VenueSetup } from '../autopilot/VenueSetup';
 import { DevicesPanel } from '../devices/DevicesPanel';
 import { DeviceCheck, showsDeviceCheck } from '../devices/DeviceCheck';
 import { PLAYBACK_COMMAND_EVENT } from '../devices/usePlaybackDevice';
@@ -63,6 +62,11 @@ import { forgetWorkspaceOnDevice } from './deviceData';
 import type { HostedView } from './HostedShell';
 import { isOnline, onReconnect, reportOk, useConnection } from './connection';
 import { ConnectionBanner } from './ConnectionBanner';
+import { endUploadQueue } from './cloudUploadQueue';
+import { forgetAccountMeasured } from './accountFacts';
+import { resetTransport } from './cloudTransport';
+import { handleStorageModeEvent } from './musicStorageMode';
+import { MusicStorageSection } from './MusicStorageSettings';
 import { forgetAccountSnapshot, rememberAccount, rememberedAccount } from './offlineCache';
 import { syncOfflineShell } from './offlineShell';
 import { canHeal, classify, resilient } from './resilientRequest';
@@ -158,11 +162,13 @@ export function CloudApp() {
     return (authSignOut as (...given: unknown[]) => unknown)(...args);
   }) as typeof authSignOut, [authSignOut]);
   const [account, setAccount] = useState<Account | null>(null);
-  // The shared pages' words follow where this account's music lives, before they draw (copy.ts).
+  // The shared pages' words follow where this account's music lives (copy.ts).
   const home = musicHomeOf(deviceMusicDecided(account), account?.experience?.hosted !== false);
-  setMusicHome(home === 'none' ? 'cloud_library' : home);
-  // cloud.move_to_cloud (it needs the cloud library grant): uploads from this device are copies
-  setUploadsFromDevice(account?.features?.['cloud.move_to_cloud'] === true);
+  const uploadsFromDevice = account?.features?.['cloud.move_to_cloud'] === true;
+  useEffect(() => {
+    setMusicHome(home === 'none' ? 'cloud_library' : home);
+    setUploadsFromDevice(uploadsFromDevice);
+  }, [home, uploadsFromDevice]);
   // ADR-0475 R12: another tab of this browser signed out, or in as someone; and what a sign-out
   // pressed here would stop, said first
   const [elsewhere, setElsewhere] = useState<{ kind: 'out' } | { kind: 'in'; email: string } | null>(null);
@@ -454,6 +460,10 @@ export function CloudApp() {
     // room session, which reads the room again on whichever page the host is (useRoomSession)
     if (event.topic === 'requests.room' || event.topic.startsWith('room.')) window.dispatchEvent(new Event(ROOM_EVENT));
     if (event.topic === 'room.round') window.dispatchEvent(new CustomEvent(ROOM_ROUND_EVENT, { detail: event.payload })); // ADR-0488
+    if (event.topic === 'workspace.storage_mode_changed') {
+      void handleStorageModeEvent((event.payload ?? {}) as { mode?: string; revision?: number });
+      void refreshAccount();
+    }
     if (event.topic.startsWith('upload.') || event.topic.startsWith('asset.')) { void refreshAccount(); setLibraryVersion((value) => value + 1); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); }
     // the browser-first catalogue is kept until the library changes (deviceMusicRequest.ts)
     if (/^(upload|asset|library|local_media)\./.test(event.topic)) window.dispatchEvent(new Event(CATALOGUE_CHANGED_EVENT));
@@ -712,6 +722,9 @@ export function CloudApp() {
   // playback ends cleanly and it leaves the account's device list), tell the other tabs, then go
   const leave = async () => {
     setSignOutAsk(null);
+    await endUploadQueue().catch(() => undefined);
+    forgetAccountMeasured();
+    resetTransport();
     const here = account ? (() => { try { return localStorage.getItem(`selecta.device.${account.workspace.id}`); } catch { return null; } })() : null;
     if (here && account) await api(`/devices/${encodeURIComponent(here)}/sign-out`, { method: 'POST' }, account.workspace.id).catch(() => undefined);
     announceSignedOut(user.id);
@@ -729,8 +742,7 @@ export function CloudApp() {
   // Account, Plan & billing and Devices share one section list; the legacy frame has no pages for it.
   const lucySettings = !!account && accountFlagOn('lucy', account.features) && accountFlagOn('account.lucy_settings', account.features);
   const labsShown = !!account && (flagOn('cloud.local_first_labs') || account.experience?.local_first === true);
-  const venueSetup = flagOn('autopilot.venue_mode') && flagOn('autopilot.venue_policy');
-  const places = account && framed ? settingsPlaces({ devices: flagOn('devices'), lucy: lucySettings, advanced: showsDeviceCheck(account.features) || flagOn('cloud.venue_tablet') || labsShown || venueSetup }) : undefined;
+  const places = account && framed ? settingsPlaces({ devices: flagOn('devices'), lucy: lucySettings, advanced: showsDeviceCheck(account.features) || flagOn('cloud.venue_tablet') || labsShown }) : undefined;
   const settingsPanel = account ? <AccountPage
     places={places}
     profile={[
@@ -743,6 +755,7 @@ export function CloudApp() {
     lucy={[lucySettings && <LucyCloudSettings request={workspaceRequest} features={account.features} />]}
     data={[
       <AccountData token={getAccessToken} workspaceId={account.workspace.id} features={account.features} withAudio={holdsHostedStorage(account)} />,
+      accountFlagOn('account.music_storage', account.features) && <MusicStorageSection api={api} workspaceId={account.workspace.id} onModeChanged={() => void refreshAccount()} />,
       localFirst && isHostedAccount(account) && accountFlagOn('cloud.stored_media', account.features) && <ReconciliationPanel request={workspaceRequest} />,
       localFirst && flagOn('cloud.local_media') && !flagOn('cloud.workspace') && <DeviceDataCard workspaceId={account.workspace.id} onCleared={() => window.location.reload()} />,
       flagOn('library.art_lookup') && <CatalogLookups request={workspaceRequest} />,
@@ -752,7 +765,6 @@ export function CloudApp() {
       labsShown && <DeviceMusicLabs request={<T,>(path: string, init?: RequestInit) => api<T>(path, init, account.workspace.id)} onChanged={() => void refreshAccount()} />,
       showsDeviceCheck(account.features) && <DeviceCheck />,
       flagOn('cloud.venue_tablet') && <Suspense fallback={null}><VenuePosture workspaceId={account.workspace.id} places={{ localFirst, devices: flagOn('devices'), rooms: flagOn('rooms'), library: localFirst || pageShown(account, 'library') }} /></Suspense>,
-      venueSetup && <VenueSetup api={api} workspaceId={account.workspace.id} />,
     ]}
     danger={[(exact || hostedShell || oneShell) && <AccountDanger busy={busy('everywhere') || busy('delete')} onSignOutEverywhere={signOutEverywhere} onDelete={deleteAccount} />]}
   /> : null;
@@ -800,6 +812,7 @@ export function CloudApp() {
           footer={<footer className="cloud-footer">SelectaDJ Cloud · Your originals remain private to your workspace.<CloudCredit /></footer>}
         />
         {deleteDialog}
+        {signOutAsk && <ConfirmDialog title="Sign out?" body={signOutAsk} confirmLabel="Sign out" cancelLabel="Cancel" onConfirm={() => void leave()} onClose={() => setSignOutAsk(null)} />}
       </Suspense>
     );
   }
@@ -848,6 +861,7 @@ export function CloudApp() {
         <footer className="cloud-footer">SelectaDJ Cloud · Your originals remain private to your workspace.<CloudCredit /></footer>
       </main>
       <Toaster />
+      {signOutAsk && <ConfirmDialog title="Sign out?" body={signOutAsk} confirmLabel="Sign out" cancelLabel="Cancel" onConfirm={() => void leave()} onClose={() => setSignOutAsk(null)} />}
       <LiveRegion />
       {deleteDialog}
     </div>
@@ -868,7 +882,7 @@ function Overview({ account, go }: { account: Account; go: (page: Page) => void 
   const uploads = flagOn('cloud.uploads');
   return <>
     {uploads && <section className="cloud-hero"><div><p className="cloud-eyebrow cloud-caps">Made for your next set</p><h2>Your library starts here.</h2><p>Add your tracks and SelectaDJ will prepare them for your next mix.</p><button className="primary" onClick={() => go('uploads')}>Add music</button></div><OverviewHeroArt /></section>}
-    <div className="cloud-cards" data-stagger="auto"><StorageMeter account={account} /><section className="cloud-card" data-lift="" data-glow=""><p className="cloud-eyebrow cloud-caps">Current plan</p><h2>{planName(account)}</h2><p>{holdsHostedStorage(account) ? 'Storage and processing limits are managed with your plan.' : 'Your plan sets what SelectaDJ does for you.'}</p><button onClick={() => go('billing')}>Manage plan</button></section>{uploads && <section className="cloud-card" data-lift="" data-glow=""><p className="cloud-eyebrow cloud-caps">Your music</p><h2>Library and uploads</h2><p>Browse private files or add tracks to your workspace.</p><button onClick={() => go('library')}>Open library</button><button onClick={() => go('uploads')}>Upload tracks</button></section>}</div>
+    <div className="cloud-cards" data-stagger="auto"><StorageMeter account={account} /><section className="cloud-card" data-lift="" data-glow=""><p className="cloud-eyebrow cloud-caps">Current plan</p><h2>{planName(account)}</h2><p>{holdsHostedStorage(account) ? 'Storage and processing limits are managed with your plan.' : 'Your plan sets what SelectaDJ does for you.'}</p><button onClick={() => go('billing')}>Manage plan</button></section>{uploads && <section className="cloud-card" data-lift="" data-glow=""><p className="cloud-eyebrow cloud-caps">Your music</p><h2>Library and uploads</h2><p>Browse private files or add tracks to your workspace.</p><div className="cloud-actions"><button onClick={() => go('library')}>Open library</button><button onClick={() => go('uploads')}>Upload tracks</button></div></section>}</div>
     <RoomsCard account={account} go={go} />
   </>;
 }

@@ -17,6 +17,7 @@ hint list come from LRCLIB through `lyrics_source` (only while `lyrics.lookup` i
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime
 from threading import Lock
@@ -58,7 +59,8 @@ class CsvBody(BaseModel):
     csv: str = Field(max_length=5_000_000)
 
 
-_lyrics_cache: dict[str, tuple[str | None, str | None]] = {}
+_LYRICS_CACHE_MAX = 4_096
+_lyrics_cache: OrderedDict[str, tuple[str | None, str | None]] = OrderedDict()
 _lyrics_lock = Lock()
 
 
@@ -324,6 +326,9 @@ def install_routes(
                     cached = lyrics_source(song)
                     with _lyrics_lock:
                         _lyrics_cache[song.song_id] = cached
+                        _lyrics_cache.move_to_end(song.song_id)
+                        while len(_lyrics_cache) > _LYRICS_CACHE_MAX:
+                            _lyrics_cache.popitem(last=False)
                 items.append((song, cached[0], cached[1]))
             found = lyrics_hint.worth_checking(items, flags=flags)
             found["checked"] = len(items)

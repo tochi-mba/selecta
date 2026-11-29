@@ -63,3 +63,7 @@ A member opens SelectaDJ Cloud in a browser, connects their own music, and plays
 ## Governance
 
 Accepted by the owner on 2026-11-17 in conversation. This checklist describes branch implementation, not release readiness; the flag remains default-off, hosted accounts remain supported, and no release gate is satisfied by this ADR alone. Older ADRs keep their statuses; scope narrowing for ADR-0396 to ADR-0399 and ADR-0409 is recorded in ADR-0456. Every release claim in this programme is gated by ADR-0466.
+
+## Amendment (2026-11-29): One Active Workspace Storage Mode
+
+Each workspace now carries an explicit persisted `music_storage_mode` (`device` or `cloud`, with `NULL` deriving from `cloud.hosted_media` for grandfathered accounts) and monotonic `music_storage_revision` (`src/selecta/identity/music_storage.py`, migration `st0491mode01`). Both modes share the same Library (`Connect music`) and Studio (`Mixes`, `MixSetup`, `CurrentMix`, `MyMixes`, `Mix`) experience, while `device` mode strictly fences all hosted upload and processing write families (`cloud.uploads`, `cloud.hosted_render`, `cloud.studio_seams`, `storage.upload_identity`, `cloud.move_to_cloud`) and drains/stops hosted worker jobs. Storage mode remains strictly orthogonal to Personal/Business workspace kind and single-speaker control.

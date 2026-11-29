@@ -28,6 +28,7 @@ def install(
     principal_for: Callable[..., Any],
     directory: Directory | None = None,
     pepper: bytes | None = None,
+    allowed_origins: tuple[str, ...] = (),
 ) -> None:
     from selecta.business.content import api as content_api
     from selecta.business.content import api_tools as content_tools
@@ -43,7 +44,7 @@ def install(
     content_api.install_routes(app, songs_for=library.songs_for, **common)
     content_tools.install_routes(app, **common)
     # The Rooms pepper the cloud app was built with (else the environment's), as party rooms use.
-    rooms_api.install_routes(app, pepper=pepper, **common)
+    rooms_api.install_routes(app, pepper=pepper, allowed_origins=allowed_origins, **common)
 
 
 def zone_volume_cap(

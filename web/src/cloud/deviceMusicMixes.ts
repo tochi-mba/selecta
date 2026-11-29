@@ -110,26 +110,57 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
     }
   };
 
-  const build = async (query: URLSearchParams, idea = 'pick'): Promise<unknown> => {
+  const build = async (query: URLSearchParams, idea = 'pick', init?: RequestInit): Promise<unknown> => {
     const asDraft = query.get('as_draft') === 'true';
+    const expectedOrder = orderHeader(init);
+    if (!asDraft && expectedOrder) {
+      const existing = await current().catch(() => null);
+      if (existing && existing.mix.length > 0) {
+        const liveOrder = existing.mix.map((item) => currentGrouping().primaryOf(item.song_id)).join(',');
+        if (liveOrder !== expectedOrder) {
+          throw refuse('The mix changed under this press, so nothing happened. It has been redrawn.', 'mix_changed', 409);
+        }
+      }
+    }
     const all = await songs();
     const count = Math.max(BROWSER_MIX_NEEDS, Number(query.get('count') ?? 0) || 20);
     const start = query.get('start') ? Number(query.get('start')) : null;
     const target = store.steering().target;
-    // what rooms loved is a soft lean on which songs make the mix; with none known it changes nothing
+    const end = target ? Number(target) : null;
+    // what rooms loved is a soft preference inside the planner, never a pre-planning truncation
     const loved = lovedInRooms ? await lovedInRooms().catch(() => undefined) : undefined;
-    const chosen = chooseSongs(all, count, { start, end: target ? Number(target) : null, loved });
-    if (chosen.length < BROWSER_MIX_NEEDS) {
+    const playable = all.filter((song) => song.playable);
+    if (playable.length < BROWSER_MIX_NEEDS) {
       throw refuse(`A mix needs at least ${BROWSER_MIX_NEEDS} songs you can play on this device. Connect more music first.`, 'not_enough_songs');
     }
-    // the same songs, ordered by the account's planner when it can (a song set to Never play that
-    // the person chose as the start or ending keeps its place; the planner would leave it out)
     const never = new Set(all.filter((song) => song.never).map((song) => song.id));
-    const choices = { start, end: target ? Number(target) : null, steering: store.steering(), never };
-    // an idea card of the account's: the planner picks and orders its songs, as the Desktop builds one
-    const planned = idea !== 'pick' && ideas ? await ideas.order(idea, all, choices, count).catch(() => null) : null;
-    const ids = planned?.ids ?? (planOrder ? await planOrder(chosen, choices).catch(() => null) : null) ?? chosen;
-    const name = planned?.name ?? mixNameFor(all, ids);
+    const choices = { start, end, steering: store.steering(), never, loved, count };
+    // Send the FULL eligible library into the musical planner for every automatic mix (including
+    // Library "Start a mix from this song", Make a Mix, Idea cards, and Rooms/Requests).
+    // Never silently fall back to an alphabetical shortlist when the planner fails or times out.
+    let planned: { ids: number[]; name: string } | null = null;
+    if (ideas) {
+      planned = await ideas.order(idea, all, choices, count);
+    }
+    let ids: number[];
+    if (planned) {
+      ids = planned.ids;
+    } else if (planOrder) {
+      // Pass the entire eligible library (pinned start/end included) into the planner, not a 20-song slice.
+      const eligibleIds = [
+        ...(start !== null && playable.some((s) => s.id === start) ? [start] : []),
+        ...playable.filter((s) => s.id !== start && s.id !== end && !s.never).map((s) => s.id),
+        ...(end !== null && end !== start && playable.some((s) => s.id === end) ? [end] : []),
+      ];
+      const ordered = await planOrder(eligibleIds, choices);
+      ids = ordered ?? chooseSongs(all, count, { start, end, loved });
+    } else {
+      ids = chooseSongs(all, count, { start, end, loved });
+    }
+    if (ids.length < BROWSER_MIX_NEEDS) {
+      throw refuse(`A mix needs at least ${BROWSER_MIX_NEEDS} songs you can play on this device. Connect more music first.`, 'not_enough_songs');
+    }
+    const name = planned?.name && idea !== 'pick' ? planned.name : mixNameFor(all, ids);
     if (account && accountMixesOn()) {
       try {
         return await account.install(name, ids, asDraft);
@@ -249,7 +280,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
       .map((song) => ({ song, at: place(song) }))
       .sort((one, other) => one.at.rank - other.at.rank || Number(other.song.playable) - Number(one.song.playable))
       .slice(0, limit)
-      .map(({ song, at }) => ({ id: song.id, artist: song.artist, title: song.title, genre: null, duration: song.duration, bpm: null, camelot: null, lyric_status: null, never: false, priority: false, ...(at.where ? { where: at.where } : {}) }));
+      .map(({ song, at }) => ({ id: song.id, artist: song.artist, title: song.title, genre: null, duration: song.duration, bpm: null, camelot: null, lyric_status: null, never: Boolean(song.never), priority: false, ...(at.where ? { where: at.where } : {}) }));
   };
 
   return {
@@ -257,7 +288,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
     answer: (method, route, query, init) => {
       if (method === 'GET' && route === '/vibes') return songs().then(async (all) => [pickCard(all), ...(ideas ? await ideas.cards(all, store.steering().mix_language).catch(() => []) : [])]);
       const building = /^\/vibes\/([^/]+)\/build$/.exec(route);
-      if (method === 'POST' && building) return build(query, decodeURIComponent(building[1]));
+      if (method === 'POST' && building) return build(query, decodeURIComponent(building[1]), init);
       if (method === 'GET' && route === '/mix' && !query.has('draft')) {
         return current().then((data) => data ?? { mix: [], name: 'Current mix', can_undo: false });
       }

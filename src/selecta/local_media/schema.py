@@ -29,6 +29,8 @@ local_songs = sa.Table(
     sa.Column("title", sa.String(512), nullable=False),
     sa.Column("artist", sa.String(512), nullable=False),
     sa.Column("album", sa.String(512), nullable=True),
+    sa.Column("genre", sa.String(128), nullable=True),
+    sa.Column("release_year", sa.Integer, nullable=True),
     sa.Column("duration_s", sa.Float, nullable=True),
     sa.Column("codec", sa.String(32), nullable=True),
     sa.Column("sample_rate", sa.Integer, nullable=True),
@@ -48,6 +50,10 @@ local_songs = sa.Table(
     sa.CheckConstraint("length(content_sha256) = 64", name="content_sha256"),
     sa.CheckConstraint("duration_s IS NULL OR duration_s > 0", name="duration_s"),
     sa.CheckConstraint("sample_rate IS NULL OR sample_rate > 0", name="sample_rate"),
+    sa.CheckConstraint(
+        "release_year IS NULL OR (release_year >= 1900 AND release_year <= 2200)",
+        name="release_year",
+    ),
     # The same file imported on two devices resolves to one entry per workspace.
     sa.UniqueConstraint("workspace_id", "content_sha256"),
     # The target of the availability table's workspace-scoped foreign key.

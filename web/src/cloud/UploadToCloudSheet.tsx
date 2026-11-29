@@ -102,8 +102,9 @@ export function UploadToCloudSheet({ request, songs, start, onClose, onStarted }
   }, [request, songs, attempt]);
 
   const needsConsent = rights !== null && rights.applies && !rights.accepted;
-  const sendable = preview ? [...preview.upload, ...preview.waiting, ...preview.inCloud, ...preview.unchecked] : [];
-  const ready = rights !== null && !needsConsent && preview !== null && sendable.length > 0;
+  const needsTransfer = preview ? [...preview.upload, ...preview.waiting, ...preview.unchecked] : [];
+  const sendable = preview ? [...needsTransfer, ...preview.inCloud] : [];
+  const ready = rights !== null && !needsConsent && preview !== null && needsTransfer.length > 0;
 
   const accept = async () => {
     if (!rights) return;
@@ -117,7 +118,7 @@ export function UploadToCloudSheet({ request, songs, start, onClose, onStarted }
     if (!ready) return;
     // the order the dry run listed them in: what fits first
     await start(sendable, { keepHere });
-    onStarted?.(sendable.length);
+    onStarted?.(needsTransfer.length);
     onClose();
   };
 
@@ -125,7 +126,11 @@ export function UploadToCloudSheet({ request, songs, start, onClose, onStarted }
     <div className="upload-sheet-actions">
       <button type="button" onClick={onClose}>Not now</button>
       <Action className="primary" run={go} disabled={!ready} working="Starting…" data-autofocus={ready ? true : undefined}>
-        {preview && sendable.length ? `Upload ${countOf(sendable.length, 'song')}` : 'Upload'}
+        {preview && needsTransfer.length
+          ? `Upload ${countOf(needsTransfer.length, 'song')}`
+          : preview && preview.inCloud.length > 0
+            ? 'Already in Cloud'
+            : 'Upload'}
       </Action>
     </div>
   );

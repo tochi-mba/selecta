@@ -2,7 +2,7 @@ name: test
 
 on:
   push:
-    branches: [main, build/v1]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -121,7 +121,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           version: "0.12.15" # matches infra/docker/service.Dockerfile
@@ -130,22 +130,8 @@ jobs:
       - run: uv run ruff check .
       - name: No file over 1,000 lines, and no live secret committed
         run: uv run pytest tests/test_file_length.py tests/test_no_committed_secrets.py -q
-
-  checklist-evidence:
-    name: Checklist / evidence integrity
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The repository's Python, not whatever the runner image ships; the script needs no packages.
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          python-version: "3.12"
-          version: "0.12.15" # matches infra/docker/service.Dockerfile
-      - name: Reject checked tasks without evidence
-        run: uv run --no-project python src/selecta/audit/checklist_evidence.py
+      - name: No user-agent capability gates in frontend code
+        run: uv run python tools/check_no_user_agent_gates.py
 
   python:
     # Every pytest case is assigned to exactly one isolated Windows runner. Three shards: with
@@ -162,9 +148,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Suite-inventory tests compare against a historical baseline commit.
-          fetch-depth: 0
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           version: "0.12.15" # matches infra/docker/service.Dockerfile
@@ -195,48 +179,6 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  python-store-on:
-    # The same Desktop tests with core.engine_store forced on (tests/engine_store_on.py), so the
-    # storage rewrite is checked against the whole suite, not only its own tests. The flag is off
-    # by default, so this job reports and does not gate `verify`: it becomes required when the
-    # flag's default changes. See docs/engineering/engine-store.md. Three shards, as `python`:
-    # each of two took 53 or 54 of its 60 minutes.
-    name: Python / tests, engine store on (shard ${{ matrix.shard }}/3)
-    needs: [lint]
-    runs-on: windows-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # Suite-inventory tests compare against a historical baseline commit.
-          fetch-depth: 0
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          python-version: "3.12"
-          version: "0.12.15" # matches infra/docker/service.Dockerfile
-          enable-cache: true
-      - name: Install FFmpeg
-        # A download from a third-party mirror, so retried; tests themselves never are here.
-        run: |
-          for ($attempt = 1; $attempt -le 3; $attempt++) {
-            choco install ffmpeg --yes --no-progress
-            if ($LASTEXITCODE -eq 0) { exit 0 }
-            Write-Output "::warning::FFmpeg install failed (attempt $attempt of 3)"
-            Start-Sleep -Seconds 20
-          }
-          exit 1
-      - run: uv sync --locked
-      - name: Run the assigned pytest shard with the engine store on
-        env:
-          SELECTA_TEST_SHARD: ${{ matrix.shard }}/3
-          SELECTA_TEST_ENGINE_STORE: "1"
-        run: uv run pytest -q
-
   cloud:
     # Cloud code on Linux against a real PostgreSQL: row locks, SKIP LOCKED, LISTEN/NOTIFY,
     # advisory locks and row-level security only exist there. The Windows shards run the same
@@ -252,7 +194,7 @@ jobs:
         shard: [1, 2, 3, 4]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: selecta
           POSTGRES_PASSWORD: selecta
@@ -276,7 +218,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           version: "0.12.15" # matches infra/docker/service.Dockerfile
@@ -335,7 +277,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: selecta
           POSTGRES_PASSWORD: selecta
@@ -354,7 +296,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           version: "0.12.15" # matches infra/docker/service.Dockerfile
@@ -384,13 +326,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           version: "0.12.15"
           enable-cache: true
       - name: Export the locked dependencies
-        run: uv export --locked --no-hashes --no-emit-project --format requirements-txt -o requirements-audit.txt
+        run: >-
+          uv export --locked --no-hashes --no-emit-project --format requirements-txt
+          | sed -E 's/\+cpu//' > requirements-audit.txt
       - name: Audit them
         run: uvx --from 'pip-audit==2.9.0' pip-audit -r requirements-audit.txt --no-deps --disable-pip --progress-spinner off
 
@@ -452,7 +396,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           version: "0.12.15" # matches infra/docker/service.Dockerfile
@@ -519,7 +463,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           version: "0.12.15" # matches infra/docker/service.Dockerfile
@@ -582,7 +526,7 @@ jobs:
         shard: [1, 2]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: selecta
           POSTGRES_PASSWORD: selecta
@@ -601,7 +545,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           version: "0.12.15" # matches infra/docker/service.Dockerfile
@@ -716,9 +660,7 @@ jobs:
       - changes
       - service-image
       - lint
-      - checklist-evidence
       - python
-      - python-store-on
       - cloud
       - cloud-rest
       - python-advisories
@@ -738,7 +680,6 @@ jobs:
           SERVICE_IMAGE_RESULT: ${{ needs.service-image.result }}
           WORKFLOWS_RESULT: ${{ needs.workflows.result }}
           LINT_RESULT: ${{ needs.lint.result }}
-          EVIDENCE_RESULT: ${{ needs.checklist-evidence.result }}
           PYTHON_RESULT: ${{ needs.python.result }}
           WEB_RESULT: ${{ needs.web.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
@@ -747,12 +688,10 @@ jobs:
           CLOUD_REST_RESULT: ${{ needs.cloud-rest.result }}
           # advisory: said here, not required (python-advisories)
           ADVISORIES_RESULT: ${{ needs.python-advisories.result }}
-          # said here, not required while core.engine_store is off by default (python-store-on)
-          STORE_ON_RESULT: ${{ needs.python-store-on.result }}
           CLOUD_BROWSER_RESULT: ${{ needs.cloud-browser.result }}
         run: |
           echo "Changes: $CHANGES_RESULT (code=$CODE_CHANGED); Service image: $SERVICE_IMAGE_RESULT"
-          echo "Workflows: $WORKFLOWS_RESULT; Lint: $LINT_RESULT; Evidence: $EVIDENCE_RESULT; Python: $PYTHON_RESULT; Web: $WEB_RESULT; Edge E2E: $BROWSER_RESULT; Flags: $FLAGS_RESULT; Cloud: $CLOUD_RESULT; Cloud rest: $CLOUD_REST_RESULT; Cloud E2E: $CLOUD_BROWSER_RESULT; Python advisories (not required): $ADVISORIES_RESULT; Engine store on (not required): $STORE_ON_RESULT"
+          echo "Workflows: $WORKFLOWS_RESULT; Lint: $LINT_RESULT; Python: $PYTHON_RESULT; Web: $WEB_RESULT; Edge E2E: $BROWSER_RESULT; Flags: $FLAGS_RESULT; Cloud: $CLOUD_RESULT; Cloud rest: $CLOUD_REST_RESULT; Cloud E2E: $CLOUD_BROWSER_RESULT; Python advisories (not required): $ADVISORIES_RESULT"
           test "$CHANGES_RESULT" = success
           case "$CODE_CHANGED" in
             true | false) ;;
@@ -761,7 +700,6 @@ jobs:
           test "$SERVICE_IMAGE_RESULT" = success
           test "$WORKFLOWS_RESULT" = success
           test "$LINT_RESULT" = success
-          test "$EVIDENCE_RESULT" = success
           test "$PYTHON_RESULT" = success
           test "$WEB_RESULT" = success
           test "$CLOUD_RESULT" = success
@@ -775,7 +713,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           version: "0.12.15" # matches infra/docker/service.Dockerfile

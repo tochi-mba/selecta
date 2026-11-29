@@ -269,22 +269,6 @@ BUSINESS_SCOPED = {
     ("PUT", "/api/business/venues/{venue_id}/licence"),
     ("GET", "/api/business/zones/{zone_id}/speaker/horizon"),
     ("POST", "/api/business/zones/{zone_id}/speaker/segment-url"),
-    # Autopilot requires membership in a Business workspace. Stateful routes also
-    # check that each named venue actually belongs to that organisation.
-    ("GET", "/api/autopilot/availability"),
-    ("GET", "/api/autopilot/maturity"),
-    ("POST", "/api/autopilot/sessions"),
-    ("GET", "/api/autopilot/sessions/{session_id}"),
-    ("POST", "/api/autopilot/sessions/{session_id}/controls/{control}"),
-    ("POST", "/api/autopilot/sessions/{session_id}/transitions"),
-    ("GET", "/api/autopilot/venues/{venue_id}/setup"),
-    ("PUT", "/api/autopilot/venues/{venue_id}/setup/{step}"),
-    ("GET", "/api/autopilot/venues/{venue_id}/policies"),
-    ("POST", "/api/autopilot/venues/{venue_id}/policies"),
-    ("GET", "/api/autopilot/venues/{venue_id}/overrides"),
-    ("POST", "/api/autopilot/venues/{venue_id}/overrides"),
-    ("DELETE", "/api/autopilot/venues/{venue_id}/overrides/{override_id}"),
-    ("POST", "/api/autopilot/venues/{venue_id}/candidates"),
 }
 
 # The local-media catalogue ships dark (`cloud.local_media` is off in the build), so the build
@@ -336,6 +320,15 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/account/labs"): None,
     ("PUT", "/api/account/labs/{flag_id}"): {"enabled": False},
     ("PUT", "/api/account/workspace-name"): {"name": "Tenant check"},
+    ("GET", "/api/account/music-storage"): None,
+    ("PUT", "/api/account/music-storage"): {"mode": "device"},
+    ("GET", "/api/account/music-storage/migration"): None,
+    ("POST", "/api/account/music-storage/migration/lease"): {
+        "mode_revision": 1, "device_id": "dev-tenant",
+    },
+    ("POST", "/api/account/music-storage/migration/item"): {
+        "mode_revision": 1, "song_id": 1, "state": "failed",
+    },
     ("GET", "/api/account/labs/local-first"): None,
     ("POST", "/api/account/labs/local-first/leave"): None,
     ("GET", "/api/account/export"): None,

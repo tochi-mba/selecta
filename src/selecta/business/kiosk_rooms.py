@@ -20,6 +20,7 @@ Every call answers nothing while `business.rooms` (or `business.rooms.screen_cod
 
 from __future__ import annotations
 
+import weakref
 from typing import Any
 
 import sqlalchemy as sa
@@ -30,7 +31,7 @@ from selecta.business.access import guard
 from selecta.business.access.directory import SqlDirectory
 from selecta.business.kiosk import KioskAuth
 
-_built: dict[int, Any] = {}
+_built: weakref.WeakKeyDictionary[Engine, Any] = weakref.WeakKeyDictionary()
 
 
 def _on(flag_id: str) -> bool:
@@ -42,7 +43,7 @@ def _on(flag_id: str) -> bool:
 
 def service(engine: Engine, pepper: bytes):
     """One `ZoneRooms` per engine, built like the Rooms routes build theirs."""
-    found = _built.get(id(engine))
+    found = _built.get(engine)
     if found is None:
         from selecta.business.content.library import SqlSongFacts
         from selecta.business.rooms import ports
@@ -57,7 +58,7 @@ def service(engine: Engine, pepper: bytes):
             dayparts=ports.ContentDayparts(directory),
             playback=ports.SessionPlayback(),
         )
-        _built[id(engine)] = found
+        _built[engine] = found
     return found
 
 

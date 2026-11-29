@@ -53,6 +53,8 @@ _LAYOUTS = (
     (Bucket.ORIGINALS, re.compile(rf"w/{_ID}/a/{_ID}")),
     (Bucket.EXPORTS, re.compile(rf"w/{_ID}/x/{_ID}\.flac")),
     (Bucket.DERIVED, re.compile(rf"w/{_ID}/{_KIND}/{_HASH}/attempts/{_ID}/{_NAME}")),
+    (Bucket.DERIVED, re.compile(rf"shared/analysis/{_ID}/{_HASH}\.npz")),
+    (Bucket.DERIVED, re.compile(rf"shared/seams/{_HASH}\.flac")),
     (Bucket.STAGING, re.compile(rf"s/{_ID}/object")),
 )
 
@@ -86,6 +88,19 @@ def export_key(workspace_id: str, export_id: str) -> str:
     """Where a finished export lives in the exports bucket."""
     workspace = _check(ID, workspace_id, "Workspace id")
     return f"w/{workspace}/x/{_check(ID, export_id, 'Export id')}.flac"
+
+
+def shared_analysis_key(spec_version: str, digest: str) -> str:
+    """Tenant-free content-addressed key for verified shared song analysis blobs (ADR-0469)."""
+    return (
+        f"shared/analysis/{_check(ID, spec_version, 'Spec version')}"
+        f"/{_check(HASH, digest, 'Content hash')}.npz"
+    )
+
+
+def shared_seam_key(cache_key: str) -> str:
+    """Tenant-free content-addressed key for verified shared deterministic transition clips."""
+    return f"shared/seams/{_check(HASH, cache_key, 'Seam cache key')}.flac"
 
 
 def staging_key(upload_session_id: str) -> str:
@@ -130,8 +145,8 @@ def is_safe_key(key: str) -> bool:
 
 
 def workspace_of(key: str) -> str | None:
-    """The workspace a key belongs to, or None for staging keys (they belong to a session)."""
-    if validate_key(key) is Bucket.STAGING:
+    """The workspace a key belongs to, or None for staging/shared content-addressed keys."""
+    if validate_key(key) is Bucket.STAGING or key.startswith("shared/"):
         return None
     return key.split("/", 2)[1]
 

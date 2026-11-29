@@ -201,7 +201,7 @@ def test_a_seam_the_cloud_studio_made_says_so_in_an_account_mix(sqlite_engine):
                       clip_seconds=16.0)
     with store.write() as connection:
         state = mixes_routes._states(StoreMixes(connection, store))
-        assert state("c" * 20) == {"status": "none", "key": "c" * 20,
+        assert state("c" * 20) == {"status": "ready", "key": "c" * 20,
                                    "why": "Prepared in your cloud library."}
         assert state("d" * 20)["why"] == mixes_routes.WORKED_OUT_LIVE  # a device's own clip
         assert state("e" * 20)["why"] == mixes_routes.WORKED_OUT_LIVE
