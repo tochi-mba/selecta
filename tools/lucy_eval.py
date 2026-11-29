@@ -17,11 +17,22 @@ which step names count as each tool a case names. Each case and each run also re
 calls, plans, steps, invalid first plans, round-limit endings and the cache read share
 (`tools/lucy_eval_metrics.py` says where each is read from).
 
-    python tools/lucy_eval.py --plan standard --label baseline --runs 3 --budget-usd 8
-    python tools/lucy_eval.py --plan standard --label plans-anthropic-trimmed --runs 3 \\
-        --budget-usd 8 --flags "+lucy.cloud_plans" --dialect anthropic --ops trimmed \\
-        --gate <baseline results.json>
+Which path a run takes. Cloud Lucy writes plans by default (ADR-0490, `lucy.cloud_plans`), so
+a run with no `--flags` is the plan path. The older plain tools are the baseline to compare
+with, and are asked for by name with `--flags "-lucy.cloud_plans"`. Every run says which path
+it asked for and which one its turns were really admitted on, on the screen, in `results.json`
+(`meta.path`) and at the top of `report.md`.
+
+    python tools/lucy_eval.py --plan standard --label plain-baseline --runs 3 --budget-usd 8 \\
+        --flags "-lucy.cloud_plans"
+    python tools/lucy_eval.py --plan standard --label plans --runs 3 --budget-usd 8 \\
+        --gate <plain-baseline results.json>
+    python tools/lucy_eval.py --plan standard --label plans-anthropic-minimal --runs 3 \\
+        --budget-usd 8 --dialect anthropic --ops minimal --gate <plain-baseline results.json>
     python tools/lucy_eval.py --gate <baseline results.json> --results <a results.json>
+
+A run calls a real model and costs real money. It needs the owner's say first (to-do
+T-20261129-bc31).
 
 `--flags` (or `LUCY_EVAL_FLAGS`) adds feature flags to the run, written as `SELECTA_FLAGS` is.
 `--dialect` and `--ops` (or `SELECTA_LUCY_PLAN_DIALECT`, `SELECTA_LUCY_PLAN_OPS`) are put in
@@ -64,6 +75,11 @@ FLAGS_ENV = "LUCY_EVAL_FLAGS"
 DIALECT_ENV = "SELECTA_LUCY_PLAN_DIALECT"
 OPS_ENV = "SELECTA_LUCY_PLAN_OPS"
 BASE_FLAGS = "+cloud.local_media +lucy.cloud_conversation"
+PLANS_FLAG = "lucy.cloud_plans"
+PLANS, PLAIN = "plans", "plain tools"
+"""The two paths a run can take, as a report names them."""
+PLANS_VERSION = "plans-"
+"""How a plan-path turn's pinned tool schema version starts (`cloud_weft.VERSION_PREFIX`)."""
 
 
 def _headers() -> dict[str, str]:
@@ -400,6 +416,36 @@ def read_variant(args: argparse.Namespace) -> dict[str, Any]:
             "ops": os.environ.get(OPS_ENV, "").strip()}
 
 
+def path_asked() -> dict[str, str]:
+    """Which path this run's flags ask for, and why: read from the flags as they stand once
+    the app is made, so a default and a named flag are told apart."""
+    from selecta import flags
+
+    state = flags.effective().get(PLANS_FLAG)
+    if state is None:
+        return {"asked": PLAIN, "why": f"this checkout has no {PLANS_FLAG}"}
+    return {"asked": PLANS if state.on else PLAIN, "why": state.why}
+
+
+def path_ran(rows: list[dict]) -> str:
+    """Which path the run's turns were really admitted on, from the tool schema version each
+    one pinned: "plans", "plain tools", "both" when they disagree, "none" with no turn."""
+    seen = {PLANS if str(row.get("tool_schema_version") or "").startswith(PLANS_VERSION)
+            else PLAIN for row in rows}
+    if not seen:
+        return "none"
+    return seen.pop() if len(seen) == 1 else "both"
+
+
+def path_versions(asked: str) -> tuple[str, str]:
+    """The prompt and tool schema versions this checkout pins on the path asked for."""
+    from selecta.lucy import cloud_prompt, cloud_tools, cloud_weft
+
+    if asked == PLANS:
+        return cloud_weft.prompt_version(), cloud_weft.binding(proposals_on=True).version
+    return cloud_prompt.PROMPT_VERSION, cloud_tools.TOOL_SCHEMA_VERSION
+
+
 def flag_states(text: str) -> dict[str, dict[str, Any]]:
     """Whether each flag the run asked for is really on, and why not when it isn't."""
     from selecta import flags
@@ -428,6 +474,22 @@ def judge_recorded(args: argparse.Namespace) -> int:
     return 0 if found["verdict"] == gates.PASS else 1
 
 
+def joined_flags(argv: list[str]) -> list[str]:
+    """`--flags "-lucy.cloud_plans"` as `--flags=-lucy.cloud_plans`. A value that starts with
+    a minus sign reads as another option otherwise, and turning a flag off is what the plain
+    baseline needs."""
+    out: list[str] = []
+    at = 0
+    while at < len(argv):
+        if argv[at] == "--flags" and at + 1 < len(argv):
+            out.append(f"--flags={argv[at + 1]}")
+            at += 2
+        else:
+            out.append(argv[at])
+            at += 1
+    return out
+
+
 def main(argv: list[str] | None = None, provider_factory: Any = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--plan", default="free", choices=["free", "standard", "premium"])
@@ -446,11 +508,13 @@ def main(argv: list[str] | None = None, provider_factory: Any = None) -> int:
                         help="with --gate: judge this recorded results.json and run nothing")
     parser.add_argument("--flags", default=None,
                         help=f"feature flags for the run, as SELECTA_FLAGS reads them "
-                             f"(or {FLAGS_ENV})")
+                             f"(or {FLAGS_ENV}). With none, the run is on the plan path, which "
+                             f"is the default; --flags \"-{PLANS_FLAG}\" runs the older plain "
+                             f"tools, the baseline to compare with")
     parser.add_argument("--dialect", default=None, help=f"plan dialect (or {DIALECT_ENV})")
     parser.add_argument("--ops", default=None, help=f"operation set (or {OPS_ENV})")
     gates.add_arguments(parser)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(joined_flags(list(sys.argv[1:] if argv is None else argv)))
     if args.results:
         if not args.gate:
             print("--results needs --gate, the baseline to judge it against.")
@@ -477,6 +541,7 @@ def main(argv: list[str] | None = None, provider_factory: Any = None) -> int:
     started = time.monotonic()
     model = "?"
     stopped = False
+    path: dict[str, str] = {}
     for number in range(1, repeats + 1):
         if stopped:
             break
@@ -489,6 +554,9 @@ def main(argv: list[str] | None = None, provider_factory: Any = None) -> int:
             print(f"{FLAGS_ENV} can't be used here ({problem}); nothing was run.")
             return 2
         variant["flag_states"] = flag_states(variant["flags"])
+        if not path:
+            path = path_asked()
+            print(f"Path asked for: {path['asked']} ({PLANS_FLAG}: {path['why']}).", flush=True)
         worlds: dict[str, dict[str, int]] = {}
 
         def world(variant_name: str, onboard=onboard, client=client,
@@ -526,17 +594,18 @@ def main(argv: list[str] | None = None, provider_factory: Any = None) -> int:
                       f"plans {m['plans']} steps {m['steps']}{notes}", flush=True)
         finally:
             close()
-    from selecta.lucy import cloud_prompt, cloud_tools
-
     numbers = metrics.summarise(results, aliases)
     rows = [row for r in results for row in r["runs"]]
+    path = {**(path or {"asked": "none", "why": "nothing was run"}), "ran": path_ran(rows)}
+    prompt_version, tool_version = path_versions(path["asked"])
     meta = {
         "label": args.label, "plan": args.plan, "model": model,
         "spend_usd": round(spent, 6), "seconds": time.monotonic() - started,
         "tokens_in": numbers["tokens_in"], "tokens_out": numbers["tokens_out"],
         "cache_read": numbers["cache_read"], "cache_write": numbers["cache_write"],
-        "prompt_version": cloud_prompt.PROMPT_VERSION,
-        "tool_schema_version": cloud_tools.TOOL_SCHEMA_VERSION,
+        "path": path,
+        "prompt_version": prompt_version,
+        "tool_schema_version": tool_version,
         "versions_seen": {
             "prompt": sorted({row["prompt_version"] for row in rows}),
             "tool_schema": sorted({row["tool_schema_version"] for row in rows}),
@@ -564,7 +633,8 @@ def main(argv: list[str] | None = None, provider_factory: Any = None) -> int:
     if found is not None:
         print("\n".join(gates.lines(found)))
     print(f"\n{numbers['passes']}/{len(results)} pass, ${spent:.4f}. "
-          f"{metrics.summary_line(numbers)}. Report: {folder}")
+          f"{metrics.summary_line(numbers)}. Path: {report.path_words(path)}. "
+          f"Report: {folder}")
     return 1 if found is not None and found["verdict"] != gates.PASS else 0
 
 

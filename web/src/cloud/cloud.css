@@ -418,6 +418,9 @@
   .cloud-spine { grid-template-columns: 14rem minmax(0, 1fr); column-gap: var(--space-6); }
   .cloud-spine > * { grid-column: 2; }
   .cloud-spine > .cloud-spine-steps { grid-column: 1; grid-row: 1 / span 5; flex-direction: column; gap: var(--space-hair); align-self: start; }
+  /* The venue tablet card lists its steps outside the spine's grid, so here they stay a row of
+     words: it wraps, or the card's seven steps run off the side of the page. */
+  .cloud-spine-steps { flex-wrap: wrap; }
   .cloud-spine-steps li {
     flex: none;
     block-size: auto;

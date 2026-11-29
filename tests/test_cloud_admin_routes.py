@@ -124,11 +124,19 @@ def test_every_installed_admin_route_is_owned_by_the_admin_flag(admin_world):
         for method in route.methods - {"HEAD"}
     }
     assert routes
-    # The Workers page's routes belong to its own flag, which needs admin.console.
+    # Two console pages have a flag of their own, each of which needs admin.console: Workers and
+    # the Must-have survey. Every other admin route belongs to admin.console itself.
+    own_page = {" /api/admin/hosted/": "admin.workers",
+                " /api/admin/survey/": "admin.must_have_survey"}
+
+    def expected(route: str) -> str:
+        return next((flag for prefix, flag in own_page.items() if prefix in route), "admin.console")
+
     assert {route: owners.get(route) for route in routes} == {
-        route: "admin.workers" if " /api/admin/hosted/" in route else "admin.console"
-        for route in routes
+        route: expected(route) for route in routes
     }
+    for flag in own_page.values():
+        assert flags.registry()[flag].requires == ("admin.console",), flag
 
 
 def test_admin_routes_require_the_server_side_privileged_session(admin_world):
@@ -306,6 +314,11 @@ SELF_ONLY = {"POST /api/admin/session", "GET /api/admin/me",
 APPEND_ONLY = {"PATCH /api/admin/audit/{event_id}", "DELETE /api/admin/audit/{event_id}"}
 
 
+# Every required query field, as EVERY_FIELD is for bodies. `feeling` is not one of the survey's
+# answers on purpose: the permission must be refused before the route looks at what was asked for.
+EVERY_QUERY = {"reason": "permission sweep", "feeling": "not-one-of-the-answers"}
+
+
 def _staff_without_roles(admin_world) -> dict[str, str]:
     claims = admin_world.tokens.add("roleless", "staff-roleless", session_id="roleless-session")
     with transaction(admin_world.engine) as conn:
@@ -444,10 +457,12 @@ def test_every_admin_route_and_command_checks_a_registered_permission_first(admi
                     path,
                     headers=headers,
                     json=EVERY_FIELD,
-                    params={"reason": "permission sweep"},
+                    params=EVERY_QUERY,
                 )
                 detail = answer.json().get("detail", {})
-                if (answer.status_code, detail.get("code")) == (403, "forbidden"):
+                # a validation error's detail is a list: report it with the rest, not a crash
+                code = detail.get("code") if isinstance(detail, dict) else None
+                if (answer.status_code, code) == (403, "forbidden"):
                     seen[f"{method} {path}"] = detail["permission"]
                 else:
                     wrong.append(f"{method} {path}: {answer.status_code} {detail}")

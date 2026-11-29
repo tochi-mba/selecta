@@ -234,6 +234,10 @@ READS_BY_ID_OR_HASH = {
     "src/selecta/catalog/schema.py": "foreign key from a song's catalogue link",
     "src/selecta/catalog/service.py": "one song's tags for its lookup, and linked songs, by id",
     "src/selecta/rooms/session_now_playing.py": "the song now playing in a room, by id",
+    "src/selecta/cloud_mixes.py": "the measured facts of a mix's songs, by content hash",
+    "src/selecta/identity/music_storage.py": (
+        "a storage-mode move's inventory: every file, a song's other versions too, on purpose"
+    ),
 }
 
 

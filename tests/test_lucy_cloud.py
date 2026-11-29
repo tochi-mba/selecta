@@ -2,12 +2,17 @@
 
 A scripted provider stands in for the model, so every turn is exact and costs nothing. Alice and
 Bob are on Premium, Carol on Free (`cloud_party`).
+
+Each test runs on both of Lucy's paths (`lucy_cloud_paths`), except the ones in `PLAIN_ONLY`,
+which script her six plain tools by name or call them directly: those hold the rollback path.
+The plan path's own turns, cards and proposals are in tests/test_lucy_cloud_plans.py.
 """
 
 from __future__ import annotations
 
 import json
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, BOB, CAROL, auth
@@ -22,12 +27,33 @@ from selecta.persistence import transaction
 
 pytest_plugins = ("cloud_party",)
 BASE = "/api/lucy-cloud"
+_TOOLS = "scripts the plain tools by name"
+_DIRECT = "calls the plain tools' own functions"
+PLAIN_ONLY = {
+    "test_a_turn_streams_uses_tools_proposes_and_settles_through_the_gateway": _TOOLS,
+    "test_a_follow_up_sees_the_earlier_turn_and_its_tool_notes": _TOOLS,
+    "test_with_proposals_off_the_proposal_tools_are_not_offered":
+        "names the plain tools it is offered; the plan path's is in test_lucy_cloud_plans.py",
+    "test_saving_a_change_writes_the_next_recipe_revision_once": _TOOLS,
+    "test_a_mix_changed_meanwhile_is_not_overwritten": _TOOLS,
+    "test_save_and_play_makes_a_new_mix_the_current_one": _TOOLS,
+    "test_another_person_cannot_read_or_save_a_proposal": _TOOLS,
+    "test_the_person_can_remove_and_move_songs_in_the_pane": _TOOLS,
+    "test_search_folds_accents_and_case_and_a_title_is_only_data": _DIRECT,
+    "test_proposing_a_song_that_is_not_in_the_library_is_refused": _DIRECT,
+    "test_artists_and_the_current_mix": _DIRECT,
+    "test_never_play_songs_are_marked_for_lucy": _DIRECT,
+    "test_several_searches_go_in_one_call": _DIRECT,
+    "test_the_last_round_is_told_to_answer": _TOOLS,
+}
+pytest_generate_tests = lucy_cloud_paths.both_paths_except(PLAIN_ONLY)
 
 
 @pytest.fixture
-def lucy(party, monkeypatch):
-    """Cloud Lucy on, a fake key in the environment, and a scripted model to drive turns."""
-    flags.use("+cloud.local_media +lucy.cloud_conversation")
+def lucy(party, monkeypatch, cloud_path):
+    """Cloud Lucy on, a fake key in the environment, and a scripted model to drive turns. On
+    the plain tools unless the test is run on both paths (`lucy_cloud_paths.cloud_path`)."""
+    lucy_cloud_paths.use()
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
     scripted = {"provider": ScriptedProvider([])}
     party.app.state.lucy_cloud_provider = lambda settings, plan: scripted["provider"]
@@ -202,7 +228,7 @@ def test_turns_run_out_and_lucy_says_so_without_a_model(lucy, monkeypatch):
     reply = snapshot(lucy, CAROL, conversation)["messages"][-1]["content"]
     assert "used this month's share of Lucy" in reply and "comes back on 1 " in reply
     assert "turn" not in reply.lower()  # Lucy is never described in turns (ADR-0484 rule 4)
-    assert "Calm Down - Rema" in reply
+    assert lucy_cloud_paths.either(plain="Calm Down - Rema", plans="Rema - Calm Down") in reply
     assert provider.seen == []
 
 

@@ -33,6 +33,31 @@ ends with everything that needs you.*
 - By design for now: Lucy in Cloud keeps no memory of you between conversations and does not read
   your listening history, and her settings offer only what Cloud does. Chapter: [09 §9.7](09-lucy-ai-gateway.md).
 
+## Lucy in Cloud writes plans (ADR-0490, 2026-11-29)
+
+- **Cloud Lucy now writes plans by default.** You decided on 2026-11-29 to switch this on for
+  every plan ("Yes, all plans"). The model is given one tool and writes one plan of steps
+  (search, narrow, pick, propose) that SelectaDJ checks and runs, in place of calling six small
+  tools one at a time. Product facts (plan names, prices, what the account has) are looked up
+  from the code that owns them, so they cannot go stale in her instructions, and an account past
+  its allowance is answered by a built-in planner that still searches, counts and proposes with
+  no AI and no cost.
+- **What you decided it on.** Part of a three-repeat evaluation that you stopped: passes did not
+  drop (Free 210 of 217 before against 210 of 218, Standard 198 of 206 against 197 of 197,
+  Premium 153 of 163 against 134 of 143), a message costs a little more ($0.00050 against
+  $0.00057, $0.0094 against $0.0103, $0.0238 against $0.0252), and the hoped-for drop of 15% in
+  model calls did not happen (2.33 against 2.31, 2.43 against 2.51, 2.63 against 2.38). The full
+  record is in ADR-0490.
+- **What a person sees.** The same conversation and Your mix pane. Lucy's steps show a card
+  each, with words written for a person: when a step does not work the card says so plainly,
+  and never shows the working names of her operations.
+- **The way back.** One flag, `lucy.cloud_plans`: a rule in the staff console switches one
+  account back to the older tools, and `SELECTA_FLAGS=-lucy.cloud_plans` switches a whole build
+  back. The older tools stay for one release and are then deleted (both are in the to-do list).
+  Chapter: [09 §9.7](09-lucy-ai-gateway.md).
+- **Needs you:** nothing to switch it on. A fresh evaluation costs real money and is not run
+  without your say.
+
 ## Lucy's limits: one allowance on a session and a week (ADR-0480 to ADR-0487)
 
 - Accepted by you on 2026-11-25 and being built behind flags that are off for everyone: one Lucy

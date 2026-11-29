@@ -15,6 +15,8 @@ host side of that:
 - `PlanTurn.run_plan` checks and runs one plan and writes its cards; `PlanTurn.model_turns` is
   the loop of model calls for one model of the chain; `PlanTurn.builtin` is the answer with no
   model.
+- Every card is written through `PlanTurn.emit`, which puts the person's words on it
+  (`cloud_cards.for_person`): a step's result is written for the model, a card for a person.
 
 Off, none of this runs: `cloud_agent` and `cloud_turns` take their old path unchanged.
 """
@@ -48,6 +50,7 @@ from selecta.identity.schema import users, workspaces
 from selecta.lucy import (
     cloud_builtin,
     cloud_cansee,
+    cloud_cards,
     cloud_facts,
     cloud_limits,
     cloud_ops,
@@ -328,11 +331,24 @@ class PlanTurn:
     """Every step that ended this turn, across plans and models."""
     kept: dict[str, int] = field(default_factory=dict)
     """Names seeded from the conversation's last answer, and how many songs each holds."""
+    said: dict[str, list[str]] = field(default_factory=dict)
+    """The running plan's notices that have words for the person, by step (`cloud_ops`)."""
+    refusals: dict[str, str] = field(default_factory=dict)
+    """Why a step of the running plan did not work, in the person's words, by step."""
     controller: AbortController | None = None
 
     # What the hooks need (`core.port.TurnCtx`) ---------------------------------------------
 
     def emit(self, type: str, payload: dict, step: str | None = None) -> None:
+        if step is not None and type.startswith("step."):
+            # the runtime's card holds sentences written for the model: the page gets the
+            # person's (`cloud_cards`), and the model's own result is not touched
+            try:
+                payload = cloud_cards.for_person(payload, refusal=self.refusals.get(step),
+                                                 notices=self.said.get(step, ()))
+            except Exception:  # noqa: BLE001 - a card's words never end a turn
+                log.exception("Cloud Lucy: a step's card could not be worded; shown bare")
+                payload = cloud_cards.bare(payload)
         self.events.emit(type, payload, plan=self.plan_id, step=step)
         if step is not None and type in STEP_ENDED:
             # between two steps, never while one runs: a step that was cut short would read as
@@ -356,22 +372,26 @@ class PlanTurn:
     def _listed(self, steps: Any) -> list[dict]:
         bundle = self.bundle
         return [
-            {"id": str(s.get("id")), "op": str(s.get("op")),
-             "family": bundle.family_of(str(s.get("op"))),
-             "title": bundle.title_of(str(s.get("op"))),
-             "note": s.get("note") if isinstance(s.get("note"), str) else None}
+            cloud_cards.listed({
+                "id": str(s.get("id")), "op": str(s.get("op")),
+                "family": bundle.family_of(str(s.get("op"))),
+                "title": bundle.title_of(str(s.get("op"))),
+                "note": s.get("note") if isinstance(s.get("note"), str) else None})
             for s in (steps if isinstance(steps, list) else [])
             if isinstance(s, dict) and isinstance(s.get("id"), str)
             and isinstance(s.get("op"), str)
         ]
 
-    def _fail_listed(self, listed: list[dict], reported: set[str], error: str) -> None:
+    def _fail_listed(self, listed: list[dict], reported: set[str], words: str) -> None:
+        """A failed card for every listed step the runtime did not report, saying `words`
+        (the person's: what the model is told about it is in the plan's own result)."""
         for item in listed:
             if item["id"] not in reported:
+                self.refusals[item["id"]] = words
                 self.emit("step.failed", {
                     "op": item["op"], "family": item["family"], "title": item["title"],
                     "status": "failed", "attempt": self.attempt, "note": item["note"],
-                    "notices": [], "visual": {}, "error": policy.clean_text(error, 400),
+                    "notices": [], "visual": {}, "error": words,
                 }, step=item["id"])
 
     async def run_plan(self, raw: Any) -> dict:
@@ -380,6 +400,9 @@ class PlanTurn:
         are written when Stop was pressed while it ran."""
         if self.stopped():
             raise Stopped()
+        # each plan's steps have their own words for the person; a later plan may reuse an id
+        self.said.clear()
+        self.refusals.clear()
         parsed = PlanSchema.safe_parse(raw)
         if not parsed.success:
             text = format_invalid_plan(
@@ -387,7 +410,7 @@ class PlanTurn:
             self.plan_id = new_id()
             listed = self._listed(raw.get("steps") if isinstance(raw, dict) else None)
             self.emit("plan.started", {"steps": listed})
-            self._fail_listed(listed, set(), text)
+            self._fail_listed(listed, set(), cloud_cards.NOT_FOLLOWED)
             self.emit("plan.completed", {"ok": False, "invalid": True, "duration_ms": 0})
             self.plan_id = None
             return {"ok": False, "text": text, "steps": [], "invalid": True}
@@ -435,8 +458,9 @@ class PlanTurn:
             note = plan_note(done)
             if note:
                 self.notes.append(note)
-        self._fail_listed(listed, {step["id"] for step in result["steps"]}, result["text"])
         invalid = result.get("issues") is not None
+        self._fail_listed(listed, {step["id"] for step in result["steps"]},
+                          cloud_cards.NOT_FOLLOWED if invalid else cloud_cards.DID_NOT_WORK)
         self.emit("plan.completed", {
             "ok": bool(result["ok"]), "invalid": invalid,
             "duration_ms": int((time.monotonic() - started) * 1000)})
@@ -639,7 +663,6 @@ def _reseed(turn: PlanTurn, kept: dict[str, Any]) -> None:
     """Store an earlier answer's named results again in this turn's own store. Only songs still
     in the library, and for a result of mix songs only songs still in the mix, come back."""
     data = turn.data
-    by_id = data.ctx.by_id()
     mix = data.current_mix()
     in_mix = {song.song_id: song for song in (mix.songs if mix is not None else ())}
     # kept newest first; stored oldest first, so the newest is the last one the store drops
@@ -653,7 +676,7 @@ def _reseed(turn: PlanTurn, kept: dict[str, Any]) -> None:
         kind = entry.get("type")
         if kind == cloud_ops.Tracks.name:
             # the port's own typed rows, so a kept song reads exactly as a searched one
-            items = tuple(data._typed([by_id[one] for one in ids if one in by_id]))
+            items = tuple(data.tracks_by_id(ids))
         elif kind == cloud_ops.MixSongs.name:
             items = tuple(in_mix[one] for one in ids if one in in_mix)
         else:

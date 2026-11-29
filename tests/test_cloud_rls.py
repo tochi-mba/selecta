@@ -18,7 +18,15 @@ import secrets
 import pytest
 import sqlalchemy as sa
 
-from selecta.persistence import metadata, migrate, new_id, transaction
+from selecta.identity.storage_mode_schema import workspace_storage_migrations
+from selecta.persistence import (
+    metadata,
+    migrate,
+    named_workspace,
+    new_id,
+    transaction,
+    workspace_scope,
+)
 from selecta.persistence.registry import load_all_tables
 from selecta.usage.schema import usage_ledger
 
@@ -127,6 +135,79 @@ def test_an_empty_workspace_id_is_refused_rather_than_read_as_no_workspace(kind,
     with pytest.raises(ValueError):
         with transaction(engine, ""):
             pass
+
+
+def storage_move(workspace: str) -> dict:
+    return {"id": new_id(), "workspace_id": workspace, "mode_revision": 2,
+            "target_mode": "device", "status": "active", "created_at": 1.0, "updated_at": 1.0}
+
+
+def setting(conn) -> str:
+    named = sa.text("SELECT coalesce(current_setting('app.workspace_id', true), '')")
+    return conn.execute(named).scalar_one()
+
+
+def test_a_system_transaction_writes_a_fail_closed_table_only_inside_a_workspace_scope(
+    postgres_engine,
+):
+    """The storage-mode tables have no system exception, so a staff command (a system
+    transaction) names the account's workspace for that write and for nothing after it."""
+    a = new_id()
+    count = sa.select(sa.func.count()).select_from(workspace_storage_migrations)
+    with pytest.raises(sa.exc.DBAPIError) as refused:
+        with transaction(postgres_engine) as conn:
+            conn.execute(sa.insert(workspace_storage_migrations), [storage_move(a)])
+    assert sqlstate(refused.value) == INSUFFICIENT_PRIVILEGE
+    with transaction(postgres_engine) as conn:
+        with workspace_scope(conn, a):
+            conn.execute(sa.insert(workspace_storage_migrations), [storage_move(a)])
+            assert setting(conn) == a
+        assert setting(conn) == "" and named_workspace(conn) is None
+        assert conn.execute(count).scalar() == 0
+        conn.execute(sa.insert(usage_ledger), [ledger_row(new_id(), "system-after-scope")])
+    with transaction(postgres_engine, a) as conn:
+        assert conn.execute(count).scalar() == 1
+
+
+def test_a_failed_workspace_scope_takes_its_rows_and_its_name_with_it(postgres_engine):
+    a = new_id()
+    with transaction(postgres_engine) as conn:
+        with pytest.raises(RuntimeError):
+            with workspace_scope(conn, a):
+                conn.execute(sa.insert(workspace_storage_migrations), [storage_move(a)])
+                raise RuntimeError("stop")
+        assert setting(conn) == "" and named_workspace(conn) is None
+        conn.execute(sa.insert(usage_ledger), [ledger_row(new_id(), "system-after-failure")])
+    with transaction(postgres_engine, a) as conn:
+        rows = sa.select(sa.func.count()).select_from(workspace_storage_migrations)
+        assert conn.execute(rows).scalar() == 0
+
+
+@pytest.mark.parametrize("kind", ["sqlite", "postgres"])
+def test_a_workspace_scope_names_one_workspace_and_never_moves_to_another(kind, request):
+    engine = request.getfixturevalue(f"{kind}_engine")
+    a, b = new_id(), new_id()
+    with transaction(engine) as conn:
+        assert named_workspace(conn) is None
+        with workspace_scope(conn, a):
+            assert named_workspace(conn) == a
+            with workspace_scope(conn, a):
+                assert named_workspace(conn) == a
+            assert named_workspace(conn) == a
+            with pytest.raises(ValueError):
+                with workspace_scope(conn, b):
+                    pass
+        assert named_workspace(conn) is None
+        with pytest.raises(ValueError):
+            with workspace_scope(conn, ""):
+                pass
+    with transaction(engine, a) as conn:
+        assert named_workspace(conn) == a
+        with pytest.raises(ValueError):
+            with workspace_scope(conn, b):
+                pass
+    with transaction(engine) as conn:
+        assert named_workspace(conn) is None
 
 
 def test_every_tenant_table_has_forced_row_level_security_and_the_workspace_policy(

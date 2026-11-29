@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -74,9 +75,30 @@ def test_mixing_language_keeps_choices_without_forcing_one_recipe():
 
 
 def test_every_recipe_on_offer_is_different_from_the_others(tmp_path: Path):
-    """An earlier build listed several recipes that rendered the same samples as another one."""
+    """An earlier build listed several recipes that rendered the same samples as another one.
+    Four of those names stay gone. `drop_swap` is on offer again as a move of its own (A filtered
+    and washed for a beat before the cut), so the rule is checked on what each recipe plans:
+    for one pair and one pair of cues, no two recipes may write the same script."""
+    from brain_helpers import song_info
+
+    from selecta.render.script_json import to_dict
+
     names = all_recipes()
-    assert not {"drop_swap", "brake", "riser_air", "half_double", "word_cut"} & set(names)
+    assert not {"brake", "riser_air", "half_double", "word_cut"} & set(names)
+    a = song_info(1, seed=1, title="Track A", artist="DJ A", bpm=126.0)
+    b = song_info(2, seed=2, title="Track B", artist="DJ B", bpm=124.0)
+    exit_cue, entry_cue = a.exit_cues()[0], b.entry_cues()[0]
+    planned: dict[str, str] = {}
+    for name, recipe in names.items():
+        script = recipe.make(a, b, exit_cue, entry_cue, 8)
+        if script is None:
+            continue  # not a move for this pair (it needs a tempo gap, a short outro, stems)
+        body = to_dict(script)
+        body.pop("style")
+        text = json.dumps(body, sort_keys=True, default=str)
+        assert text not in planned, f"{name} plans exactly what {planned.get(text)} plans"
+        planned[text] = name
+    assert {"cut_on_one", "drop_swap", "echo_out", "bass_swap_blend"} <= set(planned.values())
 
 
 def test_api_refuses_changes_requested_by_another_website(tmp_path: Path):

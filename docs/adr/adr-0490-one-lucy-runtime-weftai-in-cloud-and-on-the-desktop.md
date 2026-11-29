@@ -1,13 +1,13 @@
 # ADR-0490 - One Lucy runtime: WeftAI in Cloud and on the desktop
 
 - **Decision:** Accepted (owner, 2026-11-29; the owner approved the plan).
-- **Implementation:** 0/14 Implemented; 1/14 In progress; 13/14 Not started.
+- **Implementation:** 7/14 Implemented; 1/14 In progress (the evaluation: run partly, stopped by the owner); 6/14 Not started.
 - **Independent verification:** 0/14 Verified.
-- **Programme/date/baseline:** Lucy one runtime (LR); 2026-11-29; branch `feat/lucy-one-runtime`, pull request #187, merged from main at `a22bd7ff`.
-- **Priority / phase:** P1 / phase 1 of 14 started. **Owner:** Unassigned. **Implementing PR/SHA:** #187 (`799584ce` is the first piece).
+- **Programme/date/baseline:** Lucy one runtime (LR); 2026-11-29; branch `feat/lucy-one-runtime`, pull request #187, merged from main at `a22bd7ff`. Switched on by default on branch `feat/plans-on`.
+- **Priority / phase:** P1 / tasks 1 to 7 built, task 8 run partly. **Owner:** Unassigned. **Implementing PR/SHA:** #187 (`799584ce` is the first piece), #195, and `feat/plans-on` for the default.
 - **Existing ADR owners:** ADR-0476 (Lucy in Cloud), ADR-0311 to ADR-0313 and ADR-0335 (local Lucy's run, registry and tests), ADR-0404 (the Lucy AI gateway), ADR-0481 and ADR-0484 (the allowance and the meter), ADR-0488 (room social features). Their decisions stay as written; the update notes in ADR-0476 and below say how this record changes one row.
 - **Source touchpoints:** `src/selecta/lucy/core/` (new), `src/selecta/lucy/tools.py`, `tools_ops.py`, `proposal_ops.py`, `scope_ops.py`, `policy.py`, `agent.py`, `cloud_agent.py`, `cloud_tools.py`, `cloud_prompt.py`, `cloud_world.py`, `tools/lucy_eval.py`, `tests/lucy_eval/`.
-- **Flag:** `lucy.cloud_plans` (to be added to `src/selecta/flags/lucy.json` in task 4; cloud mode only). Off: Cloud Lucy keeps its plain named tools, exactly as today.
+- **Flag:** `lucy.cloud_plans` in `src/selecta/flags/lucy.json`, cloud mode only. **On by default since 2026-11-29, by the owner's decision** (the update below). Off, for one account by a rule or for a build with `SELECTA_FLAGS=-lucy.cloud_plans`: Cloud Lucy uses her older plain named tools, exactly as before.
 
 ## Context and evidence boundary
 
@@ -49,6 +49,34 @@ A tier moves to the WeftAI path only when it meets all of these on the 72 cases 
 
 Baseline on 2026-11-29 (plain tools): passes 70, 70 and 66; cost per case $0.00051, $0.0096 and $0.0239. A forced step-down test must also show no duplicate proposals.
 
+## Update 2026-11-29: switched on for every plan, by the owner's decision
+
+The owner decided on 2026-11-29 to switch the plan path on for every plan. Asked which plans, the answer was "Yes, all plans", and of the numbers below, "im sure its fine". `lucy.cloud_plans` is on by default from this date. This was the owner's call, made on part of an evaluation, and it sets aside decision 9 above for the rollout: no tier was held back until its gates passed, and Free was not moved to generated small named tools.
+
+**What the decision was made on.** One evaluation of three repeats per plan, on prompt `cloud-lucy-10`, the plain tools against the plan path in the loose dialect with the trimmed operation set. The owner stopped it before it finished, so the totals are of the case runs that were made, not of three whole sets.
+
+| | Free | Standard | Premium |
+|---|---:|---:|---:|
+| Passes, plain tools | 210 of 217 | 198 of 206 | 153 of 163 |
+| Passes, plan path | 210 of 218 | 197 of 197 | 134 of 143 |
+| Cost per case, plain tools | $0.00050 | $0.0094 | $0.0238 |
+| Cost per case, plan path | $0.00057 | $0.0103 | $0.0252 |
+| Model calls per case, plain tools | 2.33 | 2.43 | 2.63 |
+| Model calls per case, plan path | 2.31 | 2.51 | 2.38 |
+
+**What that shows, against the gates as written.**
+
+- Passes did not drop: the share of case runs that passed is about the same on Free and Premium and higher on Standard. The passes gate is written for one whole set of 72, and these are part totals over three repeats, so it is neither claimed met nor missed.
+- Cost per case is a little higher on the plan path on every plan, and inside each plan's limit in the table above ($0.0010, $0.0110, $0.0275).
+- **The model calls gate was not met.** It asks for at least 15% fewer model calls per case on Standard and Premium. Standard went up (2.43 to 2.51) and Premium went down by about a tenth (2.63 to 2.38).
+- Invalid first plans were not part of what the owner was shown, so that gate is not judged here.
+
+**Recalibrated baselines.** The plain-tools rows above replace the baseline line as what a later run is compared with: they are three repeats on prompt `cloud-lucy-10`, where the earlier line was one run. They are part totals, and a full run is still owed (task 8).
+
+**What stays true.** The older plain tools are still in the build as the way back (`cloud_tools.py`, `TOOL_SPECS`, the prompt `cloud-lucy-10`), and tests hold them to what they were with the flag named off (`tests/lucy_cloud_paths.py`, `tests/test_lucy_cloud_plans.py` and its recorded `flag_off_events.json`). Task 14 deletes them after one release with no rollback. No further paid evaluation is run without the owner's say; the runner now states which path a run took, and a run with no flags is the plan path (`tools/lucy_eval.py`).
+
+**Made default properly, in the same change.** A step's result is written for the model, so its activity card now gets words written for a person (`src/selecta/lucy/cloud_cards.py`): no operation, field or step name, and no sentence that tells the model what to say. The practice Lucy of the development stack proposes on either path, and the built-in planner answers a plain "play Rema" as it answers "play some Rema".
+
 ## Alternatives considered
 
 - **Keep two code paths.** Rejected: facts and tools drift, which is the fault this record exists to fix.
@@ -65,16 +93,16 @@ Baseline on 2026-11-29 (plain tools): passes 70, 70 and 66; cost per case $0.000
 - New dependencies are needed only for the later optional parts, for example `weftai-mcp`. The first phases add none beyond `weftai==0.7.0`.
 - Local Lucy moves onto the core late (task 13), so the desktop app is not at risk while Cloud proves the design.
 
-## Implementation checklist - 0/14 Implemented; 1/14 In progress; 0/14 independently Verified
+## Implementation checklist - 7/14 Implemented; 1/14 In progress; 0/14 independently Verified
 
-1. **LR-0490-01 - Core bundle.** **Acceptance:** One bundle per profile in `src/selecta/lucy/core/`, with no process-wide state and operations reading through a data port. **Implementation:** In progress; `bundle.py`, `port.py`, `cards.py` and `abort.py` exist (`799584ce`); no profile is built on them yet. **Independently Verified:** No.
-2. **LR-0490-02 - Cloud operations.** **Acceptance:** `tracks.search` and the standard operations, `mix.current`, `mixes.list`, `proposals.new` and `proposals.change` over the Cloud data port; a fresh runtime and result store per turn; empty and one-song references refused; idempotent within a turn. **Implementation:** Not started. **Independently Verified:** No.
-3. **LR-0490-03 - Evaluation aliases and metrics.** **Acceptance:** `tools/lucy_eval.py` records the gate numbers (passes, cost, invalid first plans, model calls per case, duplicate proposals) for both paths. **Implementation:** Not started. **Independently Verified:** No.
-4. **LR-0490-04 - Split `cloud_agent.py` and add the flag.** **Acceptance:** The Cloud run loop is split so the tool path is one choice; `lucy.cloud_plans` is in `src/selecta/flags/lucy.json` and, off, the app behaves as before. **Implementation:** Not started. **Independently Verified:** No.
-5. **LR-0490-05 - The plan path.** **Acceptance:** With the flag on, a Cloud turn binds the one WeftAI tool in the loose dialect and runs plans; cost is checked before each model call. **Implementation:** Not started. **Independently Verified:** No.
-6. **LR-0490-06 - Facts operations and generated lists.** **Acceptance:** `plans.list` and `account.me` answer from the product's own sources; the prompt's facts and "what Lucy can see" are generated, with a test that fails if one is typed by hand. **Implementation:** Not started. **Independently Verified:** No.
-7. **LR-0490-07 - Built-in planner.** **Acceptance:** An account past its allowance gets a plain answer and a rule-based proposal with no model call and no cost. **Implementation:** Not started. **Independently Verified:** No.
-8. **LR-0490-08 - The evaluation run.** **Acceptance:** The 72 cases run on Free, Standard and Premium and meet the gates, or Free is moved to the generated small named tools. **Implementation:** Not started. **Independently Verified:** No.
+1. **LR-0490-01 - Core bundle.** **Acceptance:** One bundle per profile in `src/selecta/lucy/core/`, with no process-wide state and operations reading through a data port. **Implementation:** Implemented for the core and its first profile; `src/selecta/lucy/core/bundle.py`, `port.py`, `cards.py` and `abort.py` (`799584ce`), and Cloud's bundle is built on them (`cloud_ops.bundle()`, a fresh runtime per turn from `Bundle.runtime()`). The local and venue profiles are tasks 13 and 10. **Evidence:** `tests/test_lucy_core_bundle.py`, `tests/test_lucy_core_cards.py`, `tests/test_lucy_core_golden.py`. **Independently Verified:** No.
+2. **LR-0490-02 - Cloud operations.** **Acceptance:** `tracks.search` and the standard operations, `mix.current`, `mixes.list`, `proposals.new` and `proposals.change` over the Cloud data port; a fresh runtime and result store per turn; empty and one-song references refused; idempotent within a turn. **Implementation:** Implemented; `src/selecta/lucy/cloud_ops.py` (the operations) over `src/selecta/lucy/cloud_port.py` (the data port, one per turn; the same proposal twice in a turn writes once). **Evidence:** `tests/test_lucy_cloud_ops.py`; `tests/test_lucy_cloud_plans.py::test_a_step_down_mid_turn_makes_one_proposal_and_keeps_the_same_tool` and `::test_each_turn_has_its_own_runtime_and_store`. **Independently Verified:** No.
+3. **LR-0490-03 - Evaluation aliases and metrics.** **Acceptance:** `tools/lucy_eval.py` records the gate numbers (passes, cost, invalid first plans, model calls per case, duplicate proposals) for both paths. **Implementation:** Implemented; `tools/lucy_eval.py`, `tools/lucy_eval_metrics.py`, `tools/lucy_eval_gates.py`, `tools/lucy_eval_report.py` and `tests/lucy_eval/aliases.json`. Each run states the path it asked for and the path its turns were admitted on. **Evidence:** `tests/test_lucy_eval_runner.py` (hand-written event lists in both paths' shapes, and one end to end run on each path with a scripted model). **Independently Verified:** No.
+4. **LR-0490-04 - Split `cloud_agent.py` and add the flag.** **Acceptance:** The Cloud run loop is split so the tool path is one choice; `lucy.cloud_plans` is in `src/selecta/flags/lucy.json` and, off, the app behaves as before. **Implementation:** Implemented; the turn is `cloud_agent.py` (admission, the thread, settlement), `cloud_turns.py` (the model's loop) and `cloud_words.py` (her words); the path is chosen once at admission and pinned on the run. The flag is in `src/selecta/flags/lucy.json`, on by default since 2026-11-29. **Evidence:** `tests/test_lucy_cloud_plans.py::test_with_the_flag_off_a_turn_writes_exactly_the_events_it_always_did` (against `tests/lucy_cloud_plans/flag_off_events.json`, recorded from the code before the split) and `::test_with_the_flag_off_admission_pins_the_plain_tools_and_nothing_is_kept`; the plain path's own tests, which name the flag off (`tests/lucy_cloud_paths.py`). **Independently Verified:** No.
+5. **LR-0490-05 - The plan path.** **Acceptance:** With the flag on, a Cloud turn binds the one WeftAI tool in the loose dialect and runs plans; cost is checked before each model call. **Implementation:** Implemented; `src/selecta/lucy/cloud_weft.py` (one `selecta` tool in the loose dialect, one plan per round, `$mix` seeded, named results kept between turns) and `src/selecta/lucy/cloud_cards.py` (the person's words on each card). On by default. **Evidence:** `tests/test_lucy_cloud_plans.py` (among them `::test_the_cap_is_checked_before_a_model_call_not_after` and `::test_the_tool_and_prompt_versions_are_pinned_at_admission`), `tests/test_lucy_cloud_cards.py`, `tests/test_lucy_cloud_default_path.py`, and the page's reducer on a recorded plan-path conversation (`web/src/lucy/planPath.test.tsx`). **Independently Verified:** No.
+6. **LR-0490-06 - Facts operations and generated lists.** **Acceptance:** `plans.list` and `account.me` answer from the product's own sources; the prompt's facts and "what Lucy can see" are generated, with a test that fails if one is typed by hand. **Implementation:** Implemented; `src/selecta/lucy/cloud_facts_ops.py` (`plans.list`, `account.me`), `src/selecta/lucy/cloud_facts.py` (the one record of facts), `src/selecta/lucy/cloud_cansee.py` (what she can see, from the bundle's own collections and fields) and `cloud_prompt.plan_instructions`. **Evidence:** `tests/test_lucy_cloud_facts_ops.py`, `tests/test_lucy_cloud_cansee.py`, `tests/test_cloud_lucy_facts.py`, `tests/test_cloud_lucy_facts_owners.py`. **Independently Verified:** No.
+7. **LR-0490-07 - Built-in planner.** **Acceptance:** An account past its allowance gets a plain answer and a rule-based proposal with no model call and no cost. **Implementation:** Implemented; `src/selecta/lucy/cloud_builtin.py`, run through the turn's own runtime (`PlanTurn.builtin`). **Evidence:** `tests/test_lucy_cloud_builtin.py`; `tests/test_lucy_cloud_plans.py::test_with_no_model_the_turn_still_runs_on_its_own_runtime_and_says_why`; the limits tests on the plan path (`tests/test_lucy_cloud_limits.py`). **Independently Verified:** No.
+8. **LR-0490-08 - The evaluation run.** **Acceptance:** The 72 cases run on Free, Standard and Premium and meet the gates, or Free is moved to the generated small named tools. **Implementation:** In progress: run partly, stopped by the owner. Three repeats per plan were started on prompt `cloud-lucy-10` and stopped before they finished; the part totals are in the update of 2026-11-29 above. The model calls gate was not met, the passes gate cannot be judged on part totals, and the owner switched the plan path on for every plan on those numbers. A full run needs the owner's say. **Independently Verified:** No.
 9. **LR-0490-09 - Staff trace.** **Acceptance:** Staff can see, for one turn, the plan the model wrote, each step's result and the cost, without the person's words reaching logs. **Implementation:** Not started. **Independently Verified:** No.
 10. **LR-0490-10 - Venue operations.** **Acceptance:** A venue profile bundle with its own operations and tiers, sharing nothing with Cloud's. **Implementation:** Not started. **Independently Verified:** No.
 11. **LR-0490-11 - Room requests as data.** **Acceptance:** Room requests (ADR-0488) are readable by Lucy as data through an operation, and never as instructions. **Implementation:** Not started. **Independently Verified:** No.

@@ -360,8 +360,8 @@ def switch_mode(
         )
     outbox.emit(
         conn,
-        workspace_id,
         TOPIC,
+        workspace_id,
         {
             "mode": target_mode,
             "previous_mode": current_mode,

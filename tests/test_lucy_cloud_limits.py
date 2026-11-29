@@ -11,6 +11,7 @@ import datetime as dt
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, CAROL, auth
@@ -23,6 +24,11 @@ from selecta.lucy import cloud_agent
 from selecta.persistence import transaction
 
 pytest_plugins = ("cloud_party",)
+# The meter and the words at each limit are the same on both of Lucy's paths, so every test
+# here that sends a turn runs on both (`lucy_cloud_paths`). The built-in answer after the
+# reason differs by path, and `either` says which words to expect.
+pytest_generate_tests = lucy_cloud_paths.both_paths_except()
+BUILT_IN_FOUND = {"plain": "Calm Down - Rema", "plans": "Rema - Calm Down"}
 USED_TURNS = "used this month's share of Lucy"
 SEPARATE = "separate from the share your meter shows"
 AI_LIMIT = "monthly limit on Lucy's AI"
@@ -168,7 +174,7 @@ def test_out_of_turns_says_turns_and_the_day_they_come_back(lucy, monkeypatch): 
 
     assert USED_TURNS in reply and "comes back on 1 " in reply
     assert AI_LIMIT not in reply
-    assert "Calm Down - Rema" in reply and provider.seen == []
+    assert lucy_cloud_paths.either(**BUILT_IN_FOUND) in reply and provider.seen == []
 
 
 def test_at_the_dollar_ceiling_lucy_does_not_say_the_turns_are_used(lucy):  # noqa: F811
@@ -184,7 +190,7 @@ def test_at_the_dollar_ceiling_lucy_does_not_say_the_turns_are_used(lucy):  # no
     assert AI_LIMIT in reply and SEPARATE in reply
     assert USED_TURNS not in reply
     assert "comes back on 1 " in reply
-    assert "Calm Down - Rema" in reply and provider.seen == []
+    assert lucy_cloud_paths.either(**BUILT_IN_FOUND) in reply and provider.seen == []
     found = usage(lucy, CAROL)
     assert (found["used"], found["limit"]) == (0, 40)  # turns really are left, as she said
     with transaction(lucy.engine) as conn:
@@ -201,7 +207,8 @@ def test_with_turns_and_dollars_both_used_lucy_names_the_limit_that_stopped_her(
 
     # the ceiling is checked first, and its words are true whether or not turns are left
     assert AI_LIMIT in reply and USED_TURNS not in reply
-    assert "Make a Mix still works" in reply
+    assert lucy_cloud_paths.either(plain="Make a Mix still works",
+                                   plans="Your library is empty") in reply
 
 
 def test_premium_at_its_ceiling_is_told_about_the_ceiling(lucy):  # noqa: F811

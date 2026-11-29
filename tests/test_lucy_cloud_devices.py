@@ -10,6 +10,7 @@ import asyncio
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, CAROL, auth
@@ -25,6 +26,9 @@ from selecta.persistence import transaction
 
 pytest_plugins = ("cloud_party",)
 BASE = "/api/lucy-cloud"
+# Devices, stop, order and saving are the same on both of Lucy's paths, so every test here runs
+# on both (`lucy_cloud_paths`); where one proposes a mix, the call is written for its path.
+pytest_generate_tests = lucy_cloud_paths.both_paths_except()
 
 
 class Gated:
@@ -40,7 +44,7 @@ class Gated:
         self.systems: list[list[str]] = []
 
     def tool(self, name, description, schema):
-        return {"name": name}
+        return {"name": name, "description": description}
 
     def user(self, text):
         return {"role": "user", "content": text}
@@ -64,8 +68,8 @@ class Gated:
 
 
 @pytest.fixture
-def lucy(party, monkeypatch):
-    flags.use("+cloud.local_media +lucy.cloud_conversation")
+def lucy(party, monkeypatch, cloud_path):
+    lucy_cloud_paths.use()
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
     monkeypatch.setattr(cloud_agent, "FLUSH_SECONDS", 0.0)
     holder = {"provider": Gated()}
@@ -220,8 +224,7 @@ def test_a_proposal_saved_on_one_device_cannot_be_saved_again_from_another(lucy)
         "/api/local-media/songs", headers=auth(CAROL),
         json={"songs": [{"content_sha256": f"{n + 7:x}" * 64, "title": f"S{n}", "artist": "A"}
                         for n in range(2)]}).json()["songs"]]
-    provider = gated(lucy, calls=[{"name": "propose_new_mix",
-                                   "input": {"name": "Two", "song_ids": ids, "summary": "x"}}])
+    provider = gated(lucy, calls=[lucy_cloud_paths.propose_all_call("Two", ids)])
     provider.gate.set()
     conversation = converse(lucy)
     send(lucy, conversation, "make a mix", "m1")
@@ -399,8 +402,7 @@ def test_follow_ups_come_only_after_work_they_continue(lucy):
         "/api/local-media/songs", headers=auth(CAROL),
         json={"songs": [{"content_sha256": f"{n + 21:064x}", "title": f"F{n}", "artist": "A"}
                         for n in range(2)]}).json()["songs"]]
-    provider = gated(lucy, calls=[{"name": "propose_new_mix",
-                                   "input": {"name": "Two", "song_ids": ids, "summary": "x"}}])
+    provider = gated(lucy, calls=[lucy_cloud_paths.propose_all_call("Two", ids)])
     provider.gate.set()
     conversation = converse(lucy)
     send(lucy, conversation, "make a mix", "f1")

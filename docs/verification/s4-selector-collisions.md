@@ -187,7 +187,7 @@ Generated from the sheets `web/src/main.tsx` loads by `python -m selecta.audit.s
 | `supports (backdrop-filter: blur(var(--blur-glass)))` | styles/feel-components.css, styles/feel-shell.css | styles/feel-shell.css |
 | `supports (color: oklch(from red l c h))` | styles/feel-listen.css, styles/feel-local.css | styles/feel-local.css |
 
-## Classes styled by more than one sheet (305)
+## Classes styled by more than one sheet (309)
 
 | Class | Sheets, in load order | Proposed owner |
 |---|---|---|
@@ -199,6 +199,7 @@ Generated from the sheets `web/src/main.tsx` loads by `python -m selecta.audit.s
 | `.artist` | style.css, styles/shell.css, styles/listening.css | style.css |
 | `.artists` | style.css, styles/polish.css, styles/listening.css | style.css |
 | `.attention` | style.css, styles/polish.css | style.css |
+| `.banner` | styles/shell.css, styles/cloud-ui.css | styles/shell.css |
 | `.beat-pips` | style.css, styles/feel-listen.css | style.css |
 | `.big` | style.css, styles/cloud-ui.css, styles/listening.css | style.css |
 | `.brand` | styles/shell.css, styles/cloud-shell.css | styles/shell.css |
@@ -228,7 +229,7 @@ Generated from the sheets `web/src/main.tsx` loads by `python -m selecta.audit.s
 | `.countdown-number` | style.css, styles/polish.css, styles/listening.css, styles/typography.css | style.css |
 | `.countdown-track` | style.css, styles/listening.css, styles/feel-listen.css | style.css |
 | `.cover-art` | styles/listening.css, styles/operations.css, styles/feel-listen.css, styles/feel-library.css, styles/feel-rooms.css, styles/feel-account.css, styles/feel-local.css | styles/listening.css |
-| `.cover-art-image` | styles/operations.css, styles/feel-library.css, styles/feel-account.css, styles/feel-local.css | styles/operations.css |
+| `.cover-art-image` | styles/operations.css, styles/feel-library.css, styles/feel-local.css | styles/operations.css |
 | `.crumbs` | styles/shell.css, styles/cloud-shell.css, styles/feel-shell.css | styles/shell.css |
 | `.cue-row` | style.css, styles/creation.css | style.css |
 | `.current-word` | style.css, styles/foundation.css, styles/feel-listen.css | style.css |
@@ -430,7 +431,7 @@ Generated from the sheets `web/src/main.tsx` loads by `python -m selecta.audit.s
 | `.song-detail-artist` | styles/shell.css, styles/polish.css, styles/operations.css, styles/typography.css | styles/shell.css |
 | `.song-details-identity` | styles/operations.css, styles/feel-library.css | styles/operations.css |
 | `.song-facts` | styles/shell.css, styles/operations.css, styles/typography.css | styles/shell.css |
-| `.song-motif` | styles/operations.css, styles/music-objects.css, styles/feel-library.css, styles/feel-account.css, styles/feel-local.css | styles/music-objects.css |
+| `.song-motif` | styles/operations.css, styles/music-objects.css, styles/feel-library.css, styles/feel-local.css | styles/music-objects.css |
 | `.song-name` | style.css, styles/shell.css, styles/polish.css, styles/operations.css, styles/music-objects.css, styles/depth.css | style.css |
 | `.song-open` | styles/shell.css, styles/operations.css, styles/music-objects.css, styles/feel-library.css | styles/music-objects.css |
 | `.song-readiness` | styles/shell.css, styles/polish.css, styles/operations.css | styles/shell.css |
@@ -474,7 +475,7 @@ Generated from the sheets `web/src/main.tsx` loads by `python -m selecta.audit.s
 | `.tooltip-anchor` | styles/shell.css, styles/listening.css, styles/feel-components.css | styles/shell.css |
 | `.transport` | style.css, styles/polish.css, styles/listening.css, styles/feel-listen.css | style.css |
 | `.transport-more` | styles/shell.css, styles/listening.css | styles/shell.css |
-| `.ui-icon` | styles/polish.css, styles/foundation.css, styles/cloud-ui.css, styles/cloud-shell.css, styles/icons.css, styles/feel-components.css, styles/feel-shell.css, styles/feel-listen.css, styles/feel-library.css, styles/feel-account.css, styles/feel-local.css | styles/polish.css |
+| `.ui-icon` | styles/shell.css, styles/polish.css, styles/foundation.css, styles/cloud-ui.css, styles/cloud-shell.css, styles/icons.css, styles/feel-components.css, styles/feel-shell.css, styles/feel-listen.css, styles/feel-library.css, styles/feel-local.css | styles/polish.css |
 | `.vibe-card` | styles/polish.css, styles/listening.css, styles/music-objects.css, styles/feel-listen.css, styles/typography.css | styles/listening.css |
 | `.vibe-card-detail` | styles/polish.css, styles/listening.css | styles/polish.css |
 | `.vibe-card-facts` | styles/listening.css, styles/typography.css | styles/listening.css |
@@ -491,7 +492,10 @@ Generated from the sheets `web/src/main.tsx` loads by `python -m selecta.audit.s
 | `.welcome-art-head` | styles/boot.css, styles/feel-entry.css | styles/boot.css |
 | `.welcome-benefit-icon` | styles/boot.css, styles/feel-entry.css | styles/boot.css |
 | `.welcome-benefits` | styles/boot.css, styles/feel-entry.css | styles/boot.css |
+| `.welcome-plans` | styles/boot.css, styles/feel-entry.css | styles/boot.css |
 | `.welcome-steps` | styles/boot.css, styles/feel-entry.css | styles/boot.css |
+| `.welcome-try` | styles/boot.css, styles/feel-entry.css | styles/boot.css |
+| `.welcome-try-fill` | styles/boot.css, styles/feel-entry.css | styles/boot.css |
 | `.welcome-word` | styles/boot.css, styles/feel-entry.css | styles/boot.css |
 | `.why` | style.css, styles/typography.css | style.css |
 | `.wide` | style.css, styles/shell.css | style.css |

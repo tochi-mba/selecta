@@ -13,6 +13,7 @@ from selecta.persistence import db_now, make_engine, migrate, transaction
 from selecta.storage.keys import original_key
 from selecta.storage.schema import assets, upload_sessions
 from selecta.work.enqueue import JobSpec
+from selecta.work.schema import outbox_events
 from selecta.work.store import JobStore
 
 
@@ -73,6 +74,13 @@ def test_device_mode_fences_all_hosted_writes_uploads_and_worker_jobs(tmp_path, 
         assert body["revision"] == 2
         assert body["fenced"]["aborted_uploads"] == 1
         assert body["fenced"]["fenced_jobs"] == 1
+        # The change is told to the workspace's own pages: the event names the topic and the
+        # workspace the right way round (PostgreSQL refuses the row otherwise, SQLite does not).
+        with engine.connect() as conn:
+            [told] = conn.execute(sa.select(outbox_events).where(
+                outbox_events.c.topic == music_storage.TOPIC)).mappings().all()
+        assert told["workspace_id"] == ws
+        assert told["payload"]["mode"] == "device" and told["payload"]["revision"] == 2
 
         # /api/account must agree cleanly (no experience.hosted contradiction!).
         acct = client.get("/api/account", headers=headers).json()

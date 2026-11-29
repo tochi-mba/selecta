@@ -52,7 +52,7 @@ from selecta.work.enqueue import JobSpec
 from selecta.work.provenance import build as build_provenance
 from selecta.work.schema import artifacts, job_attempts, jobs
 from selecta.work.store import JobStore
-from selecta.workers import engine_handlers, remote
+from selecta.workers import engine_core, engine_handlers, remote
 from selecta.workers.audio_handlers import PROXY_VERSION
 from selecta.workers.context import InputInvalid
 from selecta.workers.export_join import render_export
@@ -215,9 +215,14 @@ def seam(job, ctx):
     for name in ("a", "b"):
         hashes[name] = _checked(ctx, ref[name], name)
         engine_handlers._fetch(ctx, ref[name]["analysis_key"], f"{name}_analysis", f"{name}.npz")
+    # as the real handler names it: a job for the planner core's seam (cloud.hosted_brain, on by
+    # default) carries the mark, and its name takes the core's part too
+    extra = {}
+    if ref.get("brain") == engine_core.MARK:
+        extra = engine_core.hash_part(ref["a"], ref["b"], ref.get("mix_context") or None)
     input_hash = engine_handlers._hash(
         {**hashes, "style": ref.get("style"), "analysis": ANALYSIS_VERSION,
-         "render": RENDER_VERSION})
+         "render": RENDER_VERSION, **extra})
     cues = {"a_source_start": 150.0, "b_source_end": 20.0, "seconds": 16.0}
     made = ctx.publish("seam", input_hash, _flac(ctx, "seam.flac", hashes), "seam.flac",
                        provenance=build_provenance(

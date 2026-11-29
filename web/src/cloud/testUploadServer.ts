@@ -32,6 +32,11 @@ export type FakeServerOptions = {
   failPut?: (url: string, attempt: number) => boolean;
   /** How long a part PUT takes, in ms. */
   putDelay?: number;
+  /** Called as a part PUT sets off, before it takes `putDelay`, with its number among all PUTs.
+   * A test presses something at that exact moment here, instead of polling and hoping to catch it. */
+  onPutStart?: (attempt: number) => void;
+  /** Called as a part lands, with how many have landed, this one counted. */
+  onPutLanded?: (landed: number) => void;
   /** Seconds a plan's hold lasts, asked per plan; two days by default. */
   holdSeconds?: () => number;
 };
@@ -130,6 +135,7 @@ export function fakeUploadServer(options: FakeServerOptions = {}) {
     if (!part || init?.method !== 'PUT') throw new Error(`unexpected fetch ${init?.method} ${text}`);
     inFlight += 1;
     mostInFlight = Math.max(mostInFlight, inFlight);
+    options.onPutStart?.(putAttempts);
     try {
       if (options.putDelay) await new Promise((resolve) => setTimeout(resolve, options.putDelay));
       if (init.signal?.aborted) throw new DOMException('Stopped.', 'AbortError');
@@ -137,6 +143,7 @@ export function fakeUploadServer(options: FakeServerOptions = {}) {
       const size = init.body instanceof Blob ? init.body.size : 0;
       puts.push({ url: text, size });
       sessions.get(part[1])?.parts.add(Number(part[2]));
+      options.onPutLanded?.(puts.length);
       return new Response(null, { status: 200 });
     } finally {
       inFlight -= 1;

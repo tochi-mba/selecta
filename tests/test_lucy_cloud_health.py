@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, CAROL, auth
@@ -58,9 +59,14 @@ class Failing:
         raise self.problem
 
 
+# A failing provider, the step-down and the save dialog are the same on both of Lucy's paths,
+# so every test here that sends a turn runs on both (`lucy_cloud_paths`).
+pytest_generate_tests = lucy_cloud_paths.both_paths_except()
+
+
 @pytest.fixture
-def lucy(party, monkeypatch):
-    flags.use("+cloud.local_media +lucy.cloud_conversation")
+def lucy(party, monkeypatch, cloud_path):
+    lucy_cloud_paths.use()
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
     yield party
     cloud_agent.RUNNER.wait()
@@ -224,9 +230,7 @@ def test_a_saved_proposal_says_so_and_the_dialog_names_length_and_device(lucy):
          "duration_s": 200.0} for n in range(2)]}).json()["songs"]
     ids = [entry["song_id"] for entry in made]
     lucy.app.state.lucy_cloud_provider = lambda settings, plan: ScriptedProvider([
-        {"calls": [{"name": "propose_new_mix",
-                    "input": {"name": "Two", "song_ids": ids, "summary": "x"}}]},
-        {"chunks": ["Here."]}])
+        lucy_cloud_paths.propose_all("Two", ids), {"chunks": ["Here."]}])
     conversation = lucy.client.post(f"{BASE}/conversations", headers=auth(CAROL),
                                     json={}).json()["id"]
     lucy.client.post(f"{BASE}/conversations/{conversation}/turns", headers=auth(CAROL),

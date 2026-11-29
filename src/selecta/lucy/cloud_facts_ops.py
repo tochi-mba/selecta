@@ -32,6 +32,8 @@ from selecta.rooms import first_free
 
 NO_FACTS = ("SelectaDJ could not read the plans just now. Say you aren't sure and point to "
             "the Account page.")
+NO_FACTS_PERSON = "SelectaDJ could not read the plans just now. The Account page has them."
+"""What the step's card shows the person for `NO_FACTS`, which speaks to the model."""
 FREE = "free"
 ROOMS_INCLUDED = "included"
 ROOMS_NOT_INCLUDED = "not included"
@@ -164,7 +166,7 @@ def _facts(run: Any) -> Facts:
         found = getattr(holder, "facts", None)
         if isinstance(found, Facts):
             return found
-    raise Refused(NO_FACTS)
+    raise Refused(NO_FACTS, person=NO_FACTS_PERSON)
 
 
 def _plans(run: Any) -> list[PlanRow]:

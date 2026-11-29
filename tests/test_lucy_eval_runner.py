@@ -446,8 +446,18 @@ class Scripted(ScriptedProvider):
         return answer
 
 
+PLAIN = "-lucy.cloud_plans"
+"""The flags a run on the older plain tools names: the baseline to compare the plan path with."""
+PLANS = "+lucy.cloud_plans"
 HELLO = [{"chunks": ["Hi! I can help with your music and mixes."], "tokens_in": 1000,
           "tokens_out": 20, "cache_read": 800}]
+SADE_PLAN = [
+    {"calls": [{"name": "selecta", "input": {"steps": [
+        {"id": "found", "op": "tracks.search", "input": {"text": "Sade"}}]}}],
+     "tokens_in": 1000, "tokens_out": 20},
+    {"chunks": ["Yes: By Your Side and No Ordinary Love."], "tokens_in": 1200,
+     "tokens_out": 20, "cache_read": 1000},
+]
 SADE_TURN = [
     {"calls": [{"name": "search_songs", "input": {"query": "Sade"}}], "tokens_in": 1000,
      "tokens_out": 20},
@@ -471,7 +481,8 @@ def run_set(tmp_path, monkeypatch, capsys, script: list[dict], *extra: str):
 
 def test_the_runner_end_to_end_with_a_scripted_model(tmp_path, monkeypatch, capsys):
     code, folder, written, out = run_set(tmp_path, monkeypatch, capsys, HELLO + SADE_TURN,
-                                         "--label", "base", "--dialect", "anthropic")
+                                         "--label", "base", "--dialect", "anthropic",
+                                         "--flags", PLAIN)
     assert code == 0
     meta, (hello, sade) = written["meta"], written["results"]
     assert [hello["verdict"], sade["verdict"]] == ["pass", "pass"]
@@ -485,7 +496,13 @@ def test_the_runner_end_to_end_with_a_scripted_model(tmp_path, monkeypatch, caps
     assert meta["summary"]["model_calls_per_case"] == 1.5 and meta["summary"]["passes"] == 2
     assert meta["summary"]["invalid_first_plan_rate"] == 0.0
     assert meta["summary"]["unknown_names"] == []
-    assert meta["variant"] == {"flags": "", "dialect": "anthropic", "ops": "", "flag_states": {}}
+    assert meta["variant"] == {
+        "flags": PLAIN, "dialect": "anthropic", "ops": "",
+        "flag_states": {"lucy.cloud_plans": {"on": False, "why": "SELECTA_FLAGS"}}}
+    # the run says which path it asked for, and which one its turns were really admitted on
+    assert meta["path"] == {"asked": "plain tools", "why": "SELECTA_FLAGS", "ran": "plain tools"}
+    assert "Path asked for: plain tools (lucy.cloud_plans: SELECTA_FLAGS)." in out
+    assert "Path: plain tools (SELECTA_FLAGS)." in out
     assert meta["prompt_version"].startswith("cloud-lucy")
     assert meta["versions_seen"]["prompt"] == [meta["prompt_version"]]
     assert meta["versions_seen"]["tool_schema"] == [meta["tool_schema_version"]]
@@ -498,11 +515,12 @@ def test_the_runner_end_to_end_with_a_scripted_model(tmp_path, monkeypatch, caps
     assert [entry["id"] for entry in logged] == ["hello", "artist-there"]
     report = (folder / "report.md").read_text("utf-8")
     assert "| model calls | 3 (1.50 per case) |" in report and "plan dialect `anthropic`" in report
+    assert "Path: plain tools (SELECTA_FLAGS)." in report
 
     # twice more, judged against that run: nothing got cheaper or used fewer model calls
     code, again, repeated, out = run_set(
         tmp_path, monkeypatch, capsys, (HELLO + SADE_TURN) * 2, "--label", "again", "--runs",
-        "2", "--gate", str(folder / "results.json"), "--gate-min-pass", "2",
+        "2", "--flags", PLAIN, "--gate", str(folder / "results.json"), "--gate-min-pass", "2",
         "--gate-max-case-cost", "1", "--gate-cost",
         "1", "--gate-seconds-slack-pct", "100000", "--plan", "free")
     assert [r["run"] for r in repeated["results"]] == [1, 1, 2, 2]
@@ -521,6 +539,38 @@ def test_the_runner_end_to_end_with_a_scripted_model(tmp_path, monkeypatch, caps
     assert code == 1 and "FAIL     model calls per case: 1.50 (+0.0%" in out
     assert json.loads((again / "gate.json").read_text("utf-8"))["failed"] == [
         "model calls per case"]
+
+
+def test_a_run_on_the_plan_path_says_so_and_records_the_versions_it_pinned(
+        tmp_path, monkeypatch, capsys):
+    code, folder, written, out = run_set(tmp_path, monkeypatch, capsys, HELLO + SADE_PLAN,
+                                         "--label", "plans", "--flags", PLANS)
+    assert code == 0
+    meta, (hello, sade) = written["meta"], written["results"]
+    assert [hello["verdict"], sade["verdict"]] == ["pass", "pass"]
+    assert sade["metrics"]["ops"] == {"tracks.search": 1} and sade["metrics"]["plans"] == 1
+    assert meta["path"] == {"asked": "plans", "why": "SELECTA_FLAGS", "ran": "plans"}
+    assert meta["tool_schema_version"].startswith("plans-")
+    assert meta["versions_seen"]["tool_schema"] == [meta["tool_schema_version"]]
+    assert meta["versions_seen"]["prompt"] == [meta["prompt_version"]]
+    assert "Path asked for: plans (lucy.cloud_plans: SELECTA_FLAGS)." in out
+    assert "Path: plans (SELECTA_FLAGS)." in (folder / "report.md").read_text("utf-8")
+
+
+def test_a_report_says_when_the_turns_were_not_admitted_on_the_path_asked_for():
+    words = runner.report.path_words
+    assert words({"asked": "plans", "why": "default", "ran": "plans"}) == "plans (default)"
+    assert words({"asked": "plans", "why": "default", "ran": "plain tools"}) == \
+        "plans (default), but the turns were admitted on: plain tools"
+    assert words({"asked": "plain tools", "why": "SELECTA_FLAGS", "ran": "none"}) == \
+        "plain tools (SELECTA_FLAGS)"
+    assert "not recorded" in words(None)
+    assert runner.path_ran([{"tool_schema_version": "plans-abc"},
+                            {"tool_schema_version": "cloud-tools-4"}]) == "both"
+    assert runner.path_ran([]) == "none"
+    # the help names the baseline, since a run with no flags is no longer one
+    assert '--flags "-lucy.cloud_plans"' in runner.__doc__
+    assert "needs the owner's say" in " ".join(runner.__doc__.split())
 
 
 def test_a_flag_this_checkout_does_not_have_runs_nothing(tmp_path, monkeypatch, capsys):

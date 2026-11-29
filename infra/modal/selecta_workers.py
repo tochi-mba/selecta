@@ -97,6 +97,32 @@ gpu_image = (
 app = modal.App(f"selecta-workers-{ENVIRONMENT}", image=image)
 secrets = [modal.Secret.from_name(f"selecta-{ENVIRONMENT}-workers")]
 
+
+def _stems_allowed() -> bool:
+    """Whether this build may run stem separation in Cloud: the licence register's own answer
+    for the Demucs weights (ADR-0405), the gate the autoscaler uses to leave the gpu pool
+    alone. A register that cannot be read means no."""
+    try:
+        from selecta.modes import models
+
+        return models.allowed_in_cloud("demucs.htdemucs")
+    except Exception:  # noqa: BLE001 - any doubt deploys nothing for the gpu pool
+        return False
+
+
+STEMS_ALLOWED = _stems_allowed()
+
+
+def gpu_function(**options):
+    """`app.function` for the gpu pool. While stems are not allowed the function is left as
+    plain Python, so the app deploys no gpu function, builds no CUDA image and can never
+    start a billed T4. On 2026-11-29 the CUDA image alone failed its build (the lock's
+    hashes are for the CPU wheels) and took the whole deploy, CPU workers included, down
+    with it."""
+    if STEMS_ALLOWED:
+        return app.function(**options)
+    return lambda function: function
+
 TIMEOUT_S = 3600
 """Modal ends a call after this long. The worker is told (SELECTA_WORKER_MAX_LIFE_S) and stops
 claiming before it; a job cut off anyway is put back by its lease running out."""
@@ -146,7 +172,7 @@ def cpu_heavy() -> None:
     _serve("cpu-heavy")
 
 
-@app.function(
+@gpu_function(
     image=gpu_image, region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, gpu="T4",
     max_containers=1 if ENVIRONMENT == "staging" else 4,
 )
@@ -155,7 +181,7 @@ def gpu_stems() -> None:
     _serve("gpu")
 
 
-@app.function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **GPU_FALLBACK)
+@gpu_function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **GPU_FALLBACK)
 def gpu_stems_fallback() -> None:
     """The gpu pool's CPU fallback when Modal has no GPU capacity: the same jobs, slower."""
     _serve("gpu")

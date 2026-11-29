@@ -6,19 +6,21 @@ it on. Everything the turn model writes must be identical; only the new ledger d
 
 from __future__ import annotations
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, BOB, auth
 from test_lucy_cloud import converse, events, lucy, script, send, snapshot  # noqa: F401
 
-from selecta import flags
 from selecta.ai import usage_units
 from selecta.ai.schema import ai_runs, ai_spend_daily, ai_usage
 from selecta.ai.usage_schema import lucy_usage_ledger, lucy_usage_state
 from selecta.persistence import transaction
 
 pytest_plugins = ("cloud_party",)
-BUILD = "+cloud.local_media +lucy.cloud_conversation"
+# Recording in the background must change nothing on either of Lucy's paths, so every test
+# here runs on both (`lucy_cloud_paths`).
+pytest_generate_tests = lucy_cloud_paths.both_paths_except()
 RUN_COLUMNS = ("tier", "request_class", "requested_class", "allowance_class", "deployment_id",
                "fallback_used", "limited", "outcome", "tokens_in", "tokens_out", "cost_usd",
                "reserved_usd", "error_code", "prompt_version")
@@ -79,10 +81,10 @@ def test_shadow_recording_leaves_the_turn_model_rows_and_events_identical(lucy):
     alice, bob = lucy.workspaces[ALICE], lucy.workspaces[BOB]
     before = spent(lucy)
 
-    flags.use(f"{BUILD} -lucy.usage_shadow")
+    lucy_cloud_paths.use("-lucy.usage_shadow")
     off_events = run_all(lucy, ALICE)
     middle = spent(lucy)
-    flags.use(f"{BUILD} +lucy.usage_shadow")
+    lucy_cloud_paths.use("+lucy.usage_shadow")
     on_events = run_all(lucy, BOB)
     after = spent(lucy)
 
@@ -106,9 +108,9 @@ def test_the_pages_get_exactly_the_same_keys_with_shadow_on_and_off(lucy):  # no
         settings = lucy.client.get("/api/account/lucy", headers=auth(token)).json()
         return sorted(account), sorted(account["usage"]), sorted(settings)
 
-    flags.use(f"{BUILD} -lucy.usage_shadow")
+    lucy_cloud_paths.use("-lucy.usage_shadow")
     off = keys(ALICE)
-    flags.use(f"{BUILD} +lucy.usage_shadow")
+    lucy_cloud_paths.use("+lucy.usage_shadow")
     script(lucy, [{"chunks": ["Hello!"]}])
     send(lucy, ALICE, converse(lucy, ALICE), "hi")
     assert keys(ALICE) == off  # no usage_windows, no lucy_windows: shadow shows nothing
@@ -116,7 +118,7 @@ def test_the_pages_get_exactly_the_same_keys_with_shadow_on_and_off(lucy):  # no
 
 @pytest.mark.parametrize("broken", ["record_shadow", "settle"])
 def test_a_failure_in_shadow_code_never_breaks_a_turn(lucy, monkeypatch, broken):  # noqa: F811
-    flags.use(f"{BUILD} +lucy.usage_shadow")
+    lucy_cloud_paths.use("+lucy.usage_shadow")
 
     def explode(*args, **kwargs):
         raise RuntimeError("shadow ledger is broken")

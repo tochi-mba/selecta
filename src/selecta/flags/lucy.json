@@ -162,15 +162,15 @@
     },
     "lucy.cloud_plans": {
       "label": "Lucy's plans in Cloud",
-      "about": "Lucy in Cloud writes one plan of steps that SelectaDJ checks and runs, in place of calling her tools one at a time (ADR-0490). Off, she works exactly as before.",
+      "about": "Lucy in Cloud writes one plan of steps that SelectaDJ checks and runs: she searches, narrows, picks and proposes in one go, looks up plan names and prices from the code that owns them, and is answered by a built-in planner with no AI once an account is past its allowance (ADR-0490). On by default since 2026-11-29, for every plan, by the owner's decision. Off (a rule for an account, or -lucy.cloud_plans for a build) is the way back for one release: she then calls her six older tools one at a time, exactly as she did before, and nothing else about the conversation changes (to-do T-20261129-91b0 removes them after that release).",
       "requires": ["lucy.cloud_conversation"],
       "modes": ["cloud"],
       "scope": "workspace",
-      "default": false,
+      "default": true,
       "kind": "ops",
       "owner": "lucy",
       "cloud_surface_kind": "headless",
-      "cloud_surface_reason": "How Lucy does her work behind a message; the conversation, the activity cards and the Your mix pane look the same"
+      "cloud_surface_reason": "How Lucy does her work behind a message. It adds no page or control of its own: her steps show on the same activity cards, and proposals in the same Your mix pane"
     }
   }
 }

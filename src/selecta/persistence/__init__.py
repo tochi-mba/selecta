@@ -129,22 +129,67 @@ def transaction(engine: Engine, workspace_id: str | None = None) -> Iterator[Con
         connection.info[AFTER_COMMIT] = callbacks
         connection.info[SCOPE] = {}
         try:
-            if workspace_id is not None and is_postgres(connection):
-                connection.execute(
-                    sa.text("SELECT set_config('app.workspace_id', :workspace, true)"),
-                    {"workspace": workspace_id},
-                )
+            if workspace_id is not None:
+                _name_workspace(connection, workspace_id)
+                connection.info[WORKSPACE] = workspace_id
             yield connection
         finally:
             # `info` lives with the pooled connection; this transaction's hooks end with it.
             connection.info.pop(AFTER_COMMIT, None)
             connection.info.pop(SCOPE, None)
+            connection.info.pop(WORKSPACE, None)
     for callback in callbacks:
         callback()
 
 
 AFTER_COMMIT = "selecta.after_commit"
 SCOPE = "selecta.transaction_scope"
+WORKSPACE = "selecta.workspace"
+
+
+def _name_workspace(connection: Connection, workspace_id: str) -> None:
+    if is_postgres(connection):
+        connection.execute(
+            sa.text("SELECT set_config('app.workspace_id', :workspace, true)"),
+            {"workspace": workspace_id},
+        )
+
+
+def named_workspace(connection: Connection) -> str | None:
+    """The workspace `connection`'s transaction names for row-level security; None for a system
+    transaction. Kept on both databases, so a SQLite test can ask what PostgreSQL would see."""
+    return connection.info.get(WORKSPACE)
+
+
+@contextlib.contextmanager
+def workspace_scope(connection: Connection, workspace_id: str) -> Iterator[None]:
+    """Name `workspace_id` for the statements inside, in a transaction that named none.
+
+    A staff command runs as a system transaction, which most tenant tables let through. The
+    tables whose policy has no system exception (`workspace_id = current_setting(...)`: the
+    engine store, upload rights, storage-mode migrations, the seam cache) refuse every row until
+    a workspace is named, so a system transaction that writes one of them for one account wraps
+    that write in this. The name ends with the block, and an error inside rolls back what the
+    block wrote. A transaction that already names another workspace is refused: a scope never
+    moves from one workspace to another.
+    """
+    if not workspace_id:
+        raise ValueError("workspace_id must be a workspace id, never empty")
+    named = named_workspace(connection)
+    if named == workspace_id:
+        yield
+        return
+    if named is not None:
+        raise ValueError("this transaction already names another workspace")
+    with connection.begin_nested():
+        _name_workspace(connection, workspace_id)
+        connection.info[WORKSPACE] = workspace_id
+        try:
+            yield
+        finally:
+            connection.info.pop(WORKSPACE, None)
+        # Only reached when the block succeeded; a rolled-back savepoint restores it itself.
+        _name_workspace(connection, "")
 
 
 def transaction_scope(connection: Connection) -> dict | None:
