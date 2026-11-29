@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import cloud from '../../../src/selecta/flags/cloud.json' with { type: 'json' };
-import { PRIVACY_DRAFT_FLAG, PrivacyNoticeDraft, showsPrivacyDraft } from './PrivacyNoticeDraft';
+import { openPoints, PRIVACY_DRAFT_FLAG, PrivacyNoticeDraft, showsPrivacyDraft } from './PrivacyNoticeDraft';
 import { DRAFT_BANNER, PRIVACY_NOTICE_DRAFT } from './privacyNoticeDraftText';
 
 // SC-0412-01: the privacy notice is a draft pending legal review. It is in the app only behind an
@@ -39,5 +39,31 @@ describe('the draft privacy notice', () => {
     // the provider is named, but its registered details stay placeholders until confirmed
     expect(text).toContain('run by REX Technologies [registered address, to be confirmed; company number, to be confirmed]');
     expect(text).toContain('REX Technologies is the controller');
+  });
+
+  it('says what is kept for music on a device, what Lucy’s provider is sent, and the free room record', () => {
+    const text = PRIVACY_NOTICE_DRAFT.flatMap((section) => section.paragraphs).join(' ');
+    // a device song's row holds more than a title, an artist and a fingerprint, and never the audio
+    for (const word of ['album, genre, year, length and file format', 'tempo, beats, key, sections and loudness', 'a fingerprint of the file', 'never uploaded', 'File names, folders and the audio itself are not kept']) expect(text).toContain(word);
+    // T-20261129-8d8e: Lucy keeps device names, and the notice says so
+    for (const word of ['the names you gave your devices', 'which of them are open', 'what is playing', 'the names and songs of your mixes', 'the songs waiting in a room you have open']) expect(text).toContain(word);
+    // the room's social features, the survey and the free first room
+    for (const word of ['loves for a song or a blend', 'votes in a round', 'dedication line chosen from a list', 'Survey answers', 'you may host one room free', 'a keyed hash of your verified email address', 'MusicBrainz', 'Cover Art Archive']) expect(text).toContain(word);
+    // LRCLIB is sent the album too (src/selecta/lyrics/lrclib.py)
+    expect(text).toContain('the artist, title, album and length of a song are sent to LRCLIB');
+  });
+
+  it('shows each point still to confirm as a marked note, never as raw brackets', () => {
+    const points = openPoints();
+    expect(points.length).toBeGreaterThan(0);
+    for (const point of points) expect(point).toMatch(/^To confirm/);
+    expect(points).toContain('To confirm: registered address; company number');
+    expect(points).toContain('To confirm: privacy contact');
+    const { container } = render(<PrivacyNoticeDraft />);
+    expect(container.textContent).not.toMatch(/[[\]]/);
+    expect(container.textContent).not.toContain('to be confirmed');
+    expect([...container.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(points);
+    // and a notice with a point left open can never be on for everyone
+    expect((cloud.flags as Record<string, { default?: boolean }>)[PRIVACY_DRAFT_FLAG].default).toBe(false);
   });
 });
