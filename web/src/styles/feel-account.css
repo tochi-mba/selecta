@@ -226,45 +226,6 @@
 }
 :where(:root[data-feel]) :where([dir='rtl']) .ic-motion-demo { scale: -1 1; }
 
-/* ---------- Hosted pages: covers ----------
-   The Cloud shell's sheet (cloudMusic.css) draws covers only inside .shell[data-mode='cloud']; the
-   legacy frame has no such shell, so the library row and the mix picker draw their own tile here. */
-:where(:root[data-feel]) .cloud-library .cloud-library-row .cloud-library-icon > .cover-art,
-:where(:root[data-feel]) .cloud-mix-maker .cloud-mix-pick label > .cover-art {
-  display: grid;
-  place-items: center;
-  flex: none;
-  aspect-ratio: 1;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  color: var(--text);
-  background: linear-gradient(var(--art-turn, 135deg), color-mix(in srgb, var(--motif) 45%, var(--surface-control)), var(--surface-control));
-}
-:where(:root[data-feel]) .cloud-library .cloud-library-row .cloud-library-icon > .cover-art { inline-size: 100%; block-size: 100%; }
-:where(:root[data-feel]) .cloud-mix-maker .cloud-mix-pick label > .cover-art { inline-size: var(--space-6); }
-:where(:root[data-feel]) .cloud-library-icon > .cover-art > *,
-:where(:root[data-feel]) .cloud-mix-pick label > .cover-art > * { grid-area: 1 / 1; }
-:where(:root[data-feel]) .cloud-library-icon > .cover-art .song-motif,
-:where(:root[data-feel]) .cloud-library-icon > .cover-art .ui-icon,
-:where(:root[data-feel]) .cloud-mix-pick label > .cover-art .song-motif,
-:where(:root[data-feel]) .cloud-mix-pick label > .cover-art .ui-icon { inline-size: 55%; block-size: 55%; }
-:where(:root[data-feel]) .cloud-library-icon > .cover-art .cover-art-image,
-:where(:root[data-feel]) .cloud-mix-pick label > .cover-art .cover-art-image { inline-size: 100%; block-size: 100%; object-fit: cover; }
-
-/* Make a mix: the picked count rides under the list while it scrolls, and arrives (data-arrive) */
-:where(:root[data-feel]) .cloud-mix-maker .cloud-mix-pickbar {
-  position: sticky;
-  inset-block-end: 0;
-  z-index: 1;
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: var(--separator) solid var(--edge-decorative);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  color: var(--text);
-  font: var(--type-meta);
-}
-
 /* Add music: a file held over the drop zone lifts it and lights its edge */
 :where(:root[data-feel]) .cloud-drop.cloud-drop[data-drag] { border-color: var(--selected); }
 :where(:root[data-feel~='motion']) .cloud-drop[data-drag][data-lift]::before {
