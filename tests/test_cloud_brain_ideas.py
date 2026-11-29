@@ -74,3 +74,19 @@ def test_more_names_than_the_bound_are_refused(cloud):
         "/api/planning/ideas", headers=_auth(ALICE), json={"songs": too_many}
     )
     assert answer.status_code == 422
+
+
+def test_an_idea_chosen_by_lyrics_is_left_out_when_no_song_has_lyrics(cloud):
+    """Cloud fetches no lyrics, so such an idea matched nothing and the page promised that it
+    "needs 6 more" songs: a promise more songs could never keep."""
+    from selecta.planner_core import vibes
+
+    songs = _infos(cloud["ids"])
+    assert not any(song.lines for song in songs)
+    shown = {card["key"] for card in planning.ideas(songs)}
+    lyric_led = {vibe.key for vibe in vibes.VIBES if vibes.needs_lyrics(vibe)}
+    assert {"getting_ready"} <= lyric_led
+    assert not shown & lyric_led
+    assert "pick" in shown
+    # every card left is one more songs can fill, or already has
+    assert not vibes.needs_lyrics(vibes.resolve_vibe("pick"))
