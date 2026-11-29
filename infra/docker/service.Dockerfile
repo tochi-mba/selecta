@@ -1,7 +1,9 @@
 # Selecta Cloud API, worker gateway and maintenance service image (ADR-0409).
 # Built on `main` by .github/workflows/deploy.yml and pushed to GHCR; Render runs it.
-# Installs exactly the locked runtime closure plus the observability extra, the same set the
-# licence register covers (src/selecta/modes/licence_register.json).
+# Installs exactly the locked runtime closure plus the observability and autoscale extras, the
+# same set the licence register covers (src/selecta/modes/licence_register.json). The autoscale
+# extra is Modal's client: `selecta maintain` starts and stops workers with it, and without it
+# no worker is ever started.
 FROM python:3.12-slim-bookworm
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends libatomic1 \
@@ -12,7 +14,8 @@ COPY pyproject.toml uv.lock ./
 # The lock pins torch and torchaudio to PyTorch's CPU builds (pyproject's pytorch-cpu index), which
 # PyPI doesn't serve, and an exported requirements file doesn't carry that index. The exported
 # hashes still pin every file exactly, so looking at both indexes can't pick anything unlocked.
-RUN uv export --frozen --no-dev --extra observability --no-emit-project -o /tmp/requirements.txt \
+RUN uv export --frozen --no-dev --extra observability --extra autoscale \
+        --no-emit-project -o /tmp/requirements.txt \
     && uv pip install --system --no-cache \
         --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
         -r /tmp/requirements.txt \

@@ -41,6 +41,13 @@ observability = [
     # Error reports to Sentry, only when SELECTA_SENTRY_DSN is set (observability/errors.py).
     "sentry-sdk>=3.0.1",
 ]
+# The maintenance service starts and stops Modal workers with Modal's own client
+# (work/autoscale_leader.py). Only the service image installs it: workers run inside Modal, and
+# the local edition never imports it. 1.6 is the line Function.update_autoscaler, from_name's
+# client argument and Client.from_credentials were checked against.
+autoscale = [
+    "modal>=1.6",
+]
 
 [project.scripts]
 selecta = "selecta.cli:app"
