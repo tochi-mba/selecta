@@ -72,9 +72,8 @@ def _context(principal, plan: plans.Plan, now: float) -> Context:
     )
 
 
-def _inputs(
-    conn: Connection, principal, rules: RulesCache, *, first_room: bool = True
-) -> tuple[Context, dict]:
+def _read(conn: Connection, principal, rules: RulesCache) -> tuple[Context, dict, plans.Plan]:
+    """The account as the layers need it, with the plan's own flags as what it is entitled to."""
     # Reuse the request transaction. Opening a second connection here deadlocks a cold cache on
     # SQLite once the request has written, and needlessly spends another pooled connection on
     # PostgreSQL.
@@ -93,6 +92,13 @@ def _inputs(
         "user_prefs": user_preferences(conn, principal.user.id),
         "now": now,
     }
+    return context, inputs, plan
+
+
+def _inputs(
+    conn: Connection, principal, rules: RulesCache, *, first_room: bool = True
+) -> tuple[Context, dict]:
+    context, inputs, plan = _read(conn, principal, rules)
     if first_room:
         inputs["entitled"] = _with_first_room(conn, context, plan, inputs)[0]
     return context, inputs
@@ -114,6 +120,23 @@ def _with_first_room(
     return plan.flags | extra, found
 
 
+def _offered(context: Context, plan: plans.Plan, inputs: dict) -> bool:
+    """Whether Rooms would be on for this account if its plan had them: the build, the rules
+    and the person's own choice all allow it. When they don't, nothing is said of a free room
+    the account could not open or be offered."""
+    granted = {**inputs, "entitled": plan.flags | first_free.room_flags()}
+    return targeting.decide("rooms", context, **granted).on
+
+
+def first_room(conn: Connection, principal, rules: RulesCache) -> first_free.FirstRoom | None:
+    """Where this account's free room stands, for the room page, decided as `/api/account`
+    decides it. None when the plan has Rooms, when `rooms.first_free` is off for this account
+    (the build, or a staff rule), or when Rooms themselves are switched off for it."""
+    context, inputs, plan = _read(conn, principal, rules)
+    found = _with_first_room(conn, context, plan, inputs)[1]
+    return found if found is not None and _offered(context, plan, inputs) else None
+
+
 def account_decisions(
     conn: Connection, principal, plan: plans.Plan, snapshot, user_prefs, now: float
 ) -> tuple[targeting.Decisions, dict[str, str | None]]:
@@ -133,9 +156,10 @@ def account_decisions(
         "now": now,
     }
     entitled, found = _with_first_room(conn, context, plan, inputs)
-    inputs["entitled"] = entitled
-    decisions = targeting.decide_all(context, lock_plans=plans.unlocking_plans(), **inputs)
-    if found is None or not (decisions.on("rooms") or "rooms" in decisions.locks):
+    decisions = targeting.decide_all(
+        context, lock_plans=plans.unlocking_plans(), **{**inputs, "entitled": entitled}
+    )
+    if found is None or not _offered(context, plan, inputs):
         return decisions, {"first_free": None}
     with_rooms = first_free.rooms_plan()
     return decisions, {
@@ -172,4 +196,4 @@ def require(conn: Connection, principal, flag_id: str, rules: RulesCache) -> Non
     )
 
 
-__all__ = ["account_decisions", "answers", "decide", "decide_many", "require"]
+__all__ = ["account_decisions", "answers", "decide", "decide_many", "first_room", "require"]

@@ -468,6 +468,8 @@ def test_a_staff_rule_switches_it_off_for_one_account(party):
     assert told["rooms"] == {"first_free": None}
     assert told["features"]["rooms"] is False
     assert told["feature_locks"]["rooms"] == "premium"
+    # the room page is told the same as the account: nothing about a free room
+    assert current(party) == {"room": None}
     assert open_room(party).json()["detail"]["code"] == "plan_required"
 
 
@@ -487,6 +489,7 @@ def test_rooms_switched_off_for_the_account_says_nothing_about_a_free_room(party
     assert told["rooms"] == {"first_free": None}
     assert told["features"]["rooms"] is False
     assert "rooms" not in told["feature_locks"]
+    assert current(party) == {"room": None}
 
 
 # A plan change in the middle ----------------------------------------------------------------

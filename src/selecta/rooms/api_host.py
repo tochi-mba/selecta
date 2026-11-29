@@ -23,7 +23,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy.engine import Engine
 
 from selecta import flags
-from selecta.billing import plans, stripe_sync
 from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
 from selecta.identity.tokens import Claims
@@ -158,15 +157,6 @@ def install_routes(
         except RoomError as error:
             raise refusal(error) from error
 
-    def free_room(conn, workspace_id: str) -> first_free.FirstRoom | None:
-        """Where the workspace's free room stands, or None when it has Rooms on its plan, the
-        feature is off for it, or it never gets one."""
-        if not flags.on(first_free.FLAG):
-            return None
-        entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
-        plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
-        return None if first_free.includes_rooms(plan) else first_free.look(conn, workspace_id)
-
     def opening(request: Request, claims: Claims) -> str:
         """The workspace that may open a room now. A plan without Rooms whose free room is
         spent hears that, not only that Rooms are part of another plan."""
@@ -177,7 +167,7 @@ def install_routes(
             except HTTPException as refused:
                 detail = refused.detail if isinstance(refused.detail, dict) else {}
                 locked = detail.get("code") == "plan_required"
-                spent = free_room(conn, found.workspace.id) if locked else None
+                spent = cloud_gate.first_room(conn, found, rules) if locked else None
                 if spent is not None and spent.state == first_free.USED:
                     raise refusal(RoomError(Refusal.FREE_ROOM_USED)) from refused
                 raise
@@ -202,7 +192,8 @@ def install_routes(
     def current_room(
         request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
-        workspace_id = workspace(request, claims)
+        host = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+        workspace_id = host.workspace.id
         service = rooms()
         room = service.current_room(workspace_id)
         if room is not None:
@@ -211,7 +202,7 @@ def install_routes(
             # "no speaker" between mixes.
             service.host_seen(workspace_id, room.id)
         with transaction(engine, workspace_id) as conn:
-            free = first_free.terms(free_room(conn, workspace_id))
+            free = first_free.terms(cloud_gate.first_room(conn, host, rules))
         answer: dict[str, Any] = {"room": None if room is None else view(workspace_id, room.id)}
         if free is not None:
             # `rooms.first_free`: only said for a plan without Rooms, so everyone else's answer
