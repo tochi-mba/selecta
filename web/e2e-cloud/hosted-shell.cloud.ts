@@ -6,9 +6,10 @@ import { accessible, listener, signedIn } from './cloud';
 // shell (Main navigation, the account menu, the page in its own Section) with no browser engine loaded; with
 // it off, the legacy rail is exactly the markup it was before the flag existed.
 //
-// The build ships the flag dark and a per-user rule can never grant past the build (ADR-0414), so
-// the on-state amends this one person's account answer in the browser, as the local-first specs
-// do; the off-state is every account's real state on this server.
+// The test server turns `cloud.hosted_shell` and `cloud.one_shell` off by name (both default on)
+// and a per-user rule can never grant past the build (ADR-0414), so the on-state amends this one
+// person's account answer in the browser, as the local-first specs do; the off-state is every
+// account's real state on this server. Both kinds of account in the one shell: one-shell.cloud.ts.
 
 /** The rail as the commit before the flag drew it (ff96815b), for this server's seeded account:
  * every hosted page is on and exact routes (`cloud.account_states`) are on. */
@@ -129,10 +130,10 @@ test('with cloud.one_shell on, an account with no music on its devices opens the
   await expect(nav.getByRole('link', { name: 'Workspace', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'This device', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
-  await expect(page.getByText('Connect music', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/Choose (a|your music) folder/)).toHaveCount(0);
-  // adding music is uploading: the Library's action and the side bar's place go to /upload
-  await expect(page.getByRole('main').getByRole('link', { name: 'Upload music' })).toHaveAttribute('href', '/upload');
+  // adding music is uploading: the Library's Connect music (one name for adding music on every
+  // account, 63ede31e) and the side bar's place both go to /upload, never to a folder
+  await expect(page.getByRole('main').getByRole('link', { name: 'Connect music' })).toHaveAttribute('href', '/upload');
   await nav.getByRole('link', { name: 'Upload music', exact: true }).click();
   await expect(page).toHaveURL(/\/upload$/);
   await expect(page.getByRole('button', { name: 'Start upload' })).toBeVisible();

@@ -8,6 +8,7 @@ import { Icon } from '../ui/Icon';
 import { tick } from '../feel/haptics';
 import { NumberRoll } from '../feel/numberRoll';
 import { useFeelPart } from '../views/feelBits';
+import { cloudLibraryInShell } from './musicHomes';
 import './cloudMusic.css';
 
 /** Make a Mix in a browser, as three short steps and one Play: the music this device can open,
@@ -34,6 +35,8 @@ export function QuickMix({ hero, pending, playable, total, songs, onSongs, build
 }) {
   // the songs counted are the ones the device that plays the mix holds
   const where = playOn?.now && !playOn.ask ? playOn.name : 'this device';
+  // cloud.one_shell: with a cloud library the songs counted may play from there, on any device
+  const fromCloud = cloudLibraryInShell() && where === 'this device';
   const available = hero?.songs ?? playable;
   const short = available < songs;
   // ADR-0477: the line beside the steps fills through each step that is settled (feel-listen.css);
@@ -48,9 +51,11 @@ export function QuickMix({ hero, pending, playable, total, songs, onSongs, build
           <span className="quick-step-mark" aria-hidden="true"><Icon name="check" size="compact" /></span>
           <div className="quick-step-body">
             <h3>Your music</h3>
-            <p>{playable < total ? `${playable} of ${countOf(total, 'song')} can play on ${where}.` : `${countOf(playable, 'song')} ready on ${where}.`}</p>
+            <p>{fromCloud
+              ? (playable < total ? `${playable} of ${countOf(total, 'song')} can play here.` : `${countOf(playable, 'song')} ready to play here.`)
+              : playable < total ? `${playable} of ${countOf(total, 'song')} can play on ${where}.` : `${countOf(playable, 'song')} ready on ${where}.`}</p>
           </div>
-          <PageLink to="/library" className="button small quiet">{playable < total ? 'Connect more' : 'Library'}</PageLink>
+          <PageLink to="/library" className="button small quiet">{playable < total ? (fromCloud ? 'Add more' : 'Connect more') : 'Library'}</PageLink>
         </li>
         <li className="quick-step" data-settled={lengthSet && shape ? '' : undefined}>
           <span className="quick-step-mark" aria-hidden="true">2</span>
@@ -67,7 +72,7 @@ export function QuickMix({ hero, pending, playable, total, songs, onSongs, build
                 </button>
               ))}
             </div>
-            {short && <p className="hint" role="status">{countOf(available, 'song')} can play here, so this mix will be shorter. Connect more music for a longer one.</p>}
+            {short && <p className="hint" role="status">{countOf(available, 'song')} can play here, so this mix will be shorter. {fromCloud ? 'Add' : 'Connect'} more music for a longer one.</p>}
           </div>
         </li>
         {shape && (

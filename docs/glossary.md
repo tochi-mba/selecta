@@ -142,7 +142,8 @@ ADR-0479 named what made the owner's original complaint ("the two Cloud modes ar
   uploaded or rendered their songs, and a cloud library member is no longer told nothing is
   measured ahead.
 - **Three shells**: the device-music shell is now the Cloud shell (`CloudShell`). With
-  `cloud.one_shell` on, every Cloud account opens it: an account with no music on its devices
+  `cloud.one_shell` on (the default since 2026-11-29), every Cloud account opens it, with one
+  Make a Mix: an account with no music on its devices
   gets it cloud only (`musicHomes`, `cloud/musicHomes.ts`: no Connect music, folder checks or
   This device; adding music is Upload music), and `cloud.local_first` off no longer swaps the
   frame. With `cloud.one_shell` off, the older frames stay as they were: the cloud library's

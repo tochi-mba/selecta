@@ -54,6 +54,26 @@ ends with everything that needs you.*
   and the refund wording if packs are to be sold (LM-0486-01, -02), and the words of the notice
   members get before they switch (LM-0487-05). Chapter: [09 §9.8](09-lucy-ai-gateway.md).
 
+## One Cloud shell and one Make a Mix (2026-11-29)
+
+- Every Cloud account now opens the same pages, and Make a Mix is the same mixer for all of them.
+  An account with a cloud library used to get a separate card there ("Mixed on SelectaDJ's
+  servers, Your mix"); it now gets the mixer an account with music on its device has, and the mix
+  it makes is the current mix that Listen, the editor, My Mixes and the mini player follow.
+- Under the mixer, an account with a cloud library sees how far SelectaDJ is with analysing its
+  uploads, and that a mix can be made and played meanwhile: songs are blended in the browser as
+  they play, so nothing waits for a server.
+- Exporting is in the editor: the file saved on this device, or the file made in the cloud library.
+- Songs that could not be analysed are listed on Upload music with Try again.
+- The switches are `cloud.one_shell` and `library.places`, now on by default. The way back for
+  one release is turning `cloud.one_shell` off (a rule in the staff console for one account, or
+  `-cloud.one_shell` in `SELECTA_FLAGS`): the separate card and the older pages are unchanged.
+  If staging or production has a rule on `cloud.one_shell` or `library.places`, or names either
+  in `SELECTA_FLAGS`, that setting still wins there.
+- Not built: earlier versions of a mix made on the older cloud library Make a Mix page have no
+  place in the one shell (to-do T-20261126-6080).
+- Chapter: [cloud-library-walkthrough.md](../engineering/cloud-library-walkthrough.md) section 15.1.
+
 ## Billing and plans
 
 - **When a payment goes wrong, people are told.** A failed renewal, a cancelled plan, a bank asking to
