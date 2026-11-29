@@ -805,7 +805,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
           lucyHere, offlineShell, browserHarmonic, workspacePage, coexisting, newMember, spineDeps, setSpine, setSpineAsked, savedMixes, fileCheck, connected, mixReady, localExport, importLive,
           remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere,
         }} /></Section></LibraryPlacesContext.Provider></HolderContext.Provider>
-        <footer className="cloud-footer">{devicesHere ? footerWords(coexisting || placesOn, uploadsFromHere) : CLOUD_ONLY_FOOTER}</footer>
+        <footer className="cloud-footer">{devicesHere ? footerWords(coexisting || placesOn, uploadsFromHere && flagListed('cloud.move_to_cloud')) : CLOUD_ONLY_FOOTER}</footer>
       </Shell>
       {requesting && on('requests') && (
         <Drawer title="Requests" onClose={() => setRequesting(false)}>
