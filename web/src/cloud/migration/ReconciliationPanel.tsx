@@ -133,7 +133,7 @@ export function ReconciliationPanel({ request }: { request: Request }) {
       <h2 id="cloud-reconcile-title">How your libraries line up</h2>
       <p>SelectaDJ compares the audio itself, not the names. This only looks: it never deletes, moves or copies anything, and your cloud library stays as it is.</p>
       <div className="cloud-reconcile-next-steps">
-        <p>To bring music from your cloud library onto this device, download your cloud library archive below, then choose the extracted original files here. SelectaDJ checks their contents in this browser; it never transfers audio between Cloud and this device.</p>
+        <p>To bring music from your cloud library onto this device, download your cloud library archive below, then choose the extracted original files here. SelectaDJ checks their contents in this browser, and comparing sends no audio either way.</p>
         <div className="cloud-actions">
           <a href="#cloud-data-title">Go to your account export</a>
           <button type="button" onClick={() => navigate('/library')}>Add music from this device</button>

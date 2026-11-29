@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { LUCY_USAGE_EVENT } from '../cloud/lucyUsage';
 import { LUCY_WINDOWS } from '../test/cloudAccount';
-import { CloudLucy, LucyCloudSettings } from './LucyCloudSettings';
+import { CloudLucy, LucyCloudSettings, SENT_TO_LUCYS_AI } from './LucyCloudSettings';
 
 const STATUS: CloudLucy = {
   enabled: true,
@@ -35,23 +35,35 @@ describe('Lucy settings in Cloud', () => {
     expect(screen.queryAllByRole('textbox')).toEqual([]);
     expect(screen.queryAllByRole('spinbutton')).toEqual([]);
     expect(screen.getByLabelText('Use Lucy')).toBeChecked();
-    expect(screen.getByText('Share short lyric snippets')).toBeInTheDocument();
-    expect(screen.getByText(/text to SelectaDJ’s AI provider/)).toBeInTheDocument();
+    // what goes to the AI provider is said plainly; nothing is offered that Cloud does not do
+    expect(screen.getByText(SENT_TO_LUCYS_AI)).toBeInTheDocument();
+    expect(SENT_TO_LUCYS_AI).toMatch(/Audio, lyrics and your listening history are not sent\.$/);
   });
 
   it('saves only the person’s own choices', async () => {
     const request = fakeRequest();
     render(<LucyCloudSettings request={request} />);
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Memory and history/ }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /Share a summary of your listening/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Proposals/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('All changes saved.'));
     const [path, init] = request.mock.calls.at(-1)!;
     expect(path).toBe('/account/lucy');
     expect(init?.method).toBe('PUT');
     expect(Object.keys(JSON.parse(String(init?.body))).sort()).toEqual(['enabled', 'phases', 'privacy']);
-    expect(JSON.parse(String(init?.body)).phases.memory).toBe(true);
-    expect(JSON.parse(String(init?.body)).privacy.share_history).toBe(true);
+    expect(JSON.parse(String(init?.body)).phases.proposals).toBe(false);
+    // what was saved for the rows Cloud does not offer goes back exactly as it came
+    expect(JSON.parse(String(init?.body)).phases.memory).toBe(false);
+    expect(JSON.parse(String(init?.body)).privacy).toEqual({ share_lyrics: false, share_history: false });
+  });
+
+  it('offers nothing Cloud does not do: no memory row and no sharing choices (ADR-0476)', async () => {
+    render(<LucyCloudSettings request={fakeRequest()} />);
+    await screen.findByRole('heading', { name: 'Lucy on your plan' });
+    // Cloud keeps no memory between conversations and sends no lyrics or listening history
+    expect(screen.queryByRole('checkbox', { name: /Memory and history/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /Share/ })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/remembers what you tell it|These choices send text/);
+    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent?.trim().split(' ')[0])).toEqual(['Use', 'Chat', 'Proposals', 'Saving', 'Voice']);
   });
 
   it('leaves out a phase whose feature is off for this account', async () => {
@@ -106,10 +118,10 @@ describe('Lucy settings with the usage read model (ADR-0484)', () => {
     let left = 72;
     const request = vi.fn(async () => ({ ...STATUS, usage_windows: { ...LUCY_WINDOWS, session: { ...LUCY_WINDOWS.session!, left } } })) as never;
     render(<LucyCloudSettings request={request} />);
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Share a summary of your listening/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Saving drafts/ }));
     left = 40;
     window.dispatchEvent(new Event(LUCY_USAGE_EVENT));
     await waitFor(() => expect(screen.getByRole('meter', { name: 'This session' })).toHaveAttribute('aria-valuenow', '40'));
-    expect(screen.getByRole('checkbox', { name: /Share a summary of your listening/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Saving drafts/ })).not.toBeChecked();
   });
 });

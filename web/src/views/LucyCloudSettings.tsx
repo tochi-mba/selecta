@@ -10,7 +10,9 @@ import { LUCY_USAGE_EVENT, windowsOf, type LucyMonth, type LucyWindows } from '.
 import { LucyMonthMeter, LucyUsageMeter } from './LucyUsageMeter';
 
 /** Lucy's settings in Cloud mode (docs/saas/09-lucy-ai-gateway.md §9.5). Only the person's own
- * choices are here: Use Lucy, the phases, and what may be shared with Selecta's AI provider. The
+ * choices are here: Use Lucy and the phases Cloud has something behind, with a plain line saying
+ * what SelectaDJ's AI provider is sent. Cloud keeps no memory between conversations and sends no
+ * lyrics or listening history whatever was chosen (ADR-0476), so those rows are not offered. The
  * provider, model, address, key, limits and spending cap belong to the server in Cloud, so they
  * aren't shown at all; the plan's Lucy level and the share of Lucy left are shown instead, never a
  * count of turns (ADR-0484 rule 4). Local mode keeps using `LucySettings`, unchanged. */
@@ -38,6 +40,14 @@ export function plainProblem(error: unknown): string {
   }
   return message;
 }
+
+/** Phases Cloud has nothing behind (ADR-0476): Lucy keeps no memory between conversations there and
+ * sees no listening history, so the row that says she remembers both is not offered. */
+const NOT_IN_CLOUD: readonly PhaseName[] = ['memory'];
+
+/** What goes to the model in Cloud, the server's own list (`GET /api/lucy-cloud/memory`), and what
+ * does not. Lyric snippets and a listening summary are not sent in Cloud whatever was chosen. */
+export const SENT_TO_LUCYS_AI = 'When Lucy works on a request, SelectaDJ’s AI provider is sent what you write to Lucy, your songs’ titles, artists, albums and lengths, and your mixes’ names and songs. Audio, lyrics and your listening history are not sent.';
 
 /** Said on `window` when the server says a Lucy turn was settled (CloudApp's event stream). */
 export const LUCY_TURNS_EVENT = 'selecta:lucy-turns';
@@ -98,7 +108,7 @@ export function LucyCloudSettings({ request, features = {} }: { request: Request
 
   if (!status || !phases) {
     return (
-      <SettingsCard id="lucy-cloud" className="lucy-settings" title="Lucy" about="Whether to use Lucy, and what it may share." busy={!problem}>
+      <SettingsCard id="lucy-cloud" className="lucy-settings" title="Lucy" about="Whether to use Lucy, and what it may do." busy={!problem}>
         {problem
           // a way on from here: without it the only way to try again was to reload the page
           ? <Notice tone="danger" role="alert" action={<Action run={() => load(true)} working="Trying again…">Try again</Action>}><strong>Lucy’s settings could not be loaded.</strong> <span>{problem}</span></Notice>
@@ -111,7 +121,7 @@ export function LucyCloudSettings({ request, features = {} }: { request: Request
   const windows = windowsOf(status.usage_windows);
   const estimate = status.usage_windows?.estimated_messages;
   const showEstimate = windows && typeof estimate === 'number' && Number.isSafeInteger(estimate) && estimate >= 0;
-  const shown = PHASES.filter((phase) => ([] as FlagId[]).concat(phase.flag ?? []).every((flag) => accountFlagOn(flag, features)));
+  const shown = PHASES.filter((phase) => !NOT_IN_CLOUD.includes(phase.name) && ([] as FlagId[]).concat(phase.flag ?? []).every((flag) => accountFlagOn(flag, features)));
   const changed = enabled !== status.enabled || JSON.stringify(phases) !== JSON.stringify(status.phases)
     || privacy.share_lyrics !== status.privacy.share_lyrics || privacy.share_history !== status.privacy.share_history;
   const save = async (event: FormEvent) => {
@@ -134,7 +144,7 @@ export function LucyCloudSettings({ request, features = {} }: { request: Request
       className="lucy-settings"
       title="Lucy on your plan"
       badge={<Badge>{status.tier}</Badge>}
-      about="Your plan sets how much Lucy can do. You choose whether to use it and what it may share."
+      about="Your plan sets how much Lucy can do. You choose whether to use it and what it may do."
     >
       {/* ADR-0487 rule 11: said before the switch, to Free and paid alike, in the account’s own
           time zone (the switch is a month start there). The words wait on the owner’s approval
@@ -163,15 +173,9 @@ export function LucyCloudSettings({ request, features = {} }: { request: Request
         </fieldset>
         <fieldset>
           <legend>Privacy</legend>
-          <p className="hint">These choices send text to SelectaDJ’s AI provider when Lucy works on a request. Audio is never sent.</p>
-          <label className="choice lucy-setting-line">
-            <input type="checkbox" checked={privacy.share_lyrics} onChange={(event) => setPrivacy({ ...privacy, share_lyrics: event.target.checked })} />
-            <span><b>Share short lyric snippets</b> <span className="soft">when it helps match words between songs.</span></span>
-          </label>
-          <label className="choice lucy-setting-line">
-            <input type="checkbox" checked={privacy.share_history} onChange={(event) => setPrivacy({ ...privacy, share_history: event.target.checked })} />
-            <span><b>Share a summary of your listening</b> <span className="soft">most played and most skipped, never a full log.</span></span>
-          </label>
+          {/* the two sharing choices change nothing in Cloud (ADR-0476), so they are not offered;
+              what was saved for them is kept and sent back as it was */}
+          <p className="hint">{SENT_TO_LUCYS_AI}</p>
         </fieldset>
         {problem && <Notice tone="danger" role="alert"><strong>Your changes were not saved.</strong> <span>{problem}</span></Notice>}
         <div className="row wrap lucy-cloud-save">

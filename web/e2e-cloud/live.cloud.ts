@@ -69,10 +69,13 @@ test('Lucy settings in Cloud show the plan’s level, the share of Lucy left and
   // no model, key or limit to type: the page's only text field is the workspace's name
   await expect(lucy.getByRole('textbox')).toHaveCount(0);
   await expect(lucy.getByRole('spinbutton')).toHaveCount(0);
-  await page.getByRole('checkbox', { name: /Share short lyric snippets/ }).check();
+  // only what Cloud does is offered: no memory row, and no sharing choices that change nothing (ADR-0476)
+  await expect(lucy.getByRole('checkbox', { name: /Memory and history|Share/ })).toHaveCount(0);
+  await expect(lucy.getByText(/Audio, lyrics and your listening history are not sent/)).toBeVisible();
+  await page.getByRole('checkbox', { name: /Saving drafts/ }).uncheck();
   await lucy.getByRole('button', { name: 'Save changes' }).click();
   await expect(lucy.getByRole('status')).toHaveText('All changes saved.');
   await page.reload();
-  await expect(page.getByRole('checkbox', { name: /Share short lyric snippets/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Saving drafts/ })).not.toBeChecked();
   await accessible(page, 'account');
 });

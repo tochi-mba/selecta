@@ -24,7 +24,7 @@ const answering = (put?: () => Promise<unknown>) => vi.fn(async (_path: string, 
 describe('Lucy settings in Cloud, with a keyboard and a screen reader', () => {
   it('keeps the focus on Save changes through a save that works', async () => {
     render(<LucyCloudSettings request={answering()} />);
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Memory and history/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Proposals/ }));
     const save = screen.getByRole('button', { name: 'Save changes' });
     save.focus();
     await userEvent.keyboard('{Enter}');
@@ -37,7 +37,7 @@ describe('Lucy settings in Cloud, with a keyboard and a screen reader', () => {
   it('keeps the focus on Save changes when the save fails, and says why once', async () => {
     const request = answering(async () => { throw new Error('SelectaDJ couldn’t be reached. Try again.'); });
     render(<LucyCloudSettings request={request} />);
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Memory and history/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Proposals/ }));
     const save = screen.getByRole('button', { name: 'Save changes' });
     save.focus();
     await userEvent.keyboard('{Enter}');
