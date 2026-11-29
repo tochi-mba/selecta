@@ -182,8 +182,12 @@ class CloudData:
     """One turn's view of one account. Not thread-safe: operations run one at a time."""
 
     def __init__(self, ctx: CloudCtx, *,
-                 measured: Mapping[int, Mapping[str, Any]] | None = None) -> None:
+                 measured: Mapping[int, Mapping[str, Any]] | None = None,
+                 facts: Any = None) -> None:
         self.ctx = ctx
+        self.facts = facts
+        """The turn's `cloud_facts.Facts`, which `plans.list` and `account.me` answer from.
+        Left out, those two say they could not read the account; nothing is made up."""
         self.done: dict[str, dict[str, Any]] = {}
         """Proposals written this turn, by what they would store: the first result of each."""
         self._measured: Mapping[int, Mapping[str, Any]] = measured or {}
