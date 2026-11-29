@@ -45,6 +45,18 @@
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
+    },
+    "lucy.cloud_measured": {
+      "label": "Lucy reads measured tempo and key",
+      "about": "On for an account, Lucy in Cloud is given the tempo and musical key SelectaDJ measured for its songs (the member's own corrections first), on the path where she writes a plan of steps (lucy.cloud_plans). In the same request her instructions say she can see them and Lucy's settings list them among what SelectaDJ's AI provider is sent. A song with no measurement shows none; nothing is guessed. Off, which is how the build ships: no measurement is read for Lucy or sent, and her instructions and settings say she cannot see tempo or key.",
+      "requires": ["lucy.cloud_plans"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "default": false,
+      "kind": "ops",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Changes what Lucy is given about a song and the wording of her settings list; it adds no page or control of its own"
     }
   }
 }
