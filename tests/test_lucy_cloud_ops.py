@@ -342,7 +342,7 @@ def test_the_tool_text_is_the_same_every_time(cloud):
     one = bundle.bound(include=include, variant=variant)
     two = cloud_ops._build().bound(include=include, variant=variant)
     assert one.hash == two.hash and one.description == two.description
-    assert "—" not in "".join(op.description for op in bundle.operations)
+    assert chr(8212) not in "".join(op.description for op in bundle.operations)
     # the standard examples name fields these collections really have
     assert '"field":"artist"' in one.description and "Aurora" not in one.description
     for dialect in ("loose", "anthropic"):
