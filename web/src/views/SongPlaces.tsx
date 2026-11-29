@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import type { LibrarySong } from '../api';
+import { cloudOnlyOpen } from '../cloud/musicHomes';
 import { HolderContext, type MusicHolder } from '../devices/controller';
 import { Action } from '../ui/controls';
 import { relativeTime } from '../ui/format';
@@ -108,7 +109,8 @@ function KeptPlaces({ song, chrome, holder, onPlayNext, onChanged, notify }: {
       cloud.measuring ? 'Getting ready' : chrome.offline ? 'Needs a connection' : 'Plays on all your devices',
     ].filter(Boolean).join('. ');
   const rows: Row[] = [
-    { name: 'This device', words: places.device ? DEVICE_WORDS[places.device] : 'Not on this device' },
+    // an account with no music on its devices has no row for this device
+    ...(cloudOnlyOpen() ? [] : [{ name: 'This device', words: places.device ? DEVICE_WORDS[places.device] : 'Not on this device' }]),
     { name: 'Your cloud library', words: cloudWords },
     ...others,
     ...(unnamed ? [{ name: 'Another device', words: 'Has this song’s file' }] : []),

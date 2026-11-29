@@ -6,6 +6,7 @@ import type { IdeasPlanner } from './accountIdeas';
 import type { AccountSuggester } from './accountSuggest';
 import { accountMixesOn, fallsBack, type AccountMixes } from './accountMixes';
 import { currentGrouping } from './songVersions';
+import { cloudLibraryInShell } from './musicHomes';
 
 /** The mix route family of the local-first adapter (ADR-0462 "one adapter per route family",
  * BF-0462-05): `/vibes`, `/vibes/{key}/build`, `/mix`, `/steer` and the destination search the
@@ -24,6 +25,10 @@ import { currentGrouping } from './songVersions';
 export type PlayableSong = { id: number; title: string; artist: string; duration: number; playable: boolean; never?: boolean };
 
 export const PICK_NAME = 'Your songs, in your browser';
+/** Why an unranked song is suggested: it can play. With a cloud library in the shell the song may
+ * play from there, so nothing is said about this device. */
+export const PLAYS_HERE_REASONS: readonly string[] = ['Plays on this device', 'Plays here'];
+export const playsHereReason = (): string => PLAYS_HERE_REASONS[cloudLibraryInShell() ? 1 : 0];
 export const PICK_BLURB = `A run through the songs you can play on this device, starting and ending where you choose. ${WORKED_OUT_LIVE}`;
 /** A browser mix needs this many playable songs: one transition is the least a mix is. */
 export const BROWSER_MIX_NEEDS = 2;
@@ -335,7 +340,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
           for (const song of eligible) {
             if (seen.has(song.id)) continue;
             if (!`${song.title} ${song.artist}`.toLowerCase().includes(wanted)) continue;
-            merged.push({ song_id: song.id, artist: song.artist, title: song.title, bpm: null, key: null, duration: song.duration, reason: 'Plays on this device', analysed: true });
+            merged.push({ song_id: song.id, artist: song.artist, title: song.title, bpm: null, key: null, duration: song.duration, reason: playsHereReason(), analysed: true });
             if (merged.length >= limit) break;
           }
         }
@@ -387,7 +392,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
         bpm: null,
         key: null,
         duration: song.duration,
-        reason: (loved?.get(song.id) ?? 0) > 0 ? 'Crowd favourite' : 'Plays on this device',
+        reason: (loved?.get(song.id) ?? 0) > 0 ? 'Crowd favourite' : playsHereReason(),
         analysed: true,
       })),
     };

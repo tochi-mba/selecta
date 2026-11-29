@@ -28,7 +28,7 @@ export const NOT_WITHOUT_DEVICE_MUSIC = {
 } as const;
 
 /** The foot of every page in the cloud-only profile. */
-export const CLOUD_ONLY_FOOTER = 'SelectaDJ Cloud. Songs you upload are kept privately in your SelectaDJ storage and play on all your devices.';
+export const CLOUD_ONLY_FOOTER = 'SelectaDJ Cloud. Songs you upload are kept privately in your cloud library and play on all your devices.';
 
 // Said by CloudShell while it draws, so request code outside React reads the same profile.
 let open: MusicHomes | null = null;

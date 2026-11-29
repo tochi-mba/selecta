@@ -64,6 +64,33 @@ function StepsToAMix({ at, first }: { at: Step; first?: string }) {
 /** Why a library with songs in it cannot play here yet, in one honest line. */
 const chooseAgain = (connected: number) => `This browser lets go of your music when the page closes, so choose your ${countOf(connected, 'song')} again. Nothing is lost.`;
 
+/** library.places, for an account that keeps songs on its devices and in its cloud library: how
+ * many of its songs are kept on devices and still need choosing in this browser (songs in the
+ * cloud library never do), and where it uploads (null when it cannot upload). */
+export type BothPlacesEmpty = { toChoose: number; upload: string | null };
+
+/** The two ways in, said together to an account that can upload as well as connect. */
+export const EITHER_WAY = 'Choose songs on this device, or upload them to your cloud library so they play on all your devices.';
+/** Said when nothing needs choosing again: the account simply has fewer than two songs to play. */
+export const TOO_FEW_TO_MIX = 'A mix needs at least two songs that can play here.';
+
+/** What an empty Make a Mix or Listen says and offers, for music on this device with or without
+ * a cloud library beside it. `doing` ends the heading: "make a mix", "start listening". */
+function wayIn(connected: number, places: BothPlacesEmpty | undefined, doing: { start: string; again: string; first: string }) {
+  const upload = places?.upload ?? null;
+  const toChoose = places ? places.toChoose : connected;
+  const add = (
+    <>
+      <PageLink to="/library" className="button primary big">{upload ? 'Add music' : 'Connect music'}</PageLink>
+      {upload && <PageLink to={upload} className="button big">Upload music</PageLink>}
+    </>
+  );
+  const first = upload ? 'Add music' : undefined;
+  if (connected === 0) return { add, first, heading: upload ? `Add your music to ${doing.start}` : `Connect your music to ${doing.start}`, words: upload ? `${EITHER_WAY} ${doing.first}` : null };
+  if (toChoose > 0) return { add, first, heading: `Choose your music again to ${doing.again}`, words: chooseAgain(toChoose) };
+  return { add, first, heading: `Add more songs to ${doing.start}`, words: TOO_FEW_TO_MIX };
+}
+
 /** One guided empty page: what the page is for, why it is empty in one line, the one action
  * that fills it, and where that sits in the three steps. */
 function MusicEmpty({ page, title, lead, at, heading, children, actions, current, first }: {
@@ -112,12 +139,14 @@ function CloudOnlyMusicEmpty({ shared, cloudOnly, connected, starting }: {
   );
 }
 
-export function MixesEmpty({ connected, checking, current, onSetUp, cloudOnly }: {
+export function MixesEmpty({ connected, checking, current, onSetUp, cloudOnly, places }: {
   connected: number; checking?: { checked: number; total: number | null }; current?: ReactNode;
   /** given while getting started is unfinished (Finish later): opens it again where it was left */
   onSetUp?: () => void;
   /** cloud.one_shell: no music on this account's devices, so the way forward is uploading */
   cloudOnly?: CloudOnlyEmpty;
+  /** library.places: this account also has a cloud library (BothPlacesEmpty) */
+  places?: BothPlacesEmpty;
 }) {
   const shared = { page: 'mixes', title: 'Make a Mix', lead: 'Choose a length and press Play. SelectaDJ lines up your songs and blends each one into the next.', at: 'connect' as const, current };
   if (cloudOnly) return <CloudOnlyMusicEmpty shared={shared} cloudOnly={cloudOnly} connected={connected} starting="make a mix" />;
@@ -129,27 +158,31 @@ export function MixesEmpty({ connected, checking, current, onSetUp, cloudOnly }:
       </MusicEmpty>
     );
   }
+  const way = wayIn(connected, places, { start: 'make a mix', again: 'make a mix', first: 'SelectaDJ turns them into a mix.' });
   return (
-    <MusicEmpty {...shared} heading={connected === 0 ? 'Connect your music to make a mix' : 'Choose your music again to make a mix'}
-      actions={<><PageLink to="/library" className="button primary big">Connect music</PageLink>{setUp}</>}>
-      {connected === 0 ? 'Pick the songs on this device and SelectaDJ turns them into a mix. Your files stay where they are.' : chooseAgain(connected)}
+    <MusicEmpty {...shared} first={way.first} heading={way.heading} actions={<>{way.add}{setUp}</>}>
+      {way.words ?? 'Pick the songs on this device and SelectaDJ turns them into a mix. Your files stay where they are.'}
     </MusicEmpty>
   );
 }
 
 /** `playable` is how many songs this browser can open now; `saved` how many mixes the account
  * holds (null before the server has said). */
-export function ListenEmpty({ connected, playable = connected, saved = null, cloudOnly }: { connected: number; playable?: number; saved?: number | null; cloudOnly?: CloudOnlyEmpty }) {
+export function ListenEmpty({ connected, playable = connected, saved = null, cloudOnly, places }: {
+  connected: number; playable?: number; saved?: number | null; cloudOnly?: CloudOnlyEmpty;
+  /** library.places: this account also has a cloud library (BothPlacesEmpty) */
+  places?: BothPlacesEmpty;
+}) {
   const canMix = playable >= 2;
   const shared = { page: 'listen-idle', title: 'Listen', lead: 'What’s playing, what’s next and each transition as it happens.' };
   const mine = !!saved && <PageLink to="/mixes/mine" className="button big">My Mixes</PageLink>;
   // cloud.one_shell: no music on this account's devices, so the way forward is uploading
   if (!canMix && cloudOnly) return <CloudOnlyMusicEmpty shared={shared} cloudOnly={cloudOnly} connected={connected} starting="start listening" />;
   if (!canMix) {
+    const way = wayIn(connected, places, { start: 'start listening', again: 'listen', first: 'Make a mix, and it plays here.' });
     return (
-      <MusicEmpty {...shared} at="connect" heading={connected === 0 ? 'Connect your music to start listening' : 'Choose your music again to listen'}
-        actions={<><PageLink to="/library" className="button primary big">Connect music</PageLink>{connected > 0 && mine}</>}>
-        {connected === 0 ? 'Pick the songs on this device, make a mix, and it plays here. Your files stay where they are.' : chooseAgain(connected)}
+      <MusicEmpty {...shared} at="connect" first={way.first} heading={way.heading} actions={<>{way.add}{connected > 0 && mine}</>}>
+        {way.words ?? 'Pick the songs on this device, make a mix, and it plays here. Your files stay where they are.'}
       </MusicEmpty>
     );
   }
