@@ -157,7 +157,7 @@
 .acct .cloud-plan-card .cloud-plan-kind { margin: 0; color: var(--text-soft); font: var(--type-meta); }
 .acct .cloud-plan-card h3 { margin: 0; font: var(--type-song); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 /* the small per-day figure sits beside the monthly price, never in its place (billing.price_anchor) */
-.cloud-plan-card .cloud-price .cloud-price-day { margin-inline-start: var(--space-2); white-space: nowrap; }
+.cloud-plan-card .cloud-price .cloud-price-day { white-space: nowrap; }
 .cloud-plan-card p.cloud-price-anchor { margin: 0; color: var(--text-soft); font: var(--type-meta); max-width: 48ch; }
 /* what every plan has, said once under the cards (billing.plan_jobs) */
 .cloud-plan-shared { margin: 0; color: var(--text-soft); font: var(--type-meta); max-width: 64ch; }

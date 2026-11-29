@@ -9,6 +9,7 @@ billing moment the person needs to hear about, so a failed renewal is never invi
 | `action_required` | the bank wants a payment confirmed (3D Secure) | when the plan ends |
 | `cancelling` | the plan was cancelled and runs to the end of its period | when it ends |
 | `ended_payment_failed` | the plan dropped to Free because payment failed | when it ended |
+| `paused` | the plan is paused (flag `billing.pause`): Free until it restarts | when it paused |
 
 Anything else (a healthy plan, Free from the start, a plain cancellation that has run out) says
 nothing. `key` changes whenever the state or its date changes, so a notice the person dismissed
@@ -30,6 +31,7 @@ from selecta.billing.stripe_sync import PAST_DUE_GRACE_SECONDS, Entitlement
 
 # How long after a plan ended for a failed payment the notice is still offered.
 ENDED_NOTICE_SECONDS = 30 * 86_400
+PAUSE_FLAG = "billing.pause"
 # Invoice events that settle whether a payment still waits on the person.
 _INVOICE_EVENTS = ("invoice.payment_action_required", "invoice.paid", "invoice.payment_failed")
 _PAYMENT_ENDED = frozenset({"past_due_expired", "unpaid"})
@@ -82,6 +84,24 @@ def _cancelled_for_payment(raw: Mapping[str, Any]) -> bool:
     return details.get("reason") == "payment_failed"
 
 
+def pause_on() -> bool:
+    """Whether a paused plan is said at all: the `billing.pause` flag, as this request or this
+    process reads it. Off, a paused plan says nothing, as before there was a pause."""
+    from selecta import flags
+
+    try:
+        return flags.on(PAUSE_FLAG)
+    except KeyError:
+        return False
+
+
+def paused_since(raw: Mapping[str, Any]) -> float | None:
+    """When Stripe says the subscription became paused (`status_details.paused`), if it says."""
+    details = (raw.get("status_details") or {}).get("paused") or {}
+    when = details.get("transitioned_at") if isinstance(details, Mapping) else None
+    return float(when) if when else None
+
+
 def describe(
     conn: Connection, workspace_id: str, entitlement: Entitlement, now: float
 ) -> dict[str, Any] | None:
@@ -111,6 +131,13 @@ def describe(
     if sub is not None and sub["status"] == "incomplete":
         return said("action_required", _label(_price_plan(sub)), None)
     last = _last_paid_snapshot(conn, workspace_id)
+    if sub is not None and sub["status"] == "paused":
+        # Paused, so on Free until Stripe starts it again; named by the plan that is paused.
+        plan_id = _price_plan(sub)
+        if plan_id is None and last is None:
+            return None
+        label = _label(plan_id) if plan_id else _label(last["plan_id"], last["plan_version"])
+        return said("paused", label, paused_since(raw)) if pause_on() else None
     if last is None:
         return None
     ended_at: float | None = None
@@ -149,4 +176,5 @@ def _price_plan(sub: Mapping[str, Any]) -> str | None:
     return price.plan_id if price else None
 
 
-__all__ = ["describe", "for_account", "action_required", "ENDED_NOTICE_SECONDS"]
+__all__ = ["describe", "for_account", "action_required", "pause_on", "paused_since",
+           "ENDED_NOTICE_SECONDS", "PAUSE_FLAG"]

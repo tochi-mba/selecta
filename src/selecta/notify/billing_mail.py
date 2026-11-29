@@ -1,15 +1,17 @@
-"""The personal plan's billing emails, and which are due (docs/saas/08-billing.md §8.9).
+"""The personal plan's billing emails, and which are due (docs/saas/08-billing.md §8.6).
 
-Stripe sends receipts, invoices, the link to confirm a payment the bank asks about (3D Secure)
-and refund notices. SelectaDJ sends the four below, because only SelectaDJ knows what each means
-for the account (the grace date, what Free keeps). The Stripe dashboard must have its own
-"failed payment" email turned off so nobody gets two for one event (§8.9 says which switch).
+Stripe sends receipts, invoices, the link to confirm a payment the bank asks about (3D Secure),
+refund notices and the reminder before a renewal. SelectaDJ sends the five below, because only
+SelectaDJ knows what each means for the account (the grace date, what Free keeps). The Stripe
+dashboard must have its own "failed payment" email turned off so nobody gets two for one event
+(§8.6 says which switch).
 
 | kind | when | key, with the workspace (sent once) |
 |---|---|---|
 | `billing_payment_failed` | a renewal failed and 7 days of grace started | grace end |
 | `billing_plan_ending` | a cancelled plan ends in 3 days or fewer | end date |
 | `billing_plan_ended` | the plan dropped to Free (payment failed or cancelled) | snapshot |
+| `billing_plan_paused` | the plan was paused: Free until it restarts (`billing.pause`) | snapshot |
 | `billing_plan_now` | the plan became a paid plan, or changed to another | snapshot |
 
 Each is looked for over the last `LOOKBACK_S` (shorter than the outbox's seven days, which is
@@ -25,7 +27,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing import plans
+from selecta.billing import plans, standing
 from selecta.billing.schema import entitlement_snapshots
 from selecta.billing.stripe_sync import RENEWAL_SLACK_SECONDS
 from selecta.identity.schema import users, workspaces
@@ -96,6 +98,24 @@ def plan_ended(*, to: str, key: str, plan: str, ended: float, timezone: str | No
             "Free's limits stays as it is; you can choose a plan again whenever you like.",
         ],
         action=("See plans", _billing_link(site_url)),
+    )
+
+
+def plan_paused(*, to: str, key: str, plan: str, paused: float, timezone: str | None,
+                site_url: str = "") -> Message:
+    """A pause is not an ending: the plan is kept and starts again, so it has its own words."""
+    day = day_in(paused, timezone)
+    return templates._message(
+        to=to, kind="billing_plan_paused", key=key,
+        subject=f"Your {SENDER_NAME} {plan} plan is paused",
+        lines=[
+            f"Your {plan} plan has been paused since {day}. It won't renew while it is paused, "
+            "and you're on Free until it starts again.",
+            "Your music and mixes are still here, and nothing has been deleted. The plan starts "
+            "again by itself after the time chosen for the pause. You can start it sooner, or "
+            "cancel it, from Plan & billing.",
+        ],
+        action=("Open Plan & billing", _billing_link(site_url)),
     )
 
 
@@ -173,6 +193,12 @@ def due(conn: Connection, now: float, site_url: str = "") -> list[Message]:
             ended = before.valid_until if before.valid_until else latest.computed_at
             if before.reason in ("active", "trialing") and before.valid_until:
                 ended = before.valid_until - RENEWAL_SLACK_SECONDS
+            if latest.reason == "paused" and standing.pause_on():
+                found.append(plan_paused(
+                    to=to, key=f"billing_plan_paused:{workspace_id}:{latest.version}",
+                    plan=_label(before.plan_id, before.plan_version), paused=min(ended, now),
+                    timezone=timezone, site_url=site_url))
+                continue
             found.append(plan_ended(
                 to=to, key=f"billing_plan_ended:{workspace_id}:{latest.version}",
                 plan=_label(before.plan_id, before.plan_version), ended=min(ended, now),
@@ -190,4 +216,4 @@ def on() -> bool:
 
 
 __all__ = ["ENDING_NOTICE_S", "LOOKBACK_S", "day_in", "due", "on", "payment_failed",
-           "plan_ended", "plan_ending", "plan_now"]
+           "plan_ended", "plan_ending", "plan_now", "plan_paused"]

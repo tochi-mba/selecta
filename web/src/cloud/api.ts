@@ -21,7 +21,7 @@ export type Usage = {
 /** The billing moment the customer should hear about (billing/standing.py), or null for none.
  * `at` is epoch seconds; `key` changes whenever the event does, so a dismissal is per event. */
 export type BillingStanding = {
-  state: 'payment_failed' | 'action_required' | 'cancelling' | 'ended_payment_failed';
+  state: 'payment_failed' | 'action_required' | 'cancelling' | 'ended_payment_failed' | 'paused';
   plan_label: string;
   at: number | null;
   key: string;
