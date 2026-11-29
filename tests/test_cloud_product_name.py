@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from selecta.ai import eval_subject
-from selecta.lucy import context
+from selecta.lucy import cloud_prompt, context
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,3 +46,31 @@ def test_cloud_services_title_themselves_selectadj():
     gateway = (ROOT / "src" / "selecta" / "gateway_cloud.py").read_text("utf-8")
     assert 'FastAPI(title="SelectaDJ API"' in api
     assert re.search(r'FastAPI\(\s*title="SelectaDJ Worker Gateway"', gateway)
+
+
+def test_lucys_cloud_prompt_gives_her_no_count_and_no_model_to_repeat():
+    """ADR-0484 rule 4, ADR-0485 rule 4: Lucy is never described in turns, counts or by model
+    name, whichever allowance the account is on, so neither block of her prompt holds one."""
+    for block in (cloud_prompt.INSTRUCTIONS, cloud_prompt.INSTRUCTIONS_WINDOWS):
+        assert not re.search(r"\b\d+ (?:\w+ )?turns\b", block)
+        assert not re.search(r"\b(Haiku|Sonnet|Opus|Claude|Anthropic)\b", block)
+        assert "never give a number of turns" in block.lower()
+        assert "never name the ai model" in block.lower()
+    assert "a share for each month" in cloud_prompt.INSTRUCTIONS
+    assert "five-hour session" in cloud_prompt.INSTRUCTIONS_WINDOWS
+
+
+def test_lucys_cloud_prompt_quotes_the_prices_stripe_is_given():
+    """The prices have one home (`STRIPE_TEST_CATALOG`, which the plan cards are also checked
+    against); Lucy's prompt repeats them, so it is held to the same figures."""
+    catalogue = (ROOT / "setup_cloud_catalog.py").read_text("utf-8")
+    block = catalogue[
+        catalogue.index("STRIPE_TEST_CATALOG = {") : catalogue.index(
+            "STRIPE_BUSINESS_TEST_CATALOG = {"
+        )
+    ]
+    monthly = dict(re.findall(r'"(standard|premium)":.*?"month": (\d+)', block, flags=re.S))
+    assert set(monthly) == {"standard", "premium"}
+    for plan, pence in monthly.items():
+        price = f"{int(pence) // 100}.{int(pence) % 100:02d}"
+        assert f"{plan.capitalize()} (GBP {price} a month)" in cloud_prompt.INSTRUCTIONS
