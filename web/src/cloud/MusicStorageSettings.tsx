@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Api } from './api';
-import { RestoreCloudLibrary } from './RestoreCloudLibrary';
+import type { Api, Asset } from './api';
+import { RestoreCloudLibrary, type CloudRestoreAsset } from './RestoreCloudLibrary';
 import {
   STORAGE_MODE_EVENT,
   migrationProgressLine,
@@ -39,7 +39,7 @@ export function MusicStorageSettings({
       });
       onChanged(next);
     } catch (problem) {
-      setError((problem as Error).message || 'Could not update music storage mode.');
+      setError((problem as Error).message || 'Could not update where your music is kept.');
     } finally {
       setBusy(false);
     }
@@ -49,9 +49,9 @@ export function MusicStorageSettings({
     <section className="boxed stack" aria-label="Music storage">
       <h2>Music storage</h2>
       <p className="hint">
-        Choose where your workspace keeps and processes audio. Switching never deletes your original files.
+        Choose where SelectaDJ keeps and prepares your songs. Switching never deletes your original files.
       </p>
-      <div className="row" role="radiogroup" aria-label="Workspace music storage mode">
+      <div className="row" role="group" aria-label="Where your music is kept">
         <button
           type="button"
           className={state.mode === 'device' ? 'primary' : undefined}
@@ -73,11 +73,11 @@ export function MusicStorageSettings({
       </div>
       {state.mode === 'device' ? (
         <p className="hint">
-          Your browser decodes, analyses, mixes and exports audio on this device. Audio files never upload.
+          Your browser prepares, mixes and exports audio on this device. Your audio files never upload.
         </p>
       ) : (
         <p className="hint">
-          Uploaded files are kept privately in your workspace’s cloud library and can play on any signed-in device.
+          Uploaded files stay private in your cloud library and can play on any signed-in device.
         </p>
       )}
       {progress && <p role="status">{progress}</p>}
@@ -86,7 +86,29 @@ export function MusicStorageSettings({
   );
 }
 
-/** Self-contained Account Settings section for workspace storage mode and cloud-to-device restore. */
+async function fetchRestoreAssets(api: Api, workspaceId: string): Promise<CloudRestoreAsset[]> {
+  const collected: CloudRestoreAsset[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 50; page += 1) {
+    const query: string = cursor ? `/assets?limit=200&cursor=${encodeURIComponent(cursor)}` : '/assets?limit=200';
+    const response: { assets: Asset[]; next_cursor?: string | null } = await api<{ assets: Asset[]; next_cursor?: string | null }>(query, undefined, workspaceId);
+    for (const asset of response.assets ?? []) {
+      if (!asset.sha256) continue;
+      collected.push({
+        assetId: asset.id,
+        songId: collected.length + 1,
+        fileName: asset.name,
+        sha256: asset.sha256,
+        size: asset.size,
+      });
+    }
+    if (!response.next_cursor) break;
+    cursor = response.next_cursor;
+  }
+  return collected;
+}
+
+/** Self-contained Account Settings section for music storage and cloud-to-device restore. */
 export function MusicStorageSection({
   api,
   workspaceId,
@@ -97,6 +119,9 @@ export function MusicStorageSection({
   onModeChanged?: () => void;
 }) {
   const [state, setState] = useState<MusicStorageState | null>(null);
+  const [restoreAssets, setRestoreAssets] = useState<CloudRestoreAsset[]>([]);
+  const [restoreLoading, setRestoreLoading] = useState(false);
+  const [restoreError, setRestoreError] = useState('');
 
   const load = useCallback(() => {
     void readMusicStorage(api, workspaceId)
@@ -111,11 +136,32 @@ export function MusicStorageSection({
     return () => window.removeEventListener(STORAGE_MODE_EVENT, onEvent);
   }, [load]);
 
-  if (!state) return null;
-  const restoring =
-    state.mode === 'device'
+  const restoring = Boolean(
+    state
+    && state.mode === 'device'
     && state.migration?.target_mode === 'device'
-    && state.migration?.status === 'active';
+    && state.migration?.status === 'active',
+  );
+
+  useEffect(() => {
+    if (!restoring) return;
+    let active = true;
+    setRestoreLoading(true);
+    setRestoreError('');
+    void fetchRestoreAssets(api, workspaceId)
+      .then((items) => {
+        if (active) setRestoreAssets(items);
+      })
+      .catch((problem) => {
+        if (active) setRestoreError((problem as Error).message || 'Could not load your cloud songs to restore.');
+      })
+      .finally(() => {
+        if (active) setRestoreLoading(false);
+      });
+    return () => { active = false; };
+  }, [api, workspaceId, restoring]);
+
+  if (!state) return null;
 
   return (
     <>
@@ -129,12 +175,18 @@ export function MusicStorageSection({
         }}
       />
       {restoring && (
-        <RestoreCloudLibrary
-          api={api}
-          workspaceId={workspaceId}
-          modeRevision={state.revision}
-          assets={[]}
-        />
+        restoreLoading ? (
+          <p className="hint" role="status">Loading your cloud library songs…</p>
+        ) : restoreError ? (
+          <p className="warn" role="alert">{restoreError}</p>
+        ) : (
+          <RestoreCloudLibrary
+            api={api}
+            workspaceId={workspaceId}
+            modeRevision={state.revision}
+            assets={restoreAssets}
+          />
+        )
       )}
     </>
   );

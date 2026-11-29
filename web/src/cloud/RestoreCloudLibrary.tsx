@@ -105,7 +105,7 @@ export function RestoreCloudLibrary({
         }
         const actualSha = await sha256Hex(bytes);
         if (actualSha.toLowerCase() !== item.sha256.toLowerCase()) {
-          throw new Error(`Checksum mismatch while verifying ${item.fileName}.`);
+          throw new Error(`File verification failed for ${item.fileName}.`);
         }
         const targetName = uniqueFileName(item.fileName, existingNames);
         const fileHandle = await dir.getFileHandle(targetName, { create: true });
@@ -140,7 +140,7 @@ export function RestoreCloudLibrary({
         </button>
       ) : (
         <p className="hint">
-          This browser cannot write directly to a folder. Download your library archive from Account data, then reconnect the folder in Library to verify every file.
+          This browser cannot write directly to a folder. Use Download a copy in Account settings, then reconnect the folder in Library to verify every file.
         </p>
       )}
       {done > 0 && (
