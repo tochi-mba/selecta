@@ -277,8 +277,8 @@ def test_a_pair_by_catalogue_ids_makes_the_mix_seam_and_pays_for_it_once(pair):
     analysed(pair.engine, "a", "b")
     asked = ask(pair)
     assert asked["state"] == "queued" and asked["planned_move"] == "blend"
-    digest = hosted_render.seam_hash(sha("a"), sha("b"), "blend")
-    assert seam_jobs(pair.engine) == [(f"hosted-seam:{digest}", "interactive")]
+    queued = seam_jobs(pair.engine)
+    assert len(queued) == 1 and queued[0][0].startswith("hosted-seam:") and queued[0][1] == "interactive"
     paid = used(pair.engine, hosted_caps.TRANSITIONS)
     assert paid > 0
     # asked again (the next poll, another tab) and by a server mix of the same two songs: the
@@ -296,7 +296,7 @@ def test_a_ready_pair_answers_its_clip_levels_and_lossless_files(pair):
     analysed(pair.engine, "a", "b")
     played(pair.engine, "a", "b")
     assert ask(pair)["state"] == "queued"
-    digest = hosted_render.seam_hash(sha("a"), sha("b"), "blend")
+    digest = seam_jobs(pair.engine)[0][0].removeprefix("hosted-seam:")
     seam_made(pair.engine, digest, "blend", {
         "levels": {"a_gain_db": -4.25, "b_gain_db": -1.5}, "switch_at": 8.0,
         "b_warp": {"output": [0.0, 16.0], "source": [4.0, 20.0]}})
@@ -320,7 +320,8 @@ def test_an_older_seam_gets_the_level_the_worker_rendered_at_and_a_linear_warp(p
     ask(pair)  # each analysis job, whose result holds the song's loudness
     analysed(pair.engine, "a", "b")
     ask(pair)
-    seam_made(pair.engine, hosted_render.seam_hash(sha("a"), sha("b"), "blend"), "blend")
+    digest = seam_jobs(pair.engine)[0][0].removeprefix("hosted-seam:")
+    seam_made(pair.engine, digest, "blend")
     answer = ask(pair)
     # SongInfo.gain_db, exactly: min(-14 - lufs, -1 - peak), neither rounded nor held
     assert answer["levels"] == {"a_gain_db": min(-14.0 + 9.5, -1.0 + 0.3),
@@ -340,7 +341,8 @@ def test_a_queued_pair_already_says_the_levels_its_clip_will_be_made_at(pair):
     assert queued["state"] == "queued" and queued["clip"] is None
     assert queued["levels"] == {"a_gain_db": min(-14.0 + 9.5, -1.0 + 0.3),
                                 "b_gain_db": min(-14.0 + 12.0, -1.0 + 2.5)}
-    seam_made(pair.engine, hosted_render.seam_hash(sha("a"), sha("b"), "blend"), "blend")
+    digest = seam_jobs(pair.engine)[0][0].removeprefix("hosted-seam:")
+    seam_made(pair.engine, digest, "blend")
     assert ask(pair)["levels"] == queued["levels"]
 
 

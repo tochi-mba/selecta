@@ -35,13 +35,13 @@
     },
     "move.loop_room": {
       "label": "Loop and blend",
-      "about": "When a song leaves no clean bars to blend over, its last clean phrase loops so the next song can still come in slowly. Off until it has been listened to.",
-      "default": false
+      "about": "When a song leaves no clean bars to blend over, its last clean phrase loops so the next song can still come in slowly.",
+      "default": true
     },
     "move.tempo_bridge": {
       "label": "Tempo bridge",
-      "about": "Songs too far apart in tempo to blend: the first is stripped to its beat and walked to the next one's speed over sixteen bars, then the next comes in untouched. Off until it has been listened to.",
-      "default": false
+      "about": "Songs too far apart in tempo to blend: the first is stripped to its beat and walked to the next one's speed over sixteen bars, then the next comes in untouched.",
+      "default": true
     },
     "move.echo_out": {
       "label": "Echo out",

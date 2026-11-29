@@ -149,16 +149,19 @@ def as_rows(candidates) -> list[list]:
 # --- With the flags off, nothing changes ---------------------------------------------------------
 
 
-def test_the_new_moves_are_off_by_default_and_absent():
-    assert not flags.on("move.loop_room") and not flags.on("move.tempo_bridge")
-    assert {"loop_room", "tempo_bridge"}.isdisjoint(all_recipes())
+def test_the_new_moves_are_on_by_default_and_absent_when_disabled():
+    assert flags.on("move.loop_room") and flags.on("move.tempo_bridge")
+    assert {"loop_room", "tempo_bridge"} <= set(all_recipes())
+    with flags.bound({"move.loop_room": False, "move.tempo_bridge": False}):
+        assert {"loop_room", "tempo_bridge"}.isdisjoint(all_recipes())
 
 
 @pytest.mark.parametrize("label", list(pairs()))
 def test_with_the_flags_off_candidates_are_what_they_were(label):
     a, b = pairs()[label]
     kept = json.loads(BASELINE.read_text("utf-8"))[label]
-    assert as_rows(enumerate_candidates(a, b)) == kept
+    with flags.bound({"move.loop_room": False, "move.tempo_bridge": False}):
+        assert as_rows(enumerate_candidates(a, b)) == kept
 
 
 @pytest.mark.parametrize("label", ["long outro, same tempo", "long outro, 3.2 percent"])
