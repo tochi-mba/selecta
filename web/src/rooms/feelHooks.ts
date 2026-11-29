@@ -2,9 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { feelCalm, feelOn, onFeelChange, type FeelPart } from '../feel/root';
 import { motionMs } from '../ui/exitMotion';
 
-// The feel system (ADR-0477) as the Rooms and Devices screens ask for it. Kept here, beside the
-// screens that use it, so these folders share one small reading of <html data-feel> and nothing
-// in another worker's folder.
+// Shared feel-system helpers (ADR-0477) for Rooms and Devices screens.
 
 /** Whether one part of the feel is on, kept current as flags, the motion choice or low power change. */
 export function useFeelPart(part: FeelPart): boolean {

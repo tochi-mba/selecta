@@ -200,10 +200,46 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  python-store-on:
+    # Full Desktop suite with core.engine_store forced on (non-blocking while the flag is off by
+    # default). Moved here from test.yml so PR pushes don't burn 3x 60m Windows runners.
+    name: Python / tests, engine store on (shard ${{ matrix.shard }}/3)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '43 4 * * 0' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.12"
+          version: "0.12.15" # matches infra/docker/service.Dockerfile
+          enable-cache: true
+      - name: Install FFmpeg
+        run: |
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Output "::warning::FFmpeg install failed (attempt $attempt of 3)"
+            Start-Sleep -Seconds 20
+          }
+          exit 1
+      - run: uv sync --locked
+      - name: Run the assigned pytest shard with the engine store on
+        env:
+          SELECTA_TEST_SHARD: ${{ matrix.shard }}/3
+          SELECTA_TEST_ENGINE_STORE: "1"
+        run: uv run pytest -q
+
   report:
     # A scheduled failure would otherwise only reach whoever watches the Actions page.
     name: Report
-    needs: [python-dependencies, web-dependencies, cloud-properties, browser-extras]
+    needs: [python-dependencies, web-dependencies, cloud-properties, browser-extras, python-store-on]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -220,7 +256,8 @@ jobs:
             Python audit=${{ needs.python-dependencies.result }},
             web audit=${{ needs.web-dependencies.result }},
             cloud properties=${{ needs.cloud-properties.result }},
-            browser extras=${{ needs.browser-extras.result }}
+            browser extras=${{ needs.browser-extras.result }},
+            engine store on=${{ needs.python-store-on.result }}
         run: |
           echo "### Nightly: $RESULTS" >> "$GITHUB_STEP_SUMMARY"
           case "$RESULTS" in

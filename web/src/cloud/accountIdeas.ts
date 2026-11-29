@@ -87,7 +87,7 @@ export function accountIdeas(request: Request, workspaceId: string, within = ORD
         const code = (error as { code?: string })?.code;
         if (code === 'too_few_measured') return null;
         throw new ApiError(
-          'SelectaDJ could not plan this mix right now. Your current mix was kept — try again.',
+          'SelectaDJ could not plan this mix right now. Your current mix was kept - try again.',
           (error as { status?: number })?.status || 503,
           code || 'planning_failed',
           'device-music:mix',
