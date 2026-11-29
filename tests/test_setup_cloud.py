@@ -218,3 +218,75 @@ def test_the_test_portal_refuses_a_live_key_and_a_vault_without_prices(tmp_path,
         assert "--provision-stripe-test first" in str(problem)
     else:
         raise AssertionError("a vault without prices was accepted")
+
+
+def _stripe_with(existing_prices, calls):
+    """A fake `stripe_request` holding one product per plan and `existing_prices`."""
+
+    def fake_request(key, method, path, fields=None, *, idempotency_key=None):
+        calls.append((method, path, dict(fields or {}), idempotency_key))
+        assert key == "sk_test_wizard"
+        if method == "GET" and path == "/v1/products":
+            return {"data": [
+                {"id": f"prod_{plan}", "metadata": {"selecta_plan": plan, "plan_version": "1"}}
+                for plan in ("standard", "premium")
+            ]}
+        if method == "GET" and path == "/v1/prices":
+            return {"data": [dict(item) for item in existing_prices
+                             if item["product"] == fields["product"]]}
+        if method == "POST" and path == "/v1/prices":
+            return {"id": f"price_new_{len(calls)}", **fields}
+        if method == "POST" and path.startswith("/v1/prices/"):
+            return {"id": path.rsplit("/", 1)[-1], **fields}
+        raise AssertionError(f"unexpected Stripe call {method} {path}")
+
+    return fake_request
+
+
+def test_new_consumer_test_prices_are_created_saying_vat_is_included(tmp_path, monkeypatch):
+    monkeypatch.setenv("SELECTA_SETUP_HOME", str(tmp_path))
+    setup_cloud.save_values("staging", {"SELECTA_STRIPE_SECRET_KEY": "sk_test_wizard"})
+    calls = []
+    monkeypatch.setattr(setup_cloud, "stripe_request", _stripe_with([], calls))
+
+    price_map = setup_cloud.provision_stripe_test_catalog()
+
+    created = [call for call in calls if call[0] == "POST" and call[1] == "/v1/prices"]
+    assert len(created) == len(price_map) == 4
+    assert {fields["tax_behavior"] for _, _, fields, _ in created} == {"inclusive"}
+    # not the key the earlier, tax-unspecified request used: Stripe refuses a key reused with
+    # different fields
+    assert all(key.endswith("-v1-inclusive") for _, _, _, key in created)
+    # a price made inclusive needs no second call
+    assert not [call for call in calls if call[1].startswith("/v1/prices/")]
+
+
+def test_an_existing_test_price_is_set_to_vat_included_where_stripe_still_allows_it(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setenv("SELECTA_SETUP_HOME", str(tmp_path))
+    setup_cloud.save_values("staging", {"SELECTA_STRIPE_SECRET_KEY": "sk_test_wizard"})
+    behaviours = {("standard", "month"): "unspecified", ("standard", "year"): "inclusive",
+                  ("premium", "month"): "exclusive", ("premium", "year"): "unspecified"}
+    existing = [
+        {"id": f"price_{plan}_{interval}", "product": f"prod_{plan}", "currency": "gbp",
+         "unit_amount": setup_cloud.STRIPE_TEST_CATALOG[plan]["prices"][interval],
+         "recurring": {"interval": interval}, "tax_behavior": behaviour}
+        for (plan, interval), behaviour in behaviours.items()
+    ]
+    calls = []
+    monkeypatch.setattr(setup_cloud, "stripe_request", _stripe_with(existing, calls))
+
+    price_map = setup_cloud.provision_stripe_test_catalog()
+
+    assert set(price_map) == {item["id"] for item in existing}  # all four reused
+    updates = [(path, fields) for method, path, fields, _ in calls
+               if method == "POST" and path.startswith("/v1/prices/")]
+    # only the two that still say unspecified: Stripe lets that be set once, and never changed
+    assert sorted(updates) == [
+        ("/v1/prices/price_premium_year", {"tax_behavior": "inclusive"}),
+        ("/v1/prices/price_standard_month", {"tax_behavior": "inclusive"}),
+    ]
+    output = capsys.readouterr().out
+    assert "premium month says tax is exclusive and Stripe does not let that change" in output
+    assert "sk_test_wizard" not in output

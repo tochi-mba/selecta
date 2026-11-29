@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PLAN_PRICES, perDayWords } from './prices';
+import { setLivePrices } from './livePrices';
+import { PLAN_PRICES, perDayWords, PRICES_INCLUDE_VAT } from './prices';
 import { Welcome } from './Welcome';
 import { LANDING_FLAGS, setLandingFlags, type LandingFlag } from './welcome/landingFlags';
 import { EVERY_PLAN, PROMISES, YOURS_KEEPS, YOURS_TITLE } from './welcome/sections';
@@ -25,6 +26,7 @@ function expectEarlierPage(container: HTMLElement) {
 describe('the landing page for a signed-out visitor', () => {
   afterEach(() => {
     setLandingFlags(null);
+    setLivePrices(null);
     vi.unstubAllGlobals();
   });
 
@@ -125,6 +127,59 @@ describe('the landing page for a signed-out visitor', () => {
     expect(YOURS_KEEPS).not.toMatch(/keeps (only )?each song’s title, artist and a fingerprint/);
   });
 
+  // billing.live_prices: the strip shows what Stripe has now, which is what Checkout charges
+  const LIVE = { source: 'stripe', currency: 'gbp', prices_include_vat: true, plans: [{ id: 'free', month: 0, year: 0 }, { id: 'standard', month: 799, year: 6900 }, { id: 'premium', month: 1499, year: 12900 }] };
+  const service = (prices: unknown, ok = true) => vi.fn(async (url: string) => (String(url).endsWith('/api/billing/prices')
+    ? { ok, json: async () => prices }
+    : { ok: true, json: async () => ({ mode: 'cloud', flags: ALL }) }) as Response);
+  const asked = (fetched: ReturnType<typeof service>, path: string) => fetched.mock.calls.filter((call) => String(call[0]).endsWith(path)).length;
+
+  it('shows the prices Stripe has now on the plans strip, and the per-day figure worked out from them', async () => {
+    const fetched = service(LIVE);
+    vi.stubGlobal('fetch', fetched);
+    open(ALL);
+    const plans = within(screen.getByRole('region', { name: 'Plans' }));
+    // the built-in prices are drawn at once; nothing waits on the request
+    expect(plans.getAllByRole('listitem')[1]).toHaveTextContent('£6.99 / month');
+    await waitFor(() => expect(plans.getAllByRole('listitem')[1]).toHaveTextContent('£7.99 / month'));
+    const cards = plans.getAllByRole('listitem');
+    expect(cards[0]).toHaveTextContent('£0');
+    expect(cards[1]).toHaveTextContent('about 26p a day');
+    expect(cards[1]).toHaveTextContent('or £69 / year');
+    expect(cards[2]).toHaveTextContent('£14.99 / month');
+    expect(cards[2]).toHaveTextContent('about 49p a day');
+    expect(cards[2]).toHaveTextContent('or £129 / year');
+    expect(plans.getByTestId('prices-include-vat')).toHaveTextContent(PRICES_INCLUDE_VAT);
+    expect(asked(fetched, '/api/billing/prices')).toBe(1);
+  });
+
+  it.each([
+    ['Stripe’s prices do not all say tax is included', { ...LIVE, prices_include_vat: false }, '£7.99 / month'],
+    ['the service is showing its built-in prices', { ...LIVE, source: 'catalogue' }, '£6.99 / month'],
+    ['the service cannot answer', {}, '£6.99 / month'],
+  ])('says nothing about VAT when %s', async (_name, prices, standard) => {
+    const fetched = service(prices, Object.keys(prices as object).length > 0);
+    vi.stubGlobal('fetch', fetched);
+    open(ALL);
+    await waitFor(() => expect(asked(fetched, '/api/billing/prices')).toBe(1));
+    const plans = within(screen.getByRole('region', { name: 'Plans' }));
+    await waitFor(() => expect(plans.getAllByRole('listitem')[1]).toHaveTextContent(standard));
+    expect(plans.queryByTestId('prices-include-vat')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Plans' }).textContent).not.toMatch(/VAT/i);
+  });
+
+  it('with billing.live_prices off the strip shows the built-in prices and asks the service nothing', async () => {
+    const fetched = service(LIVE);
+    vi.stubGlobal('fetch', fetched);
+    open({ ...ALL, 'billing.live_prices': false });
+    await Promise.resolve();
+    const plans = within(screen.getByRole('region', { name: 'Plans' }));
+    expect(plans.getAllByRole('listitem')[1]).toHaveTextContent('£6.99 / month');
+    expect(plans.getAllByRole('listitem')[2]).toHaveTextContent('or £109 / year');
+    expect(plans.queryByTestId('prices-include-vat')).toBeNull();
+    expect(asked(fetched, '/api/billing/prices')).toBe(0);
+  });
+
   it('promises only the three faults the code rules out', () => {
     open(ALL);
     const promises = within(screen.getByRole('region', { name: 'Three things SelectaDJ will not do' }));
@@ -139,7 +194,8 @@ describe('the landing page for a signed-out visitor', () => {
   it('makes no claim it cannot keep, and uses no pressure', () => {
     const { container } = open(ALL);
     const text = container.textContent ?? '';
-    // T-20261124-8c73: nobody has confirmed the Stripe prices include VAT, so the page does not say so
+    // T-20261124-8c73: VAT is only said when Stripe reports every price as tax inclusive, and
+    // nothing has been read from Stripe here
     expect(text).not.toMatch(/VAT/i);
     expect(text).not.toMatch(/coming soon|not yet|limited time|ends in|\bwas £|% off|hurry/i);
     expect(text).not.toContain('—');

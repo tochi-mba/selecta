@@ -54,6 +54,10 @@ PUBLIC = {
     # stored once for every workspace in `catalog_art`, keyed by a random id); the route reads
     # no workspace, user or song row, and a hidden or unknown image answers 404.
     ("GET", "/api/catalog/art/{art_id}/{size}"),
+    # The plan prices (billing.live_prices): the landing page shows them to a visitor. The
+    # route reads no workspace, user or subscription row; tests/test_cloud_live_prices.py
+    # checks the answer names nothing but the plans and their amounts.
+    ("GET", "/api/billing/prices"),
 }
 # Anonymous routes are isolated by an unguessable guest/display capability cookie rather than a
 # signed-in workspace. Their own API suite proves a cookie for one room cannot address another.

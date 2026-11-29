@@ -450,7 +450,7 @@
     },
     "billing.live_prices": {
       "label": "Live prices from Stripe",
-      "about": "The landing page, the plan cards and Lucy show the plan prices Stripe has now (the prices named in SELECTA_STRIPE_PRICES, read through a short cache), so the page can never say one price while Checkout charges another. Prices include VAT is said only when Stripe reports every price as tax inclusive. Staff see one line in the customer's Stripe section when Stripe's prices differ from the built-in ones or cannot be read. A visitor's page hears this flag before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off, or whenever Stripe cannot be read: the built-in prices, exactly as before, and Stripe is not asked.",
+      "about": "The landing page, the plan cards and Lucy show the plan prices Stripe has now (the prices named in SELECTA_STRIPE_PRICES, read through a short cache), so the page can never say one price while Checkout charges another. Prices include VAT is said only when Stripe reports every price as tax inclusive. Staff see one line in the customer's Stripe section when Stripe's prices differ from the built-in ones or cannot be read. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py), so the landing page can ask too; an account's own rules can still switch it off for its plan cards. Off, or whenever Stripe cannot be read: the built-in prices, exactly as before, and Stripe is not asked.",
       "routes": ["GET /api/billing/prices"],
       "surfaces": ["cloud.billing"],
       "words": ["Prices include VAT"],
