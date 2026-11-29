@@ -91,7 +91,6 @@ def test_account_reports_every_meter_with_its_reset(tmp_path, monkeypatch):
         )
         assert lucy["classes"] == [
             {
-                "model_class": "haiku",
                 "purpose": "everyday",
                 "used": 5,
                 "limit": 40,

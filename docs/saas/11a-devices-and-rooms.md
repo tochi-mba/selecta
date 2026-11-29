@@ -61,7 +61,7 @@ These two belong together: a Room needs one device that is *the speaker*, and a 
 
 ### 11A.2 Rooms (Premium)
 
-**What it is.** A Premium host opens a Room from the Listen page. Selecta shows a big QR code and a short code. Anyone at the party scans it and, in their phone's browser with no app and no account, sees what's playing and what's coming, searches the host's requestable songs, and asks for one. Selecta's existing request planner finds a spot where the song fits (with bridges when needed), exactly as requests work today. The host's speaker device plays everything; guests never receive audio.
+**What it is.** A Premium host opens a Room from the Listen page (a host on Free or Standard may open one room free first: `rooms.first_free`, below). Selecta shows a big QR code and a short code. Anyone at the party scans it and, in their phone's browser with no app and no account, sees what's playing and what's coming, searches the host's requestable songs, and asks for one. Selecta's existing request planner finds a spot where the song fits (with bridges when needed), exactly as requests work today. The host's speaker device plays everything; guests never receive audio.
 
 **Host controls** (room panel, usable from any of the host's devices):
 
@@ -92,7 +92,7 @@ Moderation: approve/pass requests, remove a guest, ban a guest for the room's li
 - Each accepted request creates interactive-lane seam jobs in the host's workspace at Premium weight. A per-room cap (e.g. 60 request renders an hour) stops a busy room from running away with compute.
 - With no speaker device online, the room says "The music's paused"; requests wait.
 
-**Plan and limits.** Premium: one open room at a time, up to 100 guests in beta (admin-tunable per plan), 12-hour maximum. Standard and Free see Rooms as a locked Premium feature (the `teaser` behaviour in [§11B.3](11b-feature-flags.md#11b3-targeting-rules)). If a host downgrades mid-party, the open room continues to its end and stays on the host's Rooms page with a line saying so; new rooms are blocked.
+**Plan and limits.** Premium: one open room at a time, up to 100 guests in beta (admin-tunable per plan), 12-hour maximum. Standard and Free see Rooms as a locked Premium feature (the `teaser` behaviour in [§11B.3](11b-feature-flags.md#11b3-targeting-rules)), apart from the one free room each may host first (`rooms.first_free`, the next paragraph). If a host downgrades mid-party, the open room continues to its end and stays on the host's Rooms page with a line saying so; new rooms are blocked.
 
 **The first room is on us (owner decision 2026-11-26, flag `rooms.first_free`).** Nobody could feel a Room before paying, and a party is an event, not a week, so a calendar trial runs out before it. A workspace whose plan has no Rooms (Free and Standard) may therefore open ONE room free, with no card, on the terms of the plan that has Rooms: its guest cap, its length and its request rate, read from the plan catalogue and copied into the room as for any other. It is counted in events, not days.
 

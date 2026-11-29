@@ -137,6 +137,18 @@ def first_room(conn: Connection, principal, rules: RulesCache) -> first_free.Fir
     return found if found is not None and _offered(context, plan, inputs) else None
 
 
+def rooms_standing(
+    conn: Connection, context: Context, plan: plans.Plan, inputs: dict
+) -> tuple[bool, first_free.FirstRoom | None]:
+    """The same two answers as `first_room`, for a context built without a signed-in principal
+    (Lucy's facts, `lucy.cloud_facts`): whether Rooms would be on for the account if its plan
+    had them, and where its free room stands (None when the plan has Rooms, the free room is
+    off for it, or Rooms themselves are). `inputs` are the plan's own, as `_read` builds them."""
+    offered = _offered(context, plan, inputs)
+    found = _with_first_room(conn, context, plan, inputs)[1] if offered else None
+    return offered, found
+
+
 def account_decisions(
     conn: Connection, principal, plan: plans.Plan, snapshot, user_prefs, now: float
 ) -> tuple[targeting.Decisions, dict[str, str | None]]:

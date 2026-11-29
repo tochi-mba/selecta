@@ -134,9 +134,10 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // library.places: the Library says where songs are kept, for an account with a cloud library
   // (the grant, or songs still stored after it was taken away); nothing new for anyone else
   const placesOn = on('library.places') && on('cloud.stored_media') && holdsHostedStorage(account);
-  // cloud.catalogue_play: cloud songs found by catalogue id, and counted on every device; cloud
-  // only, always, since a name or this device's files can never find them
-  const cataloguePlay = coexisting && (flagListed('cloud.catalogue_play') || !devicesHere);
+  // cloud.catalogue_play: cloud songs found by catalogue id, and counted on every device; in the
+  // one shell (cloud.one_shell), always, since a song kept only in the cloud library has no file
+  // on this device to be found by and a name can find the wrong one
+  const cataloguePlay = coexisting && (flagListed('cloud.catalogue_play') || musicHomes !== undefined);
   // BF-0462-04: the Library says where each song can play from, against this device's own
   // connected files and, for a grandfathered account, its hosted copies
   // Probing every handle means opening every file, which at thousands of songs cannot happen

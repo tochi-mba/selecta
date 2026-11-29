@@ -21,7 +21,9 @@ Everything below is the evidence for those four, then what it means for SelectaD
 
 ## 2. What a visitor meets in SelectaDJ today
 
-| Surface | File | What it does now | Gap the research points at |
+**Updated 2026-11-29.** This table describes each screen as it was before this branch, which is what the research was measured against. Most of the gaps in its last column are closed now: section 7 says what was built, under which flag, and what still waits on the owner.
+
+| Surface | File | What it did before this branch | Gap the research points at |
 |---|---|---|---|
 | Landing page | `web/src/cloud/Welcome.tsx` | Headline "Your music, mixed seamlessly.", a drawn blend (`BlendArt`), three benefits, three steps, Sign in / Create account. By design: no screenshot, no price, no quote. | **No sound.** An audio product nobody can hear before making an account. No price shown. |
 | Plan cards | `web/src/cloud/Billing.tsx` | Standard "More from Lucy", Premium "Rooms and Lucy Advanced". Lucy described by level (`LUCY_LEVEL_WORDS`, ADR-0484 and ADR-0485). Standard and Monthly preselected. | Sells allowances, not the job. "Devices" is identical on both paid plans. The fallback words in `LOCAL_FIRST_AXES` still said "400 turns" and named models (fixed on this branch). |
@@ -326,21 +328,32 @@ Everything below is the evidence for those four, then what it means for SelectaD
 
 ## 7. Recommendations, ranked, with their to-do items
 
-| # | Change | Who | To-do |
-|---|---|---|---|
-| 1 | Hear SelectaDJ blend two of your own songs on the landing page, in the browser, no account (fallback: an A/B demo with tracks we have rights to) | Claude; owner for demo-track rights | T-20261126-e5dd |
-| 2 | Show real analysis findings during first run; open Why this transition for the first blends | Claude | T-20261126-7a23 |
-| 3 | Plan cards sell the job each plan does; one shared "every plan includes" line | Claude | T-20261126-2e99 |
-| 4 | Decide how a Free host tries one Room (events-based reverse trial, a party pass, or neither) | Owner | T-20261126-528f |
-| 5 | Decide Premium at £12.99 against Spotify Premium | Owner | T-20261126-e3bb |
-| 6 | VAT-inclusive prices on the landing page, yearly total and per-day figure beside | Claude, after T-20261124-8c73 | T-20261126-012b |
-| 7 | Say before checkout how cancelling and refunds work | Claude, after T-20261124-c389 | T-20261126-6a1b |
-| 8 | Monthly renewal reminders and a pause option in Stripe | Owner | T-20261126-f825 |
-| 9 | End the first listen on its best moment with a recap | Claude | T-20261126-aa2d |
-| 10 | Name the spell-breakers SelectaDJ avoids, after checking the planner | Claude | T-20261126-fd85 |
-| 11 | "Your files. No platform can switch them off." | Claude | T-20261126-3767 |
-| 12 | After a guest's request lands, one quiet "Host your own night" link | Claude, after T-20261125-f0d1 | T-20261126-ec51 |
-| 13 | Very-disappointed survey and willingness-to-pay talks with beta members. The survey is built (flag `account.must_have_survey`; the tally is the staff console's Must-have survey page); the talks are the owner's | Claude for the survey; owner for the talks | T-20261126-63ba (done), T-20261129-e68a |
+| # | Change | Who | To-do | Status (2026-11-29) |
+|---|---|---|---|---|
+| 1 | Hear SelectaDJ blend two of your own songs on the landing page, in the browser, no account (fallback: an A/B demo with tracks we have rights to) | Claude; owner for demo-track rights | T-20261126-e5dd | Built: flag `cloud.try_blend`. No fallback demo and no demo tracks were needed. How it sounds in real browsers is not checked by a person yet |
+| 2 | Show real analysis findings during first run; open Why this transition for the first blends | Claude | T-20261126-7a23 | Built: flags `library.live_findings` and `listen.why_first_blends` |
+| 3 | Plan cards sell the job each plan does; one shared "every plan includes" line | Claude | T-20261126-2e99 | Built: flag `billing.plan_jobs` |
+| 4 | Decide how a Free host tries one Room (events-based reverse trial, a party pass, or neither) | Owner | T-20261126-528f | Decided by the owner (2026-11-26) and built: flag `rooms.first_free`. Remembering a free room after its account is erased is built behind `rooms.first_free_memory`, off, and waits on the lawyer (T-20261129-7a91) |
+| 5 | Decide Premium at £12.99 against Spotify Premium | Owner | T-20261126-e3bb | Decided by the owner (2026-11-26): Premium stays at £12.99. Built: flag `billing.price_anchor` says what it takes the place of |
+| 6 | VAT-inclusive prices on the landing page, yearly total and per-day figure beside | Claude, after T-20261124-8c73 | T-20261126-012b | Built without any VAT claim: flag `cloud.welcome_prices`. The line "Prices include VAT" waits on the owner confirming the Stripe prices (T-20261124-8c73), so the to-do stays blocked |
+| 7 | Say before checkout how cancelling and refunds work | Claude, after T-20261124-c389 | T-20261126-6a1b | Cancelling built: flag `billing.cancel_terms`. Refunds wait on the owner: no refund policy exists (T-20261124-c389, T-20261129-de56) |
+| 8 | Monthly renewal reminders and a pause option in Stripe | Owner | T-20261126-f825 | Reminders switched on in Stripe, live mode (2026-11-29). Pause built: flag `billing.pause`. Waiting on the owner: the portal set-up with pausing, after deploy |
+| 9 | End the first listen on its best moment with a recap | Claude | T-20261126-aa2d | Built: flags `listen.first_recap` and `mixes.first_peak` |
+| 10 | Name the spell-breakers SelectaDJ avoids, after checking the planner | Claude | T-20261126-fd85 | Built: flag `cloud.welcome_promises`, each promise checked against the planner |
+| 11 | "Your files. No platform can switch them off." | Claude | T-20261126-3767 | Built: flag `cloud.welcome_durability` |
+| 12 | After a guest's request lands, one quiet "Host your own night" link | Claude, after T-20261125-f0d1 | T-20261126-ec51 | Built: flag `rooms.guest_invite`. Not held for the lawyer, because the link collects nothing; T-20261125-f0d1 asks the lawyer to glance at it |
+| 13 | Very-disappointed survey and willingness-to-pay talks with beta members. The survey is built (flag `account.must_have_survey`; the tally is the staff console's Must-have survey page); the talks are the owner's | Claude for the survey; owner for the talks | T-20261126-63ba (done), T-20261129-e68a | Survey built: flag `account.must_have_survey`. Waiting on the owner: reading the tally and holding the talks (T-20261129-e68a) |
+
+**The owner's decisions (recorded 2026-11-29).**
+
+- **The first room is free on any plan without Rooms.** That is Free and Standard, not Free alone: a paying member should not be able to try less than a free one. It is one room per workspace, per person and per verified email, counted in events, not days (T-20261126-528f).
+- **A day's grace after the free room ends.** The host, their guests and a paired screen can still read tonight in numbers for a day; no second room can be opened in it.
+- **Signing up again after erasure is not blocked.** Someone who deletes their account, waits until it is erased and returns with the same email can host another free room. Blocking that means keeping a hash of the email after erasure, so it stays off until the lawyer answers (T-20261129-7a91, open).
+- **Hosts can turn the guest link off.** "Host your own night" shows only after a guest's request is accepted, and a host can take it off their room in the room's settings (T-20261126-ec51).
+- **Premium stays at £12.99.** The copy says what it takes the place of on a night and never compares it with another app (T-20261126-e3bb).
+- **Lucy keeps device names, and says so.** Lucy's AI provider is sent the names a person gave their devices, which are open and what is playing; her settings, her memory page and the draft privacy notice list it (T-20261129-8d8e, done).
+
+The first room and the Premium price are the owner's own decisions of 2026-11-26. That Standard gets the free room too, the day's grace, not blocking a return after erasure, the host's switch for the guest link and Lucy's device names were Claude's calls, which the owner confirmed on 2026-11-29 ("I trust your judgement on all these") and can still reverse.
 
 Fixed on this branch rather than filed: the plan-card fallback words in `LOCAL_FIRST_AXES` that still said "400 turns" and named models, against ADR-0484 rule 4.
 

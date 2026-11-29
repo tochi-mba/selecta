@@ -120,8 +120,9 @@ def snapshot(
     }
 
 
-def words(state: dict[str, Any]) -> str:
-    """The state as a short block of plain lines for the system prompt."""
+def words(state: dict[str, Any], rooms: bool = True) -> str:
+    """The state as a short block of plain lines for the system prompt. `rooms` false leaves
+    the room line out, for an account that has Rooms switched off and is told nothing of them."""
 
     def device(d: dict[str, Any]) -> str:
         held = f"holds {d['songs']} songs" if d["songs"] else "holds no songs right now"
@@ -152,6 +153,8 @@ def words(state: dict[str, Any]) -> str:
         lines.append(f"- Default speaker: {state['default_speaker']['name']}.")
     lines.append(f"- Current mix: {state['mix']}." if state["mix"] else "- No current mix.")
     room = state.get("room")
+    if not rooms:
+        return "\n".join(lines)
     if room:
         asked = "; ".join(f"{r['title']} - {r['artist']} ({r['votes']} votes)"
                           for r in room["waiting"])

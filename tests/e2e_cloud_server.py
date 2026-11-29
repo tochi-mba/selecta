@@ -230,6 +230,10 @@ def build(port: int):
     # off, so a seeded person opens the hosted site on its legacy rail: both have defaulted on
     # since 57acb155, so they are turned off here by name. The local-first and shared-shell specs
     # select those for their own person only (flags.cloud.ts lists both as not shipping).
+    # `cloud.one_shell` has defaulted on since 2026-11-29 and every test person holds the cloud
+    # library grant it needs, so it is turned off by name too: the older pages these specs walk
+    # are the rollback, kept for one release (T-20261126-fefe). one-shell.cloud.ts and
+    # hosted-shell.cloud.ts select it for their own person, with the answer a default build gives.
     # `cloud.rate_limits` is off too: the whole suite comes from one address, so the per-IP and
     # strict buckets would trip on setup alone; the limiter has its own tests
     # (test_cloud_request_guards.py).
@@ -237,7 +241,8 @@ def build(port: int):
     # The business flags too, each with a last "0 percent" rule so only the business specs'
     # own people see them (e2e_cloud_business).
     os.environ["SELECTA_FLAGS"] = (
-        f"{wanted} +cloud.local_media -cloud.local_first -cloud.hosted_shell -cloud.rate_limits "
+        f"{wanted} +cloud.local_media -cloud.local_first -cloud.hosted_shell -cloud.one_shell "
+        f"-cloud.rate_limits "
         f"{e2e_cloud_business.build_flags()}"
     ).strip()
     selecta_flags.use(None)  # read again, in case anything asked before this point
@@ -362,7 +367,8 @@ def build(port: int):
         `plan` (free unless it names a paid plan, given as an expiring override). With
         `local_songs`, also register that many metadata-only catalogue songs (ADR-0458),
         reported present on the seeding device id "e2e-device". `local_titles` names them
-        (default "Local song N"); the last `local_absent` of them are on no device at all."""
+        (default "Local song N"); the last `local_absent` of them are on no device at all. With
+        `catalogue`, each of the `songs` also joins the catalogue as an accepted upload does."""
         user = str(body["user"])
         auth = {"Authorization": f"Bearer e2e:{user}", "Origin": base}
         made = httpx.post(
@@ -402,6 +408,18 @@ def build(port: int):
             proxy = playback_flac(audio) if body.get("real_proxy") else audio
             add_playback_file(engine, objects, workspace_id, asset_id, proxy)
             ids.append(asset_id)
+            if body.get("catalogue"):
+                # as an accepted upload does (storage.catalogue_link): the song joins the
+                # catalogue under its own file hash, so the Library lists it in the cloud library
+                from selecta.storage import catalogue_link
+
+                with transaction(engine, workspace_id) as conn:
+                    catalogue_link.register_upload(
+                        conn, workspace_id, sha256=hashlib.sha256(audio).hexdigest(),
+                        file_name=f"Song {number + 1}.wav",
+                        duration_s=float(body.get("seconds", 4.0)), codec="wav",
+                        sample_rate=44_100,
+                    )
         local_song_ids: list[int] = []
         if int(body.get("local_songs", 0)):
             titles = [str(title) for title in body.get("local_titles", [])]

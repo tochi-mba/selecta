@@ -29,7 +29,7 @@ export function cloudAccount(overrides: { plan?: string; used?: number; limit?: 
       storage: { used_bytes: used, committed_bytes: used, reserved_bytes: 0, limit_bytes: limit, over_by_bytes: Math.max(0, used - limit), state: over ? 'over_quota_read_only' : 'ok', over_since: over ? 1 : null },
       analysis_today: { used: 12, limit: 150, resets_at: NOV_11, period: 'day' },
       exports_month: { used: 1, limit: 3, resets_at: DEC_1, period: 'month', retention_days: 7, blocked: over },
-      lucy_turns_month: { used: 9, limit: 40, fair_use: false, resets_at: DEC_1, period: 'month', classes: [{ model_class: 'haiku', purpose: 'everyday', used: 9, limit: 40, resets_at: DEC_1, period: 'month' }] },
+      lucy_turns_month: { used: 9, limit: 40, fair_use: false, resets_at: DEC_1, period: 'month', classes: [{ purpose: 'everyday', used: 9, limit: 40, resets_at: DEC_1, period: 'month' }] },
       ...(overrides.lucyWindows ? { lucy_windows: overrides.lucyWindows } : {}),
     },
     billing: { consent_version: 'terms-2026-11' },

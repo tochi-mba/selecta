@@ -19,11 +19,13 @@ vi.mock('../views/Mix', async () => {
 
 const { CloudShellPages } = await import('./CloudShellPages');
 const { gettingReady } = await import('./TransitionsGettingReady');
+const { setShellHomes } = await import('./musicHomes');
+const { PLAYS_MEANWHILE } = await import('./CloudSongsAnalysis');
 type Context = Parameters<typeof CloudShellPages>[0]['at'];
 
-function page(route: Context['route'], { coexisting = true, hostedRender = true } = {}) {
+function page(route: Context['route'], { coexisting = true, hostedRender = true, api = vi.fn() as unknown }: { coexisting?: boolean; hostedRender?: boolean; api?: unknown } = {}) {
   const at = {
-    api: vi.fn(), cloud: vi.fn(), request: vi.fn(), workspaceId: 'ws-1', route,
+    api, moreItems: [{ id: 'uploads', path: '/upload', label: 'Upload music' }], cloud: vi.fn(), request: vi.fn(), workspaceId: 'ws-1', route,
     on: (id: string) => (id === 'cloud.hosted_render' ? hostedRender : true),
     shared: { status: { counts: { ready: 4 } }, setView: () => {} },
     data: { mix: [], name: 'Current mix', can_undo: false }, mixProblem: false,
@@ -74,6 +76,54 @@ describe('Make a Mix for an account with songs in both places', () => {
     setFlags({ 'cloud.one_mixer': false, 'cloud.hosted_render': true });
     page({ page: 'edit', draft: null });
     expect(screen.getByText('Export as before')).toBeInTheDocument();
+  });
+});
+
+describe('Make a Mix in the one shell (cloud.one_shell)', () => {
+  afterEach(() => setShellHomes(null));
+
+  it('draws the shared mixer for an account with songs in both places, whatever cloud.one_mixer says', () => {
+    setFlags({ 'cloud.one_shell': true, 'cloud.one_mixer': false, 'cloud.hosted_render': true });
+    setShellHomes({ device: true, cloud: true });
+    page({ page: 'mixes', tab: 'browse' });
+    expect(screen.getByRole('region', { name: 'Shared mixer' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cloud library card' })).toBeNull();
+    cleanup();
+    // and the editor's Export panel can make the file in the cloud library
+    page({ page: 'edit', draft: null });
+    expect(screen.getByText('Export offers the cloud file')).toBeInTheDocument();
+  });
+
+  it('says where the cloud studio is with the uploaded songs, under the mixer, and that a mix does not wait', async () => {
+    setFlags({ 'cloud.one_shell': true, 'cloud.one_mixer': false, 'cloud.hosted_render': true });
+    setShellHomes({ device: true, cloud: true });
+    const api = vi.fn(async () => ({ songs: [], totals: { waiting: 2, running: 0, done: 0, failed: 0, total: 2 }, estimate_s: null, waiting_for: 'worker', worker_seen: false, moving: false }));
+    page({ page: 'mixes', tab: 'browse' }, { api });
+    const said = await screen.findByRole('region', { name: 'Your cloud library songs' });
+    expect(said).toHaveTextContent('0 of 2 songs');
+    expect(said).toHaveTextContent('Waiting for a SelectaDJ server to start. Nothing is lost; it carries on when one does.');
+    expect(said).toHaveTextContent(PLAYS_MEANWHILE);
+    // asked once, the way the older card asked on opening
+    expect(api).toHaveBeenCalledWith('/hosted/songs/prepare', { method: 'POST', body: '{}' }, 'ws-1');
+    // it comes after the mixer, so the page starts the same for every account
+    expect(screen.getByRole('region', { name: 'Shared mixer' }).compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says nothing about analysis with the flag off, for an account without a cloud library, or once every song is analysed', async () => {
+    const api = vi.fn(async () => ({ songs: [], totals: { waiting: 0, running: 0, done: 1, failed: 0, total: 1 }, estimate_s: null }));
+    setFlags({ 'cloud.one_shell': true, 'cloud.hosted_render': true });
+    setShellHomes({ device: true, cloud: true });
+    page({ page: 'mixes', tab: 'browse' }, { api });
+    await vi.waitFor(() => expect(api).toHaveBeenCalled());
+    expect(screen.queryByRole('region', { name: 'Your cloud library songs' })).toBeNull();
+    cleanup();
+    api.mockClear();
+    setShellHomes({ device: true, cloud: false });
+    page({ page: 'mixes', tab: 'browse' }, { api, coexisting: false });
+    setShellHomes(null);
+    setFlags({ 'cloud.one_shell': false, 'cloud.one_mixer': true, 'cloud.hosted_render': true });
+    page({ page: 'mixes', tab: 'browse' }, { api });
+    expect(api).not.toHaveBeenCalled();
   });
 });
 

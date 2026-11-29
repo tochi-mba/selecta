@@ -37,6 +37,7 @@ from selecta.ai.schema import ai_runs
 from selecta.ai.usage_mode import Rules
 from selecta.billing import plans, stripe_sync
 from selecta.lucy import (
+    cloud_facts,
     cloud_health,
     cloud_limits,
     cloud_prompt,
@@ -192,6 +193,8 @@ class Job:
     plan: gateway.TurnPlan
     timezone: str | None
     proposals_on: bool = True
+    rules: Rules | None = None
+    """The flag rules, so the facts Lucy is told are decided as the account's pages are."""
     provider_factory: ProviderFactory = default_provider
     device_id: str | None = None
     stop: threading.Event = field(default_factory=threading.Event)
@@ -684,11 +687,19 @@ async def _model_turns(
         with transaction(job.engine, job.workspace_id) as conn:
             allowance = cloud_limits.state_words(
                 cloud_limits.enforced_meter(conn, job.workspace_id, now=db_now(conn)))
+    # The product facts she may state, read once for this turn from the code that owns each
+    # (`cloud_facts`), so every model call of the turn is told the same thing. Which allowance
+    # she describes follows the one this turn was admitted under, decided just above.
+    facts = replace(
+        cloud_facts.load(job.engine, job.workspace_id, user_id=job.user_id, rules=job.rules,
+                         proposals_on=job.proposals_on),
+        allowance=cloud_facts.WINDOWS if allowance else cloud_facts.MONTH,
+    )
     system = [
-        cloud_prompt.INSTRUCTIONS_WINDOWS if allowance else cloud_prompt.INSTRUCTIONS,
+        cloud_prompt.instructions(facts),
         cloud_prompt.dynamic(cloud_tools.library_summary(ctx),
                              dt.datetime.now(dt.UTC).strftime("%A %d %B %Y"), job.proposals_on),
-        _right_now(job) + (f"\n{allowance}" if allowance else ""),
+        _right_now(job, facts.rooms_on) + (f"\n{allowance}" if allowance else ""),
     ]
     limits = plan.limits
     deadline = time.monotonic() + limits.max_seconds
@@ -786,7 +797,16 @@ async def _model_turns(
 TURN_CAP_WORDS = ("\n\n(I stopped here: one message can only do so much work, and this one "
                   "reached that limit. The reply so far stands; send another message and I'll "
                   "carry on from it.)")
-TIER_WORDS = {"free": "Lucy Basic", "standard": "Lucy Standard", "premium": "Lucy Advanced"}
+
+
+def tier_words(tier: str) -> str:
+    """Lucy's level on a plan, in the words the settings page uses (`usage.meters.lucy_tier`)."""
+    from selecta.usage import meters
+
+    try:
+        return meters.lucy_tier(plans.plan_for(tier))
+    except plans.UnknownPlan:
+        return "Lucy"
 
 
 def _plan_change(job: Job) -> str | None:
@@ -809,7 +829,7 @@ def _plan_change(job: Job) -> str | None:
     now = job.plan.tier.value
     if before is None or before == now:
         return None
-    return (f"Your plan changed, so {TIER_WORDS.get(now, 'Lucy')} answers from here on; "
+    return (f"Your plan changed, so {tier_words(now)} answers from here on; "
             "the conversation so far is kept.")
 
 
@@ -823,11 +843,11 @@ def _tell(messages: list[dict], note: str) -> None:
         last["content"] = f"{last.get('content') or ''}\n\n{note}"
 
 
-def _right_now(job: Job) -> str:
+def _right_now(job: Job, rooms: bool = True) -> str:
     """Fresh state for this message (items 22-25): read now, never remembered."""
     with transaction(job.engine, job.workspace_id) as conn:
         state = cloud_world.snapshot(conn, job.workspace_id, job.user_id, job.device_id)
-    return cloud_world.words(state)
+    return cloud_world.words(state, rooms)
 
 
 def _note(name: str, arguments: Any, text: str) -> str:

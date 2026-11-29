@@ -408,6 +408,7 @@ def install_routes(
             conversation_id=conversation_id, turn_id=turn["id"], text=text, plan=plan,
             device_id=device,
             timezone=principal.user.timezone, proposals_on=choices["phases"]["proposals"],
+            rules=getattr(app.state, "flag_rules", None),
             provider_factory=getattr(app.state, "lucy_cloud_provider", None)
             or cloud_agent.default_provider,
         ))

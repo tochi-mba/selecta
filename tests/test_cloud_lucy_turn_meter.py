@@ -93,9 +93,11 @@ def test_a_new_account_has_used_nothing(engine):
     assert (found["used"], found["limit"], found["fair_use"]) == (0, 40, False)
     assert found["period"] == "month" and found["resets_at"] > 0
     assert found["classes"] == [{
-        "model_class": "haiku", "purpose": "everyday", "used": 0, "limit": 40,
+        "purpose": "everyday", "used": 0, "limit": 40,
         "resets_at": found["resets_at"], "period": "month",
     }]
+    # which model answers a line is never sent to the page (ADR-0484 rule 4)
+    assert "haiku" not in repr(found) and "model_class" not in repr(found)
 
 
 def test_every_turn_the_gateway_admits_moves_the_meter(engine):

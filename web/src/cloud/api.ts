@@ -6,7 +6,7 @@ import type { LucyWindows } from './lucyUsage';
 // and the few formatting helpers every Cloud page shares.
 
 export type Allowance = { used: number; limit: number | null; resets_at: number; period: 'day' | 'month' };
-export type LucyTurns = Allowance & { fair_use: boolean; classes: (Allowance & { model_class: string; purpose: string })[] };
+export type LucyTurns = Allowance & { fair_use: boolean; classes: (Allowance & { purpose: string })[] };
 export type Usage = {
   storage: { used_bytes: number; committed_bytes: number; reserved_bytes: number; limit_bytes: number; over_by_bytes: number; state: string; over_since: number | null };
   analysis_today: Allowance;

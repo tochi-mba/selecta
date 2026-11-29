@@ -100,6 +100,12 @@ class CloudCtx:
         return {song["id"]: song for song in self.songs()}
 
 
+SONG_DETAILS = ("title", "artist", "album", "length")
+"""What a tool returns about a song, in the words Lucy is told (`min` is its length). Her
+prompt says she can read these and nothing else about a song (`cloud_facts.Facts.song_details`),
+so a detail added to `song_line` is added here too; tests/test_cloud_lucy_facts.py holds them."""
+
+
 def song_line(song: dict[str, Any]) -> dict[str, Any]:
     line: dict[str, Any] = {"id": song["id"], "title": song["title"], "artist": song["artist"]}
     if song.get("album"):
