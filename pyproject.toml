@@ -39,7 +39,7 @@ observability = [
     "opentelemetry-sdk>=1.45",
     "opentelemetry-exporter-otlp-proto-http>=1.45",
     # Error reports to Sentry, only when SELECTA_SENTRY_DSN is set (observability/errors.py).
-    "sentry-sdk>=2.20",
+    "sentry-sdk>=3.0.1",
 ]
 
 [project.scripts]
