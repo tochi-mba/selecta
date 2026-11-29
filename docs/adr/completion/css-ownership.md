@@ -51,7 +51,6 @@ Feature-local sheets live beside the one component that imports them and style n
 | `kiosk/kiosk.css` | Dedicated kiosk screens and staff panel, shared tokens, fitted room-scale type | `kiosk/main.ts` |
 | `guest/guest.css` | the guest request page | `guest/main.ts` |
 | `rooms/rooms.css` | the rooms panel | `rooms/RoomPanel.tsx` |
-| `autopilot/autopilot.css` | venue setup instructions and autopilot guide controls | `autopilot/VenueSetup.tsx` |
 | `business/console/console.css` | headquarters venue management, status grids and dashboards | `business/console/HqConsole.tsx` |
 | `business/forms/forms.css` | labelled business onboarding and management form controls | `business/forms/LicenceAttestationForm.tsx` |
 | `business/shell/shell.css` | business shell navigation, page layouts and headers | `business/shell/BusinessShell.tsx` |
@@ -64,7 +63,6 @@ Feature-local sheets live beside the one component that imports them and style n
 | `cloud/hosted/hostedMix.css` | The server-rendered hosted mix card on Make a Mix (cloud.hosted_render) | `cloud/hosted/HostedMix.tsx` |
 | `cloud/uploadToCloud.css` | The "Upload to your cloud library" sheet: what a batch would do, the rights statement (also on Add music) and the choice once uploaded (cloud.move_to_cloud) | `cloud/UploadToCloudSheet.tsx`, `cloud/RightsStatement.tsx` |
 | `cloud/connection.css` | the connection banner and the buttons that wait for the server while offline | `cloud/ConnectionBanner.tsx`, `rooms/RoomPanel.tsx` |
-| `venueops/staffDashboard.css` | unattended playback dashboard and staff controls | `venueops/StaffDashboard.tsx` |
 | `views/mixIntent.css` | mix intent and setting-scope explanatory surfaces | `views/MixIntent.tsx` |
 | `views/phoneEditor.css` | the editor for every screen: its header, the mix strip, the list of songs and transitions, the side pane and its sheets | `views/PhoneEditor.tsx` |
 | `listening-room/listeningRoom.css` | the Listening Room (tools.listening_room): its start screen, the A and B buttons with their progress, the verdicts and the reveal | `listening-room/ListeningRoom.tsx` |
