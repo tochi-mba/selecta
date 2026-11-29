@@ -27,7 +27,7 @@ const ALLOWED: ReadonlyArray<[string, RegExp]> = [
   // letting a session's storage hold go
   ['DELETE', /^\/uploads\/s\d+$/],
 ];
-const PRESIGNED = /^https:\/\/r2\.test\/put\/s\d+\/\d+$/;
+const PRESIGNED = /^https:\/\/localhost\/storage\/put\/s\d+\/\d+$/;
 /** The only keys a file spec carries. */
 const SPEC_KEYS = new Set(['name', 'size', 'sha256', 'song_id', 'duration', 'content_type']);
 
