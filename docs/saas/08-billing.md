@@ -274,3 +274,51 @@ made, so the first real run is the owner's portal set-up in test mode):
 
 Not built: the notice only appears once the pause has started. Between choosing a pause and the
 period end the plan is still active and only Stripe's portal shows the date (T-20261129-3f80).
+
+### 8.9 Live prices from Stripe (flag `billing.live_prices`)
+
+Checkout charges the Stripe prices named in `SELECTA_STRIPE_PRICES`. The landing page, the plan
+cards and Lucy used to print their own copy of those amounts, held together only by tests. Now
+all three read one list from `src/selecta/billing/live_prices.py`.
+
+- **What is read.** For each price id in the setting: `unit_amount`, `currency`,
+  `recurring.interval`, `active` and `tax_behavior`. Where the setting names more than one price
+  for a plan and interval, the first is used, as Checkout does.
+- **Never a wait.** The list is kept in the API process for 10 minutes. An older list is still
+  served while one background read replaces it; each call to Stripe is limited to 4 seconds. Only
+  a process that has read nothing yet waits, and for 2 seconds at most.
+- **Any doubt means the built-in prices.** No key, a setting that cannot be read or lacks a
+  monthly or yearly price, a price that is missing, archived, not in GBP, on another interval or
+  without a single fixed amount, or Stripe refusing: the built-in prices are served with
+  `source: "catalogue"`, no plan is hidden, and the reason is logged once per change. Stripe only
+  being unreachable keeps the last good list for up to a day. Checkout is not changed by any of
+  this: it still uses the price in Stripe.
+- **The route.** `GET /api/billing/prices` is open to everyone (the landing page shows prices),
+  carries no account data, may be cached for a minute, and has its own per-IP rate limit. It
+  answers `source`, `currency`, `prices_include_vat` and the three plans in pence.
+- **The site.** `web/src/cloud/prices.ts` holds the built-in prices, drawn at once.
+  `web/src/cloud/livePrices.ts` asks once per page load, only after `GET /api/status` has said
+  the flag is on, and swaps only when the answer differs. The plan cards, the checkout summary,
+  the line beside Continue, the yearly comparison and the per-day figure all use that one list.
+- **VAT.** "Prices include VAT." is shown only when Stripe reports `tax_behavior: inclusive` on
+  every price. `unspecified` rests on the Stripe account's default, which the code cannot read,
+  so nothing is said. `setup_cloud.py --provision-stripe-test` creates new test prices as
+  inclusive and sets it on a test price that still says unspecified (Stripe allows that once and
+  never lets it change afterwards).
+- **Lucy.** Her prompt's prices come from the same list each turn (`lucy/cloud_facts.py`).
+- **Webhooks.** A verified `price.created`, `price.updated` or `price.deleted` event drops the
+  list in the API process that received it; other processes catch up within 10 minutes. The
+  Stripe endpoint has to be subscribed to those three events for this to happen
+  (T-20261129-4db8).
+- **Staff.** The customer's Stripe section in the console shows one line when Stripe's prices
+  differ from the built-in ones, or when they could not be shown and what Checkout would do with
+  that price.
+- **Changing a price.** A Stripe price's amount cannot be edited. Make a new price in Stripe,
+  put its id in `SELECTA_STRIPE_PRICES` and restart the API: the site and Lucy follow within
+  minutes, and staff see the difference until the built-in prices (`live_prices.CATALOGUE`,
+  `prices.ts`, `STRIPE_TEST_CATALOG`) are updated to match.
+- **Off.** Stripe is not asked, the route answers 403 `flag_off`, the site asks nothing, and
+  everything shows the built-in prices as before.
+
+Not checked against a real Stripe account: the tests use a fake that answers with Stripe's
+documented Price fields.
