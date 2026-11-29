@@ -42,8 +42,14 @@ export function cloudOnlyOpen(): boolean {
   return open !== null && !open.device && flagListed('cloud.one_shell');
 }
 
-/** The shared mixer and both of its files for cloud library songs: cloud.one_mixer, or the
- * cloud-only profile, which has no other Make a Mix. */
+/** The one shell is open (cloud.one_shell listed and the shell drawing with its homes), whatever
+ * the account's homes are. */
+export function oneShellOpen(): boolean {
+  return open !== null && flagListed('cloud.one_shell');
+}
+
+/** The shared mixer and both of its files for cloud library songs: every account in the one
+ * shell (cloud.one_shell), which has no other Make a Mix; with it off, cloud.one_mixer. */
 export function oneMixerOn(): boolean {
-  return flagListed('cloud.one_mixer') || cloudOnlyOpen();
+  return flagListed('cloud.one_mixer') || oneShellOpen();
 }

@@ -126,12 +126,12 @@
     },
     "library.places": {
       "label": "Where each song is kept",
-      "about": "For an account with a cloud library, the Library says where each song is kept: on this device, in your cloud library, or both, with a filter for each, its size in your cloud library and a way to remove it from there. Adding music offers keeping songs on this device or uploading them. Off: the Library is as before. An account without a cloud library sees nothing new.",
+      "about": "For an account with a cloud library, the Library says where each song is kept: on this device, in your cloud library, or both, with a filter for each, its size in your cloud library and a way to remove it from there. Adding music offers keeping songs on this device or uploading them. On by default since 2026-11-29, with the one Cloud shell that needs it (cloud.one_shell). Off: the Library is as before, and the one Cloud shell is off with it. An account without a cloud library sees nothing new.",
       "routes": ["POST /api/assets/remove"],
       "requires": ["cloud.stored_media"],
       "surfaces": ["cloud.library", "cloud.settings"],
       "modes": ["cloud"],
-      "default": false,
+      "default": true,
       "kind": "release",
       "owner": "library"
     },
