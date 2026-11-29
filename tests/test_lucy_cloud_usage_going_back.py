@@ -135,7 +135,7 @@ def test_after_going_back_the_turn_limit_is_the_limit_again(windows, go_back):  
 
 
 @BACK
-def test_after_going_back_lucy_is_told_turn_counts_again(windows, go_back):  # noqa: F811
+def test_after_going_back_lucy_is_told_the_monthly_share_again(windows, go_back):  # noqa: F811
     say(windows, CAROL, "hi", "Hello!")
     go_back(windows)
 
@@ -144,7 +144,8 @@ def test_after_going_back_lucy_is_told_turn_counts_again(windows, go_back):  # n
     send(windows, CAROL, converse(windows, CAROL), "how much have I got left?")
     prompt = "\n".join(provider.systems[-1])
 
-    assert "40 turns a month" in prompt and "Your allowance right now" not in prompt
+    assert "a share for each month" in prompt and "Your allowance right now" not in prompt
+    assert "five-hour session" not in prompt
 
 
 @pytest.mark.parametrize(("outcome", "left"), [(Outcome.COMPLETED, 1), (Outcome.FAILED, 0)])

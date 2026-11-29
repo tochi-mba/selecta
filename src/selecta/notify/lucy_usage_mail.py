@@ -49,7 +49,7 @@ METER_PATH = "/account"
 SUBJECT = "Lucy's allowance changes on {day}"
 LINES = (
     "On {day}, the way we measure Lucy on your {plan} plan changes.",
-    "Until then you have a number of turns each month. From {day} you have a share for each "
+    "Until then Lucy is measured by the month. From {day} you have a share for each "
     "five-hour session and a share for each week. A session's share comes back when the "
     "session ends, and the week's share comes back each week, so you no longer wait for the "
     "next month.",

@@ -23,7 +23,8 @@ from selecta.lucy import cloud_agent
 from selecta.persistence import transaction
 
 pytest_plugins = ("cloud_party",)
-USED_TURNS = "used this month's Lucy turns"
+USED_TURNS = "used this month's share of Lucy"
+SEPARATE = "separate from the share your meter shows"
 AI_LIMIT = "monthly limit on Lucy's AI"
 
 
@@ -96,7 +97,7 @@ def test_a_turn_the_model_failed_is_not_left_on_the_meter(lucy):  # noqa: F811
     send(lucy, CAROL, conversation, "hello")
     reply = snapshot(lucy, CAROL, conversation)["messages"][-1]
 
-    assert "didn't use one of your turns" in reply["content"]
+    assert "didn't use any of your allowance" in reply["content"]
     assert usage(lucy, CAROL)["used"] == 0  # what Lucy said and what the meter shows agree
 
 
@@ -165,14 +166,14 @@ def test_out_of_turns_says_turns_and_the_day_they_come_back(lucy, monkeypatch): 
     send(lucy, CAROL, conversation, "Play Rema")
     reply = snapshot(lucy, CAROL, conversation)["messages"][-1]["content"]
 
-    assert USED_TURNS in reply and "come back on 1 " in reply
+    assert USED_TURNS in reply and "comes back on 1 " in reply
     assert AI_LIMIT not in reply
     assert "Calm Down - Rema" in reply and provider.seen == []
 
 
 def test_at_the_dollar_ceiling_lucy_does_not_say_the_turns_are_used(lucy):  # noqa: F811
-    """The fault this fixes: the ceiling stopped the turn while turns were left, and Lucy said
-    "You've used this month's Lucy turns"."""
+    """The fault this fixes: the ceiling stopped the turn while some of the month's share was
+    left, and Lucy said the month's share was used."""
     songs(lucy, CAROL, [("Calm Down", "Rema")])
     spend_all(lucy, CAROL, Tier.FREE)
     provider = script(lucy, [{"chunks": ["never called"]}])
@@ -180,7 +181,7 @@ def test_at_the_dollar_ceiling_lucy_does_not_say_the_turns_are_used(lucy):  # no
     send(lucy, CAROL, conversation, "Play Rema")
     reply = snapshot(lucy, CAROL, conversation)["messages"][-1]["content"]
 
-    assert AI_LIMIT in reply and "separate from your turns" in reply
+    assert AI_LIMIT in reply and SEPARATE in reply
     assert USED_TURNS not in reply
     assert "comes back on 1 " in reply
     assert "Calm Down - Rema" in reply and provider.seen == []
@@ -245,8 +246,8 @@ def library(monkeypatch):
 
 
 @pytest.mark.parametrize(("limited", "says", "never"), [
-    ("allowance", [USED_TURNS, "come back on 1 December"], [AI_LIMIT, "busy", "reachable"]),
-    ("spend", [AI_LIMIT, "separate from your turns", "comes back on 1 December"],
+    ("allowance", [USED_TURNS, "comes back on 1 December"], [AI_LIMIT, "busy", "reachable"]),
+    ("spend", [AI_LIMIT, SEPARATE, "comes back on 1 December"],
      [USED_TURNS, "busy", "reachable"]),
     ("platform", ["very busy right now"], [USED_TURNS, AI_LIMIT, "December"]),
     ("no_model", ["isn't reachable right now"], [USED_TURNS, AI_LIMIT, "December"]),
@@ -260,6 +261,7 @@ def test_each_cause_has_its_own_true_words(library, limited, says, never):
     for phrase in never:
         assert phrase not in words
     assert "I can't think this one through" in words
+    assert "turn" not in words.lower()  # never in turns, whatever the cause (ADR-0484 rule 4)
     assert "Calm Down - Rema" in words and words.endswith(".")
     assert chr(0x2014) not in words  # the house rule: no em dashes
 

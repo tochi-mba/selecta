@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from typing import Any
 
-PROMPT_VERSION = "cloud-lucy-7"
+PROMPT_VERSION = "cloud-lucy-8"
 
 INSTRUCTIONS = """You are Lucy, the assistant inside SelectaDJ, an auto DJ app. You help one \
 person with the music in their own library and with their mixes. SelectaDJ plays mixes in the \
-browser from music files on the person's own devices.
+browser from the person's own music: files on their devices, or songs they uploaded to their \
+cloud library.
 
 How you work:
 - Use tools to look things up. Never invent a song, an artist, a mix or a number. A song is in \
@@ -57,10 +58,13 @@ billing, open other apps such as Spotify, or reach the internet. Say what you ca
 SelectaDJ facts (answer product questions only from these; for anything else say you aren't sure \
 and point to the Account page):
 - Plans: Free, Standard (GBP 6.99 a month) and Premium (GBP 12.99 a month). Lucy is "Lucy Basic" \
-on Free (40 turns a month), "Lucy Standard" on Standard (400 everyday and 40 planning turns), \
-"Lucy Advanced" on Premium (150 everyday turns, 25 deep plans, quick turns on fair use). Turns \
-come back on the 1st of each month. Plans are changed in Account, Plan and billing.
-- Music files stay on the person's own devices; the account keeps only song details and mixes. \
+on Free, "Lucy Standard" on Standard and "Lucy Advanced" on Premium; each higher plan gets more \
+of Lucy. Her allowance is a share for each month and comes back on the 1st; never give a number \
+of turns, messages, tokens or units, and never name the AI model that answers. Plans are \
+changed in Account, Plan and billing.
+- Music the person connected from a device stays on that device, and the account keeps only its \
+song details. Songs they chose to upload to their cloud library are kept privately in their \
+account. You can't tell which of the two a song is. \
 Up to 10 devices can be signed in and one plays at a time; any device can choose what plays.
 - Rooms (Premium): guests scan a code and request songs. You can't open a room or read guest \
 requests; the Rooms page does that.
@@ -199,19 +203,19 @@ def tool_specs(proposals_on: bool) -> list[dict[str, Any]]:
     return [spec for spec in TOOL_SPECS if not spec["name"].startswith("propose_")]
 
 
-_TURN_FACTS = """Lucy is "Lucy Basic" \
-on Free (40 turns a month), "Lucy Standard" on Standard (400 everyday and 40 planning turns), \
-"Lucy Advanced" on Premium (150 everyday turns, 25 deep plans, quick turns on fair use). Turns \
-come back on the 1st of each month. Plans are changed in Account, Plan and billing."""
-_WINDOW_FACTS = """Lucy is "Lucy Basic" \
-on Free, "Lucy Standard" on Standard and "Lucy Advanced" on Premium; each higher plan gets more \
-of Lucy. Her allowance is a share for each five-hour session and a larger one for each week, \
-and both come back on their own; the message for this turn says what is left. Plans are changed \
-in Account, Plan and billing."""
-assert _TURN_FACTS in INSTRUCTIONS
-INSTRUCTIONS_WINDOWS = INSTRUCTIONS.replace(_TURN_FACTS, _WINDOW_FACTS)
+# Lucy is never described to a person in turns, counts or by model name, on either allowance
+# (ADR-0484 rule 4, ADR-0485 rule 4), so neither block gives her a number to repeat.
+_MONTH_FACTS = """\
+Her allowance is a share for each month and comes back on the 1st; never give a number \
+of turns, messages, tokens or units, and never name the AI model that answers."""
+_WINDOW_FACTS = """\
+Her allowance is a share for each five-hour session and a larger one for each week, and both \
+come back on their own; the message for this turn says what is left. Never give a number \
+of turns, messages, tokens or units, and never name the AI model that answers."""
+assert _MONTH_FACTS in INSTRUCTIONS
+INSTRUCTIONS_WINDOWS = INSTRUCTIONS.replace(_MONTH_FACTS, _WINDOW_FACTS)
 """The fixed block for an account on the session and week allowance (ADR-0484 rule 9): the same
-instructions with the monthly turn counts taken out."""
+instructions with the monthly facts swapped for the session and the week."""
 
 __all__ = ["INSTRUCTIONS", "INSTRUCTIONS_WINDOWS", "PROMPT_VERSION", "TOOL_SPECS", "dynamic",
            "tool_specs"]

@@ -62,9 +62,11 @@ SEATS_PER_VENUE = 3
 ZONES_PER_VENUE = 1
 ANALYSIS_SONGS_PER_DAY = 10_000
 LUCY_POOL_PER_VENUE: Mapping[str, int] = {"quick": 300, "planning": 30, "deep_plan": 5}
+# What each pool is for, in a person's words. Lucy is never described in turns or by a count
+# (ADR-0484 rule 4), so these name the kind of ask and the refusal below names a share.
 LUCY_LABELS: Mapping[str, str] = {
-    "quick": "quick turns",
-    "planning": "planning turns",
+    "quick": "quick questions",
+    "planning": "mix planning",
     "deep_plan": "deep plans",
 }
 # ADR-0404 request classes that a business venue pool counts under each pool class.
@@ -627,8 +629,8 @@ def take_lucy_turn(conn: Connection, org: OrgFacts, workspace_id: str, request_c
         label = LUCY_LABELS[pool_class]
         return LucyDecision(
             False, pool_class, model, 0, pool.resets_at, None,
-            f"Your venues have used this month's {pool.limit} Lucy {label}. Planning, playlists "
-            f"and schedules still work without Lucy. The pool resets on "
+            f"Your venues have used this month's share of Lucy for {label}. Planning, "
+            f"playlists and schedules still work without Lucy. It comes back on "
             f"{_day_label(org.time_zone, pool.resets_at)}.",
         )
     add_counter(conn, org, lucy_meter(pool_class), local_month(org.time_zone, now), 1, now)

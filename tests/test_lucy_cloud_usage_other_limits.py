@@ -3,7 +3,8 @@ ADR-0483 rule 3): the plan's monthly ceiling on Lucy's AI, kept as a backstop ab
 limit, and the most work one message may do.
 
 On the new allowance each says what happened and what to do, carries its own `meta.limit`
-cause, and never speaks of turns. An account still on turns hears what it always heard.
+cause, and never speaks of turns. An account still measured by the month hears the month's
+words, which never speak of turns either (ADR-0484 rule 4).
 """
 
 from __future__ import annotations
@@ -76,7 +77,7 @@ def test_on_turns_the_monthly_ceiling_reads_as_it_always_did(lucy):  # noqa: F81
     turn = say(lucy, CAROL, "play Rema", "never said")
 
     words = turn["message"]["content"]
-    assert AI_LIMIT in words and "separate from your turns" in words
+    assert AI_LIMIT in words and "separate from the share your meter shows" in words
     assert BACKSTOP not in words and limit_of(turn) is None
 
 
@@ -164,7 +165,6 @@ def test_the_month_line_is_the_first_of_next_month_in_the_accounts_zone():
 # A failure on the provider's side ---------------------------------------------------------------
 
 NO_ALLOWANCE = "this didn't use any of your allowance"
-NO_TURN = "didn't use one of your turns"
 FAILURES = {
     "one worth trying again": ({"error": "The provider took too long.", "code": "timeout"},
                                "Lucy is busy right now"),
@@ -205,8 +205,9 @@ def test_a_provider_failure_on_the_new_allowance_speaks_of_the_allowance(
 
 
 @pytest.mark.parametrize(("step", "opening"), FAILURES.values(), ids=FAILURES.keys())
-def test_on_turns_a_provider_failure_reads_as_it_always_did(lucy, step, opening):  # noqa: F811
+def test_on_the_month_a_provider_failure_says_the_same_true_words(lucy, step, opening):  # noqa: F811
     words = failed(lucy, CAROL, step)["message"]["content"]
 
-    assert opening in words and NO_TURN in words
-    assert "allowance" not in words
+    # a failed message is given back on both allowances, and neither is described in turns
+    assert opening in words and NO_ALLOWANCE in words
+    assert "turn" not in words.lower()

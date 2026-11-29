@@ -92,10 +92,12 @@ QUESTION = re.compile(
 QUICK_WORDS = 8
 """A question this short that asks for no new mix is a quick turn."""
 
-BUSY_WORDS = ("Lucy is busy right now. Try again in a moment; this didn't use one of your "
-              "turns, and your mixes and music are unaffected.")
+# Lucy is never described in turns, whichever allowance the account is on (ADR-0484 rule 4):
+# a failed message is given back on both, so "any of your allowance" is true on both.
+BUSY_WORDS = ("Lucy is busy right now. Try again in a moment; this didn't use any of your "
+              "allowance, and your mixes and music are unaffected.")
 DOWN_WORDS = ("Lucy can't answer right now because of a problem on SelectaDJ's side. Your "
-              "mixes and music are safe, and this didn't use one of your turns.")
+              "mixes and music are safe, and this didn't use any of your allowance.")
 ProviderFactory = Callable[[gateway.ProviderSettings, gateway.TurnPlan], Any]
 
 
@@ -389,8 +391,10 @@ def builtin_words(job: Job, ctx: cloud_tools.CloudCtx) -> str:
     """What Lucy says when no model answers this turn: why, and what still works."""
     limited = job.plan.limited
     if limited == "allowance":
-        why = (f"You've used this month's Lucy turns on your plan, so I can't think this one "
-               f"through. They come back on {_resets_words(job)}.")
+        # The month's allowance on an account still measured by the month. Lucy is never
+        # described in turns (ADR-0484 rule 4), so this is a share, as the meter shows it.
+        why = (f"You've used this month's share of Lucy on your plan, so I can't think this "
+               f"one through. It comes back on {_resets_words(job)}.")
     elif limited == "spend" and getattr(job.plan, "enforced", False):
         # The same monthly ceiling for an account on the session and week allowance, where it
         # is a backstop above the weekly limit (ADR-0482 rule 9) and turns mean nothing.
@@ -398,11 +402,12 @@ def builtin_words(job: Job, ctx: cloud_tools.CloudCtx) -> str:
                f"your weekly allowance, so I can't think this one through. It comes back on "
                f"{_resets_words(job)}.")
     elif limited == "spend":
-        # The plan's monthly dollar ceiling, not its turns: turns may well be left, so saying
-        # they are used up would be untrue. Both start again with the account's month.
+        # The plan's monthly dollar ceiling, not the month's share: some of the share may well
+        # be left, so saying it is used up would be untrue. Both start again with the
+        # account's month.
         why = (f"You've reached your plan's monthly limit on Lucy's AI, which is separate from "
-               f"your turns, so I can't think this one through. It comes back on "
-               f"{_resets_words(job)}.")
+               f"the share your meter shows, so I can't think this one through. It comes back "
+               f"on {_resets_words(job)}.")
     elif limited in {"session", "week"}:
         with transaction(job.engine, job.workspace_id) as conn:
             now = db_now(conn)
@@ -510,8 +515,6 @@ async def run_turn(job: Job) -> None:
         outcome = Outcome.INCOMPLETE if said else Outcome.FAILED
         final, error_code, error = "failed", problem.code, str(problem)
         words = BUSY_WORDS if problem.recoverable else DOWN_WORDS
-        if plan.enforced:  # no turns on the session and week allowance (ADR-0481 rule 5)
-            words = words.replace("one of your turns", "any of your allowance")
         events.emit("error", {"code": problem.code, "message": words,
                               "recoverable": problem.recoverable})
         await _say(writer, words)
@@ -677,7 +680,7 @@ async def _model_turns(
     allowance = ""
     if plan.enforced:
         # The model the turn was admitted under, not the switch time alone: an account whose
-        # grant has gone is on turns again at once, and is told its turn counts.
+        # grant has gone is measured by the month again at once, and is told the monthly facts.
         with transaction(job.engine, job.workspace_id) as conn:
             allowance = cloud_limits.state_words(
                 cloud_limits.enforced_meter(conn, job.workspace_id, now=db_now(conn)))
