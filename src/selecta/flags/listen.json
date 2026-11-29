@@ -52,6 +52,17 @@
       "surfaces": ["listen"],
       "words": ["Why this transition?"]
     },
+    "listen.why_first_blends": {
+      "label": "Why this transition, open for the first blends",
+      "about": "For the first three blends heard on a device, the reason for the coming transition sits open under Up Next and starts with one plain sentence. After that it folds away into DJ controls as before. Off: it is always folded in DJ controls.",
+      "requires": ["listen.why_transition"],
+      "surfaces": ["listen"]
+    },
+    "listen.first_recap": {
+      "label": "First-listen recap",
+      "about": "When a first listening session ends, or pauses after a couple of blends, a short recap names the best blend, any lyric links heard and how many songs flowed, with a button to keep listening. Only counts of what was really heard, and never an offer to pay. Shown once per device. Off: nothing is shown.",
+      "surfaces": ["listen"]
+    },
     "listen.first_handoff": {
       "label": "First hand-off note",
       "about": "Once the first finished transition has really been heard, a small note names the two songs it joined. It can be dismissed and never comes back.",

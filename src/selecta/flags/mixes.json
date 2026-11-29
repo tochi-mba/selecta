@@ -124,6 +124,13 @@
       "surfaces": [
         "mixes"
       ]
+    },
+    "mixes.first_peak": {
+      "label": "First mix opens on a strong hand-off",
+      "about": "A member's very first mix opens on the song, among the ones the planner would open with anyway, whose hand-off into another song the planner itself rates highest, so the first blend heard is a strong one. The planner's own hand-off score decides, nothing else. Off: the opening song is chosen as for every other mix.",
+      "surfaces": [
+        "mixes"
+      ]
     }
   }
 }

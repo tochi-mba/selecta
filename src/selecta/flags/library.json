@@ -17,7 +17,7 @@
     },
     "library.never_play": {
       "label": "Never play",
-      "about": "Songs Selecta won't pick when it builds a mix.",
+      "about": "Songs SelectaDJ won't pick when it builds a mix.",
       "routes": ["POST /api/songs/{song_id}/never"],
       "surfaces": ["library", "overlay.song_details"],
       "words": ["Never play"]
@@ -55,7 +55,7 @@
     },
     "library.relink": {
       "label": "Re-link a moved folder",
-      "about": "Point Selecta at a folder that moved, with a preview first.",
+      "about": "Point SelectaDJ at a folder that moved, with a preview first.",
       "requires": ["library.folders"],
       "routes": ["POST /api/folders/relink/preview", "POST /api/folders/relink"],
       "surfaces": ["workshop.sources"],
@@ -132,6 +132,13 @@
       "surfaces": ["cloud.library", "cloud.settings"],
       "modes": ["cloud"],
       "default": false,
+      "kind": "release",
+      "owner": "library"
+    },
+    "library.live_findings": {
+      "label": "Findings while your music is analysed",
+      "about": "While songs are being analysed, a short list names what was just measured: a song's tempo and key, a lyric link, a pair of songs in keys that fit. Every line comes from a real measurement, nothing is delayed to look busy, and screen readers hear a summary now and then, never each line. Off: first run shows its counts as before.",
+      "surfaces": ["mixes", "workshop.analysis", "cloud.library"],
       "kind": "release",
       "owner": "library"
     }

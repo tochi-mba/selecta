@@ -475,8 +475,13 @@ def add_routes(app, ctx) -> None:
                 sql += " AND s.is_music=1 AND s.processing_priority=100"
             else:
                 sql += " AND s.is_music=1"
-            # newest first lets the first-scan page show the covers of the songs just found
-            by = "s.id DESC" if order == "recent" else "s.artist,s.title"
+            # newest first lets the first-scan page show the covers of the songs just found, and
+            # the most recently analysed first lets it name what was just measured
+            # (library.live_findings)
+            by = {
+                "recent": "s.id DESC",
+                "analysed": "a.analysed_at DESC, s.id DESC",
+            }.get(order, "s.artist,s.title")
             rows = conn.execute(
                 sql + f" ORDER BY {by} LIMIT ?", (*params, min(limit, 500))
             ).fetchall()
