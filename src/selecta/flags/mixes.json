@@ -127,9 +127,12 @@
     },
     "mixes.first_peak": {
       "label": "First mix opens on a strong hand-off",
-      "about": "A member's very first mix opens on the song, among the ones the planner would open with anyway, whose hand-off into another song the planner itself rates highest, so the first blend heard is a strong one. The planner's own hand-off score decides, nothing else. Off: the opening song is chosen as for every other mix.",
+      "about": "A member's very first mix opens on the song, among the ones the planner would open with anyway, whose hand-off into another song the planner itself rates highest, so the first blend heard is a strong one. The planner's own hand-off score decides, nothing else. In the SelectaDJ app on a computer, where the planner builds the first mix; a mix made in a browser is ordered as before. Off: the opening song is chosen as for every other mix.",
       "surfaces": [
         "mixes"
+      ],
+      "modes": [
+        "local"
       ]
     }
   }
