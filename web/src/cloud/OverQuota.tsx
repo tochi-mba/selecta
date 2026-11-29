@@ -18,8 +18,8 @@ export function OverQuotaBanner({ account, go }: { account: Account | null; go: 
   return (
     <section className="cloud-over-quota" role="status" aria-labelledby="cloud-over-quota-title" data-arrive="">
       <div>
-        <h2 id="cloud-over-quota-title">You’re {bytes(overBy(account))} over {planName(account)}’s {bytes(limit)}</h2>
-        <p>Uploads and exports are paused until your library fits. You can still listen, download and remove songs. Nothing has been deleted.</p>
+        <h2 id="cloud-over-quota-title">You’re {bytes(overBy(account))} over {planName(account)}’s {bytes(limit)} of Cloud storage</h2>
+        <p>Uploads and exports are paused until your cloud library fits. You can still listen, download and remove songs. Nothing has been deleted.</p>
       </div>
       <div className="cloud-over-quota-actions">
         {(places || pageShown(account, 'library')) && <button onClick={manage}>Manage storage</button>}
@@ -32,5 +32,5 @@ export function OverQuotaBanner({ account, go }: { account: Account | null; go: 
 /** Why a storage-growing action is paused, or null when it isn't. */
 export function blockedByQuota(account: Account | null): string | null {
   if (!account || !isOverQuota(account)) return null;
-  return `You’re ${bytes(overBy(account))} over your plan’s storage, so new uploads and exports are paused. Remove songs or upgrade to continue.`;
+  return `You’re ${bytes(overBy(account))} over your plan’s Cloud storage, so new uploads and exports are paused. Remove songs from your cloud library or upgrade to continue.`;
 }

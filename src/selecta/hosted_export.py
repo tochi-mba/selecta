@@ -43,8 +43,8 @@ from selecta.work.model import TERMINAL
 from selecta.work.schema import jobs
 
 NOT_READY = "The mix isn't ready yet: export opens once every part of it is ready."
-READ_ONLY = ("Your storage is over your plan's limit, so a new export can't be kept. Delete some "
-             "songs or exports, or move to a plan with more storage, to export again.")
+READ_ONLY = ("Your Cloud storage is over your plan's limit, so a new export can't be kept. Remove "
+             "some songs or exports, or move to a plan with more Cloud storage, to export again.")
 USED_UP = ("You've made this month's {limit} exports on your plan. More open on the 1st, or "
            "move to a plan with more.")
 NOT_IN_CLOUD = ("A song in this mix isn't in your cloud library, so the file can't be made "

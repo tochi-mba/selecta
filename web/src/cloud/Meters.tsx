@@ -72,7 +72,8 @@ export function StorageMeter({ account }: { account: Account }) {
   const used = storage?.used_bytes ?? account.entitlement.storage_used_bytes;
   const limit = storage?.limit_bytes ?? account.entitlement.storage_limit_bytes;
   const over = isOverQuota(account);
-  return <Meter label="Storage" used={used} limit={limit} warn={over} figure={bytes(used)} rest={`of ${bytes(limit)}`}
+  // "Cloud storage" is the allowance's one name (docs/glossary.md): the space uploaded songs take
+  return <Meter label="Cloud storage" used={used} limit={limit} warn={over} figure={bytes(used)} rest={`of ${bytes(limit)}`}
     reset={over ? `${bytes(storage?.over_by_bytes ?? Math.max(0, used - limit))} over your plan` : `${bytes(Math.max(0, limit - used))} free`} />;
 }
 
@@ -100,7 +101,7 @@ export function Meters({ account }: { account: Account }) {
       {accountFlagOn('lucy', account.features) && <LucyUsageCard windows={lucyWindows} month={lucy} timeZone={zone} />}
       {hosted && accountFlagOn('export', account.features) && <Meter label="Exports this month" used={exports.used} limit={exports.limit} warn={exports.blocked}
         {...allowanceParts(exports, 'exports')}
-        reset={exports.blocked ? 'Paused while you are over your storage limit' : `${resetWords(exports.resets_at, 'month', zone)} · kept ${exports.retention_days} days`} />}
+        reset={exports.blocked ? 'Paused while you are over your Cloud storage limit' : `${resetWords(exports.resets_at, 'month', zone)} · kept ${exports.retention_days} days`} />}
     </div>
   );
 }
