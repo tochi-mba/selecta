@@ -7,8 +7,8 @@ each. With a handful more features and a room full of phones reading every few s
 is most of the room's database work.
 
 Here every flag a guest page can see is decided together, in one transaction and from one read
-of the host's plan, rules and choices (`cloud_gate.answers`), and remembered per workspace for
-five seconds. Five seconds is the bound the flag kill switch already promises (ADR-0414), so a
+of the host's plan, rules and choices (`cloud_gate.decide_many`), and remembered per workspace
+for five seconds. Five seconds is the bound the flag kill switch already promises (ADR-0414), so a
 feature switched off still leaves every guest's phone within that time.
 
 A feature is offered when its flag is on for the host and the host has it on in the room's
@@ -121,8 +121,7 @@ class HostFeatures:
             )
             # one read of the plan, the rules and the host's choices decides them all; asking
             # flag by flag read each of those again for every flag, on every guest's look
-            decided = cloud_gate.answers(conn, host, self.rules)
-            return {flag_id: bool(decided.get(flag_id, False)) for flag_id in GUEST_FLAGS}
+            return cloud_gate.decide_many(conn, host, GUEST_FLAGS, self.rules)
 
 
 def offered(settings: RoomSettings, decided: Mapping[str, bool]) -> dict[str, bool]:

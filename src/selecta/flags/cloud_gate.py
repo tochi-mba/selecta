@@ -19,6 +19,7 @@ plan that has them; nothing is granted past them.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 
 from fastapi import HTTPException
 from sqlalchemy.engine import Connection
@@ -38,6 +39,17 @@ def decide(conn: Connection, principal, flag_id: str, rules: RulesCache) -> targ
     # the free room only ever adds Rooms flags, so no other decision reads its ledger
     context, inputs = _inputs(conn, principal, rules, first_room=first_free.concerns(flag_id))
     return targeting.decide(flag_id, context, **inputs)
+
+
+def decide_many(
+    conn: Connection, principal, flag_ids: Iterable[str], rules: RulesCache
+) -> dict[str, bool]:
+    """Several flags for one person, from one read of their plan, the rules and their choices.
+    The same answers `decide` gives one at a time, without reading those again for each."""
+    wanted = tuple(flag_ids)
+    first_room = any(first_free.concerns(flag_id) for flag_id in wanted)
+    context, inputs = _inputs(conn, principal, rules, first_room=first_room)
+    return {flag_id: targeting.decide(flag_id, context, **inputs).on for flag_id in wanted}
 
 
 def answers(conn: Connection, principal, rules: RulesCache) -> dict[str, bool]:
@@ -160,4 +172,4 @@ def require(conn: Connection, principal, flag_id: str, rules: RulesCache) -> Non
     )
 
 
-__all__ = ["account_decisions", "answers", "decide", "require"]
+__all__ = ["account_decisions", "answers", "decide", "decide_many", "require"]
