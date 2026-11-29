@@ -58,20 +58,25 @@ test.describe.configure({ mode: 'serial' });
 test('an account with music on this device walks Make a Mix, Listen, the Library and Connect music', async ({ page, request }) => {
   const user = listener('one-shell-device');
   const made = await seeded(request, user, { local_songs: 3, local_titles: ['Alpha here', 'Bravo here', 'Charlie here'] });
+  // this server grants every test person the cloud library; this account has none, by a real rule
+  const ungranted = await request.post('/test/flags/off', { data: { user, flags: ['cloud.hosted_media'] } });
+  expect(ungranted.ok(), await ungranted.text()).toBeTruthy();
   await asLocalFirst(page, user);
   await connectOnThisDevice(page, made.workspace_id, made.local_songs.map((songId, at) => ({ songId, title: ['Alpha here', 'Bravo here', 'Charlie here'][at], audio: true })));
 
   await page.goto('/mixes');
   deviceShape = await makeAMixShape(page);
   await oldCardGone(page);
-  await expect(page.getByRole('region', { name: 'Make a new mix' })).toContainText('3 songs');
+  await expect(page.getByRole('region', { name: 'Make a new mix' })).toContainText('3 songs ready on this device.');
   await shot(page, 'make-a-mix-device');
 
   const nav = page.getByRole('navigation', { name: 'Main' });
   for (const name of ['Listen', 'Make a Mix', 'My Mixes', 'Library']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page).toHaveURL(/\/listen$/);
-  await expect(page.getByTestId('queue-sources').locator('li').first()).toContainText('From this device', { timeout: 30_000 });
+  // the mix plays here: Listen names its songs (the queue names a source only when one is a problem)
+  await expect(page.getByRole('main').getByText(/Alpha here|Bravo here|Charlie here/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Nothing is playing yet' })).toHaveCount(0);
 
   await nav.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
@@ -94,7 +99,9 @@ test('an account with a cloud library walks the same Make a Mix, Listen, the Lib
   await oldCardGone(page);
   // the same page as the device account's: any difference is in its data
   if (deviceShape) expect(shape).toEqual(deviceShape);
-  await expect(page.getByRole('region', { name: 'Make a new mix' })).toContainText('3 songs');
+  // its songs play from the cloud library, so nothing says they are on this device
+  await expect(page.getByRole('region', { name: 'Make a new mix' })).toContainText('3 songs ready to play here.');
+  await expect(page.getByRole('region', { name: 'Make a new mix' })).not.toContainText('on this device');
   // no cloud worker runs on this server, so the songs are not analysed: the page says where that
   // stands, and that a mix does not wait for it
   const analysis = page.getByRole('region', { name: 'Your cloud library songs' });

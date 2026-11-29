@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPence, perDayPence, perDayWords, PLAN_ORDER, PLAN_PRICES } from './prices';
+import { formatPence, perDayPence, perDayWords, PLAN_ORDER, PLAN_PRICES, planPrices } from './prices';
 
 // The app's tsconfig has no Node types, so the catalogue is read through Node's own loader, as the
 // stylesheet checks do. Vitest runs from web/.
@@ -16,7 +16,15 @@ function catalogue(plan: string): { month: number; year: number } {
   return { month: Number(found![1]), year: Number(found![2]) };
 }
 
-describe('the plan prices, kept in one place', () => {
+describe('the built-in plan prices, drawn at once and kept when Stripe cannot be read', () => {
+  it('prints other amounts the same way, and never prices Free', () => {
+    const live = planPrices({ standard: { month: 799, year: 6900 }, premium: { month: 1500, year: 12050 } });
+    expect(live.standard).toMatchObject({ id: 'standard', name: 'Standard', monthPence: 799, yearPence: 6900, month: '£7.99 / month', year: '£69 / year' });
+    expect(live.premium).toMatchObject({ month: '£15 / month', year: '£120.50 / year' });
+    expect(live.free).toBe(PLAN_PRICES.free);
+    expect(perDayWords(live.standard)).toBe('about 26p a day');
+  });
+
   it('match the Stripe catalogue the set-up script creates', () => {
     expect({ month: PLAN_PRICES.standard.monthPence, year: PLAN_PRICES.standard.yearPence }).toEqual(catalogue('standard'));
     expect({ month: PLAN_PRICES.premium.monthPence, year: PLAN_PRICES.premium.yearPence }).toEqual(catalogue('premium'));

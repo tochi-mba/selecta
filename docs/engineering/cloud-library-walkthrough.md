@@ -550,7 +550,10 @@ stack, the browser.
 
 ## 15. One shell for every Cloud account (2026-11-26, two-places plan Phase 8)
 
-Flag `cloud.one_shell` (default off; it needs `library.places` and `cloud.account_mixes`; it lives
+**On by default since 2026-11-29** (`cloud.one_shell` and `library.places`; section 15.1 says what
+changed with the switch). The rest of this section is as written on 2026-11-26.
+
+Flag `cloud.one_shell` (it needs `library.places` and `cloud.account_mixes`; it lives
 in `src/selecta/flags/cloud_shell.json`, because `cloud.json` is near the file-length cap). The
 browser reads it from the account's own decisions and only when named on, so an older server
 never switches it on (`oneShellFor`, `web/src/cloud/musicHomes.ts`).
@@ -602,13 +605,59 @@ else the legacy rail.
 | Make a Mix: reorder, remove, Save | The editor (`/mix/current/edit`, or a draft's own editor) |
 | Make a Mix: earlier versions, Restore | No place in the one shell: filed as T-20261126-6080 |
 | The Make a Mix card (`HostedMakeAMix`, `HostedMix`): Make a mix, Play, the track list | Make a Mix and Listen |
-| The card: songs that could not be analysed, Try again | Upload music lists them with Try again (`CloudSongProblems`) |
+| The card: "Analysing your songs", N of M, the time left or waiting for a server | Under the mixer on Make a Mix (`CloudSongsAnalysis`), with the words that a mix does not wait for it |
+| The card: songs that could not be analysed, Try again | Upload music lists them with Try again (`CloudSongProblems`); Make a Mix says how many and links there |
 | The card: transitions rendering, Try the straight changes again | Listen's transitions line; a transition not ready is blended live (`cloud.studio_seams`) |
 | The card: Export the whole mix, the download | The editor's Export panel: Make the file in your cloud library (`CloudFileOffer`, with `cloud.hosted_render`), or the file saved on this device (`cloud.local_export`) |
 | Devices | Devices in the side bar's settings group and in Account's sections (`/account/devices`) |
 | The legacy rail: Sign out, Sign out everywhere, Delete account, Staff console, business switcher | The account menu's Sign out; the Account page's Sign out everywhere and Delete account (always with `cloud.one_shell`), staff console and business switcher |
 
 **Left.** Removing the older rail, pages and players after one release with the flag on is
-T-20261126-fefe. Not run here: the dev cloud stack and a real account; the new browser check is
-`web/e2e-cloud/hosted-shell.cloud.ts` ("with cloud.one_shell on ..."), written here and run by
-the browser suite, not here.
+T-20261126-fefe.
+
+### 15.1 Switched on by default (2026-11-29)
+
+**Why it had stayed off.** The programme that built it ended with every flag off until the owner
+had seen or heard it (ADR-0479, "Nothing below has been listened to"), `library.places` was off
+for the same reason, and the one browser check was written and never run. Nothing in the flag
+system held it back: `flags/flip_guard.py` guards `cloud.local_first` only.
+
+**What the owner saw, and why the flag alone did not fix it.** `cloud.local_first` is on for
+every account, so an account with a cloud library was already in the Cloud shell, with songs in
+both places as far as the shell knew. Its Make a Mix was the separate card (`HostedMakeAMix`,
+"Mixed on SelectaDJ’s servers, Your mix"), drawn by `CloudShellPages` whenever the account had a
+cloud library, the cloud studio was on and `cloud.one_mixer` was off. `cloud.one_shell` only
+removed that card in the cloud-only profile, which needs `cloud.local_first` off for the account.
+So switching the flag on would have left the owner’s page as it was.
+
+**What changed.**
+- In the one shell, Make a Mix is the shared mixer for every account (`oneMixerOn` follows
+  `oneShellOpen`, `musicHomes.ts`), so the editor’s Export panel offers the file made in the
+  cloud library and the file saved here takes songs from both places. `cloud.one_mixer` now
+  matters only with `cloud.one_shell` off.
+- Cloud songs are found by catalogue id for every account in the one shell (`cataloguePlay` in
+  `CloudShell.tsx`), not by name.
+- Under the mixer, an account with a cloud library and the cloud studio sees how far its uploads
+  are with analysis (`CloudSongsAnalysis.tsx`): the count, the time left or "Waiting for a
+  SelectaDJ server to start", and that a mix can be made and played now, since the shared player
+  blends songs in the browser as they play. It asks for anything not analysed on opening, as the
+  older card did. Songs that failed link to Upload music, where each has its reason and Try again.
+- The mixer never says a cloud library song is "on this device" (`QuickMix.tsx`,
+  `cloudLibraryInShell`).
+
+**The way back, for one release.** A rule that turns `cloud.one_shell` off for an account, or
+`SELECTA_FLAGS=-cloud.one_shell` for a build, gives exactly the pages from before the switch: the
+separate card for an account with a cloud library, and the older cloud library pages for an
+account with `cloud.local_first` off. Nothing was removed from them.
+
+**Still without a place.** Earlier versions of a mix made on the older Make a Mix page
+(`MakeCloudMix`), T-20261126-6080. Only an account with `cloud.local_first` off ever had that
+page; it keeps it with `cloud.one_shell` off.
+
+**Checked.** `web/e2e-cloud/one-shell.cloud.ts` (run here, headless, 4 passed): an account with
+music on this device and an account with a cloud library each walk Make a Mix, Listen, the
+Library and the way music is added, with the answer a default build gives; the two Make a Mix
+pages have the same title, lead and controls; the cloud-only profile; and the way back. The test
+server turns `cloud.one_shell` off by name, as it does `cloud.local_first`, so the older specs
+keep their pages. Not run: a real cloud worker, a real upload, the dev cloud stack, a deployed
+site.

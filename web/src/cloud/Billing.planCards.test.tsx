@@ -3,13 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cloudAccount, LUCY_WINDOWS } from '../test/cloudAccount';
 import { feelOff } from '../test/feel';
-import { setFlags } from '../flags';
+import { setAccountFeatures, setFlags } from '../flags';
 import cloudFlags from '../../../src/selecta/flags/cloud.json' with { type: 'json' };
 import roomsFlags from '../../../src/selecta/flags/cloud_rooms.json' with { type: 'json' };
 import type { Account, BillingStanding } from './api';
 import { Billing, CANCEL_TERMS, EVERY_PLAN_DEVICES, EVERY_PLAN_TRANSITIONS, everyPlanIncludes, FIRST_ROOM_FREE, firstRoomFree, PLAN_JOBS, planPaused, PREMIUM_ANCHOR } from './Billing';
 import { checkoutProblem } from './checkout';
-import { PLAN_PRICES } from './prices';
+import { readPriceList, setLivePrices } from './livePrices';
+import { PLAN_PRICES, PRICES_INCLUDE_VAT } from './prices';
+import { setLandingFlags } from './welcome/landingFlags';
 import { CloudError } from './api';
 
 // What the plan cards say (docs/research/worth-paying-for.md section 7): the job each plan does
@@ -23,7 +25,12 @@ const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinMod
 const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
 const repoFile = (path: string) => fs.readFileSync(`${node.cwd()}/../${path}`, 'utf8');
 
-afterEach(() => setFlags(null));
+afterEach(() => {
+  setFlags(null);
+  setAccountFeatures(null);
+  setLivePrices(null);
+  setLandingFlags(null);
+});
 
 const noop = () => {};
 const CARD_FLAGS = ['billing.plan_jobs', 'billing.price_anchor', 'billing.cancel_terms'] as const;
@@ -362,8 +369,8 @@ describe('the first room is on us, on Premium’s card (rooms.first_free)', () =
   });
 });
 
-describe('the prices on the cards (T-20261124-797a)', () => {
-  it('are the prices the Stripe catalogue is created with, so a price changed in one place fails here', () => {
+describe('the built-in prices on the cards (T-20261124-797a)', () => {
+  it('are the prices the Stripe catalogue is created with, so a fallback changed in one place fails here', () => {
     // setup_cloud_catalog.py STRIPE_TEST_CATALOG is what setup_cloud.py creates in Stripe
     const catalogue = repoFile('setup_cloud_catalog.py');
     const block = catalogue.slice(catalogue.indexOf('STRIPE_TEST_CATALOG = {'), catalogue.indexOf('STRIPE_BUSINESS_TEST_CATALOG = {'));
@@ -385,6 +392,71 @@ describe('the prices on the cards (T-20261124-797a)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Annual' }));
     expect(planCard('Standard').querySelector('.cloud-price')).toHaveTextContent(PLAN_PRICES.standard.year);
     expect(planCard('Premium').querySelector('.cloud-price')).toHaveTextContent(PLAN_PRICES.premium.year);
+  });
+});
+
+describe('the prices Stripe has now (billing.live_prices)', () => {
+  const LIVE = { source: 'stripe', currency: 'gbp', prices_include_vat: true, plans: [{ id: 'free', month: 0, year: 0 }, { id: 'standard', month: 799, year: 6900 }, { id: 'premium', month: 1499, year: 12900 }] };
+  const live = (answer: unknown = LIVE) => {
+    setLandingFlags({ 'billing.live_prices': true });
+    setLivePrices(readPriceList(answer));
+  };
+
+  it('are on the cards, in the per-day figure, the yearly comparison and the line beside Continue', async () => {
+    feelOff();
+    live();
+    show({ local: true });
+    expect(planCard('Standard').querySelector('.cloud-price')).toHaveTextContent('£7.99 / month');
+    expect(planCard('Standard').querySelector('.cloud-price-day')).toHaveTextContent('about 26p a day');
+    expect(planCard('Premium').querySelector('.cloud-price')).toHaveTextContent('£14.99 / month');
+    expect(planCard('Premium').querySelector('.cloud-price-day')).toHaveTextContent('about 49p a day');
+    for (const box of screen.getAllByRole('checkbox')) await userEvent.click(box);
+    expect(screen.getByText('Standard, £7.99 / month. Payment is taken by Stripe.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Annual' }));
+    expect(planCard('Standard').querySelector('.cloud-price')).toHaveTextContent('£69 / year');
+    // 6900 / 12 is 5.75 a month; twelve months at 7.99 is 95.88, so 26.88 is saved
+    expect(planCard('Standard').querySelector('.cloud-price-note')).toHaveTextContent('£5.75 a month, billed yearly. Save £26.88.');
+    expect(planCard('Premium').querySelector('.cloud-price-note')).toHaveTextContent('£10.75 a month, billed yearly. Save £50.88.');
+    expect(screen.getByText('Standard, £69 / year. Payment is taken by Stripe.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: /^Premium/ }));
+    expect(screen.getByText('Premium, £129 / year. Payment is taken by Stripe.')).toBeInTheDocument();
+    // no built-in figure is left anywhere on the page
+    expect(document.body.textContent).not.toMatch(/6\.99|12\.99|£59|£109|23p|43p/);
+  });
+
+  it('say Prices include VAT only when Stripe reports every price as tax inclusive', () => {
+    feelOff();
+    live();
+    const { unmount } = show({ local: true });
+    expect(screen.getByTestId('prices-include-vat')).toHaveTextContent(PRICES_INCLUDE_VAT);
+    const flag = (cloudFlags.flags as unknown as Record<string, { words: string[]; surfaces: string[]; routes: string[] }>)['billing.live_prices'];
+    expect(PRICES_INCLUDE_VAT).toContain(flag.words[0]);
+    expect(flag.surfaces).toEqual(['cloud.billing']);
+    expect(flag.routes).toEqual(['GET /api/billing/prices']);
+    unmount();
+    live({ ...LIVE, prices_include_vat: false });
+    show({ local: true });
+    expect(planCard('Standard').querySelector('.cloud-price')).toHaveTextContent('£7.99 / month');
+    expect(screen.queryByTestId('prices-include-vat')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/VAT/);
+  });
+
+  it.each([
+    ['the build has the flag off', () => { live(); setLandingFlags({ 'billing.live_prices': false }); }, {}],
+    ['the account has the flag off', () => live(), { 'billing.live_prices': false }],
+    ['the service has not been heard', () => setLivePrices(readPriceList(LIVE)), {}],
+    ['the service is showing its built-in prices', () => live({ ...LIVE, source: 'catalogue' }), {}],
+  ])('are the built-in ones, exactly as before, when %s', (_name, arrange, features: Record<string, boolean>) => {
+    feelOff();
+    const before = markup(show({ local: true }).container.innerHTML);
+    document.body.innerHTML = '';
+    arrange();
+    // the app gives the account's features to the one flag read as soon as the account loads
+    if (Object.keys(features).length) setAccountFeatures(features);
+    const after = markup(show({ local: true, features }).container.innerHTML);
+    expect(after).toBe(before);
+    expect(planCard('Standard').querySelector('.cloud-price')).toHaveTextContent(PLAN_PRICES.standard.month);
+    expect(screen.queryByTestId('prices-include-vat')).toBeNull();
   });
 });
 

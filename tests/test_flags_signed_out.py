@@ -12,6 +12,7 @@ from selecta import flags
 from selecta.flags import signed_out
 
 ROOT = Path(__file__).parent.parent
+PUBLIC_READS = {"billing.live_prices": ("GET /api/billing/prices",)}
 
 
 @pytest.fixture(autouse=True)
@@ -28,8 +29,10 @@ def test_every_signed_out_flag_is_a_cloud_release_flag_that_can_be_turned_off():
         assert flag.modes == ("cloud",), flag_id
         assert flag.core is None, flag_id
         assert flag.kind == "release", flag_id
-        # nothing here asks the service for anything, so no route may hide behind one
-        assert flag.routes == (), flag_id
+        # the parts of the page ask the service for nothing, so no route may hide behind one;
+        # the one exception is the price list, a read that is open to everyone and holds no
+        # account data (tests/test_cloud_live_prices.py)
+        assert flag.routes == PUBLIC_READS.get(flag_id, ()), flag_id
         assert "flags/signed_out.py" in flag.about, flag_id
 
 

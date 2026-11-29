@@ -53,3 +53,9 @@ export function oneShellOpen(): boolean {
 export function oneMixerOn(): boolean {
   return flagListed('cloud.one_mixer') || oneShellOpen();
 }
+
+/** The one shell is open for an account with a cloud library: its songs may play from there, so
+ * a count of songs that can play is never said to be "on this device". */
+export function cloudLibraryInShell(): boolean {
+  return oneShellOpen() && open?.cloud === true;
+}
