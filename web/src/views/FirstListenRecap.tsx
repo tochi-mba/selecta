@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { MixItem } from '../api';
 import { flagOn } from '../flags';
 import type { NowState } from '../player';
@@ -13,8 +13,9 @@ import { useFeelPart } from './feelBits';
  * It shows when the music stops after at least one blend, or pauses after two, on a device still in
  * its first blends. Every number comes from blends the player reported as heard to their end
  * (views/firstListen.ts); nothing is estimated and nothing is sold here. It never takes focus,
- * never starts or stops sound by itself, shows once per device, and goes away when the music
- * carries on. The pattern is rooms/RoomRecap.tsx: a title and plain lines. */
+ * never starts or stops sound by itself and shows on one visit per device. When the music carries
+ * on it steps aside, and comes back once, with the final numbers, when the mix ends. The pattern
+ * is rooms/RoomRecap.tsx: a title and plain lines. */
 
 /** Paused after this many blends counts as stopping after some. */
 export const PAUSE_AFTER = 2;
@@ -33,7 +34,8 @@ export function FirstListenRecap({ now, mix, player, setView }: {
   const [eligible] = useState(() => !recapSeen() && blendsBeforeVisit() < FIRST_BLENDS_OPEN);
   const [shown, setShown] = useState(false);
   const [closed, setClosed] = useState(false);
-  const wasPlaying = useRef(now.phase === 'playing');
+  // the music carried on after the recap showed: a later pause says nothing, the end of the mix does
+  const [carriedOn, setCarriedOn] = useState(false);
   const heard = blendsThisVisit();
   const stopped = now.phase === 'idle' && heard.length >= 1;
   const paused = now.phase === 'paused' && heard.length >= PAUSE_AFTER;
@@ -45,12 +47,11 @@ export function FirstListenRecap({ now, mix, player, setView }: {
       // seeing it once is enough: it does not come back on a later visit
       rememberRecapSeen();
     }
-    // the music carried on by any control: the recap has done its job
-    if (shown && now.phase === 'playing' && !wasPlaying.current) setClosed(true);
-    wasPlaying.current = now.phase === 'playing';
+    if (shown && now.phase === 'playing') setCarriedOn(true);
   }, [on, eligible, closed, shown, stopped, paused, now.phase]);
 
   if (!on || !eligible || !shown || closed || now.phase === 'playing' || now.phase === 'loading') return null;
+  if (now.phase === 'paused' && carriedOn) return null;
   const [heading, ...lines] = recapLines(recapOf(mix, heard), blendsBeforeVisit() === 0);
   const ended = now.phase === 'idle';
   return (

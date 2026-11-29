@@ -190,7 +190,7 @@ describe('the first-listen recap on Listen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play this one again' }));
     expect(again).toHaveBeenCalledWith(0);
     expect(screen.queryByRole('status')).toBeNull();
-    // shown once: stopping again in the same visit does not bring it back
+    // closed by a press: stopping again in the same visit does not bring it back
     view.to('playing');
     view.to('idle');
     expect(screen.queryByRole('status')).toBeNull();
@@ -207,15 +207,35 @@ describe('the first-listen recap on Listen', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('goes away by itself when the music carries on from any control', () => {
+  it('steps aside when the music carries on from any control, and returns with the final numbers when the mix ends', () => {
     const view = recap('playing');
     heard(0);
     heard(1);
     view.to('paused');
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('across 2 blends');
     view.to('playing');
+    expect(screen.queryByRole('status')).toBeNull();
+    // a later pause says nothing again
     view.to('paused');
     expect(screen.queryByRole('status')).toBeNull();
+    view.to('playing');
+    heard(2);
+    view.to('idle');
+    expect(screen.getByRole('status', { name: 'Your first listen' })).toHaveTextContent('4 songs flowed into each other across 3 blends.');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('a stop that turns straight into playing, as a new mix does, does not use the recap up', () => {
+    const view = recap('playing');
+    heard(0);
+    view.to('idle');
+    view.to('loading');
+    view.to('playing');
+    expect(screen.queryByRole('status')).toBeNull();
+    heard(1);
+    view.to('idle');
+    expect(screen.getByRole('status')).toHaveTextContent('across 2 blends');
   });
 
   it('is never shown again on a later visit, to a device past its first blends, or with its flag off', () => {

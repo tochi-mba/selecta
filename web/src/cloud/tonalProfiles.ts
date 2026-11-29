@@ -287,8 +287,9 @@ export type ProfilerOptions = {
   resolve: MediaResolver;
   /** True while the mix is playing: measuring then waits until it stops. */
   playing: () => boolean;
-  /** Told after each song is measured, with the song, so an open page can show it. */
-  onProfiled?: (song: StoredSong) => void;
+  /** Told after each song's turn, with the song, so an open page can show it. `measured` is
+   * false when its file could not be opened this visit, so nothing was measured. */
+  onProfiled?: (song: StoredSong, measured: boolean) => void;
   workerFactory?: () => Worker;
   /** Where song facts are kept with cloud.device_analysis on; the device-wide derived store
    * when not given. Off, facts are never measured and this is never read. */
@@ -438,7 +439,7 @@ export function startTonalProfiler(options: ProfilerOptions): () => void {
       setTonalActivity('measuring');
       try {
         await measure(song.songId, song.identity.content_sha256, needs);
-        options.onProfiled?.(song);
+        options.onProfiled?.(song, !unreachable.has(song.songId));
         toGo -= 1;
         setTonalLeft(toGo, false);
       } catch {

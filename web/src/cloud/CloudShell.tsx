@@ -384,7 +384,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   useEffect(() => {
     if (!browserHarmonic) return undefined;
     // library.live_findings: each song measured adds a line to the findings list (findingsFeed.ts)
-    return startTonalProfiler({ store: tonal, openMedia: openStore, resolve: deviceTrack, playing: () => playingNow.current(), onProfiled: (song) => { void noteSongMeasured(workspaceId, song, tonal); } });
+    return startTonalProfiler({ store: tonal, openMedia: openStore, resolve: deviceTrack, playing: () => playingNow.current(), onProfiled: (song, measured) => { if (measured) void noteSongMeasured(workspaceId, song, tonal); } });
   }, [browserHarmonic, tonal, openStore, deviceTrack, workspaceId]);
   // the measurements made here go to the account when both flags say so (factsUploader.ts);
   // cloud only, nothing is measured here
