@@ -58,7 +58,16 @@ def all_recipes() -> dict[str, Recipe]:
     """Recipes the planner can pick from bar cues. Word cuts need word timing from a lyric link,
     so `selecta.styles.wordplay` is reached through the word-link search instead."""
     from selecta.planner_core.recipes.blend import bass_swap_blend, filter_sweep, tempo_ramp
-    from selecta.planner_core.recipes.exits import cut_on_one, delay_throw, echo_out, reverb_wash
+    from selecta.planner_core.recipes.exits import (
+        cut_on_one,
+        delay_throw,
+        drop_swap,
+        echo_out,
+        hp_tension_cut,
+        loop_roll_build,
+        reverb_wash,
+        vinyl_brake,
+    )
 
     recipes = [
         Recipe("cut_on_one", cut_on_one, False, description="Cut on the downbeat"),
@@ -124,6 +133,44 @@ def all_recipes() -> dict[str, Recipe]:
                 max_gap=BRIDGE_GATE_GAP,
                 description="Carry A's stripped loop to B's tempo, then bring B in untouched",
                 room=tempo_bridge_fits,
+            )
+        )
+    if flags.on("move.drop_swap"):
+        recipes.append(
+            Recipe(
+                "drop_swap",
+                drop_swap,
+                False,
+                description=(
+                    "Ride A to the phrase line with a breath, then slam straight into B's drop"
+                ),
+            )
+        )
+    if flags.on("move.hp_tension_cut"):
+        recipes.append(
+            Recipe(
+                "hp_tension_cut",
+                hp_tension_cut,
+                False,
+                description="Sweep A's low end out for tension, then snap B in full on beat one",
+            )
+        )
+    if flags.on("move.vinyl_brake"):
+        recipes.append(
+            Recipe(
+                "vinyl_brake",
+                vinyl_brake,
+                False,
+                description="Power A down like a turntable over two beats into B's downbeat",
+            )
+        )
+    if flags.on("move.loop_roll_build"):
+        recipes.append(
+            Recipe(
+                "loop_roll_build",
+                loop_roll_build,
+                False,
+                description="Tighten A's final bar into accelerating beat rolls into B's drop",
             )
         )
     return {recipe.name: recipe for recipe in recipes}

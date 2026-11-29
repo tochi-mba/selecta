@@ -13,7 +13,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from selecta import flags
-from selecta.analysis.key import camelot_distance
+from selecta.analysis.key import (
+    camelot_diagonal_lift,
+    camelot_distance,
+    camelot_energy_boost,
+)
 from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core.fit import (
     CLOSE_TEMPO,
@@ -72,11 +76,18 @@ def tempo_gap(a: SongInfo, b: SongInfo) -> float:
 
 
 def _key_penalty(a: SongInfo, b: SongInfo, bars: int) -> float:
-    """Key barely matters for a cut, and matters a lot for a long overlap with tonal content."""
+    """Key barely matters for a cut, and matters a lot for a long overlap with tonal content.
+    A +2 clockwise Camelot jump or +1 Minor->Major brightening diagonal on a short swap (<= 8 bars)
+    is a deliberate energy lift rather than a clash."""
     if bars <= 2:
         return 0.0
     distance = camelot_distance(a.camelot, b.camelot)
-    harm = {0: 0.0, 1: 0.0, 2: 0.4, 3: 0.75}.get(distance, 1.0)
+    if bars <= 8 and camelot_diagonal_lift(a.camelot, b.camelot):
+        harm = 0.12
+    elif bars <= 8 and camelot_energy_boost(a.camelot, b.camelot):
+        harm = 0.15
+    else:
+        harm = {0: 0.0, 1: 0.0, 2: 0.4, 3: 0.75}.get(distance, 1.0)
     scale = 0.5 if bars <= 8 else 1.0
     trust = 0.4 + 0.6 * min(a.key_confidence, b.key_confidence)
     return harm * scale * trust
@@ -142,6 +153,18 @@ def _style_fit(recipe: Recipe, a: SongInfo, b: SongInfo, bars: int, gap: float) 
         return 0.4
     if recipe.name == "reverb_wash":
         return 0.3
+    if recipe.name == "drop_swap":
+        # Shines on energetic dance/afro/hiphop drops when a beatmatched blend/bridge doesn't fit
+        return 0.49 if (b.energy >= a.energy or rap or b.family == "dance") else 0.40
+    if recipe.name == "hp_tension_cut":
+        # Open-format & club tension builder when tempo gap rules out a blend
+        return 0.48 if gap > 0.04 else 0.41
+    if recipe.name == "vinyl_brake":
+        # Best reserved for genuine tempo/genre jumps (classic open-format reset)
+        return 0.47 if gap > 0.08 or a.family != b.family else 0.30
+    if recipe.name == "loop_roll_build":
+        # Peak club tension builder for dance/afro/pop energy lifts
+        return 0.49 if (b.energy > a.energy and b.family in {"dance", "afro", "pop"}) else 0.38
     return 0.5
 
 
@@ -379,8 +402,16 @@ def styles_for_language(language: str, stems: str = "sometimes") -> set[str] | N
     planner doesn't draw on yet. Stem recipes will return here, gated by `stems`, once they're real.
     """
     families = {
-        "seamless": {"bass_swap_blend", "filter_sweep", "tempo_ramp"},
-        "punchy": {"cut_on_one", "echo_out", "delay_throw"},
+        "seamless": {"bass_swap_blend", "filter_sweep", "tempo_ramp", "loop_room", "tempo_bridge"},
+        "punchy": {
+            "cut_on_one",
+            "echo_out",
+            "delay_throw",
+            "drop_swap",
+            "hp_tension_cut",
+            "vinyl_brake",
+            "loop_roll_build",
+        },
     }
     family = families.get(language)
     if family is None:
@@ -460,6 +491,17 @@ def _score(
                 reasons.append("a moment worth marking")
             else:
                 motivation = 0.35
+        # Move-specific failure-mode guards (DJ craft):
+        # 1. Never hype a drop_swap or loop_roll_build into a quiet cold intro
+        if recipe.name in {"drop_swap", "loop_roll_build"}:
+            entry_is_hype = entry_cue.kind in {"chorus", "drop", "hook"} or b.energy >= a.energy
+            if not entry_is_hype:
+                motivation *= 0.65
+        # 2. Don't turntable-brake over active singing (sounds goofy on vocals; shines on beats)
+        if recipe.name == "vinyl_brake" and a.vocals_known and not a.instrumental:
+            brake_vocals = a.vocal_seconds(max(0.0, exit_cue.time - a.period * 2.0), exit_cue.time)
+            if brake_vocals > 0.35:
+                motivation *= 0.55
 
     key_penalty = _key_penalty(a, b, together)
     if key_penalty >= 0.75:

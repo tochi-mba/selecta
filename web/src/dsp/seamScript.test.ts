@@ -48,8 +48,9 @@ describe('the browser seam script', () => {
     expect(schedule.windowSeconds).toBeCloseTo(8, 6); // 4 bars
     const aLow = of(schedule.events, 'a', 'eq');
     const bLow = of(schedule.events, 'b', 'eq');
-    // the swap lands on bar 2 of 4 (round(4 * 0.5)), 4 s in, across one 0.5 s beat
-    expect(aLow.map((event) => [event.at, event.value])).toEqual([[43.75, 1], [44.25, 0]]);
+    // the swap lands on bar 2 of 4 (round(4 * 0.5)), 4 s in, across one 0.5 s beat with -1.5 dB
+    // constant-power midpoint headroom
+    expect(aLow.map((event) => [event.at, event.value])).toEqual([[43.75, 1], [44, 0.58], [44.25, 0]]);
     expect(bLow.at(0)?.value).toBe(0);
     expect(bLow.at(-1)).toMatchObject({ at: 44.25, value: 1 });
     // gains cross over 65 percent of the overlap at each end, as the reference recipe does
@@ -247,8 +248,30 @@ describe('SelectaDJ picking a move in the browser (cloud.browser_moves)', () => 
     expect(schedule.style).toBe('echo_out');
     expect(schedule.why).toContain('this browser can’t stretch them');
     expect(schedule.effects?.echo).toEqual(echoFor(0.5));
-    // without the returns the tempo-free move is a cut on the beat
-    expect(scriptSeam({ a: track(120), b: track(100), move: 'auto', abilities: ALL }).style).toBe('cut_on_one');
+    // without the echo returns, filter drop leads when EQ filters exist; without EQ filters, cut on the beat
+    expect(scriptSeam({ a: track(120), b: track(100), move: 'auto', abilities: ALL }).style).toBe('hp_tension_cut');
+    expect(scriptSeam({ a: track(120), b: track(100), move: 'auto', abilities: { ...ALL, eqFilters: { ok: false, reason: 'no eq' } } }).style).toBe('cut_on_one');
+  });
+
+  it('plays drop_swap and hp_tension_cut live in the browser and adapts auto-pick to account taste', () => {
+    const drop = scriptSeam({ a: track(124), b: track(100), move: 'drop_swap', abilities: ECHO });
+    expect(drop.style).toBe('drop_swap');
+    expect(drop.effects?.wash?.decaySeconds).toBe(0.85);
+    expect(of(drop.events, 'a', 'filter').map((e) => e.hz)).toEqual([70, 420]);
+
+    const hp = scriptSeam({ a: track(124), b: track(100), move: 'hp_tension_cut', abilities: ALL });
+    expect(hp.style).toBe('hp_tension_cut');
+    expect(of(hp.events, 'a', 'filter').map((e) => e.hz)).toEqual([70, 460]);
+
+    // Account taste dynamically shifts auto-pick toward preferred moves
+    const preferSweep = scriptSeam({
+      a: track(124),
+      b: track(124),
+      move: 'auto',
+      abilities: ECHO,
+      taste: { filter_sweep: 1.35, bass_swap_blend: 0.75 },
+    });
+    expect(preferSweep.style).toBe('filter_sweep');
   });
 
   it('only picks among the moves this account has on, and picks for a named move that is off', () => {

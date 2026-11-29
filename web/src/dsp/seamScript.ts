@@ -39,6 +39,7 @@
  */
 
 import { fadeInPoints, fadeOutPoints } from './crossfade';
+import { currentMoveTaste } from '../cloud/accountTaste';
 import { SEAM_EFFECTS_IMPLEMENTATION, type EchoSpec, type WashSpec } from './seamEffects';
 import { SEAM_MOVES_IMPLEMENTATION } from './seamMoves';
 import { stretchRefusal } from './stretchLimits';
@@ -77,7 +78,8 @@ const BAR_CHOICES = [32, 16, 8, 4, 2, 1];
 /** Every move a recipe can name (src/selecta/styles/__init__.py all_recipes), plus 'blend'. */
 export type SeamMove =
   | 'auto' | 'blend' | 'bass_swap_blend' | 'filter_sweep' | 'tempo_ramp'
-  | 'cut_on_one' | 'echo_out' | 'reverb_wash' | 'delay_throw';
+  | 'cut_on_one' | 'echo_out' | 'reverb_wash' | 'delay_throw'
+  | 'drop_swap' | 'hp_tension_cut';
 
 /** What the device can do, from its capability record; a reason whenever it cannot. */
 export type Ability = { ok: true } | { ok: false; reason: string };
@@ -107,6 +109,8 @@ export interface ScriptRequest {
   /** The moves this account has on (the `move.*` flags); 'auto' picks only among these, and a
    * named move that is off is picked for instead. Every move when absent. */
   allowed?: readonly string[];
+  /** Per-account learned move multipliers (`move -> factor around 1.0`) from SeamMemory. */
+  taste?: Readonly<Record<string, number>>;
 }
 
 const DEFAULT_BARS: Record<string, number> = { bass_swap_blend: 16, filter_sweep: 8, blend: 4, tempo_ramp: 4 };
@@ -114,12 +118,14 @@ const NEEDS: Partial<Record<SeamMove, { ability: keyof SeamAbilities; wanted: st
   tempo_ramp: { ability: 'stretch', wanted: 'stretch' },
   echo_out: { ability: 'echo', wanted: 'echo' },
   reverb_wash: { ability: 'echo', wanted: 'wash' },
+  drop_swap: { ability: 'echo', wanted: 'wash' },
+  hp_tension_cut: { ability: 'eqFilters', wanted: 'eq' },
   delay_throw: { ability: 'stems', wanted: 'stems' },
 };
 
 function known(move: string | null | undefined): SeamMove | null {
   const name = move || 'blend';
-  return ['auto', 'blend', 'bass_swap_blend', 'filter_sweep', 'tempo_ramp', 'cut_on_one', 'echo_out', 'reverb_wash', 'delay_throw']
+  return ['auto', 'blend', 'bass_swap_blend', 'filter_sweep', 'tempo_ramp', 'cut_on_one', 'echo_out', 'reverb_wash', 'delay_throw', 'drop_swap', 'hp_tension_cut']
     .includes(name) ? name as SeamMove : null;
 }
 
@@ -147,7 +153,7 @@ export function barsThatFit(wanted: number, beatSeconds: number, tempoGap: numbe
 
 /** Local mode's universal fallback and its tempo-free moves need only A's beat: B lands on its
  * chosen entry, on its own beat when that is known. */
-const TEMPO_FREE: readonly SeamMove[] = ['cut_on_one', 'echo_out', 'reverb_wash'];
+const TEMPO_FREE: readonly SeamMove[] = ['cut_on_one', 'echo_out', 'reverb_wash', 'drop_swap', 'hp_tension_cut'];
 /** No family in local mode gets an overlap shorter than this: every rated 4-bar one was disliked. */
 export const AUTO_MIN_BARS = 8;
 /** Below this tempo gap the grids barely drift, so nothing is stretched. */
@@ -201,6 +207,8 @@ type Choice = { move: SeamMove; bars?: number; why: string } | { fade: string; w
 export function chooseMove(request: ScriptRequest, room: number): Choice {
   const { a, b, abilities } = request;
   const may = (move: SeamMove) => !request.allowed || request.allowed.includes(move);
+  const taste = request.taste ?? currentMoveTaste();
+  const factor = (move: SeamMove) => taste[move] ?? 1.0;
   if (!abilities.beatmatch.ok) return { fade: abilities.beatmatch.reason, wanted: 'beatmatch' };
   if (!confident(a)) {
     // local mode still plays a tempo-free move when it can't lock the beat; a room forgives an
@@ -211,8 +219,26 @@ export function chooseMove(request: ScriptRequest, room: number): Choice {
     return { fade: a.tempo.ambiguous ? 'its tempo is half/double-time ambiguous on the outgoing song' : 'its tempo confidence is low on the outgoing song', wanted: 'beatmatch' };
   }
   const tempoFree = (why: string): Choice => {
-    if (abilities.echo.ok && may('echo_out')) return { move: 'echo_out', why: `${why}, so the last beat echoes out as the next song lands.` };
-    if (may('cut_on_one')) return { move: 'cut_on_one', why: `${why}, so it cuts on the beat.` };
+    const options: { score: number; choice: Choice }[] = [];
+    if (abilities.echo.ok && may('echo_out')) {
+      options.push({ score: 1.0 * factor('echo_out'), choice: { move: 'echo_out', why: `${why}, so the last beat echoes out as the next song lands.` } });
+    }
+    if (abilities.eqFilters.ok && may('hp_tension_cut')) {
+      options.push({ score: 0.96 * factor('hp_tension_cut'), choice: { move: 'hp_tension_cut', why: `${why}, so the low end sweeps away into a clean drop on beat one.` } });
+    }
+    if (abilities.echo.ok && may('drop_swap')) {
+      options.push({ score: 0.94 * factor('drop_swap'), choice: { move: 'drop_swap', why: `${why}, so it rides to the phrase line with a breath and slams into the next drop.` } });
+    }
+    if (abilities.echo.ok && may('reverb_wash')) {
+      options.push({ score: 0.92 * factor('reverb_wash'), choice: { move: 'reverb_wash', why: `${why}, so it washes out into a room as the next song lands.` } });
+    }
+    if (may('cut_on_one')) {
+      options.push({ score: 0.85 * factor('cut_on_one'), choice: { move: 'cut_on_one', why: `${why}, so it cuts on the beat.` } });
+    }
+    if (options.length > 0) {
+      options.sort((one, other) => other.score - one.score);
+      return options[0].choice;
+    }
     return { fade: `${why}, and no tempo-free move is on`, wanted: 'auto' };
   };
   if (!confident(b)) return tempoFree('The next song’s beat isn’t clear enough to blend in time');
@@ -228,8 +254,17 @@ export function chooseMove(request: ScriptRequest, room: number): Choice {
       : stretched
         ? `The tempos are ${percent(gap)} percent apart, so the next song is stretched to match without changing its pitch, and`
         : `The tempos are ${percent(gap)} percent apart, so`;
-    if (abilities.eqFilters.ok && may('bass_swap_blend')) return { move: 'bass_swap_blend', bars, why: `${lead} both play in time for ${bars} bars and trade the bass on a bar line.` };
-    if (abilities.eqFilters.ok && may('filter_sweep')) return { move: 'filter_sweep', bars: sweepBars, why: `${lead} the first song filters away as the next opens up over ${sweepBars} bars.` };
+    const eqOptions: { score: number; choice: Choice }[] = [];
+    if (abilities.eqFilters.ok && may('bass_swap_blend')) {
+      eqOptions.push({ score: 1.0 * factor('bass_swap_blend'), choice: { move: 'bass_swap_blend', bars, why: `${lead} both play in time for ${bars} bars and trade the bass on a bar line.` } });
+    }
+    if (abilities.eqFilters.ok && may('filter_sweep')) {
+      eqOptions.push({ score: 0.95 * factor('filter_sweep'), choice: { move: 'filter_sweep', bars: sweepBars, why: `${lead} the first song filters away as the next opens up over ${sweepBars} bars.` } });
+    }
+    if (eqOptions.length > 0) {
+      eqOptions.sort((one, other) => other.score - one.score);
+      return eqOptions[0].choice;
+    }
     return { move: 'blend', bars, why: `${lead} both play in time for ${bars} bars.` };
   }
   const tooFar = barsThatFit(16, beat, canStretch ? 0 : gap) < AUTO_MIN_BARS;
@@ -342,6 +377,44 @@ export function scriptSeam(request: ScriptRequest): SeamSchedule {
       ];
       return done({ ...finish(events, cut, 0.02, move, degraded, false, true), effects: { echo: echoFor(beat) } });
     }
+    if (move === 'drop_swap') {
+      const d = CUT_DECLICK_SECONDS;
+      const breathStart = Math.max(0, cut - beat);
+      const events: SeamEvent[] = [
+        { deck: 'b', kind: 'start', at: cut - d, sourceAt: Math.max(0, entry - d) },
+        { deck: 'a', kind: 'gain', at: cut - d * 0.25, value: 1 },
+        { deck: 'a', kind: 'gain', at: cut + d, value: 0 },
+        { deck: 'b', kind: 'gain', at: cut - d, value: 0 },
+        { deck: 'b', kind: 'gain', at: cut - d * 0.25, value: 1 },
+        { deck: 'a', kind: 'send', effect: 'wash', at: Math.max(0, breathStart - 0.02), value: 0 },
+        { deck: 'a', kind: 'send', effect: 'wash', at: breathStart, value: 1 },
+        { deck: 'a', kind: 'send', effect: 'wash', at: cut, value: 1 },
+        { deck: 'a', kind: 'send', effect: 'wash', at: cut + 0.02, value: 0 },
+        ...(abilities.eqFilters.ok ? [
+          { deck: 'a' as const, kind: 'filter' as const, filter: 'highpass' as const, at: breathStart, hz: 70 },
+          { deck: 'a' as const, kind: 'filter' as const, filter: 'highpass' as const, at: cut, hz: 420 },
+        ] : []),
+        { deck: 'a', kind: 'stop', at: cut + 0.05 },
+      ];
+      return done({ ...finish(events, cut - d, d * 1.25, move, degraded, abilities.eqFilters.ok, true), effects: { wash: { ...washFor(), decaySeconds: 0.85 } } });
+    }
+    if (move === 'hp_tension_cut') {
+      const d = CUT_DECLICK_SECONDS;
+      const sweepStart = Math.max(0, cut - beat * BEATS_PER_BAR * 2);
+      const events: SeamEvent[] = [
+        { deck: 'b', kind: 'start', at: cut - d, sourceAt: Math.max(0, entry - d) },
+        { deck: 'a', kind: 'eq', band: 'low', at: sweepStart, value: 1 },
+        { deck: 'a', kind: 'eq', band: 'low', at: cut, value: 0.28 },
+        { deck: 'a', kind: 'filter', filter: 'highpass', at: sweepStart, hz: 70 },
+        { deck: 'a', kind: 'filter', filter: 'highpass', at: cut, hz: 460 },
+        { deck: 'a', kind: 'gain', at: cut - d * 0.25, value: 1 },
+        { deck: 'a', kind: 'gain', at: cut + d, value: 0 },
+        { deck: 'b', kind: 'gain', at: cut - d, value: 0 },
+        { deck: 'b', kind: 'gain', at: cut - d * 0.25, value: 1 },
+        { deck: 'a', kind: 'stop', at: cut + d + 1e-6 },
+      ];
+      return done(finish(events, cut - d, d * 1.25, move, degraded, true, false));
+    }
     // reverb_wash: only A's last two beats go into the room, and A fades over one beat
     const events: SeamEvent[] = [
       { deck: 'b', kind: 'start', at: cut, sourceAt: entry },
@@ -413,13 +486,16 @@ export function scriptSeam(request: ScriptRequest): SeamSchedule {
     const span = window * share;
     events.push(...gainEvents('a', fadeOutPoints(end - span, end, SCHEDULE_CURVE_STEPS)));
     events.push(...gainEvents('b', fadeInPoints(start, start + span, SCHEDULE_CURVE_STEPS)));
-    // one low end at a time, traded on a bar line near the middle across one beat
+    // one low end at a time, traded on a bar line near the middle across one beat with a -1.5 dB
+    // constant-power midpoint dip so aligned kicks never double sub-bass headroom
     const swap = start + Math.max(1, Math.round(fitted * 0.5)) * (window / fitted);
     events.push(
       { deck: 'a', kind: 'eq', band: 'low', at: swap - beat / 2, value: 1 },
+      { deck: 'a', kind: 'eq', band: 'low', at: swap, value: 0.58 },
       { deck: 'a', kind: 'eq', band: 'low', at: swap + beat / 2, value: 0 },
       { deck: 'b', kind: 'eq', band: 'low', at: start - 1e-6, value: 0 },
       { deck: 'b', kind: 'eq', band: 'low', at: swap - beat / 2, value: 0 },
+      { deck: 'b', kind: 'eq', band: 'low', at: swap, value: 0.58 },
       { deck: 'b', kind: 'eq', band: 'low', at: swap + beat / 2, value: 1 },
     );
     if (style === 'filter_sweep') {

@@ -265,6 +265,62 @@ describe('the Edit page on a browser mix (editor parity with local mode)', () =>
     expect(songs).toEqual([expect.objectContaining({ song_id: 2, analysed: true, bpm: null })]);
   });
 
+  it('uses the account slot-fit suggester with before/after context and merges unanalysed search hits', async () => {
+    const fake = fakeCloud();
+    const store = recipeStore(fake.cloud, 'ws-1');
+    const seen: unknown[] = [];
+    const family = mixFamily(
+      store,
+      async () => [
+        { id: 1, title: 'Alpha', artist: 'Rex', duration: 180, playable: true },
+        { id: 2, title: 'Beta', artist: 'Rex', duration: 190, playable: true },
+        { id: 3, title: 'Gamma', artist: 'Nova', duration: 200, playable: true },
+        { id: 4, title: 'Delta', artist: 'Sol', duration: 210, playable: true },
+      ],
+      () => false,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async (query) => {
+        seen.push(query);
+        return [{ song_id: 3, title: 'Gamma', artist: 'Nova', bpm: 124, key: '8A', duration: 200, reason: 'Same key · smooth blend', analysed: true }];
+      },
+    );
+    await family.answer('POST', '/vibes/pick/build', new URLSearchParams('count=2'));
+    const ranked = await family.answer('GET', '/mix/suggest', new URLSearchParams('position=1&q=&limit=8')) as { songs: { song_id: number; bpm: number | null; key: string | null }[] };
+    expect(seen).toHaveLength(1);
+    // Artist interleaving pairs Alpha (Rex) with Delta (Sol) instead of clustering two Rex tracks
+    expect(seen[0]).toMatchObject({ before: 1, after: 4, inMix: [1, 4], songs: [2, 3], q: '', limit: 8 });
+    expect(ranked.songs).toEqual([expect.objectContaining({ song_id: 3, bpm: 124, key: '8A' })]);
+
+    // When searching for an unanalysed song ("Beta"), it merges cleanly after server-ranked hits
+    const searched = await family.answer('GET', '/mix/suggest', new URLSearchParams('position=1&q=Beta&limit=8')) as { songs: { song_id: number }[] };
+    expect(searched.songs.map((s) => s.song_id)).toEqual([3, 2]);
+  });
+
+  it('interleaves artists and supports seeded non-alphabetical ordering in chooseSongs', () => {
+    const library: PlayableSong[] = [
+      { id: 1, title: 'A1', artist: 'Artist A', duration: 200, playable: true },
+      { id: 2, title: 'A2', artist: 'Artist A', duration: 200, playable: true },
+      { id: 3, title: 'B1', artist: 'Artist B', duration: 200, playable: true },
+      { id: 4, title: 'B2', artist: 'Artist B', duration: 200, playable: true },
+      { id: 5, title: 'C1', artist: 'Artist C', duration: 200, playable: true },
+    ];
+    const interleaved = chooseSongs(library, 5);
+    // Never plays Artist A twice in a row at the top of the mix
+    expect(interleaved.slice(0, 3)).toEqual([1, 3, 5]);
+    // Different seeds produce different valid orderings while keeping pinned start/end
+    const s1 = chooseSongs(library, 5, { start: 1, end: 5, seed: 11 });
+    const s2 = chooseSongs(library, 5, { start: 1, end: 5, seed: 99 });
+    expect(s1[0]).toBe(1);
+    expect(s1[s1.length - 1]).toBe(5);
+    expect(s2[0]).toBe(1);
+    expect(s2[s2.length - 1]).toBe(5);
+    expect(new Set(s1)).toEqual(new Set([1, 2, 3, 4, 5]));
+  });
+
   it('chooses the move into a song, and lets SelectaDJ pick again', async () => {
     const { request, guard } = await editing();
     const chosen = await request<MixData>('/mix/2/seam', { method: 'POST', body: JSON.stringify({ move: 'reverb_wash' }), headers: guard([1, 2, 3]) });

@@ -3,6 +3,7 @@ import { browserMovesAllowed, browserMovesOn } from './browserMoves';
 import { asMixData, copyName, RecipeStore, WORKED_OUT_LIVE } from './recipeStore';
 import type { OrderPlanner } from './accountOrder';
 import type { IdeasPlanner } from './accountIdeas';
+import type { AccountSuggester } from './accountSuggest';
 import { accountMixesOn, fallsBack, type AccountMixes } from './accountMixes';
 import { currentGrouping } from './songVersions';
 
@@ -58,23 +59,69 @@ export function mixNameFor(songs: readonly PlayableSong[], ids: readonly number[
   return name.length > MIX_NAME_MAX ? `${name.slice(0, MIX_NAME_MAX - 1).trimEnd()}…` : name;
 }
 
+function hashOrder(id: number, seed: number): number {
+  let x = (id ^ (seed * 2654435761)) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 2246822507) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 3266489909) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+/** Interleave songs by artist (round-robin) so an offline/browser mix never clusters back-to-back
+ * tracks by the same artist while preserving relative priority within each artist bucket. */
+function interleaveArtists(ordered: readonly PlayableSong[]): PlayableSong[] {
+  if (ordered.length <= 2) return [...ordered];
+  const buckets = new Map<string, PlayableSong[]>();
+  for (const song of ordered) {
+    const key = song.artist.trim().toLowerCase() || `#${song.id}`;
+    const list = buckets.get(key);
+    if (list) list.push(song);
+    else buckets.set(key, [song]);
+  }
+  if (buckets.size <= 1) return [...ordered];
+  const queues = [...buckets.values()];
+  const result: PlayableSong[] = [];
+  let added = true;
+  while (added) {
+    added = false;
+    for (const queue of queues) {
+      const next = queue.shift();
+      if (next) {
+        result.push(next);
+        added = true;
+      }
+    }
+  }
+  return result;
+}
+
 /** Which songs a browser mix plays, in order: `start` first, the chosen ending last. */
-export function chooseSongs(songs: readonly PlayableSong[], count: number, { start, end, loved }: {
+export function chooseSongs(songs: readonly PlayableSong[], count: number, { start, end, loved, seed }: {
   start?: number | null; end?: number | null;
   /** ADR-0488: how many rooms loved each song (crowd marks). A mix shorter than the library
    * takes the songs rooms loved first; a song set to Never play is still left out, because the
    * person's own choice always wins over a room's. */
   loved?: ReadonlyMap<number, number>;
+  /** Optional deterministic variety seed so pressing "New mix" offline never plays A–Z. */
+  seed?: number | null;
 } = {}): number[] {
   const playable = songs.filter((song) => song.playable);
   const rooms = (id: number) => loved?.get(id) ?? 0;
-  const byTitle = [...playable].sort((one, other) => rooms(other.id) - rooms(one.id) || one.title.localeCompare(other.title) || one.id - other.id).map((song) => song.id);
-  const chosen = (id: number | null | undefined) => id !== null && id !== undefined && byTitle.includes(id);
+  const sorted = [...playable].sort((one, other) => {
+    const loveDiff = rooms(other.id) - rooms(one.id);
+    if (loveDiff !== 0) return loveDiff;
+    if (seed !== null && seed !== undefined) {
+      return hashOrder(one.id, seed) - hashOrder(other.id, seed) || one.id - other.id;
+    }
+    return one.title.localeCompare(other.title) || one.id - other.id;
+  });
+  const interleaved = interleaveArtists(sorted);
+  const orderedIds = interleaved.map((song) => song.id);
+  const chosen = (id: number | null | undefined) => id !== null && id !== undefined && orderedIds.includes(id);
   const ending = chosen(end) && end !== start ? end! : null;
   const first = chosen(start) ? [start!] : [];
   // songs set to Never play fill no gap of their own; a start or ending the person chose still plays
   const never = new Set(playable.filter((song) => song.never).map((song) => song.id));
-  const middle = byTitle.filter((id) => id !== start && id !== ending && !never.has(id));
+  const middle = orderedIds.filter((id) => id !== start && id !== ending && !never.has(id));
   const room = Math.max(BROWSER_MIX_NEEDS, count) - first.length - (ending === null ? 0 : 1);
   return [...first, ...middle.slice(0, Math.max(0, room)), ...(ending === null ? [] : [ending])];
 }
@@ -97,7 +144,9 @@ export type SongPlace = (songId: number, playableHere: boolean) => { rank: numbe
 /** `account` (cloud.account_mixes): a new mix is kept with the account rather than as a recipe. */
 /** `ideas` (T-20261126-408d): the account's idea cards join the browser's own, and build as the
  * Desktop's do; none given, or none to be had, leaves the browser's card alone. */
-export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[]>, everySong: () => boolean = () => false, placeOf?: SongPlace, lovedInRooms?: () => Promise<Map<number, number>>, planOrder?: OrderPlanner, account?: AccountMixes, ideas?: IdeasPlanner): MixFamily {
+/** `suggestFit`: the account's planning brain ranks candidate songs for a slot (`before -> X -> after`)
+ * in the mix editor, giving Cloud the same musical fit ranking as Local mode. */
+export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[]>, everySong: () => boolean = () => false, placeOf?: SongPlace, lovedInRooms?: () => Promise<Map<number, number>>, planOrder?: OrderPlanner, account?: AccountMixes, ideas?: IdeasPlanner, suggestFit?: AccountSuggester): MixFamily {
   const current = async (): Promise<MixData | null> => {
     const id = store.current();
     if (!id) return null;
@@ -242,18 +291,105 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
   };
 
   const suggest = async (query: URLSearchParams): Promise<{ songs: Suggestion[] }> => {
-    const wanted = (query.get('q') ?? '').trim().toLowerCase();
+    const rawQuery = (query.get('q') ?? '').trim();
+    const wanted = rawQuery.toLowerCase();
     const limit = Math.max(1, Number(query.get('limit') ?? 8) || 8);
+    const posParam = query.get('position');
+    const parsedPos = posParam !== null && posParam !== '' ? Number(posParam) : null;
     const inMix = new Set<number>();
+    let mixIds: number[] = [];
+    let mixName = '';
     const id = store.current();
     if (id) {
-      try { for (const song of (await store.read(id)).songs) inMix.add(currentGrouping().primaryOf(song.song_id)); } catch { /* suggest from the library anyway */ }
+      try {
+        const recipe = await store.read(id);
+        mixName = recipe.name;
+        mixIds = recipe.songs.map((song) => currentGrouping().primaryOf(song.song_id));
+        for (const songId of mixIds) inMix.add(songId);
+      } catch { /* suggest from the library anyway */ }
+    }
+    const position = parsedPos !== null && Number.isInteger(parsedPos) && parsedPos >= 0 && parsedPos <= mixIds.length
+      ? parsedPos
+      : mixIds.length;
+    const before = position > 0 ? mixIds[position - 1] ?? null : null;
+    const after = position < mixIds.length ? mixIds[position] ?? null : null;
+
+    const all = await songs();
+    const eligible = all.filter((song) => song.playable && !inMix.has(song.id) && (wanted.length > 0 || !song.never));
+
+    if (suggestFit && eligible.length > 0) {
+      const ranked = await suggestFit({
+        before,
+        after,
+        inMix: [...inMix],
+        songs: eligible.map((song) => song.id),
+        mixName,
+        q: rawQuery,
+        limit,
+      });
+      if (ranked && ranked.length > 0) {
+        const seen = new Set(ranked.map((song) => song.song_id));
+        const merged = [...ranked];
+        // When explicitly searching, also surface matching playable songs not yet analysed on the server.
+        if (wanted.length > 0 && merged.length < limit) {
+          for (const song of eligible) {
+            if (seen.has(song.id)) continue;
+            if (!`${song.title} ${song.artist}`.toLowerCase().includes(wanted)) continue;
+            merged.push({ song_id: song.id, artist: song.artist, title: song.title, bpm: null, key: null, duration: song.duration, reason: 'Plays on this device', analysed: true });
+            if (merged.length >= limit) break;
+          }
+        }
+        return { songs: merged.slice(0, limit) };
+      }
+    }
+
+    // Offline / unanalysed fallback: crowd-loved first, avoid repeating neighbouring artists, and
+    // de-cluster artists so suggestions feel curated instead of raw library order.
+    const loved = lovedInRooms ? await lovedInRooms().catch(() => undefined) : undefined;
+    const byId = new Map(all.map((song) => [song.id, song]));
+    const neighbourArtists = new Set(
+      [before, after]
+        .map((songId) => (songId !== null ? byId.get(songId)?.artist.trim().toLowerCase() : ''))
+        .filter((artist): artist is string => Boolean(artist)),
+    );
+    const matching = eligible.filter((song) => `${song.title} ${song.artist}`.toLowerCase().includes(wanted));
+    const scored = [...matching].sort((one, other) => {
+      const oneAdj = neighbourArtists.has(one.artist.trim().toLowerCase()) ? 1 : 0;
+      const otherAdj = neighbourArtists.has(other.artist.trim().toLowerCase()) ? 1 : 0;
+      if (!wanted && oneAdj !== otherAdj) return oneAdj - otherAdj;
+      const lovedDiff = (loved?.get(other.id) ?? 0) - (loved?.get(one.id) ?? 0);
+      if (lovedDiff !== 0) return lovedDiff;
+      return one.id - other.id;
+    });
+    const picked: PlayableSong[] = [];
+    const artistCounts = new Map<string, number>();
+    const overflow: PlayableSong[] = [];
+    for (const song of scored) {
+      const key = song.artist.trim().toLowerCase();
+      const seenCount = artistCounts.get(key) ?? 0;
+      if (!wanted && seenCount >= 2) {
+        overflow.push(song);
+        continue;
+      }
+      artistCounts.set(key, seenCount + 1);
+      picked.push(song);
+      if (picked.length >= limit) break;
+    }
+    for (const song of overflow) {
+      if (picked.length >= limit) break;
+      picked.push(song);
     }
     return {
-      songs: (await songs())
-        .filter((song) => song.playable && !inMix.has(song.id) && `${song.title} ${song.artist}`.toLowerCase().includes(wanted))
-        .slice(0, limit)
-        .map((song) => ({ song_id: song.id, artist: song.artist, title: song.title, bpm: null, key: null, duration: song.duration, reason: 'Plays on this device', analysed: true })),
+      songs: picked.map((song) => ({
+        song_id: song.id,
+        artist: song.artist,
+        title: song.title,
+        bpm: null,
+        key: null,
+        duration: song.duration,
+        reason: (loved?.get(song.id) ?? 0) > 0 ? 'Crowd favourite' : 'Plays on this device',
+        analysed: true,
+      })),
     };
   };
 

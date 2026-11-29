@@ -33,7 +33,7 @@ describe('what a browser transition really played', () => {
   });
 
   it('offers only the moves whose flags are on, SelectaDJ’s pick first', () => {
-    expect(browserMovesAllowed(() => true)).toEqual(['auto', 'bass_swap_blend', 'filter_sweep', 'cut_on_one', 'echo_out', 'reverb_wash']);
-    expect(Object.keys(browserMoveNames((id) => id !== 'move.echo_out'))).toEqual(['auto', 'bass_swap_blend', 'filter_sweep', 'cut_on_one', 'reverb_wash']);
+    expect(browserMovesAllowed(() => true)).toEqual(['auto', 'bass_swap_blend', 'filter_sweep', 'drop_swap', 'hp_tension_cut', 'cut_on_one', 'echo_out', 'reverb_wash']);
+    expect(Object.keys(browserMoveNames((id) => id !== 'move.echo_out'))).toEqual(['auto', 'bass_swap_blend', 'filter_sweep', 'drop_swap', 'hp_tension_cut', 'cut_on_one', 'reverb_wash']);
   });
 });

@@ -45,7 +45,17 @@ from selecta.persistence import db_now, new_id
 SOURCE = "cloud"
 
 BROWSER_MOVES = frozenset(
-    {"auto", "blend", "bass_swap_blend", "filter_sweep", "cut_on_one", "echo_out", "reverb_wash"}
+    {
+        "auto",
+        "blend",
+        "bass_swap_blend",
+        "filter_sweep",
+        "drop_swap",
+        "hp_tension_cut",
+        "cut_on_one",
+        "echo_out",
+        "reverb_wash",
+    }
 )
 """The moves the browser engine can play (web/src/dsp/seamScript.ts); 'auto' is stored as none."""
 

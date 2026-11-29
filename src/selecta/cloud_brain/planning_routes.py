@@ -154,6 +154,20 @@ class IdeasRequest(BaseModel):
     language: Language | None = None
 
 
+class SuggestRequest(BaseModel):
+    """Best-fit songs for a slot in a mix (`before -> candidate -> after`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    before: int | None = Field(default=None, gt=0)
+    after: int | None = Field(default=None, gt=0)
+    in_mix: list[int] = Field(default_factory=list, max_length=500)
+    songs: list[int] | None = Field(default=None, max_length=idea_songs.MOST_NAMED)
+    mix_name: str = Field(default="", max_length=120)
+    q: str = Field(default="", max_length=200)
+    limit: int = Field(default=12, ge=1, le=100)
+
+
 _STATUS = {"unknown_idea": 404, "no_such_option": 404, "unknown_move": 422}
 
 
@@ -217,7 +231,13 @@ def install(
         a, b = pair(store, body)
         try:
             return planning.candidates(
-                a, b, body.move, body.leave_after, body.scripts, body.language
+                a,
+                b,
+                body.move,
+                body.leave_after,
+                body.scripts,
+                body.language,
+                memory=_memory(store),
             )
         except planning.PlanningRefused as error:
             raise _refused(error) from None
@@ -233,7 +253,14 @@ def install(
         a, b = pair(store, body)
         try:
             return planning.one_script(
-                a, b, body.option, body.fingerprint, body.move, body.leave_after, body.language
+                a,
+                b,
+                body.option,
+                body.fingerprint,
+                body.move,
+                body.leave_after,
+                body.language,
+                memory=_memory(store),
             )
         except planning.PlanningRefused as error:
             raise _refused(error) from None
@@ -365,6 +392,113 @@ def install(
         missing = [song for song in named if song not in set(measured)]
         years = _release_years(store, [song.id for song in found])
         return {"ideas": planning.ideas(found, body.language, years=years), "not_measured": missing}
+
+    @app.post("/api/planning/suggest")
+    def plan_suggest(
+        body: SuggestRequest,
+        request: Request,
+        claims: Claims = Depends(current_claims),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Rank candidate songs for a slot in a mix (`before -> X -> after`) using the exact
+        same musical scorer as Desktop `/api/mix/suggest`."""
+        from collections import Counter
+
+        from selecta.planner_core.beam import _artist, rank_candidates
+        from selecta.planner_core.vibes import belonging, traits_of
+
+        store = store_for(request, claims)
+        named = (
+            list(dict.fromkeys(body.songs))
+            if body.songs is not None
+            else _all_workspace_song_ids(store)
+        )
+        # Ensure before/after/in_mix neighbours are loaded even if not in `songs`.
+        needed = [s for s in (body.before, body.after, *body.in_mix) if s is not None]
+        all_ids = list(dict.fromkeys([*needed, *named]))
+        if not all_ids:
+            return {"songs": []}
+        # For very large libraries, pre-filter musically by anchor affinity so latency stays low.
+        pool_ids = all_ids
+        if len(all_ids) > planning.MAX_ORDER_SONGS:
+            summaries = idea_songs.summaries(store, all_ids)
+            by_sum = {song.id: song for song in summaries}
+            anchors = [
+                by_sum[s] for s in (body.before, body.after) if s is not None and s in by_sum
+            ]
+            text = body.q.strip().casefold()
+            candidates = [
+                song
+                for song in summaries
+                if not text or text in f"{song.artist} {song.title}".casefold()
+            ]
+            candidates.sort(key=lambda song: (-_anchor_affinity(song, anchors), song.id))
+            pinned = list(dict.fromkeys(needed))
+            best = [song.id for song in candidates if song.id not in set(pinned)]
+            pool_ids = [*pinned, *best[: max(planning.MAX_ORDER_SONGS - len(pinned), 0)]]
+
+        found, _missing = songs_of(store, pool_ids, playable=True)
+        found_ids = {song.id for song in found}
+        missing_anchors = [
+            s for s in (body.before, body.after) if s is not None and s not in found_ids
+        ]
+        if missing_anchors:
+            extra, _ = songs_of(store, missing_anchors, playable=False)
+            found.extend(extra)
+        by_id = {song.id: song for song in found}
+        before_song = by_id.get(body.before) if body.before is not None else None
+        after_song = by_id.get(body.after) if body.after is not None else None
+        used = set(body.in_mix)
+        if body.before is not None:
+            used.add(body.before)
+        if body.after is not None:
+            used.add(body.after)
+        phrases = _word_phrases(store, [song.id for song in found]) if before_song else {}
+        years = _release_years(store, [song.id for song in found])
+        traits = traits_of(found, years)
+        around = [by_id[s] for s in body.in_mix if s in by_id]
+        nearby_artists = {_artist(s) for s in (before_song, after_song) if s is not None}
+        ranked = rank_candidates(
+            before_song,
+            after_song,
+            found,
+            used,
+            phrases,
+            around=around,
+            belongs=belonging(body.mix_name, found, traits) if body.mix_name else None,
+            nearby_artists=nearby_artists,
+            memory=_memory(store),
+        )
+        text = body.q.strip().casefold()
+        if text:
+            ranked = [
+                item
+                for item in ranked
+                if text in f"{item.song.artist} {item.song.title}".casefold()
+            ]
+        else:
+            seen: Counter[str] = Counter()
+            varied = []
+            for item in ranked:
+                artist = _artist(item.song)
+                seen[artist] += 1
+                if seen[artist] <= 2:
+                    varied.append(item)
+            ranked = varied
+        return {
+            "songs": [
+                {
+                    "song_id": item.song.id,
+                    "artist": item.song.artist,
+                    "title": item.song.title,
+                    "bpm": item.song.bpm,
+                    "key": item.song.camelot,
+                    "duration": item.song.duration,
+                    "reason": item.reason,
+                    "analysed": True,
+                }
+                for item in ranked[: min(body.limit, 100)]
+            ]
+        }
 
 
 def _all_workspace_song_ids(store: EngineStore) -> list[int]:
@@ -506,13 +640,40 @@ def _best_suited(
     return [*wanted, *best[: planning.MAX_ORDER_SONGS - len(wanted)]], set(ids), out
 
 
+def _crowd_blend_marks(store: EngineStore) -> list[tuple[int, int, int]]:
+    """Room-loved blends (`next_song_id > 0, rooms > 0`) from rooms where `learn_from_guests`
+    was enabled."""
+    if not store.workspace_id:
+        return []
+    from selecta.rooms.social_schema import crowd_marks
+
+    try:
+        with store.read() as connection:
+            rows = connection.execute(
+                sa.select(
+                    crowd_marks.c.song_id,
+                    crowd_marks.c.next_song_id,
+                    crowd_marks.c.rooms,
+                ).where(
+                    crowd_marks.c.workspace_id == store.workspace_id,
+                    crowd_marks.c.next_song_id > 0,
+                    crowd_marks.c.rooms > 0,
+                )
+            ).all()
+    except sa.exc.SQLAlchemyError:
+        return []
+    return [(int(row.song_id), int(row.next_song_id), int(row.rooms)) for row in rows]
+
+
 def _memory(store: EngineStore):
-    """What this workspace's seams and verdicts teach the planner, as Desktop's seam history
-    teaches its own (`planner_core.memory.SeamMemory`)."""
+    """What this workspace's seams, verdicts, and opt-in room guest blend reactions teach the
+    planner (`planner_core.memory.SeamMemory`)."""
     from selecta.engine_store import seams
     from selecta.planner_core.memory import SeamMemory
 
-    return SeamMemory.from_states(seams.records(store))
+    mem = SeamMemory.from_states(seams.records(store))
+    mem.learn_crowd_blends(_crowd_blend_marks(store))
+    return mem
 
 
 def _never(store: EngineStore, ids: list[int]) -> set[int]:

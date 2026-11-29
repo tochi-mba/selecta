@@ -382,3 +382,49 @@ def test_a_transition_feel_keeps_its_family_as_the_desktop_build_does(cloud, lan
         "/api/planning/candidates", headers=_auth(ALICE), json={**asked, "language": "loud"}
     )
     assert unknown.status_code == 422
+
+
+def test_planning_suggest_ranks_slot_candidates_and_respects_search_and_isolation(cloud):
+    ids = cloud["ids"]
+    answer = cloud["client"].post(
+        "/api/planning/suggest",
+        headers=_auth(ALICE),
+        json={
+            "before": ids[0],
+            "after": ids[1],
+            "in_mix": [ids[0], ids[1]],
+            "songs": ids[2:],
+            "limit": 4,
+        },
+    )
+    assert answer.status_code == 200, answer.text
+    songs = answer.json()["songs"]
+    assert 1 <= len(songs) <= 4
+    returned_ids = [item["song_id"] for item in songs]
+    assert ids[0] not in returned_ids and ids[1] not in returned_ids
+    assert all(item["analysed"] is True and item["bpm"] is not None for item in songs)
+
+    # Search filter narrows to matching titles/artists
+    searched = cloud["client"].post(
+        "/api/planning/suggest",
+        headers=_auth(ALICE),
+        json={
+            "before": ids[0],
+            "after": ids[1],
+            "in_mix": [ids[0], ids[1]],
+            "songs": ids[2:],
+            "q": "Song 5",
+            "limit": 8,
+        },
+    )
+    assert searched.status_code == 200, searched.text
+    assert [item["title"] for item in searched.json()["songs"]] == ["Song 5"]
+
+    # Bob cannot suggest against Alice's songs
+    bob = cloud["client"].post(
+        "/api/planning/suggest",
+        headers=_auth(BOB),
+        json={"before": ids[0], "after": ids[1], "in_mix": [ids[0]], "songs": ids[2:]},
+    )
+    assert bob.status_code == 200, bob.text
+    assert bob.json()["songs"] == []

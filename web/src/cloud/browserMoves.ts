@@ -7,7 +7,7 @@ import { stemsFlagOn } from './stems/flag';
  * browser engine can really play (dsp/seamScript.ts), named and described as local mode names
  * them (src/selecta/seam_kinds.py MOVES), plus 'auto'. The moves that need stems, lyric timing or
  * a time-stretch (vocal ride, word moves, delay throw, tempo ramp) are not offered here. */
-export const BROWSER_MOVES = ['auto', 'bass_swap_blend', 'filter_sweep', 'cut_on_one', 'echo_out', 'reverb_wash'] as const;
+export const BROWSER_MOVES = ['auto', 'bass_swap_blend', 'filter_sweep', 'drop_swap', 'hp_tension_cut', 'cut_on_one', 'echo_out', 'reverb_wash'] as const;
 export type BrowserMove = (typeof BROWSER_MOVES)[number];
 
 export const BROWSER_MOVE_WORDS: Record<BrowserMove | 'blend', { label: string; about: string }> = {
@@ -15,6 +15,8 @@ export const BROWSER_MOVE_WORDS: Record<BrowserMove | 'blend', { label: string; 
   blend: { label: 'Plain blend', about: 'Both songs play in time and cross over evenly.' },
   bass_swap_blend: { label: 'Blend', about: 'Both songs play in time, and they trade the bass halfway.' },
   filter_sweep: { label: 'Filter sweep', about: 'A filters away upward as B opens up.' },
+  drop_swap: { label: 'Drop swap', about: 'Rides A to the phrase line with a breath, then slams straight into B’s drop.' },
+  hp_tension_cut: { label: 'Filter drop', about: 'Sweeps A’s low end away to build tension, then snaps B in full on beat one.' },
   cut_on_one: { label: 'Cut', about: 'A clean cut onto B’s downbeat.' },
   echo_out: { label: 'Echo out', about: 'A’s last beat rings on as B lands under it.' },
   reverb_wash: { label: 'Reverb wash', about: 'A dissolves into a room as B arrives.' },
@@ -24,6 +26,8 @@ export const BROWSER_MOVE_WORDS: Record<BrowserMove | 'blend', { label: string; 
 const MOVE_FLAGS: Record<Exclude<BrowserMove, 'auto'>, FlagId> = {
   bass_swap_blend: 'move.bass_swap_blend',
   filter_sweep: 'move.filter_sweep',
+  drop_swap: 'move.drop_swap',
+  hp_tension_cut: 'move.hp_tension_cut',
   cut_on_one: 'move.cut',
   echo_out: 'move.echo_out',
   reverb_wash: 'move.reverb_wash',
@@ -78,6 +82,8 @@ const SCHEDULED_ONLY_WORDS: Record<string, { label: string; about: string }> = {
   // planner moves only the rendered path plays (cloud/plannerMoves.ts), named as local mode names them
   loop_room: { label: 'Loop and blend', about: 'A’s last clean bars loop, so B can still come in slowly over them.' },
   tempo_bridge: { label: 'Tempo bridge', about: 'A, stripped to its beat, walks to B’s speed over sixteen bars, then B comes in untouched.' },
+  vinyl_brake: { label: 'Vinyl brake', about: 'Powers A down like a turntable over two beats into B’s downbeat.' },
+  loop_roll_build: { label: 'Loop roll', about: 'Tightens A’s final bar into accelerating beat rolls with a filter sweep into B’s drop.' },
 };
 
 /** The stem moves this account has on: the stems flag (registered and on), local's `stems`, and

@@ -19,9 +19,10 @@ const POINTS: { icon: IconName; title: string; words: string }[] = [
   { icon: 'lock', title: 'You stay in charge', words: 'Approve requests, set limits, remove anyone.' },
 ];
 
-export function RoomStart({ open, offline, free = null }: { open: (name: string) => Promise<unknown>; offline: string; free?: FreeRoom | null }) {
+export function RoomStart({ open, offline, free = null }: { open: (name: string, settings?: { learn_from_guests?: boolean }) => Promise<unknown>; offline: string; free?: FreeRoom | null }) {
   const [name, setName] = useState('');
-  const go = () => open(name.trim() || 'Party');
+  const [learnFromGuests, setLearnFromGuests] = useState(true);
+  const go = () => open(name.trim() || 'Party', { learn_from_guests: learnFromGuests });
   return (
     <section className="room-panel room-start" aria-labelledby="room-title" data-first-room={free ? 'available' : undefined}>
       <div className="room-card room-start-card">
@@ -37,6 +38,11 @@ export function RoomStart({ open, offline, free = null }: { open: (name: string)
               <fieldset className="offline-fieldset" disabled={!!offline}><Action type="button" className="primary" run={go} working={`Opening${ELLIPSIS}`} aria-describedby={free ? 'room-free-terms' : undefined}>{free ? 'Open my free room' : 'Open room'}</Action></fieldset>
             </div>
             <p className="room-help" id="room-name-help">Guests see this name when they join.</p>
+            <label className="room-check">
+              <input type="checkbox" checked={learnFromGuests} onChange={(event) => setLearnFromGuests(event.target.checked)} />
+              {' '}Let guests’ transition reactions shape my DJ engine
+            </label>
+            <p className="room-help">When guests tap “Loved that blend”, your engine learns what works. Turn off for private gigs or one-off parties.</p>
             {free && (
               <p className="room-help room-free-terms" id="room-free-terms" data-testid="free-room-terms">
                 Free, with no card: up to {free.max_guests} guests, for up to {free.max_hours} hours. You get one free room, and it is used when you open it, so open it when your guests are on their way. Rooms after this one are part of {free.plan_label}.

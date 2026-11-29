@@ -294,7 +294,17 @@ def rated(store: EngineStore) -> dict[str, Any]:
         with store.read() as connection:
             songs = {row["id"]: dict(row) for row in connection.execute(query).mappings()}
     found = rated_from(records, songs, "cloud")
-    return {"ratings": as_dicts(found), "patterns": patterns(found)}
+    from selecta.cloud_brain.planning_routes import _crowd_blend_marks
+    from selecta.planner_core.memory import SeamMemory
+
+    mem = SeamMemory.from_states(records)
+    mem.learn_crowd_blends(_crowd_blend_marks(store))
+    return {
+        "ratings": as_dicts(found),
+        "patterns": patterns(found),
+        "taste": mem.taste_map(),
+        "summary": mem.summary(),
+    }
 
 
 def install(

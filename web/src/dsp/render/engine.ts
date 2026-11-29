@@ -162,6 +162,27 @@ export function slide(script: TransitionScript, placed: Channels, lag: number): 
   return fineWarp(placed, positions);
 }
 
+function applyVinylBrake(audio: Channels, startS: number, endS: number): Channels {
+  const total = audio[0].length;
+  const lo = Math.max(0, intRound(startS * SAMPLE_RATE));
+  const hi = Math.min(total, intRound(endS * SAMPLE_RATE));
+  const span = hi - lo;
+  if (span <= 4) return audio;
+  const out: Channels = audio.map((ch) => Float32Array.from(ch));
+  const denom = Math.max(1, span - 1);
+  for (let i = 0; i < span; i += 1) {
+    const u = i / denom;
+    const pos = lo + span * (u - (0.92 / 3.0) * u * u * u);
+    const base = Math.min(Math.max(Math.floor(pos), 0), total - 2);
+    const frac = pos - base;
+    for (let c = 0; c < audio.length; c += 1) {
+      const ch = audio[c];
+      out[c][lo + i] = f32(ch[base] * (1 - frac) + ch[base + 1] * frac);
+    }
+  }
+  return out;
+}
+
 /** `render(script)`: every part placed, nudged, moved, summed and limited. */
 export function renderScript(script: TransitionScript, sources: SourceProvider, stretcher: Stretcher, options: RenderOptions = {}): RenderResult {
   const stage = options.onStage ?? (() => undefined);
@@ -169,13 +190,17 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
   const implementation = `${RENDER_IMPLEMENTATION}+${stretcher.id}`;
   const placedA = partAudio(script.a, sources.samples(script.a.source), count, stretcher);
   if (placedA.status !== 'ready') return placedA;
+  const brake = script.meta.vinyl_brake;
+  const audioA = Array.isArray(brake) && brake.length === 2
+    ? applyVinylBrake(placedA.audio, Number(brake[0]), Number(brake[1]))
+    : placedA.audio;
   const placedB = partAudio(script.b, sources.samples(script.b.source), count, stretcher);
   if (placedB.status !== 'ready') return placedB;
-  const nudge = pocketLag(script, placedA.audio, placedB.audio);
+  const nudge = pocketLag(script, audioA, placedB.audio);
   const nudgedB = slide(script, placedB.audio, nudge);
-  stage('placed_a', placedA.audio);
+  stage('placed_a', audioA);
   stage('placed_b', nudgedB);
-  const a = applyMoves(script.a, placedA.audio);
+  const a = applyMoves(script.a, audioA);
   const b = applyMoves(script.b, nudgedB);
   stage('dry_a', a.dry);
   stage('tails_a', a.tails);

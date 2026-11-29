@@ -84,17 +84,36 @@ def pool(
     move: str | None = None,
     leave_after: float | None = None,
     language: str | None = None,
+    memory: SeamMemory | None = None,
 ) -> list[Candidate]:
     """The ranked candidates, as the Desktop's choose loop enumerates them, at most
     `MAX_OPTIONS`. With a transition feel (`language`) and no move named, only that feel's
     family, as the Desktop's mix build picks each move (`planner_core.beam._best_move`); a pair
-    with none of the family keeps every move."""
+    with none of the family keeps every move. When `memory` carries per-account seam ratings or
+    opt-in room guest blend reactions, candidate scores are weighted by `memory.move_factor` so
+    the account's engine dynamically adapts to its taste."""
+    from dataclasses import replace
+
     if move is not None and move not in all_recipes():
         raise PlanningRefused("unknown_move", "That isn't a move SelectaDJ can plan.")
     ranked = enumerate_candidates(a, b, move, exits=exits_after(a, leave_after))
     allowed = styles_for_language(language) if move is None and language else None
     if allowed is not None:
         ranked = [one for one in ranked if one.recipe.name in allowed] or ranked
+    if memory is not None:
+        adjusted: list[tuple[float, int, Candidate]] = []
+        changed = False
+        for idx, cand in enumerate(ranked):
+            factor = memory.move_factor(a.id, b.id, cand.recipe.name)
+            if factor != 1.0:
+                changed = True
+                # Keep an explicitly requested move playable even if previously disliked.
+                effective = max(factor, 0.01) if move is not None else factor
+                cand = replace(cand, score=round(cand.score * effective, 6))
+            adjusted.append((cand.score, idx, cand))
+        if changed:
+            adjusted.sort(key=lambda item: (-item[0], item[1]))
+            ranked = [item[2] for item in adjusted]
     return ranked[:MAX_OPTIONS]
 
 
@@ -141,10 +160,11 @@ def candidates(
     leave_after: float | None = None,
     scripts: int = SCRIPTED,
     language: str | None = None,
+    memory: SeamMemory | None = None,
 ) -> dict[str, Any]:
     """Every ranked option for A into B with its score and reasons, the first `scripts` with
     their scripts, and the fallback cut with its own."""
-    ranked = pool(a, b, move, leave_after, language)
+    ranked = pool(a, b, move, leave_after, language, memory=memory)
     options = [Option.of(candidate) for candidate in ranked]
     safe = fallback_candidate(a, b)
     scripts = max(0, min(int(scripts), MAX_SCRIPTED))
@@ -169,9 +189,10 @@ def one_script(
     move: str | None = None,
     leave_after: float | None = None,
     language: str | None = None,
+    memory: SeamMemory | None = None,
 ) -> dict[str, Any]:
     """One option's script by its place in the list a `candidates` answer sent."""
-    ranked = pool(a, b, move, leave_after, language)
+    ranked = pool(a, b, move, leave_after, language, memory=memory)
     if fingerprint([Option.of(candidate) for candidate in ranked]) != expected:
         raise PlanningRefused(
             "plan_changed", "These songs' facts changed since the options were sent; ask again."

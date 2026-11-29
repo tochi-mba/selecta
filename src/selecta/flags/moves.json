@@ -35,13 +35,13 @@
     },
     "move.loop_room": {
       "label": "Loop and blend",
-      "about": "When a song leaves no clean bars to blend over, its last clean phrase loops so the next song can still come in slowly. Off until it has been listened to.",
-      "default": false
+      "about": "When a song leaves no clean bars to blend over, its last clean phrase loops so the next song can still come in slowly.",
+      "default": true
     },
     "move.tempo_bridge": {
       "label": "Tempo bridge",
-      "about": "Songs too far apart in tempo to blend: the first is stripped to its beat and walked to the next one's speed over sixteen bars, then the next comes in untouched. Off until it has been listened to.",
-      "default": false
+      "about": "Songs too far apart in tempo to blend: the first is stripped to its beat and walked to the next one's speed over sixteen bars, then the next comes in untouched.",
+      "default": true
     },
     "move.echo_out": {
       "label": "Echo out",
@@ -54,6 +54,22 @@
     "move.reverb_wash": {
       "label": "Reverb wash",
       "about": "The song dissolves into a room as the next one arrives."
+    },
+    "move.drop_swap": {
+      "label": "Drop swap",
+      "about": "Rides the build to the phrase line with a quick breath, then slams straight into the next song's drop."
+    },
+    "move.hp_tension_cut": {
+      "label": "Filter drop",
+      "about": "Sweeps the low end away over four bars to build tension, then snaps the next song in full-spectrum on beat one."
+    },
+    "move.vinyl_brake": {
+      "label": "Vinyl brake",
+      "about": "Powers the song down like a turntable over two beats, landing cleanly on the next song's downbeat."
+    },
+    "move.loop_roll_build": {
+      "label": "Loop roll",
+      "about": "Tightens the last bar into faster 1/2, 1/4, and 1/8 beat rolls with a rising filter sweep, then releases straight into the next song's drop."
     },
     "move.word_cut": {
       "label": "Word cut",

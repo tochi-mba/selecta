@@ -173,10 +173,10 @@ describe('the page side of the render worker', () => {
 });
 
 describe('the cloud.device_render flag', () => {
-  it('is registered, off by default, and needs the device measurements', () => {
+  it('is registered, on by default, and needs the device measurements', () => {
     expect(REGISTRY['cloud.device_render']).toBeDefined();
     const spec = (cloud.flags as unknown as Record<string, { default: boolean; requires?: string[]; modes?: string[] }>)['cloud.device_render'];
-    expect(spec.default).toBe(false);
+    expect(spec.default).toBe(true);
     expect(spec.requires).toContain('cloud.device_analysis');
     expect(spec.modes).toEqual(['cloud']);
   });

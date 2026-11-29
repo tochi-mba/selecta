@@ -11,7 +11,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from selecta.analysis.key import camelot_distance
+from selecta.analysis.key import (
+    camelot_diagonal_lift,
+    camelot_distance,
+    camelot_energy_boost,
+    camelot_power_leap,
+)
 from selecta.analysis.song import SongInfo
 from selecta.planner_core.arc import target_energy
 from selecta.planner_core.choose import enumerate_candidates, styles_for_language
@@ -62,6 +67,10 @@ MOVE_NAMES = {
     "echo_out": "echo out",
     "delay_throw": "delay throw",
     "reverb_wash": "reverb wash",
+    "drop_swap": "drop swap",
+    "hp_tension_cut": "filter drop",
+    "vinyl_brake": "vinyl brake",
+    "loop_roll_build": "loop roll",
 }
 HANDOFF_WEIGHT = 0.45
 MIX_FIT_WEIGHT = 0.25
@@ -98,9 +107,17 @@ def _quick_score(
     fit = 1.0 - abs(level - target_energy(progress, arc, energy_arc))
     tempo = max(0.0, 1.0 - folded_gap(a, b) / 0.2)
     key = 1.0 - min(camelot_distance(a.camelot, b.camelot), 4) / 4.0
+    lift = 0.0
+    if progress < 0.85 and b.energy > a.energy:
+        if camelot_diagonal_lift(a.camelot, b.camelot) or camelot_energy_boost(
+            a.camelot, b.camelot
+        ):
+            lift = 0.06
+        elif progress >= 0.45 and camelot_power_leap(a.camelot, b.camelot):
+            lift = 0.05
     distance = space.distance(a, b) if space is not None else None
     timbre = 1.0 - min(distance, 2.0) / 2.0 if distance is not None else 0.5
-    score = 0.25 * fit + 0.3 * tempo + 0.2 * key + 0.25 * timbre
+    score = 0.25 * fit + 0.3 * tempo + 0.2 * key + 0.25 * timbre + lift
     return score + (link_bonus if (a.id, b.id) in linked else 0.0)
 
 
@@ -187,11 +204,40 @@ class _Cues:
         return self._entries[song.id]
 
 
-def _best_move(a: SongInfo, b: SongInfo, allowed: set[str] | None, cues: _Cues):
+SIGNATURE_FX_MOVES = frozenset(
+    {"vinyl_brake", "loop_roll_build", "drop_swap", "hp_tension_cut", "echo_out", "reverb_wash"}
+)
+"""High-signature punctuation moves that real DJs avoid repeating back-to-back."""
+
+
+def _best_move(
+    a: SongInfo,
+    b: SongInfo,
+    allowed: set[str] | None,
+    cues: _Cues,
+    *,
+    prev_move: str | None = None,
+    move_streak: int = 0,
+):
     candidates = enumerate_candidates(a, b, exits=cues.exits(a), entries=cues.entries(b))
     if allowed is not None:
         candidates = [candidate for candidate in candidates if candidate.recipe.name in allowed]
-    return candidates[0] if candidates else None
+    if not candidates:
+        return None
+    if prev_move is None:
+        return candidates[0]
+
+    def varied_score(cand) -> float:
+        name = cand.recipe.name
+        score = cand.score
+        if name == prev_move:
+            if name in SIGNATURE_FX_MOVES:
+                score *= 0.55
+            elif move_streak >= 3:
+                score *= 0.94
+        return score
+
+    return max(candidates, key=varied_score)
 
 
 def plan_set(
@@ -292,14 +338,26 @@ def plan_set(
                     (score + float(rng.normal(0.0, FRESHNESS)), song) for score, song in options
                 ]
             options.sort(key=lambda item: -item[0])
+            prev_move = path[-1].transition
+            move_streak = 0
+            if prev_move is not None:
+                for item in reversed(path):
+                    if item.transition == prev_move:
+                        move_streak += 1
+                    else:
+                        break
             kept = 0
             for looked, (score, song) in enumerate(options):
                 if kept == CHECK_PER_STEP or (kept and looked >= LOOK_PER_STEP):
                     break
-                move = _best_move(current, song, allowed, cues)
+                move = _best_move(
+                    current, song, allowed, cues, prev_move=prev_move, move_streak=move_streak
+                )
                 if move is None:
                     # this mix's favourite moves don't fit here, which beats stopping the mix short
-                    move = _best_move(current, song, None, cues)
+                    move = _best_move(
+                        current, song, None, cues, prev_move=prev_move, move_streak=move_streak
+                    )
                     score -= OFF_MENU_PENALTY
                 if move is None:
                     continue

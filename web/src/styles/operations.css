@@ -290,3 +290,23 @@
 @media (forced-colors: active) {
   .library-rows .library-batch-check:focus-within { outline-color: Highlight; }
 }
+
+/* Learned transition taste meters (Workshop -> MemoryPanel) */
+.taste-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.taste-row {
+  display: grid;
+  grid-template-columns: minmax(9em, 1fr) minmax(0, 2fr) 6.5em;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.taste-row small { text-align: end; }
+@media (max-width: 620px) {
+  .taste-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .taste-row > :nth-child(2) { grid-column: 1 / -1; }
+}

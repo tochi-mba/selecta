@@ -4,6 +4,8 @@ import { accountMeasured, noteCorrection, sendingOn, type Measured } from './acc
 import { accountMixes, accountMixesOn, fallsBack } from './accountMixes';
 import { accountOrderPlanner } from './accountOrder';
 import { accountIdeas } from './accountIdeas';
+import { accountSuggester } from './accountSuggest';
+import { accountTasteReader, setMoveTaste } from './accountTaste';
 import { accountDiscoveries } from './accountDiscoveries';
 import { browserMoveNames, browserMovesOn } from './browserMoves';
 import { linksFamily } from './deviceMusicLinks';
@@ -487,7 +489,11 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
   const account = accountMixes(cloud, sources.workspaceId);
   // the account's idea cards on Make a Mix, built by its planner (accountIdeas.ts)
   const ideas = sources.workspaceId ? accountIdeas(cloud, sources.workspaceId) : undefined;
-  const mixes = sources.recipes ? mixFamily(sources.recipes, playable, () => !!sources.controller?.(), placeOf, lovedInRooms ? () => lovedNow().then((m) => m ?? new Map()) : undefined, planOrder, account, ideas) : null;
+  // the account's slot-fit suggester for Edit -> Add song (accountSuggest.ts)
+  const suggestFit = sources.workspaceId ? accountSuggester(cloud) : undefined;
+  // per-account learned move taste for browser-side chooseMove (accountTaste.ts)
+  const refreshTaste = sources.workspaceId ? accountTasteReader(cloud) : undefined;
+  const mixes = sources.recipes ? mixFamily(sources.recipes, playable, () => !!sources.controller?.(), placeOf, lovedInRooms ? () => lovedNow().then((m) => m ?? new Map()) : undefined, planOrder, account, ideas, suggestFit) : null;
   const discoveries = sources.tonal ? discoveriesFamily({
     ...sources.tonal,
     // T-20261126-9a31: the account's own sweep over what this device measured, in spare time
@@ -599,6 +605,9 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
       const added = await addPlayable(init, query);
       if (added !== undefined) return added as T;
     }
+    if (refreshTaste && method === 'GET' && (route === '/mix' || route === '/vibes')) {
+      void refreshTaste();
+    }
     const mixAnswer = mixes?.answer(method, route, new URLSearchParams(query), init);
     if (mixAnswer) return (await mixAnswer) as T;
     const discoveryAnswer = discoveries?.answer(method, route, new URLSearchParams(query), init);
@@ -621,7 +630,13 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
     // account's (cloud.brain; the server says when it is off)
     if ((method === 'POST' && /^\/seams\/[0-9A-Za-z_-]+\/rate$/.test(route)) || (method === 'GET' && route === '/memory/ratings')) {
       if (method === 'POST') forgetRatings();
-      return cloud<T>(path, init);
+      const answer = await cloud<T>(path, init);
+      if (method === 'POST' && refreshTaste) void refreshTaste(true);
+      if (method === 'GET' && answer && typeof answer === 'object' && 'taste' in (answer as Record<string, unknown>)) {
+        const taste = (answer as { taste?: Record<string, number> }).taste;
+        if (taste && typeof taste === 'object') setMoveTaste(taste);
+      }
+      return answer;
     }
     const corrected = correct(method, route, init);
     if (corrected) return (await corrected) as T;

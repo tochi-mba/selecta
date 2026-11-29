@@ -340,6 +340,7 @@ Metadata only: no audio leaves the member's devices. Dark in the build until `cl
 | `POST /api/planning/next-step` | None: the repair rule's next step for the options and attempts sent; reads and stores nothing |
 | `POST /api/planning/take-step` | None: the repair rule's per-take step for the audits sent; reads and stores nothing |
 | `POST /api/planning/order` | None: plans a mix's order from the account's measured songs; nothing is stored |
+| `POST /api/planning/suggest` | None: ranks candidate songs for a mix slot from the account's measured songs; nothing is stored |
 | `POST /api/planning/ideas` | None: the idea cards the account's measured songs support; nothing is stored |
 | `POST /api/local-media/recipes` | Saves a new portable recipe (a mix over catalogue songs) as its first immutable revision |
 | `POST /api/local-media/recipes/{mix_id}/revisions` | Saves the next immutable revision of a recipe, refused when made from a stale one |

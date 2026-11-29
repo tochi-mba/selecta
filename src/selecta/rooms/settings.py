@@ -70,6 +70,7 @@ SWITCHES = (
     "screen_dedications",
     "screen_recap",
     "host_invite",
+    "learn_from_guests",
 )
 
 
@@ -108,6 +109,9 @@ class RoomSettings:
     # `rooms.guest_invite`: once a guest's request has been accepted, their page shows one small
     # link, "Host your own night with SelectaDJ". The host can take it off their room.
     host_invite: bool = True
+    # Whether guests' song/blend reactions feed into this account's long-term DJ engine memory.
+    # Off keeps the room isolated (live counts & recap still work, zero effect on personal engine).
+    learn_from_guests: bool = True
 
     @property
     def crate(self) -> frozenset[int] | None:
