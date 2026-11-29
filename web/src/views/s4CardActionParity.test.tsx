@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VibeCard } from '../api';
+import { setFlags } from '../flags';
 import { SetPlayer } from '../player';
 import { fakeBackend, songs, status } from '../test/backend';
 import { Mixes } from './Mixes';
+import { rememberStartedAMix } from './Setup';
 
 /*
  * S4-0097-02: Play, Shape first and Save draft on a mix card ask the server for the same mix. Play and
@@ -11,6 +13,11 @@ import { Mixes } from './Mixes';
  * sends that same request with as_draft=true, from the card and from the Replace dialog alike. The
  * backend half (same planner call, same order and seams whether current or draft) is
  * tests/test_s4_card_action_parity.py.
+ *
+ * One request is different on purpose (mixes.first_peak, T-20261126-aa2d): a member's very first Play
+ * also asks the planner to open on its strongest hand-off (`first=true`). Shape first and Save draft
+ * never ask for that. So the parity is stated for a member who has started a mix before, which is
+ * every build but that one, and the first Play has its own case at the end.
  */
 
 const card = (key: string, name: string): VibeCard => ({
@@ -50,6 +57,15 @@ async function press(label: string, playing = false) {
   fireEvent.click(article.getByRole('button', { name: label }));
   return seen;
 }
+
+beforeEach(() => {
+  window.localStorage.clear();
+  rememberStartedAMix();
+});
+afterEach(() => {
+  setFlags(null);
+  window.localStorage.clear();
+});
 
 describe('S4-0097-02 every card entry point asks for the same mix', () => {
   it('Play and Shape first send the identical build request and differ only in where they land', async () => {
@@ -95,5 +111,38 @@ describe('S4-0097-02 every card entry point asks for the same mix', () => {
     const [kept] = builds(instead.calls);
     expect(kept.path).toBe(`${replaced.path}&as_draft=true`);
     expect(instead.setMixData).not.toHaveBeenCalled();
+  });
+});
+
+describe('a member’s very first mix (mixes.first_peak)', () => {
+  const paths = (calls: { method: string; path: string; body: unknown }[]) => builds(calls).map((build) => build.path);
+  /** Press `label` as a member who has never started a mix. */
+  const first = async (label: string) => {
+    document.body.innerHTML = '';
+    window.localStorage.clear();
+    return press(label);
+  };
+
+  it('only Play asks for the first-listen opening; Shape first and Save draft ask as they always do', async () => {
+    const play = await first('Play');
+    await waitFor(() => expect(play.setView).toHaveBeenCalledWith('Now'));
+    expect(paths(play.calls)).toEqual(['/vibes/peak/build?count=12&first=true']);
+
+    const shape = await first('Shape first');
+    await waitFor(() => expect(shape.setView).toHaveBeenCalledWith('Edit'));
+    expect(paths(shape.calls)).toEqual(['/vibes/peak/build?count=12']);
+
+    const draft = await first('Save draft for Peak time');
+    await waitFor(() => expect(paths(draft.calls)).toEqual(['/vibes/peak/build?count=12&as_draft=true']));
+  });
+
+  it('with the flag off, the first Play is the same request as Shape first', async () => {
+    setFlags({ 'mixes.first_peak': false });
+    const play = await first('Play');
+    await waitFor(() => expect(play.setView).toHaveBeenCalledWith('Now'));
+    const shape = await first('Shape first');
+    await waitFor(() => expect(shape.setView).toHaveBeenCalledWith('Edit'));
+    expect(builds(shape.calls)).toEqual(builds(play.calls));
+    expect(paths(play.calls)).toEqual(['/vibes/peak/build?count=12']);
   });
 });
