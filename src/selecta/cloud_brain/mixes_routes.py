@@ -82,6 +82,10 @@ class OrderBody(_Strict):
     name: str | None = Field(default=None, max_length=200)
 
 
+class ReviewAckBody(_Strict):
+    pair_keys: list[str] | None = Field(default=None, max_length=MOST_SONGS)
+
+
 class MixChanged(Exception):
     """The page's view of the mix (`x-mix-order`) is no longer the mix."""
 
@@ -116,14 +120,32 @@ def _states(mixes: StoreMixes):
 def payload(mixes: StoreMixes, draft: int | None = None) -> dict:
     """`GET /api/mix` as Desktop answers it, without what only Desktop has (an estimate, a place
     in the render line, request marks)."""
+    from selecta.engine_store import mix_render_reviews
+
     items = mix.read_mix(mixes, None, draft, status=_states(mixes))
-    answer = {
+    answer: dict[str, Any] = {
         "mix": items,
         "name": mix.mix_name(mixes, draft),
         "can_undo": mix.can_undo(mixes, draft),
     }
     if draft is not None:
         answer["draft"] = {"id": draft, "place": None}
+    if len(items) >= 2 and mixes.store.workspace_id:
+        pair_keys = [
+            mix_render_reviews.pair_key_for(items[i]["song_id"], items[i + 1]["song_id"])
+            for i in range(len(items) - 1)
+        ]
+        try:
+            review = mix_render_reviews.review_for_mix(
+                mixes.connection,
+                mixes.store.workspace_id,
+                mix_render_reviews.mix_key_for(draft),
+                pair_keys,
+            )
+            if review["needs_listen_through"]:
+                answer["render_review"] = review
+        except sa.exc.SQLAlchemyError:
+            pass
     return answer
 
 
@@ -524,6 +546,25 @@ def install(
                     mix.rename_draft(mixes, draft, body.name)
             answer = payload(mixes, draft)
             return answer if draft is not None else _told(mixes, request, answer)
+
+    @app.post("/api/mix/render-review/ack")
+    def ack_render_review(
+        body: ReviewAckBody,
+        request: Request,
+        claims: Claims = Depends(current_claims),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+    ) -> dict:
+        """Mark rendered transition changes as listened-through for this mix."""
+        from selecta.engine_store import mix_render_reviews
+
+        with writing(request, claims) as mixes:
+            cleared = mix_render_reviews.acknowledge_mix_review(
+                mixes.connection,
+                mixes.store.workspace_id,
+                mix_render_reviews.mix_key_for(draft),
+                body.pair_keys,
+            )
+            return {**payload(mixes, draft), "acknowledged": cleared}
 
 
 class _Open:

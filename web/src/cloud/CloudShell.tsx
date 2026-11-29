@@ -715,6 +715,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   useEffect(() => { if (requestsOn) void refreshRoomRequests.current?.(); }, [openRoomNow, requestsOn]);
   const shared: ViewProps | null = status && {
     status, mix: data.mix, mixName: data.name, currentMixName: data.name, canUndo: data.can_undo, mixEta: data.eta,
+    renderReview: data.render_review,
     refreshMix, setMixData, refreshStatus, request, player: shellPlayer, now, readyNeeded: BROWSER_MIX_NEEDS,
     analysisAvailable: false, transitionEditingAvailable: false, visualizerAvailable: true, waveformOf,
     startedAMix: (savedMixes ?? 0) > 0,

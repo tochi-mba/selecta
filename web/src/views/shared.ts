@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { MixEta, MixData, MixItem, Request, Status } from '../api';
+import { MixEta, MixData, MixItem, RenderReview, Request, Status } from '../api';
 import { NowState } from '../player';
 import { PlayerLike } from '../playerContract';
 
@@ -64,4 +64,6 @@ export type ViewProps = {
   startedAMix?: boolean;
   /** The name of the current mix, whatever is being edited, for saying what a change will or won't touch. */
   currentMixName?: string;
+  /** Phase 6: set when a rerender changed one or more transitions in this saved mix. */
+  renderReview?: RenderReview | null;
 };

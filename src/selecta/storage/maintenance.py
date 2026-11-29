@@ -187,8 +187,20 @@ def drain_physical_deletions(
         if deleted_shas:
             # ADR-0469: reference counting across all workspaces MUST run in platform context
             # (outside workspace RLS), otherwise purging in tenant A hides tenant B's live assets.
+            from selecta.render.seam_cache import drop_unreferenced_seams
+
+            orphaned_seams: list[str] = []
             with transaction(engine) as sys_conn:
                 drop_unreferenced(sys_conn, deleted_shas)
+                orphaned_seams = drop_unreferenced_seams(sys_conn, deleted_shas)
+            if orphaned_seams:
+                try:
+                    _ok_seams, seam_removed = _delete_bucket_targets(
+                        objects, buckets.name(Bucket.DERIVED), orphaned_seams, []
+                    )
+                    objects_deleted += seam_removed
+                except R2Error:
+                    pass
         completed += 1
     return PurgeReport(len(pending), completed, failed, objects_deleted)
 
