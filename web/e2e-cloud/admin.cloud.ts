@@ -52,7 +52,9 @@ test('an Owner walks through the console pages', async ({ page, request }) => {
   // Flags: a flag's impact preview (not applied) and the per-user trace.
   await nav.getByRole('link', { name: 'Flags' }).click();
   await page.getByRole('button', { name: 'Open flag rooms', exact: true }).click();
-  await page.getByLabel('Action').selectOption('off_for_tier');
+  // by its label's first word: flags named rooms.reactions made "Action" match their buttons too,
+  // and a label that wraps a select takes the options into its name
+  await page.locator('label').filter({ hasText: /^Action/ }).locator('select').selectOption('off_for_tier');
   await page.getByRole('button', { name: 'Preview impact' }).click();
   await expect(page.getByLabel('Impact preview').getByText(/accounts change/)).toBeVisible();
   const account = await (await request.get('/api/account', { headers: { Authorization: `Bearer e2e:${customer}` } })).json();
