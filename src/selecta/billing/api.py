@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from selecta.admin import state as emergency_state
 from selecta.authz.roles import WorkspaceAction
-from selecta.billing import plans, stripe_sync
+from selecta.billing import live_prices, plans, stripe_sync
 from selecta.billing.schema import (
     checkout_consents,
     insert_ignore,
@@ -344,6 +344,7 @@ def install_routes(
             raise HTTPException(
                 status_code=400, detail={"code": "invalid_stripe_signature"}
             ) from error
+        live_prices.on_stripe_event(event)  # a price changed in Stripe: read them again
         # Storing and processing use the database and ask Stripe (up to 20 seconds), all
         # blocking: on the event loop they would stall every other request and every open
         # event stream for as long as Stripe took. They run on a worker thread instead.
@@ -372,6 +373,8 @@ def install_routes(
                     plans.plan_for(entitlement.plan_id, entitlement.plan_version),
                 )
         return {"received": True, "status": result.status}
+
+    live_prices.install_routes(app)  # GET /api/billing/prices, open to everyone
 
     from selecta.billing import lucy_packs_routes  # here: that module borrows this one's helpers
 

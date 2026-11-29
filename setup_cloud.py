@@ -36,6 +36,7 @@ FIELD_GUIDES = _catalog.FIELD_GUIDES
 SETTINGS = _catalog.SETTINGS
 SETUP_GUIDES = _catalog.SETUP_GUIDES
 STRIPE_BUSINESS_TEST_CATALOG = _catalog.STRIPE_BUSINESS_TEST_CATALOG
+STRIPE_CONSUMER_TAX_BEHAVIOR = _catalog.STRIPE_CONSUMER_TAX_BEHAVIOR
 STRIPE_REQUIRED_WEBHOOK_EVENTS = _catalog.STRIPE_REQUIRED_WEBHOOK_EVENTS
 STRIPE_TEST_CATALOG = _catalog.STRIPE_TEST_CATALOG
 Setting = _catalog.Setting
@@ -431,6 +432,37 @@ def _stripe_list(key: str, path: str, fields: dict[str, str]) -> list[dict[str, 
         query["starting_after"] = last["id"]
 
 
+def _say_vat_is_included(key: str, price: dict[str, object], name: str) -> None:
+    """Make an existing test price say VAT is included, where Stripe still allows it.
+
+    A price made before `tax_behavior` was sent says `unspecified`, and Stripe lets that be set
+    once. A price that already says `exclusive` can never be changed: it is reported, and the
+    way out is a new price in Stripe (archive this one, run this again).
+    """
+    said = price.get("tax_behavior")
+    if said == STRIPE_CONSUMER_TAX_BEHAVIOR:
+        return
+    if said not in (None, "unspecified"):
+        print(
+            f"Stripe test price {name} says tax is {said} and Stripe does not let that change. "
+            "Archive it in Stripe and run this again to make one with VAT included."
+        )
+        return
+    try:
+        stripe_request(
+            key,
+            "POST",
+            f"/v1/prices/{price['id']}",
+            {"tax_behavior": STRIPE_CONSUMER_TAX_BEHAVIOR},
+            idempotency_key=f"selectadj-staging-price-tax-{price['id']}",
+        )
+    except RuntimeError as problem:
+        print(f"Could not set VAT included on Stripe test price {name}: {str(problem)[:200]}")
+    else:
+        price["tax_behavior"] = STRIPE_CONSUMER_TAX_BEHAVIOR
+        print(f"Stripe test price {name} now says VAT is included.")
+
+
 def provision_stripe_test_catalog() -> dict[str, dict[str, object]]:
     """Create/reuse the ADR v1 consumer catalogue and save its staging price map."""
     values = load_values("staging")
@@ -499,13 +531,18 @@ def provision_stripe_test_catalog() -> dict[str, dict[str, object]]:
                         "currency": "gbp",
                         "unit_amount": str(amount),
                         "recurring[interval]": interval,
+                        "tax_behavior": STRIPE_CONSUMER_TAX_BEHAVIOR,
                         "nickname": f"{definition['name']} {interval} v1",
                         "lookup_key": f"selectadj_{plan}_{interval}_v1",
                         "metadata[selecta_plan]": plan,
                         "metadata[plan_version]": "1",
                         "metadata[environment]": "staging",
                     },
-                    idempotency_key=f"selectadj-staging-price-{plan}-{interval}-v1",
+                    # a new key: this is not the request the earlier, tax-unspecified create made
+                    idempotency_key=(
+                        f"selectadj-staging-price-{plan}-{interval}-v1-"
+                        f"{STRIPE_CONSUMER_TAX_BEHAVIOR}"
+                    ),
                 )
                 prices.append(price)
                 print(f"Created Stripe test price: {plan} {interval} GBP {amount / 100:.2f}")
@@ -514,6 +551,7 @@ def provision_stripe_test_catalog() -> dict[str, dict[str, object]]:
             price_id = price.get("id")
             if not isinstance(price_id, str):
                 raise RuntimeError(f"Stripe price for {plan}/{interval} has no ID")
+            _say_vat_is_included(key, price, f"{plan} {interval}")
             price_map[price_id] = {"plan": plan, "version": 1, "interval": interval}
 
     values["SELECTA_STRIPE_PRICES"] = json.dumps(price_map, separators=(",", ":"), sort_keys=True)

@@ -15,8 +15,11 @@ import { apiOrigin } from '../api';
  * asks as soon as it mounts, before the sign-in check, so the answer is normally here by the time
  * the landing page is drawn. A service that answers without them (an older one), or cannot be
  * reached, leaves each at its registry default, which is what that service's build has.
+ *
+ * `billing.live_prices` is the one that is not a part of the page: it says whether the prices
+ * shown are read from Stripe (cloud/livePrices.ts), on the landing page and on the plan cards.
  */
-export const LANDING_FLAGS = ['cloud.welcome_jobs', 'cloud.try_blend', 'cloud.welcome_prices', 'cloud.welcome_durability', 'cloud.welcome_promises'] as const satisfies readonly FlagId[];
+export const LANDING_FLAGS = ['cloud.welcome_jobs', 'cloud.try_blend', 'cloud.welcome_prices', 'cloud.welcome_durability', 'cloud.welcome_promises', 'billing.live_prices'] as const satisfies readonly FlagId[];
 export type LandingFlag = (typeof LANDING_FLAGS)[number];
 
 /** How long the status request may take before the registry defaults are used instead. */

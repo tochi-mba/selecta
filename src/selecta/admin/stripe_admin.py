@@ -33,6 +33,7 @@ from selecta.admin import safety
 from selecta.admin.commands import _account_resource, _not_own_account
 from selecta.admin.http import CommandRefused
 from selecta.authz.check import Actor
+from selecta.billing import live_prices
 from selecta.billing.schema import stripe_customers, subscriptions
 from selecta.billing.webhooks import HttpStripeClient, StripeUnavailable
 
@@ -137,6 +138,9 @@ def live(conn: Connection, actor: Actor, user_id: str) -> dict[str, Any]:
         return {"connected": True, "error": str(_unavailable(problem))}
     out["version"] = safety.version_of([(s["id"], s["status"], s["cancel_at_period_end"])
                                         for s in out["subscriptions"]])
+    # One plain line when the prices the site shows are not the built-in ones, or could not be
+    # read from Stripe (flag billing.live_prices); None when there is nothing to notice.
+    out["price_note"] = live_prices.drift_line()
     return out
 
 
