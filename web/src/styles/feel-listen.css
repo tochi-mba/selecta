@@ -325,23 +325,7 @@
   margin-inline-start: var(--space-2);
 }
 
-/* ---------- The hosted dock's transport (views/DockTransport.tsx, cloud/CloudTransportDock.tsx) ---------- */
-:root[data-feel~='depth'] .cloud-library-player > .cover-art {
-  display: grid;
-  place-items: center;
-  flex: none;
-  inline-size: calc(var(--space-6) + var(--space-3));
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  background: color-mix(in srgb, var(--playing) 45%, var(--surface-control));
-}
-@supports (color: oklch(from red l c h)) {
-  :root[data-feel~='depth'] .cloud-library-player > .cover-art {
-    background: linear-gradient(var(--art-turn, 135deg), oklch(from var(--playing) l c calc(h + var(--art-hue, 0))), var(--surface-control));
-  }
-}
+/* ---------- Dock transport (views/DockTransport.tsx) ---------- */
 :where(:root[data-feel~='depth']) .dock-transport {
   display: flex;
   align-items: center;

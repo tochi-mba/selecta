@@ -27,7 +27,7 @@ export function CloudOnlyLibrary({ shared, connected, upload }: {
         <section className="empty-state boxed lw-hero" aria-labelledby="library-upload-first">
           <span className="empty-state-icon" aria-hidden="true"><Icon name="cloud" /></span>
           <h2 id="library-upload-first">{add ? 'Connect music to your cloud library' : 'Your cloud library is empty'}</h2>
-          <p>{add ? 'Selected files upload to your workspace’s cloud library and play on all your signed-in devices.' : 'No songs are kept in your cloud library.'}</p>
+          <p>{add ? 'Selected files upload to your cloud library and play on all your signed-in devices.' : 'No songs are kept in your cloud library.'}</p>
           {add}
         </section>
       </main>

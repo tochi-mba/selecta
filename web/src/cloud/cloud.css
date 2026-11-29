@@ -373,42 +373,6 @@
 .cloud-unfinished li > :not(.truncate) { flex: none; }
 .cloud-unfinished small { color: var(--text-soft); }
 
-/* the hosted library */
-.cloud-library { display: grid; gap: var(--space-4); }
-.cloud-library-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-.cloud-library-heading p:not(.cloud-eyebrow) { color: var(--text-soft); max-width: 40rem; }
-.cloud-library-heading > div:last-child { display: flex; gap: var(--space-2); flex-shrink: 0; }
-.cloud-library-list {
-  border: var(--separator) solid var(--edge-decorative);
-  background: var(--surface-raised);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-.cloud-library-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-cozy);
-  padding: var(--space-cozy) var(--space-4);
-  border-bottom: var(--separator) solid var(--edge-decorative);
-}
-.cloud-library-row:last-child { border-bottom: 0; }
-.cloud-library-icon {
-  width: 38px;
-  height: 38px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  background: var(--surface-control);
-  color: var(--motif);
-  font-size: var(--text-lg);
-}
-.cloud-library-meta { display: grid; gap: var(--space-1); min-width: 0; flex: 1; }
-.cloud-library-meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cloud-library-meta span { color: var(--text-soft); font-size: var(--text-xs); }
-.cloud-library-player { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-.cloud-library-player audio { width: min(100%, 480px); }
-
 /* the onboarding spine (ADR-0463): one step at a time, the steps listed with words as well as marks */
 /* It starts at the page's own left edge, under the page title. On a wide window the steps are a
    list down the left and the step in hand sits beside them; on a narrow one the list becomes a row
@@ -575,19 +539,14 @@
 /* phone: rows and headings stack, actions take the full width */
 @media (max-width: 640px) {
   .cloud-top,
-  .cloud-locked,
-  .cloud-library-heading,
-  .cloud-library-player { align-items: flex-start; flex-direction: column; }
+  .cloud-locked { align-items: flex-start; flex-direction: column; }
   .cloud-plan-grid,
   .cloud-upload-list li,
   .cloud-reconcile-list li { grid-template-columns: minmax(0, 1fr); }
   .cloud-upload-list b { grid-row: 2; }
   .cloud-upload-list small { grid-row: 3; }
-  .cloud-library-heading > div:last-child,
   .cloud-over-quota-actions,
   .cloud-spine-step .cloud-actions { width: 100%; }
-  .cloud-library-row { padding: var(--space-3); gap: var(--space-2); }
-  .cloud-library-row button { padding: var(--space-dense) var(--space-2); }
   /* each action as wide as its words, sharing the row when both fit and each taking a row of its
      own when not, so "Manage storage" never breaks onto two lines */
   .cloud-over-quota-actions button,

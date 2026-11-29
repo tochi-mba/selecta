@@ -27,6 +27,7 @@ import { ViewProps } from './shared';
 import { afterFold, useRowGlide } from './feelPieces';
 import { expandSeam } from './feelEditor';
 import { RenderReviewNotice } from './RenderReviewNotice';
+import { INSPECTOR_WIDTH_KEY, MAX_INSPECTOR_WIDTH, MIN_INSPECTOR_WIDTH, MixActions, MixInspectorColumn, savedInspectorWidth, useNarrow } from './MixActions';
 
 /** A transition is known by the two songs it's between, and a song by which time it appears in the mix,
  * so a selection stays with what was selected as the mix moves around. It remembers their names so it
@@ -59,33 +60,6 @@ export function selectedInEditor(player: ViewProps['player'], scope: string): Se
  * focus, find-in-page and screen readers all carry on working, which virtualizing the list would break. */
 const LONG_MIX = 40;
 const RECENT_DRAFT_KEY = 'selecta.recentDraft';
-const INSPECTOR_WIDTH_KEY = 'selecta.inspectorWidth';
-const MIN_INSPECTOR_WIDTH = 320;
-const MAX_INSPECTOR_WIDTH = 520;
-
-function savedInspectorWidth(): number {
-  try {
-    const raw = window.localStorage.getItem(INSPECTOR_WIDTH_KEY);
-    // nothing saved reads as 0 to Number(), which would clamp a first visit to the minimum
-    const saved = raw === null || raw.trim() === '' ? Number.NaN : Number(raw);
-    return Number.isFinite(saved) ? Math.min(Math.max(saved, MIN_INSPECTOR_WIDTH), MAX_INSPECTOR_WIDTH) : 380;
-  } catch {
-    return 380;
-  }
-}
-
-function useNarrow(width = 1100): boolean {
-  const query = `(max-width: ${width}px)`;
-  const [narrow, setNarrow] = useState(() => window.matchMedia?.(query).matches ?? false);
-  useEffect(() => {
-    const list = window.matchMedia?.(query);
-    if (!list) return;
-    const change = () => setNarrow(list.matches);
-    list.addEventListener('change', change);
-    return () => list.removeEventListener('change', change);
-  }, [query]);
-  return narrow;
-}
 
 function FragmentRow({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
@@ -760,63 +734,43 @@ function MixView(props: ViewProps) {
 
   const undoAction = canUndo && undo && <Action working="Undoing…" run={() => undo(draftId)}>{layout === 'classic' ? 'Undo last change' : 'Undo'}</Action>;
   const actions = (
-    <>
-      {inDraft ? (
-        <>
-          {layout === 'classic' && <Action className="primary" working="Starting…" run={() => playDraft?.(draftId)}>Play this mix</Action>}
-          {!on('render_line') ? null : draftPlace ? (
-            <Action run={() => prioritize(false)}>Take out of line</Action>
-          ) : (
-            waiting > 0 && (
-              <Action title="Renders in the background, right after your current mix" run={() => prioritize(true)}>
-                Prioritize
-              </Action>
-            )
-          )}
-          <button onClick={() => setRenaming(true)}>Rename</button>
-          <Action working="Copying…" run={copyDraft}>Copy</Action>
-        </>
-      ) : (
-        <>
-          {layout === 'classic' && (
-            <button className="primary" onClick={() => {
-              setView('Now');
-              void player.playFrom(0);
-            }}>
-              Play from the top
-            </button>
-          )}
-          {on('drafts') && (
-            <button onClick={() => {
-              setName(mixName);
-              setNaming(!naming);
-            }} aria-expanded={naming}>
-              Save a copy
-            </button>
-          )}
-        </>
-      )}
-      {layout === 'classic' && undoAction}
-      {readiness.firstProblem !== null && on('seam_inspector') && <button onClick={jumpToProblem}><Icon name="warning" /> Jump to first problem</button>}
-      {!inDraft && ready < seams && analysisAvailable && (
-        <Action run={renderAll} disabled={!waiting}>
-          {waiting ? 'Render every transition' : rendering ? `Rendering ${ready} of ${seams}…` : readiness.blocked ? 'Fix transition timing to continue' : 'Change failed transitions to continue'}
-        </Action>
-      )}
-      {mix.length > 1 && on('export') && <button onClick={() => setExporting(true)}>Download audio</button>}
-      {on('lucy') && <PageLink className="button" to={`/mixes/lucy?${askLucy.toString()}`}>Ask Lucy about this mix</PageLink>}
-      {inDraft ? (
-        <>
-          <button className="destructive" onClick={() => setConfirmDelete(true)}><Icon name="trash" /> Delete</button>
-          <button onClick={backToCurrent}>Back to current mix</button>
-        </>
-      ) : (
-        <>
-          <button onClick={() => setView('Mixes')}>New mix</button>
-          <button className="destructive" onClick={() => setConfirmClear(order)}>Clear</button>
-        </>
-      )}
-    </>
+    <MixActions
+      inDraft={inDraft}
+      draftId={draftId}
+      layout={layout}
+      draftPlace={draftPlace}
+      waiting={waiting}
+      ready={ready}
+      seams={seams}
+      rendering={rendering}
+      analysisAvailable={analysisAvailable}
+      mixLength={mix.length}
+      mixName={mixName}
+      naming={naming}
+      order={order}
+      firstProblem={readiness.firstProblem}
+      blocked={readiness.blocked}
+      askLucy={askLucy}
+      undoAction={undoAction}
+      on={on}
+      playDraft={playDraft}
+      prioritize={prioritize}
+      copyDraft={copyDraft}
+      renderAll={renderAll}
+      jumpToProblem={jumpToProblem}
+      backToCurrent={backToCurrent}
+      setView={setView}
+      setRenaming={setRenaming}
+      setName={setName}
+      setNaming={setNaming}
+      setExporting={setExporting}
+      setConfirmDelete={setConfirmDelete}
+      setConfirmClear={setConfirmClear}
+      onPlayFromTop={() => {
+        setView('Now');
+        void player.playFrom(0);
+      }}
+    />
   );
 
   const namingForm = naming && (
@@ -956,27 +910,16 @@ function MixView(props: ViewProps) {
             ))}
           </ol>
           {inspecting && !narrow && (
-            <div className="inspector-column">
-              <div
-                className="inspector-resize"
-                role="separator"
-                aria-label="Resize inspector"
-                aria-orientation="vertical"
-                aria-valuemin={MIN_INSPECTOR_WIDTH}
-                aria-valuemax={MAX_INSPECTOR_WIDTH}
-                aria-valuenow={inspectorWidth}
-                tabIndex={0}
-                onPointerDown={beginInspectorResize}
-                onKeyDown={resizeInspectorWithKeys}
-              />
-              <aside ref={inspector} className="edit-inspector" aria-label={seamInspector ? 'This transition' : 'This song'}>
-                <div className="inspector-head">
-                  <h2>{seamInspector ? 'Transition' : 'Song'}</h2>
-                  <button aria-label="Close" title="Close" onClick={closeInspector}><Icon name="close" /></button>
-                </div>
-                {seamInspector || songInspector}
-              </aside>
-            </div>
+            <MixInspectorColumn
+              inspectorRef={inspector}
+              inspectorWidth={inspectorWidth}
+              isSeam={!!seamInspector}
+              onBeginResize={beginInspectorResize}
+              onResizeWithKeys={resizeInspectorWithKeys}
+              onClose={closeInspector}
+            >
+              {seamInspector || songInspector}
+            </MixInspectorColumn>
           )}
         </div>
       </section>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useWorkProfile } from '../business/feelBits';
+import { useWorkProfile } from '../feel/workProfile';
 import { AdminError, adminFetch, Me, startAdminSession, TokenSource, when } from './adminApi';
 import { AiPage } from './AiSecurityPages';
 import { BillingPage } from './BillingPage';

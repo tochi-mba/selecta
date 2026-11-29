@@ -89,7 +89,7 @@ export function Welcome({ problem, onSignIn, onSignUp }: { problem: string | nul
   const moving = useFeelMotion();
   const on = useLandingFlags();
   const words = useRef<HTMLDivElement>(null);
-  const docked = useHeroButtonsGone(words, moving);
+  const docked = useHeroButtonsGone(words, true);
   const byJob = on('cloud.welcome_jobs');
   const headline = byJob ? BY_JOB : EARLIER;
   const cards = byJob ? JOBS : BENEFITS;
@@ -140,8 +140,8 @@ export function Welcome({ problem, onSignIn, onSignUp }: { problem: string | nul
       {on('cloud.welcome_durability') && <Durability />}
       {on('cloud.welcome_prices') && <PlansStrip />}
       <GateFoot />
-      {moving && docked && (
-        <div className="welcome-dock" data-arrive="">
+      {docked && (
+        <div className="welcome-dock" data-arrive={moving ? '' : undefined}>
           <GateActions>
             <GateButton kind="primary" working="Opening sign-in…" hold run={onSignIn}>Sign in</GateButton>
             <GateButton working="Opening sign-up…" hold run={onSignUp}>Create account</GateButton>
