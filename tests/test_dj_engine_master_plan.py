@@ -167,3 +167,71 @@ def test_advanced_harmonic_rules_and_pro_dj_recipes_produce_valid_scripts():
         assert serialized["duration"] > 0
         if move_name == "loop_roll_build":
             assert len(script.extras) == 4
+
+
+def test_all_new_pro_dj_moves_render_and_pass_audio_audit():
+    """End-to-end proof that drop_swap, hp_tension_cut, vinyl_brake (varispeed), and
+    loop_roll_build render cleanly through selecta.render.engine and pass every audit check."""
+    import numpy as np
+
+    from selecta.audit.checks import audit
+    from selecta.config import SAMPLE_RATE
+    from selecta.planner_core.recipes import all_recipes
+    from selecta.render.engine import render
+
+    class _BroadbandResolver:
+        def __init__(self) -> None:
+            rng = np.random.default_rng(7)
+            n = SAMPLE_RATE * 180
+            t = np.arange(n, dtype=np.float32) / SAMPLE_RATE
+            noise = rng.normal(0, 0.03, (n, 2)).astype(np.float32)
+            a_m = (
+                0.14 * np.sin(2 * np.pi * 70 * t)
+                + 0.14 * np.sin(2 * np.pi * 330 * t)
+                + 0.12 * np.sin(2 * np.pi * 880 * t)
+                + 0.08 * np.sin(2 * np.pi * 2200 * t)
+            )
+            b_m = (
+                0.14 * np.sin(2 * np.pi * 75 * t)
+                + 0.14 * np.sin(2 * np.pi * 350 * t)
+                + 0.12 * np.sin(2 * np.pi * 920 * t)
+                + 0.08 * np.sin(2 * np.pi * 2400 * t)
+            )
+            self.data = {
+                1: np.stack([a_m, a_m], axis=1) + noise,
+                2: np.stack([b_m, b_m], axis=1) + noise,
+            }
+
+        def resolve(self, ref, local_path=None):
+            return self.data[ref.song]
+
+    a = song_info(1, seed=1, title="Track A", artist="DJ A", bpm=126.0)
+    b = song_info(2, seed=2, title="Track B", artist="DJ B", bpm=96.0)
+    exit_cue = a.exit_cues()[0]
+    entry_cue = b.entry_cues()[0]
+    recipes = all_recipes()
+    resolver = _BroadbandResolver()
+
+    for move_name in ("drop_swap", "hp_tension_cut", "vinyl_brake", "loop_roll_build"):
+        script = recipes[move_name].make(a, b, exit_cue, entry_cue, 4)
+        assert script is not None
+        rendered = render(script, resolver=resolver)
+        report = audit(rendered)
+        assert report.passed, f"{move_name} failed audit: {report.failures}"
+        assert float(np.max(np.abs(rendered.audio))) <= 0.99
+
+
+def test_beam_move_variety_avoids_repeating_signature_fx_back_to_back():
+    from test_transition_craft_2 import pairs
+
+    from selecta.planner_core.beam import SIGNATURE_FX_MOVES, _best_move, _Cues
+
+    a, b = pairs()["short outro, same tempo"]
+    cues = _Cues()
+    first = _best_move(a, b, set(SIGNATURE_FX_MOVES), cues)
+    assert first is not None and first.recipe.name in SIGNATURE_FX_MOVES
+    varied = _best_move(
+        a, b, set(SIGNATURE_FX_MOVES), cues, prev_move=first.recipe.name, move_streak=1
+    )
+    assert varied is not None
+    assert varied.recipe.name != first.recipe.name

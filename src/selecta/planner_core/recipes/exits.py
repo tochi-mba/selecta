@@ -8,8 +8,6 @@ never into a hole. Where B enters is the planner's job.
 
 from __future__ import annotations
 
-import numpy as np
-
 from selecta.analysis.song import Cue, SongInfo
 from selecta.render.script import Curve, Echo, Part, TransitionScript, Warp, Wash, fade_in, sweep
 
@@ -203,8 +201,8 @@ def reverb_wash(
 def drop_swap(
     a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
 ) -> TransitionScript | None:
-    """Fake-out drop swap: ride A right to the phrase boundary with a 1-beat high-pass reverb
-    breath, kill A on beat 1, and slam straight into B's drop or chorus."""
+    """Fake-out drop swap: ride A right to the phrase boundary with a 1-beat resonant high-pass
+    reverb breath, kill A on beat 1, and slam straight into B's drop or chorus."""
     lead = _lead_in(a, exit_cue)
     beat = a.period
     cut = lead
@@ -218,7 +216,10 @@ def drop_swap(
             song=a,
             warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
             gain=Curve([(cut - _DECLICK * 0.25, 1.0), (cut + _DECLICK, 0.0)]),
-            highpass=sweep(breath_start, cut, 120.0, 1800.0, steps=16),
+            low=Curve([(breath_start, 1.0), (cut, 0.35)]),
+            mid=Curve([(breath_start, 1.0), (cut, 1.2)]),
+            high=Curve([(breath_start, 1.0), (cut, 1.25)]),
+            highpass=sweep(breath_start, cut, 70.0, 420.0, steps=16),
             wash=wash,
             wash_send=Curve(
                 [
@@ -242,17 +243,17 @@ def drop_swap(
 
 
 def hp_tension_cut(
-    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 4, **options
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 2, **options
 ) -> TransitionScript | None:
-    """High-pass tension cut: sweep A's low end away over the final bars so the room feels
-    weightless, then snap full-spectrum B in on beat 1 so B's bass hits twice as hard."""
+    """High-pass tension cut: sweep A's low end away over two bars with resonant mid/high lift so
+    the room feels weightless without losing energy, then snap full-spectrum B in on beat 1."""
     bar_seconds = a.period * a.beats_per_bar
-    sweep_bars = max(2, min(int(bars) or 4, 4))
-    lead = max(bar_seconds * sweep_bars, 3.0)
+    sweep_bars = max(1, min(int(bars) or 2, 2))
+    lead = max(bar_seconds * 2.0, 3.0)
     if exit_cue.time - lead < 0:
         lead = _lead_in(a, exit_cue)
     cut = lead
-    sweep_start = max(0.0, cut - min(bar_seconds * sweep_bars, lead))
+    sweep_start = max(0.0, cut - min(bar_seconds * sweep_bars, lead * 0.85))
     b_start = cut - _DECLICK * 1.5
     return TransitionScript(
         style="hp_tension_cut",
@@ -261,7 +262,10 @@ def hp_tension_cut(
             song=a,
             warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
             gain=Curve([(cut - _DECLICK * 0.25, 1.0), (cut + _DECLICK, 0.0)]),
-            highpass=sweep(sweep_start, cut, 90.0, 2400.0, steps=32),
+            low=Curve([(sweep_start, 1.0), (cut, 0.28)]),
+            mid=Curve([(sweep_start, 1.0), (cut, 1.28)]),
+            high=Curve([(sweep_start, 1.0), (cut, 1.32)]),
+            highpass=sweep(sweep_start, cut, 70.0, 460.0, steps=24),
         ),
         b=Part(
             song=b,
@@ -278,22 +282,14 @@ def hp_tension_cut(
 def vinyl_brake(
     a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
 ) -> TransitionScript | None:
-    """Turntable motor-off power-down over A's final two beats, landing cleanly on B's downbeat.
-    Works across any tempo or genre jump."""
+    """Turntable motor-off varispeed power-down over A's final two beats (drops both pitch and
+    speed together via `dsp.vinyl_brake`), landing cleanly on B's downbeat."""
     lead = _lead_in(a, exit_cue)
     beat = a.period
     brake_seconds = min(beat * 2.0, lead * 0.6)
     if brake_seconds < 0.35:
         return None
     brake_start = lead - brake_seconds
-    # Piecewise quadratic deceleration: speed drops from 1.0 down to 0.12 across brake_seconds.
-    steps = 12
-    fracs = np.linspace(0.0, 1.0, steps + 1)
-    # Integral of v(u) = 1 - 0.88 * u^2 over [0, u] is u - (0.88 / 3) * u^3
-    source_progress = brake_seconds * (fracs - (0.88 / 3.0) * (fracs**3))
-    out_times = np.concatenate(([0.0], brake_start + brake_seconds * fracs))
-    src_start = exit_cue.time - lead
-    src_times = np.concatenate(([src_start], src_start + brake_start + source_progress))
     cut = lead
     b_start = cut - _DECLICK * 1.5
     return TransitionScript(
@@ -301,9 +297,9 @@ def vinyl_brake(
         duration=cut + _AFTER_SECONDS,
         a=Part(
             song=a,
-            warp=Warp(out_times, src_times),
+            warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
             gain=Curve([(cut - _DECLICK * 2, 1.0), (cut + _DECLICK, 0.0)]),
-            lowpass=sweep(brake_start, cut, 14000.0, 900.0, steps=16),
+            lowpass=sweep(brake_start, cut, 14000.0, 1200.0, steps=16),
         ),
         b=Part(
             song=b,
@@ -313,7 +309,7 @@ def vinyl_brake(
             gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
         ),
         overlap=(cut, cut),
-        meta={"cut": cut, "brake_seconds": brake_seconds},
+        meta={"cut": cut, "vinyl_brake": [brake_start, cut], "brake_seconds": brake_seconds},
     )
 
 
@@ -321,7 +317,7 @@ def loop_roll_build(
     a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
 ) -> TransitionScript | None:
     """Classic club loop-roll build: tightens A's final bar into 1/2 -> 1/4 -> 1/8 -> 1/8 bar
-    repeats with a rising high-pass sweep, then releases straight into B's drop on beat 1."""
+    repeats with a resonant rising high-pass sweep, releasing straight into B's drop on beat 1."""
     beat = a.period
     bar = beat * a.beats_per_bar
     lead = max(bar * 2.0, 3.0)
@@ -335,13 +331,13 @@ def loop_roll_build(
     taper = 0.006
     # 1/2 bar (2 beats), 1/4 bar (1 beat), 1/8 bar (0.5 beat), 1/8 bar (0.5 beat)
     slices = (
-        (0.0, 2.0 * beat, 140.0, 500.0),
-        (2.0 * beat, 1.0 * beat, 500.0, 1100.0),
-        (3.0 * beat, 0.5 * beat, 1100.0, 1800.0),
-        (3.5 * beat, 0.5 * beat, 1800.0, 2600.0),
+        (0.0, 2.0 * beat, 70.0, 220.0, 1.1),
+        (2.0 * beat, 1.0 * beat, 220.0, 360.0, 1.18),
+        (3.0 * beat, 0.5 * beat, 360.0, 480.0, 1.24),
+        (3.5 * beat, 0.5 * beat, 480.0, 580.0, 1.28),
     )
     extras: list[Part] = []
-    for offset, dur, hp_from, hp_to in slices:
+    for offset, dur, hp_from, hp_to, lift in slices:
         t0 = roll_start + offset
         t1 = t0 + dur
         extras.append(
@@ -356,6 +352,8 @@ def loop_roll_build(
                         (t1 + taper, 0.0),
                     ]
                 ),
+                mid=Curve.constant(lift),
+                high=Curve.constant(lift + 0.05),
                 highpass=sweep(t0, t1, hp_from, hp_to, steps=12),
             )
         )

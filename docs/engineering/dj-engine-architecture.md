@@ -30,11 +30,26 @@ Beyond standard Camelot same-key (`0`) and adjacent (`±1`) compatibility:
 - `tempo_ramp` — Short pitch-fader drift overlap across wider tempo gaps (on request).
 
 ### Punchy & Open-Format Moves (`punchy` family)
-- `drop_swap` *(default ON)* — Rides A to the phrase line with a 1-beat high-pass reverb breath, kills A on beat 1, and slams straight into B's drop/chorus.
-- `hp_tension_cut` *(default ON)* — Sweeps A's high-pass filter from 90 Hz to 2.4 kHz over 4 bars to drain the low end and build tension, then snaps full-spectrum B in on beat 1.
-- `vinyl_brake` *(default ON)* — Quadratic turntable motor-off deceleration over 2 beats with gentle low-pass roll-off into B's downbeat (works across any tempo/genre jump).
-- `loop_roll_build` *(default ON)* — Tightens A's final bar into accelerating `1/2 -> 1/4 -> 1/8 -> 1/8` beat rolls (`TransitionScript.extras`) with a rising high-pass sweep (`140 Hz -> 2.6 kHz`) straight into B's drop on beat 1.
+- `drop_swap` *(default ON, also live in browser)* — Rides A to the phrase line with a 1-beat resonant high-pass reverb breath, kills A on beat 1, and slams straight into B's drop/chorus.
+- `hp_tension_cut` *(default ON, also live in browser)* — Sweeps A's low end out over 2 bars (`70 Hz -> 460 Hz`) with resonant mid/high lift so energy stays high without bass mud, then snaps full-spectrum B in on beat 1.
+- `vinyl_brake` *(default ON, true varispeed in Python & browser offline render)* — Quadratic turntable motor-off varispeed power-down over 2 beats (drops speed & pitch together cleanly without time-stretch artifacts) into B's downbeat.
+- `loop_roll_build` *(default ON)* — Tightens A's final bar into accelerating `1/2 -> 1/4 -> 1/8 -> 1/8` beat rolls (`TransitionScript.extras`) with a resonant rising high-pass sweep straight into B's drop on beat 1.
 - `cut_on_one`, `echo_out`, `delay_throw`, `reverb_wash` — Core phrase-aligned cuts and tempo-synced tails.
+
+## 3.5 Transition Decision Variables & Failure-Mode Guards
+
+Every transition candidate is weighed across 10 real-world DJ variables before rendering, and verified by the audio audit/repair loop (`audit/checks.py` + `planner_core/repair.py`, up to 4 automatic retries + guaranteed clean cut fallback):
+
+1. **Grid confidence & tempo stability:** Shaky/live-drummer grids disable beatmatched blends and prefer reverb/cuts.
+2. **Tempo gap & half/double-time folding:** `<= 3%` natural blends, `3–8%` stretched blends or `tempo_bridge`, `> 8%` tempo-free open-format exits.
+3. **Section-level chroma harmony + Camelot lifts:** Whole-song key labels plus bar-level spectral roughness (`_predicted_clash`) and `+2` / `+1M` / `+7` energy lifts.
+4. **Vocal activity & hook-in-fade:** Blocks overlapping vocals, prevents fading in hooks, protects mid-line phrasing, and adapts echo/wash tail length to B's vocal runway.
+5. **Drum / percussion clash (`rhythm.py`):** Enables `one_drummer` phrase-aligned high+low handoff when dense percussion would clash.
+6. **Sub-bass density & constant-power headroom:** Adapts swap bar to `low_share_bars` with a `-1.5 dB` crossover dip.
+7. **Cue roles & drop-entry protection:** Penalizes `drop_swap` / `loop_roll_build` into low-energy intros, and penalizes `vinyl_brake` over active singing.
+8. **Loudness, quiet time & peak safety:** Every rendered clip is audited for entry level (`<= 2.5 dB`), level fall (`<= 3.5 dB`), quiet time, true peak (`<= -1 dBTP`), and stretch (`<= 8%`).
+9. **Set-wide move variety (`beam.py`):** Prevents repeating signature FX (`vinyl_brake`, `loop_roll_build`, `drop_swap`, `hp_tension_cut`, `echo_out`, `reverb_wash`) back-to-back and gently varies long blend streaks.
+10. **Per-account & opt-in crowd taste (`SeamMemory`):** Dynamically weights moves and pairs from account ratings and opt-in room guest reactions.
 
 ### Stem & Wordplay Moves
 - `vocal_ride`, `stem_arrange` ("Strip and land"), `stem_intertwine` ("Intertwined stems"), `stem_studio`.

@@ -473,4 +473,10 @@ def add_routes(app, ctx) -> None:
         from selecta.eval.feedback import all_rated, as_dicts, known_homes, patterns
 
         rated = all_rated(known_homes(settings.home))
-        return {"ratings": as_dicts(rated), "patterns": patterns(rated)}
+        mem = store.remembered()
+        return {
+            "ratings": as_dicts(rated),
+            "patterns": patterns(rated),
+            "taste": mem.taste_map(),
+            "summary": mem.summary(),
+        }

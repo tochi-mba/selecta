@@ -33,6 +33,25 @@ def zero_phase_highpass(audio: np.ndarray, cutoff_hz: float) -> np.ndarray:
     return audio - zero_phase_lowpass(audio, cutoff_hz)
 
 
+def vinyl_brake(audio: np.ndarray, start_s: float, end_s: float) -> np.ndarray:
+    """Turntable motor-off varispeed brake over `[start_s, end_s]`. Drops both speed and pitch
+    together using quadratic phase integration (1.0x down to 0.08x), leaving audio outside the
+    window untouched."""
+    lo = max(0, int(round(start_s * SAMPLE_RATE)))
+    hi = min(audio.shape[0], int(round(end_s * SAMPLE_RATE)))
+    span = hi - lo
+    if span <= 4:
+        return audio
+    out = audio.copy()
+    u = np.linspace(0.0, 1.0, span, dtype=np.float64)
+    # Integral of speed v(u) = 1 - 0.92 * u^2 over [0, u]
+    pos = lo + span * (u - (0.92 / 3.0) * (u**3))
+    idx = np.arange(audio.shape[0], dtype=np.float64)
+    for ch in range(audio.shape[1]):
+        out[lo:hi, ch] = np.interp(pos, idx, audio[:, ch]).astype(np.float32)
+    return out
+
+
 def split_bands(audio: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Three bands that sum to the input exactly."""
     low = zero_phase_lowpass(audio, LOW_SPLIT_HZ)

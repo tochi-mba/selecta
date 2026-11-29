@@ -175,6 +175,9 @@ def render(
     count = int(round(script.duration * SAMPLE_RATE))
 
     placed_a, drift_a = _part_audio(script.a, _part_source(script.a, resolver, cache), count)
+    brake = script.meta.get("vinyl_brake")
+    if isinstance(brake, (list, tuple)) and len(brake) == 2:
+        placed_a = dsp.vinyl_brake(placed_a, float(brake[0]), float(brake[1]))
     placed_b, drift_b = _part_audio(script.b, _part_source(script.b, resolver, cache), count)
     placed_b, nudge = _nudge_into_the_pocket(script, placed_a, placed_b)
     dry_a, tails_a = _apply_moves(script.a, placed_a)

@@ -605,6 +605,9 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
       const added = await addPlayable(init, query);
       if (added !== undefined) return added as T;
     }
+    if (refreshTaste && method === 'GET' && (route === '/mix' || route === '/vibes')) {
+      void refreshTaste();
+    }
     const mixAnswer = mixes?.answer(method, route, new URLSearchParams(query), init);
     if (mixAnswer) return (await mixAnswer) as T;
     const discoveryAnswer = discoveries?.answer(method, route, new URLSearchParams(query), init);

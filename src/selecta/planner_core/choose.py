@@ -491,6 +491,17 @@ def _score(
                 reasons.append("a moment worth marking")
             else:
                 motivation = 0.35
+        # Move-specific failure-mode guards (DJ craft):
+        # 1. Never hype a drop_swap or loop_roll_build into a quiet cold intro
+        if recipe.name in {"drop_swap", "loop_roll_build"}:
+            entry_is_hype = entry_cue.kind in {"chorus", "drop", "hook"} or b.energy >= a.energy
+            if not entry_is_hype:
+                motivation *= 0.65
+        # 2. Don't turntable-brake over active singing (sounds goofy on vocals; shines on beats)
+        if recipe.name == "vinyl_brake" and a.vocals_known and not a.instrumental:
+            brake_vocals = a.vocal_seconds(max(0.0, exit_cue.time - a.period * 2.0), exit_cue.time)
+            if brake_vocals > 0.35:
+                motivation *= 0.55
 
     key_penalty = _key_penalty(a, b, together)
     if key_penalty >= 0.75:

@@ -11,7 +11,7 @@ const { browserMoveNames, browserMovesOffered, browserStemMovesAllowed, moveWord
 
 const all = () => true;
 const without = (...off: string[]) => (id: FlagId) => !off.includes(id);
-const PLAIN = ['auto', 'bass_swap_blend', 'filter_sweep', 'cut_on_one', 'echo_out', 'reverb_wash'];
+const PLAIN = ['auto', 'bass_swap_blend', 'filter_sweep', 'drop_swap', 'hp_tension_cut', 'cut_on_one', 'echo_out', 'reverb_wash'];
 
 describe('stem moves in the Move picker', () => {
   it('names the stem moves as local mode does', () => {
