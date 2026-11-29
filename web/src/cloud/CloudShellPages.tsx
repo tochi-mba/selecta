@@ -189,7 +189,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
         playback={{ refusal, speaker: playback.view?.speaker ?? null, phase: now.phase }}
         cloudStorage={at.cloudStorage}
         // cloud.move_to_cloud: draws nothing while the flag is off or no upload queue can run
-        uploadAll={on('cloud.move_to_cloud') ? <UploadEverything request={media} openStore={openStore} songsHere={shared.status.counts.ready ?? null} /> : undefined}
+        uploadAll={on('cloud.move_to_cloud') && coexisting ? <UploadEverything request={media} openStore={openStore} songsHere={shared.status.counts.ready ?? null} /> : undefined}
       />
     );
   }
