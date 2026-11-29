@@ -4,6 +4,7 @@ import { accountMeasured, noteCorrection, sendingOn, type Measured } from './acc
 import { accountMixes, accountMixesOn, fallsBack } from './accountMixes';
 import { accountOrderPlanner } from './accountOrder';
 import { accountIdeas } from './accountIdeas';
+import { accountSuggester } from './accountSuggest';
 import { accountDiscoveries } from './accountDiscoveries';
 import { browserMoveNames, browserMovesOn } from './browserMoves';
 import { linksFamily } from './deviceMusicLinks';
@@ -487,7 +488,9 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
   const account = accountMixes(cloud, sources.workspaceId);
   // the account's idea cards on Make a Mix, built by its planner (accountIdeas.ts)
   const ideas = sources.workspaceId ? accountIdeas(cloud, sources.workspaceId) : undefined;
-  const mixes = sources.recipes ? mixFamily(sources.recipes, playable, () => !!sources.controller?.(), placeOf, lovedInRooms ? () => lovedNow().then((m) => m ?? new Map()) : undefined, planOrder, account, ideas) : null;
+  // the account's slot-fit suggester for Edit -> Add song (accountSuggest.ts)
+  const suggestFit = sources.workspaceId ? accountSuggester(cloud) : undefined;
+  const mixes = sources.recipes ? mixFamily(sources.recipes, playable, () => !!sources.controller?.(), placeOf, lovedInRooms ? () => lovedNow().then((m) => m ?? new Map()) : undefined, planOrder, account, ideas, suggestFit) : null;
   const discoveries = sources.tonal ? discoveriesFamily({
     ...sources.tonal,
     // T-20261126-9a31: the account's own sweep over what this device measured, in spare time

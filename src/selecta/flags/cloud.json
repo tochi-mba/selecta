@@ -336,6 +336,7 @@
         "POST /api/planning/take-step",
         "POST /api/planning/order",
         "POST /api/planning/ideas",
+        "POST /api/planning/suggest",
         "PUT /api/seams/{key}",
         "GET /api/seams"
       ],

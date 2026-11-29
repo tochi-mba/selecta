@@ -24,8 +24,10 @@ export function Adder(props: {
   const [songs, setSongs] = useState<Suggestion[] | null>(null);
   const at = useMixPath();
   const [failed, setFailed] = useState(false);
-  // without analysis nothing is ranked by fit: these are the songs that play here, in library order
-  const unranked = useContext(TransitionsWorkedOutLive);
+  // without analysis nothing is ranked by fit; once ranked results arrive (from local or cloud
+  // planning), show the ranked header and BPM/key fit badges.
+  const unrankedContext = useContext(TransitionsWorkedOutLive);
+  const unranked = unrankedContext && !songs?.some((song) => song.bpm !== null || song.key !== null || (song.reason && song.reason !== 'Plays on this device'));
   const asked = useRef(0);
   // MI-0138-08: the chosen song is marked at once, and only goes in when the server has added it
   const [adding, setAdding] = useState<Suggestion | null>(null);
@@ -107,7 +109,13 @@ export function Adder(props: {
             <button className="suggestion" disabled={!song.analysed} aria-busy={adding?.song_id === song.song_id || undefined} onClick={() => void add(song)}>
               <b>{song.title}</b>
               <span>{song.artist}</span>
-              <small>{song.reason}</small>
+              <small>
+                {[
+                  song.bpm ? `${Math.round(song.bpm)} BPM` : null,
+                  song.key || null,
+                  song.reason || null,
+                ].filter(Boolean).join(' · ')}
+              </small>
             </button>
             {!song.analysed && (
               <Action disabled={line.includes(song.song_id)} run={() => analyse(song)}>

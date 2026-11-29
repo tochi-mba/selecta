@@ -265,6 +265,40 @@ describe('the Edit page on a browser mix (editor parity with local mode)', () =>
     expect(songs).toEqual([expect.objectContaining({ song_id: 2, analysed: true, bpm: null })]);
   });
 
+  it('uses the account slot-fit suggester with before/after context and merges unanalysed search hits', async () => {
+    const fake = fakeCloud();
+    const store = recipeStore(fake.cloud, 'ws-1');
+    const seen: unknown[] = [];
+    const family = mixFamily(
+      store,
+      async () => [
+        { id: 1, title: 'Alpha', artist: 'Rex', duration: 180, playable: true },
+        { id: 2, title: 'Beta', artist: 'Rex', duration: 190, playable: true },
+        { id: 3, title: 'Gamma', artist: 'Nova', duration: 200, playable: true },
+        { id: 4, title: 'Delta', artist: 'Sol', duration: 210, playable: true },
+      ],
+      () => false,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async (query) => {
+        seen.push(query);
+        return [{ song_id: 3, title: 'Gamma', artist: 'Nova', bpm: 124, key: '8A', duration: 200, reason: 'Same key · smooth blend', analysed: true }];
+      },
+    );
+    await family.answer('POST', '/vibes/pick/build', new URLSearchParams('count=2'));
+    const ranked = await family.answer('GET', '/mix/suggest', new URLSearchParams('position=1&q=&limit=8')) as { songs: { song_id: number; bpm: number | null; key: string | null }[] };
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ before: 1, after: 2, inMix: [1, 2], songs: [3, 4], q: '', limit: 8 });
+    expect(ranked.songs).toEqual([expect.objectContaining({ song_id: 3, bpm: 124, key: '8A' })]);
+
+    // When searching for an unanalysed song ("Delta"), it merges cleanly after server-ranked hits
+    const searched = await family.answer('GET', '/mix/suggest', new URLSearchParams('position=1&q=Delta&limit=8')) as { songs: { song_id: number }[] };
+    expect(searched.songs.map((s) => s.song_id)).toEqual([3, 4]);
+  });
+
   it('chooses the move into a song, and lets SelectaDJ pick again', async () => {
     const { request, guard } = await editing();
     const chosen = await request<MixData>('/mix/2/seam', { method: 'POST', body: JSON.stringify({ move: 'reverb_wash' }), headers: guard([1, 2, 3]) });
