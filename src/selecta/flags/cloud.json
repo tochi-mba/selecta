@@ -550,7 +550,7 @@
     },
     "cloud.email": {
       "label": "Transactional email",
-      "about": "Email people from SelectaDJ when a long job finishes or their storage goes over quota, through Postmark or Resend. Needs the SELECTA_EMAIL_* settings on the maintenance service.",
+      "about": "Email people from SelectaDJ, through Postmark or Resend: a long job finished, storage over quota, a new device signed in, billing notices, and the notice before Lucy's allowance changes. Needs the SELECTA_EMAIL_* settings on the maintenance service.",
       "modes": ["cloud"],
       "kind": "ops",
       "owner": "platform"
@@ -805,7 +805,7 @@
     },
     "lucy.deep_plan": {
       "label": "Lucy deep planning",
-      "about": "Use Lucy's premium planning model and larger plan allowance.",
+      "about": "Marks Premium's level of Lucy, whose allowance includes deep plans (a mix of two hours or more). It gates no route or page of its own: the AI gateway picks Lucy's level from the plan.",
       "requires": ["lucy"],
       "modes": ["cloud"],
       "when_locked": "teaser",

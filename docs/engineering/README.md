@@ -211,4 +211,4 @@ Before handing off a change, check that:
 - [Feature flag catalogue](../flags.md)
 - [ADR index and implementation programmes](../adr/README.md)
 - [Acceptance notes](../acceptance.md)
-- [Development and verification instructions](../../README.md#working-on-selecta)
+- [Development and verification instructions](../../README.md#working-on-selectadj)

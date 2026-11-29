@@ -1,11 +1,12 @@
-"""Authenticated account data archive for Selecta Cloud.
+"""Authenticated account data archive for SelectaDJ Cloud.
 
 The ZIP holds every original (checked against its stored size and SHA-256), `settings.json` (the
 account, workspace, plan, feature opt-outs, Lucy choices, signed-in devices and the
 upload rights statements the workspace confirmed), `assets.json`,
 `mixes.json`, `song-facts.json` with each song's stored arrays (`cloud_brain.export`) and a
-manifest. Cloud doesn't store mix revisions yet, so `mixes.json` says so and
-carries what Cloud does keep about mixes: the workspace's playback session.
+manifest. `mixes.json` carries every saved mix with each of its revisions, the mix last chosen
+as current and the workspace's playback session; `library.json` the songs' details (never the
+files on a device); `rooms.json` room totals; and the Lucy files the conversations and usage.
 """
 
 from __future__ import annotations

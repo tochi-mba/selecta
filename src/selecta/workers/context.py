@@ -189,7 +189,7 @@ class JobContext:
         try:
             owner = workspace_of(key)
         except UnsafeKey as error:
-            raise InputInvalid("The job names an object key Selecta doesn't use.") from error
+            raise InputInvalid("The job names an object key SelectaDJ doesn't use.") from error
         if owner != self.job.workspace_id:
             raise InputInvalid("The job names an object outside its own workspace.")
         return key

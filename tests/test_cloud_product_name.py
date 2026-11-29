@@ -1,8 +1,8 @@
-"""Cloud names the product as users see it, SelectaDJ; local mode keeps its own wording.
+"""Both modes name the product as people see it: SelectaDJ.
 
 Lucy's fixed instructions and the evaluation subject's system prompt pick their opening by
-`SELECTA_MODE`; the rules after it are the same in both modes. The Cloud API and worker gateway
-publish their OpenAPI titles as SelectaDJ.
+`SELECTA_MODE`; the rules after it are the same in both modes, and so is the product's name.
+The Cloud API and worker gateway publish their OpenAPI titles as SelectaDJ.
 """
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ from selecta.lucy import context
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_lucy_says_selectadj_in_cloud_and_keeps_local_wording(monkeypatch):
+def test_lucy_says_selectadj_in_both_modes(monkeypatch):
     monkeypatch.delenv("SELECTA_MODE", raising=False)
     local = context.invariant()
     assert local == context.INVARIANT
-    assert "inside Selecta, a local auto-DJ for one person's own music library." in local
-    assert "SelectaDJ" not in local
+    assert "inside SelectaDJ, a local auto-DJ for one person's own music library." in local
+    assert not re.search(r"Selecta(?!DJ)", local)
     monkeypatch.setenv("SELECTA_MODE", "cloud")
     cloud = context.invariant()
     assert cloud == context.CLOUD_INVARIANT
@@ -34,11 +34,11 @@ def test_lucy_says_selectadj_in_cloud_and_keeps_local_wording(monkeypatch):
 def test_the_evaluation_prompt_follows_the_mode(monkeypatch):
     monkeypatch.delenv("SELECTA_MODE", raising=False)
     assert eval_subject.system_prompt() == eval_subject.SYSTEM
-    assert eval_subject.SYSTEM.startswith("You are Lucy, the DJ assistant in Selecta. ")
+    assert eval_subject.SYSTEM.startswith("You are Lucy, the DJ assistant in SelectaDJ. ")
     monkeypatch.setenv("SELECTA_MODE", "cloud")
     assert eval_subject.system_prompt() == eval_subject.CLOUD_SYSTEM
     assert eval_subject.CLOUD_SYSTEM.startswith("You are Lucy, the DJ assistant in SelectaDJ. ")
-    assert eval_subject.CLOUD_SYSTEM.endswith(eval_subject.SYSTEM.split("Selecta.", 1)[1])
+    assert eval_subject.CLOUD_SYSTEM.endswith(eval_subject.SYSTEM.split("SelectaDJ.", 1)[1])
 
 
 def test_cloud_services_title_themselves_selectadj():

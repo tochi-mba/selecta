@@ -32,7 +32,7 @@ class WrongMode(RuntimeError):
         self.needed = needed
         self.current = current
         super().__init__(
-            f"This needs {ENV}={needed.value}, but Selecta is running in {current.value}."
+            f"This needs {ENV}={needed.value}, but SelectaDJ is running in {current.value}."
         )
 
 

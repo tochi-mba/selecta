@@ -151,7 +151,7 @@ def _sync_user(engine: Engine, client: WorkOSClient, workos_user_id: str | None)
     with transaction(engine) as conn:
         user = accounts.sync_from_workos(conn, identity)
     if user is None:
-        return Outcome("ignored", "not a Selecta account yet")
+        return Outcome("ignored", "not a SelectaDJ account yet")
     return Outcome("processed")
 
 
@@ -168,7 +168,7 @@ def _user_deleted(engine: Engine, client: WorkOSClient, workos_user_id: str | No
     with transaction(engine) as conn:
         user = accounts.user_by_subject(conn, workos_user_id)
         if user is None:
-            return Outcome("ignored", "not a Selecta account")
+            return Outcome("ignored", "not a SelectaDJ account")
         if user.deleted_at is not None:
             return Outcome("processed", "already being deleted")
         try:
@@ -203,7 +203,7 @@ def _password_reset(
     with transaction(engine) as conn:
         user = accounts.user_by_subject(conn, workos_user_id)
     if user is None:
-        return Outcome("ignored", "not a Selecta account")
+        return Outcome("ignored", "not a SelectaDJ account")
     reset_at = epoch(event.data.get("created_at")) or event.created_at
     result = sessions.sign_out_everywhere(
         engine,
@@ -237,7 +237,7 @@ def process(engine: Engine, client: WorkOSClient, event: WorkOSEvent) -> Outcome
             return Outcome(directory_sync.handle(engine, client, event.type, event.data))
     except WorkOSError as problem:
         return Outcome("failed", f"{type(problem).__name__}: {problem}"[:255], problem.retryable)
-    return Outcome("ignored", "not an event Selecta acts on")
+    return Outcome("ignored", "not an event SelectaDJ acts on")
 
 
 def deliver(
