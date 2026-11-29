@@ -119,11 +119,13 @@ async function switchOff(request: APIRequestContext, user: string, flags: FlagId
 }
 
 /** A new person on `plan`, signed in on `page`; a Premium one also has a room open, so the room
- * panel's own parts (votes, big screen, the paused-music note) are on the page to check. */
-async function person(page: Page, request: APIRequestContext, plan: Plan, path = '/', seed: Record<string, unknown> = {}) {
+ * panel's own parts (votes, big screen, the paused-music note) are on the page to check. `without`
+ * switches features off for them before their first page opens. */
+async function person(page: Page, request: APIRequestContext, plan: Plan, path = '/', seed: Record<string, unknown> = {}, without: FlagId[] = []) {
   const user = listener(`sweep-${plan}`);
   const seeded = await request.post('/test/seed', { data: { ...seed, user, plan } });
   expect(seeded.ok(), await seeded.text()).toBeTruthy();
+  if (without.length) await switchOff(request, user, without);
   if (plan === 'premium') {
     const opened = await request.post('/api/rooms', {
       headers: { Authorization: `Bearer e2e:${user}`, Origin: String(test.info().project.use.baseURL) },
@@ -303,7 +305,9 @@ for (const id of SWEPT) {
 
 test('a Free account sees each plan-locked feature as a teaser naming its plan, and asks nothing about it', async ({ page, request }) => {
   const seen = watch(page);
-  const user = await person(page, request, 'free', '/listen');
+  // rooms.first_free would give a new Free account its one free room, with Rooms on until it is
+  // used; with it off for this person the plan locks Rooms, as it does once that room is spent
+  const user = await person(page, request, 'free', '/listen', {}, ['rooms.first_free']);
   const account = await accountOf(request, user);
   const teasers = FLAG_IDS.filter((id) => spec(id).when_locked === 'teaser' && cloudSurfaces(id).length);
   expect(teasers).toContain('rooms');
@@ -329,7 +333,7 @@ test('a Free account sees each plan-locked feature as a teaser naming its plan, 
   expect(seen.refused).toEqual([]);
 
   // Switched off by a rule, the same feature is hidden, never teased, even though Premium has it.
-  await switchOff(request, user, ['rooms']);
+  await switchOff(request, user, ['rooms', 'rooms.first_free']);
   const ruled = await accountOf(request, user);
   expect(ruled.feature_locks.rooms).toBeUndefined();
   for (const surface of ['cloud.listen', 'cloud.home', 'cloud.billing']) {

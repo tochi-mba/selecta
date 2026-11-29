@@ -44,6 +44,8 @@ def test_every_cloud_route_and_worker_job_has_a_valid_owned_cloud_flag(party):
 
 
 def test_a_plan_locked_route_names_the_plan_that_unlocks_it(party):
+    # without the one free room a Free account would otherwise open here (rooms.first_free)
+    cloud_gate.flags.use("-rooms.first_free")
     answer = party.client.post(
         "/api/rooms", headers=auth(CAROL), json={"name": "Free account room"}
     )

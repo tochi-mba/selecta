@@ -132,8 +132,12 @@ def test_onboarding_requires_age_confirmation_and_starts_free_plan(cloud):
         assert account.status_code == 200
         assert account.json()["entitlement"]["plan"] == "free"
         assert account.json()["entitlement"]["storage_limit_bytes"] == 10_000_000_000
-        assert account.json()["features"]["rooms"] is False
-        assert account.json()["feature_locks"]["rooms"] == "premium"
+        # a new Free account has its one free room (rooms.first_free), so Rooms are on until
+        # it is used; tests/test_cloud_rooms_first_free.py holds the rest
+        assert account.json()["features"]["rooms"] is True
+        assert "rooms" not in account.json()["feature_locks"]
+        assert account.json()["rooms"] == {"first_free": "available", "plan": "premium"}
+        assert account.json()["features"]["lucy.deep_plan"] is False
         assert client.get("/api/account/labs", headers=headers).json()["flags"] == []
         again = client.post(
             "/api/onboarding/complete", headers=headers, json={"age_confirmed": True}

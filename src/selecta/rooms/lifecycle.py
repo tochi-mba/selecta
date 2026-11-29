@@ -137,8 +137,12 @@ def _open(
 ) -> OpenedRoom:
     with transaction(ctx.engine, workspace_id) as conn:
         now = resolve_now(conn, now)
-        if current_room_row(conn, workspace_id) is not None:
-            raise RoomError(Refusal.ALREADY_OPEN, first_free.OPEN_WORDS if free else None)
+        current = current_room_row(conn, workspace_id)
+        if current is not None:
+            # a second press on the free room hears that; a room from a plan the host has since
+            # left is an ordinary open room, and ending it does let them open their free one
+            mine = free and first_free.is_free_room(conn, workspace_id, current["id"])
+            raise RoomError(Refusal.ALREADY_OPEN, first_free.OPEN_WORDS if mine else None)
         room_id = new_id()
         if free:
             # spent here, with the room: two presses at once open one room, and a room that

@@ -184,7 +184,9 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   // The free room's one line: shown on the first visit to that room on this device, and for
   // the whole of that visit, so it never leaves while it is being read. A browser that keeps
   // nothing shows it each visit.
-  const freeRoomId = panel?.first_free ? panel.room.id : '';
+  // a host who has moved to a plan with Rooms is told nothing about a free room (`first` is
+  // then null): the room is simply theirs
+  const freeRoomId = panel?.first_free && first ? panel.room.id : '';
   useEffect(() => {
     if (!freeRoomId || noted.current === freeRoomId) return;
     noted.current = freeRoomId;
@@ -278,7 +280,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   const freeTerms = freeGuests && freeHours ? `: up to ${freeGuests} guests, for up to ${freeHours} hours` : '';
   const close = () => setConfirm({
     title: `Close ${room.name}?`,
-    body: panel.first_free
+    body: freeRoomId
       ? `Everyone leaves, the code stops working and requests still waiting are withdrawn. Songs already in your mix stay. This is your free room, and closing it uses it up: the next room needs ${planLabel}.`
       : 'Everyone leaves, the code stops working and requests still waiting are withdrawn. Songs already in your mix stay. You can open a new room afterwards.',
     confirmLabel: 'Close room',
@@ -356,7 +358,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
           </Menu>
         </div>
       </header>
-      {panel.first_free && freeNote && (
+      {freeRoomId && freeNote && (
         <p className="room-note room-free-note" data-testid="free-room-note">
           This is your free room{freeTerms}. Closing it uses it up, and rooms after this one are part of {planLabel}.
         </p>
