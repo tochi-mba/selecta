@@ -1,5 +1,6 @@
 import { Icon, IconName } from '../../ui/Icon';
-import { formatPence, PLAN_ORDER, PLAN_PRICES, perDayWords, type PlanId } from '../prices';
+import { usePriceList } from '../livePrices';
+import { formatPence, PLAN_ORDER, perDayWords, PRICES_INCLUDE_VAT, type PlanId } from '../prices';
 
 // The landing page's sections below the hero (cloud/Welcome.tsx), each behind its own flag
 // (welcome/landingFlags.ts). Every sentence here is something the product does or keeps, checked
@@ -46,10 +47,12 @@ export function Promises() {
 
 /** "Your files. No platform can switch them off." (cloud.welcome_durability, T-20261126-3767).
  * SelectaDJ mixes files the member already has, so no streaming service can take the music away.
- * What it keeps is said in the words the empty Library already uses (cloud/DeviceMusicEmpty.tsx
- * LibraryEmpty: each song's title, artist and a fingerprint) and nothing is added to them. */
+ * What it keeps is said in the words the privacy entry uses for music connected from a device
+ * (copy.ts glossaryPrivacy): the song's details and measurements and a fingerprint, never the
+ * audio. Saying only "title, artist and a fingerprint" understated it: album, genre, year,
+ * length, codec and what was measured (tempo, key) are kept too. */
 export const YOURS_TITLE = 'Your files. No platform can switch them off.';
-export const YOURS_KEEPS = 'Your files stay where they are. SelectaDJ keeps each song’s title, artist and a fingerprint.';
+export const YOURS_KEEPS = 'Your files stay where they are. SelectaDJ keeps each song’s details and measurements, such as title, artist, length, tempo and key, and a fingerprint, never the audio.';
 
 export function Durability() {
   return (
@@ -74,16 +77,20 @@ export const EVERY_PLAN = 'Every plan, Free included, gets the transitions.';
 
 /** Free, Standard and Premium, with the monthly price, the yearly total beside it and a small
  * per-day figure beside (never instead of) the monthly price. Prices are the one list the plan
- * cards read (cloud/prices.ts). There is no "was" price, no countdown and nothing preselected.
- * No VAT line: setup_cloud.py creates the Stripe prices without a tax behaviour, so whether they
- * include VAT rests on the Stripe account's own tax settings (T-20261124-8c73). */
+ * cards read: the built-in ones (cloud/prices.ts) at once, and the ones Stripe has now when
+ * `billing.live_prices` is on and they differ (cloud/livePrices.ts). There is no "was" price, no
+ * countdown and nothing preselected.
+ * "Prices include VAT" is said only when Stripe reports every price as tax inclusive. A price
+ * made without a tax behaviour rests on the Stripe account's own tax settings, which the code
+ * cannot read, so nothing is said about VAT for it (T-20261124-8c73). */
 export function PlansStrip() {
+  const { prices, includeVat } = usePriceList();
   return (
     <section className="welcome-plans" aria-labelledby="welcome-plans-title">
       <h2 id="welcome-plans-title">Plans</h2>
       <ul>
         {PLAN_ORDER.map((id) => {
-          const price = PLAN_PRICES[id];
+          const price = prices[id];
           const day = perDayWords(price);
           return (
             <li key={id} data-plan={id}>
@@ -102,7 +109,7 @@ export function PlansStrip() {
           );
         })}
       </ul>
-      <p className="welcome-plans-every">{EVERY_PLAN}</p>
+      <p className="welcome-plans-every">{EVERY_PLAN}{includeVat && <>{' '}<span data-testid="prices-include-vat">{PRICES_INCLUDE_VAT}</span></>}</p>
     </section>
   );
 }

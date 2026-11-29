@@ -105,10 +105,10 @@ export function TryBlend({ onSignUp, load = fetchModules }: {
     setProblem('');
   };
 
-  const choose = () => {
-    void warm();
-    picker.current?.click();
-  };
+  const warmUp = () => void warm();
+
+  /** The hidden picker opens from the button; the engine starts arriving as the picker opens. */
+  const choose = () => picker.current?.click();
 
   const chosen = (event: ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(event.target.files ?? []);
@@ -216,7 +216,7 @@ export function TryBlend({ onSignUp, load = fetchModules }: {
         <p className="welcome-try-private"><Icon name="lock" size="compact" />Your songs stay on this device. Nothing is uploaded and nothing is kept.</p>
       </div>
       <div className="welcome-try-body">
-        <input ref={picker} type="file" accept={ACCEPT} multiple hidden aria-label="Choose two songs from this device" onChange={chosen} />
+        <input ref={picker} type="file" accept={ACCEPT} multiple hidden aria-label="Choose two songs from this device" onClick={warmUp} onChange={chosen} />
         {files.length > 0 && (
           <ol className="welcome-try-songs" aria-label="The songs you chose, in the order they play">
             {files.map((file, index) => (
@@ -237,7 +237,7 @@ export function TryBlend({ onSignUp, load = fetchModules }: {
           )}
           {two && !working && stage !== 'playing' && <button type="button" className="gate-button" onClick={swap}>Swap the order</button>}
           {stage !== 'playing' && (
-            <button type="button" className={files.length === 0 ? 'gate-button primary' : 'gate-button quiet'} disabled={working} onFocus={() => void warm()} onPointerEnter={() => void warm()} onClick={choose}>
+            <button type="button" className={files.length === 0 ? 'gate-button primary' : 'gate-button quiet'} disabled={working} onClick={choose} onFocus={warmUp} onPointerEnter={warmUp}>
               {files.length === 0 ? <><Icon name="music" size="toolbar" /> Choose two songs</> : files.length === 1 ? 'Choose one more song' : 'Choose different songs'}
             </button>
           )}

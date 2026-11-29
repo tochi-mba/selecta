@@ -117,10 +117,11 @@ def test_turning_hosted_media_off_for_one_account_gates_its_uploads_only(party):
     assert party.client.get("/api/uploads", headers=auth(ALICE)).status_code == 200
     assert party.client.get("/api/uploads", headers=auth(CAROL)).status_code == 403
     # The account payload tells the shell the hosted experience is gone for Carol only.
-    assert party.client.get("/api/account", headers=auth(CAROL)).json()["experience"] == {
-        "local_first": True,
-        "hosted": False,
-    }
+    carol_now = party.client.get("/api/account", headers=auth(CAROL)).json()["experience"]
+    assert (carol_now["local_first"], carol_now["hosted"]) == (True, False)
+    # and the storage block under it agrees: no grant, so the cloud is neither offered nor in use
+    assert carol_now["music_storage"]["can_use_cloud"] is False
+    assert carol_now["music_storage"]["cloud_active"] is False
     alice = party.client.get("/api/account", headers=auth(ALICE)).json()
     assert alice["experience"]["hosted"] is True
 
@@ -138,7 +139,9 @@ def test_hosted_jobs_are_admitted_under_the_hosted_media_grant():
 def test_the_account_payload_carries_the_experience_block(party):
     """BF-0455-03: the web shell renders the per-account experience from one answer."""
     body = party.client.get("/api/account", headers=auth(ALICE)).json()
-    assert set(body["experience"]) == {"local_first", "hosted"}
+    # `music_storage` is the workspace's storage mode, which `hosted` is decided from
+    assert set(body["experience"]) == {"local_first", "hosted", "music_storage"}
+    assert body["experience"]["music_storage"]["cloud_active"] is body["experience"]["hosted"]
     # No rules: browser-first is the default and nobody has been granted hosted media.
     assert body["experience"]["hosted"] is False
     assert body["experience"]["local_first"] is True

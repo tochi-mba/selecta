@@ -103,7 +103,7 @@ export function fakeUploadServer(options: FakeServerOptions = {}) {
     }
     if (session && method === 'POST' && one![2] === '/parts') {
       const numbers = (body as { part_numbers: number[] }).part_numbers;
-      return { part_urls: Object.fromEntries(numbers.map((number) => [String(number), `https://r2.test/put/${session.id}/${number}`])) };
+      return { part_urls: Object.fromEntries(numbers.map((number) => [String(number), `https://localhost/storage/put/${session.id}/${number}`])) };
     }
     if (session && method === 'POST' && one![2] === '/complete') {
       if (session.parts.size < session.partCount) throw new CloudError('Parts are missing.', 409, 'invalid_state');
@@ -126,7 +126,7 @@ export function fakeUploadServer(options: FakeServerOptions = {}) {
   const fetchImpl = (async (url: RequestInfo | URL, init?: RequestInit) => {
     const text = String(url);
     putAttempts += 1;
-    const part = /^https:\/\/r2\.test\/put\/([^/]+)\/(\d+)$/.exec(text);
+    const part = /^https:\/\/localhost\/storage\/put\/([^/]+)\/(\d+)$/.exec(text);
     if (!part || init?.method !== 'PUT') throw new Error(`unexpected fetch ${init?.method} ${text}`);
     inFlight += 1;
     mostInFlight = Math.max(mostInFlight, inFlight);
