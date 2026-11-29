@@ -14,7 +14,7 @@ import { INDICATOR_CLASS, useSlidingIndicator } from '../feel/indicator';
 import { NumberRoll } from '../feel/numberRoll';
 import { Moment } from '../feel/moment';
 import { usePriceList } from './livePrices';
-import { perDayWords, PRICES_INCLUDE_VAT, type PlanPrices } from './prices';
+import { perDayWords, PLAN_PRICES, PRICES_INCLUDE_VAT, type PlanPrices } from './prices';
 
 // Plan & billing (docs/saas/11-ui-ux.md §11.1): the current plan, the usage meters, and the way
 // to change plan, each in its own titled card. A free account picks a plan, ticks the three UK
@@ -254,7 +254,8 @@ function currentIncludes(account: Account, local: boolean): Axis[] {
   if (holdsHostedStorage(account)) lines.push({ name: 'Storage', words: `${bytes(account.usage?.storage.limit_bytes ?? account.entitlement.storage_limit_bytes)} for your music.` });
   const level = lucyByLevel(account) ? (LUCY_LEVEL_WORDS as Record<string, string | undefined>)[plan] : undefined;
   if (account.lucy && accountFlagOn('lucy', account.features)) lines.push({ name: 'Lucy', words: level ?? `${account.lucy.tier.replace(/^Lucy\s+/, '')}.` });
-  const sold = PLANS.find((item) => item.id === plan);
+  // what the plan adds in words, which is the same whatever its price is today
+  const sold = planCards(PLAN_PRICES).find((item) => item.id === plan);
   if (sold && !local) lines.push({ name: 'Extras', words: aboutPlan(sold, account) });
   return lines;
 }
