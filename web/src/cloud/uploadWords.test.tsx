@@ -74,7 +74,7 @@ describe('the start card', () => {
 
 describe('the footer', () => {
   it('says the file on the device stays as it is only for a hosted account that can upload', () => {
-    expect(footerWords(true)).toBe('SelectaDJ Cloud. Songs you upload are kept privately in your SelectaDJ storage; music you connect on a device stays there.');
+    expect(footerWords(true)).toBe('SelectaDJ Cloud. Songs you upload are kept privately in your cloud library; music you connect on a device stays there.');
     expect(footerWords(false, true)).toBe('SelectaDJ Cloud. Your music files stay on your devices; your account keeps their details.');
     expect(footerWords(true, true)).toContain('the file on your device stays as it is');
   });

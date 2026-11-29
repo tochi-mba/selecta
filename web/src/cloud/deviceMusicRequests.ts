@@ -5,6 +5,7 @@ import { askerOf, openRoomId } from '../rooms/useRoomSession';
 import { accountRequests, accountRequestsOn, type AccountRequest } from './accountRequests';
 import { ACCOUNT_OFFER, accountPlacements, placingOn, type Placement, type Playback } from './accountPlacements';
 import { flagListed } from '../flags';
+import { cloudOnlyOpen } from './musicHomes';
 import { addedOnReturn, comingUp, notHereWords, notOnSpeaker, playsOn, programmeWithNext, speakerHolds, type ControllerLink, type WhereHeld } from '../devices/controller';
 
 /** The requests route family of the local-first adapter (ADR-0462 "one adapter per route family"):
@@ -37,6 +38,8 @@ export const ROOM_REQUEST_EVENT = 'selecta:room-request';
 
 export const JOINS_BY_HAND = 'Add next plays a song right after the current one.';
 export const NOT_ON_THIS_DEVICE = 'This song’s file isn’t on this device. Connect it in Library to play it.';
+/** The same, for an account with no music on its devices: nothing is said about a device. */
+export const NOT_IN_YOUR_CLOUD_LIBRARY = 'This song isn’t in your cloud library, so it can’t play.';
 export const NO_BRIDGES = 'A bridge can be found for the songs you asked for yourself. This one can be added next.';
 /** The most song ids a bridge search names (the server's own bound, bridge_routes.BridgeBody). */
 const MOST_NAMED = 20_000;
@@ -201,7 +204,7 @@ export function requestsFamily({ cloud, workspaceId, songs, send, rooms: hasRoom
       const there = link && song ? speakerHolds(link, songId) : false;
       // R4: the device that would play it cannot, so say where the file is (or that it is nowhere)
       const missing = song && (link ? !there : !song.playable) ? notHereWords(places ? places(songId) : null, link?.speakerName ?? 'This device') : null;
-      const note = link ? (there ? JOINS_BY_HAND : missing?.note ?? notOnSpeaker(link.speakerName)) : song?.playable ? JOINS_BY_HAND : missing && places ? hereWords(missing.note) : NOT_ON_THIS_DEVICE;
+      const note = link ? (there ? JOINS_BY_HAND : missing?.note ?? notOnSpeaker(link.speakerName)) : song?.playable ? JOINS_BY_HAND : cloudOnlyOpen() ? NOT_IN_YOUR_CLOUD_LIBRARY : missing && places ? hereWords(missing.note) : NOT_ON_THIS_DEVICE;
       return {
         id, song_id: songId, title: song?.title ?? null, artist: song?.artist ?? null, status: 'waiting',
         // a song no longer in the catalogue really has gone from the library
@@ -209,7 +212,8 @@ export function requestsFamily({ cloud, workspaceId, songs, send, rooms: hasRoom
         stage: (link ? there : song?.playable) ? 'searching' : 'waiting',
         browser_note: note,
         // R4 row five: connecting music here is the way on only when no device has the file
-        ...(missing && places ? { connect_here: missing.connectHere } : {}),
+        // (cloud only: there is no folder to connect, so the way on is never offered)
+        ...(cloudOnlyOpen() ? { connect_here: false } : missing && places ? { connect_here: missing.connectHere } : {}),
         ...(link ? { plays_on: link.speakerName, ...(there ? { where_note: link.online ? playsOn(link.speakerName) : addedOnReturn(link.speakerName) } : {}) } : {}),
         // a room request says who asked and in which room; the member's own says neither
         ...(from ? { room_name: from.room_name, asked_by: from.room_pick ? 'The room' : askerOf(from.id), room_request_id: from.id } : {}),

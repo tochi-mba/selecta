@@ -101,9 +101,16 @@ def write_fence_error(
         return None
     stored, live_rev = stored_state(conn, workspace_id)
     if stored == DEVICE:
-        return ("device_storage_mode", "This workspace keeps music on your devices.")
+        return (
+            "device_storage_mode",
+            "Music storage is set to On this device, so uploading and work on songs in your "
+            "cloud library are off. Change it in Account, under Music storage.",
+        )
     if rev_header and (not rev_header.isdigit() or int(rev_header) != live_rev):
-        return ("mode_revision_stale", "Storage mode changed on another device.")
+        return (
+            "mode_revision_stale",
+            "Music storage was changed on another device. Reload this page to carry on.",
+        )
     return None
 
 
@@ -283,13 +290,14 @@ def switch_mode(
         if workspace_role not in allowed_roles:
             raise StorageModeError(
                 "forbidden",
-                "Only a workspace owner or organisation admin can change music storage mode.",
+                "Only the workspace's owner or an organisation admin can change where its "
+                "music is kept.",
                 403,
             )
     if target_mode == CLOUD and not hosted_media_granted:
         raise StorageModeError(
             "cloud_storage_unavailable",
-            "Cloud storage is not enabled for this workspace.",
+            "Cloud storage isn't on for this account.",
             403,
         )
     current_mode, current_rev, _explicit = effective_mode(
@@ -298,7 +306,8 @@ def switch_mode(
     if expected_revision is not None and expected_revision != current_rev:
         raise StorageModeError(
             "mode_revision_stale",
-            "Music storage mode changed on another device. Refresh to see the current state.",
+            "Music storage was changed on another device. Reload this page to see it as it "
+            "is now.",
             409,
         )
     now = float(db_now(conn))

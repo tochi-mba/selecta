@@ -4,12 +4,13 @@ import { flagListed, useFlag } from '../flags';
 import { Icon } from '../ui/Icon';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { countOf, Truncate } from '../ui/format';
-import type { Api } from './api';
+import type { Account, Api } from './api';
 import { completeOutcome, completeStatusWords, uploadSummary, UploadResult, withUnreached } from './libraryState';
 import { fileSha256, resumableFor, sendParts, unfinishedUploads, UploadEntry, UploadSession, UploadStatus } from './uploadParts';
 import { UnfinishedUploads } from './UnfinishedUploads';
 import { RightsStatement } from './RightsStatement';
 import { agreeToRights, readUploadRights, rightsAsked, type Request as RightsRequest, type UploadRights } from './uploadConsent';
+import { UploadPage } from './uploadPage/UploadPage';
 
 type Item = UploadResult;
 
@@ -21,7 +22,7 @@ type Item = UploadResult;
 // outcome (added, already there, skipped, needs attention, not uploaded), one file's failure
 // doesn't stop the rest, and the closing message counts them instead of one "Upload finished".
 
-export function UploadsPanel({ api, workspaceId, setError, setNotice, blocked, onAccepted, perFile = true, venueId, side }: {
+type UploadsPanelProps = {
   api: Api;
   workspaceId: string;
   setError: (value: string) => void;
@@ -34,7 +35,20 @@ export function UploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
   /** cloud.page_layout: what goes beside the files on a wide screen (the storage meter); given, the
    * panel is two columns, with what happens to uploads and the unfinished ones on the right. */
   side?: ReactNode;
-}) {
+  /** cloud.upload_page: the member's account, for Cloud storage used and left beside the list. */
+  account?: Account;
+};
+
+/** Upload music. With `cloud.upload_page` on (and named as on by the account, since the page is
+ * new work that sends), it is the page in uploadPage/UploadPage.tsx; off, the earlier panel below,
+ * exactly as it was. */
+export function UploadsPanel(props: UploadsPanelProps) {
+  const fresh = useFlag('cloud.upload_page') && flagListed('cloud.upload_page');
+  if (fresh) return <UploadPage api={props.api} workspaceId={props.workspaceId} venueId={props.venueId} blocked={props.blocked} onAccepted={props.onAccepted} account={props.account} />;
+  return <EarlierUploadsPanel {...props} />;
+}
+
+function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, onAccepted, perFile = true, venueId, side }: UploadsPanelProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState('');

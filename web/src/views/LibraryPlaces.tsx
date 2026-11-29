@@ -1,5 +1,6 @@
 import { createContext, useState, type ReactNode } from 'react';
 import type { LibrarySong } from '../api';
+import { cloudOnlyOpen } from '../cloud/musicHomes';
 import { Action, Dialog } from '../ui/controls';
 import { countOf } from '../ui/format';
 
@@ -111,8 +112,9 @@ export function lastCopy(song: LibrarySong): boolean {
     && !places.other.online.length && !places.other.before.length;
 }
 
-/** The words of a removal's confirmation: what goes, its size, and what is left nowhere. */
-export function removalWords(songs: readonly LibrarySong[]): { title: string; body: string; warning: string | null } {
+/** The words of a removal's confirmation: what goes, its size, and what is left nowhere.
+ * `devices` false (an account with no music on its devices): nothing is said about devices. */
+export function removalWords(songs: readonly LibrarySong[], devices = true): { title: string; body: string; warning: string | null } {
   const inCloud = songs.filter((song) => song.places?.cloud);
   const copies = inCloud.reduce((sum, song) => sum + (song.places?.cloud?.copies ?? 1), 0);
   const size = sizeWords(inCloud.reduce((sum, song) => sum + (song.places?.cloud?.bytes ?? 0), 0));
@@ -123,10 +125,11 @@ export function removalWords(songs: readonly LibrarySong[]): { title: string; bo
     : `Their ${countOf(copies, 'copy', 'copies')} in your cloud library are deleted (${size}).`;
   const nowhere = inCloud.filter(lastCopy).length;
   const warning = !nowhere ? null
+    : !devices ? (one ? 'No copy of this song will be left anywhere.' : nowhere === inCloud.length ? 'No copy of these songs will be left anywhere.' : `No copy of ${nowhere.toLocaleString()} of these songs will be left anywhere.`)
     : one ? 'This song is not on any of your devices, so no copy of it will be left anywhere.'
       : nowhere === inCloud.length ? 'None of these songs is on any of your devices, so no copy of them will be left anywhere.'
         : `${nowhere.toLocaleString()} of these songs ${nowhere === 1 ? 'is' : 'are'} not on any of your devices, so no copy of ${nowhere === 1 ? 'it' : 'them'} will be left anywhere.`;
-  return { title, body: `${what} Files on your devices are not touched.`, warning };
+  return { title, body: devices ? `${what} Files on your devices are not touched.` : what, warning };
 }
 
 /** What the member hears once a removal is done. */
@@ -156,7 +159,7 @@ export function RemoveFromCloud({ songs, chrome, onDone, disabled = false, label
   const [problem, setProblem] = useState('');
   const inCloud = songs.filter((song) => song.places?.cloud);
   if (!inCloud.length) return null;
-  const said = asking ? removalWords(asking) : null;
+  const said = asking ? removalWords(asking, !cloudOnlyOpen()) : null;
   const remove = async () => {
     if (!asking) return;
     setProblem('');

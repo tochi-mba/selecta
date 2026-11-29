@@ -335,7 +335,8 @@ class Uploads:
                                 venue_id=venue_id)
                     )
             except QuotaExceeded as exc:
-                results.append(PlannedFile(index, name, refused=str(exc)))
+                # the code lets the page say "no room" in its own words and offer the way out
+                results.append(PlannedFile(index, name, refused=str(exc), refusal_code="quota"))
                 continue
             if sha:
                 in_batch.setdefault(sha, session_id)

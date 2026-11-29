@@ -141,7 +141,8 @@ export function SignInAgain({ onSignIn }: { onSignIn: () => unknown }) {
   return (
     <GateScreen kind="sign-in-again" alert eyebrow="Signed out" icon="lock" title="Sign in again to carry on"
       actions={<GateButton kind="primary" working="Opening sign-in…" hold run={onSignIn}>Sign in again</GateButton>}>
-      <p>Your sign-in ended. Your songs, your mixes and any import in progress are kept on this device.</p>
+      {/* true wherever the songs are kept: on this device, in the cloud library, or both */}
+      <p>Your sign-in ended. Nothing is lost: your songs, your mixes and any import in progress are kept.</p>
     </GateScreen>
   );
 }

@@ -34,7 +34,14 @@ function SkipButton({ children, onClick }: { children: string; onClick: () => vo
 
 /* ---------- connect ---------- */
 
-export function ConnectStep({ state, onChange, deps, onPick, workspaceId }: StepProps & { onPick: (source: ImportSource) => void; workspaceId?: string }) {
+/** Said under the folder buttons to an account that can upload (library.places). */
+export const UPLOAD_INSTEAD = 'Cloud storage is on for your account, so you can upload songs instead. They are kept in your cloud library and play on all your devices.';
+
+export function ConnectStep({ state, onChange, deps, onPick, workspaceId, onUpload }: StepProps & {
+  onPick: (source: ImportSource) => void; workspaceId?: string;
+  /** given to an account that can upload: leaves these steps for Upload music */
+  onUpload?: () => void;
+}) {
   const id = useId();
   const picker = deps.pickers.dirPicker();
   const folderInput = deps.pickers.directoryInput();
@@ -74,6 +81,9 @@ export function ConnectStep({ state, onChange, deps, onPick, workspaceId }: Step
       </div>
       {!picker.supported && !folderInput.supported && picker.reason && <p className="cloud-hint">{picker.reason}</p>}
       {problem && <p className="cloud-inline-error" role="alert">{problem}</p>}
+      {/* children of the step's own grid, so they sit in its rhythm with no box of their own */}
+      {onUpload && <p className="cloud-hint" data-testid="spine-upload">{UPLOAD_INSTEAD}</p>}
+      {onUpload && <button type="button" onClick={onUpload}><Icon name="cloud" size="toolbar" /> Upload music</button>}
       <SkipButton onClick={() => onChange({ ...settle(state, 'connect', 'skipped'), outcomes: { ...state.outcomes, connect: 'skipped', verify: 'skipped' }, step: 'capability' })}>
         Look around first, connect music later
       </SkipButton>

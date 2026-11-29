@@ -54,7 +54,8 @@ export function CutoverNotice({ accountId, storedBytes = 1, line = false }: { ac
     remember(accountId);
     setHidden(true);
   };
-  if (line) return <p className="cloud-cutover-line" role="status">Your cloud library and mixes work as before. <button type="button" onClick={dismiss}>Dismiss</button></p>;
+  // an account new to Cloud storage had no cloud library before, so "as before" is not its line
+  if (line) return <p className="cloud-cutover-line" role="status">{kind === 'granted' ? 'Cloud storage is on for your account. Songs you upload play on all your devices.' : 'Your cloud library and mixes work as before.'} <button type="button" onClick={dismiss}>Dismiss</button></p>;
   if (kind === 'granted') return (
     <section className="cloud-card cloud-cutover" aria-labelledby={`${id}-title`}>
       <div className="cloud-card-heading">
@@ -64,7 +65,7 @@ export function CutoverNotice({ accountId, storedBytes = 1, line = false }: { ac
         </div>
         <IconButton icon="close" label="Dismiss this note" onClick={dismiss} />
       </div>
-      <p>Upload songs in Add music. They are stored privately for your account and play on any of your devices.</p>
+      <p>Upload songs in Add music. They are kept privately in your cloud library and play on any of your devices.</p>
       <p>The songs in your music folder stay on this device, as before. Your Library shows both, and says which is which.</p>
       <div className="cloud-actions">
         <button type="button" className="primary" onClick={dismiss}>Got it</button>

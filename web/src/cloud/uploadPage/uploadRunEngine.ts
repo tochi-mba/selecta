@@ -1,0 +1,444 @@
+import { fileSha256 } from '../../media/identity';
+import { announce } from '../../ui/controls';
+import { CloudError } from '../api';
+import { isOnline, waitForOnline } from '../connection';
+import { uploadRows, uploadSnapshot } from '../cloudUploadQueue';
+import { backoffMs, canHeal, classify, FAILURE_WORDS, plainMessage } from '../resilientRequest';
+import { rightsAsked } from '../uploadConsent';
+import { resumableFor, sendParts, unfinishedUploads, type UploadEntry, type UploadSession, type UploadStatus } from '../uploadParts';
+import { CONNECTION_LOST, DECLINED, endWords, NO_ROOM, NOT_AUDIO, NOT_FINISHED, NOT_READABLE, NOT_STARTED, RIGHTS_FIRST, SAME_IN_LIST, SERVICE_DOWN, songs } from './uploadPageWords';
+import { patch, publish, publishSoon, type Attestation, type Entry, type FailWhy, type Halt, type Run } from './uploadRunState';
+import { browserPut, progressFetch, type Put } from './uploadTransport';
+
+// The upload run's work (`cloud.upload_page`): for each chosen song, read it, ask the cloud
+// library about it, send it and finish it.
+//
+// - Two songs move at a time, each with up to two pieces on their way (one after any trouble).
+// - A song is read and asked about just before its turn, a few at a time (`planGroup` in one
+//   request), never the whole list up front: the first byte leaves in seconds however many songs
+//   were chosen, and only a handful of songs hold Cloud storage ahead of being sent.
+// - A song that matches an upload that did not finish (the same bytes and size) carries on from
+//   what already reached storage.
+// - A song the library already has is set aside, not asked about: the run goes on, and the page
+//   asks once for all of them.
+// - One song's trouble is that song's: a dropped connection is waited out and tried again, a
+//   refusal is said in plain words, and the rest carry on. Only what stops every song stops the
+//   run (the sign-in ended, uploads are switched off, the service is down).
+
+/** Everything a test may change; nothing else does. */
+export const UPLOAD_TUNING: {
+  filesAtOnce: number;
+  piecesAtOnce: number;
+  planGroup: number;
+  /** How many goes a song or a question gets when the trouble can pass. */
+  tries: number;
+  retryMs: (attempt: number) => number;
+  put: Put;
+  hash: (file: Blob, signal: AbortSignal) => Promise<string>;
+  now: () => number;
+} = {
+  filesAtOnce: 2,
+  piecesAtOnce: 2,
+  planGroup: 5,
+  tries: 4,
+  retryMs: (attempt) => backoffMs(attempt, 2_000, 30_000),
+  put: browserPut,
+  hash: (file, signal) => fileSha256(file, { signal }),
+  now: () => Date.now(),
+};
+
+/** The member said no to an organisation's upload statement. */
+class Declined extends Error {}
+
+const isAbort = (problem: unknown) => (problem as { name?: string } | null)?.name === 'AbortError';
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted || ms <= 0) { resolve(); return; }
+    const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve(); };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done);
+  });
+}
+
+/** Wait out a failure that can pass: for the connection when it is gone, else a growing pause. */
+async function waitToRetry(run: Run, attempt: number, signal: AbortSignal): Promise<void> {
+  if (!isOnline()) {
+    publish(run, { offline: true });
+    await waitForOnline(signal).catch(() => undefined);
+    if (!signal.aborted) publish(run, { offline: false });
+    return;
+  }
+  await sleep(UPLOAD_TUNING.retryMs(attempt), signal);
+}
+
+type Verdict =
+  | { kind: 'again' }
+  | { kind: 'halt'; why: Halt; words: string }
+  | { kind: 'fail'; why: FailWhy; words: string }
+  | { kind: 'gone' };
+
+/** What one failure means. `sendParts`' own messages name a piece of the file, so they are never
+ * shown: anything that is not the service's answer is the connection, and is tried again. */
+function judge(problem: unknown): Verdict {
+  if (!(problem instanceof CloudError)) {
+    if (classify(problem) === 'signed_out') return { kind: 'halt', why: 'sign_in', words: FAILURE_WORDS.signed_out };
+    return { kind: 'again' };
+  }
+  if (problem.status === 401) return { kind: 'halt', why: 'sign_in', words: FAILURE_WORDS.signed_out };
+  if (problem.status === 413 || problem.code === 'storage_quota_exceeded' || problem.code === 'over_quota_read_only') return { kind: 'fail', why: 'room', words: NO_ROOM };
+  if (problem.status === 403) return { kind: 'halt', why: 'refused', words: plainMessage(problem) };
+  if (problem.status === 404) return { kind: 'gone' };
+  if (canHeal(classify(problem))) return { kind: 'again' };
+  return { kind: 'fail', why: 'other', words: plainMessage(problem) };
+}
+
+/** An organisation's upload statement, from a refused plan (ADR-0449 BZ-0449-04). */
+export function attestationOf(problem: unknown): Attestation | null {
+  const value = (problem ?? {}) as { code?: string; payload?: unknown };
+  const payload = (value.payload ?? {}) as { detail?: unknown };
+  const detail = (payload.detail ?? payload) as { code?: string; statement?: unknown; statement_version?: unknown };
+  const code = value.code ?? detail.code;
+  if (!code || !['upload_attestation_required', 'batch_overfull', 'batch_taken'].includes(code)) return null;
+  if (typeof detail.statement !== 'string' || typeof detail.statement_version !== 'string') return null;
+  return { statement: detail.statement, version: detail.statement_version };
+}
+
+/** Stop the run with songs still to go: those on their way stop, the rest stay as they are. */
+export function halt(run: Run, why: Halt, words: string | null = null): void {
+  if (run.snapshot.halt === null) publish(run, { halt: why, problem: words });
+  run.stopAll?.abort();
+}
+
+function settle(run: Run, id: number, change: Parameters<typeof patch>[2]): void {
+  const entry = run.entries.get(id);
+  if (entry) entry.stop = undefined;
+  patch(run, id, change);
+}
+
+/** Let go of an upload the run will not use, and the Cloud storage held for it. Best effort: the
+ * server lets it lapse anyway. */
+export function letGo(run: Run, sessionId: string): void {
+  const deps = run.deps;
+  if (!deps) return;
+  run.claimed.delete(sessionId);
+  void deps.api(`/uploads/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, deps.workspaceId).catch(() => undefined);
+}
+
+/** Tell the account and the Library that songs arrived, at most every few seconds. */
+function accepted(run: Run): void {
+  run.acceptedTimer ??= setTimeout(() => { run.acceptedTimer = null; run.deps?.onAccepted?.(); }, 2_000);
+}
+
+const waitingIds = (run: Run) => run.order.filter((id) => run.items.get(id)?.state === 'waiting');
+
+// --- asking the cloud library about a few songs --------------------------------------------------
+
+type Spec = { name: string; size: number; content_type?: string; sha256: string };
+
+async function askMember(run: Run, wanted: Attestation, signal: AbortSignal): Promise<boolean> {
+  const answer = new Promise<boolean>((resolve) => {
+    const stopped = () => resolve(false);
+    signal.addEventListener('abort', stopped, { once: true });
+    // one answer only: the dialog closes after a yes, and that close is not a no
+    run.answer = (yes) => { run.answer = null; signal.removeEventListener('abort', stopped); resolve(yes); };
+  });
+  publish(run, { ask: wanted });
+  announce('Uploads need a look: confirm the upload rights to carry on.');
+  const yes = await answer;
+  run.answer = null;
+  publish(run, { ask: null });
+  return yes;
+}
+
+/** Plan some songs in one request. An organisation is asked for its upload statement once for the
+ * run, then every plan names that confirmed batch. */
+async function planGroup(run: Run, specs: Spec[], signal: AbortSignal): Promise<{ uploads: UploadEntry[] }> {
+  const deps = run.deps!;
+  const body = JSON.stringify({ files: specs, ...(deps.venueId ? { venue_id: deps.venueId } : {}) });
+  const ask = () => deps.api<{ uploads: UploadEntry[] }>('/uploads/plan', { method: 'POST', body, ...(run.batchId ? { headers: { 'X-Upload-Batch': run.batchId } } : {}) }, deps.workspaceId);
+  try {
+    return await ask();
+  } catch (problem) {
+    const wanted = attestationOf(problem);
+    if (!wanted) throw problem;
+    if (!(await askMember(run, wanted, signal))) throw new Declined();
+    // every song this run has still to ask about is in the batch the member confirms
+    const count = Math.max(specs.length, specs.length + waitingIds(run).length);
+    const batch = await deps.api<{ batch_id: string }>('/business/uploads/attestation', { method: 'POST', body: JSON.stringify({ file_count: count, statement_version: wanted.version, attested: true }) }, deps.workspaceId);
+    run.batchId = batch.batch_id;
+    return ask();
+  }
+}
+
+/** Sessions the device upload queue (cloudUploadQueue.ts) is sending into: never taken over here. */
+function queueSessions(run: Run): Set<string> {
+  if (uploadSnapshot().workspaceId !== run.deps?.workspaceId) return new Set();
+  return new Set(uploadRows().map((row) => row.sessionId).filter((id): id is string => Boolean(id)));
+}
+
+function makeReady(run: Run, id: number, session: UploadSession, resumed: boolean): void {
+  const entry = run.entries.get(id);
+  if (!entry) return;
+  entry.session = session;
+  run.claimed.add(session.id);
+  patch(run, id, { resumed });
+  run.ready.push(id);
+}
+
+async function takePlanned(run: Run, id: number, planned: UploadEntry): Promise<void> {
+  const deps = run.deps!;
+  const entry = run.entries.get(id);
+  if (!entry) { if (planned.session) letGo(run, planned.session.id); return; }
+  if (planned.refused) {
+    if (planned.refusal_code === 'quota') settle(run, id, { state: 'failed', why: 'room', detail: NO_ROOM });
+    else settle(run, id, { state: 'skipped', detail: planned.refused });
+    return;
+  }
+  const session = planned.session;
+  if (!session) { settle(run, id, { state: 'failed', why: 'other', detail: NOT_STARTED }); return; }
+  if (planned.same_as) {
+    letGo(run, session.id);
+    if (run.claimed.has(planned.same_as)) { settle(run, id, { state: 'already', held: false, detail: SAME_IN_LIST }); return; }
+    // an upload of the same bytes from before this run, which the list did not know: carry it on
+    const earlier = await deps.api<UploadStatus>(`/uploads/${encodeURIComponent(planned.same_as)}`, {}, deps.workspaceId);
+    if (earlier.upload.status === 'accepted') { settle(run, id, { state: 'already', held: false, detail: undefined }); return; }
+    makeReady(run, id, { ...session, id: planned.same_as, status: earlier.upload.status }, true);
+    return;
+  }
+  if (planned.duplicate_of && !entry.keepCopy && run.snapshot.duplicates !== 'keep') {
+    // set aside with nothing held for it; "keep copies" asks about it afresh
+    letGo(run, session.id);
+    const first = run.snapshot.duplicates === 'undecided' && run.snapshot.tally.held === 0;
+    settle(run, id, { state: 'already', held: run.snapshot.duplicates === 'undecided', detail: undefined });
+    if (first) announce('Some of these songs are already in your library. Choose to skip them or keep copies.');
+    return;
+  }
+  makeReady(run, id, session, false);
+}
+
+/** Read the next few waiting songs and ask about them together. Every song it takes leaves
+ * "waiting" (or the run is halted), so the run always moves on. */
+async function prepare(run: Run, signal: AbortSignal): Promise<void> {
+  const group = waitingIds(run).slice(0, UPLOAD_TUNING.planGroup);
+  if (!group.length) return;
+  const fresh: { id: number; spec: Spec }[] = [];
+  const taken = queueSessions(run);
+  for (const id of group) {
+    const entry = run.entries.get(id);
+    if (!entry || signal.aborted) continue;
+    // stopped earlier with its upload still open: straight back in line
+    if (entry.session) { patch(run, id, { state: 'checking' }); run.claimed.add(entry.session.id); run.ready.push(id); continue; }
+    entry.stop = new AbortController();
+    const stopOne = () => entry.stop?.abort();
+    signal.addEventListener('abort', stopOne);
+    patch(run, id, { state: 'checking', detail: undefined, why: undefined });
+    try {
+      entry.sha ??= await UPLOAD_TUNING.hash(entry.file, entry.stop.signal);
+    } catch (problem) {
+      if (!entry.stop.signal.aborted && !isAbort(problem)) settle(run, id, { state: 'failed', why: 'file', detail: NOT_READABLE });
+      continue;
+    } finally {
+      signal.removeEventListener('abort', stopOne);
+    }
+    if (entry.stop.signal.aborted) continue;
+    const open = run.pending.filter((session) => !run.claimed.has(session.id) && !taken.has(session.id));
+    const earlier = entry.keepCopy ? null : resumableFor(open, { size: entry.file.size, sha256: entry.sha });
+    if (earlier) makeReady(run, id, earlier, true);
+    else fresh.push({ id, spec: { name: entry.file.name, size: entry.file.size, ...(entry.file.type ? { content_type: entry.file.type } : {}), sha256: entry.sha } });
+  }
+  // the member stopped the run while these were read: back to waiting, nothing asked
+  const backToWaiting = () => { for (const { id } of fresh) if (run.items.get(id)?.state === 'checking') patch(run, id, { state: 'waiting' }); };
+  if (signal.aborted) { backToWaiting(); return; }
+  const live = fresh.filter(({ id }) => run.items.get(id)?.state === 'checking');
+  if (!live.length) return;
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const planned = await planGroup(run, live.map((one) => one.spec), signal);
+      for (const one of planned.uploads) {
+        const mine = live[one.index];
+        if (!mine) { if (one.session) letGo(run, one.session.id); continue; }
+        try {
+          await takePlanned(run, mine.id, one);
+        } catch (problem) {
+          settle(run, mine.id, { state: 'failed', why: 'other', detail: problem instanceof CloudError ? plainMessage(problem) : NOT_STARTED });
+        }
+      }
+      // a song the answer did not mention is never left "checking"
+      for (const { id } of live) if (run.items.get(id)?.state === 'checking' && !run.ready.includes(id)) settle(run, id, { state: 'failed', why: 'other', detail: NOT_STARTED });
+      return;
+    } catch (problem) {
+      const asked = rightsAsked(problem);
+      if (asked) { backToWaiting(); publish(run, { rights: asked }); halt(run, 'rights', RIGHTS_FIRST); return; }
+      if (problem instanceof Declined) { backToWaiting(); halt(run, signal.aborted ? 'member' : 'declined', signal.aborted ? null : DECLINED); return; }
+      const verdict = judge(problem);
+      if (verdict.kind === 'halt') { backToWaiting(); halt(run, verdict.why, verdict.words); return; }
+      if (verdict.kind === 'fail' || verdict.kind === 'gone') {
+        const words = verdict.kind === 'fail' ? verdict.words : NOT_STARTED;
+        for (const { id } of live) settle(run, id, { state: 'failed', why: verdict.kind === 'fail' ? verdict.why : 'other', detail: words });
+        return;
+      }
+      if (attempt >= UPLOAD_TUNING.tries) { backToWaiting(); halt(run, 'service', SERVICE_DOWN); return; }
+      run.hadError = true;
+      await waitToRetry(run, attempt, signal);
+      if (signal.aborted) { backToWaiting(); return; }
+    }
+  }
+}
+
+// --- sending one song ----------------------------------------------------------------------------
+
+function noteRate(run: Run): void {
+  const now = UPLOAD_TUNING.now();
+  if (!run.rateAt) { run.rateAt = now; run.rateMoved = run.moved; return; }
+  const elapsed = now - run.rateAt;
+  if (elapsed < 1_000) return;
+  const instant = ((run.moved - run.rateMoved) / elapsed) * 1000;
+  run.rateAt = now;
+  run.rateMoved = run.moved;
+  run.samples += 1;
+  run.rough = run.rough === null ? instant : run.rough * 0.7 + instant * 0.3;
+  // said only once a few seconds agree, so the first second's burst never promises anything
+  if (run.samples >= 3) run.snapshot = { ...run.snapshot, rate: run.rough };
+}
+
+async function sendOne(run: Run, id: number, signal: AbortSignal): Promise<void> {
+  const deps = run.deps!;
+  const entry = run.entries.get(id);
+  const session = entry?.session;
+  if (!entry || !session) return;
+  entry.stop = new AbortController();
+  const stop = entry.stop;
+  const stopOne = () => stop.abort();
+  signal.addEventListener('abort', stopOne);
+  try {
+    for (;;) {
+      entry.base = 0;
+      let last = 0;
+      const onBytes = (sent: number) => {
+        run.moved += Math.max(0, sent - last);
+        last = sent;
+        noteRate(run);
+        patch(run, id, { sent: Math.min(entry.file.size, entry.base + sent) }, true);
+      };
+      patch(run, id, { state: 'uploading', detail: undefined, why: undefined });
+      try {
+        const done = await sendParts(deps.api, deps.workspaceId, entry.file, session, (landed, total, resumedFrom) => {
+          entry.base = Math.min(entry.file.size, resumedFrom * session.part_size);
+          if (landed === resumedFrom) patch(run, id, { sent: entry.base, resumed: resumedFrom > 0 || run.items.get(id)?.resumed === true }, true);
+          if (landed >= total && run.items.get(id)?.state === 'uploading') patch(run, id, { state: 'finishing', sent: entry.file.size });
+        }, progressFetch(UPLOAD_TUNING.put, onBytes), { inFlight: () => (run.hadError ? 1 : UPLOAD_TUNING.piecesAtOnce), signal: stop.signal });
+        run.claimed.delete(session.id);
+        entry.session = undefined;
+        if (done.status === 'accepted') { settle(run, id, { state: 'added', sent: entry.file.size }); accepted(run); }
+        else if (done.status === 'rejected') settle(run, id, { state: 'skipped', detail: done.error || NOT_AUDIO });
+        else settle(run, id, { state: 'failed', why: 'other', detail: done.error || NOT_FINISHED });
+        return;
+      } catch (problem) {
+        // stopped by the member, or the whole run stopped: what was sent stays sent
+        if (stop.signal.aborted) {
+          if (!entry.removed && run.items.get(id)?.state !== 'stopped') patch(run, id, { state: 'stopped', detail: undefined });
+          return;
+        }
+        const verdict = judge(problem);
+        if (verdict.kind === 'halt') { patch(run, id, { state: 'stopped' }); halt(run, verdict.why, verdict.words); return; }
+        if (verdict.kind === 'fail') { settle(run, id, { state: 'failed', why: verdict.why, detail: verdict.words }); return; }
+        if (verdict.kind === 'gone') {
+          // its upload lapsed or was cleared: ask about the song afresh, once
+          run.claimed.delete(session.id);
+          entry.session = undefined;
+          if (entry.askedAgain) settle(run, id, { state: 'failed', why: 'other', detail: NOT_FINISHED });
+          else { entry.askedAgain = true; patch(run, id, { state: 'waiting', sent: 0, resumed: false }); }
+          return;
+        }
+        entry.tries += 1;
+        run.hadError = true;
+        if (entry.tries >= UPLOAD_TUNING.tries) { settle(run, id, { state: 'failed', why: 'connection', detail: CONNECTION_LOST }); return; }
+        await waitToRetry(run, entry.tries, stop.signal);
+        if (stop.signal.aborted) {
+          if (!entry.removed && run.items.get(id)?.state !== 'stopped') patch(run, id, { state: 'stopped', detail: undefined });
+          return;
+        }
+      }
+    }
+  } finally {
+    signal.removeEventListener('abort', stopOne);
+    if (entry.stop === stop) entry.stop = undefined;
+  }
+}
+
+// --- the run -------------------------------------------------------------------------------------
+
+function topUp(run: Run, signal: AbortSignal): void {
+  if (run.preparing || signal.aborted || run.ready.length >= UPLOAD_TUNING.filesAtOnce || !waitingIds(run).length) return;
+  run.preparing = prepare(run, signal).catch(() => undefined).finally(() => { run.preparing = null; });
+}
+
+async function nextReady(run: Run, signal: AbortSignal): Promise<number | null> {
+  for (;;) {
+    if (signal.aborted) return null;
+    const id = run.ready.shift();
+    if (id !== undefined) {
+      topUp(run, signal);
+      // taken out or stopped while it waited its turn
+      if (run.items.get(id)?.state === 'checking') return id;
+      continue;
+    }
+    topUp(run, signal);
+    if (!run.preparing) return null;
+    await run.preparing;
+  }
+}
+
+async function worker(run: Run, signal: AbortSignal): Promise<void> {
+  for (;;) {
+    const id = await nextReady(run, signal);
+    if (id === null) return;
+    await sendOne(run, id, signal);
+  }
+}
+
+/** Bring the number of songs moving up to the limit. Called when a run starts and when songs are
+ * added to one that is going, so a late song never waits behind a single lane. */
+export function wake(run: Run): void {
+  const signal = run.stopAll?.signal;
+  if (!signal || signal.aborted || !run.deps) return;
+  while (run.active < Math.max(1, UPLOAD_TUNING.filesAtOnce)) {
+    run.active += 1;
+    void worker(run, signal).catch(() => undefined).finally(() => {
+      run.active -= 1;
+      if (run.active === 0) run.idle?.();
+    });
+  }
+}
+
+/** Run until nothing is left to do or the run is stopped. The caller holds `run.stopAll`. */
+export async function drive(run: Run): Promise<void> {
+  const deps = run.deps;
+  const signal = run.stopAll?.signal;
+  if (!deps || !signal) return;
+  run.ready = [];
+  run.hadError = false;
+  run.moved = 0;
+  run.rateAt = 0;
+  run.samples = 0;
+  run.rough = null;
+  announce(`Uploading ${songs(run.snapshot.tally.toGo)}.`);
+  run.pending = await unfinishedUploads(deps.api, deps.workspaceId).catch(() => [] as UploadSession[]);
+  if (!signal.aborted) {
+    await new Promise<void>((resolve) => {
+      run.idle = resolve;
+      wake(run);
+    });
+  }
+  run.idle = null;
+  await run.preparing;
+  // songs read and ready when the run stopped go back to waiting, their uploads kept for next time
+  for (const [id, item] of run.items) if (item.state === 'checking') patch(run, id, { state: 'waiting' });
+  run.ready = [];
+}
+
+/** Said once when a run ends. */
+export function sayEnd(run: Run): void {
+  announce(endWords(run.snapshot));
+}

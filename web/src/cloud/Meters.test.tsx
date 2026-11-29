@@ -15,7 +15,7 @@ describe('storage meter by storage_mode', () => {
     const account = withMode('none', { used: 0, limit: 0 });
     account.usage!.exports_month = { ...account.usage!.exports_month, blocked: true };
     render(<Meters account={account} />);
-    expect(screen.queryByRole('region', { name: 'Storage' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Cloud storage' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Analysis today' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Exports this month' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Lucy usage' })).toBeInTheDocument();
@@ -24,7 +24,7 @@ describe('storage meter by storage_mode', () => {
 
   it('keeps the hosted meter exactly as before for "hosted"', () => {
     render(<Meters account={withMode('hosted')} />);
-    const storage = screen.getByRole('region', { name: 'Storage' });
+    const storage = screen.getByRole('region', { name: 'Cloud storage' });
     expect(storage).toHaveTextContent('4.2 GB of 10.0 GB');
     expect(within(storage).getByRole('meter')).toHaveAttribute('aria-valuenow', '42');
   });
@@ -33,7 +33,7 @@ describe('storage meter by storage_mode', () => {
     const account = withMode(undefined, { used: 12 * 1e9 });
     expect(storageMode(account)).toBe('hosted');
     render(<StorageMeter account={account} />);
-    expect(screen.getByRole('region', { name: 'Storage' })).toHaveTextContent('2.0 GB over your plan');
+    expect(screen.getByRole('region', { name: 'Cloud storage' })).toHaveTextContent('2.0 GB over your plan');
   });
 });
 
@@ -65,7 +65,7 @@ describe('the Lucy line with the usage read model (ADR-0484)', () => {
     expect(within(lucy).getByRole('meter', { name: 'This week' })).toHaveAttribute('aria-valuetext', '90% left, back Thursday 09:00');
     expect(lucy.textContent).not.toMatch(NEVER_SHOWN);
     // the other meters are as they were
-    expect(screen.getByRole('region', { name: 'Storage' })).toHaveTextContent('4.2 GB of 10.0 GB');
+    expect(screen.getByRole('region', { name: 'Cloud storage' })).toHaveTextContent('4.2 GB of 10.0 GB');
     expect(screen.getByRole('region', { name: 'Exports this month' })).toHaveTextContent('1 of 3 exports');
   });
 

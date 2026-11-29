@@ -33,11 +33,15 @@ const MARKS: Record<StepOutcome | 'current' | 'ahead', { icon: IconName; words: 
  * own music on this device, resumable per account and skippable where that is honest. The sound
  * check passes only when a person presses "I heard it". `deps` is for tests; the defaults use the
  * engine and media modules. */
-export function OnboardingSpine({ request, workspaceId, onDone, deps: given }: {
+export function OnboardingSpine({ request, workspaceId, onDone, deps: given, upload }: {
   request: Request;
   workspaceId: string;
   onDone(): void;
   deps?: Partial<SpineDeps>;
+  /** library.places, an account that can upload: opens Upload music. The first step then offers
+   * uploading beside choosing a folder, so a Cloud storage account is never told a folder on this
+   * device is the only way in. Absent: the step is as it was. */
+  upload?: () => void;
 }) {
   const deps = useMemo<SpineDeps>(() => ({ ...defaultDeps(request, workspaceId), ...given }), [request, workspaceId, given]);
   const [state, setState] = useState<SpineState>(() => loadState(deps.storage, workspaceId));
@@ -139,6 +143,8 @@ export function OnboardingSpine({ request, workspaceId, onDone, deps: given }: {
   // page opens that page and not the spine again; the step and outcomes are kept for carrying on.
   const later = () => { change({ ...state, later: true }); onDone(); };
   const goBack = () => { if (back) change({ ...state, step: back }); };
+  // uploading instead puts the steps off (they stay reachable from Make a Mix) and opens Upload music
+  const uploadInstead = upload ? () => { later(); upload(); } : undefined;
 
   const props: StepProps = { state, onChange: change, deps, session: () => audio.current, openSession };
 
@@ -189,7 +195,7 @@ export function OnboardingSpine({ request, workspaceId, onDone, deps: given }: {
       <StepList state={state} drawn={moving} />
       {/* keyed by step with motion on, so each new step's card arrives again, from its direction */}
       <div className="cloud-card cloud-spine-step" data-step={step} key={moving ? step : undefined} data-arrive={moving ? '' : undefined} data-dir={moving ? direction.current : undefined}>
-        {step === 'connect' && !(resilient && live.phase === 'running') && <ConnectStep {...props} onPick={startImport} workspaceId={workspaceId} />}
+        {step === 'connect' && !(resilient && live.phase === 'running') && <ConnectStep {...props} onPick={startImport} workspaceId={workspaceId} onUpload={uploadInstead} />}
         {(step === 'verify' || (step === 'connect' && resilient && live.phase === 'running')) && <VerifyStep {...props} live={live} earlyContinue={progressive} onStop={cancelImportSession} onContinueEarly={continueEarly} />}
         {step === 'capability' && <CapabilityStep {...props} />}
         {step === 'output' && <OutputStep {...props} />}

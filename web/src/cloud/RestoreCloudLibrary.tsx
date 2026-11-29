@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import { Notice, SettingsCard } from './AccountLayout';
 import type { Api } from './api';
 
 export type CloudRestoreAsset = {
   assetId: string;
-  songId: number;
+  /** the catalogue song this upload is, found by its fingerprint; null when none matches, and
+   * then the file is still saved but there is no song to report it against */
+  songId: number | null;
   fileName: string;
   sha256: string;
   size: number;
@@ -59,6 +62,18 @@ export function RestoreCloudLibrary({
   const [error, setError] = useState('');
   const canWriteDirect = typeof window !== 'undefined' && typeof (window as DirectoryPickerWindow).showDirectoryPicker === 'function';
 
+  /** Tells the account one song is now on this device; an upload that is no catalogue song has
+   * nothing to tell. */
+  const report = async (item: CloudRestoreAsset) => {
+    if (item.songId === null) return;
+    await api('/account/music-storage/migration/item', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode_revision: modeRevision, song_id: item.songId, state: 'verified', asset_id: item.assetId }),
+    }, workspaceId);
+    onVerified?.(item.songId, item.assetId);
+  };
+
   const restoreDirect = async () => {
     const picker = (window as DirectoryPickerWindow).showDirectoryPicker;
     if (!picker || running) return;
@@ -87,12 +102,7 @@ export function RestoreCloudLibrary({
           verifiedCount += 1;
           setReattached(reattachedCount);
           setDone(verifiedCount);
-          await api('/account/music-storage/migration/item', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ mode_revision: modeRevision, song_id: item.songId, state: 'verified', asset_id: item.assetId }),
-          }, workspaceId);
-          onVerified?.(item.songId, item.assetId);
+          await report(item);
           continue;
         }
         // Fresh short-lived signed URL per file so multi-hour restores never hit URL expiry.
@@ -114,41 +124,41 @@ export function RestoreCloudLibrary({
         await writable.close();
         verifiedCount += 1;
         setDone(verifiedCount);
-        await api('/account/music-storage/migration/item', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ mode_revision: modeRevision, song_id: item.songId, state: 'verified', asset_id: item.assetId }),
-        }, workspaceId);
-        onVerified?.(item.songId, item.assetId);
+        await report(item);
       }
     } catch (problem) {
-      setError((problem as Error).message || 'Restore stopped before every song was verified.');
+      // closing the folder picker is not a problem to report
+      if ((problem as Error)?.name === 'AbortError') return;
+      setError((problem as Error).message || 'Saving stopped before every song was checked. Songs already saved are kept; choose the same folder to carry on.');
     } finally {
       setRunning(false);
     }
   };
 
+  // drawn as the rest of Account is: one card, its one action at the right
   return (
-    <section className="boxed stack" aria-label="Restore cloud library to this device">
-      <h3>Save your cloud library to this device</h3>
-      <p className="hint">
-        Existing files already in your folder are reconnected automatically without downloading again. Your cloud copies stay intact.
-      </p>
-      {canWriteDirect ? (
-        <button type="button" className="primary" disabled={running || assets.length === 0} onClick={() => void restoreDirect()}>
-          {running ? `Restoring ${done} of ${assets.length}…` : `Choose folder for ${assets.length} songs`}
+    <SettingsCard
+      id="music-restore"
+      title="Save your cloud library to this device"
+      about="Choose a folder and SelectaDJ saves each song in your cloud library into it, checking every file. A song already in that folder is recognised and not downloaded again. Your cloud library stays as it is."
+      busy={running}
+      actions={canWriteDirect ? (
+        <button type="button" className="primary" disabled={running || assets.length === 0} aria-busy={running || undefined} onClick={() => void restoreDirect()}>
+          {running ? `Saving ${done} of ${assets.length}…` : assets.length === 1 ? 'Choose a folder for 1 song' : `Choose a folder for ${assets.length} songs`}
         </button>
-      ) : (
-        <p className="hint">
-          This browser cannot write directly to a folder. Use Download a copy in Account settings, then reconnect the folder in Library to verify every file.
+      ) : undefined}
+    >
+      {!canWriteDirect && (
+        <p className="acct-help">
+          This browser cannot save into a folder. Use Download a copy above for one file with every song, then choose the folder you unpack it into from the Library.
         </p>
       )}
       {done > 0 && (
-        <p role="status">
-          {done} of {assets.length} songs verified on this device{reattached > 0 ? ` (${reattached} reconnected without downloading)` : ''}.
-        </p>
+        <Notice tone="ok">
+          {`${done} of ${assets.length} ${assets.length === 1 ? 'song' : 'songs'} checked on this device${reattached > 0 ? ` (${reattached} already there, not downloaded again)` : ''}.`}
+        </Notice>
       )}
-      {error && <p className="warn" role="alert">{error}</p>}
-    </section>
+      {error && <Notice tone="danger" role="alert">{error}</Notice>}
+    </SettingsCard>
   );
 }

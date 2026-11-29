@@ -89,7 +89,7 @@ export function ControllerListen({ mixName, mixSongs, mixIds = [], ids, devices,
             </>
           ) : hosted ? (
             <div className="controller-hosted" role="status" data-testid="controller-hosted">
-              <p>Your uploaded songs are kept in your SelectaDJ storage and play right here in this browser.</p>
+              <p>Songs you upload are kept in your cloud library and play right here.</p>
               <PageLink to="/mixes" className="button primary">Make a mix from them</PageLink>
             </div>
           ) : (

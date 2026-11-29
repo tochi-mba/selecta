@@ -21,12 +21,30 @@ export function sourceWords(entry: SourceEntry | undefined): string {
   return SOURCE_WORDS[entry.source];
 }
 
+/** What the banner says when songs can't play, by where the account keeps its music. With no music
+ * on its devices (`cloudOnly`) nothing is said about a browser or a folder: the songs play from the
+ * cloud library, so one that can't play was removed from there or can't be reached. */
+export function cannotPlayWords(missing: number, total: number, cloudOnly: boolean): { title: string; detail: string } {
+  if (cloudOnly) {
+    return {
+      title: missing === total ? 'This mix’s songs can’t be played from your cloud library right now.' : `${missing} of these ${countOf(total, 'song')} can’t be played from your cloud library right now.`,
+      detail: 'Check your connection. A song removed from your cloud library needs uploading again.',
+    };
+  }
+  return {
+    title: missing === total ? 'This browser hasn’t been given this mix’s music yet.' : `This browser hasn’t been given ${missing} of these ${countOf(total, 'song')} yet.`,
+    detail: 'Each browser needs your music folder once.',
+  };
+}
+
 /** `problemsOnly`: an account whose music is all on its own devices has one source, so the list
  * appears only when a song can't play, and names just those songs. */
-export function QueueSources({ mix, book, problemsOnly = false, nothingPlays = false }: {
+export function QueueSources({ mix, book, problemsOnly = false, nothingPlays = false, cloudOnly }: {
   mix: readonly Pick<MixItem, 'song_id' | 'artist' | 'title'>[]; book: SourceBook; problemsOnly?: boolean;
   /** The player stopped because no song left in the mix can be opened here. */
   nothingPlays?: boolean;
+  /** cloud.one_shell: no music on this account's devices; `upload` is where songs are added */
+  cloudOnly?: { upload: string | null };
 }) {
   const [, redraw] = useState(0);
   useEffect(() => book.subscribe(() => redraw((count) => count + 1)), [book]);
@@ -36,14 +54,19 @@ export function QueueSources({ mix, book, problemsOnly = false, nothingPlays = f
   // A song that can't play is nearly always one this browser was never handed: each browser, even
   // on the same computer, has to be given the music once. So it is one calm line and the one
   // button that fixes it, never an error per song.
+  const said = cannotPlayWords(missing, rows.length, !!cloudOnly);
   const notHere = missing > 0 && (
     <div className="banner queue-sources" data-tone="info" data-all={missing === rows.length || undefined} role="status" data-testid={problemsOnly ? 'queue-sources' : undefined}>
-      <Icon name="folder" />
+      <Icon name={cloudOnly ? 'cloud' : 'folder'} />
       <p className="banner-text">
-        <b>{missing === rows.length ? 'This browser hasn’t been given this mix’s music yet.' : `This browser hasn’t been given ${missing} of these ${countOf(rows.length, 'song')} yet.`}</b>{' '}
-        <span>Each browser needs your music folder once.</span>
+        <b>{said.title}</b>{' '}
+        <span>{said.detail}</span>
       </p>
-      <div className="banner-actions"><PageLink to="/library" className="button small">Connect music here</PageLink></div>
+      <div className="banner-actions">
+        {!cloudOnly ? <PageLink to="/library" className="button small">Connect music here</PageLink>
+          : cloudOnly.upload ? <PageLink to={cloudOnly.upload} className="button small">Upload music</PageLink>
+            : <PageLink to="/library" className="button small">See your library</PageLink>}
+      </div>
     </div>
   );
   if (problemsOnly) return notHere || null;

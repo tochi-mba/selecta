@@ -114,7 +114,7 @@ describe('Listen on a device with no music while nothing plays', () => {
   it('a hosted account is told its uploads play here, and pointed at Make a Mix (T-20261125-a502)', () => {
     render(<ControllerListen hosted mixName="" mixSongs={0} devices={[device('laptop', 'Laptop', 2864, false, 1_000 - 7200)]} thisDeviceId="phone" now={1_000} asking={null} onPlayOn={vi.fn()} />);
     expect(screen.queryByTestId('controller-none')).toBeNull();
-    expect(screen.getByTestId('controller-hosted')).toHaveTextContent('Your uploaded songs are kept in your SelectaDJ storage and play right here in this browser.');
+    expect(screen.getByTestId('controller-hosted')).toHaveTextContent('Songs you upload are kept in your cloud library and play right here.');
     expect(screen.getByRole('link', { name: 'Make a mix from them' })).toHaveAttribute('href', '/mixes');
   });
 
