@@ -135,8 +135,8 @@ export function UploadLeftovers({ leftovers, pickers, disabled }: { leftovers: L
             ? 'Choose the same file again and it carries on from where it stopped.'
             : `Choose the same files${pickers.folders ? ' or folder' : ''} again and each one carries on from where it stopped.`}</p>
           <div className="up-leftovers-actions">
-            <button type="button" disabled={disabled} onClick={pickers.chooseFiles}>Choose files</button>
-            {pickers.folders && <button type="button" disabled={disabled} onClick={pickers.chooseFolder}>Choose a folder</button>}
+            <button type="button" disabled={disabled} onClick={pickers.openFiles}>Choose files</button>
+            {pickers.folders && <button type="button" disabled={disabled} onClick={pickers.openFolder}>Choose a folder</button>}
             <button type="button" className="quiet" onClick={() => setAsking(true)}>{one ? 'Clear it' : 'Clear them'}</button>
           </div>
           <details className="up-leftovers-names">

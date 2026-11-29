@@ -11,8 +11,8 @@ import { AUDIO_ACCEPT, AUDIO_KINDS, canChooseFolder, carriesFiles, filesFromDrop
 export type Pickers = {
   /** The two hidden file inputs. Drawn once, by the page. */
   inputs: ReactNode;
-  chooseFiles: () => void;
-  chooseFolder: () => void;
+  openFiles: () => void;
+  openFolder: () => void;
   /** Whether this browser can choose a folder at all. */
   folders: boolean;
 };
@@ -28,10 +28,13 @@ export function usePickers(onFiles: (files: File[]) => void, disabled: boolean):
     event.target.value = '';
     if (picked.length && !disabled) onFiles(picked);
   };
+  // each hidden input is opened by a button, so the keyboard reaches it (overhaulBans.test.ts)
+  const openFiles = () => { if (!disabled) files.current?.click(); };
+  const openFolder = () => { if (!disabled) folder.current?.click(); };
   return {
     folders,
-    chooseFiles: () => { if (!disabled) files.current?.click(); },
-    chooseFolder: () => { if (!disabled) folder.current?.click(); },
+    openFiles,
+    openFolder,
     inputs: (
       <>
         <input ref={files} data-pick="files" type="file" hidden tabIndex={-1} aria-hidden="true" multiple accept={AUDIO_ACCEPT} disabled={disabled} onChange={chosen} />
@@ -101,10 +104,11 @@ export function UploadPicker({ pickers, compact, disabled, note, links }: {
 }) {
   const titleId = useId();
   const off = Boolean(disabled);
+  const { openFiles, openFolder } = pickers;
   const choose = (
     <div className="up-picker-actions">
-      <button type="button" className={compact ? undefined : 'primary big'} disabled={off} onClick={pickers.chooseFiles}><Icon name="plus" size="toolbar" />Choose files</button>
-      {pickers.folders && <button type="button" className={compact ? undefined : 'big'} disabled={off} onClick={pickers.chooseFolder}><Icon name="folder" size="toolbar" />Choose a folder</button>}
+      <button type="button" className={compact ? undefined : 'primary big'} disabled={off} onClick={openFiles}><Icon name="plus" size="toolbar" />Choose files</button>
+      {pickers.folders && <button type="button" className={compact ? undefined : 'big'} disabled={off} onClick={openFolder}><Icon name="folder" size="toolbar" />Choose a folder</button>}
     </div>
   );
   // a phone has nothing to drag from, so it is not told to drop

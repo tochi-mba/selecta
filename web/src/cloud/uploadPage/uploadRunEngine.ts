@@ -393,9 +393,12 @@ async function nextReady(run: Run, signal: AbortSignal): Promise<number | null> 
     if (id !== undefined) {
       const entry = run.entries.get(id);
       if (entry) entry.queued = false;
-      topUp(run, signal);
       // taken out or stopped while it waited its turn
-      if (entry && run.items.get(id)?.state === 'waiting') return id;
+      const mine = Boolean(entry) && run.items.get(id)?.state === 'waiting';
+      // it is on its way before more songs are read, so it is never put in line a second time
+      if (mine) patch(run, id, { state: 'uploading', detail: undefined, why: undefined });
+      topUp(run, signal);
+      if (mine) return id;
       continue;
     }
     topUp(run, signal);
