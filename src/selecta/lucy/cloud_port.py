@@ -49,11 +49,38 @@ NEW_MIX, CHANGED_MIX = "new mix", "change to the current mix"
 
 
 class Refused(Exception):
-    """Something the port will not do, as one plain sentence."""
+    """Something the port will not do, as one plain sentence.
 
-    def __init__(self, message: str) -> None:
+    `message` is what the model reads, and may end by saying what to do next. `person` is what
+    the step's activity card shows the person: the same sentence unless one is given, which a
+    refusal does when its message names an operation or speaks to the model."""
+
+    def __init__(self, message: str, person: str | None = None) -> None:
         super().__init__(message)
         self.message = message
+        self.person = message if person is None else person
+
+
+class Said(str):
+    """A notice for the model that may also have words for the person.
+
+    It is the model's sentence wherever a string is wanted, so what the model reads never
+    changes. `person` is what the step's activity card may show beside it, or None when the
+    notice is only for the model. A plain string has no words for the person at all."""
+
+    person: str | None
+
+    def __new__(cls, model: str, person: str | None = None) -> Said:
+        made = super().__new__(cls, model)
+        made.person = person
+        return made
+
+
+def for_person(notices: Iterable[Any]) -> list[str]:
+    """The words a step's card shows for these notices, in order: only the ones written for a
+    person (`Said.person`). Anything else was written for the model and is left off."""
+    return [words for words in (getattr(notice, "person", None) for notice in notices)
+            if isinstance(words, str) and words]
 
 
 class Track(BaseModel):
@@ -106,6 +133,10 @@ class CurrentMix:
     @property
     def minutes(self) -> int:
         return round(sum(song.minutes or 0 for song in self.songs))
+
+
+def _songs(count: int) -> str:
+    return "1 song" if count == 1 else f"{count} songs"
 
 
 def label(artist: str, title: str) -> str:
@@ -213,6 +244,12 @@ class CloudData:
             self._all = self._typed(rows)
         return self._all
 
+    def tracks_by_id(self, ids: Iterable[int]) -> list[Track]:
+        """The songs with these ids that are still in the library, in the order given, as the
+        same typed rows a search returns. An id that has left the library is left out."""
+        by_id = self.ctx.by_id()
+        return self._typed([by_id[one] for one in ids if one in by_id])
+
     def measured(self) -> Mapping[int, Mapping[str, Any]]:
         return self._measured
 
@@ -240,12 +277,16 @@ class CloudData:
         if not asked:
             everything = self.songs()
             return everything, [
-                f"The whole library: {len(everything)} songs." if everything else
-                "The library is empty: the person needs to connect their music first."]
+                Said(f"The whole library: {len(everything)} songs.",
+                     f"Your whole library: {_songs(len(everything))}.") if everything else
+                Said("The library is empty: the person needs to connect their music first.",
+                     "Your library is empty. Connect your music first.")]
         notices: list[str] = []
         if len(asked) > MAX_QUERIES:
-            notices.append(f"Only the first {MAX_QUERIES} searches ran; search for the other "
-                           f"{len(asked) - MAX_QUERIES} in another step.")
+            notices.append(Said(
+                f"Only the first {MAX_QUERIES} searches ran; search for the other "
+                f"{len(asked) - MAX_QUERIES} in another step.",
+                f"Only the first {MAX_QUERIES} names were searched for in this step."))
             asked = asked[:MAX_QUERIES]
         found: dict[int, dict[str, Any]] = {}
         searched = 0
@@ -254,7 +295,8 @@ class CloudData:
                      if w not in cloud_tools.STOP]
             shown = policy.clean_text(one, 80)
             if not words:
-                notices.append(f"'{shown}' has no title, artist or album word to search for.")
+                nothing = f"'{shown}' has no title, artist or album word to search for."
+                notices.append(Said(nothing, nothing))
                 continue
             searched += 1
             rows = self._matching(one, words)
@@ -264,7 +306,8 @@ class CloudData:
                 found.setdefault(row["id"], row)
         if not searched:
             raise Refused("Give a title, an artist or an album to search for, or leave text "
-                          "out to get the whole library.")
+                          "out to get the whole library.",
+                          person="There was no title, artist or album to search for.")
         return self._typed(list(found.values())), notices
 
     def _folded(self) -> list[tuple[dict[str, Any], str, str, str]]:
@@ -285,16 +328,19 @@ class CloudData:
         hits.sort(key=lambda hit: hit[:4])
         return [hit[4] for hit in hits]
 
-    def _nothing(self, shown: str, words: list[str]) -> str:
+    def _nothing(self, shown: str, words: list[str]) -> Said:
         """Why a search is empty, so the model's next step is a better one, not a guess."""
         if len(words) > 1:
             each = [(word, sum(1 for _s, _t, _a, haystack in self._folded() if word in haystack))
                     for word in words]
             if any(count for _word, count in each):
                 counts = ", ".join(f"{word}: {count}" for word, count in each)
-                return (f"No song has every word of '{shown}' (songs with each word: {counts}). "
-                        "Search fewer words, or one name per entry of queries.")
-        return f"Nothing in this library matches '{shown}'."
+                return Said(
+                    f"No song has every word of '{shown}' (songs with each word: {counts}). "
+                    "Search fewer words, or one name per entry of queries.",
+                    f"No song in your library has every word of '{shown}'.")
+        return Said(f"Nothing in this library matches '{shown}'.",
+                    f"Nothing in your library matches '{shown}'.")
 
     def _typed(self, rows: list[dict[str, Any]]) -> list[Track]:
         new = [row for row in rows if row["id"] not in self._tracks]
@@ -381,7 +427,9 @@ class CloudData:
         notices = self._addable(chosen, ids)
         if len(ids) > MAX_SONGS:
             raise Refused(f"A mix holds at most {MAX_SONGS} songs and this one would have "
-                          f"{len(ids)}, so nothing was proposed. Pick fewer.")
+                          f"{len(ids)}, so nothing was proposed. Pick fewer.",
+                          person=f"A mix holds at most {MAX_SONGS} songs and this one would "
+                                 f"have {len(ids)}, so nothing was proposed.")
         title = policy.clean_text(name)[:NAME_LIMIT].strip() or "Lucy's mix"
         return self._propose("proposals.new", None, None, title, ids, summary), notices
 
@@ -395,7 +443,8 @@ class CloudData:
         mix = self.current_mix()
         if mix is None:
             raise Refused("There is no current mix to change, so nothing was proposed. Use "
-                          "proposals.new to make one.")
+                          "proposals.new to make one.",
+                          person="There is no current mix to change, so nothing was proposed.")
         adding = list(add)
         before = [song.song_id for song in mix.songs]
         order, did = changed_order(
@@ -405,7 +454,9 @@ class CloudData:
         notices = self._addable([t for t in adding if t.id in did["added"]], did["added"])
         if did["absent"] and not did["added"] and did["removing"] == len(did["absent"]):
             raise Refused("None of the songs to remove are in the current mix, so nothing was "
-                          "proposed. Read it again with mix.current.")
+                          "proposed. Read it again with mix.current.",
+                          person="None of the songs to remove are in your current mix, so "
+                                 "nothing was proposed.")
         if order == before:
             raise Refused("That changes nothing in the mix, so nothing was proposed.")
         if len(order) < 2:
@@ -415,10 +466,12 @@ class CloudData:
             raise Refused(f"A mix holds at most {MAX_SONGS} songs and that change would make "
                           f"{len(order)}, so nothing was proposed.")
         if did["already"]:
-            notices.append(f"{did['already']} of the songs to add already in the mix stayed "
-                           "where they are.")
+            stayed = (f"{did['already']} of the songs to add already in the mix stayed "
+                      "where they are.")
+            notices.append(Said(stayed, stayed))
         if did["absent"]:
-            notices.append(f"{len(did['absent'])} of the songs to remove are not in the mix.")
+            absent = f"{len(did['absent'])} of the songs to remove are not in the mix."
+            notices.append(Said(absent, absent))
         made = self._propose("proposals.change", mix.mix_id, mix.revision, mix.name, order,
                              summary)
         return made, notices
@@ -435,15 +488,18 @@ class CloudData:
         gone = cloud_tools._unknown(self.ctx, ids)
         if gone:
             raise Refused(f"Not in this library any more: {listed(gone)}. Nothing was proposed. "
-                          "Search again and use the fresh result.")
+                          "Search again and use the fresh result.",
+                          person=f"Not in your library any more: {listed(gone)}. Nothing was "
+                                 "proposed.")
         by_id = self.ctx.by_id()
         never = [song for song in ids if by_id[song].get("never")]
         if not never:
             return []
         named = "; ".join(names.get(song, "a song") for song in never[:10])
         more = f" and {len(never) - 10} more" if len(never) > 10 else ""
-        return [f"Marked never play and included: {named}{more}. Keep one only if the person "
-                "asked for it by name, and say that it is marked never play."]
+        return [Said(f"Marked never play and included: {named}{more}. Keep one only if the "
+                     "person asked for it by name, and say that it is marked never play.",
+                     f"Includes songs you marked never play: {named}{more}.")]
 
     def _propose(self, operation: str, mix_id: str | None, base: str | None, name: str,
                  order: list[int], summary: str) -> dict[str, Any]:
@@ -475,4 +531,5 @@ class CloudData:
 
 
 __all__ = ["BASE_FIELDS", "CloudData", "CurrentMix", "MEASURED_FIELDS", "Mix", "MixSong",
-           "Refused", "Track", "bound_statement", "changed_order", "label", "read_measured"]
+           "Refused", "Said", "Track", "bound_statement", "changed_order", "for_person", "label",
+           "read_measured"]

@@ -1,8 +1,10 @@
 """Cloud Lucy's plan path (`lucy.cloud_plans`, ADR-0490): one WeftAI tool, one plan per round.
 
 A scripted provider stands in for the model, so every turn is exact and costs nothing. Carol is
-on Free, Alice and Bob on Premium (`cloud_party`). The last tests hold the flag-off path to what
-it was before the plan path existed.
+on Free, Alice and Bob on Premium (`cloud_party`). The plan path is the default; each fixture
+still names its path (`lucy_cloud_paths`), so no test here depends on the build's default. The
+tests under "Off" hold the flag-off path, the way back, to what it was before the plan path
+existed.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, BOB, CAROL, auth
@@ -19,7 +22,14 @@ from cloud_party import ALICE, BOB, CAROL, auth
 from selecta import flags
 from selecta.ai.registry import DEFAULT_DEPLOYMENTS
 from selecta.ai.schema import ai_runs
-from selecta.lucy import cloud_agent, cloud_port, cloud_prompt, cloud_tools, cloud_weft
+from selecta.lucy import (
+    cloud_agent,
+    cloud_cards,
+    cloud_port,
+    cloud_prompt,
+    cloud_tools,
+    cloud_weft,
+)
 from selecta.lucy.cloud_schema import lucy_cloud_messages, lucy_cloud_proposals
 from selecta.lucy.providers import ScriptedProvider
 from selecta.persistence import transaction
@@ -54,15 +64,16 @@ def _party(party, monkeypatch, flag_text: str):
 def lucy(party, monkeypatch):
     """Cloud Lucy with the plan path on, and a scripted model."""
     yield _party(party, monkeypatch,
-                 "+cloud.local_media +lucy.cloud_conversation +lucy.cloud_plans")
+                 lucy_cloud_paths.flag_text(path=lucy_cloud_paths.PLANS))
     cloud_agent.RUNNER.wait()
     flags.use(None)
 
 
 @pytest.fixture
 def plain(party, monkeypatch):
-    """Cloud Lucy as she was: the plan path off."""
-    yield _party(party, monkeypatch, "+cloud.local_media +lucy.cloud_conversation")
+    """Cloud Lucy as she was: the plan path named off, which is the way back."""
+    yield _party(party, monkeypatch,
+                 lucy_cloud_paths.flag_text(path=lucy_cloud_paths.PLAIN))
     cloud_agent.RUNNER.wait()
     flags.use(None)
 
@@ -203,11 +214,15 @@ def test_a_three_step_plan_makes_one_proposal_in_one_round_of_work(lucy):
     assert [card["type"] for card in cards] == [
         "step.queued"] * 3 + ["step.started", "step.completed"] * 3
     done = of(found, "step.completed")
+    # a Cloud card has no mini view yet, so each is drawn as a plain card (`cloud_cards`)
     assert [(c["payload"]["op"], c["payload"]["title"], c["payload"]["family"]) for c in done] == [
-        ("tracks.search", "Searching your library", "search"),
-        ("tracks.pick", "Picking songs", "search"),
-        ("proposals.new", "Proposing a new mix", "planning")]
+        ("tracks.search", "Searching your library", "other"),
+        ("tracks.pick", "Picking songs", "other"),
+        ("proposals.new", "Proposing a new mix", "other")]
     assert done[0]["payload"]["count"] == 3
+    # the card's sentence is the person's; the model's own, which tells it what to say, is not
+    assert done[2]["payload"]["notices"] == [
+        "It is in the Your mix pane. Nothing is saved until you press Save."]
     states = [e["payload"]["state"] for e in of(found, "run.state")]
     assert states == ["interpreting", "streaming", "running_tools", "evaluating", "streaming",
                       "completed"]
@@ -248,10 +263,11 @@ def test_a_plan_that_cannot_be_read_is_marked_invalid_and_no_step_starts(lucy):
     assert not of(found, "step.started") and not of(found, "step.queued")
     failed = of(found, "step.failed")
     assert [card["step"] for card in failed] == ["found", "two"]
-    assert all(card["payload"]["error"].startswith("Could not read this plan.")
+    assert all(card["payload"]["error"] == cloud_cards.NOT_FOLLOWED
                and card["payload"]["title"] and card["plan"] == began["plan"] for card in failed)
-    # the model is told what was wrong, and nothing was searched
+    # the model is told what was wrong, in its own words, and nothing was searched
     assert "Could not read this plan." in json.dumps(provider.seen[1][-1])
+    assert "Could not read this plan." not in json.dumps(found)
     assert of(found, "run.state")[-1]["payload"]["steps"] == 0
 
 
@@ -287,7 +303,7 @@ def test_a_plan_over_the_step_limit_is_refused_for_its_size_not_its_shape(lucy):
 
 def test_a_failed_step_and_a_skipped_step_each_get_a_final_card(lucy):
     songs(lucy, CAROL, LIBRARY)
-    script(lucy, [plan({"steps": [
+    provider = script(lucy, [plan({"steps": [
         {"id": "all", "op": "tracks.search", "input": {}},
         {"id": "g", "op": "tracks.filter",
          "input": {"from": "$all", "filters": [{"field": "genre", "value": "afrobeats"}]}},
@@ -300,9 +316,13 @@ def test_a_failed_step_and_a_skipped_step_each_get_a_final_card(lucy):
              if card["type"] in ("step.completed", "step.failed", "step.skipped")}
     assert {name: card["type"] for name, card in final.items()} == {
         "all": "step.completed", "g": "step.failed", "p": "step.skipped"}
-    assert final["g"]["payload"]["error"].startswith("Unknown field 'genre' on tracks.")
+    # the model reads exactly what was wrong; the person's card says it plainly, with no
+    # field, operation or step name
+    assert "Unknown field 'genre' on tracks." in json.dumps(provider.seen[1][-1])
+    assert final["g"]["payload"]["error"] == cloud_cards.DID_NOT_WORK
     assert final["g"]["payload"]["title"] == "Filtering songs"
-    assert "failed" in final["p"]["payload"]["skipped_because"]
+    assert final["p"]["payload"]["skipped_because"] == cloud_cards.EARLIER_FAILED
+    assert final["all"]["payload"]["notices"] == ["Your whole library: 5 songs."]
     assert [card["step"] for card in of(found, "step.started")] == ["all", "g"]
     [ended] = of(found, "plan.completed")
     assert ended["payload"]["ok"] is False and ended["payload"]["invalid"] is False
@@ -535,6 +555,56 @@ def test_with_proposals_off_the_proposal_operations_are_hidden_and_refused(lucy)
     assert runs(lucy)[0]["tool_schema_version"] == cloud_weft.binding(proposals_on=False).version
 
 
+def test_a_proposal_made_by_a_plan_is_saved_once_through_the_same_approval(lucy):
+    ids = songs(lucy, CAROL, LIBRARY)
+    script(lucy, [plan(THREE_STEPS), {"chunks": ["Proposed."]}])
+    conversation = converse(lucy, CAROL)
+    send(lucy, CAROL, conversation, "Make a mix with Burna Boy")
+    shown = lucy.client.get(f"{BASE}/conversations/{conversation}", headers=auth(CAROL)).json()
+    revision = shown["proposal"]["current"]
+    assert revision["snapshot"]["title"] == "Afro night"
+    assert {song["song_id"] for song in revision["snapshot"]["songs"]} <= set(ids[:3])
+
+    def save(key: str):
+        approved = lucy.client.post(f"{BASE}/approvals", headers=auth(CAROL), json={
+            "revision": revision["id"], "hash": revision["hash"], "action": "draft"})
+        assert approved.status_code == 200 and approved.json()["preflight"]["ok"], approved.text
+        return lucy.client.post(f"{BASE}/commits", headers=auth(CAROL), json={
+            "token": approved.json()["token"], "idempotency_key": key})
+
+    first = save("k1")
+    assert first.status_code == 200, first.text
+    assert save("k1").json()["repeat"] is True
+    after = lucy.client.get(f"{BASE}/revisions/{revision['id']}", headers=auth(CAROL)).json()
+    assert after["snapshot"]["versions"]["saved"] is True
+
+
+def test_a_refusal_reaches_the_card_in_the_persons_words_and_the_model_in_its_own(lucy):
+    songs(lucy, CAROL, LIBRARY)
+    provider = script(lucy, [plan({"steps": [
+        {"id": "wiz", "op": "tracks.search", "input": {"text": "Wizkid"}},
+        {"id": "made", "op": "proposals.change", "input": {"add": "$wiz"}},
+    ]}), {"chunks": ["There is no mix yet."]}])
+    conversation = converse(lucy, CAROL)
+    send(lucy, CAROL, conversation, "Add Wizkid to my mix")
+    [failed] = of(events(lucy, CAROL, conversation), "step.failed")
+    assert failed["payload"]["error"] == (
+        "There is no current mix to change, so nothing was proposed.")
+    assert "Use proposals.new to make one." in json.dumps(provider.seen[1][-1])
+
+
+def test_a_rule_switches_one_account_back_to_the_plain_tools(lucy):
+    from selecta.flags.matching import Rule, RuleKind
+    from selecta.flags.rules import RuleSnapshot
+
+    rule = Rule(RuleKind.WORKSPACES, {"ids": [lucy.workspaces[CAROL]], "on": False})
+    lucy.app.state.flag_rules = RuleSnapshot(1, {cloud_weft.FLAG: (rule,)})
+    for token, tools in ((CAROL, "search_songs"), (ALICE, "selecta")):
+        provider = script(lucy, [{"chunks": ["Hello."]}])
+        send(lucy, token, converse(lucy, token), "hi")
+        assert tools in [tool["name"] for tool in provider.tools[0]], token
+
+
 # With no model ----------------------------------------------------------------------------
 
 
@@ -623,6 +693,101 @@ def test_with_the_flag_off_admission_pins_the_plain_tools_and_nothing_is_kept(pl
     assert run["prompt_version"] == cloud_prompt.PROMPT_VERSION
     assert "search_songs" in [tool["name"] for tool in provider.tools[0]]
     assert kept(plain, CAROL, conversation) == {}
+
+
+# The page's own copy of a plan-path conversation -------------------------------------------
+
+PAGE_EVENTS = (Path(__file__).parents[1] / "web" / "src" / "lucy" / "fixtures"
+               / "planPathEvents.json")
+"""What the page's reducer test is fed (`web/src/lucy/planPath.test.ts`): two real turns on the
+plan path, exactly as the events route returns them, with ids and times made stable."""
+RECORD_ENV = "SELECTA_RECORD_LUCY_EVENTS"
+"""Set to 1 to write `PAGE_EVENTS` again from this code, after a deliberate change."""
+NO_GENRE = {"steps": [
+    {"id": "all", "op": "tracks.search", "input": {"text": "Burna Boy"}},
+    {"id": "afro", "op": "tracks.filter",
+     "input": {"from": "$all", "filters": [{"field": "genre", "value": "afrobeats"}]}},
+    {"id": "one", "op": "tracks.pick", "input": {"from": "$afro", "ordinals": [1]}},
+]}
+NOT_AN_OPERATION = {"steps": [{"id": "gone", "op": "tracks.delete", "input": {}}]}
+
+
+def stable(found: list[dict]) -> list[dict]:
+    """A conversation's events as the page receives them, with every id replaced by a name
+    that says what it is and when it first appeared (`plan-2`, `id-3`), event ids counted from
+    1, and times and durations fixed. Two recordings of the same turns are then identical."""
+    names: dict[tuple[str, str], str] = {}
+
+    def named(kind: str, value: str | None) -> str | None:
+        if value is None:
+            return None
+        made = names.get((kind, value))
+        if made is None:
+            made = f"{kind}-{sum(1 for known, _value in names if known == kind) + 1}"
+            names[kind, value] = made
+        return made
+
+    def scrub(value: Any, key: str = "") -> Any:
+        if isinstance(value, dict):
+            return {name: scrub(inner, name) for name, inner in value.items()}
+        if isinstance(value, list):
+            return [scrub(inner, key) for inner in value]
+        if key == "duration_ms":
+            return 12
+        if key in _VOLATILE:
+            return ""
+        if isinstance(value, str) and _ID.match(value):
+            return named("id", value)
+        return value
+
+    return [{
+        "id": number, "v": event["v"], "type": event["type"], "conversation": "conversation-1",
+        "turn": named("turn", event["turn"]), "run": named("run", event["run"]),
+        "plan": named("plan", event["plan"]), "step": event["step"],
+        "payload": scrub(event["payload"]), "at": "",
+    } for number, event in enumerate(found, start=1)]
+
+
+def plan_path_turns(party) -> list[dict]:
+    """Two scripted turns on the plan path. The first plan's second step fails (no song has a
+    genre), so its third is skipped. The second turn's first plan names an operation that is
+    not there, so nothing of it runs; its second plan searches, picks and proposes a mix."""
+    songs(party, CAROL, LIBRARY)
+    script(party, [
+        plan(NO_GENRE, chunks=["Let me look. "], tokens_in=1000, tokens_out=60),
+        {"chunks": ["I can't see genres, only titles, artists and albums."],
+         "tokens_in": 1200, "tokens_out": 20},
+    ])
+    conversation = converse(party, CAROL)
+    send(party, CAROL, conversation, "Only the afrobeats ones by Burna Boy")
+    script(party, [
+        plan(NOT_AN_OPERATION, tokens_in=1300, tokens_out=30),
+        plan(THREE_STEPS, tokens_in=1400, tokens_out=70),
+        {"chunks": ["I proposed two by Burna Boy."], "tokens_in": 1600, "tokens_out": 20},
+    ])
+    send(party, CAROL, conversation, "Make a mix with Burna Boy", client_id="c2")
+    return stable(events(party, CAROL, conversation))
+
+
+def test_the_pages_recorded_plan_path_events_are_what_a_turn_writes_today(lucy):
+    """The page's reducer test reads a recording, so the recording has to stay true: a change
+    to an event's shape, a card's title or a sentence fails here until it is recorded again
+    (`SELECTA_RECORD_LUCY_EVENTS=1`) and the page's test is read against the new one."""
+    import os
+
+    found = plan_path_turns(lucy)
+    if os.environ.get(RECORD_ENV) == "1":
+        PAGE_EVENTS.parent.mkdir(parents=True, exist_ok=True)
+        # one event a line: a change to one event is one changed line
+        lines = ",\n".join(json.dumps(event, ensure_ascii=False) for event in found)
+        PAGE_EVENTS.write_bytes(f"[\n{lines}\n]\n".encode())
+    assert found == json.loads(PAGE_EVENTS.read_text(encoding="utf-8"))
+    kinds = {event["type"] for event in found}
+    assert {"plan.started", "step.queued", "step.started", "step.completed", "step.failed",
+            "step.skipped", "plan.completed", "proposal.revision"} <= kinds
+    ended = [event["payload"] for event in found if event["type"] == "plan.completed"]
+    assert [(one["ok"], one["invalid"]) for one in ended] == [
+        (False, False), (False, True), (True, False)]
 
 
 def test_the_turns_product_facts_reach_the_facts_operations(lucy):

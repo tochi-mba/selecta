@@ -378,9 +378,12 @@ def install_routes(
         try:
             with transaction(engine, ws) as conn:
                 device, device_name = device_of(conn, principal, device_id)
+                # the person's own setting, read once above: it decides which operations the
+                # plan tool holds, so admission pins the tool the turn is really given
                 plan = cloud_agent.admit(
                     conn, ws, conversation_id, text, timezone=principal.user.timezone,
                     rules=getattr(app.state, "flag_rules", None),
+                    proposals_on=bool(choices["phases"]["proposals"]),
                 )
                 turn = cloud_store.add_turn(conn, ws, conversation_id, client_id, text,
                                             device, device_name)

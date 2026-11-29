@@ -8,6 +8,7 @@ its next turn is admitted and counted on the old counter, and Lucy speaks of tur
 
 from __future__ import annotations
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import CAROL, auth
@@ -31,6 +32,9 @@ from selecta.lucy import cloud_agent
 from selecta.persistence import db_now, transaction
 
 pytest_plugins = ("cloud_party",)
+# Allowances, packs and limits are admission's and settlement's, the same on both of Lucy's
+# paths, so every test here that sends a turn runs on both (`lucy_cloud_paths`).
+pytest_generate_tests = lucy_cloud_paths.both_paths_except()
 FREE_TURNS = allowance.ALLOWANCES[Tier.FREE][RequestClass.EVERYDAY]
 
 

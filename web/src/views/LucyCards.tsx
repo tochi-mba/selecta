@@ -12,6 +12,10 @@ import { CardVisual } from './LucyVisuals';
 
 const titleOf = (card: Card) => card.title || humanize(card.op) || 'A step';
 
+/** Why a step never ran, as the words that follow "Skipped because". A reason that arrives as its
+ * own sentence ("Skipped because step 'a' failed.") is not said twice. */
+const skippedWords = (card: Card) => (card.skipped_because ?? '').replace(/^skipped because\s+/i, '').trim();
+
 function countWords(card: Card): string {
   const total = typeof card.count === 'number' ? card.count : null;
   const shown = typeof card.returned === 'number' ? card.returned : null;
@@ -52,7 +56,11 @@ export function ActivityCard({ card, still, index = 0 }: { card: Card; still: bo
   const justDone = sawRunning.current && card.status === 'completed';
   const counted = countWords(card);
   const notices = Array.isArray(card.notices) ? card.notices : [];
-  const hasDetails = notices.length > 0 || !!card.error || !!card.skipped_because || card.attempt > 1 || typeof card.duration_ms === 'number' || !!card.note || !!card.op;
+  const skipped = skippedWords(card);
+  // a card with a title of its own already says what the step is; the step's own name is shown
+  // only when it is the one name the card has
+  const named = !card.title && !!card.op;
+  const hasDetails = notices.length > 0 || !!card.error || !!skipped || card.attempt > 1 || typeof card.duration_ms === 'number' || !!card.note || named;
   return (
     <article className={`lucy-card is-${card.status}`} aria-label={`${titleOf(card)}: ${statusLabel(card)}`} style={{ '--i': index } as CSSProperties}>
       <header className="lucy-card-head">
@@ -63,17 +71,17 @@ export function ActivityCard({ card, still, index = 0 }: { card: Card; still: bo
       {!settled && !card.progress && !still && <span className="lucy-indeterminate" aria-hidden="true"><i /></span>}
       {counted && <p className="lucy-card-count">{counted}</p>}
       {card.status === 'failed' && card.error && <p className="warn">{card.error}</p>}
-      {card.status === 'skipped' && card.skipped_because && <p className="hint">Skipped because {card.skipped_because}</p>}
+      {card.status === 'skipped' && skipped && <p className="hint">Skipped because {skipped}</p>}
       <CardVisual card={card} drawn={justDone} />
       {hasDetails && (
         <details className="lucy-card-details">
           <summary>Details</summary>
           <dl className="lucy-facts">
             {card.note && <div><dt>Note</dt><dd dir="auto">{card.note}</dd></div>}
-            {card.op && <div><dt>Step</dt><dd>{humanize(card.op)}</dd></div>}
+            {named && <div><dt>Step</dt><dd>{humanize(card.op)}</dd></div>}
             {card.attempt > 0 && <div><dt>Attempt</dt><dd>{card.attempt}</dd></div>}
             {typeof card.duration_ms === 'number' && <div><dt>Took</dt><dd>{durationWords(card.duration_ms)}</dd></div>}
-            {card.skipped_because && <div><dt>Skipped because</dt><dd>{card.skipped_because}</dd></div>}
+            {skipped && <div><dt>Skipped because</dt><dd>{skipped}</dd></div>}
             {card.error && <div><dt>What went wrong</dt><dd>{card.error}</dd></div>}
           </dl>
           {notices.length > 0 && <ul className="lucy-warnings">{notices.map((notice, index) => <li key={index}>{notice}</li>)}</ul>}

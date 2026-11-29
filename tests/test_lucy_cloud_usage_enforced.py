@@ -7,12 +7,12 @@ model. Alice is on Premium, Carol on Free (`cloud_party`).
 
 from __future__ import annotations
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, BOB, CAROL, auth
 from test_lucy_cloud import converse, events, lucy, script, send, snapshot, songs  # noqa: F401
 
-from selecta import flags
 from selecta.ai import usage_mode
 from selecta.ai.usage_mode import WINDOWS_FLAG
 from selecta.ai.usage_schema import lucy_usage_state
@@ -23,13 +23,16 @@ from selecta.lucy.providers import ScriptedProvider
 from selecta.persistence import db_now, transaction
 
 pytest_plugins = ("cloud_party",)
+# The session and week allowance is admission's, the same on both of Lucy's paths, so every
+# test here that sends a turn runs on both (`lucy_cloud_paths`).
+pytest_generate_tests = lucy_cloud_paths.both_paths_except()
 PLANS = {ALICE: "premium", CAROL: "free"}
 
 
 @pytest.fixture
 def windows(lucy):  # noqa: F811
     """Alice and Carol switched to the new allowance; Bob left on turns."""
-    flags.use("+cloud.local_media +lucy.cloud_conversation +lucy.usage_shadow")
+    lucy_cloud_paths.use("+lucy.usage_shadow")
     ids = [lucy.workspaces[ALICE], lucy.workspaces[CAROL]]
     rule = Rule(RuleKind.WORKSPACES, {"ids": ids, "on": True})
     lucy.app.state.flag_rules = RuleSnapshot(1, {WINDOWS_FLAG: (rule,)})

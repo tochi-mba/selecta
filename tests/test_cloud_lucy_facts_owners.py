@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
+import lucy_cloud_paths
 import pytest
 from cloud_party import ALICE, CAROL
 from test_cloud_rooms_first_free import end_room, open_room
@@ -27,6 +28,13 @@ from selecta.persistence import db_now, transaction
 from selecta.usage import meters
 
 pytest_plugins = ("cloud_party",)
+_TOLD = ("reads the plain tools' instructions, which are told the prices; on the plan path she "
+         "looks them up with plans.list (tests/test_lucy_cloud_facts_ops.py)")
+PLAIN_ONLY = {
+    "test_a_turn_is_told_this_accounts_facts_and_stripes_prices": _TOLD,
+    "test_with_live_prices_off_a_turn_is_told_the_built_in_prices": _TOLD,
+}
+pytest_generate_tests = lucy_cloud_paths.both_paths_except(PLAIN_ONLY)
 
 DEFAULT = cloud_facts.defaults()
 
@@ -324,7 +332,7 @@ def test_a_turn_is_told_this_accounts_facts_and_stripes_prices(lucy, monkeypatch
 
 
 def test_with_live_prices_off_a_turn_is_told_the_built_in_prices(lucy, monkeypatch):  # noqa: F811
-    flags.use("+cloud.local_media +lucy.cloud_conversation -billing.live_prices")
+    lucy_cloud_paths.use("-billing.live_prices")
     monkeypatch.setenv("SELECTA_STRIPE_PRICES", FixedPrices.MAP)
     live_prices.use(LivePrices(client=FixedPrices, background=False))
     provider = Recording([{"chunks": ["Hello."]}])
