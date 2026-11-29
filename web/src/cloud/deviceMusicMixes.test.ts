@@ -365,3 +365,32 @@ it('a route the mix family does not own falls through to the rest of the adapter
   const family = mixFamily(recipeStore(fakeCloud().cloud, 'ws'), async () => []);
   expect(family.answer('GET', '/library', new URLSearchParams())).toBeUndefined();
 });
+
+describe('Play on Make a Mix with the account keeping the current mix', () => {
+  afterEach(() => setFlags({}));
+
+  const songs = async (): Promise<PlayableSong[]> => [1, 2, 3, 4].map((id) => ({ id, title: `Song ${id}`, artist: `Artist ${id}`, duration: 180, playable: true }));
+
+  it('checks the press against the account\u2019s mix the page drew, not a stale mix saved in this browser', async () => {
+    setFlags({ 'cloud.brain': true, 'cloud.account_mixes': true });
+    const store = recipeStore(fakeCloud().cloud, 'ws-1');
+    // this browser last saved a mix of songs 1 and 2
+    const stale = await store.create('Old', [1, 2], await songs());
+    store.setCurrent(stale.mix_id);
+    // the account's current mix, which the page shows, is songs 3 and 4
+    const accountMix = { mix: [{ song_id: 3 }, { song_id: 4 }], name: 'Now', can_undo: false } as unknown as MixData;
+    const installed: number[][] = [];
+    const account = {
+      answer: (method: string, route: string) => (method === 'GET' && route === '/mix' ? Promise.resolve(accountMix) : undefined),
+      install: async (_name: string, ids: number[]) => { installed.push(ids); return { ...accountMix, mix: ids.map((song_id) => ({ song_id })) } as unknown as MixData; },
+    };
+    const family = mixFamily(store, songs, () => false, undefined, undefined, undefined, account);
+    const press = (order: string) => family.answer('POST', '/vibes/pick/build', new URLSearchParams('count=2'), { method: 'POST', headers: { 'x-mix-order': order } });
+    // the page's order is the account's: the press goes through
+    await press('3,4');
+    expect(installed).toHaveLength(1);
+    // a press drawn from a mix the account no longer has is still refused
+    await expect(press('1,2')).rejects.toMatchObject({ code: 'mix_changed' });
+    expect(installed).toHaveLength(1);
+  });
+});

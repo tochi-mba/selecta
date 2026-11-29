@@ -168,7 +168,11 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
     const asDraft = query.get('as_draft') === 'true';
     const expectedOrder = orderHeader(init);
     if (!asDraft && expectedOrder) {
-      const existing = await current().catch(() => null);
+      // The press is checked against the mix the page drew. With account mixes that is the
+      // account's current mix (GET /mix), not the last mix saved in this browser: on staging
+      // 2026-11-29 the two differed, so every Play was refused as "the mix changed".
+      const fromAccount = account && accountMixesOn() ? account.answer('GET', '/mix', '') as Promise<MixData> | undefined : undefined;
+      const existing = await (fromAccount ?? current()).catch(() => null);
       if (existing && existing.mix.length > 0) {
         const liveOrder = existing.mix.map((item) => currentGrouping().primaryOf(item.song_id)).join(',');
         if (liveOrder !== expectedOrder) {
