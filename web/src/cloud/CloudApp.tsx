@@ -1,7 +1,6 @@
 import { LoginRequiredError, useAuth } from '@workos-inc/authkit-react';
 import { FormEvent, ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyPage as lazy } from '../ui/staleBuild';
-import { VenueSetup } from '../autopilot/VenueSetup';
 import { DevicesPanel } from '../devices/DevicesPanel';
 import { DeviceCheck, showsDeviceCheck } from '../devices/DeviceCheck';
 import { PLAYBACK_COMMAND_EVENT } from '../devices/usePlaybackDevice';
@@ -743,8 +742,7 @@ export function CloudApp() {
   // Account, Plan & billing and Devices share one section list; the legacy frame has no pages for it.
   const lucySettings = !!account && accountFlagOn('lucy', account.features) && accountFlagOn('account.lucy_settings', account.features);
   const labsShown = !!account && (flagOn('cloud.local_first_labs') || account.experience?.local_first === true);
-  const venueSetup = flagOn('autopilot.venue_mode') && flagOn('autopilot.venue_policy');
-  const places = account && framed ? settingsPlaces({ devices: flagOn('devices'), lucy: lucySettings, advanced: showsDeviceCheck(account.features) || flagOn('cloud.venue_tablet') || labsShown || venueSetup }) : undefined;
+  const places = account && framed ? settingsPlaces({ devices: flagOn('devices'), lucy: lucySettings, advanced: showsDeviceCheck(account.features) || flagOn('cloud.venue_tablet') || labsShown }) : undefined;
   const settingsPanel = account ? <AccountPage
     places={places}
     profile={[
@@ -767,7 +765,6 @@ export function CloudApp() {
       labsShown && <DeviceMusicLabs request={<T,>(path: string, init?: RequestInit) => api<T>(path, init, account.workspace.id)} onChanged={() => void refreshAccount()} />,
       showsDeviceCheck(account.features) && <DeviceCheck />,
       flagOn('cloud.venue_tablet') && <Suspense fallback={null}><VenuePosture workspaceId={account.workspace.id} places={{ localFirst, devices: flagOn('devices'), rooms: flagOn('rooms'), library: localFirst || pageShown(account, 'library') }} /></Suspense>,
-      venueSetup && <VenueSetup api={api} workspaceId={account.workspace.id} />,
     ]}
     danger={[(exact || hostedShell || oneShell) && <AccountDanger busy={busy('everywhere') || busy('delete')} onSignOutEverywhere={signOutEverywhere} onDelete={deleteAccount} />]}
   /> : null;

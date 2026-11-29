@@ -18,7 +18,6 @@ import moves from '../../src/selecta/flags/moves.json' with { type: 'json' };
 import mymixes from '../../src/selecta/flags/mymixes.json' with { type: 'json' };
 import requests from '../../src/selecta/flags/requests.json' with { type: 'json' };
 import tools from '../../src/selecta/flags/tools.json' with { type: 'json' };
-import venueops from '../../src/selecta/flags/venueops.json' with { type: 'json' };
 import workspace from '../../src/selecta/flags/workspace.json' with { type: 'json' };
 
 /** Feature flags, the site's side. The registry is the same JSON the server reads, so a flag's name
@@ -30,14 +29,14 @@ import workspace from '../../src/selecta/flags/workspace.json' with { type: 'jso
  * command or word about it, and the page around it closes up. That is the whole contract, and the
  * browser sweep in `web/e2e/flags.e2e.ts` holds every page to it. */
 
-const AREAS = [core, listen, mixes, lucy, mymixes, editor, moves, requests, discover, library, learning, workspace, app, tools, cloud, cloudRooms, cloudAdmin, cloudShell, autopilot, venueops, business];
+const AREAS = [core, listen, mixes, lucy, mymixes, editor, moves, requests, discover, library, learning, workspace, app, tools, cloud, cloudRooms, cloudAdmin, cloudShell, autopilot, business];
 
 export type FlagId =
   | keyof typeof core.flags | keyof typeof listen.flags | keyof typeof mixes.flags | keyof typeof lucy.flags
   | keyof typeof mymixes.flags | keyof typeof editor.flags | keyof typeof moves.flags | keyof typeof requests.flags
   | keyof typeof discover.flags | keyof typeof library.flags | keyof typeof learning.flags | keyof typeof workspace.flags
   | keyof typeof app.flags | keyof typeof tools.flags | keyof typeof cloud.flags | keyof typeof cloudRooms.flags
-  | keyof typeof cloudAdmin.flags | keyof typeof cloudShell.flags | keyof typeof autopilot.flags | keyof typeof venueops.flags | keyof typeof business.flags;
+  | keyof typeof cloudAdmin.flags | keyof typeof cloudShell.flags | keyof typeof autopilot.flags | keyof typeof business.flags;
 
 export type FlagSpec = {
   area: string;

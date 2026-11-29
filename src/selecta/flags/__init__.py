@@ -65,7 +65,6 @@ AREAS = (
     "cloud_admin",
     "cloud_shell",
     "autopilot",
-    "venueops",
     "business",
 )
 

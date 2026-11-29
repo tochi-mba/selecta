@@ -15,7 +15,7 @@ const tokens = fs.readFileSync(`${SOURCE}styles/tokens.css`, 'utf8');
 // The Cloud, Rooms and Devices sheets are under the same rule (ADR-0462 BF-0462-07), and so is every
 // sheet that carries feel rules (ADR-0477): styles/feel*.css, and the feature sheets that scope their own
 // feel rules to <html data-feel>.
-const FEEL_FEATURE_SHEETS = ['admin/admin.css', 'business/business.css', 'business/staff/staff.css', 'venueops/staffDashboard.css'];
+const FEEL_FEATURE_SHEETS = ['admin/admin.css', 'business/business.css', 'business/staff/staff.css'];
 const FILES = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css') && name !== 'tokens.css').map((name) => `styles/${name}`), 'cloud/cloud.css', 'rooms/rooms.css', 'devices/devices.css', ...FEEL_FEATURE_SHEETS];
 const sheets = FILES.map((file) => ({ file, text: fs.readFileSync(`${SOURCE}${file}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
 
