@@ -43,6 +43,7 @@ import { bindImportWorkspace, endImportSession, useImportShellView } from './imp
 import { importRunnerFor, useImportCarryOn } from './importResume';
 import { useServerFreeControls } from './serverFreeControls';
 import { provenHashes, startTonalProfiler, tonalStore } from './tonalProfiles';
+import { noteSongMeasured } from './findingsFeed';
 import { startFactsUploader } from './factsUploader';
 import { waveformBook } from './sharedWaveforms';
 import { onReconnect } from './connection';
@@ -382,8 +383,9 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   playingNow.current = () => player.state.phase === 'playing';
   useEffect(() => {
     if (!browserHarmonic) return undefined;
-    return startTonalProfiler({ store: tonal, openMedia: openStore, resolve: deviceTrack, playing: () => playingNow.current() });
-  }, [browserHarmonic, tonal, openStore, deviceTrack]);
+    // library.live_findings: each song measured adds a line to the findings list (findingsFeed.ts)
+    return startTonalProfiler({ store: tonal, openMedia: openStore, resolve: deviceTrack, playing: () => playingNow.current(), onProfiled: (song) => { void noteSongMeasured(workspaceId, song, tonal); } });
+  }, [browserHarmonic, tonal, openStore, deviceTrack, workspaceId]);
   // the measurements made here go to the account when both flags say so (factsUploader.ts);
   // cloud only, nothing is measured here
   useEffect(() => (devicesHere ? startFactsUploader({ request: cloud, workspaceId, openMedia: openStore }) : undefined), [cloud, workspaceId, openStore, devicesHere]);

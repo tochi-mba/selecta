@@ -22,6 +22,7 @@ import { ViewProps } from './shared';
 import { words } from '../copy';
 import { QuickMix } from '../cloud/QuickMix';
 import { announceBuilt } from './BuildMoment';
+import { noteSeamScores } from './firstListen';
 
 const GROUPS = ['The moment', 'The mood', 'The sound', 'The journey'];
 
@@ -96,7 +97,10 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
       // A build that never answers frees Play after the limit; pressing again sends the same operation
       // id, so the server answers with the mix it made rather than making a second. One that answers
       // late only brings the current mix up to date: it never steals playback.
-      const data = await answerWithin(post<MixData>(`/vibes/${key}/build?count=${songs}`, undefined, {
+      // T-20261126-aa2d (mixes.first_peak): a member's very first mix asks the planner to open on
+      // the song with its strongest hand-off; every later build is asked for exactly as before
+      const firstEver = !open && !mix.length && !startedAMix && !hasStartedAMix() && flagOn('mixes.first_peak');
+      const data = await answerWithin(post<MixData>(`/vibes/${key}/build?count=${songs}${firstEver ? '&first=true' : ''}`, undefined, {
         'x-mix-order': expected,
         'x-operation-id': operation,
       }), BUILD_LIMIT_MS, setMixData);
@@ -104,6 +108,8 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
       // Reconcile the server's actual current mix even after navigating away.
       // A late request must not steal route or playback focus from a new task.
       setMixData(data);
+      // the planner's own score for each hand-off it planned, for the first-listen recap
+      noteSeamScores(data.first_listen?.seams);
       rememberStartedAMix();
       if (hereNow.current) {
         const actual = data.mix.length;

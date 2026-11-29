@@ -8,6 +8,7 @@ import { Action, Status as StatusMark } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { words } from '../copy';
 import { ScanReveals } from './ScanReveals';
+import { LibraryFindings } from './LiveFindings';
 import { RollingCount, useFeelOn } from './feelPieces';
 import { FoundCovers, MomentLayer, plainCount, StageRing, useReachedMoment } from './feelLocal';
 
@@ -107,7 +108,9 @@ export function Preparing({ status, onAnalyse }: { status: Status; onAnalyse: ()
         {ready} of {counts.music} songs have the vocal or instrumental cues needed for mixes. Audio analysis is complete for {counts.analysed};
         {left > 0 ? ` ${left} still to analyse.` : ' there are no more songs waiting for audio analysis.'}
       </p>
-      <ScanReveals ready={ready} lyrics={counts.lyrics} />
+      {/* T-20261126-7a23: with library.live_findings the list names each new measurement, word
+          connections among them; off, the word connections alone, as before */}
+      {flagOn('library.live_findings') ? <LibraryFindings counts={counts} /> : <ScanReveals ready={ready} lyrics={counts.lyrics} />}
       {reading && <p role="status"><StatusMark kind="working">Still reading your folder{scan.folder ? `: ${scan.folder}` : ''}</StatusMark></p>}
       {scan.status === 'failed' && <p className="warn" role="alert">{scan.error ?? 'Reading that folder didn’t finish.'} What was already found is kept.</p>}
       {scan.status === 'cancelled' && <p role="status" className="hint">Reading that folder was stopped. What was already found is kept, and you can read it again from Sources.</p>}

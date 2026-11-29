@@ -106,6 +106,12 @@ button[aria-disabled='true'] { cursor: progress; }
 .scan-reveals ul { padding-inline-start: var(--space-5); margin-block: var(--space-2); }
 .first-handoff { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); }
 .first-handoff p { margin: 0; flex: 1 1 16rem; }
+/* T-20261126-aa2d: the first-listen recap; T-20261126-7a23: the live findings list's lines */
+.first-recap { display: grid; gap: var(--space-3); }
+.first-recap h2, .first-recap ul { margin: 0; }
+.first-recap ul { padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
+.live-findings li { overflow-wrap: anywhere; }
+.live-findings li b { color: var(--ink); margin-inline-end: var(--space-1); }
 .field-help { margin: 0; color: var(--text-soft); font-size: var(--text-sm); }
 .field > .warn { margin: 0; }
 .view-options { margin-block: var(--space-4); }
