@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+import weakref
 from pathlib import Path
 
 import numpy as np
@@ -36,7 +37,14 @@ FORMAT = "wav-pcm16-v1"
 FILE_NAME = "song.wav"
 RECORD_NAME = "song.json"
 
-_locks: dict[str, threading.Lock] = {}
+class _WeakLock:
+    __slots__ = ("lock", "__weakref__")
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+
+
+_locks: weakref.WeakValueDictionary[str, _WeakLock] = weakref.WeakValueDictionary()
 _locks_guard = threading.Lock()
 
 
@@ -76,7 +84,11 @@ def song_id_of(folder: Path) -> int | None:
 
 def _lock(name: str) -> threading.Lock:
     with _locks_guard:
-        return _locks.setdefault(name, threading.Lock())
+        holder = _locks.get(name)
+        if holder is None:
+            holder = _WeakLock()
+            _locks[name] = holder
+        return holder.lock
 
 
 def encode(path: str | Path, gain_db: float) -> np.ndarray:

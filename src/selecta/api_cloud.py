@@ -539,7 +539,9 @@ def create_cloud_app(
         """Stream this workspace's durable outbox events; reconnect with Last-Event-ID."""
         if after < 0:
             raise HTTPException(status_code=400, detail={"code": "invalid_event_cursor"})
-        principal = _principal(engine, claims, request.headers.get("x-workspace-id"))
+        principal = await asyncio.to_thread(
+            _principal, engine, claims, request.headers.get("x-workspace-id")
+        )
         cursor_header = request.headers.get("last-event-id")
         if cursor_header:
             try:
