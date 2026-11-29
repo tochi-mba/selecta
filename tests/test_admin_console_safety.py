@@ -20,7 +20,8 @@ from selecta.admin import alerts
 from selecta.admin.account_config import HOSTED, NOTE_ON
 from selecta.admin.schema import platform_alerts
 from selecta.flags import rules as flag_rules
-from selecta.persistence import transaction
+from selecta.identity.storage_mode_schema import workspace_storage_migrations
+from selecta.persistence import named_workspace, transaction
 
 
 @pytest.fixture
@@ -134,6 +135,10 @@ def test_the_blast_limit_refuses_and_alerts(world, monkeypatch):
     assert alerts.BLAST_LIMIT in kinds
 
 
+WRITES_STORAGE_MODE = ("insert into workspace_storage_migration",
+                       "update workspace_storage_migration")
+
+
 def test_the_storage_switch_grants_and_removes_hosted_media(world):
     target = world.users["customer"]
     before = world.get(f"/api/admin/customers/{target}/storage-mode").json()
@@ -146,11 +151,31 @@ def test_the_storage_switch_grants_and_removes_hosted_media(world):
         rules = flag_rules.current_rules(conn, HOSTED)
     grant = next(r for r in rules if r.params.get("note") == NOTE_ON)
     assert world.workspaces["customer"] in grant.params["ids"] and rules[0] == grant
-    off = world.http.put(path, headers=world.headers("owner"),
-                         json={"mode": "browser", "reason": "pilot over"})
+    named: list[str | None] = []
+
+    def note(conn, _cursor, statement, *_rest):
+        if statement.lstrip().lower().startswith(WRITES_STORAGE_MODE):
+            named.append(named_workspace(conn))
+
+    sa.event.listen(world.engine, "before_cursor_execute", note)
+    try:
+        off = world.http.put(path, headers=world.headers("owner"),
+                             json={"mode": "browser", "reason": "pilot over"})
+    finally:
+        sa.event.remove(world.engine, "before_cursor_execute", note)
     assert off.status_code == 200, off.text
     with world.engine.connect() as conn:
         assert all(r.params.get("note") != NOTE_ON for r in flag_rules.current_rules(conn, HOSTED))
+    # PostgreSQL refuses every row of the storage-mode tables unless the transaction names the
+    # row's workspace, and the console's own transaction names none. SQLite has no such rule, so
+    # there this is what fails when the switch writes them as a system transaction.
+    workspace = world.workspaces["customer"]
+    assert named and set(named) == {workspace}
+    with transaction(world.engine, workspace) as conn:
+        moved = conn.execute(sa.select(workspace_storage_migrations).where(
+            workspace_storage_migrations.c.workspace_id == workspace)).mappings().one()
+    assert (moved["target_mode"], moved["approval_kind"]) == ("device", "admin_grant")
+    assert moved["requested_by"] == world.users["owner"]
 
 
 def test_support_cannot_change_storage_mode(world):
