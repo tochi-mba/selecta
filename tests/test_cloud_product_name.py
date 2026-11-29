@@ -60,9 +60,10 @@ def test_lucys_cloud_prompt_gives_her_no_count_and_no_model_to_repeat():
     assert "five-hour session" in cloud_prompt.INSTRUCTIONS_WINDOWS
 
 
-def test_lucys_cloud_prompt_quotes_the_prices_stripe_is_given():
-    """The prices have one home (`STRIPE_TEST_CATALOG`, which the plan cards are also checked
-    against); Lucy's prompt repeats them, so it is held to the same figures."""
+def test_lucys_cloud_prompt_falls_back_to_the_prices_stripe_is_given():
+    """Lucy's prices come from `billing.live_prices` each turn (tests/test_cloud_lucy_facts.py).
+    With nothing read from Stripe she is told the built-in ones, which are the figures
+    `STRIPE_TEST_CATALOG` creates in Stripe and the plan cards fall back to."""
     catalogue = (ROOT / "setup_cloud_catalog.py").read_text("utf-8")
     block = catalogue[
         catalogue.index("STRIPE_TEST_CATALOG = {") : catalogue.index(

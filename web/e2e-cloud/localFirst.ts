@@ -2,9 +2,10 @@ import { APIRequestContext, expect, Page } from '@playwright/test';
 
 // Shared by the local-first cloud specs (ADR-0462/0463).
 //
-// The build ships `cloud.local_first` off by default and a per-user rule can never grant what
-// the build denies (ADR-0414), so these specs turn it on for their one person by amending the
-// account answer in the browser: the server's own decision is replaced only for the fields that
+// The product ships `cloud.local_first` on by default (src/selecta/flags/cloud.json). The e2e
+// test server starts with it off (`-cloud.local_first` in tests/e2e_cloud_server.py), and a
+// per-user rule can never grant what the build denies (ADR-0414), so these specs turn it on for
+// their one person by amending the account answer in the browser: the server's own decision is replaced only for the fields that
 // make a local-first member (`experience`, `features["cloud.local_first"]`). The e2e build
 // grandfathers every person into hosted media, so `experience.hosted` is set by the spec: false
 // for a new local-first member, true for a grandfathered one. Everything else, including the
