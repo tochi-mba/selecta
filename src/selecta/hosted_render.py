@@ -31,6 +31,7 @@ import hashlib
 import json
 import re
 import tempfile
+from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -105,10 +106,26 @@ def _songs(conn: Connection, workspace_id: str, ids: Sequence[str] | None = None
     return [by_id[i] for i in ids if i in by_id]
 
 
-def _artifact(conn: Connection, workspace_id: str, kind: str, input_hash: str):
-    return conn.execute(sa.select(artifacts).where(
+def _artifact(
+    conn: Connection, workspace_id: str, kind: str, input_hash: str, *, touch: bool = True
+):
+    row = conn.execute(sa.select(artifacts).where(
         artifacts.c.workspace_id == workspace_id, artifacts.c.kind == kind,
         artifacts.c.input_hash == input_hash)).mappings().first()
+    if row is not None and touch:
+        now = float(db_now(conn))
+        last_used = float(row.get("last_used_at") or 0.0)
+        if now - last_used >= 3600.0:
+            try:
+                with conn.begin_nested():
+                    conn.execute(
+                        sa.update(artifacts)
+                        .where(artifacts.c.id == row["id"])
+                        .values(last_used_at=now)
+                    )
+            except sa.exc.SQLAlchemyError:
+                pass
+    return row
 
 
 def _latest_job(conn: Connection, workspace_id: str, kind: str, key: str):
@@ -559,7 +576,8 @@ def plan_mix(engine: Engine, workspace_id: str, read_object: Callable[[str, Path
     return [{"asset_id": by_number[item.song.id], "move": item.transition} for item in planned]
 
 
-_LOUDNESS: dict[str, tuple[float, float]] = {}
+_LOUDNESS_MAX = 2048
+_LOUDNESS: OrderedDict[str, tuple[float, float]] = OrderedDict()
 
 
 def _loudness(result: dict, analysis_key: str | None,
@@ -571,15 +589,21 @@ def _loudness(result: dict, analysis_key: str | None,
         return float(result["lufs"]), float(result["peak_db"])
     if not analysis_key or read_object is None:
         return None
-    if analysis_key not in _LOUDNESS:
-        import numpy as np
+    cached = _LOUDNESS.get(analysis_key)
+    if cached is not None:
+        _LOUDNESS.move_to_end(analysis_key)
+        return cached
+    import numpy as np
 
-        with tempfile.TemporaryDirectory(prefix="selecta-loudness-") as folder:
-            path = read_object(analysis_key, Path(folder) / "analysis.npz")
-            with np.load(path) as data:
-                summary = json.loads(str(data["summary"]))
-        _LOUDNESS[analysis_key] = (float(summary["lufs"]), float(summary["peak_db"]))
-    return _LOUDNESS[analysis_key]
+    with tempfile.TemporaryDirectory(prefix="selecta-loudness-") as folder:
+        path = read_object(analysis_key, Path(folder) / "analysis.npz")
+        with np.load(path) as data:
+            summary = json.loads(str(data["summary"]))
+    entry = (float(summary["lufs"]), float(summary["peak_db"]))
+    _LOUDNESS[analysis_key] = entry
+    while len(_LOUDNESS) > _LOUDNESS_MAX:
+        _LOUDNESS.popitem(last=False)
+    return entry
 
 
 def gain_db(loudness: tuple[float, float] | None) -> float:

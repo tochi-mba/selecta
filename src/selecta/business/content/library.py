@@ -130,6 +130,43 @@ def _analysis(conn: Connection, workspace_id: str, hashes: list[str]):
                 artifacts.c.workspace_id == workspace_id, artifacts.c.kind == "analysis",
                 artifacts.c.input_hash.in_(chunk))).scalars())
     for chunk in _chunks(hashes):
+        try:
+            from selecta.engine_store.schema import analysis
+            from selecta.local_media.schema import local_songs
+
+            with conn.begin_nested():
+                for sha, bpm_v, energy_v, camelot_v in conn.execute(
+                    sa.select(
+                        local_songs.c.content_sha256,
+                        analysis.c.bpm,
+                        analysis.c.energy,
+                        analysis.c.camelot,
+                    )
+                    .select_from(
+                        local_songs.join(
+                            analysis,
+                            sa.and_(
+                                analysis.c.song_id == local_songs.c.id,
+                                analysis.c.workspace_id == local_songs.c.workspace_id,
+                            ),
+                        )
+                    )
+                    .where(
+                        local_songs.c.workspace_id == workspace_id,
+                        local_songs.c.deleted_at.is_(None),
+                        local_songs.c.content_sha256.in_(chunk),
+                    )
+                ):
+                    if sha:
+                        facts[str(sha)] = {
+                            "bpm": bpm_v,
+                            "energy": energy_v,
+                            "camelot": camelot_v,
+                        }
+                        analysed.add(str(sha))
+        except sa.exc.SQLAlchemyError:
+            pass
+    for chunk in _chunks(hashes):
         for input_hash, record in conn.execute(
             sa.select(artifacts.c.input_hash, artifacts.c.provenance).where(
                 artifacts.c.workspace_id == workspace_id, artifacts.c.kind == "song_facts",

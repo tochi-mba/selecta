@@ -114,8 +114,12 @@ def test_no_body_taking_route_outside_the_uploads_set_accepts_audio_for_that_acc
         ),
         key=lambda route: route.path,
     )
+    raw_body_routes = {
+        "/api/song-facts/{song_id}",
+        "/api/seams/{key}",
+    }
     for route in routes:
-        if route.body_field is None:
+        if route.body_field is None and route.path not in raw_body_routes:
             continue
         for method in sorted(route.methods & {"POST", "PUT", "PATCH"}):
             path = re.sub(r"{[^}]+}", MADE_UP_ID, route.path)

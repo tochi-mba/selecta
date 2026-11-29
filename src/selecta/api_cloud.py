@@ -418,6 +418,8 @@ def create_cloud_app(
             detail = refused.detail if isinstance(refused.detail, dict) else {}
             if refused.status_code == 403 and detail.get("code") in {"flag_off", "plan_required"}:
                 return JSONResponse({"detail": detail}, status_code=403)
+            if refused.status_code == 404 and detail.get("code") == "workspace_not_found":
+                return JSONResponse({"detail": detail}, status_code=404)
         with flags.bound(answers):
             return await call_next(request)
 
@@ -874,7 +876,7 @@ def create_cloud_app(
     )
     business_controls.install(  # ADR-0450 content controls and ADR-0451 Rooms for Business
         app, engine=engine, current_claims=current_claims, principal_for=_principal,
-        pepper=room_ports.pepper,
+        pepper=room_ports.pepper, allowed_origins=settings.allowed_origins,
     )
     playback_api.install_routes(
         app,

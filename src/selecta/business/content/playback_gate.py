@@ -13,15 +13,25 @@ Personal sessions and zones outside an organisation are never touched.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from selecta.business.content import gate
 
+log = logging.getLogger(__name__)
+
 DOESNT_FIT = "{title} doesn't fit this zone's music rules right now."
 UNKNOWN = "A song in that list isn't in the organisation library, so the rules can't check it."
+UNAVAILABLE = "This zone's music rules couldn't be checked right now."
+
+
+def _is_missing_table_error(error: Exception) -> bool:
+    message = str(error).lower()
+    return "no such table" in message or "does not exist" in message or "undefinedtable" in message
 
 
 def refused_in_programme(conn: Connection, workspace_id: str, zone_id: str,
@@ -38,8 +48,16 @@ def refused_in_programme(conn: Connection, workspace_id: str, zone_id: str,
     try:
         with conn.begin_nested():
             zone = directory.zone(conn, zone_id)
-    except Exception:  # noqa: BLE001 - no organisation tables in this database
-        return None
+    except (OperationalError, ProgrammingError) as error:
+        if _is_missing_table_error(error):
+            return None  # local/minimal DB without organisation tables
+        log.warning(
+            "zone lookup failed while checking content rules for %s", zone_id, exc_info=True
+        )
+        return UNAVAILABLE
+    except Exception:
+        log.warning("unexpected error checking content rules for %s", zone_id, exc_info=True)
+        return UNAVAILABLE
     if zone is None or zone.workspace_id != workspace_id:
         return None  # not an organisation zone: personal rules apply
     library = SqlSongFacts()
