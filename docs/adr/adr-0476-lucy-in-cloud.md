@@ -22,6 +22,8 @@ Local Lucy talks to a model about a library the desktop server has analysed: eve
 | `lucy/memory.py`, listening history | local play log | not in Cloud yet; Lucy says so |
 | `lucy/settings.py` provider and budgets | bring-your-own key | server policy through `selecta.ai.gateway`; the person's choices from `/api/account/lucy` |
 
+Update 2026-11-29: the `lucy/agent.py` row above, which says Cloud uses "a few plain named tools" in place of the one WeftAI plan tool, is changing. The owner decided on 2026-11-29 that both Lucys use WeftAI. The work is on branch `feat/lucy-one-runtime` (pull request #187), behind the flag `lucy.cloud_plans`. The plain named tools stay in place until the evaluation gates pass for a tier and have held on staging, and Free keeps small named tools, generated from the same registry, if the small model fails the gates. The decision, the gates and the tasks are in [ADR-0490](adr-0490-one-lucy-runtime-weftai-in-cloud-and-on-the-desktop.md). The text of this record above is unchanged.
+
 ## Routes
 
 All under `/api/lucy-cloud/...` in the Cloud app (a prefix of their own, so no route is owned by two flags; the page's client maps `/lucy/...` to it through a transport), flag `lucy.cloud_conversation`, tenant-scoped by the signed-in principal and `X-Workspace-ID`, and further scoped to the person: a conversation belongs to the workspace and the user who started it, and any other user (or workspace) gets exactly the answer a made-up id gets (404). Reads need `mixes.read`; anything that writes a recipe needs `mixes.edit`.

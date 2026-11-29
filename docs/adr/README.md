@@ -28,6 +28,12 @@ Recounted from each checklist's own task lines by `src/selecta/audit/checklist_s
 
 ---
 
+# SelectaDJ - One Lucy runtime (2026-11-29)
+
+**Accepted by the owner on 2026-11-29:** [ADR-0490](adr-0490-one-lucy-runtime-weftai-in-cloud-and-on-the-desktop.md), programme prefix LR, branch `feat/lucy-one-runtime` (pull request #187), behind `lucy.cloud_plans`. Both assistants called Lucy, the desktop one and the Cloud one, run on WeftAI through one registry bundle per profile, so product facts and tools are generated from code and cannot drift apart. A tier is switched on only when the evaluation gates hold; the plain Cloud tools stay until then. It changes one row of [ADR-0476](adr-0476-lucy-in-cloud.md), which carries a dated note. 0 of 14 tasks implemented and 1 in progress; 0 independently Verified.
+
+---
+
 # SelectaDJ - Uploading songs from this device (2026-11-26)
 
 **Proposed; the owner made its decisions on 2026-11-26:** [ADR-0489](adr-0489-uploading-songs-from-this-device-to-the-cloud-library.md), phase 6 of the plan "Cloud with music in two places", behind `cloud.move_to_cloud`. A member with the cloud library grant can upload songs from this device to the cloud library, after one sheet that says what the batch would do and, once per wording, a short rights statement. The upload joins the same song, the file on the device is never touched, the song plays from the cloud library only after the upload is verified (or from both, by choice), and "Play from this device again" undoes it. Accounts without the grant see nothing new. It narrows ADR-0455, 0457, 0458 and 0465. 3 of 7 tasks implemented and 4 in progress; 0 independently Verified.

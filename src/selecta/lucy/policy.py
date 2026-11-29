@@ -19,6 +19,7 @@ import re
 import threading
 import time
 from collections import deque
+from collections.abc import Mapping
 from typing import Any
 
 TIERS = ("read", "propose", "compute", "save", "change", "play", "destructive")
@@ -47,11 +48,16 @@ def offered(operation: Any) -> bool:
     return tier_of(operation.name) not in NEVER_TOOLS
 
 
-def audit(operations: list[Any]) -> list[str]:
-    """Declared WeftAI effects and annotations must match the tier the host enforces."""
+def audit(operations: list[Any], tiers: Mapping[str, str] | None = None) -> list[str]:
+    """Declared WeftAI effects and annotations must match the tier the host enforces.
+
+    With `tiers` given, the check is against that map alone (one bundle's own tiers, see
+    `selecta.lucy.core`) and `OPERATION_TIERS` is never read. Without it, the module map local
+    Lucy fills is used, as before."""
+    known = OPERATION_TIERS if tiers is None else tiers
     problems = []
     for operation in operations:
-        tier = OPERATION_TIERS.get(operation.name)
+        tier = known.get(operation.name)
         if tier is None:
             problems.append(f"{operation.name} has no permission tier.")
             continue

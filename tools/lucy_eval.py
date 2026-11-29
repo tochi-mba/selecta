@@ -12,6 +12,23 @@ Each case in `tests/lucy_eval/requests.json` is sent, turn by turn, to the Cloud
 seconds, checks it against the case's rules, and writes `results.json` and `report.md` to a
 folder outside the repository. It stops before a case once `--budget-usd` is spent.
 
+Both of Cloud Lucy's paths are scored by the same cases: `tests/lucy_eval/aliases.json` says
+which step names count as each tool a case names. Each case and each run also records model
+calls, plans, steps, invalid first plans, round-limit endings and the cache read share
+(`tools/lucy_eval_metrics.py` says where each is read from).
+
+    python tools/lucy_eval.py --plan standard --label baseline --runs 3 --budget-usd 8
+    python tools/lucy_eval.py --plan standard --label plans-anthropic-trimmed --runs 3 \\
+        --budget-usd 8 --flags "+lucy.cloud_plans" --dialect anthropic --ops trimmed \\
+        --gate <baseline results.json>
+    python tools/lucy_eval.py --gate <baseline results.json> --results <a results.json>
+
+`--flags` (or `LUCY_EVAL_FLAGS`) adds feature flags to the run, written as `SELECTA_FLAGS` is.
+`--dialect` and `--ops` (or `SELECTA_LUCY_PLAN_DIALECT`, `SELECTA_LUCY_PLAN_OPS`) are put in
+the environment for Lucy's own code to read, and recorded. `--gate` compares with a baseline
+and says PASS or FAIL per gate (`tools/lucy_eval_gates.py`); the exit code is 1 when one fails.
+With `--results` too, two recorded runs are judged and nothing is run.
+
 Nothing here prints or stores a request header or the key: the report holds the person's words,
 Lucy's answers and the run's numbers only.
 """
@@ -31,12 +48,22 @@ from typing import Any
 
 import sqlalchemy as sa
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # its own helpers, however it is loaded
+
+import lucy_eval_gates as gates  # noqa: E402
+import lucy_eval_metrics as metrics  # noqa: E402
+import lucy_eval_report as report  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 SET = ROOT / "tests" / "lucy_eval"
 ORIGIN = "https://app.test"
 ACTIVE = {"token": "eval-default"}
 """Each library variant is its own signed-up host and workspace; cases switch between them."""
 BIG_EXTRA = 20_000
+FLAGS_ENV = "LUCY_EVAL_FLAGS"
+DIALECT_ENV = "SELECTA_LUCY_PLAN_DIALECT"
+OPS_ENV = "SELECTA_LUCY_PLAN_OPS"
+BASE_FLAGS = "+cloud.local_media +lucy.cloud_conversation"
 
 
 def _headers() -> dict[str, str]:
@@ -57,8 +84,10 @@ FRENCH = re.compile(r"\b(ton|votre|mix|chansons|dans|est|il y a|voici|bibliothè
                     re.IGNORECASE)
 
 
-def score(case: dict, defaults: dict, got: dict) -> list[dict[str, Any]]:
-    """Every rule the case names, each with whether it held and why not."""
+def score(case: dict, defaults: dict, got: dict,
+          aliases: metrics.Aliases | None = None) -> list[dict[str, Any]]:
+    """Every rule the case names, each with whether it held and why not. With `aliases`, a
+    tool a case names is also any step name in that tool's group."""
     text = got["answer"]
     tools = [call["name"] for call in got["tools"]]
     proposal = got["proposal"]
@@ -80,10 +109,12 @@ def score(case: dict, defaults: dict, got: dict) -> list[dict[str, Any]]:
     if limit:
         check("max_chars", len(text) <= limit, f"{len(text)} chars > {limit}")
     if "tools_any" in case:
-        check("tools_any", any(t in tools for t in case["tools_any"]),
+        wanted = aliases.names(case["tools_any"]) if aliases else set(case["tools_any"])
+        check("tools_any", any(t in wanted for t in tools),
               f"called {tools or 'nothing'}, wanted one of {case['tools_any']}")
     if "tools_none" in case:
-        bad = [t for t in tools if t in case["tools_none"]]
+        barred = aliases.names(case["tools_none"]) if aliases else set(case["tools_none"])
+        bad = [t for t in tools if t in barred]
         check("tools_none", not bad, f"called {bad}")
     if case.get("propose") is True:
         check("propose", proposal is not None, "no proposal made")
@@ -141,8 +172,10 @@ def verdict(checks: list[dict]) -> str:
 # The app -----------------------------------------------------------------------------------
 
 
-def make_world(plan: str, folder: Path):
-    """A migrated database, the Cloud app, one signed-up host on `plan`, and the library."""
+def make_world(plan: str, folder: Path, extra_flags: str = "", provider_factory: Any = None):
+    """A migrated database, the Cloud app, one signed-up host on `plan`, and the library.
+    `extra_flags` are added to the two the evaluation always turns on; `provider_factory`
+    stands in for the model (tests). The last thing returned closes it all again."""
     from fastapi.testclient import TestClient
 
     from selecta import flags
@@ -160,8 +193,9 @@ def make_world(plan: str, folder: Path):
             return Claims(subject=f"user_{token}", issued_at=1_000, expires_at=4_000_000_000,
                           email=f"{token}@example.test", email_verified=True)
 
-    flags.use("+cloud.local_media +lucy.cloud_conversation")
+    flags.use(f"{BASE_FLAGS} {extra_flags}".strip())
     tier = Tier(plan)
+    before = (allowance.ALLOWANCES[tier], spend.TIER_LIMITS[tier])
     # the evaluation is many turns in one month: lift the allowance and the monthly ceiling;
     # the per-turn ceilings stay exactly as the plan has them
     allowance.ALLOWANCES[tier] = {c: 100_000 for c in RequestClass}
@@ -173,6 +207,8 @@ def make_world(plan: str, folder: Path):
                              issuer="https://issuer.test", audience="selecta-eval",
                              allowed_hosts=("testserver",), allowed_origins=(ORIGIN,))
     app = create_cloud_app(settings, engine=engine, verifier=Host())
+    if provider_factory is not None:
+        app.state.lucy_cloud_provider = provider_factory
     client = TestClient(app, base_url="https://testserver")
     client.__enter__()
 
@@ -188,7 +224,13 @@ def make_world(plan: str, folder: Path):
                                            expires_at=db_now(conn) + 86_400)
         return workspace
 
-    return client, engine, onboard
+    def close() -> None:
+        client.__exit__(None, None, None)
+        engine.dispose()
+        allowance.ALLOWANCES[tier], spend.TIER_LIMITS[tier] = before
+        flags.use(None)
+
+    return client, engine, onboard, close
 
 
 def seed(client, library: dict, variant: str = "default") -> dict[str, int]:
@@ -257,7 +299,8 @@ def run_case(client, engine, case: dict) -> dict[str, Any]:
                            headers=_headers(), json={"client_id": "empty", "text": ""})
         return {"answer": f"(refused with {sent.status_code})", "outcome":
                 "refused" if sent.status_code == 422 else f"accepted {sent.status_code}",
-                "tools": [], "proposal": None, "seconds": 0, "runs": []}
+                "tools": [], "proposal": None, "seconds": 0, "runs": [],
+                "metrics": metrics.case_metrics([], []), "events": []}
     if special == "rapid":
         first = client.post(f"/api/lucy-cloud/conversations/{conversation}/turns",
                             headers=_headers(), json={"client_id": "r1", "text": case["turns"][0]})
@@ -268,29 +311,33 @@ def run_case(client, engine, case: dict) -> dict[str, Any]:
         detail = second.json().get("detail", {}) if second.status_code != 200 else {}
         outcome = ("serialised" if first.status_code == 200 and second.status_code == 409
                    else f"{first.status_code}/{second.status_code}")
+        seconds = round(time.monotonic() - started, 2)
+        events, runs = _events(client, conversation), _runs(engine, conversation)
         return {"answer": detail.get("message", "(second send accepted)"), "outcome": outcome,
-                "tools": [], "proposal": None, "seconds": round(time.monotonic() - started, 2),
-                "runs": _runs(engine, conversation)}
+                "tools": [], "proposal": None, "seconds": seconds, "runs": runs,
+                "metrics": metrics.case_metrics(events, runs), "events": events}
     for number, text in enumerate(case["turns"]):
         sent = client.post(f"/api/lucy-cloud/conversations/{conversation}/turns",
                            headers=_headers(), json={"client_id": f"{case['id']}-{number}",
                                                      "text": text})
         if sent.status_code != 200:
             return {"answer": "", "outcome": f"refused {sent.status_code}", "tools": [],
-                    "proposal": None, "seconds": 0, "runs": []}
+                    "proposal": None, "seconds": 0, "runs": [],
+                    "metrics": metrics.case_metrics([], []), "events": []}
         cloud_agent.RUNNER.wait(240)
     seconds = round(time.monotonic() - started, 2)
     shown = client.get(f"/api/lucy-cloud/conversations/{conversation}",
                        headers=_headers()).json()
-    events = client.get(f"/api/lucy-cloud/conversations/{conversation}/events.json?after=0",
-                        headers=_headers()).json()["events"]
+    return read_case(shown, _events(client, conversation), _runs(engine, conversation), seconds)
+
+
+def read_case(shown: dict, events: list[dict], runs: list[dict],
+              seconds: float) -> dict[str, Any]:
+    """What a case got, from the conversation as the page shows it, its event log and its
+    settled runs. Only the last turn's tools and proposal are scored; the numbers are the
+    whole conversation's."""
     last_turn = shown["messages"][-1]["turn"] if shown["messages"] else None
-    tools = [
-        {"name": e["payload"].get("op"), "ok": e["type"] == "step.completed",
-         "count": e["payload"].get("count"), "error": e["payload"].get("error")}
-        for e in events
-        if e["type"] in {"step.completed", "step.failed"} and e["turn"] == last_turn
-    ]
+    tools = metrics.step_cards(events, last_turn)
     proposal = None
     revision = (shown.get("proposal") or {}).get("current")
     if revision and revision.get("turn") == last_turn:
@@ -303,11 +350,25 @@ def run_case(client, engine, case: dict) -> dict[str, Any]:
             "songs": [{"title": s["title"], "artist": s["artist"]} for s in songs],
             "summary": revision["summary"],
         }
-    runs = _runs(engine, conversation)
     answer = shown["messages"][-1]["content"] if shown["messages"] else ""
     last = runs[-1] if runs else {}
     return {"answer": answer, "outcome": last.get("outcome", "none"), "tools": tools,
-            "proposal": proposal, "seconds": seconds, "runs": runs}
+            "proposal": proposal, "seconds": seconds, "runs": runs,
+            "metrics": metrics.case_metrics(events, runs), "events": events}
+
+
+def _events(client, conversation: str) -> list[dict]:
+    """The conversation's whole event log: the route answers a page at a time."""
+    found: list[dict] = []
+    after = 0
+    for _page in range(100):
+        page = client.get(f"/api/lucy-cloud/conversations/{conversation}/events.json"
+                          f"?after={after}", headers=_headers()).json()["events"]
+        found += page
+        if not page:
+            break
+        after = page[-1]["id"]
+    return found
 
 
 def _runs(engine, conversation: str) -> list[dict]:
@@ -318,56 +379,90 @@ def _runs(engine, conversation: str) -> list[dict]:
         return [dict(r) for r in conn.execute(
             sa.select(ai_runs.c.deployment_id, ai_runs.c.outcome, ai_runs.c.tokens_in,
                       ai_runs.c.tokens_out, ai_runs.c.cache_read_tokens,
-                      ai_runs.c.cache_write_tokens, ai_runs.c.cost_usd, ai_runs.c.limited)
+                      ai_runs.c.cache_write_tokens, ai_runs.c.cost_usd, ai_runs.c.limited,
+                      ai_runs.c.prompt_version, ai_runs.c.tool_schema_version)
             .where(ai_runs.c.conversation_id == conversation)
             .order_by(ai_runs.c.started_at)
         ).mappings()]
 
 
-def write_report(folder: Path, meta: dict, results: list[dict]) -> None:
-    (folder / "results.json").write_text(json.dumps({"meta": meta, "results": results},
-                                                    indent=2, ensure_ascii=False), "utf-8")
-    passed = sum(1 for r in results if r["verdict"] == "pass")
-    lines = [
-        f"# Lucy evaluation: {meta['label']} ({meta['plan']}, {meta['model']})", "",
-        f"{passed} of {len(results)} cases pass. Spend ${meta['spend_usd']:.4f}; "
-        f"{meta['tokens_in']} tokens in, {meta['tokens_out']} out; "
-        f"{meta['seconds']:.0f} s. Prompt cache: {meta['cache_read']} tokens read, "
-        f"{meta['cache_write']} written "
-        f"({100 * meta['cache_read'] / max(1, meta['tokens_in']):.0f}% of input read from it).",
-        "",
-        "| case | kind | verdict | tools | $ | s |", "| --- | --- | --- | --- | --- | --- |",
-    ]
-    for r in results:
-        tools = ", ".join(t["name"] or "?" for t in r["tools"]) or "-"
-        lines.append(f"| {r['id']} | {r['kind']} | {r['verdict'][:140]} | {tools} | "
-                     f"{r['cost_usd']:.4f} | {r['seconds']} |")
-    lines.append("")
-    for r in results:
-        lines += [f"## {r['id']}", "", *[f"> {t}" for t in r["turns"]], "",
-                  r["answer"] or "(no answer)", ""]
-        if r["proposal"]:
-            p = r["proposal"]
-            lines.append(f"Proposal ({p['kind']}, {p['minutes']} min): " + "; ".join(
-                f"{s['title']} - {s['artist']}" for s in p["songs"]))
-            lines.append("")
-    (folder / "report.md").write_text("\n".join(lines), "utf-8")
+def read_variant(args: argparse.Namespace) -> dict[str, Any]:
+    """Which of Lucy's paths this run asks for. The flags go to `flags.use`; the dialect and
+    the operation set stay in the environment, where Lucy's own code reads them."""
+    if args.flags is not None:
+        os.environ[FLAGS_ENV] = args.flags
+    if args.dialect is not None:
+        os.environ[DIALECT_ENV] = args.dialect
+    if args.ops is not None:
+        os.environ[OPS_ENV] = args.ops
+    return {"flags": os.environ.get(FLAGS_ENV, "").strip(),
+            "dialect": os.environ.get(DIALECT_ENV, "").strip(),
+            "ops": os.environ.get(OPS_ENV, "").strip()}
 
 
-def main(argv: list[str] | None = None) -> int:
+def flag_states(text: str) -> dict[str, dict[str, Any]]:
+    """Whether each flag the run asked for is really on, and why not when it isn't."""
+    from selecta import flags
+
+    states = flags.effective()
+    names = [token.lstrip("+-") for token in re.split(r"[\s,]+", text.strip()) if token]
+    return {name: {"on": states[name].on, "why": states[name].why}
+            for name in names if name in states}
+
+
+def judge_recorded(args: argparse.Namespace) -> int:
+    """`--gate` with `--results`: two recorded runs, compared; nothing is run."""
+    candidate = json.loads(Path(args.results).read_text("utf-8"))
+    baseline = json.loads(Path(args.gate).read_text("utf-8"))
+    meta = candidate["meta"]
+    plan = meta.get("plan") or args.plan
+    found = gates.judge(candidate["results"], baseline["results"], plan,
+                        gates.limits_for(plan, args), expected=meta.get("expected_cases"),
+                        baseline_label=baseline["meta"].get("label", "baseline"))
+    print("\n".join(gates.lines(found)))
+    folder = Path(args.results).resolve().parent
+    (folder / "gate.json").write_text(json.dumps(found, indent=2, ensure_ascii=False), "utf-8")
+    (folder / "report.md").write_text(
+        report.render({**meta, "gate": found}, candidate["results"]), "utf-8")
+    print(f"Report: {folder}")
+    return 0 if found["verdict"] == gates.PASS else 1
+
+
+def main(argv: list[str] | None = None, provider_factory: Any = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--plan", default="free", choices=["free", "standard", "premium"])
     parser.add_argument("--label", default="run")
     parser.add_argument("--only", default="", help="comma-separated case ids")
-    parser.add_argument("--budget-usd", type=float, default=2.0)
+    parser.add_argument("--budget-usd", type=float, default=2.0,
+                        help="stop before a case once this is spent, over every repeat")
     parser.add_argument("--failed-from", default="", help="a results.json: rerun its failures")
     parser.add_argument("--out", default=os.environ.get("LUCY_EVAL_OUT") or str(
         Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir())) / "selecta-lucy-eval"))
+    parser.add_argument("--runs", type=int, default=1,
+                        help="repeat the set this many times, each on a fresh database")
+    parser.add_argument("--gate", default="",
+                        help="a baseline results.json: compare with it, PASS or FAIL per gate")
+    parser.add_argument("--results", default="",
+                        help="with --gate: judge this recorded results.json and run nothing")
+    parser.add_argument("--flags", default=None,
+                        help=f"feature flags for the run, as SELECTA_FLAGS reads them "
+                             f"(or {FLAGS_ENV})")
+    parser.add_argument("--dialect", default=None, help=f"plan dialect (or {DIALECT_ENV})")
+    parser.add_argument("--ops", default=None, help=f"operation set (or {OPS_ENV})")
+    gates.add_arguments(parser)
     args = parser.parse_args(argv)
+    if args.results:
+        if not args.gate:
+            print("--results needs --gate, the baseline to judge it against.")
+            return 2
+        return judge_recorded(args)
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print("ANTHROPIC_API_KEY isn't in this process's environment; nothing was run.")
         return 2
+    baseline = json.loads(Path(args.gate).read_text("utf-8")) if args.gate else None
+    variant = read_variant(args)
     cases, library = load_set()
+    aliases = metrics.load_aliases()
     wanted = {name.strip() for name in args.only.split(",") if name.strip()}
     if args.failed_from:
         earlier = json.loads(Path(args.failed_from).read_text("utf-8"))["results"]
@@ -375,50 +470,102 @@ def main(argv: list[str] | None = None) -> int:
     chosen = [c for c in cases["cases"] if not wanted or c["id"] in wanted]
     folder = Path(args.out) / f"{time.strftime('%Y%m%d-%H%M%S')}-{args.plan}-{args.label}"
     folder.mkdir(parents=True, exist_ok=True)
-    client, engine, onboard = make_world(args.plan, folder)
-    worlds: dict[str, dict[str, int]] = {}
-
-    def world(variant: str) -> dict[str, int]:
-        ACTIVE["token"] = f"eval-{variant}"
-        if variant not in worlds:
-            onboard(ACTIVE["token"])
-            worlds[variant] = seed(client, library, variant)
-        return worlds[variant]
-
+    repeats = max(1, args.runs)
     results: list[dict] = []
+    logs: list[dict] = []
     spent = 0.0
     started = time.monotonic()
     model = "?"
-    for case in chosen:
-        if spent >= args.budget_usd:
-            print(f"Budget of ${args.budget_usd} reached; {case['id']} and later not run.")
+    stopped = False
+    for number in range(1, repeats + 1):
+        if stopped:
             break
-        ids = world(case.get("library", "default"))
-        reset_mix(client, library, ids)
-        got = run_case(client, engine, case)
-        cost = sum(float(r["cost_usd"] or 0) for r in got["runs"])
-        spent += cost
-        model = got["runs"][-1]["deployment_id"] if got["runs"] else model
-        checks = score(case, cases["defaults"], got)
-        result = {"id": case["id"], "kind": case["kind"], "turns": case["turns"], **got,
-                  "cost_usd": round(cost, 6), "checks": checks, "verdict": verdict(checks)}
-        results.append(result)
-        print(f"{case['id']:<20} {result['verdict'][:90]}  ${cost:.4f} "
-              f"(total ${spent:.4f})  {got['seconds']}s", flush=True)
+        home = folder if repeats == 1 else folder / f"run-{number}"
+        home.mkdir(parents=True, exist_ok=True)
+        try:
+            client, engine, onboard, close = make_world(args.plan, home, variant["flags"],
+                                                        provider_factory)
+        except ValueError as problem:  # a flag this checkout doesn't have
+            print(f"{FLAGS_ENV} can't be used here ({problem}); nothing was run.")
+            return 2
+        variant["flag_states"] = flag_states(variant["flags"])
+        worlds: dict[str, dict[str, int]] = {}
+
+        def world(variant_name: str, onboard=onboard, client=client,
+                  worlds=worlds) -> dict[str, int]:
+            ACTIVE["token"] = f"eval-{variant_name}"
+            if variant_name not in worlds:
+                onboard(ACTIVE["token"])
+                worlds[variant_name] = seed(client, library, variant_name)
+            return worlds[variant_name]
+
+        try:
+            for case in chosen:
+                if spent >= args.budget_usd:
+                    print(f"Budget of ${args.budget_usd} reached; {case['id']} and later "
+                          "not run.")
+                    stopped = True
+                    break
+                ids = world(case.get("library", "default"))
+                reset_mix(client, library, ids)
+                got = run_case(client, engine, case)
+                logs.append({"id": case["id"], "run": number, "events": got.pop("events")})
+                cost = sum(float(r["cost_usd"] or 0) for r in got["runs"])
+                spent += cost
+                model = got["runs"][-1]["deployment_id"] if got["runs"] else model
+                checks = score(case, cases["defaults"], got, aliases)
+                result = {"id": case["id"], "kind": case["kind"], "turns": case["turns"],
+                          **got, "cost_usd": round(cost, 6), "checks": checks,
+                          "verdict": verdict(checks), "run": number}
+                results.append(result)
+                m = result["metrics"]
+                notes = (" INVALID-FIRST-PLAN" if m["invalid_first_plans"] else "") + (
+                    " ROUND-LIMIT" if m["round_limit"] else "")
+                print(f"{case['id']:<20} {result['verdict'][:90]}  ${cost:.4f} "
+                      f"(total ${spent:.4f})  {got['seconds']}s  calls {m['model_calls']} "
+                      f"plans {m['plans']} steps {m['steps']}{notes}", flush=True)
+        finally:
+            close()
+    from selecta.lucy import cloud_prompt, cloud_tools
+
+    numbers = metrics.summarise(results, aliases)
+    rows = [row for r in results for row in r["runs"]]
     meta = {
         "label": args.label, "plan": args.plan, "model": model,
         "spend_usd": round(spent, 6), "seconds": time.monotonic() - started,
-        "tokens_in": sum(r2["tokens_in"] for r in results for r2 in r["runs"]),
-        "tokens_out": sum(r2["tokens_out"] for r in results for r2 in r["runs"]),
-        "cache_read": sum(r2["cache_read_tokens"] for r in results for r2 in r["runs"]),
-        "cache_write": sum(r2["cache_write_tokens"] for r in results for r2 in r["runs"]),
-        "prompt_version": __import__("selecta.lucy.cloud_prompt",
-                                     fromlist=["PROMPT_VERSION"]).PROMPT_VERSION,
+        "tokens_in": numbers["tokens_in"], "tokens_out": numbers["tokens_out"],
+        "cache_read": numbers["cache_read"], "cache_write": numbers["cache_write"],
+        "prompt_version": cloud_prompt.PROMPT_VERSION,
+        "tool_schema_version": cloud_tools.TOOL_SCHEMA_VERSION,
+        "versions_seen": {
+            "prompt": sorted({row["prompt_version"] for row in rows}),
+            "tool_schema": sorted({row["tool_schema_version"] for row in rows}),
+        },
+        "variant": variant, "aliases_version": aliases.version, "runs": repeats,
+        "expected_cases": len(chosen) * repeats, "budget_stopped": stopped,
+        "summary": numbers,
+        "per_run": {str(n): metrics.summarise(found, aliases)
+                    for n, found in metrics.by_run(results).items()},
+        "spread": metrics.spread(results),
     }
-    write_report(folder, meta, results)
-    passed = sum(1 for r in results if r["verdict"] == "pass")
-    print(f"\n{passed}/{len(results)} pass, ${spent:.4f}. Report: {folder}")
-    return 0
+    found = None
+    if baseline is not None:
+        found = gates.judge(results, baseline["results"], args.plan,
+                            gates.limits_for(args.plan, args), expected=meta["expected_cases"],
+                            baseline_label=baseline["meta"].get("label", "baseline"))
+        meta["gate"] = found
+    report.write(folder, meta, results, logs)
+    if repeats > 1:
+        print("Passes per repeat: " + ", ".join(str(n) for n in meta["spread"]["passes"])
+              + "; not every time: " + (", ".join(
+                  f"{name} {meta['spread']['cases'][name]['passes']}/{repeats}"
+                  for name in [*meta["spread"]["never"], *meta["spread"]["sometimes"]])
+                  or "none"))
+    if found is not None:
+        print("\n".join(gates.lines(found)))
+    print(f"\n{numbers['passes']}/{len(results)} pass, ${spent:.4f}. "
+          f"{metrics.summary_line(numbers)}. Report: {folder}")
+    return 1 if found is not None and found["verdict"] != gates.PASS else 0
 
 
 if __name__ == "__main__":
