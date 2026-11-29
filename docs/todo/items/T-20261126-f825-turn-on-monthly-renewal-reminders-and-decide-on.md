@@ -41,3 +41,5 @@ To offer other lengths, set `SELECTA_STRIPE_PORTAL_PAUSE_MONTHS` (for example `1
 Not verified: the build may not call Stripe, so none of this has run against a Stripe account. Step 2 is the first real run; tell Claude what it prints if anything differs.
 
 Not built, filed separately: the app says a pause only once it has started. Showing "your plan pauses on ..." before the period ends is T-20261129-3f80.
+
+**2026-11-29, step 1 done (Claude in the owner's browser, at the owner's request):** in live mode, "Send emails about upcoming renewals" is now on and saved; "Upcoming renewal events" was already 7 days. The emails for failed card payments, failed bank debits, expiring cards and trial endings were already off. The sandbox hides these switches, so there is no test-mode copy to set. Left as found: "Include a link for customers to manage their subscriptions" is off, and the payment-update link is "a mix of both (Legacy)" pointing at www.selectadj.app. Step 2 still waits for this pull request to be deployed.
