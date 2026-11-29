@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlaceCounts, Status } from '../api';
 import { LibraryPlacesContext, type LibraryPlacesChrome } from '../views/LibraryPlaces';
 import type { ViewProps } from '../views/shared';
-import { CloudLibrary, remoteLineWords } from './CloudLibrary';
+import { CloudLibrary, giveMusicWords, ofDeviceSongs, remoteLineWords } from './CloudLibrary';
 import { PLACES_NOTE_PREFIX, PLACES_NOTE_WORDS } from './PlacesNote';
 
 // library.places: the Library's lead says where songs are kept in one line, Add music says where
@@ -64,9 +64,24 @@ describe('the Library lead with library.places', () => {
     expect(screen.queryByRole('heading', { name: /hasn’t been given your music/ })).toBeNull();
   });
 
-  it('counts only songs kept on devices in the folder banner', () => {
+  it('counts only songs kept on devices in the folder banner, and says so', () => {
     shown(50, chrome(), { here: 0, cloud: 40, both: 0, other: 0, none: 0 });
+    // 40 of the 50 play from the cloud library already, so "your music" would be false
+    expect(screen.getByRole('heading', { name: 'This browser hasn’t been given the 10 songs kept on your devices yet' })).toBeInTheDocument();
+    expect(screen.getByText('Each browser needs the folder once. Songs in your cloud library play here already.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'This browser hasn’t been given your music yet' })).toBeNull();
+  });
+
+  it('with nothing in the cloud library the folder banner keeps its words', () => {
+    shown(50, chrome(), { here: 0, cloud: 0, both: 0, other: 0, none: 0 });
     expect(screen.getByRole('heading', { name: 'This browser hasn’t been given your music yet' })).toBeInTheDocument();
+    expect(screen.getByText('Each browser needs the folder once. Your library, mixes and settings are already here.')).toBeInTheDocument();
+  });
+
+  it('a count that can play here names the songs it is about once the cloud library holds some', () => {
+    // 20 of 60 device songs are here (not few enough to be "not here"), 40 more are in the cloud library
+    shown(100, chrome(), { here: 20, cloud: 40, both: 0, other: 0, none: 0 });
+    expect(screen.getByText('20 of the 60 songs kept on your devices can play here.')).toBeInTheDocument();
   });
 
   it('without library.places keeps the long line and the old words', () => {
@@ -102,6 +117,20 @@ describe('Add music', () => {
   it('without library.places is Connect music, as before', () => {
     shown(40, null, undefined, 40);
     expect(screen.getByRole('button', { name: 'Connect music' })).toBeInTheDocument();
+  });
+});
+
+describe('the folder banner words', () => {
+  it('say which songs a count is about only when the cloud library holds some', () => {
+    expect(ofDeviceSongs(10, 0)).toBe('10 songs');
+    expect(ofDeviceSongs(10, 40)).toBe('the 10 songs kept on your devices');
+    expect(ofDeviceSongs(1, 3)).toBe('the 1 song kept on your devices');
+  });
+
+  it('never say only a few can play in this browser while leaving the cloud library out', () => {
+    expect(giveMusicWords(3, 30, 0).title).toBe('Only 3 of 30 songs can play in this browser');
+    expect(giveMusicWords(3, 30, 12).title).toBe('Only 3 of the 30 songs kept on your devices can play in this browser');
+    expect(giveMusicWords(3, 30, 12).body).toContain('Songs in your cloud library play here already.');
   });
 });
 

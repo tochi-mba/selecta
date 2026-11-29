@@ -120,8 +120,8 @@ describe('plan cards that sell the job (billing.plan_jobs)', () => {
     show();
     expect(headline('Standard')).toBe(PLAN_JOBS.standard);
     expect(headline('Premium')).toBe(PLAN_JOBS.premium);
-    expect(planCard('Standard')).toHaveTextContent('50 GB of storage. More room for your working library.');
-    expect(planCard('Premium')).toHaveTextContent('100 GB of storage. Priority processing and guest request rooms.');
+    expect(planCard('Standard')).toHaveTextContent('50 GB of Cloud storage. More room for your working library.');
+    expect(planCard('Premium')).toHaveTextContent('100 GB of Cloud storage. Priority processing and guest request rooms.');
     expect(screen.getByTestId('every-plan')).toBeInTheDocument();
   });
 
@@ -165,7 +165,7 @@ describe('plan cards that sell the job (billing.plan_jobs)', () => {
     expect(headline('Standard')).toBe('50 GB');
     expect(planCard('Standard').querySelector('.cloud-plan-headline + p')).toHaveTextContent(/^More room for your working library\.$/);
     expect(planCard('Premium').querySelector('.cloud-plan-headline + p')).toHaveTextContent(/^Priority processing and guest request rooms\.$/);
-    expect(document.body.textContent).not.toMatch(/of storage\./);
+    expect(document.body.textContent).not.toMatch(/of (Cloud )?storage\./);
   });
 });
 

@@ -7,6 +7,7 @@ import { cancelImportSession, clearImportMarker, clearImportSession, importSnaps
 import type { AudioSession, SpineDeps } from './deps';
 import { OnboardingSpine } from './OnboardingSpine';
 import { FRESH, ImportTally, loadState, onboardingPutOff, recordImportOutcome, settleVerifyLater, SpineState, storageKey } from './state';
+import { UPLOAD_INSTEAD } from './steps';
 import { feelOff } from '../../test/feel';
 
 const WS = 'ws-1';
@@ -106,6 +107,49 @@ describe('onboarding spine progression (BF-0463-02)', () => {
     await user.click(await screen.findByRole('button', { name: /connect music later/ }));
     await heading('Check this device');
     expect(saved().outcomes).toEqual({ connect: 'skipped', verify: 'skipped' });
+  });
+});
+
+// An account with Cloud storage on can upload, so its first step never says a folder on this
+// device is the only way in (library.places). Every other account reads the step as it was.
+describe('the first step for an account that can upload', () => {
+  function withUpload() {
+    const memory = new Map<string, string>();
+    const storage = { getItem: (key: string) => memory.get(key) ?? null, setItem: (key: string, value: string) => { memory.set(key, value); } };
+    const onDone = vi.fn();
+    const upload = vi.fn();
+    render(<OnboardingSpine request={request} workspaceId={WS} onDone={onDone} upload={upload}
+      deps={{ storage, pickers: { directoryInput: () => ({ supported: false }), dirPicker: () => ({ supported: false }) } }} />);
+    return { onDone, upload, storage };
+  }
+
+  it('offers Upload music beside choosing files, and says where uploaded songs are kept', async () => {
+    withUpload();
+    await heading('Connect your music');
+    expect(screen.getByTestId('spine-upload')).toHaveTextContent(UPLOAD_INSTEAD);
+    expect(UPLOAD_INSTEAD).toContain('kept in your cloud library and play on all your devices');
+    expect(screen.getByLabelText('Choose music files')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload music' })).toBeInTheDocument();
+  });
+
+  it('Upload music puts the steps off for later and opens the upload page', async () => {
+    const user = userEvent.setup();
+    const { onDone, upload, storage } = withUpload();
+    await user.click(await screen.findByRole('button', { name: 'Upload music' }));
+    expect(upload).toHaveBeenCalledOnce();
+    expect(onDone).toHaveBeenCalledOnce();
+    // put off, not finished: Make a Mix still offers "Finish setting up", and nothing is claimed done
+    expect(loadState(storage, WS).later).toBe(true);
+    expect(loadState(storage, WS).finished).toBeFalsy();
+    expect(loadState(storage, WS).outcomes).toEqual({});
+  });
+
+  it('an account that cannot upload is offered nothing about uploading', async () => {
+    setup();
+    await heading('Connect your music');
+    expect(screen.queryByTestId('spine-upload')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Upload music' })).toBeNull();
+    noForbiddenWords();
   });
 });
 
