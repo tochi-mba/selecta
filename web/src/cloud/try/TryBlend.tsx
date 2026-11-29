@@ -3,13 +3,13 @@ import { Icon } from '../../ui/Icon';
 import { GateActions, GateButton } from '../Gate';
 import type { BlendWords, TryPlan } from './blendWords';
 import { ACCEPT, LEAD_SECONDS, TAIL_SECONDS } from './limits';
-import type { PlayProgress, PrepareStep, TryBlend as BlendEngine } from './tryBlend';
+import type { PlayProgress, PrepareStep, TryBlend as BlendEngine } from './blendEngine';
 
 /** "Blend two of your songs", on the landing page, for a visitor with no account (cloud.try_blend,
  * T-20261126-e5dd).
  *
  * The visitor chooses two audio files. They are read on this device by the engine a member's mix
- * plays through (try/tryBlend.ts): nothing is uploaded, nothing is stored and nobody signs in.
+ * plays through (try/blendEngine.ts): nothing is uploaded, nothing is stored and nobody signs in.
  * SelectaDJ measures both songs, picks the move, and says what it picked and why. Sound starts only
  * when Play is pressed, and stops by itself a few seconds after the blend.
  *
@@ -24,7 +24,7 @@ export type TryBlendModules = {
   blendWords: (plan: TryPlan) => BlendWords;
 };
 
-const fetchModules = (): Promise<TryBlendModules> => Promise.all([import('./tryBlend'), import('./blendWords')])
+const fetchModules = (): Promise<TryBlendModules> => Promise.all([import('./blendEngine'), import('./blendWords')])
   .then(([engine, words]) => ({ createTryBlend: () => engine.createTryBlend(), blendWords: words.blendWords }));
 
 /** The five steps the engine reports, as the page says them, in order. */
@@ -269,7 +269,7 @@ export function TryBlend({ onSignUp, load = fetchModules }: {
             )}
           </div>
         )}
-        {problem && <p className="gate-problem" role="alert"><Icon name="warning" size="compact" />{problem}</p>}
+        {problem && <p className="welcome-try-problem" role="alert"><Icon name="warning" size="compact" />{problem}</p>}
         <p className="visually-hidden" role="status" aria-live="polite">{status}</p>
       </div>
     </section>

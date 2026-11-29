@@ -199,7 +199,7 @@ describe('the Cloud app', () => {
   it('shows no sign-in problem on a plain visit', async () => {
     auth.user = null;
     render(<CloudApp />);
-    expect(await screen.findByRole('heading', { level: 1, name: /^Your\s*music,\s*mixed\s*seamlessly\.$/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /^Host\s*the\s*night,\s*not\s*the\s*laptop\.$/ })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

@@ -65,12 +65,18 @@ const whole = (bpm: number) => String(Math.round(bpm));
 /** Why a pair was faded, for a visitor: which song, and what could not be measured. */
 export function fadeReason(schedule: SeamSchedule): string {
   const said = [schedule.reason ?? '', ...(schedule.degraded ?? []).map((degrade) => degrade.reason)].join(' ').toLowerCase();
-  const song = /outgoing|first song/.test(said) ? 'the first song' : /incoming|next song/.test(said) ? 'the second song' : null;
-  if (/tempo|beat/.test(said)) {
-    return `SelectaDJ could not find a steady beat in ${song ?? 'one of these songs'}, so it faded from one to the other. Songs with a clear beat blend best.`;
+  // the device's own limits come first: "beatmatching is not measured on this device" is about the
+  // device, and must never be said as if a song had no beat
+  if (/device|worker|budget|headroom|deadline|not measured|stopped/.test(said)) {
+    return 'This device could not measure the two songs in time, so SelectaDJ faded from one to the other.';
   }
-  if (/short|room/.test(said)) return 'One of these songs is too short for a longer blend, so SelectaDJ faded from one to the other.';
-  return 'This device could not measure the two songs in time, so SelectaDJ faded from one to the other.';
+  if (/percent apart/.test(said)) return 'These two songs are too far apart in tempo to play in time together, so SelectaDJ faded from one to the other.';
+  if (/too short|ends too soon/.test(said)) return 'One of these songs is too short for a longer blend, so SelectaDJ faded from one to the other.';
+  if (/tempo|beat/.test(said)) {
+    const song = /outgoing/.test(said) ? 'the first song' : /incoming/.test(said) ? 'the second song' : 'one of these songs';
+    return `SelectaDJ could not find a steady beat in ${song}, so it faded from one to the other. Songs with a clear beat blend best.`;
+  }
+  return 'SelectaDJ could not line these two songs up, so it faded from one to the other.';
 }
 
 /** Where the second song starts in its own audio, from the schedule's own start event. */
