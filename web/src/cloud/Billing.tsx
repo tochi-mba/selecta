@@ -478,7 +478,9 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
           ) : <p className="cloud-hint" data-testid="upgrades-not-open">{UPGRADES_NOT_OPEN}</p>}
         </SettingsCard>
       )}
-      {blocked && !local && (paid ? portal : checkout) && <p className="cloud-hint">Upgrading lifts the pause on uploads and exports as soon as your new plan is confirmed.</p>}
+      {/* a paused plan is not upgraded: it starts again, in the portal, and the same hold lifts */}
+      {blocked && !local && !pausedPlan && (paid ? portal : checkout) && <p className="cloud-hint">Upgrading lifts the pause on uploads and exports as soon as your new plan is confirmed.</p>}
+      {blocked && !local && pausedPlan && portal && <p className="cloud-hint">Uploads and exports open again as soon as your plan has started again.</p>}
     </div>
   );
 }

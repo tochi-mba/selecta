@@ -428,6 +428,18 @@ describe('a paused plan (billing.pause)', () => {
     expect(document.querySelector('.acct-plan-name')).toHaveTextContent('Free');
   });
 
+  it('over its storage while paused, it is told what opens uploads again, not to upgrade', () => {
+    const over = account({ standing: paused, features: ON });
+    const { unmount } = render(<Billing account={over} blocked busy={false} phase="idle" consentVersion="v1" onCheckout={noop} onPortal={noop} />);
+    expect(screen.getByText('Uploads and exports open again as soon as your plan has started again.')).toBeInTheDocument();
+    expect(screen.queryByText(/Upgrading lifts the pause/)).toBeNull();
+    unmount();
+    // with pausing off the page says what it always said to a Free account over its storage
+    render(<Billing account={account({ standing: paused, features: { ...ON, 'billing.pause': false } })} blocked busy={false} phase="idle" consentVersion="v1" onCheckout={noop} onPortal={noop} />);
+    expect(screen.getByText('Upgrading lifts the pause on uploads and exports as soon as your new plan is confirmed.')).toBeInTheDocument();
+    expect(screen.queryByText(/has started again/)).toBeNull();
+  });
+
   it('holds nothing hostage and leans on nobody', () => {
     render(<Billing account={account({ standing: paused, features: ON })} busy={false} phase="idle" consentVersion="v1" onCheckout={noop} onPortal={noop} />);
     expect(screen.getByRole('status').textContent).not.toMatch(/lose|miss out|sorry to see|are you sure|deleted unless/i);
