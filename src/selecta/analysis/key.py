@@ -66,6 +66,17 @@ def camelot_distance(a: str, b: str) -> int:
     return min(around, 12 - around) + int(letter_a != letter_b)
 
 
+def camelot_energy_boost(a: str, b: str) -> bool:
+    """True for a classic +2 clockwise Camelot jump in the same mode (whole-tone energy lift,
+    e.g. 8A -> 10A or 11B -> 1B)."""
+    try:
+        number_a, letter_a = int(a[:-1]), a[-1]
+        number_b, letter_b = int(b[:-1]), b[-1]
+    except (ValueError, IndexError):
+        return False
+    return letter_a == letter_b and (number_b - number_a) % 12 == 2
+
+
 def chroma_key(chroma_profile: np.ndarray) -> str:
     """Krumhansl-Schmuckler template match on an averaged 12-bin chroma."""
     profile = chroma_profile - chroma_profile.mean()

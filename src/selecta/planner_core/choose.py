@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from selecta import flags
-from selecta.analysis.key import camelot_distance
+from selecta.analysis.key import camelot_distance, camelot_energy_boost
 from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core.fit import (
     CLOSE_TEMPO,
@@ -72,11 +72,16 @@ def tempo_gap(a: SongInfo, b: SongInfo) -> float:
 
 
 def _key_penalty(a: SongInfo, b: SongInfo, bars: int) -> float:
-    """Key barely matters for a cut, and matters a lot for a long overlap with tonal content."""
+    """Key barely matters for a cut, and matters a lot for a long overlap with tonal content.
+    A +2 clockwise Camelot jump on a short swap (<= 8 bars) is a deliberate whole-tone energy lift
+    rather than a clash."""
     if bars <= 2:
         return 0.0
     distance = camelot_distance(a.camelot, b.camelot)
-    harm = {0: 0.0, 1: 0.0, 2: 0.4, 3: 0.75}.get(distance, 1.0)
+    if bars <= 8 and camelot_energy_boost(a.camelot, b.camelot):
+        harm = 0.15
+    else:
+        harm = {0: 0.0, 1: 0.0, 2: 0.4, 3: 0.75}.get(distance, 1.0)
     scale = 0.5 if bars <= 8 else 1.0
     trust = 0.4 + 0.6 * min(a.key_confidence, b.key_confidence)
     return harm * scale * trust

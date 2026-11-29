@@ -27,7 +27,7 @@ WORD_TIMED_MOVES = {"word_blend", "word_exchange", "phrase_roll", "word_cut"}
 Attempt = tuple[int, int, str]
 
 
-def _taste(good: int, bad: int) -> float:
+def _taste(good: float, bad: float) -> float:
     """Around 1. It starts as if two good and two bad had been heard, so a single rating nudges
     what's wanted rather than swinging it."""
     return 2.0 * (good + 2.0) / (good + bad + 4.0)
@@ -57,6 +57,8 @@ class SeamMemory:
     clean_songs: Counter[int] = field(default_factory=Counter)
     good_moves: Counter[str] = field(default_factory=Counter)
     bad_moves: Counter[str] = field(default_factory=Counter)
+    crowd_good_moves: Counter[str] = field(default_factory=Counter)
+    crowd_loved_pairs: dict[tuple[int, int], int] = field(default_factory=dict)
     good_traits: Counter[str] = field(default_factory=Counter)
     bad_traits: Counter[str] = field(default_factory=Counter)
     liked_shapes: list[dict] = field(default_factory=list)
@@ -170,9 +172,34 @@ class SeamMemory:
     def can_time_words(self, song_id: int) -> bool:
         return self.timed[song_id] > 0 or self.untimed[song_id] == 0
 
+    def learn_crowd_blends(self, pairs: Iterable[tuple[int, int, int]]) -> None:
+        """Fold opt-in room guest blend reactions (`(song_a, song_b, rooms_count)`) into this
+        account's memory. Capped per pair so one noisy party enriches the engine without overriding
+        the host's own explicit ratings."""
+        by_pair = self._by_pair()
+        for a, b, rooms_count in pairs:
+            if a <= 0 or b <= 0 or rooms_count <= 0:
+                continue
+            self.crowd_loved_pairs[(a, b)] = max(self.crowd_loved_pairs.get((a, b), 0), rooms_count)
+            attempts = by_pair.get((a, b)) or set()
+            if attempts & self.disliked:
+                continue
+            # Gently lift the move(s) that cleanly delivered a blend guests loved
+            for attempt in attempts & self.clean:
+                self.crowd_good_moves[attempt[2]] += min(rooms_count, 2)
+
     def taste(self, move: str) -> float:
-        """How much the listener's ratings favour this move, around 1."""
-        return _taste(self.good_moves[move], self.bad_moves[move])
+        """How much the listener's ratings (and opt-in room guest reactions) favour this move,
+        around 1."""
+        return _taste(
+            self.good_moves[move] + 0.5 * self.crowd_good_moves[move],
+            self.bad_moves[move],
+        )
+
+    def taste_map(self) -> dict[str, float]:
+        """Learned move-preference multipliers for every move this account has feedback on."""
+        moves = sorted(set(self.good_moves) | set(self.bad_moves) | set(self.crowd_good_moves))
+        return {move: round(self.taste(move), 3) for move in moves}
 
     def move_factor(self, a: int, b: int, move: str) -> float:
         """How much more or less to want this move between these two, given what's known. Nought
@@ -200,17 +227,19 @@ class SeamMemory:
     def pair_value(self, a: int, b: int) -> float:
         """What's known about this hand-over overall, from -1 to 1, or nought if nothing is."""
         attempts = self._by_pair().get((a, b))
+        crowd_rooms = self.crowd_loved_pairs.get((a, b), 0)
+        crowd_boost = min(0.6, 0.25 * crowd_rooms) if crowd_rooms > 0 else 0.0
         if not attempts:
-            return 0.0
+            return crowd_boost
         if attempts & self.liked:
             return 1.0
         kept = attempts - self.disliked
         if kept & self.clean:
-            return 0.5
+            return min(1.0, 0.5 + 0.5 * crowd_boost)
         if attempts & self.disliked:
             return -1.0
         if kept & self.warned:
-            return 0.15
+            return min(0.6, 0.15 + 0.5 * crowd_boost)
         return -0.3
 
     def best_known(self, a: int, b: int) -> tuple[str, str] | None:
@@ -247,4 +276,5 @@ class SeamMemory:
             "failed": len(self.failed),
             "liked": len(self.liked),
             "disliked": len(self.disliked),
+            "crowd_blends": len(self.crowd_loved_pairs),
         }

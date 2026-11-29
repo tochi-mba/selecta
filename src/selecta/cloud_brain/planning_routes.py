@@ -231,7 +231,13 @@ def install(
         a, b = pair(store, body)
         try:
             return planning.candidates(
-                a, b, body.move, body.leave_after, body.scripts, body.language
+                a,
+                b,
+                body.move,
+                body.leave_after,
+                body.scripts,
+                body.language,
+                memory=_memory(store),
             )
         except planning.PlanningRefused as error:
             raise _refused(error) from None
@@ -247,7 +253,14 @@ def install(
         a, b = pair(store, body)
         try:
             return planning.one_script(
-                a, b, body.option, body.fingerprint, body.move, body.leave_after, body.language
+                a,
+                b,
+                body.option,
+                body.fingerprint,
+                body.move,
+                body.leave_after,
+                body.language,
+                memory=_memory(store),
             )
         except planning.PlanningRefused as error:
             raise _refused(error) from None
@@ -627,13 +640,40 @@ def _best_suited(
     return [*wanted, *best[: planning.MAX_ORDER_SONGS - len(wanted)]], set(ids), out
 
 
+def _crowd_blend_marks(store: EngineStore) -> list[tuple[int, int, int]]:
+    """Room-loved blends (`next_song_id > 0, rooms > 0`) from rooms where `learn_from_guests`
+    was enabled."""
+    if not store.workspace_id:
+        return []
+    from selecta.rooms.social_schema import crowd_marks
+
+    try:
+        with store.read() as connection:
+            rows = connection.execute(
+                sa.select(
+                    crowd_marks.c.song_id,
+                    crowd_marks.c.next_song_id,
+                    crowd_marks.c.rooms,
+                ).where(
+                    crowd_marks.c.workspace_id == store.workspace_id,
+                    crowd_marks.c.next_song_id > 0,
+                    crowd_marks.c.rooms > 0,
+                )
+            ).all()
+    except sa.exc.SQLAlchemyError:
+        return []
+    return [(int(row.song_id), int(row.next_song_id), int(row.rooms)) for row in rows]
+
+
 def _memory(store: EngineStore):
-    """What this workspace's seams and verdicts teach the planner, as Desktop's seam history
-    teaches its own (`planner_core.memory.SeamMemory`)."""
+    """What this workspace's seams, verdicts, and opt-in room guest blend reactions teach the
+    planner (`planner_core.memory.SeamMemory`)."""
     from selecta.engine_store import seams
     from selecta.planner_core.memory import SeamMemory
 
-    return SeamMemory.from_states(seams.records(store))
+    mem = SeamMemory.from_states(seams.records(store))
+    mem.learn_crowd_blends(_crowd_blend_marks(store))
+    return mem
 
 
 def _never(store: EngineStore, ids: list[int]) -> set[int]:

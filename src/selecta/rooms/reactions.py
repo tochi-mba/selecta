@@ -194,7 +194,8 @@ def _tap(
                         .where(room_plays.c.id == play.id)
                         .values({_COUNTED[kind].name: True})
                     )
-                _bump_mark(conn, room, pair, now, loves=step, rooms=1 if adds_room else 0)
+                if room.settings.learn_from_guests:
+                    _bump_mark(conn, room, pair, now, loves=step, rooms=1 if adds_room else 0)
         fresh = plays.load_play(conn, room, play.id)
     return fresh if fresh is not None else play
 

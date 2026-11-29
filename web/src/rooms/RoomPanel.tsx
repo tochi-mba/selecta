@@ -234,7 +234,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
     const opened = (name: string) => (next: Panel) => (next.first_free ? `${name} is open. This is your free room. Share the code to let guests in.` : `${name} is open. Share the code to let guests in.`);
     // the free room is used: its totals stay, and the form that would open another gives way
     // to the plain line about it
-    const start = used || <RoomStart offline={offline ?? ''} free={first?.state === 'available' ? first : null} open={(name) => act('/rooms', { method: 'POST', body: JSON.stringify({ name, settings: {} }) }, opened(name)).then((ok) => { if (ok) setJustOpened(true); return ok; })} />;
+    const start = used || <RoomStart offline={offline ?? ''} free={first?.state === 'available' ? first : null} open={(name, roomSettings) => act('/rooms', { method: 'POST', body: JSON.stringify({ name, settings: roomSettings ?? {} }) }, opened(name)).then((ok) => { if (ok) setJustOpened(true); return ok; })} />;
     // ADR-0488: the rooms this account has hosted leave their totals above the form for the next
     // (read again when a room has just ended here)
     if (!flagOn('rooms.recap')) return start;

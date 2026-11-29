@@ -14,7 +14,7 @@ import type { RoomAsk } from './useRoomSession';
 //   group exists only while a screen is paired; with none it is absent, not greyed out.
 
 export type SocialSettings = {
-  keeps: boolean; reactions: boolean; rounds: boolean; round_seconds: number; round_every_songs: number;
+  keeps: boolean; reactions: boolean; learn_from_guests?: boolean; rounds: boolean; round_seconds: number; round_every_songs: number;
   round_auto_add: boolean; dedications: boolean; dedications_hidden: string[]; recap: boolean;
   screen_rounds: boolean; screen_reactions: boolean; screen_dedications: boolean; screen_recap: boolean;
 };
@@ -125,6 +125,14 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
         <SettingsSection title="Together" saved={saved === 'together'}>
           {on.keeps && <Check label="Guests can keep songs" help="A heart saves the playing song on the guest’s own phone." checked={settings.keeps} change={(keeps) => save({ keeps }, 'together')} />}
           {on.reactions && <Check label="Guests can react" help="Guests love a song or the blend into it. The room sees counts, never who tapped." checked={settings.reactions} change={(reactions) => save({ reactions }, 'together')} />}
+          {on.reactions && settings.reactions && (
+            <Check
+              label="Let guests’ transition reactions shape my DJ engine"
+              help="Guests’ “Loved that blend” taps gently train your account’s transitions over time. Turn off to keep this room separate."
+              checked={settings.learn_from_guests ?? true}
+              change={(learn_from_guests) => save({ learn_from_guests }, 'together')}
+            />
+          )}
           {on.dedications && <Check label="Dedications" help="A guest can add one line from a fixed list to their request, such as Happy birthday." checked={settings.dedications} change={(dedications) => save({ dedications }, 'together')} />}
           {on.dedications && settings.dedications && lines.length > 0 && (
             <fieldset className="room-lines">

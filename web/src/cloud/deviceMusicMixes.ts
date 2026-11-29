@@ -59,23 +59,69 @@ export function mixNameFor(songs: readonly PlayableSong[], ids: readonly number[
   return name.length > MIX_NAME_MAX ? `${name.slice(0, MIX_NAME_MAX - 1).trimEnd()}…` : name;
 }
 
+function hashOrder(id: number, seed: number): number {
+  let x = (id ^ (seed * 2654435761)) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 2246822507) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 3266489909) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+/** Interleave songs by artist (round-robin) so an offline/browser mix never clusters back-to-back
+ * tracks by the same artist while preserving relative priority within each artist bucket. */
+function interleaveArtists(ordered: readonly PlayableSong[]): PlayableSong[] {
+  if (ordered.length <= 2) return [...ordered];
+  const buckets = new Map<string, PlayableSong[]>();
+  for (const song of ordered) {
+    const key = song.artist.trim().toLowerCase() || `#${song.id}`;
+    const list = buckets.get(key);
+    if (list) list.push(song);
+    else buckets.set(key, [song]);
+  }
+  if (buckets.size <= 1) return [...ordered];
+  const queues = [...buckets.values()];
+  const result: PlayableSong[] = [];
+  let added = true;
+  while (added) {
+    added = false;
+    for (const queue of queues) {
+      const next = queue.shift();
+      if (next) {
+        result.push(next);
+        added = true;
+      }
+    }
+  }
+  return result;
+}
+
 /** Which songs a browser mix plays, in order: `start` first, the chosen ending last. */
-export function chooseSongs(songs: readonly PlayableSong[], count: number, { start, end, loved }: {
+export function chooseSongs(songs: readonly PlayableSong[], count: number, { start, end, loved, seed }: {
   start?: number | null; end?: number | null;
   /** ADR-0488: how many rooms loved each song (crowd marks). A mix shorter than the library
    * takes the songs rooms loved first; a song set to Never play is still left out, because the
    * person's own choice always wins over a room's. */
   loved?: ReadonlyMap<number, number>;
+  /** Optional deterministic variety seed so pressing "New mix" offline never plays A–Z. */
+  seed?: number | null;
 } = {}): number[] {
   const playable = songs.filter((song) => song.playable);
   const rooms = (id: number) => loved?.get(id) ?? 0;
-  const byTitle = [...playable].sort((one, other) => rooms(other.id) - rooms(one.id) || one.title.localeCompare(other.title) || one.id - other.id).map((song) => song.id);
-  const chosen = (id: number | null | undefined) => id !== null && id !== undefined && byTitle.includes(id);
+  const sorted = [...playable].sort((one, other) => {
+    const loveDiff = rooms(other.id) - rooms(one.id);
+    if (loveDiff !== 0) return loveDiff;
+    if (seed !== null && seed !== undefined) {
+      return hashOrder(one.id, seed) - hashOrder(other.id, seed) || one.id - other.id;
+    }
+    return one.title.localeCompare(other.title) || one.id - other.id;
+  });
+  const interleaved = interleaveArtists(sorted);
+  const orderedIds = interleaved.map((song) => song.id);
+  const chosen = (id: number | null | undefined) => id !== null && id !== undefined && orderedIds.includes(id);
   const ending = chosen(end) && end !== start ? end! : null;
   const first = chosen(start) ? [start!] : [];
   // songs set to Never play fill no gap of their own; a start or ending the person chose still plays
   const never = new Set(playable.filter((song) => song.never).map((song) => song.id));
-  const middle = byTitle.filter((id) => id !== start && id !== ending && !never.has(id));
+  const middle = orderedIds.filter((id) => id !== start && id !== ending && !never.has(id));
   const room = Math.max(BROWSER_MIX_NEEDS, count) - first.length - (ending === null ? 0 : 1);
   return [...first, ...middle.slice(0, Math.max(0, room)), ...(ending === null ? [] : [ending])];
 }

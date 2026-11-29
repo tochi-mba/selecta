@@ -39,6 +39,7 @@
  */
 
 import { fadeInPoints, fadeOutPoints } from './crossfade';
+import { currentMoveTaste } from '../cloud/accountTaste';
 import { SEAM_EFFECTS_IMPLEMENTATION, type EchoSpec, type WashSpec } from './seamEffects';
 import { SEAM_MOVES_IMPLEMENTATION } from './seamMoves';
 import { stretchRefusal } from './stretchLimits';
@@ -107,6 +108,8 @@ export interface ScriptRequest {
   /** The moves this account has on (the `move.*` flags); 'auto' picks only among these, and a
    * named move that is off is picked for instead. Every move when absent. */
   allowed?: readonly string[];
+  /** Per-account learned move multipliers (`move -> factor around 1.0`) from SeamMemory. */
+  taste?: Readonly<Record<string, number>>;
 }
 
 const DEFAULT_BARS: Record<string, number> = { bass_swap_blend: 16, filter_sweep: 8, blend: 4, tempo_ramp: 4 };
@@ -201,6 +204,8 @@ type Choice = { move: SeamMove; bars?: number; why: string } | { fade: string; w
 export function chooseMove(request: ScriptRequest, room: number): Choice {
   const { a, b, abilities } = request;
   const may = (move: SeamMove) => !request.allowed || request.allowed.includes(move);
+  const taste = request.taste ?? currentMoveTaste();
+  const factor = (move: SeamMove) => taste[move] ?? 1.0;
   if (!abilities.beatmatch.ok) return { fade: abilities.beatmatch.reason, wanted: 'beatmatch' };
   if (!confident(a)) {
     // local mode still plays a tempo-free move when it can't lock the beat; a room forgives an
@@ -211,8 +216,20 @@ export function chooseMove(request: ScriptRequest, room: number): Choice {
     return { fade: a.tempo.ambiguous ? 'its tempo is half/double-time ambiguous on the outgoing song' : 'its tempo confidence is low on the outgoing song', wanted: 'beatmatch' };
   }
   const tempoFree = (why: string): Choice => {
-    if (abilities.echo.ok && may('echo_out')) return { move: 'echo_out', why: `${why}, so the last beat echoes out as the next song lands.` };
-    if (may('cut_on_one')) return { move: 'cut_on_one', why: `${why}, so it cuts on the beat.` };
+    const options: { score: number; choice: Choice }[] = [];
+    if (abilities.echo.ok && may('echo_out')) {
+      options.push({ score: 1.0 * factor('echo_out'), choice: { move: 'echo_out', why: `${why}, so the last beat echoes out as the next song lands.` } });
+    }
+    if (abilities.echo.ok && may('reverb_wash')) {
+      options.push({ score: 0.92 * factor('reverb_wash'), choice: { move: 'reverb_wash', why: `${why}, so it washes out into a room as the next song lands.` } });
+    }
+    if (may('cut_on_one')) {
+      options.push({ score: 0.85 * factor('cut_on_one'), choice: { move: 'cut_on_one', why: `${why}, so it cuts on the beat.` } });
+    }
+    if (options.length > 0) {
+      options.sort((one, other) => other.score - one.score);
+      return options[0].choice;
+    }
     return { fade: `${why}, and no tempo-free move is on`, wanted: 'auto' };
   };
   if (!confident(b)) return tempoFree('The next song’s beat isn’t clear enough to blend in time');
@@ -228,8 +245,17 @@ export function chooseMove(request: ScriptRequest, room: number): Choice {
       : stretched
         ? `The tempos are ${percent(gap)} percent apart, so the next song is stretched to match without changing its pitch, and`
         : `The tempos are ${percent(gap)} percent apart, so`;
-    if (abilities.eqFilters.ok && may('bass_swap_blend')) return { move: 'bass_swap_blend', bars, why: `${lead} both play in time for ${bars} bars and trade the bass on a bar line.` };
-    if (abilities.eqFilters.ok && may('filter_sweep')) return { move: 'filter_sweep', bars: sweepBars, why: `${lead} the first song filters away as the next opens up over ${sweepBars} bars.` };
+    const eqOptions: { score: number; choice: Choice }[] = [];
+    if (abilities.eqFilters.ok && may('bass_swap_blend')) {
+      eqOptions.push({ score: 1.0 * factor('bass_swap_blend'), choice: { move: 'bass_swap_blend', bars, why: `${lead} both play in time for ${bars} bars and trade the bass on a bar line.` } });
+    }
+    if (abilities.eqFilters.ok && may('filter_sweep')) {
+      eqOptions.push({ score: 0.95 * factor('filter_sweep'), choice: { move: 'filter_sweep', bars: sweepBars, why: `${lead} the first song filters away as the next opens up over ${sweepBars} bars.` } });
+    }
+    if (eqOptions.length > 0) {
+      eqOptions.sort((one, other) => other.score - one.score);
+      return eqOptions[0].choice;
+    }
     return { move: 'blend', bars, why: `${lead} both play in time for ${bars} bars.` };
   }
   const tooFar = barsThatFit(16, beat, canStretch ? 0 : gap) < AUTO_MIN_BARS;
