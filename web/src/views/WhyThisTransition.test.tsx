@@ -65,7 +65,7 @@ describe('the reason in one sentence a person who has never mixed can follow (T-
 
   it('never writes an em dash', () => {
     const all = [whySentence(song(1), song(2, { seam: ready() })), whySentence(song(1, { bpm: 90 }), song(2, { key: '3B', seam: ready() })), whySentence(undefined, song(2, { seam: ready() }))];
-    for (const sentence of all) expect(sentence).not.toContain('—');
+    for (const sentence of all) expect(sentence).not.toContain(String.fromCharCode(0x2014));
   });
 });
 
