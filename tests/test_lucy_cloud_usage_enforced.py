@@ -153,9 +153,10 @@ def test_on_the_new_allowance_lucy_is_told_her_state_not_turn_counts(windows):
     assert "turns a month" not in prompt and "40 turns" not in prompt
 
 
-def test_on_turns_lucy_is_told_the_turn_counts_as_before(lucy):  # noqa: F811
+def test_on_the_month_lucy_is_told_a_monthly_share_and_no_counts(lucy):  # noqa: F811
     prompt = heard(lucy, CAROL)
-    assert "40 turns a month" in prompt and "Your allowance right now" not in prompt
+    assert "a share for each month" in prompt and "Your allowance right now" not in prompt
+    assert "40 turns" not in prompt and "five-hour session" not in prompt
 
 
 def test_the_settings_route_sends_the_windows_only_to_an_account_on_them(windows):

@@ -3,7 +3,7 @@ import { accessible, listener, signedIn } from './cloud';
 
 // SC-0402-04 (meters) and SC-0403-04 (checkout consent and confirmation), on the real Cloud API.
 
-test('Plan & billing shows storage, analysis today, Lucy turns and exports, with resets', async ({ page, request }) => {
+test('Plan & billing shows storage, analysis today, the share of Lucy left and exports, with resets', async ({ page, request }) => {
   const user = listener('meters');
   await signedIn(page, request, user, { songs: 2, seconds: 2 });
   await request.post('/test/usage', { data: { user, amounts: { analysis_song: 12, 'lucy_turn.everyday': 9, export: 1 } } });
@@ -13,8 +13,10 @@ test('Plan & billing shows storage, analysis today, Lucy turns and exports, with
   await expect(storage).toContainText('of 10.0 GB');
   await expect(page.getByRole('region', { name: 'Songs analysed today' })).toContainText('12 of 150 songs');
   await expect(page.getByRole('region', { name: 'Songs analysed today' })).toContainText('Resets');
-  await expect(page.getByRole('region', { name: 'Lucy turns this month' })).toContainText('9 of 40 turns');
-  await expect(page.getByRole('region', { name: 'Lucy turns this month' })).toContainText(/Resets (\d+ \w+|\w+ \d+)/);
+  // Lucy is a share of the month left, never a count of turns (ADR-0484 rule 4): 9 used of 40 is 77% left
+  const lucy = page.getByRole('region', { name: 'Lucy usage' });
+  await expect(lucy.getByRole('meter', { name: 'This month' })).toHaveAttribute('aria-valuetext', /^77% left, back (\d+ \w+|\w+ \d+)$/);
+  await expect(lucy).not.toContainText(/turn/i);
   await expect(page.getByRole('region', { name: 'Exports this month' })).toContainText('1 of 3 exports');
   await expect(page.getByRole('region', { name: 'Your plan' }).getByRole('listitem').filter({ hasText: 'Lucy Basic.' })).toBeVisible();
   await accessible(page, 'billing');
@@ -33,6 +35,13 @@ test('checkout needs all three consents, sends the consent version, and waits fo
   await expect(choose).toBeDisabled();
   await page.getByLabel(/14-day cancellation right/).check();
   await expect(page.getByText(/Consent wording version terms-e2e-2026-11/)).toBeVisible();
+  // before any payment the page says what every plan includes (billing.plan_jobs) and, by the
+  // button, how cancelling works (billing.cancel_terms), with nothing about refunds
+  await expect(page.getByTestId('every-plan')).toContainText('Every plan includes the transitions themselves, on Free too');
+  const cancelling = page.getByTestId('cancel-terms');
+  await expect(cancelling).toContainText('Cancel any time from this page, in the Stripe billing portal.');
+  await expect(cancelling).toContainText('nothing in your library is deleted');
+  await expect(cancelling).not.toContainText(/refund/i);
 
   const sent = page.waitForRequest((sent) => sent.url().endsWith('/api/billing/checkout'));
   await choose.click();

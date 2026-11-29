@@ -7,7 +7,7 @@ import { asLocalFirst, seeded } from './localFirst';
 // API. A scripted model answers each message at once (tests/e2e_cloud_lucy.py), so a turn really
 // is admitted, charged and settled. A person is put on the allowance the way production does it:
 // a workspace rule on `lucy.usage_windows` and a cutover time that has passed
-// (`POST /test/lucy-usage`). Everyone else keeps the turns meter.
+// (`POST /test/lucy-usage`). Everyone else is still measured by the month, shown as a share left.
 //
 // Lucy's page lives in the local-first shell, so each person opens it through localFirst.ts.
 
@@ -67,19 +67,21 @@ async function twoBars(meter: Locator) {
   expect(await meter.innerText()).not.toMatch(NEVER);
 }
 
-test('with the allowance off, Lucy’s page has no level meter and her settings keep the turns meter', async ({ page, request }) => {
+test('with the allowance off, Lucy’s page has no level meter and her settings show the share of the month left, never turns', async ({ page, request }) => {
   const user = await person(request, 'lucy-turns', {});
   await openLucy(page, user);
   await expect(page.locator('.lucy-levels')).toHaveCount(0);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Lucy settings' });
-  await expect(settings.getByText('0 of 40 turns this month', { exact: true }).first()).toBeVisible();
-  await expect(settings.getByRole('meter', { name: 'Lucy turns this month' })).toBeVisible();
-  await expect(settings.locator('.lucy-usage')).toHaveCount(0);
+  await expect(settings.getByRole('meter', { name: 'This month' })).toHaveAttribute('aria-valuetext', /^100% left/);
+  await expect(settings.getByRole('meter', { name: 'This week' })).toHaveCount(0);
+  expect(await settings.locator('.lucy-usage').innerText()).not.toMatch(NEVER);
   await page.keyboard.press('Escape');
   await page.goto('/account/billing');
-  await expect(page.getByRole('region', { name: 'Lucy turns this month' })).toContainText('0 of 40 turns');
-  await expect(page.getByRole('region', { name: 'Lucy usage' })).toHaveCount(0);
+  const billing = page.getByRole('region', { name: 'Lucy usage' });
+  await expect(billing.getByRole('meter', { name: 'This month' })).toHaveAttribute('aria-valuetext', /^100% left/);
+  await expect(billing.getByRole('meter', { name: 'This week' })).toHaveCount(0);
+  expect(await billing.innerText()).not.toMatch(NEVER);
 });
 
 test('on the new allowance the twin level meter and the two-bar meter show what is left, everywhere', async ({ page, request }) => {
@@ -150,7 +152,7 @@ test('on the new allowance the twin level meter and the two-bar meter show what 
   await page.goto('/account/billing');
   const billing = page.getByRole('region', { name: 'Lucy usage' });
   await twoBars(billing);
-  await expect(page.getByRole('region', { name: 'Lucy turns this month' })).toHaveCount(0);
+  await expect(billing.getByRole('meter', { name: 'This month' })).toHaveCount(0);
 });
 
 test('a message is answered and the level meter drops without a reload', async ({ page, request }) => {

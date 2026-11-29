@@ -167,7 +167,13 @@ def status_of(choices: dict[str, Any], tier_label: str,
                 {"id": "mixes", "label": "Your mixes' names and songs", "sent": True},
                 {"id": "lyrics", "label": "Lyric snippets", "sent": False},
                 {"id": "history", "label": "Listening history", "sent": False},
-                {"id": "files", "label": "File names, folders and devices", "sent": False},
+                # the "Right now" block of every message (`lucy.cloud_world`)
+                {"id": "devices", "sent": True,
+                 "label": "Your devices' names, which are open, how many songs each holds "
+                          "and which one is playing"},
+                {"id": "room", "label": "Songs waiting in your open room, with their votes",
+                 "sent": True},
+                {"id": "files", "label": "File names and folders", "sent": False},
             ],
         },
         "event_schema": cloud_store.EVENT_SCHEMA,
@@ -584,7 +590,10 @@ def install_routes(
             "history": {"enabled": False, "events": 0, "top": [], "period": None},
             "provider_receives": ["What you write to Lucy in this conversation",
                                   "Song titles, artists, albums and lengths",
-                                  "Your mixes' names and songs"],
+                                  "Your mixes' names and songs",
+                                  "Your devices' names, which are open, how many songs each "
+                                  "holds and which one is playing",
+                                  "Songs waiting in your open room, with their votes"],
         }
 
 

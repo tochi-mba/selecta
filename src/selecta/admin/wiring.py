@@ -5,7 +5,9 @@
 - `admin.routes_economics`: unit economics and the step-4 readiness check (BF-0464-04/05,
   BF-0467-04);
 - `routes.work_queue`: whether queued work is being picked up, per worker pool
-  (`work.queue_health`).
+  (`work.queue_health`);
+- `survey.routes`: the must-have survey, both its staff tally and the three routes a member
+  answers through, mounted here so the survey stays one module.
 
 Each keeps its own flag ownership and permission checks; this only gathers the mounting.
 """
@@ -26,6 +28,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
             emergency_cache: EmergencyCache, rule_cache: Any) -> None:
     from selecta.admin import routes, routes_controls, routes_economics
     from selecta.routes import work_queue
+    from selecta.survey import routes as survey_routes
 
     routes.install_routes(app, engine=engine, current_claims=current_claims,
                           emergency=emergency_cache)
@@ -33,6 +36,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
                                    emergency_cache=emergency_cache, rule_cache=rule_cache)
     routes_economics.install_routes(app, engine=engine, current_claims=current_claims)
     work_queue.install_routes(app, engine=engine, current_claims=current_claims)
+    survey_routes.install_routes(app, engine=engine, current_claims=current_claims)
 
 
 __all__ = ["install"]

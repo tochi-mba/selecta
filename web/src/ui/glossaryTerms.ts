@@ -1,5 +1,5 @@
 import { flagOn, Gate, gateOpen } from '../flags';
-import { words } from '../copy';
+import { copyPlace, words } from '../copy';
 
 /** Music and Selecta words, in plain language, with what each one changes and how to take it back.
  * Every claim here is about what this app really does. Nothing in it starts sound, changes a mix or
@@ -345,7 +345,8 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'local-only',
-    term: 'Local-only',
+    // "Local-only" is the computer app's promise; in Cloud the same entry says where things are kept
+    get term() { return copyPlace() === 'cloud' ? 'Privacy' : 'Local-only'; },
     aka: ['privacy', 'LRCLIB', 'lyrics lookup', 'online', 'offline', 'cloud'],
     get plain() { return words().glossaryPrivacy; },
     related: ['analysis'],

@@ -15,6 +15,7 @@ import { WhatWentWrong } from './WhatWentWrong';
 import { Meter } from '../ui/Meter';
 import { RollingCount, useFeelOn } from './feelPieces';
 import { plainCount, useFlashOn } from './feelLocal';
+import { LibraryFindings } from './LiveFindings';
 
 const GB = 1024 ** 3;
 
@@ -326,6 +327,8 @@ export function JobsPanel({ status, onJobs }: { status: ViewProps['status']; onJ
           <Status kind="planned">Trying out the best transitions across your library, once everything above is done{status.transitions_ready ? `. ${status.transitions_ready} clean so far` : ''}</Status>
         </li>}
       </ul>
+      {/* T-20261126-7a23: while songs are still being analysed, what was just measured */}
+      {flagOn('library.live_findings') && jobs.analysis.left > 0 && <LibraryFindings counts={status.counts} />}
       {jobs.storage_full && <p className="hint">Rendering waits until there’s room. <LinkIfThere to="/workshop/storage">Change the limit</LinkIfThere>.</p>}
       {!!jobs.failed_seams.length && (
         <>

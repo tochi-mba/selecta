@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from selecta import api, flags
 from selecta.api_cloud import CloudConfigurationError, CloudSettings, create_cloud_app
+from selecta.flags import signed_out
 from selecta.identity.tokens import Claims
 from selecta.modes import Mode, current_mode
 from selecta.persistence import make_engine, metadata
@@ -58,6 +59,8 @@ def test_cloud_health_and_readiness_are_explicit(cloud):
             "service": "selecta",
             "mode": "cloud",
             "status": "ok",
+            # only the features a visitor meets before signing in (flags/signed_out.py)
+            "flags": dict.fromkeys(signed_out.SIGNED_OUT, True),
         }
         result = client.get("/api/ready")
         assert result.status_code == 200
@@ -129,8 +132,12 @@ def test_onboarding_requires_age_confirmation_and_starts_free_plan(cloud):
         assert account.status_code == 200
         assert account.json()["entitlement"]["plan"] == "free"
         assert account.json()["entitlement"]["storage_limit_bytes"] == 10_000_000_000
-        assert account.json()["features"]["rooms"] is False
-        assert account.json()["feature_locks"]["rooms"] == "premium"
+        # a new Free account has its one free room (rooms.first_free), so Rooms are on until
+        # it is used; tests/test_cloud_rooms_first_free.py holds the rest
+        assert account.json()["features"]["rooms"] is True
+        assert "rooms" not in account.json()["feature_locks"]
+        assert account.json()["rooms"] == {"first_free": "available", "plan": "premium"}
+        assert account.json()["features"]["lucy.deep_plan"] is False
         assert client.get("/api/account/labs", headers=headers).json()["flags"] == []
         again = client.post(
             "/api/onboarding/complete", headers=headers, json={"age_confirmed": True}

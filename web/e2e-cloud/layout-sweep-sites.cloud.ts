@@ -15,6 +15,7 @@ const ADMIN: [id: string, path: string][] = [
   ['site.admin.overview', '/admin'],
   ['site.admin.customers', '/admin/customers'],
   ['site.admin.billing', '/admin/billing'],
+  ['site.admin.survey', '/admin/survey'],
   ['site.admin.jobs', '/admin/jobs'],
   ['site.admin.workers', '/admin/workers'],
   ['site.admin.ai', '/admin/ai'],

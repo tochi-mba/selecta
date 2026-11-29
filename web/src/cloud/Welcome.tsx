@@ -4,17 +4,36 @@ import { BrandMark } from '../ui/BrandMark';
 import { Icon, IconName } from '../ui/Icon';
 import { BlendArt } from './BlendArt';
 import { GateActions, GateButton, GateFoot } from './Gate';
+import { TryBlend } from './try/TryBlend';
+import { useLandingFlags } from './welcome/landingFlags';
+import { Durability, PlansStrip, Promises } from './welcome/sections';
 
-// The first page a signed-out visitor sees: what SelectaDJ does, the two ways in, three plain
-// benefits, the three steps from a folder of songs to a playing set, and a drawing of one song
-// blending into the next. Nothing here is a screenshot, a price or a quote; every sentence is
-// something the product does. Styles: styles/boot.css (.welcome), and with the feel system on,
-// styles/feel-entry.css.
+// The first page a signed-out visitor sees. It leads with the two jobs people hire SelectaDJ for
+// (hosting the night, and making their own music feel new), lets them hear a blend of two of their
+// own songs before any account, then says the steps, what SelectaDJ will not do, whose the files
+// are, and what each plan costs. Nothing here is a screenshot, a quote or a countdown; every
+// sentence is something the product does (docs/research/worth-paying-for.md, section 6).
+//
+// Each part added on top of the earlier page has its own flag, decided before anyone signs in
+// (welcome/landingFlags.ts): with a flag off its part is not drawn and the page is as it was.
+// Styles: styles/boot.css (.welcome), and with the feel system on, styles/feel-entry.css.
 
-const BENEFITS: { icon: IconName; title: string; detail: string }[] = [
+type Card = { icon: IconName; title: string; detail: string };
+
+/** The earlier three benefits, shown while `cloud.welcome_jobs` is off. */
+const BENEFITS: Card[] = [
   { icon: 'music', title: 'Your own music', detail: 'Mixes are made from the songs on your devices. Your files stay where they are.' },
   { icon: 'thread', title: 'Seamless from start to finish', detail: 'SelectaDJ plans the order and every blend, then plays the whole set for you.' },
   { icon: 'request', title: 'Requests from the room', detail: 'Open a room and share its QR code. Guests ask for songs from their own phones.' },
+];
+
+/** The two jobs, then whose the music is (`cloud.welcome_jobs`; docs/research/worth-paying-for.md
+ * section 5.4: the house party host and the collector of owned music). Rooms are Premium's, and
+ * the card says so. */
+const JOBS: Card[] = [
+  { icon: 'users', title: 'Host the night without babysitting the laptop', detail: 'Choose a length and press Play. SelectaDJ plays the whole set, each song blended into the next. With Premium, guests ask for songs from their own phones and you stay in charge.' },
+  { icon: 'thread', title: 'Make your own music feel new', detail: 'Songs you already own, lined up and blended into one another. See what is playing, what is next and each transition as it happens.' },
+  { icon: 'music', title: 'Your own music', detail: 'Mixes are made from the songs on your devices. Your files stay where they are.' },
 ];
 
 /** The same three steps the app itself shows once you are in (Connect music, Make a mix, Listen). */
@@ -24,9 +43,19 @@ const STEPS: { title: string; detail: string }[] = [
   { title: 'Listen', detail: 'See what is playing, what is next and each transition as it happens.' },
 ];
 
-/** The headline, a word at a time, so each word can arrive after the one before it. The last word
- * is lit the way the sung word is on Listen. A screen reader hears one ordinary sentence. */
-const HEADLINE = ['Your', 'music,', 'mixed', 'seamlessly.'];
+/** The headline, a word at a time, so each word can arrive after the one before it. One word is
+ * lit the way the sung word is on Listen. A screen reader hears one ordinary sentence. */
+type Headline = { words: string[]; lit: number; lead: string };
+const EARLIER: Headline = {
+  words: ['Your', 'music,', 'mixed', 'seamlessly.'],
+  lit: 3,
+  lead: 'SelectaDJ plans and plays seamless DJ mixes from the music on your own devices. Guests can request songs from a room by QR code.',
+};
+const BY_JOB: Headline = {
+  words: ['Host', 'the', 'night,', 'not', 'the', 'laptop.'],
+  lit: 2,
+  lead: 'SelectaDJ is an auto DJ for the music files you own. It lines up your songs, blends each one into the next and plays the whole set, so you can be at your own party. On a quiet night, it makes the music you already own feel new.',
+};
 const order = (index: number) => ({ '--i': index }) as CSSProperties;
 
 /** Whether the feel system's motion is on, kept current as the flag or the motion choice change. */
@@ -58,8 +87,12 @@ function useHeroButtonsGone(words: RefObject<HTMLDivElement | null>, wanted: boo
 
 export function Welcome({ problem, onSignIn, onSignUp }: { problem: string | null; onSignIn: () => unknown; onSignUp: () => unknown }) {
   const moving = useFeelMotion();
+  const on = useLandingFlags();
   const words = useRef<HTMLDivElement>(null);
   const docked = useHeroButtonsGone(words, moving);
+  const byJob = on('cloud.welcome_jobs');
+  const headline = byJob ? BY_JOB : EARLIER;
+  const cards = byJob ? JOBS : BENEFITS;
   return (
     <main className="welcome">
       <header className="welcome-top">
@@ -68,11 +101,11 @@ export function Welcome({ problem, onSignIn, onSignUp }: { problem: string | nul
       <section className="welcome-hero" aria-labelledby="welcome-title">
         <div className="welcome-words" ref={words}>
           <h1 id="welcome-title">
-            {HEADLINE.map((word, index) => (
-              <span key={word}><span className={index === HEADLINE.length - 1 ? 'welcome-word lit' : 'welcome-word'} style={order(index)}>{word}</span>{index < HEADLINE.length - 1 && ' '}</span>
+            {headline.words.map((word, index) => (
+              <span key={`${index}-${word}`}><span className={index === headline.lit ? 'welcome-word lit' : 'welcome-word'} style={order(index)}>{word}</span>{index < headline.words.length - 1 && ' '}</span>
             ))}
           </h1>
-          <p className="welcome-lead">SelectaDJ plans and plays seamless DJ mixes from the music on your own devices. Guests can request songs from a room by QR code.</p>
+          <p className="welcome-lead">{headline.lead}</p>
           {problem && <p className="gate-problem" role="alert"><Icon name="warning" size="compact" />{problem}</p>}
           <GateActions>
             <GateButton kind="primary" working="Opening sign-in…" hold run={onSignIn}>Sign in</GateButton>
@@ -81,12 +114,13 @@ export function Welcome({ problem, onSignIn, onSignUp }: { problem: string | nul
         </div>
         <BlendArt />
       </section>
+      {on('cloud.try_blend') && <TryBlend onSignUp={onSignUp} />}
       <ul className="welcome-benefits" aria-label="What SelectaDJ does">
-        {BENEFITS.map((benefit, index) => (
-          <li key={benefit.title} style={order(index)} data-lift="" data-glow="">
-            <span className="welcome-benefit-icon"><Icon name={benefit.icon} /></span>
-            <h2>{benefit.title}</h2>
-            <p>{benefit.detail}</p>
+        {cards.map((card, index) => (
+          <li key={card.title} style={order(index)} data-lift="" data-glow="">
+            <span className="welcome-benefit-icon"><Icon name={card.icon} /></span>
+            <h2>{card.title}</h2>
+            <p>{card.detail}</p>
           </li>
         ))}
       </ul>
@@ -102,6 +136,9 @@ export function Welcome({ problem, onSignIn, onSignUp }: { problem: string | nul
           ))}
         </ol>
       </section>
+      {on('cloud.welcome_promises') && <Promises />}
+      {on('cloud.welcome_durability') && <Durability />}
+      {on('cloud.welcome_prices') && <PlansStrip />}
       <GateFoot />
       {moving && docked && (
         <div className="welcome-dock" data-arrive="">

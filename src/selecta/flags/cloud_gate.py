@@ -8,11 +8,18 @@ site's feature list comes from, so a route and the screen that shows its button 
 A feature the account's plan doesn't include is refused as 403 `plan_required`, naming the plan
 that unlocks it; any other "no" (a build setting, rule, or opt-out) is 403 `flag_off`, matching
 the stable flag error contract used by local mode and the site.
+
+What the plan includes has one addition: a workspace whose plan has no Rooms is entitled to the
+Rooms flags while its one free room is available, open, or just ended (`rooms.first_free`,
+`_with_first_room`). It is added to `entitled` here, before any layer decides, so the build,
+the rules and a person's own opt-out still switch those features off exactly as they do for a
+plan that has them; nothing is granted past them.
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 
 from fastapi import HTTPException
 from sqlalchemy.engine import Connection
@@ -23,13 +30,26 @@ from selecta.flags import targeting
 from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache, user_preferences
 from selecta.persistence import db_now
+from selecta.rooms import first_free
 
 
 def decide(conn: Connection, principal, flag_id: str, rules: RulesCache) -> targeting.Decision:
     """The targeting decision for this person in this workspace, inside the caller's
     transaction."""
-    context, inputs = _inputs(conn, principal, rules)
+    # the free room only ever adds Rooms flags, so no other decision reads its ledger
+    context, inputs = _inputs(conn, principal, rules, first_room=first_free.concerns(flag_id))
     return targeting.decide(flag_id, context, **inputs)
+
+
+def decide_many(
+    conn: Connection, principal, flag_ids: Iterable[str], rules: RulesCache
+) -> dict[str, bool]:
+    """Several flags for one person, from one read of their plan, the rules and their choices.
+    The same answers `decide` gives one at a time, without reading those again for each."""
+    wanted = tuple(flag_ids)
+    first_room = any(first_free.concerns(flag_id) for flag_id in wanted)
+    context, inputs = _inputs(conn, principal, rules, first_room=first_room)
+    return {flag_id: targeting.decide(flag_id, context, **inputs).on for flag_id in wanted}
 
 
 def answers(conn: Connection, principal, rules: RulesCache) -> dict[str, bool]:
@@ -39,7 +59,21 @@ def answers(conn: Connection, principal, rules: RulesCache) -> dict[str, bool]:
     return targeting.decide_all(context, **inputs).snapshot()
 
 
-def _inputs(conn: Connection, principal, rules: RulesCache) -> tuple[Context, dict]:
+def _context(principal, plan: plans.Plan, now: float) -> Context:
+    return Context(
+        environment=os.environ.get("SELECTA_ENV", "production"),
+        mode="cloud",
+        workspace_id=principal.workspace.id,
+        user_id=principal.user.id,
+        plan=plan.id,
+        plan_version=plan.version,
+        staff_roles=frozenset(role.value for role in principal.staff_roles),
+        account_age_days=max(0.0, (now - principal.user.created_at) / 86_400),
+    )
+
+
+def _read(conn: Connection, principal, rules: RulesCache) -> tuple[Context, dict, plans.Plan]:
+    """The account as the layers need it, with the plan's own flags as what it is entitled to."""
     # Reuse the request transaction. Opening a second connection here deadlocks a cold cache on
     # SQLite once the request has written, and needlessly spends another pooled connection on
     # PostgreSQL.
@@ -49,23 +83,88 @@ def _inputs(conn: Connection, principal, rules: RulesCache) -> tuple[Context, di
     entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
     plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
     now = db_now(conn)
-    context = Context(
-        environment=os.environ.get("SELECTA_ENV", "production"),
-        mode="cloud",
-        workspace_id=workspace_id,
-        user_id=principal.user.id,
-        plan=plan.id,
-        plan_version=plan.version,
-        staff_roles=frozenset(role.value for role in principal.staff_roles),
-        account_age_days=max(0.0, (now - principal.user.created_at) / 86_400),
-    )
-    return context, {
+    context = _context(principal, plan, now)
+    inputs = {
         "build_states": flags.effective(),
         "rules": snapshot,
         "entitled": plan.flags,
         "plan_gated": plans.plan_gated_flags(),
         "user_prefs": user_preferences(conn, principal.user.id),
         "now": now,
+    }
+    return context, inputs, plan
+
+
+def _inputs(
+    conn: Connection, principal, rules: RulesCache, *, first_room: bool = True
+) -> tuple[Context, dict]:
+    context, inputs, plan = _read(conn, principal, rules)
+    if first_room:
+        inputs["entitled"] = _with_first_room(conn, context, plan, inputs)[0]
+    return context, inputs
+
+
+def _with_first_room(
+    conn: Connection, context: Context, plan: plans.Plan, inputs: dict
+) -> tuple[frozenset[str], first_free.FirstRoom | None]:
+    """What the plan includes, plus the Rooms flags of a free room that is still this
+    workspace's (`rooms.first_free`), and where that room stands. `inputs` are the plan's own,
+    so the feature's own flag is decided for this account by every layer, rules included."""
+    extra, found = first_free.extra_flags(
+        conn,
+        context.workspace_id,
+        plan,
+        lambda: targeting.decide(first_free.FLAG, context, **inputs).on,
+        inputs["now"],
+    )
+    return plan.flags | extra, found
+
+
+def _offered(context: Context, plan: plans.Plan, inputs: dict) -> bool:
+    """Whether Rooms would be on for this account if its plan had them: the build, the rules
+    and the person's own choice all allow it. When they don't, nothing is said of a free room
+    the account could not open or be offered."""
+    granted = {**inputs, "entitled": plan.flags | first_free.room_flags()}
+    return targeting.decide("rooms", context, **granted).on
+
+
+def first_room(conn: Connection, principal, rules: RulesCache) -> first_free.FirstRoom | None:
+    """Where this account's free room stands, for the room page, decided as `/api/account`
+    decides it. None when the plan has Rooms, when `rooms.first_free` is off for this account
+    (the build, or a staff rule), or when Rooms themselves are switched off for it."""
+    context, inputs, plan = _read(conn, principal, rules)
+    found = _with_first_room(conn, context, plan, inputs)[1]
+    return found if found is not None and _offered(context, plan, inputs) else None
+
+
+def account_decisions(
+    conn: Connection, principal, plan: plans.Plan, snapshot, user_prefs, now: float
+) -> tuple[targeting.Decisions, dict[str, str | None]]:
+    """Every flag for `/api/account`, from the same layers and the same free room as `decide`,
+    with the teasers, and what the account's pages are told about Rooms: `first_free` is where
+    the free room stands (`available`, `in_use` or `used`) and `plan` the plan that has Rooms.
+    `first_free` is None when the plan has Rooms, the feature is off for the account, or Rooms
+    themselves are switched off for it (so nothing is said about a room it could not open or
+    be offered)."""
+    context = _context(principal, plan, now)
+    inputs = {
+        "build_states": flags.effective(),
+        "rules": snapshot,
+        "entitled": plan.flags,
+        "plan_gated": plans.plan_gated_flags(),
+        "user_prefs": user_prefs,
+        "now": now,
+    }
+    entitled, found = _with_first_room(conn, context, plan, inputs)
+    decisions = targeting.decide_all(
+        context, lock_plans=plans.unlocking_plans(), **{**inputs, "entitled": entitled}
+    )
+    if found is None or not _offered(context, plan, inputs):
+        return decisions, {"first_free": None}
+    with_rooms = first_free.rooms_plan()
+    return decisions, {
+        "first_free": found.state,
+        "plan": None if with_rooms is None else with_rooms.id,
     }
 
 
@@ -97,4 +196,4 @@ def require(conn: Connection, principal, flag_id: str, rules: RulesCache) -> Non
     )
 
 
-__all__ = ["answers", "decide", "require"]
+__all__ = ["account_decisions", "answers", "decide", "decide_many", "first_room", "require"]

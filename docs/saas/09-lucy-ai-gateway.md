@@ -54,7 +54,8 @@ Unchanged principle from today's design and worth restating: model output never 
 Current implementation: `GET` and `PUT /api/account/lucy` (flag `account.lucy_settings`,
 `selecta.lucy.cloud_settings`) read and change only Use Lucy, the phases and the two sharing
 choices, stored per user under `lucy:` ids in the user preferences table. The answer adds the
-plan's tier ("Lucy Basic", "Lucy Standard", "Lucy Advanced") and this month's turn meter. A body
+plan's tier ("Lucy Basic", "Lucy Standard", "Lucy Advanced") and this month's use, which the page
+shows only as a share left, never as a count of turns (ADR-0484 rule 4). A body
 naming a provider, model, key or budget is refused (422), and an unknown phase is refused by name.
 Conversation history is kept in Cloud (§9.7); Lucy's memory facts and listening history are not, so the memory row is not offered and `GET /api/lucy-cloud/memory` says so.
 
@@ -68,12 +69,12 @@ A fixed Lucy evaluation set (synthetic libraries, scripted requests: mood + leng
 
 Built in PRs #133 and #134. The local Lucy page is reused in the browser-first Cloud shell at `/mixes/lucy`, talking to `/api/lucy-cloud/...` instead of the desktop server.
 
-- **What she works over.** The account's catalogue of song details and its mixes as recipes, never the music files (they stay on the person's devices). Her tools search the catalogue, list artists, read the current and saved mixes, and propose a mix; a proposal is a list of catalogue songs, and saving it writes a recipe revision. She also knows where the playing mix is and an open room's waiting requests.
+- **What she works over.** The account's catalogue of song details and its mixes as recipes, never the music files (they stay on the person's devices, or in their cloud library). Her tools search the catalogue, list artists, read the current and saved mixes, and propose a mix; a proposal is a list of catalogue songs, and saving it writes a recipe revision. She also knows where the playing mix is and an open room's waiting requests: each message carries a "Right now" block with the names of the person's devices, which are open, how many songs each holds, which one is playing and how far in, and the songs waiting in an open room. That goes to the AI provider with the message, so Lucy's settings list it among what is sent (`data_classes` in `src/selecta/lucy/cloud_routes.py`; until 2026-11-29 the list said devices were not sent).
 - **Storage.** Five tenant tables (`lucy_cloud_conversations`, `_messages`, `_turns`, `_events`, `_proposals`) with the workspace isolation policy (migrations `bf0476lucy01` to `03`). A conversation belongs to the workspace and the person who started it; anyone else gets the answer a made-up id gets. Conversations are in Download my data (`lucy-conversations.json`).
 - **Every turn through the gateway.** Admitted by `gateway.plan_turn` with the plan's tier and ceilings, settled with the real tokens, given back when it fails or is stopped. One turn in flight per conversation (a partial unique index); a refusal is answered at once in plain words and counts nothing. When the allowance or the dollar ceiling is used up, the built-in planner answers and says which of the two it was, with the date it comes back. The words decide which allowance a turn counts against: a whole new mix is a planning turn, one of two hours or more (or for a wedding, a festival, all night) a deep plan, a short question that asks for no mix a quick turn, anything else an everyday turn. The turns meter reads the same counters admission uses (`ai_usage`).
-- **Several devices.** A turn records the device it came from; every device sees the same conversation, the person's words and the turns meter (`lucy.turns` on the workspace stream).
+- **Several devices.** A turn records the device it came from; every device sees the same conversation, the person's words and Lucy's usage, shown as a share left (the `lucy.turns` event on the workspace stream tells each device to read it again).
 - **Streaming.** The page reads the conversation's event log with a cursor every 500 ms while visible (a bearer token cannot ride on `EventSource`); text deltas are batched and pruned once a reply is complete.
-- **Not in Cloud yet.** Memory facts and listening history; a real-phone keyboard check; song titles in the playing position.
+- **Not in Cloud.** Memory facts and listening history, by design for now (her settings offer only what Cloud does); song titles in the playing position. A real-phone keyboard check is filed (T-20261124-ed55).
 - **Evaluation.** `tests/lucy_eval/` (72 cases) and `tools/lucy_eval.py`; run within the owner's spending limit.
 
 ### 9.8 One usage allowance on a session and a week (ADR-0480 to ADR-0487, flag `lucy.usage_windows`)
@@ -87,6 +88,8 @@ Accepted by the owner on 2026-11-25 and being built behind flags that are off fo
 - **Plans as multipliers** of one base allowance, written once in the plan catalogue ([ADR-0485](../adr/adr-0485-plan-multipliers-and-one-allowance-catalogue.md)).
 - **Extra usage** in prepaid packs, deferred until the owner decides ([ADR-0486](../adr/adr-0486-extra-usage-credits.md)).
 - **Measured before it is sized.** Shadow metering on beta accounts sets every number; the 40% rule and the prices do not change ([ADR-0487](../adr/adr-0487-lucy-usage-measurement-migration-and-rollout.md)).
+
+**Update 2026-11-29 (owner: "we don't use turns for Lucy anymore").** Nothing a person reads describes Lucy in turns, counts, tokens or by model name, whichever allowance their account is on (ADR-0484 rule 4, ADR-0485 rule 4). The session and week code above is built and runs in shadow; no workspace is switched until the measured sizes are set ([rollout runbook](../operations/lucy-usage-rollout-runbook.md)). Until then an account is still counted by the month underneath, and is shown only a share: the meter says "This month" with the percentage left and the day it comes back, plan cards use level words ("more of Lucy than Free"), and Lucy's own words and her prompt speak of a share (`src/selecta/lucy/cloud_agent.py`, `cloud_prompt.py`). The turn counts and model names in §9.1, the "Usage shown" row of §9.5 and [§3.1](02-plans-and-economics.md) are internal accounting and routing, not customer words.
 
 Faults found in the present model while writing the set are listed in [ADR-0480](../adr/adr-0480-lucy-usage-goal-evidence-and-boundaries.md) and filed in `docs/todo/items/`. The market research behind the design is in [docs/research/ai-chat-usage-limits.md](../research/ai-chat-usage-limits.md).
 

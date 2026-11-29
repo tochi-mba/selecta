@@ -118,6 +118,33 @@
       "modes": ["cloud"],
       "kind": "ops",
       "owner": "platform"
+    },
+    "account.must_have_survey": {
+      "label": "Must-have survey",
+      "about": "Asks a member who has really used SelectaDJ four short questions, once, at a quiet moment: how they would feel if they could no longer use it, who it suits, its main benefit and what to improve (the last three optional, in their own words). Only the owner of a personal workspace that has had at least eight transitions made, on at least three days, the first and last a week or more apart, is asked; never while the account's music is playing or a room is open; Not now asks once more two weeks later, and a second Not now ends it. Answers are kept with the account for up to two years, are in Download my data and go when the account is deleted. Off: nobody is asked and the routes answer flag_off; answers already given are kept. The staff console's tally is admin.must_have_survey.",
+      "routes": [
+        "GET /api/account/survey",
+        "POST /api/account/survey",
+        "POST /api/account/survey/dismiss"
+      ],
+      "surfaces": ["cloud.home", "cloud.library", "cloud.settings"],
+      "words": ["Four questions about SelectaDJ"],
+      "modes": ["cloud"],
+      "scope": "user",
+      "kind": "release",
+      "owner": "billing"
+    },
+    "admin.must_have_survey": {
+      "label": "Staff console: Must-have survey",
+      "about": "The staff console's Must-have survey page: how many members answered each way, the share who would be very disappointed without SelectaDJ against the 40% bar, the same by plan, and what members wrote, the very disappointed first. The counts need the overview permission; members' own words need the permission to open customer records, and each read of them is in the audit log. No account is named. Off: the page and its two routes are gone; answers stay.",
+      "requires": ["admin.console"],
+      "routes": [
+        "GET /api/admin/survey/must-have",
+        "GET /api/admin/survey/must-have/answers"
+      ],
+      "modes": ["cloud"],
+      "kind": "ops",
+      "owner": "billing"
     }
   }
 }

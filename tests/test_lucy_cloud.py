@@ -118,6 +118,11 @@ def test_status_shows_the_plan_level_never_a_model(lucy):
     assert status["provider"]["model"] is None and status["provider"]["mode"] == "full"
     sent = {c["id"]: c["sent"] for c in status["privacy"]["data_classes"]}
     assert sent["files"] is False and sent["lyrics"] is False and sent["catalogue"] is True
+    # the "Right now" block of every message names the person's devices and an open room's
+    # waiting songs, so the list of what Lucy's AI receives says so
+    assert sent["devices"] is True and sent["room"] is True
+    labels = {c["id"]: c["label"] for c in status["privacy"]["data_classes"]}
+    assert "devices" not in labels["files"].lower()
     refused = lucy.client.put(f"{BASE}/settings", headers=auth(CAROL),
                               json={"provider": {"kind": "anthropic"}})
     assert refused.status_code == 422
@@ -195,7 +200,8 @@ def test_turns_run_out_and_lucy_says_so_without_a_model(lucy, monkeypatch):
     conversation = converse(lucy, CAROL)
     send(lucy, CAROL, conversation, "Play Rema")
     reply = snapshot(lucy, CAROL, conversation)["messages"][-1]["content"]
-    assert "used this month's Lucy turns" in reply and "come back on 1 " in reply
+    assert "used this month's share of Lucy" in reply and "comes back on 1 " in reply
+    assert "turn" not in reply.lower()  # Lucy is never described in turns (ADR-0484 rule 4)
     assert "Calm Down - Rema" in reply
     assert provider.seen == []
 
@@ -223,7 +229,8 @@ def test_a_provider_failure_ends_the_turn_truthfully_and_gives_it_back(lucy):
     send(lucy, CAROL, conversation, "hello")
     reply = snapshot(lucy, CAROL, conversation)["messages"][-1]
     assert reply["status"] == "failed" and "Lucy is busy right now" in reply["content"]
-    assert "didn't use one of your turns" in reply["content"]
+    assert "didn't use any of your allowance" in reply["content"]
+    assert "turn" not in reply["content"].lower()
     with transaction(lucy.engine) as conn:
         assert conn.execute(sa.select(ai_runs.c.outcome)).scalar_one() == "failed"
 

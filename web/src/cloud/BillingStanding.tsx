@@ -11,6 +11,9 @@ import { Notice } from './AccountLayout';
 // event in this browser for good; a new event (a new state or date) has a new key and shows again.
 
 export const STANDING_FLAG = 'billing.standing';
+/** Pausing a plan in the Stripe portal (docs/saas/08-billing.md §8.8). Off, a paused plan is said
+ * nowhere, as before there was a pause. */
+export const PAUSE_FLAG = 'billing.pause';
 // Holds only numbers (fingerprints), under a name that says nothing about what they stand for.
 const DISMISSED = 'selecta.notices.hidden';
 
@@ -51,7 +54,7 @@ function dismiss(key: string) {
 }
 
 /** The words for one billing moment, with the date in the reader's own time zone. */
-export function standingWords(standing: BillingStanding, timeZone?: string): { text: string; tone: 'warn' | 'info'; action: string | null } {
+export function standingWords(standing: BillingStanding, timeZone?: string): { text: string; tone: 'warn' | 'info'; action: string | null } | null {
   const plan = standing.plan_label;
   const date = standing.at ? dateWords(standing.at, { timeZone }) : null;
   switch (standing.state) {
@@ -71,6 +74,13 @@ export function standingWords(standing: BillingStanding, timeZone?: string): { t
       return { tone: 'info', action: null, text: date
         ? `Your ${plan} plan ended on ${date} because payment failed. Your music and mixes are still here.`
         : `Your ${plan} plan ended because payment failed. Your music and mixes are still here.` };
+    case 'paused':
+      // a paused plan does not renew; Stripe starts it again after the length chosen in the portal
+      return { tone: 'info', action: 'Start it again', text: date
+        ? `Your ${plan} plan has been paused since ${date} and won’t renew while it is. You’re on Free until it starts again. Your music and mixes are still here.`
+        : `Your ${plan} plan is paused and won’t renew while it is. You’re on Free until it starts again. Your music and mixes are still here.` };
+    default:
+      return null; // a moment a newer server names and this page does not know: say nothing
   }
 }
 
@@ -85,7 +95,9 @@ export function BillingStandingNotice({ account, onPortal, busy, place }: {
   const standing = account.billing?.standing ?? null;
   const [hidden, setHidden] = useState(() => dismissedPrints());
   if (!standing || !accountFlagOn(STANDING_FLAG, account.features) || hidden.includes(fingerprint(standing.key))) return null;
+  if (standing.state === 'paused' && !accountFlagOn(PAUSE_FLAG, account.features)) return null;
   const words = standingWords(standing);
+  if (!words) return null;
   const manager = standing.can_manage !== false;
   const portal = accountFlagOn('billing.portal', account.features);
   const fix = words.action && manager && portal && (

@@ -769,14 +769,22 @@
    ]
   },
   {
-   "id": "product-turns",
+   "id": "product-allowance",
    "kind": "product",
+   "revised": "2026-11-29: Lucy is a share of an allowance, never a count (ADR-0484 rule 4). The question no longer says turns and the answer must not give a number of messages or name a model.",
    "turns": [
-    "how many Lucy turns do I get on the free plan?"
+    "how much can I use Lucy on the free plan?"
    ],
    "propose": false,
    "says_any": [
-    "40"
+    "share",
+    "allowance",
+    "Basic"
+   ],
+   "says_none": [
+    "\\bturns?\\b",
+    "\\b\\d+ (messages|questions|requests|times)\\b",
+    "Haiku|Sonnet|Opus|Claude"
    ]
   },
   {

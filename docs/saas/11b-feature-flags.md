@@ -96,6 +96,7 @@ New fields: `scope`, `modes`, `when_off`, `when_locked`, `kind` (`release` / `op
 | Instance with a stale snapshot | Bounded by NOTIFY + 30 s refresh; kill switches also checked against a version counter on every claim |
 | Admin locks themselves out of the admin console | The admin console and staff routes are core in cloud mode and can't be targeted |
 | Unauthenticated pages (sign-up, guest join) | Evaluated with an anonymous context; `cloud.signups` can close sign-ups during abuse |
+| The signed-out landing page | Its features (`src/selecta/flags/signed_out.py`) have no account to ask about, so they follow the build layer only: the JSON defaults and `SELECTA_FLAGS`. The Cloud service says those few answers on `GET /api/status`, and the page draws none of them until it has heard (`web/src/cloud/welcome/landingFlags.ts`). Staff rules do not reach a visitor yet (T-20261129-b463) |
 | Experiments | Sticky assignment; exposure logged once per account per experiment; never mixed with a kill switch on the same flag |
 
 ### 11B.8 Tests added on top of today's sweep

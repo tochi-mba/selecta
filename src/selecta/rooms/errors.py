@@ -41,6 +41,9 @@ class Refusal(StrEnum):
     NOT_AN_OPTION = "not_an_option"
     NO_SUCH_LINE = "no_such_line"
     NO_SPEAKER = "no_speaker"
+    # The first room is on us (`rooms.first_free`).
+    FREE_ROOM_USED = "free_room_used"
+    VERIFY_EMAIL = "verified_email_required"
 
 
 MESSAGES = {
@@ -89,6 +92,8 @@ MESSAGES = {
     Refusal.NOT_AN_OPTION: "That song isn't in this vote.",
     Refusal.NO_SUCH_LINE: "Pick one of the dedications offered.",
     Refusal.NO_SPEAKER: "No device is playing the music right now, so the room can't vote.",
+    Refusal.FREE_ROOM_USED: "You've hosted your free room. Rooms are part of Premium.",
+    Refusal.VERIFY_EMAIL: "Verify your email address first, then open your free room.",
 }
 
 

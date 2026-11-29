@@ -332,6 +332,19 @@
    "gap": "The redesigned staff console needs a seeded privileged admin session; it is walked with Playwright against the local stack (doc 07b) and checked by Vitest in web/src/admin/AdminArea.test.tsx; automated axe coverage is still pending."
   },
   {
+   "id": "site.admin.survey",
+   "site": "admin",
+   "path": "/admin/survey",
+   "owner": [
+    "web/src/admin/SurveyPage.tsx"
+   ],
+   "states": [
+    "initial"
+   ],
+   "denominator": 1,
+   "axe": "web/e2e-cloud/bf-accessibility.cloud.ts"
+  },
+  {
    "id": "site.admin.covers",
    "site": "admin",
    "path": "/admin/covers",
@@ -513,6 +526,12 @@
    "title": "Where your songs are kept",
    "kind": "dialog",
    "owner": "web/src/cloud/PlacesNote.tsx"
+  },
+  {
+   "id": "site.overlay.cloud.must_have_survey",
+   "title": "Four questions about SelectaDJ",
+   "kind": "drawer",
+   "owner": "web/src/cloud/survey/MustHaveSurvey.tsx"
   },
   {
    "id": "site.overlay.business.add-venue",

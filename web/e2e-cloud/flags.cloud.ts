@@ -62,11 +62,6 @@ const NO_SURFACE: Partial<Record<FlagId, string>> = {
   'cloud.signups': 'Decided before anyone is signed in: onboarding answers flag_off.',
   'cloud.error_reporting': 'Sentry error transport is server-side observability, with no customer-facing page.',
   'cloud.email': 'Maintenance sends notification emails in the background; it has no customer-facing control.',
-  'autopilot.venue_mode': 'Autopilot session APIs exist but the Cloud venue dashboard has not been released.',
-  'autopilot.venue_policy': 'Venue policy APIs are server-only until the venue console ships.',
-  'autopilot.horizon': 'The rolling horizon planner runs on the server, not on a Cloud page.',
-  'autopilot.safe_transitions': 'The transition safety gate is evaluated by the server, not on a Cloud page.',
-  'autopilot.ai_director': 'AI director decisions run in the server planner; its control UI is not yet released.',
   'business.signups': 'Business self-serve sign-up is disabled pending legal review; no Cloud sign-up page.',
   'business.schedules': 'Venue scheduling APIs are server-only until the venue console is built.',
   'business.offline': 'Offline venue playback is managed by kiosk/server commands, not a Cloud page.',
@@ -85,6 +80,7 @@ const NO_SURFACE: Partial<Record<FlagId, string>> = {
  * these are real pages; the entry goes once the sweep can reach them. */
 const BUSINESS_PAGES = 'A SelectaDJ for Business page under /b/{org}, shown only to organisation members while business sign-up is off; business.cloud.ts opens it with its own people (T-20261125-5322).';
 const LOCAL_FIRST_SHELL = 'Shown only inside the local-first shell, which this test build keeps off; local-first-*.cloud.ts open that shell (T-20261125-83f5).';
+const LANDING_PAGE = 'A part of the landing page a signed-out visitor sees, decided by the build before anyone signs in (flags/signed_out.py), so no per-account rule can switch it off; src/cloud/Welcome.test.tsx holds the page to the reflow contract with each one off, and sign-in.cloud.ts opens the page (T-20261129-dddf).';
 const ELSEWHERE: Partial<Record<FlagId, string>> = {
   ...Object.fromEntries(([
     'business.start', 'business.orgs', 'business.zones', 'business.entitlements', 'business.kiosk',
@@ -96,6 +92,9 @@ const ELSEWHERE: Partial<Record<FlagId, string>> = {
   ] as FlagId[]).map((id) => [id, BUSINESS_PAGES])),
   'cloud.browser_harmonic': `Make a Mix's Harmonic matches. ${LOCAL_FIRST_SHELL}`,
   'lucy.cloud_conversation': `Lucy's conversation in the browser. ${LOCAL_FIRST_SHELL}`,
+  ...Object.fromEntries(([
+    'cloud.welcome_jobs', 'cloud.try_blend', 'cloud.welcome_prices', 'cloud.welcome_durability', 'cloud.welcome_promises',
+  ] as FlagId[]).map((id) => [id, LANDING_PAGE])),
 };
 
 type Spec = (typeof REGISTRY)[FlagId] & { modes?: string[]; when_locked?: string; default?: boolean; owner?: string };
@@ -120,11 +119,13 @@ async function switchOff(request: APIRequestContext, user: string, flags: FlagId
 }
 
 /** A new person on `plan`, signed in on `page`; a Premium one also has a room open, so the room
- * panel's own parts (votes, big screen, the paused-music note) are on the page to check. */
-async function person(page: Page, request: APIRequestContext, plan: Plan, path = '/', seed: Record<string, unknown> = {}) {
+ * panel's own parts (votes, big screen, the paused-music note) are on the page to check. `without`
+ * switches features off for them before their first page opens. */
+async function person(page: Page, request: APIRequestContext, plan: Plan, path = '/', seed: Record<string, unknown> = {}, without: FlagId[] = []) {
   const user = listener(`sweep-${plan}`);
   const seeded = await request.post('/test/seed', { data: { ...seed, user, plan } });
   expect(seeded.ok(), await seeded.text()).toBeTruthy();
+  if (without.length) await switchOff(request, user, without);
   if (plan === 'premium') {
     const opened = await request.post('/api/rooms', {
       headers: { Authorization: `Bearer e2e:${user}`, Origin: String(test.info().project.use.baseURL) },
@@ -275,38 +276,6 @@ test('every cloud feature a person can see is in the sweep, or says why not', ()
   expect(SWEPT.length).toBeGreaterThan(8);
 });
 
-
-/** A declared exclusion is not a pretend UI page. New venue pages must replace their exclusion
- * with a real cloud.* surface and be picked up by the disabled-feature Playwright sweep. */
-test('each venue flag names its real nonvisual Cloud ownership, without fabricating a page', () => {
-  const expected: Record<string, string> = {
-  'venue.continuity': 'headless',
-  'venue.fault_injection': 'rehearsal',
-  'venue.speakers': 'unreleased',
-  'venue.staff_dashboard': 'unreleased',
-  'venue.moderated_requests': 'headless',
-  'venue.learning': 'headless',
-  'venue.rights_gate': 'headless',
-  'venue.roles': 'headless',
-  'venue.safe_gain': 'headless',
-  'venue.health': 'operations',
-  'venue.soak': 'rehearsal',
-  'venue.rollout_gates': 'operations',
-  };
-  const venueIds = FLAG_IDS.filter((id) => id.startsWith('venue.'));
-  expect([...venueIds].sort()).toEqual(Object.keys(expected).sort());
-  for (const id of venueIds) {
-    const flag = spec(id);
-    expect(flag.modes, id).toEqual(['cloud']);
-    expect(flag.default, id).toBe(false);
-    expect(flag.owner, id).toBe('autopilot');
-    expect(cloudSurfaces(id), id).toEqual([]);
-    expect(flag.cloud_surface_kind, id).toBe(expected[id]);
-    expect(flag.cloud_surface_reason?.length ?? 0, id).toBeGreaterThan(20);
-    expect(NO_SURFACE[id], id).toBeUndefined();
-  }
-});
-
 test('with the cloud defaults, lyric display is off and every page closes up around it', async ({ page, request }) => {
   test.setTimeout(600_000); // all six views
   // SC-0406-03: `lyrics.display` has `cloud_default: false`, so it and everything that shows
@@ -336,7 +305,9 @@ for (const id of SWEPT) {
 
 test('a Free account sees each plan-locked feature as a teaser naming its plan, and asks nothing about it', async ({ page, request }) => {
   const seen = watch(page);
-  const user = await person(page, request, 'free', '/listen');
+  // rooms.first_free would give a new Free account its one free room, with Rooms on until it is
+  // used; with it off for this person the plan locks Rooms, as it does once that room is spent
+  const user = await person(page, request, 'free', '/listen', {}, ['rooms.first_free']);
   const account = await accountOf(request, user);
   const teasers = FLAG_IDS.filter((id) => spec(id).when_locked === 'teaser' && cloudSurfaces(id).length);
   expect(teasers).toContain('rooms');
@@ -362,7 +333,7 @@ test('a Free account sees each plan-locked feature as a teaser naming its plan, 
   expect(seen.refused).toEqual([]);
 
   // Switched off by a rule, the same feature is hidden, never teased, even though Premium has it.
-  await switchOff(request, user, ['rooms']);
+  await switchOff(request, user, ['rooms', 'rooms.first_free']);
   const ruled = await accountOf(request, user);
   expect(ruled.feature_locks.rooms).toBeUndefined();
   for (const surface of ['cloud.listen', 'cloud.home', 'cloud.billing']) {

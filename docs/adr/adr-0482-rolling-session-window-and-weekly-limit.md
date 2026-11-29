@@ -2,7 +2,7 @@
 
 - **Decision:** Accepted (owner, 2026-11-25).
 - **Programme:** Lucy Usage (LM).
-- **Implementation:** Not started. `src/selecta/ai/allowance.py` has calendar-month keys only (`month_key`, `month_resets_at`); `src/selecta/usage/allowances.py` has day and month periods only.
+- **Implementation:** In progress, behind flags that are off for everyone; the [checklist](selecta-lucy-usage-implementation-checklist.md) says what is built (status updated 2026-11-29; it read "Not started" after code had landed). At acceptance: `src/selecta/ai/allowance.py` has calendar-month keys only (`month_key`, `month_resets_at`); `src/selecta/usage/allowances.py` has day and month periods only.
 - **Source touchpoints:** `src/selecta/ai/allowance.py`, `src/selecta/ai/gateway.py`, `src/selecta/ai/spend.py`, `src/selecta/business/entitlements.py`, `src/selecta/usage/allowances.py`.
 
 ## Context

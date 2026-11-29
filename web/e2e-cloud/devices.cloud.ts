@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { playingAudio, startDevicesClean } from './helpers';
+import { playingAudio, roomOption, startDevicesClean } from './helpers';
 
 // SC-0415-01, -03 and -05: devices are listed, renamed and signed out, the eleventh signs out
 // the oldest with a notice; "Play here" moves playback between two browsers without the two
@@ -83,7 +83,40 @@ test('the eleventh device signs out the oldest with a notice, and sign-out works
   await context.close();
 });
 
-test('a Free account sees Rooms as a Premium feature', async ({ page }) => {
+test('a Free account hosts its first room free, once, and is told so at each step', async ({ page, request }) => {
+  // rooms.first_free: a new person on Free, so a second attempt of this test starts afresh
+  const user = `first-room-${Date.now().toString(36)}`;
+  const headers = { Authorization: `Bearer e2e:${user}` };
+  const seeded = await request.post('/test/seed', { data: { user, plan: 'free' } });
+  expect(seeded.ok(), await seeded.text()).toBeTruthy();
+  expect((await (await request.get('/api/account', { headers })).json()).rooms).toEqual({ first_free: 'available', plan: 'premium' });
+  await page.goto(`/harness?as=${encodeURIComponent(`e2e:${user}`)}`);
+  // before: it is free, on these terms, and it is used once it opens
+  await expect(page.getByText('Your first room is on us')).toBeVisible();
+  await expect(page.getByTestId('free-room-terms')).toContainText('You get one free room, and it is used when you open it');
+  await page.getByLabel('Room name', { exact: true }).fill('First party');
+  await page.getByRole('button', { name: 'Open my free room' }).click();
+  // during: one calm line, and Close says that closing uses it up
+  await expect(page.getByTestId('room-code')).toHaveText(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/);
+  await expect(page.getByTestId('free-room-note')).toContainText('This is your free room');
+  expect((await (await request.get('/api/account', { headers })).json()).rooms.first_free).toBe('in_use');
+  await roomOption(page, 'Close room');
+  const ask = page.getByRole('alertdialog', { name: 'Close First party?' });
+  await expect(ask).toContainText('closing it uses it up');
+  await ask.getByRole('button', { name: 'Close room' }).click();
+  // after: the plain line, no form for another room, and the server refuses one by name
+  await expect(page.getByTestId('free-room-used')).toContainText('hosted your free room. Rooms are part of Premium.');
+  await expect(page.getByRole('button', { name: 'Open my free room' })).toHaveCount(0);
+  const again = await page.request.post('/api/rooms', { headers, data: { name: 'Again' } });
+  expect(again.status()).toBe(403);
+  expect((await again.json()).detail.code).toBe('free_room_used');
+});
+
+test('a Free account sees Rooms as a Premium feature', async ({ page, request }) => {
+  // with her one free room switched off for her (rooms.first_free), as a staff rule would,
+  // Rooms are locked for a Free account exactly as before
+  const off = await request.post('/test/flags/off', { data: { user: 'carol', flags: ['rooms.first_free'] } });
+  expect(off.ok(), await off.text()).toBeTruthy();
   await page.goto('/harness?as=carol');
   await expect(page.getByRole('heading', { name: /Rooms/ })).toContainText('Premium');
   await expect(page.getByText('Rooms are part of Premium.')).toBeVisible();

@@ -5,8 +5,8 @@ import { barStates, escapeAll, failAnswers, holdAnswers, LONG_TITLE, pressIfTher
 // The local app's layout sweep, part two: the states layout-sweep.e2e.ts does not reach by opening
 // a route (layoutSweep.ts says what is measured). The drawers, sheets and menus of the bars; the
 // strip's lens at its right end; Listen playing, with its hand-off card; the editor with the Seam
-// Inspector and the Studio open; a song's details; a very long Lucy conversation; empty, loading and
-// error states; and the venue staff dashboard. Each at every width of the sweep.
+// Inspector and the Studio open; a song's details; a very long Lucy conversation; and empty, loading
+// and error states. Each at every width of the sweep.
 
 const playButton = (page: Page) => page.locator('.now .transport .primary');
 
@@ -212,24 +212,4 @@ test('a very long Lucy conversation', async ({ page, request }, testInfo) => {
   await page.route(`**/api/lucy/conversations/${id}`, (route) => (route.request().method() === 'GET' ? rewriteJson(route, (snapshot) => longConversation(snapshot, 40)) : route.fallback()));
   await opened(page, `/mixes/lucy/${id}`);
   await verdict(testInfo, await sweep(page, testInfo, 'route.lucy long conversation'));
-});
-
-test('the venue staff dashboard', async ({ page }, testInfo) => {
-  // the dashboard's state is answered here, as apb-staff-dashboard.e2e.ts does, and its flag is
-  // turned on in this browser's status answer only, so no other test sees it
-  await page.route('**/api/status', (route) => (route.request().method() === 'GET' ? rewriteJson(route, (status) => ({ ...status, flags: { ...(status.flags ?? {}), 'venue.staff_dashboard': true, 'autopilot.venue_mode': true } })) : route.fallback()));
-  await page.route('**/api/venue/staff/*/dashboard', (route) => route.fulfill({ json: {
-    nav: 'live', headline: 'Autopilot is playing.',
-    now: { title: LONG_TITLE, artist: 'An Artist With A Long Name', seconds_left: 80 },
-    next: { title: 'Song B', artist: 'Artist B', seconds_left: null },
-    horizon: { songs: 4, minutes: 17.6, words: '4 songs planned, about 18 min.' },
-    health: { level: 'ok', words: 'Everything is working.' },
-    pending: [], applied: [],
-    enabled: ['more_energy', 'less_energy', 'hold_genre', 'skip_next', 'extend_current', 'pause', 'hand_to_manual'],
-    stop: { visible: true, enabled: true }, announcement: '',
-    expert_controls: [{ id: 'listen', label: 'Listen and transport', path: '/listen' }, { id: 'edit_mix', label: 'Edit the mix', path: '/mix/current/edit' }],
-  } }));
-  await page.goto('/venue/staff/sweep');
-  await expect(page.getByRole('heading', { level: 1, name: 'Staff dashboard' })).toBeVisible();
-  await verdict(testInfo, await sweep(page, testInfo, 'venue.staff-dashboard'));
 });

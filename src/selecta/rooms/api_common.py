@@ -52,6 +52,8 @@ STATUS = {
     Refusal.NOT_AN_OPTION: 422,
     Refusal.NO_SUCH_LINE: 422,
     Refusal.NO_SPEAKER: 409,
+    Refusal.FREE_ROOM_USED: 403,
+    Refusal.VERIFY_EMAIL: 403,
 }
 
 # A deployment behind a proxy names the header carrying the visitor's address, for example
@@ -65,6 +67,9 @@ def refusal(error: RoomError) -> HTTPException:
     if error.refusal is Refusal.NOT_PREMIUM:
         detail = {"code": "plan_required", "message": error.message, "flag": "rooms"}
         detail["plan"] = "premium"
+    if error.refusal is Refusal.FREE_ROOM_USED:
+        # the free room is spent (`rooms.first_free`): its own code, and the plan that has Rooms
+        detail |= {"flag": "rooms", "plan": "premium"}
     if error.retry_after_s is not None:
         detail["retry_after_s"] = round(error.retry_after_s)
         headers = {"Retry-After": str(max(1, round(error.retry_after_s)))}

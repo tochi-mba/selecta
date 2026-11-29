@@ -30,7 +30,7 @@ describe('the Cloud Lucy card after a failure', () => {
       return STATUS;
     }) as Req;
     render(<LucyCloudSettings request={request} />);
-    await userEvent.click(await screen.findByLabelText(/Share short lyric snippets/));
+    await userEvent.click(await screen.findByLabelText(/Saving drafts/));
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Your changes were not saved. SelectaDJ couldn’t do that just now.');

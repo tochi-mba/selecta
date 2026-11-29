@@ -10,7 +10,7 @@
     },
     "core.upgrade_backup": {
       "label": "Backup before upgrade",
-      "about": "The first time a newer Selecta opens a library, it keeps a copy of the library's database before changing its tables.",
+      "about": "The first time a newer SelectaDJ opens a library, it keeps a copy of the library's database before changing its tables.",
       "core": "An upgrade must never be the thing that loses a library.",
       "modes": ["local"]
     },
@@ -61,7 +61,7 @@
     "core.playback": {
       "label": "Playback",
       "about": "The Listen page, the player, gapless audio, what's coming up, and rendering the transitions it plays.",
-      "core": "Selecta is for listening.",
+      "core": "SelectaDJ is for listening.",
       "routes": [
         "GET /api/mix",
         "POST /api/mix/render",
@@ -77,7 +77,7 @@
     },
     "core.make_a_mix": {
       "label": "Make a Mix",
-      "about": "The Make a Mix page with Selecta's pick, and adding a song to the mix.",
+      "about": "The Make a Mix page with SelectaDJ's pick, and adding a song to the mix.",
       "core": "It's the one way every mix starts.",
       "routes": [
         "GET /api/vibes",

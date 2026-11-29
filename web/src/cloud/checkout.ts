@@ -53,6 +53,8 @@ const CHECKOUT_FAILED = 'SelectaDJ couldn’t start the payment. Nothing was cha
 export function checkoutProblem(problem: unknown): string {
   if (problem instanceof CloudError && problem.code) {
     if (problem.code === 'consent_version_changed') return 'The subscription terms have just been updated. Refresh the page to read the new wording, then try again.';
+    // a paused plan is still this workspace's plan: another checkout would be a second one
+    if (problem.code === 'subscription_paused') return 'Your plan is paused. Start it again from the billing portal. Nothing was charged.';
     return refusalMessage(problem.code) ?? CHECKOUT_FAILED;
   }
   const kind = classify(problem);

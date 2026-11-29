@@ -1,4 +1,5 @@
 import { flagOn } from '../flags';
+import { copyPlace } from '../copy';
 import { SongPlaces } from './SongPlaces';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LibrarySong } from '../api';
@@ -51,7 +52,8 @@ export function keyProblem(text: string): string {
 export function nextStep(status: string | undefined): string {
   switch (status) {
     case 'needs_attention': return 'Try analysing it again from its row in the Library. If it fails again the file may be damaged; replacing it with a good copy can help.';
-    case 'missing': return 'Put the file back where it was, or check your music folders in Workshop. SelectaDJ never moves or deletes your files.';
+    // the page is called Workspace on the computer app and This device (under More) in Cloud
+    case 'missing': return `Put the file back where it was, or check your music folders in ${copyPlace() === 'cloud' ? 'More, This device' : 'Workspace'}. SelectaDJ never moves or deletes your files.`;
     case 'queued': return 'Nothing to do: it’s in line and will be analysed in the background.';
     case 'processing': return 'Nothing to do: it’s being analysed now.';
     case 'excluded': return 'Turn off Never play to let mixes pick it again.';

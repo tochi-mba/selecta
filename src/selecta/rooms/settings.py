@@ -69,6 +69,7 @@ SWITCHES = (
     "screen_reactions",
     "screen_dedications",
     "screen_recap",
+    "host_invite",
 )
 
 
@@ -104,6 +105,9 @@ class RoomSettings:
     screen_reactions: bool = True
     screen_dedications: bool = True
     screen_recap: bool = True
+    # `rooms.guest_invite`: once a guest's request has been accepted, their page shows one small
+    # link, "Host your own night with SelectaDJ". The host can take it off their room.
+    host_invite: bool = True
 
     @property
     def crate(self) -> frozenset[int] | None:

@@ -1,7 +1,9 @@
 """Lucy's monthly turn allowances (§3.1, ADR-0404 SC-0404-02).
 
-People see turns, never tokens. Each tier has a few allowance buckets, and each request class
-counts against one of them:
+Turns are how the monthly model counts underneath. People are never shown them: they see the
+share of the month that is left, never a count of turns, tokens or a model name (ADR-0484
+rule 4). Each tier has a few allowance buckets, and each request class counts against one of
+them:
 
 - Free: 40 everyday turns; every kind of request counts there.
 - Standard: 400 everyday turns (quick questions count here too) and 40 whole-mix planning turns

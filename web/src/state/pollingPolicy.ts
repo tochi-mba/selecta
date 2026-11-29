@@ -70,6 +70,7 @@ export const POLLING: readonly PollRule[] = [
   { file: 'admin/AdminArea.tsx', reads: 'admin pending actions and security alerts (the notification bell)', everyMs: '60000 bell; 15000 tick that reads no server', hidden: 'continues', why: 'staff must see a waiting dangerous action or a new alert; the 15 s tick only counts down the change window (admin console)' },
   { file: 'views/MixMap.tsx', reads: null, everyMs: 500, hidden: 'continues', why: 'the mix map playhead follows the song position from the local player only while a song plays; it reads no server (editor.phone_layout)' },
   { file: 'engine/scheduler.ts', reads: null, everyMs: 'audio clock tick', hidden: 'continues', why: 'schedules the next song and seam on the audio clock while music plays in a hidden tab (ADR-0457)' },
+  { file: 'cloud/survey/MustHaveSurvey.tsx', reads: '/account/survey, once a visit at a quiet moment, and again only after the account was busy', everyMs: 'LOOK_MS (2 s), and on return to the tab', hidden: 'continues', why: 'looks at the page for a quiet moment to ask the must-have survey, and takes the question away when music starts; the timer itself reads no server, a hidden tab is never asked anything, and it stops once the member has answered, declined or is not to be asked this visit (account.must_have_survey)' },
 ];
 
 /** Who keeps each shared piece of server data. Anything else is read by the page that shows it. */

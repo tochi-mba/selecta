@@ -15,6 +15,8 @@ import { carryOnNow, dropResumeOffer, fingerprintOption, startImport } from './i
 import { CancelImportButton, checkedOf, checkedWords, formatCount, ImportProgressLine, ResumeOfferNotice } from './ImportStatus';
 import { addVisitFolder, pickFolderToWatch, watchingFor } from './folderWatch';
 import { DrawnTick, foldAway, RollingCount, useMotionOn } from '../views/feelPieces';
+import { LiveFindings } from '../views/LiveFindings';
+import { useDeviceFindings } from './findingsFeed';
 import './libraryWorkspace.css';
 
 /** Connect Music in the local-first Library (ADR-0458 import, ADR-0463 surfaces).
@@ -113,6 +115,9 @@ export const ConnectMusic = forwardRef<ConnectMusicHandle, {
   useImportAnnouncer();
   const progressive = useFlag('cloud.progressive_import');
   const resilient = useFlag('cloud.resilient_import');
+  // T-20261126-7a23: what this device has just measured in the member's songs (findingsFeed.ts);
+  // empty with library.live_findings off, and then nothing is drawn
+  const findings = useDeviceFindings(workspaceId);
   // the account can upload songs from this device to its cloud library (it needs the grant)
   const uploading = useFlag('cloud.move_to_cloud') && flagListed('cloud.move_to_cloud');
   const [problem, setProblem] = useState('');
@@ -367,6 +372,7 @@ export const ConnectMusic = forwardRef<ConnectMusicHandle, {
           </ul>
         </details>
       )}
+      <LiveFindings findings={findings} />
     </>
   );
 

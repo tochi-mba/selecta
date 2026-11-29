@@ -76,7 +76,7 @@ def create_app(
         if not settings.db_path.exists():
             raise
 
-    app = FastAPI(title="Selecta", docs_url="/api/docs")
+    app = FastAPI(title="SelectaDJ", docs_url="/api/docs")
 
     @app.get("/api/health", include_in_schema=False)
     def health() -> dict[str, str]:
@@ -278,11 +278,11 @@ def create_app(
     async def local_only(request, call_next):
         host = request.headers.get("host", "").split(":")[0]
         if host not in LOCAL_HOSTS:
-            return JSONResponse({"detail": "Selecta is local only"}, status_code=403)
+            return JSONResponse({"detail": "SelectaDJ is local only"}, status_code=403)
         origin = request.headers.get("origin")
         if request.method not in {"GET", "HEAD", "OPTIONS"} and origin:
             if urlsplit(origin).hostname not in LOCAL_HOSTS:
-                return JSONResponse({"detail": "Selecta is local only"}, status_code=403)
+                return JSONResponse({"detail": "SelectaDJ is local only"}, status_code=403)
         return await call_next(request)
 
     if prepare_links:
@@ -343,7 +343,7 @@ def serve() -> FastAPI:
     if trace and os.environ.get("SELECTA_DEV_ISOLATED") == "1":
         progress("Isolated development data: skipping legacy folder migration.")
     else:
-        progress("Checking existing Selecta data and prior installation folders...")
+        progress("Checking existing SelectaDJ data and prior installation folders...")
         if trace:
             gather_if_needed(settings.home, progress=progress)
         else:

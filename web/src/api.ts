@@ -60,6 +60,9 @@ export type MixData = {
   eta?: MixEta;
   draft?: { id: number; place: number | null };
   render_review?: RenderReview | null;
+  /** A member's first mix only (mixes.first_peak): how the planner itself rated each hand-off it
+   * planned, for the first-listen recap. */
+  first_listen?: { seams: { from: number; to: number; score: number }[] };
 };
 
 export type DraftInfo = {

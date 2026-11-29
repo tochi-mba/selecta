@@ -177,3 +177,32 @@ display_pairings = sa.Table(
     # panel shows a screen as "showing now" only while this is recent.
     sa.Column("last_seen_at", Epoch, nullable=True),
 )
+
+# The first room is on us (flag `rooms.first_free`, to-do T-20261126-528f): a workspace whose plan
+# has no Rooms may open one room on the Rooms plan's terms, once, ever. A row here is that room
+# spent. It is not tied to the room's own row by a foreign key, so nothing that happens to the
+# room (ended early, purged) gives the free room back. Each of the three unique columns is one
+# way of being the same host again: the workspace, the person who owns it, and a keyed hash of
+# their verified email (so an alias of the same mailbox is not a new host). `room_id` is empty
+# on a row that only records "spent somewhere else": the claim was refused for the owner or the
+# email, and the workspace is told so from then on.
+room_free_grants = sa.Table(
+    "room_free_grants",
+    metadata,
+    sa.Column("id", Id, primary_key=True),
+    sa.Column("workspace_id", Id, nullable=False, unique=True),
+    sa.Column("owner_user_id", Id, nullable=True, unique=True),
+    sa.Column("owner_key", Hash, nullable=True, unique=True),
+    sa.Column("room_id", Id, nullable=True),
+    sa.Column("claimed_at", Epoch, nullable=False),
+)
+
+# Only written while `rooms.first_free_memory` is on (off by default: it keeps something after
+# an account is erased, so the privacy notice has to say so first). One keyed hash of an email
+# that has had its free room, and when. No workspace, no person: it outlives both on purpose.
+room_free_spent = sa.Table(
+    "room_free_spent",
+    metadata,
+    sa.Column("owner_key", Hash, primary_key=True),
+    sa.Column("spent_at", Epoch, nullable=False),
+)

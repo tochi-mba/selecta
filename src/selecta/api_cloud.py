@@ -54,7 +54,7 @@ from selecta.business import zone_speaker_routes as business_zone_speaker_routes
 from selecta.business.people import routes as business_people_routes
 from selecta.catalog import routes as catalog_routes
 from selecta.devstack import guard as dev_guard
-from selecta.flags import cloud_gate, targeting
+from selecta.flags import cloud_gate, signed_out, targeting
 from selecta.flags import guard as flag_guard
 from selecta.flags import rules as flag_rules
 from selecta.flags.matching import Context
@@ -512,8 +512,15 @@ def create_cloud_app(
         )
 
     @app.get("/api/status")
-    def status() -> dict[str, str]:
-        return {"service": "selecta", "mode": "cloud", "status": "ok"}
+    def status() -> dict[str, object]:
+        # `flags` holds only what a visitor meets before signing in (flags/signed_out.py): the
+        # landing page has no account to ask about, so it reads the build's answer from here
+        return {
+            "service": "selecta",
+            "mode": "cloud",
+            "status": "ok",
+            "flags": signed_out.answers(),
+        }
 
     @app.get("/api/ready")
     def ready():
@@ -662,15 +669,9 @@ def create_cloud_app(
             now = db_now(conn)
             billing_now = standing.for_account(conn, principal, entitlement, now)
             preferences = flag_rules.user_preferences(conn, principal.user.id)
-            decisions = targeting.decide_all(
-                feature_context(principal, plan, now),
-                build_states=flags.effective(),
-                rules=snapshot,
-                entitled=plan.flags,
-                plan_gated=plans.plan_gated_flags(),
-                user_prefs=preferences,
-                now=now,
-                lock_plans=plans.unlocking_plans(),
+            # the plan's features, plus a free room still this workspace's (`rooms.first_free`)
+            decisions, rooms_now = cloud_gate.account_decisions(
+                conn, principal, plan, snapshot, preferences, now
             )
             # Single source of truth across hosted grant, workspace storage mode, and meters.
             hosted_grant = decisions.snapshot().get("cloud.hosted_media") is not False
@@ -723,6 +724,8 @@ def create_cloud_app(
             },
             "feature_locks": dict(decisions.locks),
             "feature_rule_version": decisions.version,
+            # `rooms.first_free`: available, in_use or used; None when it doesn't apply
+            "rooms": rooms_now,
         }
 
     @app.get("/api/account/labs")

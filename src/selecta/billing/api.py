@@ -19,7 +19,12 @@ from starlette.concurrency import run_in_threadpool
 from selecta.admin import state as emergency_state
 from selecta.authz.roles import WorkspaceAction
 from selecta.billing import plans, stripe_sync
-from selecta.billing.schema import checkout_consents, insert_ignore, stripe_customers
+from selecta.billing.schema import (
+    checkout_consents,
+    insert_ignore,
+    stripe_customers,
+    subscriptions,
+)
 from selecta.billing.stripe_sync import PricePlan, StripeRefused, parse_price_map
 from selecta.billing.webhooks import (
     HttpStripeClient,
@@ -83,6 +88,18 @@ def _in_progress(conn: Any, workspace_id: str) -> set[str]:
         )
     ).scalars()
     return {session_id for session_id in found if session_id}
+
+
+def _paused(conn: Any, workspace_id: str) -> bool:
+    """Whether this workspace has a subscription Stripe has paused. It reads as Free while the
+    pause lasts, and it is still the workspace's subscription: it starts again by itself, or
+    sooner from the portal, so another Checkout would be a second one."""
+    found = conn.execute(
+        select(subscriptions.c.id)
+        .where(subscriptions.c.workspace_id == workspace_id, subscriptions.c.status == "paused")
+        .limit(1)
+    ).first()
+    return found is not None
 
 
 def _checkout_prices() -> dict[str, PricePlan]:
@@ -193,6 +210,8 @@ def install_routes(
                 entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
                 if entitlement.plan_id != "free":
                     raise HTTPException(status_code=409, detail={"code": "subscription_exists"})
+                if _paused(conn, workspace_id):
+                    raise HTTPException(status_code=409, detail={"code": "subscription_paused"})
                 customer_id = conn.execute(customer_of).scalar_one_or_none()
                 waiting = set() if body.after_cancel else _in_progress(conn, workspace_id)
             if customer_id is None:

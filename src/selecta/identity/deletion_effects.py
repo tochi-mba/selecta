@@ -438,6 +438,11 @@ class AccountDeletionEffects(DeletionEffects):
             .where(flag_rule_versions.c.subject_user_id == user_id)
             .values(subject_user_id=None)
         )
+        # The must-have survey: the person's answers go with them, in every workspace. Their own
+        # workspace's rows also go with its other rows; this reaches any workspace they do not own.
+        from selecta.survey import must_have
+
+        must_have.forget_member(conn, user_id)
 
         conn.execute(role_assignments.delete().where(role_assignments.c.user_id == user_id))
         conn.execute(

@@ -156,6 +156,16 @@
 .acct .cloud-plan-card { background: var(--surface-control); padding: var(--space-5); gap: var(--space-3); }
 .acct .cloud-plan-card .cloud-plan-kind { margin: 0; color: var(--text-soft); font: var(--type-meta); }
 .acct .cloud-plan-card h3 { margin: 0; font: var(--type-song); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* the small per-day figure sits beside the monthly price, never in its place (billing.price_anchor) */
+.cloud-plan-card .cloud-price .cloud-price-day { white-space: nowrap; }
+.cloud-plan-card p.cloud-price-anchor { margin: 0; color: var(--text-soft); font: var(--type-meta); max-width: 48ch; }
+/* the first room is on us, on the card of the plan Rooms belong to (rooms.first_free) */
+.cloud-plan-card p.cloud-plan-first-room { margin: 0; color: var(--text); font: var(--type-meta); }
+/* what every plan has, said once under the cards (billing.plan_jobs) */
+.cloud-plan-shared { margin: 0; color: var(--text-soft); font: var(--type-meta); max-width: 64ch; }
+.cloud-plan-shared b { color: var(--text); font-weight: var(--weight-label); margin-inline-end: var(--space-1); }
+/* how cancelling works, under Continue (billing.cancel_terms) */
+.acct .cloud-cancel-terms { margin: 0; color: var(--text-soft); font: var(--type-meta); max-width: 64ch; }
 .acct .cloud-legal { border: 0; padding: 0; background: none; display: grid; gap: var(--space-1); }
 .acct .cloud-legal label { align-items: center; min-height: var(--control-height); padding: 0; font: var(--type-meta); color: var(--text); }
 .acct .cloud-legal input { margin: 0; flex: none; }

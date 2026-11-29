@@ -63,6 +63,7 @@ def test_every_core_cloud_task_runs_cleanly_and_missing_secrets_are_named(sqlite
         "reservations",
         "lucy_runs",
         "flag_previews",
+        "survey_retention",
         "admin_metrics",
         "usage_reconcile",
         "export_expiry",

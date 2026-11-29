@@ -220,6 +220,10 @@ def test_display_disconnect_requires_its_own_cookie_and_cannot_unpair_another_ro
 
 
 def test_only_premium_opens_a_room(party):
+    from selecta import flags
+
+    # the one free room of a plan without Rooms has its own tests (rooms.first_free)
+    flags.use("-rooms.first_free")
     refused = party.client.post("/api/rooms", headers=auth(CAROL), json={"name": "Free party"})
     assert refused.status_code == 403
     assert refused.json()["detail"] | {"message": ""} == {

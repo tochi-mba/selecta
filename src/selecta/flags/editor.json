@@ -81,7 +81,7 @@
     },
     "stem_studio.auto_arrange": {
       "label": "Studio arranging",
-      "about": "Selecta arranges the stems itself, or fine-tunes yours, and says what changed.",
+      "about": "SelectaDJ arranges the stems itself, or fine-tunes yours, and says what changed.",
       "requires": ["stem_studio"],
       "routes": ["POST /api/mix/{position}/studio/tune"],
       "surfaces": ["overlay.studio"]

@@ -106,7 +106,7 @@ def add_routes(app, ctx) -> None:
         shown = dict(job)
         if shown["state"] in ACTIVE and shown["id"] not in running:
             shown["state"] = "interrupted"
-            shown["error"] = "Selecta stopped while this was under way, so no file was saved."
+            shown["error"] = "SelectaDJ stopped while this was under way, so no file was saved."
             save({**job, "state": "interrupted", "error": shown["error"]})
         if shown["state"] == "ready":
             name = shown.get("name") or ""

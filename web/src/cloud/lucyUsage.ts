@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { announce } from '../ui/controls';
-import { dateWords } from '../ui/format';
+import { dateWords, userLocale } from '../ui/format';
 
 /** Lucy's usage as the server works it out (ADR-0484): one read model, drawn the same way by Lucy's
  * settings, Plan & billing and the twin level meter. The page only draws what it is given: the share
@@ -117,6 +117,35 @@ export function windowsOf(value: unknown): LucyWindows | null {
   if (!week) return null;
   const extra = extraOf(raw.extra);
   return { session: windowOf(raw.session, 'session'), week, lighter: raw.lighter === true, extra };
+}
+
+/** What the server still sends for an account it measures by the month (`lucy.usage_windows` off):
+ * how much of the month's allowance is used, of how much. Never shown as it comes. */
+export type LucyMonth = { used: number; limit: number | null; fair_use: boolean; resets_at: number | null };
+
+/** This month's share left, said the way the session and week are (ADR-0484 rules 3 to 5), so a
+ * person is never told a count: 100% only when nothing is used, 0% only when it is all used,
+ * otherwise between 1% and 99%, rounded down so it never flatters. `near` from 80% used. Null when
+ * the plan sets no monthly limit at all. */
+export function monthShare(month: Pick<LucyMonth, 'used' | 'limit'>): { left: number; state: LucyWindow['state'] } | null {
+  const { used, limit } = month;
+  if (typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0) return null;
+  const spent = Number.isFinite(used) ? Math.max(0, used) : 0;
+  if (spent >= limit) return { left: 0, state: 'spent' };
+  const left = spent === 0 ? 100 : Math.min(99, Math.max(1, Math.floor((1 - spent / limit) * 100)));
+  return { left, state: spent / limit >= 0.8 ? 'near' : 'ok' };
+}
+
+/** "1 Dec": the day this month's share comes back, in the account's own time zone where known. */
+export function monthBackDay(resetsAt: number | null, timeZone?: string): string {
+  if (typeof resetsAt !== 'number' || !Number.isFinite(resetsAt) || resetsAt <= 0) return '';
+  const when = new Date(resetsAt * 1000);
+  const shape: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
+  try {
+    return when.toLocaleDateString(userLocale(), { ...shape, timeZone });
+  } catch {
+    return when.toLocaleDateString(userLocale(), shape);
+  }
 }
 
 /** The lines to draw, in order: this session (when the account has one), then this week. */

@@ -2,7 +2,7 @@
 
 - **Decision:** Accepted (owner, 2026-11-25).
 - **Programme:** Lucy Usage (LM).
-- **Implementation:** Not started. Allowances are written twice, in `src/selecta/billing/plans.py` (catalogue v1 and v2) and in `src/selecta/ai/allowance.py`, with dollar ceilings a third time in `TIER_LIMITS` in `src/selecta/ai/spend.py`.
+- **Implementation:** In progress, behind flags that are off for everyone; the [checklist](selecta-lucy-usage-implementation-checklist.md) says what is built (status updated 2026-11-29; it read "Not started" after code had landed). At acceptance: Allowances are written twice, in `src/selecta/billing/plans.py` (catalogue v1 and v2) and in `src/selecta/ai/allowance.py`, with dollar ceilings a third time in `TIER_LIMITS` in `src/selecta/ai/spend.py`.
 - **Source touchpoints:** `src/selecta/billing/plans.py`, `src/selecta/ai/allowance.py`, `src/selecta/ai/spend.py`, `src/selecta/business/entitlements.py`, `src/selecta/lucy/cloud_prompt.py`, `web/src/cloud/Billing.tsx`.
 
 ## Context

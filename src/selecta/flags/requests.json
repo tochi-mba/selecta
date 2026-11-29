@@ -3,7 +3,7 @@
   "flags": {
     "requests": {
       "label": "Requests",
-      "about": "Ask for a song while a mix plays, and Selecta finds a spot where it fits.",
+      "about": "Ask for a song while a mix plays, and SelectaDJ finds a spot where it fits.",
       "routes": [
         "POST /api/requests/consider",
         "POST /api/requests/{request_id}/hear",

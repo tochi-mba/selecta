@@ -4,7 +4,8 @@ What a room keeps about guests (their id, hashed IP, nickname, requests, votes a
 deleted 30 days after it closes. The same day the room's code hash is cleared, so from then on the
 code may be given to a new room; until then it can't be. The room row itself (its name and
 settings) is the host's and stays. Displays whose pairing code was never typed are cleared a day
-after it ran out.
+after it ran out. A workspace's free room (`rooms.first_free`) stays spent through all of it: its
+row in `room_free_grants` is never touched here.
 
 This looks across every workspace, so the listing needs the maintenance database role.
 """
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 import sqlalchemy as sa
 
 from selecta.persistence import transaction
-from selecta.rooms import recap
+from selecta.rooms import first_free, recap
 from selecta.rooms.codes import REUSE_BLOCK_DAYS
 from selecta.rooms.schema import (
     display_pairings,
@@ -107,4 +108,6 @@ def purge_guest_data(ctx: RoomContext, *, now: float | None = None) -> PurgeRepo
             conn.execute(
                 sa.update(rooms).where(*mine).values(code_hash=None, code_seed=None)
             )
+    # `rooms.first_free_memory`: nothing to do while it is off
+    first_free.remember_spent(ctx.engine)
     return PurgeReport(len(due), guests, unpaired or 0)

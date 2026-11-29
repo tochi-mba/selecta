@@ -12,7 +12,7 @@
     "account.identity_sync": {
       "label": "Account sync with WorkOS",
       "about": "Accept signed WorkOS events that keep emails, revoked sessions and deleted accounts in step.",
-      "core": "Revoked sessions, password resets and deleted users must reach Selecta at once.",
+      "core": "Revoked sessions, password resets and deleted users must reach SelectaDJ at once.",
       "routes": ["POST /api/webhooks/workos"],
       "modes": ["cloud"],
       "owner": "identity"
@@ -48,7 +48,7 @@
     },
     "account.lucy_settings": {
       "label": "Lucy settings in Cloud",
-      "about": "Choose whether to use Lucy, its phases and what it may share; see this month's Lucy turns.",
+      "about": "Choose whether to use Lucy, its phases and what it may share; see how much of Lucy is left.",
       "routes": ["GET /api/account/lucy", "PUT /api/account/lucy"],
       "requires": ["lucy"],
       "surfaces": ["cloud.settings"],
@@ -389,7 +389,7 @@
     },
     "billing.checkout": {
       "label": "Plan checkout",
-      "about": "Start or change a paid Selecta Cloud subscription.",
+      "about": "Start or change a paid SelectaDJ plan.",
       "routes": ["POST /api/billing/checkout"],
       "surfaces": ["cloud.billing"],
       "words": ["Before subscribing"],
@@ -399,11 +399,51 @@
     },
     "billing.portal": {
       "label": "Subscription portal",
-      "about": "Manage or cancel an existing paid Selecta Cloud subscription.",
+      "about": "Manage or cancel an existing paid SelectaDJ plan.",
       "routes": ["POST /api/billing/portal"],
       "cli": ["billing-portal-setup"],
       "surfaces": ["cloud.billing"],
-      "words": ["Change plan or cancel"],
+      "words": ["Open billing portal"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.plan_jobs": {
+      "label": "Plan cards that sell the job",
+      "about": "Each paid plan's card leads with the job it does (your own DJ, planning with you; host the night), and what every plan shares (the transitions themselves, and devices) is said once under the cards instead of on each.",
+      "requires": ["billing.checkout"],
+      "surfaces": ["cloud.billing"],
+      "words": ["Every plan includes"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.price_anchor": {
+      "label": "Prices beside a night out",
+      "about": "Premium's card says what it takes the place of on a night (a hired DJ, a request app, a set planned by hand) rather than comparing it with other apps, and each monthly price has a small per-day figure beside it, never instead of it.",
+      "requires": ["billing.checkout"],
+      "surfaces": ["cloud.billing"],
+      "words": ["less than a round of drinks"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.cancel_terms": {
+      "label": "How cancelling works, before checkout",
+      "about": "One line by Continue says where to cancel, that the plan runs to the end of the paid period and Free follows, and that nothing in the library is deleted. It says nothing about refunds until a refund policy is published.",
+      "requires": ["billing.checkout", "billing.portal"],
+      "surfaces": ["cloud.billing"],
+      "words": ["Cancel any time from this page"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.pause": {
+      "label": "Pause a plan",
+      "about": "A member can pause a paid plan for a month or more in the Stripe billing portal instead of cancelling. While it is paused nothing is charged and they are on Free; the app says so, offers to start it again, and offers no second checkout. Off, the portal is set up without pausing and a paused plan is said nowhere.",
+      "requires": ["billing.portal", "billing.standing"],
+      "surfaces": ["cloud.billing", "cloud.home"],
+      "words": ["until it starts again"],
       "modes": ["cloud"],
       "kind": "release",
       "owner": "billing"
@@ -510,7 +550,7 @@
     },
     "cloud.email": {
       "label": "Transactional email",
-      "about": "Email people from SelectaDJ when a long job finishes or their storage goes over quota, through Postmark or Resend. Needs the SELECTA_EMAIL_* settings on the maintenance service.",
+      "about": "Email people from SelectaDJ, through Postmark or Resend: a long job finished, storage over quota, a new device signed in, billing notices, and the notice before Lucy's allowance changes. Needs the SELECTA_EMAIL_* settings on the maintenance service.",
       "modes": ["cloud"],
       "kind": "ops",
       "owner": "platform"
@@ -765,7 +805,7 @@
     },
     "lucy.deep_plan": {
       "label": "Lucy deep planning",
-      "about": "Use Lucy's premium planning model and larger plan allowance.",
+      "about": "Marks Premium's level of Lucy, whose allowance includes deep plans (a mix of two hours or more). It gates no route or page of its own: the AI gateway picks Lucy's level from the plan.",
       "requires": ["lucy"],
       "modes": ["cloud"],
       "when_locked": "teaser",

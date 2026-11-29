@@ -50,6 +50,7 @@ TABLE_MODULES: tuple[str, ...] = (
     "selecta.catalog.schema",
     "selecta.engine_store.schema",
     "selecta.engine_store.mix_review_schema",
+    "selecta.survey.schema",
 )
 
 

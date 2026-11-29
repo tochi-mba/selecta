@@ -10,6 +10,41 @@
       "default": false,
       "kind": "release",
       "owner": "playback"
+    },
+    "cloud.welcome_jobs": {
+      "label": "Landing page leads with the job",
+      "about": "The signed-out landing page opens with what a visitor is trying to get done: hosting the night without minding the laptop, and making their own music feel new. Its headline, opening line and the cards under them say those two jobs. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the earlier headline and three benefit cards.",
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "branding"
+    },
+    "cloud.try_blend": {
+      "label": "Blend two of your songs",
+      "about": "On the signed-out landing page a visitor chooses two audio files and SelectaDJ measures and blends them in the browser, with the engine a member's mix plays through. Nothing is uploaded or stored and no account is needed. The blend plays only when pressed, with the move chosen, why, and the tempo, key and joining point measured. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the landing page has no sound, as before.",
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "branding"
+    },
+    "cloud.welcome_prices": {
+      "label": "Plans on the landing page",
+      "about": "The signed-out landing page shows Free, Standard and Premium with the monthly price, the yearly total beside it, a small per-day figure beside the monthly price, and one line on what each plan is for. Prices come from the one list the plan cards read. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the landing page shows no price, as before.",
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "billing"
+    },
+    "cloud.welcome_durability": {
+      "label": "Your files, on the landing page",
+      "about": "The signed-out landing page says the music is the visitor's own files, so no platform can switch it off, and names what SelectaDJ keeps about each song, in the words the Library already uses. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown.",
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "branding"
+    },
+    "cloud.welcome_promises": {
+      "label": "What SelectaDJ will not do",
+      "about": "The signed-out landing page names the auto DJ faults SelectaDJ's own rules rule out: the same song twice in a mix it builds, a song marked Never play, and a song's pitch sliding when its tempo is matched. Only what the browser engine and the planner guarantee is listed (to-do T-20261126-fd85 records the check). Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown.",
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "branding"
     }
   }
 }

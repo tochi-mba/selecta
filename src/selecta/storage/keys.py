@@ -129,11 +129,11 @@ def validate_key(key: str) -> Bucket:
     typed) is ever read, written or signed.
     """
     if not isinstance(key, str) or not key.isascii() or len(key) > MAX_KEY_LENGTH:
-        raise UnsafeKey(f"{key!r} isn't a Selecta object key.")
+        raise UnsafeKey(f"{key!r} isn't a SelectaDJ object key.")
     for bucket, layout in _LAYOUTS:
         if layout.fullmatch(key):
             return bucket
-    raise UnsafeKey(f"{key!r} isn't a Selecta object key.")
+    raise UnsafeKey(f"{key!r} isn't a SelectaDJ object key.")
 
 
 def is_safe_key(key: str) -> bool:

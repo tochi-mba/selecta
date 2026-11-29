@@ -1,3 +1,4 @@
+import { lucyTransport } from '../lucy/client';
 import type { LucyStatus } from '../lucy/types';
 import { PageLink } from '../shell/PageLink';
 import { Action } from '../ui/controls';
@@ -76,7 +77,8 @@ export function ProviderNote({ status, onSettings }: { status: LucyStatus; onSet
         ? words().lucyUsingBuiltin
         : `Using ${status.provider.label}${status.provider.model ? ` (${status.provider.model})` : ''}.`}
       {status.provider.mode === 'constrained' && ` Working in a simpler mode${status.provider.reason ? `: ${status.provider.reason.replace(/[.\s]+$/, '')}` : ''}.`}
-      {' '}<button type="button" className="lucy-link" onClick={onSettings}>{builtin ? 'Choose an AI service' : 'Change'}</button>
+      {/* in Cloud the level comes with the plan, so there is nothing here to change: the link opens Lucy's settings */}
+      {' '}<button type="button" className="lucy-link" onClick={onSettings}>{lucyTransport() ? 'Lucy’s settings' : builtin ? 'Choose an AI service' : 'Change'}</button>
     </p>
   );
 }

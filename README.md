@@ -7,7 +7,7 @@ SelectaDJ supports the browser's **Install app** action in Chrome and Edge throu
 
 An auto DJ for your own music folder. Point it at a folder and it plays a set in your browser, with transitions chosen and rendered like a really good DJ would, including wordplay cuts where a word in one song hands off to the same word in the next.
 
-It runs entirely on your PC. Your music never leaves your machine, and no audio is ever stored in this repo.
+It runs on your own PC. Your music never leaves your machine, and no audio is ever stored in this repo. One thing is sent out: to find lyrics, each song's artist, title, album and duration go to LRCLIB, a public lyrics service, which you can turn off ([What is deliberately local](#what-is-deliberately-local)).
 
 This README describes **Desktop**: SelectaDJ on your own computer (`SELECTA_MODE=local` in the
 code). SelectaDJ Cloud, the signed-in product in a browser, keeps each song on the member's device
@@ -50,7 +50,7 @@ stage; after 30 seconds it prints the Python stack. The `--isolated` option star
 separate empty library and is useful for distinguishing slow existing data from an app defect.
 Frequent health probe access lines are hidden by default; `--verbose` restores them.
 Use `dev.cmd --check` for a startup smoke test, or `dev.cmd doctor` for prerequisites and
-troubleshooting. See [Working on Selecta](#working-on-selecta) below for all options.
+troubleshooting. See [Working on SelectaDJ](#working-on-selectadj) below for all options.
 
 To run a production-style local build without hot reloading, use the underlying commands:
 
@@ -64,7 +64,7 @@ uv run selecta web
 ```
 
 The first screen asks where your music is, then reads it and analyses it in the background. Pick a
-mix on the Explore page and press play. Its seams start rendering by themselves, ahead of everything
+mix on the Make a Mix page and press play. Its seams start rendering by themselves, ahead of everything
 else, and you can change how any song hands over to the next on the Edit page.
 
 Drafts let you build another mix without touching what's playing. **Prioritize** one and it renders
@@ -142,7 +142,7 @@ This is **Cloud application development**, not hosted deployment. It does not st
 managed R2, production WorkOS/Stripe or a remote worker gateway. To test PostgreSQL
 instead of SQLite, set `SELECTA_DEV_DATABASE_URL` to a development database
 connection URL before launching. Normal `dev.cmd` continues running Desktop.
-## Working on Selecta
+## Working on SelectaDJ
 
 **One command starts local development:** the Python API (auto-reloads when code changes) and the
 Vite site (hot-reloads as you edit), with its API proxy. Use `dev.cmd` from Windows Command Prompt,
@@ -182,7 +182,7 @@ the processes are alive. Press Ctrl+C or close the window to stop **only process
 
 Example only; your times, paths, and ports will differ. Occupied ports are reported and the
 next free port is selected, rather than silently using a different checkout's server.
-Use `--reuse-server` only when you deliberately want to connect to an existing Selecta API.
+Use `--reuse-server` only when you deliberately want to connect to an existing SelectaDJ API.
 The existing server is never stopped when this launcher exits.
 
 | Command | What it does |
@@ -231,7 +231,7 @@ No file in the project goes over 1,000 lines. `tests/test_file_length.py` enforc
 as its own step. When a file gets close, split it by what the pieces do.
 
 Use `selecta beat-check` to verify beats, downbeats and keys by ear before analysing the whole
-library. Use `selecta discover` after lyrics are ready to fill the Found screen's Seam Book.
+library. Use `selecta discover` after lyrics are ready to fill the Discover page's word connections.
 
 For a resumable harmonic search across every analysed pair, run
 `selecta discover --exhaustive --pair-limit 1000`. Run it again to continue until the remaining
@@ -243,7 +243,7 @@ for automatic use.
 
 Every feature has a flag, listed in [docs/flags.md](docs/flags.md) and defined in
 `src/selecta/flags/*.json`, which the server, the site, the CLI and the tests all read. Flags are
-for developers: set `SELECTA_FLAGS` before starting Selecta, and restart to change it.
+for developers: set `SELECTA_FLAGS` before starting SelectaDJ, and restart to change it.
 
 ```bash
 SELECTA_FLAGS="-requests -move.*" uv run selecta web

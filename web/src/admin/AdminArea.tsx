@@ -16,17 +16,21 @@ import { PilotsPage } from './PilotsPage';
 import { adminPath, go, parseAdmin } from './route';
 import { ConsoleContext, DangerDialog, DangerRequest, needsWords, Toast, Toasts } from './safety';
 import { StaffPage } from './StaffPage';
+import { SurveyPage } from './SurveyPage';
 import { SystemPage } from './SystemPage';
 import { WorkersPage } from './WorkersPage';
 import './admin.css';
 
-export type AdminPage = 'overview' | 'customers' | 'billing' | 'jobs' | 'workers' | 'ai' | 'flags' | 'content' | 'covers' | 'emergency' | 'security' | 'communications' | 'system' | 'pilots';
+export type AdminPage = 'overview' | 'customers' | 'billing' | 'survey' | 'jobs' | 'workers' | 'ai' | 'flags' | 'content' | 'covers' | 'emergency' | 'security' | 'communications' | 'system' | 'pilots';
 
 /** The pages (doc 07b §7B.4), each shown only to roles that can read it and when its flag is on. */
 export const PAGES: { id: AdminPage; label: string; needs: string; flag?: string }[] = [
   { id: 'overview', label: 'Overview', needs: 'platform.dashboard.read' },
   { id: 'customers', label: 'Customers', needs: 'accounts.list' },
   { id: 'billing', label: 'Billing', needs: 'billing.subscriptions.read' },
+  // How much members would miss SelectaDJ (the must-have survey). The counts need only the
+  // overview permission; the page asks for members' own words only for roles that may read them.
+  { id: 'survey', label: 'Must-have survey', needs: 'platform.dashboard.read', flag: 'admin.must_have_survey' },
   { id: 'jobs', label: 'Jobs', needs: 'jobs.read' },
   // Its own sidebar item, not a tab on Jobs: it is where staff look first when hosted processing
   // stalls, so it must be one click from anywhere (doc 07b §7B.4, Workers).
@@ -188,6 +192,7 @@ export default function AdminArea({ token, onLeave, origin, email, features, onS
             {current?.id === 'overview' && <OverviewPage />}
             {current?.id === 'customers' && <CustomersPage route={location} />}
             {current?.id === 'billing' && <BillingPage route={location} />}
+            {current?.id === 'survey' && <SurveyPage route={location} />}
             {current?.id === 'jobs' && <JobsPage api={api} can={can} />}
             {current?.id === 'workers' && <WorkersPage />}
             {current?.id === 'ai' && <AiPage api={api} can={can} />}

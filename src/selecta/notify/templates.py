@@ -15,6 +15,12 @@ from selecta.notify.mail import COMPANY, SENDER_NAME, Message
 FOOTER = f"{SENDER_NAME} is a {COMPANY} product. You get this email about your own account."
 
 
+CLOUD_LIBRARY_PATH = "/library?show=cloud&sort=largest"
+"""Where "Manage storage" goes in the app (`web/src/cloud/OverQuota.tsx`): the songs in the cloud
+library, largest first, where they can be downloaded or removed. `/workshop/storage` is this
+device's own browser storage, which is not what an over-quota account needs."""
+
+
 def _link(site_url: str, path: str) -> str:
     return f"{site_url.rstrip('/')}{path}" if site_url else ""
 
@@ -154,7 +160,7 @@ def over_quota(
             "Nothing has been deleted. You can still play, mix and download everything, "
             "but new uploads and exports wait until you free some space or change your plan.",
         ],
-        action=("Manage storage", _link(site_url, "/workshop/storage")),
+        action=("Manage storage", _link(site_url, CLOUD_LIBRARY_PATH)),
     )
 
 
@@ -176,7 +182,7 @@ def storage_deletion_warning(
             f"{day} unless you free some space or choose a plan that fits.",
             "You can download everything before then.",
         ],
-        action=("Download or keep your music", _link(site_url, "/workshop/storage")),
+        action=("Download or keep your music", _link(site_url, CLOUD_LIBRARY_PATH)),
     )
 
 

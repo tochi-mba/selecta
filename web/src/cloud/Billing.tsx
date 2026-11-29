@@ -7,12 +7,13 @@ import { hasMeters, Meters } from './Meters';
 import { useNeedsConnection } from './connection';
 import { Icon } from '../ui/Icon';
 import { countOf } from '../ui/format';
-import { BillingStandingNotice } from './BillingStanding';
+import { BillingStandingNotice, PAUSE_FLAG } from './BillingStanding';
 import { ICON_SLOTS, ICON_STROKES } from '../ui/Icon';
 import { feelOn, onFeelChange } from '../feel/root';
 import { INDICATOR_CLASS, useSlidingIndicator } from '../feel/indicator';
 import { NumberRoll } from '../feel/numberRoll';
 import { Moment } from '../feel/moment';
+import { PLAN_PRICES, perDayWords } from './prices';
 
 // Plan & billing (docs/saas/11-ui-ux.md §11.1): the current plan, the usage meters, and the way
 // to change plan, each in its own titled card. A free account picks a plan, ticks the three UK
@@ -25,10 +26,54 @@ type Paid = 'standard' | 'premium';
 export const DEFAULT_PLAN: Paid = 'standard';
 export const DEFAULT_INTERVAL: Interval = 'month';
 
+// The prices come from prices.ts, the one place the landing page reads them from too, so the
+// plan cards and the landing page can never disagree (T-20261124-797a).
 const PLANS: { id: Paid; name: string; storage: string; month: string; year: string; about: string; featured?: boolean }[] = [
-  { id: 'standard', name: 'Standard', storage: '50 GB', month: '£6.99 / month', year: '£59 / year', about: 'More room for your working library.' },
-  { id: 'premium', name: 'Premium', storage: '100 GB', month: '£12.99 / month', year: '£109 / year', about: 'Priority processing and guest request rooms.', featured: true },
+  { id: 'standard', name: PLAN_PRICES.standard.name, storage: '50 GB', month: PLAN_PRICES.standard.month, year: PLAN_PRICES.standard.year, about: 'More room for your working library.' },
+  { id: 'premium', name: PLAN_PRICES.premium.name, storage: '100 GB', month: PLAN_PRICES.premium.month, year: PLAN_PRICES.premium.year, about: 'Priority processing and guest request rooms.', featured: true },
 ];
+
+/** The job each paid plan does, as its card's headline (T-20261126-2e99, flag `billing.plan_jobs`):
+ * people buy what fits a job, not a list of allowances (docs/research/worth-paying-for.md §3). The
+ * host stays in charge because a room's requests wait for the host to approve or pass on them. */
+export const PLAN_JOBS: Record<Paid, string> = {
+  standard: 'Your own DJ, planning with you',
+  premium: 'Host the night: guests request, you stay in charge',
+};
+
+/** What every plan has, Free included, said once under the cards instead of on each of them
+ * (flag `billing.plan_jobs`). Transitions are gated by no plan (billing/plans.py lists only Rooms
+ * and Lucy's deep plan as Premium's own), and the device numbers are every plan's there; a test
+ * reads that file, so a plan that changes them fails here. Devices are only named where the
+ * account has them. */
+export const EVERY_PLAN_TRANSITIONS = 'the transitions themselves, on Free too';
+export const EVERY_PLAN_DEVICES = 'signing in on up to 10 devices, playing on one at a time';
+export function everyPlanIncludes(account: Pick<Account, 'features'>): string {
+  return accountFlagOn('devices', account.features) ? `${EVERY_PLAN_TRANSITIONS}, and ${EVERY_PLAN_DEVICES}.` : `${EVERY_PLAN_TRANSITIONS}.`;
+}
+
+/** Premium against the party budget, never against other apps and never against a made-up "was"
+ * price (T-20261126-e3bb, owner 2026-11-26: Premium stays at £12.99; flag `billing.price_anchor`).
+ * It names what the plan stands in for on a night, and one everyday cost beside the monthly price.
+ * Shown only where the card sells Rooms, since a request app is one of the things it replaces. */
+export const PREMIUM_ANCHOR = 'It takes the place of a hired DJ for the night, a request app and a set planned by hand, for less than a round of drinks a month.';
+
+/** How cancelling works, by Continue (T-20261126-6a1b, flag `billing.cancel_terms`), exactly as
+ * the code has it: cancelling is in the Stripe portal this page opens (billing/branding.py sets it
+ * to cancel at the period end), the plan is kept until then and Free follows (stripe_sync.py,
+ * docs/saas/08-billing.md §8.3), and going to Free deletes nothing. The 14-day right is said in
+ * the consent form above. No refund terms are given: none exist until the refund policy is
+ * published (T-20261124-c389), and this line is not part of the versioned consent wording. */
+export const CANCEL_TERMS = 'Cancel any time from this page, in the Stripe billing portal. Your plan runs to the end of the period you paid for, then you’re on Free, and nothing in your library is deleted.';
+
+/** The first room is on us (flag `rooms.first_free`, the Rooms work's; owner 2026-11-26): said on
+ * Premium's card, the plan Rooms belong to, so a host can try one before paying. Only while this
+ * account's free room is still unopened (the server says where it stands), so the line is true
+ * for whoever reads it, and only where the flag is on for the account. */
+export const FIRST_ROOM_FREE = 'Your first room is free on any plan.';
+export function firstRoomFree(account: Pick<Account, 'features' | 'rooms'>): boolean {
+  return accountFlagOn('rooms.first_free', account.features) && account.rooms?.first_free === 'available';
+}
 
 /** What each paid plan sells to a local-first account (ADR-0464, plan catalogue v2): Rooms, Lucy,
  * devices and discovery. Storage is not a plan line for these accounts, because their music stays
@@ -42,9 +87,9 @@ const LOCAL_FIRST_AXES: Record<Paid, { headline: string; eyebrow: string; axes: 
     headline: 'More from Lucy',
     eyebrow: 'For everyday mixing',
     axes: [
-      { name: 'Lucy', words: 'Standard: 400 everyday turns and 40 planning turns a month, usually answered by Claude Sonnet (a very heavy month moves to a lighter model).', flag: 'lucy' },
+      { name: 'Lucy', words: 'Standard: more of Lucy than Free.', flag: 'lucy' },
       { name: 'Discovery', words: 'Scheduled discovery sweeps for new links between your songs.' },
-      { name: 'Devices', words: 'Sign in on up to 10 devices and play on one at a time.' },
+      { name: 'Devices', words: 'Sign in on up to 10 devices and play on one at a time.', flag: 'devices' },
     ],
   },
   premium: {
@@ -52,16 +97,18 @@ const LOCAL_FIRST_AXES: Record<Paid, { headline: string; eyebrow: string; axes: 
     eyebrow: 'For hosting',
     axes: [
       { name: 'Rooms', words: 'Open a room for up to 100 guests, for up to 12 hours, with song requests.', flag: 'rooms' },
-      { name: 'Lucy', words: 'Advanced: 150 everyday turns, 25 deep plans a month, and quick turns on fair use, usually answered by Claude Opus (a very heavy month moves to a lighter model).', flag: 'lucy' },
+      { name: 'Lucy', words: 'Advanced: the most of Lucy of any plan.', flag: 'lucy' },
       { name: 'Discovery', words: 'Larger scheduled discovery sweeps.' },
-      { name: 'Devices', words: 'Sign in on up to 10 devices and play on one at a time.' },
+      { name: 'Devices', words: 'Sign in on up to 10 devices and play on one at a time.', flag: 'devices' },
     ],
   },
 };
 
 /** Lucy on each plan in level words only (ADR-0484 rule 4, ADR-0483 rule 9): no counts and no
- * names of what answers. Used once the server sends the usage read model; until then the cards
- * keep the words above. Each is drawn after the bold "Lucy", as the axes are. */
+ * names of what answers. Used once the server sends the usage read model, which is when the
+ * session and week are known; until then the cards use the plainer level words above, which say
+ * no period at all, so they stay true whichever allowance the account is on. Lucy is never sold
+ * in turns or by model name. Each is drawn after the bold "Lucy", as the axes are. */
 export const LUCY_LEVEL_WORDS: Record<'free' | Paid, string> = {
   free: 'Basic: a small share of Lucy each week. Once a session’s share is used, a simpler built-in planner answers until the session ends.',
   standard: 'Standard: more of Lucy each week than Free, with a lighter Lucy for the rest of a session once its share is used.',
@@ -76,15 +123,27 @@ export function sellsLocalFirst(account: Pick<Account, 'experience'>) {
   return account.experience?.local_first === true && account.experience?.hosted !== true;
 }
 
+/** Whether this account can see Rooms on a plan card: on for it, or a plan-locked teaser. */
+function roomsShown(account: Account) {
+  return accountFlagOn('rooms', account.features) || Boolean(lockedTo(account, 'rooms'));
+}
+
 function axisShown(axis: Axis, account: Account) {
   if (!axis.flag) return true;
-  if (axis.flag === 'rooms') return accountFlagOn('rooms', account.features) || Boolean(lockedTo(account, 'rooms'));
+  if (axis.flag === 'rooms') return roomsShown(account);
   return accountFlagOn(axis.flag, account.features);
 }
 
-function shownAxes(plan: Paid, account: Account) {
-  const axes = LOCAL_FIRST_AXES[plan].axes.filter((axis) => axisShown(axis, account));
+/** `shared`: leave out the lines every plan has, because the upgrade card says them once under
+ * the cards (flag `billing.plan_jobs`). The plan this account is on still lists all of its own. */
+function shownAxes(plan: Paid, account: Account, shared = false) {
+  const axes = LOCAL_FIRST_AXES[plan].axes.filter((axis) => axisShown(axis, account) && !(shared && axis.name === 'Devices'));
   return lucyByLevel(account) ? axes.map((axis) => (axis.name === 'Lucy' ? { ...axis, words: LUCY_LEVEL_WORDS[plan] } : axis)) : axes;
+}
+
+/** Whether this account's plan is paused (billing/standing.py says so) and pausing is on for it. */
+export function planPaused(account: Pick<Account, 'billing' | 'features'>): boolean {
+  return account.billing?.standing?.state === 'paused' && accountFlagOn(PAUSE_FLAG, account.features);
 }
 
 /** Whether the feel's motion is on, read live so turning it off mid-page puts the plain marks back. */
@@ -120,24 +179,57 @@ function AxisList({ axes, cols, draw }: { axes: Axis[]; cols?: boolean; draw?: b
   );
 }
 
-/** A local-first plan's one-line headline, naming only what this account can see. */
-function localHeadline(plan: Paid, account: Account) {
+/** A local-first plan's one-line headline, naming only what this account can see. With `jobs`
+ * (flag `billing.plan_jobs`) it is the job the plan does, where this account can see what does it:
+ * Lucy for Standard's planning, Rooms for Premium's hosting. */
+function localHeadline(plan: Paid, account: Account, jobs = false) {
   const sells = LOCAL_FIRST_AXES[plan];
   const axes = shownAxes(plan, account);
   const rooms = axes.some((axis) => axis.name === 'Rooms');
   const lucy = axes.some((axis) => axis.name === 'Lucy');
+  if (jobs) {
+    return plan === 'premium'
+      ? (rooms ? PLAN_JOBS.premium : lucy ? 'Lucy Advanced' : 'Bigger discovery')
+      : (lucy ? PLAN_JOBS.standard : 'Scheduled discovery');
+  }
   return plan === 'premium'
     ? (rooms && lucy ? sells.headline : rooms ? 'Rooms' : lucy ? 'Lucy Advanced' : 'Bigger discovery')
     : (lucy ? sells.headline : 'Scheduled discovery');
 }
 
-function LocalFirstPlan({ plan, account }: { plan: Paid; account: Account }) {
+/** A hosted plan's job (flag `billing.plan_jobs`), or null where this account cannot see what
+ * does it, and the card keeps its storage headline as before. */
+function hostedJob(plan: Paid, account: Account): string | null {
+  if (plan === 'premium') return roomsShown(account) ? PLAN_JOBS.premium : null;
+  return accountFlagOn('lucy', account.features) ? PLAN_JOBS.standard : null;
+}
+
+/** The headline the checkout summary repeats for the chosen plan. */
+function planHeadline(plan: (typeof PLANS)[number], account: Account, local: boolean, jobs: boolean) {
+  if (local) return localHeadline(plan.id, account, jobs);
+  return (jobs && hostedJob(plan.id, account)) || plan.storage;
+}
+
+/** Whether a card sells Rooms to this account, so the party-budget line can name a request app. */
+function sellsRooms(plan: Paid, account: Account, local: boolean) {
+  if (plan !== 'premium') return false;
+  return local ? shownAxes(plan, account).some((axis) => axis.name === 'Rooms') : roomsShown(account);
+}
+
+function LocalFirstPlan({ plan, account, jobs }: { plan: Paid; account: Account; jobs: boolean }) {
   return (
     <>
-      <strong className="cloud-plan-headline">{localHeadline(plan, account)}</strong>
-      <AxisList axes={shownAxes(plan, account)} />
+      <strong className="cloud-plan-headline">{localHeadline(plan, account, jobs)}</strong>
+      <AxisList axes={shownAxes(plan, account, jobs)} />
     </>
   );
+}
+
+function HostedPlan({ plan, account, jobs }: { plan: (typeof PLANS)[number]; account: Account; jobs: boolean }) {
+  const job = jobs ? hostedJob(plan.id, account) : null;
+  return job
+    ? <><strong className="cloud-plan-headline">{job}</strong><p>{`${plan.storage} of storage. ${aboutPlan(plan, account)}`}</p></>
+    : <><strong className="cloud-plan-headline">{plan.storage}</strong><p>{aboutPlan(plan, account)}</p></>;
 }
 
 /** What a plan card says it includes, without naming a feature that's switched off for this
@@ -167,12 +259,14 @@ export function overSoftCap(account: Account): boolean {
   return !!library && library.soft_cap > 0 && library.songs > library.soft_cap;
 }
 
-/** A price as its figure and its period ("£6.99" and "/ month"), so the figure can be read at a glance. */
-function Price({ words }: { words: string }) {
+/** A price as its figure and its period ("£6.99" and "/ month"), so the figure can be read at a
+ * glance. `day` is a small per-day figure drawn beside the period, never instead of the price
+ * (flag `billing.price_anchor`). */
+function Price({ words, day }: { words: string; day?: string | null }) {
   const [figure, period] = words.split(' / ');
   // the figure rolls to the new price when Monthly and Annual are swapped; it is the same words
   const amount = amountOf(figure);
-  return <p className="cloud-price">{amount ? <NumberRoll value={amount.amount} format={() => figure} /> : figure}{period && <small> / {period}</small>}</p>;
+  return <p className="cloud-price">{amount ? <NumberRoll value={amount.amount} format={() => figure} /> : figure}{period && <small> / {period}</small>}{day && <>{' '}<small className="cloud-price-day">{day}</small></>}</p>;
 }
 
 /** The amount in a price ("£59 / year" is 59) with what is written before it ("£"), or null. */
@@ -267,6 +361,17 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
   // Each way to change plan is its own feature: with one off, it's gone from the page.
   const checkout = accountFlagOn('billing.checkout', account.features);
   const portal = accountFlagOn('billing.portal', account.features);
+  // what the plan cards say (docs/research/worth-paying-for.md §7), each its own feature: off, the
+  // cards read exactly as they did before
+  const jobs = accountFlagOn('billing.plan_jobs', account.features);
+  const anchor = accountFlagOn('billing.price_anchor', account.features);
+  // cancelling happens in the portal, so the line saying how only shows where the portal is on
+  const cancelTerms = portal && accountFlagOn('billing.cancel_terms', account.features);
+  // A plan paused in Stripe's portal reads as Free until it starts again (flag `billing.pause`).
+  // Starting it again, or cancelling it, is in the portal; another checkout would be a second
+  // subscription, so the picker is not offered while the pause lasts.
+  const pausedPlan = planPaused(account);
+  const firstRoom = firstRoomFree(account);
   // cloud.offline_shell: checkout and the billing portal open on the server
   const offline = useNeedsConnection();
   const ready = consentComplete(consent) && Boolean(consentVersion) && !busy && !offline;
@@ -304,7 +409,7 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
           ? portal && <p className="acct-plan-foot">{local
             ? 'Upgrades start straight away and are prorated. Downgrades start at the end of the period, and your music and mixes stay exactly as they are.'
             : 'Upgrades start straight away and are prorated. Downgrades start at the end of the period; a library bigger than the new plan stays playable and nothing is deleted. Finished exports are kept for the new plan’s time, counted from the day it starts.'}</p>
-          : checkout && open && <p className="acct-plan-foot">Upgrade whenever you like. You can change or cancel at any time.</p>}
+          : checkout && open && !pausedPlan && <p className="acct-plan-foot">Upgrade whenever you like. You can change or cancel at any time.</p>}
         {overSoftCap(account) && <p className="acct-plan-foot" data-testid="library-soft-cap">{`Your library holds ${countOf(account.usage!.library!.songs, 'song')}, more than the ${countOf(account.usage!.library!.soft_cap, 'song')} ${planName(account)} is made for. Everything still plays and nothing is removed; a very large library can make some pages slower.`}</p>}
         {offline && <p className="needs-connection">{offline}</p>}
       </SettingsCard>
@@ -313,7 +418,7 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
           <Meters account={account} />
         </SettingsCard>
       )}
-      {paid && portal && (
+      {(paid || pausedPlan) && portal && (
         <SettingsCard
           id="cloud-payments"
           className="cloud-plan-note"
@@ -322,7 +427,7 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
           actions={<button type="button" disabled={!!offline} aria-disabled={busy || undefined} aria-busy={opening('invoices') || undefined} onClick={() => { if (!busy) openPortal('invoices'); }}>{opening('invoices') ? 'Opening…' : 'Open billing portal'}</button>}
         />
       )}
-      {!paid && checkout && !confirming && (
+      {!paid && checkout && !confirming && !pausedPlan && (
         <SettingsCard
           id="cloud-upgrade"
           title="Upgrade your plan"
@@ -345,17 +450,20 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
                   <span className="cloud-plan-title">{plan.name}</span>
                   <span className="cloud-plan-kind">{local ? LOCAL_FIRST_AXES[plan.id].eyebrow : plan.featured ? 'Most room to play' : 'For your growing library'}</span>
                 </span>
-                <Price words={price(plan)} />
+                <Price words={price(plan)} day={anchor && interval === 'month' ? perDayWords(PLAN_PRICES[plan.id]) : null} />
                 {interval === 'year' && yearlyComparison(plan.month, plan.year) && <p className="cloud-price-note">{yearlyComparison(plan.month, plan.year)}</p>}
+                {anchor && sellsRooms(plan.id, account, local) && <p className="cloud-price-anchor">{PREMIUM_ANCHOR}</p>}
                 {local
-                  ? <LocalFirstPlan plan={plan.id} account={account} />
-                  : <><strong className="cloud-plan-headline">{plan.storage}</strong><p>{aboutPlan(plan, account)}</p></>}
+                  ? <LocalFirstPlan plan={plan.id} account={account} jobs={jobs} />
+                  : <HostedPlan plan={plan} account={account} jobs={jobs} />}
+                {firstRoom && sellsRooms(plan.id, account, local) && <p className="cloud-plan-first-room">{FIRST_ROOM_FREE}</p>}
               </label>
             ))}
           </div>
+          {jobs && <p className="cloud-plan-shared" data-testid="every-plan"><b>Every plan includes</b> {everyPlanIncludes(account)}</p>}
           {open ? (
             <>
-              {moving && <CheckoutSummary key={chosen} plan={choice} price={price(choice)} interval={interval} headline={local ? localHeadline(choice.id, account) : choice.storage} />}
+              {moving && <CheckoutSummary key={chosen} plan={choice} price={price(choice)} interval={interval} headline={planHeadline(choice, account, local, jobs)} />}
               <ConsentForm consent={consent} onChange={setConsent} version={consentVersion} />
               <div className="acct-plans-head">
                 {/* why the last press did not open Checkout is said here, beside the button */}
@@ -364,12 +472,15 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
                   : <p className="cloud-hint" role="status">{busy && consentComplete(consent) ? 'Opening secure checkout…' : consentComplete(consent) ? `${choice.name}, ${price(choice)}. Payment is taken by Stripe.` : 'Tick all three boxes to continue.'}</p>}
                 <button type="button" className="primary" disabled={!ready} aria-busy={(busy && consentComplete(consent)) || undefined} onClick={() => onCheckout(chosen, interval, consent)}>{busy && consentComplete(consent) ? 'Opening checkout…' : `Continue with ${choice.name}`}</button>
               </div>
+              {cancelTerms && <p className="cloud-hint cloud-cancel-terms" data-testid="cancel-terms">{CANCEL_TERMS}</p>}
               {offline && <p className="needs-connection">{offline}</p>}
             </>
           ) : <p className="cloud-hint" data-testid="upgrades-not-open">{UPGRADES_NOT_OPEN}</p>}
         </SettingsCard>
       )}
-      {blocked && !local && (paid ? portal : checkout) && <p className="cloud-hint">Upgrading lifts the pause on uploads and exports as soon as your new plan is confirmed.</p>}
+      {/* a paused plan is not upgraded: it starts again, in the portal, and the same hold lifts */}
+      {blocked && !local && !pausedPlan && (paid ? portal : checkout) && <p className="cloud-hint">Upgrading lifts the pause on uploads and exports as soon as your new plan is confirmed.</p>}
+      {blocked && !local && pausedPlan && portal && <p className="cloud-hint">Uploads and exports open again as soon as your plan has started again.</p>}
     </div>
   );
 }

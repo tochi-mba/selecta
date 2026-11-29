@@ -4,7 +4,7 @@ The four journeys Selecta 2.0 must keep working (task T0003), written down step 
 
 ## Casual listening
 
-Someone opens Selecta, presses Play and lets the mix run.
+Someone opens SelectaDJ, presses Play and lets the mix run.
 
 1. Play starts real sound and the clock moves. `web/e2e/listen.e2e.ts` - "Play makes real sound, on a clock that really moves"
 2. Pause and Resume carry on from the same place. `web/e2e/listen.e2e.ts` - "Pause stops the clock, and Resume carries on from the same place"
@@ -15,7 +15,7 @@ Someone opens Selecta, presses Play and lets the mix run.
 
 ## Live requesting
 
-While a mix plays, someone asks for a song and Selecta finds it a place.
+While a mix plays, someone asks for a song and SelectaDJ finds it a place.
 
 1. Ask for a song, see it find a place, and cancel it for good. `web/e2e/flows.e2e.ts` - "requests: asking, then seeing it find a place, and cancelling for good"
 2. Each request state reads differently: searching, waiting, approval, preparing, ready. `web/e2e/mp-0290-requests.e2e.ts` - "MP-0290-03 searching, waiting, approval, preparing and ready each look and read differently"

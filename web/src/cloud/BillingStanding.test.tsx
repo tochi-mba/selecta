@@ -22,10 +22,42 @@ afterEach(() => localStorage.clear());
 
 describe('billing moments', () => {
   it('says each moment in plain words with its date', () => {
-    expect(standingWords(failed, 'UTC').text).toMatch(/^We couldn’t take your last payment\. Your Standard plan stays until .*2026.*\. Update your card to keep it\.$/);
-    expect(standingWords({ ...failed, state: 'cancelling' }, 'UTC').text).toMatch(/^Your Standard plan ends on .+\. After that you’re on Free\.$/);
-    expect(standingWords({ ...failed, state: 'ended_payment_failed' }, 'UTC').text).toMatch(/because payment failed\. Your music and mixes are still here\.$/);
-    expect(standingWords({ ...failed, state: 'action_required', at: null }, 'UTC').text).toMatch(/confirm your payment for Standard/);
+    expect(standingWords(failed, 'UTC')!.text).toMatch(/^We couldn’t take your last payment\. Your Standard plan stays until .*2026.*\. Update your card to keep it\.$/);
+    expect(standingWords({ ...failed, state: 'cancelling' }, 'UTC')!.text).toMatch(/^Your Standard plan ends on .+\. After that you’re on Free\.$/);
+    expect(standingWords({ ...failed, state: 'ended_payment_failed' }, 'UTC')!.text).toMatch(/because payment failed\. Your music and mixes are still here\.$/);
+    expect(standingWords({ ...failed, state: 'action_required', at: null }, 'UTC')!.text).toMatch(/confirm your payment for Standard/);
+  });
+
+  it('says a paused plan as paused, with a way to start it again, and never as ended', () => {
+    const paused = standingWords({ ...failed, state: 'paused' }, 'UTC')!;
+    expect(paused.text).toMatch(/^Your Standard plan has been paused since .*2026.* and won’t renew while it is\. You’re on Free until it starts again\. Your music and mixes are still here\.$/);
+    expect(paused).toMatchObject({ tone: 'info', action: 'Start it again' });
+    expect(paused.text).not.toMatch(/ended|cancel|failed/);
+    expect(standingWords({ ...failed, state: 'paused', at: null }, 'UTC')!.text).toMatch(/^Your Standard plan is paused and won’t renew while it is\./);
+  });
+
+  it('shows a paused plan only where pausing is on, in the shell and on Plan & billing', () => {
+    const paused: BillingStanding = { ...failed, state: 'paused', key: 'paused:sub_1:1' };
+    const portal = vi.fn();
+    const { rerender, container } = render(<BillingStandingNotice account={account(paused, { 'billing.pause': true })} place="shell" onPortal={portal} />);
+    // calm, not an alarm: a status with no "Contact support", and a way back in
+    expect(screen.getByRole('status')).toHaveTextContent('until it starts again');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Contact support' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start it again' }));
+    expect(portal).toHaveBeenCalledTimes(1);
+    rerender(<BillingStandingNotice account={account(paused, { 'billing.pause': false })} place="shell" onPortal={portal} />);
+    expect(container.textContent).toBe('');
+    rerender(<BillingStandingNotice account={account(paused, { 'billing.pause': true, 'billing.portal': false })} place="billing" onPortal={portal} />);
+    expect(screen.getByRole('status')).toHaveTextContent('has been paused since');
+    expect(screen.queryByRole('button', { name: 'Start it again' })).toBeNull();
+  });
+
+  it('says nothing for a moment a newer server names and this page does not know', () => {
+    const unknown = { ...failed, state: 'something_new', key: 'new:1' } as unknown as BillingStanding;
+    expect(standingWords(unknown)).toBeNull();
+    const { container } = render(<BillingStandingNotice account={account(unknown)} place="billing" onPortal={() => undefined} />);
+    expect(container.textContent).toBe('');
   });
 
   it('opens the portal from the notice, and stays dismissed for that event only', () => {

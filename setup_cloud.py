@@ -641,6 +641,66 @@ def provision_stripe_business_test_catalog() -> dict[str, dict[str, object]]:
     return price_map
 
 
+class _SetupStripe:
+    """The two calls `selecta.billing.branding.set_up_portal_report` makes, over `stripe_request`,
+    so the wizard and `selecta billing-portal-setup` build the portal from the same code."""
+
+    def __init__(self, key: str) -> None:
+        self._key = key
+
+    def _get(self, path: str, params: list[tuple[str, str]]) -> dict[str, object]:
+        return stripe_request(self._key, "GET", path, dict(params))
+
+    def _post(self, path: str, data: dict[str, str], idempotency_key: str) -> dict[str, object]:
+        from selecta.billing.stripe_sync import StripeRefused
+
+        try:
+            return stripe_request(
+                self._key, "POST", path, dict(data), idempotency_key=idempotency_key
+            )
+        except RuntimeError as problem:
+            # Stripe refusing one setting (an older API version, a portal that cannot pause yet)
+            # is something set-up works round; anything else is raised as it came.
+            if "HTTP 400" in str(problem):
+                raise StripeRefused(str(problem), status=400) from problem
+            raise
+
+
+def provision_stripe_test_portal() -> str:
+    """Create or update SelectaDJ's customer portal in Stripe test mode and save its id."""
+    values = load_values("staging")
+    key = values.get("SELECTA_STRIPE_SECRET_KEY", "")
+    if not key.startswith("sk_test_"):
+        raise ValueError("staging vault needs a Stripe sk_test_ key; live keys are refused")
+    try:
+        price_ids = sorted(json.loads(values.get("SELECTA_STRIPE_PRICES", "") or "{}"))
+    except json.JSONDecodeError as problem:
+        raise ValueError("SELECTA_STRIPE_PRICES in the staging vault is not JSON") from problem
+    if not price_ids:
+        raise ValueError("run --provision-stripe-test first: the portal lists our prices")
+    try:
+        from selecta.billing import branding
+    except ImportError as problem:
+        raise ValueError(
+            "run this with the project's Python (.venv), which has SelectaDJ installed"
+        ) from problem
+    environ = {
+        name: values[name]
+        for name in ("SELECTA_EMAIL_SITE_URL", "SELECTA_TERMS_URL", "SELECTA_PRIVACY_URL",
+                     branding.PAUSE_MONTHS_ENV)
+        if values.get(name)
+    }
+    if os.environ.get(branding.PAUSE_MONTHS_ENV):
+        environ[branding.PAUSE_MONTHS_ENV] = os.environ[branding.PAUSE_MONTHS_ENV]
+    done = branding.set_up_portal_report(_SetupStripe(key), price_ids, environ)
+    values["SELECTA_STRIPE_PORTAL_CONFIGURATION"] = done.id
+    save_values("staging", values)
+    for line in branding.setup_words(done):
+        print(line)
+    print("Saved the portal configuration id to the encrypted staging vault.")
+    return done.id
+
+
 def audit_stripe_test_webhook() -> bool:
     """Check the staging destination without changing or revealing its signing secret."""
     values = load_values("staging")
@@ -712,6 +772,11 @@ def parse_args() -> argparse.Namespace:
         help="create/reuse the GBP business test catalogue and save its price map",
     )
     parser.add_argument(
+        "--provision-stripe-portal-test",
+        action="store_true",
+        help="create/update SelectaDJ's Stripe test customer portal and save its id",
+    )
+    parser.add_argument(
         "--audit-stripe-webhook",
         action="store_true",
         help="check the staging Stripe destination URL and required events",
@@ -733,6 +798,9 @@ def main() -> int:
             return 0
         if args.provision_stripe_business_test:
             provision_stripe_business_test_catalog()
+            return 0
+        if args.provision_stripe_portal_test:
+            provision_stripe_test_portal()
             return 0
         if args.audit_stripe_webhook:
             return 0 if audit_stripe_test_webhook() else 1

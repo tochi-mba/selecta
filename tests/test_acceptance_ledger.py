@@ -73,7 +73,7 @@ def test_mix_count_and_headings():
 def test_local_only_server_and_lyric_lookups():
     assert "Foreign hosts and other sites' changes get 403" in LEDGER
     assert api_common.LOCAL_HOSTS == {"127.0.0.1", "localhost", "testserver"}
-    assert "Selecta is local only" in (ROOT / "src/selecta/api.py").read_text(encoding="utf-8")
+    assert "SelectaDJ is local only" in (ROOT / "src/selecta/api.py").read_text(encoding="utf-8")
     assert 'host="127.0.0.1"' in (ROOT / "src/selecta/cli.py").read_text(encoding="utf-8")
     disclosure = (
         "| Nothing leaves this computer | Every page's requests stay on this computer | "

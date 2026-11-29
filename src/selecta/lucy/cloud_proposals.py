@@ -30,10 +30,6 @@ from selecta.lucy.cloud_schema import lucy_cloud_proposals as proposals
 from selecta.persistence import db_now, new_id
 
 APPROVAL_SECONDS = 300
-NOT_MEASURED = (
-    "Tempo, key and energy aren't measured in the browser, so each transition is worked out "
-    "from the audio as the mix plays."
-)
 
 
 class ProposalError(Exception):
@@ -385,7 +381,6 @@ def by_commit_key(conn: Connection, workspace_id: str, key: str):
 
 
 __all__ = [
-    "NOT_MEASURED",
     "ProposalError",
     "add_revision",
     "approve",

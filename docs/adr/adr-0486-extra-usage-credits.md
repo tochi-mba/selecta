@@ -2,7 +2,7 @@
 
 - **Decision:** Accepted (owner, 2026-11-25). The mechanism is built behind `lucy.extra_usage`; it is not switched on until ADR-0487's measurement has run, the owner sets pack sizes and prices, and the refund and VAT wording is reviewed.
 - **Programme:** Lucy Usage (LM).
-- **Implementation:** Not started. There is no overage, top-up or credit path anywhere in the baseline.
+- **Implementation:** In progress, behind flags that are off for everyone; the [checklist](selecta-lucy-usage-implementation-checklist.md) says what is built (status updated 2026-11-29; it read "Not started" after code had landed). At acceptance: There is no overage, top-up or credit path anywhere in the baseline.
 - **Source touchpoints:** `src/selecta/billing/`, `src/selecta/ai/allowance.py`, `src/selecta/ai/gateway.py`, `web/src/cloud/Billing.tsx`.
 
 ## Context

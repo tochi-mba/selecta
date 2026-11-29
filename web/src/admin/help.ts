@@ -33,6 +33,22 @@ export const HELP: Record<AdminPage, PageHelp> = {
     tasks: [['Refund', 'Refunds happen in Stripe’s dashboard: open the customer, Billing tab, Open in Stripe. Add a note here saying why.'], ['A subscription disagrees', 'Open the customer and press Re-sync from Stripe.']],
     runbook: `${RUNBOOK}`,
   },
+  survey: {
+    purpose: 'How much members would miss SelectaDJ: the share who would be very disappointed without it, against a 40% bar, and what they wrote. Read only, and no account is named.',
+    numbers: [
+      ['Very disappointed', 'The members who chose “Very disappointed”, as a share of those who still use SelectaDJ. Members who chose “I no longer use it” are left out of this share and counted beside it.'],
+      ['The 40% bar', 'Sean Ellis’s test, as Superhuman used it: at 40% or more, enough people would truly miss the product. Under 40 answers the share is a direction, not a result.'],
+      ['Who is asked', 'Only the owner of a personal workspace that has had at least eight transitions made, on at least three days, a week or more apart. Once, at a quiet moment; never while their music plays or a room is open.'],
+      ['Not now', 'A member who says Not now is asked once more two weeks later. A second Not now ends it.'],
+      ['Plan', 'The plan the member was on when they answered, so a later change of plan does not move their answer.'],
+    ],
+    tasks: [
+      ['Decide what to build next', 'Read what the very disappointed wrote as the main benefit, then what the somewhat disappointed with the same benefit ask for under How to improve.'],
+      ['Hold the survey back, or ask only some members', 'Flags, account.must_have_survey: switch it off for everyone, or roll it out by plan or percentage. Answers already given are kept.'],
+      ['Your role shows no written answers', 'What members wrote needs a role that can open customer records (Owner, Admin, Support or Billing). Each read of it is in the audit log.'],
+    ],
+    runbook: `${CONSOLE_DOC}#7b4-pages`,
+  },
   jobs: {
     purpose: 'Background work (analysis, renders, exports) and the workers that do it.',
     numbers: [['Staff hold', 'A job held out of line by staff for inspection. Release puts it back.'], ['Attempts', 'How many times a worker has tried it; it stops at its maximum.']],
@@ -130,6 +146,12 @@ export const TOURS: Record<AdminPage, TourStep[]> = {
     { target: 'billing-tabs', title: 'Billing views', text: 'Reconciliation, past due, events, disputes and prices.' },
     { target: 'billing-table', title: 'Problems first', text: 'Rows that disagree with Stripe come first, each saying why.' },
     { target: 'billing-source', title: 'Stripe is the truth', text: 'Refunds and payments happen in Stripe. This page shows our copy.' },
+  ],
+  survey: [
+    { target: 'survey-share', title: 'The share against the bar', text: 'One sentence: how many would be very disappointed without SelectaDJ, of those who still use it, against 40%.' },
+    { target: 'survey-plan', title: 'By plan', text: 'The same numbers for the members who were on one plan when they answered. The choice stays in the address.' },
+    { target: 'survey-counts', title: 'Every answer', text: 'How many chose each answer, who is asked, and how many said Not now.' },
+    { target: 'survey-words', title: 'What members wrote', text: 'The very disappointed first: what they love. Then the somewhat disappointed: what holds them back. No account is named.', needs: 'accounts.read_metadata' },
   ],
   jobs: [
     { target: 'job-filters', title: 'Find jobs', text: 'Filter by state and type; the filters stay in the address.' },

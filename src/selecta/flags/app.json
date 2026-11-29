@@ -20,7 +20,7 @@
     },
     "app.glossary": {
       "label": "Music terms",
-      "about": "Plain explanations of the music words Selecta uses, and the small ? beside them.",
+      "about": "Plain explanations of the music words SelectaDJ uses, and the small ? beside them.",
       "surfaces": ["overlay.glossary"],
       "words": ["All music terms"]
     },
@@ -83,7 +83,7 @@
     },
     "app.install": {
       "label": "Install as an app",
-      "about": "Chrome and Edge can install Selecta as its own window."
+      "about": "Chrome and Edge can install SelectaDJ as its own window."
     },
     "app.attention_announce": {
       "label": "Say when Workspace needs attention",

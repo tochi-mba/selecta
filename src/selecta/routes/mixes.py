@@ -187,6 +187,7 @@ def add_routes(app, ctx) -> None:
         start: int | None,
         as_draft: bool = False,
         expected_order: str | None = None,
+        first: bool = False,
     ) -> dict:
         from selecta.planner.vibes import MIN_SONGS, build_vibe, eligible, resolve_vibe
 
@@ -194,8 +195,11 @@ def add_routes(app, ctx) -> None:
         if vibe is None:
             raise HTTPException(404, f"There's no mix called {key}.")
         songs, traits = library_now(conn)
-        if len(eligible(vibe, songs, traits)) < MIN_SONGS:
+        fits = eligible(vibe, songs, traits)
+        if len(fits) < MIN_SONGS:
             raise HTTPException(400, f"{vibe.name} needs more analysed songs.")
+        # a member's first mix (mixes.first_peak): only the site's first build asks for it
+        first = first and not as_draft and flags.on("mixes.first_peak")
         steering = get_steering(conn)
         selected_language = steering.mix_language
         destination = steering.target
@@ -214,6 +218,13 @@ def add_routes(app, ctx) -> None:
         if end_id is not None and all(song.id != end_id for song in songs):
             raise HTTPException(
                 400, "That destination is no longer mix-ready. Choose another song."
+            )
+        if first and start is None:
+            from selecta.planner_core.first_listen import strong_opening
+
+            # of the songs the planner would open on anyway, the one with its strongest hand-off
+            start = strong_opening(
+                [song for song in fits if song.id != end_id], traits, vibe.arc, energy_arc
             )
         try:
             planned, seams = build_vibe(
@@ -246,17 +257,25 @@ def add_routes(app, ctx) -> None:
             mix.remember(mixes, f"changing to {vibe.name}")
             mix.merge_with_locks(mixes, [item.song.id for item in planned], seams)
             mix.set_mix_name(mixes, vibe.name)
-        return {**mix_payload(conn), "count": len(planned)}
+        answer = {**mix_payload(conn), "count": len(planned)}
+        if first:
+            from selecta.planner_core.first_listen import seam_strengths
+
+            # how the planner rates each hand-off it planned, for the first-listen recap
+            answer["first_listen"] = {"seams": seam_strengths([item.song for item in planned])}
+        return answer
 
     @app.post("/api/vibes/{key}/build")
     def build_vibe_route(
         key: str, request: Request,
         count: int = 12, start: int | None = None, as_draft: bool = False,
+        first: bool = False,
     ) -> dict:
         with connect() as conn:
             return play_vibe(
                 conn, key, count, start, as_draft,
                 expected_order=request.headers.get("x-mix-order"),
+                first=first,
             )
 
     @app.post("/api/mix/build")

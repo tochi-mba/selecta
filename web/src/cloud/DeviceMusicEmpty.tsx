@@ -31,7 +31,7 @@ export function LibraryEmpty() {
   return (
     <section className="empty-state" aria-labelledby="library-empty-title">
       <h2 id="library-empty-title">Your library is empty</h2>
-      <p>Connect music from this device to begin. Your files stay where they are: SelectaDJ only keeps each song’s title, artist and a fingerprint.</p>
+      <p>Connect music from this device to begin. Your files stay where they are: SelectaDJ keeps only each song’s details, like its title, artist and length, and a fingerprint, never the audio.</p>
       <a className="button primary" href="#connect-music-title">Connect music</a>
     </section>
   );

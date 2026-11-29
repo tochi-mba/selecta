@@ -90,4 +90,21 @@ describe('the copy layer', () => {
     expect(rendered()).toMatch(/SelectaDJ Cloud/);
     expect(system()).toBe('Match this device');
   });
+
+  it('calls the privacy entry Local-only on the computer app only, and promises Cloud no more than is true', () => {
+    const privacy = () => GLOSSARY.find((term) => term.id === 'local-only')!;
+    expect(privacy().term).toBe('Local-only');
+    setCopyPlace('cloud');
+    // nothing in Cloud is local-only, so the entry is not called that there
+    expect(privacy().term).toBe('Privacy');
+    for (const home of ['cloud_library', 'device', 'both'] as const) {
+      setMusicHome(home);
+      for (const text of [words().glossaryPrivacy, words().glossaryPrivacyNoLyrics]) {
+        // staff support, Lucy's AI provider and a room's guests can each be shown some details, and
+        // a device song's row holds more than a title, an artist and a fingerprint
+        expect(text).not.toMatch(/Only you can reach|only its title, artist and fingerprint/);
+        expect(text).toMatch(/never the audio/);
+      }
+    }
+  });
 });

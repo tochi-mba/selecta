@@ -32,6 +32,12 @@ import { ListenHero } from './ListenHero';
 import { LiveBlend, nearSeam } from './LiveBlend';
 import { BeatSpot, PlayMorph } from './feelBits';
 import { Lyrics } from './ListenLyrics';
+import { WhyThisTransition } from './WhyThisTransition';
+import { FirstListenRecap } from './FirstListenRecap';
+import { FIRST_BLENDS_OPEN, noteBlendRated, useBlendsHeard, watchFirstListen } from './firstListen';
+
+// counted from the moment the app loads, before any mix is made in this visit (firstListen.ts)
+watchFirstListen();
 
 /** Fit the complete music title to its actual column, not the viewport.
  * Keep it in the accessibility tree and allow more lines at extreme zoom. */
@@ -408,38 +414,6 @@ export function MusicVisualizer({ player, active, stage, intensity, spectrumShap
   return <canvas ref={canvas} className={`music-visualizer ${stage ? 'large' : ''} ${intensity === 'focused' ? 'focused' : ''}`} role="img" aria-label={active ? `${SPECTRUM_MODES.find((mode) => mode.id === spectrumShape)?.label ?? 'Frequency'} - actual mixed-audio frequency levels` : 'Audio frequency visualizer paused'} />;
 }
 
-/** What makes this hand-over what it is, from what was measured and what the render reported, and
- * nothing that wasn't. GP-0249-05: whether it is planned or made, and what was asked for versus what
- * will play, is said once, by TransitionTruth under Up Next; this only adds the reasons. */
-function WhyThisTransition({ from, into, names }: { from?: ViewProps['mix'][number]; into: ViewProps['mix'][number]; names: Record<string, string> }) {
-  const seam = into.seam;
-  if (!seam) return null;
-  const state = seam.state;
-  const tempo = from?.bpm && into.bpm ? `${Math.round(from.bpm)} → ${Math.round(into.bpm)} BPM` : null;
-  const keys = from?.key && into.key ? `${from.key} → ${into.key}` : null;
-  return (
-    <details className="why">
-      <summary>Why this transition?</summary>
-      {state.why && <p>{state.why}</p>}
-      <p className="hint">{[tempo, keys].filter(Boolean).join(' · ')}</p>
-      {!!state.tried?.length && (
-        <>
-          <p className="hint">Also tried:</p>
-          <ul className="hint">{state.tried.map((attempt) => <li key={attempt.move}>{names[attempt.move] ?? attempt.move}: {attempt.why}</li>)}</ul>
-        </>
-      )}
-      {!!state.checks?.length && (
-        <>
-          <p className="hint">What was measured on the finished audio. It can’t tell you how it sounds. Only you can:</p>
-          <ul className="audit">
-            {state.checks.map((check) => <li key={check.name}><Status kind={check.passed ? 'ready' : 'warning'}>{check.text}</Status></li>)}
-          </ul>
-        </>
-      )}
-    </details>
-  );
-}
-
 /** What's coming, what was asked for, and what will really play, kept apart. Whether it exists as
  * audio yet comes from the render, not from the plan. */
 function TransitionTruth({ seam, ready, names, live = false, pair }: { seam: ViewProps['mix'][number]['seam']; ready: boolean; names: Record<string, string>; live?: boolean; pair?: string }) {
@@ -574,6 +548,8 @@ export function Now(props: ViewProps) {
       refreshMix();
       // The listener may have moved through another transition while the
       // rating was saving. Never apply this old result to the new pair.
+      // the first-listen recap names a blend the member liked (firstListen.ts)
+      noteBlendRated(forKey, rating);
       if (latestSeamForRating.current === forKey) {
         setRated(rating);
         notify(rating === 'good' ? 'Noted. More like that.' : 'Noted. Less like that.');
@@ -649,7 +625,11 @@ export function Now(props: ViewProps) {
   const thumbs = on('ratings') && !!now.lastSeamKey && !rated;
   const steering = !!next && on('listen.steering');
   const why = !!next && on('listen.why_transition');
-  const controls = on('requests') || display || thumbs || steering || why;
+  // T-20261126-7a23: for a device's first blends the reason sits open under Up Next, then folds
+  // away into DJ controls as before (listen.why_first_blends)
+  const blendsHeard = useBlendsHeard();
+  const whyOpen = why && on('listen.why_first_blends') && blendsHeard < FIRST_BLENDS_OPEN;
+  const controls = on('requests') || display || thumbs || steering || (why && !whyOpen);
   const controlsHint = `${listed([
     steering && 'Shape what comes next',
     on('ratings') && 'rate transitions',
@@ -691,6 +671,7 @@ export function Now(props: ViewProps) {
               {now.notice && <p className="notice" role="status">{now.notice}</p>}
               {noticeAction}
               <FirstHandoff now={now} mix={mix} />
+              <FirstListenRecap now={now} mix={mix} player={player} setView={setView} />
             </>
           )}
 
@@ -739,6 +720,7 @@ export function Now(props: ViewProps) {
                 </div>
               )}
               <TransitionTruth seam={next.seam} ready={now.nextReady} names={names} live={analysisAvailable === false} pair={item ? playedKey(item.song_id, next.song_id) : undefined} />
+              {whyOpen && <WhyThisTransition key={next.song_id} from={item} into={next} names={names} firstBlends />}
               {steering && controls && !djControlsOpen && (
                 <button type="button" className="quiet next-steer-open" aria-describedby="next-steer-open-hint"
                   onClick={() => { setDjControlsOpen(true); setSteerFocus(true); }}>
@@ -840,7 +822,7 @@ export function Now(props: ViewProps) {
                   {problem && <p className="warn" role="alert">{problem} Nothing has changed, so the plan above still stands.</p>}
                 </section>
               )}
-              {why && next && <WhyThisTransition from={item} into={next} names={names} />}
+              {why && !whyOpen && next && <WhyThisTransition from={item} into={next} names={names} />}
             </details>
           )}
         </aside>

@@ -369,6 +369,22 @@
 .cloud-labs-feedback label { font: var(--type-label); }
 .cloud-labs-feedback textarea { width: 100%; box-sizing: border-box; min-height: 6rem; }
 .cloud-labs-feedback .cloud-actions { margin: 0; }
+/* The must-have survey (survey/MustHaveSurvey.tsx, account.must_have_survey): one quiet question
+   above a page, and its four questions in a drawer. One column at every width; each choice is a
+   whole row to press. */
+.cloud-survey { display: grid; gap: var(--space-2); }
+.cloud-survey > p { margin: 0; }
+.cloud-survey > .cloud-actions { margin: 0; }
+.cloud-survey-form { display: grid; gap: var(--space-4); min-width: 0; }
+.cloud-survey-form > p { margin: 0; }
+.cloud-survey-form fieldset { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.cloud-survey-form legend { padding: 0; margin-bottom: var(--space-2); font: var(--type-label); }
+.cloud-survey-form fieldset label { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-2) var(--space-3); border: 1px solid var(--edge-interactive); border-radius: var(--radius-sm); cursor: pointer; }
+.cloud-survey-form fieldset label:has(input:checked) { border-color: var(--edge-selected); background: var(--surface-selected); }
+.cloud-survey-form fieldset label:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cloud-survey-field { display: grid; gap: var(--space-2); min-width: 0; }
+.cloud-survey-field label { font: var(--type-label); }
+.cloud-survey-field textarea { width: 100%; box-sizing: border-box; min-height: 5rem; }
 .cloud-prose h3 { margin: var(--space-4) 0 var(--space-1); font: var(--type-song); }
 .cloud-card.cloud-prose p { max-width: var(--content-reading); margin: 0 0 var(--space-2); }
 .cloud-device-check ol { margin: var(--space-3) 0; padding-left: var(--space-5); display: grid; gap: var(--space-3); }

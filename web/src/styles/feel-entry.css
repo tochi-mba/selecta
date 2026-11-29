@@ -55,6 +55,14 @@
 :where(:root[data-feel~='motion']) .welcome-benefits li:focus-within .welcome-benefit-icon > svg { scale: 1.15; rotate: -8deg; }
 :where(:root[data-feel~='depth']) .welcome-benefits li:focus-within .welcome-benefit-icon { border-color: var(--primary-edge); }
 
+/* ---------- Welcome: blend two songs, and the plans ---------- */
+
+/* The blend's panel and the plan cards rest on the page with depth on. The played part of the
+   preview bar eases between the engine's reports instead of stepping; Still, reduced motion and low
+   power take the duration to 0 (tokens.css), so the bar then simply sits where the music is. */
+:where(:root[data-feel~='depth']) :is(.welcome-try, .welcome-plans li) { box-shadow: var(--shadow-rest); }
+:where(:root[data-feel~='motion']) .welcome-try-fill { transition: inline-size var(--motion-fast) linear; }
+
 /* ---------- Welcome: the three steps ---------- */
 
 /* They count in one after another on the spring; where the browser ties an animation to scrolling,

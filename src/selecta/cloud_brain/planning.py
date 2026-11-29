@@ -31,6 +31,7 @@ from selecta.planner_core.choose import (
     fallback_candidate,
     styles_for_language,
 )
+from selecta.planner_core.first_listen import seam_strengths
 from selecta.planner_core.memory import SeamMemory
 from selecta.planner_core.recipes import all_recipes
 from selecta.planner_core.repair import MAX_REPAIRS, RULE_SCHEMA, Option
@@ -230,6 +231,8 @@ def order(
         )
     except ValueError as problem:
         raise PlanningRefused("cannot_plan", str(problem)) from problem
+    # how the planner rates each hand-off it planned (first_listen.py), for the first-listen recap
+    strengths = seam_strengths([item.song for item in planned])
     steps = [
         {
             "from": before.song.id,
@@ -237,8 +240,9 @@ def order(
             "move": seams.get(item.song.id, {}).get("move"),
             "transition": item.transition,
             "reason": item.reason,
+            "score": strength["score"],
         }
-        for before, item in zip(planned, planned[1:], strict=False)
+        for before, item, strength in zip(planned, planned[1:], strengths, strict=False)
     ]
     return {
         "idea": vibe.key,
