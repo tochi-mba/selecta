@@ -60,6 +60,29 @@ def test_gateway_requires_bootstrap_for_registration_and_worker_token_for_claim(
         )
 
 
+def test_a_draining_worker_gets_no_job_and_is_told_to_stop(gateway):
+    """The autoscaler dismisses surplus workers this way (and staff hold one): a billed worker
+    must end after the job in hand, not poll on for work it will never be given."""
+    from selecta.work.schema import workers
+
+    app, store = gateway
+    queued = store.enqueue(JobSpec("workspace-1", "ingest.validate", input_ref={"asset": "a"}))
+    with TestClient(app) as client:
+        worker_id, token = enroll(client)
+        headers = {"Authorization": f"Bearer {token}"}
+        with store.engine.begin() as connection:
+            connection.execute(
+                workers.update().where(workers.c.id == worker_id).values(draining=True))
+        answer = client.post("/internal/workers/claim", headers=headers)
+        assert answer.status_code == 200 and answer.json() == {"claim": None, "stop": True}
+        assert store.job(queued.job.id).state == "queued"
+        with store.engine.begin() as connection:
+            connection.execute(
+                workers.update().where(workers.c.id == worker_id).values(draining=False))
+        resumed = client.post("/internal/workers/claim", headers=headers).json()
+        assert resumed["claim"]["job"]["id"] == queued.job.id and "stop" not in resumed
+
+
 def test_gateway_claims_starts_job_and_fences_worker_lifecycle(gateway):
     app, store = gateway
     queued = store.enqueue(JobSpec("workspace-1", "ingest.validate", input_ref={"asset": "a"}))

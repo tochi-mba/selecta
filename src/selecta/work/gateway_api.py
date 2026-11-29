@@ -177,10 +177,15 @@ def install_routes(
                        "should exit so its pool starts it again on the deployed image."})
 
     def registered_caps(claims: dict[str, Any]) -> WorkerCaps:
+        return registered(claims)[0]
+
+    def registered(claims: dict[str, Any]) -> tuple[WorkerCaps, bool]:
+        """The worker's stored capabilities, and whether it is draining."""
         worker_id = claims["sub"]
         with store.engine.connect() as connection:
             row = connection.execute(
-                sa.select(workers.c.pool, workers.c.capabilities).where(workers.c.id == worker_id)
+                sa.select(workers.c.pool, workers.c.capabilities, workers.c.draining).where(
+                    workers.c.id == worker_id)
             ).first()
         if row is None or row.pool != claims.get("pool"):
             raise HTTPException(status_code=401, detail={"code": "worker_not_registered"})
@@ -209,7 +214,7 @@ def install_routes(
             raise HTTPException(
                 status_code=401, detail={"code": "worker_registration_invalid"}
             ) from error
-        return caps
+        return caps, bool(row.draining)
 
     def authorized_attempt(attempt_id: str, claims: dict[str, Any], token: int):
         attempt = store.attempt(attempt_id)
@@ -287,8 +292,12 @@ def install_routes(
 
     @app.post("/internal/workers/claim")
     def claim(claims: dict[str, Any] = Depends(worker_claims)):  # noqa: B008
-        caps = registered_caps(claims)
+        caps, draining = registered(claims)
         store.touch_worker(caps.worker_id)
+        if draining:
+            # Dismissed by the autoscaler (`autoscale_leader.dismiss_surplus`) or held by staff:
+            # it gets no new job and is told so, so a billed worker ends instead of polling on.
+            return {"claim": None, "stop": True}
         claimed = store.claim(caps.pool, caps)
         if claimed is None:
             return {"claim": None}
