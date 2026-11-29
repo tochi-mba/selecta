@@ -210,7 +210,6 @@
 .cloud-meters > .cloud-meter-card { border: 0; border-radius: 0; background: none; padding: var(--space-4) 0; }
 .cloud-meters > .cloud-meter-card + .cloud-meter-card { border-top: var(--separator) solid var(--edge-decorative); }
 .cloud-meters > .cloud-meter-card.warn :is(h2, h3) { color: var(--danger); }
-.lucy-cloud-meter p { margin: 0 0 var(--space-dense); }
 .cloud-section-title { margin: var(--space-3) 0 0; font: var(--type-section); }
 .cloud-over-quota {
   display: flex;
@@ -387,6 +386,8 @@
 .cloud-survey-field textarea { width: 100%; box-sizing: border-box; min-height: 5rem; }
 .cloud-prose h3 { margin: var(--space-4) 0 var(--space-1); font: var(--type-song); }
 .cloud-card.cloud-prose p { max-width: var(--content-reading); margin: 0 0 var(--space-2); }
+/* a point in the draft privacy notice that the owner or the adviser still has to settle */
+.cloud-prose mark { padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--surface-selected); color: inherit; font-weight: 600; }
 .cloud-device-check ol { margin: var(--space-3) 0; padding-left: var(--space-5); display: grid; gap: var(--space-3); }
 .cloud-card.cloud-device-check li p { margin: 0 0 var(--space-2); color: var(--text); }
 .cloud-device-check > label { display: grid; gap: var(--space-1); margin-top: var(--space-3); font: var(--type-label); }
