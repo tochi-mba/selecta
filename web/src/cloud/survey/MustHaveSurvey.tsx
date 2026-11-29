@@ -107,7 +107,11 @@ export function MustHaveSurvey({ api, account, now = Date.now }: { api: Api; acc
     window.addEventListener(PLAYBACK_COMMAND_EVENT, stirred);
     window.addEventListener('storage', stored);
     document.addEventListener('visibilitychange', visible);
-    const timer = window.setInterval(look, LOOK_MS);
+    // nothing more to look for once the member has answered, declined or is not to be asked
+    const timer = window.setInterval(() => {
+      look();
+      if (state.over && !state.due) window.clearInterval(timer);
+    }, LOOK_MS);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('keydown', key, true);
@@ -253,8 +257,10 @@ export function SurveyForm({ api, userId, workspaceId, onClose, onAnswered }: {
   );
 }
 
+/** Anything open over the page: a native dialog, or the app's own dialogs, drawers and sheets. */
+const OVER_THE_PAGE = ['dialog[open]', '[role=dialog]', '[role=alertdialog]', '[aria-modal=true]'].join(', ');
 function dialogOpen(): boolean {
-  return !!document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]');
+  return !!document.querySelector(OVER_THE_PAGE);
 }
 
 /** Typed in the last few seconds, or the cursor is in something to type in. */

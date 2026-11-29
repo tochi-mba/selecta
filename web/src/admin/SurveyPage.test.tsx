@@ -110,6 +110,7 @@ describe('the Must-have survey page', () => {
     const nav = await enter();
     expect(nav.getByRole('link', { name: 'Must-have survey' })).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByRole('heading', { level: 1, name: 'Must-have survey' })).toBeInTheDocument();
+    await screen.findByText(/44% would be very disappointed/);
     for (const step of TOURS.survey) expect(document.querySelector(`[data-tour="${step.target}"]`), step.target).not.toBeNull();
   });
 
@@ -146,7 +147,8 @@ describe('the Must-have survey page', () => {
     expect(section.queryByRole('button', { name: 'Show more' })).toBeNull();
     // what holds the somewhat disappointed back is open too
     expect(await section.findByText('Cheaper for one party a year')).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/@example\.test.*No dead air|user_id|workspace_id/);
+    // the words, the plan and the day: never an email, a user or a workspace
+    expect(screen.getByRole('region', { name: 'What members wrote' }).textContent).not.toMatch(/@|example\.test|user|workspace/i);
   });
 
   it('loads the other two groups only when they are opened', async () => {
@@ -177,11 +179,20 @@ describe('the Must-have survey page', () => {
     expect(window.location.search).toBe('');
   });
 
-  it('opens on the plan in the address, and ignores one nobody answered on', async () => {
+  it('opens on the plan in the address', async () => {
     window.history.pushState({}, '', '/admin/survey?plan=free');
     await enter();
     expect(await screen.findByText(/20% would be very disappointed without SelectaDJ \(1 of the 5 who still use it\)\. The bar is 40%\./)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Plan when they answered' })).toHaveValue('free');
+  });
+
+  it('shows every plan when the address names one nobody answered on', async () => {
+    window.history.pushState({}, '', '/admin/survey?plan=standard');
+    await enter();
+    expect(await screen.findByText(/44% would be very disappointed/)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Plan when they answered' })).toHaveValue('');
+    await waitFor(() => expect(words('very_disappointed')).toHaveLength(1));
+    expect(words('very_disappointed')[0].path).not.toContain('plan=');
   });
 
   it('shows a role that cannot open customer records the counts and never asks for the words', async () => {
