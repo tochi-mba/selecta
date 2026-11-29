@@ -7,7 +7,7 @@ SelectaDJ supports the browser's **Install app** action in Chrome and Edge throu
 
 An auto DJ for your own music folder. Point it at a folder and it plays a set in your browser, with transitions chosen and rendered like a really good DJ would, including wordplay cuts where a word in one song hands off to the same word in the next.
 
-It runs entirely on your PC. Your music never leaves your machine, and no audio is ever stored in this repo.
+It runs on your own PC. Your music never leaves your machine, and no audio is ever stored in this repo. One thing is sent out: to find lyrics, each song's artist, title, album and duration go to LRCLIB, a public lyrics service, which you can turn off ([What is deliberately local](#what-is-deliberately-local)).
 
 This README describes **Desktop**: SelectaDJ on your own computer (`SELECTA_MODE=local` in the
 code). SelectaDJ Cloud, the signed-in product in a browser, keeps each song on the member's device

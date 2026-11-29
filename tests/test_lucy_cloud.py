@@ -118,6 +118,11 @@ def test_status_shows_the_plan_level_never_a_model(lucy):
     assert status["provider"]["model"] is None and status["provider"]["mode"] == "full"
     sent = {c["id"]: c["sent"] for c in status["privacy"]["data_classes"]}
     assert sent["files"] is False and sent["lyrics"] is False and sent["catalogue"] is True
+    # the "Right now" block of every message names the person's devices and an open room's
+    # waiting songs, so the list of what Lucy's AI receives says so
+    assert sent["devices"] is True and sent["room"] is True
+    labels = {c["id"]: c["label"] for c in status["privacy"]["data_classes"]}
+    assert "devices" not in labels["files"].lower()
     refused = lucy.client.put(f"{BASE}/settings", headers=auth(CAROL),
                               json={"provider": {"kind": "anthropic"}})
     assert refused.status_code == 422

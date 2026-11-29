@@ -1,6 +1,7 @@
 # What changed in November 2026
 
-*For the owner, in plain words. Covers pull requests #127 to #134, and #135 as it lands. The details
+*For the owner, in plain words. Covers pull requests #127 to #135, all merged by 2026-11-24, with
+dated additions since. The details
 live in the chapters linked; this page says what is different for a person using SelectaDJ, and
 ends with everything that needs you.*
 
@@ -21,8 +22,7 @@ ends with everything that needs you.*
   plays by one rule, and asks "Where should the music play?" only when it must.
 - A room offers guests only the songs its speaker can play now.
 - "Never play" works in Cloud (#132).
-- Chapter: [11a](11a-devices-and-rooms.md), [11 §11.3c](11-ui-ux.md). Still being built by the device
-  agent in #134.
+- Chapter: [11a](11a-devices-and-rooms.md), [11 §11.3c](11-ui-ux.md). Merged in #134 on 2026-11-24.
 
 ## Lucy in Cloud (ADR-0476)
 
@@ -30,7 +30,8 @@ ends with everything that needs you.*
   save or play, and works across your devices (#133, #134). Every turn goes through the AI gateway
   with the plan's allowance and spending ceiling; when they run out she says so and when they come
   back. Each plan now answers with its own model: Free on Haiku, Standard on Sonnet, Premium on Opus.
-- Not yet: Lucy's memory of you and your listening history in Cloud. Chapter: [09 §9.7](09-lucy-ai-gateway.md).
+- By design for now: Lucy in Cloud keeps no memory of you between conversations and does not read
+  your listening history, and her settings offer only what Cloud does. Chapter: [09 §9.7](09-lucy-ai-gateway.md).
 
 ## Lucy's limits: one allowance on a session and a week (ADR-0480 to ADR-0487)
 
@@ -106,8 +107,8 @@ ends with everything that needs you.*
 ## Staff console
 
 - The admin console's pages (Overview, Jobs and workers, Accounts and billing, AI routing, Security,
-  Flags, and Pilots) are walked in browser tests. The admin agent is building the rest in #134
-  ([07 §7.5](07-identity-rbac-admin.md)).
+  Flags, and Pilots) are walked in browser tests. The rest of the console merged in #134 and is
+  described in [07b](07b-admin-console.md) ([07 §7.5](07-identity-rbac-admin.md)).
 
 ## Testing
 
