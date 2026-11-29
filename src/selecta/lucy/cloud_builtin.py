@@ -396,7 +396,8 @@ def _text_of(track: Any) -> str:
 
 def _matches(track: Any, names: tuple[str, ...]) -> bool:
     hay = _text_of(track)
-    return any(all(word in hay for word in _search_words(name)) for name in names)
+    wanted = [words for words in map(_search_words, names) if words]
+    return any(all(word in hay for word in words) for words in wanted)
 
 
 def spread(tracks: list[Any]) -> list[int]:
@@ -481,6 +482,10 @@ def _quoted(ask: Ask) -> str:
 
 def _count_words(count: int, noun: str = "song") -> str:
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def _these(count: int) -> str:
+    return "This is the song" if count == 1 else f"These are the {count} songs"
 
 
 def _length_words(minutes: float) -> str:
@@ -586,7 +591,7 @@ async def _make(turn: _Turn) -> None:
         parts.append(f'I\'ve proposed a new mix, "{name}": {_count_words(made.get("songs", 0))}, '
                      f'about {made.get("minutes", 0)} minutes. {NOTHING_SAVED}')
     else:
-        parts.append(f"{OFF} These are the {_count_words(len(picked))} I would have used:")
+        parts.append(f"{OFF} {_these(len(picked))} I would have used:")
     parts.append(_lines(picked))
     parts.append(" ".join(_make_notes(ask, len(matched), len(picked), made, left)))
     await turn.write("\n".join(parts))
@@ -673,7 +678,7 @@ async def _add(turn: _Turn) -> None:
                      f"mix, which would make it {_count_words(made.get('songs', 0))}, about "
                      f"{made.get('minutes', 0)} minutes. {NOTHING_SAVED}")
     else:
-        parts.append(f"{OFF} These are the {_count_words(len(picked))} I would have added:")
+        parts.append(f"{OFF} {_these(len(picked))} I would have added:")
     parts.append(_lines(picked))
     notes: list[str] = []
     if len(fresh) > len(picked):
@@ -725,7 +730,7 @@ async def _remove(turn: _Turn) -> None:
                  f"leave {_count_words(made.get('songs', 0))}, about {made.get('minutes', 0)} "
                  f"minutes. {NOTHING_SAVED}")
     else:
-        first = f"{OFF} These are the {_count_words(len(out))} I would have removed:"
+        first = f"{OFF} {_these(len(out))} I would have removed:"
     await turn.write(f"{first}\n{_lines(out)}")
 
 
