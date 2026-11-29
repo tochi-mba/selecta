@@ -119,8 +119,10 @@ describe('the landing page for a signed-out visitor', () => {
     const yours = within(screen.getByRole('region', { name: YOURS_TITLE }));
     expect(YOURS_TITLE).toBe('Your files. No platform can switch them off.');
     expect(yours.getByText(YOURS_KEEPS)).toBeInTheDocument();
-    // cloud/DeviceMusicEmpty.tsx LibraryEmpty promises exactly this much
-    expect(YOURS_KEEPS).toContain('each song’s title, artist and a fingerprint');
+    // the same promise the Library and the glossary make (cloud/DeviceMusicEmpty.tsx, copy.ts): details
+    // and measurements and a fingerprint are kept, the audio never
+    expect(YOURS_KEEPS).toContain('each song’s details and measurements, such as title, artist, length, tempo and key, and a fingerprint, never the audio');
+    expect(YOURS_KEEPS).not.toMatch(/keeps (only )?each song’s title, artist and a fingerprint/);
   });
 
   it('promises only the three faults the code rules out', () => {
@@ -154,6 +156,8 @@ describe('the landing page for a signed-out visitor', () => {
       'cloud.welcome_prices': 'welcome-plans',
       'cloud.welcome_durability': 'welcome-yours',
       'cloud.welcome_promises': 'welcome-promises',
+      // off, the plans strip shows the built-in prices, so no part of the page goes
+      'billing.live_prices': null,
     };
     const expected = ['welcome-top', 'welcome-hero', 'welcome-try', 'welcome-benefits', 'welcome-steps', 'welcome-promises', 'welcome-yours', 'welcome-plans', 'gate-foot'].filter((name) => name !== parts[off]);
     expect(Array.from(page(container).children, (child) => child.className)).toEqual(expected);
