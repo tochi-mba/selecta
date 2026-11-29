@@ -213,15 +213,34 @@ def _make(work: Work, spec: JobSpec, job) -> tuple[str | None, str | None]:
     return work.submit(spec) if job is None else work.renew(spec, job["id"])
 
 
-def _analysis_spec(workspace_id: str, song: dict, created_by: str | None, lane=Lane.STANDARD):
+def _analysis_spec(
+    workspace_id: str,
+    song: dict,
+    created_by: str | None,
+    lane=Lane.STANDARD,
+    shared_hit: dict[str, Any] | None = None,
+):
     key = original_key(workspace_id, song["id"])
+    objects = [key]
+    input_ref: dict[str, Any] = {
+        "source_key": key,
+        "source_sha256": song["sha256"],
+        "objects": objects,
+        "output": _output("analysis", analysis_hash(song["sha256"])),
+    }
+    if shared_hit and shared_hit.get("shared_key") and shared_hit.get("blob_sha256"):
+        shared_key = str(shared_hit["shared_key"])
+        objects.append(shared_key)
+        input_ref["shared_analysis"] = {
+            "shared_key": shared_key,
+            "blob_sha256": str(shared_hit["blob_sha256"]),
+        }
     return JobSpec(
         workspace_id=workspace_id, type=ANALYSE, idempotency_key=analysis_hash(song["sha256"]),
         lane=lane, created_by=created_by,
         # the runtime limit follows the song's length (hosted_limits)
         max_run_s=hosted_limits.analysis_run_s(song.get("duration_s")),
-        input_ref={"source_key": key, "source_sha256": song["sha256"], "objects": [key],
-                   "output": _output("analysis", analysis_hash(song["sha256"]))},
+        input_ref=input_ref,
     )
 
 
@@ -267,10 +286,21 @@ def prepare_songs(engine: Engine, work: Work, workspace_id: str, ids: Sequence[s
 def _queue_analysis(engine: Engine, work: Work, workspace_id: str, song: dict, job,
                     created_by: str | None) -> str:
     """One song's analysis job, paid from the daily allowance only for its first analysis
-    (`hosted_caps`). Returns which count of `prepare_songs` it adds to."""
-    spec = _analysis_spec(workspace_id, song, created_by)
+    (`hosted_caps`), skipping allowance debit when a verified shared analysis hit exists."""
+    from selecta import hosted_analysis_cache
+
+    shared_hit = None
+    with transaction(engine, workspace_id) as conn:
+        shared_hit = hosted_analysis_cache.lookup_verified_analysis(
+            conn,
+            workspace_id=workspace_id,
+            source_sha256=song["sha256"],
+            spec=hosted_analysis_cache.spec_version(),
+            decoded_duration_s=song.get("duration_s"),
+        )
+    spec = _analysis_spec(workspace_id, song, created_by, shared_hit=shared_hit)
     taken = None
-    if job is None:
+    if job is None and shared_hit is None:
         with transaction(engine, workspace_id) as conn:
             paid = hosted_caps.analysis_paid(conn, workspace_id, song["sha256"])
         if not paid:

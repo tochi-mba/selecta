@@ -179,9 +179,21 @@ def save(
         check(facts, song["duration_s"] if song["duration_s"] is not None else duration)
         version = version_of(facts.implementation, facts.source)
         key = features_key(store.workspace_id, song["content_sha256"], version)
+        resolved_audio_id = audio_id or song.get("audio_id")
         # refused before anything is uploaded, and again below in case another write came first
         _admit(store, connection, song_id, facts, _stamp(db_now(connection)))
     _publish(artifacts, key, facts)
+    if resolved_audio_id:
+        from selecta.engine_store.songs import audio_features_key
+
+        try:
+            _publish(
+                artifacts,
+                audio_features_key(store.workspace_id, str(resolved_audio_id), version),
+                facts,
+            )
+        except Exception:  # noqa: BLE001
+            pass
     with store.write() as connection:
         measured_at = _stamp(db_now(connection))
         old = _admit(store, connection, song_id, facts, measured_at)

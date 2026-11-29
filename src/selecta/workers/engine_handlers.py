@@ -189,6 +189,43 @@ def analyse(
     if not isinstance(ref, Mapping):
         raise InputInvalid("Analysis input must be an object.")
     ctx.check_in()
+    shared_hit = ref.get("shared_analysis")
+    if (
+        isinstance(shared_hit, Mapping)
+        and shared_hit.get("shared_key")
+        and shared_hit.get("blob_sha256")
+    ):
+        cached_path = ctx.scratch / "shared_analysis.npz"
+        try:
+            with ctx.open_input(str(shared_hit["shared_key"])) as local_shared:
+                if _sha256_of(local_shared, ctx) == str(shared_hit["blob_sha256"]):
+                    cached_path.write_bytes(local_shared.read_bytes())
+        except Exception:
+            cached_path.unlink(missing_ok=True)
+        if cached_path.is_file():
+            with np.load(cached_path) as data:
+                summary = json.loads(str(data["summary"]))
+            source_sha = _source_hash(ref, "song 'source'")
+            input_hash = _hash({"source_sha256": source_sha, "analysis": ANALYSIS_VERSION})
+            provenance = build_provenance(
+                inputs={"source": source_sha},
+                versions={"analysis": ANALYSIS_VERSION, "cache": "shared_verified"},
+                models={"beats": getattr(analysers().beats, "checkpoint", "small0")},
+            )
+            artifact = ctx.publish(
+                "analysis", input_hash, cached_path, "analysis.npz", provenance=provenance
+            )
+            ctx.progress(3, 3)
+            return {
+                "input_hash": input_hash,
+                "keys": artifact.keys,
+                "bpm": summary.get("bpm"),
+                "camelot": summary.get("camelot"),
+                "lufs": summary.get("lufs"),
+                "peak_db": summary.get("peak_db"),
+                "checksum": artifact.checksum,
+                "reused_shared_analysis": True,
+            }
     source = _CheckedSource(ctx, ref, "source", ffmpeg, identify=True)
     try:
         stereo = audio.decode(source.path)
