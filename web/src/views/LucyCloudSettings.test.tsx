@@ -3,12 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { LUCY_USAGE_EVENT } from '../cloud/lucyUsage';
 import { LUCY_WINDOWS } from '../test/cloudAccount';
-import { CloudLucy, LucyCloudSettings, SENT_TO_LUCYS_AI } from './LucyCloudSettings';
+import { CloudLucy, LucyCloudSettings, NOT_SENT_TO_LUCYS_AI, SENT_TO_LUCYS_AI } from './LucyCloudSettings';
 
 const STATUS: CloudLucy = {
   enabled: true,
   phases: { chat: true, proposals: true, commit: true, memory: false, voice: false },
   privacy: { share_lyrics: false, share_history: false },
+  data_classes: [
+    { id: 'conversation', label: 'What you write to Lucy', sent: true },
+    { id: 'catalogue', label: 'Your songs: title, artist, album and length', sent: true },
+    { id: 'unmeasured', label: 'Your songs’ tempo, key and energy', sent: false },
+    { id: 'audio', label: 'Audio', sent: false },
+  ],
   tier: 'Lucy Standard',
   usage: { used: 120, limit: 440, fair_use: false, resets_at: Date.UTC(2026, 11, 1) / 1000 },
 };
@@ -35,9 +41,30 @@ describe('Lucy settings in Cloud', () => {
     expect(screen.queryAllByRole('textbox')).toEqual([]);
     expect(screen.queryAllByRole('spinbutton')).toEqual([]);
     expect(screen.getByLabelText('Use Lucy')).toBeChecked();
-    // what goes to the AI provider is said plainly; nothing is offered that Cloud does not do
-    expect(screen.getByText(SENT_TO_LUCYS_AI)).toBeInTheDocument();
-    expect(SENT_TO_LUCYS_AI).toMatch(/Audio, lyrics and your listening history are not sent\.$/);
+    // what goes to the AI provider is the server's own list, said plainly, in two lists
+    const sent = screen.getByRole('list', { name: SENT_TO_LUCYS_AI });
+    expect(Array.from(sent.querySelectorAll('li'), (item) => item.textContent)).toEqual(['What you write to Lucy', 'Your songs: title, artist, album and length']);
+    const kept = screen.getByRole('list', { name: NOT_SENT_TO_LUCYS_AI });
+    expect(Array.from(kept.querySelectorAll('li'), (item) => item.textContent)).toEqual(['Your songs’ tempo, key and energy', 'Audio']);
+  });
+
+  it('shows what the server says is sent, and keeps no list of its own', async () => {
+    // tempo and key switched on for the account: the same page says so with no change here
+    const measured: CloudLucy = { ...STATUS, data_classes: [
+      { id: 'measured', label: 'Your songs’ tempo (BPM) and musical key, where SelectaDJ measured them', sent: true },
+      { id: 'unmeasured', label: 'Your songs’ energy', sent: false },
+    ] };
+    const { unmount } = render(<LucyCloudSettings request={(async () => measured) as never} />);
+    expect(await screen.findByText('Your songs’ tempo (BPM) and musical key, where SelectaDJ measured them')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: NOT_SENT_TO_LUCYS_AI })).toHaveTextContent('Your songs’ energy');
+    expect(screen.queryByText(/titles, artists, albums and lengths/)).toBeNull();
+    unmount();
+    // a server that sends no list is shown no claim at all
+    const { data_classes: _none, ...bare } = STATUS;
+    render(<LucyCloudSettings request={(async () => bare) as never} />);
+    expect(await screen.findByRole('heading', { name: 'Lucy on your plan' })).toBeInTheDocument();
+    expect(screen.queryByText(SENT_TO_LUCYS_AI)).toBeNull();
+    expect(screen.queryByText('Privacy')).toBeNull();
   });
 
   it('saves only the person’s own choices', async () => {

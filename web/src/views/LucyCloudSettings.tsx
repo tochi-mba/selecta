@@ -1,6 +1,6 @@
 import { accountFlagOn, type FlagId } from '../flags';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import type { PhaseName, Phases } from '../lucy/types';
+import type { DataClass, PhaseName, Phases } from '../lucy/types';
 import { PHASES } from './LucySettings';
 import '../styles/lucy.css';
 import { Badge, Notice, SettingsCard } from '../cloud/AccountLayout';
@@ -10,8 +10,8 @@ import { LUCY_USAGE_EVENT, windowsOf, type LucyMonth, type LucyWindows } from '.
 import { LucyMonthMeter, LucyUsageMeter } from './LucyUsageMeter';
 
 /** Lucy's settings in Cloud mode (docs/saas/09-lucy-ai-gateway.md §9.5). Only the person's own
- * choices are here: Use Lucy and the phases Cloud has something behind, with a plain line saying
- * what SelectaDJ's AI provider is sent. Cloud keeps no memory between conversations and sends no
+ * choices are here: Use Lucy and the phases Cloud has something behind, with the server's own list
+ * of what SelectaDJ's AI provider is sent and what it is not. Cloud keeps no memory between conversations and sends no
  * lyrics or listening history whatever was chosen (ADR-0476), so those rows are not offered. The
  * provider, model, address, key, limits and spending cap belong to the server in Cloud, so they
  * aren't shown at all; the plan's Lucy level and the share of Lucy left are shown instead, never a
@@ -21,6 +21,9 @@ export type CloudLucy = {
   enabled: boolean;
   phases: Phases;
   privacy: { share_lyrics: boolean; share_history: boolean };
+  /** What SelectaDJ's AI provider is sent for this account and what it is not: the server works it
+   * out from the data Lucy is really given (`lucy/cloud_cansee.py`), so this page keeps no copy. */
+  data_classes?: DataClass[];
   tier: string;
   /** This month's allowance, for an account still measured by the month. Drawn only as a share. */
   usage: LucyMonth;
@@ -45,9 +48,10 @@ export function plainProblem(error: unknown): string {
  * sees no listening history, so the row that says she remembers both is not offered. */
 const NOT_IN_CLOUD: readonly PhaseName[] = ['memory'];
 
-/** What goes to the model in Cloud, the server's own list (`GET /api/lucy-cloud/memory`), and what
- * does not. Lyric snippets and a listening summary are not sent in Cloud whatever was chosen. */
-export const SENT_TO_LUCYS_AI = 'When Lucy works on a request, SelectaDJ’s AI provider is sent what you write to Lucy, your songs’ titles, artists, albums and lengths, and your mixes’ names and songs. Audio, lyrics and your listening history are not sent.';
+/** The two headings over the server's list (`data_classes`). What is on each list is never typed
+ * here: it follows what Lucy is given for this account, so it changes when that does. */
+export const SENT_TO_LUCYS_AI = 'When Lucy works on a request, SelectaDJ’s AI provider is sent:';
+export const NOT_SENT_TO_LUCYS_AI = 'Never sent:';
 
 /** Said on `window` when the server says a Lucy turn was settled (CloudApp's event stream). */
 export const LUCY_TURNS_EVENT = 'selecta:lucy-turns';
@@ -122,6 +126,8 @@ export function LucyCloudSettings({ request, features = {} }: { request: Request
   const estimate = status.usage_windows?.estimated_messages;
   const showEstimate = windows && typeof estimate === 'number' && Number.isSafeInteger(estimate) && estimate >= 0;
   const shown = PHASES.filter((phase) => !NOT_IN_CLOUD.includes(phase.name) && ([] as FlagId[]).concat(phase.flag ?? []).every((flag) => accountFlagOn(flag, features)));
+  const sent = (status.data_classes ?? []).filter((item) => item.sent);
+  const kept = (status.data_classes ?? []).filter((item) => !item.sent);
   const changed = enabled !== status.enabled || JSON.stringify(phases) !== JSON.stringify(status.phases)
     || privacy.share_lyrics !== status.privacy.share_lyrics || privacy.share_history !== status.privacy.share_history;
   const save = async (event: FormEvent) => {
@@ -171,12 +177,25 @@ export function LucyCloudSettings({ request, features = {} }: { request: Request
             </label>
           ))}
         </fieldset>
-        <fieldset>
-          <legend>Privacy</legend>
-          {/* the two sharing choices change nothing in Cloud (ADR-0476), so they are not offered;
-              what was saved for them is kept and sent back as it was */}
-          <p className="hint">{SENT_TO_LUCYS_AI}</p>
-        </fieldset>
+        {/* the two sharing choices change nothing in Cloud (ADR-0476), so they are not offered;
+            what was saved for them is kept and sent back as it was */}
+        {(sent.length > 0 || kept.length > 0) && (
+          <fieldset>
+            <legend>Privacy</legend>
+            {sent.length > 0 && (
+              <>
+                <p className="hint" id="lucy-cloud-sent">{SENT_TO_LUCYS_AI}</p>
+                <ul className="hint" aria-labelledby="lucy-cloud-sent">{sent.map((item) => <li key={item.id}>{item.label}</li>)}</ul>
+              </>
+            )}
+            {kept.length > 0 && (
+              <>
+                <p className="hint" id="lucy-cloud-not-sent">{NOT_SENT_TO_LUCYS_AI}</p>
+                <ul className="hint" aria-labelledby="lucy-cloud-not-sent">{kept.map((item) => <li key={item.id}>{item.label}</li>)}</ul>
+              </>
+            )}
+          </fieldset>
+        )}
         {problem && <Notice tone="danger" role="alert"><strong>Your changes were not saved.</strong> <span>{problem}</span></Notice>}
         <div className="row wrap lucy-cloud-save">
           {/* aria-disabled, never disabled: a disabled button drops the keyboard's focus to the top
