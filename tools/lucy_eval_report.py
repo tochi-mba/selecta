@@ -54,6 +54,18 @@ def numbers_table(numbers: dict[str, Any]) -> list[str]:
     return out
 
 
+def path_words(path: dict | None) -> str:
+    """Which of Lucy's paths a run took, in one line: what its flags asked for and why, and
+    what its turns were really admitted on when that differs."""
+    if not path:
+        return "not recorded (a run from before the path was written down)"
+    words = f"{path.get('asked')} ({path.get('why')})"
+    ran = path.get("ran")
+    if ran and ran not in (path.get("asked"), "none"):
+        words += f", but the turns were admitted on: {ran}"
+    return words
+
+
 def render(meta: dict, results: list[dict]) -> str:
     numbers = meta.get("summary") or summarise(results)
     repeats = by_run(results)
@@ -66,6 +78,7 @@ def render(meta: dict, results: list[dict]) -> str:
         f"({100 * meta['cache_read'] / max(1, meta['tokens_in']):.0f}% of input read from it).",
         "",
     ]
+    lines += [f"Path: {path_words(meta.get('path'))}.", ""]
     variant = meta.get("variant")
     if variant:
         lines += [

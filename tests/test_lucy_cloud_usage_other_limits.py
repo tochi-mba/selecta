@@ -9,6 +9,7 @@ words, which never speak of turns either (ADR-0484 rule 4).
 
 from __future__ import annotations
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import CAROL
@@ -23,17 +24,20 @@ from selecta.lucy import cloud_limits
 from selecta.persistence import db_now, transaction
 
 pytest_plugins = ("cloud_party",)
+# Allowances, packs and limits are admission's and settlement's, the same on both of Lucy's
+# paths, so every test here that sends a turn runs on both (`lucy_cloud_paths`).
+pytest_generate_tests = lucy_cloud_paths.both_paths_except()
 BACKSTOP = "monthly safety limit on Lucy's AI"
 TURN_CAP = "one message can only do so much work"
 OLD_TURN_CAP = "that was as much work as one message allows"
-# One round of work that costs far more than Free's cap for a message, then asks for more.
-HEAVY = [{"chunks": ["Looking. "], "calls": [{"name": "search_songs", "input": {"query": "x"}}],
-          "tokens_in": 2_000_000, "tokens_out": 1000},
-         {"chunks": ["never said"]}]
 
 
 def heavy(party, token: str) -> dict:
-    script(party, HEAVY)
+    """One round of work that costs far more than Free's cap for a message, then asks for
+    more. The round is a search written for the path the test is on."""
+    script(party, [lucy_cloud_paths.search("x", chunks=["Looking. "], tokens_in=2_000_000,
+                                           tokens_out=1000),
+                   {"chunks": ["never said"]}])
     conversation = converse(party, token)
     assert send(party, token, conversation, "find me something").status_code == 200
     message = snapshot(party, token, conversation)["messages"][-1]
@@ -127,8 +131,8 @@ def test_on_turns_the_per_turn_cap_reads_as_it_always_did(lucy):  # noqa: F811
 
 
 def test_a_message_within_the_cap_carries_no_note(windows):  # noqa: F811
-    script(windows, [{"chunks": ["Looking. "], "tokens_in": 100, "tokens_out": 10,
-                      "calls": [{"name": "search_songs", "input": {"query": "x"}}]},
+    script(windows, [lucy_cloud_paths.search("x", chunks=["Looking. "], tokens_in=100,
+                                             tokens_out=10),
                      {"chunks": ["Nothing found."]}])
     conversation = converse(windows, CAROL)
     send(windows, CAROL, conversation, "find me something")

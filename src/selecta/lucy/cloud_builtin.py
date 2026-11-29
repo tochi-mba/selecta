@@ -137,9 +137,11 @@ HAVE = (
                r"(.+)$", re.IGNORECASE),
 )
 PLAY_SOME = re.compile(
-    r"^play\s+(?:some|anything by|something by|songs by|music by|a song by)\s+(.+)$",
+    r"^play\s+(?:(?:some|anything by|something by|songs by|music by|a song by)\s+)?(.+)$",
     re.IGNORECASE,
 )
+"""Asking to play something by name: "play some Sade", and plain "play Rema". Lucy cannot start
+playback, so the answer says so and then says whether the library has it."""
 FEEL = re.compile(r"\b(?:bpm|tempo|key|energy|genre|mood|vibe)\b", re.IGNORECASE)
 """Things the rules cannot judge. A message that depends on one gets an honest no."""
 REFERS_BACK = re.compile(
@@ -370,7 +372,8 @@ def read(text: str | None) -> Ask:
         return Ask("mix", about="length")
     if MIX_SONGS.search(words):
         return Ask("mix", about="songs")
-    if (found := PLAY_SOME.match(words)) is not None:
+    if (found := PLAY_SOME.match(words)) is not None and not MIX_WORD.search(found.group(1)):
+        # "play my mix" names no song to look for: it falls through to the plain help
         names, phrase = _names(found.group(1))
         if names:
             return Ask("have", names=names, phrase=phrase, about="play")

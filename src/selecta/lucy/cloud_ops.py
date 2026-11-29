@@ -8,6 +8,11 @@ never copies a song id. Every operation reads and writes only through `run.ctx.d
 The descriptions are what the model reads, so they are short and concrete. A refusal is one
 plain sentence the model can pass on, and the step fails with exactly that sentence.
 
+A step's notices and its refusal are written for the model. Where one also has words for the
+person (`cloud_port.Said.person`, `cloud_port.Refused.person`), they are left with the turn
+(`ctx.said`, `ctx.refusals`) for the step's activity card; a turn that keeps neither is not
+asked to. Nothing the model reads changes because of it.
+
 Handlers are synchronous and work in memory. `CloudCtx` is not thread-safe, so a host runs
 these with `maxParallel` 1 and never on other threads.
 """
@@ -26,16 +31,18 @@ from weftai.operation import OperationExample
 from weftai.schema.spec import array_schema, integer_schema, object_schema, string_schema
 
 from selecta.lucy import cloud_facts_ops, cloud_port
-from selecta.lucy.cloud_port import Mix, MixSong, Track
+from selecta.lucy.cloud_port import Mix, MixSong, Said, Track
 from selecta.lucy.core.bundle import Builder, Bundle
 
 log = logging.getLogger("selecta.lucy.cloud")
 
 SEEDED_MIX = "mix"
 """The stored result `seed` writes: a plan can use `$mix` or `$mix[2]` with no earlier step."""
-SHOWN = ("Shown to the person in the Your mix pane. Nothing is saved until they press Save. "
-         "Tell them in one or two sentences what you proposed.")
-NO_MIX = "There is no mix yet. Offer to make one."
+SHOWN = Said("Shown to the person in the Your mix pane. Nothing is saved until they press "
+             "Save. Tell them in one or two sentences what you proposed.",
+             "It is in the Your mix pane. Nothing is saved until you press Save.")
+NO_MIX = Said("There is no mix yet. Offer to make one.", "There is no mix yet.")
+NOT_READ = "SelectaDJ could not read that just now. Try once more."
 
 _TRACK_FIELDS = {
     "title": FieldSpec("title", lambda t: t.title, aliases=("name", "song")),
@@ -94,6 +101,27 @@ PROPOSED = value(object_schema({"songs": integer_schema(), "minutes": integer_sc
                                 "kind": string_schema()}))
 
 
+def _for_card(call: Any, kept: str, words: str | None) -> None:
+    """Leave words for the person with the turn, for this step's card: under `ctx.said` (a list
+    per step) or `ctx.refusals` (one sentence per step). Never raises: a card is a courtesy."""
+    try:
+        held = getattr(call.ctx, kept, None)
+        if not words or not isinstance(held, dict):
+            return
+        if kept == "said":
+            held.setdefault(call.step.id, []).append(words)
+        else:
+            held[call.step.id] = words
+    except Exception:  # noqa: BLE001 - the step's own result must stand
+        log.exception("Cloud Lucy: a step's words for its card could not be kept")
+
+
+def _notice(run: Any, notice: str) -> None:
+    """Tell the model, and keep the notice's words for the person, when it has any."""
+    run.notice(notice)
+    _for_card(run, "said", getattr(notice, "person", None))
+
+
 def _guarded(handler: Callable[[Any], Any]) -> Callable[[Any], Any]:
     """A refusal, or a read the database could not answer, as one plain sentence."""
 
@@ -102,12 +130,12 @@ def _guarded(handler: Callable[[Any], Any]) -> Callable[[Any], Any]:
         try:
             return handler(call)
         except cloud_port.Refused as refused:
+            _for_card(call, "refusals", refused.person)
             raise StepExecutionError(call.step.id, call.step.operation, refused.message) from None
         except sa.exc.SQLAlchemyError as problem:
             log.exception("Cloud Lucy: %s could not read the account", call.step.operation)
-            raise StepExecutionError(
-                call.step.id, call.step.operation,
-                "SelectaDJ could not read that just now. Try once more.") from problem
+            _for_card(call, "refusals", NOT_READ)
+            raise StepExecutionError(call.step.id, call.step.operation, NOT_READ) from problem
 
     return run
 
@@ -116,7 +144,7 @@ def _guarded(handler: Callable[[Any], Any]) -> Callable[[Any], Any]:
 def _search(run: Any) -> list[Track]:
     found, notices = run.ctx.data.search(run.input.get("text"), run.input.get("queries"))
     for notice in notices:
-        run.notice(notice)
+        _notice(run, notice)
     return found
 
 
@@ -124,22 +152,22 @@ def _search(run: Any) -> list[Track]:
 def _current(run: Any) -> list[MixSong]:
     mix = run.ctx.data.current_mix()
     if mix is None:
-        run.notice(NO_MIX)
+        _notice(run, NO_MIX)
         return []
-    run.notice(_mix_words(mix))
+    _notice(run, _mix_words(mix))
     return list(mix.songs)
 
 
-def _mix_words(mix: cloud_port.CurrentMix) -> str:
-    return (f"The current mix is '{mix.name}': {len(mix.songs)} songs, about "
-            f"{mix.minutes} minutes.")
+def _mix_words(mix: cloud_port.CurrentMix) -> Said:
+    facts = f"'{mix.name}': {len(mix.songs)} songs, about {mix.minutes} minutes."
+    return Said(f"The current mix is {facts}", f"Your current mix is {facts}")
 
 
 @_guarded
 def _mixes(run: Any) -> list[Mix]:
     found = run.ctx.data.mixes()
     if not found:
-        run.notice("There are no saved mixes yet.")
+        _notice(run, Said("There are no saved mixes yet.", "You have no saved mixes yet."))
     return found
 
 
@@ -148,8 +176,8 @@ def _new(run: Any) -> dict[str, Any]:
     made, notices = run.ctx.data.propose_new(
         run.input["from"].items, name=run.input["name"], summary=run.input.get("summary") or "")
     for notice in notices:
-        run.notice(notice)
-    run.notice(SHOWN)
+        _notice(run, notice)
+    _notice(run, SHOWN)
     return made
 
 
@@ -165,8 +193,8 @@ def _change(run: Any) -> dict[str, Any]:
         remove=_items(run.input.get("remove")), move=_items(move.get("from")),
         to=move.get("to"), summary=run.input.get("summary") or "")
     for notice in notices:
-        run.notice(notice)
-    run.notice(SHOWN)
+        _notice(run, notice)
+    _notice(run, SHOWN)
     return made
 
 
@@ -295,4 +323,5 @@ def seed(runtime_store: Any, session_id: str, data: cloud_port.CloudData) -> Non
     })
 
 
-__all__ = ["MixSongs", "Mixes", "SEEDED_MIX", "Tracks", "bundle", "include_for", "seed"]
+__all__ = ["MixSongs", "Mixes", "NOT_READ", "NO_MIX", "SEEDED_MIX", "SHOWN", "Tracks",
+           "bundle", "include_for", "seed"]

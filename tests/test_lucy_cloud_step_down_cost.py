@@ -10,6 +10,7 @@ Alice is on Premium, so her turns start on Opus (`cloud_party`).
 
 from __future__ import annotations
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE
@@ -26,13 +27,17 @@ from selecta.persistence import transaction
 pytest_plugins = ("cloud_party",)
 PRICES = {deployment.id: deployment.prices for deployment in DEFAULT_DEPLOYMENTS}
 OPUS, SONNET, HAIKU = "opus-high", "sonnet-medium", "haiku-medium"
-SEARCH = {"calls": [{"name": "search_songs", "input": {"query": "Burna Boy"}}]}
 FAIL = {"error": "The provider took too long.", "code": "timeout"}
+# What a turn costs, and who pays for a step down, is the same on both of Lucy's paths, so
+# every test here that sends a turn runs on both (`lucy_cloud_paths`): the round of work is a
+# search written for the path the test is on.
+pytest_generate_tests = lucy_cloud_paths.both_paths_except()
 
 
 def worked_then_failed(tokens_in: int, tokens_out: int) -> list[dict]:
     """One attempt that pays for a round of tool work, says nothing, then fails."""
-    return [{**SEARCH, "tokens_in": tokens_in, "tokens_out": tokens_out}, FAIL]
+    return [lucy_cloud_paths.search("Burna Boy", tokens_in=tokens_in, tokens_out=tokens_out),
+            FAIL]
 
 
 class Turn:
@@ -119,7 +124,7 @@ def test_a_turn_that_never_steps_down_costs_exactly_the_pinned_models_prices(
     lucy, monkeypatch  # noqa: F811
 ):
     turn = Turn(lucy, monkeypatch, [
-        {**SEARCH, "tokens_in": 40_000, "tokens_out": 900},
+        lucy_cloud_paths.search("Burna Boy", tokens_in=40_000, tokens_out=900),
         {"chunks": ["Here you go."], "tokens_in": 41_000, "tokens_out": 300},
     ])
 
@@ -175,7 +180,7 @@ def test_the_last_usage_event_shows_the_cost_the_account_is_charged(
 ):
     turn = Turn(lucy, monkeypatch, [
         *worked_then_failed(40_000, 900),
-        {**SEARCH, "tokens_in": 30_000, "tokens_out": 700},
+        lucy_cloud_paths.search("Burna Boy", tokens_in=30_000, tokens_out=700),
         {"chunks": ["Here you go."], "tokens_in": 31_000, "tokens_out": 200},
     ])
 

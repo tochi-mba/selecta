@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import threading
 
+import lucy_cloud_paths
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, CAROL, auth
@@ -29,6 +30,9 @@ from selecta.identity.schema import users, workspaces
 from selecta.persistence import db_now, transaction
 
 pytest_plugins = ("cloud_party",)
+# Allowances, packs and limits are admission's and settlement's, the same on both of Lucy's
+# paths, so every test here that sends a turn runs on both (`lucy_cloud_paths`).
+pytest_generate_tests = lucy_cloud_paths.both_paths_except()
 DAY = 86_400.0
 PACK = 2_000_000
 # Friday 15 January 2027, 08:00 UTC.
