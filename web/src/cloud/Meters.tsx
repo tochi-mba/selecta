@@ -2,11 +2,12 @@ import { accountFlagOn } from '../flags';
 import { Meter as Bar } from '../ui/Meter';
 import { NumberRoll } from '../feel/numberRoll';
 import { Account, Allowance, bytes, holdsHostedStorage, isOverQuota, resetWords } from './api';
-import { windowsOf, type LucyWindows } from './lucyUsage';
-import { LucyUsageMeter } from '../views/LucyUsageMeter';
+import { windowsOf, type LucyMonth, type LucyWindows } from './lucyUsage';
+import { LucyMonthMeter, LucyUsageMeter } from '../views/LucyUsageMeter';
 
 // The usage meters on Plan & billing (docs/saas/11-ui-ux.md §11.1): storage used of the limit,
-// songs analysed today, Lucy turns this month and exports this month, each with when it resets.
+// songs analysed today, the share of Lucy left and exports this month, each with when it resets.
+// Lucy is only ever a share, never a count of turns (ADR-0484 rule 4).
 // The numbers are the server's, from the rows it enforces with; the page only draws them.
 
 function percentOf(used: number, limit: number | null) {
@@ -27,19 +28,20 @@ function Meter({ label, used, limit, figure, rest, note, reset, warn }: { label:
       <h3><span className="cloud-meter-figure"><NumberRoll value={used} format={() => figure} /></span> {rest}</h3>
       {limit !== null
         ? <Bar kind="meter" label={label} showLabel={false} value={Math.round(percent)} max={100} valueText={words} warnAt={0.8} dangerAt={1} tone={warn ? 'danger' : undefined} />
-        : <p className="cloud-meter-free">Fair use: counted, never cut off.</p>}
+        : <p className="cloud-meter-free">Fair use: no fixed limit on your plan.</p>}
       {under && <p className="cloud-meter-reset">{under}</p>}
     </section>
   );
 }
 
-/** Lucy's usage on Plan & billing (ADR-0484): the same two lines as Lucy's settings, in place of the
- * count of turns, whenever the server sends the new figures. */
-function LucyUsageCard({ windows }: { windows: LucyWindows }) {
+/** Lucy's usage on Plan & billing (ADR-0484): the same lines as Lucy's settings. The session and week
+ * whenever the server sends the new figures, and otherwise the share of this month left; never a
+ * count of turns. */
+function LucyUsageCard({ windows, month, timeZone }: { windows: LucyWindows | null; month: LucyMonth; timeZone?: string }) {
   return (
     <section className="cloud-card cloud-meter-card lucy-usage-card" aria-label="Lucy usage" data-glow="">
       <p className="cloud-meter-name">Lucy</p>
-      <LucyUsageMeter windows={windows} />
+      {windows ? <LucyUsageMeter windows={windows} /> : <LucyMonthMeter month={month} timeZone={timeZone} />}
     </section>
   );
 }
@@ -95,11 +97,7 @@ export function Meters({ account }: { account: Account }) {
       <StorageMeter account={account} />
       {hosted && <Meter label="Songs analysed today" used={usage.analysis_today.used} limit={usage.analysis_today.limit}
         {...allowanceParts(usage.analysis_today, 'songs')} reset={resetWords(usage.analysis_today.resets_at, 'day', zone)} />}
-      {accountFlagOn('lucy', account.features) && lucyWindows && <LucyUsageCard windows={lucyWindows} />}
-      {accountFlagOn('lucy', account.features) && !lucyWindows && <Meter label="Lucy turns this month" used={lucy.used} limit={lucy.limit}
-        {...allowanceParts(lucy, 'turns')}
-        note={lucy.limit !== null && lucy.fair_use ? 'Quick turns are extra, on fair use' : undefined}
-        reset={lucy.resets_at ? resetWords(lucy.resets_at, 'month', zone) : undefined} />}
+      {accountFlagOn('lucy', account.features) && <LucyUsageCard windows={lucyWindows} month={lucy} timeZone={zone} />}
       {hosted && accountFlagOn('export', account.features) && <Meter label="Exports this month" used={exports.used} limit={exports.limit} warn={exports.blocked}
         {...allowanceParts(exports, 'exports')}
         reset={exports.blocked ? 'Paused while you are over your storage limit' : `${resetWords(exports.resets_at, 'month', zone)} · kept ${exports.retention_days} days`} />}

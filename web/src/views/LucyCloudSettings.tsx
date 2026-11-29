@@ -5,24 +5,24 @@ import { PHASES } from './LucySettings';
 import '../styles/lucy.css';
 import { Badge, Notice, SettingsCard } from '../cloud/AccountLayout';
 import { Action, Skeleton } from '../ui/controls';
-import { dateWords, userLocale } from '../ui/format';
-import { Meter } from '../ui/Meter';
-import { LUCY_USAGE_EVENT, windowsOf, type LucyWindows } from '../cloud/lucyUsage';
-import { LucyUsageMeter } from './LucyUsageMeter';
+import { dateWords } from '../ui/format';
+import { LUCY_USAGE_EVENT, windowsOf, type LucyMonth, type LucyWindows } from '../cloud/lucyUsage';
+import { LucyMonthMeter, LucyUsageMeter } from './LucyUsageMeter';
 
 /** Lucy's settings in Cloud mode (docs/saas/09-lucy-ai-gateway.md §9.5). Only the person's own
  * choices are here: Use Lucy, the phases, and what may be shared with Selecta's AI provider. The
  * provider, model, address, key, limits and spending cap belong to the server in Cloud, so they
- * aren't shown at all; the plan's Lucy level and this month's turns are shown instead. Local mode
- * keeps using `LucySettings`, unchanged. */
+ * aren't shown at all; the plan's Lucy level and the share of Lucy left are shown instead, never a
+ * count of turns (ADR-0484 rule 4). Local mode keeps using `LucySettings`, unchanged. */
 
 export type CloudLucy = {
   enabled: boolean;
   phases: Phases;
   privacy: { share_lyrics: boolean; share_history: boolean };
   tier: string;
-  usage: { used: number; limit: number | null; fair_use: boolean; resets_at: number | null };
-  /** ADR-0484: the one usage read model. Absent from a server that still counts turns. */
+  /** This month's allowance, for an account still measured by the month. Drawn only as a share. */
+  usage: LucyMonth;
+  /** ADR-0484: the one usage read model. Absent from a server that still measures by the month. */
   usage_windows?: (LucyWindows & { estimated_messages?: number | null }) | null;
   usage_cutover?: { at: number; time_zone: string };
 };
@@ -37,32 +37,6 @@ export function plainProblem(error: unknown): string {
     return 'SelectaDJ couldn’t do that just now. Try again in a moment.';
   }
   return message;
-}
-
-function resetDate(epoch: number | null) {
-  if (!epoch) return '';
-  return new Date(epoch * 1000).toLocaleDateString(userLocale(), { day: 'numeric', month: 'short' });
-}
-
-export function LucyTurnsMeter({ usage }: { usage: CloudLucy['usage'] }) {
-  const words = usage.limit === null ? `${usage.used} turns this month` : `${usage.used} of ${usage.limit} turns this month`;
-  const percent = usage.limit ? Math.min(100, (usage.used / usage.limit) * 100) : 0;
-  return (
-    <div className="lucy-cloud-meter">
-      <p><b>{words}</b>{usage.resets_at ? <span className="soft"> · resets {resetDate(usage.resets_at)}</span> : null}</p>
-      {usage.limit !== null && <Meter kind="meter" label="Lucy turns this month" showLabel={false} value={Math.round(percent)} max={100} valueText={words} warnAt={0.8} dangerAt={1} />}
-      {/* the meter turning red is not words: say what a full meter means, and when it ends */}
-      {usage.limit !== null && usage.used >= usage.limit && (
-        <p className="lucy-cloud-spent" role="note">
-          {usage.fair_use
-            ? 'You’ve used this month’s planning turns. Quick turns still work.'
-            : 'You’ve used all of this month’s turns, so Lucy can’t take a new request yet.'}
-          {usage.resets_at ? ` They start again on ${resetDate(usage.resets_at)}.` : ''}
-        </p>
-      )}
-      {usage.fair_use && <p className="hint">Quick turns on your plan are fair use: counted, never cut off.</p>}
-    </div>
-  );
 }
 
 /** Said on `window` when the server says a Lucy turn was settled (CloudApp's event stream). */
@@ -168,10 +142,10 @@ export function LucyCloudSettings({ request, features = {} }: { request: Request
       {status.usage_cutover && !windows && (
         <Notice role="note">
           <strong>Lucy’s allowance changes on {dateWords(status.usage_cutover.at, { timeZone: status.usage_cutover.time_zone })}.</strong>{' '}
-          <span>In place of turns a month, you’ll have a share for each five-hour session and a share for each week. The price of your plan stays the same.</span>
+          <span>In place of one share for the month, you’ll have a share for each five-hour session and a share for each week. The price of your plan stays the same.</span>
         </Notice>
       )}
-      {windows ? <LucyUsageMeter windows={windows} /> : <LucyTurnsMeter usage={status.usage} />}
+      {windows ? <LucyUsageMeter windows={windows} /> : <LucyMonthMeter month={status.usage} />}
       {showEstimate && (
         <p className="hint">About {estimate} more {estimate === 1 ? 'message' : 'messages'} like your recent ones.</p>
       )}

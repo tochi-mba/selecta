@@ -78,6 +78,15 @@ export function percentWords(value: number | null): string {
   return `${(Math.floor(value * 10000) / 100).toFixed(2)}%`;
 }
 
+/** Lucy's pooled allowance as the share left, never a count (ADR-0484 rule 4): "98% left". 100% only
+ * when nothing is used, 0% only when it is all used, otherwise rounded down so it never flatters. */
+export function shareLeftWords(meter: Meter): string {
+  if (meter.limit == null || meter.limit <= 0) return 'Fair use';
+  if (meter.used >= meter.limit) return 'Used up';
+  if (meter.used <= 0) return '100% left';
+  return `${Math.min(99, Math.max(1, Math.floor((1 - meter.used / meter.limit) * 100)))}% left`;
+}
+
 /** A meter as words: "120 of 400", or just the number when there is no limit. */
 export function meterWords(meter: Meter, format: (value: number) => string = (value) => value.toLocaleString('en-GB')): string {
   return meter.limit == null ? format(meter.used) : `${format(meter.used)} of ${format(meter.limit)}`;

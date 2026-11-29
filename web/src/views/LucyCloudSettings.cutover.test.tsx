@@ -22,15 +22,16 @@ describe('the note before Lucy’s allowance changes', () => {
     render(<LucyCloudSettings request={answering({ ...STATUS, usage_cutover: SWITCH })} />);
     const note = await screen.findByRole('note');
     expect(note).toHaveTextContent(/Lucy’s allowance changes on (1 December 2026|December 1, 2026)\./);
-    expect(note).toHaveTextContent('In place of turns a month, you’ll have a share for each five-hour session and a share for each week.');
+    expect(note).toHaveTextContent('In place of one share for the month, you’ll have a share for each five-hour session and a share for each week.');
+    expect(note.textContent).not.toMatch(/turn/i);
     expect(note).toHaveTextContent('The price of your plan stays the same.');
     expect(note.textContent).not.toMatch(/\u2014|'/);
   });
 
-  it('puts the note above the meter, which still counts turns until the date', async () => {
+  it('puts the note above the meter, which still shows the month’s share until the date', async () => {
     render(<LucyCloudSettings request={answering({ ...STATUS, usage_cutover: SWITCH })} />);
     const note = await screen.findByRole('note');
-    const meter = screen.getByRole('meter', { name: 'Lucy turns this month' });
+    const meter = screen.getByRole('meter', { name: 'This month' });
     expect(note.compareDocumentPosition(meter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

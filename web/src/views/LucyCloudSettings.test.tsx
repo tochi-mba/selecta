@@ -18,14 +18,16 @@ function fakeRequest() {
 }
 
 describe('Lucy settings in Cloud', () => {
-  it('shows the plan’s Lucy level and this month’s turns, not a provider, model, key or limits', async () => {
+  it('shows the plan’s Lucy level and the share of this month left, not a count, provider, model, key or limits', async () => {
     render(<LucyCloudSettings request={fakeRequest()} />);
     // the card is titled for the plan, with the plan's Lucy level as its badge
     expect(await screen.findByRole('heading', { name: 'Lucy on your plan' })).toBeInTheDocument();
     expect(screen.getByText('Lucy Standard')).toBeInTheDocument();
-    expect(screen.getByText('120 of 440 turns this month', { selector: 'b' })).toBeInTheDocument();
-    expect(screen.getByText(/resets (1 Dec|Dec 1)/)).toBeInTheDocument();
-    expect(screen.getByRole('meter', { name: 'Lucy turns this month' })).toHaveAttribute('aria-valuenow', '27');
+    // 120 used of 440 is 72.7% left, said as 72% so it never flatters (ADR-0484 rule 5)
+    expect(screen.getByText('This month', { selector: 'b' })).toBeInTheDocument();
+    expect(screen.getByRole('meter', { name: 'This month' })).toHaveAttribute('aria-valuenow', '72');
+    expect(screen.getByRole('meter', { name: 'This month' })).toHaveAttribute('aria-valuetext', expect.stringMatching(/^72% left, back (1 Dec|Dec 1)$/));
+    expect((document.querySelector('.lucy-usage') as HTMLElement).textContent).not.toMatch(/turn|440|120/i);
     for (const hidden of [/who does the planning/i, /API key/i, /spending limit/i, /most rounds/i, /most steps/i, /most seconds/i, /I agree to send/i]) {
       expect(screen.queryByText(hidden)).toBeNull();
     }
@@ -59,11 +61,12 @@ describe('Lucy settings in Cloud', () => {
     expect(screen.getByRole('checkbox', { name: /Proposals/ })).toBeInTheDocument();
   });
 
-  it('says fair use for a plan whose quick turns are not limited', async () => {
+  it('says fair use, with no count, for a plan that sets Lucy no monthly limit', async () => {
     const request = vi.fn(async () => ({ ...STATUS, usage: { used: 3, limit: null, fair_use: true, resets_at: null } })) as never;
     render(<LucyCloudSettings request={request} />);
-    expect(await screen.findByText('3 turns this month')).toBeInTheDocument();
-    expect(screen.getByText(/fair use/)).toBeInTheDocument();
+    expect(await screen.findByText('Lucy on your plan is fair use, with a very high limit.')).toBeInTheDocument();
+    expect(screen.queryByRole('meter', { name: 'This month' })).toBeNull();
+    expect((document.querySelector('.lucy-usage') as HTMLElement).textContent).not.toMatch(/turn|\b3\b/i);
   });
 });
 
@@ -73,10 +76,11 @@ describe('Lucy settings with the usage read model (ADR-0484)', () => {
   const sameAs = (html: string) => html.replace(/\b(id|for|name|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, '');
   const withWindows = (usage_windows: unknown) => vi.fn(async () => ({ ...STATUS, usage_windows })) as never;
 
-  it('keeps the count of turns exactly as it was while the server does not send the new figures', async () => {
+  it('shows the share of this month left, never a count of turns, while the server does not send the new figures', async () => {
     const absent = render(<LucyCloudSettings request={fakeRequest()} />);
     await absent.findByRole('heading', { name: 'Lucy on your plan' });
-    expect(absent.getByRole('meter', { name: 'Lucy turns this month' })).toBeInTheDocument();
+    expect(absent.getByRole('meter', { name: 'This month' })).toBeInTheDocument();
+    expect((absent.container.querySelector('.lucy-usage') as HTMLElement).textContent).not.toMatch(NEVER_SHOWN);
     expect(absent.queryByRole('meter', { name: 'This week' })).toBeNull();
     const before = sameAs(absent.container.innerHTML);
     absent.unmount();
@@ -90,7 +94,7 @@ describe('Lucy settings with the usage read model (ADR-0484)', () => {
     render(<LucyCloudSettings request={withWindows(LUCY_WINDOWS)} />);
     expect(await screen.findByRole('meter', { name: 'This session' })).toHaveAttribute('aria-valuetext', '72% left, back at 16:40');
     expect(screen.getByRole('meter', { name: 'This week' })).toHaveAttribute('aria-valuetext', '90% left, back Thursday 09:00');
-    expect(screen.queryByRole('meter', { name: 'Lucy turns this month' })).toBeNull();
+    expect(screen.queryByRole('meter', { name: 'This month' })).toBeNull();
     const usage = document.querySelector('.lucy-usage') as HTMLElement;
     expect(usage.textContent).not.toMatch(NEVER_SHOWN);
     expect(document.querySelector('.lucy-cloud-meter')).toBeNull();

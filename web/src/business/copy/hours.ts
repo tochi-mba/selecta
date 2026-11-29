@@ -56,7 +56,7 @@ export const USAGE_COPY = {
   zones: 'Zones',
   analysis: 'New songs analysed today',
   lucy: 'Lucy this month',
-  lucyClass: { quick: 'Quick turns', planning: 'Planning turns', deep_plan: 'Deep plans' } as Record<string, string>,
+  lucyClass: { quick: 'quick questions', everyday: 'everyday requests', planning: 'planning', deep_plan: 'deep plans' } as Record<string, string>,
   resets: (day: string) => `Resets ${day}`,
   venuesHeading: 'By venue',
   venue: 'Venue',

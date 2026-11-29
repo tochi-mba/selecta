@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { BusinessContext, type BusinessCtx } from '../context';
 import { NOW, org } from '../fixtures';
-import { gigabytes, meterWords, percentWords, type SloAnswer, type UsageAnswer } from '../hoursAdapters';
+import { gigabytes, meterWords, percentWords, shareLeftWords, type SloAnswer, type UsageAnswer } from '../hoursAdapters';
 import { navItems } from '../shell/nav';
 import { UsagePage } from './UsagePage';
 
@@ -37,6 +37,14 @@ describe('usage words (ADR-0448)', () => {
     expect(percentWords(null)).toBe('Not measured yet');
     expect(percentWords(0.99949)).toBe('99.94%');
   });
+
+  it('says Lucy as the share left, never a count, and never flatters', () => {
+    expect(shareLeftWords({ used: 0, limit: 600 })).toBe('100% left');
+    expect(shareLeftWords({ used: 10, limit: 600 })).toBe('98% left');
+    expect(shareLeftWords({ used: 599, limit: 600 })).toBe('1% left');
+    expect(shareLeftWords({ used: 600, limit: 600 })).toBe('Used up');
+    expect(shareLeftWords({ used: 3, limit: null })).toBe('Fair use');
+  });
 });
 
 describe('UsagePage (ADR-0448)', () => {
@@ -44,6 +52,10 @@ describe('UsagePage (ADR-0448)', () => {
     renderPage(async () => USAGE);
     expect(await screen.findByText('120 GB of 350 GB')).toBeInTheDocument();
     expect(screen.getByText('4 of 6')).toBeInTheDocument();
+    // Lucy's pool is a share left: no turn count, and the word "turns" nowhere
+    expect(screen.getByText('Lucy this month: quick questions')).toBeInTheDocument();
+    expect(screen.getByText('98% left')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/turns|10 of 600/i);
     expect(await screen.findByText('95')).toBeInTheDocument();
     expect(screen.getByText('Not measured yet')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /always open/ })).toBeInTheDocument();

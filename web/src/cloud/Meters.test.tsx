@@ -18,7 +18,7 @@ describe('storage meter by storage_mode', () => {
     expect(screen.queryByRole('region', { name: 'Storage' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Analysis today' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Exports this month' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Lucy turns this month' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Lucy usage' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/storage|GB|0 B/i);
   });
 
@@ -42,10 +42,14 @@ describe('the Lucy line with the usage read model (ADR-0484)', () => {
 
   /** The page's markup without the ids React makes up afresh for each render. */
   const sameAs = (html: string) => html.replace(/\b(id|for|name|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, '');
-  it('is the count of turns, exactly as before, while the server does not send the new figures', () => {
+  it('is the share of this month left, never a count of turns, while the server does not send the new figures', () => {
     const absent = render(<Meters account={cloudAccount()} />);
-    expect(absent.getByRole('region', { name: 'Lucy turns this month' })).toHaveTextContent('9 of 40 turns');
-    expect(absent.queryByRole('region', { name: 'Lucy usage' })).toBeNull();
+    const lucy = absent.getByRole('region', { name: 'Lucy usage' });
+    // 9 used of 40 is 77.5% left, said as 77% so it never flatters (ADR-0484 rule 5)
+    expect(within(lucy).getByRole('meter', { name: 'This month' })).toHaveAttribute('aria-valuetext', expect.stringMatching(/^77% left, back (1 Dec|Dec 1)$/));
+    expect(lucy.textContent).not.toMatch(NEVER_SHOWN);
+    expect(lucy.textContent).not.toMatch(/(9|40)/);
+    expect(absent.queryByRole('meter', { name: 'This week' })).toBeNull();
     const before = sameAs(absent.container.innerHTML);
     absent.unmount();
     const account = cloudAccount();
@@ -55,8 +59,8 @@ describe('the Lucy line with the usage read model (ADR-0484)', () => {
 
   it('shows what is left of the session and the week in its place, and nothing counted behind them', () => {
     render(<Meters account={cloudAccount({ lucyWindows: LUCY_WINDOWS })} />);
-    expect(screen.queryByRole('region', { name: 'Lucy turns this month' })).toBeNull();
     const lucy = screen.getByRole('region', { name: 'Lucy usage' });
+    expect(within(lucy).queryByRole('meter', { name: 'This month' })).toBeNull();
     expect(within(lucy).getByRole('meter', { name: 'This session' })).toHaveAttribute('aria-valuetext', '72% left, back at 16:40');
     expect(within(lucy).getByRole('meter', { name: 'This week' })).toHaveAttribute('aria-valuetext', '90% left, back Thursday 09:00');
     expect(lucy.textContent).not.toMatch(NEVER_SHOWN);
@@ -70,6 +74,5 @@ describe('the Lucy line with the usage read model (ADR-0484)', () => {
     account.features = { lucy: false };
     render(<Meters account={account} />);
     expect(screen.queryByRole('region', { name: 'Lucy usage' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Lucy turns this month' })).toBeNull();
   });
 });

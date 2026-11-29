@@ -53,7 +53,7 @@ test('the cloud site only talks to its allowlisted origins', async ({ page, requ
   expect(elsewhere).toEqual([]);
 });
 
-test('Lucy settings in Cloud show the plan’s level, the turn meter and only the person’s choices', async ({ page, request }) => {
+test('Lucy settings in Cloud show the plan’s level, the share of Lucy left and only the person’s choices', async ({ page, request }) => {
   const user = listener('lucy');
   await signedIn(page, request, user, { path: '/account' });
   await request.post('/test/usage', { data: { user, amounts: { 'lucy_turn.everyday': 4 } } });
@@ -62,7 +62,9 @@ test('Lucy settings in Cloud show the plan’s level, the turn meter and only th
   const lucy = page.getByRole('region', { name: 'Lucy on your plan' });
   await expect(lucy.getByRole('heading', { name: 'Lucy on your plan' })).toBeVisible();
   await expect(lucy.getByText('Lucy Basic', { exact: true })).toBeVisible();
-  await expect(page.getByText('4 of 40 turns this month', { exact: true }).first()).toBeVisible();
+  // a share of the month left, never a count of turns (ADR-0484 rule 4): 4 used of 40 is 90% left
+  await expect(lucy.getByRole('meter', { name: 'This month' })).toHaveAttribute('aria-valuetext', /^90% left/);
+  await expect(lucy.getByText(/turns/)).toHaveCount(0);
   for (const hidden of [/Who does the planning/, /API key/, /Spending limit/, /Most rounds/]) await expect(page.getByText(hidden)).toHaveCount(0);
   // no model, key or limit to type: the page's only text field is the workspace's name
   await expect(lucy.getByRole('textbox')).toHaveCount(0);

@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { CloudLucy, LucyCloudSettings, LucyTurnsMeter } from './LucyCloudSettings';
+import { CloudLucy, LucyCloudSettings } from './LucyCloudSettings';
+import { LucyMonthMeter } from './LucyUsageMeter';
 
 // Walked on the Cloud site with a keyboard (2026-11-24): pressing Save changes dropped the focus
 // to the top of the page, a card that could not load had no way to try again, a full turns meter
@@ -65,10 +66,20 @@ describe('Lucy settings in Cloud, with a keyboard and a screen reader', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('says in words that the month’s turns are used up, and when they start again', () => {
-    const { rerender } = render(<LucyTurnsMeter usage={{ used: 175, limit: 175, fair_use: false, resets_at: Date.UTC(2026, 11, 1) / 1000 }} />);
-    expect(screen.getByRole('note')).toHaveTextContent(/used all of this month’s turns, so Lucy can’t take a new request yet\. They start again on (1 Dec|Dec 1)\./);
-    rerender(<LucyTurnsMeter usage={{ used: 174, limit: 175, fair_use: false, resets_at: null }} />);
+  it('says in words that the month’s share is used up, and when it comes back, with no count', () => {
+    const { rerender } = render(<LucyMonthMeter month={{ used: 175, limit: 175, fair_use: false, resets_at: Date.UTC(2026, 11, 1) / 1000 }} timeZone="UTC" />);
+    expect(screen.getByRole('note')).toHaveTextContent(/You’ve used this month’s share of Lucy, so Lucy can’t take a new request yet\. It comes back on (1 Dec|Dec 1)\./);
+    expect(screen.getByRole('meter', { name: 'This month' })).toHaveAttribute('aria-valuenow', '0');
+    expect(screen.getByText('Used up')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/turn|175/i);
+    // one short of the limit is still 1% left, never 0%, and says nothing is used up
+    rerender(<LucyMonthMeter month={{ used: 174, limit: 175, fair_use: false, resets_at: null }} />);
     expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.getByRole('meter', { name: 'This month' })).toHaveAttribute('aria-valuenow', '1');
+    expect(screen.getByText('Nearly used up')).toBeInTheDocument();
+    // a fair-use plan keeps quick questions when the share is used, and says so without a count
+    rerender(<LucyMonthMeter month={{ used: 175, limit: 175, fair_use: true, resets_at: null }} />);
+    expect(screen.getByRole('note')).toHaveTextContent('You’ve used this month’s share of Lucy. Quick questions still work.');
+    expect(screen.getByText(/Quick questions on your plan don’t use this share/)).toBeInTheDocument();
   });
 });

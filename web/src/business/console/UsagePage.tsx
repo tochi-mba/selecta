@@ -7,7 +7,7 @@ import { Action, Problem, Skeleton } from '../../ui/controls';
 import { showToast } from '../../ui/toasts';
 import { useBusiness } from '../context';
 import { USAGE_COPY as COPY } from '../copy/hours';
-import { gigabytes, meterWords, percentWords, type SloAnswer, type UsageAnswer } from '../hoursAdapters';
+import { gigabytes, meterWords, percentWords, shareLeftWords, type SloAnswer, type UsageAnswer } from '../hoursAdapters';
 import { dayWords } from '../time';
 import { refusal, useLoad } from '../venue/useVenue';
 
@@ -25,7 +25,8 @@ function Meters({ usage }: { usage: UsageAnswer }) {
       <MeterRow label={COPY.seats} value={meterWords(usage.seats)} note={COPY.seatsNote} />
       <MeterRow label={COPY.zones} value={meterWords(usage.zones)} />
       <MeterRow label={COPY.analysis} value={meterWords(usage.analysis)} note={COPY.resets(dayWords(usage.analysis.resets_at))} />
-      {Object.entries(usage.lucy).map(([key, pool]) => <MeterRow key={key} label={`${COPY.lucy}: ${COPY.lucyClass[key] ?? key}`} value={meterWords(pool)} note={COPY.resets(dayWords(pool.resets_at))} />)}
+      {/* Lucy is only ever a share left, never a count of turns (ADR-0484 rule 4) */}
+      {Object.entries(usage.lucy).map(([key, pool]) => <MeterRow key={key} label={`${COPY.lucy}: ${COPY.lucyClass[key] ?? key.replace(/_/g, ' ')}`} value={shareLeftWords(pool)} note={COPY.resets(dayWords(pool.resets_at))} />)}
     </dl>
   </section>;
 }

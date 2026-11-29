@@ -1,4 +1,4 @@
-import { backWords, expiresSoon, expiryWords, extraWords, leftWords, lineWords, stateWords, usageLines, useLucyUsageNews, whenWords, type LucyExtra, type LucyUsageLine, type LucyWindows } from '../cloud/lucyUsage';
+import { backWords, expiresSoon, expiryWords, extraWords, leftWords, lineWords, monthBackDay, monthShare, stateWords, usageLines, useLucyUsageNews, whenWords, type LucyExtra, type LucyMonth, type LucyUsageLine, type LucyWindows } from '../cloud/lucyUsage';
 import { Icon } from '../ui/Icon';
 import { Meter, type MeterTone } from '../ui/Meter';
 import '../styles/lucy.css';
@@ -57,6 +57,47 @@ export function LucyUsageMeter({ windows, className = '' }: { windows: LucyWindo
         </p>
       )}
       {windows.extra && <ExtraLine extra={windows.extra} />}
+    </div>
+  );
+}
+
+/** Lucy's usage for an account the server still measures by the month (`lucy.usage_windows` off):
+ * one line, "This month", with the share left and the day it comes back, drawn like the session and
+ * week lines. Only the share is shown, never the count behind it, because Lucy is never described in
+ * turns (ADR-0484 rule 4). */
+export function LucyMonthMeter({ month, timeZone, className = '' }: { month: LucyMonth; timeZone?: string; className?: string }) {
+  const share = monthShare(month);
+  if (!share) {
+    return (
+      <div className={`lucy-usage ${className}`.trim()}>
+        <p className="lucy-usage-note">Lucy on your plan is fair use, with a very high limit.</p>
+      </div>
+    );
+  }
+  const day = monthBackDay(month.resets_at, timeZone);
+  const back = day ? `back ${day}` : '';
+  const state = stateWords(share.state);
+  return (
+    <div className={`lucy-usage ${className}`.trim()}>
+      <div className="lucy-usage-line" data-state={share.state}>
+        <p className="lucy-usage-words">
+          <b>This month</b>
+          <span className="lucy-usage-figure">{`${share.left}% left`}{back ? <span className="soft"> · {back}</span> : null}</span>
+        </p>
+        <Meter kind="meter" label="This month" showLabel={false} value={share.left} max={100} valueText={[`${share.left}% left`, back].filter(Boolean).join(', ')} tone={TONE[share.state]} />
+        {share.state === 'near' && <p className="lucy-usage-state"><Icon name="warning" size="compact" /> {state}</p>}
+        {share.state === 'spent' && <p className="lucy-usage-state"><Icon name="minus" size="compact" /> {state}</p>}
+      </div>
+      {/* a bar that is empty is not words: say what it means, and when it ends */}
+      {share.state === 'spent' && (
+        <p className="lucy-usage-note" role="note">
+          {month.fair_use
+            ? 'You’ve used this month’s share of Lucy. Quick questions still work.'
+            : 'You’ve used this month’s share of Lucy, so Lucy can’t take a new request yet.'}
+          {day ? ` It comes back on ${day}.` : ''}
+        </p>
+      )}
+      {month.fair_use && <p className="hint">Quick questions on your plan don’t use this share: they are fair use, with a very high limit.</p>}
     </div>
   );
 }
