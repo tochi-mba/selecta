@@ -33,7 +33,7 @@ test('over quota: the banner names the overage, uploads wait, listening and down
   expect((await download).suggestedFilename()).toBe('selectadj-account-export.zip');
 
   await nav(page).getByRole('button', { name: 'Plan & billing' }).click();
-  await expect(page.getByRole('region', { name: 'Exports this month' })).toContainText('Paused while you are over your storage limit');
+  await expect(page.getByRole('region', { name: 'Exports this month' })).toContainText('Paused while you are over your Cloud storage limit');
   await banner.getByRole('button', { name: 'Upgrade' }).click();
   await expect(page.getByRole('radiogroup', { name: 'Plan' }).getByRole('radio', { name: /^Premium/ })).toBeVisible();
 });

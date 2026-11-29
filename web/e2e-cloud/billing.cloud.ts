@@ -9,7 +9,7 @@ test('Plan & billing shows storage, analysis today, the share of Lucy left and e
   await request.post('/test/usage', { data: { user, amounts: { analysis_song: 12, 'lucy_turn.everyday': 9, export: 1 } } });
   await page.goto('/account/billing');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plan & billing');
-  const storage = page.getByRole('region', { name: 'Storage' });
+  const storage = page.getByRole('region', { name: 'Cloud storage' });
   await expect(storage).toContainText('of 10.0 GB');
   await expect(page.getByRole('region', { name: 'Songs analysed today' })).toContainText('12 of 150 songs');
   await expect(page.getByRole('region', { name: 'Songs analysed today' })).toContainText('Resets');
@@ -61,7 +61,7 @@ test('checkout needs all three consents, sends the consent version, and waits fo
   await expect(account).toContainText('Free plan');
   await expect(page.getByText('You’re on Premium. Thanks for subscribing.')).toBeVisible({ timeout: 30_000 });
   await expect(account).toContainText('Premium plan');
-  await expect(page.getByRole('region', { name: 'Storage' })).toContainText('of 100.0 GB');
+  await expect(page.getByRole('region', { name: 'Cloud storage' })).toContainText('of 100.0 GB');
   expect(new URL(page.url()).search).toBe('');
 });
 
