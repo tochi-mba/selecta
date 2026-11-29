@@ -130,7 +130,19 @@ function accepted(run: Run): void {
   run.acceptedTimer ??= setTimeout(() => { run.acceptedTimer = null; run.deps?.onAccepted?.(); }, 2_000);
 }
 
-const waitingIds = (run: Run) => run.order.filter((id) => run.items.get(id)?.state === 'waiting');
+/** Songs whose turn has not come and that have not been read yet. */
+const waitingIds = (run: Run) => run.order.filter((id) => run.items.get(id)?.state === 'waiting' && !run.entries.get(id)?.queued);
+
+/** Put a song that has been read and asked about in line. It says "waiting" until a lane is free. */
+function queue(run: Run, id: number): void {
+  const entry = run.entries.get(id);
+  if (!entry) return;
+  entry.queued = true;
+  entry.stop = undefined;
+  // stopped while it was being asked about: it keeps its upload for a later Carry on
+  if (run.items.get(id)?.state === 'checking') patch(run, id, { state: 'waiting' });
+  run.ready.push(id);
+}
 
 // --- asking the cloud library about a few songs --------------------------------------------------
 
@@ -183,7 +195,7 @@ function makeReady(run: Run, id: number, session: UploadSession, resumed: boolea
   entry.session = session;
   run.claimed.add(session.id);
   patch(run, id, { resumed });
-  run.ready.push(id);
+  queue(run, id);
 }
 
 async function takePlanned(run: Run, id: number, planned: UploadEntry): Promise<void> {
@@ -228,7 +240,7 @@ async function prepare(run: Run, signal: AbortSignal): Promise<void> {
     const entry = run.entries.get(id);
     if (!entry || signal.aborted) continue;
     // stopped earlier with its upload still open: straight back in line
-    if (entry.session) { patch(run, id, { state: 'checking' }); run.claimed.add(entry.session.id); run.ready.push(id); continue; }
+    if (entry.session) { run.claimed.add(entry.session.id); queue(run, id); continue; }
     entry.stop = new AbortController();
     const stopOne = () => entry.stop?.abort();
     signal.addEventListener('abort', stopOne);
@@ -265,7 +277,7 @@ async function prepare(run: Run, signal: AbortSignal): Promise<void> {
         }
       }
       // a song the answer did not mention is never left "checking"
-      for (const { id } of live) if (run.items.get(id)?.state === 'checking' && !run.ready.includes(id)) settle(run, id, { state: 'failed', why: 'other', detail: NOT_STARTED });
+      for (const { id } of live) if (run.items.get(id)?.state === 'checking') settle(run, id, { state: 'failed', why: 'other', detail: NOT_STARTED });
       return;
     } catch (problem) {
       const asked = rightsAsked(problem);
@@ -379,9 +391,11 @@ async function nextReady(run: Run, signal: AbortSignal): Promise<number | null> 
     if (signal.aborted) return null;
     const id = run.ready.shift();
     if (id !== undefined) {
+      const entry = run.entries.get(id);
+      if (entry) entry.queued = false;
       topUp(run, signal);
       // taken out or stopped while it waited its turn
-      if (run.items.get(id)?.state === 'checking') return id;
+      if (entry && run.items.get(id)?.state === 'waiting') return id;
       continue;
     }
     topUp(run, signal);
@@ -433,7 +447,8 @@ export async function drive(run: Run): Promise<void> {
   }
   run.idle = null;
   await run.preparing;
-  // songs read and ready when the run stopped go back to waiting, their uploads kept for next time
+  // songs in line when the run stopped wait again, their uploads kept for next time
+  for (const entry of run.entries.values()) entry.queued = false;
   for (const [id, item] of run.items) if (item.state === 'checking') patch(run, id, { state: 'waiting' });
   run.ready = [];
 }

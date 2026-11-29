@@ -1,0 +1,178 @@
+// The Upload music page on its own (`/harness?page=upload&state=...`), for looking at every state
+// without a server: an invented account, an invented API that answers from memory, and files that
+// are only names and sizes. Nothing is read from this device and nothing is sent anywhere. Built
+// only with SELECTA_CLOUD_E2E=1, like the rest of the harness.
+//
+//   state   empty | leftovers | ready | fit | running | stopped | done | mixed | duplicates |
+//           rights | blocked | many | chip
+//   theme   light | dark (else the system's)
+//   venue   1 draws it as an organisation's venue page does (one column, no Cloud storage)
+import { useEffect, useMemo, useState } from 'react';
+import '../styles/tokens.css';
+import '../styles/boot.css';
+import '../style.css';
+import '../styles/shell.css';
+import '../styles/polish.css';
+import '../styles/foundation.css';
+import '../styles/cloud-ui.css';
+import '../styles/cloud-shell.css';
+import '../styles/icons.css';
+import '../styles/depth.css';
+import '../styles/typography.css';
+import '../cloud/cloud.css';
+import type { Account, Api } from '../cloud/api';
+import { PageUploadChip } from '../cloud/uploadPage/PageUploadChip';
+import { UploadPage } from '../cloud/uploadPage/UploadPage';
+import { addFiles, scopeOf, startUploads, stopUploads } from '../cloud/uploadPage/uploadRun';
+import { UPLOAD_TUNING } from '../cloud/uploadPage/uploadRunEngine';
+import type { UploadSession } from '../cloud/uploadParts';
+import { setAccountFeatures } from '../flags';
+import { LiveRegion } from '../ui/controls';
+import { Toaster } from '../ui/toasts';
+
+const params = new URLSearchParams(location.search);
+const state = params.get('state') ?? 'empty';
+const venue = params.get('venue') === '1';
+const WORKSPACE = 'ws-harness';
+const MB = 1_000_000;
+const PART = 8 * 1024 * 1024;
+
+/** A file that is only a name and a size: its pieces weigh what they should and hold nothing. */
+function fakeFile(name: string, size: number): File {
+  return { name, size, type: 'audio/mpeg', lastModified: 1, slice: (start: number, end: number) => ({ size: Math.max(0, end - start) }) } as unknown as File;
+}
+
+const NAMES = [
+  'Burna Boy - Last Last.flac', 'Tems - Free Mind.mp3', 'Wizkid - Essence (feat. Tems).flac', 'Asake - Lonely At The Top.mp3',
+  'Ayra Starr - Rush.wav', 'Rema - Calm Down.mp3', 'Davido - Unavailable (feat. Musa Keys).flac', 'Omah Lay - Soso.mp3',
+  'Fireboy DML - Peru.m4a', 'CKay - Love Nwantiti (Acoustic Version) [Remastered for the long name test 2026].flac', 'Tyla - Water.mp3', 'Libianca - People.aiff',
+];
+const songs = (count: number, tag = '') => Array.from({ length: count }, (_unused, index) => fakeFile(`${tag}${String(index + 1).padStart(2, '0')} ${NAMES[index % NAMES.length]}`, (6 + ((index * 7) % 38)) * MB));
+
+const leftover = (index: number): UploadSession => ({ id: `left-${index}`, name: `${String(index + 1).padStart(2, '0')} ${NAMES[index % NAMES.length]}`, size: 31 * MB, sha256: `old-${index}`, part_size: PART, part_count: 4, status: 'uploading' });
+
+function account(over: boolean): Account {
+  const limit = 50_000 * MB;
+  const used = over ? limit + 1_200 * MB : state === 'fit' ? limit - 180 * MB : 18_400 * MB;
+  return {
+    user: { id: 'u', email: 'owner@example.test', email_verified: true },
+    workspace: { id: WORKSPACE, name: 'Harness', role: 'owner' },
+    entitlement: { plan: 'premium', plan_version: 1, storage_limit_bytes: limit, storage_used_bytes: used, storage_state: over ? 'over_quota_read_only' : 'ok' },
+    usage: { storage: { used_bytes: used, committed_bytes: used, reserved_bytes: 0, limit_bytes: limit, over_by_bytes: Math.max(0, used - limit), state: over ? 'over_quota_read_only' : 'ok', over_since: null }, library: { songs: 36, soft_cap: 5000 } } as Account['usage'],
+    experience: { local_first: false, hosted: true },
+    features: {},
+    feature_locks: {},
+  };
+}
+
+/** Every upload the invented API has planned, by its id. */
+const sessions = new Map<string, { name: string; size: number }>();
+
+/** An API that answers from memory. A file's name decides what happens to it. */
+function fakeApi(): Api {
+  let rightsAgreed = state !== 'rights';
+  let made = 0;
+  const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  return (async (path: string, init?: RequestInit) => {
+    if (!navigator.onLine) throw new TypeError('Failed to fetch');
+    const method = init?.method ?? 'GET';
+    await wait(60);
+    if (path === '/uploads' && method === 'GET') return { uploads: state === 'leftovers' ? Array.from({ length: 32 }, (_unused, index) => leftover(index)) : [] };
+    if (path === '/uploads/rights') {
+      if (method === 'POST') rightsAgreed = true;
+      return { applies: true, reason: null, accepted: rightsAgreed, version: 'v1', statement: 'I own these recordings or have the right to upload them for my own listening, and I understand SelectaDJ keeps them private to my account.', wording_sha256: 'x', accepted_at: rightsAgreed ? 1 : null };
+    }
+    if (path === '/uploads/plan') {
+      const { files } = JSON.parse(String(init?.body)) as { files: { name: string; size: number; sha256: string }[] };
+      return {
+        uploads: files.map((file, index) => {
+          const base = { index, name: file.name, refused: null as string | null, duplicate_of: null as string | null, same_as: null, session: null as UploadSession | null };
+          if (file.name.includes('too-big')) return { ...base, refused: 'This file is 612.0 MB, over the 500 MB limit per file.' };
+          if (file.name.includes('no-room')) return { ...base, refused: 'That needs 0.1 GB, and 49.9 GB of 50.0 GB is in use.', refusal_code: 'quota' };
+          const id = `up-${made++}`;
+          sessions.set(id, file);
+          return { ...base, duplicate_of: file.name.includes('have-it') ? 'asset-1' : null, session: { id, name: file.name, size: file.size, sha256: file.sha256, part_size: PART, part_count: Math.max(1, Math.ceil(file.size / PART)), status: 'uploading' } };
+        }),
+      };
+    }
+    const found = /^\/uploads\/([^/]+)(\/parts|\/complete)?$/.exec(path);
+    if (found) {
+      const [, id, tail] = found;
+      if (method === 'DELETE') { sessions.delete(id); return {}; }
+      if (tail === '/parts') {
+        const [number] = (JSON.parse(String(init?.body)) as { part_numbers: number[] }).part_numbers;
+        return { part_urls: { [String(number)]: `fake://${id}/${number}` } };
+      }
+      if (tail === '/complete') {
+        await wait(500);
+        return sessions.get(id)?.name.includes('not-audio') ? { status: 'rejected', error: 'This file is not audio SelectaDJ can read.' } : { status: 'accepted' };
+      }
+      return { upload: { id, name: sessions.get(id)?.name ?? '', size: 0, status: 'uploading', error: null }, uploaded_parts: [] };
+    }
+    if (path === '/hosted/songs') return { songs: [], counts: { ready: 36, running: 2, queued: 9, failed: 0, not_started: 0 }, totals: { waiting: 9, running: 2, done: 36, failed: 0, total: 47 }, estimate_s: null, seconds_each: 0, total: 47 };
+    return {};
+  }) as Api;
+}
+
+/** Pieces that take as long as their size at `speed` bytes a second, saying how far they have got. */
+function installTransport(speed: number) {
+  UPLOAD_TUNING.hash = async (file) => { await new Promise((resolve) => window.setTimeout(resolve, 80)); return `sha-${(file as File).name}`; };
+  UPLOAD_TUNING.retryMs = () => 300;
+  UPLOAD_TUNING.put = (url, body, signal, onProgress) => new Promise((resolve, reject) => {
+    const started = performance.now();
+    // a step every tenth of a second until the piece has gone: a made-up send, not a poll
+    const step = () => {
+      if (signal?.aborted) { reject(new DOMException('Stopped', 'AbortError')); return; }
+      if (!navigator.onLine || (sessions.get(url.split('/')[2])?.name ?? '').includes('drops')) { reject(new TypeError('The connection dropped.')); return; }
+      const sent = Math.min(body.size, ((performance.now() - started) / 1000) * speed);
+      onProgress(sent);
+      if (sent >= body.size) resolve({ ok: true, status: 200 });
+      else window.setTimeout(step, 100);
+    };
+    window.setTimeout(step, 100);
+  });
+}
+
+export function UploadGallery() {
+  const api = useMemo(fakeApi, []);
+  const scope = scopeOf(WORKSPACE, venue ? 'venue-1' : undefined);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const theme = params.get('theme');
+    if (theme) document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.cloud = 'on';
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.hosted_render': true, 'cloud.move_to_cloud': state === 'rights', 'cloud.stored_media': true, 'cloud.one_shell': true });
+    installTransport(state === 'running' || state === 'chip' || state === 'stopped' ? 4 * MB : 400 * MB);
+    setReady(true);
+    const later = (work: () => void, ms: number) => window.setTimeout(work, ms);
+    const begin = (files: File[], start: boolean) => later(() => { addFiles(scope, files); if (start) later(() => startUploads(scope), 50); }, 200);
+    if (state === 'ready') begin(songs(12), false);
+    if (state === 'fit') begin(songs(12), false);
+    if (state === 'many') begin(songs(500), false);
+    if (state === 'running' || state === 'chip') begin(songs(14), true);
+    if (state === 'stopped') { begin(songs(14), true); later(() => stopUploads(scope), 4000); }
+    if (state === 'done') begin(songs(8), true);
+    if (state === 'duplicates') begin([...songs(5), fakeFile('have-it Burna Boy - Ye.flac', 31 * MB), fakeFile('have-it Tems - Higher.mp3', 9 * MB), fakeFile('have-it Wizkid - Ojuelegba.mp3', 8 * MB)], true);
+    if (state === 'mixed') begin([...songs(4), fakeFile('too-big Live Set (3 hours).wav', 612 * MB), fakeFile('no-room Asake - Sungba.flac', 96 * MB), fakeFile('not-audio Notes renamed.mp3', 2 * MB), fakeFile('drops Rema - Charm.mp3', 7 * MB), fakeFile('have-it Tems - Higher.mp3', 9 * MB)], true);
+  }, [api, scope]);
+  if (!ready) return null;
+  const who = account(state === 'blocked');
+  const blocked = state === 'blocked' ? 'You’re 1.2 GB over your plan’s storage, so new uploads and exports are paused. Remove songs or upgrade to continue.' : null;
+  const page = state === 'chip'
+    ? <p className="hint">Another page of SelectaDJ. The upload carries on, and the line above says how it is going.</p>
+    : <UploadPage api={api} workspaceId={WORKSPACE} venueId={venue ? 'venue-1' : undefined} blocked={blocked} account={venue ? undefined : who} />;
+  return (
+    <div className="shell" data-mode="cloud">
+      <nav className="nav" aria-label="Main"><span className="brand">SelectaDJ</span><ul><li><a href="#x">Listen</a></li><li><a href="#x">Make a Mix</a></li><li><a href="#x">Library</a></li><li><a href="#x" aria-current="page">Upload music</a></li></ul></nav>
+      <div className="content" id="content">
+        <div className="shell-banners">{state === 'chip' && <PageUploadChip api={api} workspaceId={WORKSPACE} />}</div>
+        <main className="page" id="main" data-place="uploads">
+          <h1 className="display small">{state === 'chip' ? 'Library' : venue ? 'Upload music for this venue' : 'Upload music'}</h1>
+          <div className="stack">{page}</div>
+        </main>
+      </div>
+      <LiveRegion />
+      <Toaster />
+    </div>
+  );
+}

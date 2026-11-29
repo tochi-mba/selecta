@@ -76,7 +76,7 @@ export function addFiles(scope: string, files: readonly File[]): { added: number
     const id = newId();
     run.keys.add(key);
     run.order.push(id);
-    run.entries.set(id, { file, key, tries: 0, keepCopy: false, askedAgain: false, base: 0 });
+    run.entries.set(id, { file, key, tries: 0, keepCopy: false, askedAgain: false, base: 0, queued: false });
     run.items.set(id, { id, name: file.name, size: file.size, state: 'waiting', sent: 0, resumed: false, held: false });
     added += 1;
   }

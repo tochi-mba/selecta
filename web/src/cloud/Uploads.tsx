@@ -298,7 +298,7 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
       {question !== null && (
         <ConfirmDialog
           title={`Keep another copy of ${question}?`}
-          body={`${question} is already in your library. Another copy uses more of your storage.`}
+          body={`${question} is already in your library. Another copy uses more of your Cloud storage.`}
           confirmLabel="Keep another copy"
           cancelLabel="Skip this file"
           onConfirm={() => answered(true)}

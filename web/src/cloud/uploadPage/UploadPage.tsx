@@ -82,14 +82,15 @@ export function UploadPage({ api, workspaceId, venueId, blocked, onAccepted, acc
   return (
     <div className="up-page" data-venue={personal ? undefined : ''}>
       <div className="up-main">
-        <UploadPicker pickers={pickers} compact={listed} disabled={blocked} note={note} />
+        <UploadPicker pickers={pickers} compact={listed} disabled={blocked} note={note} links={personal} />
         {statement && <RightsStatement rights={statement} changed={changed} onAgree={agree} />}
         {listed && <UploadBatch run={run} scope={scope} storage={storage} hold={hold} links={personal} next={next} />}
       </div>
       <div className="up-side">
         {storage && <UploadStorage storage={storage} />}
         <UploadLeftovers leftovers={leftovers} pickers={pickers} disabled={Boolean(blocked)} />
-        <UploadFacts />
+        {/* an organisation's songs are shared, and its own pages say where they go */}
+        {personal && <UploadFacts />}
       </div>
       {pickers.inputs}
       {dragging && (

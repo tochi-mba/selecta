@@ -35,6 +35,9 @@ const OWN_CLIENTS = [
   // the site's own index.html, read to learn whether a newer build is live (not an API call)
   'ui/staleBuild.tsx',
   // the stem model file, a one-off static download with Range resume, not an API call
+  // a song's bytes sent straight to storage at a signed address the API handed out; only the
+  // fallback where XMLHttpRequest is missing (cloud.upload_page)
+  'cloud/uploadPage/uploadTransport.ts',
   'dsp/stems/model.ts', 'harness/main.tsx', 'harness/runtime.tsx', 'rooms/dom.ts', 'studio.ts',
 ];
 
