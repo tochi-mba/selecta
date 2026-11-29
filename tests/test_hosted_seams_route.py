@@ -79,15 +79,24 @@ def _alice_pair(world, *, analysed: bool = True) -> dict:  # noqa: F811
 
 def test_a_ready_pair_answers_its_clip_levels_and_both_lossless_files(world):  # noqa: F811
     pair = _alice_pair(world)
-    digest = hosted_render.seam_hash(pair["a_sha"], pair["b_sha"], None)
+    ask = {"a": pair["a"], "b": pair["b"], "lane": "interactive"}
+    first = world["client"].post("/api/hosted/seams", headers=_auth(ALICE), json=ask)
+    assert first.status_code == 200 and first.json()["state"] == "queued", first.text
+    # The seam's name is the route's own: with cloud.hosted_brain on (the default) it carries
+    # the planner core's part too, so it is read from the job the first ask queued.
+    with world["engine"].connect() as conn:
+        [key] = conn.execute(sa.select(jobs.c.idempotency_key).where(
+            jobs.c.type == "seam.render")).scalars()
+    digest = key.removeprefix("hosted-seam:")
+    assert flags.on("cloud.hosted_brain")
+    assert digest != hosted_render.seam_hash(pair["a_sha"], pair["b_sha"], None)
     with transaction(world["engine"], world["alice_ws"]) as conn:
         clip = _artifact(conn, world["alice_ws"], "seam", digest, "seam.flac", {
             "cues": {"a_source_start": 150.0, "b_source_end": 20.0, "seconds": 16.0},
             "move": "echo_out", "passed": True, "switch_at": 8.0,
             "levels": {"a_gain_db": -4.5, "b_gain_db": -0.7},
             "b_warp": {"output": [0.0, 16.0], "source": [4.0, 20.0]}})
-    answer = world["client"].post("/api/hosted/seams", headers=_auth(ALICE),
-                                  json={"a": pair["a"], "b": pair["b"], "lane": "interactive"})
+    answer = world["client"].post("/api/hosted/seams", headers=_auth(ALICE), json=ask)
     assert answer.status_code == 200, answer.text
     found = answer.json()
     assert found["state"] == "ready"
