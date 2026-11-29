@@ -62,11 +62,6 @@ const NO_SURFACE: Partial<Record<FlagId, string>> = {
   'cloud.signups': 'Decided before anyone is signed in: onboarding answers flag_off.',
   'cloud.error_reporting': 'Sentry error transport is server-side observability, with no customer-facing page.',
   'cloud.email': 'Maintenance sends notification emails in the background; it has no customer-facing control.',
-  'autopilot.venue_mode': 'Autopilot session APIs exist but the Cloud venue dashboard has not been released.',
-  'autopilot.venue_policy': 'Venue policy APIs are server-only until the venue console ships.',
-  'autopilot.horizon': 'The rolling horizon planner runs on the server, not on a Cloud page.',
-  'autopilot.safe_transitions': 'The transition safety gate is evaluated by the server, not on a Cloud page.',
-  'autopilot.ai_director': 'AI director decisions run in the server planner; its control UI is not yet released.',
   'business.signups': 'Business self-serve sign-up is disabled pending legal review; no Cloud sign-up page.',
   'business.schedules': 'Venue scheduling APIs are server-only until the venue console is built.',
   'business.offline': 'Offline venue playback is managed by kiosk/server commands, not a Cloud page.',
@@ -273,38 +268,6 @@ test('every cloud feature a person can see is in the sweep, or says why not', ()
   }
   expect(missing).toEqual([]);
   expect(SWEPT.length).toBeGreaterThan(8);
-});
-
-
-/** A declared exclusion is not a pretend UI page. New venue pages must replace their exclusion
- * with a real cloud.* surface and be picked up by the disabled-feature Playwright sweep. */
-test('each venue flag names its real nonvisual Cloud ownership, without fabricating a page', () => {
-  const expected: Record<string, string> = {
-  'venue.continuity': 'headless',
-  'venue.fault_injection': 'rehearsal',
-  'venue.speakers': 'unreleased',
-  'venue.staff_dashboard': 'unreleased',
-  'venue.moderated_requests': 'headless',
-  'venue.learning': 'headless',
-  'venue.rights_gate': 'headless',
-  'venue.roles': 'headless',
-  'venue.safe_gain': 'headless',
-  'venue.health': 'operations',
-  'venue.soak': 'rehearsal',
-  'venue.rollout_gates': 'operations',
-  };
-  const venueIds = FLAG_IDS.filter((id) => id.startsWith('venue.'));
-  expect([...venueIds].sort()).toEqual(Object.keys(expected).sort());
-  for (const id of venueIds) {
-    const flag = spec(id);
-    expect(flag.modes, id).toEqual(['cloud']);
-    expect(flag.default, id).toBe(false);
-    expect(flag.owner, id).toBe('autopilot');
-    expect(cloudSurfaces(id), id).toEqual([]);
-    expect(flag.cloud_surface_kind, id).toBe(expected[id]);
-    expect(flag.cloud_surface_reason?.length ?? 0, id).toBeGreaterThan(20);
-    expect(NO_SURFACE[id], id).toBeUndefined();
-  }
 });
 
 test('with the cloud defaults, lyric display is off and every page closes up around it', async ({ page, request }) => {

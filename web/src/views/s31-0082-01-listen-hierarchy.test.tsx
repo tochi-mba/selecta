@@ -94,6 +94,9 @@ describe('S31-0082-01 Listen keeps its primary hierarchy in every state', () => 
     const primary = main.querySelectorAll('.primary');
     expect(primary).toHaveLength(1);
     expect(primary[0]).toHaveTextContent('Explore mixes');
+    // the page it leads to is called Make a Mix; Explore is not a place in the navigation
+    expect(main).toHaveTextContent('Pick an idea in Make a Mix');
+    expect(main.textContent).not.toMatch(/in Explore/);
     expect(within(main).getByRole('link', { name: 'Choose a song' })).not.toHaveClass('primary');
   });
 });

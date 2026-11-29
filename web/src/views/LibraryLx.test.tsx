@@ -315,6 +315,8 @@ describe('LX-0348-03, LX-0348-04 the song sheet separates measured, corrected an
   it.each(['needs_attention', 'missing', 'queued', 'processing', 'excluded', 'set_aside'])('%s has a truthful next step', (state) => {
     expect(nextStep(state)).not.toBe('');
     expect(nextStep(state)).not.toMatch(/ready|playable|will be fixed/i);
+    // the page is Workspace now; Workshop is only the older navigation's name for it
+    expect(nextStep(state)).not.toMatch(/Workshop/);
   });
   it('a missing file says where to look, and offers nothing that would play it', async () => {
     fakeBackend({ 'GET /library': page(row(1, 'Gone', { bpm: 120, readiness: { status: 'missing', reason: 'The file isn’t where it was.' } })) });

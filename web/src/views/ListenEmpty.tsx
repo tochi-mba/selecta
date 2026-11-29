@@ -11,7 +11,7 @@ export function ListenEmpty() {
     <main className="page listen-empty" id="main">
       <p className="eyebrow">Listen</p>
       <h1 className="display">Nothing is lined up yet.</h1>
-      <p className="lede">Pick a mix in Explore, or start one from a song in your Library. SelectaDJ waits for you before it plays anything.</p>
+      <p className="lede">Pick an idea in Make a Mix, or start one from a song in your Library. SelectaDJ waits for you before it plays anything.</p>
       {deck && <div className="listen-empty-deck" data-glow=""><BlendArt variant="blend" /></div>}
       <div className="row wrap">
         <PageLink className="button primary big" to="/mixes">Explore mixes</PageLink>
