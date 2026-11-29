@@ -35,6 +35,13 @@ test('checkout needs all three consents, sends the consent version, and waits fo
   await expect(choose).toBeDisabled();
   await page.getByLabel(/14-day cancellation right/).check();
   await expect(page.getByText(/Consent wording version terms-e2e-2026-11/)).toBeVisible();
+  // before any payment the page says what every plan includes (billing.plan_jobs) and, by the
+  // button, how cancelling works (billing.cancel_terms), with nothing about refunds
+  await expect(page.getByTestId('every-plan')).toContainText('Every plan includes the transitions themselves, on Free too');
+  const cancelling = page.getByTestId('cancel-terms');
+  await expect(cancelling).toContainText('Cancel any time from this page, in the Stripe billing portal.');
+  await expect(cancelling).toContainText('nothing in your library is deleted');
+  await expect(cancelling).not.toContainText(/refund/i);
 
   const sent = page.waitForRequest((sent) => sent.url().endsWith('/api/billing/checkout'));
   await choose.click();

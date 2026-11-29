@@ -8,6 +8,7 @@ import cloudFlags from '../../../src/selecta/flags/cloud.json' with { type: 'jso
 import type { Account, BillingStanding } from './api';
 import { Billing, CANCEL_TERMS, EVERY_PLAN_DEVICES, EVERY_PLAN_TRANSITIONS, everyPlanIncludes, PLAN_JOBS, planPaused, PREMIUM_ANCHOR } from './Billing';
 import { checkoutProblem } from './checkout';
+import { PLAN_PRICES } from './prices';
 import { CloudError } from './api';
 
 // What the plan cards say (docs/research/worth-paying-for.md section 7): the job each plan does
@@ -307,6 +308,32 @@ describe('with all three off, Plan & billing is the page it was', () => {
     const anchor = page({ ...ALL_OFF, 'billing.price_anchor': true });
     expect(anchor).not.toBe(base);
     expect(anchor.replace(/ <small class="cloud-price-day">[^<]*<\/small>/g, '').replace(/<p class="cloud-price-anchor">[^<]*<\/p>/, '')).toBe(base);
+  });
+});
+
+describe('the prices on the cards (T-20261124-797a)', () => {
+  it('are the prices the Stripe catalogue is created with, so a price changed in one place fails here', () => {
+    // setup_cloud_catalog.py STRIPE_TEST_CATALOG is what setup_cloud.py creates in Stripe
+    const catalogue = repoFile('setup_cloud_catalog.py');
+    const block = catalogue.slice(catalogue.indexOf('STRIPE_TEST_CATALOG = {'), catalogue.indexOf('STRIPE_BUSINESS_TEST_CATALOG = {'));
+    const pence = (plan: string) => {
+      const found = block.slice(block.indexOf(`"${plan}": {`)).match(/"prices": \{"month": (\d+), "year": (\d+)\}/)!;
+      return { month: Number(found[1]), year: Number(found[2]) };
+    };
+    for (const plan of ['standard', 'premium'] as const) {
+      expect({ month: PLAN_PRICES[plan].monthPence, year: PLAN_PRICES[plan].yearPence }).toEqual(pence(plan));
+    }
+    expect(pence('premium')).toEqual({ month: 1299, year: 10900 }); // the owner's decision of 2026-11-26
+  });
+
+  it('are printed on the cards from that one place, monthly and yearly', async () => {
+    feelOff();
+    show({ local: true });
+    expect(planCard('Standard').querySelector('.cloud-price')).toHaveTextContent(PLAN_PRICES.standard.month);
+    expect(planCard('Premium').querySelector('.cloud-price')).toHaveTextContent(PLAN_PRICES.premium.month);
+    await userEvent.click(screen.getByRole('button', { name: 'Annual' }));
+    expect(planCard('Standard').querySelector('.cloud-price')).toHaveTextContent(PLAN_PRICES.standard.year);
+    expect(planCard('Premium').querySelector('.cloud-price')).toHaveTextContent(PLAN_PRICES.premium.year);
   });
 });
 
