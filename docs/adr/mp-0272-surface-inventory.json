@@ -7,7 +7,7 @@
    "path": "/",
    "owner": [
     "web/src/cloud/CloudApp.tsx",
-    "web/src/cloud/Meters.tsx"
+    "web/src/cloud/CloudShell.tsx"
    ],
    "states": [
     "initial"
@@ -20,9 +20,8 @@
    "site": "cloud",
    "path": "/listen",
    "owner": [
-    "web/src/cloud/CloudApp.tsx",
-    "web/src/rooms/CloudListen.tsx",
-    "web/src/cloud/CloudTransportDock.tsx"
+    "web/src/cloud/CloudShell.tsx",
+    "web/src/cloud/CloudShellPages.tsx"
    ],
    "states": [
     "initial"
@@ -35,7 +34,8 @@
    "site": "cloud",
    "path": "/library",
    "owner": [
-    "web/src/cloud/Library.tsx"
+    "web/src/cloud/CloudShell.tsx",
+    "web/src/cloud/CloudOnlyLibrary.tsx"
    ],
    "states": [
     "initial"
@@ -91,19 +91,6 @@
    "path": "/an-old-link",
    "owner": [
     "web/src/cloud/CloudStates.tsx"
-   ],
-   "states": [
-    "initial"
-   ],
-   "denominator": 1,
-   "axe": "web/e2e-cloud/bf-accessibility.cloud.ts"
-  },
-  {
-   "id": "site.cloud.hosted-shell",
-   "site": "cloud",
-   "path": "/ (cloud.hosted_shell on)",
-   "owner": [
-    "web/src/cloud/HostedShell.tsx"
    ],
    "states": [
     "initial"
