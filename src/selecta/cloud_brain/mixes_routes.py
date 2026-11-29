@@ -87,9 +87,12 @@ class MixChanged(Exception):
 
 
 def cloud_state(key: str, prepared: bool = False) -> dict:
-    """A seam in a Cloud account's mix: nothing on these tables is rendered ahead, so none, with
-    the words: prepared in the cloud library when the cloud studio made it, else live."""
-    return {"status": "none", "key": key, "why": PREPARED_IN_CLOUD if prepared else WORKED_OUT_LIVE}
+    """A seam in a Cloud account's mix: `ready` when the cloud studio prepared it, else live."""
+    return {
+        "status": "ready" if prepared else "none",
+        "key": key,
+        "why": PREPARED_IN_CLOUD if prepared else WORKED_OUT_LIVE,
+    }
 
 
 def _states(mixes: StoreMixes):
@@ -103,11 +106,8 @@ def _states(mixes: StoreMixes):
     def state(key: str) -> dict:
         nonlocal attested
         if attested is None:
-            # a hosted session's own seams ("w" keys, hosted_seams.worker_seam_key) are never a
-            # mix's, so they are left out of the read
             attested = set(mixes.connection.execute(sa.select(made.c.key).where(
-                mixes.store.mine(made), made.c.studio == stored.WORKER,
-                made.c.key.notlike("w%"))).scalars())
+                mixes.store.mine(made), made.c.studio == stored.WORKER)).scalars())
         return cloud_state(key, key in attested)
 
     return state
@@ -136,6 +136,9 @@ def drafts_payload(mixes: StoreMixes) -> dict:
     for row in rows:
         items = mix.read_mix(mixes, None, row["id"], loaded[row["id"]], state)
         states = [item["seam"]["state"] for item in items[1:]]
+        ready_count = sum(1 for st in states if st.get("status") == "ready")
+        failed_count = sum(1 for st in states if st.get("status") == "failed")
+        waiting_count = max(0, len(states) - ready_count - failed_count)
         stored = mix._stored(row)
         summaries.append(
             {
@@ -144,9 +147,9 @@ def drafts_payload(mixes: StoreMixes) -> dict:
                 "songs": len(items),
                 "seconds": sum(item["duration"] or 0 for item in items),
                 "seams": len(states),
-                "ready": 0,
-                "failed": 0,
-                "waiting": len(states),
+                "ready": ready_count,
+                "failed": failed_count,
+                "waiting": waiting_count,
                 "rendering": False,
                 "place": None,
                 "eta": None,
