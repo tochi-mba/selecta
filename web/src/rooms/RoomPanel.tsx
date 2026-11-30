@@ -24,6 +24,7 @@ import { useNeedsConnection } from '../cloud/connection';
 import { NumberRoll } from '../feel/numberRoll';
 import { useFeelPart } from './feelHooks';
 import { ROOM_REQUEST_EVENT } from '../cloud/deviceMusicRequests';
+import { LucyPageHooks } from '../views/LucyHookButton';
 import '../cloud/connection.css';
 
 // The host's room page (ADR-0416): a live control room.
@@ -401,6 +402,8 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
             {waiting > 0 && <span className="ask-count" data-testid="room-waiting-count">{waiting}</span>}
             <span className="room-count room-mode">{requestMode}</span>
           </header>
+          {/* lucy.page_hooks: the open room, for Lucy (songs and votes only) and her Ask Lucy buttons */}
+          <LucyPageHooks context={{ surface: 'rooms', label: 'Rooms: your open room', roomId: room.id, waitingRequests: waiting }} />
           <RoomRequests
             variant="page" mix={mix} control={control} votes={votesOn && settings.votes}
             off={settings.request_mode === 'off'} approving={settings.request_mode === 'approve'}

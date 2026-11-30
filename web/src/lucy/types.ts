@@ -131,6 +131,20 @@ export type Card = {
   visual: Record<string, unknown>;
 };
 
+/** One rule of a step card's filter, in the card's own words (`visual.filters`). */
+export type CardFilter = { field: string; op: string; value: unknown };
+
+/** A step card's search or filter run again with new filters and no model (`lucy.reruns`). */
+export type RerunAnswer = {
+  plan: string;
+  step: string;
+  ok: boolean;
+  /** The new card of every step that ran, by step id. */
+  cards: Record<string, Partial<Card>>;
+  ran: string[];
+  ms: number;
+};
+
 export type RevisionKind = 'plan' | 'revise' | 'restore' | 'branch' | 'variant';
 
 export type PSong = {

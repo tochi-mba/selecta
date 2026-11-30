@@ -27,6 +27,8 @@ import { ViewProps } from './shared';
 import { afterFold, useRowGlide } from './feelPieces';
 import { expandSeam } from './feelEditor';
 import { RenderReviewNotice } from './RenderReviewNotice';
+import { LucyPageHooks } from './LucyHookButton';
+import type { LucyPageContext } from '../lucy/pageStarters';
 import { INSPECTOR_WIDTH_KEY, MAX_INSPECTOR_WIDTH, MIN_INSPECTOR_WIDTH, MixActions, MixInspectorColumn, savedInspectorWidth, useNarrow } from './MixActions';
 
 /** A transition is known by the two songs it's between, and a song by which time it appears in the mix,
@@ -208,6 +210,13 @@ function MixView(props: ViewProps) {
   const selectedItem = selectedIndex > 0 ? mix[selectedIndex] : null;
   const selectedBefore = selectedIndex > 0 ? mix[selectedIndex - 1] : null;
   const selectedSong = selectedSongIndex >= 0 ? mix[selectedSongIndex] : null;
+  // lucy.page_hooks: a transition is named only in the current mix, the one Lucy's seeds read
+  const lucyContext: LucyPageContext = {
+    surface: 'edit', label: inDraft ? 'Studio: a draft' : `Studio: ${mixName || 'your mix'}`,
+    scopeKind: inDraft ? 'draft' : 'current', ...(inDraft && draftId !== null ? { draftId } : {}),
+    ...(!inDraft && selectedIndex > 0 ? { selectedSeamIndex: selectedIndex } : {}),
+    ...(selectedSong ? { selectedSongIds: [selectedSong.song_id] } : {}),
+  };
 
   // What was selected has gone, so the selection goes with it, and says nothing was changed.
   useEffect(() => {
@@ -813,7 +822,7 @@ function MixView(props: ViewProps) {
             switcher={analysisAvailable ? <MixSwitcher draftId={draftId} openDraft={openDraft} closeDraft={backToCurrent} /> : null}
             problem={problem} clearProblem={() => setProblem('')} refreshMix={refreshMix}
             adding={adding} setAdding={setAdding} adder={adder} waveformOf={props.waveformOf}
-            below={<>{reviewNotice}{renameForm}{namingForm}{gone && <p className="notice" role="status">{gone}</p>}{exportPanel}</>}
+            below={<>{reviewNotice}{renameForm}{namingForm}{gone && <p className="notice" role="status">{gone}</p>}{exportPanel}<LucyPageHooks context={lucyContext} /></>}
           />
           {deleteConfirmation}
           {clearConfirmation}
@@ -849,6 +858,7 @@ function MixView(props: ViewProps) {
       {problem && <p className="warn" role="alert">{problem}</p>}
       {gone && <p className="notice" role="status">{gone}</p>}
       {exportPanel}
+      <LucyPageHooks context={lucyContext} />
 
       {mode === 'story' && (
         <EditorStory

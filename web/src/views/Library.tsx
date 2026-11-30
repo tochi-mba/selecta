@@ -26,6 +26,7 @@ import { flip } from '../feel/flip';
 import { INDICATOR_CLASS, useSlidingIndicator } from '../feel/indicator';
 import { RollingCount, useArrivalFlash, useFeelOn, visibleRows } from './feelPieces';
 import { cascadeTicks, openFromRow, useRowSwipe } from './feelLibrary';
+import { LucyPageHooks } from './LucyHookButton';
 
 /** How many songs the list shows, in the words the count line has always used. */
 const countWords = (shown: number, total: number, grouped: boolean) => {
@@ -676,6 +677,8 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         <p className="library-readiness-help">{words().libraryReadyMeaning}</p>
       </header>}
       {lead}
+      {/* lucy.page_hooks: the songs selected here, for Lucy and her Ask Lucy buttons */}
+      <LucyPageHooks context={{ surface: 'library', label: selectedIds.length ? `Library: ${selectedIds.length} selected` : 'Library', ...(selectedIds.length ? { selectedSongIds: selectedIds.slice(0, 200) } : {}) }} />
       {browser && (
         <BrowserLibraryToolbar typed={typed} onTyped={setTyped}
           filters={placed ? chipsFor(placed) : shownFilters.filter((option) => analysisAvailable || !option.measures).map((option) => ({ name: option.name, label: option.name === 'all' ? 'All' : option.name === 'ready' ? (browser.cloudOnly ? 'Plays here' : 'On this device') : option.label }))}

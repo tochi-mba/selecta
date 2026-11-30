@@ -32,6 +32,7 @@ import { followPlaying, type WakeLockHold } from '../devices/wakeLock';
 import { ListenHero } from './ListenHero';
 import { LiveBlend, nearSeam } from './LiveBlend';
 import { BeatSpot, PlayingBars, PlayMorph } from './feelBits';
+import { LucyPageHooks } from './LucyHookButton';
 import { Lyrics } from './ListenLyrics';
 import { WhyThisTransition } from './WhyThisTransition';
 import { FirstListenRecap } from './FirstListenRecap';
@@ -741,6 +742,8 @@ export function Now(props: ViewProps) {
         </div>
 
         <aside className="listen-side" aria-label="Coming up">
+          {/* lucy.page_hooks: what is playing, for Lucy and her Ask Lucy buttons */}
+          {!stage && item && <LucyPageHooks context={{ surface: 'listen', label: `Listening: ${item.title}`, playingSongId: item.song_id, playingIndex: now.position, nextSongTitle: next?.title }} />}
           {/* a browser mix has no beat grid here, so it counts the scheduled hand-off in minutes and seconds */}
           {shown && on('listen.beat_countdown') && (stage || (timing && !lyricFocus) || analysisAvailable === false) && (
             <TransitionCountdown

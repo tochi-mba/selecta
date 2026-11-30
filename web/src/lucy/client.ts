@@ -1,7 +1,7 @@
 import { ApiError, get as localGet, send, type Request } from '../api';
 import type {
-  Approval, ApproveAction, Commit, Conversation, ConversationScope, Diff, EditOp, EventsPage, Ledger, LucyStatus,
-  Memory, MemoryFact, MemoryKind, Permission, Revision, SettingsChange, Snapshot, TurnAccepted, TurnBody,
+  Approval, ApproveAction, CardFilter, Commit, Conversation, ConversationScope, Diff, EditOp, EventsPage, Ledger, LucyStatus,
+  Memory, MemoryFact, MemoryKind, Permission, RerunAnswer, Revision, SettingsChange, Snapshot, TurnAccepted, TurnBody,
 } from './types';
 
 /** Every Lucy address, typed. Errors come back as the app's own ApiError, so a page can tell a stale
@@ -107,6 +107,13 @@ export const lucy = {
   /** Cloud (ADR-0476): was this answer useful? Kept for Lucy's evaluation. */
   rate: (message: string, rating: 'up' | 'down') => change<{ rating: string }>('POST', `/lucy/messages/${at(message)}/rating`, { rating }),
   decide: (id: string, decision: 'allow' | 'deny') => change<Permission>('POST', `/lucy/permissions/${at(id)}`, { decision }),
+
+  /** Which Ask Lucy buttons this page shows, by id (`lucy.page_hooks`). */
+  hooks: (pageContext: Record<string, unknown> | undefined) =>
+    change<{ hooks: string[] }>('POST', '/lucy/hooks', { page_context: pageContext ?? null }),
+  /** Cloud: a step card's search or filter run again with new filters and no model (`lucy.reruns`). */
+  rerun: (plan: string, step: string, filters: CardFilter[]) =>
+    change<RerunAnswer>('POST', `/lucy/plans/${at(plan)}/rerun`, { step, filters }),
 
   memory: () => get<Memory>('/lucy/memory'),
   remember: (subject: string, value: unknown) => change<MemoryFact>('POST', '/lucy/memory', { subject, value }),

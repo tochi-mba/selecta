@@ -361,14 +361,15 @@ export function useLucyHost(): LucyHostValue {
 }
 
 /** Called by individual Selecta pages (Listen, Studio, Library, Rooms, Harmonic) so Lucy
- * always knows what is on screen right now without forcing navigation. */
-export function useLucyPageContext(ctx: LucyPageContext | null) {
+ * always knows what is on screen right now without forcing navigation. `enabled` false sends
+ * nothing at all (a page whose own flag is off). */
+export function useLucyPageContext(ctx: LucyPageContext | null, enabled = true) {
   const { setPageContext } = useLucyHost();
   const key = ctx ? JSON.stringify(ctx) : '';
   useEffect(() => {
-    if (!flagOn('lucy.everywhere')) return undefined;
+    if (!enabled || !flagOn('lucy.everywhere')) return undefined;
     setPageContext(ctx);
     return () => setPageContext(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, setPageContext]);
+  }, [enabled, key, setPageContext]);
 }
