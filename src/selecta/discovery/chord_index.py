@@ -31,7 +31,13 @@ MAX_TEMPO_GAP = 0.08
 VOCAL_SAFE_SEMITONES = 2
 """Largest pitch shift where sung vocals stay natural under formant preservation."""
 INSTRUMENTAL_SAFE_SEMITONES = 3
-"""Largest automatic pitch shift allowed when the overlapping incoming bars are instrumental."""
+"""Largest automatic pitch shift, allowed only when the moved song's shared bars are known to have
+no singing in them (`quiet_bars`)."""
+VOCAL_FREE = "vocal_free"
+"""The payload key a suggestion moved 3 semitones carries: True when the moved song's shared bars
+were known to have no singing when it was found. A listing only offers a 3-semitone move with it."""
+QUIET_TOLERANCE_S = 0.15
+"""Singing shorter than this in a bar is a lyric line's estimated edge, not a sung phrase."""
 MAX_BUCKETS_PER_SONG = 160
 """Cap stored signature buckets per song so SQL signature rows stay compact."""
 
@@ -42,17 +48,62 @@ def signed_shift(transpose: int) -> int:
     return shift - 12 if shift > 6 else shift
 
 
-def vocal_safe_shift(semitones: int, *, instrumental: bool = False) -> bool:
-    """Whether an automatic harmonic suggestion's pitch shift is safe to recommend.
+def vocal_safe_shift(semitones: int, *, vocal_free: bool = False) -> bool:
+    """Whether a pitch shift may be suggested automatically (the one home of this rule; the
+    planner's `chord_answers` and every sweep import it).
 
-    0 semitones: always natural (works identically in browser live playback).
-    +-1..2 semitones: vocal-safe under formant preservation.
-    +-3 semitones: only when overlapping bars are instrumental / no known mid-line vocals.
-    +-4..6 semitones: banned from automatic discovery suggestions.
+    0 semitones: always, and always first. 1 or 2: yes, the voice keeps its formants. 3: only when
+    `vocal_free`, the moved song's shared bars known to have no singing; unknown counts as sung.
+    4 to 6: never suggested. A pair the member already said yes to still plays as they heard it
+    (`chord_answers.MOST_SEMITONES`); this rule is for new suggestions only.
     """
     distance = abs(signed_shift(semitones))
-    limit = INSTRUMENTAL_SAFE_SEMITONES if instrumental else VOCAL_SAFE_SEMITONES
+    limit = INSTRUMENTAL_SAFE_SEMITONES if vocal_free else VOCAL_SAFE_SEMITONES
     return distance <= limit
+
+
+def allowed_shifts(vocal_free: bool) -> frozenset[int]:
+    """The transpositions (0..11, as `harmonic_sequence` rolls the second song) a sweep may pick."""
+    return frozenset(shift for shift in range(12) if vocal_safe_shift(shift, vocal_free=vocal_free))
+
+
+SUNG_SAFE = allowed_shifts(False)
+"""Transpositions any window may take: 0, 1, 2, 10 and 11."""
+QUIET_SAFE = allowed_shifts(True)
+"""Transpositions a window known to have no singing may also take: 3 and 9 besides."""
+
+
+def quiet_bars(song: Any) -> np.ndarray:
+    """For each bar of a song's chroma, whether it is known to have no singing: every bar of a song
+    whose lyrics say it is instrumental, and the bars no synced lyric line reaches in a song whose
+    lines are known (`SongInfo.vocal_seconds`, with `QUIET_TOLERANCE_S` for a line's estimated
+    edge). Unknown counts as sung: a song with no synced lyrics has no quiet bars."""
+    chroma = getattr(song, "chroma_bars", None)
+    count = 0 if chroma is None else len(chroma)
+    quiet = np.zeros(count, dtype=bool)
+    if not count or not getattr(song, "vocals_known", False):
+        return quiet
+    times = np.asarray(song.bar_times, dtype=float)
+    duration = float(song.duration)
+    for bar in range(min(count, len(times))):
+        if getattr(song, "instrumental", False):
+            quiet[bar] = True
+            continue
+        end = float(times[bar + 1]) if bar + 1 < len(times) else duration
+        quiet[bar] = song.vocal_seconds(float(times[bar]), end) <= QUIET_TOLERANCE_S
+    return quiet
+
+
+def window_quiet(
+    quiet: np.ndarray, starts: Sequence[int] | np.ndarray, bars: int = BARS
+) -> np.ndarray:
+    """For each window start, whether all `bars` bars from it are known to have no singing."""
+    values = np.asarray(quiet, dtype=bool)
+    return np.array(
+        [bool(values[int(start) : int(start) + bars].all()) and int(start) + bars <= len(values)
+         for start in starts],
+        dtype=bool,
+    )
 
 
 def shift_tier(semitones: int) -> str:
@@ -86,6 +137,21 @@ def musical_score(
     distance = abs(signed_shift(semitones))
     bonus = 0.03 if phrase_boundary else 0.0
     return float(cosine) - 0.018 * distance - 0.12 * max(0.0, float(tempo_gap)) + bonus
+
+
+def link_rank(
+    payload: Mapping[str, Any],
+    similarity: float,
+    bpm_a: float | None = None,
+    bpm_b: float | None = None,
+) -> float:
+    """How well a found link plays (`musical_score`): what a sweep keeps per song and the order
+    Harmonic matches lists them in."""
+    semitones = signed_shift(int(payload.get("transpose") or 0))
+    phrase = int(payload.get("a_bar") or 0) % 8 == 0 and int(payload.get("b_bar") or 0) % 8 == 0
+    return musical_score(
+        similarity, semitones, tempo_gap=folded_tempo_gap(bpm_a, bpm_b), phrase_boundary=phrase
+    )
 
 
 def _bucket_hash(prefix: str, steps: Sequence[tuple[int, int, int]]) -> str:
@@ -222,7 +288,9 @@ def rank_discovery_rows(
     bpm_by_song: Mapping[int, float] | None = None,
     vocal_safe_only: bool = False,
 ) -> list[dict[str, Any]]:
-    """Rank harmonic discovery rows by musical quality (natural keys & tight tempo first)."""
+    """Rank harmonic discovery rows by musical quality (natural keys & tight tempo first). With
+    `vocal_safe_only`, a row whose key move `vocal_safe_shift` would not suggest is left out: pass
+    only rows not answered yet, so an answered pair always stays listed."""
     bpms = bpm_by_song or {}
     scored: list[tuple[float, int, dict[str, Any]]] = []
     for row in rows:
@@ -232,20 +300,17 @@ def rank_discovery_rows(
             scored.append((-float(item.get("score") or 0.0), int(item.get("id") or 0), item))
             continue
         semitones = signed_shift(int(payload.get("transpose") or 0))
-        if vocal_safe_only and not vocal_safe_shift(semitones):
+        vocal_free = payload.get(VOCAL_FREE) is True
+        if vocal_safe_only and not vocal_safe_shift(semitones, vocal_free=vocal_free):
             continue
         bpm_a = bpms.get(int(item.get("song_a") or 0))
         bpm_b = bpms.get(int(item.get("song_b") or 0))
-        gap = folded_tempo_gap(bpm_a, bpm_b)
         cosine = float(payload.get("similarity") or item.get("score") or 0.0)
-        a_bar = int(payload.get("a_bar") or 0)
-        b_bar = int(payload.get("b_bar") or 0)
-        phrase = (a_bar % 8 == 0) and (b_bar % 8 == 0)
-        rank = musical_score(cosine, semitones, tempo_gap=gap, phrase_boundary=phrase)
+        rank = link_rank(payload, cosine, bpm_a, bpm_b)
         enriched = dict(payload)
         enriched["semitones"] = semitones
         enriched["shift_tier"] = shift_tier(semitones)
-        enriched["vocal_safe"] = vocal_safe_shift(semitones)
+        enriched["vocal_safe"] = vocal_safe_shift(semitones, vocal_free=vocal_free)
         if bpm_a is not None:
             enriched.setdefault("bpm_a", round(float(bpm_a), 1))
         if bpm_b is not None:
@@ -264,12 +329,19 @@ __all__ = [
     "IndexedSong",
     "MAX_BUCKETS_PER_SONG",
     "MAX_TEMPO_GAP",
+    "QUIET_SAFE",
+    "SUNG_SAFE",
+    "VOCAL_FREE",
     "VOCAL_SAFE_SEMITONES",
+    "allowed_shifts",
     "extract_buckets",
     "folded_tempo_gap",
+    "link_rank",
     "musical_score",
+    "quiet_bars",
     "rank_discovery_rows",
     "shift_tier",
     "signed_shift",
     "vocal_safe_shift",
+    "window_quiet",
 ]

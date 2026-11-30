@@ -12,7 +12,9 @@ keeps for it:
   transposition and the first window pair (A's window first) that reach the best score, as
   `harmonic_sequence` picks them;
 - the tonal-profile cousin, from the same whole-song mean chroma and the same dot products;
-- nothing for two songs by the same artist; song A is always the lower id.
+- nothing for two songs by the same artist; song A is always the lower id;
+- only the key moves `chord_index.vocal_safe_shift` allows, as `harmonic_sequence` tries them:
+  3 semitones only where B's shared bars are known to have no singing (`Sheet.quiet`).
 
 Scores are the same sums taken in another order, so a score can differ from the pair-at-a-time
 one in its last digits (about 1e-15); tests/test_harmonic_sweep_many.py holds the two to the same
@@ -27,6 +29,14 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from selecta.analysis.song import SongInfo
+from selecta.discovery.chord_index import (
+    QUIET_SAFE,
+    SUNG_SAFE,
+    VOCAL_FREE,
+    link_rank,
+    quiet_bars,
+    window_quiet,
+)
 
 BARS = 8
 """`harmonic_sequence`'s window, in bars."""
@@ -38,6 +48,8 @@ WIDTH = BARS * 12
 MARGIN = 1e-3
 """How far below `FLOOR` the float32 look still works a pair out in float64: float32 sums of 96
 products of numbers at most 1 are off by about 1e-6."""
+MAY_MOVE = sorted(QUIET_SAFE)
+"""The ways of rolling one song worth a closer look: a key move a suggestion may use at all."""
 COLUMNS = 4000
 """Windows of the other songs scored in one product: a song's twelve rolled copies (about 1,200
 windows) by this many columns is about 20 MB in float32, whatever the library's size."""
@@ -62,7 +74,8 @@ class Sheet:
     """The whole-song mean chroma, normalised as `audio_links` does (`pa`)."""
     bpm: float | None = None
     beats_per_bar: int = 4
-    vocals_known: bool = False
+    quiet: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=bool))
+    """For each bar, whether it is known to have no singing (`chord_index.quiet_bars`)."""
     _unit_cache: np.ndarray | None = field(default=None, init=False, repr=False, compare=False)
 
     @property
@@ -77,6 +90,11 @@ class Sheet:
             object.__setattr__(self, "_unit_cache", unit)
         index = self.starts[:, None] + np.arange(BARS)[None, :]
         return unit[index].reshape(self.starts.size, WIDTH)
+
+    @property
+    def quiet_windows(self) -> np.ndarray:
+        """For each kept window, whether all its bars are known to have no singing."""
+        return window_quiet(self.quiet, self.starts, BARS)
 
 
 def _artist(name: str | None) -> str:
@@ -125,7 +143,7 @@ def sheet(song: SongInfo) -> Sheet | None:
         profile=profile,
         bpm=float(song.bpm) if getattr(song, "bpm", None) else None,
         beats_per_bar=int(getattr(song, "beats_per_bar", 4) or 4),
-        vocals_known=bool(getattr(song, "vocals_known", False)),
+        quiet=quiet_bars(song),
     )
 
 
@@ -137,7 +155,7 @@ def _rolled(windows: np.ndarray, shift: int) -> np.ndarray:
 def _sequence(a: Sheet, b: Sheet, matrix: np.ndarray, shift: int) -> dict:
     """`harmonic_sequence`'s answer from its winning score matrix (A's windows by B's)."""
     a_index, b_index = np.unravel_index(np.argmax(matrix), matrix.shape)
-    return {
+    found = {
         "a_bar": int(a.starts[a_index]),
         "b_bar": int(b.starts[b_index]),
         "bars": BARS,
@@ -148,6 +166,9 @@ def _sequence(a: Sheet, b: Sheet, matrix: np.ndarray, shift: int) -> dict:
             "An ordered harmonic sequence matches; melody and stem compatibility remain unverified."
         ),
     }
+    if shift not in SUNG_SAFE:
+        found[VOCAL_FREE] = True
+    return found
 
 
 def _placed(sequence: dict | None, a: Sheet, b: Sheet) -> dict | None:
@@ -249,13 +270,25 @@ def links_against(
             continue
         sequence = None
         near = best.get(other.id)
-        if near is not None and near.max() / BARS > FLOOR - MARGIN:
+        if near is not None and near[MAY_MOVE].max() / BARS > FLOOR - MARGIN:
             theirs = other.windows.T
+            quiet = b.quiet_windows
             # the score under transposition s of B (harmonic_sequence's `shift`): with `one` as
             # A it is rolled[s]; with `one` as B it is rolled[-s], read the other way round
-            ways = [shift if one is a else (-shift) % 12 for shift in range(12)]
-            matrices = [(rolled[k] @ theirs) / BARS for k in ways]
-            tops = np.array([matrix.max() for matrix in matrices])
+            matrices: dict[int, np.ndarray] = {}
+            tops = np.full(12, -np.inf)
+            for shift in range(12):
+                if shift not in QUIET_SAFE or (shift not in SUNG_SAFE and not quiet.any()):
+                    continue
+                matrix = (rolled[shift if one is a else (-shift) % 12] @ theirs) / BARS
+                if shift not in SUNG_SAFE:
+                    # 3 semitones only onto B's windows known to have no singing
+                    if one is a:
+                        matrix[:, ~quiet] = -np.inf
+                    else:
+                        matrix[~quiet, :] = -np.inf
+                matrices[shift] = matrix
+                tops[shift] = matrix.max()
             # strictly above the floor, and the first transposition reaching the best, as there
             shift = int(np.argmax(tops))
             if tops[shift] > FLOOR:
@@ -272,4 +305,16 @@ def links_against(
     return compared
 
 
-__all__ = ["BARS", "COLUMNS", "Found", "Sheet", "links_against", "sheet"]
+def best_links(one: Sheet, others: Sequence[Sheet], most: int) -> list[Found]:
+    """`one`'s ordered sequences with `others` (no cousins), at most `most`, those that play best
+    first (`chord_index.link_rank`: as recorded, then the smallest move and the closest tempo).
+    What the account's sweep keeps for a song, whether `others` is every swept song or the
+    partners the chord index retrieved for it."""
+    bpms = {other.id: other.bpm for other in others}
+    bpms[one.id] = one.bpm
+    found = [link for _, _, pair in links_against(one, others, cousins=False) for link in pair]
+    found.sort(key=lambda link: -link_rank(link[3], link[4], bpms.get(link[0]), bpms.get(link[1])))
+    return found[:most]
+
+
+__all__ = ["BARS", "COLUMNS", "Found", "Sheet", "best_links", "links_against", "sheet"]

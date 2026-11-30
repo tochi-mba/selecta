@@ -91,30 +91,17 @@ def _song_bpms_and_keys(
 
 
 def listed(store: EngineStore, limit: int) -> list[dict]:
-    """routes/discover.discoveries, over the store: waiting links ranked by musical quality
-    (natural 0-semitone and tight tempo first) and spread out, then answered."""
-    from selecta.discovery.chord_index import rank_discovery_rows
-    from selecta.discovery.search import spread_out
+    """routes/discover.discoveries, over the store (`search.listed_rows`): waiting links whose key
+    move a suggestion may use, those that play best first and spread out, then answered."""
+    from selecta.discovery.search import listed_rows
     from selecta.engine_store import discovery
 
     rows = discovery.listed(store, pool=POOL)
     found = [{**row, "payload": json.loads(row["payload"])} for row in rows]
     song_ids = {int(row["song_a"]) for row in found} | {int(row["song_b"]) for row in found}
     bpms, keys = _song_bpms_and_keys(store, song_ids)
-    for row in found:
-        payload = row["payload"]
-        if isinstance(payload, dict):
-            if int(row["song_a"]) in keys and not payload.get("camelot_a"):
-                payload["camelot_a"] = keys[int(row["song_a"])]
-            if int(row["song_b"]) in keys and not payload.get("camelot_b"):
-                payload["camelot_b"] = keys[int(row["song_b"])]
-    wanted = max(0, min(limit, 200))
-    waiting = rank_discovery_rows(
-        [row for row in found if row["status"] == "new"],
-        bpm_by_song=bpms,
-    )
-    answered = [row for row in found if row["status"] != "new"]
-    return [*spread_out(waiting, wanted), *answered]
+    facts = {song_id: (bpms.get(song_id), keys.get(song_id)) for song_id in song_ids}
+    return listed_rows(found, limit, facts)
 
 
 def swept(store: EngineStore, artifacts: ArtifactStore, body: SweepBody) -> dict[str, Any]:

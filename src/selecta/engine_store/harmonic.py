@@ -24,9 +24,13 @@ links and stays unmarked for the next call. Links are only ever added, never mov
 as on the Desktop.
 
 Only the ordered harmonic sequences are kept, the kind Harmonic matches lists, at most
-`MOST_PER_SONG` for each song swept (its closest), so a library of songs on the same four chords
-can't fill the account with links nobody can hear: the Desktop also finds tonal-profile cousins,
-which nothing reads, and keeps every sequence. numpy and the database only: no audio library.
+`MOST_PER_SONG` for each song swept (those that play best: as recorded first, then the smallest
+key move and the closest tempo, `sweep_many.best_links`), so a library of songs on the same four
+chords can't fill the account with links nobody can hear: the Desktop also finds tonal-profile
+cousins, which nothing reads, and keeps every sequence. Every sweep suggests only the key moves
+`chord_index.vocal_safe_shift` allows. Past `INDEX_FROM` songs, a song is scored only against the
+partners a chord-delta index retrieves for it (`_catch_up_indexed`). numpy and the database only:
+no audio library.
 """
 
 from __future__ import annotations
@@ -42,23 +46,21 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from selecta.discovery.chord_index import (
-    ChordIndex,
-    IndexedSong,
-    extract_buckets,
-    folded_tempo_gap,
-    musical_score,
-    signed_shift,
-    vocal_safe_shift,
-)
+from selecta.discovery.chord_index import ChordIndex, IndexedSong, extract_buckets
 from selecta.engine_store import EngineStore, upsert
 from selecta.engine_store.chord_index_schema import song_chord_signatures
 from selecta.engine_store.schema import analysis, discovery_swept, seam_book, song_overrides
 from selecta.local_media.schema import local_songs
 from selecta.storage.artifacts import ArtifactStore
 
-VERSION = 1
-"""Part of every stamp: changing how songs are compared marks every song for comparing again."""
+VERSION = 2
+"""Part of every stamp: changing how songs are compared marks every song for comparing again.
+2: only the key moves `chord_index.vocal_safe_shift` allows, the best-playing links kept first."""
+INDEX_FROM = 6000
+"""Past this many ready songs a song is scored only against the partners the chord-delta index
+retrieves for it (`_catch_up_indexed`), not every swept song (tools/harmonic_index_recall.py)."""
+PARTNERS = 250
+"""The most partners the index retrieves for one song."""
 UNREADABLE = "unreadable:"
 MOST_PER_SONG = 25
 """The closest links a song keeps from its comparison with the songs swept before it."""
@@ -368,13 +370,13 @@ def _catch_up_indexed(
     clock: Callable[[], float],
     began: float,
 ) -> int:
-    """Deadlock-free O(N) chord-delta indexed sweep when `len(done) >= sheets.most`.
+    """The sweep for a library past `INDEX_FROM` ready songs (or past what `sheets` holds).
 
     Persists missing signatures in batches, retrieves only tempo-compatible chord-delta candidate
-    partners per pending song (strictly below `sheets.most`), and scores vocal-safe matches by
-    musical quality so libraries well past 6,000 songs sweep smoothly in bounded RAM.
+    partners per pending song (at most `PARTNERS`, and below `sheets.most`), and keeps the links
+    that play best (`sweep_many.best_links`), so a large library sweeps in bounded RAM.
     """
-    from selecta.discovery.sweep_many import links_against
+    from selecta.discovery.sweep_many import best_links
     from selecta.engine_store import discovery
 
     artists = _artists(store)
@@ -390,7 +392,7 @@ def _catch_up_indexed(
     compared = set(done)
     lost: dict[int, str] = {}
     swept_now = 0
-    max_partners = max(1, min(250, sheets.most - 1))
+    max_partners = max(1, min(PARTNERS, sheets.most - 1))
 
     for song_id in pending:
         if clock() - began > budget_s:
@@ -423,25 +425,7 @@ def _catch_up_indexed(
             ok, partner = sheets.get(store.workspace_id, pid, stamps[pid])
             if ok and partner is not None:
                 others.append(partner)
-        found = [
-            link
-            for _, _, pair in links_against(one, others, cousins=False)
-            for link in pair
-            if vocal_safe_shift(
-                signed_shift(int(link[3].get("transpose") or 0)),
-                instrumental=not one.vocals_known,
-            )
-        ]
-        bpm_map = {p.id: p.bpm for p in others}
-        bpm_map[one.id] = one.bpm
-        found.sort(
-            key=lambda link: -musical_score(
-                float(link[4]),
-                int(link[3].get("transpose") or 0),
-                tempo_gap=folded_tempo_gap(bpm_map.get(link[0]), bpm_map.get(link[1])),
-            )
-        )
-        links = [discovery.link(*link) for link in found[:MOST_PER_SONG]]
+        links = [discovery.link(*link) for link in best_links(one, others, MOST_PER_SONG)]
         if record(store, song_id, stamps[song_id], links, compared):
             swept_now += 1
             compared.add(song_id)
@@ -473,7 +457,7 @@ def catch_up(
     """Compare songs not swept yet with every swept song until `budget_s` is spent; returns
     `progress` with how many were compared now. Another call already running for this
     workspace in this process answers `busy` at once."""
-    from selecta.discovery.sweep_many import links_against
+    from selecta.discovery.sweep_many import best_links
     from selecta.engine_store import discovery
 
     began = clock()
@@ -496,9 +480,9 @@ def catch_up(
         pending = sorted(set(stamps) - set(done) - unreadable)
         if not pending:
             return {**progress(store), "swept_now": 0}
-        # Large-library / bounded-cache path: switch to SQL chord-delta index whenever the ready
-        # songs exceed `sheets.most` so we never deadlock or evict pending/done sheets mid-call.
-        if len(done) + len(pending) > sheets.most:
+        # a large library, or more songs than `sheets` holds (which would evict the swept songs'
+        # sheets mid-call): each song is scored against the chord index's partners for it
+        if len(done) + len(pending) > min(INDEX_FROM, sheets.most):
             swept_now = _catch_up_indexed(
                 store,
                 artifacts,
@@ -537,13 +521,7 @@ def catch_up(
             if one is None:
                 lost[song_id] = stamps[song_id]
                 continue
-            found = [
-                link
-                for _, _, pair in links_against(one, others, cousins=False)
-                for link in pair
-            ]
-            found.sort(key=lambda link: -link[4])
-            links = [discovery.link(*link) for link in found[:MOST_PER_SONG]]
+            links = [discovery.link(*link) for link in best_links(one, others, MOST_PER_SONG)]
             if record(store, song_id, stamps[song_id], links, compared):
                 swept_now += 1
                 compared.add(song_id)
@@ -612,6 +590,7 @@ def progress(store: EngineStore) -> dict[str, Any]:
 __all__ = [
     "BUDGET_S",
     "CACHE_SONGS",
+    "INDEX_FROM",
     "MOST_LOADS",
     "MOST_PER_SONG",
     "SHEETS",
