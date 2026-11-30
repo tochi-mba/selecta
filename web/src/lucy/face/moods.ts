@@ -43,8 +43,12 @@ export type Trick = (typeof TRICKS)[number];
 /** How long a finished turn outcome stays lit before settling back to idle. */
 export const OUTCOME_MS = 4000;
 
-/** Head ink in both Dark and Light themes, matching the asleep inline SVG drawing. */
-export const FACE_COLOR = '#10150f';
+/** Head ink in both Dark and Light themes, matching the asleep inline SVG drawing: the
+ * `--lucy-face-ink` token, read when the face is drawn, so the colour lives in tokens.css only. */
+export function faceColor(root: Element | null = typeof document === 'undefined' ? null : document.documentElement): string {
+  const ink = root ? getComputedStyle(root).getPropertyValue('--lucy-face-ink').trim() : '';
+  return ink || 'currentColor';
+}
 
 export type FaceOutcome = { kind: 'done' | 'failed' | 'blocked'; at: number };
 

@@ -14,7 +14,7 @@
   color: var(--text);
   font-size: var(--text-sm);
   font-weight: 500;
-  transition: border-color var(--motion-fast, 150ms) ease, background-color var(--motion-fast, 150ms) ease;
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease);
 }
 
 .lucy-header-pill.is-open,
@@ -107,7 +107,7 @@
   font-size: var(--text-xs);
   text-align: start;
   cursor: pointer;
-  transition: border-color var(--motion-fast, 150ms) ease, background-color var(--motion-fast, 150ms) ease;
+  transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease);
 }
 
 @media (hover: hover) and (pointer: fine) {

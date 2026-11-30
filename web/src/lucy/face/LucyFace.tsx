@@ -4,7 +4,7 @@ import { usePrefs } from '../../state/prefs';
 import { useReducedMotion } from '../../ui/useReducedMotion';
 import { useFeelPart } from '../../views/feelBits';
 import { AvatarDriver, isAvatarUpgraded, type AvatarElement } from './driver';
-import { FACE_COLOR, MOOD_TEXT, trickAnnouncement, trickAt, type Mood } from './moods';
+import { faceColor, MOOD_TEXT, trickAnnouncement, trickAt, type Mood } from './moods';
 import './lucyFace.css';
 
 export type FaceSize = 'pill' | 'compact' | 'card' | 'peek' | 'stage';
@@ -172,7 +172,7 @@ export function LucyFace({
           ref: avatarRef,
           className: 'lucy-face-avatar',
           size: String(px),
-          color: FACE_COLOR,
+          color: faceColor(),
           'auto-sleep': '0',
           motion: still ? 'off' : 'auto',
           'aria-hidden': 'true',
