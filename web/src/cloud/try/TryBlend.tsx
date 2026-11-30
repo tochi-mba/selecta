@@ -44,10 +44,13 @@ const clock = (seconds: number) => {
 
 type Stage = 'choosing' | 'working' | 'ready' | 'playing' | 'played';
 
-export function TryBlend({ onSignUp, load = fetchModules }: {
+export function TryBlend({ onSignUp, load = fetchModules, onPlayback }: {
   onSignUp: () => unknown;
   /** Fetches the engine and its words; the real ones by default. */
   load?: () => Promise<TryBlendModules>;
+  /** Told the blend's progress on the music's own clock while it plays, and null once it stops
+   * (the landing page's dot matrix follows it: cloud/welcome/DotMatrixStage.tsx). */
+  onPlayback?: (progress: PlayProgress | null) => void;
 }) {
   const title = useId();
   const [files, setFiles] = useState<File[]>([]);
@@ -188,7 +191,12 @@ export function TryBlend({ onSignUp, load = fetchModules }: {
     setProblem('');
     setStage('playing');
     setStatus('Playing the blend.');
-    const end = await player.play((next) => { if (here.current && asked.current === mine) setProgress(next); });
+    const end = await player.play((next) => {
+      if (!here.current || asked.current !== mine) return;
+      setProgress(next);
+      onPlayback?.(next);
+    });
+    onPlayback?.(null);
     if (!here.current || asked.current !== mine) return;
     setProgress(null);
     setStage(end.finished ? 'played' : 'ready');

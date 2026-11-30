@@ -5,7 +5,9 @@ import { Icon, IconName } from '../ui/Icon';
 import { BlendArt } from './BlendArt';
 import { GateActions, GateButton, GateFoot } from './Gate';
 import { TryBlend } from './try/TryBlend';
+import { DotMatrixStage, usePlaybackFeed } from './welcome/DotMatrixStage';
 import { useLandingFlags } from './welcome/landingFlags';
+import { LucySandbox } from './welcome/LucySandbox';
 import { Durability, PlansStrip, Promises } from './welcome/sections';
 
 // The first page a signed-out visitor sees. It leads with the two jobs people hire SelectaDJ for
@@ -16,7 +18,8 @@ import { Durability, PlansStrip, Promises } from './welcome/sections';
 //
 // Each part added on top of the earlier page has its own flag, decided before anyone signs in
 // (welcome/landingFlags.ts): with a flag off its part is not drawn and the page is as it was.
-// Styles: styles/boot.css (.welcome), and with the feel system on, styles/feel-entry.css.
+// Styles: styles/boot.css (.welcome), and with the feel system on, styles/feel-entry.css; the dot
+// matrix behind the hero, Meet Lucy and the dual-track plans: welcome/landing.css.
 
 type Card = { icon: IconName; title: string; detail: string };
 
@@ -89,7 +92,10 @@ export function Welcome({ problem, onSignIn, onSignUp }: { problem: string | nul
   const moving = useFeelMotion();
   const on = useLandingFlags();
   const words = useRef<HTMLDivElement>(null);
+  const hero = useRef<HTMLElement>(null);
+  const playback = usePlaybackFeed();
   const docked = useHeroButtonsGone(words, true);
+  const staged = on('cloud.welcome_stage');
   const byJob = on('cloud.welcome_jobs');
   const headline = byJob ? BY_JOB : EARLIER;
   const cards = byJob ? JOBS : BENEFITS;
@@ -98,7 +104,7 @@ export function Welcome({ problem, onSignIn, onSignUp }: { problem: string | nul
       <header className="welcome-top">
         <p className="gate-brand" data-vt="brand-mark"><BrandMark className="small" /><span>SelectaDJ</span></p>
       </header>
-      <section className="welcome-hero" aria-labelledby="welcome-title">
+      <section className="welcome-hero" aria-labelledby="welcome-title" ref={hero} data-stage={staged ? '' : undefined}>
         <div className="welcome-words" ref={words}>
           <h1 id="welcome-title">
             {headline.words.map((word, index) => (
@@ -112,9 +118,10 @@ export function Welcome({ problem, onSignIn, onSignUp }: { problem: string | nul
             <GateButton working="Opening sign-up…" hold run={onSignUp}>Create account</GateButton>
           </GateActions>
         </div>
-        <BlendArt />
+        {staged ? <DotMatrixStage hero={hero} feed={playback} tryOn={on('cloud.try_blend')}><BlendArt /></DotMatrixStage> : <BlendArt />}
       </section>
-      {on('cloud.try_blend') && <TryBlend onSignUp={onSignUp} />}
+      {on('cloud.try_blend') && <TryBlend onSignUp={onSignUp} onPlayback={staged ? playback.tell : undefined} />}
+      {on('cloud.welcome_lucy') && <LucySandbox />}
       <ul className="welcome-benefits" aria-label="What SelectaDJ does">
         {cards.map((card, index) => (
           <li key={card.title} style={order(index)} data-lift="" data-glow="">

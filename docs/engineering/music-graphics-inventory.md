@@ -36,6 +36,7 @@ and contain its marker, and every CSS rule must exist and use only tokens or sys
 | Studio lane | soloed | `views/Studio.tsx` | `.studio-name[aria-pressed='true']` in `style.css` | border and text `--selected` | `aria-pressed`; bold name |
 | Studio lane | silenced by a solo | `views/Studio.tsx` | `.studio-lane.silenced .studio-cell, .studio-lane.silenced .studio-name` in `styles/creation.css` | 45% opacity | faded; solo button state |
 | Studio lane | stem not available | `views/Studio.tsx` | `.studio-lane.lost .studio-cell` in `styles/creation.css` | 35% opacity with a hatched pattern | hatching; not-allowed cursor; the reason in words |
+| Dot matrix | following a playhead or a blend | `ui/DotMatrix.tsx`, `cloud/welcome/DotMatrixStage.tsx` | `.dot-matrix` in `ui/dotMatrix.css` | canvas dots in `--line`, `--soft` and `--accent`, read when it draws; the system text colour under forced colours | decoration only: the words under the drawing say what the dots follow, Preview or Live |
 
 Behaviour that keeps these marks honest across a theme change is proven in a browser by
 `web/e2e/fp-live-theme.e2e.ts` (spectrum repaint, energy and seam equality) and in unit tests by

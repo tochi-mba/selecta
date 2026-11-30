@@ -49,8 +49,8 @@ const VIEW_WIDTH = 480;
 const HEAD_FROM = 12;
 const HEAD_SPAN = 460;
 /** Where the blend sits on that stretch, so the value can say before, in or after it. */
-const BLEND_FROM = 150 / HEAD_SPAN;
-const BLEND_TO = 306 / HEAD_SPAN;
+export const BLEND_FROM = 150 / HEAD_SPAN;
+export const BLEND_TO = 306 / HEAD_SPAN;
 /** How long after the last key press the loop takes over again, in ms. */
 const KEY_IDLE_MS = 2000;
 
@@ -66,8 +66,9 @@ function loops(card: HTMLElement | null): Animation[] {
   });
 }
 
-/** How far through its crossing the playhead is now, from 0 to 1. */
-function headProgress(card: HTMLElement | null): number | null {
+/** How far through its crossing the playhead is now, from 0 to 1 (the landing page's dot matrix
+ * follows it: cloud/welcome/DotMatrixStage.tsx). */
+export function headProgress(card: HTMLElement | null): number | null {
   const head = card?.querySelector('.welcome-art-head');
   const playing = loops(card).find((one) => (one.effect as KeyframeEffect | null)?.target === head);
   const length = Number(playing?.effect?.getComputedTiming().duration);

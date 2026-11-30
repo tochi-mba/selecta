@@ -1,0 +1,18 @@
+/* The dot matrix (ui/DotMatrix.tsx): a canvas of small dots in the theme's own colours. The script
+   reads the three tones below when it draws, so Light, Dark and a theme switch repaint it; nothing
+   here is a literal colour. The canvas is decoration: the page says in words what it shows. */
+.dot-matrix {
+  --dot-rest: var(--line);
+  --dot-warm: var(--soft);
+  --dot-lit: var(--accent);
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+  color: var(--text-soft);
+  pointer-events: none;
+}
+.dot-matrix canvas { display: block; inline-size: 100%; block-size: 100%; }
+/* forced colours: the script paints every dot in the text colour it reads from here */
+@media (forced-colors: active) {
+  .dot-matrix { color: CanvasText; }
+}

@@ -46,6 +46,20 @@
       "kind": "release",
       "owner": "branding"
     },
+    "cloud.welcome_stage": {
+      "label": "Dot matrix behind the landing hero",
+      "about": "On the signed-out landing page a field of small dots in the theme's own colours frames the blend drawing: a column of light stands behind the drawing's playhead and the dots' two lanes cross over as its blend does, with words under it saying it is a preview. While a visitor plays a blend of two of their own songs (cloud.try_blend), the dots follow that blend on the music's own clock instead, send one ring out at the blend point SelectaDJ measured, and the words say so. The pointer or a finger leaves small rings. No frame is drawn off screen, in a hidden tab, or under Still, reduced motion or low power, where one still frame is drawn instead; it never plays or pauses sound. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the hero is the words and the drawing, as before.",
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "branding"
+    },
+    "cloud.welcome_lucy": {
+      "label": "Meet Lucy on the landing page",
+      "about": "The signed-out landing page shows Lucy's face and three written examples a visitor steps through one press at a time, labelled Interactive preview: fixing a 26.7 percent tempo jump with a bridge song, planning a two-hour party by energy and key, and fitting four guest requests into a queue. The songs are made up and every number is worked out from their tempos and keys with the planner's own rules; no AI is asked and nothing is sent anywhere. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown.",
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "branding"
+    },
     "lucy.cloud_measured": {
       "label": "Lucy reads measured tempo and key",
       "about": "On for an account, Lucy in Cloud is given the tempo and musical key SelectaDJ measured for its songs (the member's own corrections first), on the path where she writes a plan of steps (lucy.cloud_plans). In the same request her instructions say she can see them and Lucy's settings list them among what SelectaDJ's AI provider is sent. A song with no measurement shows none; nothing is guessed. Off, which is how the build ships: no measurement is read for Lucy or sent, and her instructions and settings say she cannot see tempo or key.",
