@@ -294,6 +294,15 @@
       "kind": "release",
       "owner": "playback"
     },
+    "cloud.status_line": {
+      "label": "Notices that never move the page",
+      "about": "What goes on in the background (uploads, checking music, an open room) is a small chip in the top bar, and a notice that needs a decision floats as one line under the bar, over the page rather than pushing it down, with a button to set it aside; the rest wait behind a count in the top bar. Off: every notice is a card stacked above the page, as before.",
+      "surfaces": ["cloud.home", "cloud.listen", "cloud.library", "cloud.settings"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
     "cloud.one_mixer": {
       "label": "One Make a Mix for songs in both places",
       "about": "For an account with songs on its devices and in its cloud library, Make a Mix is the same mixer everyone has: the mix it makes becomes the current mix, so Listen, the editor, My Mixes and the mini player follow it, and Listen says when transitions are being got ready without holding up the music. Saving a mix as a file takes songs from both places, reading cloud songs to this device only; songs only on another device are left out by name. When every song is in the cloud library, the file can also be made there. Off, with cloud.one_shell also off: such an account keeps its separate cloud library card, and a file is saved only from songs on this device. With cloud.one_shell on (the default) every account has the one mixer whatever this flag says.",
@@ -701,6 +710,16 @@
       "requires": ["devices"],
       "surfaces": ["cloud.listen"],
       "modes": ["cloud"],
+      "kind": "release",
+      "owner": "playback"
+    },
+    "devices.speaker_picker": {
+      "label": "Choose where the music plays",
+      "about": "One control on Listen and in the mini player names the device making the sound and opens Play on: every device, with how much of this mix it can play or why it can't, and one tap moves the music there from the same place in the song, with Move back after. The other-tab lines and the remote's Move the music list fold into it. Off: those lines and that list, as before.",
+      "requires": ["devices.remote_control"],
+      "surfaces": ["cloud.listen"],
+      "modes": ["cloud"],
+      "default": true,
       "kind": "release",
       "owner": "playback"
     },

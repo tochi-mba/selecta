@@ -47,6 +47,8 @@ Feature-local sheets live beside the one component that imports them and style n
 | `cloud/cloud.css` | the cloud app | `cloud/CloudApp.tsx` |
 | `business/business.css` | business console shared surfaces, notices, statuses and controls | `cloud/CloudApp.tsx` |
 | `devices/devices.css` | device list, playing bar and the remote on Listen | `devices/DevicesPanel.tsx`, `devices/PlayingBar.tsx`, `devices/RemoteListen.tsx` |
+| `cloud/statusLine.css` | notices that never move the page (cloud.status_line): work chips and the waiting-notes count in the top bar, the one floating notice line | `cloud/StatusNotes.tsx` |
+| `devices/speakerSwitch.css` | where the music plays (devices.speaker_picker): the control on Listen and in the mini player, and the Play on list | `devices/SpeakerChip.tsx`, `devices/PlayOnSheet.tsx` |
 | `display/display.css` | the display page | `display/main.ts` |
 | `kiosk/kiosk.css` | Dedicated kiosk screens and staff panel, shared tokens, fitted room-scale type | `kiosk/main.ts` |
 | `guest/guest.css` | the guest request page | `guest/main.ts` |

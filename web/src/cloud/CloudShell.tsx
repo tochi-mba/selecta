@@ -64,6 +64,8 @@ import { RoomOpenLine } from './RoomOpenLine';
 import { useCloudShellMedia, useCloudSongs } from './cloudShellMedia';
 import { CloudShellPages } from './CloudShellPages';
 import { CloudShellNotices, otherTabNote } from './CloudShellNotices';
+import { useShellSpeaker } from './shellSpeaker';
+import { StatusNotes, useStatusLine } from './StatusNotes';
 import type { NoticeGroups } from './NoticeStack';
 import { useCloudUploadQueue } from './uploadQueueWiring';
 import { CLOUD_ONLY_FOOTER, NOT_WITHOUT_DEVICE_MUSIC, setShellHomes, type MusicHomes } from './musicHomes';
@@ -637,6 +639,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     askToPlay: (device) => void playOn.ask(device, recipes.current()),
     asking: playOn.state, playHereInstead: () => { playOn.reset(); void player.playHereInstead(); }, playingOn: playback.view?.speaker === 'elsewhere' ? playback.view.speaker_device_id : null, playableHere: followsHere, speakingHere: playback.view?.speaker === 'here',
   });
+  // devices.speaker_picker: the one control that says where the music plays and moves it (shellSpeaker.ts)
+  const speakerSwitch = useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpose, holdings, cloudSongs, remote, remoteMix, data, setMixData, songOrder, newest, playOn, currentMixId: recipes.current, followsHere, hereSongs, devicesPath: moreItems.find((place) => place.id === 'devices')?.path ?? null });
   soundElsewhere.current = !on('devices.remote_control') ? null
     : speakerElsewhere ? () => { accountMix.offerLater(speakerElsewhere); return true; }
       : where.decide;
@@ -774,6 +778,13 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     fromDevice: uploadsFromHere ? { request: media, openStore } : null,
   });
 
+  // cloud.status_line: ongoing work as chips in the top bar, notices floating over the page (StatusNotes.tsx)
+  const statusLine = on('cloud.status_line');
+  useStatusLine(statusLine);
+  const roomLine = room && roomsPlace && !(route.page === 'more' && route.id === 'rooms') ? <RoomOpenLine room={room} path={roomsPlace.path} waiting={roomWaiting} add={roomAdd} /> : undefined;
+  const noticeProps = { account, workspaceId, on, playback, deviceName: (id: string) => holdings.devices?.find((one) => one.device_id === id)?.name ?? null,
+    asked: askedBanner, accountMix: accountMix.banner, where, playNoticeShown: !(route.page === 'listen' && (remote || !followsHere)), onPlayHere: () => void shellPlayer.togglePause(),
+    onListen: route.page === 'listen', offlineShell, servedFrom, offlineReadOnly, notices, accountNotices, feedback, deviceMusic: devicesHere, tabsFolded: speakerSwitch.on };
   return (
     <RequestContext.Provider value={request}>
     <RequestsContext.Provider value={songRequests}>
@@ -799,19 +810,17 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
         mode="cloud"
         more={moreItems}
         account={onSignOut ? { email: account.user.email, plan: planName(account), onSignOut, onStaffConsole } : undefined}
-        status={room && roomsPlace && !(route.page === 'more' && route.id === 'rooms') ? <RoomOpenLine room={room} path={roomsPlace.path} waiting={roomWaiting} add={roomAdd} /> : undefined}
-        banner={<CloudShellNotices account={account} workspaceId={workspaceId} on={on} playback={playback} deviceName={(id) => holdings.devices?.find((one) => one.device_id === id)?.name ?? null}
-          asked={askedBanner} accountMix={accountMix.banner} where={where} playNoticeShown={!(route.page === 'listen' && (remote || !followsHere))} onPlayHere={() => void shellPlayer.togglePause()}
-          onListen={route.page === 'listen'} offlineShell={offlineShell} servedFrom={servedFrom} offlineReadOnly={offlineReadOnly} notices={notices} accountNotices={accountNotices} feedback={feedback} deviceMusic={devicesHere} />}
+        status={statusLine ? <div className="status-chips"><StatusNotes />{roomLine}<CloudShellNotices {...noticeProps} part="progress" /></div> : roomLine}
+        banner={<CloudShellNotices {...noticeProps} line={statusLine} />}
         // cloud.page_layout: another tab playing is said in the mini player, off Listen
-        playerNote={on('cloud.page_layout') && route.page !== 'listen' ? otherTabNote(playback, () => void shellPlayer.togglePause()) : undefined}
+        playerNote={speakerSwitch.on ? speakerSwitch.chip('mini') : on('cloud.page_layout') && route.page !== 'listen' ? otherTabNote(playback, () => void shellPlayer.togglePause()) : undefined}
       >
         {/* one page's render error stays inside that page, as in the hosted shell */}
         <HolderContext.Provider value={holderValue}><LibraryPlacesContext.Provider value={libraryPlaces}><Section key={route.page === 'more' ? `more-${route.id}` : route.page} name={describeRoute(route).title}><CloudShellPages at={{
           api, cloud, request, media, workspaceId, on, route, moreItems, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix,
           data, mixProblem, setMixData, shellPlayer, now, playback, refusal, output, notify, openStore, connect, sweepLapsed, stems, recipes, deviceTrack, book,
           lucyHere, offlineShell, browserHarmonic, workspacePage, coexisting, newMember, spineDeps, setSpine, setSpineAsked, savedMixes, fileCheck, connected, mixReady, localExport, importLive,
-          remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere, cloudStorage,
+          remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere, cloudStorage, speakerLine: speakerSwitch.chip('page'),
         }} /></Section></LibraryPlacesContext.Provider></HolderContext.Provider>
         <footer className="cloud-footer">{devicesHere ? footerWords(coexisting || placesOn, uploadsFromHere && flagListed('cloud.move_to_cloud')) : CLOUD_ONLY_FOOTER}</footer>
       </Shell>
@@ -822,6 +831,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
       )}
       {activityOpen && (on('app.activity') || on('export')) && <DeviceActivityDrawer workspaceId={workspaceId} titleOf={(id) => data.mix.find((item) => item.song_id === id)?.title ?? null} onClose={() => setActivityOpen(false)} />}
       {controls.overlays}
+      {speakerSwitch.sheet}
     </BytesContext.Provider>
     </StemSurfacesContext.Provider>
     </CloudPreparedTransitions.Provider>

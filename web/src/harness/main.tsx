@@ -12,6 +12,7 @@ import { RoomPanel } from '../rooms/RoomPanel';
 import { Toaster } from '../ui/toasts';
 import { CloudGallery } from './CloudGallery';
 import { UploadGallery } from './UploadGallery';
+import { SpeakerGallery } from './SpeakerGallery';
 import { RuntimeHarness } from './runtime';
 
 class HarnessError extends Error {
@@ -58,5 +59,6 @@ function Harness() {
 }
 
 // `?page=upload` shows the Upload music page in each of its states, with no account or server (UploadGallery.tsx)
-const shown = params.get('page') === 'gallery' ? <CloudGallery /> : params.get('page') === 'upload' ? <UploadGallery /> : <Harness />;
+// `?page=speaker`: where the music plays and the notices that never move the page (SpeakerGallery.tsx)
+const shown = params.get('page') === 'gallery' ? <CloudGallery /> : params.get('page') === 'upload' ? <UploadGallery /> : params.get('page') === 'speaker' ? <SpeakerGallery /> : <Harness />;
 createRoot(document.getElementById('root')!).render(<StrictMode>{shown}</StrictMode>);

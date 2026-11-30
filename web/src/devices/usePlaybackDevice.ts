@@ -195,6 +195,8 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     if (!speaker) return;
     speaking.current = true;
     expiredSpeaker.current = false;
+    // this tab makes the sound now, by whichever path: "Carry on here" is done (staging 2026-11-30)
+    setCarryOn(false);
     adopt(session);
     leaseDeadline.current = session.lease_expires_at;
     appliedSeq.current = session.seq;
@@ -394,6 +396,8 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       }
       // this device is the speaker but this tab is not making the sound: another tab is
       setOtherTab(next.speaker === 'here' && next.session?.state !== 'stopped' && !speaking.current && !tab.holds() && !claiming.current);
+      // nothing left to carry on: this tab plays, or the music is not this device's any more
+      if (speaking.current || next.speaker !== 'here' || next.session?.state === 'stopped') setCarryOn(false);
       if (speaking.current && next.speaker !== 'here') {
         becomeRemote(next.speaker_name ? `Playback moved to ${next.speaker_name}` : 'Playback stopped.');
       } else if (speaking.current && next.session) {

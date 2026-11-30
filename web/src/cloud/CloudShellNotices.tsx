@@ -27,8 +27,15 @@ export function otherTabNote(playback: Playback, onPlayHere: () => void): ReactN
  * notices, import progress, the cutover note and page feedback. Kept out of CloudShell.tsx so the
  * shell stays under the file-length cap. With cloud.page_layout on they are one stack, most
  * pressing first, with one open at a time (NoticeStack.tsx). */
-export function CloudShellNotices({ account, workspaceId, on, playback, deviceName, asked, accountMix, where, playNoticeShown, onPlayHere, onListen, offlineShell, servedFrom, offlineReadOnly, notices, accountNotices, feedback, deviceMusic = true }: {
+export function CloudShellNotices({ account, workspaceId, on, playback, deviceName, asked, accountMix, where, playNoticeShown, onPlayHere, onListen, offlineShell, servedFrom, offlineReadOnly, notices, accountNotices, feedback, deviceMusic = true, tabsFolded = false, line = false, part }: {
   account: Account;
+  /** cloud.status_line: the notices float over the page as one line (NoticeStack `line`) */
+  line?: boolean;
+  /** 'progress': only the ongoing-work chips, for the top bar (cloud.status_line) */
+  part?: 'progress';
+  /** devices.speaker_picker: the control on Listen and in the mini player says which tab plays and
+   * carries on here, so the other-tab lines are not said a second time up here */
+  tabsFolded?: boolean;
   /** cloud.one_shell: false with no music on this account's devices, so nothing about a device's
    * music is said here: no import chip, no upload-from-this-device chip, no note about the change */
   deviceMusic?: boolean;
@@ -66,16 +73,21 @@ export function CloudShellNotices({ account, workspaceId, on, playback, deviceNa
   // cloud.move_to_cloud: the upload queue's chip sits beside the import chip
   const uploading = deviceMusic && on('cloud.move_to_cloud') && <UploadChip workspaceId={workspaceId} />;
   const layout = on('cloud.page_layout');
+  const otherTab = tabsFolded ? null : otherTabNote(playback, onPlayHere);
   const cutover = deviceMusic && isHostedAccount(account) && <CutoverNotice accountId={account.user.id} storedBytes={account.entitlement.storage_used_bytes} line={layout} />;
-  if (!layout) return <>{changedFrom}{asked}{accountMix}{where.picker}{playNotice}{otherTabNote(playback, onPlayHere)}{connection}{notices}{takeover}{controller}{importing}{uploading}{cutover}{feedback}</>;
+  const progress = <>{importing}{uploading}{accountNotices?.progress}</>;
+  // cloud.status_line: ongoing work is drawn in the top bar (part 'progress'), the rest floats
+  if (part === 'progress') return progress;
+  if (!layout && !line) return <>{changedFrom}{asked}{accountMix}{where.picker}{playNotice}{otherTab}{connection}{notices}{takeover}{controller}{importing}{uploading}{cutover}{feedback}</>;
   // the picker answers a press of Play, so it is never folded away
   return (
     <>
       {where.picker}
       <NoticeStack
+        line={line}
         blocking={accountNotices?.blocking}
-        playback={<>{asked}{changedFrom}{accountMix}{playNotice}{onListen && otherTabNote(playback, onPlayHere)}{connection}{accountNotices?.playback}{takeover}{controller}</>}
-        progress={<>{importing}{uploading}{accountNotices?.progress}</>}
+        playback={<>{asked}{changedFrom}{accountMix}{playNotice}{(onListen || !layout) && otherTab}{connection}{accountNotices?.playback}{takeover}{controller}</>}
+        progress={line ? null : progress}
         info={<>{cutover}{accountNotices?.info}{feedback}</>}
       />
     </>

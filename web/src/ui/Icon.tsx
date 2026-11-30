@@ -53,6 +53,7 @@ const paths = {
   tablet: 'M5 3h14v18H5ZM11 18h2',
   download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   cloud: 'M7 18h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.3 1.5A3.3 3.3 0 0 0 7 18Z',
+  speaker: 'M6 3h12v18H6ZM12 7v.1M15 14.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
 } as const;
 
 export type IconName = keyof typeof paths;

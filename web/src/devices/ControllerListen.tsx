@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
 import { PageLink } from '../shell/PageLink';
 import { countOf } from '../ui/format';
@@ -30,7 +31,10 @@ export function holdingWords(device: DeviceHolding, now: number, mix?: { held: n
   return device.online ? has : `${has}. Not open right now, last open ${ago(now - device.last_seen_at)}`;
 }
 
-export function ControllerListen({ mixName, mixSongs, mixIds = [], ids, devices, thisDeviceId, now, asking, onPlayOn, notice, onDismissNotice, hosted = false }: {
+export function ControllerListen({ mixName, mixSongs, mixIds = [], ids, devices, thisDeviceId, now, asking, onPlayOn, notice, onDismissNotice, hosted = false, speaker }: {
+  /** devices.speaker_picker: the line that says where the music plays and opens Play on, in place
+   * of "Nothing is playing" */
+  speaker?: ReactNode;
   /** The current mix on this device's account view; empty when there is none. */
   mixName: string;
   mixSongs: number;
@@ -71,7 +75,7 @@ export function ControllerListen({ mixName, mixSongs, mixIds = [], ids, devices,
       </header>
       <div className="remote-layout">
         <section className="remote-card" aria-label="Play on another device">
-          <p className="remote-where" data-testid="controller-where"><Icon name="music" size="compact" />Nothing is playing</p>
+          {speaker ?? <p className="remote-where" data-testid="controller-where"><Icon name="music" size="compact" />Nothing is playing</p>}
           <div className="remote-song">
             <h2 dir="auto">{mixSongs ? mixName : 'No mix yet'}</h2>
             <p>{mixSongs ? countOf(mixSongs, 'song') : 'Make a mix and it plays on the device that has your music.'}</p>

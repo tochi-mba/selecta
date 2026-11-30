@@ -306,13 +306,26 @@ describe('what the local-first shell mounts', () => {
     expect(await screen.findByLabelText('Cutover notice')).toHaveTextContent('notice for user-1');
   });
 
-  it('with cloud.page_layout off the notices draw as before: no stack, and the root has no layout mark', async () => {
-    account = { ...withExperience(true, true, true), features: { 'cloud.local_first': true, 'cloud.hosted_media': true, 'cloud.page_layout': false } };
+  it('with cloud.page_layout and cloud.status_line off the notices draw as before: no stack, and the root has no layout mark', async () => {
+    account = { ...withExperience(true, true, true), features: { 'cloud.local_first': true, 'cloud.hosted_media': true, 'cloud.page_layout': false, 'cloud.status_line': false } };
     songs = [{ id: 1, title: 'Blue', artist: 'Moon', available_on: 1 }];
     render(<CloudApp />);
     await screen.findByLabelText('Cutover notice');
     expect(document.querySelector('[data-notice-mark], [data-notice-expanded]')).toBeNull();
     expect(document.documentElement.dataset.pageLayout).toBeUndefined();
+    expect(document.documentElement.dataset.statusLine).toBeUndefined();
+  });
+
+  it('with cloud.status_line on the notices float as one line and ongoing work sits in the top bar', async () => {
+    account = { ...withExperience(true, true, true), features: { 'cloud.local_first': true, 'cloud.hosted_media': true, 'cloud.page_layout': false, 'cloud.status_line': true } };
+    songs = [{ id: 1, title: 'Blue', artist: 'Moon', available_on: 1 }];
+    render(<CloudApp />);
+    await screen.findByLabelText('Cutover notice');
+    await waitFor(() => expect(document.documentElement.dataset.statusLine).toBe('on'));
+    // the banner keeps the stack (one open), the bar holds the chips; nothing folds behind a banner button
+    expect(document.querySelector('.shell-banners [data-notice-mark]')).not.toBeNull();
+    expect(document.querySelector('.context-bar .status-chips')).not.toBeNull();
+    expect(document.querySelector('.shell-banners .notice-more')).toBeNull();
   });
 
   it('with cloud.page_layout on the notices are one stack with one open, and pages take the frame', async () => {
