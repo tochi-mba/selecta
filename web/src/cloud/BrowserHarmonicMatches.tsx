@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import './cloudMusic.css';
 import { musicHome, type MusicHome } from '../copy';
 import type { MediaResolver } from '../media';
 import { releaseAudio, takeAudio } from '../audio/focus';
+import { useLucyPageContext } from '../lucy/LucyHost';
 import { useApi } from '../requestContext';
 import { exploreTabs } from '../shell/manifest';
 import { operationId } from '../state/async';
@@ -15,6 +17,7 @@ import { chordSteps, makeChordAudition } from './harmonicAudition';
 import { accountWords, emptyWords, introWords } from './harmonicWords';
 import { CoverArt } from '../views/CoverArt';
 import { RestingPair, useFeelAlive } from '../views/Links';
+import { LucyHookButton } from '../views/LucyHookButton';
 
 const OWNER = 'browser-harmonic-matches';
 /** While the account still has songs to compare, one more sweep call this often (the server allows 20 a minute). */
@@ -246,6 +249,20 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
     ? (step === 2 ? { chords: held.plan.b_chords, starts: held.plan.b_bar_starts } : { chords: held.plan.chords, starts: held.plan.bar_starts })
     : null;
   const shift = item ? Math.abs(item.payload.transpose > 6 ? item.payload.transpose - 12 : item.payload.transpose) : 0;
+  const pageContext = useMemo(
+    () => (item ? {
+      surface: 'harmonic' as const,
+      label: `Harmonic: ${item.title_a} + ${item.title_b}`,
+      selectedSongIds: [item.song_a, item.song_b],
+    } : { surface: 'harmonic' as const, label: 'Harmonic matches' }),
+    [item],
+  );
+  useLucyPageContext(pageContext);
+  const shiftBadge = shift === 0
+    ? `Exact key · ${item?.payload.bars ?? 8} bars`
+    : shift <= 2
+      ? `Move ${shift} semitone${shift === 1 ? '' : 's'} · ${item?.payload.bars ?? 8} bars`
+      : `Move ${shift} semitones · best on instrumental`;
 
   let body;
   if (!loaded && !error) {
@@ -287,11 +304,37 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
           }}
         />
         {item && (
-          <article className="discovery" data-pair={`${item.song_a}>${item.song_b}`} data-glow={alive ? '' : undefined} data-arrive={alive ? '' : undefined}>
-            <p className="link-kind">{fromAccount && whole ? 'Chord match, a suggestion to check by ear, not a verified match' : 'Key match, a suggestion to check by ear, not a verified match'}</p>
-            {alive && <span className="discovery-covers" aria-hidden="true"><CoverArt seed={item.song_a} songId={item.song_a} size="small" /><CoverArt seed={item.song_b} songId={item.song_b} size="small" /></span>}
-            <h3>{item.title_a} <span className="soft">{chordsHere ? 'and' : 'into'}</span> {item.title_b}</h3>
-            <p className="hint">{item.artist_a} · {item.artist_b}</p>
+          <article className="discovery discovery-card" data-pair={`${item.song_a}>${item.song_b}`} data-glow={alive ? '' : undefined} data-arrive={alive ? '' : undefined}>
+            <div className="discovery-eyebrow">
+              <p className="link-kind">{fromAccount && whole ? 'Chord match, a suggestion to check by ear, not a verified match' : 'Key match, a suggestion to check by ear, not a verified match'}</p>
+              <span className={`discovery-shift-badge ${shift === 0 ? 'natural' : shift <= 2 ? 'subtle' : 'extended'}`}>
+                {shiftBadge}
+              </span>
+            </div>
+            <div className="discovery-deck">
+              <div className="discovery-deck-song">
+                {alive && <CoverArt seed={item.song_a} songId={item.song_a} size="small" />}
+                <div className="discovery-deck-meta">
+                  <strong className="discovery-deck-title">{item.title_a}</strong>
+                  <span className="hint">{item.artist_a}</span>
+                  {item.payload.camelot_a && <span className="discovery-key">{item.payload.camelot_a}</span>}
+                </div>
+              </div>
+              <div className="discovery-deck-bridge" aria-hidden="true">
+                <span className="discovery-deck-dots" />
+                <span className="discovery-deck-pill">{item.payload.bars} bars</span>
+                <span className="discovery-deck-dots" />
+              </div>
+              <div className="discovery-deck-song">
+                {alive && <CoverArt seed={item.song_b} songId={item.song_b} size="small" />}
+                <div className="discovery-deck-meta">
+                  <strong className="discovery-deck-title">{item.title_b}</strong>
+                  <span className="hint">{item.artist_b}</span>
+                  {item.payload.camelot_b && <span className="discovery-key">{item.payload.camelot_b}</span>}
+                </div>
+              </div>
+            </div>
+            <h3 className="visually-hidden">{item.title_a} <span className="soft">{chordsHere ? 'and' : 'into'}</span> {item.title_b}</h3>
             {chordsHere ? (
               <p className="hint">
                 {item.payload.camelot_a && item.payload.camelot_b ? `Keys: ${item.payload.camelot_a} and ${item.payload.camelot_b}. ` : ''}Their chords line up for {item.payload.bars} bars{shift !== 0 ? ` once the second is moved ${shift} semitone${shift === 1 ? '' : 's'}` : ''}. If the chords fit both songs, you’ve got a connection.
@@ -308,9 +351,15 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
               {item.payload.transpose !== 0 && ` Their profiles line up most closely with one moved ${Math.abs(item.payload.transpose)} semitone${Math.abs(item.payload.transpose) === 1 ? '' : 's'}, but the keys already sit together, and the preview plays both as recorded.`}
             </p>
             )}
-            <button className="primary" disabled={getting} onClick={() => (step !== null ? stop() : void hear(item))}>
-              {getting ? 'Getting it ready…' : step !== null ? <><Icon name="stop" /> Stop</> : chordsHere ? <><Icon name="play" /> Hear what SelectaDJ heard</> : <><Icon name="play" /> Hear one into the other</>}
-            </button>
+            <div className="discovery-actions">
+              <button className="primary" disabled={getting} onClick={() => (step !== null ? stop() : void hear(item))}>
+                {getting ? 'Getting it ready…' : step !== null ? <><Icon name="stop" /> Stop</> : chordsHere ? <><Icon name="play" /> Hear what SelectaDJ heard</> : <><Icon name="play" /> Hear one into the other</>}
+              </button>
+              <LucyHookButton
+                label="Build a mix around these two"
+                prompt={`Build a smooth mix built around "${item.title_a}" by ${item.artist_a} and "${item.title_b}" by ${item.artist_b}, keeping their harmonic connection together.`}
+              />
+            </div>
             <p className="discovery-now" role="status">{step !== null && steps[step] ? `Now playing: ${steps[step]}` : 'Nothing is playing'}</p>
             <ol className="discovery-steps" aria-label={chordsHere ? `${steps.length === 4 ? 'Four' : 'Three'} stages to hear` : 'Two parts to hear'}>
               {steps.map((label, index) => (

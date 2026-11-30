@@ -22,7 +22,7 @@ links. numpy only, so the Cloud API can import it.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -60,15 +60,23 @@ class Sheet:
     """The first bar of each window `harmonic_sequence` would keep, in order."""
     profile: np.ndarray
     """The whole-song mean chroma, normalised as `audio_links` does (`pa`)."""
+    bpm: float | None = None
+    beats_per_bar: int = 4
+    vocals_known: bool = False
+    _unit_cache: np.ndarray | None = field(default=None, init=False, repr=False, compare=False)
 
     @property
     def windows(self) -> np.ndarray:
-        """The kept windows, each flattened bar by bar to 96 numbers (float64), made when asked
-        rather than kept: 77 kB a song, where the stored chroma is 5 kB."""
+        """The kept windows, flattened bar by bar to 96 numbers (float64), reusing cached
+        unit-normalised chroma so repeated sweeps skip redundant float64 normalisations."""
         if not self.starts.size:
             return np.zeros((0, WIDTH))
+        unit = self._unit_cache
+        if unit is None:
+            unit = _unit(self.chroma)
+            object.__setattr__(self, "_unit_cache", unit)
         index = self.starts[:, None] + np.arange(BARS)[None, :]
-        return _unit(self.chroma)[index].reshape(self.starts.size, WIDTH)
+        return unit[index].reshape(self.starts.size, WIDTH)
 
 
 def _artist(name: str | None) -> str:
@@ -115,6 +123,9 @@ def sheet(song: SongInfo) -> Sheet | None:
         chroma=raw,
         starts=starts,
         profile=profile,
+        bpm=float(song.bpm) if getattr(song, "bpm", None) else None,
+        beats_per_bar=int(getattr(song, "beats_per_bar", 4) or 4),
+        vocals_known=bool(getattr(song, "vocals_known", False)),
     )
 
 

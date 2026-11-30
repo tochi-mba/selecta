@@ -42,7 +42,17 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from selecta.discovery.chord_index import (
+    ChordIndex,
+    IndexedSong,
+    extract_buckets,
+    folded_tempo_gap,
+    musical_score,
+    signed_shift,
+    vocal_safe_shift,
+)
 from selecta.engine_store import EngineStore, upsert
+from selecta.engine_store.chord_index_schema import song_chord_signatures
 from selecta.engine_store.schema import analysis, discovery_swept, seam_book, song_overrides
 from selecta.local_media.schema import local_songs
 from selecta.storage.artifacts import ArtifactStore
@@ -227,31 +237,228 @@ def _busy_lock(workspace_id: str) -> threading.Lock:
         return _BUSY.setdefault(workspace_id, threading.Lock())
 
 
+def _save_signatures(
+    store: EngineStore,
+    entries: list[tuple[int, str, Sheet | None]],
+) -> None:
+    """Persist compact chord-delta signatures so large libraries never thrash `SHEETS`."""
+    if not entries:
+        return
+    now = time.time()
+    with store.write() as connection:
+        for song_id, stamp, built in entries:
+            buckets = extract_buckets(built.chroma, built.starts) if built is not None else ()
+            upsert(
+                connection,
+                song_chord_signatures,
+                {
+                    "workspace_id": store.workspace_id,
+                    "song_id": int(song_id),
+                    "stamp": stamp,
+                    "bpm": built.bpm if built is not None else None,
+                    "beats_per_bar": built.beats_per_bar if built is not None else None,
+                    "bar_count": int(len(built.bar_times)) if built is not None else 0,
+                    "buckets": json.dumps(list(buckets)),
+                    "updated_at": now,
+                },
+                keys=["workspace_id", "song_id"],
+            )
+
+
+def _load_chord_index(
+    store: EngineStore,
+    stamps: dict[int, str],
+    artists: dict[int, str],
+) -> tuple[ChordIndex, set[int]]:
+    """Build an in-memory `ChordIndex` from persisted SQL signatures."""
+    index = ChordIndex()
+    present: set[int] = set()
+    with store.read() as connection:
+        rows = connection.execute(
+            sa.select(
+                song_chord_signatures.c.song_id,
+                song_chord_signatures.c.stamp,
+                song_chord_signatures.c.bpm,
+                song_chord_signatures.c.beats_per_bar,
+                song_chord_signatures.c.buckets,
+            ).where(store.mine(song_chord_signatures))
+        ).all()
+    for song_id, stamp, bpm, beats_per_bar, buckets_json in rows:
+        sid = int(song_id)
+        if stamps.get(sid) != stamp:
+            continue
+        present.add(sid)
+        try:
+            buckets = tuple(str(b) for b in json.loads(buckets_json or "[]"))
+        except (TypeError, ValueError):
+            buckets = ()
+        index.add(
+            IndexedSong(
+                song_id=sid,
+                artist=artists.get(sid, ""),
+                bpm=float(bpm) if bpm is not None else None,
+                beats_per_bar=int(beats_per_bar or 4),
+                buckets=buckets,
+            )
+        )
+    return index, present
+
+
+def _artists(store: EngineStore) -> dict[int, str]:
+    from selecta.lyrics.lrclib import clean_artist
+
+    with store.read() as connection:
+        rows = connection.execute(
+            sa.select(local_songs.c.id, local_songs.c.artist).where(
+                store.mine(local_songs),
+                local_songs.c.deleted_at.is_(None),
+                local_songs.c.duplicate_of.is_(None),
+            )
+        ).all()
+    return {int(row[0]): clean_artist(row[1]).casefold() for row in rows}
+
+
 def _load(
     store: EngineStore,
     artifacts: ArtifactStore,
     wanted: dict[int, str],
     sheets: Sheets,
-) -> None:
+) -> list[tuple[int, str, Sheet | None]]:
     """Read these songs' arrays, a few in parallel, and keep each prepared (None: unreadable)."""
     from selecta.discovery.sweep_many import sheet
     from selecta.engine_store.songs import load_songs
 
     ids = sorted(wanted)
     chunks = [ids[start : start + 30] for start in range(0, len(ids), 30)]
+    loaded: list[tuple[int, str, Sheet | None]] = []
+    lock = threading.Lock()
 
     def read(chunk: list[int]) -> None:
         found, missing = load_songs(store, artifacts, chunk)
+        batch: list[tuple[int, str, Sheet | None]] = []
         for song in found:
-            sheets.put(store.workspace_id, song.id, wanted[song.id], sheet(song))
+            built = sheet(song)
+            sheets.put(store.workspace_id, song.id, wanted[song.id], built)
+            batch.append((song.id, wanted[song.id], built))
         for song_id in missing:
             sheets.put(store.workspace_id, song_id, wanted[song_id], None)
+            batch.append((song_id, wanted[song_id], None))
+        with lock:
+            loaded.extend(batch)
 
     if len(chunks) == 1:
         read(chunks[0])
-        return
-    with ThreadPoolExecutor(max_workers=min(READERS, len(chunks))) as pool:
-        list(pool.map(read, chunks))
+    else:
+        with ThreadPoolExecutor(max_workers=min(READERS, len(chunks))) as pool:
+            list(pool.map(read, chunks))
+    _save_signatures(store, loaded)
+    return loaded
+
+
+def _catch_up_indexed(
+    store: EngineStore,
+    artifacts: ArtifactStore,
+    *,
+    stamps: dict[int, str],
+    done: list[int],
+    pending: list[int],
+    budget_s: float,
+    most_loads: int,
+    sheets: Sheets,
+    clock: Callable[[], float],
+    began: float,
+) -> int:
+    """Deadlock-free O(N) chord-delta indexed sweep when `len(done) >= sheets.most`.
+
+    Persists missing signatures in batches, retrieves only tempo-compatible chord-delta candidate
+    partners per pending song (strictly below `sheets.most`), and scores vocal-safe matches by
+    musical quality so libraries well past 6,000 songs sweep smoothly in bounded RAM.
+    """
+    from selecta.discovery.sweep_many import links_against
+    from selecta.engine_store import discovery
+
+    artists = _artists(store)
+    index, present = _load_chord_index(store, stamps, artists)
+    missing_done = [sid for sid in done if sid not in present]
+    if missing_done:
+        batch = {sid: stamps[sid] for sid in missing_done[:most_loads]}
+        _load(store, artifacts, batch, sheets)
+        if len(missing_done) > len(batch):
+            return 0
+        index, _ = _load_chord_index(store, stamps, artists)
+
+    compared = set(done)
+    lost: dict[int, str] = {}
+    swept_now = 0
+    max_partners = max(1, min(250, sheets.most - 1))
+
+    for song_id in pending:
+        if clock() - began > budget_s:
+            break
+        held, one = sheets.get(store.workspace_id, song_id, stamps[song_id])
+        if not held:
+            _load(store, artifacts, {song_id: stamps[song_id]}, sheets)
+            held, one = sheets.get(store.workspace_id, song_id, stamps[song_id])
+        if not held or one is None:
+            lost[song_id] = stamps[song_id]
+            continue
+        buckets = extract_buckets(one.chroma, one.starts)
+        partner_ids = index.candidates(
+            song_id,
+            one.artist,
+            one.bpm,
+            buckets,
+            allowed_ids=compared,
+            max_candidates=max_partners,
+        )
+        missing_partners = {
+            pid: stamps[pid]
+            for pid in partner_ids
+            if not sheets.get(store.workspace_id, pid, stamps[pid])[0]
+        }
+        if missing_partners:
+            _load(store, artifacts, missing_partners, sheets)
+        others = []
+        for pid in partner_ids:
+            ok, partner = sheets.get(store.workspace_id, pid, stamps[pid])
+            if ok and partner is not None:
+                others.append(partner)
+        found = [
+            link
+            for _, _, pair in links_against(one, others, cousins=False)
+            for link in pair
+            if vocal_safe_shift(
+                signed_shift(int(link[3].get("transpose") or 0)),
+                instrumental=not one.vocals_known,
+            )
+        ]
+        bpm_map = {p.id: p.bpm for p in others}
+        bpm_map[one.id] = one.bpm
+        found.sort(
+            key=lambda link: -musical_score(
+                float(link[4]),
+                int(link[3].get("transpose") or 0),
+                tempo_gap=folded_tempo_gap(bpm_map.get(link[0]), bpm_map.get(link[1])),
+            )
+        )
+        links = [discovery.link(*link) for link in found[:MOST_PER_SONG]]
+        if record(store, song_id, stamps[song_id], links, compared):
+            swept_now += 1
+            compared.add(song_id)
+            index.add(
+                IndexedSong(
+                    song_id=one.id,
+                    artist=one.artist,
+                    bpm=one.bpm,
+                    beats_per_bar=one.beats_per_bar,
+                    buckets=buckets,
+                )
+            )
+        else:
+            break
+    if lost:
+        _mark_unreadable(store, lost)
+    return swept_now
 
 
 def catch_up(
@@ -289,7 +496,23 @@ def catch_up(
         pending = sorted(set(stamps) - set(done) - unreadable)
         if not pending:
             return {**progress(store), "swept_now": 0}
-        # every swept song's chroma first, then the next songs to compare, within the loads
+        # Large-library / bounded-cache path: switch to SQL chord-delta index whenever the ready
+        # songs exceed `sheets.most` so we never deadlock or evict pending/done sheets mid-call.
+        if len(done) + len(pending) > sheets.most:
+            swept_now = _catch_up_indexed(
+                store,
+                artifacts,
+                stamps=stamps,
+                done=done,
+                pending=pending,
+                budget_s=budget_s,
+                most_loads=most_loads,
+                sheets=sheets,
+                clock=clock,
+                began=began,
+            )
+            return {**progress(store), "swept_now": swept_now}
+        # Every swept song's chroma fits in `sheets`: load missing swept songs first, then pending.
         wanted: dict[int, str] = {}
         for song_id in [*done, *pending]:
             if len(wanted) >= most_loads:

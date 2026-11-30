@@ -47,6 +47,16 @@ KEY_FLAG = "cloud.key_moved_blend"
 MOST_SEMITONES = 6
 """The furthest the key-moved blend moves a song: half an octave, the most the audition moves one
 (`signed`), so every pair the member said yes to by ear can be played as they heard it."""
+VOCAL_SAFE_SEMITONES = 2
+"""Largest pitch shift for vocal-safe automatic harmonic suggestions."""
+INSTRUMENTAL_SAFE_SEMITONES = 3
+"""Largest automatic harmonic pitch shift when overlapping incoming bars are instrumental."""
+
+
+def vocal_safe_shift(semitones: int, *, instrumental: bool = False) -> bool:
+    """Whether a transposition is safe for automatic discovery suggestions."""
+    distance = abs(signed(semitones))
+    return distance <= (INSTRUMENTAL_SAFE_SEMITONES if instrumental else VOCAL_SAFE_SEMITONES)
 
 
 def key_moves_on() -> bool:
@@ -265,10 +275,12 @@ def on_the_chords(
 __all__ = [
     "CHORDS_PULL",
     "CONFIRMED",
+    "INSTRUMENTAL_SAFE_SEMITONES",
     "KEY_FLAG",
     "LINED_UP",
     "LINED_UP_BONUS",
     "MOST_SEMITONES",
+    "VOCAL_SAFE_SEMITONES",
     "Lined",
     "confirmed_words",
     "key_moves_on",
@@ -279,4 +291,5 @@ __all__ = [
     "on_the_chords",
     "signed",
     "told",
+    "vocal_safe_shift",
 ]

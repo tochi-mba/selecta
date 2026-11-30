@@ -23,6 +23,7 @@ import { LinkTabs, SearchField } from '../ui/primitives';
 import { seamFacts } from '../ui/seam';
 import { RelationshipMap } from './RelationshipMap';
 import { sameApartFromClock } from './clockMemo';
+import { LucyHookButton } from './LucyHookButton';
 import { ViewProps } from './shared';
 
 const HARMONIC_OWNER = 'harmonic-discoveries';
@@ -277,9 +278,15 @@ export function HarmonicDiscoveries({ secondsToPrepare }: { onListen?: () => voi
             {item.title_a}{item.title_a === item.title_b && <small className="link-id"> (song {item.song_a})</small>} <span className="soft">and</span> {item.title_b}{item.title_a === item.title_b && <small className="link-id"> (song {item.song_b})</small>}
           </h3>
           <p className="hint">{item.artist_a} · {item.artist_b}</p>
-          <button className="primary" disabled={getting} onClick={() => (listening ? (keepGoing.current = false, stop()) : void hear(item))}>
-            {getting ? `Getting it ready, ${etaWords(secondsToPrepare ?? 15)}` : listening ? <><Icon name="stop" /> Stop</> : <><Icon name="play" /> Hear what SelectaDJ heard</>}
-          </button>
+          <div className="discovery-actions">
+            <button className="primary" disabled={getting} onClick={() => (listening ? (keepGoing.current = false, stop()) : void hear(item))}>
+              {getting ? `Getting it ready, ${etaWords(secondsToPrepare ?? 15)}` : listening ? <><Icon name="stop" /> Stop</> : <><Icon name="play" /> Hear what SelectaDJ heard</>}
+            </button>
+            <LucyHookButton
+              label="Build a mix around these two"
+              prompt={`Build a mix around "${item.title_a}" by ${item.artist_a} and "${item.title_b}" by ${item.artist_b}, keeping their harmonic connection together.`}
+            />
+          </div>
           <p className="discovery-now" role="status">{step !== null ? `Now playing: ${steps[step].label}` : requestedStep !== null ? `Loading stage ${requestedStep + 1}; no audio confirmed yet` : 'Nothing is playing'}</p>
           {audition && (
             <>

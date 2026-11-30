@@ -1,0 +1,275 @@
+"""O(N) transposition-invariant chord-delta and tempo-bucketed harmonic index.
+
+Each song's usable 8-bar (or 4-bar) chroma windows are quantized to major/minor triads via
+`discovery.chords.read_chords`, then encoded as transposition-invariant interval deltas:
+    delta[i] = ((root[i+1] - root[i]) % 12, minor[i], minor[i+1])
+
+Because interval steps are identical under any pitch shift 0..11, two songs sharing a chord
+progression in any key collide in the same exact 7-step bucket AND overlapping 4-bar fuzzy
+sub-shingles (tolerating single-bar chroma noise). Candidate retrieval then filters by same
+artist and folded tempo compatibility (<= 8% gap, matching the browser time-stretch envelope)
+and scores matches by musical quality so natural (0-semitone) and vocal-safe (+-1..2) pairs
+always rank ahead of large pitch moves.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+from selecta.discovery.chords import read_chords
+
+BARS = 8
+SHINGLE_STEPS = 4
+MAX_TEMPO_GAP = 0.08
+"""Folded tempo gap ceiling matching browser time-stretch (0.92..1.08)."""
+VOCAL_SAFE_SEMITONES = 2
+"""Largest pitch shift where sung vocals stay natural under formant preservation."""
+INSTRUMENTAL_SAFE_SEMITONES = 3
+"""Largest automatic pitch shift allowed when the overlapping incoming bars are instrumental."""
+MAX_BUCKETS_PER_SONG = 160
+"""Cap stored signature buckets per song so SQL signature rows stay compact."""
+
+
+def signed_shift(transpose: int) -> int:
+    """Fold a 0..11 pitch shift to signed semitones in [-5, +6]."""
+    shift = int(transpose) % 12
+    return shift - 12 if shift > 6 else shift
+
+
+def vocal_safe_shift(semitones: int, *, instrumental: bool = False) -> bool:
+    """Whether an automatic harmonic suggestion's pitch shift is safe to recommend.
+
+    0 semitones: always natural (works identically in browser live playback).
+    +-1..2 semitones: vocal-safe under formant preservation.
+    +-3 semitones: only when overlapping bars are instrumental / no known mid-line vocals.
+    +-4..6 semitones: banned from automatic discovery suggestions.
+    """
+    distance = abs(signed_shift(semitones))
+    limit = INSTRUMENTAL_SAFE_SEMITONES if instrumental else VOCAL_SAFE_SEMITONES
+    return distance <= limit
+
+
+def shift_tier(semitones: int) -> str:
+    """Human-interpretable pitch-shift tier for ranking and UI badges."""
+    distance = abs(signed_shift(semitones))
+    if distance == 0:
+        return "natural"
+    if distance <= VOCAL_SAFE_SEMITONES:
+        return "subtle"
+    if distance <= INSTRUMENTAL_SAFE_SEMITONES:
+        return "extended"
+    return "extreme"
+
+
+def folded_tempo_gap(bpm_a: float | None, bpm_b: float | None) -> float:
+    """Relative BPM gap after folding half/double time (0.5x, 1x, 2x); 0.0 when unknown."""
+    if not bpm_a or not bpm_b or bpm_a <= 0 or bpm_b <= 0:
+        return 0.0
+    ratios = (bpm_b / bpm_a, (bpm_b * 2.0) / bpm_a, (bpm_b * 0.5) / bpm_a)
+    return min(abs(ratio - 1.0) for ratio in ratios)
+
+
+def musical_score(
+    cosine: float,
+    semitones: int,
+    *,
+    tempo_gap: float = 0.0,
+    phrase_boundary: bool = False,
+) -> float:
+    """Rank harmonic candidates by musical playability, not raw cosine alone."""
+    distance = abs(signed_shift(semitones))
+    bonus = 0.03 if phrase_boundary else 0.0
+    return float(cosine) - 0.018 * distance - 0.12 * max(0.0, float(tempo_gap)) + bonus
+
+
+def _bucket_hash(prefix: str, steps: Sequence[tuple[int, int, int]]) -> str:
+    encoded = ",".join(f"{d}:{m0}{m1}" for d, m0, m1 in steps).encode("ascii")
+    return f"{prefix}:{hashlib.blake2b(encoded, digest_size=6).hexdigest()}"
+
+
+def extract_buckets(
+    chroma: np.ndarray | None,
+    starts: Sequence[int] | np.ndarray | None = None,
+    *,
+    bars: int = BARS,
+    max_buckets: int = MAX_BUCKETS_PER_SONG,
+) -> tuple[str, ...]:
+    """Extract transposition-invariant 7-step chord-delta and 4-bar fuzzy sub-shingle keys."""
+    if chroma is None:
+        return ()
+    values = np.asarray(chroma, dtype=float)
+    if values.ndim != 2 or values.shape[1] != 12 or len(values) < bars:
+        return ()
+    if not np.isfinite(values).all():
+        return ()
+    chords = read_chords(values)
+    # Build per-bar interval delta sequence: ((r[i+1]-r[i])%12, minor[i], minor[i+1])
+    steps = [
+        ((chords[i + 1][0] - chords[i][0]) % 12, int(chords[i][1]), int(chords[i + 1][1]))
+        for i in range(len(chords) - 1)
+    ]
+    window_starts: Iterable[int]
+    if starts is not None:
+        window_starts = [int(s) for s in starts if 0 <= int(s) <= len(chords) - bars]
+    else:
+        window_starts = range(0, len(chords) - bars + 1)
+
+    seen: dict[str, None] = {}
+    span = bars - 1
+    for start in window_starts:
+        window_steps = steps[start : start + span]
+        if len(window_steps) < span:
+            continue
+        # Skip stationary windows with zero root/quality motion
+        if all(d == 0 and m0 == m1 for d, m0, m1 in window_steps):
+            continue
+        full_key = _bucket_hash("d7", window_steps)
+        seen.setdefault(full_key, None)
+        # Fuzzy 4-step sub-shingles tolerate single-bar quantization noise
+        for offset in (0, max(0, span - SHINGLE_STEPS)):
+            sub = window_steps[offset : offset + SHINGLE_STEPS]
+            if len(sub) == SHINGLE_STEPS and any(d != 0 or m0 != m1 for d, m0, m1 in sub):
+                seen.setdefault(_bucket_hash("d4", sub), None)
+        if len(seen) >= max_buckets:
+            break
+    return tuple(list(seen)[:max_buckets])
+
+
+@dataclass(frozen=True)
+class IndexedSong:
+    song_id: int
+    artist: str
+    bpm: float | None
+    beats_per_bar: int
+    buckets: tuple[str, ...]
+
+
+class ChordIndex:
+    """In-memory inverted index over compact per-song chord-delta signatures."""
+
+    def __init__(self) -> None:
+        self._songs: dict[int, IndexedSong] = {}
+        self._postings: dict[str, set[int]] = defaultdict(set)
+
+    def __len__(self) -> int:
+        return len(self._songs)
+
+    def add(self, entry: IndexedSong) -> None:
+        previous = self._songs.get(entry.song_id)
+        if previous is not None:
+            for bucket in previous.buckets:
+                posting = self._postings.get(bucket)
+                if posting is not None:
+                    posting.discard(entry.song_id)
+                    if not posting:
+                        del self._postings[bucket]
+        self._songs[entry.song_id] = entry
+        for bucket in entry.buckets:
+            self._postings[bucket].add(entry.song_id)
+
+    def candidates(
+        self,
+        song_id: int,
+        artist: str,
+        bpm: float | None,
+        buckets: Sequence[str],
+        *,
+        allowed_ids: set[int] | None = None,
+        max_tempo_gap: float = MAX_TEMPO_GAP,
+        max_candidates: int = 250,
+    ) -> list[int]:
+        """Return candidate partner song IDs colliding in chord-delta buckets and tempo window."""
+        if not buckets:
+            return []
+        hits: Counter[int] = Counter()
+        for bucket in buckets:
+            posting = self._postings.get(bucket)
+            if not posting:
+                continue
+            weight = 3 if bucket.startswith("d7:") else 1
+            for other_id in posting:
+                if other_id == song_id:
+                    continue
+                if allowed_ids is not None and other_id not in allowed_ids:
+                    continue
+                hits[other_id] += weight
+        if not hits:
+            return []
+        ranked: list[tuple[int, float, int]] = []
+        for other_id, overlap in hits.items():
+            other = self._songs.get(other_id)
+            if other is None:
+                continue
+            if artist and other.artist and artist == other.artist:
+                continue
+            gap = folded_tempo_gap(bpm, other.bpm)
+            if max_tempo_gap > 0 and bpm and other.bpm and gap > max_tempo_gap:
+                continue
+            ranked.append((-overlap, gap, other_id))
+        ranked.sort()
+        return [other_id for _, _, other_id in ranked[:max_candidates]]
+
+
+def rank_discovery_rows(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    bpm_by_song: Mapping[int, float] | None = None,
+    vocal_safe_only: bool = False,
+) -> list[dict[str, Any]]:
+    """Rank harmonic discovery rows by musical quality (natural keys & tight tempo first)."""
+    bpms = bpm_by_song or {}
+    scored: list[tuple[float, int, dict[str, Any]]] = []
+    for row in rows:
+        item = dict(row)
+        payload = item.get("payload")
+        if not isinstance(payload, Mapping):
+            scored.append((-float(item.get("score") or 0.0), int(item.get("id") or 0), item))
+            continue
+        semitones = signed_shift(int(payload.get("transpose") or 0))
+        if vocal_safe_only and not vocal_safe_shift(semitones):
+            continue
+        bpm_a = bpms.get(int(item.get("song_a") or 0))
+        bpm_b = bpms.get(int(item.get("song_b") or 0))
+        gap = folded_tempo_gap(bpm_a, bpm_b)
+        cosine = float(payload.get("similarity") or item.get("score") or 0.0)
+        a_bar = int(payload.get("a_bar") or 0)
+        b_bar = int(payload.get("b_bar") or 0)
+        phrase = (a_bar % 8 == 0) and (b_bar % 8 == 0)
+        rank = musical_score(cosine, semitones, tempo_gap=gap, phrase_boundary=phrase)
+        enriched = dict(payload)
+        enriched["semitones"] = semitones
+        enriched["shift_tier"] = shift_tier(semitones)
+        enriched["vocal_safe"] = vocal_safe_shift(semitones)
+        if bpm_a is not None:
+            enriched.setdefault("bpm_a", round(float(bpm_a), 1))
+        if bpm_b is not None:
+            enriched.setdefault("bpm_b", round(float(bpm_b), 1))
+        item["payload"] = enriched
+        item["musical_score"] = round(rank, 4)
+        scored.append((-rank, int(item.get("id") or 0), item))
+    scored.sort(key=lambda entry: (entry[0], entry[1]))
+    return [item for _, _, item in scored]
+
+
+__all__ = [
+    "BARS",
+    "ChordIndex",
+    "INSTRUMENTAL_SAFE_SEMITONES",
+    "IndexedSong",
+    "MAX_BUCKETS_PER_SONG",
+    "MAX_TEMPO_GAP",
+    "VOCAL_SAFE_SEMITONES",
+    "extract_buckets",
+    "folded_tempo_gap",
+    "musical_score",
+    "rank_discovery_rows",
+    "shift_tier",
+    "signed_shift",
+    "vocal_safe_shift",
+]

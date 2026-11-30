@@ -10,7 +10,12 @@
 .link-order { display: inline-block; min-width: 3.2em; font-size: var(--text-xs); font-weight: 650; color: var(--text-soft); }
 .link-id { color: var(--text-soft); font-variant-numeric: tabular-nums; }
 .link-destination { margin: 0; font-size: var(--text-xs); }
-.discovery { justify-items: stretch; }
+.discovery { justify-items: start; }
+.discovery > .discovery-deck,
+.discovery > .discovery-steps,
+.discovery > .chord-strip,
+.discovery > .row { justify-self: stretch; }
+.discovery > .primary { justify-self: start; width: auto; }
 .discovery h3, .discovery .hint { overflow-wrap: anywhere; unicode-bidi: plaintext; }
 .discovery-now { margin: 0; font-size: var(--text-sm); color: var(--text-soft); }
 .discovery-steps button { display: inline-flex; align-items: center; gap: var(--space-2); text-align: left; overflow-wrap: anywhere; min-width: 0; }
