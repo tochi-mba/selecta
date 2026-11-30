@@ -152,9 +152,12 @@
 .up-every { gap: 0; }
 .up-every[open] { gap: var(--space-3); }
 .up-every-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); min-block-size: var(--control-height); cursor: pointer; font-weight: var(--weight-strong); }
+.up-every-summary > span:first-of-type { flex: 1 1 auto; }
 .up-every-count { color: var(--text-soft); font-weight: normal; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 /* every row one height, so the list can be drawn a screenful at a time (UploadEvery.tsx EVERY_ROW) */
-.up-every-list .up-row { box-sizing: border-box; block-size: 64px; min-block-size: 64px; overflow: hidden; }
+.up-every-list { list-style: none; margin: 0; padding-inline: 0; }
+.up-every-frame:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.up-every-list .up-row { box-sizing: border-box; block-size: 88px; min-block-size: 88px; overflow: hidden; }
 .up-every-list .up-row-meta { flex-wrap: nowrap; overflow: hidden; }
 .up-every-list .up-row-detail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 

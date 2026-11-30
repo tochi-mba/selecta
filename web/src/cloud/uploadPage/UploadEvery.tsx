@@ -10,7 +10,7 @@ import type { UploadItem } from './uploadRunState';
 // size, so the scrollbar is honest. Each drawn row says its place in the whole for a screen reader.
 
 /** One row's height in pixels; the stylesheet holds every row of this list to it. */
-export const EVERY_ROW = 64;
+export const EVERY_ROW = 88;
 /** Rows drawn beyond each edge of the frame, so a fast scroll never shows a blank. */
 const OVERSCAN = 8;
 /** The frame's height before it has been measured: about eight rows. */
@@ -35,7 +35,7 @@ export function windowOf(count: number, top: number, height: number): { first: n
 }
 
 export function UploadEvery({ items, book, scope }: { items: readonly UploadItem[]; book: ReadyBook | null; scope: string }) {
-  const frame = useRef<HTMLUListElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [height, setHeight] = useState(FIRST_HEIGHT);
   useEffect(() => {
@@ -50,18 +50,20 @@ export function UploadEvery({ items, book, scope }: { items: readonly UploadItem
   const { first, last } = windowOf(items.length, top, height);
   const drawn = items.slice(first, last);
   return (
-    <ul
+    // the frame scrolls; the list inside it is as tall as every row would be, with the rows out of
+    // view stood in for by its padding
+    <div
       ref={frame}
-      className="up-list up-every-list"
-      aria-label="Every song in this upload"
+      className="up-list up-every-frame"
       // focusable, so the list scrolls from the keyboard
       tabIndex={0}
       onScroll={(event) => setTop(event.currentTarget.scrollTop)}
-      style={{ paddingBlockStart: first * EVERY_ROW, paddingBlockEnd: (items.length - last) * EVERY_ROW }}
     >
-      {drawn.map((item, index) => (
-        <Row key={item.id} item={item} scope={scope} idle={false} label={labelOf(item, book)} status={readyStatus(item, book)} posinset={first + index + 1} setsize={items.length} />
-      ))}
-    </ul>
+      <ul className="up-every-list" aria-label="Every song in this upload" style={{ paddingBlockStart: first * EVERY_ROW, paddingBlockEnd: (items.length - last) * EVERY_ROW }}>
+        {drawn.map((item, index) => (
+          <Row key={item.id} item={item} scope={scope} idle={false} label={labelOf(item, book)} status={readyStatus(item, book)} posinset={first + index + 1} setsize={items.length} />
+        ))}
+      </ul>
+    </div>
   );
 }

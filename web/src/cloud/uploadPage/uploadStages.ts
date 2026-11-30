@@ -240,9 +240,11 @@ export function readyCount(items: readonly UploadItem[], book: ReadyBook | null)
   return ready;
 }
 
-/** The card that says the ready ones can be mixed now. */
-export function readyWords(ready: number, going: number): { title: string; lead: string } {
+/** The card that says the ready ones can be mixed now. `waiting`: songs still on their way to
+ * ready (not counting ones that never will be, which have their own cards). */
+export function readyWords(ready: number, going: number, waiting = going - ready): { title: string; lead: string } {
   if (ready >= going) return { title: ready === 1 ? 'Your song is ready to mix' : `All ${songs(ready)} are ready to mix`, lead: 'Make a mix with them whenever you like.' };
+  if (waiting <= 0) return { title: ready === 1 ? '1 song is ready to mix' : `${ready.toLocaleString()} songs are ready to mix`, lead: 'Make a mix with them whenever you like.' };
   return { title: ready === 1 ? '1 song is ready now' : `${ready.toLocaleString()} songs are ready now`, lead: 'No need to wait for the rest.' };
 }
 

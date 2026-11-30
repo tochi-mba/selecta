@@ -176,6 +176,9 @@ function seedKept(scope: string, files: File[], added: number, away: 'ask' | 'ch
 function installTransport(speed: number) {
   UPLOAD_TUNING.hash = async (file) => { await new Promise((resolve) => window.setTimeout(resolve, 80)); return `sha-${(file as File).name}`; };
   UPLOAD_TUNING.retryMs = () => 300;
+  // the invented service always answers, so a song whose connection drops is that song's trouble
+  // (states that show the service away say so themselves); the unreachable state keeps the real probe
+  if (piped) UPLOAD_TUNING.answers = async () => true;
   UPLOAD_TUNING.put = (url, body, signal, onProgress) => new Promise((resolve, reject) => {
     const started = performance.now();
     // a step every tenth of a second until the piece has gone: a made-up send, not a poll
@@ -237,11 +240,13 @@ export function UploadGallery() {
     if (state === 'room' || state === 'chip-room') begin([...songs(3), fakeFile('no-room Asake - Sungba.flac', 96 * MB), ...songs(6, 'b')], true);
     // a run with a bit of everything: songs going in, some that are not audio, some too big, some
     // the library has, one whose connection keeps dropping and two over 30 minutes
+    // (the troubles first, so they show within seconds of opening)
     const troubled = () => [
-      ...songs(24), fakeFile('not-audio Cover scan.mp3', 2 * MB), fakeFile('not-audio Notes renamed.mp3', 1 * MB), fakeFile('not-audio Ringtone.m4a', 1 * MB),
+      fakeFile('not-audio Cover scan.mp3', 2 * MB), fakeFile('not-audio Notes renamed.mp3', 1 * MB), fakeFile('not-audio Ringtone.m4a', 1 * MB),
       fakeFile('too-big Live Set (3 hours).wav', 612 * MB), fakeFile('too-big Radio Show.wav', 840 * MB),
       fakeFile('have-it Burna Boy - Ye.flac', 31 * MB), fakeFile('have-it Tems - Higher.mp3', 9 * MB), fakeFile('have-it Wizkid - Ojuelegba.mp3', 8 * MB), fakeFile('have-it Asake - Joha.mp3', 7 * MB),
-      fakeFile('drops Rema - Charm.mp3', 7 * MB), fakeFile('long-mix DJ Set - Lagos Sunset.mp3', 48 * MB), fakeFile('long-mix DJ Set - Afro House Hour.mp3', 52 * MB),
+      fakeFile('drops Rema - Charm.mp3', 7 * MB), fakeFile('long-mix DJ Set - Lagos Sunset.mp3', 8 * MB), fakeFile('long-mix DJ Set - Afro House Hour.mp3', 9 * MB),
+      ...songs(24),
     ];
     if (state === 'pipeline' || state === 'pipeline-off' || state === 'chip-pipeline') begin(troubled(), true);
     if (state === 'pipeline-paused') { begin(troubled(), true); later(() => stopUploads(scope), 6000); }

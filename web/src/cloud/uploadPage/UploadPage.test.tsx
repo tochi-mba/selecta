@@ -197,7 +197,7 @@ describe('songs on their way in (cloud.upload_pipeline)', () => {
     const list = await screen.findByRole('list', { name: 'Every song in this upload' });
     expect(list).toHaveTextContent('Tems - Free Mind');
     expect(list).toHaveTextContent('Ready to mix');
-    expect(document.body).not.toHaveTextContent(/2,000|left out|—/);
+    expect(document.body).not.toHaveTextContent(/2,000|left out|\u2014/);
   });
 
   it('is the page as before with the flag off', async () => {
