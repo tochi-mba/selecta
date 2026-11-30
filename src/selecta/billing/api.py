@@ -372,5 +372,12 @@ def install_routes(
         principal_for=principal_for,
     )
 
+    from selecta.billing import offers_routes  # storage add-ons and the Party Night Pass
+
+    offers_routes.install_routes(
+        app, engine=engine, allowed_origins=allowed_origins, current_claims=current_claims,
+        principal_for=principal_for,
+    )
+
 
 __all__ = ["install_routes"]
