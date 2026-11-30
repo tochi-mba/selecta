@@ -65,7 +65,8 @@ async function defaultProbe(): Promise<boolean> {
   const controller = typeof AbortController === 'undefined' ? null : new AbortController();
   const timer = controller ? setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS) : undefined;
   try {
-    const answer = await fetch(`${apiOrigin}/api/status`, { cache: 'no-store', signal: controller?.signal });
+    // High priority keeps the lightweight liveness check from queuing behind audio fetches or uploads.
+    const answer = await fetch(`${apiOrigin}/api/status`, { cache: 'no-store', signal: controller?.signal, priority: 'high' } as RequestInit);
     return answer.status < 500;
   } catch {
     return false;

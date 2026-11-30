@@ -271,7 +271,7 @@ export type Snapshot = {
 
 export type Selection = { occurrence?: string; seam?: [string, string] };
 
-export type TurnBody = { client_id: string; text: string; expected_revision: string | null; selection?: Selection };
+export type TurnBody = { client_id: string; text: string; expected_revision: string | null; selection?: Selection; page_context?: Record<string, unknown> };
 export type TurnAccepted = { turn: { id: string; seq: number; status: string }; new: boolean; run: string | null };
 
 export type LucyEvent = {

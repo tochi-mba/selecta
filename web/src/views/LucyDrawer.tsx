@@ -1,0 +1,208 @@
+import { useId, useRef, useState } from 'react';
+import { confirmExtraUsage } from '../cloud/lucyUsage';
+import { useFlags } from '../flags';
+import { lucy, lucyTransport } from '../lucy/client';
+import { useLucyHost } from '../lucy/LucyHost';
+import { LucyFace } from '../lucy/face/LucyFace';
+import { MOOD_TEXT } from '../lucy/face/moods';
+import { startersFor } from '../lucy/pageStarters';
+import { Drawer } from '../ui/controls';
+import { Icon } from '../ui/Icon';
+import { useReducedMotion } from '../ui/useReducedMotion';
+import { Approve } from './LucyApprove';
+import { Composer, speechRecognition } from './LucyComposer';
+import { ProposalPane } from './LucyProposal';
+import { Transcript } from './LucyTranscript';
+import '../styles/lucy.css';
+import '../styles/lucy-surfaces.css';
+
+/** Slide-over Co-Pilot Drawer (desktop right pane / mobile bottom sheet) keeping `.mini`
+ * playback controls live (`keepsChrome`) so Lucy works right beside whatever page you are on. */
+export function LucyDrawer() {
+  const on = useFlags();
+  const host = useLucyHost();
+  const still = useReducedMotion();
+  const [tab, setTab] = useState<'chat' | 'mix'>('chat');
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const tabsId = useId();
+
+  if (!host.available || host.mode !== 'drawer') return null;
+
+  const activeCtx = host.detachedContext ? null : host.pageContext;
+  const starters = startersFor(activeCtx);
+  const voice = !!host.status?.phases.voice && !!speechRecognition();
+  const songCount = host.revision?.snapshot.songs.length ?? 0;
+
+  const decide = async (id: string, decision: 'allow' | 'deny') => {
+    await lucy.decide(id, decision);
+  };
+
+  const retry = async (turnId: string) => {
+    if (!host.conversationId) return;
+    await lucy.retry(host.conversationId, turnId);
+  };
+
+  const startPlaying = async () => {
+    await host.refreshMix();
+    await host.player.playFrom(0);
+  };
+
+  const drawerMood = host.mood === 'asleep' ? 'idle' : host.mood;
+
+  return (
+    <Drawer title="Lucy" onClose={host.close} keepsChrome className="lucy-drawer-overlay">
+      <div className="lucy-drawer">
+        <div className="lucy-drawer-head">
+          <div className="lucy-drawer-identity">
+            {on('lucy.character') ? (
+              <LucyFace size="card" mood={drawerMood} awake beatHalo interactive />
+            ) : (
+              <Icon name="thread" size="hero" />
+            )}
+            <div className="lucy-drawer-meta">
+              <p className="lucy-drawer-status">{MOOD_TEXT[drawerMood]}</p>
+              {activeCtx && (
+                <span className="lucy-chip lucy-context-chip">
+                  <span>{activeCtx.label}</span>
+                  <button
+                    type="button"
+                    className="quiet lucy-chip-clear"
+                    aria-label={`Stop using ${activeCtx.label}`}
+                    onClick={host.detachContext}
+                  >
+                    <Icon name="close" size="compact" />
+                  </button>
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="row wrap lucy-drawer-tools">
+            {host.conversationId && (
+              <button type="button" className="quiet" onClick={host.startNew}>New</button>
+            )}
+            {on('lucy.booth') && (
+              <button type="button" className="quiet" onClick={host.openBooth}>Booth</button>
+            )}
+            <button type="button" className="quiet" onClick={host.openFullView}>Full view</button>
+          </div>
+        </div>
+
+        <div className="lucy-drawer-tabs" role="tablist" aria-label="Lucy drawer views">
+          <button
+            id={`${tabsId}-chat`}
+            type="button"
+            role="tab"
+            aria-selected={tab === 'chat'}
+            onClick={() => setTab('chat')}
+          >
+            Chat
+          </button>
+          <button
+            id={`${tabsId}-mix`}
+            type="button"
+            role="tab"
+            aria-selected={tab === 'mix'}
+            onClick={() => setTab('mix')}
+          >
+            Your mix
+            {songCount > 0 && <span className="lucy-tab-count" aria-hidden="true">{songCount}</span>}
+          </button>
+        </div>
+
+        {tab === 'chat' ? (
+          <div className="lucy-drawer-chat">
+            <div className="lucy-drawer-stream">
+              <Transcript
+                view={host.view}
+                still={still}
+                pending={
+                  host.sending
+                    ? { conversation: host.conversationId, text: host.draft, state: 'sending' }
+                    : null
+                }
+                canBranch={false}
+                onBranch={async () => {}}
+                onRetry={retry}
+                onDecide={decide}
+                onEdit={lucyTransport() ? (text) => host.setDraft(text) : undefined}
+                onOlder={host.older}
+                onExtra={host.usageRequest ? () => confirmExtraUsage(host.usageRequest!) : undefined}
+                onRate={lucyTransport() ? async (id, rating) => { await lucy.rate(id, rating); } : undefined}
+                empty={(
+                  <div className="lucy-drawer-empty">
+                    <p>
+                      <b>{activeCtx ? `Working right beside ${activeCtx.label}.` : 'Ask Lucy anything about your music or mix.'}</b>{' '}
+                      Nothing changes or plays until you approve it.
+                    </p>
+                    <div className="lucy-drawer-starters" role="group" aria-label="Suggested prompts for this page">
+                      {starters.map((chip) => (
+                        <button
+                          key={chip.label}
+                          type="button"
+                          className="lucy-starter-chip"
+                          onClick={() => void host.send(chip.prompt)}
+                        >
+                          {chip.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              />
+            </div>
+            <div
+              className="lucy-drawer-composer"
+              onFocus={() => host.setComposing(true)}
+              onBlur={() => host.setComposing(false)}
+            >
+              <Composer
+                value={host.draft}
+                onChange={host.setDraft}
+                onSend={() => void host.send()}
+                onStop={host.stop}
+                running={host.running && !!host.conversationId}
+                sending={host.sending}
+                blocked=""
+                problem={host.sendError ? `Not sent. ${host.sendError}` : ''}
+                voice={voice}
+                boxRef={boxRef}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="lucy-drawer-mix">
+            <ProposalPane
+              proposal={host.view.proposal}
+              revision={host.revision}
+              phases={host.status?.phases ?? null}
+              selection={null}
+              onAsk={(_sel, label) => {
+                host.setDraft(`About ${label}: `);
+                setTab('chat');
+                boxRef.current?.focus();
+              }}
+              adopt={host.adopt}
+              reload={host.reload}
+              fillComposer={(prompt) => {
+                host.setDraft(prompt);
+                setTab('chat');
+                boxRef.current?.focus();
+              }}
+              prompts={host.status?.suggestions}
+              approve={(shown, isCurrent) => (
+                <Approve
+                  revision={shown}
+                  isCurrent={isCurrent}
+                  blocked={host.status?.phases.commit === false ? 'Saving is turned off.' : ''}
+                  seen={host.view.commits}
+                  onStale={host.reload}
+                  startPlaying={startPlaying}
+                />
+              )}
+            />
+          </div>
+        )}
+      </div>
+    </Drawer>
+  );
+}

@@ -44,3 +44,8 @@ Preserve original local audio, deliberate Pause and one audio owner, real song/s
 ## Programme state
 
 Proposed → owner decision (dated); source PR+SHA → Implemented only upon task-specific proof; independent reviewer/device/audio/AT evidence → Verified. [Roadmap](selecta-lucy-roadmap.md) · [checklist](selecta-lucy-implementation-checklist.md) · [evidence](selecta-lucy-implementation-evidence.md) · [verification](selecta-lucy-verification-matrix.md) · [release](selecta-lucy-release-gates.md).
+
+
+## Amendment 2026-11-30: Expressive character face (`lucy.character`)
+
+By owner decision (2026-11-30), Lucy adopts the shared `LUCY-ui` character face (`agent-robot-avatar`, MIT) in Selecta's ink/cream palette (`--lucy-face-ink`, `--lucy-face-eye`) and semantic halo tokens (`--accent`, `--status-ready`, `--status-failed`) under strict zero-frame asleep-at-rest and pure state-driven mood rules (`web/src/lucy/face/`). No decorative pulsing orb or fake audio motion is permitted; beat halos read measured audio via `beatBus` only while awake and playing.

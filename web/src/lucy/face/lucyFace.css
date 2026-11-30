@@ -1,0 +1,188 @@
+/* Lucy character face: semantic Selecta tokens only, zero literal colours, zero infinite CSS loops. */
+
+.lucy-face {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  --lucy-face-ring: var(--accent);
+}
+
+.lucy-face[data-tone='warn'] {
+  --lucy-face-ring: var(--status-failed);
+}
+
+.lucy-face[data-tone='ready'] {
+  --lucy-face-ring: var(--status-ready);
+}
+
+.lucy-face-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--lucy-face-ring) 18%, transparent),
+    var(--surface-control) 72%
+  );
+  isolation: isolate;
+  overflow: visible;
+  transition: border-color var(--motion-fast, 150ms) ease, transform var(--motion-fast, 150ms) ease;
+}
+
+.lucy-face-trigger {
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lucy-face-trigger:hover {
+    border-color: var(--lucy-face-ring);
+  }
+}
+
+.lucy-face-trigger:active {
+  transform: scale(0.96);
+}
+
+.lucy-face-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.lucy-face-halo {
+  position: absolute;
+  inset: -3px;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--lucy-face-ring) 32%, transparent),
+    transparent 68%
+  );
+  opacity: 0.35;
+  pointer-events: none;
+  transition: opacity var(--motion-slow, 280ms) ease;
+}
+
+.lucy-face[data-awake='true'] .lucy-face-halo {
+  opacity: 0.92;
+}
+
+.lucy-face[data-tone='warn'] .lucy-face-frame {
+  border-color: color-mix(in srgb, var(--status-failed) 65%, var(--border));
+}
+
+.lucy-face[data-tone='ready'] .lucy-face-frame {
+  border-color: color-mix(in srgb, var(--status-ready) 65%, var(--border));
+}
+
+.lucy-face-svg,
+.lucy-face-avatar {
+  display: block;
+}
+
+.lucy-face-head,
+.lucy-face-antenna {
+  fill: var(--lucy-face-ink);
+}
+
+.lucy-face-antenna {
+  opacity: 0.72;
+}
+
+.lucy-face-eyes {
+  stroke: var(--lucy-face-eye);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  fill: none;
+}
+
+/* Sizes */
+.lucy-face-pill .lucy-face-frame {
+  width: 28px;
+  height: 28px;
+}
+.lucy-face-pill .lucy-face-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.lucy-face-compact .lucy-face-frame {
+  width: 44px;
+  height: 44px;
+}
+.lucy-face-compact .lucy-face-svg {
+  width: 34px;
+  height: 34px;
+}
+
+.lucy-face-card .lucy-face-frame {
+  width: 56px;
+  height: 56px;
+}
+.lucy-face-card .lucy-face-svg {
+  width: 44px;
+  height: 44px;
+}
+
+.lucy-face-peek .lucy-face-frame {
+  width: 112px;
+  height: 112px;
+}
+.lucy-face-peek .lucy-face-svg {
+  width: 88px;
+  height: 88px;
+}
+
+.lucy-face-stage .lucy-face-frame {
+  width: 216px;
+  height: 216px;
+}
+.lucy-face-stage .lucy-face-svg {
+  width: 164px;
+  height: 164px;
+}
+
+@media (max-width: 760px) {
+  .lucy-face-stage .lucy-face-frame {
+    width: 168px;
+    height: 168px;
+  }
+  .lucy-face-stage .lucy-face-svg {
+    width: 130px;
+    height: 130px;
+  }
+}
+
+:root[data-motion='still'] .lucy-face-frame,
+:root[data-motion='still'] .lucy-face-halo {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lucy-face-frame,
+  .lucy-face-halo {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .lucy-face-frame {
+    border-color: ButtonText;
+    background: Canvas;
+  }
+  .lucy-face-head,
+  .lucy-face-antenna {
+    fill: CanvasText;
+  }
+  .lucy-face-eyes {
+    stroke: Canvas;
+  }
+  .lucy-face-halo {
+    display: none;
+  }
+}

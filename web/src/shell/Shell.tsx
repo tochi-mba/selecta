@@ -26,6 +26,7 @@ import { aboutOf, classicDestinations, describeRoute, destinationOf, destination
 import { PageLink } from './PageLink';
 import { supportHref } from '../support';
 import { useMusicFeel } from '../feel/useMusicFeel';
+import { LucyHeaderPill } from '../views/LucyHeaderPill';
 
 export { PageLink };
 
@@ -184,6 +185,7 @@ function ContextBar({ route, onCommands, onActivity, onHelp, onRequests, waiting
       </nav>
       {status && <div className="context-status">{status}</div>}
       <div className="context-actions">
+        <LucyHeaderPill />
         {palette && on('app.command_palette') && (
           <button className="context-button palette-button" onClick={onCommands} title="Search and commands (Ctrl K)">
             <Icon name="search" /><span className="context-label">Search</span><kbd className="context-label">Ctrl K</kbd>

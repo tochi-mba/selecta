@@ -305,8 +305,12 @@ export function resilient(api: Api, options: ResilientOptions = {}): Api {
     }
   };
   return (async <T,>(path: string, init?: RequestInit, workspaceId?: string): Promise<T> => {
-    // already known to be down: fail at once and let the probe say when it is back
-    if (!isOnline()) throw new OfflineError();
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const isRead = method === 'GET' || method === 'HEAD';
+    // When truly offline, fail fast everywhere. When `unreachable` (browser still has network),
+    // fail fast on background reads so pages fall back cleanly, while still letting explicit
+    // user-initiated writes (Play, switch device, save) attempt the server and heal the tab at once.
+    if (!isOnline() && (getConnection().status === 'offline' || isRead)) throw new OfflineError();
     if (!isIdempotent(init)) return once<T>(path, init, workspaceId);
     return withRetry(() => once<T>(path, init, workspaceId), {
       attempts,

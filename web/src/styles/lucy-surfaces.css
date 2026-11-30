@@ -1,0 +1,434 @@
+/* Omnipresent Lucy surfaces: Header Pill, Background Runner chip, Spotlight Quick-Ask,
+   Slide-Over Co-Pilot Drawer, Inline Page Hooks, and Hands-Free DJ Booth mode.
+   Semantic tokens only, zero literal colours, zero infinite CSS loops. */
+
+.lucy-header-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 2px var(--space-3) 2px var(--space-1);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-control);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: border-color var(--motion-fast, 150ms) ease, background-color var(--motion-fast, 150ms) ease;
+}
+
+.lucy-header-pill.is-open,
+.lucy-header-pill.is-active-chip {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-control));
+}
+
+.lucy-pill-note {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .lucy-header-pill {
+    padding: 2px var(--space-2) 2px 3px;
+  }
+  .lucy-pill-note {
+    max-width: 112px;
+  }
+}
+
+/* Inline contextual "Ask Lucy Here" hook buttons on Listen, Studio, Library, Rooms, Harmonic */
+.lucy-hook-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-control);
+  color: var(--text);
+  font-size: var(--text-xs);
+  min-height: 34px;
+}
+
+.lucy-hook-face .lucy-face-frame {
+  width: 22px;
+  height: 22px;
+}
+
+.lucy-hook-face .lucy-face-svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (pointer: coarse) {
+  .lucy-hook-btn,
+  .lucy-starter-chip,
+  .lucy-chip-clear {
+    min-height: 44px;
+  }
+}
+
+/* Shared context chips & starter pills */
+.lucy-context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  font-size: var(--text-xs);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-control);
+  color: var(--text-soft);
+}
+
+.lucy-chip-clear {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.lucy-starter-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-control);
+  color: var(--text);
+  font-size: var(--text-xs);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--motion-fast, 150ms) ease, background-color var(--motion-fast, 150ms) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lucy-starter-chip:hover,
+  .lucy-hook-btn:hover,
+  .lucy-header-pill:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface-control));
+  }
+}
+
+/* Slide-Over Co-Pilot Drawer */
+.lucy-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 0;
+}
+
+.lucy-drawer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.lucy-drawer-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.lucy-drawer-meta {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lucy-drawer-status {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.lucy-drawer-tools {
+  gap: var(--space-1);
+}
+
+.lucy-drawer-tabs {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: var(--space-2);
+}
+
+.lucy-drawer-tabs [role='tab'] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: var(--text-sm);
+}
+
+.lucy-drawer-tabs [role='tab'][aria-selected='true'] {
+  border-color: var(--selected);
+  background: var(--surface-selected);
+  color: var(--text);
+}
+
+.lucy-drawer-chat,
+.lucy-drawer-mix {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: var(--space-3);
+}
+
+.lucy-drawer-stream {
+  flex: 1 1 auto;
+  min-height: 180px;
+  overflow-y: auto;
+  padding-inline-end: var(--space-1);
+}
+
+.lucy-drawer-empty {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.lucy-drawer-empty p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-soft);
+}
+
+.lucy-drawer-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.lucy-drawer-composer {
+  flex: none;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+/* Spotlight Quick-Ask */
+.lucy-spotlight {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lucy-spotlight-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.lucy-spotlight-meta {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lucy-spotlight-status {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.lucy-spotlight-form {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.lucy-spotlight-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  border: 1px solid var(--edge-interactive);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+
+.lucy-spotlight-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.lucy-spotlight-answer {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.lucy-spotlight-reply {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text);
+  white-space: pre-wrap;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.lucy-spotlight-foot,
+.lucy-spotlight-actions {
+  gap: var(--space-2);
+}
+
+/* Full /mixes/lucy empty stage hero */
+.lucy-empty-hero {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+/* Hands-free DJ Booth Voice Mode */
+.lucy-booth {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--space-5);
+  min-height: min(72dvh, 620px);
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-base);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.lucy-booth-dots {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--text-soft) 24%, transparent) 1.25px,
+    transparent 1.25px
+  );
+  background-size: 20px 20px;
+  mask-image: radial-gradient(circle at 50% 42%, black 22%, transparent 78%);
+  pointer-events: none;
+}
+
+.lucy-booth-stage {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  gap: var(--space-3);
+}
+
+.lucy-booth-mood {
+  margin: 0;
+  font-size: var(--type-section);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lucy-booth-now {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-soft);
+  max-width: 44ch;
+}
+
+.lucy-booth-heard {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--accent);
+  max-width: 42ch;
+}
+
+.lucy-booth-reply {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text);
+  max-width: 52ch;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.lucy-booth-controls {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+.lucy-booth-mic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  min-width: min(100%, 280px);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.lucy-booth-mic.is-listening {
+  border-color: var(--status-failed);
+  background: color-mix(in srgb, var(--status-failed) 18%, var(--surface-control));
+  color: var(--text);
+}
+
+.lucy-booth-review {
+  min-height: 52px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-md);
+}
+
+.lucy-booth-steers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 560px;
+}
+
+.lucy-booth-chip {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.lucy-booth-foot {
+  gap: var(--space-2);
+}

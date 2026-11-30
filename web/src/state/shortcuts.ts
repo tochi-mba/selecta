@@ -13,7 +13,7 @@ import { Gate, gateOpen, visible } from '../flags';
 
 export type ShortcutId =
   | 'palette' | 'playPause' | 'jump' | 'next' | 'previous' | 'back5' | 'forward5'
-  | 'mute' | 'request' | 'undo' | 'stage' | 'search' | 'help';
+  | 'mute' | 'request' | 'undo' | 'stage' | 'search' | 'help' | 'lucyDrawer' | 'lucySpotlight';
 
 export type Shortcut = { id: ShortcutId; keys: string; label: string; group: 'Playback' | 'Go to' | 'Editing' | 'Help' } & Gate;
 
@@ -28,6 +28,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'mute', keys: 'M', label: 'Mute', group: 'Playback', flag: 'app.shortcuts' },
   { id: 'stage', keys: 'F', label: 'Fullscreen lyrics', group: 'Playback', flag: ['app.shortcuts', 'listen.stage'] },
   { id: 'request', keys: 'R', label: 'Request a song', group: 'Go to', flag: ['app.shortcuts', 'requests'] },
+  { id: 'lucyDrawer', keys: 'L', label: 'Open Lucy drawer', group: 'Go to', flag: ['app.shortcuts', 'lucy.everywhere'] },
+  { id: 'lucySpotlight', keys: 'Shift L', label: 'Quick ask Lucy', group: 'Go to', flag: ['app.shortcuts', 'lucy.everywhere'] },
   { id: 'search', keys: '/', label: 'Search your library', group: 'Go to', flag: 'app.shortcuts' },
   { id: 'palette', keys: 'Ctrl K', label: 'Search and commands', group: 'Go to', flag: 'app.command_palette' },
   { id: 'undo', keys: 'Z', label: 'Undo', group: 'Editing', flag: 'app.shortcuts' },
@@ -82,6 +84,7 @@ function anyShortcutFor(event: Pick<KeyboardEvent, 'key' | 'code' | 'target' | '
   if (key === 'p') return 'previous';
   if (key === 'm') return 'mute';
   if (key === 'r') return 'request';
+  if (key === 'l') return event.shiftKey ? 'lucySpotlight' : 'lucyDrawer';
   if (key === 'z') return 'undo';
   if (key === 'f') return 'stage';
   if (key === '?') return 'help';

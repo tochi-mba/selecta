@@ -171,6 +171,44 @@
       "owner": "lucy",
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "How Lucy does her work behind a message. It adds no page or control of its own: her steps show on the same activity cards, and proposals in the same Your mix pane"
+    },
+    "lucy.character": {
+      "label": "Lucy's expressive character face",
+      "about": "Shows Lucy's robot face (asleep static SVG at rest, awake mood-driven avatar when active) across Lucy surfaces.",
+      "requires": ["lucy"],
+      "surfaces": ["lucy"]
+    },
+    "lucy.everywhere": {
+      "label": "Lucy on every page",
+      "about": "Adds Lucy's header presence pill, Background Runner chip, Spotlight Quick-Ask, Slide-Over Co-Pilot Drawer, and inline page hooks across every page.",
+      "requires": ["lucy"],
+      "surfaces": ["lucy", "overlay.lucy_drawer", "overlay.lucy_spotlight"]
+    },
+    "lucy.booth": {
+      "label": "Lucy DJ Booth voice mode",
+      "about": "Hands-free dark full-viewport voice and thumb-steer companion for hosting parties or listening away from a keyboard.",
+      "requires": ["lucy.everywhere"],
+      "surfaces": ["overlay.lucy_booth"]
+    },
+    "lucy.dj_tools": {
+      "label": "Lucy's live DJ, harmonic, room, and storage tools",
+      "about": "Gives Lucy page-seeded context ($playing, $nextSeam, $selected, $requests, $taste), seam auditing, bridge finding, live steering, library hygiene, and room request weaving.",
+      "requires": ["lucy.cloud_plans"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "New read and proposal operations inside Lucy's WeftAI bundle; surfaces through the existing cards and Your mix pane"
+    },
+    "lucy.reruns": {
+      "label": "Lucy's persistent plan reruns and staff traces",
+      "about": "Persists recent WeftAI plans for fast cross-turn and zero-token card filter reruns, and records zero-PII staff execution traces (LR-0490-09).",
+      "requires": ["lucy.cloud_plans"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Plan storage and zero-token card filter reruns on existing Lucy step cards"
     }
   }
 }

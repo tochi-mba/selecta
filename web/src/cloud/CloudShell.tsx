@@ -27,6 +27,8 @@ import { forgetCloudLibraryAssets, LIBRARY_CHANGED_EVENT } from './cloudLibraryM
 import { isHostedAccount } from './deviceMusicGate';
 import { cloudStorageFacts } from './cloudStorageFacts';
 import { lucyTransport as currentLucyTransport, setLucyTransport } from '../lucy/client';
+import { LucyHostProvider } from '../lucy/LucyHost';
+import { LucyOverlays } from '../views/LucyOverlays';
 import { useLocalFirstPlayer } from './deviceMusicPlayer';
 import { BROWSER_MIX_NEEDS } from './deviceMusicMixes';
 import { EMPTY_MIX, mediaRequest, readCatalogue } from './deviceMusicRequest';
@@ -800,6 +802,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     <CloudPreparedTransitions.Provider value={cloudPrepared}>
     <StemSurfacesContext.Provider value={stems.surfaces}>
     <BytesContext.Provider value={noBytesHere}>
+    <LucyHostProvider player={remote ? remote.player : shellPlayer} setMixData={setMixData} request={request} usageRequest={cloud}>
       <Shell
         route={route}
         // a controller's mini player is the remote session through the same contract (useRemote)
@@ -840,6 +843,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
       {activityOpen && (on('app.activity') || on('export')) && <DeviceActivityDrawer workspaceId={workspaceId} titleOf={(id) => data.mix.find((item) => item.song_id === id)?.title ?? null} onClose={() => setActivityOpen(false)} />}
       {controls.overlays}
       {speakerSwitch.sheet}
+      <LucyOverlays />
+    </LucyHostProvider>
     </BytesContext.Provider>
     </StemSurfacesContext.Provider>
     </CloudPreparedTransitions.Provider>

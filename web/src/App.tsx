@@ -41,6 +41,8 @@ import { takeStartupStatus } from './startupStatus';
 import { bindServerArt } from './media/serverArt';
 import { draftMovesWaiting } from './views/optimisticMove';
 import type { Undo, View } from './views/shared';
+import { LucyHostProvider } from './lucy/LucyHost';
+import { LucyOverlays } from './views/LucyOverlays';
 
 // Lucy is optional and only loaded when someone opens it, so it costs Make a Mix nothing.
 const Lucy = lazy(() => import('./views/Lucy'));
@@ -708,6 +710,7 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
   }) : [];
   return (
     <RequestsContext.Provider value={requests}>
+    <LucyHostProvider player={player} setMixData={setMixData} request={request}>
       <Shell
         route={route}
         player={player}
@@ -834,6 +837,8 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
         </Dialog>
       )}
       {on('app.glossary') && <GlossaryHost />}
+      <LucyOverlays />
+    </LucyHostProvider>
     </RequestsContext.Provider>
   );
 }
