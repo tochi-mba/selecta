@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { renderScript } from './engine';
 import { Curve } from './script';
+import type { Stretcher } from './warpStretch';
 import { ScriptJsonError, scriptFromDict, scriptFromJson, scriptToDict, scriptToJson } from './scriptJson';
 
 // Scripts as script_json.py writes them (docs/engineering/transition-script-json.md), read from
@@ -46,6 +48,23 @@ describe('script JSON', () => {
     const badEcho = structuredClone(base) as Record<string, Record<string, unknown>>;
     badEcho.a.echo = { delay_seconds: 0.5, sparkle: 1 };
     expect(() => scriptFromDict(badEcho)).toThrow(/unknown field/);
+  });
+
+  it('reads and writes back a key-moved part, which this renderer refuses, and no other part says one', () => {
+    const data = structuredClone(scripts[0].data) as Record<string, Record<string, unknown>>;
+    expect('key_move' in data.b).toBe(false);
+    expect('key_move' in (scriptToDict(scriptFromDict(data)) as Record<string, Record<string, unknown>>).b).toBe(false);
+    data.b.key_move = { semitones: 5.0, back: 8.0, fade: 0.04 };
+    const script = scriptFromDict(data);
+    expect(script.b.keyMove).toEqual({ semitones: 5, back: 8, fade: 0.04 });
+    expect(script.a.keyMove).toBeUndefined();
+    expect(sameNumbers(scriptToDict(script), data)).toBe(true);
+    // only Rubber Band moves a key: refused before any audio is read, never played in the recorded key
+    const never = { samples: () => { throw new Error('read audio'); } };
+    expect(renderScript(script, never, { id: 'none' } as unknown as Stretcher)).toMatchObject({ status: 'unsupported_here', reason: 'a song moved to another key' });
+    const odd = structuredClone(data);
+    odd.b.key_move = { semitones: 5, back: 8, glide: 1 };
+    expect(() => scriptFromDict(odd)).toThrow(/unknown field/);
   });
 
   it('writes a value that is not finite in its tagged form and reads it back', () => {

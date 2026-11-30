@@ -87,6 +87,18 @@ describe('the seam maker', () => {
     expect(made.attempts.slice(0, 4).every((attempt) => attempt.facts === null)).toBe(true);
   });
 
+  it('steps over a script that moves a song\'s key, which only the cloud studio makes', async () => {
+    const moved = JSON.parse(scriptText({ aStart: 10 }));
+    moved.b.key_move = { semitones: -5, back: 3, fade: 0.04 };
+    const options = [ranked(0, 'bass_swap_blend', 16, 40, JSON.stringify(moved)), ranked(1, 'echo_out', 0, 42, scriptText({ aStart: 12 }))];
+    const { calls, input } = rig([(script) => ready(script, PASSED)], { options });
+    const made = await makeSeam(input);
+    expect(calls).toHaveLength(1);
+    expect(made).toMatchObject({ status: 'clip', option: 1 });
+    if (made.status !== 'clip') return;
+    expect(made.attempts[0]).toMatchObject({ option: 0, facts: null, skipped: 'it moves a song’s key, which only the cloud studio can do' });
+  });
+
   it('renders each take at the level each song plays at here, from windows of those songs only', async () => {
     const { calls, input } = rig([(script) => ready(script, PASSED, { value: 0.05 })], {
       options: [ranked(0, 'bass_swap_blend', 16, 40, scriptText({ aStart: 10 }))],

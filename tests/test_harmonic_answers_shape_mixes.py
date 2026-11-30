@@ -27,6 +27,7 @@ from selecta.planner_core.beam import _quick_score, plan_set, rank_candidates
 from selecta.planner_core.choose import enumerate_candidates
 from selecta.planner_core.chord_answers import (
     CONFIRMED,
+    KEY_FLAG,
     LINED_UP,
     Lined,
     leaving_after,
@@ -144,9 +145,11 @@ def test_the_blend_on_chords_that_line_up_as_recorded_is_offered_first():
 
 
 def test_chords_that_only_meet_once_moved_get_the_reason_and_no_blend():
+    # without the key-moved blend (cloud.key_moved_blend, tests/test_key_moved_blend.py)
     a, b = _songs()[:2]
     before = enumerate_candidates(a, b)
-    moved = enumerate_candidates(a, b, chords=Lined(32, 8, 8, 5))
+    with flags.bound({KEY_FLAG: False}):
+        moved = enumerate_candidates(a, b, chords=Lined(32, 8, 8, 5))
     assert [(o.recipe.name, o.exit_cue, o.entry_cue, o.bars, o.score) for o in moved] == [
         (o.recipe.name, o.exit_cue, o.entry_cue, o.bars, o.score) for o in before]
     assert all(o.reasons == (CONFIRMED, *was.reasons) for o, was in zip(moved, before, strict=True))

@@ -117,6 +117,16 @@ describe('a transition from the account', () => {
     expect((answer as { schedule: { style: string } }).schedule.style).toBe('echo_out');
   });
 
+  it('passes over a key-moved blend, which the live engine could only play in the recorded keys', async () => {
+    const account = fakeAccount({ candidates: () => ({ options: [
+      { index: 0, option: { ...option('bass_swap_blend', 16, 48, 8), key_move: -5 } },
+      { index: 1, option: option('bass_swap_blend', 16, 50, 8) },
+    ] }) });
+    const answer = await plannerFor(account)(ask());
+    const { scripted } = answer as Extract<typeof answer, { schedule: unknown }>;
+    expect(scripted).toMatchObject({ move: 'bass_swap_blend', exitSeconds: barAt(34) });
+  });
+
   it('falls back to the planner\'s own cut when no ranked option plays here', async () => {
     const account = fakeAccount({ candidates: () => ({ options: [{ index: 0, option: option('delay_throw', 0, 48, 8) }], fallback: { index: -1, option: option('cut_on_one', 0, 40, 0) } }) });
     const answer = await plannerFor(account)(ask());
