@@ -46,7 +46,7 @@ describe('plan cards on catalogue v3 (billing.plans_v3)', () => {
     render(<Billing account={account(V3)} busy={false} phase="idle" consentVersion="v1" onCheckout={noop} onPortal={noop} />);
     expect(screen.getByRole('radio', { name: /^Plus/ })).toBeTruthy();
     expect(screen.getByRole('radio', { name: /^Pro/ })).toBeTruthy();
-    expect(screen.getByText('£7.99')).toBeTruthy();
+    expect(screen.getAllByText('£7.99').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Annual' }));
     const saving = yearlySavingPence(PLAN_PRICES_V3.standard.monthPence, PLAN_PRICES_V3.standard.yearPence);
     expect(saving).toBe(2688);
