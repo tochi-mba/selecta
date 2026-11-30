@@ -302,7 +302,7 @@ export function discoveriesFamily(sources: DiscoveriesSources): DiscoveriesFamil
         const account = sources.account?.progress().catch(() => null) ?? Promise.resolve(null);
         const here = sources.profiles?.().then((measured) => ({ songs: measured.songs, measured: measured.profiles.size, unreadable: measured.unreadable }))
           ?? Promise.resolve({ songs: 0, measured: 0, unreadable: 0 });
-        return Promise.all([here, account]).then(([measured, sweep]): ProfileProgress => ({ ...measured, account: sweep }));
+        return Promise.all([here, account]).then(([measured, sweep]): ProfileProgress => ({ ...measured, ...(sources.account ? { account: sweep } : {}) }));
       }
       // cloud.harmonic_matches: one more call of the account's own sweep, while the page is open
       if (method === 'POST' && route === '/discoveries/catch-up') {

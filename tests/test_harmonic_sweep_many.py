@@ -1,4 +1,5 @@
-"""One song against many (`discovery.sweep_many`) finds what the Desktop's sweep finds, pair by pair.
+"""One song against many (`discovery.sweep_many`) finds what the Desktop's sweep finds, pair
+by pair.
 
 The Desktop's exhaustive sweep hands each pair to `audio_links([a, b], 2)`. Synthetic songs share
 chord runs at random places and transpositions, with silent bars, held chords, short songs, songs
@@ -109,7 +110,8 @@ def test_one_song_against_hundreds_is_quick():
     rng = np.random.default_rng(0)
     songs = []
     for index in range(400):
-        song = _song(index + 1, (rng.random((int(rng.integers(80, 130)), 12)) ** 2).astype(np.float32))
+        chroma = rng.random((int(rng.integers(80, 130)), 12)) ** 2
+        song = _song(index + 1, chroma.astype(np.float32))
         song.artist = f"Artist {index}"
         songs.append(song)
     sheets = [sheet(song) for song in songs]

@@ -136,16 +136,13 @@ def test_the_sweep_keeps_what_the_desktop_sweep_finds_and_then_rests(cloud):
                 expected.add((one, two, json.dumps(payload), round(score, 9)))
     kept = _links(cloud)
     assert {row["kind"] for row in kept} <= {"harmonic_sequence_candidate"}
-    have = set()
-    for row in kept:
-        payload = json.loads(row["payload"])
-        payload["similarity"] = round(payload["similarity"], 9)
-        have.add((row["song_a"], row["song_b"], payload, round(row["score"], 9)))
+    have = {(row["song_a"], row["song_b"]): (json.loads(row["payload"]), round(row["score"], 9))
+            for row in kept}
     assert len(expected) >= 3  # the shared runs were found
-    assert {(a, b, round(s, 9)) for a, b, _, s in expected} == {(a, b, s) for a, b, _, s in have}
+    assert {(a, b, s) for a, b, _, s in expected} == {(a, b, s) for (a, b), (_, s) in have.items()}
     for a, b, text, _ in expected:
         payload = json.loads(text)
-        stored = next(p for x, y, p, _ in have if (x, y) == (a, b))
+        stored = have[(a, b)][0]
         assert stored.keys() == payload.keys()
         for key, value in payload.items():
             if isinstance(value, float):
