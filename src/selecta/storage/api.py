@@ -19,12 +19,10 @@ from sqlalchemy.engine import Connection, Engine
 from selecta.admin import state as emergency_state
 from selecta.billing import plans, stripe_sync
 from selecta.business import terms, upload_rights
-from selecta.business.content.store import record_upload_tag
 from selecta.identity.tokens import Claims
-from selecta.persistence import db_now, transaction
-from selecta.storage import personal_rights, upload_identity, upload_preview
+from selecta.persistence import transaction
+from selecta.storage import personal_rights, upload_checks, upload_identity, upload_preview
 from selecta.storage.artifacts import Buckets
-from selecta.storage.audio_check import Rejected
 from selecta.storage.failures import storage_failure
 from selecta.storage.ids import require_id
 from selecta.storage.objects import ObjectClient, R2Error
@@ -54,7 +52,7 @@ from selecta.storage.uploads import (
 from selecta.usage import ledger, observability, quota
 
 UPLOAD_NOT_FOUND = {"code": "upload_not_found"}
-GENERIC_REJECTION = "The uploaded file could not be safely read as supported audio."
+GENERIC_REJECTION = upload_checks.GENERIC_REJECTION
 
 
 class UploadFileInput(BaseModel):
@@ -97,6 +95,12 @@ class PartsRequest(BaseModel):
     part_numbers: list[int] = Field(min_length=1, max_length=100)
 
 
+class ChecksRequest(BaseModel):
+    """The uploads a page is waiting on a worker's check for (`storage.upload_check_worker`)."""
+
+    ids: list[str] = Field(min_length=1, max_length=upload_checks.MOST_AT_ONCE)
+
+
 class _QuotaAdapter(QuotaPort):
     def reserve(self, conn: Connection, workspace_id: str, size: int, session_id: str) -> str:
         try:
@@ -133,6 +137,18 @@ class _DuplicateAdapter(DuplicatePort):
             # the same song already uploaded under another of its file hashes
             found = upload_identity.cloud_copy_of_hash(conn, workspace_id, sha256)
         return found
+
+
+def uploads_for(client: ObjectClient) -> Uploads:
+    """The upload protocol over `client`, with the Cloud's quota, plan limits and duplicate
+    checks: what the routes use, and the worker gateway when it applies a check."""
+    return Uploads(
+        client,
+        quota=_QuotaAdapter(),
+        limits=_LimitsAdapter(),
+        duplicates=_DuplicateAdapter(),
+        buckets=_buckets(),
+    )
 
 
 def _session_json(session: UploadSession) -> dict[str, Any]:
@@ -259,16 +275,7 @@ def install_routes(
     def service():
         client = object_client_factory()
         try:
-            yield (
-                Uploads(
-                    client,
-                    quota=_QuotaAdapter(),
-                    limits=_LimitsAdapter(),
-                    duplicates=_DuplicateAdapter(),
-                    buckets=_buckets(),
-                ),
-                client,
-            )
+            yield uploads_for(client), client
         finally:
             close = getattr(client, "close", None)
             if callable(close):
@@ -440,9 +447,16 @@ def install_routes(
             with service() as (uploads, client):
                 with transaction(engine, workspace_id) as conn:
                     outcome = uploads.complete(conn, session_id, workspace_id=workspace_id)
-                    if outcome.status.value != "completed":
+                    if outcome.status.value not in ("completed", "checking"):
                         return _outcome_json(outcome)
                     session = outcome.session
+                if upload_checks.on():
+                    # storage.upload_check_worker: a worker checks it; the answer says checking
+                    handed = upload_checks.hand_over(engine, jobs(), uploads, workspace_id,
+                                                     session)
+                    if handed is not None:
+                        return _outcome_json(handed,
+                                             rejection_code=upload_checks.rejection_code(handed))
                 with tempfile.TemporaryDirectory(prefix="selecta-upload-") as temporary:
                     staged_path = Path(temporary) / "source.audio"
                     downloaded = client.get_object(
@@ -459,7 +473,7 @@ def install_routes(
                             ref=session_id,
                         )
                     try:
-                        audio_probe = probe(staged_path)
+                        verdict = upload_checks.Verdict(probe=probe(staged_path))
                     except Busy as busy:
                         # No verdict on the file: it stays completed and unchecked, and the
                         # same call later checks it (`storage.upload_check_queue`).
@@ -472,33 +486,16 @@ def install_routes(
                     except Exception as error:
                         # A sandbox refusal carries its own code and words; anything else
                         # the probe raised is a generic refusal, never a 500.
-                        rejected = isinstance(error, Rejected)
-                        reason = str(error) if rejected else GENERIC_REJECTION
+                        verdict = upload_checks.verdict_of_error(error)
                         with transaction(engine, workspace_id) as conn:
-                            outcome = uploads.reject(
-                                conn, session_id, reason, workspace_id=workspace_id
-                            )
-                        code = error.code if rejected else "unreadable_audio"
-                        return _outcome_json(outcome, rejection_code=code)
-                    audio_id = upload_identity.audio_id_of(staged_path)
+                            outcome = upload_checks.settle(conn, uploads, workspace_id,
+                                                           session_id, verdict)
+                        return _outcome_json(outcome, rejection_code=verdict.code)
+                    verdict = upload_checks.Verdict(
+                        probe=verdict.probe, audio_id=upload_identity.audio_id_of(staged_path))
                     with transaction(engine, workspace_id) as conn:
-                        outcome = uploads.accept(
-                            conn,
-                            session_id,
-                            audio_probe,
-                            workspace_id=workspace_id,
-                            audio_id=audio_id,
-                        )
-                        if outcome.asset_id and audio_probe.explicit_tag:
-                            record_upload_tag(
-                                conn, workspace_id, outcome.asset_id, audio_probe.explicit_tag,
-                                now=db_now(conn),
-                            )
-                        if outcome.asset_id and audio_probe.isrc_tag:
-                            upload_rights.record_isrc(
-                                conn, workspace_id, outcome.asset_id, audio_probe.isrc_tag,
-                                actor=f"upload:{session_id}", now=db_now(conn),
-                            )
+                        outcome = upload_checks.settle(conn, uploads, workspace_id, session_id,
+                                                       verdict)
         except (SessionNotFound, InvalidState, R2Error, ValueError) as error:
             raise map_error(error) from error
         if outcome.asset_id:
@@ -507,24 +504,43 @@ def install_routes(
             return _outcome_json(outcome, rejection_code=upload_identity.MISMATCH)
         return _outcome_json(outcome)
 
-    def _analyse_upload(workspace_id: str, asset_id: str) -> None:
-        """Hosted processing starts at upload (`selecta.hosted_render`, cloud.hosted_render)."""
-        from selecta import flags, hosted_render
-
-        if not flags.on(hosted_render.FLAG):
-            return
-        if not hosted_work:
+    def jobs():
+        """The process's one job store for the work uploads start (analysis, worker checks)."""
+        if not job_store:
             from selecta.admin.state import DbWorkControls
             from selecta.business.weight import business_policy
             from selecta.work.cloud_ports import CloudJobEntitlements
             from selecta.work.store import JobStore
 
-            hosted_work.append(hosted_render.Work(JobStore(
+            job_store.append(JobStore(
                 engine, business_policy(), entitlements=CloudJobEntitlements(engine),
-                controls=DbWorkControls())))
-        hosted_render.on_upload_accepted(engine, hosted_work[0], workspace_id, asset_id)
+                controls=DbWorkControls()))
+        return job_store[0]
 
-    hosted_work: list = []
+    def _analyse_upload(workspace_id: str, asset_id: str) -> None:
+        """Hosted processing starts at upload (`selecta.hosted_render`, cloud.hosted_render)."""
+        upload_checks.analyse_accepted(engine, jobs(), workspace_id, asset_id)
+
+    job_store: list = []
+
+    @app.post("/api/uploads/checks")
+    def upload_checks_status(
+        body: ChecksRequest,
+        request: Request,
+        claims: Claims = Depends(current_claims),
+    ):
+        """Where uploads a worker is checking stand, many at once, so a page waiting on checks
+        asks once for all of them (`storage.upload_check_worker`)."""
+        if not upload_checks.on():
+            raise HTTPException(status_code=404, detail={"code": "not_found"})
+        workspace_id = workspace(request, claims)
+        ids = [item for item in body.ids if len(item) <= 64]
+        try:
+            with service() as (uploads, _client):
+                found = upload_checks.statuses(engine, uploads, workspace_id, ids)
+        except (R2Error, ValueError) as error:
+            raise map_error(error) from error
+        return {"uploads": found}
 
     @app.delete("/api/uploads/{session_id}")
     def cancel_upload(

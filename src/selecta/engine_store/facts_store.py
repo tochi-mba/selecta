@@ -207,6 +207,10 @@ def save(
             },
             keys=["song_id"],
         )
+        # cloud.harmonic_background: the account's sweep has a song to compare (again)
+        from selecta.engine_store.harmonic_background import mark_due
+
+        mark_due(connection, store.workspace_id, db_now(connection))
     replaced = old is not None
     if replaced and old["version"] is not None and int(old["version"]) != version:
         # the older measurement's arrays sit under another key; nothing reads them any more
