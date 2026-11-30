@@ -14,11 +14,21 @@ import type { Pickers } from './UploadPicker';
 import { answerDuplicates, carryOn, clearList, clearSettled, retryFailed, stopUploads, type RunSnapshot } from './uploadRun';
 
 /** A batch this big takes long enough that being told when it ends is worth offering. */
-const WORTH_TELLING = { songs: 20, bytes: 500_000_000 };
+export const WORTH_TELLING = { songs: 20, bytes: 500_000_000 };
+
+export type Phase = 'running' | 'kept' | 'ready' | 'stopped' | 'done';
+
+/** Where a run is: going, kept from an earlier visit, not started, stopped with songs to go, or done. */
+export function phaseOf(run: RunSnapshot): Phase {
+  const { tally } = run;
+  const begun = tally.settled + tally.failed + tally.stopped > 0;
+  const kept = !run.running && Boolean(run.kept) && tally.away > 0;
+  return run.running ? 'running' : kept ? 'kept' : !begun ? 'ready' : tally.toGo + tally.stopped > 0 ? 'stopped' : 'done';
+}
 
 /** The one offer of a notification when a long upload ends or needs the member: from a press, and
  * only while the browser has not been answered (uploadAway.ts sends it). */
-function NotifyOffer() {
+export function NotifyOffer() {
   const [shown, setShown] = useState(mayOfferNotifications);
   if (!shown) return null;
   const answer = (yes: boolean) => { setShown(false); void answerNotifications(yes); };
@@ -54,9 +64,7 @@ export function UploadBatch({ run, scope, storage, hold, links, next, pickers, c
 }) {
   const titleId = useId();
   const { tally } = run;
-  const begun = tally.settled + tally.failed + tally.stopped > 0;
-  const kept = !run.running && Boolean(run.kept) && tally.away > 0;
-  const phase = run.running ? 'running' : kept ? 'kept' : !begun ? 'ready' : tally.toGo + tally.stopped > 0 ? 'stopped' : 'done';
+  const phase = phaseOf(run);
   const keeping = keepsGoing();
   const rest = restWords(tally);
   const fit = storage && !storage.over && (phase === 'ready' || phase === 'stopped' || phase === 'kept') && tally.waitingBytes - carrying.bytes > 0 ? fitWords(tally.waitingBytes - carrying.bytes, storage.left) : null;

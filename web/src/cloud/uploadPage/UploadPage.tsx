@@ -6,10 +6,13 @@ import type { Account, Api } from '../api';
 import { RightsStatement } from '../RightsStatement';
 import { agreeToRights, readUploadRights, type Request as RightsRequest, type UploadRights } from '../uploadConsent';
 import { storageOf, UploadFacts, UploadLeftovers, UploadNext, UploadStorage, useLeftovers } from './UploadAside';
-import { UploadBatch } from './UploadBatch';
+import { phaseOf, UploadBatch } from './UploadBatch';
 import { AUDIO_KINDS, LIST_LIMIT } from './uploadFiles';
 import { countWords, ELSEWHERE_ADD, elsewhereWords, leftOutWords } from './uploadPageWords';
 import { UploadPicker, usePageDrop, usePickers } from './UploadPicker';
+import { runBytesOf } from './uploadStages';
+import { UploadPipeline, usePipeline } from './UploadPipeline';
+import { useReadiness } from './uploadReadiness';
 import { addSongs, answerAttestation, bindUploads, clearRights, markSeen, scopeOf, takeOver, useUploadRun, type Chosen } from './uploadRun';
 import type { Elsewhere } from './uploadRunState';
 import './uploadPage.css';
@@ -69,6 +72,11 @@ export function UploadPage({ api, workspaceId, venueId, blocked, onAccepted, acc
   bindUploads(scope, { api, workspaceId, venueId, onAccepted });
   const run = useUploadRun(scope);
   const personal = !venueId;
+  // once a run has begun, it is drawn as songs on their way in (`cloud.upload_pipeline`), and with
+  // the cloud studio the page follows each added song until it is ready to mix
+  const pipeline = usePipeline();
+  const studio = useFlag('cloud.hosted_render') && flagListed('cloud.hosted_render') && personal;
+  const book = useReadiness({ api, workspaceId, scope, items: run.items, on: pipeline && studio });
 
   // the member is looking at how the last run went
   useEffect(() => { if (run.unseen) markSeen(scope); }, [run.unseen, scope]);
@@ -121,23 +129,30 @@ export function UploadPage({ api, workspaceId, venueId, blocked, onAccepted, acc
 
   const listed = run.items.length > 0;
   const hold = blocked ?? (statement ? 'Agree to the upload statement above to start.' : !rightsKnown ? 'Checking your account. One moment.' : null);
-  const note = refused && elsewhere ? ELSEWHERE_ADD : leftOutWords(run.ignored, run.overflow, AUDIO_KINDS, LIST_LIMIT);
+  // with the pipeline the list takes everything chosen, so nothing is ever left out for room
+  const note = refused && elsewhere ? ELSEWHERE_ADD : leftOutWords(run.ignored, pipeline ? 0 : run.overflow, AUDIO_KINDS, LIST_LIMIT);
+  const phase = phaseOf(run);
+  const piped = pipeline && listed && phase !== 'ready' && phase !== 'kept' ? phase : null;
   const next = <UploadNext api={api} workspaceId={workspaceId} added={run.tally.added} links={personal} librarySongs={account?.usage?.library?.songs ?? null} />;
 
   return (
     <div className="up-page" data-venue={personal ? undefined : ''}>
       <div className="up-main">
         {/* the list is another tab's: that tab is the place to add to it, until it moves here */}
-        {elsewhere && !listed ? <UploadElsewhere state={elsewhere} scope={scope} /> : <UploadPicker pickers={pickers} compact={listed} disabled={blocked} note={note} links={personal} />}
+        {elsewhere && !listed ? <UploadElsewhere state={elsewhere} scope={scope} />
+          // the pipeline has its own Add more, so the way to add songs folds into it
+          : !piped && <UploadPicker pickers={pickers} compact={listed} disabled={blocked} note={note} links={personal} />}
         {statement && <RightsStatement rights={statement} changed={changed} onAgree={agree} />}
-        {listed && <UploadBatch run={run} scope={scope} storage={storage} hold={hold} links={personal} next={next} pickers={pickers} carrying={carrying} />}
+        {piped && <UploadPipeline run={run} scope={scope} phase={piped} hold={hold} links={personal} pickers={pickers} book={book} note={note} addDisabled={Boolean(blocked) || Boolean(elsewhere)} />}
+        {listed && !piped && <UploadBatch run={run} scope={scope} storage={storage} hold={hold} links={personal} next={next} pickers={pickers} carrying={carrying} />}
       </div>
       <div className="up-side">
-        {storage && <UploadStorage storage={storage} />}
+        {storage && <UploadStorage storage={storage} run={pipeline && listed ? runBytesOf(run.items) : undefined} />}
         {/* the other tab's uploads on their way are not ones that did not finish */}
         {!elsewhere && <UploadLeftovers leftovers={leftovers} pickers={pickers} disabled={Boolean(blocked)} />}
         {/* an organisation's songs are shared, and its own pages say where they go */}
-        {personal && <UploadFacts />}
+        {/* once songs are listed the pipeline says all of this about them, as it happens */}
+        {personal && !(pipeline && listed) && <UploadFacts />}
       </div>
       {pickers.inputs}
       {dragging && (

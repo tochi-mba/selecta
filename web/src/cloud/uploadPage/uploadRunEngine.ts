@@ -255,7 +255,8 @@ async function takePlanned(run: Run, id: number, planned: UploadEntry): Promise<
   if (!entry) { if (planned.session) letGo(run, planned.session.id); return; }
   if (planned.refused) {
     if (planned.refusal_code === 'quota') noRoom(run, id);
-    else settle(run, id, { state: 'skipped', detail: planned.refused });
+    // a refusal at the plan with no code of its own is about the file's size (storage/uploads.py)
+    else settle(run, id, { state: 'skipped', detail: planned.refused, code: planned.refusal_code ?? ((run.items.get(id)?.size ?? 0) > 0 ? 'file_too_large' : 'empty_file') });
     return;
   }
   const session = planned.session;
@@ -475,10 +476,10 @@ async function sendOne(run: Run, id: number, signal: AbortSignal): Promise<void>
 function finished(run: Run, id: number, done: UploadDone): void {
   const item = run.items.get(id);
   const size = item?.size ?? 0;
-  if (done.status === 'accepted') { settle(run, id, { state: 'added', sent: size }); accepted(run); }
+  if (done.status === 'accepted') { settle(run, id, { state: 'added', sent: size, ...(done.asset_id ? { asset: done.asset_id } : {}) }); accepted(run); }
   // a check that could not finish is worth another go: a fresh upload of the song
   else if (done.status === 'rejected' && done.rejection_code === 'upload_check_failed') settle(run, id, { state: 'failed', why: 'other', detail: done.error || CHECK_FAILED });
-  else if (done.status === 'rejected') settle(run, id, { state: 'skipped', detail: done.error || NOT_AUDIO });
+  else if (done.status === 'rejected') settle(run, id, { state: 'skipped', detail: done.error || NOT_AUDIO, ...(done.rejection_code ? { code: done.rejection_code } : {}) });
   else settle(run, id, { state: 'failed', why: 'other', detail: done.error || NOT_FINISHED });
 }
 

@@ -9,6 +9,10 @@
 //           elsewhere | elsewhere-idle | unreachable | offline | stalled | room | notify |
 //           chip-kept | chip-room | chip-offline | second-tab (nothing of its own: open it beside
 //           a tab in another of these states to see one tab show the other's upload)
+//           and, songs on their way in (`cloud.upload_pipeline`): pipeline (mid-run with problems
+//           and songs already in the library) | pipeline-ready (some ready to mix early) |
+//           pipeline-done | pipeline-many (5,000 songs) | pipeline-paused | chip-pipeline |
+//           pipeline-off (the same run as pipeline with the flag off: the page as before)
 //   theme   light | dark (else the system's)
 //   venue   1 draws it as an organisation's venue page does (one column, no Cloud storage)
 import { useEffect, useMemo, useState } from 'react';
@@ -42,6 +46,10 @@ const state = params.get('state') ?? 'empty';
 const KEEPS = ['second-tab', 'kept', 'kept-choose', 'asking', 'elsewhere', 'elsewhere-idle', 'unreachable', 'offline', 'stalled', 'room', 'notify', 'chip-kept', 'chip-room', 'chip-offline'];
 const keeps = KEEPS.includes(state);
 const chipState = state === 'chip' || state.startsWith('chip-');
+/** States drawn with `cloud.upload_pipeline`; `pipeline-off` is the same run with it off. */
+const piped = (state.startsWith('pipeline') || state === 'chip-pipeline') && state !== 'pipeline-off';
+/** Songs whose analysis the invented studio finishes, and how long after acceptance. */
+const READY_AFTER_MS = state === 'pipeline-done' ? 0 : 2500;
 const venue = params.get('venue') === '1';
 const WORKSPACE = 'ws-harness';
 const MB = 1_000_000;
@@ -77,6 +85,23 @@ function account(over: boolean): Account {
 
 /** Every upload the invented API has planned, by its id. */
 const sessions = new Map<string, { name: string; size: number }>();
+/** When each accepted upload was kept, for the invented studio's analysis. */
+const accepted = new Map<string, number>();
+/** Albums the invented catalogue knows, by artist; the rest fall back to the artist. */
+const ALBUMS: Record<string, string> = { 'Burna Boy': 'Love, Damini', Tems: 'Born in the Wild', Wizkid: 'Made in Lagos', Asake: 'Work of Art', Rema: 'Rave & Roses' };
+
+/** The invented studio's answer for one stored song: its name from the file, as tags would give it. */
+function readiness(id: string) {
+  const name = sessions.get(id)?.name ?? '';
+  // the harness's own markers ("long-mix", "b03") and the track number are not part of the name
+  const stem = name.replace(/\.[a-z0-9]+$/i, '').replace(/^(have-it|long-mix|drops) /, '').replace(/^[a-z]?\d+ /, '');
+  const [artist, title] = stem.includes(' - ') ? stem.split(' - ', 2) : [undefined, stem];
+  const lead = artist?.split(' (')[0];
+  const at = accepted.get(id) ?? Date.now();
+  const number = Number(id.split('-')[1] ?? 0);
+  const state = name.includes('long-mix') ? 'too_long' : Date.now() - at >= READY_AFTER_MS + (number % 7) * 1500 * Math.sign(READY_AFTER_MS) ? 'ready' : 'working';
+  return { id, state, title, ...(lead ? { artist: lead } : {}), ...(lead && ALBUMS[lead] ? { album: ALBUMS[lead] } : {}), song_id: 1000 + number };
+}
 
 /** An API that answers from memory. A file's name decides what happens to it. */
 function fakeApi(): Api {
@@ -115,9 +140,15 @@ function fakeApi(): Api {
       }
       if (tail === '/complete') {
         await wait(500);
-        return sessions.get(id)?.name.includes('not-audio') ? { status: 'rejected', error: 'This file is not audio SelectaDJ can read.' } : { status: 'accepted' };
+        if (sessions.get(id)?.name.includes('not-audio')) return { status: 'rejected', error: 'This file is not audio SelectaDJ can read.', rejection_code: 'not_audio' };
+        accepted.set(id, Date.now());
+        return { status: 'accepted', asset_id: id };
       }
       return { upload: { id, name: sessions.get(id)?.name ?? '', size: 0, status: 'uploading', error: null }, uploaded_parts: [] };
+    }
+    if (path === '/hosted/songs/ready') {
+      const { ids } = JSON.parse(String(init?.body)) as { ids: string[] };
+      return { songs: ids.filter((id) => sessions.has(id)).map(readiness) };
     }
     if (path === '/hosted/songs') return { songs: [], counts: { ready: 36, running: 2, queued: 9, failed: 0, not_started: 0 }, totals: { waiting: 9, running: 2, done: 36, failed: 0, total: 47 }, estimate_s: null, seconds_each: 0, total: 47 };
     return {};
@@ -168,9 +199,9 @@ export function UploadGallery() {
     const theme = params.get('theme');
     if (theme) document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.cloud = 'on';
-    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.upload_keeps_going': keeps, 'cloud.hosted_render': true, 'cloud.move_to_cloud': state === 'rights', 'cloud.stored_media': true, 'cloud.one_shell': true });
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.upload_keeps_going': keeps || piped, 'cloud.hosted_render': true, 'cloud.move_to_cloud': state === 'rights', 'cloud.stored_media': true, 'cloud.one_shell': true, 'cloud.upload_pipeline': piped });
     // a bar that never moves, for the time left to be taken away
-    const slow = ['running', 'chip', 'stopped', 'unreachable', 'offline', 'notify', 'chip-offline'].includes(state);
+    const slow = ['running', 'chip', 'stopped', 'unreachable', 'offline', 'notify', 'chip-offline', 'pipeline', 'pipeline-off', 'pipeline-paused', 'chip-pipeline'].includes(state);
     installTransport(state === 'stalled' ? 0 : slow ? 4 * MB : 400 * MB);
     // each state starts from nothing: a list an earlier state kept on this device is not brought
     // back (a second tab leaves the first tab's list as it is)
@@ -204,6 +235,19 @@ export function UploadGallery() {
       begin(many(120), true);
     }
     if (state === 'room' || state === 'chip-room') begin([...songs(3), fakeFile('no-room Asake - Sungba.flac', 96 * MB), ...songs(6, 'b')], true);
+    // a run with a bit of everything: songs going in, some that are not audio, some too big, some
+    // the library has, one whose connection keeps dropping and two over 30 minutes
+    const troubled = () => [
+      ...songs(24), fakeFile('not-audio Cover scan.mp3', 2 * MB), fakeFile('not-audio Notes renamed.mp3', 1 * MB), fakeFile('not-audio Ringtone.m4a', 1 * MB),
+      fakeFile('too-big Live Set (3 hours).wav', 612 * MB), fakeFile('too-big Radio Show.wav', 840 * MB),
+      fakeFile('have-it Burna Boy - Ye.flac', 31 * MB), fakeFile('have-it Tems - Higher.mp3', 9 * MB), fakeFile('have-it Wizkid - Ojuelegba.mp3', 8 * MB), fakeFile('have-it Asake - Joha.mp3', 7 * MB),
+      fakeFile('drops Rema - Charm.mp3', 7 * MB), fakeFile('long-mix DJ Set - Lagos Sunset.mp3', 48 * MB), fakeFile('long-mix DJ Set - Afro House Hour.mp3', 52 * MB),
+    ];
+    if (state === 'pipeline' || state === 'pipeline-off' || state === 'chip-pipeline') begin(troubled(), true);
+    if (state === 'pipeline-paused') { begin(troubled(), true); later(() => stopUploads(scope), 6000); }
+    if (state === 'pipeline-ready') begin([...songs(40), fakeFile('have-it Tems - Higher.mp3', 9 * MB)], true);
+    if (state === 'pipeline-done') begin([...songs(36), fakeFile('long-mix DJ Set - Lagos Sunset.mp3', 48 * MB)], true);
+    if (state === 'pipeline-many') begin(many(5000), true);
     if (state === 'mixed') begin([...songs(4), fakeFile('too-big Live Set (3 hours).wav', 612 * MB), fakeFile('no-room Asake - Sungba.flac', 96 * MB), fakeFile('not-audio Notes renamed.mp3', 2 * MB), fakeFile('drops Rema - Charm.mp3', 7 * MB), fakeFile('have-it Tems - Higher.mp3', 9 * MB)], true);
   }, [api, scope]);
   if (!ready) return null;
