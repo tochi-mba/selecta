@@ -106,7 +106,7 @@ function Rules({ rules, readyOnly, editable, onRemove }: { rules: Rule[]; readyO
   );
 }
 
-export function ProposalPane({ proposal, revision, phases, selection, onAsk, adopt, reload, fillComposer, approve, prompts }: {
+export function ProposalPane({ proposal, revision, phases, selection, onAsk, adopt, reload, fillComposer, approve, prompts, hideExamples = false }: {
   proposal: ProposalState | null;
   revision: Revision | null;
   phases: Phases | null;
@@ -117,6 +117,7 @@ export function ProposalPane({ proposal, revision, phases, selection, onAsk, ado
   fillComposer: (text: string) => void;
   approve: (shown: Revision, isCurrent: boolean) => ReactNode;
   prompts?: string[];
+  hideExamples?: boolean;
 }) {
   // ADR-0476: a browser mix renders nothing ahead; every transition is worked out as it plays
   const live = lucyTransport() !== null;
@@ -154,8 +155,8 @@ export function ProposalPane({ proposal, revision, phases, selection, onAsk, ado
       <section className="lucy-proposal is-empty" aria-labelledby={headingId}>
         <p className="eyebrow">Your mix</p>
         <h2 id={headingId}>Nothing proposed yet</h2>
-        <p className="hint">{live ? 'Ask Lucy for a mix, or a change to yours, in the chat. Her proposal shows here, and nothing is saved until you press Save.' : 'Describe the mix you want in the chat. Lucy plans it here, and nothing is built until you approve it. Try one of these:'}</p>
-        {!live && <ExamplePrompts onPick={fillComposer} prompts={prompts} />}
+        <p className="hint">{live || hideExamples ? 'Ask Lucy for a mix, or a change to yours, in the chat. Her proposal shows here, and nothing is saved until you press Save.' : 'Describe the mix you want in the chat. Lucy plans it here, and nothing is built until you approve it. Try one of these:'}</p>
+        {!live && !hideExamples && <ExamplePrompts onPick={fillComposer} prompts={prompts} />}
       </section>
     );
   }

@@ -45,6 +45,7 @@
 @media (hover: hover) and (pointer: fine) {
   .speaker-chip:hover { background: var(--surface-control); border-color: var(--edge-interactive); }
   .play-on-row[data-usable] button:hover:not(:disabled) { border-color: var(--edge-interactive); }
+  .play-on-away summary:hover { color: var(--text); }
 }
 
 @media (max-width: 760px) {

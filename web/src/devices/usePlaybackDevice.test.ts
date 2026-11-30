@@ -271,4 +271,50 @@ describe('a look at the session that found nothing new', () => {
       expect(renders).toBeGreaterThan(quietRenders);
     } finally { hook.unmount(); }
   });
+
+  it('reloads audio when the session programme replaces the song at the same index', async () => {
+    const clock = Date.now() / 1000;
+    let currentSeq = 4;
+    let currentProgramme = [{ song_id: 1, sha256: 'a' }];
+    let loadedSong = 1;
+    const speaker: Speaker = {
+      start: vi.fn(async () => { loadedSong = currentProgramme[0].song_id; }),
+      stop: vi.fn(),
+      pause: vi.fn(),
+      resume: vi.fn(),
+      position: () => ({ song_index: 0, offset_ms: 400, state: 'playing' }),
+      currentSongId: () => loadedSong,
+      active: () => true,
+    };
+    const api = (async (path: string) => {
+      if (path === '/devices') return { device: {
+        id: 'd1', name: 'Laptop', kind: 'laptop', signed_in: true,
+        this_device: true, poor_speaker: false, last_seen_at: clock, warnings: [],
+      }, notice: null };
+      if (path === '/playback/reconnect') return {
+        action: 'continue',
+        session: session({ song_index: 0, offset_ms: 400, anchor_at: clock, lease_expires_at: clock + 60, seq: currentSeq, programme: currentProgramme }),
+        message: null,
+      };
+      if (path.startsWith('/playback/session')) return {
+        session: session({ song_index: 0, offset_ms: 400, anchor_at: clock, lease_expires_at: clock + 60, seq: currentSeq, programme: currentProgramme }),
+        speaker: 'here', speaker_device_id: 'd1', speaker_name: 'Laptop', ask_before_playing_here: false, server_time: clock,
+      };
+      if (path === '/playback/heartbeat') return {
+        outcome: 'accepted',
+        session: session({ song_index: 0, offset_ms: 400, anchor_at: clock, lease_expires_at: clock + 60, seq: currentSeq, programme: currentProgramme }),
+        server_time: clock,
+      };
+      throw new Error(`unexpected ${path}`);
+    }) as Api;
+    const hook = renderHook(() => usePlaybackDevice({ api, workspaceId: 'ws-song-switch', speaker }));
+    try {
+      await waitFor(() => expect(speaker.start).toHaveBeenCalledTimes(1));
+      currentSeq = 5;
+      currentProgramme = [{ song_id: 99, sha256: 'z' }];
+      await act(async () => { await hook.result.current.refreshSession(); });
+      expect(speaker.start).toHaveBeenCalledTimes(2);
+      expect(loadedSong).toBe(99);
+    } finally { hook.unmount(); }
+  });
 });

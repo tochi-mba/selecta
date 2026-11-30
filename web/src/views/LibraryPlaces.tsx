@@ -3,6 +3,7 @@ import type { LibrarySong } from '../api';
 import { cloudOnlyOpen } from '../cloud/musicHomes';
 import { Action, Dialog } from '../ui/controls';
 import { countOf } from '../ui/format';
+import { Icon } from '../ui/Icon';
 
 /** library.places: what the Library knows about where songs are kept, given by a Cloud shell
  * with a cloud library (plan phase 2). Null everywhere else, and then the Library draws exactly
@@ -16,8 +17,9 @@ export type LibraryPlacesChrome = {
   canUpload: boolean;
   /** SelectaDJ cannot be reached from this page, so cloud songs need a connection */
   offline: boolean;
-  /** Remove songs from the cloud library; the files on the member's devices are never touched. */
-  removeFromCloud: (songIds: readonly number[]) => Promise<RemovedFromCloud>;
+  /** Remove songs from the cloud library; the files on the member's devices are never touched.
+   * When `dropUnbacked` is true, songs left with no copy anywhere are also removed from the library. */
+  removeFromCloud: (songIds: readonly number[], options?: { dropUnbacked?: boolean }) => Promise<RemovedFromCloud>;
   /** Opens Add music's uploads. */
   upload: () => void;
   /** Phase 6 (cloud.move_to_cloud): the upload actions in a song's details. Nothing is given
@@ -31,7 +33,7 @@ export type LibraryPlacesChrome = {
 /** The server's answer to a removal: per song, how many copies went and whether it is now
  * kept nowhere at all. */
 export type RemovedFromCloud = {
-  songs: { id: number; found: boolean; removed?: number; left_nowhere?: boolean }[];
+  songs: { id: number; found: boolean; removed?: number; left_nowhere?: boolean; removed_from_library?: boolean }[];
   bytes_released: number;
 };
 
@@ -74,10 +76,12 @@ export function pressPlace(now: PlaceFilter, name: string): { show: string | nul
   return { show: name === 'all' ? null : name, aside: null };
 }
 
-/** The chips to draw, and whether each is pressed. */
-export function placeChips(now: PlaceFilter, otherDevices: boolean): { name: string; label: string; pressed: boolean }[] {
+/** The chips to draw, and whether each is pressed. When orphaned "Not kept anywhere" songs exist,
+ * show that chip directly so the member can inspect and clean them up in one click. */
+export function placeChips(now: PlaceFilter, otherDevices: boolean, hasNone = false): { name: string; label: string; pressed: boolean }[] {
   const chips = PLACE_CHIPS.filter((chip) => !chip.others || otherDevices || now.place === chip.name)
     .map((chip) => ({ name: chip.name, label: chip.label, pressed: chip.name === 'set_aside' ? now.aside : chip.name === now.place }));
+  if (hasNone && now.place !== 'none') chips.push({ name: 'none', label: LINK_ONLY.none, pressed: false });
   const linked = LINK_ONLY[now.place];
   return linked ? [...chips, { name: now.place, label: linked, pressed: true }] : chips;
 }
@@ -112,9 +116,16 @@ export function lastCopy(song: LibrarySong): boolean {
     && !places.other.online.length && !places.other.before.length;
 }
 
+/** Whether a song currently has no copy anywhere (not in cloud, not on this device or any other). */
+export function isKeptNowhere(song: LibrarySong): boolean {
+  const places = song.places;
+  return !!places && !places.cloud && places.device === null && places.other.devices === 0
+    && !places.other.online.length && !places.other.before.length;
+}
+
 /** The words of a removal's confirmation: what goes, its size, and what is left nowhere.
  * `devices` false (an account with no music on its devices): nothing is said about devices. */
-export function removalWords(songs: readonly LibrarySong[], devices = true): { title: string; body: string; warning: string | null } {
+export function removalWords(songs: readonly LibrarySong[], devices = true): { title: string; body: string; warning: string | null; nowhere: number } {
   const inCloud = songs.filter((song) => song.places?.cloud);
   const copies = inCloud.reduce((sum, song) => sum + (song.places?.cloud?.copies ?? 1), 0);
   const size = sizeWords(inCloud.reduce((sum, song) => sum + (song.places?.cloud?.bytes ?? 0), 0));
@@ -129,22 +140,85 @@ export function removalWords(songs: readonly LibrarySong[], devices = true): { t
     : one ? 'This song is not on any of your devices, so no copy of it will be left anywhere.'
       : nowhere === inCloud.length ? 'None of these songs is on any of your devices, so no copy of them will be left anywhere.'
         : `${nowhere.toLocaleString()} of these songs ${nowhere === 1 ? 'is' : 'are'} not on any of your devices, so no copy of ${nowhere === 1 ? 'it' : 'them'} will be left anywhere.`;
-  return { title, body: devices ? `${what} Files on your devices are not touched.` : what, warning };
+  return { title, body: devices ? `${what} Files on your devices are not touched.` : what, warning, nowhere };
 }
 
 /** What the member hears once a removal is done. */
 export function removedWords(songs: readonly LibrarySong[], answer: RemovedFromCloud): string {
   const gone = answer.songs.filter((song) => (song.removed ?? 0) > 0);
-  const nowhere = answer.songs.filter((song) => song.left_nowhere).length;
+  const dropped = answer.songs.filter((song) => song.removed_from_library).length;
+  const leftNowhere = answer.songs.filter((song) => song.left_nowhere && !song.removed_from_library).length;
+  if (!gone.length && dropped > 0) {
+    const first = songs.find((song) => song.id === answer.songs.find((entry) => entry.removed_from_library)?.id);
+    return dropped === 1
+      ? `${first?.title ?? 'That song'} was removed from your library.`
+      : `${countOf(dropped, 'song')} were removed from your library.`;
+  }
   const first = songs.find((song) => song.id === gone[0]?.id);
   const done = !gone.length ? 'Those songs were no longer in your cloud library.'
     : gone.length === 1 ? `${first?.title ?? 'That song'} is no longer in your cloud library.`
       : `${countOf(gone.length, 'song')} are no longer in your cloud library.`;
-  return nowhere ? `${done} ${nowhere === 1 ? 'One song has' : `${nowhere} songs have`} no copy left anywhere.` : done;
+  if (dropped > 0 && gone.length > 0) {
+    return dropped === gone.length
+      ? `${done} ${dropped === 1 ? 'It was also removed from your library.' : 'They were also removed from your library.'}`
+      : `${done} ${countOf(dropped, 'song')} with no copy left ${dropped === 1 ? 'was' : 'were'} removed from your library.`;
+  }
+  return leftNowhere ? `${done} ${leftNowhere === 1 ? 'One song has' : `${leftNowhere} songs have`} no copy left anywhere.` : done;
 }
 
 /** A removal asks first, as an alert dialog (one overlay: overlay.remove_from_cloud). */
 const CONFIRMS = 'alertdialog';
+
+/** Reusable confirmation dialog for removing cloud copies (used by toolbar, details, and row menu). */
+export function RemoveFromCloudDialog({ songs, chrome, onClose, onDone }: {
+  songs: readonly LibrarySong[];
+  chrome: LibraryPlacesChrome;
+  onClose: () => void;
+  onDone: (answer: RemovedFromCloud, words: string) => void | Promise<void>;
+}) {
+  const [problem, setProblem] = useState('');
+  const [dropUnbacked, setDropUnbacked] = useState(true);
+  const inCloud = songs.filter((song) => song.places?.cloud);
+  const devices = !cloudOnlyOpen();
+  const said = removalWords(inCloud, devices);
+  const shouldDrop = said.nowhere > 0 && (!devices || dropUnbacked);
+  const remove = async () => {
+    setProblem('');
+    try {
+      const ids = inCloud.map((song) => song.id);
+      const answer = shouldDrop
+        ? await chrome.removeFromCloud(ids, { dropUnbacked: true })
+        : await chrome.removeFromCloud(ids);
+      onClose();
+      await onDone(answer, removedWords(inCloud, answer));
+    } catch (error) {
+      setProblem((error as Error).message || 'That didn’t work. Nothing was removed.');
+    }
+  };
+  return (
+    <Dialog title={said.title} role={CONFIRMS} onClose={onClose} footer={<>
+      <button type="button" onClick={onClose}>Keep it</button>
+      <Action className="destructive" working="Removing…" run={remove}><Icon name="trash" size="compact" /> Remove from cloud library</Action>
+    </>}>
+      <p>{said.body}</p>
+      {said.warning && <p className="warn" data-testid="places-last-copy">{said.warning}</p>}
+      {said.nowhere > 0 && devices && (
+        <label className="choice">
+          <input type="checkbox" checked={dropUnbacked} onChange={(event) => setDropUnbacked(event.target.checked)} />
+          <span>
+            {said.nowhere === 1 && inCloud.length === 1
+              ? 'Also remove this song from your library (do not keep an unplayable entry)'
+              : `Also remove the ${countOf(said.nowhere, 'song')} with no copy left from your library`}
+          </span>
+        </label>
+      )}
+      {said.nowhere > 0 && !devices && (
+        <p className="hint">{inCloud.length === 1 ? 'This song will also be removed from your library.' : 'These songs will also be removed from your library.'}</p>
+      )}
+      {problem && <p role="alert" className="warn">{problem}</p>}
+    </Dialog>
+  );
+}
 
 /** "Remove from cloud library": the button and its confirmation, for a selection or one song. */
 export function RemoveFromCloud({ songs, chrome, onDone, disabled = false, label = 'Remove from cloud library' }: {
@@ -156,35 +230,69 @@ export function RemoveFromCloud({ songs, chrome, onDone, disabled = false, label
   label?: string;
 }) {
   const [asking, setAsking] = useState<readonly LibrarySong[] | null>(null);
-  const [problem, setProblem] = useState('');
   const inCloud = songs.filter((song) => song.places?.cloud);
   if (!inCloud.length) return null;
-  const said = asking ? removalWords(asking, !cloudOnlyOpen()) : null;
+  return (
+    <>
+      <button type="button" disabled={disabled} onClick={() => setAsking(inCloud)}>{label}</button>
+      {asking && <RemoveFromCloudDialog songs={asking} chrome={chrome} onClose={() => setAsking(null)} onDone={onDone} />}
+    </>
+  );
+}
+
+/** Confirmation dialog for clearing songs that are "Not kept anywhere" (no cloud or device copy). */
+export function RemoveFromLibraryDialog({ songs, chrome, onClose, onDone }: {
+  songs: readonly LibrarySong[];
+  chrome: LibraryPlacesChrome;
+  onClose: () => void;
+  onDone: (answer: RemovedFromCloud, words: string) => void | Promise<void>;
+}) {
+  const [problem, setProblem] = useState('');
+  const unbacked = songs.filter(isKeptNowhere);
+  const one = unbacked.length === 1;
+  const title = one ? `Remove “${unbacked[0].title ?? 'this song'}” from your library?` : `Remove ${countOf(unbacked.length, 'song')} from your library?`;
   const remove = async () => {
-    if (!asking) return;
     setProblem('');
     try {
-      const answer = await chrome.removeFromCloud(asking.filter((song) => song.places?.cloud).map((song) => song.id));
-      const chosen = asking;
-      setAsking(null);
-      await onDone(answer, removedWords(chosen, answer));
+      const answer = await chrome.removeFromCloud(unbacked.map((song) => song.id), { dropUnbacked: true });
+      onClose();
+      await onDone(answer, removedWords(unbacked, answer));
     } catch (error) {
       setProblem((error as Error).message || 'That didn’t work. Nothing was removed.');
     }
   };
   return (
+    <Dialog title={title} role={CONFIRMS} onClose={onClose} footer={<>
+      <button type="button" onClick={onClose}>Keep it</button>
+      <Action className="destructive" working="Removing…" run={remove}><Icon name="trash" size="compact" /> Remove from library</Action>
+    </>}>
+      <p>
+        {one
+          ? 'This song has no copy in your cloud library or on any of your devices. Removing it clears it from your library list.'
+          : 'These songs have no copy in your cloud library or on any of your devices. Removing them clears them from your library list.'}
+      </p>
+      <p className="hint">Files on your devices are never touched, and saved mixes keep their track history.</p>
+      {problem && <p role="alert" className="warn">{problem}</p>}
+    </Dialog>
+  );
+}
+
+/** "Remove from library": clears orphaned "Not kept anywhere" entries from the catalogue. */
+export function RemoveFromLibrary({ songs, chrome, onDone, disabled = false, label }: {
+  songs: readonly LibrarySong[];
+  chrome: LibraryPlacesChrome;
+  onDone: (answer: RemovedFromCloud, words: string) => void | Promise<void>;
+  disabled?: boolean;
+  label?: string;
+}) {
+  const [asking, setAsking] = useState<readonly LibrarySong[] | null>(null);
+  const unbacked = songs.filter(isKeptNowhere);
+  if (!unbacked.length) return null;
+  const text = label ?? (unbacked.length === songs.length ? 'Remove from library' : `Remove ${countOf(unbacked.length, 'unbacked song')} from library`);
+  return (
     <>
-      <button type="button" disabled={disabled} onClick={() => { setProblem(''); setAsking(inCloud); }}>{label}</button>
-      {asking && said && (
-        <Dialog title={said.title} role={CONFIRMS} onClose={() => setAsking(null)} footer={<>
-          <button type="button" onClick={() => setAsking(null)}>Keep it</button>
-          <Action className="primary" working="Removing…" run={remove}>Remove from cloud library</Action>
-        </>}>
-          <p>{said.body}</p>
-          {said.warning && <p className="warn" data-testid="places-last-copy">{said.warning}</p>}
-          {problem && <p role="alert" className="warn">{problem}</p>}
-        </Dialog>
-      )}
+      <button type="button" disabled={disabled} onClick={() => setAsking(unbacked)}>{text}</button>
+      {asking && <RemoveFromLibraryDialog songs={asking} chrome={chrome} onClose={() => setAsking(null)} onDone={onDone} />}
     </>
   );
 }

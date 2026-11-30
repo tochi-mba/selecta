@@ -222,6 +222,7 @@ function Overview({ status, workspaceId, connect, degraded, savedMixes, fileChec
   const deviceTotal = devices ? devices.wanted : songs;
   const playable = devices ? devices.here : counts.ready ?? 0;
   const missing = status.places ? status.places.none : counts.missing ?? 0;
+  const missingInDeviceTotal = devices ? 0 : missing;
   const running = importing.phase === 'running';
   // library.places, Cloud storage: a song in the cloud library plays here too, so the tile counts
   // both places; the folder need below stays about the songs kept on devices
@@ -239,17 +240,17 @@ function Overview({ status, workspaceId, connect, degraded, savedMixes, fileChec
     });
   } else if (songs === 0 && !running) {
     needs.push({ key: 'empty', icon: 'music', title: 'Add your music', words: 'Choose the folder your songs are in. Your files stay on this device.', action: <button type="button" className="primary" onClick={() => handle.current?.chooseFolder()}>Choose a folder</button> });
-  } else if (playable < deviceTotal - missing && !running && !interrupted) {
+  } else if (playable < deviceTotal - missingInDeviceTotal && !running && !interrupted) {
     needs.push({
       key: 'choose', icon: 'folder',
-      title: playable === 0 ? 'This browser hasn’t been given your music yet' : playable * 5 < deviceTotal ? `Only ${formatCount(playable)} of ${formatCount(deviceTotal)} songs can play in this browser` : `${formatCount(deviceTotal - missing - playable)} songs are not open in this browser`,
+      title: playable === 0 ? 'This browser hasn’t been given your music yet' : playable * 5 < deviceTotal ? `Only ${formatCount(playable)} of ${formatCount(deviceTotal)} songs can play in this browser` : `${formatCount(deviceTotal - missingInDeviceTotal - playable)} songs are not open in this browser`,
       words: playable * 5 < deviceTotal ? 'Each browser needs the folder once. Your library, mixes and settings are already here.' : 'Choose your music folder to play them here.',
       action: <button type="button" className={playable * 5 < deviceTotal ? 'primary' : undefined} onClick={() => handle.current?.chooseFolder()}>Choose your music folder</button>,
     });
   }
   if (missing > 0) {
     needs.push(status.places
-      ? { key: 'missing', icon: 'warning', title: `${formatCount(missing)} ${missing === 1 ? 'song is' : 'songs are'} not on any of your devices or in your cloud library`, words: 'Connect the folder they are in to bring them back.', action: <PageLink to="/library?show=none" className="button">Show them</PageLink> }
+      ? { key: 'missing', icon: 'warning', title: `${formatCount(missing)} ${missing === 1 ? 'song is' : 'songs are'} not on any of your devices or in your cloud library`, words: 'Reconnect their folder to bring them back, or show them to remove them from your library.', action: <PageLink to="/library?show=none" className="button">Show them</PageLink> }
       : { key: 'missing', icon: 'warning', title: `${formatCount(missing)} ${missing === 1 ? 'song is' : 'songs are'} missing from every device`, words: 'Connect the folder they are in to bring them back.', action: <PageLink to="/library?show=attention" className="button">Show them</PageLink> });
   }
   if (degraded) {

@@ -569,7 +569,14 @@ def install_routes(
             if row is None:
                 raise _missing()
             mine(conn, principal, row.conversation_id)
-            return cloud_proposals.commit_answer(row, None)
+            from selecta.engine_store import mix_import
+
+            saved_draft = (
+                mix_import.draft_id_for_recipe(conn, principal.workspace.id, row.saved_mix_id)
+                if row.saved_mix_id and not row.played
+                else None
+            )
+            return cloud_proposals.commit_answer(row, None, draft_id=saved_draft)
 
     @app.post("/api/lucy-cloud/messages/{message}/rating")
     def rate(

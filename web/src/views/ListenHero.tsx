@@ -121,6 +121,7 @@ export function ListenHero({ item, stage, children }: { item?: MixItem; stage: b
       {/* the room's tint gathered behind the cover; it brightens on measured kicks and swells with the
           measured loudness the bus writes (--energy), and is still when nothing is measured */}
       {item && !stage && ambient && <span className="listen-bloom" aria-hidden="true"><BeatSpot kind="glow" /></span>}
+      {item && !stage && <BeatSpot kind="edge" />}
       {children}
       {!stage && <BuildMoment />}
     </header>

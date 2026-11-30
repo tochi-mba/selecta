@@ -237,10 +237,16 @@
 /* ---- menus and popovers ---- */
 :where(:root[data-cloud='on']) .menu-list { min-width: min(200px, calc(100vw - 2 * var(--gutter))); padding: var(--space-1); border-radius: var(--radius); }
 :where(:root[data-cloud='on']) .menu-list button { min-height: 36px; padding: var(--space-dense) var(--space-3); border: 0; border-radius: var(--radius-sm); font-size: var(--text-sm); font-weight: 500; }
+@media (pointer: coarse) {
+  :where(:root[data-cloud='on']) .menu-list button { min-height: var(--control-height); }
+}
 :where(:root[data-cloud='on']) .popover-panel { border-radius: var(--radius); padding: var(--space-4); }
 
 /* ---- skeletons: loading shaped like what is coming ---- */
-:where(:root[data-cloud='on']) :is(.skeleton-line, .skeleton-box) { display: block; border-radius: var(--radius-sm); background: var(--surface-control); animation: skeleton-breathe var(--motion-loop-breathe) ease-in-out infinite; }
+:where(:root[data-cloud='on']) :is(.skeleton-line, .skeleton-box) { display: block; border-radius: var(--radius-sm); background: var(--surface-control); animation: skeleton-breathe var(--motion-loop-breathe) ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) {
+  :where(:root[data-cloud='on']) :is(.skeleton-line, .skeleton-box) { animation: none; }
+}
 :where(:root[data-cloud='on']) .skeleton-line { height: 14px; width: 100%; max-width: 100%; }
 :where(:root[data-cloud='on']) .skeleton-line[data-w='short'] { width: 32%; }
 :where(:root[data-cloud='on']) .skeleton-line[data-w='mid'] { width: 60%; }

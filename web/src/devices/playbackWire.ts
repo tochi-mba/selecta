@@ -89,6 +89,8 @@ export interface Speaker {
   /** Apply a venue's shared volume as a normalized output level from 0 (muted) to 1. */
   setVolume?(level: number): void;
   position(): Position | null;
+  /** The catalogue song id actually loaded and sounding in the engine, when known. */
+  currentSongId?(): number | null;
   active(): boolean;
   /** Release listeners and locally cached audio when the device UI unmounts. */
   dispose?(): void;

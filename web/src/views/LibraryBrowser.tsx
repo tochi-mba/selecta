@@ -19,12 +19,14 @@ export type LibraryBrowserChrome = {
 
 const figure = (value: number | undefined) => (Number.isFinite(value) ? (value as number).toLocaleString() : null);
 
-export function BrowserLibraryHead({ songs, playable, setAside, action, onSetAside, places, cloudOnly = false }: {
+export function BrowserLibraryHead({ songs, playable, setAside, action, onSetAside, onNowhere, places, cloudOnly = false }: {
   songs: number | undefined;
   playable: number | undefined;
   setAside: number | undefined;
   action: ReactNode;
   onSetAside: () => void;
+  /** Opens the "Not kept anywhere" filter when orphaned songs exist. */
+  onNowhere?: () => void;
   /** library.places: "N songs · X on this device · Y in your cloud library" */
   places?: PlaceCounts;
   /** cloud.one_shell: every song is in the cloud library, so no count names this device */
@@ -47,6 +49,11 @@ export function BrowserLibraryHead({ songs, playable, setAside, action, onSetAsi
           {holder && <span data-testid="library-holder">{songs !== undefined && holder.songs >= songs ? <>All on <b>{holder.name}</b></> : <><b>{holder.songs.toLocaleString()}</b> on {holder.name}</>}</span>}
           {places && !cloudOnly && <span data-testid="library-here">{rolled(places.here)} on this device</span>}
           {places && <span data-testid="library-cloud">{rolled(places.cloud)} in your cloud library</span>}
+          {places && places.none > 0 && onNowhere && (
+            <button type="button" className="link" data-testid="library-nowhere" onClick={onNowhere}>
+              <b>{places.none.toLocaleString()}</b> not kept anywhere
+            </button>
+          )}
           {/* a remote with none of the music says nothing about it here; the line below says it */}
           {!places && here !== null && (holder ? playable !== 0 && <span><b>{here}</b> on this device</span> : <span><b><RollingCount value={playable as number} format={(count) => count.toLocaleString()} /></b> ready to play here</span>)}
           {!!setAside && Number.isFinite(setAside) && (

@@ -15,22 +15,38 @@ import type { MediaStore } from '../media/store';
 const MOST_EACH_TIME = 200;
 
 /** Remove songs from the cloud library: every version's copies go, so a grouped song is gone
- * from there whole. The answer is folded back into the songs the Library shows. */
-export async function removeFromCloud(cloud: Request, workspaceId: string, songIds: readonly number[]): Promise<RemovedFromCloud> {
+ * from there whole. When `dropUnbacked` is true, songs left with no copy anywhere are also
+ * soft-deleted from the catalogue in the same transaction. */
+export async function removeFromCloud(
+  cloud: Request,
+  workspaceId: string,
+  songIds: readonly number[],
+  options?: { dropUnbacked?: boolean },
+): Promise<RemovedFromCloud> {
   const grouping = groupingFor(workspaceId);
   const files = [...new Set(songIds.flatMap((id) => grouping.versionsOf(id)))];
+  const dropUnbacked = options?.dropUnbacked === true;
   const answers: RemovedFromCloud[] = [];
   for (let start = 0; start < files.length; start += MOST_EACH_TIME) {
     answers.push(await cloud<RemovedFromCloud>('/assets/remove', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ song_ids: files.slice(start, start + MOST_EACH_TIME) }),
+      body: JSON.stringify({
+        song_ids: files.slice(start, start + MOST_EACH_TIME),
+        ...(dropUnbacked ? { drop_unbacked: true } : {}),
+      }),
     }));
   }
   const byFile = new Map(answers.flatMap((answer) => answer.songs).map((song) => [song.id, song]));
   const songs = songIds.map((id) => {
     const found = grouping.versionsOf(id).map((file) => byFile.get(file)).filter((song) => song?.found);
     return found.length
-      ? { id, found: true, removed: found.reduce((sum, song) => sum + (song?.removed ?? 0), 0), left_nowhere: found.every((song) => song?.left_nowhere) }
+      ? {
+        id,
+        found: true,
+        removed: found.reduce((sum, song) => sum + (song?.removed ?? 0), 0),
+        left_nowhere: found.every((song) => song?.left_nowhere),
+        ...(dropUnbacked ? { removed_from_library: found.every((song) => song?.removed_from_library) } : {}),
+      }
       : { id, found: false };
   });
   // the uploads and the catalogue are read again, here and by the Library
@@ -60,7 +76,7 @@ export function useLibraryPlaces({ on, cloud, workspaceId, accountId, canUpload,
   const openStore = fromDevice?.openStore;
   return useMemo(() => (on ? {
     accountId, otherDevices, canUpload, offline,
-    removeFromCloud: (songIds: readonly number[]) => removeFromCloud(cloud, workspaceId, songIds),
+    removeFromCloud: (songIds: readonly number[], options?: { dropUnbacked?: boolean }) => removeFromCloud(cloud, workspaceId, songIds, options),
     upload: () => navigate('/upload'),
     ...(media && openStore ? {
       uploadActions: songUploadActions({ request: media, openStore }),

@@ -61,7 +61,7 @@ export const FIRST_LEVEL_WAIT_MS = 2500;
  * never silence inside a seam, never a silent substitution). */
 export type LoadedTrack =
   /** `level`: the gain the song must play at (a cloud song's, media/resolve.ts); measured when absent. */
-  | { kind: 'buffer'; buffer: AudioBuffer; level?: number }
+  | { kind: 'buffer'; buffer: AudioBuffer; level?: number; songId?: number | string }
   | { kind: 'missing' }
   | { kind: 'failed'; error: string };
 
@@ -121,7 +121,7 @@ export type SchedulerDeps = {
   level?: (buffer: AudioBuffer) => Promise<number>;
 };
 
-export type SchedulerPosition = { index: number; offsetMs: number; paused: boolean };
+export type SchedulerPosition = { index: number; offsetMs: number; paused: boolean; songId?: number | string };
 
 export type Scheduler = {
   start(index: number, offsetMs: number, playing: boolean): Promise<void>;
@@ -165,9 +165,9 @@ type Layer = { source: AudioBufferSourceNode; gain: GainNode; level: number; mov
 type Entering = { until: number; position(now: number): number };
 /** `came` is noted when the song entered over a transition, only so clock() can report it. */
 type Came = { fromIndex: number; fromAt: number; fromLength: number; heardAt: number };
-type Current = Layer & { index: number; startedAt: number; offset: number; duration: number; entering?: Entering; came?: Came };
+type Current = Layer & { index: number; songId?: number | string; startedAt: number; offset: number; duration: number; entering?: Entering; came?: Came };
 /** `at` is when the song becomes audible; `startedAt`/`offset` are native B's own clock. */
-type Planned = Layer & { index: number; at: number; startedAt: number; offset: number; duration: number; entering?: Entering };
+type Planned = Layer & { index: number; songId?: number | string; at: number; startedAt: number; offset: number; duration: number; entering?: Entering };
 type Entered = { at: number; startedAt: number; offset: number; entering?: Entering };
 
 /** Write a gain point list onto a param: the first point is set, the rest ramp linearly. */
@@ -718,7 +718,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         entered = { at: seamAt, startedAt: seamAt, offset: 0 };
         transition = { kind: 'boundary', implementation: CROSSFADE_IMPLEMENTATION };
       }
-      planned = { ...made, index: nextIndex, ...entered, duration: buffer.duration };
+      planned = { ...made, index: nextIndex, songId: loaded.songId, ...entered, duration: buffer.duration };
     } finally {
       planning = false;
       // planned (or found the end) on a page whose timers may be asleep: set the next alarm
@@ -741,6 +741,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         rendered: planned.rendered,
         level: planned.level,
         index: planned.index,
+        songId: planned.songId,
         startedAt: planned.startedAt,
         offset: planned.offset,
         duration: planned.duration,
@@ -807,7 +808,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const startedAt = context.currentTime + START_LEAD;
     made.gain.gain.setValueAtTime(1, startedAt);
     made.source.start(startedAt, offset);
-    current = { ...made, index, startedAt, offset, duration: buffer.duration };
+    current = { ...made, index, songId: loaded.songId, startedAt, offset, duration: buffer.duration };
     atEnd = false;
     holdWanted = false;
     if (sounding) {
@@ -903,7 +904,12 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       if (disposed || !current) return null;
       const phase = deps.store.get().phase;
       if (phase !== 'playing' && phase !== 'paused') return null;
-      return { index: current.index, offsetMs: Math.round(songTime() * 1000), paused: phase === 'paused' };
+      return {
+        index: current.index,
+        offsetMs: Math.round(songTime() * 1000),
+        paused: phase === 'paused',
+        ...(current.songId !== undefined ? { songId: current.songId } : {}),
+      };
     },
     playing() {
       return !disposed && deps.store.get().phase === 'playing';

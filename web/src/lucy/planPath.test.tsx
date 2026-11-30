@@ -73,8 +73,8 @@ describe('a recorded conversation on the plan path', () => {
     expect(made.notices).toEqual(['It is in the Your mix pane. Nothing is saved until you press Save.']);
     for (const card of Object.values(view.cards)) {
       for (const words of said(card)) expect(words, `${card.op}: ${words}`).not.toMatch(FOR_THE_MODEL);
-      // a Cloud card has no mini view, so none claims a count or a list it was not given
-      expect(card.family).toBe('other');
+      // failed/skipped cards keep family 'other'; completed steps with visuals use their real family
+      if (card.status !== 'completed') expect(card.family).toBe('other');
       expect(card.returned ?? null).toBeNull();
     }
   });
@@ -137,6 +137,23 @@ describe('the cards a person sees for a recorded plan', () => {
     // nothing a model was told, no operation's own name, and no count the card was never given
     expect(container.textContent).not.toMatch(ON_THE_PAGE);
     expect(container.textContent).not.toMatch(/tracks|Matches: unknown|length unknown|No details|Showing \d+ of/i);
+  });
+
+  it('opens directly to a clicked milestone step with real songs and lets each card collapse', async () => {
+    const { container } = show('plan-3');
+    // collapsed milestone shows inline search query pill so search steps are distinguishable
+    expect(screen.getByText('Burna Boy')).toBeInTheDocument();
+    const firstRow = container.querySelector<HTMLButtonElement>('.lucy-milestone-btn');
+    expect(firstRow).not.toBeNull();
+    await userEvent.click(firstRow!);
+    // clicking opens the plan straight to the clicked search step's expanded results
+    const toggles = [...container.querySelectorAll<HTMLButtonElement>('.lucy-card-toggle')];
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'true');
+    expect(toggles[1]).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Anybody')).toBeInTheDocument();
+    await userEvent.click(toggles[0]);
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'false');
+    expect(container.textContent).not.toMatch(ON_THE_PAGE);
   });
 
   it('says plainly that a plan which could not be followed ran nothing', async () => {

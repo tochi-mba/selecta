@@ -59,11 +59,15 @@ export function useSlidingIndicator(containerRef: RefObject<HTMLElement | null>,
       }
       const box = container!.getBoundingClientRect();
       const rect = active.getBoundingClientRect();
+      const scaleX = container!.offsetWidth > 0 && box.width > 0 ? box.width / container!.offsetWidth : 1;
+      const scaleY = container!.offsetHeight > 0 && box.height > 0 ? box.height / container!.offsetHeight : 1;
       const style = container!.style;
-      style.setProperty('--ind-x', `${(rect.left - box.left + container!.scrollLeft - container!.clientLeft).toFixed(1)}px`);
-      style.setProperty('--ind-y', `${(rect.top - box.top + container!.scrollTop - container!.clientTop).toFixed(1)}px`);
-      style.setProperty('--ind-w', rect.width.toFixed(1));
-      style.setProperty('--ind-h', rect.height.toFixed(1));
+      const x = (rect.left - box.left) / scaleX + container!.scrollLeft - container!.clientLeft;
+      const y = (rect.top - box.top) / scaleY + container!.scrollTop - container!.clientTop;
+      style.setProperty('--ind-x', `${x.toFixed(1)}px`);
+      style.setProperty('--ind-y', `${y.toFixed(1)}px`);
+      style.setProperty('--ind-w', (rect.width / scaleX).toFixed(1));
+      style.setProperty('--ind-h', (rect.height / scaleY).toFixed(1));
       if (!container!.dataset.indicator) {
         // first placement: put the mark where it belongs without travel, then let later moves glide
         container!.dataset.indicator = 'placed';

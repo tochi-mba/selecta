@@ -195,7 +195,7 @@
 .lw-tile-label { color: var(--text-soft); font: var(--type-label); }
 .lw-tile strong { min-height: 1.1em; font: var(--type-figure); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .lw-tile-detail { color: var(--text-soft); font: var(--type-caption); }
-.lw-tile-wait { display: block; width: 56px; height: 0.9em; border-radius: var(--radius-sm); background: var(--surface-control); animation: skeleton-breathe var(--motion-loop-breathe) ease-in-out infinite; }
+.lw-tile-wait { display: block; width: 56px; height: 0.9em; border-radius: var(--radius-sm); background: var(--surface-control); animation: skeleton-breathe var(--motion-loop-breathe) ease-in-out 3; }
 @media (prefers-reduced-motion: reduce) { .lw-tile-wait { animation: none; } }
 .lw-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 

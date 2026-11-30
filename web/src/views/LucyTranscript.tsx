@@ -149,11 +149,15 @@ function MessageItem({ message, superseded, onBranch, onRetry, canBranch, latest
             {(unfinished || (answered && latest)) && message.turn && <Action className="quiet" working="Trying again…" run={() => onRetry(message.turn!)}>Try again</Action>}
             {answered && <CopyAnswer text={message.content} />}
             {answered && onRate && <RateAnswer id={message.id} rated={(message.meta?.rating as 'up' | 'down' | undefined) ?? null} onRate={onRate} />}
-            {latest && answered && onEdit && Array.isArray(message.meta?.followups) && (message.meta.followups as string[]).slice(0, 2).map((ask) => (
-              <button key={ask} type="button" className="lucy-followup" onClick={() => onEdit(ask)}>{ask}</button>
-            ))}
             {onEdit && message.role === 'user' && <button type="button" className="quiet" onClick={() => onEdit(message.content)} aria-label="Edit and send again: puts these words back in the box">Edit</button>}
             {canBranch && <Action className="quiet" working="Branching…" run={() => onBranch(message.id)} aria-label={`Branch from here: a new conversation from this ${who === 'You' ? 'message of yours' : 'reply'}`}>Branch from here</Action>}
+          </div>
+        )}
+        {latest && answered && onEdit && !message.id.startsWith('turn:') && Array.isArray(message.meta?.followups) && (message.meta.followups as string[]).length > 0 && (
+          <div className="lucy-followups" role="group" aria-label="Suggested follow-ups">
+            {(message.meta.followups as string[]).slice(0, 2).map((ask) => (
+              <button key={ask} type="button" className="lucy-followup" onClick={() => onEdit(ask)}>{ask}</button>
+            ))}
           </div>
         )}
       </article>
@@ -334,7 +338,23 @@ export function Transcript({ view, still, pending, empty, canBranch, onBranch, o
   );
 }
 
-const nearBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 120;
+const nearBottom = () => {
+  const dock = document.querySelector<HTMLElement>('.lucy-dock');
+  if (dock) {
+    const rect = dock.getBoundingClientRect();
+    if (rect.height > 0) return rect.bottom <= window.innerHeight + 120;
+  }
+  return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 120;
+};
+
+const scrollChatBottom = () => {
+  const dock = document.querySelector<HTMLElement>('.lucy-dock');
+  if (dock && typeof dock.scrollIntoView === 'function') {
+    dock.scrollIntoView({ block: 'end' });
+    return;
+  }
+  window.scrollTo({ top: document.documentElement.scrollHeight });
+};
 
 /** Keeps the newest message in view only while someone is already reading at the bottom. Anyone who
  * has scrolled up to read stays where they are, and gets a count of what's new instead. */
@@ -360,7 +380,7 @@ export function useStickToBottom(contentKey: string, messages: number, active: b
   }, []);
   useLayoutEffect(() => {
     if (atBottom.current === null) atBottom.current = nearBottom();
-    if (active && atBottom.current) window.scrollTo({ top: document.documentElement.scrollHeight });
+    if (active && atBottom.current) scrollChatBottom();
   }, [contentKey, active]);
   useEffect(() => {
     const added = messages - seen.current;
@@ -371,7 +391,7 @@ export function useStickToBottom(contentKey: string, messages: number, active: b
   const jump = useCallback(() => {
     atBottom.current = true;
     setFresh(0);
-    window.scrollTo({ top: document.documentElement.scrollHeight });
+    scrollChatBottom();
   }, []);
   return { fresh, jump };
 }

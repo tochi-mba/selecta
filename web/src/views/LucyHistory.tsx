@@ -57,13 +57,22 @@ export function LucyHistory({ currentId, refreshKey, onPicked, levels }: {
 
   const again = () => setAttempt((value) => value + 1);
 
+  const navRef = useRef<HTMLElement>(null);
+  const stopRename = (id: string) => {
+    setRenaming(null);
+    window.requestAnimationFrame(() => {
+      navRef.current?.querySelector<HTMLElement>(`li[data-conv-id="${id}"] a`)?.focus();
+    });
+  };
+
   const rename = async (event: FormEvent) => {
     event.preventDefault();
     if (!renaming) return;
+    const id = renaming.id;
     const title = renaming.title.trim();
     if (!title) return;
-    await lucy.updateConversation(renaming.id, { title });
-    setRenaming(null);
+    await lucy.updateConversation(id, { title });
+    stopRename(id);
     again();
   };
 
@@ -96,7 +105,7 @@ export function LucyHistory({ currentId, refreshKey, onPicked, levels }: {
   };
 
   return (
-    <nav className="lucy-history" aria-label="Conversations with Lucy">
+    <nav ref={navRef} className="lucy-history" aria-label="Conversations with Lucy">
       <div className="lucy-history-head">
         <h2>Conversations</h2>
         {levels}
@@ -118,16 +127,16 @@ export function LucyHistory({ currentId, refreshKey, onPicked, levels }: {
             const title = titleOf(conversation);
             const going = leaving === conversation.id;
             return (
-              <li key={conversation.id} className={`${conversation.id === currentId ? 'is-current' : ''}${going ? ' feel-collapse-out' : ''}`} data-lift="row"
+              <li key={conversation.id} data-conv-id={conversation.id} className={`${conversation.id === currentId ? 'is-current' : ''}${going ? ' feel-collapse-out' : ''}`} data-lift="row"
                 style={{ '--i': index } as CSSProperties} onAnimationEnd={going ? (event) => { if (event.target === event.currentTarget) left(conversation.id); } : undefined}>
                 {renaming?.id === conversation.id ? (
                   <form className="lucy-rename" onSubmit={(event) => void rename(event).catch(() => {})}>
                     <input autoFocus aria-label={`New name for ${title}`} value={renaming.title} maxLength={120}
                       onChange={(event) => setRenaming({ id: conversation.id, title: event.target.value })}
-                      onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setRenaming(null); } }} />
+                      onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); stopRename(conversation.id); } }} />
                     <div className="row">
                       <button type="submit" className="primary" disabled={!renaming.title.trim()}>Save</button>
-                      <button type="button" onClick={() => setRenaming(null)}>Cancel</button>
+                      <button type="button" onClick={() => stopRename(conversation.id)}>Cancel</button>
                     </div>
                   </form>
                 ) : (

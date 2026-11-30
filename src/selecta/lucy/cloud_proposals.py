@@ -319,17 +319,26 @@ def read_token(token: str) -> dict[str, Any]:
         raise ProposalError("bad_token", "That check isn't valid. Press Save again.") from error
 
 
-def commit_answer(row: Any, mix_name: str | None) -> dict[str, Any]:
-    return {"key": row.commit_key, "status": "committed", "draft_id": None,
+def commit_answer(
+    row: Any, mix_name: str | None, *, draft_id: int | None = None
+) -> dict[str, Any]:
+    return {"key": row.commit_key, "status": "committed", "draft_id": draft_id,
             "name": mix_name or row.name, "played": bool(row.played), "repeat": False}
 
 
 def commit(
     conn: Connection, workspace_id: str, user_id: str, token: str, key: str, confirm_play: bool
 ) -> dict[str, Any]:
+    from selecta.engine_store import mix_import
+
     done = by_commit_key(conn, workspace_id, key)
     if done is not None:
-        return {**commit_answer(done, None), "repeat": True}
+        saved_draft = (
+            mix_import.draft_id_for_recipe(conn, workspace_id, done.saved_mix_id)
+            if done.saved_mix_id and not done.played
+            else None
+        )
+        return {**commit_answer(done, None, draft_id=saved_draft), "repeat": True}
     asked = read_token(token)
     if asked["expires"] < time.time():
         raise ProposalError("approval_expired", "This check has run out. Press Save again.", 409)
@@ -357,6 +366,9 @@ def commit(
             played = True
         except current_mix.CurrentMixError:
             played = False
+    draft_id = mix_import.sync_committed_mix(
+        conn, workspace_id, mix["mix_id"], mix["name"], ids, played=played
+    )
     conn.execute(
         proposals.update()
         .where(proposals.c.workspace_id == workspace_id)
@@ -366,7 +378,7 @@ def commit(
     )
     from selecta.lucy.cloud_store import append_event
 
-    answer = {"key": key, "status": "committed", "draft_id": None, "name": mix["name"],
+    answer = {"key": key, "status": "committed", "draft_id": draft_id, "name": mix["name"],
               "played": played, "repeat": False}
     append_event(conn, workspace_id, row.conversation_id, "commit.updated", answer)
     return answer

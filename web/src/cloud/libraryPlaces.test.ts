@@ -110,8 +110,17 @@ describe('the place counts', () => {
   it('counts here, cloud, both, other and none, leaving set-aside songs out', () => {
     const status: Status = statusFrom(SONGS, known());
     expect(status.places).toEqual({ here: 2, cloud: 2, both: 1, other: 1, none: 1 });
-    // the folder banners count songs kept on devices: not the one only in the cloud library
-    expect(deviceSongs(status)).toEqual({ here: 2, wanted: 4 });
+    // the folder banners count songs kept on devices: neither cloud-only nor kept-nowhere rows
+    expect(deviceSongs(status)).toEqual({ here: 2, wanted: 3 });
+  });
+
+  it('never asks for a music folder when unbacked songs are the only rows not in cloud', () => {
+    const status: Status = {
+      ...statusFrom(SONGS, known()),
+      counts: { ...statusFrom(SONGS, known()).counts, songs: 271, ready: 234 },
+      places: { here: 0, cloud: 234, both: 0, other: 0, none: 37 },
+    };
+    expect(deviceSongs(status)).toEqual({ here: 0, wanted: 0 });
   });
 
   it('without the flag there are no place counts', () => {

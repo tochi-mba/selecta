@@ -9,15 +9,20 @@
   top: var(--header-block);
   z-index: calc(var(--layer-header) - 1);
   display: block;
+  max-width: var(--page-frame, 100%);
   height: 0;
   padding: 0 var(--page-gutter);
   overflow: visible;
 }
 :root[data-status-line='on'] .shell[data-mode='cloud'] .shell-banners.shell-banners > :is([data-notice-expanded], [data-notice-folded]) {
-  max-width: var(--page-frame, 100%);
+  max-width: 100%;
   margin: var(--space-2) 0 0;
   padding-inline-end: calc(var(--control-height) + var(--space-2));
   box-shadow: var(--shadow-overlay);
+}
+:root[data-status-line='on'] .shell[data-mode='cloud'] .shell-banners.shell-banners > :is([data-notice-expanded], [data-notice-folded]):not(.warn, [role='alert'], .room-open-line) {
+  background: var(--surface-overlay);
+  border-color: var(--edge-overlay);
 }
 :root[data-status-line='on'] .shell[data-mode='cloud'] .shell-banners.shell-banners > [data-notice-folded] { display: none; }
 /* a line, not a card: its words and its buttons share one row where they fit */
@@ -81,6 +86,7 @@
 .status-notes[aria-expanded='true'] { background: var(--surface-selected); border-color: var(--selected); }
 @media (hover: hover) and (pointer: fine) {
   .shell[data-mode='cloud'] .shell-banners > .notice-aside:hover { color: var(--text); }
+  .status-notes:hover { background: color-mix(in srgb, var(--status-warning) 14%, var(--surface-raised)); border-color: var(--status-warning); }
 }
 /* a phone: one chip of work at a time, its lead words and its last button; the page itself says
    the rest (Upload music, Workspace) */

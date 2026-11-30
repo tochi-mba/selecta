@@ -29,6 +29,30 @@ function mergedSections(detail: SongDetail) {
   return merged;
 }
 
+const WAVEFORM_BARS = 96;
+
+/** Resample arbitrary peak arrays into balanced studio bars (max + RMS blend) so every song reads
+ * cleanly from phone to ultrawide instead of collapsing into cramped 1px hairlines. */
+function bucketPeaks(peaks: readonly number[], bars = WAVEFORM_BARS): number[] {
+  if (!peaks.length) return [];
+  const count = Math.min(bars, peaks.length);
+  const out: number[] = new Array(count);
+  for (let i = 0; i < count; i += 1) {
+    const start = Math.floor((i * peaks.length) / count);
+    const end = Math.max(start + 1, Math.floor(((i + 1) * peaks.length) / count));
+    let max = 0;
+    let sumSq = 0;
+    for (let j = start; j < end; j += 1) {
+      const v = Math.min(1, Math.max(0, peaks[j] ?? 0));
+      if (v > max) max = v;
+      sumSq += v * v;
+    }
+    const rms = Math.sqrt(sumSq / (end - start));
+    out[i] = Math.min(1, Math.max(max * 0.72 + rms * 0.28, 0.05));
+  }
+  return out;
+}
+
 const CANT_SEEK = 'You can’t move around during a transition, because it plays as one finished piece. You can again once the next song has taken over.';
 
 /** The whole song as one strip, with its sections named. Where the seam falls is marked. During a
@@ -67,14 +91,22 @@ export function Strip({ detail, time, seamAt, onSeek, seekBlocked }: { detail: S
   useEffect(() => setHeldAt((held) => (held === null ? null : 0)), [detail.id]);
   const percent = (seconds: number) =>
     100 * Math.min(Math.max(Number.isFinite(seconds) ? seconds : 0, 0), duration) / Math.max(duration, 1);
-  const shape = useMemo(() => {
-    const step = 100 / Math.max(detail.peaks.length, 1);
-    return detail.peaks
-      .map((peak, index) => {
-        const height = Math.max(peak * 100, 4);
-        return `M${(index * step).toFixed(2)} ${(50 - height / 2).toFixed(1)}v${height.toFixed(1)}`;
-      })
-      .join('');
+  const { upperShape, lowerShape } = useMemo(() => {
+    const sampled = bucketPeaks(detail.peaks);
+    const count = Math.max(sampled.length, 1);
+    const step = 100 / count;
+    const upper: string[] = [];
+    const lower: string[] = [];
+    for (let index = 0; index < sampled.length; index += 1) {
+      const x = ((index + 0.5) * step).toFixed(2);
+      const energy = sampled[index];
+      // Asymmetric pro-DJ silhouette: upper body rises from horizon (y=62), softer mirror below (y=65)
+      const up = Math.max(energy * 56, 4.5);
+      const down = Math.max(energy * 30, 2.5);
+      upper.push(`M${x} ${(62 - up).toFixed(1)}V62`);
+      lower.push(`M${x} 65V${(65 + down).toFixed(1)}`);
+    }
+    return { upperShape: upper.join(''), lowerShape: lower.join('') };
   }, [detail.peaks]);
   const sections = useMemo(() => mergedSections(detail), [detail]);
   const barTimes = detail.bar_times ?? [];
@@ -194,8 +226,10 @@ export function Strip({ detail, time, seamAt, onSeek, seekBlocked }: { detail: S
             <rect x="0" y="0" width={percent(time)} height="100" />
           </clipPath>
         </defs>
-        <path d={shape} className="unplayed" vectorEffect="non-scaling-stroke" />
-        <path d={shape} className="played" clipPath={`url(#${clip})`} vectorEffect="non-scaling-stroke" />
+        <path d={upperShape} className="unplayed" vectorEffect="non-scaling-stroke" />
+        <path d={lowerShape} className="unplayed wave-reflect" vectorEffect="non-scaling-stroke" />
+        <path d={upperShape} className="played" clipPath={`url(#${clip})`} vectorEffect="non-scaling-stroke" />
+        <path d={lowerShape} className="played wave-reflect" clipPath={`url(#${clip})`} vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="bar-ticks" aria-hidden="true">
         {barTimes

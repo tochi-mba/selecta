@@ -192,8 +192,7 @@ export function SongsAndSeams({ snapshot, ledger, editable, selection, onEdit, o
             <div className={`lucy-song ${songSelected ? 'is-selected' : ''} ${song.locked ? 'is-locked' : ''}${added.has(song.occurrence) ? ' feel-flash' : ''}`} data-occ={song.occurrence}>
               <span className="lucy-song-n" aria-hidden="true">{index + 1}</span>
               <div className="lucy-song-main">
-                {!live && <SongMotif songId={song.song_id} />}
-                <p className="lucy-song-name"><span className="visually-hidden">Song {index + 1}: </span><b dir="auto">{name}</b> <span className="soft" dir="auto">{song.artist || 'Unknown artist'}</span></p>
+                <p className="lucy-song-name">{!live && <SongMotif songId={song.song_id} />}<span className="visually-hidden">Song {index + 1}: </span><b dir="auto">{name}</b> <span className="soft" dir="auto">{song.artist || 'Unknown artist'}</span></p>
                 <p className="lucy-song-facts">
                   {song.duration > 0 ? clock(song.duration) : 'Length unknown'}{!live && <> · {bpmWords(song.bpm)} · {keyWords(song.key)} · {energyWords(song.energy)}</>}
                   {song.locked && <> · <span className="icon-words"><Icon name="lock" size="compact" /> Locked</span></>}

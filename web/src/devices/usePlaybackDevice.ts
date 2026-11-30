@@ -244,7 +244,10 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     lastLevel.current = session.volume ?? null;
     const here = speaker.position();
     const target = extrapolate(session, serverNow());
-    const moved = !here || here.song_index !== session.song_index || Math.abs(here.offset_ms - target) > 2500;
+    const expectedSong = session.programme?.[session.song_index]?.song_id ?? session.track?.song_id ?? null;
+    const actualSong = speaker.currentSongId?.() ?? null;
+    const songChanged = expectedSong !== null && actualSong !== null && actualSong !== expectedSong;
+    const moved = !here || songChanged || here.song_index !== session.song_index || Math.abs(here.offset_ms - target) > 2500;
     if (moved) {
       try {
         await speaker.start(session.song_index, target, session.state === 'playing');
@@ -336,7 +339,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       if (at) {
         const sentAt = Date.now();
         const beat = await api<{ outcome: string; session: SessionState; server_time: number; envelope_key?: string | null }>('/playback/heartbeat', {
-          method: 'POST', body: JSON.stringify({ device_id: deviceId, ...at, seq: appliedSeq.current, ...(fence.current === null ? {} : { fence: fence.current }), ...outputReport(speaker) }),
+          method: 'POST', body: JSON.stringify({ device_id: deviceId, song_index: at.song_index, offset_ms: at.offset_ms, state: at.state, seq: appliedSeq.current, ...(fence.current === null ? {} : { fence: fence.current }), ...outputReport(speaker) }),
         }, workspaceId);
         learnClock(sentAt, beat.server_time);
         if (!adrift.current) return;
@@ -574,7 +577,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     const sentAt = Date.now();
     try {
       const answer = await api<{ outcome: string; session: SessionState; server_time: number; envelope_key?: string | null }>('/playback/heartbeat', {
-        method: 'POST', body: JSON.stringify({ device_id: deviceId, ...at, seq: appliedSeq.current, ...(fence.current === null ? {} : { fence: fence.current }), ...outputReport(speaker), ...background }),
+        method: 'POST', body: JSON.stringify({ device_id: deviceId, song_index: at.song_index, offset_ms: at.offset_ms, state: at.state, seq: appliedSeq.current, ...(fence.current === null ? {} : { fence: fence.current }), ...outputReport(speaker), ...background }),
         ...(how.keepalive ? { keepalive: true } : {}),
       }, workspaceId);
       learnClock(sentAt, answer.server_time);
@@ -913,7 +916,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     return () => window.removeEventListener(PLAYBACK_COMMAND_EVENT, hear);
   }, [handleCommand]);
 
-  return { device, notice, view, message, starting, error, playHere, publishProgramme, handleCommand, knownFence: () => fence.current, refreshSession: () => poll(true), command, send, serverNow, isSpeaker: () => speaking.current,
+  return { device, notice, view, message, starting, error, playHere, publishProgramme, syncBeat: () => sendBeat(), handleCommand, knownFence: () => fence.current, refreshSession: () => poll(true), command, send, serverNow, isSpeaker: () => speaking.current,
     /** cloud.offline_playback: playing on while SelectaDJ can't be reached, and what was said when that ended. */
     offline, offlineNotice, playOffline, heldVolume: () => heldVolume.current,
     /** ADR-0475 F: another tab of this browser is making the sound. */

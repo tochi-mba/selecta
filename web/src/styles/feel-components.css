@@ -64,6 +64,7 @@
 :where(:root[data-feel~='motion']) :is(.menu-list, .combobox [role='listbox'])[data-indicator] > .feel-indicator {
   z-index: -1;
   background: var(--surface-control);
+  border-radius: var(--radius-sm);
 }
 :where(:root[data-feel~='motion']) :is(.menu-list, .combobox [role='listbox'])[data-indicator='live'] > .feel-indicator {
   transition: transform var(--motion-fast) var(--spring-gentle), inline-size var(--motion-fast) var(--spring-gentle), block-size var(--motion-fast) var(--spring-gentle);
@@ -366,23 +367,27 @@
 }
 
 /* ---------- Skeletons ----------
-   One band of light travels across the whole placeholder instead of each bar breathing; it crosses
-   three times at most, as the breathing did, and the reveal wait (Skeleton.tsx) is unchanged. */
-:where(:root[data-feel~='motion']) .skeleton i {
+   One restrained sheen travels inside each individual skeleton bone instead of flashing across
+   empty gaps between cards; it crosses three times at most (UF-0371-02), and the reveal wait
+   (Skeleton.tsx) is unchanged. */
+:where(:root[data-feel~='motion']) :is(.skeleton i, .skeleton-strip, .skeleton-facts i, .skeleton-line, .skeleton-box, .lw-tile-wait, .admin-skeleton-rows span) {
+  position: relative;
+  overflow: hidden;
   animation: none;
 }
-:where(:root[data-feel~='motion']) .skeleton-content {
-  position: relative;
-  overflow: clip;
-}
-:where(:root[data-feel~='motion']) .skeleton-content::after {
+:where(:root[data-feel~='motion']) :is(.skeleton i, .skeleton-strip, .skeleton-facts i, .skeleton-line, .skeleton-box, .lw-tile-wait, .admin-skeleton-rows span)::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(100deg, transparent 35%, var(--pointer-light) 50%, transparent 65%);
+  background: linear-gradient(105deg, transparent 28%, var(--pointer-light) 50%, transparent 72%);
   translate: -100% 0;
   animation: feel-skeleton-sweep var(--motion-loop-breathe) var(--motion-ease) 3 both;
+}
+@media (forced-colors: active) {
+  :where(:root[data-feel~='motion']) :is(.skeleton i, .skeleton-strip, .skeleton-facts i, .skeleton-line, .skeleton-box, .lw-tile-wait, .admin-skeleton-rows span)::after {
+    display: none;
+  }
 }
 @keyframes feel-skeleton-sweep {
   to { translate: 100% 0; }

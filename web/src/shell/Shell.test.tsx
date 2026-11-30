@@ -324,4 +324,18 @@ describe('where you are, said three ways', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand the side bar' }));
     expect(document.documentElement.dataset.rail).toBe('open');
   });
+
+  it('never duplicates the activity bell icon when unseen notifications rise', async () => {
+    backend();
+    render(<App />);
+    await nav();
+    const { showToast } = await import('../ui/toasts');
+    act(() => {
+      showToast('First notice');
+      showToast('Second notice');
+      showToast('Third notice');
+    });
+    const bellBtn = await screen.findByRole('button', { name: /Activity/ });
+    expect(bellBtn.querySelectorAll('svg')).toHaveLength(1);
+  });
 });

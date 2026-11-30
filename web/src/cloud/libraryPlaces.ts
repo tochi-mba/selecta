@@ -85,10 +85,10 @@ export function songPlaces(places: Places, copy: CloudCopy | null): SongPlacesIn
 }
 
 /** The songs a "choose your folder" banner is about: those kept on devices, not only in the cloud
- * library, and how many of them this device holds. Null without place counts. */
+ * library and never songs kept nowhere at all, plus how many of them this device holds. */
 export function deviceSongs(status: Pick<Status, 'counts' | 'places'>): { here: number; wanted: number } | null {
   const places = status.places;
   if (!places) return null;
   const songs = status.counts.music ?? 0;
-  return { here: places.here, wanted: Math.max(0, songs - (places.cloud - places.both)) };
+  return { here: places.here, wanted: Math.max(0, songs - (places.cloud - places.both) - places.none) };
 }

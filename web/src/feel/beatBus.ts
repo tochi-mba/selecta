@@ -43,7 +43,7 @@ const fixed = (value: number) => String(Math.round(value * 1000) / 1000);
  * the same scaleY at rest, so a cancelled pulse lands exactly where the sheet already is. */
 export const BAR_REST = 0.3;
 /** The most an edge or glow may brighten on a beat. */
-export const MAX_LIFT = 0.35;
+export const MAX_LIFT = 0.5;
 
 /** Each kind's pulse. Transform and opacity only, so every one is compositor work. */
 export const MUSIC_MOTIONS: Record<BeatKind, MusicMotion> = {
@@ -107,7 +107,7 @@ const FAST_BPM = 180;
 /** A pulse lasts under one beat. */
 const BEAT_SHARE = 0.8;
 /** How often the energy envelope is written on the registered elements. */
-const ENERGY_MS = 250;
+const ENERGY_MS = 80;
 
 /** `endsAt`: when the last pulse's visible part ends, on the performance clock, delay included. */
 type Target = { element: HTMLElement; kind: BeatKind; rest: number | null; running: Animation[]; energy: string; endsAt: number };

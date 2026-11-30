@@ -216,8 +216,123 @@ def _example(operation: Any, payload: dict[str, Any]) -> None:
     operation.examples = [OperationExample(payload)]
 
 
+_VISUAL_SONGS = 24
+_VISUAL_ITEMS = 20
+_FIELD_LABELS = {
+    "never_play": "skip list",
+    "where": "location",
+    "bpm": "tempo",
+    "minutes": "length",
+}
+
+
+def _track_visual(item: Any) -> dict[str, Any]:
+    if isinstance(item, Track):
+        out: dict[str, Any] = {"id": item.id, "title": item.title, "artist": item.artist}
+        if item.bpm is not None:
+            out["bpm"] = item.bpm
+        if item.key:
+            out["key"] = item.key
+        if item.minutes is not None:
+            out["minutes"] = item.minutes
+        if item.where:
+            out["where"] = item.where
+        return out
+    if isinstance(item, MixSong):
+        out = {"id": item.song_id, "title": item.title, "artist": item.artist}
+        if item.minutes is not None:
+            out["minutes"] = item.minutes
+        return out
+    return {"label": str(item)[:80]}
+
+
+def _filters_from(step_input: Any) -> list[dict[str, Any]]:
+    if not isinstance(step_input, dict):
+        return []
+    out: list[dict[str, Any]] = []
+    text = step_input.get("text")
+    if isinstance(text, str) and text.strip():
+        out.append({"field": "search", "op": "contains", "value": text.strip()})
+    queries = step_input.get("queries")
+    if isinstance(queries, list):
+        for query in queries[:8]:
+            if isinstance(query, str) and query.strip():
+                out.append({"field": "search", "op": "contains", "value": query.strip()})
+    for flt in step_input.get("filters") or ():
+        if isinstance(flt, dict) and flt.get("field"):
+            raw = str(flt["field"])
+            label = _FIELD_LABELS.get(raw, raw.replace("_", " "))
+            out.append({"field": label, "op": str(flt.get("op") or "eq"),
+                        "value": flt.get("value")})
+    return out
+
+
+def _visual(operation: str, step_input: Any, result: dict) -> dict[str, Any]:
+    """Person-safe mini view for a Cloud Lucy step card from its real execution result."""
+    if result.get("status") != "ok":
+        return {}
+    items = list(result.get("items") or ())
+    count = result.get("count")
+    data = result.get("data")
+    if operation in {"tracks.search", "tracks.filter", "tracks.pick", "tracks.first",
+                     "tracks.details"}:
+        matched = count if isinstance(count, int) else len(items)
+        return {
+            "filters": _filters_from(step_input),
+            "matched": matched,
+            "items": [_track_visual(item) for item in items[:_VISUAL_SONGS]],
+        }
+    if operation == "tracks.countBy":
+        if isinstance(data, dict) and data:
+            return {
+                "tallies": [
+                    {"label": str(k), "value": v}
+                    for k, v in list(data.items())[:_VISUAL_ITEMS]
+                ],
+                "matched": sum(v for v in data.values() if isinstance(v, int)),
+            }
+        return {}
+    if operation in {"mix.current", "mixSongs.pick", "mixSongs.details"}:
+        if not items:
+            return {}
+        return {
+            "songs": [_track_visual(item) for item in items[:_VISUAL_SONGS]],
+            "count": count if isinstance(count, int) else len(items),
+        }
+    if operation == "mixes.list":
+        if not items:
+            return {}
+        return {
+            "items": [
+                {
+                    "label": m.name,
+                    "value": f"{m.songs} {'song' if m.songs == 1 else 'songs'}"
+                    + (" (current)" if m.current else ""),
+                }
+                for m in items[:_VISUAL_ITEMS]
+                if isinstance(m, Mix)
+            ]
+        }
+    if operation in {"proposals.new", "proposals.change"} and isinstance(data, dict):
+        total = data.get("songs")
+        mins = data.get("minutes")
+        duration = ({"low": int(mins) * 60, "high": int(mins) * 60}
+                    if isinstance(mins, (int, float)) and mins > 0 else None)
+        ref_items = (getattr(step_input.get("from"), "items", ())
+                     if isinstance(step_input, dict) else ())
+        out: dict[str, Any] = {
+            "count": total if isinstance(total, int) else len(ref_items),
+            "duration": duration,
+            "songs": [_track_visual(item) for item in list(ref_items)[:_VISUAL_SONGS]],
+        }
+        if isinstance(step_input, dict) and isinstance(step_input.get("name"), str):
+            out["name"] = step_input["name"]
+        return out
+    return {}
+
+
 def _build() -> Bundle:
-    b = Builder("cloud")
+    b = Builder("cloud", visual=_visual)
     b.define(
         "tracks.search",
         "Songs in the person's library. Start here. `text` keeps the songs that have all of "

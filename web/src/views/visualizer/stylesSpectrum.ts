@@ -1,35 +1,53 @@
 import { WAVE_POINTS } from './features';
 import { cap, colour, hash, resample, smoothLine, type Painter } from './kit';
 
-/** Frequency bars: the whole log-frequency spectrum, auto-gained, with falling peak caps. A kick
- * throws a bright full-width floor line and lifts the bass bars at once. */
+function fillCapsule(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+) {
+  if (typeof context.roundRect === 'function') {
+    context.beginPath();
+    context.roundRect(x, y, w, h, Math.min(radius, w / 2, h / 2));
+    context.fill();
+    return;
+  }
+  context.fillRect(x, y, w, h);
+}
+
+/** Frequency bars: the whole log-frequency spectrum, auto-gained, with rounded capsules and falling
+ * peak caps. A kick throws a bright full-width horizon flash and lifts the bass bars at once. */
 export const bars: Painter = (context, width, height, f, brush, state) => {
-  const count = Math.min(72, Math.max(24, Math.floor(width / 9)));
+  const count = Math.min(72, Math.max(24, Math.floor(width / 10)));
   const levels = resample(f.levels, count);
   if (!state.peaks || state.peaks.length !== count) state.peaks = new Float32Array(count);
   const peaks = state.peaks;
-  const gap = Math.max(1, width / count * 0.22);
-  const column = Math.max(1, (width - gap * (count - 1)) / count);
+  const gap = Math.max(2, (width / count) * 0.28);
+  const column = Math.max(2, (width - gap * (count - 1)) / count);
+  const radius = Math.min(column / 2, 4);
   const middle = height / 2;
   context.fillStyle = brush.gradient;
-  context.globalAlpha = 0.92;
+  context.globalAlpha = 0.94;
   levels.forEach((level, index) => {
-    const lowBoost = index < count * 0.2 ? f.kick * 0.25 : 0;
-    const size = Math.max(1, Math.min(1, level + lowBoost) * height * 0.86);
-    context.fillRect(index * (column + gap), middle - size / 2, column, size);
-    peaks[index] = Math.max(level + lowBoost, peaks[index] - f.dt / 1000 * 0.9);
+    const lowBoost = index < count * 0.22 ? f.kick * 0.28 : 0;
+    const size = Math.max(3, Math.min(1, level + lowBoost) * height * 0.86);
+    fillCapsule(context, index * (column + gap), middle - size / 2, column, size, radius);
+    peaks[index] = Math.max(level + lowBoost, peaks[index] - (f.dt / 1000) * 0.85);
   });
   context.fillStyle = colour(brush, 1);
-  context.globalAlpha = 0.95;
+  context.globalAlpha = 0.96;
   peaks.forEach((peak, index) => {
     if (peak <= 0.02) return;
     const y = middle - Math.min(1, peak) * height * 0.43;
-    context.fillRect(index * (column + gap), y - 2, column, 2);
+    fillCapsule(context, index * (column + gap), y - 2.5, column, 2.5, 1.25);
   });
   if (f.kick > 0.05) {
-    context.globalAlpha = Math.min(1, f.kick);
+    context.globalAlpha = Math.min(0.95, f.kick);
     context.fillStyle = brush.accent;
-    const thick = Math.max(2, height * 0.07 * f.kick);
+    const thick = Math.max(2, height * 0.06 * f.kick);
     context.fillRect(0, middle - thick / 2, width, thick);
   }
 };
