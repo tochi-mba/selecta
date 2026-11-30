@@ -106,6 +106,8 @@ describe('ready now, and what just became ready', () => {
   it('says the ready ones can be mixed without waiting for the rest', () => {
     expect(readyWords(980, 1240)).toEqual({ title: '980 songs are ready now', lead: 'No need to wait for the rest.' });
     expect(readyWords(3, 3).title).toBe('All 3 songs are ready to mix');
+    // one over 30 minutes is never waited for: its own card says why
+    expect(readyWords(36, 37, 0).title).toBe('36 songs are ready to mix');
   });
 
   it('groups ready songs by album tag, else folder, else artist, newest first', () => {

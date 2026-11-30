@@ -14,7 +14,7 @@ import { keepsGoing } from './uploadKeep';
 import { awayWords, headline, songs, stallWords } from './uploadPageWords';
 import type { Pickers } from './UploadPicker';
 import {
-  albumsOf, duplicatesOf, duplicateWords, initialsOf, nowSending, pipelineHeadline, problemsOf, readyCount, readyWords, stagesOf, stageWords, timeLeftWords,
+  albumsOf, duplicatesOf, duplicateWords, goingIn, initialsOf, nowSending, pipelineHeadline, problemsOf, readyCount, readyWords, stagesOf, stageWords, timeLeftWords,
   tintOf, type Album, type Problem, type ReadyBook,
 } from './uploadStages';
 import { answerDuplicates, carryOn, clearList, removeItems, retryFailed, stopUploads, type RunSnapshot } from './uploadRun';
@@ -187,7 +187,9 @@ export function UploadPipeline({ run, scope, phase, hold, links, pickers, book, 
     );
   }
 
-  const readyCard = book && ready > 0 ? readyWords(ready, going) : null;
+  // songs that will never be ready (their own cards say why) are not waited for
+  const never = problems.reduce((sum, one) => sum + one.items.filter(goingIn).length, 0);
+  const readyCard = book && ready > 0 ? readyWords(ready, going, going - ready - never) : null;
   const [everyOpen, setEveryOpen] = useState(false);
   const title = pipelineHeadline(run, stages) ?? headline(run);
 
