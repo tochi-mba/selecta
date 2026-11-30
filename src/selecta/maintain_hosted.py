@@ -55,10 +55,25 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
         dry_run=lambda: not _flag_on(derived_gc.FLAG))
     plan.tasks.append(Task(derived_gc.TASK_NAME, derived_gc.EVERY_S, collector))
 
+    stores: list = []
+
+    def analyse(workspace_id: str, asset_id: str) -> None:
+        if not stores:
+            from selecta.admin.state import DbWorkControls
+            from selecta.business.weight import business_policy
+            from selecta.work.cloud_ports import CloudJobEntitlements
+            from selecta.work.store import JobStore
+
+            stores.append(JobStore(engine, business_policy(),
+                                   entitlements=CloudJobEntitlements(engine),
+                                   controls=DbWorkControls()))
+        upload_checks.analyse_accepted(engine, stores[0], workspace_id, asset_id)
+
     def settle_checks(_fence) -> object:
         client = storage_api.r2_client()
         try:
-            return upload_checks.sweep_unfinished(engine, storage_api.uploads_for(client))
+            return upload_checks.sweep_unfinished(engine, storage_api.uploads_for(client),
+                                                  on_kept=analyse)
         finally:
             getattr(client, "close", lambda: None)()
 

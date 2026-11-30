@@ -14,15 +14,19 @@ only records that the bytes arrived and hands the check to a worker:
    alone (`signed_input`: the job's own upload, in its own workspace, while it is checking), runs
    exactly the same sandboxed check with the same limits and refusal codes, works out the audio id
    when the API asked for it, and completes the job with what it found (`workers.upload_check`).
-3. The gateway applies that result inside the transaction that marks the job succeeded
-   (`applier`): the same acceptance as the API's own check (`settle`: originals copy, asset,
-   catalogue song, committed storage, staged file deleted, tag and ISRC readings) or the same
-   refusal, then an `upload.checked` event for the member's pages, and once committed the song's
-   analysis is queued as before. The probe is read back strictly (`verdict_from`): only fields of
-   the right shape, the server's own words for a refusal.
-4. A check whose job ended without a result (attempts used up, cancelled, quarantined) is refused
-   as `upload_check_failed` by whoever looks next (`settle_unfinished`): the page's status read,
-   a second complete, or the maintenance leader's sweep. Nothing is ever kept without its check.
+3. The gateway reads that result strictly inside the transaction that marks the job succeeded
+   (`applier`, `verdict_from`: only fields of the right shape, the server's own words for a
+   refusal; anything else fails the job), and once that has committed applies it in a
+   transaction of its own (`keep_or_refuse`, so a storage copy never holds the lane clocks):
+   the same acceptance as the API's own check (`settle`: originals copy, asset, catalogue song,
+   committed storage, staged file deleted, tag and ISRC readings) or the same refusal, an
+   `upload.checked` event for the member's pages, and the song's analysis queued as before.
+4. A check whose job is over with its upload still checking is settled by whoever looks next
+   (`settle_unfinished`): the page's status read, a second complete, or the maintenance leader's
+   sweep. A job that succeeded is applied from the result it keeps (the gateway stopped before
+   applying it, or an older gateway had no applier); one that ended without a result (attempts
+   used up, cancelled, quarantined) is refused as `upload_check_failed`. Nothing is ever kept
+   without its check, and nothing waits for ever.
 
 The flags that decide acceptance (song identity, audio identity, tag readings, hosted analysis)
 are read by the API when it queues the check and travel in the job, so the gateway accepts under
@@ -32,6 +36,7 @@ itself exactly as before.
 
 from __future__ import annotations
 
+import functools
 import logging
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import contextmanager
@@ -47,7 +52,6 @@ from selecta.storage.uploads import (
     Outcome,
     Probe,
     Status,
-    UploadError,
     Uploads,
     UploadSession,
 )
@@ -257,52 +261,56 @@ def analyse_accepted(engine: Engine, store: Any, workspace_id: str, asset_id: st
     hosted_render.on_upload_accepted(engine, hosted_render.Work(store), workspace_id, asset_id)
 
 
+def keep_or_refuse(engine: Engine, store: Any, uploads_for: Callable[[], tuple[Uploads, Any]],
+                   workspace_id: str, ref: Mapping[str, Any], verdict: Verdict) -> Outcome | None:
+    """Apply a worker's verdict to its upload, in a transaction of its own, then queue a kept
+    song's analysis. Never raises: an upload left checking is settled by the next look at it
+    (`settle_unfinished`), from the result its job keeps."""
+    from selecta.persistence import transaction
+
+    session_id = str(ref.get("session_id"))
+    uploads, client = uploads_for()
+    try:
+        with _decided(ref):
+            with transaction(engine, workspace_id) as conn:
+                session = uploads.get(conn, session_id, workspace_id=workspace_id)
+                if session.status in ENDED:
+                    return None  # cancelled, expired or settled already: nothing to change
+                outcome = settle(conn, uploads, workspace_id, session_id, verdict)
+                _emit(conn, workspace_id, outcome)
+            if outcome.asset_id is not None:
+                analyse_accepted(engine, store, workspace_id, outcome.asset_id)
+        return outcome
+    except Exception:  # noqa: BLE001 - the job's result stays, and the next look applies it
+        log.exception("The check of upload %s is not applied yet", session_id)
+        return None
+    finally:
+        getattr(client, "close", lambda: None)()
+
+
 def applier(engine: Engine, store: Any, uploads_for: Callable[[], tuple[Uploads, Any]]):
-    """The gateway's `ResultApplier` for `upload.check` (`JobStore.register_applier`)."""
+    """The gateway's `ResultApplier` for `upload.check` (`JobStore.register_applier`).
+
+    Inside the job's fenced transaction it only reads the answer strictly, so a garbled one fails
+    the job; the file is kept or refused once that transaction has committed
+    (`keep_or_refuse`). That transaction holds every lane's clock, and keeping a file copies it
+    in storage, so the copy never holds up the rest of the fleet's claims."""
     from selecta.persistence import after_commit
-    from selecta.storage.objects import R2Error
     from selecta.work.errors import ResultRejected
 
     def apply(conn: Connection, job: Any, result: Any, _context: Any) -> None:
         ref = job.input_ref if isinstance(job.input_ref, Mapping) else {}
-        session_id = ref.get("session_id")
-        if not isinstance(session_id, str):
+        if not isinstance(ref.get("session_id"), str):
             raise ResultRejected("An upload check names no upload.")
         try:
             verdict = verdict_from(result)
         except ValueError as error:
             raise ResultRejected(str(error), "engine_bug") from error
-        uploads, client = uploads_for()
-        try:
-            with _decided(ref):
-                session = uploads.get(conn, session_id, workspace_id=job.workspace_id)
-                if session.status in ENDED:
-                    return  # cancelled, expired or settled already: nothing to change
-                outcome = settle(conn, uploads, job.workspace_id, session_id, verdict)
-                analyse = outcome.asset_id is not None and flags_on(ref, "cloud.hosted_render")
-        except R2Error as error:
-            detail = f"Storage did not answer ({error.status})."
-            raise ResultRejected(detail, "transient") from error
-        except UploadError as error:
-            raise ResultRejected(str(error), "engine_bug") from error
-        finally:
-            getattr(client, "close", lambda: None)()
-        _emit(conn, job.workspace_id, outcome)
-        if analyse:
-            asset_id = outcome.asset_id
-            after_commit(conn, lambda: analyse_accepted(engine, store, job.workspace_id, asset_id))
+        workspace_id = job.workspace_id
+        after_commit(conn, lambda: keep_or_refuse(engine, store, uploads_for, workspace_id, ref,
+                                                  verdict))
 
     return apply
-
-
-def flags_on(ref: Mapping[str, Any], flag_id: str) -> bool:
-    with _decided(ref):
-        from selecta import flags
-
-        try:
-            return flags.on(flag_id)
-        except KeyError:
-            return False
 
 
 # --- handing a check over, and checks that ended without a result -------------------------------
@@ -332,7 +340,8 @@ def _ended_without_result(row: Any) -> bool:
 
 
 def settle_unfinished(conn: Connection, uploads: Uploads, workspace_id: str,
-                      sessions: Iterable[UploadSession]) -> dict[str, Outcome]:
+                      sessions: Iterable[UploadSession],
+                      on_kept: Callable[[str, str], None] | None = None) -> dict[str, Outcome]:
     """Settle the checking uploads whose check job is over: one that ended without a result is
     refused, and one that succeeded without its result applied (a store with no applier) is
     kept or refused by that result. Returns the new outcome of each one settled."""
@@ -351,6 +360,11 @@ def settle_unfinished(conn: Connection, uploads: Uploads, workspace_id: str,
                 ref = row.input_ref if isinstance(row.input_ref, Mapping) else {}
                 with _decided(ref):
                     outcome = settle(conn, uploads, workspace_id, session.id, verdict)
+                if outcome.asset_id is not None and on_kept is not None:
+                    from selecta.persistence import after_commit
+
+                    after_commit(conn, functools.partial(on_kept, workspace_id,
+                                                         outcome.asset_id))
         if outcome is None and (_ended_without_result(row) or row.state == "succeeded"):
             outcome = uploads.reject(conn, session.id, CHECK_FAILED_WORDS,
                                      workspace_id=workspace_id, code=CHECK_FAILED)
@@ -362,7 +376,8 @@ def settle_unfinished(conn: Connection, uploads: Uploads, workspace_id: str,
 
 
 def hand_over(engine: Engine, store: Any, uploads: Uploads, workspace_id: str,
-              session: UploadSession) -> Outcome | None:
+              session: UploadSession,
+              on_kept: Callable[[str, str], None] | None = None) -> Outcome | None:
     """Queue the check of a completed upload and mark it checking. The outcome to answer with,
     or None when the job could not be queued (the caller then checks the file itself)."""
     from selecta.persistence import transaction
@@ -377,7 +392,8 @@ def hand_over(engine: Engine, store: Any, uploads: Uploads, workspace_id: str,
             if row is not None and row.state not in _terminal():
                 return Outcome(fresh)
             if row is not None:
-                return settle_unfinished(conn, uploads, workspace_id, [fresh])[session.id]
+                return settle_unfinished(conn, uploads, workspace_id, [fresh],
+                                         on_kept)[session.id]
     try:
         store.enqueue(spec_for(session))
     except Exception:  # noqa: BLE001 - the API checks the file itself rather than leave it
@@ -393,8 +409,8 @@ def _terminal() -> set[str]:
     return {str(state) for state in TERMINAL}
 
 
-def statuses(engine: Engine, uploads: Uploads, workspace_id: str,
-             session_ids: list[str]) -> list[dict[str, Any]]:
+def statuses(engine: Engine, uploads: Uploads, workspace_id: str, session_ids: list[str],
+             on_kept: Callable[[str, str], None] | None = None) -> list[dict[str, Any]]:
     """Where each of these uploads is, for the pages waiting on checks; a check that ended
     without a result is refused here first. Unknown ids are left out."""
     from selecta.persistence import transaction
@@ -409,7 +425,7 @@ def statuses(engine: Engine, uploads: Uploads, workspace_id: str,
                                              upload_sessions.c.id.in_(wanted))
         ).mappings().all()
         sessions = [UploadSession.from_row(row) for row in rows]
-        refused = settle_unfinished(conn, uploads, workspace_id, sessions)
+        refused = settle_unfinished(conn, uploads, workspace_id, sessions, on_kept)
         sessions = [refused[session.id].session if session.id in refused else session
                     for session in sessions]
     answers = []
@@ -420,7 +436,8 @@ def statuses(engine: Engine, uploads: Uploads, workspace_id: str,
     return answers
 
 
-def sweep_unfinished(engine: Engine, uploads: Uploads, limit: int = 200) -> int:
+def sweep_unfinished(engine: Engine, uploads: Uploads, limit: int = 200,
+                     on_kept: Callable[[str, str], None] | None = None) -> int:
     """The maintenance leader's pass: settle every checking upload whose check is over, so a
     refused file's storage is released even when no page is open."""
     from selecta.persistence import transaction
@@ -440,7 +457,7 @@ def sweep_unfinished(engine: Engine, uploads: Uploads, limit: int = 200) -> int:
         with transaction(engine, workspace_id) as conn:
             sessions = [UploadSession.from_row(row) for row in conn.execute(
                 sa.select(upload_sessions).where(upload_sessions.c.id.in_(ids))).mappings()]
-            refused += len(settle_unfinished(conn, uploads, workspace_id, sessions))
+            refused += len(settle_unfinished(conn, uploads, workspace_id, sessions, on_kept))
     return refused
 
 
@@ -453,6 +470,7 @@ __all__ = [
     "Verdict",
     "applier",
     "hand_over",
+    "keep_or_refuse",
     "probe_json",
     "settle",
     "settle_unfinished",

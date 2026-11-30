@@ -453,7 +453,7 @@ def install_routes(
                 if upload_checks.on():
                     # storage.upload_check_worker: a worker checks it; the answer says checking
                     handed = upload_checks.hand_over(engine, jobs(), uploads, workspace_id,
-                                                     session)
+                                                     session, _analyse_upload)
                     if handed is not None:
                         return _outcome_json(handed,
                                              rejection_code=upload_checks.rejection_code(handed))
@@ -537,7 +537,8 @@ def install_routes(
         ids = [item for item in body.ids if len(item) <= 64]
         try:
             with service() as (uploads, _client):
-                found = upload_checks.statuses(engine, uploads, workspace_id, ids)
+                found = upload_checks.statuses(engine, uploads, workspace_id, ids,
+                                               _analyse_upload)
         except (R2Error, ValueError) as error:
             raise map_error(error) from error
         return {"uploads": found}
