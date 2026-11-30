@@ -140,9 +140,13 @@ def record_pair(
     return added
 
 
-def listed(store: EngineStore, kind: str = HARMONIC) -> list[dict[str, Any]]:
+def listed(
+    store: EngineStore, kind: str = HARMONIC, pool: int | None = None
+) -> list[dict[str, Any]]:
     """Every link of this kind between two shown songs, best first, with both songs' names: the
-    rows `/api/discoveries` spreads out, in the old path's column order."""
+    rows `/api/discoveries` spreads out, in the old path's column order. With `pool`, at most
+    that many waiting links (the best) and that many answered ones, so a Cloud account's list
+    reads a bounded number of rows however many matches its sweep has found."""
     song = _songs(store)
     a, b = song.alias("a"), song.alias("b")
     statement = (
@@ -173,7 +177,15 @@ def listed(store: EngineStore, kind: str = HARMONIC) -> list[dict[str, Any]]:
         .order_by(seam_book.c.score.desc(), seam_book.c.id)
     )
     with store.read() as connection:
-        return [dict(row) for row in connection.execute(statement).mappings()]
+        if pool is None:
+            return [dict(row) for row in connection.execute(statement).mappings()]
+        waiting = statement.where(seam_book.c.status == "new").limit(pool)
+        answered = statement.where(seam_book.c.status != "new").limit(pool)
+        return [
+            dict(row)
+            for part in (waiting, answered)
+            for row in connection.execute(part).mappings()
+        ]
 
 
 def harmonic_link(store: EngineStore, link_id: int) -> tuple[int, int, str] | None:
