@@ -74,7 +74,7 @@
     "rooms.presets": {
       "label": "Room presets",
       "about": "Start a room from a preset (three ready-made ones, or your own), and save a room's settings as a preset for next time.",
-      "routes": ["GET /api/rooms/presets", "POST /api/rooms/presets", "DELETE /api/rooms/presets/{preset_id}"],
+      "routes": ["GET /api/room-presets", "POST /api/room-presets", "DELETE /api/room-presets/{preset_id}"],
       "requires": ["rooms"],
       "surfaces": ["cloud.listen"],
       "words": ["Start from", "Save as preset"],

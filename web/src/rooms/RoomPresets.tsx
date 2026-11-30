@@ -7,7 +7,7 @@ import { vibeLine, type VibePulse } from './vibeWords';
 // Room presets (`rooms.presets`) and the room's vibe for the host (`rooms.vibe_pulse`).
 //
 // - PresetPicker: "Start from" on the open-a-room form: the three ready-made presets, then the
-//   host's own (GET /api/rooms/presets). Choosing one sets the room's settings when it opens.
+//   host's own (GET /api/room-presets). Choosing one sets the room's settings when it opens.
 // - SavePreset: "Save as preset": the settings in hand, kept under a name (POST, the same name
 //   replaces it). A host keeps up to 20.
 // - RoomVibe: which way guests lean over the last ten minutes (Lift energy, Keep pace, Chill
@@ -28,7 +28,7 @@ export function PresetPicker({ api, workspaceId, chosen, choose }: {
   useEffect(() => {
     if (!on) return undefined;
     let live = true;
-    api<{ presets: RoomPreset[] }>('/rooms/presets', {}, workspaceId).then((answer) => { if (live) setPresets(answer.presets ?? []); }, () => undefined);
+    api<{ presets: RoomPreset[] }>('/room-presets', {}, workspaceId).then((answer) => { if (live) setPresets(answer.presets ?? []); }, () => undefined);
     return () => { live = false; };
   }, [api, workspaceId, on]);
   if (!on || !presets.length) return null;
@@ -61,7 +61,7 @@ export function SavePreset({ api, workspaceId, settings, tell }: {
     const named = name.trim();
     if (!named) return;
     try {
-      const saved = await api<RoomPreset>('/rooms/presets', { method: 'POST', body: JSON.stringify({ name: named, settings }) }, workspaceId);
+      const saved = await api<RoomPreset>('/room-presets', { method: 'POST', body: JSON.stringify({ name: named, settings }) }, workspaceId);
       tell(`Saved as “${saved.name}”. Choose it next time you open a room.`);
       setOpen(false);
       setName('');

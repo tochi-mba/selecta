@@ -89,8 +89,8 @@ def test_seam_memory_adapts_cloud_candidate_pool_and_learns_crowd_blends():
 
 
 def test_room_learn_from_guests_toggle_controls_crowd_marks(tmp_path):
-    # Default is True (opt-in on by default, host can switch off)
-    assert RoomSettings().learn_from_guests is True
+    # Unticked for a new room (T-20261129-20f7): the host opts in
+    assert RoomSettings().learn_from_guests is False
     assert RoomSettings.from_json({"learn_from_guests": False}).learn_from_guests is False
 
     def run_room(db_name: str, learn_from_guests: bool) -> tuple[int, list]:

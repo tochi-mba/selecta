@@ -85,23 +85,16 @@ def test_taste_routes_favourites_listening_affinity_and_memory(cloud):  # noqa: 
     fav_res = client.put(f"/api/taste/favourites/{ids[0]}", headers=_auth(ALICE))
     assert fav_res.status_code == 200 and fav_res.json()["favourite"] is True
 
-    # Record 3 early skips (<30s) on song 1 -> soft cooldown, NOT a hard ban
-    for _ in range(3):
-        ev = client.post(
-            "/api/taste/listening-events",
-            headers=_auth(ALICE),
-            json={"song_id": ids[1], "event": "skip", "heard_seconds": 8.0},
-        )
-        assert ev.status_code == 200
-
-    # Record 2 completions on song 2 -> positive familiarity
-    for _ in range(2):
-        ev = client.post(
-            "/api/taste/listening-events",
-            headers=_auth(ALICE),
-            json={"song_id": ids[2], "event": "complete", "heard_seconds": 195.0},
-        )
-        assert ev.status_code == 200
+    # 3 early skips (<30s) on song 1 -> soft cooldown, NOT a hard ban; 2 completions on song 2
+    # -> positive familiarity. The Cloud player sends them in one small batch.
+    skip = {"song_id": ids[1], "event": "skip", "heard_seconds": 8.0}
+    done = {"song_id": ids[2], "event": "complete", "heard_seconds": 195.0}
+    ev = client.post(
+        "/api/taste/listening-events",
+        headers=_auth(ALICE),
+        json={"events": [skip, skip, skip, done, done]},
+    )
+    assert ev.status_code == 200 and ev.json() == {"recorded": 5, "learning": True}
 
     summary = client.get("/api/taste/summary", headers=_auth(ALICE))
     assert summary.status_code == 200

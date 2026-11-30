@@ -587,7 +587,7 @@ def install_host_routes(
         with transaction(engine, workspace_id) as conn:
             return {"marks": reactions.loved_songs(conn, workspace_id)}
 
-    @app.get("/api/rooms/presets")
+    @app.get("/api/room-presets")
     def room_presets(
         request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
     ) -> dict[str, Any]:
@@ -596,7 +596,7 @@ def install_host_routes(
         workspace_id = workspace(request, claims)
         return {"presets": presets.list_presets(engine, workspace_id)}
 
-    @app.post("/api/rooms/presets", status_code=201)
+    @app.post("/api/room-presets", status_code=201)
     def save_room_preset(
         body: PresetBody,
         request: Request,
@@ -613,7 +613,7 @@ def install_host_routes(
             ) from problem
         return saved
 
-    @app.delete("/api/rooms/presets/{preset_id}")
+    @app.delete("/api/room-presets/{preset_id}")
     def delete_room_preset(
         preset_id: str,
         request: Request,
