@@ -18,7 +18,7 @@ import { builtInPrices, perDayWords, PRICES_INCLUDE_VAT, type PlanPrices } from 
 import { ConsentForm } from './BillingConsent';
 import { BillingOffers } from './BillingOffers';
 import { PurchaseCelebration, useReceipt } from './PurchaseCelebration';
-import { sellsV3, V3_JOBS, V3_PLANS, V3_STORAGE, V3_STORAGE_ABOUT, type PlanCopy } from './billingPlans';
+import { listedOn, sellsV3, V3_JOBS, V3_PLANS, V3_STORAGE, V3_STORAGE_ABOUT, type PlanCopy } from './billingPlans';
 
 export { ConsentForm };
 
@@ -385,9 +385,9 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
   // cancelling happens in the portal, so the line saying how only shows where the portal is on
   const cancelTerms = portal && accountFlagOn('billing.cancel_terms', account.features);
   // one click to Stripe's own cancel step (UK DMCC); cancelling never deletes the library
-  const oneClickCancel = portal && accountFlagOn('billing.one_click_cancel', account.features);
+  const oneClickCancel = portal && listedOn(account, 'billing.one_click_cancel');
   // after Checkout: syncing while Stripe settles, then what is now on (billing.purchase_celebration)
-  const celebrate = accountFlagOn('billing.purchase_celebration', account.features);
+  const celebrate = listedOn(account, 'billing.purchase_celebration');
   const v3 = sellsV3(account);
   // A plan paused in Stripe's portal reads as Free until it starts again (flag `billing.pause`).
   // Starting it again, or cancelling it, is in the portal; another checkout would be a second

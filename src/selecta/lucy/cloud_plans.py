@@ -253,6 +253,13 @@ def rerun(engine: Any, workspace_id: str, user_id: str, plan_id: str, step_id: s
         "ctx": ctx, "session": {"id": RERUN_SESSION}, "allowWrites": False}))
     if result.get("issues"):
         raise RerunRefused(422, "invalid_filters", _issue_words(result["issues"]))
+    from selecta.lucy.core import cards
+
+    for step in result["steps"]:
+        if step["id"] not in ctx.finished_steps:
+            # WeftAI's after hook fires only for a step that succeeded
+            payload = cards.card_payload(ctx.bundle, None, step, ctx.attempt)
+            ctx.emit(f"step.{payload['status']}", payload, step=step["id"])
     with transaction(engine, workspace_id) as conn:
         conn.execute(kept_plans.update().where(
             kept_plans.c.workspace_id == workspace_id, kept_plans.c.id == plan_id).values(

@@ -72,7 +72,7 @@ Feature-local sheets live beside the one component that imports them and style n
 | `views/phoneEditor.css` | the editor for every screen: its header, the mix strip, the list of songs and transitions, the side pane and its sheets | `views/PhoneEditor.tsx` |
 | `listening-room/listeningRoom.css` | the Listening Room (tools.listening_room): its start screen, the A and B buttons with their progress, the verdicts and the reveal | `listening-room/ListeningRoom.tsx` |
 | `ui/dotMatrix.css` | the dot matrix primitive: the canvas box and the three tones (`--dot-rest`, `--dot-warm`, `--dot-lit`) its script reads when it draws, and the forced-colours text colour | `ui/DotMatrix.tsx` |
-| `cloud/welcome/landing.css` | the landing page's newer parts: the dot matrix behind the hero and the words under the drawing (cloud.welcome_stage), Meet Lucy (cloud.welcome_lucy) and the dual-track plans (cloud.welcome_plans_dual); its own widths are 769px and 901px, the canonical tablet and narrow lines | `cloud/welcome/DotMatrixStage.tsx`, `cloud/welcome/LucySandbox.tsx` |
+| `cloud/welcome/landing.css` | the landing page's newer parts: the dot matrix behind the hero and the words under the drawing (cloud.welcome_stage), Meet Lucy (cloud.welcome_lucy) and the dual-track plans (cloud.welcome_plans_dual); its own widths are 769px and 901px, the canonical tablet and narrow lines | `cloud/welcome/DotMatrixStage.tsx`, `cloud/welcome/LucySandbox.tsx`, `cloud/welcome/sections.tsx` |
 | `views/mixRecap.css` | the recap after a set or a room (listen.mix_recap): the still band of dots, the title and the facts | `views/MixRecapCard.tsx` |
 
 Load order (`web/src/main.tsx`): tokens, boot, style.css, shell, polish, foundation, cloud-ui, cloud-shell, listening, creation,

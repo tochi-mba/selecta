@@ -112,6 +112,15 @@ export function DotMatrix({ className, lanes, restShare, pointer, driver, clock 
   useEffect(() => {
     const element = host.current;
     if (!element) return undefined;
+    // off screen until the observer says otherwise, so not even the first frame is asked for early
+    let seen: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver === 'undefined') {
+      matrix.setGate({ onScreen: true });
+    } else {
+      matrix.setGate({ onScreen: false });
+      seen = new IntersectionObserver(([entry]) => matrix.setGate({ onScreen: entry?.isIntersecting ?? false }));
+      seen.observe(element);
+    }
     const pageShown = () => matrix.setGate({ pageVisible: document.visibilityState !== 'hidden' });
     pageShown();
     document.addEventListener('visibilitychange', pageShown);
@@ -123,14 +132,6 @@ export function DotMatrix({ className, lanes, restShare, pointer, driver, clock 
     } else {
       sizes = new ResizeObserver(([entry]) => { if (entry) measure(entry.contentRect.width, entry.contentRect.height); });
       sizes.observe(element);
-    }
-    let seen: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver === 'undefined') {
-      matrix.setGate({ onScreen: true });
-    } else {
-      matrix.setGate({ onScreen: false });
-      seen = new IntersectionObserver(([entry]) => matrix.setGate({ onScreen: entry?.isIntersecting ?? false }));
-      seen.observe(element);
     }
     return () => {
       document.removeEventListener('visibilitychange', pageShown);

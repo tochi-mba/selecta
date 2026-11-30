@@ -126,3 +126,80 @@
   .welcome-lucy-energy { border: var(--separator) solid CanvasText; }
   .welcome-lucy-energy > i { forced-color-adjust: none; background: CanvasText; }
 }
+
+/* ---------- The dual-track plans: Monthly or Yearly, Free, Plus and Pro, then Cloud storage and
+   the Party Night Pass (welcome/sections.tsx PlansDual). The cards themselves are boot.css's. ---------- */
+.welcome-plans-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.welcome-period {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-hair);
+  padding: var(--space-hair);
+  border: var(--separator) solid var(--edge-interactive);
+  border-radius: var(--radius-pill);
+  background: var(--surface-control);
+}
+.welcome-period button {
+  min-block-size: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-soft);
+  font: var(--type-meta);
+}
+.welcome-period button small { font: inherit; }
+/* the period shown: filled, and its words in the text colour, so it reads without colour too */
+.welcome-period button[aria-pressed='true'] { background: var(--surface-selected); box-shadow: inset 0 0 0 var(--separator) var(--primary-edge); color: var(--text); font-weight: var(--weight-strong); }
+.welcome-addon {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius);
+}
+.welcome-addon legend { padding-inline: var(--space-1); font: var(--weight-strong) var(--text-md) / 1.3 var(--body); }
+.welcome-addon-sizes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.welcome-addon-sizes label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: var(--separator) solid var(--edge-interactive);
+  border-radius: var(--radius-sm);
+  background: var(--surface-control);
+}
+.welcome-addon-sizes label[data-chosen] { background: var(--surface-selected); border-color: var(--primary-edge); }
+.welcome-addon-sizes span { color: var(--text-soft); font: var(--type-meta); font-variant-numeric: tabular-nums; }
+.welcome-addon-total { margin: 0; color: var(--text); font: var(--type-meta); font-variant-numeric: tabular-nums; }
+.welcome-pass {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-4);
+  border: var(--separator) dashed var(--edge-interactive);
+  border-radius: var(--radius);
+}
+.welcome-pass-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius-sm);
+  background: var(--surface-control);
+}
+.welcome-pass p { grid-column: 1 / -1; margin: 0; color: var(--text-soft); font: var(--type-meta); text-wrap: pretty; }
+@media (min-width: 769px) {
+  .welcome-addon-sizes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (forced-colors: active) {
+  .welcome-period button[aria-pressed='true'] { outline: var(--marker) solid Highlight; }
+  .welcome-addon-sizes label[data-chosen] { outline: var(--marker) solid Highlight; }
+}

@@ -1,11 +1,18 @@
+import { useId, useState } from 'react';
 import { Icon, IconName } from '../../ui/Icon';
+import { V3_JOBS } from '../billingPlans';
 import { usePriceList } from '../livePrices';
-import { formatPence, PLAN_ORDER, perDayWords, PRICES_INCLUDE_VAT, type PlanId } from '../prices';
+import {
+  formatPence, PARTY_PASS, PLAN_ORDER, perDayWords, PRICES_INCLUDE_VAT, STORAGE_ADDONS, TRIAL_LOCKER, yearlySavingPence,
+  type PlanId, type PlanPrice, type PlanPrices, type StorageAddonId,
+} from '../prices';
+import './landing.css';
 
 // The landing page's sections below the hero (cloud/Welcome.tsx), each behind its own flag
 // (welcome/landingFlags.ts). Every sentence here is something the product does or keeps, checked
 // against the code named beside it; nothing is a quote, a count of customers or a countdown.
-// Styles: styles/boot.css (.welcome-promises, .welcome-yours, .welcome-plans).
+// Styles: styles/boot.css (.welcome-promises, .welcome-yours, .welcome-plans), and for the
+// dual-track plans welcome/landing.css.
 
 /** The three faults SelectaDJ's own rules rule out (cloud.welcome_promises, T-20261126-fd85).
  *
@@ -116,6 +123,130 @@ export function PlansStrip() {
         })}
       </ul>
       <p className="welcome-plans-every">{EVERY_PLAN}{includeVat && <>{' '}<span data-testid="prices-include-vat">{PRICES_INCLUDE_VAT}</span></>}</p>
+    </section>
+  );
+}
+
+// ---------- The dual-track plans (cloud.welcome_plans_dual) ----------
+
+export type Period = 'month' | 'year';
+
+/** What each v3 plan is for, in one line: Free's is the strip's own, Plus and Pro the plan cards'
+ * job lines (cloud/billingPlans.ts V3_JOBS), so the two pages say the same thing. */
+export const DUAL_PLAN_FOR: Record<PlanId, { icon: IconName; line: string }> = {
+  free: PLAN_FOR.free,
+  standard: { icon: 'mic', line: `${V3_JOBS.standard}.` },
+  premium: { icon: 'users', line: `${V3_JOBS.premium}.` },
+};
+
+/** Yearly against twelve monthly payments for one plan, from its two real prices. */
+export function yearlySaving(price: Pick<PlanPrice, 'monthPence' | 'yearPence'>): { pence: number; percent: number } {
+  const pence = yearlySavingPence(price.monthPence, price.yearPence);
+  const twelve = price.monthPence * 12;
+  return { pence, percent: twelve > 0 ? (pence / twelve) * 100 : 0 };
+}
+
+/** The most yearly saves on any paid plan, in whole percent rounded down so it is never overstated;
+ * 0 when yearly saves nothing anywhere. */
+export function bestYearlyPercent(prices: PlanPrices): number {
+  const best = Math.max(0, ...PLAN_ORDER.filter((id) => id !== 'free').map((id) => yearlySaving(prices[id]).percent));
+  return Math.floor(best);
+}
+
+/** A price per day, averaged over the period it is paid for, in words. */
+export function perDayOver(pence: number, period: Period): string | null {
+  const day = Math.round(period === 'month' ? (pence * 12) / 365 : pence / 365);
+  return day > 0 ? `about ${formatPence(day)} a day` : null;
+}
+
+/** A paid plan with a storage add-on, for the period shown: the two real prices added together. */
+export function withAddon(price: PlanPrice, addonId: StorageAddonId, period: Period): { name: string; total: string } {
+  const addon = STORAGE_ADDONS.find((one) => one.id === addonId) ?? STORAGE_ADDONS[0];
+  const total = period === 'month' ? price.monthPence + addon.monthPence : price.yearPence + addon.yearPence;
+  return { name: `${price.name} with ${addon.label}`, total: `${formatPence(total)} a ${period}` };
+}
+
+function PlanPriceLine({ price, period }: { price: PlanPrice; period: Period }) {
+  if (price.id === 'free') return <p className="welcome-plan-price"><b>{formatPence(0)}</b></p>;
+  const saving = yearlySaving(price);
+  const day = perDayOver(period === 'month' ? price.monthPence : price.yearPence, period);
+  return (
+    <p className="welcome-plan-price">
+      <b>{period === 'month' ? price.month : price.year}</b>
+      {day && <small>{day}</small>}
+      <span>{period === 'month' ? `or ${price.year}` : saving.pence > 0 ? `${formatPence(saving.pence)} less than paying monthly` : `or ${price.month}`}</span>
+    </p>
+  );
+}
+
+/** The optional second track: Cloud storage on top of Plus or Pro (cloud.welcome_storage_addons).
+ * Choosing a size only shows what it comes to; nothing is bought here. */
+function StorageTrack({ prices, period }: { prices: PlanPrices; period: Period }) {
+  const name = useId();
+  const [chosen, setChosen] = useState<StorageAddonId>(STORAGE_ADDONS[0].id);
+  const plus = withAddon(prices.standard, chosen, period);
+  const pro = withAddon(prices.premium, chosen, period);
+  return (
+    <fieldset className="welcome-addon">
+      <legend>Cloud storage, if you want it</legend>
+      <p className="welcome-section-lead">Every plan plays the music on your own devices. Plus and Pro also have a {TRIAL_LOCKER.gb} GB trial locker in SelectaDJ’s cloud; for more room, add storage to either plan.</p>
+      <div className="welcome-addon-sizes">
+        {STORAGE_ADDONS.map((one) => (
+          <label key={one.id} data-chosen={one.id === chosen || undefined}>
+            <input type="radio" name={name} value={one.id} checked={one.id === chosen} onChange={() => setChosen(one.id)} />
+            <b>{one.label}</b>
+            <span>{formatPence(period === 'month' ? one.monthPence : one.yearPence)} / {period}</span>
+          </label>
+        ))}
+      </div>
+      <p className="welcome-addon-total">{plus.name} comes to {plus.total}; {pro.name}, {pro.total}.</p>
+    </fieldset>
+  );
+}
+
+/** One night on Pro's terms for a host on Free or Plus (cloud.welcome_party_pass). */
+function PassCallout() {
+  const title = useId();
+  return (
+    <aside className="welcome-pass" aria-labelledby={title}>
+      <span className="welcome-pass-mark" aria-hidden="true"><Icon name="users" /></span>
+      <h3 id={title}>Party Night Pass, {formatPence(PARTY_PASS.pence)} once</h3>
+      <p>One room on Pro’s terms for a night, for a host on Free or Plus: up to {PARTY_PASS.guests} guests for up to {PARTY_PASS.roomHours} hours. Open it within {PARTY_PASS.hours} hours of buying; once open, it runs its full length.</p>
+    </aside>
+  );
+}
+
+/** Free, Plus and Pro with a Monthly and Yearly switch (cloud.welcome_plans_dual, which needs
+ * billing.plans_v3). The prices are the one list the plan cards read, for catalogue v3
+ * (cloud/prices.ts, cloud/livePrices.ts); the yearly saving is worked out from each plan's two real
+ * prices and the switch names the best of them, rounded down. There is no "was" price and no
+ * countdown; Monthly shows first.
+ * The second track, Cloud storage, and the Party Night Pass each have a flag of their own. */
+export function PlansDual({ storage, pass }: { storage: boolean; pass: boolean }) {
+  const { prices, includeVat } = usePriceList(3);
+  const [period, setPeriod] = useState<Period>('month');
+  const best = bestYearlyPercent(prices);
+  return (
+    <section className="welcome-plans" data-dual="" aria-labelledby="welcome-plans-title">
+      <div className="welcome-plans-head">
+        <h2 id="welcome-plans-title">Plans</h2>
+        <div className="welcome-period" role="group" aria-label="Show prices by">
+          <button type="button" aria-pressed={period === 'month'} onClick={() => setPeriod('month')}>Monthly</button>
+          <button type="button" aria-pressed={period === 'year'} onClick={() => setPeriod('year')}>Yearly{best > 0 && <small>, save up to {best}%</small>}</button>
+        </div>
+      </div>
+      <ul>
+        {PLAN_ORDER.map((id) => (
+          <li key={id} data-plan={id}>
+            <h3><Icon name={DUAL_PLAN_FOR[id].icon} size="toolbar" />{prices[id].name}</h3>
+            <PlanPriceLine price={prices[id]} period={period} />
+            <p className="welcome-plan-for">{DUAL_PLAN_FOR[id].line}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="welcome-plans-every">{EVERY_PLAN}{includeVat && <>{' '}<span data-testid="prices-include-vat">{PRICES_INCLUDE_VAT}</span></>}</p>
+      {storage && <StorageTrack prices={prices} period={period} />}
+      {pass && <PassCallout />}
     </section>
   );
 }

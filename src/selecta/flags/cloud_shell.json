@@ -60,6 +60,31 @@
       "kind": "release",
       "owner": "branding"
     },
+    "cloud.welcome_plans_dual": {
+      "label": "Plus and Pro on the landing page",
+      "about": "The landing page's plans strip shows catalogue v3: Free, Plus and Pro, with a Monthly and Yearly switch. The prices are the one list the plan cards read for v3, and the yearly saving is worked out from each plan's two real prices; the switch names the best of them, rounded down. There is no was price and no countdown. It needs billing.plans_v3, so the page shows Plus and Pro only when this build sells them. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the strip shows Free, Standard and Premium as before (with cloud.welcome_prices on).",
+      "requires": ["billing.plans_v3"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "billing"
+    },
+    "cloud.welcome_storage_addons": {
+      "label": "Cloud storage add-on on the landing page",
+      "about": "Under the v3 plans on the landing page, the second track: Cloud storage of 100, 250 or 500 GB on top of Plus or Pro, with each size's price for the period shown and what Plus and Pro come to with it, both real prices added together. Nothing is bought there. Storage add-ons are sold only to accounts with the hosted grant (cloud.hosted_media), which a visitor does not have, so this ships off: switch it on for a build once every new account can keep songs in the cloud. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: no add-on is shown.",
+      "requires": ["cloud.welcome_plans_dual", "billing.storage_addons"],
+      "modes": ["cloud"],
+      "default": false,
+      "kind": "release",
+      "owner": "billing"
+    },
+    "cloud.welcome_party_pass": {
+      "label": "Party Night Pass on the landing page",
+      "about": "Under the v3 plans on the landing page, one line on the Party Night Pass: its one-off price, one room on Pro's terms for a night for a host on Free or Plus, its guests and hours, and that it is opened within 24 hours of buying. It needs billing.party_pass, so it shows only when this build sells the pass. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the pass is not mentioned.",
+      "requires": ["cloud.welcome_plans_dual", "billing.party_pass"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "billing"
+    },
     "lucy.cloud_measured": {
       "label": "Lucy reads measured tempo and key",
       "about": "On for an account, Lucy in Cloud is given the tempo and musical key SelectaDJ measured for its songs (the member's own corrections first), on the path where she writes a plan of steps (lucy.cloud_plans). In the same request her instructions say she can see them and Lucy's settings list them among what SelectaDJ's AI provider is sent. A song with no measurement shows none; nothing is guessed. Off, which is how the build ships: no measurement is read for Lucy or sent, and her instructions and settings say she cannot see tempo or key.",

@@ -11,9 +11,15 @@ export type Paid = 'standard' | 'premium';
 export type Axis = { name: string; words: string; flag?: FlagId };
 export type PlanCopy = { headline: string; eyebrow: string; axes: Axis[] };
 
+/** On for this account and named as on by the server. Every Phase 6 surface asks this, so a page
+ * whose account says nothing of a flag (an older server, a test's partial account) is unchanged. */
+export function listedOn(account: Pick<Account, 'features'>, id: FlagId): boolean {
+  return accountFlagOn(id, account.features) && account.features?.[id] === true;
+}
+
 /** Whether this account's plan cards are v3: the flag is on for it, or it is already on a v3 plan. */
 export function sellsV3(account: Pick<Account, 'features' | 'entitlement'>): boolean {
-  return accountFlagOn('billing.plans_v3', account.features) || (account.entitlement?.plan_version ?? 0) >= 3;
+  return listedOn(account, 'billing.plans_v3') || (account.entitlement?.plan_version ?? 0) >= 3;
 }
 
 /* Each line is drawn as its bold name then its words, so the words never start with the name. */

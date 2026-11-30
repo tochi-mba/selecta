@@ -8,7 +8,7 @@ import { TryBlend } from './try/TryBlend';
 import { DotMatrixStage, usePlaybackFeed } from './welcome/DotMatrixStage';
 import { useLandingFlags } from './welcome/landingFlags';
 import { LucySandbox } from './welcome/LucySandbox';
-import { Durability, PlansStrip, Promises } from './welcome/sections';
+import { Durability, PlansDual, PlansStrip, Promises } from './welcome/sections';
 
 // The first page a signed-out visitor sees. It leads with the two jobs people hire SelectaDJ for
 // (hosting the night, and making their own music feel new), lets them hear a blend of two of their
@@ -145,7 +145,9 @@ export function Welcome({ problem, onSignIn, onSignUp }: { problem: string | nul
       </section>
       {on('cloud.welcome_promises') && <Promises />}
       {on('cloud.welcome_durability') && <Durability />}
-      {on('cloud.welcome_prices') && <PlansStrip />}
+      {on('cloud.welcome_prices') && (on('cloud.welcome_plans_dual')
+        ? <PlansDual storage={on('cloud.welcome_storage_addons')} pass={on('cloud.welcome_party_pass')} />
+        : <PlansStrip />)}
       <GateFoot />
       {docked && (
         <div className="welcome-dock" data-arrive={moving ? '' : undefined}>

@@ -128,7 +128,8 @@ def test_every_installed_admin_route_is_owned_by_the_admin_flag(admin_world):
     # the Must-have survey and Service health. Every other admin route belongs to admin.console.
     own_page = {" /api/admin/hosted/": "admin.workers",
                 " /api/admin/survey/": "admin.must_have_survey",
-                " /api/admin/health": "admin.service_health"}
+                " /api/admin/health": "admin.service_health",
+                " /api/admin/lucy/traces/": "lucy.staff_trace"}
 
     def expected(route: str) -> str:
         return next((flag for prefix, flag in own_page.items() if prefix in route), "admin.console")
@@ -137,7 +138,8 @@ def test_every_installed_admin_route_is_owned_by_the_admin_flag(admin_world):
         route: expected(route) for route in routes
     }
     for flag in own_page.values():
-        assert flags.registry()[flag].requires == ("admin.console",), flag
+        # Lucy's staff trace also needs her plans (ADR-0490 LR-0490-09)
+        assert "admin.console" in flags.registry()[flag].requires, flag
 
 
 def test_admin_routes_require_the_server_side_privileged_session(admin_world):

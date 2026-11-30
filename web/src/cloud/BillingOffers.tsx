@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { accountFlagOn } from '../flags';
 import { Account, bytes, idempotencyKey } from './api';
 import { SettingsCard } from './AccountLayout';
+import { listedOn } from './billingPlans';
 import { ConsentForm } from './BillingConsent';
 import { Consent, consentComplete, NO_CONSENT } from './checkout';
 import { formatPence, LUCY_PACK_OFFERS, PARTY_PASS, STORAGE_ADDONS, TRIAL_LOCKER, yearlySavingPence, type StorageAddonId } from './prices';
@@ -56,7 +57,7 @@ function problemWords(problem: unknown): string {
 }
 
 export function StorageAddons({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
-  const on = accountFlagOn('billing.storage_addons', account.features) && accountFlagOn('cloud.hosted_media', account.features);
+  const on = listedOn(account, 'billing.storage_addons') && accountFlagOn('cloud.hosted_media', account.features);
   const [round, setRound] = useState(0);
   const view = useOffer<AddonView>(api, workspaceId, '/billing/storage-addon', on, round);
   const [interval, setInterval] = useState<Interval>('month');
@@ -120,7 +121,7 @@ export function StorageAddons({ account, api, workspaceId, offline }: { account:
 }
 
 export function PartyPassCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
-  const on = accountFlagOn('billing.party_pass', account.features);
+  const on = listedOn(account, 'billing.party_pass');
   const view = useOffer<PassView>(api, workspaceId, '/billing/party-pass', on);
   const [consent, setConsent] = useState<Consent>(NO_CONSENT);
   const [busy, setBusy] = useState(false);
@@ -165,7 +166,7 @@ function packPrice(label: string): number | null {
 }
 
 export function LucyPacksCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
-  const on = accountFlagOn('billing.lucy_packs', account.features);
+  const on = listedOn(account, 'billing.lucy_packs');
   const view = useOffer<PacksView>(api, workspaceId, '/billing/lucy-packs', on);
   const [chosen, setChosen] = useState('');
   const [terms, setTerms] = useState(false);
