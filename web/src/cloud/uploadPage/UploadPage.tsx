@@ -86,8 +86,9 @@ function UploadCarryOn({ run, scope, hold, pickers }: { run: RunSnapshot; scope:
           <button type="button" className="primary" disabled={Boolean(hold) || Boolean(run.asking) || count <= 0} onClick={() => { void carryOn(scope); }}>
             <Icon name="play" size="toolbar" />{carryOnLabel(count)}
           </button>
-          {run.notAllowed && !run.asking && <button type="button" onClick={pickers.openFiles}>Choose files</button>}
-          {run.notAllowed && !run.asking && pickers.folders && <button type="button" onClick={pickers.openFolder}>Choose a folder</button>}
+          {/* named apart from "Add more songs" below, which chooses new songs with the same pickers */}
+          {run.notAllowed && !run.asking && <button type="button" onClick={pickers.openFiles}>Choose them again</button>}
+          {run.notAllowed && !run.asking && pickers.folders && <button type="button" onClick={pickers.openFolder}>Choose their folder</button>}
         </div>
       </div>
       {hold && <p className="up-note" data-tone="warn" role="status"><Icon name="warning" size="toolbar" /><span>{hold}</span></p>}

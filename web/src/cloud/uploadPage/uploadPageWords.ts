@@ -199,7 +199,8 @@ export function chipWords(run: RunSnapshot): { lead: string; rest: string } {
   }
   if (run.running) return { lead: 'Uploading', rest: `${tally.settled} of ${tally.total}` };
   if (run.halt === 'room' && tally.toGo + tally.stopped > 0) return { lead: 'Cloud storage is full', rest: `${tally.added} of ${tally.total} uploaded` };
-  if (run.kept && tally.away > 0) return { lead: 'Uploads waiting to carry on', rest: `${tally.added} of ${tally.total} uploaded` };
+  // short enough to stay whole beside Carry on at 375 px wide
+  if (run.kept && tally.away > 0) return { lead: 'Uploads paused', rest: `${tally.added} of ${tally.total} uploaded` };
   if (tally.toGo + tally.stopped > 0) return { lead: 'Uploads stopped', rest: `${tally.added} of ${tally.total} uploaded` };
   if (tally.failed > 0 || tally.held > 0) return { lead: 'Uploads need a look', rest: `${tally.added} of ${tally.total} added` };
   return { lead: tally.added === 1 ? '1 song added to your cloud library' : `${songs(tally.added)} added to your cloud library`, rest: '' };

@@ -208,7 +208,7 @@ describe('carrying on after a reload (cloud.upload_resume)', () => {
     const top = await screen.findByRole('region', { name: 'Your uploads can carry on' });
     await waitFor(() => expect(top).toHaveTextContent('Your browser did not allow it.'));
     expect(within(top).getByRole('button', { name: 'Carry on uploading 2 songs' })).toBeEnabled();
-    expect(within(top).getByRole('button', { name: 'Choose files' })).toBeInTheDocument();
+    expect(within(top).getByRole('button', { name: 'Choose them again' })).toBeInTheDocument();
     expect(screen.queryByText('Choose it again')).toBeNull();
   });
 
