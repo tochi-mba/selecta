@@ -7,8 +7,9 @@ Each song's usable 8-bar (or 4-bar) chroma windows are quantized to major/minor 
 Because interval steps are identical under any pitch shift 0..11, two songs sharing a chord
 progression in any key collide in the same exact 7-step bucket AND overlapping 4-bar fuzzy
 sub-shingles (tolerating single-bar chroma noise). Candidate retrieval then filters by same
-artist and folded tempo compatibility (`MAX_TEMPO_GAP`) and scores matches by musical quality so natural (0-semitone) and vocal-safe (+-1..2) pairs
-always rank ahead of large pitch moves.
+artist and folded tempo compatibility (`MAX_TEMPO_GAP`) and scores matches by musical quality,
+so pairs as recorded and with small key moves rank ahead; a sweep only ever suggests the moves
+`vocal_safe_shift` allows.
 """
 
 from __future__ import annotations

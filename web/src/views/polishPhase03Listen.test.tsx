@@ -69,7 +69,7 @@ describe('ADR-0042 discovery auditions', () => {
     const resume = vi.fn();
     connectMainPlayer({ isPlaying: () => true, pause: vi.fn(), resume });
     render(<HarmonicDiscoveries />);
-    fireEvent.click(await screen.findByRole('button', { name: /Hear what SelectaDJ heard/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Hear blend/ }));
     expect(await screen.findByText('Couldn’t play this audition. Try the stage again.')).toBeInTheDocument();
     expect(screen.queryByText(/Now playing:/)).toBeNull();
     expect(audioOwner()?.id ?? null).not.toBe('harmonic-discoveries');
@@ -94,7 +94,7 @@ describe('ADR-0042 discovery auditions', () => {
     });
     await waitFor(() => expect(screen.getByText('3 to hear')).toBeInTheDocument());
     expect(screen.getByRole('heading', { name: /First/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(await screen.findByRole('heading', { name: /Newer/ })).toBeInTheDocument();
   });
 });

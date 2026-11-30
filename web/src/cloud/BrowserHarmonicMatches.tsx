@@ -314,11 +314,11 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
             <h3 className="visually-hidden">{item.title_a} <span className="soft">{chordsHere ? 'and' : 'into'}</span> {item.title_b}</h3>
             {chordsHere ? (
               <p className="hint">
-                {item.payload.camelot_a && item.payload.camelot_b ? `Keys: ${item.payload.camelot_a} and ${item.payload.camelot_b}. ` : ''}Their chords line up for {item.payload.bars} bars{shift !== 0 ? ` once the second is moved ${shift} semitone${shift === 1 ? '' : 's'}` : ''}. If the chords fit both songs, you’ve got a connection.
+                Their chords line up for {item.payload.bars} bars{shift !== 0 ? ` once the second is moved ${shift} semitone${shift === 1 ? '' : 's'}` : ''}. If the chords fit both songs, you’ve got a connection.
               </p>
             ) : fromAccount ? (
               <p className="hint">
-                {item.payload.camelot_a && item.payload.camelot_b ? `Keys: ${item.payload.camelot_a} and ${item.payload.camelot_b}. ` : ''}Their chords line up for {item.payload.bars} bars{item.payload.transpose !== 0 ? ` with one moved ${Math.abs(item.payload.transpose)} semitone${Math.abs(item.payload.transpose) === 1 ? '' : 's'}` : ''}, and the preview plays both as recorded.
+                Their chords line up for {item.payload.bars} bars{item.payload.transpose !== 0 ? ` with one moved ${Math.abs(item.payload.transpose)} semitone${Math.abs(item.payload.transpose) === 1 ? '' : 's'}` : ''}, and the preview plays both as recorded.
               </p>
             ) : (
             <p className="hint">

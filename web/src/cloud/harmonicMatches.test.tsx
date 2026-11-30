@@ -57,7 +57,7 @@ describe('Harmonic matches over the whole account', () => {
     expect(page).toHaveTextContent('All 750 measured songs compared with each other.');
     expect(page).toHaveTextContent('Chord match, a suggestion to check by ear, not a verified match');
     expect(screen.getByRole('heading', { level: 2, name: 'Songs that might share chords' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Hear what SelectaDJ heard' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Hear blend' })).toBeVisible();
   });
 
   it('keeps comparing while the page is open and songs are left, and says what is still measured', async () => {
@@ -86,7 +86,7 @@ describe('Harmonic matches over the whole account', () => {
     const anywhere = vi.fn<MediaResolver>(async (id) => ({ id, data: async () => new ArrayBuffer(8) }) as ResolvedTrack);
     const deviceOnly = vi.fn<MediaResolver>(async () => null);
     render(<BrowserHarmonicMatches resolveTrack={deviceOnly} hearTrack={anywhere} home="both" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Hear what SelectaDJ heard' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hear blend' }));
     // four short WAVs and a stretch are made first, which takes a moment in a test DOM
     expect(await screen.findByText('Now playing: The chords SelectaDJ heard', undefined, { timeout: 8000 })).toBeVisible();
     expect(anywhere.mock.calls.map(([id]) => id).sort()).toEqual([71, 72]);
@@ -110,7 +110,7 @@ describe('Harmonic matches over the whole account', () => {
     const row = chordPair(7, 'First', 'Second');
     fakeBackend({ 'GET /discoveries': [row], 'GET /discoveries/progress': { ...nothingHere, account: sweep() }, [`POST /discoveries/${row.id}/hear`]: heard(row) });
     render(<BrowserHarmonicMatches resolveTrack={async () => null} hearTrack={async () => null} home="cloud_library" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Hear what SelectaDJ heard' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hear blend' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/can’t be played from here right now/);
   });
 });

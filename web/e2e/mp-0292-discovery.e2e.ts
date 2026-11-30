@@ -96,7 +96,7 @@ test('MP-0292-03 chords, song A, song B and both never claim audio that has not 
   await page.goto('/discover/harmonic');
   const now = page.locator('.discovery-now');
   await expect(now).toHaveText('Nothing is playing');
-  await page.getByRole('button', { name: 'Hear what SelectaDJ heard' }).click();
+  await page.getByRole('button', { name: 'Hear blend' }).click();
   const stages = page.getByRole('list', { name: 'Four stages to hear' }).getByRole('button');
   await expect(stages).toHaveText(['1 The chords SelectaDJ heard', '2 Paper Moon, with those chords', '3 Glass Harbour, moved to the same key and speed', '4 Both at once']);
   // only the media element saying it is playing moves the marker
@@ -115,7 +115,7 @@ test('MP-0292-03 a clip that cannot load is never shown as playing', async ({ pa
   await chords(page, [pair(7, 3, 4, 'Paper Moon', 'Glass Harbour')], 'broken');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/discover/harmonic');
-  await page.getByRole('button', { name: 'Hear what SelectaDJ heard' }).click();
+  await page.getByRole('button', { name: 'Hear blend' }).click();
   await expect(page.getByRole('alert')).toContainText(/unavailable|Couldn’t play/);
   await expect(page.locator('.discovery-now')).toHaveText('Nothing is playing');
   await expect(page.locator('.discovery-steps [aria-current="step"]')).toHaveCount(0);
@@ -128,8 +128,9 @@ test('MP-0292-04 Yes, No, Skip, Add both and Change move stay readable and in ti
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/discover/harmonic');
     const verdicts = page.getByRole('group', { name: 'Do Paper Moon and Glass Harbour sound connected?' }).getByRole('button');
-    await expect(verdicts).toHaveText(['Yes', 'No', 'Skip for now']);
-    const hear = await box(page.getByRole('button', { name: 'Hear what SelectaDJ heard' }));
+    // with discover.harmonic_answers_shape_mixes on, Yes says it pairs them in mixes
+    await expect(verdicts).toHaveText([/^Yes/, 'Skip', 'No']);
+    const hear = await box(page.getByRole('button', { name: 'Hear blend' }));
     for (const index of [0, 1, 2]) {
       const verdict = await box(verdicts.nth(index));
       expect(verdict.height, `${width}px: a verdict is under 44px`).toBeGreaterThanOrEqual(44);
@@ -138,7 +139,7 @@ test('MP-0292-04 Yes, No, Skip, Add both and Change move stay readable and in ti
       expect(verdict.top).toBeGreaterThan(hear.top);
     }
     const fill = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(await fill(page.getByRole('button', { name: 'Hear what SelectaDJ heard' }))).not.toBe(await fill(verdicts.nth(0)));
+    expect(await fill(page.getByRole('button', { name: 'Hear blend' }))).not.toBe(await fill(verdicts.nth(0)));
 
     await page.goto('/discover');
     const card = page.locator('.link-card').first();

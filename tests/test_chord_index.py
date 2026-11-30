@@ -68,10 +68,10 @@ def test_chord_index_filters_same_artist_and_incompatible_tempo_but_keeps_half_d
 def test_vocal_safe_shift_and_musical_ranking_prefer_natural_keys():
     assert vocal_safe_shift(0)
     assert vocal_safe_shift(1) and vocal_safe_shift(-2)
-    assert not vocal_safe_shift(3) and vocal_safe_shift(3, instrumental=True)
-    assert not vocal_safe_shift(4, instrumental=True)
-    assert not vocal_safe_shift(5, instrumental=True)
-    assert not vocal_safe_shift(6, instrumental=True)
+    assert not vocal_safe_shift(3) and vocal_safe_shift(3, vocal_free=True)
+    assert not vocal_safe_shift(4, vocal_free=True)
+    assert not vocal_safe_shift(5, vocal_free=True)
+    assert not vocal_safe_shift(6, vocal_free=True)
     assert (shift_tier(0), shift_tier(2), shift_tier(3), shift_tier(5)) == (
         "natural", "subtle", "extended", "extreme"
     )
@@ -95,9 +95,11 @@ def test_vocal_safe_shift_and_musical_ranking_prefer_natural_keys():
     assert ranked[1]["payload"]["vocal_safe"] is False
 
 
-def test_catch_up_never_deadlocks_past_sheets_cache_limit(cloud, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("past", ["sheets", "threshold"])
+def test_catch_up_never_deadlocks_past_sheets_cache_limit(cloud, monkeypatch, past):  # noqa: F811
     """Regression test for the 6,000-song SHEETS LRU deadlock: with `Sheets(most=4)` and
-    20 songs, `/api/harmonic-matches/sweep` uses `song_chord_signatures` + `ChordIndex` cleanly."""
+    12 songs, `/api/harmonic-matches/sweep` uses `song_chord_signatures` + `ChordIndex` cleanly.
+    `threshold`: the same through `harmonic.INDEX_FROM`, with a cache that holds every song."""
     flags.use("-cloud.harmonic_background")
     try:
         client = cloud["client"]
@@ -129,7 +131,16 @@ def test_catch_up_never_deadlocks_past_sheets_cache_limit(cloud, monkeypatch):  
             res = client.put(f"/api/song-facts/{song_id}", headers=_auth(ALICE), json=body)
             assert res.status_code == 200, res.text
 
-        tiny_sheets = harmonic.Sheets(most=4)
+        tiny_sheets = harmonic.Sheets(most=4) if past == "sheets" else harmonic.Sheets()
+        indexed_calls = []
+        real_indexed = harmonic._catch_up_indexed
+        monkeypatch.setattr(
+            harmonic,
+            "_catch_up_indexed",
+            lambda *args, **kw: indexed_calls.append(1) or real_indexed(*args, **kw),
+        )
+        if past == "threshold":
+            monkeypatch.setattr(harmonic, "INDEX_FROM", 4)
         real_catch_up = harmonic.catch_up
         monkeypatch.setattr(
             harmonic,
@@ -149,6 +160,7 @@ def test_catch_up_never_deadlocks_past_sheets_cache_limit(cloud, monkeypatch):  
         final = client.get("/api/harmonic-matches/progress", headers=_auth(ALICE)).json()
         assert final["swept"] == final["songs"]
         assert total_swept >= 12
+        assert indexed_calls
         listed = client.get("/api/discoveries", headers=_auth(ALICE)).json()
         pairs = {(row["song_a"], row["song_b"]) for row in listed}
         assert (min(ids[0], ids[9]), max(ids[0], ids[9])) in pairs

@@ -287,6 +287,8 @@ export function HarmonicDiscoveries({ secondsToPrepare }: { onListen?: () => voi
             b={{ id: item.song_b, title: item.title_b, artist: item.artist_b, camelot: item.payload.camelot_b, bpm: item.payload.bpm_b }}
             bars={item.payload.bars}
             transpose={item.payload.transpose}
+            // this page speaks of keys and speed, never semitones: the audition's third step says it moves
+            badge={false}
             alive={alive}
           />
           <h3 className="visually-hidden">

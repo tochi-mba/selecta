@@ -17,7 +17,7 @@ const discovery = (id: number, title_a: string, title_b: string, status = 'new')
 });
 
 const audition = { chords: ['C', 'F', 'G', 'Am'], bar_starts: [0, 2, 4, 6], seconds: 8, semitones: 2 };
-const hearButton = () => screen.findByRole('button', { name: /Hear what SelectaDJ heard/ });
+const hearButton = () => screen.findByRole('button', { name: /Hear blend/ });
 
 describe('songs that might share chords', () => {
   beforeEach(() => {
@@ -128,7 +128,7 @@ describe('songs that might share chords', () => {
     render(<HarmonicDiscoveries />);
     fireEvent.click(await hearButton());
     await waitFor(() => expect(oldStarted).toBe(true));
-    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(await screen.findByRole('heading', { name: /Third/ })).toBeInTheDocument();
     await act(async () => { finishOld(new Response(JSON.stringify(audition), { status: 200 })); });
     const audio = screen.getByTestId('excerpt-player') as HTMLAudioElement;
@@ -152,10 +152,10 @@ describe('songs that might share chords', () => {
       'GET /discoveries': [discovery(7, 'First', 'Second'), discovery(8, 'Third', 'Fourth')],
     });
     render(<HarmonicDiscoveries />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
     expect(await screen.findByRole('heading', { name: /Third/ })).toBeInTheDocument();
     expect(calls.some((call) => call.path.endsWith('/review'))).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(await screen.findByRole('heading', { name: /First/ })).toBeInTheDocument();
   });
 
@@ -163,7 +163,7 @@ describe('songs that might share chords', () => {
     fakeBackend({ 'GET /discoveries': [discovery(7, 'First', 'Second')] });
     render(<HarmonicDiscoveries />);
     await hearButton();
-    expect(screen.queryByRole('button', { name: 'Skip for now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
   });
 
   it('keeps focus on the answer while it saves, so the next key press can’t land on the whole page', async () => {
