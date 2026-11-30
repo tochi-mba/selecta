@@ -33,11 +33,63 @@ export const SAME_IN_LIST = 'The same as another song in this list.';
 export const SERVICE_DOWN = 'SelectaDJ is not answering right now. Your songs are still listed here. Carry on in a moment.';
 export const DECLINED = 'Nothing was uploaded, because the upload statement was not confirmed.';
 export const RIGHTS_FIRST = 'Agree to the upload statement, then start again.';
+export const MOVED = 'SelectaDJ could not find this file. If it moved or was renamed, choose it again.';
+export const NO_ROOM_REST = 'Your Cloud storage is full, so the rest are waiting. Make room or get more storage, then carry on.';
+export const MOVED_TAB = 'This upload moved to another SelectaDJ tab.';
+export const ELSEWHERE_ADD = 'Your upload list is open in another SelectaDJ tab. Use this tab instead to add songs here.';
+
+// --- leaving the tab (`cloud.upload_keeps_going`) ---
+
+/** What a running upload says about leaving the tab, for the browser it runs in. */
+export function awayWords(how: { phone: boolean; keepsFiles: boolean }): string {
+  if (how.phone) return 'Keep SelectaDJ open on this screen. Your phone pauses uploads while you use other apps, and they carry on when you come back.';
+  if (how.keepsFiles) return 'You can use other tabs and apps. If this tab closes, SelectaDJ carries on from where it stopped when you open it again.';
+  return 'You can use other tabs and apps. If this tab closes, choose the same songs again and each one carries on from where it stopped.';
+}
+
+/** "today at 21:14", "yesterday at 09:02", "on 27 Nov". */
+export function whenWords(at: number, now = Date.now()): string {
+  const then = new Date(at);
+  const time = then.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = Math.round((day(new Date(now)) - day(then)) / 86_400_000);
+  if (days <= 0) return `today at ${time}`;
+  if (days === 1) return `yesterday at ${time}`;
+  return `on ${then.toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
+}
+
+/** A list kept from an earlier visit: its headline and what to do. `folders`: a folder can be chosen. */
+export function keptWords(tally: Tally, savedAt: number, folders: boolean): { title: string; lead: string } {
+  const left = tally.waiting + tally.stopped;
+  const title = `${songs(left)} still to upload`;
+  const done = tally.added ? `${tally.added.toLocaleString()} of ${songs(tally.total)} are in your cloud library. ` : '';
+  const stopped = `Uploading stopped when SelectaDJ closed ${whenWords(savedAt)}. What was sent is kept, so nothing starts again.`;
+  if (tally.away > tally.awayAsk) {
+    const choose = tally.away - tally.awayAsk;
+    return { title, lead: `${done}${stopped} Choose the same ${choose === 1 ? 'song' : 'songs'}${folders ? ' or folder' : ''} again and SelectaDJ finds ${choose === 1 ? 'it' : 'each one'} in this list.` };
+  }
+  return { title, lead: `${done}${stopped}` };
+}
+
+/** Another tab of this browser has the list. */
+export function elsewhereWords(state: { running: boolean; total: number; settled: number }): { title: string; lead: string } {
+  if (state.running) {
+    return { title: 'Uploading in another tab', lead: `${state.settled.toLocaleString()} of ${songs(state.total)} done there. Keep that tab open while it uploads, or move the upload here.` };
+  }
+  return { title: 'Your upload list is open in another tab', lead: 'SelectaDJ uploads from one tab at a time. Move the list here to see it and add songs.' };
+}
+
+/** Bytes have not moved for a while, though the run is going. */
+export function stallWords(items: readonly UploadItem[]): string {
+  const moving = items.filter((item) => item.state === 'uploading' || item.state === 'finishing');
+  if (moving.length && moving.every((item) => item.state === 'finishing')) return 'SelectaDJ is checking the songs just sent. The rest carry on when it has.';
+  return 'Nothing has moved for a few seconds. SelectaDJ keeps trying by itself.';
+}
 
 /** One song's state: the mark it carries (ui/controls Status) and its words. */
 export function stateOf(item: UploadItem): { kind: StatusKind; words: string } {
   switch (item.state) {
-    case 'waiting': return { kind: 'queued', words: 'Waiting' };
+    case 'waiting': return item.away === 'choose' ? { kind: 'paused', words: 'Choose it again' } : { kind: 'queued', words: 'Waiting' };
     case 'checking': return { kind: 'working', words: 'Checking' };
     case 'uploading': return { kind: 'working', words: `${item.resumed ? 'Carrying on' : 'Uploading'} ${percentOf(item)}%` };
     case 'finishing': return { kind: 'working', words: 'Finishing' };
@@ -50,7 +102,7 @@ export function stateOf(item: UploadItem): { kind: StatusKind; words: string } {
 }
 
 /** What the batch bar says beside its name: "12 of 40 songs". */
-export function countWords(tally: Tally): string {
+export function countWords(tally: Pick<Tally, 'settled' | 'total'>): string {
   return `${tally.settled} of ${songs(tally.total)}`;
 }
 
@@ -109,6 +161,8 @@ export function chipWords(run: RunSnapshot): { lead: string; rest: string } {
     };
   }
   if (run.running) return { lead: 'Uploading', rest: `${tally.settled} of ${tally.total}` };
+  if (run.halt === 'room' && tally.toGo + tally.stopped > 0) return { lead: 'Cloud storage is full', rest: `${tally.added} of ${tally.total} uploaded` };
+  if (run.kept && tally.away > 0) return { lead: 'Uploads waiting to carry on', rest: `${tally.added} of ${tally.total} uploaded` };
   if (tally.toGo + tally.stopped > 0) return { lead: 'Uploads stopped', rest: `${tally.added} of ${tally.total} uploaded` };
   if (tally.failed > 0 || tally.held > 0) return { lead: 'Uploads need a look', rest: `${tally.added} of ${tally.total} added` };
   return { lead: tally.added === 1 ? '1 song added to your cloud library' : `${songs(tally.added)} added to your cloud library`, rest: '' };

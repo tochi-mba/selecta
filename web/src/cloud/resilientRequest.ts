@@ -290,6 +290,14 @@ export function resilient(api: Api, options: ResilientOptions = {}): Api {
       // No answer at all. That is only "offline" when the browser says it has no network or the
       // status check gets no answer either; otherwise this one request failed and says so.
       else if (classify(error) === 'offline' && !(error instanceof CloudError)) thrown = (await serviceAnswers()) ? new NotReachedError() : new OfflineError();
+      // A request that was slow, or a gateway error nobody's code wrote, says the same thing only
+      // when the status check agrees. On staging (2026-11-30) one slow request under upload load
+      // called the whole service down, every other request in the tab then failed at once, and
+      // the next quick answer said "Back online": the banner flapped every few seconds.
+      if (troubleOf(classify(thrown), thrown) && !(thrown instanceof OfflineError) && (await serviceAnswers())) {
+        noteOutcome();
+        throw thrown;
+      }
       noteOutcome(thrown);
       throw thrown;
     } finally {

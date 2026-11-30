@@ -73,6 +73,8 @@ STRICT: tuple[tuple[re.Pattern[str], str | None, Rule], ...] = (
     (re.compile(r"^/api/account$"), "DELETE", Rule("account_change", 10, 5)),
     # the must-have survey (survey.routes): answered once, so a few presses a minute and no more
     (re.compile(r"^/api/account/survey(/dismiss)?$"), "POST", Rule("survey", 6, 3)),
+    # browsers' connection reports (cloud.connection_reports): a batch at most every 10 seconds
+    (re.compile(r"^/api/account/connection-report$"), "POST", Rule("connection_report", 6, 6)),
     (re.compile(r"^/api/uploads/plan$"), "POST", Rule("upload_plan", 60, 20)),
     # the dry run reads as much as a plan (storage.upload_identity), so it is held the same
     (re.compile(r"^/api/uploads/preview$"), "POST", Rule("upload_preview", 60, 20)),
@@ -112,6 +114,12 @@ STRICT: tuple[tuple[re.Pattern[str], str | None, Rule], ...] = (
     # stored arrays and compares up to 200 pairs, so a few a minute; a review is a press.
     (re.compile(r"^/api/discoveries/sweep$"), "POST", Rule("discovery_sweep", 6, 3)),
     (re.compile(r"^/api/discoveries/\d+/review$"), "POST", Rule("mix_edits", 120, 40)),
+    # The account's own harmonic sweep (cloud_brain.harmonic_routes): one call spends at most a
+    # few seconds of the API's time, and Harmonic matches asks every few seconds while it is open
+    # and songs are left to compare, so room for two tabs and no more. Hearing one reads two
+    # songs' stored arrays, a press each.
+    (re.compile(r"^/api/harmonic-matches/sweep$"), "POST", Rule("harmonic_sweep", 20, 4)),
+    (re.compile(r"^/api/harmonic-matches/\d+/hear$"), "POST", Rule("harmonic_hear", 30, 10)),
 )
 
 WORDS = "That's a lot of requests at once. Wait {seconds} and try again."

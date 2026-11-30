@@ -18,32 +18,12 @@ from pedalboard import time_stretch
 from selecta.analysis.song import SongInfo
 from selecta.audio import decode
 from selecta.config import SAMPLE_RATE, Settings
+from selecta.discovery.chords import MAJOR, MINOR, chord_name, read_chords
 from selecta.render import dsp
 
-NOTES = ("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
-MAJOR = (0, 4, 7)
-MINOR = (0, 3, 7)
 GUIDE_UNDER_SONG = 0.28
 GUIDE_ALONE = 0.8
 STEPS = ("chords", "a", "b", "both")
-
-
-def read_chords(chroma: np.ndarray) -> list[tuple[int, bool]]:
-    """The closest major or minor chord for each bar, as a root and whether it's minor."""
-    chords = []
-    for bar in np.asarray(chroma, dtype=float):
-        best, best_score = (0, False), -1.0
-        for root in range(12):
-            for shape, minor in ((MAJOR, False), (MINOR, True)):
-                score = float(sum(bar[(root + step) % 12] for step in shape))
-                if score > best_score:
-                    best, best_score = (root, minor), score
-        chords.append(best)
-    return chords
-
-
-def chord_name(root: int, minor: bool) -> str:
-    return f"{NOTES[root]}{'m' if minor else ''}"
 
 
 def _tone(hertz: float, seconds: float) -> np.ndarray:

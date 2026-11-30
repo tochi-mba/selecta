@@ -10,7 +10,9 @@ docs/engineering/engine-store-mixes.md), and its song requests the Desktop's req
 (`requests_routes`, the same flags, with the bridge search in `bridge_routes`;
 docs/engineering/engine-store-requests.md), and its harmonic
 discovery the Desktop's sweep over stored song facts (`discovery_routes`;
-docs/engineering/engine-store-discovery.md). A studio renders and audits; nothing here hears
+docs/engineering/engine-store-discovery.md), with the account's own sweep over everything it
+has measured, the cloud studio's songs too, in `harmonic_routes` (`cloud.harmonic_matches`). A
+studio renders and audits; nothing here hears
 audio. Every route needs the `cloud.brain` flag (refused as `flag_off` while it is
 off; the seam verdict and ratings routes also keep their Desktop owners) and works in the
 caller's own workspace through the engine store, whatever `core.engine_store` says: that flag
@@ -50,6 +52,7 @@ def install_routes(
         bridge_routes,
         discovery_routes,
         facts_routes,
+        harmonic_routes,
         mixes_routes,
         planning_routes,
         requests_routes,
@@ -78,7 +81,7 @@ def install_routes(
     # requests plan from song facts (the artifacts) and edit the account's mix (the flags);
     # discovery compares stored per-bar arrays and keeps its Desktop owner flag; the bridge
     # search reads many songs' arrays, so it is bounded and has its own module
-    for routes in (requests_routes, bridge_routes, discovery_routes):
+    for routes in (requests_routes, bridge_routes, discovery_routes, harmonic_routes):
         routes.install(
             app,
             engine=engine,

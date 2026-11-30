@@ -73,6 +73,24 @@ export const HELP: Record<AdminPage, PageHelp> = {
     ],
     runbook: 'https://github.com/tochi-mba/selecta/blob/main/docs/engineering/cloud-library-walkthrough.md',
   },
+  health: {
+    purpose: 'Whether the API itself is well, for the last hour or day: memory against the instance’s limit, restarts, how long requests take, the upload pipeline, and how often members’ browsers could not reach SelectaDJ. The four alert rules sit on top.',
+    numbers: [
+      ['Memory', 'The container’s working set of each live API process (upload check children included), against SELECTA_MEMORY_LIMIT_MB, else the container’s limit, else 512 MB. Sampled every 5 seconds, written once a minute.'],
+      ['Ended without a clean stop', 'A process that stopped reporting without saying it stopped: killed for memory, or crashed. A deploy stops cleanly and is not counted.'],
+      ['Percentiles', 'Time to the first byte of each answer. The 95th: 95 of every 100 requests were faster. Upload checks and CORS preflights are left out of the totals and the alert.'],
+      ['Upload pipeline', 'Planned, finished, accepted and refused come from the upload sessions, so a restart loses none. Checks waiting, running, their wait and the busy refusals come from each API process’s own counts.'],
+      ['Browsers', 'Each signed-in browser reports when it lost SelectaDJ and got it back (cloud.connection_reports): only the kind and the length. Many short episodes mean the service is flapping.'],
+      ['As of', 'The page reads again every 30 seconds while it is open. If a read fails, the last good numbers stay with their time.'],
+    ],
+    tasks: [
+      ['Memory near the limit', 'Lower SELECTA_UPLOAD_CHECKS_AT_ONCE on the API service, or give it a bigger instance and set SELECTA_MEMORY_LIMIT_MB to match.'],
+      ['Checks waiting stays high', 'Lower SELECTA_UPLOAD_CHECKS_AT_ONCE if memory is the problem, or give the API more CPU so each check is quicker.'],
+      ['Requests are slow everywhere', 'Look at the upload pipeline first: checks share the instance’s CPU with every request.'],
+      ['Browsers keep losing the service', 'Read Memory, Restarts and Requests above it: one of them is usually why.'],
+    ],
+    runbook: `${CONSOLE_DOC}#7b4-pages`,
+  },
   ai: {
     purpose: 'Lucy’s model routing per plan, the deployments behind it, spend against the ceiling, and Lucy’s emergency switches.',
     numbers: [['Routing version', 'Each routing change makes a new version that can be rolled back.']],
@@ -164,6 +182,13 @@ export const TOURS: Record<AdminPage, TourStep[]> = {
     { target: 'workers-customers', title: 'What customers see', text: 'Accounts and songs waiting, and the longest wait.' },
     { target: 'workers-cost', title: 'Cost against the budget', text: 'An estimate from the repository’s rates, measured against the monthly budget.' },
     { target: 'workers-bulk', title: 'Fix many jobs at once', text: 'Retry failed jobs of a type, or cancel jobs that waited too long. Each says how many first.', needs: 'jobs.retry' },
+  ],
+  health: [
+    { target: 'health-rules', title: 'The four alert rules', text: 'Memory, slow requests, restarts and browsers losing the service: each says what it means and what to do.' },
+    { target: 'health-window', title: 'Hour or day', text: 'Every number below is for the window chosen here.' },
+    { target: 'health-api', title: 'The API itself', text: 'Memory, starts, request times by route group and the slowest routes.' },
+    { target: 'health-uploads', title: 'The upload pipeline', text: 'Uploads planned, finished, accepted and refused, and the check queue.' },
+    { target: 'health-browsers', title: 'What members saw', text: 'How often browsers could not reach SelectaDJ, and for how long.' },
   ],
   ai: [
     { target: 'routing', title: 'Routing', text: 'Which model each plan uses, in order of fallback.' },

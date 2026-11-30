@@ -36,9 +36,9 @@ export function pickAudio(files: readonly File[]): { audio: File[]; ignored: num
 }
 
 /** One file as the list tells two apart: the same name, size and date chosen twice is one song. */
-export function fileKey(file: File): string {
-  const path = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
-  return `${path}\u0000${file.size}\u0000${file.lastModified}`;
+export function fileKey(file: File, path?: string): string {
+  const where = path || (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+  return `${where}\u0000${file.size}\u0000${file.lastModified}`;
 }
 
 /** Whether this browser can choose a whole folder. A phone's picker has no folders to offer. */

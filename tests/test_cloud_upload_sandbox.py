@@ -175,6 +175,8 @@ def test_on_posix_the_child_caps_its_memory_cpu_and_writes(tmp_path):
     assert rlimits["RLIMIT_AS"] <= DEFAULT_LIMITS.memory_bytes
     assert rlimits["RLIMIT_FSIZE"] == 0
     assert rlimits["RLIMIT_CPU"] <= DEFAULT_LIMITS.timeout_s + 1
+    # it runs below the API, so a burst of uploads slows the checks, not every page
+    assert rlimits["NICE"] == 10
 
 
 @pytest.mark.skipif(

@@ -93,6 +93,8 @@ export type CloudShellPagesContext = {
   stems: ReturnType<typeof useStemsEngine>;
   recipes: RecipeStore;
   deviceTrack: MediaResolver;
+  /** Any song, from this device first and then the cloud library: a chord match is heard from it. */
+  resolveTrack?: MediaResolver;
   book: SourceBook;
   lucyHere: boolean;
   offlineShell: boolean;
@@ -121,6 +123,8 @@ export type CloudShellPagesContext = {
   devicesHere: boolean;
   /** library.places: this account's Cloud storage, for Workspace; null without Cloud storage */
   cloudStorage: CloudStorageFacts | null;
+  /** devices.speaker_picker: the line on Listen that says where the music plays; null when off */
+  speakerLine?: ReactNode;
 };
 
 /** The page CloudShell shows for its route. Moved out of CloudShell.tsx unchanged, so the shell
@@ -170,8 +174,9 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
       </main>
     );
   }
-  // Make a Mix > Harmonic matches, from key profiles measured on this device
-  if (route.page === 'discover' && route.tab === 'harmonic' && browserHarmonic && on('discover.harmonic')) return <BrowserHarmonicMatches resolveTrack={deviceTrack} />;
+  // Make a Mix > Harmonic matches: the account's chord matches over everything it measured
+  // (cloud.harmonic_matches, cloud only too), with key profiles measured on this device
+  if (route.page === 'discover' && route.tab === 'harmonic' && (browserHarmonic || on('cloud.harmonic_matches')) && on('discover.harmonic')) return <BrowserHarmonicMatches resolveTrack={deviceTrack} hearTrack={at.resolveTrack} />;
   // Workspace, with the tabs a browser can fill (cloud.workspace)
   if (route.page === 'workshop' && workspacePage) {
     return (
@@ -215,7 +220,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
       return <>{mixer}{cloudAnalysis}{localExport}</>; }
     case 'listen':
       // something is playing on another device and this one does not hold that mix: the remote
-      if (remote) return <RemoteListen remote={remote} playableHere={status?.counts.ready ?? 0} ways={playWays} refusal={playback.error} speakerSongs={holdings.speakerSongs} notice={where.notice} onDismissNotice={where.clearNotice} />;
+      if (remote) return <RemoteListen remote={remote} playableHere={status?.counts.ready ?? 0} ways={playWays} refusal={playback.error} speakerSongs={holdings.speakerSongs} notice={where.notice} onDismissNotice={where.clearNotice} speaker={at.speakerLine} />;
       // nothing is playing (no speaker at all) and this device holds no music, but the person
       // has another device: play on one that has music (ADR-0475 R1, R2), or say which is
       // missing; never a Play button that cannot work here
@@ -225,14 +230,14 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
             mixName={data.mix.length ? data.name : newest?.name ?? ''} mixSongs={data.mix.length || (newest?.songs ?? 0)} devices={holdings.devices} thisDeviceId={playback.device?.id ?? null}
             mixIds={data.mix.length ? songOrder : newest?.ids ?? []} ids={holdings.ids}
             now={playback.serverNow()} asking={playOn.state}
-            onPlayOn={(device) => void playOn.ask(device, recipes.current() ?? newest?.mix_id ?? null)} notice={where.notice} onDismissNotice={where.clearNotice} hosted={coexisting && on('cloud.hosted_render')}
+            onPlayOn={(device) => void playOn.ask(device, recipes.current() ?? newest?.mix_id ?? null)} notice={where.notice} onDismissNotice={where.clearNotice} hosted={coexisting && on('cloud.hosted_render')} speaker={at.speakerLine}
           />
         );
       }
       return (
         <>
           {refusal && <div className="page"><CannotPlayHere reason={refusal} /></div>}
-          {data.mix.length ? <Now {...shared} now={devicesHere || now.notice !== NOTHING_PLAYABLE_NOTICE ? shared.now : { ...shared.now, notice: '' }} listenQueue={<>{oneMixer && <TransitionsGettingReady workspaceId={workspaceId} />}<ListenQueue mix={data.mix} now={now} player={shellPlayer} /></>} noticeAction={<>{output?.state === 'output_unverified' && <SoundCheck />}{on('cloud.local_media') && <QueueSources mix={data.mix} book={book} problemsOnly={!coexisting || !devicesHere} nothingPlays={now.notice === NOTHING_PLAYABLE_NOTICE} cloudOnly={cloudOnly} />}</>} /> : mixProblem ? <MixProblem onRetry={refreshMix} /> : <ListenEmpty connected={connected} playable={status?.counts.ready ?? 0} saved={savedMixes} cloudOnly={cloudOnly} places={bothPlaces} />}
+          {data.mix.length ? <Now {...shared} now={devicesHere || now.notice !== NOTHING_PLAYABLE_NOTICE ? shared.now : { ...shared.now, notice: '' }} listenQueue={<>{oneMixer && <TransitionsGettingReady workspaceId={workspaceId} />}<ListenQueue mix={data.mix} now={now} player={shellPlayer} /></>} noticeAction={<>{at.speakerLine}{output?.state === 'output_unverified' && <SoundCheck />}{on('cloud.local_media') && <QueueSources mix={data.mix} book={book} problemsOnly={!coexisting || !devicesHere} nothingPlays={now.notice === NOTHING_PLAYABLE_NOTICE} cloudOnly={cloudOnly} />}</>} /> : mixProblem ? <MixProblem onRetry={refreshMix} /> : <ListenEmpty connected={connected} playable={status?.counts.ready ?? 0} saved={savedMixes} cloudOnly={cloudOnly} places={bothPlaces} />}
         </>
       );
     case 'edit':

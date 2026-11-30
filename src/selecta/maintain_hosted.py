@@ -5,6 +5,9 @@
 - `operator_alerts` (every minute): mails the operator address about stuck queues, a gateway
   down, a failing autoscaler and a spend ceiling (`notify.operator_alerts`). Always registered,
   so the console learns whether an address is set.
+- `service_health` (every minute): raises the Service health alerts (memory, slow requests,
+  restarts, browsers unreachable) and drops old service health rows
+  (`admin.service_health_rules`).
 """
 
 from __future__ import annotations
@@ -26,9 +29,11 @@ def _flag_on(flag_id: str) -> bool:
 
 
 def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
+    from selecta.admin import service_health_rules
     from selecta.notify import operator_alerts
 
     plan.tasks.append(operator_alerts.task(engine, env))
+    plan.tasks.append(service_health_rules.task(engine))
     if not all(env.get(name, "").strip() for name in R2_ENV):
         plan.disabled["derived_gc"] = "set " + ", ".join(R2_ENV)
         return

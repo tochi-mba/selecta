@@ -1,7 +1,7 @@
 import { ApiError } from '../api';
 import type { TonalProfile } from '../dsp/analysis/tonalProfile';
 import type { Verdict } from './tonalProfiles';
-import type { AccountDiscoveries } from './accountDiscoveries';
+import { harmonicMatchesOn, type AccountDiscoveries } from './accountDiscoveries';
 
 /** Harmonic matches in a browser library (cloud.browser_harmonic, ADR-0462 "one adapter per
  * route family"): `/discoveries` answered in the shape Make a Mix's Harmonic matches reads,
@@ -24,7 +24,9 @@ export const COUSIN_SIMILARITY = 0.93;
 export const AUDITION_S = 20;
 const LIMIT = 40;
 
-export type DiscoverySong = { id: number; title: string; artist: string; playable: boolean };
+/** `playable`: its file is on this device, so it can be measured and heard here. `hearable`:
+ * it plays from this browser at all, from this device or from the cloud library. */
+export type DiscoverySong = { id: number; title: string; artist: string; playable: boolean; hearable?: boolean };
 
 export type BrowserDiscovery = {
   id: number; song_a: number; song_b: number; title_a: string; title_b: string;
@@ -38,16 +40,38 @@ export type BrowserDiscovery = {
   score: number;
 };
 
-/** How far the browser has got measuring this device's songs. */
-export type ProfileProgress = { songs: number; measured: number; unreadable: number };
+/** How far the account's own sweep has got (`cloud.harmonic_matches`, engine_store.harmonic):
+ * songs that can be compared and those compared so far, measured songs that can't be read, songs
+ * in the cloud library still being measured, songs no one has measured, and the matches found. */
+export type AccountProgress = {
+  songs: number; swept: number; unreadable: number; measuring: number; unmeasured: number;
+  found: number; waiting: number; busy?: boolean; swept_now?: number;
+};
 
-/** What the browser's audition is: two stretches of the files on this device, as recorded. */
-export type BrowserAudition = {
+/** How far the browser has got measuring this device's songs (all zero with nothing measured
+ * here), and the account's sweep when it has one. */
+export type ProfileProgress = { songs: number; measured: number; unreadable: number; account?: AccountProgress | null };
+
+/** What the browser's key-profile audition is: two stretches of the files on this device, as recorded. */
+export type EdgeAudition = {
   chords: string[]; bar_starts: number[]; seconds: number; semitones: number;
   kind: 'browser_edges';
   a: { song: number; from: number; to: number };
   b: { song: number; from: number; to: number };
 };
+
+/** What hearing one of the account's chord matches plays (`POST /api/harmonic-matches/{id}/hear`):
+ * the chords SelectaDJ read on both songs' matching bars, where those bars start in A's stretch,
+ * the same chords where B has them (in B's own key) and B's bar starts, and each stretch. */
+export type ChordAudition = {
+  kind: 'chords';
+  chords: string[]; bar_starts: number[]; seconds: number; semitones: number;
+  b_chords: string[]; b_bar_starts: number[]; b_seconds: number;
+  a: { song: number; from: number; to: number; gain_db: number };
+  b: { song: number; from: number; to: number; gain_db: number };
+};
+
+export type BrowserAudition = EdgeAudition | ChordAudition;
 
 export const HEAR_STEP_REFUSAL = 'In your browser SelectaDJ plays the end of one song into the start of the other, from the files on this device. It can’t play the chords it heard, because it doesn’t read chords bar by bar here.';
 
@@ -209,11 +233,13 @@ export function findMatches(songs: readonly DiscoverySong[], profiles: ReadonlyM
   return found.sort((one, other) => other.score - one.score || one.id - other.id);
 }
 
+/** `profiles`, `reviews` and `review` are this browser's own key-profile pairs
+ * (cloud.browser_harmonic); without them only the account's pairs are offered. */
 export type DiscoveriesSources = {
   songs: () => Promise<DiscoverySong[]>;
-  profiles: () => Promise<{ profiles: ReadonlyMap<number, TonalProfile>; songs: number; unreadable: number }>;
-  reviews: () => Promise<ReadonlyMap<string, Verdict>>;
-  review: (pair: string, verdict: Verdict) => Promise<void>;
+  profiles?: () => Promise<{ profiles: ReadonlyMap<number, TonalProfile>; songs: number; unreadable: number }>;
+  reviews?: () => Promise<ReadonlyMap<string, Verdict>>;
+  review?: (pair: string, verdict: Verdict) => Promise<void>;
   /** The account's own sweep and its pairs (cloud.brain with discover.harmonic), when wired. */
   account?: AccountDiscoveries;
 };
@@ -237,12 +263,14 @@ export function discoveriesFamily(sources: DiscoveriesSources): DiscoveriesFamil
     return lastSongs;
   };
   const candidates = async (): Promise<BrowserDiscovery[]> => {
+    if (!sources.profiles) return [];
     const [songs, measured] = await Promise.all([knownSongs(), sources.profiles()]);
     const signature = `${songs.filter((song) => song.playable).map((song) => song.id).join(',')}|${[...measured.profiles.keys()].sort((a, b) => a - b).join(',')}`;
     if (cached?.signature !== signature) cached = { signature, rows: findMatches(songs, measured.profiles) };
     return cached.rows;
   };
   const withVerdicts = async (): Promise<BrowserDiscovery[]> => {
+    if (!sources.reviews) return [];
     const verdicts = await sources.reviews();
     return (await candidates()).map((row) => ({ ...row, status: verdicts.get(pairKey(row.song_a, row.song_b)) ?? 'new' }));
   };
@@ -270,9 +298,23 @@ export function discoveriesFamily(sources: DiscoveriesSources): DiscoveriesFamil
         });
       }
       if (method === 'GET' && route === '/discoveries/progress') {
-        return sources.profiles().then((measured): ProfileProgress => ({ songs: measured.songs, measured: measured.profiles.size, unreadable: measured.unreadable }));
+        // the account's sweep, when it has one; a failure leaves this device's count alone
+        const account = sources.account?.progress().catch(() => null) ?? Promise.resolve(null);
+        const here = sources.profiles?.().then((measured) => ({ songs: measured.songs, measured: measured.profiles.size, unreadable: measured.unreadable }))
+          ?? Promise.resolve({ songs: 0, measured: 0, unreadable: 0 });
+        return Promise.all([here, account]).then(([measured, sweep]): ProfileProgress => ({ ...measured, ...(sources.account ? { account: sweep } : {}) }));
+      }
+      // cloud.harmonic_matches: one more call of the account's own sweep, while the page is open
+      if (method === 'POST' && route === '/discoveries/catch-up') {
+        return sources.account?.catchUp() ?? Promise.resolve(null);
       }
       const hear = /^\/discoveries\/(\d+)\/hear$/.exec(route);
+      // cloud.harmonic_matches: an account pair plays the chords SelectaDJ read, as the Desktop's does
+      const account = sources.account;
+      if (method === 'POST' && hear && account?.owns(Number(hear[1])) && harmonicMatchesOn()) {
+        const id = Number(hear[1]);
+        return find(id).then(() => account.hear(id));
+      }
       if (method === 'POST' && hear) {
         return find(Number(hear[1])).then((row): BrowserAudition => ({
           chords: [], bar_starts: [], semitones: 0, kind: 'browser_edges',
@@ -293,6 +335,7 @@ export function discoveriesFamily(sources: DiscoveriesSources): DiscoveriesFamil
           if (sources.account?.owns(Number(review[1]))) return sources.account.review(Number(review[1]), verdict);
           const row = await find(Number(review[1]));
           // the answer stays in this browser: it teaches nothing to a server and adds nothing to a mix
+          if (!sources.review) throw refuse('That pair isn’t one SelectaDJ can offer on this device any more.', 'not_found', 404);
           await sources.review(pairKey(row.song_a, row.song_b), verdict);
           return { id: row.id, status: verdict };
         })();

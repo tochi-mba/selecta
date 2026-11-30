@@ -24,6 +24,7 @@ import { LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
 import { setProblemReporter } from '../support';
 import { useLocationText } from '../router';
 import { isOnline, onReconnect, reportOk, useConnection } from './connection';
+import { startConnectionReports } from './connectionReports';
 import { forgetAccountSnapshot, rememberAccount, rememberedAccount } from './offlineCache';
 import { syncOfflineShell } from './offlineShell';
 import { canHeal, classify, resilient } from './resilientRequest';
@@ -186,6 +187,7 @@ export function CloudApp() {
     setProblemReporter((report) => api('/account/problem-report', { method: 'POST', body: JSON.stringify(report) }, signedWorkspace));
     return () => setProblemReporter(null);
   }, [api, signedWorkspace]);
+  useEffect(() => (signedWorkspace ? startConnectionReports((body, keepalive) => rawApi('/account/connection-report', { method: 'POST', body, keepalive }, signedWorkspace)) : undefined), [rawApi, signedWorkspace]);
   const shownAccount = useRef(account);
   shownAccount.current = account;
 

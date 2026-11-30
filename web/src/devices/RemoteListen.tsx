@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PageLink } from '../shell/PageLink';
 import { Icon } from '../ui/Icon';
 import { OPTIMISTIC_MS, speakerOutput } from './PlayingBar';
@@ -60,8 +60,11 @@ export type PlayWays = {
   onMove?: (device: DeviceHolding) => void;
 };
 
-export function RemoteListen({ remote, playableHere, ways, refusal, speakerSongs, notice, onDismissNotice }: {
+export function RemoteListen({ remote, playableHere, ways, refusal, speakerSongs, notice, onDismissNotice, speaker }: {
   remote: Remote;
+  /** devices.speaker_picker: the line that says where the music plays and opens Play on. Given, it
+   * stands in for the where line, Move the music and the ways on from an absent speaker. */
+  speaker?: ReactNode;
   /** How many songs this device could play itself; none makes it a remote and nothing more. */
   playableHere: number;
   ways?: PlayWays | null;
@@ -141,7 +144,8 @@ export function RemoteListen({ remote, playableHere, ways, refusal, speakerSongs
       <div className="remote-layout">
         <section className="remote-card" aria-label="Remote control">
           {/* a notice about the speaker itself is the one message about it: no second line above */}
-          {!(notice && notice.deviceId === view.speaker_device_id) && <p className="remote-where" data-testid="remote-where"><Icon name={view.speaker === 'offline' ? 'warning' : 'music'} size="compact" />{whereWords(view)}</p>}
+          {speaker}
+          {!speaker && !(notice && notice.deviceId === view.speaker_device_id) && <p className="remote-where" data-testid="remote-where"><Icon name={view.speaker === 'offline' ? 'warning' : 'music'} size="compact" />{whereWords(view)}</p>}
           <SpeakerMoved move={moved} />
           <div className="remote-song">
             {covers && <CoverArt seed={current.songId} songId={current.songId} size="row" />}
@@ -154,7 +158,7 @@ export function RemoteListen({ remote, playableHere, ways, refusal, speakerSongs
           {notice ? <PlayNoticeLine notice={notice} onDismiss={() => onDismissNotice?.()} /> : state && <p className="remote-state" role="status" data-testid="remote-state">{state}</p>}
           {!notice && sound && view.speaker !== 'offline' && <p className="remote-sound" role="status" data-testid="remote-sound">{sound}</p>}
           {refusal && !notice && <p className="remote-refusal" role="alert" data-testid="remote-refusal">{refusal}</p>}
-          {ways && (view.speaker === 'offline' || refusal === NO_SPEAKER_WORDS) && <WaysOn ways={ways} total={session.programme.length} quiet={!!notice} />}
+          {ways && !speaker && (view.speaker === 'offline' || refusal === NO_SPEAKER_WORDS) && <WaysOn ways={ways} total={session.programme.length} quiet={!!notice} />}
           <div className="remote-seek">
             {duration !== null ? (
               <input
@@ -192,7 +196,7 @@ export function RemoteListen({ remote, playableHere, ways, refusal, speakerSongs
           </div>
           {/* G2 (57): Stop is not Pause: it ends the music and frees the speaker */}
           <button type="button" className="remote-stop" onClick={() => void remote.stop()} aria-label={`Stop the music on ${view.speaker_name ?? 'the speaker'}`} data-testid="remote-stop"><Icon name="stop" /> Stop</button>
-          {ways && view.speaker === 'elsewhere' && <RemoteMove ways={ways} total={session.programme.length} />}
+          {ways && !speaker && view.speaker === 'elsewhere' && <RemoteMove ways={ways} total={session.programme.length} />}
           {shownVolume !== null && (
             <label className="remote-volume">
               <Icon name={shownVolume === 0 ? 'muted' : 'volume'} />
@@ -217,7 +221,7 @@ export function RemoteListen({ remote, playableHere, ways, refusal, speakerSongs
         <div className="remote-side">
           <RemoteQueue remote={remote} speakerSongs={speakerSongs} />
           <p className="remote-device" data-testid="remote-device">
-            {playableHere > 0
+            {speaker ? <>This device is working as a remote for {view.speaker_name ?? 'the speaker'}.</> : playableHere > 0
               ? <>This device is working as a remote. To play here instead, <PageLink to="/mixes">make a mix on this device</PageLink>.</>
               : <>This device has no music on it, so it works as a remote. <PageLink to="/library">Connect music</PageLink></>}
           </p>

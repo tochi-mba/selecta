@@ -413,6 +413,19 @@ discovery_comparisons = sa.Table(
 
 DISCOVERY_TABLES = (seam_book, discovery_comparisons)
 
+# Cloud only (`cloud.harmonic_matches`, `engine_store.harmonic`, migration `es0479disc02`): a song
+# the account's harmonic sweep has compared with every other song marked here, with the stamp of
+# its facts then. One row a song where `discovery_comparisons` would hold one a pair (millions for
+# a library of a few thousand songs); a song whose facts change is compared again.
+discovery_swept = sa.Table(
+    "discovery_swept",
+    metadata,
+    sa.Column("workspace_id", Id, primary_key=True),
+    sa.Column("song_id", sa.Integer, primary_key=True, autoincrement=False),
+    sa.Column("stamp", sa.String(80), nullable=False),
+    _of_a_song("discovery_swept"),
+)
+
 ENGINE_TABLES = (
     ratings,
     analysis,
@@ -421,6 +434,7 @@ ENGINE_TABLES = (
     *MIX_TABLES,
     *REQUEST_TABLES,
     *DISCOVERY_TABLES,
+    discovery_swept,
 )
 """Every engine table Cloud has, for the migrations and the fail-closed policy."""
 
@@ -752,6 +766,7 @@ __all__ = [
     "SEAM_TABLES",
     "analysis",
     "discovery_comparisons",
+    "discovery_swept",
     "drafts",
     "library_metadata",
     "listening_methods",
