@@ -395,19 +395,19 @@ def create_cloud_app(
                 allow_suspended=True,
             )
             with transaction(engine, principal.workspace.id) as conn:
+                # one read of the account answers every question this request asks of it
+                account = cloud_gate.Reading(conn, principal, rule_cache)
                 if binding:
-                    answers = cloud_gate.answers(conn, principal, rule_cache)
+                    answers = account.answers()
                 # The same live decision drives the per-cohort request metric. This keeps the
                 # rollout dashboard tied to actual account targeting instead of browser claims,
                 # request parameters or an inferred account identity.
-                local_first = cloud_gate.decide(
-                    conn, principal, "cloud.local_first", rule_cache
-                ).on
+                local_first = account.decide("cloud.local_first").on
                 cohort = "browser_first" if local_first else "hosted"
                 if route_is_self_gated:
                     return cohort, None
                 try:
-                    cloud_gate.require(conn, principal, flag_id, rule_cache)
+                    account.require(flag_id)
                 except HTTPException as refused:
                     return cohort, refused
                 fenced = music_storage.write_fence_error(

@@ -104,6 +104,17 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Song identity and a dry run underneath uploads; it adds no page or control of its own."
     },
+    "storage.upload_check_queue": {
+      "label": "Upload checks take turns",
+      "about": "The Cloud API checks only a few uploaded files at a time (three, or SELECTA_UPLOAD_CHECKS_AT_ONCE), each in its own sandboxed process; the rest wait their turn, so a burst of uploads cannot run a small instance out of memory. A check that waits 45 seconds without a turn answers 429 upload_check_busy and the uploader asks again; no file is kept unchecked. Off: every upload is checked the moment it finishes, however many that is.",
+      "requires": ["cloud.uploads"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "storage",
+      "cloud_surface_kind": "operations",
+      "cloud_surface_reason": "A queue inside the API; a refused request says when to try again and the uploader does."
+    },
     "cloud.move_to_cloud": {
       "label": "Upload songs from this device",
       "about": "A member with a cloud library can upload songs from this device to it, one song at a time, carrying on after a reload or a closed tab, and then play them from the cloud library only: the song leaves this device's list, the file on this device stays exactly as it is, folder checks never add it back, and each song can play from this device again. The build ships it on; an account without the cloud library still sees nothing, because it needs the cloud library grant, uploads and uploads joining their song. Off, nothing about it is shown.",

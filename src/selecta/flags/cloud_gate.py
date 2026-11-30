@@ -59,6 +59,39 @@ def answers(conn: Connection, principal, rules: RulesCache) -> dict[str, bool]:
     return targeting.decide_all(context, **inputs).snapshot()
 
 
+class Reading:
+    """One read of an account (its plan, the rules, its own choices) for several decisions in
+    the same transaction. Each answer is the one `decide`, `answers` or `require` gives by
+    itself; they read the account again for every call, three to five queries each, and the
+    account middleware (`api_cloud.account_feature_flags`) asks two or three questions on
+    every signed-in request. The free room's ledger is still read only for a question that
+    concerns Rooms, and then once."""
+
+    def __init__(self, conn: Connection, principal, rules: RulesCache) -> None:
+        self._conn = conn
+        self._context, self._own, self._plan = _read(conn, principal, rules)
+        self._with_room: dict | None = None
+
+    def _room_inputs(self) -> dict:
+        if self._with_room is None:
+            entitled = _with_first_room(self._conn, self._context, self._plan, self._own)[0]
+            self._with_room = {**self._own, "entitled": entitled}
+        return self._with_room
+
+    def decide(self, flag_id: str) -> targeting.Decision:
+        """What `decide` answers for `flag_id`."""
+        inputs = self._room_inputs() if first_free.concerns(flag_id) else self._own
+        return targeting.decide(flag_id, self._context, **inputs)
+
+    def answers(self) -> dict[str, bool]:
+        """What `answers` returns."""
+        return targeting.decide_all(self._context, **self._room_inputs()).snapshot()
+
+    def require(self, flag_id: str) -> None:
+        """What `require` does: refuse unless this account may use `flag_id` now."""
+        _refuse_unless_on(self.decide(flag_id), flag_id)
+
+
 def _context(principal, plan: plans.Plan, now: float) -> Context:
     return Context(
         environment=os.environ.get("SELECTA_ENV", "production"),
@@ -80,9 +113,11 @@ def _read(conn: Connection, principal, rules: RulesCache) -> tuple[Context, dict
     rules.refresh_if_stale(conn)
     snapshot = rules.snapshot_for(conn)
     workspace_id = principal.workspace.id
-    entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
-    plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
+    # One reading of the database's clock for the plan and the rules alike: on PostgreSQL each
+    # reading is a round trip, and this runs on every signed-in request.
     now = db_now(conn)
+    entitlement = stripe_sync.effective_entitlement(conn, workspace_id, now)
+    plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
     context = _context(principal, plan, now)
     inputs = {
         "build_states": flags.effective(),
@@ -182,7 +217,10 @@ def account_decisions(
 
 def require(conn: Connection, principal, flag_id: str, rules: RulesCache) -> None:
     """Refuse unless this account may use `flag_id` now."""
-    decision = decide(conn, principal, flag_id, rules)
+    _refuse_unless_on(decide(conn, principal, flag_id, rules), flag_id)
+
+
+def _refuse_unless_on(decision: targeting.Decision, flag_id: str) -> None:
     if decision.on:
         return
     label = flags.registry()[flag_id].label
@@ -208,4 +246,12 @@ def require(conn: Connection, principal, flag_id: str, rules: RulesCache) -> Non
     )
 
 
-__all__ = ["account_decisions", "answers", "decide", "decide_many", "first_room", "require"]
+__all__ = [
+    "Reading",
+    "account_decisions",
+    "answers",
+    "decide",
+    "decide_many",
+    "first_room",
+    "require",
+]
