@@ -23,11 +23,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy.engine import Engine
 
 from selecta import flags
+from selecta.billing import plans, stripe_sync
 from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
 from selecta.identity.tokens import Claims
-from selecta.persistence import transaction
-from selecta.rooms import first_free, limits
+from selecta.persistence import db_now, transaction
+from selecta.rooms import first_free, limits, tiers
 from selecta.rooms.api_common import item_json, join_path, refusal, too_many
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.host_features import GUEST_INVITE, SOCIAL
@@ -169,7 +170,10 @@ def install_routes(
                 locked = detail.get("code") == "plan_required"
                 spent = cloud_gate.first_room(conn, found, rules) if locked else None
                 if spent is not None and spent.state == first_free.USED:
-                    raise refusal(RoomError(Refusal.FREE_ROOM_USED)) from refused
+                    # v3 names Plus and the Party Night Pass; before v3 the words stay as they were
+                    words = (tiers.free_room_used_words()
+                             if plans.current_version() >= 3 else None)
+                    raise refusal(RoomError(Refusal.FREE_ROOM_USED, words)) from refused
                 raise
         return found.workspace.id
 
@@ -202,12 +206,20 @@ def install_routes(
             # "no speaker" between mixes.
             service.host_seen(workspace_id, room.id)
         with transaction(engine, workspace_id) as conn:
-            free = first_free.terms(cloud_gate.first_room(conn, host, rules))
+            now = db_now(conn)
+            entitlement = stripe_sync.effective_entitlement(conn, workspace_id, now)
+            plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
+            free = first_free.terms(cloud_gate.first_room(conn, host, rules), plan)
+            # plan catalogue v3: this month's rooms, their size and a Party Night Pass
+            tier = tiers.standing(conn, workspace_id, plan, now)
         answer: dict[str, Any] = {"room": None if room is None else view(workspace_id, room.id)}
         if free is not None:
             # `rooms.first_free`: only said for a plan without Rooms, so everyone else's answer
             # is exactly as before
             answer["first_free"] = free
+        if tier is not None:
+            # only from v3 on, or with a pass, so a v2 answer is exactly as before
+            answer["tier"] = tier
         return answer
 
     @app.get("/api/rooms/{room_id}")

@@ -12,6 +12,7 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 
+from selecta.billing import plans
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.limits import Limited
 from selecta.rooms.ports import SongSummary
@@ -54,6 +55,7 @@ STATUS = {
     Refusal.NO_SPEAKER: 409,
     Refusal.FREE_ROOM_USED: 403,
     Refusal.VERIFY_EMAIL: 403,
+    Refusal.MONTHLY_ROOMS_USED: 403,
 }
 
 # A deployment behind a proxy names the header carrying the visitor's address, for example
@@ -64,11 +66,16 @@ CLIENT_IP_HEADER = "SELECTA_CLIENT_IP_HEADER"
 def refusal(error: RoomError) -> HTTPException:
     detail: dict[str, Any] = {"code": error.code, "message": error.message}
     headers = None
+    # the cheapest plan with Rooms: Premium on v2, Plus once plan catalogue v3 is current
+    with_rooms = plans.unlocking_plan("rooms") or "premium"
     if error.refusal is Refusal.NOT_PREMIUM:
         detail = {"code": "plan_required", "message": error.message, "flag": "rooms"}
-        detail["plan"] = "premium"
+        detail["plan"] = with_rooms
     if error.refusal is Refusal.FREE_ROOM_USED:
         # the free room is spent (`rooms.first_free`): its own code, and the plan that has Rooms
+        detail |= {"flag": "rooms", "plan": with_rooms}
+    if error.refusal is Refusal.MONTHLY_ROOMS_USED:
+        # v3: this month's rooms are used; Pro has no monthly limit
         detail |= {"flag": "rooms", "plan": "premium"}
     if error.retry_after_s is not None:
         detail["retry_after_s"] = round(error.retry_after_s)
