@@ -7,7 +7,8 @@ import { bindCloudOnly, switchToCloudOnly } from './cloudOnly';
 import { UploadJournal, type UploadOutcome, type UploadRow, type UploadStopWhy } from './cloudUploadJournal';
 import { batteryLow, browserPacing, guardUnload, heldElsewhere, holdScreen, metered, watchDevice, type Pacing } from './cloudUploadPacing';
 import { uploadWords } from './cloudUploadWords';
-import { RESUMABLE, resumableFor, sendParts, unfinishedUploads, type UploadDone, type UploadEntry, type UploadSession, type UploadStatus } from './uploadParts';
+import { isChecking, waitForCheck } from './uploadChecks';
+import { RESUMABLE, resumableFor, sendParts, TRANSFERRED, unfinishedUploads, type UploadDone, type UploadEntry, type UploadSession, type UploadStatus } from './uploadParts';
 
 // Uploading songs from this device to the cloud library (`cloud.move_to_cloud`, plan 6b).
 //
@@ -24,6 +25,10 @@ import { RESUMABLE, resumableFor, sendParts, unfinishedUploads, type UploadDone,
 // the member chose cloud only (the default), does the song leave this device's list
 // (cloudOnly.ts); the member's file is never touched. Nothing is previewed, planned or sent
 // before the consent module says the member agreed to the statement (`hasUploadConsent`).
+//
+// With `storage.upload_check_worker` a sent song's answer can be "checking": a SelectaDJ worker
+// checks the file while the next song goes, and the song settles when the answer comes
+// (uploadChecks.ts). The queue ends once every check has answered.
 
 export const PLAN_BATCH = 100;
 export const PARTS_IN_FLIGHT = 3;
@@ -112,6 +117,8 @@ let line: BroadcastChannel | null = null;
 const verified = new Map<number, File>();
 const tries = new Map<number, number>();
 const plannedAgain = new Map<number, number>();
+/** Songs sent and being checked by a SelectaDJ worker, by song id. */
+const checking = new Map<number, Promise<void>>();
 let hadError = false;
 let nudgeNow: (() => void) | null = null;
 let reportTimer: ReturnType<typeof setTimeout> | null = null;
@@ -349,7 +356,8 @@ async function loop(own: UploadQueueParts, j: UploadJournal, signal: AbortSignal
   while (!signal.aborted && parts === own) {
     if (j.meta.stopped || j.meta.cancelled) { refresh(); return; }
     if (!flagOn('cloud.move_to_cloud')) { await stopRun(j, 'grant'); return; }
-    const next = j.all().find((row) => row.state !== 'done' && !row.choose);
+    const next = j.all().find((row) => row.state !== 'done' && !row.choose && !checking.has(row.songId));
+    if (!next && checking.size) { await checked(signal); continue; }
     if (!next) { await finish(own, j); return; }
     const since = nudges;
     const wait = await waitFor(own, j);
@@ -564,7 +572,8 @@ async function sendOne(own: UploadQueueParts, j: UploadJournal, row: UploadRow, 
   const state = status.upload.status;
   if (state === 'accepted') { await settle(own, j, read.row, 'uploaded', null, status.upload.song_id === row.songId); return; }
   if (state === 'rejected') { await settle(own, j, read.row, 'refused', status.upload.error ?? null); return; }
-  if (!RESUMABLE.has(state)) { await planAgain(own, j, read.row); return; }
+  // every byte already arrived (a worker may be checking it): finishing it again gives its answer
+  if (!RESUMABLE.has(state) && !TRANSFERRED.has(state)) { await planAgain(own, j, read.row); return; }
   const session: UploadSession = {
     id: row.sessionId, name: row.fileName, size: file.size, sha256: row.sha, status: state,
     part_size: row.partSize ?? file.size, part_count: row.partCount ?? 1,
@@ -593,7 +602,27 @@ async function sendOne(own: UploadQueueParts, j: UploadJournal, row: UploadRow, 
   }
 }
 
+/** Every check going has answered, or the run stopped. */
+async function checked(signal: AbortSignal): Promise<void> {
+  const stopped = new Promise<void>((resolve) => {
+    if (signal.aborted) resolve();
+    else signal.addEventListener('abort', () => resolve(), { once: true });
+  });
+  await Promise.race([Promise.all([...checking.values()]), stopped]);
+}
+
 async function completed(own: UploadQueueParts, j: UploadJournal, row: UploadRow, done: UploadDone): Promise<void> {
+  if (isChecking(done) && row.sessionId) {
+    // a worker checks it; the next song goes meanwhile and this one settles with the answer
+    const { songId, sessionId } = row;
+    if (checking.has(songId)) return;
+    checking.set(songId, waitForCheck(own.api, own.workspaceId, sessionId).then(async (answer) => {
+      const now = j.get(songId);
+      if (!now || now.state === 'done' || now.sessionId !== sessionId) return;
+      await completed(own, j, now, answer);
+    }).catch(() => undefined).finally(() => { checking.delete(songId); }));
+    return;
+  }
   if (done.status === 'accepted') {
     // cloud only only for an upload the server accepted as this very song
     await settle(own, j, row, 'uploaded', null, done.upload?.song_id === row.songId);

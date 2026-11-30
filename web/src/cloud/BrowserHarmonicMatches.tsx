@@ -9,7 +9,7 @@ import { Icon } from '../ui/Icon';
 import { Action, Problem, Skeleton } from '../ui/controls';
 import { LinkTabs } from '../ui/primitives';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
-import { harmonicMatchesOn } from './accountDiscoveries';
+import { harmonicBackgroundOn, harmonicMatchesOn } from './accountDiscoveries';
 import type { AccountProgress, BrowserAudition, BrowserDiscovery, ChordAudition, EdgeAudition, ProfileProgress } from './deviceMusicDiscoveries';
 import { chordSteps, makeChordAudition } from './harmonicAudition';
 import { accountWords, emptyWords, introWords } from './harmonicWords';
@@ -102,7 +102,10 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
     setProgress((before) => (before ? { ...before, account: next } : before));
     if ((next.swept_now ?? 0) > 0) void load();
   }).catch(() => undefined), [post, load]);
-  useVisiblePoll(catchUp, CATCH_UP_MS, whole && comparing);
+  // cloud.harmonic_background: SelectaDJ compares them in the background; the 15 s read above
+  // brings the progress, and the page never asks for a sweep
+  const background = whole && harmonicBackgroundOn();
+  useVisiblePoll(catchUp, CATCH_UP_MS, whole && comparing && !background);
 
   // the pair being looked at stays put until it is answered or skipped
   const showing = useRef<number | undefined>(undefined);
@@ -225,7 +228,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
     : progress.measured + progress.unreadable < progress.songs
       ? `${progress.measured} of ${progress.songs} songs on this device measured so far. The rest are measured in spare time, and more pairs can turn up.`
       : `All ${progress.measured} songs on this device that can be measured have been.`;
-  const sweepLines = whole && account ? accountWords(account, progress?.songs ?? 0) : [];
+  const sweepLines = whole && account ? accountWords(account, progress?.songs ?? 0, background) : [];
   const intro = (
     <>
       <p className="hint">{introWords({ whole, home: where, keyPairs: (progress?.songs ?? 0) > 0 })}</p>

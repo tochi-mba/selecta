@@ -237,12 +237,16 @@ def build(port: int):
     # `cloud.rate_limits` is off too: the whole suite comes from one address, so the per-IP and
     # strict buckets would trip on setup alone; the limiter has its own tests
     # (test_cloud_request_guards.py).
+    # `storage.upload_check_worker` and `cloud.harmonic_background` are off too: this server runs
+    # no worker and no maintenance leader, so with them on an upload would say Checking and a
+    # harmonic sweep would never run. Their own tests cover them (test_upload_check_worker.py,
+    # test_harmonic_background.py); these specs walk the API's own check and the page's sweep.
     wanted = os.environ.get("SELECTA_FLAGS", "").strip()
     # The business flags too, each with a last "0 percent" rule so only the business specs'
     # own people see them (e2e_cloud_business).
     os.environ["SELECTA_FLAGS"] = (
         f"{wanted} +cloud.local_media -cloud.local_first -cloud.hosted_shell -cloud.one_shell "
-        f"-cloud.rate_limits "
+        f"-cloud.rate_limits -storage.upload_check_worker -cloud.harmonic_background "
         f"{e2e_cloud_business.build_flags()}"
     ).strip()
     selecta_flags.use(None)  # read again, in case anything asked before this point

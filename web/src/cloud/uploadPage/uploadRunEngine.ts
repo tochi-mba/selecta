@@ -5,9 +5,10 @@ import { getConnection, isOnline, reportUnreachable, serviceAnswers, waitForOnli
 import { uploadRows, uploadSnapshot } from '../cloudUploadQueue';
 import { backoffMs, canHeal, classify, FAILURE_WORDS, plainMessage } from '../resilientRequest';
 import { rightsAsked } from '../uploadConsent';
-import { resumableFor, sendParts, unfinishedUploads, type UploadEntry, type UploadSession, type UploadStatus } from '../uploadParts';
+import { isChecking, waitForCheck } from '../uploadChecks';
+import { resumableFor, sendParts, unfinishedUploads, type UploadDone, type UploadEntry, type UploadSession, type UploadStatus } from '../uploadParts';
 import { keepsGoing } from './uploadKeep';
-import { CONNECTION_LOST, DECLINED, endWords, NO_ROOM, NO_ROOM_REST, NOT_AUDIO, NOT_FINISHED, NOT_READABLE, NOT_STARTED, RIGHTS_FIRST, SAME_IN_LIST, SERVICE_DOWN, songs } from './uploadPageWords';
+import { CHECK_FAILED, CONNECTION_LOST, DECLINED, endWords, NO_ROOM, NO_ROOM_REST, NOT_AUDIO, NOT_FINISHED, NOT_READABLE, NOT_STARTED, RIGHTS_FIRST, SAME_IN_LIST, SERVICE_DOWN, songs } from './uploadPageWords';
 import { patch, publish, publishSoon, type Attestation, type Entry, type FailWhy, type Halt, type Run } from './uploadRunState';
 import { browserPut, progressFetch, type Put } from './uploadTransport';
 
@@ -25,6 +26,10 @@ import { browserPut, progressFetch, type Put } from './uploadTransport';
 // - One song's trouble is that song's: a dropped connection is waited out and tried again, a
 //   refusal is said in plain words, and the rest carry on. Only what stops every song stops the
 //   run (the sign-in ended, uploads are switched off, the service is down).
+// - With `storage.upload_check_worker` a song whose bytes are all sent says "Checking" while a
+//   SelectaDJ worker checks it, and the next songs go meanwhile: its answer comes through the
+//   account's live updates or one batched question for every song being checked (uploadChecks.ts),
+//   and the run ends once every check has answered.
 // - With `cloud.upload_keeps_going`: SelectaDJ's service not answering (a restart, a laptop just
 //   woken) is waited out however long it takes without spending a song's goes, a busy check is
 //   waited for, a piece that lands gives a song its goes back, and Cloud storage running out stops
@@ -411,11 +416,16 @@ async function sendOne(run: Run, id: number, signal: AbortSignal): Promise<void>
           else if (keepsGoing()) entry.tries = 0;
           if (landed >= total && run.items.get(id)?.state === 'uploading') patch(run, id, { state: 'finishing', sent: file.size });
         }, progressFetch(UPLOAD_TUNING.put, onBytes), { inFlight: () => (run.hadError ? 1 : UPLOAD_TUNING.piecesAtOnce), signal: stop.signal });
+        if (isChecking(done)) {
+          // every byte is sent and a worker checks it; this lane takes the next song meanwhile,
+          // and the upload stays this song's (kept on this device) until the answer comes
+          settle(run, id, { state: 'verifying', sent: file.size });
+          watchCheck(run, id, session.id);
+          return;
+        }
         run.claimed.delete(session.id);
         entry.session = undefined;
-        if (done.status === 'accepted') { settle(run, id, { state: 'added', sent: file.size }); accepted(run); }
-        else if (done.status === 'rejected') settle(run, id, { state: 'skipped', detail: done.error || NOT_AUDIO });
-        else settle(run, id, { state: 'failed', why: 'other', detail: done.error || NOT_FINISHED });
+        finished(run, id, done);
         return;
       } catch (problem) {
         // stopped by the member, or the whole run stopped: what was sent stays sent
@@ -459,6 +469,40 @@ async function sendOne(run: Run, id: number, signal: AbortSignal): Promise<void>
     signal.removeEventListener('abort', stopOne);
     if (entry.stop === stop) entry.stop = undefined;
   }
+}
+
+/** A song's answer from the cloud library: added, refused (with the reason), or not finished. */
+function finished(run: Run, id: number, done: UploadDone): void {
+  const item = run.items.get(id);
+  const size = item?.size ?? 0;
+  if (done.status === 'accepted') { settle(run, id, { state: 'added', sent: size }); accepted(run); }
+  // a check that could not finish is worth another go: a fresh upload of the song
+  else if (done.status === 'rejected' && done.rejection_code === 'upload_check_failed') settle(run, id, { state: 'failed', why: 'other', detail: done.error || CHECK_FAILED });
+  else if (done.status === 'rejected') settle(run, id, { state: 'skipped', detail: done.error || NOT_AUDIO });
+  else settle(run, id, { state: 'failed', why: 'other', detail: done.error || NOT_FINISHED });
+}
+
+/** Wait, without holding a lane, for the check of a song whose bytes are all sent. */
+function watchCheck(run: Run, id: number, sessionId: string): void {
+  const deps = run.deps;
+  if (!deps || run.checks.has(id)) return;
+  const waiting = waitForCheck(deps.api, deps.workspaceId, sessionId).then((done) => {
+    run.claimed.delete(sessionId);
+    const entry = run.entries.get(id);
+    if (entry?.session?.id === sessionId) entry.session = undefined;
+    // taken out of the list meanwhile: nothing to say
+    if (run.items.get(id)?.state === 'verifying') finished(run, id, done);
+  }).finally(() => { run.checks.delete(id); });
+  run.checks.set(id, waiting);
+}
+
+/** Every check still going has answered, or the run was stopped. */
+async function checksAnswered(run: Run, signal: AbortSignal): Promise<void> {
+  const stopped = new Promise<void>((resolve) => {
+    if (signal.aborted) resolve();
+    else signal.addEventListener('abort', () => resolve(), { once: true });
+  });
+  while (run.checks.size && !signal.aborted) await Promise.race([Promise.all([...run.checks.values()]), stopped]);
 }
 
 // --- the run -------------------------------------------------------------------------------------
@@ -532,6 +576,8 @@ export async function drive(run: Run): Promise<void> {
   }
   run.idle = null;
   await run.preparing;
+  // songs sent and being checked: the run is over when each has its answer
+  await checksAnswered(run, signal);
   // songs in line when the run stopped wait again, their uploads kept for next time
   for (const entry of run.entries.values()) entry.queued = false;
   for (const [id, item] of run.items) if (item.state === 'checking') patch(run, id, { state: 'waiting' });

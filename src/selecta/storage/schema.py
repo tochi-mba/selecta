@@ -23,6 +23,8 @@ UPLOAD_STATUSES = (
     "uploading",
     "completing",
     "completed",
+    # the bytes arrived and a worker is checking them (`storage.upload_check_worker`)
+    "checking",
     "accepted",
     "rejected",
     "aborted",
@@ -59,6 +61,9 @@ upload_sessions = sa.Table(
     # (`storage.upload_identity`; migration st0480up01).
     sa.Column("song_id", sa.Integer, nullable=True),
     sa.Column("error", sa.Text),
+    # The stable refusal code of a rejected upload (`audio_check`'s codes and the like), so a page
+    # that learns the outcome later says it in its own words (migration st1130chk01).
+    sa.Column("refusal_code", sa.String(32), nullable=True),
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
     sa.Column("expires_at", Epoch, nullable=False),

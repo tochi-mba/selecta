@@ -304,7 +304,7 @@ class AccountDeletionEffects(DeletionEffects):
                     sa.select(upload_sessions).where(
                         upload_sessions.c.workspace_id == workspace_id,
                         upload_sessions.c.status.in_(
-                            ("planned", "uploading", "completing", "completed")
+                            ("planned", "uploading", "completing", "completed", "checking")
                         ),
                     )
                 ).mappings().all()

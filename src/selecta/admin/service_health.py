@@ -202,7 +202,8 @@ def uploads(conn: Connection, actor: Actor, now: float, seconds: int,
         code = _refusal_code(reason)
         refusals[code] = refusals.get(code, 0) + int(count)
     waiting_check = conn.execute(sa.select(sa.func.count()).where(
-        us.c.status == "completed", us.c.expires_at > now)).scalar_one()
+        # completed and not checked yet, or handed to a worker (`storage.upload_check_worker`)
+        us.c.status.in_(("completed", "checking")), us.c.expires_at > now)).scalar_one()
     activity = sa.func.count()
     top = conn.execute(
         sa.select(us.c.workspace_id, activity,

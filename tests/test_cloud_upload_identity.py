@@ -27,6 +27,7 @@ from brain_helpers import arrays_for, facts_body, scalars
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_cloud_storage_fakes import FakeS3
+from test_cloud_upload_api import _the_api_checks_uploads  # noqa: F401 (autouse)
 
 from selecta import flags, hosted_caps, hosted_facts
 from selecta.billing.plans import plan_for
@@ -86,7 +87,7 @@ def _probe(path):
 
 @pytest.fixture
 def world(cloud_engine):
-    flags.use("+storage.upload_identity")
+    flags.use("-storage.upload_check_worker +storage.upload_identity")
     for workspace in (A, B):
         with transaction(cloud_engine, workspace) as conn:
             quota.set_limit(conn, workspace, plan_for("free"))
@@ -318,7 +319,8 @@ def test_with_the_flag_off_uploads_behave_as_before(world, tmp_path):
     _device_song(world.engine, second, audio=audio)
     stranger = _mp3("Something else", OTHER_FRAMES)
 
-    flags.use("-storage.upload_identity")  # turned off (the build ships it on)
+    # turned off (the build ships it on)
+    flags.use("-storage.upload_check_worker -storage.upload_identity")
     assert not flags.on("storage.upload_identity")
     old = _upload(world, second, song_id=song, sha256=_sha(second))
     ignored = _upload(world, stranger, song_id=song, sha256=_sha(stranger))
@@ -334,7 +336,7 @@ def test_with_the_flag_off_uploads_behave_as_before(world, tmp_path):
     assert (preview.status_code, preview.json()["detail"]["code"]) == (403, "flag_off")
 
     # the same upload with the flag on lands on the song
-    flags.use("+storage.upload_identity")
+    flags.use("-storage.upload_check_worker +storage.upload_identity")
     with transaction(world.engine, A) as conn:
         conn.execute(local_songs.delete().where(local_songs.c.id != song))
     again = _upload(world, second, sha256=_sha(second))
@@ -430,7 +432,7 @@ def test_the_dry_run_counts_days_under_the_daily_analysis_cap(world, monkeypatch
     assert _preview(world, *files)["totals"]["measure_days"] == 3  # 1 today, then 2 a day
     assert _preview(world, files[0])["totals"]["measure_days"] == 1
     assert _preview(world)["totals"]["measure_days"] == 0
-    flags.use("+storage.upload_identity -cloud.hosted_caps")
+    flags.use("-storage.upload_check_worker +storage.upload_identity -cloud.hosted_caps")
     assert _preview(world, *files)["totals"]["measure_days"] is None
 
 
@@ -478,12 +480,13 @@ def test_the_workers_facts_replace_the_devices_and_corrections_still_win(world, 
         shutil.copyfile(analysed, destination)
         return destination
 
-    flags.use("+storage.upload_identity -cloud.brain")
+    flags.use("-storage.upload_check_worker +storage.upload_identity -cloud.brain")
     assert hosted_facts.keep(world.engine, A, [(_sha(second), "k", None)], read_object,
                              artifacts) == 0  # cloud.brain off: nothing read
-    flags.use("-storage.upload_identity")  # off: a song under a secondary hash is not picked up
+    # off: a song under a secondary hash is not picked up
+    flags.use("-storage.upload_check_worker -storage.upload_identity")
     assert hosted_facts.unmeasured(engine_store, [_sha(second)]) == {}
-    flags.use("+storage.upload_identity")
+    flags.use("-storage.upload_check_worker +storage.upload_identity")
     assert hosted_facts.unmeasured(engine_store, [_sha(second), _sha(first)]) == {
         _sha(second): song, _sha(first): song}
 

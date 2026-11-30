@@ -30,6 +30,18 @@ class GatewayConfigurationError(RuntimeError):
     """The isolated worker gateway lacks a required deployment setting."""
 
 
+def register_upload_checks(engine: Engine, store: JobStore) -> None:
+    """Apply `upload.check` results in the transaction that marks the job succeeded."""
+    from selecta.storage import api as storage_api
+    from selecta.storage import upload_checks
+
+    def uploads():
+        client = storage_api._r2_client()
+        return storage_api.uploads_for(client), client
+
+    store.register_applier(upload_checks.JOB_TYPE, upload_checks.applier(engine, store, uploads))
+
+
 def _csv(name: str) -> tuple[str, ...]:
     return tuple(value.strip() for value in os.environ.get(name, "").split(",") if value.strip())
 
@@ -93,12 +105,14 @@ def create_gateway_app(*, engine: Engine | None = None) -> FastAPI:
     )
     store.trace_service = "gateway"
     app.state.job_store = store
+    # a worker's upload check is kept or refused here, as its job succeeds (storage.upload_checks)
+    register_upload_checks(engine, store)
     gateway_api.install_routes(
         app,
         store=store,
         token_secret=token_secret,
         bootstrap_token=bootstrap_token,
-        sign_inputs=cloud_ports.signed_inputs,
+        sign_inputs=lambda job: cloud_ports.signed_inputs(job, engine),
         output_prefix_for=cloud_ports.output_prefix,
         sign_outputs=lambda attempt, names: cloud_ports.signed_outputs(store, attempt, names),
     )

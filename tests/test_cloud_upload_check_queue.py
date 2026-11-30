@@ -14,7 +14,14 @@ import time
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_upload_api import HEADERS, ClosingS3, _cloud_app, _plan, _send
+from test_cloud_upload_api import (
+    HEADERS,
+    ClosingS3,
+    _cloud_app,
+    _plan,
+    _send,
+    _the_api_checks_uploads,  # noqa: F401 (autouse)
+)
 from upload_hostile_files import GOOD
 
 from selecta import flags
@@ -119,7 +126,7 @@ def test_a_slot_is_given_back_when_the_check_raises(monkeypatch, song):
 
 
 def test_with_the_flag_off_nothing_waits(monkeypatch, song):
-    flags.use(f"-{sandbox.QUEUE_FLAG}")
+    flags.use(f"-storage.upload_check_worker -{sandbox.QUEUE_FLAG}")
     assert sandbox.checks_at_once() == 0
     children = _Children(0.2)
     monkeypatch.setattr(sandbox, "run_child", children)
