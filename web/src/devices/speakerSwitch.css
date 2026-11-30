@@ -1,0 +1,94 @@
+/* devices.speaker_picker: the "where the music plays" control (SpeakerChip.tsx) and the Play on
+   list it opens (PlayOnSheet.tsx). Every control here is a full touch target; hover is only for a
+   fine pointer, so a tap on a phone never leaves a row looking pressed. */
+
+.speaker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-height);
+  border: var(--separator) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
+}
+.speaker-chip .ui-icon { flex: none; }
+.speaker-chip[data-tone='here'] .ui-icon, .speaker-chip[data-tone='elsewhere'] .ui-icon { color: var(--selected); }
+.speaker-chip[data-tone='attention'] { border-color: color-mix(in srgb, var(--status-warning) 55%, var(--border)); }
+.speaker-chip[data-tone='attention'] .ui-icon { color: var(--status-warning); }
+.speaker-chip[aria-expanded='true'] { border-color: var(--selected); background: var(--surface-selected); }
+
+/* the mini player: the speaker's name beside its mark, kept short so the song keeps its room */
+.speaker-chip[data-variant='mini'] { padding: 0 var(--space-3); font-size: var(--text-sm); }
+.speaker-chip-label { max-width: 12rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Listen: one line under the transport, the whole line a button */
+.speaker-chip[data-variant='page'] {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  /* its words shorten with an ellipsis; they never widen the column it sits in */
+  contain: inline-size;
+  margin-block: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  text-align: start;
+}
+.speaker-chip-words { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-meta); }
+.speaker-chip-words b { font-weight: var(--weight-label); }
+.speaker-chip-change { flex: none; color: var(--text-soft); font: var(--type-meta); font-weight: var(--weight-label); }
+
+@media (hover: hover) and (pointer: fine) {
+  .speaker-chip:hover { background: var(--surface-control); border-color: var(--edge-interactive); }
+  .play-on-row[data-usable] button:hover:not(:disabled) { border-color: var(--edge-interactive); }
+}
+
+@media (max-width: 760px) {
+  .speaker-chip[data-variant='mini'] { padding: 0 var(--space-2); }
+  .speaker-chip-label { max-width: 6.5rem; }
+}
+@media (max-width: 360px) {
+  /* at the narrowest phones the mark alone stays; its name is still the button's name */
+  .speaker-chip[data-variant='mini'] .speaker-chip-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .speaker-chip[data-variant='mini'] { width: var(--control-height); justify-content: center; padding: 0; }
+}
+
+/* the Play on list */
+.play-on { display: grid; gap: var(--space-3); }
+.play-on-now { margin: 0; font: var(--type-meta); font-weight: var(--weight-label); }
+.play-on-hint { margin: 0; color: var(--text-soft); font: var(--type-caption); }
+.play-on-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.play-on-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+.play-on-row[data-current] { border-color: var(--selected); background: var(--surface-selected); }
+.play-on-row[data-attention] { border-color: color-mix(in srgb, var(--status-warning) 55%, var(--edge-decorative)); }
+.play-on-row:not([data-usable]):not([data-current]) { color: var(--text-soft); }
+.play-on-mark { flex: none; display: inline-flex; color: var(--text-soft); }
+.play-on-row[data-current] .play-on-mark { color: var(--selected); }
+.play-on-words { display: grid; gap: var(--space-hair); flex: 1 1 auto; min-width: 0; }
+.play-on-words b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-meta); font-weight: var(--weight-label); }
+.play-on-sub, .play-on-detail { color: var(--text-soft); font: var(--type-caption); }
+.play-on-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.play-on-told { font: var(--type-caption); font-weight: var(--weight-label); color: var(--text); }
+.play-on-warning { font: var(--type-caption); color: var(--status-warning); }
+.play-on-row button { flex: none; min-height: var(--control-height); white-space: nowrap; }
+.play-on-current { flex: none; display: inline-flex; color: var(--selected); }
+.play-on-away { color: var(--text-soft); font: var(--type-meta); }
+.play-on-away summary { min-height: var(--control-height); display: flex; align-items: center; cursor: pointer; }
+.play-on-away ul { list-style: none; margin: 0; padding: 0 0 0 var(--space-3); display: grid; gap: var(--space-1); }
+.play-on-away b { font-weight: var(--weight-label); color: var(--text); }
+.play-on-away p { margin: var(--space-2) 0 0; font: var(--type-caption); }
+.play-on-foot { margin: 0; font: var(--type-caption); }
+.play-on-foot a { display: inline-flex; align-items: center; min-height: var(--control-height); }

@@ -168,6 +168,8 @@ No cloud feature ships without a registry flag, and the same flag is enforced in
 | `cloud.uploads` | Uploading music | `when_off: drain` (finishing uploads complete) |
 | `billing.checkout` | Buying or changing a plan | Portal stays reachable to cancel |
 | `devices.remote_control` | Remotes and "Play here" | Off means each device plays on its own |
+| `devices.speaker_picker` | One "where the music plays" control on Listen and the mini player, opening Play on | Needs `devices.remote_control`; off brings back the other-tab lines and Move the music |
+| `cloud.status_line` | Notices that never move the page: work chips in the top bar, one floating notice line | Off: notices stack above the page as before |
 | `rooms` | Rooms | Plan-gated (Premium), `when_locked: teaser` |
 | `rooms.votes` | Votes in Rooms | Needs `rooms` |
 | `rooms.display` | Big-screen display | Needs `rooms` |

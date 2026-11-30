@@ -512,9 +512,12 @@ def create_cloud_app(
         )
 
     @app.get("/api/status")
-    def status() -> dict[str, object]:
+    async def status() -> dict[str, object]:
         # `flags` holds only what a visitor meets before signing in (flags/signed_out.py): the
-        # landing page has no account to ask about, so it reads the build's answer from here
+        # landing page has no account to ask about, so it reads the build's answer from here.
+        # Async, so it answers on the event loop: every browser tab asks it to tell a slow
+        # request from a service that is down, and as a plain route it queued behind busy request
+        # threads under upload load and said "down" when the service was only busy.
         return {
             "service": "selecta",
             "mode": "cloud",

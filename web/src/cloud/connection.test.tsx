@@ -143,13 +143,30 @@ describe('ConnectionBanner', () => {
     vi.useFakeTimers({ now: 5_000_000 });
     render(<ConnectionBanner />);
     act(() => reportUnreachable());
-    expect(screen.getByRole('status')).toHaveTextContent('SelectaDJ’s service isn’t answering. Trying again in 2 s.');
+    // a moment of no answer is not said: the first probe usually settles it
+    expect(screen.getByRole('status', { hidden: true })).not.toHaveTextContent('isn’t answering');
+    answers = [false];
+    await act(async () => { vi.advanceTimersByTime(3_000); });
+    expect(screen.getByRole('status')).toHaveTextContent(/SelectaDJ’s service isn’t answering\. Trying again in \d+ s\./);
     answers = [true];
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try now' })); });
     expect(probe).toHaveBeenCalled();
     expect(screen.getByRole('status')).toHaveTextContent('Back online. Catching up...');
     act(() => { vi.advanceTimersByTime(5_000); });
     expect(screen.getByRole('status', { hidden: true })).not.toBeVisible();
+  });
+
+  // staging, 2026-11-30: under upload load the banner flapped between "isn't answering" and
+  // "Back online" every few seconds, though the service never went down
+  it('a blip of no answer says nothing, before or after', async () => {
+    vi.useFakeTimers({ now: 5_000_000 });
+    render(<ConnectionBanner />);
+    act(() => reportUnreachable());
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(screen.getByRole('status', { hidden: true })).not.toHaveTextContent('isn’t answering');
+    answers = [true];
+    await act(async () => { await probeNow(); });
+    expect(screen.getByRole('status', { hidden: true })).not.toHaveTextContent('Back online');
   });
 
   it('says the library is what this device knows, with when it was last checked', () => {

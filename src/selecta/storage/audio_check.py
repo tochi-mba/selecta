@@ -440,6 +440,10 @@ def _explicit_tag(path: str) -> str:
         return "unknown"
 
 
+CHECK_NICENESS = 10
+"""How much lower than the API an upload check runs (POSIX `nice`)."""
+
+
 def apply_limits(limits: Limits) -> dict[str, int]:
     """Cap this process (and anything it starts) on POSIX; what was set, for the parent."""
     try:
@@ -455,6 +459,15 @@ def apply_limits(limits: Limits) -> dict[str, int]:
         "RLIMIT_CORE": 0,
     }
     applied: dict[str, int] = {}
+    # The check runs beside the API on the same small instance. At low CPU priority it gives way
+    # to requests, so a burst of uploads slows the checks, not every page (staging, 2026-11-30:
+    # simple requests took 5 s or more while three checks ran).
+    if hasattr(os, "nice"):
+        try:
+            os.nice(CHECK_NICENESS)
+            applied["NICE"] = CHECK_NICENESS
+        except OSError:
+            pass
     for name, value in wanted.items():
         which = getattr(resource, name, None)
         if which is None:

@@ -136,6 +136,16 @@
       "kind": "release",
       "owner": "storage"
     },
+    "cloud.upload_keeps_going": {
+      "label": "Uploads keep going",
+      "about": "An upload from Upload music outlives the tab. The list is kept on this device (names, sizes and where each song got to, never audio), so a reload, a closed tab, a tab the browser discarded or a crash brings it back. In Chrome and Edge songs are chosen with the browser's own pickers, whose handles let SelectaDJ read them again: one press carries on, and after a reload while uploading it carries on by itself where the browser still allows it. Elsewhere the page asks for the same songs again and each one carries on from where it stopped. One tab of a browser has the list; another tab shows its progress and can move it over with one press. While the tab is hidden its title and icon show the progress, and a long upload can send one notification when it ends or needs the member, offered with a press. The service not answering (a restart) is waited out without counting against any song, and Cloud storage running out stops the run with the rest waiting. Off: the list lives in the tab only, as before.",
+      "requires": ["cloud.upload_page"],
+      "surfaces": ["cloud.uploads"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "storage"
+    },
     "cloud.stored_media": {
       "label": "Stored media",
       "about": "List, play, export and delete audio already stored in Cloud. Reads of stored media stay open without the cloud library grant, so nobody's library goes dark (ADR-0456).",
@@ -291,6 +301,15 @@
       "surfaces": ["cloud.home", "cloud.listen", "cloud.library", "cloud.settings"],
       "modes": ["cloud"],
       "default": false,
+      "kind": "release",
+      "owner": "playback"
+    },
+    "cloud.status_line": {
+      "label": "Notices that never move the page",
+      "about": "What goes on in the background (uploads, checking music, an open room) is a small chip in the top bar, and a notice that needs a decision floats as one line under the bar, over the page rather than pushing it down, with a button to set it aside; the rest wait behind a count in the top bar. Off: every notice is a card stacked above the page, as before.",
+      "surfaces": ["cloud.home", "cloud.listen", "cloud.library", "cloud.settings"],
+      "modes": ["cloud"],
+      "default": true,
       "kind": "release",
       "owner": "playback"
     },
@@ -704,6 +723,16 @@
       "kind": "release",
       "owner": "playback"
     },
+    "devices.speaker_picker": {
+      "label": "Choose where the music plays",
+      "about": "One control on Listen and in the mini player names the device making the sound and opens Play on: every device, with how much of this mix it can play or why it can't, and one tap moves the music there from the same place in the song, with Move back after. The other-tab lines and the remote's Move the music list fold into it. Off: those lines and that list, as before.",
+      "requires": ["devices.remote_control"],
+      "surfaces": ["cloud.listen"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
     "devices.browser_player": {
       "label": "Browser player",
       "about": "The in-browser audio engine registered as a playback device (ADR-0457).",
@@ -748,6 +777,21 @@
       "label": "Browser harmonic matches",
       "about": "Make a Mix's Harmonic matches in a browser library: each song this device can play gets a whole-song key profile measured here in spare time, songs whose profiles and keys line up are offered as pairs to hear, and the audition plays the end of one into the start of the other from the files on this device. It is not the Desktop app's bar-by-bar chord search.",
       "requires": ["cloud.browser_dsp", "discover.harmonic"],
+      "surfaces": ["discover.harmonic"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
+    "cloud.harmonic_matches": {
+      "label": "Harmonic matches from the whole account",
+      "about": "Make a Mix's Harmonic matches finds the Desktop's chord matches in everything the account has measured: songs the cloud studio measured from the cloud library and songs a device measured, with the Desktop's own bar-by-bar chord search over their stored numbers (never audio), a few seconds at a time while the page is open, each song compared once with every other. The list and each Yes or No are the account's, on every device, and the page says how many songs are still being measured. Hearing a match plays the chords SelectaDJ read, then each song's matching bars with those chords underneath, from wherever each song plays (this device or the cloud library). Songs only on this device and not measured by the account still get this browser's key-profile pairs. Off: the page offers only the pairs from key profiles measured on this device, as before.",
+      "routes": [
+        "GET /api/harmonic-matches/progress",
+        "POST /api/harmonic-matches/sweep",
+        "POST /api/harmonic-matches/{discovery_id}/hear"
+      ],
+      "requires": ["cloud.brain", "discover.harmonic"],
       "surfaces": ["discover.harmonic"],
       "modes": ["cloud"],
       "default": true,

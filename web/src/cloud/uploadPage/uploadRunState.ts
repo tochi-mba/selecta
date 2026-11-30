@@ -7,9 +7,10 @@ import type { UploadSession } from '../uploadParts';
 // It lives outside React, as the device import does (importSession.ts), so an upload keeps going
 // when the member opens another page of SelectaDJ: the page and the line above every page both
 // read the same snapshot. One run per place songs go to (a workspace, or one venue of an
-// organisation). The files themselves stay in this tab's memory and nowhere else, so a closed or
-// reloaded tab ends the run; what reached storage is kept by the server and carried on when the
-// same file is chosen again (uploadParts.ts).
+// organisation). The files themselves stay in this tab's memory, so a closed or reloaded tab ends
+// the run; what reached storage is kept by the server and carried on when the same file is chosen
+// again (uploadParts.ts). With `cloud.upload_keeps_going` the list itself is also kept on this
+// device (uploadKeep.ts), with the handles that let Chrome and Edge read the files again.
 
 /** Where one song is. */
 export type FileState =
@@ -46,10 +47,15 @@ export type UploadItem = {
   readonly why?: FailWhy;
   /** The reason, in plain words. */
   readonly detail?: string;
+  /** Kept from an earlier visit (`cloud.upload_keeps_going`) and its file is not in this tab yet:
+   * 'ask' SelectaDJ may read it again once the browser allows it, 'choose' it has to be chosen
+   * again. */
+  readonly away?: 'ask' | 'choose';
 };
 
-/** Why a run with songs still to go is not moving. */
-export type Halt = 'member' | 'rights' | 'declined' | 'service' | 'sign_in' | 'refused';
+/** Why a run with songs still to go is not moving. 'room': Cloud storage ran out, so the rest
+ * wait (`cloud.upload_keeps_going`); 'moved': another tab took the list over. */
+export type Halt = 'member' | 'rights' | 'declined' | 'service' | 'sign_in' | 'refused' | 'room' | 'moved';
 
 export type Tally = {
   total: number;
@@ -75,7 +81,17 @@ export type Tally = {
   toGo: number;
   /** Bytes of the songs not yet started. */
   waitingBytes: number;
+  /** Of `waiting`: kept from an earlier visit with no file in this tab yet, and of those, the ones
+   * SelectaDJ may read again once the browser allows it. */
+  away: number;
+  awayAsk: number;
 };
+
+/** Another tab of this browser has the upload list (`cloud.upload_keeps_going`). */
+export type Elsewhere = { running: boolean; total: number; settled: number; added: number; bytes: number; doneBytes: number };
+
+/** The list came back from this device after a reload or a closed tab. */
+export type Kept = { savedAt: number; wasRunning: boolean };
 
 export type Attestation = { statement: string; version: string };
 
@@ -103,11 +119,19 @@ export type RunSnapshot = {
   readonly rate: number | null;
   /** A run has ended and the member has not looked at how it went. */
   readonly unseen: boolean;
+  /** Bytes have not moved for a while although the run is going: no time left is said. */
+  readonly stalled?: boolean;
+  /** Kept from an earlier visit (`cloud.upload_keeps_going`). */
+  readonly kept?: Kept | null;
+  /** Another tab has the list, with how it is doing as that tab last said. */
+  readonly elsewhere?: Elsewhere | null;
+  /** The browser is being asked to let SelectaDJ read the kept files again. */
+  readonly asking?: boolean;
 };
 
 const NO_TALLY: Tally = Object.freeze({
   total: 0, bytes: 0, doneBytes: 0, waiting: 0, checking: 0, uploading: 0, added: 0, already: 0, held: 0, skipped: 0, failed: 0, noRoom: 0,
-  stopped: 0, settled: 0, toGo: 0, waitingBytes: 0,
+  stopped: 0, settled: 0, toGo: 0, waitingBytes: 0, away: 0, awayAsk: 0,
 });
 
 export const EMPTY_RUN: RunSnapshot = Object.freeze({
@@ -124,10 +148,34 @@ export type RunDeps = {
   onAccepted?: () => void;
 };
 
+/** A file handle a browser with the File System Access pickers gives (`cloud.upload_keeps_going`):
+ * kept on this device so the file can be read again after a reload. */
+export type FileHandleLike = {
+  kind: 'file';
+  name: string;
+  getFile: () => Promise<File>;
+  queryPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<string>;
+  requestPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<string>;
+};
+
+/** The handle whose permission covers a file: a chosen folder, or the file itself. */
+export type RootHandleLike = {
+  kind: 'file' | 'directory';
+  name: string;
+  queryPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<string>;
+  requestPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<string>;
+};
+
 /** What the run keeps for one song that the page never needs: the file and its upload. */
 export type Entry = {
-  file: File;
+  /** None for a song kept from an earlier visit until its file is back in this tab. */
+  file?: File;
   key: string;
+  /** Where the file can be read again after a reload, where the browser gave a handle. */
+  handle?: FileHandleLike;
+  root?: RootHandleLike;
+  /** The file's last change, so a kept fingerprint is used only for the very same file. */
+  lastModified?: number;
   sha?: string;
   session?: UploadSession;
   /** Stops this one song. */
@@ -162,6 +210,9 @@ export type Run = {
   pending: UploadSession[];
   /** Sessions this run is sending into. */
   claimed: Set<string>;
+  /** Uploads songs of a list kept from an earlier visit were going into: never listed as ones that
+   * did not finish, and carried on when their song's turn comes (`cloud.upload_keeps_going`). */
+  remembered: Set<string>;
   /** An organisation's confirmed batch, sent with every plan of this run. */
   batchId: string | null;
   answer: ((yes: boolean) => void) | null;
@@ -178,6 +229,10 @@ export type Run = {
   rough: number | null;
   acceptedTimer: ReturnType<typeof setTimeout> | null;
   flushTimer: ReturnType<typeof setTimeout> | null;
+  /** When bytes last moved, for saying no time left while nothing moves. */
+  movedAt: number;
+  /** When this run began, for a notification only after a long one. */
+  startedAt: number;
 };
 
 /** One run per workspace, or per venue of an organisation. */
@@ -198,8 +253,8 @@ export function runFor(scope: string): Run {
   if (!run) {
     run = {
       scope, deps: null, order: [], items: new Map(), entries: new Map(), keys: new Set(), snapshot: EMPTY_RUN, stopAll: null, ready: [],
-      preparing: null, pending: [], claimed: new Set(), batchId: null, answer: null, hadError: false, active: 0, idle: null, moved: 0,
-      rateAt: 0, rateMoved: 0, samples: 0, rough: null, acceptedTimer: null, flushTimer: null,
+      preparing: null, pending: [], claimed: new Set(), remembered: new Set(), batchId: null, answer: null, hadError: false, active: 0, idle: null, moved: 0,
+      rateAt: 0, rateMoved: 0, samples: 0, rough: null, acceptedTimer: null, flushTimer: null, movedAt: 0, startedAt: 0,
     };
     runs.set(scope, run);
   }
@@ -247,8 +302,11 @@ export function tallyOf(items: readonly UploadItem[]): Tally {
     tally.doneBytes += toGo ? Math.min(item.sent, item.size) : item.size;
     if (toGo) tally.toGo += 1;
     if (SETTLED.has(item.state)) tally.settled += 1;
-    if (item.state === 'waiting') { tally.waiting += 1; tally.waitingBytes += item.size; }
-    else if (item.state === 'checking') tally.checking += 1;
+    if (item.state === 'waiting') {
+      tally.waiting += 1;
+      tally.waitingBytes += item.size;
+      if (item.away) { tally.away += 1; if (item.away === 'ask') tally.awayAsk += 1; }
+    } else if (item.state === 'checking') tally.checking += 1;
     else if (item.state === 'uploading' || item.state === 'finishing') tally.uploading += 1;
     else if (item.state === 'added') tally.added += 1;
     else if (item.state === 'already') { tally.already += 1; if (item.held) tally.held += 1; }

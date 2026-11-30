@@ -167,6 +167,28 @@ describe('resilient', () => {
     expect(getConnection().status).toBe('unreachable');
   });
 
+  // staging, 2026-11-30: under upload load one slow request called the whole service down, every
+  // other request then failed at once, and the banner flapped. Only the status check decides.
+  it('a slow request or a bare 503 leaves the store online when the status check answers', async () => {
+    configureConnection({ reset: true, probe: async () => true });
+    const slow = (async (_path: string, init?: RequestInit) => new Promise((_, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+    })) as Api;
+    await expect(resilient(slow, { attempts: 1, readTimeoutMs: 5 })('/mix')).rejects.toBeInstanceOf(TimeoutError);
+    expect(getConnection().status).toBe('online');
+    const bare = (async () => { throw new CloudError('Request failed (503)', 503); }) as Api;
+    await expect(resilient(bare, { attempts: 1, readTimeoutMs: 0 })('/mix')).rejects.toMatchObject({ status: 503 });
+    expect(getConnection().status).toBe('online');
+  });
+
+  it('a slow request still says the service is down when the status check gets no answer either', async () => {
+    const slow = (async (_path: string, init?: RequestInit) => new Promise((_, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+    })) as Api;
+    await expect(resilient(slow, { attempts: 1, readTimeoutMs: 5 })('/mix')).rejects.toBeInstanceOf(TimeoutError);
+    expect(getConnection().status).toBe('unreachable');
+  });
+
   it('a 503 our own API wrote is the service answering: the store stays online and it is not retried', async () => {
     let calls = 0;
     const api = (async () => { calls += 1; throw new CloudError('Upgrades aren’t available right now.', 503, 'billing_not_configured'); }) as Api;

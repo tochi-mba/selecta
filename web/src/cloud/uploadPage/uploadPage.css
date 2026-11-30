@@ -94,10 +94,20 @@
 .up-leftovers-names ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-dense); max-block-size: 16rem; overflow-y: auto; }
 .up-leftovers-names p { margin: var(--space-2) 0 0; }
 
-/* ---- the line above every page ---- */
-.up-chip-words { margin: 0; min-width: 0; flex: 1 1 12rem; }
+/* ---- the line above every page ----
+   One line of one height whatever it says, so nothing under it moves as the count changes or the
+   line changes state: the words are cut short rather than wrap, the buttons never go under them,
+   and how far it has got is a hairline on the lower edge. */
+.up-chip.banner { position: relative; flex-wrap: nowrap; block-size: var(--control-height); min-block-size: var(--control-height); box-sizing: border-box; padding-block: 0; overflow: hidden; }
+.up-chip > .ui-icon { flex: none; }
+.up-chip-words { margin: 0; min-width: 0; flex: 1 1 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .up-chip-words span { color: var(--text-soft); font-variant-numeric: tabular-nums; }
 .up-chip > button { flex: none; white-space: nowrap; }
+.up-chip-bar { position: absolute; inset-block-end: 0; inset-inline: 0; block-size: 2px; background: var(--tone); transform-origin: 0 50%; transform: scaleX(var(--share, 0)); transition: transform var(--motion-fast) linear; pointer-events: none; }
+
+/* ---- after a reload, another tab, a notification ---- */
+.up-kept-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.up-notify > p { flex: 1 1 14rem; }
 
 /* a finger's target on a touch screen */
 @media (pointer: coarse) {
@@ -121,9 +131,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .up-row-bar { transition: none; }
+  .up-row-bar, .up-chip-bar { transition: none; }
 }
 @media (forced-colors: active) {
   .up-picker, .up-card, .up-note, .up-list { border-color: CanvasText; }
-  .up-row-bar { background: Highlight; }
+  .up-row-bar, .up-chip-bar { background: Highlight; }
 }
