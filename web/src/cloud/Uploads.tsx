@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { countOf, Truncate } from '../ui/format';
 import type { Account, Api } from './api';
 import { completeOutcome, completeStatusWords, uploadSummary, UploadResult, withUnreached } from './libraryState';
+import { settledCheck } from './uploadChecks';
 import { fileSha256, resumableFor, sendParts, unfinishedUploads, UploadEntry, UploadSession, UploadStatus } from './uploadParts';
 import { UnfinishedUploads } from './UnfinishedUploads';
 import { RightsStatement } from './RightsStatement';
@@ -138,11 +139,14 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
 
   const send = async (file: File, session: UploadSession, name: string, next: Item[]) => {
     try {
-      const result = await sendParts(api, workspaceId, file, session, (done, total, resumedFrom) => {
+      const sent = await sendParts(api, workspaceId, file, session, (done, total, resumedFrom) => {
         setProgress(resumedFrom > 0
           ? `Carrying on ${file.name}: part ${Math.min(done + 1, total)} of ${total} (${resumedFrom} already uploaded)`
           : `Uploading ${file.name}: part ${Math.min(done + 1, total)} of ${total}`);
       });
+      // storage.upload_check_worker: SelectaDJ checks the file it received before it is kept
+      if (sent.status === 'checking') setProgress(`Checking ${file.name}`);
+      const result = await settledCheck(api, workspaceId, session.id, sent);
       next.push(perFile
         ? { name, status: completeStatusWords(result.status), detail: result.error ?? undefined, outcome: completeOutcome(result.status) }
         : { name, status: result.status === 'accepted' ? 'Upload accepted' : result.status, detail: result.error ?? undefined });

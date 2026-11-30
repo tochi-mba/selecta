@@ -206,7 +206,7 @@ function forgetSaved(scope: string): void {
 /** States a song is kept in. One on its way is kept as waiting: it carries on from the server's
  * record of what landed. */
 function keptState(state: FileState): FileState {
-  return state === 'checking' || state === 'uploading' || state === 'finishing' || state === 'stopped' ? 'waiting' : state;
+  return state === 'checking' || state === 'uploading' || state === 'finishing' || state === 'verifying' || state === 'stopped' ? 'waiting' : state;
 }
 
 function rowOf(run: Run, entry: Entry, item: UploadItem, order: number): KeptRow {

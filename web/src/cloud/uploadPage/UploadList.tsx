@@ -16,8 +16,8 @@ const NEEDS_SOMETHING = new Set(['failed', 'stopped']);
 
 const Row = memo(function Row({ item, scope, idle }: { item: UploadItem; scope: string; idle: boolean }) {
   const state = stateOf(item);
-  const moving = item.state === 'uploading' || item.state === 'finishing';
-  const share = item.state === 'finishing' ? 100 : percentOf(item);
+  const moving = item.state === 'uploading' || item.state === 'finishing' || item.state === 'verifying';
+  const share = item.state === 'finishing' || item.state === 'verifying' ? 100 : percentOf(item);
   return (
     <li className="up-row" data-state={item.state}>
       <div className="up-row-words">

@@ -235,6 +235,8 @@ def event_payload(outcome: Outcome) -> dict[str, Any]:
         "status": session.status.value,
         "asset_id": outcome.asset_id,
         "rejection_code": rejection_code(outcome),
+        # the refusal's own words, the same the complete answer gives
+        "error": outcome.error,
         **({"song_id": session.song_id} if session.song_id is not None else {}),
     }
 
@@ -414,7 +416,7 @@ def statuses(engine: Engine, uploads: Uploads, workspace_id: str,
     for session in sessions:
         outcome = refused.get(session.id) or Outcome(
             session, asset_id=session.id if session.status is Status.ACCEPTED else None)
-        answers.append({**event_payload(outcome), "error": outcome.error})
+        answers.append(event_payload(outcome))
     return answers
 
 
