@@ -45,7 +45,7 @@ export function LucyBooth() {
     }
     const Ctor = speechRecognition();
     if (!Ctor) {
-      setVoiceNote('Voice input is not available in this browser. Use the quick steer buttons below.');
+      setVoiceNote('This browser has no voice input. Pick a quick move below.');
       return;
     }
     const rec = new Ctor();
@@ -66,10 +66,13 @@ export function LucyBooth() {
       finalWords = pieces.join(' ').trim();
       setHeard(finalWords);
     };
-    rec.onerror = () => {
+    rec.onerror = (event) => {
       setListening(false);
       host.setComposing(false);
-      setVoiceNote('Could not hear voice input. Tap again or pick a quick steer below.');
+      const refused = event.error === 'not-allowed' || event.error === 'service-not-allowed';
+      setVoiceNote(refused
+        ? 'The microphone is off for SelectaDJ. Allow it in your browser\'s site settings, or pick a quick move below.'
+        : 'Could not hear that. Tap again or pick a quick move below.');
     };
     rec.onend = () => {
       setListening(false);
@@ -87,6 +90,9 @@ export function LucyBooth() {
   };
 
   const boothMood = listening ? 'attentive' : host.mood === 'asleep' ? 'idle' : host.mood;
+  // one lime button at a time: a proposal waiting for review outranks talking again
+  const awaitingReview = Boolean(host.view.proposal)
+    && !Object.values(host.view.commits).some((c) => c.status === 'committed');
 
   return (
     <Workspace title="Lucy DJ Booth" onClose={host.close}>
@@ -119,7 +125,7 @@ export function LucyBooth() {
           {canSpeak && (
             <button
               type="button"
-              className={`lucy-booth-mic${listening ? ' is-listening' : ' primary'}`}
+              className={`lucy-booth-mic${listening ? ' is-listening' : awaitingReview ? '' : ' primary'}`}
               aria-pressed={listening}
               onClick={toggleVoice}
             >
@@ -128,7 +134,7 @@ export function LucyBooth() {
             </button>
           )}
 
-          {host.view.proposal && !Object.values(host.view.commits).some((c) => c.status === 'committed') && (
+          {awaitingReview && (
             <div className="lucy-booth-confirm">
               <button type="button" className="primary lucy-booth-review" onClick={() => host.openDrawer()}>
                 Review &amp; apply proposal ({host.revision?.snapshot.songs.length ?? 0} songs)
