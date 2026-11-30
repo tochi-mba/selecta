@@ -67,6 +67,17 @@
       "owner": "playback",
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Changes how often a page is drawn while nothing plays; it adds no page, control or word"
+    },
+    "cloud.connection_reports": {
+      "label": "Browsers report their connection",
+      "about": "When a signed-in member's browser loses SelectaDJ (the service isn't answering, or the browser has no network) and gets it back, it tells the server how long that lasted, so staff see it on the console's Service health page and an alert can fire when many browsers lose the service at once. A report holds only the kind, how long it lasted, whether the page closed before it ended and how long ago it ended: no address, no page, no device; the server keeps it with the account's workspace for 30 days and deletes it with the account. Reports go in batches, at most one every 10 seconds, the last one as the page closes, and the server takes at most six a minute per account. Off: the browser sends nothing and the route answers flag_off.",
+      "routes": ["POST /api/account/connection-report"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A report sent in the background; it adds no page, control or word"
     }
   }
 }

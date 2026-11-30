@@ -18,7 +18,9 @@ A child and the ffmpeg it may start hold 43 to 50 MB while they decode (measured
 instance down. Waiting changes no answer, only when it comes. A check that has waited
 `SELECTA_UPLOAD_CHECK_WAIT_S` (45 seconds) without a turn raises `Busy`, which is not a verdict
 on the file: the route answers 429 `upload_check_busy`, the upload stays completed and
-unchecked, and the uploader asks again. Nothing is ever kept without its check.
+unchecked, and the uploader asks again. Nothing is ever kept without its check. How many checks
+wait and run, how long each waited and how many were `Busy` are counted in memory for the staff
+console's Service health page (`observability.service_health`).
 
 A crash, a kill, a garbled answer or a timeout all reject the file, so the worst a hostile file
 can do is be refused. Every refusal is `audio_check.Rejected` with a stable `code`.
@@ -113,17 +115,27 @@ def _slots_for(count: int) -> threading.BoundedSemaphore:
 def check_slot() -> Iterator[None]:
     """Hold one of the process's check slots. Waits while they are all taken; `Busy` when the
     wait runs out."""
+    from selecta.observability.service_health import RECORDER  # the Service health page
+
     count = checks_at_once()
+    began = RECORDER.check_waiting()
     if count <= 0:
-        yield
+        RECORDER.check_waited(began, True)
+        try:
+            yield
+        finally:
+            RECORDER.check_done()
         return
     slots = _slots_for(count)
-    if not slots.acquire(timeout=check_wait_s()):
+    got_turn = slots.acquire(timeout=check_wait_s())
+    RECORDER.check_waited(began, got_turn)
+    if not got_turn:
         raise Busy
     try:
         yield
     finally:
         slots.release()
+        RECORDER.check_done()
 
 
 CHILD = ("-I", "-m", "selecta.storage.audio_check")
