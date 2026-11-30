@@ -206,7 +206,7 @@ def _include(config: dict):
     def include(operation: Any) -> bool:
         if not policy.offered(operation):
             return False
-        tier = policy.tier_of(operation.name)
+        tier = tools.bundle().tier_of(operation.name)
         if tier == "propose" and not config["phases"]["proposals"]:
             return False
         return True
@@ -253,7 +253,7 @@ async def _run(app: Any, active: Active) -> None:
     final_state, error = "completed", None
     usage = {"tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0, "estimated": True}
     session = tools.session_id(app, active.conversation)
-    runtime = tools.runtime()
+    runtime = tools.runtime(app)
     include = _include(config)
 
     def stopped() -> str | None:

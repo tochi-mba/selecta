@@ -1,14 +1,22 @@
-"""Lucy's WeftAI registry: typed music collections, the runtime, and hooks that own card state.
+"""Local Lucy's WeftAI bundle: typed music collections, the runtime, and hooks that own cards.
 
 The model writes a declarative plan of named steps; WeftAI validates it against these typed
 operations and runs independent steps together, dependent ones in order. Every step's lifecycle
 (queued, started, progress, completed, failed, skipped, cancelled) is appended to Lucy's durable
 event log from the runtime's own hooks, so activity cards show what really ran, not what the
 model says ran (ADR-0304, ADR-0312, ADR-0313).
+
+Local Lucy is a profile of the core (`selecta.lucy.core`, ADR-0490 LR-0490-13): `bundle()` is
+one `Builder("local")` bundle of these operations with their tiers and card words, built once
+and never changed. Nothing here keeps a tier table or a runtime at module level: an operation
+carries its own tier (`define`), `runtime(app)` makes a runtime per turn, and the results a
+conversation keeps between turns live in one result store held by the app (one data home), so
+`$names` still outlive a turn there and never reach another home.
 """
 
 from __future__ import annotations
 
+import functools
 import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
@@ -18,14 +26,13 @@ from weftai import (
     FieldSpec,
     collection,
     create_memory_store,
-    create_registry,
-    create_runtime,
     define_operation,
-    standard_operations,
 )
 
 from selecta.lucy import events, policy
 from selecta.lucy.catalog import Library
+from selecta.lucy.core import Builder, Bundle
+from selecta.lucy.core import cards as core_cards
 
 STEP_LIMITS = {"maxSteps": 12, "stepTimeoutMs": 60_000, "planTimeoutMs": 150_000, "maxParallel": 3}
 PREVIEW = 30
@@ -150,10 +157,10 @@ class LucyCtx:
 
 def define(name: str, description: str, input: Any, output: Any, run: Any,
            tier: str = "read", examples: list | None = None):
-    """Register an operation with its host-enforced tier; effects follow from the tier."""
+    """Define an operation with its host-enforced tier; effects follow from the tier. The tier
+    travels on the operation itself (`policy.TIER_ATTR`), never in a shared table."""
     if tier not in policy.TIERS or tier in policy.NEVER_TOOLS:
         raise ValueError(f"{name}: tier {tier!r} can't be a tool")
-    policy.OPERATION_TIERS[name] = tier
     spec: dict = {
         "name": name,
         "description": description,
@@ -166,7 +173,9 @@ def define(name: str, description: str, input: Any, output: Any, run: Any,
     }
     if examples:
         spec["examples"] = examples
-    return define_operation(spec)
+    operation = define_operation(spec)
+    setattr(operation, policy.TIER_ATTR, tier)
+    return operation
 
 
 FAMILY_BY_PREFIX = {
@@ -217,23 +226,18 @@ TITLES = {
 }
 
 
+SUBJECTS = {"tracks": "songs", "seams": "transitions", "proposalSongs": "proposal songs"}
+"""The noun a card title uses for each collection's standard operations."""
+
+
 def family_of(operation: str) -> str:
-    for prefix in sorted(FAMILY_BY_PREFIX, key=len, reverse=True):
-        if operation == prefix or operation.startswith(prefix + "."):
-            return FAMILY_BY_PREFIX[prefix]
-    return "other"
+    """The card family for an operation name, registered or not (the bundle's own words)."""
+    return bundle().family_of(operation)
 
 
 def title_of(operation: str) -> str:
-    if operation in TITLES:
-        return TITLES[operation]
-    kind = operation.split(".")[-1]
-    subject = {"tracks": "songs", "seams": "transitions", "proposalSongs": "proposal songs"}.get(
-        operation.split(".")[0], "results")
-    verbs = {"filter": "Filtering", "count": "Counting", "countBy": "Grouping",
-             "distinct": "Listing different", "mostCommon": "Finding the most common",
-             "first": "Taking the first", "pick": "Picking", "details": "Showing details of"}
-    return f"{verbs.get(kind, 'Working on')} {subject}"
+    """The card title for an operation name, registered or not (the bundle's own words)."""
+    return bundle().title_of(operation)
 
 
 def _label(item: Any) -> dict:
@@ -283,88 +287,60 @@ def visual(operation: str, step_input: Any, result: dict) -> dict:
     return {}
 
 
-def _status(result: dict) -> str:
-    if result["status"] == "ok":
-        return "completed"
-    if result["status"] == "skipped":
-        reason = (result.get("skippedBecause") or "").casefold()
-        return "cancelled" if "cancel" in reason or "abort" in reason else "skipped"
-    return "failed"
-
-
 def card_payload(step: Any, result: dict, attempt: int = 1) -> dict:
-    count = result.get("count")
-    shown = count if result.get("present") == "full" or count is None else min(count, PREVIEW)
-    return {
-        "op": result["operation"],
-        "family": family_of(result["operation"]),
-        "title": title_of(result["operation"]),
-        "status": _status(result),
-        "attempt": attempt,
-        "count": count,
-        "returned": shown,
-        "capped": count is not None and shown is not None and shown < count,
-        "notices": [policy.clean_text(n, 300) for n in result.get("notices") or ()],
-        "error": policy.clean_text(result.get("error"), 400) if result.get("error") else None,
-        "skipped_because": result.get("skippedBecause"),
-        "duration_ms": result.get("durationMs"),
-        "note": result.get("note"),
-        "progress": None,
-        "visual": visual(result["operation"], getattr(step, "input", None), result),
-    }
+    """A step's card, from the runtime's own result (`core.cards.card_payload`)."""
+    return core_cards.card_payload(bundle(), step, result, attempt)
 
 
-async def _before(args: dict) -> None:
-    ctx: LucyCtx = args["ctx"]
-    step = args["step"]
-    ctx.steps_run += 1
-    name = step.operation.name
-    ctx.emit("step.started", {
-        "op": name, "family": family_of(name), "title": title_of(name), "status": "running",
-        "attempt": ctx.attempt, "note": step.note, "notices": [], "visual": {}, "progress": None,
-    }, step=step.id)
+def _build() -> Bundle:
+    from selecta.lucy import tools_ops
+
+    b = Builder("local", visual=visual)
+    for prefix, family in FAMILY_BY_PREFIX.items():
+        b.namespace(prefix, family=family)
+    for operation in tools_ops.operations():
+        b.add(operation, tier=policy.tier_of(operation), title=TITLES.get(operation.name))
+    # the standard operations last, in the order the one process-wide runtime had them
+    b.add_standard(Tracks, family="search", subject=SUBJECTS["tracks"])
+    b.add_standard(Seams, family="transition", subject=SUBJECTS["seams"])
+    b.add_standard(ProposalSongs, family="planning", subject=SUBJECTS["proposalSongs"])
+    return b.build()
 
 
-async def _after(args: dict) -> None:
-    ctx: LucyCtx = args["ctx"]
-    result = args.get("result")
-    if result is None:
-        return
-    payload = card_payload(args["step"], result, ctx.attempt)
-    ctx.finished_steps.add(args["step"].id)
-    ctx.emit(f"step.{payload['status']}", payload, step=args["step"].id)
+@functools.cache
+def bundle() -> Bundle:
+    """Local Lucy's bundle (ADR-0490 LR-0490-13): built once per process, never changed."""
+    return _build()
+
+
+RESULTS_ATTR = "_lucy_results"
+"""Where an app keeps its result store: one per data home, shared by its turns."""
+
+
+def results(app: Any = None) -> Any:
+    """The result store a turn's runtime uses. An app keeps one for its conversations, so a
+    named result outlives the turn that made it (LU-313-01); with no app, a fresh one."""
+    kept = getattr(app, RESULTS_ATTR, None) if app is not None else None
+    if kept is not None:
+        return kept
+    made = create_memory_store({"ttlMs": RESULT_TTL_MS, "maxResults": 200})
+    if app is not None:
+        try:
+            setattr(app, RESULTS_ATTR, made)
+        except (AttributeError, TypeError):
+            pass  # an app that holds nothing: this turn's results are its own
+    return made
+
+
+def runtime(app: Any = None):
+    """A runtime for one turn of local Lucy, on the app's own result store. Results are
+    namespaced by session id, derived from the data home and the conversation (LU-313-01)."""
+    return bundle().runtime(store=results(app), limits=STEP_LIMITS)
 
 
 def build_runtime():
-    from selecta.lucy import tools_ops
-
-    operations = tools_ops.operations()
-    for operation in standard_operations(Tracks) + standard_operations(Seams) + \
-            standard_operations(ProposalSongs):
-        policy.OPERATION_TIERS.setdefault(operation.name, "read")
-        operations.append(operation)
-    problems = policy.audit(operations)
-    if problems:
-        raise RuntimeError("Lucy's tool permissions don't line up: " + " ".join(problems))
-    registry = create_registry({"operations": operations})
-    return create_runtime({
-        "registry": registry,
-        "store": create_memory_store({"ttlMs": RESULT_TTL_MS, "maxResults": 200}),
-        "hooks": {"beforeStep": _before, "afterStep": _after},
-        "limits": STEP_LIMITS,
-    })
-
-
-_runtime = None
-
-
-def runtime():
-    """One runtime per process; results and plans are namespaced by session id, which is
-    derived from the data home and the conversation (LU-313-01)."""
-    global _runtime
-    if _runtime is None:
-        _runtime = build_runtime()
-    return _runtime
+    """A runtime with a result store of its own, for a caller that keeps nothing."""
+    return runtime()
 
 
 def session_id(app: Any, conversation: str) -> str:

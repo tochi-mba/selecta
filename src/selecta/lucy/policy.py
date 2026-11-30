@@ -26,8 +26,9 @@ TIERS = ("read", "propose", "compute", "save", "change", "play", "destructive")
 AUTONOMOUS = {"read", "propose"}
 NEVER_TOOLS = {"change", "play", "destructive"}
 
-OPERATION_TIERS: dict[str, str] = {}
-"""Filled in by tools.py as each operation is registered; checked by `audit`."""
+TIER_ATTR = "selecta_tier"
+"""Where an operation made by `tools.define` carries its own tier. There is no shared tier
+table: a bundle (`selecta.lucy.core`) holds each profile's tiers (ADR-0490 LR-0490-13)."""
 
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f‪-‮⁦-⁩]")
 TAG = re.compile(r"<\s*/?\s*(script|iframe|object|embed|style|img|svg|a|form|input)\b[^>]*>", re.I)
@@ -38,26 +39,43 @@ INSTRUCTION = re.compile(
 )
 
 
-def tier_of(operation: str) -> str:
-    return OPERATION_TIERS.get(operation, "destructive")
+def _bundled(name: str) -> str | None:
+    """The tier of a local or venue operation by its name, from those bundles' own tier maps."""
+    from selecta.lucy import tools, venue_bundle
+
+    return tools.bundle().tiers.get(name) or venue_bundle.bundle().tiers.get(name)
+
+
+def tier_of(operation: Any) -> str:
+    """The tier of an operation, or of a local or venue operation's name. An operation carries
+    its own (`tools.define`); a name is looked up in the local and venue bundles. A name no
+    bundle knows is never allowed."""
+    own = getattr(operation, TIER_ATTR, None)
+    if isinstance(own, str):
+        return own
+    name = operation if isinstance(operation, str) else getattr(operation, "name", "")
+    return _bundled(str(name)) or "destructive"
 
 
 def offered(operation: Any) -> bool:
     """The include predicate handed to WeftAI. A compute operation is offered only as a way to
     ASK: its handler files a permission request and runs nothing until the person allows it."""
-    return tier_of(operation.name) not in NEVER_TOOLS
+    return tier_of(operation) not in NEVER_TOOLS
 
 
 def audit(operations: list[Any], tiers: Mapping[str, str] | None = None) -> list[str]:
     """Declared WeftAI effects and annotations must match the tier the host enforces.
 
     With `tiers` given, the check is against that map alone (one bundle's own tiers, see
-    `selecta.lucy.core`) and `OPERATION_TIERS` is never read. Without it, the module map local
-    Lucy fills is used, as before."""
-    known = OPERATION_TIERS if tiers is None else tiers
+    `selecta.lucy.core`). Without it, each operation's own tier is read (`tier_of`), so an
+    operation that carries none and that no bundle knows has no tier."""
     problems = []
     for operation in operations:
-        tier = known.get(operation.name)
+        if tiers is not None:
+            tier = tiers.get(operation.name)
+        else:
+            found = tier_of(operation)
+            tier = None if found == "destructive" and not _declared(operation) else found
         if tier is None:
             problems.append(f"{operation.name} has no permission tier.")
             continue
@@ -72,6 +90,11 @@ def audit(operations: list[Any], tiers: Mapping[str, str] | None = None) -> list
         if tier in {"propose", "save"} and operation.annotations["destructive"]:
             problems.append(f"{operation.name} is marked destructive but only adds records.")
     return problems
+
+
+def _declared(operation: Any) -> bool:
+    """Whether an operation's "destructive" tier was given, not just a name no bundle knows."""
+    return getattr(operation, TIER_ATTR, None) == "destructive"
 
 
 def clean_text(value: Any, limit: int = 200) -> str:

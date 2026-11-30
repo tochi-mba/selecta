@@ -114,7 +114,8 @@ def test_the_hooks_emit_what_local_lucys_hooks_emit():
     result = execute(made.runtime(), mine)
     theirs = execute(create_runtime({
         "registry": create_registry({"operations": list(made.operations)}),
-        "hooks": {"beforeStep": tools._before, "afterStep": tools._after},
+        # local Lucy's own runtime hooks: since LR-0490-13 the core's, on local's bundle
+        "hooks": hooks(tools.bundle()),
     }), local)
     assert mine.events and by_step(mine.events) == by_step(local.events)
     assert mine.steps_run == local.steps_run == 5  # the skipped step never started

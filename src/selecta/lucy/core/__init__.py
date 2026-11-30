@@ -10,8 +10,12 @@ which is the same for every profile:
 - `cards`: the activity card payloads and the runtime hooks that emit them.
 - `abort`: the one import of WeftAI's private abort controller.
 
-Nothing in this package keeps state at module level, and nothing here reads
-`selecta.lucy.policy.OPERATION_TIERS` (the module map local Lucy still fills).
+- `routing`: which page slice of a bundle a turn is shown and which kind of model answers it,
+  on `weftai.decisions` (ADR-0490 phase 4).
+
+Nothing in this package keeps state at module level. There is no shared tier table: each
+profile's tiers are its bundle's own (local `tools.bundle()`, Cloud `cloud_ops.bundle()`, venue
+`venue_bundle.bundle()`).
 """
 
 from __future__ import annotations
