@@ -49,3 +49,25 @@ def test_the_modules_a_request_loads_bring_no_analysis_library_either():
     )
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.strip() == ""
+
+
+CHILD_HEAVY = ("sqlalchemy", "pydantic", "fastapi", "httpx", "selecta.persistence")
+
+
+def test_the_upload_check_child_reads_tags_without_the_database_layer():
+    """Every upload is checked in a fresh child (`storage.sandbox`), and up to three run beside
+    the API. Reading the ISRC tag imported `business.isrc`, which brought SQLAlchemy and the
+    business tables: 26 MB more in each child (21 MB to 47 MB) and 1.7 s of a check that
+    otherwise takes under a second (measured on Windows, 2026-11-30)."""
+    code = (
+        "import sys, selecta.storage.audio_check as check\n"
+        "check._isrc_tag('none.flac'); check._explicit_tag('none.flac')\n"
+        "check._song_tags('none.flac', 'flac')\n"
+        f"print(','.join(sorted(name for name in {CHILD_HEAVY!r} if name in sys.modules)))\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=180,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip() == ""
