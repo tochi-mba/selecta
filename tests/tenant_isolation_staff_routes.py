@@ -112,6 +112,8 @@ STAFF_ONLY = {
     ("POST", "/api/admin/hosted/jobs/expire-queued"),
     ("POST", "/api/admin/hosted/pools/{pool}/{command}"),
     ("PUT", "/api/admin/hosted/budget"),
+    # the Service health page: platform counts; accounts named only for roles that open customers
+    ("GET", "/api/admin/health"),
     # The must-have survey's tally (survey/routes.py): counts across every workspace, and
     # members' own words without their account, through the privileged staff session
     ("GET", "/api/admin/survey/must-have"),

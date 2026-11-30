@@ -324,6 +324,10 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/account/labs"): None,
     ("PUT", "/api/account/labs/{flag_id}"): {"enabled": False},
     ("PUT", "/api/account/workspace-name"): {"name": "Tenant check"},
+    # a browser's connection episodes, stored with the workspace the request names
+    ("POST", "/api/account/connection-report"): {
+        "episodes": [{"kind": "unreachable", "lasted_ms": 1000, "ended": "back"}],
+    },
     ("GET", "/api/account/music-storage"): None,
     ("PUT", "/api/account/music-storage"): {"mode": "device"},
     ("GET", "/api/account/music-storage/migration"): None,
