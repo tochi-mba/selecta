@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -182,7 +184,29 @@ def _r2_client() -> R2Client:
         account_id,
         Credentials(access_key, secret_key),
         jurisdiction=None if jurisdiction == "default" else jurisdiction,
+        http=_shared_http(),
     )
+
+
+R2_TIMEOUT_S = 60.0
+_http_lock = threading.Lock()
+_http: httpx.Client | None = None
+
+
+def _shared_http() -> httpx.Client:
+    """The process's one HTTP client for R2. Every route that touches storage makes an
+    `R2Client` per request (uploads, playback, proxying, hosted renders, artwork), and a client
+    of its own each time meant a new TLS context: reading the certificate bundle again, 378 ms
+    of processor time on Windows (2026-11-30), and a fresh handshake with R2 for its first
+    call. Shared, the bundle is read once and connections are kept alive between requests.
+    `httpx.Client` is safe across threads; the keys stay in each `R2Client`'s signer, so a
+    change of keys in the environment still takes effect on the next request. An `R2Client`
+    does not close a client it was given, so `close()` on one leaves this open."""
+    global _http
+    with _http_lock:
+        if _http is None or _http.is_closed:
+            _http = httpx.Client(timeout=R2_TIMEOUT_S, follow_redirects=False)
+        return _http
 
 
 DEPLOYED_ENVIRONMENTS = ("staging", "production")
