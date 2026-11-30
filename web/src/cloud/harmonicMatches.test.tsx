@@ -124,6 +124,35 @@ describe('the words, for each kind of account', () => {
     for (const home of ['cloud_library', 'device', 'both'] as const) expect(introWords({ whole: true, home, keyPairs: true })).not.toContain(String.fromCodePoint(0x2014));
   });
 
+  // cloud.harmonic_answers_shape_mixes: the account's planner follows a Yes or No on a chord match
+  it('says what an answer does once the planner follows them, and only for chord matches', () => {
+    const cloudOnly = introWords({ whole: true, home: 'cloud_library', keyPairs: false, shapes: true });
+    expect(cloudOnly).toContain('Your answers are kept with your account and shape the mixes SelectaDJ makes for you. A Yes brings the two songs together when both are in a mix, and a No stops SelectaDJ pairing them for harmony.');
+    expect(cloudOnly).not.toMatch(/never add anything to a mix/);
+    const both = introWords({ whole: true, home: 'both', keyPairs: true, shapes: true });
+    expect(both).toMatch(/Answers on chord matches are kept with your account and shape the mixes SelectaDJ makes for you\./);
+    // a key match's answer stays in this browser, which no planner reads
+    expect(both).toMatch(/Answers on key matches stay in this browser and never add anything to a mix\.$/);
+    // without the account's chord matches there is nothing for the planner to follow
+    expect(introWords({ whole: false, home: 'device', keyPairs: true, shapes: true })).toMatch(/never add anything to a mix\.$/);
+    for (const text of [cloudOnly, both]) expect(text).not.toContain(String.fromCodePoint(0x2014));
+  });
+
+  it('the page says it with the flag on and keeps the old words with it off', async () => {
+    setFlags({ ...WHOLE, 'cloud.harmonic_answers_shape_mixes': true });
+    fakeBackend({ 'GET /discoveries': [chordPair(7, 'First', 'Second')], 'GET /discoveries/progress': { ...nothingHere, account: sweep() } });
+    const { unmount } = render(<BrowserHarmonicMatches resolveTrack={async () => null} home="cloud_library" />);
+    expect(await screen.findByRole('heading', { level: 3, name: 'First and Second' })).toBeVisible();
+    expect(screen.getByRole('main')).toHaveTextContent('Your answers are kept with your account and shape the mixes SelectaDJ makes for you.');
+    expect(screen.getByRole('main')).not.toHaveTextContent(/never add anything to a mix/);
+    unmount();
+    setFlags({ ...WHOLE, 'cloud.harmonic_answers_shape_mixes': false });
+    fakeBackend({ 'GET /discoveries': [chordPair(7, 'First', 'Second')], 'GET /discoveries/progress': { ...nothingHere, account: sweep() } });
+    render(<BrowserHarmonicMatches resolveTrack={async () => null} home="cloud_library" />);
+    expect(await screen.findByRole('heading', { level: 3, name: 'First and Second' })).toBeVisible();
+    expect(screen.getByRole('main')).toHaveTextContent('Your answers are kept with your account, on every device, and never add anything to a mix.');
+  });
+
   it('says how far comparing has got, a small library, and songs that cannot be read', () => {
     expect(accountWords(sweep({ songs: 1, swept: 1 }), 0)).toEqual(['Harmonic matches need at least two measured songs. Add more music, and pairs turn up as each song is measured.']);
     expect(accountWords(sweep({ songs: 3000, swept: 1200, measuring: 1, unreadable: 2 }), 0)).toEqual([

@@ -192,4 +192,11 @@ describe('what a harmonic match means, by where it is measured', () => {
     expect(plain()).toMatch(/^Two songs that may share a chord pattern\./);
     expect(plain()).toMatch(/It never adds anything to a mix\.$/);
   });
+
+  it('says what a Yes or No does where the account’s planner follows them', () => {
+    setFlags({ 'cloud.harmonic_answers_shape_mixes': true });
+    expect(plain()).toMatch(/^Two songs that may share a chord pattern\./);
+    expect(plain()).toMatch(/Your Yes or No shapes the mixes SelectaDJ makes for you: a Yes brings the two songs together when both are in a mix, and a No stops SelectaDJ pairing them for harmony\.$/);
+    expect(plain()).not.toMatch(/never adds anything/);
+  });
 });
