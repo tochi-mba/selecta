@@ -212,6 +212,9 @@
 @media (hover: hover) and (pointer: fine) {
   :root[data-feel~='motion'] .timeline > .seam:hover .music-seam-diagram { scale: 1; opacity: 1; }
 }
+@media (hover: none), (pointer: coarse) {
+  :root[data-feel~='motion'] .timeline > .seam .music-seam-diagram { scale: 1; opacity: 1; }
+}
 :root[data-feel~='motion'] .timeline > .seam:is(:focus-within, .open) .music-seam-diagram { scale: 1; opacity: 1; }
 
 /* The mix strip: a segment lights under the mouse, and the one the keyboard is choosing lights too. */

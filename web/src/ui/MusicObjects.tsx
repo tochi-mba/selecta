@@ -277,7 +277,7 @@ export function LengthScale({ songs, most }: { songs: number; most: number }) {
   const share = most > 0 && Number.isFinite(songs) ? Math.max(0, Math.min(1, songs / most)) : 0;
   return (
     <span className="length-scale" aria-hidden="true" data-share={share.toFixed(2)}>
-      <i style={{ width: `${Math.round(share * 100)}%` }} />
+      <i style={{ transform: `scaleX(${share})` }} />
     </span>
   );
 }

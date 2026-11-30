@@ -448,8 +448,33 @@ export function Menu({ label, children, className, title }: { label: ReactNode; 
   const openedBefore = useRef(false);
   useLayoutEffect(() => {
     if (!open) return;
-    growFrom(shown.ref.current, opener.current);
-    if (!openedBefore.current) staggerIn(shown.ref.current);
+    const list = shown.ref.current;
+    if (list && typeof window !== 'undefined') {
+      list.style.left = '';
+      list.style.right = '';
+      list.style.top = '';
+      list.style.bottom = '';
+      list.style.marginTop = '';
+      list.style.marginBottom = '';
+      const rect = list.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        if (rect.left < 8) {
+          list.style.right = 'auto';
+          list.style.left = '0';
+        } else if (rect.right > window.innerWidth - 8) {
+          list.style.left = 'auto';
+          list.style.right = '0';
+        }
+        if (rect.bottom > window.innerHeight - 16 && rect.top > rect.height) {
+          list.style.top = 'auto';
+          list.style.bottom = '100%';
+          list.style.marginTop = '0';
+          list.style.marginBottom = 'var(--space-1)';
+        }
+      }
+    }
+    growFrom(list, opener.current);
+    if (!openedBefore.current) staggerIn(list);
     openedBefore.current = true;
   }, [open]);
   useEffect(() => {

@@ -14,6 +14,7 @@ import { seamFacts } from '../ui/seam';
 import { useStickyClearance } from '../ui/useStickyClearance';
 import { useMixPath } from './mixScope';
 import { tick } from '../feel/haptics';
+import { below } from '../styles/breakpoints';
 
 type Session = {
   status: 'none' | 'queued' | 'rendering' | 'ready' | 'failed';
@@ -226,7 +227,8 @@ export function Studio(props: {
   const latestShape = useRef<Shape | null>(null);
   latestShape.current = shape;
   const [focusCell, setFocusCell] = useState({ row: 0, column: 0 });
-  const [editorMode, setEditorMode] = useState<'shape' | 'grid' | 'list'>('grid');
+  const [editorMode, setEditorMode] = useState<'shape' | 'grid' | 'list'>(() =>
+    typeof window !== 'undefined' && window.matchMedia?.(below('phone')).matches ? 'shape' : 'grid');
   const changeEditorMode = (next: 'shape' | 'grid' | 'list') => {
     if (next === editorMode) return;
     setEditorMode(next);

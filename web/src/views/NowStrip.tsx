@@ -5,6 +5,7 @@ import type { SongDetail } from '../api';
 import { clock } from '../lib';
 import { transportClock } from '../audio/transportWords';
 import { announce, Tooltip } from '../ui/controls';
+import { tick } from '../feel/haptics';
 import { useRevealed } from '../ui/Skeleton';
 import { useFeelPart } from './feelBits';
 
@@ -95,10 +96,13 @@ export function Strip({ detail, time, seamAt, onSeek, seekBlocked }: { detail: S
     dragging.current = event.pointerId;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     setSeekPreview(target);
+    if (event.pointerType === 'touch') {
+      tick();
+      if (lensOn) showLens(event);
+    }
   };
-  // The magnifier: where the mouse is, as a time and the section it falls in. Written straight on
-  // its element so following the mouse never re-renders the strip. It only repeats what the slider
-  // already says to the keyboard and a screen reader, so nothing depends on hovering.
+  // The magnifier: where the pointer is, as a time and the section it falls in. Written straight on
+  // its element so following the pointer never re-renders the strip. Works on mouse hover and touch drag.
   const lensOn = useFeelPart('depth');
   // A seek by key (5 seconds either way) answers with one small ring where it landed (feel motion).
   const skipping = useFeelPart('motion');
@@ -106,7 +110,8 @@ export function Strip({ detail, time, seamAt, onSeek, seekBlocked }: { detail: S
   const lens = useRef<HTMLSpanElement>(null);
   const showLens = (event: PointerEvent<HTMLDivElement>) => {
     const element = lens.current;
-    if (!element || event.pointerType !== 'mouse') return;
+    if (!element) return;
+    if (event.pointerType !== 'mouse' && dragging.current !== event.pointerId) return;
     const at = pointAt(event);
     if (at === null) {
       element.hidden = true;
@@ -116,7 +121,7 @@ export function Strip({ detail, time, seamAt, onSeek, seekBlocked }: { detail: S
     const name = section ? SECTION_WORDS[section.label] ?? section.label : '';
     element.textContent = name ? `${transportClock(at)} · ${name}` : transportClock(at);
     element.hidden = false;
-    // centred on the mouse, but kept whole inside the strip at either end, so near the last second
+    // centred on the pointer, but kept whole inside the strip at either end, so near the last second
     // it never pokes past the page's edge
     const width = event.currentTarget.clientWidth;
     const half = element.offsetWidth / 2;
@@ -133,6 +138,7 @@ export function Strip({ detail, time, seamAt, onSeek, seekBlocked }: { detail: S
   const endSeek = (event: PointerEvent<HTMLDivElement>) => {
     if (dragging.current !== event.pointerId) return;
     dragging.current = null;
+    if (event.pointerType !== 'mouse') hideLens();
     const target = pointAt(event);
     setSeekPreview(null);
     if (!locked && target !== null) {
@@ -143,6 +149,7 @@ export function Strip({ detail, time, seamAt, onSeek, seekBlocked }: { detail: S
   };
   const cancelSeek = () => {
     dragging.current = null;
+    hideLens();
     setSeekPreview(null);
   };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {

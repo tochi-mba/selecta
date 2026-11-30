@@ -95,7 +95,7 @@ const PUBLISH_RETRY_MS = 10_000;
 const AVAILABILITY_REFRESH_MS = 12 * 60 * 60 * 1000;
 const LUCY_POLL_MS = 500;
 
-export function CloudShell({ api, account, more, notices, accountNotices, feedback, onSignOut, offlineReadOnly = false, musicHomes }: {
+export function CloudShell({ api, account, more, notices, accountNotices, feedback, onSignOut, onStaffConsole, offlineReadOnly = false, musicHomes }: {
   api: Api;
   account: Account;
   /** cloud.one_shell: where this account's music lives. With `device` false the shell is cloud
@@ -112,6 +112,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   feedback?: ReactNode;
   /** Sign out of this device, from the side bar's account menu. */
   onSignOut?: () => void;
+  /** Open the staff console, passed only for staff with admin.console enabled (T-20261129-be9a). */
+  onStaffConsole?: () => void;
   /** cloud.offline_shell: opened offline from the account this device last saw, before AuthKit
    * could sign in again. The banner says so; server-only actions wait with their reason. */
   offlineReadOnly?: boolean;
@@ -793,7 +795,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
         onCommands={controls.onCommands}
         mode="cloud"
         more={moreItems}
-        account={onSignOut ? { email: account.user.email, plan: planName(account), onSignOut } : undefined}
+        account={onSignOut ? { email: account.user.email, plan: planName(account), onSignOut, onStaffConsole } : undefined}
         status={room && roomsPlace && !(route.page === 'more' && route.id === 'rooms') ? <RoomOpenLine room={room} path={roomsPlace.path} waiting={roomWaiting} add={roomAdd} /> : undefined}
         banner={<CloudShellNotices account={account} workspaceId={workspaceId} on={on} playback={playback} deviceName={(id) => holdings.devices?.find((one) => one.device_id === id)?.name ?? null}
           asked={askedBanner} accountMix={accountMix.banner} where={where} playNoticeShown={!(route.page === 'listen' && (remote || !followsHere))} onPlayHere={() => void shellPlayer.togglePause()}

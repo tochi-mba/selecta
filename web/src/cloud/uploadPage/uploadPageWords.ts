@@ -64,9 +64,12 @@ export function paceWords(tally: Tally, rate: number | null): string {
 }
 
 /** The headline of the list, for each place a run can be. */
-export function headline(run: Pick<RunSnapshot, 'running' | 'halt' | 'tally' | 'offline'>): string {
+export function headline(run: Pick<RunSnapshot, 'running' | 'halt' | 'tally' | 'offline' | 'waitReason'>): string {
   const { tally } = run;
-  if (run.running) return run.offline ? 'Waiting for the connection' : `Uploading ${songs(tally.total)}`;
+  if (run.running) {
+    if (!run.offline) return `Uploading ${songs(tally.total)}`;
+    return run.waitReason === 'unreachable' ? 'Waiting for SelectaDJ' : 'Waiting for the connection';
+  }
   const begun = tally.settled + tally.failed + tally.stopped > 0;
   if (!begun) return tally.total === 1 ? '1 song ready to upload' : `${songs(tally.total)} ready to upload`;
   if (tally.toGo + tally.stopped > 0) return `Stopped. ${tally.added} of ${songs(tally.total)} uploaded.`;
@@ -99,7 +102,12 @@ export function endWords(run: Pick<RunSnapshot, 'running' | 'halt' | 'tally' | '
 export function chipWords(run: RunSnapshot): { lead: string; rest: string } {
   const { tally } = run;
   if (run.ask || run.rights) return { lead: 'Uploads need a look', rest: '' };
-  if (run.running && run.offline) return { lead: 'Uploads are waiting for the connection', rest: `${tally.settled} of ${tally.total}` };
+  if (run.running && run.offline) {
+    return {
+      lead: run.waitReason === 'unreachable' ? 'Uploads are waiting for SelectaDJ' : 'Uploads are waiting for the connection',
+      rest: `${tally.settled} of ${tally.total}`,
+    };
+  }
   if (run.running) return { lead: 'Uploading', rest: `${tally.settled} of ${tally.total}` };
   if (tally.toGo + tally.stopped > 0) return { lead: 'Uploads stopped', rest: `${tally.added} of ${tally.total} uploaded` };
   if (tally.failed > 0 || tally.held > 0) return { lead: 'Uploads need a look', rest: `${tally.added} of ${tally.total} added` };

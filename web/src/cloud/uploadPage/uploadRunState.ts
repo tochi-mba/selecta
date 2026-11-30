@@ -88,6 +88,8 @@ export type RunSnapshot = {
   readonly problem: string | null;
   /** The run is waiting for the connection and carries on by itself. */
   readonly offline: boolean;
+  /** Why the run is waiting: the browser has no network ('offline') or the API isn't answering ('unreachable'). */
+  readonly waitReason?: 'offline' | 'unreachable' | null;
   /** Files left out of the list because they are not music the cloud library takes. */
   readonly ignored: number;
   /** Songs left out because the list was full. */
@@ -109,7 +111,7 @@ const NO_TALLY: Tally = Object.freeze({
 });
 
 export const EMPTY_RUN: RunSnapshot = Object.freeze({
-  items: Object.freeze([]) as readonly UploadItem[], tally: NO_TALLY, running: false, halt: null, problem: null, offline: false, ignored: 0,
+  items: Object.freeze([]) as readonly UploadItem[], tally: NO_TALLY, running: false, halt: null, problem: null, offline: false, waitReason: null, ignored: 0,
   overflow: 0, duplicates: 'undecided', ask: null, rights: null, rate: null, unseen: false,
 });
 

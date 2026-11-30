@@ -1,7 +1,7 @@
 import { fileSha256 } from '../../media/identity';
 import { announce } from '../../ui/controls';
 import { CloudError } from '../api';
-import { isOnline, waitForOnline } from '../connection';
+import { getConnection, isOnline, waitForOnline } from '../connection';
 import { uploadRows, uploadSnapshot } from '../cloudUploadQueue';
 import { backoffMs, canHeal, classify, FAILURE_WORDS, plainMessage } from '../resilientRequest';
 import { rightsAsked } from '../uploadConsent';
@@ -61,14 +61,25 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+function resetRate(run: Run): void {
+  run.rateAt = 0;
+  run.rateMoved = run.moved;
+  run.samples = 0;
+  run.rough = null;
+}
+
 /** Wait out a failure that can pass: for the connection when it is gone, else a growing pause. */
 async function waitToRetry(run: Run, attempt: number, signal: AbortSignal): Promise<void> {
+  resetRate(run);
   if (!isOnline()) {
-    publish(run, { offline: true });
+    const browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const waitReason = browserOffline || getConnection().status === 'offline' ? 'offline' : 'unreachable';
+    publish(run, { offline: true, waitReason, rate: null });
     await waitForOnline(signal).catch(() => undefined);
-    if (!signal.aborted) publish(run, { offline: false });
+    if (!signal.aborted) publish(run, { offline: false, waitReason: null });
     return;
   }
+  if (run.snapshot.rate !== null) publish(run, { rate: null });
   await sleep(UPLOAD_TUNING.retryMs(attempt), signal);
 }
 

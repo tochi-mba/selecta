@@ -209,7 +209,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
 
   return (
     <>
-      <CloudShell api={api} account={account} more={morePanel} notices={<>{shellNotices}{uploadLine}</>} accountNotices={{ ...noticeGroups, progress: <>{noticeGroups.progress}{uploadLine}</> }} feedback={shellFeedback} onSignOut={signOutHere} musicHomes={musicHomesFor(account, localFirst)} />
+      <CloudShell api={api} account={account} more={morePanel} notices={<>{shellNotices}{uploadLine}</>} accountNotices={{ ...noticeGroups, progress: <>{noticeGroups.progress}{uploadLine}</> }} feedback={shellFeedback} onSignOut={signOutHere} onStaffConsole={showsAdmin(account) ? openAdmin : undefined} musicHomes={musicHomesFor(account, localFirst)} />
       {signOutAsk && <ConfirmDialog title="Sign out?" body={signOutAsk} confirmLabel="Sign out" cancelLabel="Cancel" onConfirm={() => void leave()} onClose={() => setSignOutAsk(null)} />}
     </>
   );

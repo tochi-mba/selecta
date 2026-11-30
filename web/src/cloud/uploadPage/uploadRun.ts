@@ -148,13 +148,13 @@ export function startUploads(scope: string, revive = true): void {
   if (revive) for (const [id, item] of run.items) if (item.state === 'stopped') patch(run, id, { state: 'waiting', detail: undefined });
   if (!run.snapshot.tally.waiting) return;
   run.stopAll = new AbortController();
-  publish(run, { running: true, halt: null, problem: null, offline: false, rate: null, unseen: false });
+  publish(run, { running: true, halt: null, problem: null, offline: false, waitReason: null, rate: null, unseen: false });
   guard();
   void drive(run).catch(() => undefined).finally(() => {
     run.stopAll = null;
     if (run.acceptedTimer) { clearTimeout(run.acceptedTimer); run.acceptedTimer = null; }
     run.deps?.onAccepted?.();
-    publish(run, { running: false, offline: false, rate: null, ask: null, unseen: true });
+    publish(run, { running: false, offline: false, waitReason: null, rate: null, ask: null, unseen: true });
     unguard();
     sayEnd(run);
   });

@@ -105,7 +105,7 @@ export function roundPanel(pulse: Pulse | undefined): HTMLElement | null {
       return h('li', { className: won ? 'd-round-opt d-round-won' : 'd-round-opt', 'data-key': `opt-${option.position}` },
         h('span', { className: 'd-song' }, h('strong', {}, option.song?.title ?? 'A song'), h('span', { className: 'd-muted' }, option.song?.artist ?? '')),
         h('span', { className: 'd-round-count' }, String(option.votes)),
-        h('span', { className: 'd-round-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${share}%` })));
+        h('span', { className: 'd-round-bar', 'aria-hidden': 'true' }, h('i', { style: `transform:scaleX(${(share / 100).toFixed(3)})` })));
     })));
 }
 

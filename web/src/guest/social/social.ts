@@ -338,7 +338,7 @@ function optionRow(view: RoomView, round: Round, option: RoundOption, mine: numb
   const body = [
     h('span', { className: 'g-song' }, h('strong', {}, title), option.song?.artist ? h('span', { className: 'g-meta' }, option.song.artist) : null),
     h('span', { className: 'g-round-count', 'aria-hidden': 'true' }, String(option.votes)),
-    h('span', { className: 'g-round-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${share}%` })),
+    h('span', { className: 'g-round-bar', 'aria-hidden': 'true' }, h('i', { style: `transform:scaleX(${(share / 100).toFixed(3)})` })),
   ];
   const votesWord = option.votes === 1 ? '1 vote' : `${option.votes} votes`;
   if (!open) return h('li', { className: won ? 'g-round-opt g-round-won' : 'g-round-opt', 'data-key': `opt-${option.position}`, 'aria-label': `${title}, ${votesWord}${won ? ', the room’s pick' : ''}` }, ...body);

@@ -36,7 +36,7 @@ const Row = memo(function Row({ item, scope, idle }: { item: UploadItem; scope: 
         {(item.state === 'waiting' || NEEDS_SOMETHING.has(item.state)) && <IconButton type="button" icon="close" label={`Remove ${item.name}`} onClick={() => removeItem(scope, item.id)} />}
       </div>
       {/* decoration: the percent is in the words above */}
-      {moving && <i className="up-row-bar" aria-hidden="true" style={{ '--share': `${share}%` } as CSSProperties} />}
+      {moving && <i className="up-row-bar" aria-hidden="true" style={{ '--share': String(Math.max(0, Math.min(1, share / 100))) } as CSSProperties} />}
     </li>
   );
 });

@@ -11,7 +11,9 @@
 .lr-optional { font: var(--type-caption); color: var(--text-soft); margin-inline-start: var(--space-2); }
 .lr-status { margin: 0; min-block-size: 1.5em; font: var(--type-meta); color: var(--text-soft); }
 .lr-quiet { background: transparent; border-color: transparent; color: var(--link); }
-.lr-quiet:hover:not(:disabled) { border-color: var(--edge-interactive); }
+@media (hover: hover) and (pointer: fine) {
+  .lr-quiet:hover:not(:disabled) { border-color: var(--edge-interactive); }
+}
 
 .lr-facts { display: flex; flex-wrap: wrap; gap: var(--space-5); margin: 0; }
 .lr-facts div { display: grid; gap: var(--space-hair); }
@@ -46,7 +48,7 @@
 .lr-play-words { display: grid; gap: var(--space-hair); font: var(--type-label); }
 .lr-play-time { font: var(--type-counter); color: var(--text-soft); min-block-size: 1.4em; }
 .lr-track { position: relative; grid-column: 2; block-size: 6px; border-radius: var(--radius-pill); background: var(--surface-base); border: 1px solid var(--edge-decorative); overflow: visible; }
-.lr-track-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: var(--radius-pill); background: var(--playing); transition: inline-size var(--motion-clock) linear; }
+.lr-track-fill { position: absolute; inset: 0; border-radius: var(--radius-pill); background: var(--playing); transform-origin: 0 50%; transition: transform var(--motion-clock) linear; }
 .lr-track-mark { position: absolute; inset-block: -6px; inline-size: 2px; margin-inline-start: -1px; background: var(--text); border-radius: var(--radius-hair); }
 .lr-track-mark[data-known='no'] { background: var(--text-soft); }
 .lr-track-mark[data-passed='yes'] { background: var(--marker); }

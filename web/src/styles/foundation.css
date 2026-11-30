@@ -3,7 +3,9 @@
 /* the main action on any page, in the brand's lime in both themes */
 .primary, a.button.primary, button.primary[aria-pressed='true'] { background: var(--primary-fill); color: var(--primary-ink); border-color: var(--primary-edge); }
 /* P0022: hover reads in both themes; the light theme's edge is already ink, so the generic border hover showed nothing */
-button.primary:hover:not(:disabled), a.button.primary:hover { background: color-mix(in srgb, var(--primary-fill) 88%, var(--primary-ink)); }
+@media (hover: hover) and (pointer: fine) {
+  button.primary:hover:not(:disabled, [aria-disabled='true']), a.button.primary:hover:not([aria-disabled='true']) { background: color-mix(in srgb, var(--primary-fill) 88%, var(--primary-ink)); }
+}
 .lyrics .current-word { color: var(--word-ink); background: var(--word-fill); box-shadow: 0 0 0 0.08em var(--word-fill); border-radius: var(--radius-hair); text-shadow: 0 0 0.8em var(--word-glow); }
 
 /* a panel inside a drawer doesn't need a second frame or a second heading */
@@ -13,7 +15,9 @@ button.primary:hover:not(:disabled), a.button.primary:hover { background: color-
 .overlay-body > .requests .requests-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .theme-menu > button { display: inline-flex; align-items: center; justify-content: center; background: none; border-color: transparent; padding: var(--space-dense) var(--space-2); min-width: var(--control-height); }
-.theme-menu > button:hover:not(:disabled) { border-color: var(--border); }
+@media (hover: hover) and (pointer: fine) {
+  .theme-menu > button:hover:not(:disabled, [aria-disabled='true']) { border-color: var(--border); }
+}
 .menu-list button[role='menuitemradio'] { display: flex; align-items: center; gap: var(--icon-gap); }
 .menu-list button[role='menuitemradio'][aria-checked='true'] { font-weight: 700; box-shadow: inset var(--marker) 0 0 var(--selected); }
 .theme-choices .choice { gap: var(--space-2); }

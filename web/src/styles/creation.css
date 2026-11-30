@@ -68,7 +68,9 @@
   /* a finger on the handle moves the song, and a finger anywhere else scrolls the page */
   touch-action: none;
 }
-.timeline .grip:hover { color: var(--text); background: var(--surface-control); }
+@media (hover: hover) and (pointer: fine) {
+  .timeline .grip:hover:not(:disabled) { color: var(--text); background: var(--surface-control); }
+}
 .timeline .grip:active { cursor: grabbing; }
 .timeline .grip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; color: var(--text); }
 .song-select {
@@ -84,7 +86,9 @@
   unicode-bidi: plaintext;
 }
 .song-select b { display: block; white-space: normal; overflow-wrap: anywhere; }
-.song-select:hover:not(:disabled) b { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) {
+  .song-select:hover:not(:disabled, [aria-disabled='true']) b { text-decoration: underline; }
+}
 .locked-badge { display: inline-flex; align-items: center; gap: var(--icon-gap-dense); width: fit-content; margin-top: var(--space-hair); font-size: var(--text-xs); color: var(--text); }
 .timeline .song-actions button { min-height: var(--control-height); min-width: var(--control-height); display: inline-flex; align-items: center; justify-content: center; gap: var(--icon-gap); }
 /* Moving a song may add a status line without shifting the row's action icons. */
@@ -124,7 +128,10 @@
   font-size: var(--text-sm);
 }
 .timeline .add-gap button small { color: var(--text-soft); }
-.timeline .add-gap button:hover, .timeline .add-gap button:focus-visible { color: var(--text); border-color: var(--border-strong); }
+.timeline .add-gap button:focus-visible { color: var(--text); border-color: var(--border-strong); }
+@media (hover: hover) and (pointer: fine) {
+  .timeline .add-gap button:hover:not(:disabled, [aria-disabled='true']) { color: var(--text); border-color: var(--border-strong); }
+}
 @media (pointer: coarse) {
   .timeline .add-gap button { min-height: 44px; }
   /* the bare gap adder (a 24px circle) and a song name outside the timeline reach 44px as well */

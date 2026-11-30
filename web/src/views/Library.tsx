@@ -632,13 +632,15 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
   const measuresFirst = (song: LibrarySong) => !!browser && flagListed('cloud.browser_harmonic') && song.detected_bpm === null && song.availability === 'here';
   // batch actions need at least one thing they can do
   const batch = on('library.batch') && (on('library.priority') || on('library.never_play'));
+  const [selectMode, setSelectMode] = useState(false);
+  const selecting = selectMode || visibleSelected.length > 0;
   // List and cards trade places by gliding the rows on screen; with motion off it just changes
   const changeLayout = (layout: 'list' | 'cards') => void flip(visibleRows(listRef.current, ':scope > li'), () => flushSync(() => setPrefs({ libraryLayout: layout })));
   // cloud.one_shell: with no music on this account's devices, no place chip names this device
   const chipsFor = (now: NonNullable<typeof placed>) => placeChips(now, places?.otherDevices ?? false).filter((chip) => !browser?.cloudOnly || chip.name !== 'here');
 
   return (
-    <main className={`page library density${browser ? ' library-browser' : ''}`} id="main">
+    <main className={`page library density${browser ? ' library-browser' : ''}`} id="main" data-select-mode={selecting ? 'on' : undefined}>
       {browser && (
         <BrowserLibraryHead songs={counts.music} playable={counts.ready} setAside={counts.set_aside} action={browser.action}
           places={places ? status.places : undefined} cloudOnly={browser.cloudOnly}
@@ -721,12 +723,22 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
           countWords={committedRows === null ? '' : <RollingCount value={total} format={(all) => countWords(committedRows.length, all, true)} />}
           updating={searching} selected={visibleSelected.length} selectRef={selectionEntryRef}
           canSelect={(batch || !!places) && !!committedRows?.length && !asideView}
+          selectMode={selectMode}
+          onToggleSelectMode={() => {
+            if (selecting) {
+              setSelectMode(false);
+              setBatchSelection({ identity: selectionIdentity, ids: [] });
+            } else {
+              setSelectMode(true);
+            }
+          }}
           onSelectAll={() => {
             if (!committedRows || searching || failed) return;
+            setSelectMode(true);
             setBatchSelection({ identity: selectionIdentity, ids: committedRows.slice(0, 200).map((song) => song.id) });
             cascadeTicks(listRef.current);
           }}
-          onClear={() => { setBatchSelection({ identity: selectionIdentity, ids: [] }); selectionEntryRef.current?.focus(); }}>
+          onClear={() => { setSelectMode(false); setBatchSelection({ identity: selectionIdentity, ids: [] }); selectionEntryRef.current?.focus(); }}>
           {holder?.speaking && now.phase !== 'idle' && <RemoteSelection songs={visibleSelected} holder={holder} disabled={searching || failed} playNext={playSelectedNext} />}
           {on('library.never_play') && (
             <>

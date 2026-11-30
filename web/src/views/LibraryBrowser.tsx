@@ -106,7 +106,7 @@ export function BrowserLibraryToolbar({ typed, onTyped, filters, filter, pressed
 
 /** The line under the toolbar: how many songs are shown, and the way into selecting. Once
  * something is selected it becomes the selection bar, with what can be done to the selection. */
-export function BrowserLibraryMeta({ countWords, updating, selected, canSelect, selectRef, onSelectAll, onClear, children }: {
+export function BrowserLibraryMeta({ countWords, updating, selected, canSelect, selectRef, onSelectAll, onClear, selectMode = false, onToggleSelectMode, children }: {
   /** the count line: words, or a rolling count of them (an empty string while nothing is loaded) */
   countWords: ReactNode;
   updating: boolean;
@@ -115,16 +115,24 @@ export function BrowserLibraryMeta({ countWords, updating, selected, canSelect, 
   selectRef: Ref<HTMLButtonElement>;
   onSelectAll: () => void;
   onClear: () => void;
+  /** On phones and upright tablets where checkboxes hide by default, toggles them into view. */
+  selectMode?: boolean;
+  onToggleSelectMode?: () => void;
   /** the actions for the selection */
   children: ReactNode;
 }) {
   return (
-    <div className="lw-meta" data-selecting={selected > 0 || undefined}>
+    <div className="lw-meta" data-selecting={selected > 0 || selectMode || undefined}>
       {/* stays mounted so a screen reader hears each new count */}
       <p className="library-count" role="status">{selected > 0 ? <><RollingCount value={selected} format={(count) => count.toLocaleString()} /> selected</> : updating && countWords ? 'Updating…' : countWords}</p>
       {selected > 0 && <div className="lw-meta-actions" role="group" aria-label="Actions for the selected songs" data-arrive="">{children}</div>}
       {canSelect && (
         <div className="lw-meta-end">
+          {onToggleSelectMode && (
+            <button type="button" className="quiet lw-select-toggle" aria-pressed={selectMode || selected > 0} onClick={onToggleSelectMode}>
+              {selectMode || selected > 0 ? 'Done' : 'Select'}
+            </button>
+          )}
           <button ref={selectRef} type="button" className="quiet" onClick={onSelectAll}>Select all</button>
           {selected > 0 && <button type="button" className="quiet" onClick={onClear}>Clear</button>}
         </div>

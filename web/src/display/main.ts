@@ -11,9 +11,10 @@
 
 import { ApiError, call, h, patch, replace, Song } from '../rooms/dom';
 import { qrSvg } from '../rooms/qr';
+import { holdWakeLock, type WakeLockHold } from '../devices/wakeLock';
 import type { Pulse } from '../guest/social/social';
 import * as social from './social';
-import { paintAmbient } from './ambient';
+import { paintAmbient, songHue } from './ambient';
 import './display.css';
 
 type Item = { request_id: string; song: Song | null; votes: number; nickname: string | null };
@@ -40,12 +41,69 @@ const MUSIC_WORDS: Record<string, { title: string; more: string }> = {
 
 const POLL_MS = 3000;
 const MAX_WAIT_MS = 15_000;
+const IDLE_MS = 4000;
 const root = document.getElementById('display') as HTMLElement;
 let pairingCode = '';
 let timer = 0;
 let failures = 0;
 let shownCode = '';
 let endedAt = 0;
+let wakeLock: WakeLockHold | null = null;
+let idleTimer = 0;
+let idleBound = false;
+
+function keepAwake(on: boolean): void {
+  if (on) wakeLock ??= holdWakeLock();
+  else {
+    wakeLock?.release();
+    wakeLock = null;
+  }
+}
+
+function setIdleHud(active: boolean): void {
+  window.clearTimeout(idleTimer);
+  document.body.classList.remove('d-idle');
+  if (!active) return;
+  const arm = () => {
+    document.body.classList.remove('d-idle');
+    window.clearTimeout(idleTimer);
+    if (!document.querySelector('.d-room')) return;
+    idleTimer = window.setTimeout(() => {
+      if (document.querySelector('.d-room')) document.body.classList.add('d-idle');
+    }, IDLE_MS);
+  };
+  if (!idleBound) {
+    idleBound = true;
+    const onWake = () => arm();
+    window.addEventListener('pointermove', onWake, { passive: true });
+    window.addEventListener('touchstart', onWake, { passive: true });
+    window.addEventListener('keydown', (event) => {
+      arm();
+      if ((event.key === 'f' || event.key === 'F') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        void toggleFullscreen();
+      }
+    });
+    document.addEventListener('fullscreenchange', syncFullscreenLabel);
+  }
+  arm();
+}
+
+function canFullscreen(): boolean {
+  return document.fullscreenEnabled !== false && typeof document.documentElement?.requestFullscreen === 'function';
+}
+
+function syncFullscreenLabel(): void {
+  const btn = document.getElementById('d-fullscreen');
+  if (btn) btn.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+}
+
+async function toggleFullscreen(): Promise<void> {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen?.();
+    else if (canFullscreen()) await document.documentElement.requestFullscreen();
+  } catch { /* browsers may block fullscreen without a direct click */ }
+  syncFullscreenLabel();
+}
 
 function schedule(ms = POLL_MS): void {
   window.clearTimeout(timer);
@@ -64,6 +122,8 @@ async function disconnect(button: HTMLButtonElement): Promise<void> {
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
   button.textContent = 'Disconnecting...';
+  keepAwake(false);
+  setIdleHud(false);
   try {
     await call('/api/display/pairing', { method: 'DELETE' });
   } catch { /* gone already, or unreachable: a new pairing replaces the old token either way */ }
@@ -150,11 +210,16 @@ function drawRoom(view: View): void {
           h('p', { className: 'd-eyebrow' }, 'Scan to request a song'),
           h('div', { className: 'd-qr', id: 'd-qr' }),
           h('p', { className: 'd-join', id: 'd-join' }),
-          h('button', { type: 'button', className: 'd-disconnect', id: 'd-disconnect', onclick: (event: Event) => void disconnect(event.currentTarget as HTMLButtonElement) }, 'Disconnect this screen'))));
+          h('div', { className: 'd-controls' },
+            canFullscreen()
+              ? h('button', { type: 'button', className: 'd-control', id: 'd-fullscreen', onclick: () => void toggleFullscreen() }, document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen')
+              : null,
+            h('button', { type: 'button', className: 'd-disconnect', id: 'd-disconnect', onclick: (event: Event) => void disconnect(event.currentTarget as HTMLButtonElement) }, 'Disconnect this screen')))));
     qr = document.getElementById('d-qr') as HTMLElement;
     qr.innerHTML = qrSvg(link, `QR code to join ${view.room_name ?? 'the room'}`); // our own SVG, no user text unescaped
     qr.dataset.link = link;
     shownCode = view.code ?? '';
+    setIdleHud(true);
   }
   // for a phone with no camera to hand: the address, and the room code large enough to read from the back
   patch(document.getElementById('d-join') as HTMLElement,
@@ -179,7 +244,9 @@ function drawRoom(view: View): void {
       view.branding?.welcome ? h('p', { className: 'd-muted' }, view.branding.welcome) : null),
     h('div', { className: 'd-playing', 'data-key': 'playing', 'data-on': playing },
       h('h2', { 'data-key': 'now-title' }, h('span', { className: 'd-eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), waitingOn ? (view.music === 'reconnecting' ? 'Paused' : 'Waiting') : now && view.music_paused ? 'Paused' : 'Now playing'),
-      h('p', { className: now ? 'd-now' : 'd-now d-muted', id: 'd-now', 'data-key': `now-${now?.song_id ?? view.music ?? 'none'}` }, now ? now.title : waitingOn ? waitingOn.title : 'Nothing playing yet', h('span', { className: 'd-by' }, now ? now.artist : waitingOn ? waitingOn.more : 'Scan the code and pick the first song.')),
+      h('div', { className: 'd-now-row', 'data-key': `now-row-${now?.song_id ?? view.music ?? 'none'}` },
+        now ? h('span', { className: 'd-art', 'aria-hidden': 'true', style: `--art-hue:${songHue(now.song_id)}` }) : null,
+        h('p', { className: now ? 'd-now' : 'd-now d-muted', id: 'd-now', 'data-key': `now-${now?.song_id ?? view.music ?? 'none'}` }, now ? now.title : waitingOn ? waitingOn.title : 'Nothing playing yet', h('span', { className: 'd-by' }, now ? now.artist : waitingOn ? waitingOn.more : 'Scan the code and pick the first song.'))),
       // ADR-0488: the room's hearts for this song; absent when reactions are off for the screen
       now ? social.line(view.pulse) : null),
     voting ?? h('div', { className: 'd-lists', 'data-key': 'lists' },
@@ -201,9 +268,9 @@ async function tick(): Promise<void> {
     failures = 0;
     reconnecting(false);
     // the colour belongs to a room's playing song; pairing, ended and recap screens have none
-    if (view.state !== 'paired') paintAmbient(null, false);
+    if (view.state !== 'paired') { paintAmbient(null, false); keepAwake(false); setIdleHud(false); }
     if (view.state === 'unpaired') { shownCode = ''; await pair(); }
-    else if (view.state === 'paired') { endedAt = 0; drawRoom(view); }
+    else if (view.state === 'paired') { endedAt = 0; keepAwake(true); drawRoom(view); }
     else if (view.state === 'expired' || (view.state === 'waiting' && !pairingCode)) await pair();
     else if (view.state === 'waiting' && !document.getElementById('d-pairing')) drawPairing();
     else if (view.state === 'ended' && (view.recap_lines?.length ?? 0) > 1) {
@@ -219,6 +286,8 @@ async function tick(): Promise<void> {
   } catch (error) {
     const problem = error as ApiError;
     if (problem.code === 'flag_off') {
+      keepAwake(false);
+      setIdleHud(false);
       replace(root, notice('The big screen is off', problem.message));
       return;
     }
