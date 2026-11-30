@@ -26,6 +26,14 @@ from selecta.discovery.chords import read_chords
 
 BARS = 8
 SHINGLE_STEPS = 4
+SHORT_STEPS = 3
+"""Every 4-step and every 3-step run of chord steps in a window is a bucket too, so a shared run
+whose chords read differently in a bar or two still collides somewhere. Measured with
+tools/harmonic_index_recall.py on 700 made-up songs: the index's misses of planted shared runs
+shared no bucket at all with 4-step shingles at the window's two edges; with these it found 97%
+of them (92% before), for a fifth more partners a song."""
+BUCKET_WEIGHTS = {"d7": 3.0, "d4": 1.0, "d3": 0.5}
+"""How much a shared bucket counts towards ranking a partner, by how long a run it is."""
 MAX_TEMPO_GAP = 0.16
 """The folded tempo gap past which the index retrieves no partner: twice the browser stretch's 8%,
 because the full sweep keeps any tempo and only ranks a gap down (`musical_score`). Measured with
@@ -41,8 +49,8 @@ VOCAL_FREE = "vocal_free"
 were known to have no singing when it was found. A listing only offers a 3-semitone move with it."""
 QUIET_TOLERANCE_S = 0.15
 """Singing shorter than this in a bar is a lyric line's estimated edge, not a sung phrase."""
-MAX_BUCKETS_PER_SONG = 160
-"""Cap stored signature buckets per song so SQL signature rows stay compact."""
+MAX_BUCKETS_PER_SONG = 400
+"""Cap stored signature buckets per song so SQL signature rows stay compact (a few kB)."""
 
 
 def signed_shift(transpose: int) -> int:
@@ -169,7 +177,8 @@ def extract_buckets(
     bars: int = BARS,
     max_buckets: int = MAX_BUCKETS_PER_SONG,
 ) -> tuple[str, ...]:
-    """Extract transposition-invariant 7-step chord-delta and 4-bar fuzzy sub-shingle keys."""
+    """Extract transposition-invariant 7-step chord-delta keys and their 4-step and 3-step
+    sub-shingles (`SHORT_STEPS`)."""
     if chroma is None:
         return ()
     values = np.asarray(chroma, dtype=float)
@@ -200,11 +209,12 @@ def extract_buckets(
             continue
         full_key = _bucket_hash("d7", window_steps)
         seen.setdefault(full_key, None)
-        # Fuzzy 4-step sub-shingles tolerate single-bar quantization noise
-        for offset in (0, max(0, span - SHINGLE_STEPS)):
-            sub = window_steps[offset : offset + SHINGLE_STEPS]
-            if len(sub) == SHINGLE_STEPS and any(d != 0 or m0 != m1 for d, m0, m1 in sub):
-                seen.setdefault(_bucket_hash("d4", sub), None)
+        # shorter runs tolerate a bar or two of quantization noise
+        for size, prefix in ((SHINGLE_STEPS, "d4"), (SHORT_STEPS, "d3")):
+            for offset in range(0, span - size + 1):
+                sub = window_steps[offset : offset + size]
+                if any(d != 0 or m0 != m1 for d, m0, m1 in sub):
+                    seen.setdefault(_bucket_hash(prefix, sub), None)
         if len(seen) >= max_buckets:
             break
     return tuple(list(seen)[:max_buckets])
@@ -261,7 +271,7 @@ class ChordIndex:
             posting = self._postings.get(bucket)
             if not posting:
                 continue
-            weight = 3 if bucket.startswith("d7:") else 1
+            weight = BUCKET_WEIGHTS.get(bucket[:2], 1.0)
             for other_id in posting:
                 if other_id == song_id:
                     continue

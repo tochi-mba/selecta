@@ -53,9 +53,10 @@ from selecta.engine_store.schema import analysis, discovery_swept, seam_book, so
 from selecta.local_media.schema import local_songs
 from selecta.storage.artifacts import ArtifactStore
 
-VERSION = 2
+VERSION = 3
 """Part of every stamp: changing how songs are compared marks every song for comparing again.
-2: only the key moves `chord_index.vocal_safe_shift` allows, the best-playing links kept first."""
+2: only the key moves `chord_index.vocal_safe_shift` allows, the best-playing links kept first.
+3: the chord index's signatures gained 3-step shingles (`chord_index.SHORT_STEPS`)."""
 INDEX_FROM = 6000
 """Past this many ready songs a song is scored only against the partners the chord-delta index
 retrieves for it (`_catch_up_indexed`), not every swept song (tools/harmonic_index_recall.py)."""
