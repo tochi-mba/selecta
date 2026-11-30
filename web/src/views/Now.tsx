@@ -36,7 +36,8 @@ import { LucyPageHooks } from './LucyHookButton';
 import { Lyrics } from './ListenLyrics';
 import { WhyThisTransition } from './WhyThisTransition';
 import { FirstListenRecap } from './FirstListenRecap';
-import { FIRST_BLENDS_OPEN, noteBlendRated, useBlendsHeard, watchFirstListen } from './firstListen';
+import { blendsThisVisit, FIRST_BLENDS_OPEN, noteBlendRated, useBlendsHeard, watchFirstListen } from './firstListen';
+import { MixRecapCard } from './MixRecapCard';
 
 // counted from the moment the app loads, before any mix is made in this visit (firstListen.ts)
 watchFirstListen();
@@ -731,6 +732,8 @@ export function Now(props: ViewProps) {
               {noticeAction}
               <FirstHandoff now={now} mix={mix} />
               <FirstListenRecap now={now} mix={mix} player={player} setView={setView} />
+              {/* listen.mix_recap: the set's numbers once the music stops; nothing drawn until a blend was heard */}
+              {now.phase === 'idle' && <MixRecapCard kind="set" mix={mix} heard={blendsThisVisit()} />}
             </>
           )}
 
