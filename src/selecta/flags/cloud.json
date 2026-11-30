@@ -196,6 +196,17 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "A route the shared player asks for each transition between two cloud library songs; it adds no page or control of its own"
     },
+    "cloud.listen_grid": {
+      "label": "Beat grid on Listen for cloud library songs",
+      "about": "Listen counts down to the next transition in bars and beats, and marks the song's sections on its strip, from the beat grid the cloud studio measured for each song in the cloud library (GET /api/song-facts/{song_id}/grid: numbers only, never audio). Off: Listen counts the hand-off in minutes and seconds and says the beat grid is unavailable, as before.",
+      "routes": ["GET /api/song-facts/{song_id}/grid"],
+      "surfaces": ["cloud.listen"],
+      "requires": ["cloud.brain"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
     "cloud.local_first": {
       "label": "Music on the member's devices",
       "about": "Selects the navigation and browser-owned playback for music on the member's devices in personal Cloud; the legacy pages remain when off (ADR-0455).",

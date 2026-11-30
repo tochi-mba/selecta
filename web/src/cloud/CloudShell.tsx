@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { MixData, Request, Status } from '../api';
+import type { MixData, Request, SongGrid, Status } from '../api';
 import { accountFlagOn, flagListed, setFlags, useFlags } from '../flags';
 import { findLapsed, makeResolver, makeSourceBook, MediaStore, reportDeviceAvailability, deviceAvailabilitySnapshot, type LapsedWhy, type MediaResolver } from '../media';
 import { useArtIndex } from './artIndex';
@@ -731,6 +731,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     renderReview: data.render_review,
     refreshMix, setMixData, refreshStatus, request, player: shellPlayer, now, readyNeeded: BROWSER_MIX_NEEDS,
     analysisAvailable: false, transitionEditingAvailable: false, visualizerAvailable: true, waveformOf,
+    // cloud.listen_grid: the beat grid the cloud studio measured, for Listen's countdown
+    gridOf: on('cloud.listen_grid') ? (songId: number) => cloud<SongGrid>(`/song-facts/${songId}/grid`).catch(() => null) : undefined,
     startedAMix: (savedMixes ?? 0) > 0,
     setView: (view: View) => navigate(VIEW_PATHS[view]), notify, stage: false, toggleStage: IDLE,
     playOn: playsOn,

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { MixEta, MixData, MixItem, RenderReview, Request, Status } from '../api';
+import { MixEta, MixData, MixItem, RenderReview, Request, SongGrid, Status } from '../api';
 import { NowState } from '../player';
 import { PlayerLike } from '../playerContract';
 
@@ -54,6 +54,8 @@ export type ViewProps = {
   /** Where songs aren't analysed (browser-first Cloud), a song's waveform drawn from its own file
    * on this device, for Listen's strip; null when the file can't be read here. */
   waveformOf?: (songId: number) => Promise<number[] | null>;
+  /** cloud.listen_grid: a cloud library song's measured beats, bars and sections, or null. */
+  gridOf?: (songId: number) => Promise<SongGrid | null>;
   /** What a shell puts straight under Listen's notice: the control the notice asks for, such as
    * the browser's sound check while nobody has confirmed hearing this device. */
   noticeAction?: ReactNode;
