@@ -46,7 +46,9 @@ export function holdsList(scope: string): boolean {
 /** Take the list for this tab. `wait`: wait for the tab that has it to let go (a take-over). */
 export function claimList(scope: string, wait: AbortSignal | null = null): Promise<boolean> {
   const locks = browserPacing.locks();
-  if (!locks || held.has(scope)) return Promise.resolve(true);
+  if (held.has(scope)) return Promise.resolve(true);
+  // without Web Locks no tab can tell another has it: this one keeps it, as every tab did before
+  if (!locks) { held.set(scope, () => { held.delete(scope); }); return Promise.resolve(true); }
   return new Promise<boolean>((resolve) => {
     void locks.request(lockName(scope), wait ? { signal: wait } : { ifAvailable: true }, (lock) => {
       if (!lock) { resolve(false); return undefined; }
@@ -111,11 +113,47 @@ function heard(scope: string, message: Message | null): void {
   if (message.kind === 'hello' && mine) { const run = existingRun(scope); if (run) say(scope, { kind: 'progress', state: elsewhereOf(run) }); return; }
   if (message.kind === 'progress' && !mine) { publish(runFor(scope), { elsewhere: message.state }); return; }
   if (message.kind === 'take' && mine) { void handOver(scope); return; }
-  if (message.kind === 'let-go' && !mine) {
-    // the other tab let go without being asked (it cleared its list, or closed)
-    const run = existingRun(scope);
-    if (run?.snapshot.elsewhere && !run.order.length) { publish(run, { elsewhere: null }); restored.delete(scope); void restoreKept(scope); }
-  }
+  // the other tab cleared its list: there is none to show (this tab's turn, waiting on the lock,
+  // finds nothing kept and lets go again)
+  if (message.kind === 'let-go' && !mine) { const run = existingRun(scope); if (run?.snapshot.elsewhere) publish(run, { elsewhere: null }); }
+}
+
+/** This tab's turn for the list, waited for while another tab has it, by scope. */
+const turns = new Map<string, { stop: AbortController; got: Promise<boolean> }>();
+
+/** Wait in line for the list while another tab has it. When that tab closes, crashes, is
+ * discarded or lets go, this one takes the list and carries it on, by itself where it was
+ * uploading moments ago and the browser still allows reading the songs. A tab waiting also tells
+ * the browser that the tab with the list is holding up another (Chrome then never freezes it to
+ * save energy while hidden). */
+function waitTurn(scope: string): Promise<boolean> {
+  const known = turns.get(scope);
+  if (known) return known.got;
+  if (!browserPacing.locks()) return Promise.resolve(false);
+  const stop = new AbortController();
+  const got = claimList(scope, stop.signal).then(async (mine) => {
+    turns.delete(scope);
+    if (!mine) return false;
+    const run = runFor(scope);
+    if (run.snapshot.elsewhere) publish(run, { elsewhere: null });
+    restored.delete(scope);
+    const carry = await restoreKept(scope);
+    // nothing kept: no list anywhere, so this tab does not hold one either
+    if (!runFor(scope).order.length) { releaseList(scope); return true; }
+    if (carry) carryOnAfterTake(scope);
+    return true;
+  });
+  turns.set(scope, { stop, got });
+  return got;
+}
+
+/** This tab shows the list another tab has, and waits its turn for it. */
+function showElsewhere(scope: string, state: Elsewhere | null): void {
+  listen(scope);
+  say(scope, { kind: 'hello' });
+  const run = runFor(scope);
+  publish(run, { elsewhere: state ?? run.snapshot.elsewhere ?? NOTHING_YET });
+  void waitTurn(scope);
 }
 
 /** Another tab asked for the list: stop here, keep everything, and let go. */
@@ -133,23 +171,19 @@ async function handOver(scope: string): Promise<void> {
   // this tab now shows the other one's list, as any other tab does
   const left = runFor(scope);
   left.deps = deps;
-  publish(left, { elsewhere: run ? elsewhereOf(run) : NOTHING_YET });
+  showElsewhere(scope, run ? elsewhereOf(run) : NOTHING_YET);
 }
 
 /** "Use this tab instead": ask the tab that has the list to let go, then bring it back here. */
 export async function takeList(scope: string): Promise<boolean> {
+  // this tab is already in line for it: asked to let go, the other tab hands it to that wait
+  const turn = waitTurn(scope);
   say(scope, { kind: 'take' });
-  const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), TAKE_WAIT_MS);
-  const got = await claimList(scope, stop.signal);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), TAKE_WAIT_MS); });
+  const got = await Promise.race([turn, late]);
   clearTimeout(timer);
-  if (!got) return false;
-  const run = runFor(scope);
-  publish(run, { elsewhere: null });
-  restored.delete(scope);
-  const carry = await restoreKept(scope);
-  if (carry) carryOnAfterTake(scope);
-  return true;
+  return got;
 }
 
 // --- keeping the list ---------------------------------------------------------------------------------
@@ -252,11 +286,7 @@ function watch(): void {
 export async function keepList(scope: string): Promise<boolean> {
   if (!keepsGoing()) return true;
   watch();
-  if (!(await claimList(scope))) {
-    say(scope, { kind: 'hello' });
-    publish(runFor(scope), { elsewhere: existingRun(scope)?.snapshot.elsewhere ?? NOTHING_YET });
-    return false;
-  }
+  if (!(await claimList(scope))) { showElsewhere(scope, null); return false; }
   return true;
 }
 
@@ -270,6 +300,8 @@ export function dropKept(scope: string): void {
 
 /** Sign-out, or the account changed: nothing is kept, no list is held, no tab is told more. */
 export function dropEveryKept(): void {
+  for (const turn of turns.values()) turn.stop.abort();
+  turns.clear();
   for (const scope of [...held.keys()]) releaseList(scope);
   for (const scope of [...saved.keys()]) forgetSaved(scope);
   for (const line of channels.values()) { try { line.close(); } catch { /* closed */ } }
@@ -293,18 +325,13 @@ export async function restoreKept(scope: string): Promise<boolean> {
   const run = runFor(scope);
   if (run.order.length) return false;
   const locks = browserPacing.locks();
-  if (locks && !held.has(scope) && await heldElsewhere(locks, lockName(scope))) {
-    listen(scope);
-    say(scope, { kind: 'hello' });
-    publish(run, { elsewhere: run.snapshot.elsewhere ?? NOTHING_YET });
-    return false;
-  }
+  if (locks && !held.has(scope) && await heldElsewhere(locks, lockName(scope))) { showElsewhere(scope, null); return false; }
   const kept = await readKept(scope);
   if (!kept) return false;
   const age = Date.now() - kept.list.savedAt;
   const nothingLeft = kept.rows.every((row) => SETTLED_KEPT.has(row.state));
   if (age > KEEP_FOR_MS || (nothingLeft && age > DONE_KEEP_MS)) { await forgetKept(scope); return false; }
-  if (!(await claimList(scope))) { say(scope, { kind: 'hello' }); publish(run, { elsewhere: NOTHING_YET }); return false; }
+  if (!(await claimList(scope))) { showElsewhere(scope, null); return false; }
   // songs chosen while this was read win: the kept list is not laid over them
   if (run.order.length) return false;
   const sign = new Map<string, string>();

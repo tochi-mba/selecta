@@ -48,8 +48,8 @@ export function usePickers(onChosen: (chosen: Chosen[]) => void, disabled: boole
   // each hidden input is opened by a button, so the keyboard reaches it (overhaulBans.test.ts)
   const plainFiles = () => files.current?.click();
   const plainFolder = () => folder.current?.click();
-  const openFiles = () => { if (disabled) return; if (handles) kept(pickFiles, plainFiles); else plainFiles(); };
-  const openFolder = () => { if (disabled) return; if (handles) kept(pickFolder, plainFolder); else plainFolder(); };
+  const openFiles = () => (disabled ? undefined : handles ? kept(pickFiles, plainFiles) : files.current?.click());
+  const openFolder = () => (disabled ? undefined : handles ? kept(pickFolder, plainFolder) : folder.current?.click());
   return {
     folders: folders || handles,
     openFiles,
