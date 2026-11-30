@@ -1,7 +1,8 @@
 """The one playback session per account (or per venue zone), and which device is the speaker.
 
 The speaker holds a 20-second lease and renews it with a heartbeat every 5 seconds, sending where
-the music is. Every other device is a remote. A remote's command carries the sequence number it
+the music is. A speaker whose page is hidden says so (devices.background_play) and gets a longer
+lease, since a hidden page's timers may wake only once a minute. Every other device is a remote. A remote's command carries the sequence number it
 was based on: if anything changed since, it's refused with the current state, so two remotes
 can't fight silently. Each command also carries an idempotency key, so a retried press is answered
 the same way and applied once.
@@ -30,6 +31,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta.persistence import new_id, transaction
 from selecta.playback import commands, deferred, envelope, fencing, ports, programme
 from selecta.playback.model import (
+    BACKGROUND_LEASE_SECONDS,
     LEASE_SECONDS,
     Device,
     IdempotencyConflict,
@@ -243,10 +245,15 @@ def heartbeat_in(
         session = replace(
             session,
             speaker_output=SpeakerOutput(
-                device_id, position.output.status, position.output.verified_at
+                device_id,
+                position.output.status,
+                position.output.verified_at,
+                background=position.background is True,
             ),
         )
-    lease = now + LEASE_SECONDS
+    # devices.background_play: a hidden page's timers may wake only once a minute, so a speaker
+    # that says it is in the background keeps the lease long enough to be heard from again
+    lease = now + (BACKGROUND_LEASE_SECONDS if position.background else LEASE_SECONDS)
     if session.state is PlayState.STOPPED and not accepted and session.lease_expires_at:
         # stopped from another device (G2) before this speaker heard: its check-in keeps the
         # lease only as long as the stop allowed, so the speaker is freed
