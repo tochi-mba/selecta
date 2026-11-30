@@ -146,4 +146,27 @@ describe('one audio tab per browser', () => {
     expect(await free).toBe(true);
     expect(hostedMix.holds()).toBe(true);
   });
+  // staging, 2026-11-30: this tab was already waiting for the sound to be free (another tab was
+  // playing) when the person pressed Play in this tab instead. The earlier wait got the lock, the
+  // press queued behind it and never finished, and every later press was ignored.
+  it('a press while this tab already waits for the sound gets it when the other tab lets go', async () => {
+    const locks = fakeLocks();
+    const bus = fakeBus();
+    const playing = audioTab('ws', { locks, channel: bus(), page: 'tab-a' });
+    const here = audioTab('ws', { locks, channel: bus(), page: 'tab-b' });
+    const stopped = vi.fn();
+    playing.onTaken(stopped);
+    await playing.claim(false);
+    const waiting = here.waitFree(new AbortController().signal);
+    const press = here.claim(true);
+    expect(await press).toBe(true);
+    expect(await waiting).toBe(true);
+    expect(stopped).toHaveBeenCalledTimes(1);
+    expect(here.holds()).toBe(true);
+    expect(playing.holds()).toBe(false);
+    // and the tab can still be taken from, so nothing was left holding the lock twice
+    const back = playing.claim(true);
+    expect(await back).toBe(true);
+    expect(here.holds()).toBe(false);
+  });
 });
