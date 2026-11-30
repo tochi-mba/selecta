@@ -102,9 +102,10 @@ def _key_moved(
     times = np.arange(count, dtype=np.float64) / SAMPLE_RATE
     fade = max(float(move.fade), 1.0 / SAMPLE_RATE)
     across = np.clip((times - (move.back - fade)) / fade, 0.0, 1.0)
-    to_moved = np.cos(across * np.pi / 2).astype(np.float32)[:, None]
-    to_placed = np.sin(across * np.pi / 2).astype(np.float32)[:, None]
-    return moved * to_moved + placed * to_placed
+    # exactly 0 and 1 from `back` on, so the rest of the clip is the unmoved part, sample for sample
+    to_moved = np.where(across >= 1.0, 0.0, np.cos(across * np.pi / 2)).astype(np.float32)
+    to_placed = np.where(across >= 1.0, 1.0, np.sin(across * np.pi / 2)).astype(np.float32)
+    return moved * to_moved[:, None] + placed * to_placed[:, None]
 
 
 def _trimmed_points(warp: Warp, first: float, until: float) -> tuple[np.ndarray, np.ndarray]:
