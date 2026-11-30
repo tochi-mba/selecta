@@ -25,7 +25,7 @@ from typing import Any
 import numpy as np
 import sqlalchemy as sa
 
-from selecta.analysis.pipeline import read_features
+from selecta.analysis.features_file import read_features
 from selecta.analysis.song import SongInfo, build_song, song_arrays
 from selecta.engine_store import EngineStore
 from selecta.engine_store.schema import analysis, lyrics, song_overrides, songs

@@ -25,3 +25,27 @@ def test_starting_the_cloud_api_loads_no_analysis_library():
     )
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.strip() == ""
+
+
+READING = (
+    "selecta.engine_store.songs", "selecta.cloud_brain.planning", "selecta.cloud_brain.idea_songs",
+    "selecta.cloud_brain.planning_routes", "selecta.storage.api", "selecta.storage.uploads",
+)
+"""What the API imports on a request rather than at start: reading songs, planning, uploads."""
+
+
+def test_the_modules_a_request_loads_bring_no_analysis_library_either():
+    """The start was light, but the first planning request imported `engine_store.songs`, which
+    imported the analysis pipeline for one small reader, and the process went from 128 MB to
+    359 MB. Uploads then ran it out of memory all the same."""
+    code = (
+        "import sys, importlib, selecta.api_cloud\n"
+        f"[importlib.import_module(name) for name in {READING!r}]\n"
+        f"print(','.join(sorted(name for name in {HEAVY!r} if name in sys.modules)))\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=180,
+        env={**os.environ, "SELECTA_MODE": "cloud"}, check=False,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip() == ""
