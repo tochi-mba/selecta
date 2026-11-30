@@ -328,12 +328,14 @@ def _played(script) -> dict:
     if 2 <= len(output) <= MAX_WARP_POINTS:
         found["b_warp"] = {"output": [round(float(t), 4) for t in output],
                            "source": [round(float(t), 4) for t in source]}
-    moved = script.meta.get("key_move") if isinstance(script.meta, Mapping) else None
-    if isinstance(moved, Mapping) and script.b.key_move is not None:
+    meta = getattr(script, "meta", None)
+    moved = meta.get("key_move") if isinstance(meta, Mapping) else None
+    key_move = getattr(script.b, "key_move", None)
+    if isinstance(moved, Mapping) and key_move is not None:
         # a key-moved blend (cloud.key_moved_blend): how far B moved, when it was back in its own
         # key, and the words the player shows for it (`hosted_pairs._key_move`)
         found["key_move"] = {"semitones": int(moved.get("semitones") or 0),
-                             "back": round(float(script.b.key_move.back), 4),
+                             "back": round(float(key_move.back), 4),
                              "words": str(moved.get("words") or "")[:300]}
     return found
 

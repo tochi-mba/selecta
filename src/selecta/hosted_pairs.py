@@ -310,14 +310,18 @@ def _clip(workspace_id, row, client, buckets) -> dict[str, Any] | None:
         return None
     settings = (row["provenance"] or {}).get("settings") or {}
     switch_at = settings.get("switch_at")
-    return {"url": url, "sha256": row["checksum"], "a_source_start": cues[0],
+    clip = {"url": url, "sha256": row["checksum"], "a_source_start": cues[0],
             "b_source_end": cues[1], "seconds": cues[2], "sample_rate": SAMPLE_RATE,
             # from the worker's record when it has them (older seams don't): null means the
             # player assumes a linear warp of B across the clip
             "switch_at": float(switch_at) if _finite(switch_at) else None,
-            "b_warp": _warp(settings.get("b_warp")),
-            # cloud.key_moved_blend: B moved to meet A while they overlap, said plainly
-            "key_move": _key_move(settings.get("key_move"))}
+            "b_warp": _warp(settings.get("b_warp"))}
+    moved = _key_move(settings.get("key_move"))
+    if moved is not None:
+        # cloud.key_moved_blend: B moved to meet A while they overlap, said plainly; every other
+        # clip's answer is exactly as before
+        clip["key_move"] = moved
+    return clip
 
 
 def _key_move(value: Any) -> dict[str, Any] | None:
