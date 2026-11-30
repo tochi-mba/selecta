@@ -485,6 +485,8 @@ export const SEAMS_KEPT = 128;
 export const JUMP_LEAD_SECONDS = 4;
 
 const offlinePlaybackOn = () => flagOn('cloud.offline_playback');
+/** An idle page stops redrawing its player position (see the timer in useLocalFirstPlayer). */
+export const IDLE_REST_FLAG = 'cloud.idle_rest';
 /** ADR-0479 phase 1: early seam planning, song levels and patient analysis. */
 export const SEAM_LEAD_FLAG = 'cloud.seam_lead';
 const seamLeadOn = () => flagOn(SEAM_LEAD_FLAG);
@@ -659,11 +661,19 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   }), [stemReading, workspaceId, studio, cloud]);
 
   useEffect(() => speaker?.onState(setEngine), [speaker]);
-  // the clock moves while playing: redraw the position twice a second, never faster
+  // the clock moves while playing: redraw the position twice a second, never faster.
+  // `cloud.idle_rest`: only while there is a clock to follow, which is audio open in this browser
+  // or a session playing or paused on some device. With neither, every fact below arrives as
+  // state (the session view, the engine, the mix), so an idle page is not drawn again 120 times a
+  // minute for a position that cannot move. Off: the redraw never stops, as before.
+  const session = pb.view?.session ?? null;
+  const clockMoves = speaker !== null || (session !== null && session.state !== 'stopped');
+  const ticking = clockMoves || !flagOn(IDLE_REST_FLAG);
   useEffect(() => {
+    if (!ticking) return undefined;
     const timer = window.setInterval(() => tick((count) => count + 1), 500);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [ticking]);
 
   const resolve = useCallback(async (index: number) => {
     const songId = songs.current[index]?.song_id;
