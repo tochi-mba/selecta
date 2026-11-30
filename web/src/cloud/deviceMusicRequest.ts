@@ -6,7 +6,7 @@ import { accountOrderPlanner } from './accountOrder';
 import { accountIdeas } from './accountIdeas';
 import { accountSuggester } from './accountSuggest';
 import { accountTasteReader, setMoveTaste } from './accountTaste';
-import { accountDiscoveries } from './accountDiscoveries';
+import { accountDiscoveries, harmonicMatchesOn } from './accountDiscoveries';
 import { browserMoveNames, browserMovesOn } from './browserMoves';
 import { linksFamily } from './deviceMusicLinks';
 import { mixFamily, type PlayableSong, type SongPlace } from './deviceMusicMixes';
@@ -495,17 +495,25 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
   // per-account learned move taste for browser-side chooseMove (accountTaste.ts)
   const refreshTaste = sources.workspaceId ? accountTasteReader(cloud) : undefined;
   const mixes = sources.recipes ? mixFamily(sources.recipes, playable, () => !!sources.controller?.(), placeOf, lovedInRooms ? () => lovedNow().then((m) => m ?? new Map()) : undefined, planOrder, account, ideas, suggestFit) : null;
-  const discoveries = sources.tonal ? discoveriesFamily({
+  // Harmonic matches: this browser's key-profile pairs (cloud.browser_harmonic), and the account's
+  // chord matches; with cloud.harmonic_matches the account's alone answer an account with no
+  // music on this device (asked each time, so a flag decided later still counts)
+  const discoveryFamily = sources.tonal || sources.workspaceId ? discoveriesFamily({
     ...sources.tonal,
-    // T-20261126-9a31: the account's own sweep over what this device measured, in spare time
+    // T-20261126-9a31: the account's own sweep over what was measured, in spare time
     account: sources.workspaceId ? accountDiscoveries(cloud, sources.workspaceId) : undefined,
     songs: async () => {
       const list = await songs();
       const known = await availability(list);
-      // only a file on this device can be measured here, so a hosted copy is not offered
-      return list.map((song) => ({ id: song.id, title: song.title, artist: song.artist, playable: known.here.get(song.id) === 'here' }));
+      // only a file on this device can be measured here (`playable`); a pair the account found is
+      // heard from wherever each song plays, this device or the cloud library (`hearable`)
+      return list.map((song) => {
+        const where = availabilityOf(song, known);
+        return { id: song.id, title: song.title, artist: song.artist, playable: known.here.get(song.id) === 'here', hearable: where === 'here' || where === 'hosted' };
+      });
     },
   }) : null;
+  const discoveries = () => (sources.tonal || harmonicMatchesOn() ? discoveryFamily : null);
   // requests join the current recipe through the mix routes above, so they need the store too
   const requests = sources.recipes && sources.workspaceId
     ? requestsFamily({ cloud, workspaceId: sources.workspaceId, rooms: sources.rooms, controller: sources.controller ? linkNow : undefined, holders: sources.holders ? holdersNow : undefined, songs: playable, send: (<T,>(path: string, init?: RequestInit) => adapted<T>(path, init)) as Request })
@@ -611,7 +619,7 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
     }
     const mixAnswer = mixes?.answer(method, route, new URLSearchParams(query), init);
     if (mixAnswer) return (await mixAnswer) as T;
-    const discoveryAnswer = discoveries?.answer(method, route, new URLSearchParams(query), init);
+    const discoveryAnswer = discoveries()?.answer(method, route, new URLSearchParams(query), init);
     if (discoveryAnswer) return (await discoveryAnswer) as T;
     const linkAnswer = links.answer(method, route, new URLSearchParams(query), init);
     if (linkAnswer) return (await linkAnswer) as T;

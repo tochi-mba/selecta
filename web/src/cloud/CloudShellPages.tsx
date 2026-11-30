@@ -93,6 +93,8 @@ export type CloudShellPagesContext = {
   stems: ReturnType<typeof useStemsEngine>;
   recipes: RecipeStore;
   deviceTrack: MediaResolver;
+  /** Any song, from this device first and then the cloud library: a chord match is heard from it. */
+  resolveTrack?: MediaResolver;
   book: SourceBook;
   lucyHere: boolean;
   offlineShell: boolean;
@@ -172,8 +174,9 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
       </main>
     );
   }
-  // Make a Mix > Harmonic matches, from key profiles measured on this device
-  if (route.page === 'discover' && route.tab === 'harmonic' && browserHarmonic && on('discover.harmonic')) return <BrowserHarmonicMatches resolveTrack={deviceTrack} />;
+  // Make a Mix > Harmonic matches: the account's chord matches over everything it measured
+  // (cloud.harmonic_matches, cloud only too), with key profiles measured on this device
+  if (route.page === 'discover' && route.tab === 'harmonic' && (browserHarmonic || on('cloud.harmonic_matches')) && on('discover.harmonic')) return <BrowserHarmonicMatches resolveTrack={deviceTrack} hearTrack={at.resolveTrack} />;
   // Workspace, with the tabs a browser can fill (cloud.workspace)
   if (route.page === 'workshop' && workspacePage) {
     return (

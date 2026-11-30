@@ -47,12 +47,19 @@ class ReviewBody(BaseModel):  # api_common.DiscoveryReview
     verdict: str = Field(max_length=20)
 
 
+POOL = 2000
+"""The best waiting links (and the answered ones) a list reads: the account's own sweep
+(`cloud.harmonic_matches`) can find tens of thousands in a big library, and forty are shown."""
+
+
 def listed(store: EngineStore, limit: int) -> list[dict]:
-    """routes/discover.discoveries, over the store: waiting links spread out, then answered."""
+    """routes/discover.discoveries, over the store: waiting links spread out, then answered. The
+    same rows as the Desktop's while the account has fewer than `POOL` of each."""
     from selecta.discovery.search import spread_out
     from selecta.engine_store import discovery
 
-    found = [{**row, "payload": json.loads(row["payload"])} for row in discovery.listed(store)]
+    rows = discovery.listed(store, pool=POOL)
+    found = [{**row, "payload": json.loads(row["payload"])} for row in rows]
     wanted = max(0, min(limit, 200))
     waiting = [row for row in found if row["status"] == "new"]
     answered = [row for row in found if row["status"] != "new"]
