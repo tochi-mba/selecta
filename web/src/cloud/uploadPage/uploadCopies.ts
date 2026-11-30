@@ -194,8 +194,10 @@ export const copyName = (key: string) => `song-${hashOf(key)}`;
 const made = new Map<string, Map<string, number>>();
 /** Songs whose copy could not be written for a reason other than room: not tried again this visit. */
 const refused = new Map<string, Set<string>>();
-/** The browser said there is no more room: nothing more is tried until a copy goes. */
-let full = false;
+/** When the browser last said there is no more room: nothing more is tried until a copy goes, or
+ * a minute passes (something else on the device may have made room). */
+let fullAt = 0;
+const FULL_FOR_MS = 60_000;
 
 const madeFor = (scope: string) => { let keys = made.get(scope); if (!keys) { keys = new Map(); made.set(scope, keys); } return keys; };
 const refusedFor = (scope: string) => { let keys = refused.get(scope); if (!keys) { keys = new Set(); refused.set(scope, keys); } return keys; };
@@ -232,14 +234,19 @@ function heldRuns(): Run[] {
   return everyRun().filter((run) => holds(run.scope));
 }
 
+/** What the browser last said about room, so a run redrawing its bars every moment does not ask
+ * it every moment. Forgotten whenever a copy is written or goes. */
+let roomSeen: { at: number; free: number | null } | null = null;
+const ROOM_FRESH_MS = 5_000;
+
 /** Room for more copies now, in bytes. */
 async function roomLeft(): Promise<number> {
-  if (full) return 0;
+  if (fullAt && Date.now() - fullAt < FULL_FOR_MS) return 0;
   let held = 0;
   for (const keys of made.values()) for (const size of keys.values()) held += size;
   const cap = (browserPacing.phone() ? COPY_TUNING.phoneCap : COPY_TUNING.cap) - held;
-  const free = await COPY_TUNING.store.room().catch(() => null);
-  const share = free === null ? COPY_TUNING.blindCap - held : free * COPY_TUNING.share;
+  if (!roomSeen || Date.now() - roomSeen.at > ROOM_FRESH_MS) roomSeen = { at: Date.now(), free: await COPY_TUNING.store.room().catch(() => null) };
+  const share = roomSeen.free === null ? COPY_TUNING.blindCap - held : roomSeen.free * COPY_TUNING.share;
   return Math.max(0, Math.min(cap, share));
 }
 
@@ -288,13 +295,14 @@ async function copyOne(song: Song): Promise<void> {
   const name = copyName(key);
   const stop = new AbortController();
   current = { scope, id, stop };
+  roomSeen = null;
   try {
     await COPY_TUNING.store.write(folder, name, file, stop.signal);
   } catch (problem) {
     await COPY_TUNING.store.remove(folder, name).catch(() => undefined);
     // stopped because the song finished or left the list meanwhile: nothing to remember
     if (stop.signal.aborted) return;
-    if (isQuota(problem)) full = true;
+    if (isQuota(problem)) fullAt = Date.now();
     else refusedFor(scope).add(key);
     return;
   } finally {
@@ -324,7 +332,8 @@ async function letGoFinished(): Promise<void> {
       const item = id === undefined ? undefined : run.items.get(id);
       if (item && stillNeeded(item)) continue;
       keys.delete(key);
-      full = false;
+      fullAt = 0;
+      roomSeen = null;
       await COPY_TUNING.store.remove(copyFolder(scope), copyName(key)).catch(() => undefined);
       if (id !== undefined && item?.keep === 'copy') patch(run, id, { keep: undefined });
     }
@@ -401,7 +410,8 @@ export async function dropCopies(scope: string): Promise<void> {
   if (current?.scope === scope) current.stop.abort();
   made.delete(scope);
   refused.delete(scope);
-  full = false;
+  fullAt = 0;
+  roomSeen = null;
   await COPY_TUNING.store.removeFolder(copyFolder(scope)).catch(() => undefined);
 }
 
@@ -410,7 +420,8 @@ export async function dropEveryCopy(): Promise<void> {
   current?.stop.abort();
   made.clear();
   refused.clear();
-  full = false;
+  fullAt = 0;
+  roomSeen = null;
   await COPY_TUNING.store.removeAll().catch(() => undefined);
 }
 

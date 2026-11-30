@@ -6,8 +6,10 @@ import type { Account, Api } from '../api';
 import type { UploadSession } from '../uploadParts';
 import { UploadsPanel } from '../Uploads';
 import { PageUploadChip } from './PageUploadChip';
-import { endUploadRuns } from './uploadRun';
+import { COPY_TUNING, memoryCopies } from './uploadCopies';
+import { addFiles, endUploadRuns } from './uploadRun';
 import { UPLOAD_TUNING } from './uploadRunEngine';
+import { publish, runFor, type FileHandleLike } from './uploadRunState';
 
 const PART = 4;
 const song = (name: string) => new File(['0123456789'], name, { type: 'audio/mpeg' });
@@ -148,6 +150,90 @@ describe('the line above every page', () => {
     await waitFor(() => expect(line).toHaveTextContent('1 song added to your cloud library'));
     fireEvent.click(within(line).getByRole('button', { name: 'Done' }));
     expect(line).toBeEmptyDOMElement();
+  });
+});
+
+describe('carrying on after a reload (cloud.upload_resume)', () => {
+  const copyBefore = { ...COPY_TUNING };
+  beforeEach(() => {
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.move_to_cloud': false, 'cloud.hosted_render': false, 'cloud.upload_keeps_going': true, 'cloud.upload_resume': true });
+    // the device keeps nothing: no room for a copy of any song
+    COPY_TUNING.store = memoryCopies(0);
+    COPY_TUNING.here = () => true;
+    COPY_TUNING.settleMs = 1;
+  });
+  afterEach(() => { Object.assign(COPY_TUNING, copyBefore); vi.unstubAllGlobals(); });
+
+  /** A list as it comes back after a reload: one song added, the rest kept behind the browser's OK. */
+  function seedKept(count: number) {
+    addFiles('ws', Array.from({ length: count + 1 }, (_unused, index) => song(`s${index}.mp3`)));
+    const run = runFor('ws');
+    let allowed = 'prompt';
+    const handle = { kind: 'file', name: 'kept', getFile: async () => song('s1.mp3'), queryPermission: async () => allowed, requestPermission: vi.fn(async () => { allowed = 'granted'; return allowed; }) };
+    run.order.forEach((id, index) => {
+      const item = run.items.get(id)!;
+      const entry = run.entries.get(id)!;
+      if (index === 0) { run.items.set(id, { ...item, state: 'added', sent: item.size }); return; }
+      entry.file = undefined;
+      entry.handle = handle as FileHandleLike;
+      run.items.set(id, { ...item, away: 'ask' });
+    });
+    publish(run, { kept: { savedAt: Date.now() - 3_600_000, wasRunning: true } });
+    return handle;
+  }
+
+  it('puts one Carry on uploading button at the top of the page and in the line above every page, and one press carries on', async () => {
+    const handle = seedKept(2);
+    const { api } = fakeApi();
+    const { container: page } = render(panel(api));
+    const { container: line } = render(<PageUploadChip api={api} workspaceId="ws" />);
+    const top = within(page).getByRole('region', { name: 'Your uploads can carry on' });
+    expect(page.querySelector('.up-main')?.firstElementChild).toBe(top);
+    expect(within(page).getAllByRole('button', { name: /^Carry on/ })).toHaveLength(1);
+    expect(within(top).getByRole('button', { name: 'Carry on uploading 2 songs' })).toBeEnabled();
+    expect(within(line).getByRole('button', { name: 'Carry on uploading 2 songs' })).toBeInTheDocument();
+    // nothing to choose again while the browser can give the songs back
+    expect(within(page).queryByRole('button', { name: 'Choose a folder' })).toBeNull();
+    await userEvent.click(within(line).getByRole('button', { name: 'Carry on uploading 2 songs' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Your uploads can carry on' })).toBeNull());
+    expect(handle.requestPermission).toHaveBeenCalledTimes(1);
+    await screen.findByRole('heading', { name: 'All 3 songs are in your cloud library' });
+  });
+
+  it('keeps the button after the browser says no, and offers choosing the songs again second', async () => {
+    const handle = seedKept(2);
+    handle.requestPermission.mockImplementation(async () => 'denied');
+    render(panel(fakeApi().api));
+    await userEvent.click(screen.getByRole('button', { name: 'Carry on uploading 2 songs' }));
+    const top = await screen.findByRole('region', { name: 'Your uploads can carry on' });
+    await waitFor(() => expect(top).toHaveTextContent('Your browser did not allow it.'));
+    expect(within(top).getByRole('button', { name: 'Carry on uploading 2 songs' })).toBeEnabled();
+    expect(within(top).getByRole('button', { name: 'Choose files' })).toBeInTheDocument();
+    expect(screen.queryByText('Choose it again')).toBeNull();
+  });
+
+  it('names the songs a reload would ask for again when the device has no room for their copies', async () => {
+    const { container } = render(panel(fakeApi().api));
+    choose(container, [song('a.mp3'), song('b.mp3')]);
+    const note = await screen.findByRole('region', { name: 'If this page reloads, 2 songs need choosing again' });
+    expect(note).toHaveTextContent('This device has room for a copy of the next songs only');
+    expect(within(note).getByText('a.mp3')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/—|not yet|coming soon/i);
+  });
+
+  it('tries the browser’s own picker again, plainly, before the plain file input', async () => {
+    const file = song('kept.mp3');
+    const handle = { kind: 'file', name: 'kept.mp3', getFile: async () => file };
+    const opened = vi.fn(async (options: { startIn?: string }) => { if (options.startIn) throw new TypeError('This browser does not start in music.'); return [handle]; });
+    vi.stubGlobal('showOpenFilePicker', opened);
+    vi.stubGlobal('showDirectoryPicker', vi.fn());
+    const { container } = render(panel(fakeApi().api));
+    const input = container.querySelector('input[data-pick="files"]') as HTMLInputElement;
+    const plainClick = vi.spyOn(input, 'click');
+    await userEvent.click(screen.getByRole('button', { name: 'Choose files' }));
+    await screen.findByRole('heading', { name: '1 song ready to upload' });
+    expect(opened).toHaveBeenCalledTimes(2);
+    expect(plainClick).not.toHaveBeenCalled();
   });
 });
 
