@@ -27,6 +27,8 @@ describe('security headers', () => {
     for (const part of ["default-src 'self'", 'connect-src', 'media-src', 'blob:', 'worker-src', "frame-ancestors 'none'"]) expect(policy).toContain(part);
     expect(policy).not.toContain("'unsafe-eval'");
     expect(headers).toMatch(/Strict-Transport-Security: max-age=\d{8,}/);
-    expect(headers).toMatch(/Permissions-Policy: .*camera=\(\).*microphone=\(\)/);
+    // the microphone is ours alone (Lucy's voice input and the DJ Booth); the camera stays off
+    expect(headers).toMatch(/Permissions-Policy: .*camera=\(\).*microphone=\(self\)/);
+    expect(headers).not.toMatch(/microphone=\*|microphone=\(\*\)/);
   });
 });
