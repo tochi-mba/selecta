@@ -39,6 +39,7 @@ overlap or a new breakpoint fails the test until it is given an owner here.
 | `styles/typography.css` | type roles applied where an earlier rule left a gap, wrapping, tabular numbers (ADR-275) | `main.tsx`, last |
 | `styles/lucy.css` | Lucy conversation, proposals, approval and history | `views/Lucy.tsx` (loaded with the Lucy page) |
 | `styles/match-deck.css` | the Match Deck card on Harmonic matches: covers, titles, keys and tempos, the shared bars, chord pills, Hear blend and the Yes, Skip and No bar | `views/MatchDeck.tsx` |
+| `styles/lucy-surfaces.css` | Lucy on every page: the header entry and its running note, the drawer, the quick ask, the inline "Ask Lucy" buttons and the DJ Booth (lucy.everywhere) | `views/LucyHeaderPill.tsx`, `views/LucyDrawer.tsx`, `views/LucySpotlight.tsx`, `views/LucyBooth.tsx`, `views/LucyHookButton.tsx`, `views/Lucy.tsx` |
 
 Feature-local sheets live beside the one component that imports them and style nothing else:
 
@@ -64,6 +65,8 @@ Feature-local sheets live beside the one component that imports them and style n
 | `cloud/libraryWorkspace.css` | the Cloud Library and Workspace: connect music, import progress, the song list toolbar and the storage card | `cloud/CloudLibrary.tsx`, `cloud/CloudWorkspace.tsx`, `cloud/ConnectMusic.tsx`, `cloud/ImportChip.tsx`, `cloud/MusicFolders.tsx`, `cloud/StorageCard.tsx` |
 | `cloud/uploadToCloud.css` | The "Upload to your cloud library" sheet: what a batch would do, the rights statement (also on Add music) and the choice once uploaded (cloud.move_to_cloud) | `cloud/UploadToCloudSheet.tsx`, `cloud/RightsStatement.tsx` |
 | `cloud/uploadPage/uploadPage.css` | Upload music: the way to add songs, the list of chosen songs with one bar for the batch, Cloud storage beside it, and the line above every page while a run goes on (cloud.upload_page) | `cloud/uploadPage/UploadPage.tsx`, `cloud/uploadPage/PageUploadChip.tsx` |
+| `cloud/taste.css` | the member's taste: the favourite heart on Listen and Library rows, the Favourites chip, "You often skip this", and the listening and Lucy memory cards in Settings | `cloud/FavouriteHeart.tsx`, `cloud/TasteSettings.tsx` |
+| `lucy/face/lucyFace.css` | Lucy's face: its sizes from the header entry to the Booth stage, the beat halo, and the still drawing at rest (lucy.character) | `lucy/face/LucyFace.tsx` |
 | `cloud/connection.css` | the connection banner and the buttons that wait for the server while offline | `cloud/ConnectionBanner.tsx`, `rooms/RoomPanel.tsx` |
 | `views/mixIntent.css` | mix intent and setting-scope explanatory surfaces | `views/MixIntent.tsx` |
 | `views/phoneEditor.css` | the editor for every screen: its header, the mix strip, the list of songs and transitions, the side pane and its sheets | `views/PhoneEditor.tsx` |
@@ -144,6 +147,7 @@ wins, and the row says which.
 | `max-width: 760px` | `styles/polish.css` | page top, card and panel padding on phones |
 | `max-width: 760px` | `styles/feel-shell.css` | the phone's Cloud tab bar marks the current tab with a short line along its top (same number as `styles/shell.css`) |
 | `max-width: 760px` | `styles/feel-local.css` | the local app's Listen header keeps a smaller cover beside the song on a phone, with the feel on (same number as `styles/shell.css`) |
+| `max-width: 640px` | `styles/lucy-surfaces.css` | the Lucy entry in the header tightens and its running note shortens on a phone |
 | `max-width: 620px` | `style.css` | timeline rows and the legacy `.song-row` stack (Library's own rule in operations.css wins) |
 | `max-width: 620px` | `styles/creation.css` | timeline grip column, Story rows |
 | `max-width: 620px` | `styles/listening.css` | vibe cards one column |

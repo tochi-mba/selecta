@@ -7,7 +7,7 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 36px;
-  padding: 2px var(--space-3) 2px var(--space-1);
+  padding: var(--space-hair) var(--space-3) var(--space-hair) var(--space-1);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface-control);
@@ -34,7 +34,7 @@
 
 @media (max-width: 640px) {
   .lucy-header-pill {
-    padding: 2px var(--space-2) 2px 3px;
+    padding: var(--space-hair) var(--space-2) var(--space-hair) var(--space-hair);
   }
   .lucy-pill-note {
     max-width: 112px;
@@ -80,7 +80,7 @@
   gap: var(--space-1);
   max-width: 100%;
   font-size: var(--text-xs);
-  padding: 2px var(--space-2);
+  padding: var(--space-hair) var(--space-2);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface-control);

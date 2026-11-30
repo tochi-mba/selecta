@@ -139,8 +139,8 @@
 }
 
 .lucy-face-stage .lucy-face-frame {
-  width: 216px;
-  height: 216px;
+  width: min(216px, 100%);
+  aspect-ratio: 1;
 }
 .lucy-face-stage .lucy-face-svg {
   width: 164px;
