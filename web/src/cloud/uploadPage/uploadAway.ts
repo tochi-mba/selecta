@@ -25,14 +25,22 @@ const hidden = () => typeof document !== 'undefined' && document.visibilityState
 
 // --- the tab's icon -------------------------------------------------------------------------------
 
-const ACCENT = '#e8ff3a';
-const INK = '#100f0c';
-const TRACK = '#57544a';
-const WARN = '#ffb020';
 const RING = 2 * Math.PI * 12;
+
+/** A theme colour, read from the page's own tokens (styles/tokens.css), so the tab icon follows
+ * light and dark and never paints a colour of its own (S4-0090-01). `currentColor` stands in where
+ * no stylesheet has loaded, which an SVG favicon draws as black. */
+function token(name: string): string {
+  if (typeof document === 'undefined' || typeof getComputedStyle === 'undefined') return 'currentColor';
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'currentColor';
+}
 
 /** The tab's icon for an upload: a ring that fills with `share`, a tick, or a mark asking for a look. */
 export function iconFor(look: { share: number } | 'done' | 'look'): string {
+  const ACCENT = token('--accent');
+  const INK = token('--bg');
+  const TRACK = token('--line');
+  const WARN = token('--warn');
   let body: string;
   if (look === 'done') {
     body = `<circle cx='16' cy='16' r='15' fill='${ACCENT}'/><path d='M9 16.5l4.5 4.5L23 11.5' fill='none' stroke='${INK}' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/>`;

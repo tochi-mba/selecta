@@ -263,13 +263,15 @@ describe('the Cloud app', () => {
     native.mockRestore();
   });
 
-  it('says why when the server refuses the deletion', async () => {
+  it('says why when the server refuses the deletion', { timeout: 15_000 }, async () => {
     window.history.replaceState({}, '', '/account');
     deleted = new Response(JSON.stringify({ detail: { message: 'Deleting is paused for a moment. Try again.' } }), { status: 503, headers: { 'content-type': 'application/json' } });
     render(<CloudApp />);
     await userEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete my account' }));
-    expect(await screen.findByText(/Deleting is paused for a moment/)).toBeInTheDocument();
+    // a bare 503 is tried again a few times while the status check says the service answers
+    // (resilientRequest.ts), so the refusal's words arrive after those tries
+    expect(await screen.findByText(/Deleting is paused for a moment/, {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 });
