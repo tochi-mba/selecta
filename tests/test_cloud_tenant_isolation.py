@@ -425,6 +425,8 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/hosted/songs"): None,
     ("POST", "/api/hosted/songs/prepare"): {},
     ("POST", "/api/hosted/songs/{asset_id}/retry"): None,
+    # which of an upload's songs are ready to mix (cloud.upload_pipeline): the caller's own only
+    ("POST", "/api/hosted/songs/ready"): {"ids": ["tenant-a"]},
     # Covers and details from the web (library.art_lookup, forced on in `world`): each names the
     # caller's workspace first; `test_catalog_never_reaches_another_accounts_songs` checks the
     # songs themselves. The settings are the caller's own, read through the same principal.

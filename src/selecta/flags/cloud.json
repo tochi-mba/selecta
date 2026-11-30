@@ -157,6 +157,17 @@
       "kind": "release",
       "owner": "storage"
     },
+    "cloud.upload_pipeline": {
+      "label": "Upload music shows each song's way in",
+      "about": "Once an upload starts, Upload music says how many songs are being added, about how long sending has left and that it carries on away from the page, with Pause and Add more. One strip counts the songs sent, checked and, with the cloud studio, ready to mix, each with its own bar; ready to mix comes from the server's own record of each uploaded song's analysis (POST /api/hosted/songs/ready, read gently while songs are still being analysed and the tab is in view). Once some are ready, a card says they can be mixed now and opens Make a Mix. Problems come first, one card a reason with one way on (files that are not audio, files too big, songs over 30 minutes that are kept but not analysed, songs to try again), and songs already in the library are one card that says they were skipped. Songs that just became ready show as albums (by album tag, else folder, else artist), with the catalogue's cover where it has one. Every song is behind one disclosure at the bottom, drawn a screenful at a time, by artist and title where its tags say. Everything chosen is listed: no 2,000-song limit. Cloud storage beside the list says what this upload adds, and the line above other pages counts songs sent and ready and opens the page. Off: the page shows the run as before.",
+      "routes": ["POST /api/hosted/songs/ready"],
+      "requires": ["cloud.upload_page"],
+      "surfaces": ["cloud.uploads"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "storage"
+    },
     "cloud.stored_media": {
       "label": "Stored media",
       "about": "List, play, export and delete audio already stored in Cloud. Reads of stored media stay open without the cloud library grant, so nobody's library goes dark (ADR-0456).",
