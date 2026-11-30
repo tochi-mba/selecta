@@ -118,12 +118,13 @@ export function CloudSignedIn(props: CloudSignedInProps) {
     });
   };
 
-  const openPortal = async () => {
+  const openPortal = async (flow?: 'cancel') => {
     if (!account) return;
     await operate('portal', async () => {
       const result = await api<{ url: string }>('/billing/portal', {
         method: 'POST', headers: { 'Idempotency-Key': idempotencyKey() },
-        body: JSON.stringify({ return_url: `${window.location.origin}/account/billing` }),
+        // 'cancel' opens Stripe's portal straight at cancelling (billing.one_click_cancel)
+        body: JSON.stringify({ return_url: `${window.location.origin}/account/billing`, ...(flow === 'cancel' ? { cancel: true } : {}) }),
       }, account.workspace.id);
       window.location.assign(result.url);
     });
@@ -198,7 +199,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
     ]}
     danger={[<AccountDanger busy={busy('everywhere') || busy('delete')} onSignOutEverywhere={signOutEverywhere} onDelete={deleteAccount} />]}
   />;
-  const billing = <SettingsLayout current="billing" places={places}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={() => void openPortal()} /></SettingsLayout>;
+  const billing = <SettingsLayout current="billing" places={places}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={(flow) => void openPortal(flow)} api={api} workspaceId={account.workspace.id} /></SettingsLayout>;
   const uploaded = () => { void refreshAccount(); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); };
   const uploads = <UploadsPanel api={api} workspaceId={account.workspace.id} setError={setError} setNotice={setNotice} blocked={quotaBlock} onAccepted={uploaded} perFile={flagOn(LIBRARY_STATES_FLAG)} side={flagOn('cloud.page_layout') ? <StorageMeter account={account} /> : undefined} account={account} />;
   // cloud.upload_page: songs chosen on Upload music keep uploading on every page, shown in one line above it

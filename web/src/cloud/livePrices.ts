@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { apiOrigin } from './api';
-import { PLAN_PRICES, planPrices, type PaidPlanId, type PlanPrices } from './prices';
+import { builtInPrices, PLAN_PRICES, PLAN_PRICES_V3, planPrices, type PaidPlanId, type PlanPrices } from './prices';
 import { useLandingFlags } from './welcome/landingFlags';
 
 /** The plan prices Stripe has now, for the landing page strip and the plan cards
@@ -23,9 +23,17 @@ export type PriceList = {
   /** True only when Stripe reports every price as tax inclusive. */
   includeVat: boolean;
   source: 'catalogue' | 'stripe';
+  /** The plan catalogue the amounts belong to (`billing.plans_v3`); left out, v2. */
+  version?: number;
 };
 
 export const BUILT_IN_PRICES: PriceList = { prices: PLAN_PRICES, includeVat: false, source: 'catalogue' };
+export const BUILT_IN_PRICES_V3: PriceList = { prices: PLAN_PRICES_V3, includeVat: false, source: 'catalogue', version: 3 };
+
+/** The built-in list of a catalogue version. */
+export function builtInList(version: number): PriceList {
+  return version >= 3 ? BUILT_IN_PRICES_V3 : BUILT_IN_PRICES;
+}
 
 /** How long the request may take before the built-in prices are kept. */
 export const PRICES_WAIT_MS = 4000;
@@ -48,8 +56,11 @@ const wholePence = (value: unknown): value is number => typeof value === 'number
  * that matches what is built in, with no VAT claim, is the built-in list itself. */
 export function readPriceList(said: unknown): PriceList | null {
   if (!said || typeof said !== 'object') return null;
-  const answer = said as { source?: unknown; currency?: unknown; prices_include_vat?: unknown; plans?: unknown };
+  const answer = said as { source?: unknown; currency?: unknown; prices_include_vat?: unknown; plans?: unknown; catalogue_version?: unknown };
   if (answer.source !== 'stripe' || answer.currency !== 'gbp' || !Array.isArray(answer.plans)) return null;
+  // the server says which catalogue its amounts are (v3 once `billing.plans_v3` is on)
+  const version = answer.catalogue_version === 3 ? 3 : 2;
+  const base = builtInPrices(version);
   const pence = {} as Record<PaidPlanId, { month: number; year: number }>;
   for (const id of PAID) {
     const found = (answer.plans as { id?: unknown; month?: unknown; year?: unknown }[]).find((plan) => plan && plan.id === id);
@@ -57,9 +68,10 @@ export function readPriceList(said: unknown): PriceList | null {
     pence[id] = { month: found.month, year: found.year };
   }
   const includeVat = answer.prices_include_vat === true;
-  const same = PAID.every((id) => pence[id].month === PLAN_PRICES[id].monthPence && pence[id].year === PLAN_PRICES[id].yearPence);
-  if (same && !includeVat) return BUILT_IN_PRICES;
-  return { prices: same ? PLAN_PRICES : planPrices(pence), includeVat, source: 'stripe' };
+  const same = PAID.every((id) => pence[id].month === base[id].monthPence && pence[id].year === base[id].yearPence);
+  if (same && !includeVat) return builtInList(version);
+  const list: PriceList = { prices: same ? base : planPrices(pence, base), includeVat, source: 'stripe' };
+  return version === 3 ? { ...list, version } : list;
 }
 
 /** Ask the service once per page load. Never rejects: no answer keeps the built-in prices. */
@@ -94,10 +106,13 @@ function subscribe(listener: () => void) {
 const snapshot = () => shown;
 
 /** The prices to draw: the built-in ones at once, the live ones once heard and only while
- * `billing.live_prices` is on. Asks the service on first use with the flag on. */
-export function usePriceList(): PriceList {
+ * `billing.live_prices` is on. Asks the service on first use with the flag on. `version` is the
+ * catalogue the page shows (3 with `billing.plans_v3` on); live amounts of another catalogue are
+ * never drawn under its names. */
+export function usePriceList(version = 2): PriceList {
   const on = useLandingFlags()('billing.live_prices');
   const live = useSyncExternalStore(subscribe, snapshot, snapshot);
   useEffect(() => { if (on) void askLivePrices(); }, [on]);
-  return on ? live : BUILT_IN_PRICES;
+  if (!on) return builtInList(version);
+  return (live.version ?? 2) === (version >= 3 ? 3 : 2) ? live : builtInList(version);
 }

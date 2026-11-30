@@ -16,7 +16,7 @@ import { CopyWords, RoomQrScreen, RoomShare, useCopyLink } from './RoomShare';
 import { RoomRecap } from './RoomRecap';
 import { RoomSocial, type SocialSettings } from './RoomSocial';
 import { flagOn } from '../flags';
-import { RoomStart, type FreeRoom } from './RoomStart';
+import { RoomStart, type FreeRoom, type RoomTier } from './RoomStart';
 import { presetSettings, RoomVibe, SavePreset } from './RoomPresets';
 import { noteRoom, ROOM_EVENT, useRoomLive, type RoomAsk, type RoomControl } from './useRoomSession';
 import './rooms.css';
@@ -93,6 +93,8 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   const [panel, setPanel] = useState<Panel | null>(null);
   // `rooms.first_free`: where this account's free room stands and its terms, from the room read
   const [first, setFirst] = useState<FreeRoom | null>(null);
+  // plan catalogue v3: this month's rooms, their size and a Party Night Pass, from the same read
+  const [tier, setTier] = useState<RoomTier | null>(null);
   const [freeNote, setFreeNote] = useState(false);
   const noted = useRef('');
   const [loaded, setLoaded] = useState(false);
@@ -149,7 +151,8 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   const load = useCallback(async () => {
     const asked = hostChanges.current;
     try {
-      const answer = await api<{ room: Panel | null; first_free?: FreeRoom | null }>('/rooms/current', {}, workspaceId);
+      const answer = await api<{ room: Panel | null; first_free?: FreeRoom | null; tier?: RoomTier | null }>('/rooms/current', {}, workspaceId);
+      setTier(answer.tier ?? null);
       if (freshOnly && asked !== hostChanges.current) return;
       setPanel(answer.room); setFirst(answer.first_free ?? null); setLoaded(true); setLoadError('');
       // the Requests drawer and this page list the same requests from this one read
@@ -235,7 +238,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
     const opened = (name: string) => (next: Panel) => (next.first_free ? `${name} is open. This is your free room. Share the code to let guests in.` : `${name} is open. Share the code to let guests in.`);
     // the free room is used: its totals stay, and the form that would open another gives way
     // to the plain line about it
-    const start = used || <RoomStart api={api} workspaceId={workspaceId} offline={offline ?? ''} free={first?.state === 'available' ? first : null} open={(name, roomSettings) => act('/rooms', { method: 'POST', body: JSON.stringify({ name, settings: roomSettings ?? {} }) }, opened(name)).then((ok) => { if (ok) setJustOpened(true); return ok; })} />;
+    const start = used || <RoomStart api={api} workspaceId={workspaceId} offline={offline ?? ''} free={first?.state === 'available' ? first : null} tier={tier} open={(name, roomSettings) => act('/rooms', { method: 'POST', body: JSON.stringify({ name, settings: roomSettings ?? {} }) }, opened(name)).then((ok) => { if (ok) setJustOpened(true); return ok; })} />;
     // ADR-0488: the rooms this account has hosted leave their totals above the form for the next
     // (read again when a room has just ended here)
     if (!flagOn('rooms.recap')) return start;

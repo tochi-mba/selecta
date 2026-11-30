@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { accountFlagOn, FlagId } from '../flags';
 import { Account, bytes, holdsHostedStorage, lockedTo, planName } from './api';
 import { Badge, Notice, SettingsCard } from './AccountLayout';
@@ -14,7 +14,13 @@ import { INDICATOR_CLASS, useSlidingIndicator } from '../feel/indicator';
 import { NumberRoll } from '../feel/numberRoll';
 import { Moment } from '../feel/moment';
 import { usePriceList } from './livePrices';
-import { perDayWords, PLAN_PRICES, PRICES_INCLUDE_VAT, type PlanPrices } from './prices';
+import { builtInPrices, perDayWords, PRICES_INCLUDE_VAT, type PlanPrices } from './prices';
+import { ConsentForm } from './BillingConsent';
+import { BillingOffers } from './BillingOffers';
+import { PurchaseCelebration, useReceipt } from './PurchaseCelebration';
+import { sellsV3, V3_JOBS, V3_PLANS, V3_STORAGE, V3_STORAGE_ABOUT, type PlanCopy } from './billingPlans';
+
+export { ConsentForm };
 
 // Plan & billing (docs/saas/11-ui-ux.md §11.1): the current plan, the usage meters, and the way
 // to change plan, each in its own titled card. A free account picks a plan, ticks the three UK
@@ -32,7 +38,14 @@ export const DEFAULT_INTERVAL: Interval = 'month';
 // cards, the checkout summary, the line beside Continue, the yearly comparison and the per-day
 // figure can never disagree with each other or with the landing page (T-20261124-797a).
 type PlanCard = { id: Paid; name: string; storage: string; month: string; year: string; about: string; featured?: boolean };
-function planCards(prices: PlanPrices): PlanCard[] {
+function planCards(prices: PlanPrices, v3 = false): PlanCard[] {
+  if (v3) {
+    // v3 (billing.plans_v3): no bundled storage, only the trial locker; more is an add-on
+    return [
+      { id: 'standard', name: prices.standard.name, storage: V3_STORAGE, month: prices.standard.month, year: prices.standard.year, about: `Two Hangout Rooms a month. ${V3_STORAGE_ABOUT}` },
+      { id: 'premium', name: prices.premium.name, storage: V3_STORAGE, month: prices.premium.month, year: prices.premium.year, about: `Party Rooms with no monthly limit. ${V3_STORAGE_ABOUT}`, featured: true },
+    ];
+  }
   return [
     { id: 'standard', name: prices.standard.name, storage: '50 GB', month: prices.standard.month, year: prices.standard.year, about: 'More room for your working library.' },
     { id: 'premium', name: prices.premium.name, storage: '100 GB', month: prices.premium.month, year: prices.premium.year, about: 'Priority processing and guest request rooms.', featured: true },
@@ -121,6 +134,11 @@ export const LUCY_LEVEL_WORDS: Record<'free' | Paid, string> = {
   premium: 'Advanced: the most of Lucy each week, with a lighter Lucy for the rest of a session once its share is used.',
 };
 
+/** The words a plan card uses for this account: v3's Plus and Pro, else v2's (billingPlans.ts). */
+function copyFor(plan: Paid, account: Account): PlanCopy {
+  return sellsV3(account) ? V3_PLANS[plan] : LOCAL_FIRST_AXES[plan];
+}
+
 /** Whether the server sent the usage read model, so the cards describe Lucy by level. */
 const lucyByLevel = (account: Account) => Boolean(account.usage?.lucy_windows);
 
@@ -143,7 +161,7 @@ function axisShown(axis: Axis, account: Account) {
 /** `shared`: leave out the lines every plan has, because the upgrade card says them once under
  * the cards (flag `billing.plan_jobs`). The plan this account is on still lists all of its own. */
 function shownAxes(plan: Paid, account: Account, shared = false) {
-  const axes = LOCAL_FIRST_AXES[plan].axes.filter((axis) => axisShown(axis, account) && !(shared && axis.name === 'Devices'));
+  const axes = copyFor(plan, account).axes.filter((axis) => axisShown(axis, account) && !(shared && axis.name === 'Devices'));
   return lucyByLevel(account) ? axes.map((axis) => (axis.name === 'Lucy' ? { ...axis, words: LUCY_LEVEL_WORDS[plan] } : axis)) : axes;
 }
 
@@ -189,10 +207,14 @@ function AxisList({ axes, cols, draw }: { axes: Axis[]; cols?: boolean; draw?: b
  * (flag `billing.plan_jobs`) it is the job the plan does, where this account can see what does it:
  * Lucy for Standard's planning, Rooms for Premium's hosting. */
 function localHeadline(plan: Paid, account: Account, jobs = false) {
-  const sells = LOCAL_FIRST_AXES[plan];
+  const sells = copyFor(plan, account);
   const axes = shownAxes(plan, account);
   const rooms = axes.some((axis) => axis.name === 'Rooms');
   const lucy = axes.some((axis) => axis.name === 'Lucy');
+  if (sellsV3(account)) {
+    if (jobs && (rooms || lucy)) return V3_JOBS[plan];
+    return rooms || lucy ? sells.headline : plan === 'premium' ? 'Bigger discovery' : 'Scheduled discovery';
+  }
   if (jobs) {
     return plan === 'premium'
       ? (rooms ? PLAN_JOBS.premium : lucy ? 'Lucy Advanced' : 'Bigger discovery')
@@ -206,6 +228,7 @@ function localHeadline(plan: Paid, account: Account, jobs = false) {
 /** A hosted plan's job (flag `billing.plan_jobs`), or null where this account cannot see what
  * does it, and the card keeps its storage headline as before. */
 function hostedJob(plan: Paid, account: Account): string | null {
+  if (sellsV3(account)) return roomsShown(account) || accountFlagOn('lucy', account.features) ? V3_JOBS[plan] : null;
   if (plan === 'premium') return roomsShown(account) ? PLAN_JOBS.premium : null;
   return accountFlagOn('lucy', account.features) ? PLAN_JOBS.standard : null;
 }
@@ -255,7 +278,7 @@ function currentIncludes(account: Account, local: boolean): Axis[] {
   const level = lucyByLevel(account) ? (LUCY_LEVEL_WORDS as Record<string, string | undefined>)[plan] : undefined;
   if (account.lucy && accountFlagOn('lucy', account.features)) lines.push({ name: 'Lucy', words: level ?? `${account.lucy.tier.replace(/^Lucy\s+/, '')}.` });
   // what the plan adds in words, which is the same whatever its price is today
-  const sold = planCards(PLAN_PRICES).find((item) => item.id === plan);
+  const sold = planCards(builtInPrices(sellsV3(account) ? 3 : 2), sellsV3(account)).find((item) => item.id === plan);
   if (sold && !local) lines.push({ name: 'Extras', words: aboutPlan(sold, account) });
   return lines;
 }
@@ -327,25 +350,11 @@ export function CheckoutStatus({ phase, account }: { phase: CheckoutPhase; accou
   );
 }
 
-export function ConsentForm({ consent, onChange, version }: { consent: Consent; onChange: (next: Consent) => void; version: string }) {
-  const id = useId();
-  const tick = (key: keyof Consent) => (event: React.ChangeEvent<HTMLInputElement>) => onChange({ ...consent, [key]: event.target.checked });
-  return (
-    <fieldset className="cloud-legal" aria-describedby={`${id}-about`}>
-      <legend><h3>Before subscribing</h3></legend>
-      <p id={`${id}-about`}>UK law gives you 14 days to cancel a digital subscription. If you ask us to start now, you can use SelectaDJ Cloud straight away, and you may lose that right once the service has been fully provided. Tick each box to agree.</p>
-      <label><input type="checkbox" checked={consent.terms} onChange={tick('terms')} /> I agree to the subscription terms.</label>
-      <label><input type="checkbox" checked={consent.immediate} onChange={tick('immediate')} /> I ask for access to start immediately.</label>
-      <label><input type="checkbox" checked={consent.cancellation} onChange={tick('cancellation')} /> I understand my 14-day cancellation right and when I may lose it.</label>
-      {version
-        ? <p className="cloud-consent-version">Consent wording version {version}</p>
-        : <p className="cloud-inline-error">Checkout isn’t set up for this site.</p>}
-    </fieldset>
-  );
-}
-
-export function Billing({ account, busy, phase, consentVersion, onCheckout, onPortal, blocked, localFirst, error }: {
+export function Billing({ account, busy, phase, consentVersion, onCheckout, onPortal, blocked, localFirst, error, api, workspaceId }: {
   account: Account;
+  /** for the offers (add-ons, pass, packs) and the receipt; without them those cards are left out */
+  api?: <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
+  workspaceId?: string;
   /** Why the last press of Continue did not open Checkout, in plain words; shown beside the button. */
   error?: string;
   /** Sell the local-first axes instead of storage. Read from the account's experience when left out. */
@@ -354,7 +363,8 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
   phase: CheckoutPhase;
   consentVersion: string;
   onCheckout: (plan: Paid, interval: Interval, consent: Consent) => void;
-  onPortal: () => void;
+  /** opens the Stripe portal; 'cancel' opens it straight at cancelling (billing.one_click_cancel) */
+  onPortal: (flow?: 'cancel') => void;
   blocked?: boolean;
 }) {
   const [interval, setInterval] = useState<Interval>(DEFAULT_INTERVAL);
@@ -363,7 +373,7 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
   // without looking never costs more than meant; the button and hint name the plan and price.
   const [chosen, setChosen] = useState<Paid>(DEFAULT_PLAN);
   // which of the two portal buttons was pressed, so only that one says it is opening
-  const [pressed, setPressed] = useState<'change' | 'invoices' | null>(null);
+  const [pressed, setPressed] = useState<'change' | 'invoices' | 'cancel' | null>(null);
   const paid = account.entitlement.plan !== 'free';
   // Each way to change plan is its own feature: with one off, it's gone from the page.
   const checkout = accountFlagOn('billing.checkout', account.features);
@@ -374,6 +384,11 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
   const anchor = accountFlagOn('billing.price_anchor', account.features);
   // cancelling happens in the portal, so the line saying how only shows where the portal is on
   const cancelTerms = portal && accountFlagOn('billing.cancel_terms', account.features);
+  // one click to Stripe's own cancel step (UK DMCC); cancelling never deletes the library
+  const oneClickCancel = portal && accountFlagOn('billing.one_click_cancel', account.features);
+  // after Checkout: syncing while Stripe settles, then what is now on (billing.purchase_celebration)
+  const celebrate = accountFlagOn('billing.purchase_celebration', account.features);
+  const v3 = sellsV3(account);
   // A plan paused in Stripe's portal reads as Free until it starts again (flag `billing.pause`).
   // Starting it again, or cancelling it, is in the portal; another checkout would be a second
   // subscription, so the picker is not offered while the pause lasts.
@@ -389,26 +404,34 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
   const open = checkoutAvailable(account);
   const local = localFirst ?? sellsLocalFirst(account);
   const includes = currentIncludes(account, local);
-  const { prices, includeVat } = usePriceList();
-  const PLANS = useMemo(() => planCards(prices), [prices]);
+  const { prices, includeVat } = usePriceList(v3 ? 3 : 2);
+  const PLANS = useMemo(() => planCards(prices, v3), [prices, v3]);
   const choice = PLANS.find((plan) => plan.id === chosen)!;
   const price = (plan: PlanCard) => (interval === 'month' ? plan.month : plan.year);
-  const openPortal = (from: 'change' | 'invoices') => { setPressed(from); onPortal(); };
+  const openPortal = (from: 'change' | 'invoices' | 'cancel') => { setPressed(from); onPortal(from === 'cancel' ? 'cancel' : undefined); };
   const intervalStrip = useRef<HTMLDivElement>(null);
   useSlidingIndicator(intervalStrip, '[aria-pressed="true"]');
   const upgraded = useUpgradeMoment(phase);
   const moving = useFeelMotion();
-  const opening = (from: 'change' | 'invoices') => busy && pressed === from;
+  const opening = (from: 'change' | 'invoices' | 'cancel') => busy && pressed === from;
+  const receipt = useReceipt(api, workspaceId, celebrate && phase === 'confirmed');
   return (
     <div className="cloud-billing" data-stagger="auto">
-      <CheckoutStatus phase={phase} account={account} />
+      {celebrate && (phase === 'confirming' || phase === 'slow' || phase === 'confirmed')
+        ? <PurchaseCelebration state={phase === 'confirmed' ? 'active' : 'syncing'} kind='plan' planLabel={planName(account)} receipt={receipt} />
+        : <CheckoutStatus phase={phase} account={account} />}
       <BillingStandingNotice account={account} place="billing" busy={opening('change')} onPortal={() => openPortal('change')} />
       <SettingsCard
         id="cloud-plan"
         className="acct-plan-current"
         title="Your plan"
         about="What you are on now, and what it includes."
-        actions={paid && portal && <button type="button" className="primary" disabled={!!offline} aria-disabled={busy || undefined} aria-busy={opening('change') || undefined} onClick={() => { if (!busy) openPortal('change'); }}>{opening('change') ? 'Opening…' : 'Change plan'}</button>}
+        actions={paid && portal && (
+          <>
+            <button type="button" className="primary" disabled={!!offline} aria-disabled={busy || undefined} aria-busy={opening('change') || undefined} onClick={() => { if (!busy) openPortal('change'); }}>{opening('change') ? 'Opening…' : 'Change plan'}</button>
+            {oneClickCancel && <button type="button" disabled={!!offline} aria-disabled={busy || undefined} aria-busy={opening('cancel') || undefined} onClick={() => { if (!busy) openPortal('cancel'); }}>{opening('cancel') ? 'Opening…' : 'Cancel plan'}</button>}
+          </>
+        )}
       >
         <div className="acct-card-titles"><p className="acct-plan-name">{planName(account)}</p><Badge tone="accent">Current plan</Badge></div>
         {/* keyed by the upgrade, so the lines arrive and tick again when the new plan is confirmed */}
@@ -419,6 +442,7 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
             ? 'Upgrades start straight away and are prorated. Downgrades start at the end of the period, and your music and mixes stay exactly as they are.'
             : 'Upgrades start straight away and are prorated. Downgrades start at the end of the period; a library bigger than the new plan stays playable and nothing is deleted. Finished exports are kept for the new plan’s time, counted from the day it starts.'}</p>
           : checkout && open && !pausedPlan && <p className="acct-plan-foot">Upgrade whenever you like. You can change or cancel at any time.</p>}
+        {paid && oneClickCancel && <p className="acct-plan-foot" data-testid="cancel-keeps-library">Cancel plan takes you to one confirmation in Stripe. Your plan runs to the end of the period you paid for, then you’re on Free, and nothing in your library is deleted.</p>}
         {overSoftCap(account) && <p className="acct-plan-foot" data-testid="library-soft-cap">{`Your library holds ${countOf(account.usage!.library!.songs, 'song')}, more than the ${countOf(account.usage!.library!.soft_cap, 'song')} ${planName(account)} is made for. Everything still plays and nothing is removed; a very large library can make some pages slower.`}</p>}
         {offline && <p className="needs-connection">{offline}</p>}
       </SettingsCard>
@@ -436,6 +460,7 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
           actions={<button type="button" disabled={!!offline} aria-disabled={busy || undefined} aria-busy={opening('invoices') || undefined} onClick={() => { if (!busy) openPortal('invoices'); }}>{opening('invoices') ? 'Opening…' : 'Open billing portal'}</button>}
         />
       )}
+      <BillingOffers account={account} api={api} workspaceId={workspaceId} offline={offline || undefined} />
       {!paid && checkout && !confirming && !pausedPlan && (
         <SettingsCard
           id="cloud-upgrade"
@@ -457,7 +482,7 @@ export function Billing({ account, busy, phase, consentVersion, onCheckout, onPo
                 <span className="cloud-plan-pick">
                   {open && <input type="radio" name="cloud-plan" value={plan.id} checked={chosen === plan.id} onChange={() => setChosen(plan.id)} />}
                   <span className="cloud-plan-title">{plan.name}</span>
-                  <span className="cloud-plan-kind">{local ? LOCAL_FIRST_AXES[plan.id].eyebrow : plan.featured ? 'Most room to play' : 'For your growing library'}</span>
+                  <span className="cloud-plan-kind">{local || v3 ? copyFor(plan.id, account).eyebrow : plan.featured ? 'Most room to play' : 'For your growing library'}</span>
                 </span>
                 <Price words={price(plan)} day={anchor && interval === 'month' ? perDayWords(prices[plan.id]) : null} />
                 {interval === 'year' && yearlyComparison(plan.month, plan.year) && <p className="cloud-price-note">{yearlyComparison(plan.month, plan.year)}</p>}

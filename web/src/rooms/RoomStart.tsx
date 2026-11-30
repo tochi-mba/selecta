@@ -21,6 +21,31 @@ import { PresetPicker, SavePreset, type RoomPreset } from './RoomPresets';
 /** The terms of the host's free room, as `GET /rooms/current` gives them. */
 export type FreeRoom = { state: 'available' | 'in_use' | 'used'; plan: string; plan_label: string; max_guests: number; max_hours: number };
 
+/** The host's plan from catalogue v3 on (`billing.plans_v3`), as `GET /rooms/current` gives it:
+ * the rooms it opens this month, each one's size, and a Party Night Pass (`billing.party_pass`). */
+export type RoomTier = {
+  plan: string; plan_label: string;
+  rooms_per_month: number | null; opened_this_month: number | null; resets_at: number | null;
+  max_guests: number | null; max_hours: number | null;
+  party_pass: { state: 'ready' | 'in_use' | 'used' | 'expired'; expires_at: number } | null;
+};
+
+/** One line on what the next room can be, from the server's numbers only. Null when there is
+ * nothing to say (a plan before v3, or a plan without Rooms and no pass). */
+export function tierWords(tier: RoomTier | null): string | null {
+  if (!tier) return null;
+  if (tier.party_pass?.state === 'ready') return 'Your Party Night Pass is ready: this room opens on Pro’s terms, for up to 100 guests and 12 hours.';
+  if (tier.max_guests == null || tier.max_hours == null) return null;
+  const size = `up to ${tier.max_guests} guests for up to ${tier.max_hours} hours`;
+  if (tier.rooms_per_month == null) return tier.plan === 'free' ? null : `${tier.plan_label} rooms: ${size}, with no monthly limit.`;
+  const left = Math.max(0, tier.rooms_per_month - (tier.opened_this_month ?? 0));
+  if (left === 0) {
+    const back = tier.resets_at ? new Date(tier.resets_at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : 'the 1st';
+    return `You’ve opened this month’s ${tier.rooms_per_month} ${tier.plan_label} rooms. They come back on ${back}.`;
+  }
+  return `${left} of ${tier.rooms_per_month} ${tier.plan_label} rooms left this month, each for ${size}.`;
+}
+
 const POINTS: { icon: IconName; title: string; words: string }[] = [
   { icon: 'users', title: 'Guests join in seconds', words: 'They scan a QR code. No app, no account.' },
   { icon: 'request', title: 'They ask, you play', words: 'Guests pick from your library. Nothing plays on their phones.' },
@@ -29,8 +54,10 @@ const POINTS: { icon: IconName; title: string; words: string }[] = [
 
 type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 
-export function RoomStart({ open, offline, free = null, api, workspaceId }: {
+export function RoomStart({ open, offline, free = null, api, workspaceId, tier = null }: {
   open: (name: string, settings?: Record<string, unknown>) => Promise<unknown>; offline: string; free?: FreeRoom | null;
+  /** plan catalogue v3: this month's rooms, their size and a Party Night Pass */
+  tier?: RoomTier | null;
   /** for the presets; without them the form has no presets */
   api?: Api; workspaceId?: string;
 }) {
@@ -81,6 +108,7 @@ export function RoomStart({ open, offline, free = null, api, workspaceId }: {
               </p>
             )}
           </form>
+          {tierWords(tier) && <p className="room-help room-tier" data-testid="room-tier">{tierWords(tier)}</p>}
           {offline && <p className="needs-connection">{offline}</p>}
         </div>
         <ul className="room-points">
