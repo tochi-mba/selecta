@@ -150,3 +150,63 @@ describe('the line above every page', () => {
     expect(line).toBeEmptyDOMElement();
   });
 });
+
+describe('songs on their way in (cloud.upload_pipeline)', () => {
+  /** The page's API, and the cloud studio's answer: Tems is analysed, the rest are still working. */
+  function studioApi() {
+    const { api: base, calls } = fakeApi();
+    const api = (async (path: string, init?: RequestInit) => {
+      if (path === '/uploads/plan') {
+        const { files } = JSON.parse(String(init?.body)) as { files: { name: string; size: number; sha256: string }[] };
+        const planned = await base(path, init) as { uploads: Record<string, unknown>[] };
+        return { uploads: planned.uploads.map((one, index) => (files[index].name.startsWith('big') ? { ...one, refused: 'This file is 612.0 MB, over the 500 MB limit per file.', session: null } : one)) };
+      }
+      if (path === '/hosted/songs/ready') {
+        calls.push(`POST ${path}`);
+        const { ids } = JSON.parse(String(init?.body)) as { ids: string[] };
+        return { songs: ids.map((id) => (id.includes('tems') ? { id, state: 'ready', artist: 'Tems', title: 'Free Mind', album: 'For Broken Ears', song_id: 4 } : { id, state: 'working' })) };
+      }
+      const answer = await base(path, init);
+      return path.endsWith('/complete') ? { ...(answer as object), asset_id: `asset-${decodeURIComponent(path.split('/')[2])}` } : answer;
+    }) as Api;
+    return { api, calls };
+  }
+
+  beforeEach(() => {
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.move_to_cloud': false, 'cloud.hosted_render': true, 'cloud.upload_pipeline': true });
+  });
+
+  it('shows the stages, problems first, the songs ready now and every song behind one disclosure', async () => {
+    const { api, calls } = studioApi();
+    const { container } = render(panel(api, { account: account(0, 50_000_000_000) }));
+    choose(container, [song('tems.mp3'), song('b.mp3'), song('big.mp3')]);
+    await userEvent.click(screen.getByRole('button', { name: 'Upload 3 songs' }));
+    const strip = await screen.findByRole('group', { name: 'Where the songs have got' });
+    expect(within(strip).getByRole('progressbar', { name: 'Sent' })).toBeInTheDocument();
+    expect(within(strip).getByRole('progressbar', { name: 'Ready to mix' })).toBeInTheDocument();
+    await screen.findByRole('region', { name: '1 song is ready now' });
+    expect(screen.getByText('No need to wait for the rest.')).toBeInTheDocument();
+    expect(calls.some((call) => call === 'POST /hosted/songs/ready')).toBe(true);
+    expect(screen.getByRole('region', { name: '1 file is too big to upload' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Just became ready' })).toHaveTextContent('For Broken Ears');
+    // the per-song list is closed until asked for, then names songs by their tags
+    const every = container.querySelector('details.up-every') as HTMLDetailsElement;
+    expect(screen.queryByRole('list', { name: 'Every song in this upload' })).toBeNull();
+    every.open = true;
+    fireEvent(every, new Event('toggle'));
+    const list = await screen.findByRole('list', { name: 'Every song in this upload' });
+    expect(list).toHaveTextContent('Tems - Free Mind');
+    expect(list).toHaveTextContent('Ready to mix');
+    expect(document.body).not.toHaveTextContent(/2,000|left out|—/);
+  });
+
+  it('is the page as before with the flag off', async () => {
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.move_to_cloud': false, 'cloud.hosted_render': false, 'cloud.upload_pipeline': false });
+    const { container } = render(panel(studioApi().api, { account: account(0, 50_000_000_000) }));
+    choose(container, [song('a.mp3')]);
+    await userEvent.click(screen.getByRole('button', { name: 'Upload 1 song' }));
+    await screen.findByRole('heading', { name: 'Your song is in your cloud library' });
+    expect(screen.queryByRole('group', { name: 'Where the songs have got' })).toBeNull();
+    expect(container.querySelector('details.up-every')).toBeNull();
+  });
+});
