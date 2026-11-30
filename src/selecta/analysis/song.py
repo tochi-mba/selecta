@@ -17,9 +17,19 @@ from typing import Literal
 import numpy as np
 
 from selecta import flags
-from selecta.analysis.pipeline import load_features
 from selecta.config import Settings
 from selecta.lyrics.lrclib import Line, parse_lrc
+
+
+def load_features(*args, **kwargs):
+    """`analysis.pipeline.load_features`, imported when first called. The pipeline loads the
+    beat tracker with torch, librosa and scipy, about 300 MB that the Cloud API never uses:
+    it only reads songs. Importing it here at module load put the staging API at 354 MB of its
+    512 MB before a request, and uploads ran it out of memory (2026-11-30)."""
+    from selecta.analysis.pipeline import load_features as load
+
+    return load(*args, **kwargs)
+
 
 TARGET_LUFS = -14.0
 PEAK_CEILING_DB = -1.0
