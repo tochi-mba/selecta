@@ -253,8 +253,9 @@ def _taste(turn: PlanTurn) -> list[Seeded | None]:
              if isinstance(one, int) and one in library]
     ids = list(dict.fromkeys(loved))[:TASTE_SONGS]
     skipped = sum(1 for one in seed.get("often_skipped_song_ids", ()) if one in library)
-    notices = [f"The person has {seed.get('favourites_count', 0)} favourites; songs their rooms "
-               "loved come after them."]
+    count = int(seed.get("favourites_count") or 0)
+    notices = [f"The person has {'1 favourite' if count == 1 else f'{count} favourites'}; songs "
+               "their rooms loved come after them."]
     if skipped:
         notices.append(f"{_songs(skipped)} of this library are often skipped early: leave them "
                        "out unless the person asks for them.")
