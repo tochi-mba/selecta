@@ -126,6 +126,19 @@ class Wash:
 
 
 @dataclass
+class KeyMove:
+    """A part played some semitones away from its own key (pitch only: its timing is the warp's),
+    from its first sample until output second `back`, where it is back in its own key. The step back
+    is an equal-power crossfade `fade` seconds long that ends on `back`, from the moved audio to the
+    part as it plays unmoved, so everything after `back` is exactly what plays without the move
+    (`render.engine`). The key-moved blend (`planner_core.recipes.key_move`) is its only user."""
+
+    semitones: float
+    back: float
+    fade: float = 0.04
+
+
+@dataclass
 class Part:
     song: SongInfo | SongFacts
     """A `SongFacts` when the script came from JSON; the audio then comes from a resolver."""
@@ -152,6 +165,8 @@ class Part:
     """Which stem `source_path` holds (`sources.STEM_NAMES`), so the part can be named in JSON."""
     stem_seconds: float = 0.0
     """How long the separated window is, from `window_origin`."""
+    key_move: KeyMove | None = None
+    """Played moved to another key until a downbeat, then back in its own (`KeyMove`)."""
 
     @classmethod
     def from_source(cls, ref: SourceRef, facts: SongFacts, warp: Warp, **moves: object) -> Part:

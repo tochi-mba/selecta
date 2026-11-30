@@ -318,12 +318,18 @@ def correct_drift(
 
 
 def stretch_to_warp(
-    source: np.ndarray, warp_output: np.ndarray, warp_source: np.ndarray, source_start: float
+    source: np.ndarray,
+    warp_output: np.ndarray,
+    warp_source: np.ndarray,
+    source_start: float,
+    semitones: float = 0.0,
 ) -> tuple[np.ndarray, float]:
     """Stretch so each matched source point lands on its output time.
 
     `source` begins at `source_start` seconds of the song and must cover the warp plus context.
     Returns audio for the warp's output span, and the drift that had to be corrected, in seconds.
+    `semitones` moves the pitch in the same Rubber Band pass, with the voice's formants kept, and
+    leaves every beat where the warp puts it (a key move, `render.script.KeyMove`).
     """
     context = 0.5
     first_source = warp_source[0] - context
@@ -337,12 +343,14 @@ def stretch_to_warp(
     edges = np.searchsorted(warp_source, segment_times, side="right") - 1
     ratio = slopes[np.clip(edges, 0, slopes.size - 1)].astype(np.float64)
 
+    moved = {"pitch_shift_in_semitones": float(semitones)} if semitones else {}
     stretched = pedalboard.time_stretch(
         segment.T.astype(np.float32),
         SAMPLE_RATE,
         stretch_factor=ratio,
         high_quality=True,
         transient_mode="crisp",
+        **moved,
     ).T
 
     per_sample = 1.0 / ratio / SAMPLE_RATE

@@ -328,6 +328,13 @@ def _played(script) -> dict:
     if 2 <= len(output) <= MAX_WARP_POINTS:
         found["b_warp"] = {"output": [round(float(t), 4) for t in output],
                            "source": [round(float(t), 4) for t in source]}
+    moved = script.meta.get("key_move") if isinstance(script.meta, Mapping) else None
+    if isinstance(moved, Mapping) and script.b.key_move is not None:
+        # a key-moved blend (cloud.key_moved_blend): how far B moved, when it was back in its own
+        # key, and the words the player shows for it (`hosted_pairs._key_move`)
+        found["key_move"] = {"semitones": int(moved.get("semitones") or 0),
+                             "back": round(float(script.b.key_move.back), 4),
+                             "words": str(moved.get("words") or "")[:300]}
     return found
 
 
@@ -370,7 +377,9 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
             else None
         )
         # the bars two songs share when the member said their chords line up
-        # (cloud.harmonic_answers_shape_mixes); anything malformed is read as nothing
+        # (cloud.harmonic_answers_shape_mixes); anything malformed is read as nothing. Whether
+        # B may be moved to meet A is the context's to say (cloud.key_moved_blend), since the
+        # seam's hash is made from it
         from selecta.planner_core.chord_answers import Lined
 
         take, engine_name = (
@@ -383,6 +392,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
                 avoid_moves=avoid_moves,
                 preferred_moves=preferred_moves,
                 chords=Lined.from_list(ctx_map.get("chords")),
+                key_move=ctx_map.get("key_move") is True,
             ),
             engine_core.ENGINE,
         )

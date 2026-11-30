@@ -104,12 +104,16 @@ def _read_cue(data: list) -> tuple:
 @dataclass(frozen=True)
 class Option:
     """One ranked candidate as the rule sees it. Each cue is every field of the `Cue`, in order,
-    so two cues compare exactly as the dataclasses do."""
+    so two cues compare exactly as the dataclasses do. `key_move` is the semitones a key-moved
+    blend moves B (`recipes.key_move`), 0 for every other option: its JSON names it only when it
+    is not 0, so every other list (and its fingerprint) is exactly as before, and a player that
+    can't move a song's key can pass that option over."""
 
     move: str
     bars: int
     exit_cue: tuple
     entry_cue: tuple
+    key_move: int = 0
 
     @property
     def key(self) -> tuple:
@@ -124,15 +128,19 @@ class Option:
             candidate.bars,
             _cue_fields(candidate.exit_cue),
             _cue_fields(candidate.entry_cue),
+            int(getattr(candidate, "key_move", 0) or 0),
         )
 
     def to_json(self) -> dict:
-        return {
+        found = {
             "move": self.move,
             "bars": int(self.bars),
             "exit_cue": _cue_json(self.exit_cue),
             "entry_cue": _cue_json(self.entry_cue),
         }
+        if self.key_move:
+            found["key_move"] = int(self.key_move)
+        return found
 
     @classmethod
     def from_json(cls, data: dict) -> Option:
@@ -141,6 +149,7 @@ class Option:
             int(data["bars"]),
             _read_cue(data["exit_cue"]),
             _read_cue(data["entry_cue"]),
+            int(data.get("key_move") or 0),
         )
 
 

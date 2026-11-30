@@ -236,8 +236,13 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
         if len(songs) < 2:  # its upload was deleted a moment ago
             have = {song["id"] for song in songs}
             raise NoCloudCopy([side for side, i in zip("ab", ids, strict=True) if i not in have])
+        # cloud.key_moved_blend: two songs the member said line up carry their shared bars, as an
+        # uploaded-music mix's seams do (`hosted_brain.pair_preferences`); every other pair, and
+        # every pair with the flag off, asks exactly as before
+        context = (hosted_brain.studio_context(engine, workspace_id, songs[0]["sha256"],
+                                               songs[1]["sha256"]) if brain is not None else None)
         seam, wanted, rendered = look(conn, workspace_id, 0, songs[0], songs[1], move, brain,
-                                      retry)
+                                      retry, mix_context=context)
         durations = hosted_estimate.Durations(conn, workspace_id, hosted_render.FIRST_GUESS_S)
     keep_in_store(engine, workspace_id, analysed, [rendered] if rendered else [], read_object,
                   client, buckets)
@@ -305,7 +310,22 @@ def _clip(workspace_id, row, client, buckets) -> dict[str, Any] | None:
             # from the worker's record when it has them (older seams don't): null means the
             # player assumes a linear warp of B across the clip
             "switch_at": float(switch_at) if _finite(switch_at) else None,
-            "b_warp": _warp(settings.get("b_warp"))}
+            "b_warp": _warp(settings.get("b_warp")),
+            # cloud.key_moved_blend: B moved to meet A while they overlap, said plainly
+            "key_move": _key_move(settings.get("key_move"))}
+
+
+def _key_move(value: Any) -> dict[str, Any] | None:
+    """The worker's record of a key-moved blend (`engine_handlers._played`): how many semitones
+    B moved, and what that did in words the player can show. None for every other seam."""
+    if not isinstance(value, dict):
+        return None
+    semitones, words = value.get("semitones"), value.get("words")
+    if not isinstance(semitones, int) or isinstance(semitones, bool) or not semitones:
+        return None
+    if not isinstance(words, str) or not words.strip():
+        return None
+    return {"semitones": semitones, "words": words.strip()[:300]}
 
 
 def _levels(row, a: dict, b: dict) -> dict[str, float] | None:

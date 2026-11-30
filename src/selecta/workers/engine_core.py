@@ -130,22 +130,25 @@ def core_seam(
     avoid_moves: set[str] | frozenset[str] | None = None,
     preferred_moves: set[str] | frozenset[str] | None = None,
     chords: Lined | None = None,
+    key_move: bool = False,
     render_fn=None,
 ) -> Take:
     """The planner core's choice for this pair (module notes), receiving surrounding mix context
     (move variety, ratings memory, ``leave_after``, and the bars the two share when the member
-    said their chords line up) so hosted seams match the Cloud planner's own choice."""
+    said their chords line up) so hosted seams match the Cloud planner's own choice. `key_move`
+    is the context's word that B may be moved to meet A (`cloud.key_moved_blend`): the job's
+    hash is made from the context, so the context decides, not this worker's own flags."""
     from selecta import flags
     from selecta.planner.choose import choose_transition, enumerate_candidates
     from selecta.planner_core.choose import exits_after
-    from selecta.planner_core.chord_answers import leaving_after
+    from selecta.planner_core.chord_answers import KEY_FLAG, leaving_after
     from selecta.planner_core.recipes import all_recipes
 
     cache = cache or SongCache()
     exits = exits_after(a, leave_after)
     chords = leaving_after(chords, a, leave_after)
     used_dict = dict(used_moves) if used_moves else None
-    with flags.bound(_all_flags_with({"analysis.vocal_sense": False})):
+    with flags.bound(_all_flags_with({"analysis.vocal_sense": False, KEY_FLAG: key_move})):
         asked = style if style in all_recipes() else None
         if asked is not None and not enumerate_candidates(
             a, b, asked, exits=exits, chords=chords

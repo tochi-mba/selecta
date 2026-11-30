@@ -12,17 +12,22 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+import numpy as np
+
 from selecta import flags
 from selecta.analysis.key import (
     camelot_diagonal_lift,
     camelot_distance,
     camelot_energy_boost,
+    camelot_moved,
 )
 from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core.chord_answers import (
     LINED_UP_BONUS,
     Lined,
+    confirmed_words,
     lined_cues,
+    moved_words,
     on_the_chords,
     told,
 )
@@ -76,22 +81,27 @@ class Candidate:
     score: float
     reasons: tuple[str, ...] = ()
     options: tuple[tuple[str, float], ...] = ()
+    key_move: int = 0
+    """Semitones B plays moved while it is under A (`recipes.key_move`); 0 for every move that
+    plays both songs as recorded. Its recipe already makes the moved script."""
 
 
 def tempo_gap(a: SongInfo, b: SongInfo) -> float:
     return abs(a.bpm / b.bpm - 1.0)
 
 
-def _key_penalty(a: SongInfo, b: SongInfo, bars: int) -> float:
+def _key_penalty(a: SongInfo, b: SongInfo, bars: int, b_camelot: str | None = None) -> float:
     """Key barely matters for a cut, and matters a lot for a long overlap with tonal content.
     A +2 clockwise Camelot jump or +1 Minor->Major brightening diagonal on a short swap (<= 8 bars)
-    is a deliberate energy lift rather than a clash."""
+    is a deliberate energy lift rather than a clash. `b_camelot`: B's key as it will sound, when
+    a key-moved blend moves it."""
     if bars <= 2:
         return 0.0
-    distance = camelot_distance(a.camelot, b.camelot)
-    if bars <= 8 and camelot_diagonal_lift(a.camelot, b.camelot):
+    b_key = b.camelot if b_camelot is None else b_camelot
+    distance = camelot_distance(a.camelot, b_key)
+    if bars <= 8 and camelot_diagonal_lift(a.camelot, b_key):
         harm = 0.12
-    elif bars <= 8 and camelot_energy_boost(a.camelot, b.camelot):
+    elif bars <= 8 and camelot_energy_boost(a.camelot, b_key):
         harm = 0.15
     else:
         harm = {0: 0.0, 1: 0.0, 2: 0.4, 3: 0.75}.get(distance, 1.0)
@@ -176,11 +186,12 @@ def _style_fit(recipe: Recipe, a: SongInfo, b: SongInfo, bars: int, gap: float) 
 
 
 def _predicted_clash(
-    a: SongInfo, b: SongInfo, exit_bar: int, entry_bar: int, bars: int
+    a: SongInfo, b: SongInfo, exit_bar: int, entry_bar: int, bars: int, moved: int = 0
 ) -> float | None:
     """The overlap's excess roughness guessed from each song's stored bar chroma, before any
     render. Key labels are one number per song; this hears the actual bars that will play
-    together, so a 'compatible' pair whose sections still grind is caught early."""
+    together, so a 'compatible' pair whose sections still grind is caught early. `moved`: the
+    semitones a key-moved blend moves B, so its chroma is heard where it will sound."""
     if a.chroma_bars is None or b.chroma_bars is None:
         return None
     b_bars = max(int(round(bars * fold_ratio(a, b))), 1)
@@ -188,7 +199,11 @@ def _predicted_clash(
     chroma_b = b.chroma_bars[entry_bar : entry_bar + b_bars]
     if chroma_a.size == 0 or chroma_b.size == 0:
         return None
-    return excess_roughness(chroma_a.mean(axis=0), chroma_b.mean(axis=0))
+    heard_b = chroma_b.mean(axis=0)
+    if moved:
+        # as Harmonic matches compares them (`discovery.sweep_many`): rolled up `moved` pitches
+        heard_b = np.roll(heard_b, moved)
+    return excess_roughness(chroma_a.mean(axis=0), heard_b)
 
 
 def _hook_in_fade(a: SongInfo, b: SongInfo, entry_cue: Cue, bars: int) -> float:
@@ -314,7 +329,10 @@ def enumerate_candidates(
     `gates` are the limits to apply (`Gates.with_overrides`), today's hand-set ones when None.
     `chords` are the bars A and B share when the member said their chords line up
     (`planner_core.chord_answers`): every option says so, and the blend on those bars is offered
-    and put ahead."""
+    and put ahead, with B moved to meet A while they overlap where that is what lines them up
+    (`cloud.key_moved_blend`, `recipes.key_move`)."""
+    from selecta.planner_core.recipes.key_move import keyed
+
     gates = gates or DEFAULT_GATES
     recipes = recipes or all_recipes()
     gap = tempo_gap(a, b)
@@ -338,6 +356,11 @@ def enumerate_candidates(
     avoid = avoid_moves or frozenset()
     preferred = preferred_moves or frozenset()
     used = used_moves or {}
+    # how far the blend on the shared bars moves B (0: they line up as recorded), and the words
+    # every option between the two says, said once here
+    moves = chords.semitones if chords is not None and chords.moves_key else 0
+    confirmed = confirmed_words(chords, b)
+    moving = moved_words(a, b, moves) if moves else None
     for recipe in recipes.values():
         if style and recipe.name != style:
             continue
@@ -374,8 +397,9 @@ def enumerate_candidates(
                         # except the shared-chords overlap, which the audition offered the member
                         # by ear ("both at once") before they said yes to it
                         continue
+                    moved = moves if lined_up else 0
                     candidate = _score(
-                        recipe, a, b, exit_cue, entry_cue, bars, gap, blend_gap, gates
+                        recipe, a, b, exit_cue, entry_cue, bars, gap, blend_gap, gates, moved
                     )
                     if candidate is not None:
                         delta = 0.0
@@ -389,16 +413,20 @@ def enumerate_candidates(
                         reasons = candidate.reasons
                         if chords is not None:
                             # chords is None whenever the member hasn't said yes to these two
-                            reasons = told(reasons, lined_up, exit_cue, entry_cue)
-                        if delta != 0.0 or reasons != candidate.reasons:
+                            reasons = told(
+                                reasons, lined_up, exit_cue, entry_cue, confirmed,
+                                moving if moved else None,
+                            )
+                        if delta != 0.0 or reasons != candidate.reasons or moved:
                             candidate = Candidate(
-                                recipe=candidate.recipe,
+                                recipe=keyed(candidate.recipe, moved) if moved else candidate.recipe,
                                 exit_cue=candidate.exit_cue,
                                 entry_cue=candidate.entry_cue,
                                 bars=candidate.bars,
                                 score=candidate.score + delta,
                                 reasons=reasons,
                                 options=candidate.options,
+                                key_move=moved,
                             )
                         candidates.append(candidate)
     if style is None and any(c.recipe.name == "loop_room" for c in candidates):
@@ -462,8 +490,12 @@ def _score(
     gap: float,
     blend_gap: float | None = None,
     gates: Gates = DEFAULT_GATES,
+    moved: int = 0,
 ) -> Candidate | None:
-    if camelot_distance(a.camelot, b.camelot) >= gates.keys:
+    """`moved`: the semitones a key-moved blend moves B while it plays under A, so its key is
+    weighed as it will sound, never as recorded."""
+    b_key = camelot_moved(b.camelot, moved) if moved else b.camelot
+    if camelot_distance(a.camelot, b_key) >= gates.keys:
         # five or more steps apart was liked twice in 11, even on cuts and echoes
         return None
     blend_gap = gap if blend_gap is None else blend_gap
@@ -535,13 +567,13 @@ def _score(
             if brake_vocals > 0.35:
                 motivation *= 0.55
 
-    key_penalty = _key_penalty(a, b, together)
+    key_penalty = _key_penalty(a, b, together, b_key)
     if key_penalty >= 0.75:
         return None
     if recipe.beatmatched and bars >= 4 and flags.on("planner.true_key"):
         # hear the overlap's harmony from the stored chroma, not just the key labels
         heard = bars if room is None else room.loop_bars
-        excess = _predicted_clash(a, b, exit_cue.bar, entry_cue.bar, heard)
+        excess = _predicted_clash(a, b, exit_cue.bar, entry_cue.bar, heard, moved)
         if excess is not None:
             key_penalty = max(key_penalty, min(max(excess, 0.0) / HARMONY_LIMIT, 1.0))
             if key_penalty >= 0.75:
