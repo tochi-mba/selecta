@@ -131,3 +131,53 @@ def test_a_rule_for_one_account_refuses_only_that_account(party):
     assert party.client.get("/api/uploads", headers=auth(ALICE)).status_code == 200
     # Core features can't be targeted, so the account page always answers.
     assert party.client.get("/api/account", headers=auth(CAROL)).status_code == 200
+
+
+def test_one_reading_of_an_account_answers_as_each_question_asked_alone(party, monkeypatch):
+    """`cloud_gate.Reading` is what the account middleware asks; `decide`, `answers` and
+    `require` are what everything else asks. They must never disagree, for an account on a plan
+    with Rooms, one without, and one a rule switches a feature off for."""
+    grant_hosted_media(party.engine, party.app)
+    carol = party.client.get("/api/account", headers=auth(CAROL)).json()["user"]["id"]
+    _rules(party, "cloud.uploads", [Rule(RuleKind.USERS, {"ids": [carol], "on": False})])
+    compared: list[str] = []
+
+    class Compared(cloud_gate.Reading):
+        def __init__(self, conn, principal, rules) -> None:
+            super().__init__(conn, principal, rules)
+            for flag_id in cloud_gate.flags.registry():
+                alone = cloud_gate.decide(conn, principal, flag_id, rules)
+                assert self.decide(flag_id) == alone, flag_id
+            assert self.answers() == cloud_gate.answers(conn, principal, rules)
+            compared.append(principal.user.id)
+
+    monkeypatch.setattr(cloud_gate, "Reading", Compared)
+    assert party.client.get("/api/uploads", headers=auth(ALICE)).status_code == 200
+    assert party.client.get("/api/uploads", headers=auth(CAROL)).status_code == 403
+    assert len(set(compared)) == 2
+
+
+def test_a_signed_in_request_reads_the_accounts_plan_once(party):
+    """The middleware asks two or three questions of the account on every signed-in request
+    (every flag's answer, the cohort, the route's own feature). Each read the plan, the rules
+    and the person's choices again: 12 statements for a refused request where 9 do
+    (SQLite, 2026-11-30; on PostgreSQL each is a round trip)."""
+    import sqlalchemy as sa
+
+    carol = party.client.get("/api/account", headers=auth(CAROL)).json()["user"]["id"]
+    _rules(party, "account.labs", [Rule(RuleKind.USERS, {"ids": [carol], "on": False})])
+    party.client.get("/api/account/labs", headers=auth(CAROL))  # the rules cache is warm
+    seen: list[str] = []
+
+    def note(conn, cursor, statement, parameters, context, executemany) -> None:
+        seen.append(statement)
+
+    sa.event.listen(party.engine, "before_cursor_execute", note)
+    try:
+        answer = party.client.get("/api/account/labs", headers=auth(CAROL))
+    finally:
+        sa.event.remove(party.engine, "before_cursor_execute", note)
+
+    assert answer.status_code == 403
+    assert sum("FROM entitlement_snapshots" in text for text in seen) == 1
+    assert sum("FROM user_flag_preferences" in text for text in seen) == 1
