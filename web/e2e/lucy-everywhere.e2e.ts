@@ -49,7 +49,9 @@ test('opening Lucy keeps the music playing and the player reachable', async ({ p
   await page.locator('section.mix-quick').getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.locator('.mini, .now .transport').getByRole('button', { name: 'Pause' }).first()).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => soundsStarted(page), { timeout: 30_000 }).toBeGreaterThan(0);
-  await page.goto('/library');
+  // moving within the app, never a reload: a reload would stop the music itself
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library', exact: true }).click();
+  await expect(page).toHaveURL(/\/library$/);
   const contexts = (await audioClock(page)).length;
   const started = await soundsStarted(page);
 
@@ -78,7 +80,7 @@ test('opening Lucy keeps the music playing and the player reachable', async ({ p
 
 test('L opens the drawer, Shift+L the quick ask, and typing L in a field opens neither', async ({ page }) => {
   await page.goto('/library');
-  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await expect(pill(page)).toBeVisible();
   await page.keyboard.press('Shift+L');
   const quick = page.getByRole('dialog', { name: 'Ask Lucy' });
   await expect(quick).toBeVisible();
