@@ -1,4 +1,4 @@
-"""Which of a handful of uploaded songs are ready to mix, for Upload music (`cloud.upload_pipeline`).
+"""Which of an upload's songs are ready to mix, for Upload music (`cloud.upload_pipeline`).
 
 Upload music follows the songs one upload added until each is ready, so it asks about those songs
 only, never the whole library: `hosted_render.songs_status` reads every song an account has (and

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setAccountFeatures } from '../../flags';
 import { CloudError, type Api } from '../api';
 import type { UploadSession } from '../uploadParts';
 import { isAudioFile, pickAudio } from './uploadFiles';
@@ -245,5 +246,44 @@ describe('a run', () => {
     expect(chipWords({ ...run(), ...base, waitReason: 'unreachable' }).lead).toBe('Uploads are waiting for SelectaDJ');
     expect(chipWords({ ...run(), ...base, waitReason: 'offline' }).lead).toBe('Uploads are waiting for the connection');
     expect(paceWords(base.tally, null)).not.toMatch(/left/);
+  });
+});
+
+describe('songs on their way in (cloud.upload_pipeline)', () => {
+  afterEach(() => setAccountFeatures(null));
+
+  it('lists everything chosen with the flag on, and keeps the 2,000-song list with it off', () => {
+    bindUploads(SCOPE, { api: fakeApi().api, workspaceId: 'ws' });
+    const many = Array.from({ length: 2001 }, (_unused, index) => song(`${index}.mp3`));
+    setAccountFeatures({ 'cloud.upload_pipeline': false });
+    expect(addFiles(SCOPE, many).overflow).toBe(1);
+    clearList(SCOPE);
+    setAccountFeatures({ 'cloud.upload_pipeline': true });
+    expect(addFiles(SCOPE, many)).toMatchObject({ added: 2001, overflow: 0 });
+    expect(run().items).toHaveLength(2001);
+  });
+
+  it('keeps the stored song each added upload became, and why a refused one was not taken', async () => {
+    setAccountFeatures({ 'cloud.upload_pipeline': true });
+    const fake = fakeApi();
+    // the server names the stored song an accepted upload became, and the check's reason for a refusal
+    const api = (async (path: string, init?: RequestInit) => {
+      const answer = await fake.api(path, init);
+      if (!path.endsWith('/complete')) return answer;
+      const id = decodeURIComponent(path.split('/')[2]);
+      return (answer as { status: string }).status === 'accepted' ? { ...(answer as object), asset_id: `asset-${id}` } : { ...(answer as object), rejection_code: 'not_audio' };
+    }) as Api;
+    bindUploads(SCOPE, { api, workspaceId: 'ws' });
+    const chosen = [song('a.mp3'), song('big.mp3'), song('notes.mp3')];
+    // a folder chosen in the browser says where each file came from
+    Object.defineProperty(chosen[0], 'webkitRelativePath', { value: 'Music/Made in Lagos/a.mp3' });
+    addFiles(SCOPE, chosen);
+    startUploads(SCOPE);
+    await settled();
+    const by = (name: string) => run().items.find((item) => item.name === name)!;
+    expect(by('a.mp3')).toMatchObject({ state: 'added', folder: 'Made in Lagos' });
+    expect(by('a.mp3').asset).toMatch(/^asset-up-/);
+    expect(by('big.mp3')).toMatchObject({ state: 'skipped', code: 'file_too_large' });
+    expect(by('notes.mp3')).toMatchObject({ state: 'skipped', code: 'not_audio' });
   });
 });
