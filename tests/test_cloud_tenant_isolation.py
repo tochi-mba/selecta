@@ -408,6 +408,8 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("POST", "/api/uploads/{session_id}/parts"): {"part_numbers": [1]},
     ("POST", "/api/uploads/{session_id}/complete"): None,
     ("DELETE", "/api/uploads/{session_id}"): None,
+    # storage.upload_check_worker: the caller's own uploads only, read in its own workspace
+    ("POST", "/api/uploads/checks"): {"ids": ["tenant-check"]},
     ("GET", "/api/assets"): None,
     ("GET", "/api/assets/{asset_id}"): None,
     ("DELETE", "/api/assets/{asset_id}"): None,

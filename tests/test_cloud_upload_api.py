@@ -25,6 +25,16 @@ from selecta.storage.uploads import BatchTooLarge, Probe, Uploads
 from selecta.usage import quota
 
 
+@pytest.fixture(autouse=True)
+def _the_api_checks_uploads():
+    """These tests cover the API's own check (`storage.upload_check_worker` off);
+    `test_upload_check_worker.py` covers a worker's."""
+    from selecta import flags
+
+    flags.use("-storage.upload_check_worker")
+
+
+
 class FakeObjects:
     def __init__(self):
         self.parts = {}

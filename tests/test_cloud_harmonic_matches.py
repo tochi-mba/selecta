@@ -18,6 +18,7 @@ import json
 from itertools import combinations
 
 import numpy as np
+import pytest
 from brain_helpers import arrays_for, facts_body, scalars
 from test_cloud_brain_mixes import _workspace
 from test_cloud_brain_routes import ALICE, BOB, SEEDS, TEMPOS, _auth, cloud  # noqa: F401
@@ -31,6 +32,13 @@ from selecta.engine_store.schema import seam_book
 from selecta.persistence import transaction
 
 RUNS = 3
+
+
+@pytest.fixture(autouse=True)
+def _the_page_drives_the_sweep():
+    """These tests cover the sweep the page drives (`cloud.harmonic_background` off);
+    `test_harmonic_background.py` covers the background one."""
+    flags.use("-cloud.harmonic_background")
 
 
 def _chord(root: int, minor: bool) -> np.ndarray:
