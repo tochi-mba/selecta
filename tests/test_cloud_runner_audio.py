@@ -230,7 +230,7 @@ def test_the_cloud_worker_enrolls_serves_until_stopped_and_closes(monkeypatch, t
         Client.caps = caps.__class__(**{**caps.__dict__, "worker_id": "worker-1"})
         return Client()
 
-    def serve(self, stop):
+    def serve(self, stop, **_when_to_leave):
         seen["scratch"] = self.scratch_root
         for handler in handlers.values():
             handler()

@@ -128,6 +128,7 @@ def read_at_start() -> dict[str, set[str]]:
     from selecta.observability.leader_metrics import BACKUP_ENV
     from selecta.rooms.wiring import PEPPER_ENV
     from selecta.work.autoscale_leader import MODAL_ENV
+    from selecta.work.modal_launcher import MODAL_ENVIRONMENT
 
     return {
         "web": {
@@ -147,7 +148,8 @@ def read_at_start() -> dict[str, set[str]]:
         "maintain": {
             "SELECTA_MODE", "SELECTA_ENV", "SELECTA_MAINTENANCE_DATABASE_URL",
             "SELECTA_STRIPE_SECRET_KEY", "SELECTA_STRIPE_PRICES", "SELECTA_WORKOS_API_KEY",
-            "SELECTA_R2_BUCKET_DELETION_LEDGER", PEPPER_ENV, *BACKUP_ENV, *MODAL_ENV, dmca.ENV,
+            "SELECTA_R2_BUCKET_DELETION_LEDGER", PEPPER_ENV, *BACKUP_ENV, *MODAL_ENV, MODAL_ENVIRONMENT,
+            dmca.ENV,
             *_R2, *_OTEL,
         },
     }
