@@ -174,6 +174,8 @@ def test_an_unknown_version_raises():
 
 def test_a_new_version_becomes_current_and_the_old_ones_stay_for_their_subscribers(monkeypatch):
     bigger = dataclasses.replace(FREE_2, version=3, storage_bytes=15 * GB)
+    # a version that waits for no flag (the real v3 waits for billing.plans_v3)
+    monkeypatch.setattr(plans, "RELEASE_FLAGS", MappingProxyType({}))
     monkeypatch.setattr(
         plans,
         "CATALOGUE",
@@ -221,6 +223,7 @@ def test_a_cheaper_plan_that_gains_a_feature_becomes_its_unlocking_plan(monkeypa
     standard = dataclasses.replace(
         STANDARD_2, version=3, flags=STANDARD_2.flags | {"lucy.deep_plan"}
     )
+    monkeypatch.setattr(plans, "RELEASE_FLAGS", MappingProxyType({}))
     monkeypatch.setattr(
         plans,
         "CATALOGUE",
