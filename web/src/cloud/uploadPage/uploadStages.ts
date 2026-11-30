@@ -1,6 +1,6 @@
 import { flagListed } from '../../flags';
 import { minutes } from '../hosted/hostedWords';
-import { SAME_IN_LIST, songs } from './uploadPageWords';
+import { memberWords, SAME_IN_LIST, songs } from './uploadPageWords';
 import type { RunSnapshot, Tally, UploadItem } from './uploadRunState';
 
 // Upload music as a pipeline (`cloud.upload_pipeline`): what the page says about a run once it has
@@ -173,7 +173,7 @@ function wordsFor(kind: ProblemKind, items: readonly UploadItem[]): { title: str
     };
     case 'too_big': return {
       title: them(count, '1 file is too big to upload', `${n} files are too big to upload`),
-      lead: count === 1 && items[0].detail ? items[0].detail : 'Each is over the size one upload may be, so nothing was sent.',
+      lead: count === 1 && items[0].detail ? memberWords(items[0].detail)! : 'Each is over the size one upload may be, so nothing was sent.',
     };
     case 'too_long': return {
       title: them(count, '1 song is longer than an upload may be', `${n} songs are longer than an upload may be`),

@@ -10,7 +10,7 @@ import { MANAGE_STORAGE_PATH } from '../OverQuota';
 import { carryOnShown, leavingWords, NotifyOffer, UploadReloadNote, WORTH_TELLING, type Phase } from './UploadBatch';
 import { UploadEvery } from './UploadEvery';
 import { keepsGoing } from './uploadKeep';
-import { headline, songs, stallWords } from './uploadPageWords';
+import { headline, memberWords, songs, stallWords } from './uploadPageWords';
 import type { Pickers } from './UploadPicker';
 import {
   albumsOf, duplicatesOf, duplicateWords, goingIn, initialsOf, nowSending, pipelineHeadline, problemsOf, readyCount, readyWords, stagesOf, stageWords, timeLeftWords,
@@ -41,15 +41,24 @@ function ProblemCard({ problem, scope, links, hold, running }: { problem: Proble
   const titleId = useId();
   const count = problem.items.length;
   const one = count === 1;
-  const showsWhy = problem.kind === 'retry' || problem.kind === 'other';
+  const showsWhy = problem.kind === 'retry' || problem.kind === 'other' || problem.kind === 'no_room';
   let action: ReactNode = null;
   if (problem.kind === 'retry') action = <button type="button" className="primary" disabled={Boolean(hold)} onClick={() => retryFailed(scope)}>{one ? 'Try it again' : 'Try them again'}</button>;
   else if (problem.kind === 'no_room') action = links ? <LinkIfThere to={MANAGE_STORAGE_PATH} className="button">Manage storage</LinkIfThere> : null;
   else if (problem.kind === 'not_analysed') action = links ? <LinkIfThere to="/library" className="button">Open your Library</LinkIfThere> : null;
-  else if (problem.kind !== 'over_limit') {
-    // nothing of these was kept, so the only way on is out of the list
-    action = <button type="button" disabled={running && problem.kind === 'other'} onClick={() => removeItems(scope, problem.items.map((item) => item.id))}>{one ? 'Clear it' : 'Clear them'}</button>;
-  }
+  // Every card can be dismissed. It only takes the songs out of this list: one never sent lets go
+  // of any storage held for it, and one already in the library stays there.
+  const leftOut = problem.kind === 'retry' || problem.kind === 'no_room';
+  const dismiss = () => {
+    removeItems(scope, problem.items.map((item) => item.id));
+    announce(leftOut
+      ? `${one ? '1 song was' : `${count.toLocaleString()} songs were`} left out of this upload. Add ${one ? 'it' : 'them'} again whenever you like.`
+      : 'Dismissed.');
+  };
+  const dismissButton = (
+    <button type="button" className={action ? 'quiet' : undefined} aria-describedby={titleId}
+      disabled={running && problem.kind === 'other'} onClick={dismiss}>Dismiss</button>
+  );
   return (
     <section className="up-problem" data-tone={problem.kind === 'over_limit' ? 'info' : 'warn'} aria-labelledby={titleId}>
       <Icon name={problem.kind === 'over_limit' ? 'clock' : 'warning'} size="toolbar" />
@@ -57,12 +66,12 @@ function ProblemCard({ problem, scope, links, hold, running }: { problem: Proble
         <h3 className="up-problem-title" id={titleId}>{problem.title}</h3>
         <p className="up-problem-lead">{problem.lead}</p>
       </div>
-      {action && <div className="up-problem-act">{action}</div>}
+      <div className="up-problem-act">{action}{dismissButton}</div>
       <details className="up-problem-names">
         <summary>{one ? 'See it' : 'See them'}</summary>
         <ul>
           {problem.items.slice(0, NAMES_SHOWN).map((item) => (
-            <li key={item.id}><span className="up-problem-name">{item.name}</span>{showsWhy && item.detail && <span className="up-problem-why">{item.detail}</span>}</li>
+            <li key={item.id}><span className="up-problem-name">{item.name}</span>{showsWhy && item.detail && <span className="up-problem-why">{memberWords(item.detail)}</span>}</li>
           ))}
         </ul>
         {count > NAMES_SHOWN && <p>{`And ${(count - NAMES_SHOWN).toLocaleString()} more.`}</p>}
@@ -243,9 +252,17 @@ export function UploadPipeline({ run, scope, phase, hold, links, pickers, book, 
             <h3 className="up-problem-title">{duplicateWords(doubles)}</h3>
             <p className="up-problem-lead">Skipped, so they don’t use your storage twice.</p>
           </div>
-          {doubles.held > 0 && run.duplicates === 'undecided' && (
-            <div className="up-problem-act"><button type="button" className="quiet" onClick={() => answerDuplicates(scope, 'keep')}>{doubles.held === 1 ? 'Upload a copy anyway' : 'Upload copies anyway'}</button></div>
-          )}
+          <div className="up-problem-act">
+            {doubles.held > 0 && run.duplicates === 'undecided' && (
+              <button type="button" className="quiet" onClick={() => answerDuplicates(scope, 'keep')}>{doubles.held === 1 ? 'Upload a copy anyway' : 'Upload copies anyway'}</button>
+            )}
+            <button type="button" className="quiet" onClick={() => {
+              // dismissing is the same as skipping them: nothing is uploaded twice, nothing deleted
+              if (run.duplicates === 'undecided' && doubles.held > 0) answerDuplicates(scope, 'skip');
+              removeItems(scope, items.filter((item) => item.state === 'already').map((item) => item.id));
+              announce('Dismissed. Those songs stay in your library as they are.');
+            }}>Dismiss</button>
+          </div>
         </section>
       )}
 

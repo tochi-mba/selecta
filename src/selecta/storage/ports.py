@@ -50,6 +50,15 @@ class QuotaPort(Protocol):
         """Turn a reservation into committed usage (the upload was accepted)."""
         ...
 
+    def renew(self, conn: Connection, reservation_id: str, until: float) -> None:
+        """Keep an active reservation held until `until` (its session was given more time)."""
+        ...
+
+    def revive(self, conn: Connection, reservation_id: str) -> None:
+        """Hold a lapsed reservation's bytes again before its upload is kept, or raise
+        `QuotaExceeded` when they no longer fit. An active one is left as it is."""
+        ...
+
     def release(self, conn: Connection, reservation_id: str) -> None:
         """Give a reservation's bytes back (the upload failed, was rejected or expired)."""
         ...

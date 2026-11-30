@@ -471,6 +471,10 @@ class Uploads:
             error=None,
             expires_at=now + SESSION_TTL,
         )
+        # the bytes stay held as long as the session waits for its check, so a check that runs
+        # late never finds the storage it needs already given back
+        if session.reservation_id:
+            self.quota.renew(conn, session.reservation_id, now + SESSION_TTL)
         return Outcome(session)
 
     # -- 4. accept or reject ----------------------------------------------------------------
@@ -508,6 +512,14 @@ class Uploads:
                 conn, session.workspace_id, session.song_id, probe.sha256, audio_id)
             if reason:
                 return self._finish(conn, session, Status.REJECTED, reason, code=identity.MISMATCH)
+        if session.reservation_id:
+            # A hold that lapsed before the check ran (an upload carried on days later) is taken
+            # again, before anything is copied; with no room left the song is refused as "no
+            # room", in the words the page has for it, never as a reservation it can't commit.
+            try:
+                self.quota.revive(conn, session.reservation_id)
+            except QuotaExceeded as exc:
+                return self._finish(conn, session, Status.REJECTED, str(exc), code="quota")
         asset_id = session.id
         key = original_key(session.workspace_id, asset_id)
         if not self._copy_to_originals(session, key, probe):

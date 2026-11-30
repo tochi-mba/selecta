@@ -38,6 +38,26 @@ export const MOVED = 'SelectaDJ could not find this file. If it moved or was ren
 export const NO_ROOM_REST = 'Your Cloud storage is full, so the rest are waiting. Make room or get more storage, then carry on.';
 export const MOVED_TAB = 'This upload moved to another SelectaDJ tab.';
 export const ELSEWHERE_ADD = 'Your upload list is open in another SelectaDJ tab. Use this tab instead to add songs here.';
+export const RAN_OUT_OF_TIME = 'This upload ran out of time before it could be kept. Try again and SelectaDJ sends it afresh.';
+/** For an answer too technical to show as it is. */
+export const NOT_KEPT = 'SelectaDJ could not finish keeping this song. Try again in a moment.';
+
+/** Words that belong to the service's insides, never to a member: an id, a reservation, a session,
+ * an exception's name, a status code. */
+const TECHNICAL = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b[0-9A-HJKMNP-TV-Z]{26}\b|reservation|upload session|traceback|exception|sqlalchemy|\bnull\b|\bundefined\b|\bHTTP \d{3}\b|\b(?:4|5)\d\d\b(?= error)/i;
+const EXPIRED = /expired|ran out of time|took too long/i;
+/** A browser's own words for a request that never got an answer. */
+const NETWORK = /failed to fetch|networkerror|load failed|request failed \(|network request failed/i;
+
+/** What a song's trouble says on the page: the service's own words when they are plain, else ours.
+ * Every detail an upload shows passes through here, so an id or a reservation never reaches it. */
+export function memberWords(detail: string | undefined): string | undefined {
+  if (!detail) return detail;
+  const words = detail.trim();
+  if (NETWORK.test(words)) return CONNECTION_LOST;
+  if (!TECHNICAL.test(words)) return words;
+  return EXPIRED.test(words) ? RAN_OUT_OF_TIME : NOT_KEPT;
+}
 
 // --- leaving the tab (`cloud.upload_keeps_going`) ---
 
