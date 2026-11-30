@@ -181,7 +181,8 @@ def test_a_file_that_is_not_audio_fails_as_bad_input(tmp_path):
 
 
 def test_each_pool_registers_only_its_own_handlers():
-    assert set(cloud.handlers_for("cpu-light", "ffmpeg")) == {"play.proxy"}
+    # upload checks run on the light pool too (workers/cloud.py, workers/upload_check.py)
+    assert set(cloud.handlers_for("cpu-light", "ffmpeg")) == {"play.proxy", "upload.check"}
     assert set(cloud.handlers_for("cpu-heavy", "ffmpeg")) == {"analyse.song", "seam.render"}
     assert set(cloud.handlers_for("export", "ffmpeg")) == {"export.render"}
     assert cloud.handlers_for("gpu", "ffmpeg") == {}

@@ -188,6 +188,11 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
   const stage = options.onStage ?? (() => undefined);
   const count = intRound(script.duration * SAMPLE_RATE);
   const implementation = `${RENDER_IMPLEMENTATION}+${stretcher.id}`;
+  // a key-moved part (render.script.KeyMove) needs Rubber Band's pitch move, which this renderer
+  // doesn't have: it is refused, never played in the recorded key over the other song's bars
+  if ([script.a, script.b, ...script.extras].some((part) => part.keyMove)) {
+    return { status: 'unsupported_here', reason: 'a song moved to another key', implementation };
+  }
   const placedA = partAudio(script.a, sources.samples(script.a.source), count, stretcher);
   if (placedA.status !== 'ready') return placedA;
   const brake = script.meta.vinyl_brake;

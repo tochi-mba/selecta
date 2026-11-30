@@ -8,7 +8,7 @@
  * back from this writer as 16, which Python reads as an int of the same value.
  */
 
-import { Curve, type Echo, type MetaValue, type Part, type SourceRef, STEM_NAMES, type StemName, type TransitionScript, type Wash, Warp } from './script';
+import { Curve, type Echo, type KeyMove, type MetaValue, type Part, type SourceRef, STEM_NAMES, type StemName, type TransitionScript, type Wash, Warp } from './script';
 
 export const SCHEMA_VERSION = 1;
 const TAG = '$type';
@@ -126,6 +126,7 @@ const WASH_FIELDS: Record<string, keyof Wash> = {
   damping: 'damping',
   return_highpass_hz: 'returnHighpassHz',
 };
+const KEY_MOVE_FIELDS: Record<string, keyof KeyMove> = { semitones: 'semitones', back: 'back', fade: 'fade' };
 
 function readEffect<T>(data: unknown, fields: Record<string, keyof T>, defaults: Partial<T>, where: string): T {
   if (!isObject(data)) throw new ScriptJsonError(`${where} is not an object`);
@@ -171,6 +172,7 @@ function readPart(data: unknown, version: number, where: string): Part {
     renderFrom: number('render_from'),
     renderUntil: number('render_until'),
     followsB: pyBool(data.follows_b ?? false),
+    ...(data.key_move === undefined || data.key_move === null ? {} : { keyMove: readEffect<KeyMove>(data.key_move, KEY_MOVE_FIELDS, { fade: 0.04 }, `${where}.key_move`) }),
   };
 }
 
@@ -188,6 +190,8 @@ function writePart(part: Part): Json {
   out.render_from = part.renderFrom === null ? null : writeNumber(part.renderFrom);
   out.render_until = part.renderUntil === null ? null : writeNumber(part.renderUntil);
   out.follows_b = part.followsB;
+  // only a key-moved part says so, as script_json.py writes it
+  if (part.keyMove) out.key_move = writeEffect(part.keyMove, KEY_MOVE_FIELDS);
   return out;
 }
 

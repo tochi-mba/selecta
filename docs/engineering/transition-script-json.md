@@ -52,6 +52,14 @@ reference, and whoever renders the script turns that into audio with a `SourceRe
   length lists of matched output and source times.
 - `echo` holds `delay_seconds`, `feedback`, `wet`, `return_highpass_hz`, `damp_lowpass_hz`.
   `wash` holds `wet`, `decay_seconds`, `damping`, `return_highpass_hz`.
+- `key_move` is written only on a part the key-moved blend moves (`cloud.key_moved_blend`,
+  `render.script.KeyMove`): `{"semitones": 5.0, "back": 31.2, "fade": 0.04}`, the part moved
+  `semitones` (up when positive) from its first sample, back in its own key at output second
+  `back` after an equal-power crossfade `fade` seconds long that ends there. Every other part has no
+  such key, so every other script's JSON, and its clip's cache key (`render/cache_key.py`), is
+  exactly as before. The Python renderer makes it with Rubber Band (`render/engine.py`); the
+  browser's renderer has no pitch move and refuses such a script (`dsp/render/engine.ts`), and the
+  device studio passes it over (`seamMaker.ts cannotRender`).
 - Floats are written with Python's shortest exact repr, so `from_json(to_json(script))`
   renders the same samples. A value that isn't finite is written `{"$type": "float",
   "value": "inf"}`.
@@ -116,6 +124,7 @@ lists and text-keyed objects are written as they are; numpy numbers become plain
 | `stem_lanes` | studio, strip and land, stem intertwine (`render.one_engine` on) | true: every extra joins its side's dry signal (`follows_b` says which side), so the audit hears all of a side's lanes, and the seam pipeline tightens its beats and passes vocal spans from its own voice stems |
 | `shape` | `phrase_roll` (text), studio (object of side to lane to list of 0 or 1) | as is |
 | `arc` | seam_making | list of numbers |
+| `key_move` | the key-moved blend (`planner_core/recipes/key_move.py`) | `{"semitones", "back", "words"}`: how far B moved, when it was back in its own key, and the plain words the cloud studio's seam info shows |
 | `vocal_gains` | studio, stem intertwine | `{"a": curve, "b": curve}`, each curve written `{"$type": "curve", "points": [[t, v], ...]}` |
 
 The audit reads `period`, `beat_limit_ms`, `cut`, `wordplay`, `vocal_gains` and `bars`; the

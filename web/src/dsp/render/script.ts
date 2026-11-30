@@ -148,6 +148,18 @@ export interface Part {
   renderUntil: number | null;
   /** An extra layer of song B, which takes the same nudge as B. */
   followsB: boolean;
+  /** The part played moved to another key until a downbeat (`render.script.KeyMove`, the
+   * key-moved blend, cloud.key_moved_blend). Only Rubber Band makes it, so this renderer refuses a
+   * script that has one (engine.ts) and the device studio passes it over (seamMaker.ts). */
+  keyMove?: KeyMove | null;
+}
+
+/** `render.script.KeyMove`: semitones from the part's first sample until clip second `back`, then
+ * a `fade`-second step back to its own key that ends on `back`. */
+export interface KeyMove {
+  semitones: number;
+  back: number;
+  fade: number;
 }
 
 export type MetaValue = null | boolean | number | string | Curve | MetaValue[] | { [key: string]: MetaValue };

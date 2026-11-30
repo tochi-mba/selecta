@@ -51,10 +51,21 @@ const LENGTH_SLACK_S = 0.05;
 
 export type Lane = 'interactive' | 'standard';
 export type FileLink = { url: string; sha256: string; sample_rate: number; seconds: number };
+/** `key_move`: the clip is the key-moved blend (cloud.key_moved_blend, hosted_pairs._key_move):
+ * how far B moved, and what that did, in words the seam info shows. Absent or null otherwise. */
 export type ClipLink = {
   url: string; sha256: string; a_source_start: number; b_source_end: number; seconds: number; sample_rate: number;
   switch_at: number | null; b_warp: { output: number[]; source: number[] } | null;
+  key_move?: { semitones: number; words: string } | null;
 };
+
+/** What the seam info says of a transition made in the cloud: where it was made and, for the
+ * key-moved blend, what it did to the incoming song. */
+export function cloudWhy(clip: ClipLink): string {
+  const words = typeof clip.key_move?.words === 'string' ? clip.key_move.words.trim() : '';
+  if (!words) return CLOUD_TRANSITION_WHY;
+  return `${CLOUD_TRANSITION_WHY} ${words[0].toUpperCase()}${words.slice(1)}${/[.!?]$/.test(words) ? '' : '.'}`;
+}
 type Levels = { a_gain_db: number; b_gain_db: number };
 /** `POST /api/hosted/seams`, as far as the player reads it. */
 export type SeamAnswer = {
@@ -393,7 +404,7 @@ export class CloudSeams {
     const schedule: SeamSchedule = renderedSchedule(clip, {
       beatsAligned: true,
       move: ready.move ?? 'blend',
-      why: CLOUD_TRANSITION_WHY,
+      why: cloudWhy(ready.clip),
       chosenBy: { by: 'cloud' },
       studio: { move: ready.move ?? 'blend', passed: ready.passed === true, nearMiss: false, fellBack: ready.fell_back === true, tookMs: 0, implementation: CLOUD_CLIP_IMPLEMENTATION, attempts: [] },
     });

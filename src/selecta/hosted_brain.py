@@ -79,6 +79,7 @@ def plan_order(
     `[{"asset_id", "move": None}]`, or None when the planner core can't plan it from the stored
     facts (too few measured songs), and the caller keeps the older order. The move is None
     ("auto"): each transition is the core's own choice when it is rendered."""
+    from selecta.cloud_brain import chord_answers
     from selecta.cloud_brain.planning import PlanningRefused, order
     from selecta.engine_store import seams
     from selecta.engine_store.songs import load_songs
@@ -94,8 +95,10 @@ def plan_order(
     found, _missing = load_songs(store, artifacts, list(asset_of))
     never = _never(store, [song.id for song in found]) if found else set()
     found = [song for song in found if song.id not in never]
+    # cloud.harmonic_answers_shape_mixes: the member's answers on Harmonic matches too
+    memory = chord_answers.taught(SeamMemory.from_states(seams.records(store)), store)
     try:
-        planned = order(found, IDEA, count, memory=SeamMemory.from_states(seams.records(store)))
+        planned = order(found, IDEA, count, memory=memory)
     except PlanningRefused:
         return None
     return [{"asset_id": asset_of[song_id], "move": None} for song_id in planned["order"]]
@@ -132,12 +135,16 @@ def side_facts(engine, workspace_id: str, hashes: Sequence[str]) -> dict[str, di
 
 def pair_preferences(
     engine, workspace_id: str, pairs: Sequence[tuple[str, str]]
-) -> dict[tuple[str, str], dict[str, list[str]]]:
+) -> dict[tuple[str, str], dict[str, Any]]:
     """Rated move preferences for each `(a_sha256, b_sha256)` pair in this workspace (`seams`).
 
     Returns only pairs with explicit verdicts (`avoid_moves` for bad ratings, `preferred_moves`
-    for good ratings), so unrated pairs keep empty context and older seam hashes stay unchanged.
+    for good ratings) or, with `cloud.harmonic_answers_shape_mixes`, two songs the member said
+    on Harmonic matches line up (`chords`: the bars they share, `Lined.as_list`, which the
+    worker's transition chooser reads, and with `cloud.key_moved_blend` `key_move` where B has to
+    move to meet A), so other pairs keep empty context and older seam hashes stay unchanged.
     """
+    from selecta.cloud_brain import chord_answers
     from selecta.engine_store.schema import seams
 
     hashes = {sha.lower() for pair in pairs for sha in pair if sha}
@@ -181,7 +188,48 @@ def pair_preferences(
             entry["preferred_moves"] = prefer
         if entry:
             result[key] = entry
+    shas = [(a.lower(), b.lower()) for a, b in pairs if a and b]
+    lined = chord_answers.pair_chords(
+        store, [(ids[a], ids[b]) for a, b in shas if a in ids and b in ids]
+    )
+    for a, b in shas:
+        chords = lined.get((ids.get(a, -1), ids.get(b, -1)))
+        if chords is not None:
+            result.setdefault((a, b), {}).update(_chords_context(chords))
     return result
+
+
+def _chords_context(chords: list) -> dict[str, Any]:
+    """A seam's mix context for two songs the member said line up: the bars they share and, with
+    `cloud.key_moved_blend` where B has to move to meet A, `key_move`, which lets the worker move
+    it (`workers.engine_core.core_seam`) and gives that seam a hash of its own, so a hand-over made
+    before the move existed is never taken for one made with it."""
+    from selecta.planner_core.chord_answers import key_moves_on
+
+    found: dict[str, Any] = {"chords": chords}
+    if chords[3] != 0 and key_moves_on():
+        found["key_move"] = True
+    return found
+
+
+def studio_context(engine, workspace_id: str, a_sha256: str, b_sha256: str) -> dict | None:
+    """The mix context of one cloud studio seam (`hosted_pairs.pair_state`, the player's
+    `POST /api/hosted/seams`) with `cloud.key_moved_blend`: the bars A and B share when the member
+    said their chords line up, as an uploaded-music mix's seam carries them (`pair_preferences`),
+    so the blend on them, moved or as recorded, reaches the player too. None otherwise, so every
+    other seam keeps its hash."""
+    from selecta.cloud_brain import chord_answers
+    from selecta.planner_core.chord_answers import key_moves_on
+
+    if not key_moves_on():
+        return None
+    a, b = a_sha256.lower(), b_sha256.lower()
+    store = EngineStore(engine, workspace_id)
+    ids = catalogue_ids(store, [a, b])
+    if a not in ids or b not in ids:
+        return None
+    chords = chord_answers.pair_chords(store, [(ids[a], ids[b])]).get((ids[a], ids[b]))
+    return None if chords is None else _chords_context(chords)
 
 
 def keep_seams(engine, workspace_id: str, ready: Sequence[dict[str, Any]]) -> int:
@@ -257,4 +305,5 @@ __all__ = [
     "pair_preferences",
     "plan_order",
     "side_facts",
+    "studio_context",
 ]

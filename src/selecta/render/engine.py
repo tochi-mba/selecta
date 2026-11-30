@@ -11,7 +11,7 @@ from selecta import audio as audio_io
 from selecta import jobs
 from selecta.config import SAMPLE_RATE
 from selecta.render import dsp
-from selecta.render.script import Part, TransitionScript
+from selecta.render.script import KeyMove, Part, TransitionScript, Warp
 from selecta.render.sources import LocalFiles, SourceRef, SourceResolver
 
 _SEAM_SECONDS = 0.03
@@ -67,8 +67,55 @@ class Rendered:
 
 def _part_audio(part: Part, source: np.ndarray, count: int) -> tuple[np.ndarray, float]:
     """The part's song, placed on the output timeline, before any mixing moves."""
-    output = np.zeros((count, 2), dtype=np.float32)
+    placed, drift = _placed(part, source, count, part.heard_warp)
+    if part.key_move is None:
+        return placed, drift
+    return _key_moved(part, part.key_move, source, count, placed), drift
+
+
+_KEY_TAIL = 0.5
+"""Seconds of moved audio made past the step back, so the stretcher's last frames never sound."""
+
+
+def _key_moved(
+    part: Part, move: KeyMove, source: np.ndarray, count: int, placed: np.ndarray
+) -> np.ndarray:
+    """The part moved to another key until `move.back`, then exactly as `placed`: the same warp
+    made again in one Rubber Band pass that also moves the pitch, and an equal-power crossfade from
+    it to `placed` ending on `back`. Both follow one warp, and the drift correction puts each one's
+    onsets where the warp says, so the two line up beat for beat across the crossfade."""
     warp = part.heard_warp
+    first, last = float(warp.output[0]), float(warp.output[-1])
+    until = min(last, move.back + _KEY_TAIL)
+    if until <= first:
+        return placed
+    stretched, _drift = dsp.stretch_to_warp(
+        source,
+        *_trimmed_points(warp, first, until),
+        part.window_origin,
+        semitones=move.semitones,
+    )
+    moved = np.zeros_like(placed)
+    start_sample = int(round(first * SAMPLE_RATE))
+    length = max(0, min(stretched.shape[0], count - start_sample))
+    moved[start_sample : start_sample + length] = stretched[:length]
+    times = np.arange(count, dtype=np.float64) / SAMPLE_RATE
+    fade = max(float(move.fade), 1.0 / SAMPLE_RATE)
+    across = np.clip((times - (move.back - fade)) / fade, 0.0, 1.0)
+    # exactly 0 and 1 from `back` on, so the rest of the clip is the unmoved part, sample for sample
+    to_moved = np.where(across >= 1.0, 0.0, np.cos(across * np.pi / 2)).astype(np.float32)
+    to_placed = np.where(across >= 1.0, 1.0, np.sin(across * np.pi / 2)).astype(np.float32)
+    return moved * to_moved[:, None] + placed * to_placed[:, None]
+
+
+def _trimmed_points(warp: Warp, first: float, until: float) -> tuple[np.ndarray, np.ndarray]:
+    trimmed = warp if until >= float(warp.output[-1]) else warp.trimmed(first, until)
+    return trimmed.output, trimmed.source
+
+
+def _placed(part: Part, source: np.ndarray, count: int, warp: Warp) -> tuple[np.ndarray, float]:
+    """The part's song along `warp`, unmoved."""
+    output = np.zeros((count, 2), dtype=np.float32)
     start_sample = int(round(float(warp.output[0]) * SAMPLE_RATE))
 
     if warp.is_identity:

@@ -39,6 +39,10 @@ export const harmonicMatchesOn = (): boolean =>
  * the page only reads how far it has got and never asks for a sweep call. */
 export const harmonicBackgroundOn = (): boolean => harmonicMatchesOn() && flagListed('cloud.harmonic_background');
 
+/** The account's planner follows the answers on chord matches (`cloud.harmonic_answers_shape_mixes`,
+ * src/selecta/planner_core/chord_answers.py): the page says what an answer does. */
+export const answersShapeMixesOn = (): boolean => harmonicMatchesOn() && flagListed('cloud.harmonic_answers_shape_mixes');
+
 export const accountDiscoveriesOn = (): boolean =>
   flagListed('cloud.brain') && flagListed('discover.harmonic') && (flagListed('cloud.device_analysis') || harmonicMatchesOn());
 

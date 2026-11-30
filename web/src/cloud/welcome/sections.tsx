@@ -18,13 +18,17 @@ import { formatPence, PLAN_ORDER, perDayWords, PRICES_INCLUDE_VAT, type PlanId }
  * - Never play: chooseSongs and the account planner (cloud_brain/planning_routes.py) leave a song
  *   marked Never play out of what they build; a start or ending the member chose still plays;
  * - pitch: tempos are matched by time-stretch (dsp/stretch.ts, which has no playback-rate path;
- *   render/dsp.py stretch_to_warp), never by changing the playback speed.
+ *   render/dsp.py stretch_to_warp), never by changing the playback speed. The one deliberate pitch
+ *   move is the key-moved blend (cloud.key_moved_blend, planner_core/recipes/key_move.py): only
+ *   for two songs the member said fit once one is moved, and only for that transition, which is
+ *   why the promise is about a pitch that slides with the tempo, not about any pitch change. It
+ *   holds with that flag on or off, so the page reads no flag for it.
  * Endings, first verses, keys and vocals are not promised: the planner prefers good answers to all
  * four but allows exceptions, and the browser's own pick does not read keys or vocals. */
 export const PROMISES: { fault: string; rule: string }[] = [
   { fault: 'Play the same song twice', rule: 'A mix SelectaDJ builds has each song in it once.' },
   { fault: 'Play a song you ruled out', rule: 'Mark a song Never play and SelectaDJ leaves it out of every mix it builds. You can still add it yourself.' },
-  { fault: 'Change a song’s pitch to make it fit', rule: 'When two tempos need matching, SelectaDJ stretches time rather than changing the playback speed, so the pitch does not slide with the tempo.' },
+  { fault: 'Let a song’s pitch slide with its tempo', rule: 'When two tempos need matching, SelectaDJ stretches time rather than changing the playback speed, so the pitch does not slide with the tempo. A song is only moved higher or lower when you said two songs fit once one is moved, and only for that transition.' },
 ];
 
 export function Promises() {

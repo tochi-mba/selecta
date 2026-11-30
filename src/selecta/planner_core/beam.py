@@ -20,6 +20,7 @@ from selecta.analysis.key import (
 from selecta.analysis.song import SongInfo
 from selecta.planner_core.arc import target_energy
 from selecta.planner_core.choose import enumerate_candidates, styles_for_language
+from selecta.planner_core.chord_answers import CHORDS_PULL, CONFIRMED, Lined
 from selecta.planner_core.fit import CLOSE_TEMPO, FAR_KEYS, STEADY_GRID, TimbreSpace, folded_gap
 from selecta.planner_core.memory import SeamMemory
 from selecta.planner_core.names import clean_artist
@@ -108,15 +109,17 @@ def _quick_score(
     arc: str = "slow_burn",
     energy_arc: Sequence[float] | None = None,
     link_bonus: float = LINK_BONUS,
+    keys_count: bool = True,
 ) -> float:
-    """How promising a pair looks, from numbers already to hand."""
+    """How promising a pair looks, from numbers already to hand. With `keys_count` False (the
+    member said these two's chords don't line up) their keys earn them nothing, as if unrelated."""
     low, high = energy_range
     level = (b.energy - low) / max(high - low, 1e-6)
     fit = 1.0 - abs(level - target_energy(progress, arc, energy_arc))
     tempo = max(0.0, 1.0 - folded_gap(a, b) / 0.2)
-    key = 1.0 - min(camelot_distance(a.camelot, b.camelot), 4) / 4.0
+    key = 1.0 - min(camelot_distance(a.camelot, b.camelot), 4) / 4.0 if keys_count else 0.0
     lift = 0.0
-    if progress < 0.85 and b.energy > a.energy:
+    if keys_count and progress < 0.85 and b.energy > a.energy:
         if camelot_diagonal_lift(a.camelot, b.camelot) or camelot_energy_boost(
             a.camelot, b.camelot
         ):
@@ -194,6 +197,17 @@ def what_is_known(a: SongInfo, b: SongInfo, memory: SeamMemory) -> float:
     return memory.pair_value(a.id, b.id) + memory.learned_fit(a, b) - 1.0
 
 
+def _reason(a: SongInfo, b: SongInfo, move, end_id, links, memory: SeamMemory) -> str:
+    """Why B follows A in a planned mix, in a few words."""
+    if b.id == end_id:
+        return "your requested destination"
+    if (a.id, b.id) in links:
+        return "shares a phrase"
+    if memory.chords_pull(a.id, b.id):
+        return CONFIRMED
+    return move.recipe.name.replace("_", " ")
+
+
 class _Cues:
     """Each song's best few cues, worked out once."""
 
@@ -226,8 +240,11 @@ def _best_move(
     *,
     prev_move: str | None = None,
     move_streak: int = 0,
+    chords: Lined | None = None,
 ):
-    candidates = enumerate_candidates(a, b, exits=cues.exits(a), entries=cues.entries(b))
+    candidates = enumerate_candidates(
+        a, b, exits=cues.exits(a), entries=cues.entries(b), chords=chords
+    )
     if allowed is not None:
         candidates = [candidate for candidate in candidates if candidate.recipe.name in allowed]
     if not candidates:
@@ -271,7 +288,9 @@ def plan_set(
     is how strongly to prefer pairs that can carry a real move, and `belongs` says which songs
     suit this mix most, from 0 to 1. `link_bonus` is how far a shared phrase pulls: a little in most
     mixes, where most links can't be used, and a long way in a mix that's about them. `memory` is
-    what past renders found, so hand-overs already known to work are worth more."""
+    what past renders found, so hand-overs already known to work are worth more, and the member's
+    answers on Harmonic matches (`planner_core.chord_answers`): a yes pulls two of `songs`
+    together and offers the blend on their shared chords, a no takes their keys' credit away."""
     rng = None if seed is None else np.random.default_rng(seed)
     if not songs:
         if end_id is not None:
@@ -308,10 +327,14 @@ def plan_set(
     def pair_score(a: SongInfo, song: SongInfo, progress: float) -> float:
         """How good it is for this song to follow that one, at this point in the mix."""
         return (
-            _quick_score(a, song, progress, energy_range, space, links, arc, energy_arc, link_bonus)
+            _quick_score(
+                a, song, progress, energy_range, space, links, arc, energy_arc, link_bonus,
+                memory.keys_count(a.id, song.id),
+            )
             + steady * handoff_quality(a, song, riders)
             + BELONGING * belongs.get(song.id, 0.0)
             + MEMORY_WEIGHT * what_is_known(a, song, memory)
+            + CHORDS_PULL * memory.chords_pull(a.id, song.id)
         )
 
     beams: list[tuple[float, list[PlannedSong]]] = [
@@ -359,27 +382,22 @@ def plan_set(
             for looked, (score, song) in enumerate(options):
                 if kept == CHECK_PER_STEP or (kept and looked >= LOOK_PER_STEP):
                     break
+                chords = memory.chords_line_up(current.id, song.id)
                 move = _best_move(
-                    current, song, allowed, cues, prev_move=prev_move, move_streak=move_streak
+                    current, song, allowed, cues, prev_move=prev_move, move_streak=move_streak,
+                    chords=chords,
                 )
                 if move is None:
                     # this mix's favourite moves don't fit here, which beats stopping the mix short
                     move = _best_move(
-                        current, song, None, cues, prev_move=prev_move, move_streak=move_streak
+                        current, song, None, cues, prev_move=prev_move, move_streak=move_streak,
+                        chords=chords,
                     )
                     score -= OFF_MENU_PENALTY
                 if move is None:
                     continue
                 kept += 1
-                reason = (
-                    "your requested destination"
-                    if song.id == end_id
-                    else (
-                        "shares a phrase"
-                        if (current.id, song.id) in links
-                        else move.recipe.name.replace("_", " ")
-                    )
-                )
+                reason = _reason(current, song, move, end_id, links, memory)
                 expanded.append(
                     (
                         total + score + 0.2 * move.score,
@@ -392,16 +410,13 @@ def plan_set(
         beams = expanded[:width]
 
     def move_between(a: SongInfo, song: SongInfo) -> PlannedSong | None:
-        move = _best_move(a, song, allowed, cues) or _best_move(a, song, None, cues)
+        chords = memory.chords_line_up(a.id, song.id)
+        move = _best_move(a, song, allowed, cues, chords=chords) or _best_move(
+            a, song, None, cues, chords=chords
+        )
         if move is None:
             return None
-        if song.id == end_id:
-            reason = "your requested destination"
-        elif (a.id, song.id) in links:
-            reason = "shares a phrase"
-        else:
-            reason = move.recipe.name.replace("_", " ")
-        return PlannedSong(song, move.recipe.name, reason)
+        return PlannedSong(song, move.recipe.name, _reason(a, song, move, end_id, links, memory))
 
     result = beams[0][1]
     if end_id is not None and result[-1].song.id != end_id:
@@ -487,12 +502,17 @@ def suggest_next(
             continue
         if direction and (song.energy - baseline) * direction <= 0:
             continue
-        score = _quick_score(current, song, 0.5, energy_range, space, set())
+        score = _quick_score(
+            current, song, 0.5, energy_range, space, set(),
+            keys_count=memory.keys_count(current.id, song.id),
+        )
         score += HANDOFF_WEIGHT * handoff_quality(current, song, riders)
         score += MEMORY_WEIGHT * what_is_known(current, song, memory)
+        score += CHORDS_PULL * memory.chords_pull(current.id, song.id)
         if after is not None:
             score += HANDOFF_WEIGHT * handoff_quality(song, after, riders)
             score += MEMORY_WEIGHT * what_is_known(song, after, memory)
+            score += CHORDS_PULL * memory.chords_pull(song.id, after.id)
         options.append((score + BELONGING * belongs.get(song.id, 0.0), song))
     options.sort(key=lambda item: -item[0])
     cues = _Cues()
@@ -527,6 +547,8 @@ def _why_it_fits(
         if how == "disliked":
             return f"You rated this {words} Bad"
         return f"Already tried: a clean {words}"
+    if memory.chords_pull(a.id, b.id):
+        return "You said their chords line up"
     if shares:
         return f"Shares “{shares}”"
     if can_ride(a, b, riders):
@@ -539,7 +561,8 @@ def _why_it_fits(
         return "An echo or a cut carries it"
     first = "Same pulse at half or double time" if raw > BLEND_MAX_GAP else None
     parts = [first or ("Same tempo" if gap <= 0.02 else "Close tempo")]
-    distance = camelot_distance(a.camelot, b.camelot)
+    # keys aren't offered as a reason for two songs the member said don't line up
+    distance = camelot_distance(a.camelot, b.camelot) if memory.keys_count(a.id, b.id) else None
     if distance == 0:
         parts.append("same key")
     elif distance == 1:
@@ -596,15 +619,23 @@ def rank_candidates(
         scores = []
         if before is not None:
             scores.append(
-                _quick_score(before, song, 0.5, energy_range, space, links)
+                _quick_score(
+                    before, song, 0.5, energy_range, space, links,
+                    keys_count=memory.keys_count(before.id, song.id),
+                )
                 + HANDOFF_WEIGHT * handoff_quality(before, song, riders)
                 + MEMORY_WEIGHT * what_is_known(before, song, memory)
+                + CHORDS_PULL * memory.chords_pull(before.id, song.id)
             )
         if after is not None:
             scores.append(
-                _quick_score(song, after, 0.5, energy_range, space, links)
+                _quick_score(
+                    song, after, 0.5, energy_range, space, links,
+                    keys_count=memory.keys_count(song.id, after.id),
+                )
                 + HANDOFF_WEIGHT * handoff_quality(song, after, riders)
                 + MEMORY_WEIGHT * what_is_known(song, after, memory)
+                + CHORDS_PULL * memory.chords_pull(song.id, after.id)
             )
         score = float(np.mean(scores)) if scores else 0.0
         score += BELONGING * belongs.get(song.id, 0.0)

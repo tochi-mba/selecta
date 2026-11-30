@@ -95,6 +95,8 @@ const dbOf = (level: number): number => (level > 0 && Number.isFinite(level) ? 2
 export function cannotRender(script: TransitionScript, move: string, a: SongAudio, b: SongAudio): string | null {
   const parts = [script.a, script.b, ...script.extras];
   if (parts.some((part) => part.source.role === 'stem')) return 'it needs a stem this device does not have';
+  // the key-moved blend (cloud.key_moved_blend): only Rubber Band, in the cloud studio, moves a key
+  if (parts.some((part) => part.keyMove)) return 'it moves a song’s key, which only the cloud studio can do';
   if (NEEDS_WORDS.has(move) || script.meta.wordplay === true) return 'it needs the timing of sung words';
   if (script.a.source.song !== a.songId || script.b.source.song !== b.songId || parts.some((part) => part.source.song !== a.songId && part.source.song !== b.songId)) {
     return 'its plan names other songs';

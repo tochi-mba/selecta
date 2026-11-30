@@ -98,13 +98,19 @@ export function moveName(move: string | null | undefined): string {
   return MOVE_NAMES[move] ?? `${move[0].toUpperCase()}${move.slice(1).replace(/_/g, ' ')}`;
 }
 
-export type Seam = { index: number; state: string; planned_move: string | null; move?: string | null; passed?: boolean | null; fell_back?: boolean | null; why?: string };
+/** `key_move`: a made key-moved blend (cloud.key_moved_blend, hosted_pairs._key_move), with what it
+ * did to the incoming song in words. */
+export type Seam = {
+  index: number; state: string; planned_move: string | null; move?: string | null; passed?: boolean | null; fell_back?: boolean | null; why?: string;
+  key_move?: { semitones: number; words: string } | null;
+};
 
 /** A hand-off's line under its song in the track list. */
 export function seamWords(seam: Seam): { words: string; tone: 'ok' | 'working' | 'problem' } {
   const name = moveName(seam.move ?? seam.planned_move);
+  const moved = typeof seam.key_move?.words === 'string' && seam.key_move.words.trim() ? `: ${seam.key_move.words.trim().replace(/\.$/, '')}` : '';
   switch (seam.state) {
-    case 'ready': return { words: seam.passed === false ? `${name} into the next song (a near miss on its checks)` : `${name} into the next song`, tone: 'ok' };
+    case 'ready': return { words: seam.passed === false ? `${name} into the next song${moved} (a near miss on its checks)` : `${name} into the next song${moved}`, tone: 'ok' };
     case 'running': return { words: `${name}: rendering now`, tone: 'working' };
     case 'queued': return { words: `${name}: waiting for a server`, tone: 'working' };
     case 'waiting_for_analysis': return { words: 'Waiting for both songs to be analysed', tone: 'working' };

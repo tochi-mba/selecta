@@ -76,6 +76,18 @@ def _wash(wash: Wash | None) -> dict[str, float] | None:
 
 
 def _part(part: Part) -> dict[str, Any]:
+    found = _plain_part(part)
+    if part.key_move is not None:
+        # only a key-moved part adds this, so every other clip keeps its key
+        found["key_move"] = {
+            "semitones": _r(part.key_move.semitones),
+            "back": _r(part.key_move.back),
+            "fade": _r(part.key_move.fade),
+        }
+    return found
+
+
+def _plain_part(part: Part) -> dict[str, Any]:
     return {
         "gain_db": _r(part.song.gain_db),
         "warp": _warp(part.warp),

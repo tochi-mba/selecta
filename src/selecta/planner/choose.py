@@ -37,6 +37,7 @@ from selecta.planner_core.choose import (
     styles_for_language,
     tempo_gap,
 )
+from selecta.planner_core.chord_answers import Lined
 from selecta.planner_core.repair import ACCEPT, MAX_REPAIRS, TRY, Attempted, Option, next_step
 from selecta.render.engine import Rendered, SongCache, render
 
@@ -101,8 +102,11 @@ def choose_transition(
     used_moves: dict[str, int] | None = None,
     avoid_moves: set[str] | frozenset[str] | None = None,
     preferred_moves: set[str] | frozenset[str] | None = None,
+    chords: Lined | None = None,
     render_fn=None,
 ) -> Choice:
+    """`chords`: the bars A and B share when the member said their chords line up
+    (`planner_core.chord_answers`), so the blend on them is among the takes."""
     cache = cache or SongCache()
     do_render = render_fn or render
     pool = enumerate_candidates(
@@ -113,6 +117,7 @@ def choose_transition(
         used_moves=used_moves,
         avoid_moves=avoid_moves,
         preferred_moves=preferred_moves,
+        chords=chords,
     )
     options = [Option.of(candidate) for candidate in pool]
     attempts: list[Attempt] = []

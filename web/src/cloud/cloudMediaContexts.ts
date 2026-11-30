@@ -17,6 +17,8 @@ export type MediaContext = {
 export const CLOUD_MEDIA_CONTEXTS: MediaContext[] = [
   { file: 'devices/useZoneSpeaker.ts', count: 1, kind: 'audio element',
     owner: 'Business zone speaker; fenced server lease, heartbeat expiry and Cloud transport focus stop competing playback.' },
+  { file: 'devices/backgroundPlay.ts', count: 1, kind: 'audio element',
+    owner: 'A silent looping track beside the browser mix (devices.background_play): it keeps a hidden phone playing and gives it media controls. It plays only while the mix plays here and never carries music.' },
   {
     file: 'devices/PlayingBar.tsx', count: 1, kind: 'audio element',
     owner: 'This browser as the session speaker (lease, heartbeat). In the dock with the flag on, claims focus "device" on play.',
