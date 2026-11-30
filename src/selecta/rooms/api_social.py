@@ -70,6 +70,15 @@ class RoundBody(BaseModel):
     opened_by: Literal["host", "timer"] = "host"
 
 
+class VibeBody(BaseModel):
+    direction: Literal["higher", "steady", "chill"]
+
+
+class PresetBody(BaseModel):
+    name: str = Field(min_length=1, max_length=48)
+    settings: dict[str, Any] = Field(default_factory=dict)
+
+
 class Social:
     def __init__(self, rooms: Callable[[], Rooms], features: HostFeatures) -> None:
         self.rooms = rooms
@@ -80,6 +89,7 @@ class Social:
             lambda conn, room, pulse: _round_extra(self, conn, room, pulse),
             _dedication_extra,
             _reactions_extra,
+            _vibe_extra,
         ]
         self.screen_parts: list[Callable[[DisplayView], Mapping[str, Any]]] = [
             lambda shown: _screen_recap(self, shown),
@@ -298,6 +308,16 @@ def install_guest_routes(
         token, ref = tap(request, room_id)
         return tapped(token, ref, body, on=False)
 
+    @app.post("/api/guest/rooms/{room_id}/vibe")
+    def guest_vibe(room_id: str, body: VibeBody, request: Request) -> dict[str, Any]:
+        from selecta.rooms.vibe_pulse import VIBE_PULSES
+
+        _token, ref = tap(request, room_id)
+        social.offered(ref, "reactions")
+        summary = VIBE_PULSES.record(ref.room_id, ref.guest_id, body.direction)
+        social.changed(ref.room_id)
+        return {"direction": body.direction, "vibe_pulse": summary}
+
 
 def _screen_recap(social: Social, shown: DisplayView) -> Mapping[str, Any]:
     """The recap for a paired screen, for ten minutes after its room ended, while the host's
@@ -336,6 +356,15 @@ def _reactions_extra(conn: Any, room: Any, pulse: pulses.Pulse) -> Mapping[str, 
         "blend_loved": pulse.play.previous_song_id is not None
         and tap_rules.worth_saying(pulse.play.blends, online),
     }
+
+
+def _vibe_extra(conn: Any, room: Any, pulse: pulses.Pulse) -> Mapping[str, Any]:
+    """Positive-only rolling 10-minute room vibe pulse (`higher` | `steady` | `chill`)."""
+    if not pulse.features.get("reactions", False):
+        return {}
+    from selecta.rooms.vibe_pulse import VIBE_PULSES
+
+    return {"vibe_pulse": VIBE_PULSES.summary(room.id)}
 
 
 def _mine(social: Social, ref: GuestRef) -> Mapping[str, Any]:
@@ -542,6 +571,45 @@ def install_host_routes(
         workspace_id = workspace(request, claims, "rooms.reactions")
         with transaction(engine, workspace_id) as conn:
             return {"marks": reactions.loved_songs(conn, workspace_id)}
+
+    @app.get("/api/rooms/presets")
+    def room_presets(
+        request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
+    ) -> dict[str, Any]:
+        from selecta.rooms import presets
+
+        workspace_id = workspace(request, claims)
+        return {"presets": presets.list_presets(engine, workspace_id)}
+
+    @app.post("/api/rooms/presets", status_code=201)
+    def save_room_preset(
+        body: PresetBody,
+        request: Request,
+        claims: Claims = Depends(current_claims),  # noqa: B008
+    ) -> dict[str, Any]:
+        from selecta.rooms import presets
+
+        workspace_id = workspace(request, claims)
+        try:
+            saved = presets.save_preset(engine, workspace_id, body.name, body.settings)
+        except ValueError as problem:
+            raise HTTPException(
+                status_code=400, detail={"code": "invalid_preset", "message": str(problem)}
+            ) from problem
+        return saved
+
+    @app.delete("/api/rooms/presets/{preset_id}")
+    def delete_room_preset(
+        preset_id: str,
+        request: Request,
+        claims: Claims = Depends(current_claims),  # noqa: B008
+    ) -> dict[str, Any]:
+        from selecta.rooms import presets
+
+        workspace_id = workspace(request, claims)
+        if not presets.delete_preset(engine, workspace_id, preset_id):
+            raise HTTPException(status_code=404, detail={"code": "not_found"})
+        return {"deleted": True, "id": preset_id}
 
 
 __all__ = ["Gate", "Hit", "Social", "TapBody", "install_guest_routes", "install_host_routes"]

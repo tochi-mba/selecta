@@ -308,11 +308,58 @@ def end_in(
         )
         withdrawn.append(request.song_request_id)
     expire_displays(conn, room, now)
+    _rollup_crowd_signals(conn, room, now)
+    from selecta.rooms.vibe_pulse import VIBE_PULSES
+
+    VIBE_PULSES.clear_room(room.id)
     ctx.publish(conn, room, "room.ended", {"reason": reason})
     if first_free.is_free_room(conn, room.workspace_id, room.id):
         # the host's open pages read the account again: the free room is used now
         ctx.publish(conn, room, first_free.EVENT, {"state": first_free.USED})
     return withdrawn
+
+
+def _rollup_crowd_signals(conn: Connection, room: Room, now: float) -> None:
+    """Before guest rows are purged at 30 days, fold anonymized top-upvoted played requests
+    (votes >= 2) and closed round winners into `crowd_marks` (`zone_key == ""`), zero guest PII."""
+    if not room.settings.learn_from_guests:
+        return
+    from selecta.rooms import reactions
+    from selecta.rooms.schema import room_requests, room_votes
+    from selecta.rooms.social_schema import room_rounds
+
+    rolled: dict[int, int] = {}
+    upvoted = conn.execute(
+        sa.select(room_requests.c.song_id, sa.func.count(room_votes.c.id).label("votes"))
+        .select_from(
+            room_requests.join(room_votes, room_votes.c.request_id == room_requests.c.id)
+        )
+        .where(
+            room_requests.c.workspace_id == room.workspace_id,
+            room_requests.c.room_id == room.id,
+            room_requests.c.status == RequestStatus.PLAYED.value,
+        )
+        .group_by(room_requests.c.song_id)
+        .having(sa.func.count(room_votes.c.id) >= 2)
+    ).all()
+    for song_id, votes in upvoted:
+        sid = int(song_id)
+        rolled[sid] = max(rolled.get(sid, 0), int(votes))
+
+    winners = conn.execute(
+        sa.select(room_rounds.c.winner_song_id).where(
+            room_rounds.c.workspace_id == room.workspace_id,
+            room_rounds.c.room_id == room.id,
+            room_rounds.c.status == "closed",
+            room_rounds.c.winner_song_id.is_not(None),
+        )
+    ).scalars()
+    for song_id in winners:
+        sid = int(song_id)
+        rolled[sid] = max(rolled.get(sid, 0), 1)
+
+    for song_id, weight in rolled.items():
+        reactions._bump_mark(conn, room, (song_id, 0), now, loves=weight, rooms=1)
 
 
 def expire_displays(conn: Connection, room: Room, now: float) -> None:

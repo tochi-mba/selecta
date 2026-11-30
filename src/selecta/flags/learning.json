@@ -34,6 +34,21 @@
       "requires": ["listening_study"],
       "surfaces": ["listening"],
       "words": ["Skip this comparison", "Stop for now"]
+    },
+    "learning.taste_graph": {
+      "label": "Unified Taste Graph",
+      "about": "Unifies song favourites, Cloud listening affinity, crowd marks, seam verdicts, and harmonic answers across the planner and Lucy.",
+      "routes": [
+        "GET /api/taste/summary",
+        "PUT /api/taste/favourites/{song_id}",
+        "DELETE /api/taste/favourites/{song_id}",
+        "POST /api/taste/listening-events"
+      ],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "learning",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Workspace preference graph APIs consumed by the planner, Library favourites, and Lucy"
     }
   }
 }

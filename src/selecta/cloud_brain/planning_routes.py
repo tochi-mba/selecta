@@ -612,7 +612,7 @@ def _best_suited(
     loved: dict[int, int] | None = None,
 ) -> tuple[list[int], set[int], set[int]]:
     """Of a big library, the `MAX_ORDER_SONGS` songs that suit the idea and pinned anchors best
-    (musically — never by title), plus the pinned opener/ending songs."""
+    (musically, never by title), plus the pinned opener/ending songs."""
     from selecta.planner_core.vibes import eligible, resolve_vibe, traits_of
 
     vibe = resolve_vibe(idea)
@@ -629,22 +629,39 @@ def _best_suited(
     years = _release_years(store, [song.id for song in found])
     traits = traits_of(found, years)
     loved_map = loved or {}
+    from selecta.taste.graph import load_taste
+
+    taste = load_taste(store.engine, store.workspace_id)
+    harmonic_protected = taste.protected_harmonic_ids()
 
     def rank_key(song):
         belongs = float(vibe.belongs(song, traits[song.id]))
         affinity = _anchor_affinity(song, anchors)
         room_soft = min(max(int(loved_map.get(song.id, 0)), 0), 5) * 0.02
-        return (-(affinity + belongs + room_soft), song.id)
+        taste_prior = taste.song_prior(song.id)
+        harmonic_lift = 0.25 if song.id in harmonic_protected else 0.0
+        return (-(affinity + belongs + room_soft + taste_prior + harmonic_lift), song.id)
 
     ranked = sorted(eligible(vibe, pool, traits), key=rank_key)
+    # Protect pinned anchors AND approved harmonic pairs before MAX_ORDER_SONGS truncation
     wanted = list(dict.fromkeys(pinned_ids))
-    best = [song.id for song in ranked if song.id not in set(wanted)]
-    return [*wanted, *best[: planning.MAX_ORDER_SONGS - len(wanted)]], set(ids), out
+    eligible_ids = {song.id for song in ranked}
+    for a_id, b_id in taste.harmonic_yes:
+        if len(wanted) >= planning.MAX_ORDER_SONGS - 2:
+            break
+        if a_id in eligible_ids and b_id in eligible_ids:
+            if a_id not in wanted:
+                wanted.append(a_id)
+            if b_id not in wanted:
+                wanted.append(b_id)
+    wanted_set = set(wanted)
+    best = [song.id for song in ranked if song.id not in wanted_set]
+    return [*wanted, *best[: max(0, planning.MAX_ORDER_SONGS - len(wanted))]], set(ids), out
 
 
 def _crowd_blend_marks(store: EngineStore) -> list[tuple[int, int, int]]:
-    """Room-loved blends (`next_song_id > 0, rooms > 0`) from rooms where `learn_from_guests`
-    was enabled."""
+    """Personal room-loved blends (`zone_key == ""`, `next_song_id > 0, rooms > 0`) from rooms
+    where `learn_from_guests` was enabled. Strictly excludes Business venue-zone marks."""
     if not store.workspace_id:
         return []
     from selecta.rooms.social_schema import crowd_marks
@@ -658,6 +675,7 @@ def _crowd_blend_marks(store: EngineStore) -> list[tuple[int, int, int]]:
                     crowd_marks.c.rooms,
                 ).where(
                     crowd_marks.c.workspace_id == store.workspace_id,
+                    crowd_marks.c.zone_key == "",
                     crowd_marks.c.next_song_id > 0,
                     crowd_marks.c.rooms > 0,
                 )
@@ -668,14 +686,18 @@ def _crowd_blend_marks(store: EngineStore) -> list[tuple[int, int, int]]:
 
 
 def _memory(store: EngineStore):
-    """What this workspace's seams, verdicts, opt-in room guest blend reactions and answers on
-    Harmonic matches teach the planner (`planner_core.memory.SeamMemory`)."""
+    """What this workspace's seams, verdicts, Unified Taste Graph (favourites, listening affinity,
+    opt-in room guest reactions) and Harmonic matches teach the planner (`SeamMemory`)."""
     from selecta.cloud_brain import chord_answers
     from selecta.engine_store import seams
     from selecta.planner_core.memory import SeamMemory
+    from selecta.taste.graph import load_taste, teach_memory
 
     mem = SeamMemory.from_states(seams.records(store))
-    mem.learn_crowd_blends(_crowd_blend_marks(store))
+    taste = load_taste(store.engine, store.workspace_id)
+    teach_memory(mem, taste)
+    if not taste.crowd_blends:
+        mem.learn_crowd_blends(_crowd_blend_marks(store))
     return chord_answers.taught(mem, store)
 
 

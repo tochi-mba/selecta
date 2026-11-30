@@ -52,6 +52,7 @@ TABLE_MODULES: tuple[str, ...] = (
     "selecta.engine_store.chord_index_schema",
     "selecta.engine_store.mix_review_schema",
     "selecta.engine_store.sweep_due_schema",
+    "selecta.taste.schema",
     "selecta.survey.schema",
     "selecta.observability.health_schema",
 )

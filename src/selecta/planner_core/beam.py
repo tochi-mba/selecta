@@ -335,6 +335,7 @@ def plan_set(
             + BELONGING * belongs.get(song.id, 0.0)
             + MEMORY_WEIGHT * what_is_known(a, song, memory)
             + CHORDS_PULL * memory.chords_pull(a.id, song.id)
+            + memory.song_lift(song.id)
         )
 
     beams: list[tuple[float, list[PlannedSong]]] = [
@@ -509,6 +510,7 @@ def suggest_next(
         score += HANDOFF_WEIGHT * handoff_quality(current, song, riders)
         score += MEMORY_WEIGHT * what_is_known(current, song, memory)
         score += CHORDS_PULL * memory.chords_pull(current.id, song.id)
+        score += memory.song_lift(song.id)
         if after is not None:
             score += HANDOFF_WEIGHT * handoff_quality(song, after, riders)
             score += MEMORY_WEIGHT * what_is_known(song, after, memory)

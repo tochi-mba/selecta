@@ -61,8 +61,10 @@ class CloudCtx:
     seen_ids: set[int] = field(default_factory=set)
 
     def songs(self) -> list[dict[str, Any]]:
-        """The whole catalogue, read once per turn."""
+        """The whole catalogue, read once per turn, including explicit `set_aside` overrides."""
         if self._songs is None:
+            from selecta.engine_store.schema import song_overrides
+
             with transaction(self.engine, self.workspace_id) as conn:
                 # one line per song, never its extra copies (ADR-0469 amendment 2)
                 rows = conn.execute(
@@ -72,9 +74,19 @@ class CloudCtx:
                         local_songs.c.never_play,
                     ).order_by(local_songs.c.id)
                 ).all()
+                aside_ids = set(
+                    int(sid)
+                    for sid in conn.execute(
+                        sa.select(song_overrides.c.song_id).where(
+                            song_overrides.c.workspace_id == self.workspace_id,
+                            song_overrides.c.is_music.is_(False),
+                        )
+                    ).scalars()
+                )
             self._songs = [
                 {"id": int(r.id), "title": r.title, "artist": r.artist, "album": r.album,
-                 "duration_s": r.duration_s, "never": bool(r.never_play)}
+                 "duration_s": r.duration_s, "never": bool(r.never_play),
+                 "set_aside": int(r.id) in aside_ids}
                 for r in rows
             ]
         return self._songs
@@ -132,8 +144,10 @@ MUSIC_SECONDS = (45, 900)
 
 
 def looks_spoken(song: dict[str, Any]) -> bool:
-    """No measured is-music signal reaches Cloud, so: an audiobook, podcast or talk by its
-    words or its length."""
+    """Honor explicit `song_overrides.is_music = False` (`set_aside`) first, falling back to
+    spoken-word heuristics on title/album and length."""
+    if song.get("set_aside"):
+        return True
     words = f"{song.get('title') or ''} {song.get('album') or ''}"
     seconds = song.get("duration_s")
     too_long_or_short = seconds is not None and not (
@@ -151,7 +165,7 @@ def music_artists(songs: list[dict[str, Any]], held: dict[int, int] | None = Non
     holding: Counter[str] = Counter()
     for song in songs:
         artist = song.get("artist")
-        if not artist or song.get("never"):
+        if not artist or song.get("never") or song.get("set_aside"):
             continue
         total[artist] += 1
         if not looks_spoken(song):

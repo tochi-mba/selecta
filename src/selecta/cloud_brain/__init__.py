@@ -78,6 +78,15 @@ def install_routes(
             principal_for=principal_for,
             rules=rules,
         )
+    from selecta.taste import routes as taste_routes
+
+    taste_routes.install(
+        app,
+        engine=engine,
+        current_claims=current_claims,
+        principal_for=principal_for,
+        rules=rules,
+    )
     # requests plan from song facts (the artifacts) and edit the account's mix (the flags);
     # discovery compares stored per-bar arrays and keeps its Desktop owner flag; the bridge
     # search reads many songs' arrays, so it is bounded and has its own module

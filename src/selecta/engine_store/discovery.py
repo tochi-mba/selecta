@@ -242,6 +242,38 @@ def answered(store: EngineStore, most: int = MOST_ANSWERS) -> list[tuple[int, in
     return found
 
 
+def local_chord_answers(settings: Any) -> list[tuple[int, int, str, dict]]:
+    """Read approved/rejected harmonic matches from Desktop's local library SQLite file,
+    closing T-20261130-1c6a so Desktop's planner follows Harmonic Matches answers too."""
+    import sqlite3
+
+    db_path = getattr(settings, "db_path", None)
+    if db_path is None or not db_path.exists():
+        return []
+    try:
+        conn = sqlite3.connect(str(db_path))
+        try:
+            rows = conn.execute(
+                "SELECT song_a, song_b, status, payload FROM seam_book "
+                "WHERE kind = ? AND status IN ('approved', 'rejected') "
+                "ORDER BY id ASC LIMIT ?",
+                (HARMONIC, MOST_ANSWERS),
+            ).fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return []
+    found: list[tuple[int, int, str, dict]] = []
+    for a, b, status, text in rows:
+        try:
+            payload = json.loads(text)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(payload, dict):
+            found.append((int(a), int(b), str(status), payload))
+    return found
+
+
 def count_touching(store: EngineStore, song_ids: Iterable[int]) -> int:
     """How many links name any of these songs, on either side (the relink preview's count)."""
     ids = sorted(song_ids)
