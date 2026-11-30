@@ -8,9 +8,11 @@
 
 /* ---------- The sliding indicator (feel/indicator.ts) ----------
    One mark per container, placed from --ind-x, --ind-y, --ind-w and --ind-h, which the hook writes.
-   It travels by translate and is sized by scale from a 1px box, so a move never lays anything out.
-   A line under the choice by default; data-indicator-shape='fill' puts a block behind it instead,
-   square-cornered because a scaled corner would stretch. */
+   A line under the choice by default, travelling by translate and sized by scale from a 1px box.
+   data-indicator-shape='fill' puts a block behind it instead, drawn at its real width and height
+   and only translated: a 1px box scaled 188 by 36 painted short of its width and lost the 3px
+   marker at its start (staging, 2026-11-30, the side bar). It is absolutely placed, so resizing it
+   lays out nothing else. */
 .feel-indicator { display: none; }
 :where(:root[data-feel~='motion']) [data-indicator] { position: relative; }
 :where(:root[data-feel~='motion']) [data-indicator] > .feel-indicator {
@@ -26,13 +28,17 @@
   transform: translate(var(--ind-x), calc(var(--ind-y) + var(--ind-h) * 1px - var(--marker))) scaleX(var(--ind-w));
 }
 :where(:root[data-feel~='motion']) [data-indicator][data-indicator-shape='fill'] > .feel-indicator {
-  block-size: 1px;
+  inline-size: calc(var(--ind-w) * 1px);
+  block-size: calc(var(--ind-h) * 1px);
   background: var(--surface-selected);
-  transform: translate(var(--ind-x), var(--ind-y)) scale(var(--ind-w), var(--ind-h));
+  transform: translate(var(--ind-x), var(--ind-y));
 }
 /* the first placement is instant; only a later change of choice travels */
 :where(:root[data-feel~='motion']) [data-indicator='live'] > .feel-indicator {
   transition: transform var(--motion-spring-glide) var(--spring-gentle);
+}
+:where(:root[data-feel~='motion']) [data-indicator='live'][data-indicator-shape='fill'] > .feel-indicator {
+  transition-property: transform, inline-size, block-size;
 }
 /* a fill sits behind the words of the choice, never over them */
 :where(:root[data-feel~='motion']) [data-indicator-shape='fill'] > :not(.feel-indicator) { position: relative; }

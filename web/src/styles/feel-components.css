@@ -66,7 +66,7 @@
   background: var(--surface-control);
 }
 :where(:root[data-feel~='motion']) :is(.menu-list, .combobox [role='listbox'])[data-indicator='live'] > .feel-indicator {
-  transition: transform var(--motion-fast) var(--spring-gentle);
+  transition: transform var(--motion-fast) var(--spring-gentle), inline-size var(--motion-fast) var(--spring-gentle), block-size var(--motion-fast) var(--spring-gentle);
 }
 :where(:root[data-feel~='motion']) :is(.menu-list, .combobox [role='listbox'])[data-indicator][data-feel-keys] > .feel-indicator {
   transition: none;
