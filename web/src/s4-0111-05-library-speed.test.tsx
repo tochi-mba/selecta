@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// the local app is its own download now; loaded here first so the test waits on the Library, not on the import
+import './App';
 import { RuntimeApp } from './RuntimeApp';
 import { SetPlayer } from './player';
 import { fakeBackend, songs, status } from './test/backend';

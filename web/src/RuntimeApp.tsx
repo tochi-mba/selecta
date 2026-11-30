@@ -1,6 +1,5 @@
 import { ReactNode, Suspense, useEffect, useState } from 'react';
 import { lazyPage as lazy, SlowToArrive } from './ui/staleBuild';
-import { App } from './App';
 import type { MixData } from './api';
 import { setCopyPlace } from './copy';
 import { startFeel } from './feel/root';
@@ -12,8 +11,12 @@ import { cloudShellOpened } from './cloud/offlineShell';
 import { prefetchLibrary } from './views/libraryPrefetch';
 import { useFeelOn } from './views/feelPieces';
 
+// The local app and the Cloud app are each their own download, so neither waits behind the other's
+// code: a visitor to the Cloud sign-in page no longer fetches the local player and its pages first.
+// The player and the audio owner are still imported statically by App (routeChunks.ts), so they are
+// always loaded before any page of the local app is.
+const App = lazy(() => import('./App').then((module) => ({ default: module.App })));
 const CloudRoot = lazy(() => import('./cloud/CloudRoot').then((module) => ({ default: module.CloudRoot })));
-
 
 type Mode = 'loading' | 'local' | 'cloud' | 'unavailable';
 const apiOrigin = (import.meta.env.VITE_SELECTA_API_ORIGIN ?? '').replace(/\/$/, '');
@@ -21,6 +24,15 @@ const apiOrigin = (import.meta.env.VITE_SELECTA_API_ORIGIN ?? '').replace(/\/$/,
 export const RETRY_MS = 4000;
 // a build with a Cloud sign-in may turn out to be Cloud, whose Library is read differently
 const cloudBuild = !!import.meta.env.VITE_WORKOS_CLIENT_ID;
+
+let warmed = false;
+/** Start fetching the app this build is most likely to open, alongside the first `/api/status`
+ * rather than after it has answered. Whichever it turns out to be is still loaded when needed. */
+function warmLikelyApp() {
+  if (warmed) return;
+  warmed = true;
+  void (cloudBuild ? CloudRoot : App).preload();
+}
 
 export function RuntimeApp() {
   const [mode, setMode] = useState<Mode>('loading');
@@ -37,6 +49,7 @@ export function RuntimeApp() {
 
   useEffect(() => {
     let current = true;
+    warmLikelyApp();
     // S4-0111-05: a build that can only be local opened on the Library asks for its first rows now,
     // alongside this check, rather than once the check has answered and the app has started
     if (!cloudBuild && !apiOrigin && window.location.pathname === '/library') prefetchLibrary(window.location.search);
@@ -64,6 +77,9 @@ export function RuntimeApp() {
             if (!current) return;
             setStartupMix(mix);
           }
+          // the local app is drawn whole the moment the mode is known, never as a second waiting screen
+          await App.preload();
+          if (!current) return;
         }
         setTrying(false);
         // The app arrives at once. A view transition here froze the screen for seconds on a slow
@@ -100,7 +116,8 @@ export function RuntimeApp() {
     );
   }
   if (mode === 'local') {
-    return <App initialMix={startupMix} />;
+    // already loaded (above), so this never shows its fallback; it is here because React asks for one
+    return <Suspense fallback={<RuntimeMessage title="Starting SelectaDJ" detail="Connecting to your SelectaDJ service…" />}><App initialMix={startupMix} /></Suspense>;
   }
 
   const clientId = import.meta.env.VITE_WORKOS_CLIENT_ID;
