@@ -68,6 +68,8 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
   // devices.background_play: the lapsed deadline a heartbeat was already sent for, so one lapse
   // asks the session once before the music stops
   const rescued = useRef<number | null>(null);
+  // the page has hidden since the last heartbeat that got through, so its timers may have slept
+  const sleptSinceBeat = useRef(false);
   // Expiry silences cached audio, but reconnect may resume if the server still owns it.
   const expiredSpeaker = useRef(false);
   const recoveringExpired = useRef(false);
@@ -512,7 +514,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
         // devices.background_play: a page whose timers slept past its lease (hidden, frozen, a
         // locked phone) asks the session once before it stops. A heartbeat renews the lease when
         // nobody took over, and stops the music here when somebody did, so nothing plays twice.
-        if (backgroundPlayOn() && isOnline() && speaker?.position() && rescued.current !== leaseDeadline.current) {
+        if (backgroundPlayOn() && sleptSinceBeat.current && isOnline() && speaker?.position() && rescued.current !== leaseDeadline.current) {
           rescued.current = leaseDeadline.current;
           void beatNow.current();
           return;
@@ -577,6 +579,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       }, workspaceId);
       learnClock(sentAt, answer.server_time);
       beatTrouble.current = false;
+      if (!pageHidden()) sleptSinceBeat.current = false;
       if (!adrift.current) setOffline(false);
       if (answer.outcome !== 'refused') {
         leaseDeadline.current = answer.session.lease_expires_at;
@@ -606,7 +609,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
 
   // devices.background_play: say at once when the page hides, freezes, unloads or comes back,
   // rather than at the next timer, which a hidden page may not run for a minute or more
-  useBackgroundPresence({ deviceId, speaker, speaking: () => speaking.current, beat: (how) => beatNow.current(how), look: () => void poll() });
+  useBackgroundPresence({ deviceId, speaker, speaking: () => speaking.current, beat: (how) => beatNow.current(how), look: () => void poll(), hid: () => { sleptSinceBeat.current = true; } });
 
   useEffect(() => () => {
     expiredSpeaker.current = false;

@@ -26,15 +26,18 @@ type Watched = { addEventListener(type: string, listen: (event: Event) => void):
 /** What the engine says about itself, where the speaker can say (BrowserSpeaker.onState). */
 type Observable = Speaker & { onState?: (watch: (state: { phase?: string; output: { status: string } }) => void) => () => void };
 
-export function watchPresence({ speaking, beat, look, doc = typeof document === 'undefined' ? undefined : document, win = typeof window === 'undefined' ? undefined : window }: {
+export function watchPresence({ speaking, beat, look, hid, doc = typeof document === 'undefined' ? undefined : document, win = typeof window === 'undefined' ? undefined : window }: {
   speaking: () => boolean;
   beat: Beat;
   look: () => void;
+  /** Told each time the page hides, so the speaker knows its timers may have slept. */
+  hid?: () => void;
   doc?: (Watched & Pick<Document, 'visibilityState'>) | undefined;
   win?: Watched | undefined;
 }): () => void {
   const shown = () => {
     if (!backgroundPlayOn()) return;
+    if (pageHidden(doc)) hid?.();
     if (speaking()) void beat();
     // back on screen: a fresh look, so the page says where the music is now
     if (!pageHidden(doc)) look();
@@ -73,21 +76,23 @@ export function beatOnEngineChange(speaker: Speaker | null, speaking: () => bool
 }
 
 /** Both of the above for one device, while it has an id. */
-export function useBackgroundPresence({ deviceId, speaker, speaking, beat, look }: {
+export function useBackgroundPresence({ deviceId, speaker, speaking, beat, look, hid }: {
   deviceId: string | null;
   speaker: Speaker | null;
   speaking: () => boolean;
   beat: Beat;
   look: () => void;
+  hid?: () => void;
 }): void {
-  const live = useRef({ speaking, beat, look });
-  live.current = { speaking, beat, look };
+  const live = useRef({ speaking, beat, look, hid });
+  live.current = { speaking, beat, look, hid };
   useEffect(() => {
     if (!deviceId) return undefined;
     return watchPresence({
       speaking: () => live.current.speaking(),
       beat: (how) => live.current.beat(how),
       look: () => live.current.look(),
+      hid: () => live.current.hid?.(),
     });
   }, [deviceId]);
   useEffect(() => {
