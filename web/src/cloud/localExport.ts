@@ -7,7 +7,7 @@ import { flagListed, flagOn } from '../flags';
 import type { MediaResolver } from '../media';
 import { cloudExportParts } from './cloudExport';
 import { cloudFileFamily } from './cloudFileExport';
-import { oneMixerOn } from './musicHomes';
+import { oneMixerOn, cloudOnlyOpen } from './musicHomes';
 import { deviceRenderOn, SEAM_BUDGET_MS, type DeviceStudio, type StudioSong } from './deviceStudio';
 import { makeDeviceStudio, songsHere } from './studioWiring';
 
@@ -47,6 +47,9 @@ export const NOT_HERE = (title: string) => `${title} isn’t on this device, so 
 export const ON_DEVICE = (title: string, device: string) => `${title} is only on ${device}, so it was left out of this file.`;
 export const NOWHERE = (title: string) => `${title} can’t be read on this device and isn’t in your cloud library, so it was left out of this file.`;
 export const TOO_FEW = 'A file needs at least two songs that this device can read.';
+/** The same two, for an account with no music on its devices: nothing is said about this device. */
+export const NOT_IN_LIBRARY = (title: string) => `${title} isn’t in your cloud library, so it was left out of this file.`;
+export const TOO_FEW_IN_LIBRARY = 'A file needs at least two songs in your cloud library.';
 
 /** `song`: the file on this device, for its transitions; null for a cloud library copy. */
 type Song = { song: StudioSong | null; data(): Promise<ArrayBuffer> };
@@ -160,9 +163,9 @@ async function gather(frozen: MixData, deps: ExportDeps): Promise<{ songs: Song[
     }
     if (!both) throw new Error(NOT_HERE(title));
     const device = deps.heldBy?.(item.song_id) ?? null;
-    left.push(device ? ON_DEVICE(title, device) : NOWHERE(title));
+    left.push(device ? ON_DEVICE(title, device) : cloudOnlyOpen() ? NOT_IN_LIBRARY(title) : NOWHERE(title));
   }
-  if (songs.length < 2) throw new Error([...left, TOO_FEW].join(' '));
+  if (songs.length < 2) throw new Error([...left, cloudOnlyOpen() ? TOO_FEW_IN_LIBRARY : TOO_FEW].join(' '));
   return { songs, items, left };
 }
 

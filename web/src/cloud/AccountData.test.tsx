@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountData, downloadExport, EXPORT_FILE } from './AccountData';
+import { dataGroupAbout } from './AccountPage';
 
 beforeEach(() => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:export'), revokeObjectURL: vi.fn() }));
@@ -38,5 +39,46 @@ describe('Download my data', () => {
     render(<AccountData token={async () => 'tok'} workspaceId="ws-1" />);
     await userEvent.click(screen.getByRole('button', { name: 'Download my data' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Your audio files couldn’t be read from storage just now.');
+  });
+});
+
+// What the file holds is said for where the account keeps its music: on its devices only, in its
+// cloud library only, or both (and then both halves are said).
+describe('what Download a copy says about your music', () => {
+  const holds = () => screen.getByRole('list', { name: 'What is in the file' });
+
+  it('music on devices only: the files are not in it', () => {
+    render(<AccountData token={async () => 'tok'} workspaceId="ws-1" withAudio={false} />);
+    expect(holds()).toHaveTextContent('Not your music files. They stay on your own devices, so they are not in it.');
+    expect(holds()).not.toHaveTextContent('cloud library');
+  });
+
+  it('a cloud library only: the original audio is in it, and no device is named', () => {
+    render(<AccountData token={async () => 'tok'} workspaceId="ws-1" withAudio />);
+    expect(holds()).toHaveTextContent('Your original audio, exactly as you added it.');
+    // (the settings line lists Devices, the page; nothing says where music files are)
+    expect(holds().textContent).not.toMatch(/music files|on your devices|your own devices/);
+  });
+
+  it('both places: the uploaded songs are in it, and the files on devices are not', () => {
+    render(<AccountData token={async () => 'tok'} workspaceId="ws-1" withAudio deviceMusic />);
+    expect(holds()).toHaveTextContent('The songs in your cloud library, as the original files you uploaded.');
+    expect(holds()).toHaveTextContent('Not the music on your devices. Those files stay where they are, so they are not in it.');
+    // the whole-truth line replaces the half that said all of it was in the file
+    expect(holds()).not.toHaveTextContent('Your original audio, exactly as you added it.');
+  });
+});
+
+describe('the line under Data & privacy', () => {
+  it('names only what the group holds for this account', () => {
+    expect(dataGroupAbout()).toBe('Take a copy of what SelectaDJ keeps for you.');
+    expect(dataGroupAbout({ musicStorage: true })).toBe('Take a copy of what SelectaDJ keeps for you and choose where your music is kept.');
+    expect(dataGroupAbout({ deviceData: true })).toBe('Take a copy of what SelectaDJ keeps for you and see what stays on this device.');
+    expect(dataGroupAbout({ musicStorage: true, deviceData: true })).toBe('Take a copy of what SelectaDJ keeps for you, choose where your music is kept and see what stays on this device.');
+  });
+
+  it('says nothing of this device where no card about it is drawn', () => {
+    // with Workspace on (the default) the card that says what stays on this device lives there
+    expect(dataGroupAbout({ musicStorage: true })).not.toMatch(/this device/);
   });
 });

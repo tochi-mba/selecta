@@ -11,6 +11,7 @@ import { PlayingBar } from '../devices/PlayingBar';
 import { RoomPanel } from '../rooms/RoomPanel';
 import { Toaster } from '../ui/toasts';
 import { CloudGallery } from './CloudGallery';
+import { UploadGallery } from './UploadGallery';
 import { RuntimeHarness } from './runtime';
 
 class HarnessError extends Error {
@@ -56,4 +57,6 @@ function Harness() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode>{params.get('page') === 'gallery' ? <CloudGallery /> : <Harness />}</StrictMode>);
+// `?page=upload` shows the Upload music page in each of its states, with no account or server (UploadGallery.tsx)
+const shown = params.get('page') === 'gallery' ? <CloudGallery /> : params.get('page') === 'upload' ? <UploadGallery /> : <Harness />;
+createRoot(document.getElementById('root')!).render(<StrictMode>{shown}</StrictMode>);

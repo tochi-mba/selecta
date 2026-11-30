@@ -9,7 +9,9 @@ describe('the over-quota banner', () => {
     const go = vi.fn();
     render(<OverQuotaBanner account={cloudAccount({ used: 45e9, limit: 10e9 })} go={go} />);
     const banner = screen.getByRole('status');
-    expect(banner).toHaveTextContent('You’re 35.0 GB over Free’s 10.0 GB');
+    expect(banner).toHaveTextContent('You’re 35.0 GB over Free’s 10.0 GB of Cloud storage');
+    // songs kept on a device take none of it, so it is the cloud library that has to fit
+    expect(banner).toHaveTextContent('Uploads and exports are paused until your cloud library fits.');
     expect(banner).toHaveTextContent('You can still listen, download and remove songs. Nothing has been deleted.');
     await userEvent.click(screen.getByRole('button', { name: 'Manage storage' }));
     await userEvent.click(screen.getByRole('button', { name: 'Upgrade' }));
@@ -33,6 +35,6 @@ describe('blockedByQuota', () => {
   it('explains why uploads and exports wait, only while over quota', () => {
     expect(blockedByQuota(cloudAccount())).toBeNull();
     expect(blockedByQuota(null)).toBeNull();
-    expect(blockedByQuota(cloudAccount({ used: 12e9 }))).toMatch(/2.0 GB over your plan’s storage, so new uploads and exports are paused/);
+    expect(blockedByQuota(cloudAccount({ used: 12e9 }))).toMatch(/2.0 GB over your plan’s Cloud storage, so new uploads and exports are paused/);
   });
 });

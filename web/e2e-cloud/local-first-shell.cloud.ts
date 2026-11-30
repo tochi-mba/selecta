@@ -22,10 +22,11 @@ test('a local-first account sees the shared music destinations', async ({ page, 
     await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   }
   await expect(page.getByRole('navigation', { name: 'Cloud workspace' })).toHaveCount(0);
-  // the catalogue songs the seed registered, in the shared Library, and Connect music in its
-  // header (a menu: a folder or single songs, 02889fe5)
+  // the catalogue songs the seed registered, in the shared Library, and Add music in its header
+  // (a menu: a folder or single songs, 02889fe5; named Add music since library.places is on by
+  // default, and every test person holds the cloud library grant it needs)
   await expect(page.getByRole('button', { name: /^Details for Local song 1 / })).toBeVisible();
-  const connect = page.getByRole('main').getByRole('button', { name: 'Connect music', exact: true });
+  const connect = page.getByRole('main').getByRole('button', { name: 'Add music', exact: true });
   await connect.click();
   await expect(page.getByRole('menuitem', { name: 'Choose a folder' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Choose songs' })).toBeVisible();
@@ -72,7 +73,7 @@ test('a grandfathered local-first account sees how its hosted and device librari
   await openLocalFirst(page, user, '/account', { hosted: true });
   await expect(page.getByRole('heading', { name: 'How your libraries line up' })).toBeVisible();
   // it loads both libraries from the real server through the injected client (no '/api/api')
-  await expect(page.getByText(/\d+ matched · \d+ only in your hosted library · \d+ only on your devices/)).toBeVisible();
+  await expect(page.getByText(/\d+ matched · \d+ only in your cloud library · \d+ only on your devices/)).toBeVisible();
   await expect(page.getByText('SelectaDJ couldn’t load both libraries just now. Nothing was changed.')).toHaveCount(0);
 });
 
@@ -98,12 +99,18 @@ test('a flag switched off for a local-first account reflows its open shell over 
   expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
 });
 
-test('a legacy account keeps the hosted Cloud pages', async ({ page, request }) => {
+test('an account without music on its devices opens the same shell, cloud only', async ({ page, request }) => {
+  // the older hosted pages are retired: an account the server answers `cloud.local_first` off for
+  // (every test person, by the server's own flags) gets the shared shell with nothing of a device's
   const user = listener('legacy');
   await seededWith(request, user, 0);
   await page.addInitScript((name) => localStorage.setItem('selecta-e2e-user', name), user);
   await page.goto('/');
-  await expect(page.getByRole('navigation', { name: 'Cloud workspace' })).toBeVisible();
-  await expect(page.locator('main h1')).toHaveText('Your music workspace');
-  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav).toBeVisible();
+  for (const name of ['Listen', 'Make a Mix', 'Library']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Workspace', exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'This device', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('contentinfo')).toContainText('SelectaDJ Cloud. Songs you upload are kept privately');
+  await expect(page.getByRole('navigation', { name: 'Cloud workspace' })).toHaveCount(0);
 });

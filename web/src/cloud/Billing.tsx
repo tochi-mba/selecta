@@ -234,7 +234,7 @@ function LocalFirstPlan({ plan, account, jobs }: { plan: Paid; account: Account;
 function HostedPlan({ plan, account, jobs }: { plan: PlanCard; account: Account; jobs: boolean }) {
   const job = jobs ? hostedJob(plan.id, account) : null;
   return job
-    ? <><strong className="cloud-plan-headline">{job}</strong><p>{`${plan.storage} of storage. ${aboutPlan(plan, account)}`}</p></>
+    ? <><strong className="cloud-plan-headline">{job}</strong><p>{`${plan.storage} of Cloud storage. ${aboutPlan(plan, account)}`}</p></>
     : <><strong className="cloud-plan-headline">{plan.storage}</strong><p>{aboutPlan(plan, account)}</p></>;
 }
 
@@ -251,7 +251,7 @@ function currentIncludes(account: Account, local: boolean): Axis[] {
   const plan = account.entitlement.plan;
   if (local && (plan === 'standard' || plan === 'premium')) return shownAxes(plan, account);
   const lines: Axis[] = [];
-  if (holdsHostedStorage(account)) lines.push({ name: 'Storage', words: `${bytes(account.usage?.storage.limit_bytes ?? account.entitlement.storage_limit_bytes)} for your music.` });
+  if (holdsHostedStorage(account)) lines.push({ name: 'Cloud storage', words: `${bytes(account.usage?.storage.limit_bytes ?? account.entitlement.storage_limit_bytes)} for the songs you upload.` });
   const level = lucyByLevel(account) ? (LUCY_LEVEL_WORDS as Record<string, string | undefined>)[plan] : undefined;
   if (account.lucy && accountFlagOn('lucy', account.features)) lines.push({ name: 'Lucy', words: level ?? `${account.lucy.tier.replace(/^Lucy\s+/, '')}.` });
   // what the plan adds in words, which is the same whatever its price is today

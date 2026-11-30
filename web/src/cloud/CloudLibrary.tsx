@@ -53,6 +53,25 @@ export function settleWords(playable: number, keptHere: number): string | null {
   return `${countOf(lapsed, 'song')} chosen here before ${lapsed === 1 ? 'needs' : 'need'} this browser’s permission again. Browsers forget it between visits, so the count went down after checking.`;
 }
 
+/** library.places: the folder banners count only the songs kept on devices. Once the account also
+ * has songs in its cloud library, which play here with no folder, the count says which songs it
+ * is about, so "can play here" is never said of a number that leaves the cloud library out. */
+export function ofDeviceSongs(wanted: number, inCloud: number): string {
+  return inCloud > 0 ? `the ${countOf(wanted, 'song')} kept on your devices` : countOf(wanted, 'song');
+}
+
+/** The banner a browser shows before it has been given the folder: what is missing, and (with a
+ * cloud library) that the songs kept there play here already. */
+export function giveMusicWords(playable: number, wanted: number, inCloud: number): { title: string; body: string } {
+  const title = playable === 0
+    ? inCloud > 0 ? `This browser hasn’t been given ${ofDeviceSongs(wanted, inCloud)} yet` : 'This browser hasn’t been given your music yet'
+    : `Only ${formatCount(playable)} of ${ofDeviceSongs(wanted, inCloud)} can play in this browser`;
+  const body = inCloud > 0
+    ? 'Each browser needs the folder once. Songs in your cloud library play here already.'
+    : 'Each browser needs the folder once. Your library, mixes and settings are already here.';
+  return { title, body };
+}
+
 export function CloudLibrary({ shared, connected, connect, cloudStorage = false }: {
   shared: ViewProps;
   /** how many songs the library lists */
@@ -81,6 +100,8 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false 
   const devices = places ? deviceSongs(shared.status) : null;
   const playable = devices ? devices.here : shared.status.counts.ready ?? 0;
   const wanted = devices ? devices.wanted : connected;
+  // songs in the cloud library, which the counts above leave out (0 without library.places)
+  const inCloud = devices ? shared.status.places?.cloud ?? 0 : 0;
   const holder = useContext(HolderContext);
   // ADR-0475 R7: a browser that cannot keep folder access (most phones) says so once, never on
   // every page; the songs are asked for again when they are needed
@@ -97,7 +118,7 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false 
   const doneWords = (summary: ImportSummary) => {
     if (playable === 0 && summary.imported + summary.duplicates > 0) return summaryWords(summary);
     const failed = summary.failed ? ` ${countOf(summary.failed, 'file')} could not be read.` : '';
-    return `${formatCount(playable)} of ${countOf(wanted, 'song')} can now play here.${failed}`;
+    return `${formatCount(playable)} of ${ofDeviceSongs(wanted, inCloud)} can now play here.${failed}`;
   };
   const connectProps = { ...connect, doneWords, onResultDismissed: setResultSeen };
 
@@ -161,8 +182,8 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false 
           <section className="lw-welcome" aria-labelledby="library-give-music">
             <span className="lw-welcome-mark" aria-hidden="true"><Icon name="folder" /></span>
             <div>
-              <h2 id="library-give-music">{playable === 0 ? 'This browser hasn’t been given your music yet' : `Only ${formatCount(playable)} of ${countOf(wanted, 'song')} can play in this browser`}</h2>
-              <p>Each browser needs the folder once. Your library, mixes and settings are already here.</p>
+              <h2 id="library-give-music">{giveMusicWords(playable, wanted, inCloud).title}</h2>
+              <p>{giveMusicWords(playable, wanted, inCloud).body}</p>
             </div>
             <button type="button" className="primary" onClick={() => handle.current?.chooseFolder()}><Icon name="folder" size="toolbar" />{choose}</button>
           </section>
@@ -170,7 +191,7 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false 
         {needsFolder && !fresh && (
           <div className="banner" data-tone="info" role="status" ref={settleBanner}>
             <Icon name="folder" size="toolbar" />
-            <p><b>{`${formatCount(playable)} of ${countOf(wanted, 'song')} can play here.`}</b> {settleWords(playable, keptHere) ?? ''} Choose your music folder to open the rest.</p>
+            <p><b>{`${formatCount(playable)} of ${ofDeviceSongs(wanted, inCloud)} can play here.`}</b> {settleWords(playable, keptHere) ?? ''} Choose your music folder to open the rest.</p>
             <button type="button" onClick={() => handle.current?.chooseFolder()}>{choose}</button>
             <button type="button" className="quiet" onClick={dismiss}>Dismiss</button>
           </div>

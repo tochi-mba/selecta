@@ -423,3 +423,29 @@ def test_apply_limits_sets_every_cap_within_the_hard_limits(monkeypatch):
 def test_apply_limits_does_nothing_where_there_are_no_resource_limits(monkeypatch):
     monkeypatch.setitem(sys.modules, "resource", None)
     assert audio_check.apply_limits(DEFAULT_LIMITS) == {}
+
+
+def test_a_file_s_own_tags_come_back_from_the_sandbox(tmp_path):
+    """An upload was named from its file name alone: "013 Victony FRE$H" by "Unknown artist"."""
+    from mutagen.flac import FLAC
+
+    path = flac(tmp_path / "013 Victony FRE$H.flac")
+    tagged = FLAC(path)
+    tagged["title"], tagged["artist"], tagged["album"] = "FRE$H", "VICTONY", "AFROBEATS HITS"
+    tagged["genre"], tagged["date"] = "AFROBEATS", "2026"
+    tagged.save()
+    assert probe_in_sandbox(path).tags == {
+        "title": "FRE$H", "artist": "VICTONY", "album": "AFROBEATS HITS", "genre": "AFROBEATS",
+        "year": "2026",
+    }
+    # a file with no tags has none, and is still kept
+    assert probe_in_sandbox(flac(tmp_path / "bare.flac")).tags is None
+
+
+def test_only_short_printable_words_under_known_names_cross_back():
+    from selecta.storage.sandbox import _tags
+
+    assert _tags({"title": " A\x00 \n B ", "artist": 7, "other": "x", "genre": "g" * 500}) == {
+        "title": "A B", "genre": "g" * 128,
+    }
+    assert _tags("nope") is None and _tags({}) is None

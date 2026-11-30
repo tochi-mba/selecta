@@ -4,9 +4,19 @@ import { useApi } from '../requestContext';
 import { analysingWords, askedToAnalyse } from '../lib';
 import { Action, Problem, Skeleton } from '../ui/controls';
 import { TransitionsWorkedOutLive } from './liveTransitions';
+import { PLAYS_HERE_REASONS } from '../cloud/deviceMusicMixes';
+import { cloudLibraryInShell, cloudOnlyOpen } from '../cloud/musicHomes';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { useMixPath } from './mixScope';
 import { flyInto } from './feelEditor';
+
+/** Said when every song that can play is in the mix already, by where the account keeps its music:
+ * a folder is only named to an account with music on its devices. */
+export function nothingLeftWords(): string {
+  if (cloudOnlyOpen()) return 'Every song in your cloud library is already in the mix. Upload more music to add others.';
+  if (cloudLibraryInShell()) return 'Every song that can play here is already in the mix. Add more music in Library to add others.';
+  return 'Every song that plays on this device is already in the mix. Connect more music in Library to add others.';
+}
 
 /** What could go at this place in the mix: the best fits first, and the same order when searching. A
  * song that can't go in yet says why, and how to get it ready. */
@@ -27,7 +37,7 @@ export function Adder(props: {
   // without analysis nothing is ranked by fit; once ranked results arrive (from local or cloud
   // planning), show the ranked header and BPM/key fit badges.
   const unrankedContext = useContext(TransitionsWorkedOutLive);
-  const unranked = unrankedContext && !songs?.some((song) => song.bpm !== null || song.key !== null || (song.reason && song.reason !== 'Plays on this device'));
+  const unranked = unrankedContext && !songs?.some((song) => song.bpm !== null || song.key !== null || (song.reason && !PLAYS_HERE_REASONS.includes(song.reason)));
   const asked = useRef(0);
   // MI-0138-08: the chosen song is marked at once, and only goes in when the server has added it
   const [adding, setAdding] = useState<Suggestion | null>(null);
@@ -95,13 +105,13 @@ export function Adder(props: {
         />
         <button onClick={onClose}>Cancel</button>
       </div>
-      <p className="hint">{unranked ? 'Songs that play on this device and aren’t in the mix yet' : query ? 'Best fit first' : 'These would fit best here'}</p>
+      <p className="hint">{unranked ? (cloudLibraryInShell() ? 'Songs that can play here and aren’t in the mix yet' : 'Songs that play on this device and aren’t in the mix yet') : query ? 'Best fit first' : 'These would fit best here'}</p>
       {position >= 0 && <p className="hint adder-where">It goes in as number {position + 1}.</p>}
       {adding && <p className="hint" role="status">Adding {adding.title}…</p>}
       {failed && <Problem retry={load}>Couldn’t find songs for this position. Try again.</Problem>}
       {songs === null && !failed && <Skeleton variant="library" lines={2} label="Finding what fits" />}
       {songs?.length === 0 && (
-        <p className="hint">{query ? 'Nothing matches that.' : unranked ? 'Every song that plays on this device is already in the mix. Connect more music in Library to add others.' : 'Nothing to suggest here yet.'}</p>
+        <p className="hint">{query ? 'Nothing matches that.' : unranked ? nothingLeftWords() : 'Nothing to suggest here yet.'}</p>
       )}
       <ul className="suggestions" data-stagger="" ref={list}>
         {songs?.map((song, index) => (

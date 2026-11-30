@@ -130,7 +130,8 @@ describe('CloudApp offline and after a sign-in ends', () => {
     localStorage.setItem(importMarkerKey('ws-1'), JSON.stringify({ version: 1, folder: 'Music', startedAt: 1, total: 9, registered: 3, kept: true }));
     render(<CloudApp />);
     expect(await screen.findByRole('heading', { name: 'Sign in again to carry on' }, { timeout: 4_000 })).toBeInTheDocument();
-    expect(screen.getByText(/Your songs, your mixes and any import in progress are kept on this device./)).toBeInTheDocument();
+    // true wherever the songs are kept, so it no longer says "on this device" of songs in a cloud library
+    expect(screen.getByText(/Nothing is lost: your songs, your mixes and any import in progress are kept\./)).toBeInTheDocument();
     expect(localStorage.getItem(importMarkerKey('ws-1'))).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
     await waitFor(() => expect(auth.state.signIn).toHaveBeenCalled());

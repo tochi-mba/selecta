@@ -20,6 +20,7 @@ from selecta import maintain
 from selecta.admin import alerts
 from selecta.persistence import transaction
 from selecta.playback.schema import playback_sessions
+from selecta.storage.schema import assets
 from selecta.work import autoscale, autoscale_leader
 from selecta.work.autoscale import Launch, PoolConfig
 from selecta.work.enqueue import JobSpec
@@ -117,6 +118,16 @@ def test_a_listener_keeps_one_warm_worker_and_live_workers_are_counted(cloud_eng
                 offset_ms=0,
                 seq=0,
                 updated_at=NOW,
+            )
+        )
+    with transaction(cloud_engine) as conn:
+        # all their music is on their own devices: no worker could be asked for anything
+        assert not autoscale_leader.someone_listening(conn, NOW)
+    with transaction(cloud_engine, "ws-a") as conn:
+        conn.execute(
+            assets.insert().values(
+                id="asset-a", workspace_id="ws-a", original_key="w/ws-a/one.flac", size=10,
+                sha256="0" * 64, format="flac", created_at=NOW,
             )
         )
     with transaction(cloud_engine) as conn:

@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CloudCopy, LibrarySong, SongPlacesInfo } from '../api';
+import { setShellHomes } from '../cloud/musicHomes';
 import { HolderContext, type MusicHolder } from '../devices/controller';
-import { LibraryPlacesContext, type LibraryPlacesChrome } from './LibraryPlaces';
+import { setAccountFeatures } from '../flags';
+import { LibraryPlacesContext, removalWords, type LibraryPlacesChrome } from './LibraryPlaces';
 import { SongPlaces } from './SongPlaces';
 
 // library.places: a song's details give this device, the cloud library and each other device a
@@ -98,5 +100,46 @@ describe('without library.places', () => {
   it('is as before: nothing without another device', () => {
     const { container } = render(<SongPlaces song={song({ device: 'here' })} />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+// An account with no music on its devices (the cloud-only profile) is told nothing about a device:
+// no This device row saying "Not on this device" for every song, and no "your devices" in a removal.
+describe('with no music on this account’s devices', () => {
+  const cloudOnly = () => { setAccountFeatures({ 'cloud.one_shell': true }); setShellHomes({ device: false, cloud: true }); };
+  afterEach(() => { setShellHomes(null); setAccountFeatures(null); });
+
+  it('a song’s details have no row for this device', () => {
+    cloudOnly();
+    shown(song({ cloud: CLOUD }));
+    expect(within(row('Your cloud library')).getByText('12.4 MB, FLAC. Plays on all your devices')).toBeInTheDocument();
+    expect(screen.queryByText('This device', { selector: 'dt' })).toBeNull();
+    expect(screen.queryByText('Not on this device')).toBeNull();
+  });
+
+  it('an account with music on its devices keeps the row', () => {
+    setAccountFeatures({ 'cloud.one_shell': true });
+    setShellHomes({ device: true, cloud: true });
+    shown(song({ cloud: CLOUD }));
+    expect(within(row('This device')).getByText('Not on this device')).toBeInTheDocument();
+  });
+
+  it('removing a song warns that no copy is left, without naming devices', async () => {
+    cloudOnly();
+    shown(song({ cloud: CLOUD }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from cloud library' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByTestId('places-last-copy')).toHaveTextContent('No copy of this song will be left anywhere.');
+    expect(dialog.textContent).not.toMatch(/your devices/);
+  });
+
+  it('the removal words say devices only to an account that has music on them', () => {
+    const two = [song({ cloud: CLOUD }), { ...song({ cloud: CLOUD }), id: 5 }];
+    expect(removalWords(two).body).toContain('Files on your devices are not touched.');
+    expect(removalWords(two).warning).toBe('None of these songs is on any of your devices, so no copy of them will be left anywhere.');
+    expect(removalWords(two, false).body).not.toMatch(/devices/);
+    expect(removalWords(two, false).warning).toBe('No copy of these songs will be left anywhere.');
+    const mixed = [song({ cloud: CLOUD }), { ...song({ cloud: CLOUD, other: { devices: 1, online: [], before: [] } }), id: 5 }];
+    expect(removalWords(mixed, false).warning).toBe('No copy of 1 of these songs will be left anywhere.');
   });
 });

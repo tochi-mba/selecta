@@ -1,0 +1,129 @@
+/* Upload music (cloud/uploadPage/UploadPage.tsx, cloud.upload_page): the way to add songs, the
+   list of chosen songs with one bar for the batch, Cloud storage beside it on a wide screen, and
+   the line above every page while a run goes on (PageUploadChip.tsx).
+
+   Every class is this page's own (up-), and every value a token, so the page looks the same in
+   the Cloud shell and inside an organisation's venue page, which does not load the shell's shared
+   parts (styles/cloud-ui.css). One column at every width up to a laptop; the list never grows
+   past the page however long a file's name. */
+
+/* wider than a reading column, so a wide window has the list and Cloud storage side by side
+   instead of an empty half (cloud/account.css widens the settings pages the same way) */
+.content:has(.up-page:not([data-venue])) { --page-max: var(--content-browse); }
+
+.up-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; min-width: 0; }
+.up-main,
+.up-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; min-width: 0; }
+@media (min-width: 1101px) {
+  .up-page:not([data-venue]) { grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem); gap: var(--space-5); }
+}
+
+/* an icon beside its words in a button, with the token gap */
+.up-page button:has(> .ui-icon):not(.icon-button) { display: inline-flex; align-items: center; justify-content: center; gap: var(--icon-gap); }
+
+/* ---- cards, titles and notes ---- */
+.up-card { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); }
+.up-card > * { margin-block: 0; min-width: 0; }
+.up-title { margin: 0; font: var(--weight-strong) var(--text-md) / 1.3 var(--body); color: var(--text); overflow-wrap: anywhere; }
+.up-lead { margin: 0; max-width: 64ch; color: var(--text-soft); font-size: var(--text-sm); line-height: 1.5; }
+.up-note { --tone: var(--text-soft); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; margin: 0; padding: var(--space-snug) var(--space-4); border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--border)); border-radius: var(--radius); background: color-mix(in srgb, var(--tone) 7%, var(--surface-raised)); color: var(--text); font-size: var(--text-sm); line-height: 1.45; }
+.up-note[data-tone='info'] { --tone: var(--request); }
+.up-note[data-tone='ok'] { --tone: var(--status-ready); }
+.up-note[data-tone='warn'] { --tone: var(--status-warning); }
+.up-note > .ui-icon { flex: none; color: var(--tone); }
+.up-note > :is(p, span) { flex: 1 1 14rem; min-width: 0; margin: 0; }
+.up-note > :is(button, a.button) { flex: none; }
+
+/* ---- the way to add songs ---- */
+.up-picker { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-7) var(--space-5); border: 1px dashed var(--edge-interactive); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-raised) 60%, transparent); text-align: center; }
+.up-picker > * { margin-block: 0; min-width: 0; }
+.up-picker-mark { display: grid; place-items: center; inline-size: var(--space-7); block-size: var(--space-7); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-control); color: var(--motif); }
+.up-picker-words { display: grid; gap: var(--space-1); justify-items: inherit; }
+.up-picker-title { margin: 0; font: var(--weight-strong) var(--text-lg) / 1.3 var(--body); color: var(--text); }
+.up-picker-lead { margin: 0; max-width: 46ch; color: var(--text-soft); line-height: 1.5; }
+.up-picker-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
+.up-picker-kinds,
+.up-picker-note { margin: 0; max-width: 60ch; color: var(--text-soft); font-size: var(--text-sm); line-height: 1.5; }
+.up-picker-note { color: var(--text); }
+.up-picker-off { margin: 0; max-width: 60ch; color: var(--danger); font-size: var(--text-sm); line-height: 1.5; }
+.up-picker[data-off] .up-picker-mark { color: var(--text-soft); }
+/* songs are listed: one row, so the list sits near the top of the page */
+.up-picker[data-compact] { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); text-align: start; }
+.up-picker[data-compact] :is(.up-picker-off, .up-picker-note) { grid-column: 1 / -1; }
+.up-picker[data-compact] .up-picker-actions { justify-content: flex-start; }
+
+/* a drag is over the page: the whole page says it takes the drop */
+.up-veil { position: fixed; inset: var(--space-3); z-index: var(--layer-sheet); display: grid; place-items: center; border: 2px dashed var(--selected); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-raised) 88%, transparent); pointer-events: none; }
+.up-veil p { margin: 0; padding: var(--space-3) var(--space-5); border-radius: var(--radius-pill); background: var(--surface-raised); border: 1px solid var(--border); font: var(--weight-strong) var(--text-lg) / 1.3 var(--body); }
+
+/* ---- the chosen songs ---- */
+.up-batch-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-4); }
+.up-batch-words { flex: 1 1 16rem; display: grid; gap: var(--space-1); min-width: 0; }
+.up-batch-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); max-width: 100%; }
+
+.up-list-frame { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
+.up-list-tools { display: flex; justify-content: flex-end; }
+/* a long list scrolls inside its own frame, so the bar and the buttons above it stay in reach */
+.up-list { list-style: none; margin: 0; padding: 0; max-block-size: min(62vh, 34rem); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius); }
+.up-list:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.up-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: 56px; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); }
+.up-row + .up-row { border-block-start: 1px solid var(--border); }
+.up-row-words { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-hair); min-width: 0; }
+.up-row-name { font-weight: var(--weight-label); }
+.up-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-hair) var(--space-3); margin: 0; color: var(--text-soft); font-size: var(--text-sm); }
+.up-row-meta .status { white-space: normal; }
+.up-row-size { font-variant-numeric: tabular-nums; }
+.up-row-detail { margin: 0; color: var(--text-soft); font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.up-row:is([data-state='failed'], [data-state='skipped']) .up-row-detail { color: var(--text); }
+.up-row:is([data-state='added'], [data-state='already'], [data-state='skipped']) .up-row-name { color: var(--text-soft); }
+.up-row-acts { display: flex; align-items: center; gap: var(--space-1); min-block-size: 40px; }
+.up-row-acts:empty { display: none; }
+/* how far this song has got, along the row's lower edge; the percent is in the words */
+.up-row-bar { position: absolute; inset-block-end: 0; inset-inline-start: 0; inline-size: var(--share, 0%); block-size: 2px; background: var(--status-working); transition: inline-size var(--motion-fast) linear; }
+.up-list-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); color: var(--text-soft); font-size: var(--text-sm); }
+
+/* ---- beside the list ---- */
+.up-storage-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.up-storage-left { margin: 0; font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
+.up-storage-used,
+.up-storage-more { margin: 0; color: var(--text-soft); font-size: var(--text-sm); }
+.up-facts ul { margin: 0; padding-inline-start: var(--space-4); display: grid; gap: var(--space-2); color: var(--text-soft); font-size: var(--text-sm); line-height: 1.5; }
+.up-leftovers-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.up-leftovers-names { color: var(--text-soft); font-size: var(--text-sm); }
+.up-leftovers-names summary { min-block-size: var(--space-6); display: flex; align-items: center; gap: var(--space-2); }
+.up-leftovers-names ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-dense); max-block-size: 16rem; overflow-y: auto; }
+.up-leftovers-names p { margin: var(--space-2) 0 0; }
+
+/* ---- the line above every page ---- */
+.up-chip-words { margin: 0; min-width: 0; flex: 1 1 12rem; }
+.up-chip-words span { color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.up-chip > button { flex: none; white-space: nowrap; }
+
+/* a finger's target on a touch screen */
+@media (pointer: coarse) {
+  .up-row-acts button { min-block-size: var(--control-height); min-inline-size: var(--control-height); }
+  .up-leftovers-names summary { min-block-size: var(--control-height); }
+}
+
+@media (max-width: 768px) {
+  .up-card { padding: var(--space-4); }
+  .up-picker { padding: var(--space-6) var(--space-4); }
+  .up-batch-actions { flex: 1 1 100%; }
+  .up-batch-actions > button { flex: 1 1 auto; }
+}
+@media (max-width: 640px) {
+  .up-picker-actions { inline-size: 100%; }
+  .up-picker-actions > button { flex: 1 1 100%; }
+  .up-picker[data-compact] { grid-template-columns: minmax(0, 1fr); }
+  .up-leftovers-actions > button { flex: 1 1 auto; }
+  .up-note > :is(button, a.button) { flex: 1 1 auto; text-align: center; }
+  .up-row { padding-inline-start: var(--space-3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .up-row-bar { transition: none; }
+}
+@media (forced-colors: active) {
+  .up-picker, .up-card, .up-note, .up-list { border-color: CanvasText; }
+  .up-row-bar { background: Highlight; }
+}

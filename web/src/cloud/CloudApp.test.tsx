@@ -144,6 +144,26 @@ describe('the Cloud app', () => {
     await waitFor(() => expect(initialReads()).toBeGreaterThanOrEqual(2), { timeout: 5000 });
   });
 
+  it('a change of Music storage reaches the open page without a reload', async () => {
+    // another device switched this account to On this device: the stream says so, the account is
+    // read again, and the page that is open stops saying Cloud storage things
+    events = 'event: selecta\ndata: {"topic":"workspace.storage_mode_changed","payload":{"mode":"device","revision":3}}\n\n';
+    const base = { features: { 'cloud.local_first': true, 'cloud.uploads': true, 'cloud.stored_media': true, 'library.places': true } };
+    const before = { ...cloudAccount(), ...base, experience: { local_first: true, hosted: true } };
+    const after = { ...cloudAccount({ used: 0 }), ...base, experience: { local_first: true, hosted: false } };
+    // the first read answers as it was, every later one as it is now
+    let reads = 0;
+    account = { toJSON: () => { reads += 1; return reads === 1 ? before : after; } } as unknown as Account;
+    window.history.replaceState({}, '', '/library');
+    const { container } = render(<CloudApp />);
+    const menu = await screen.findByRole('navigation', { name: 'Main' });
+    await waitFor(() => expect(reads).toBeGreaterThanOrEqual(2), { timeout: 5000 });
+    await waitFor(() => expect(container.querySelector('.cloud-footer')).toHaveTextContent('Your music files stay on your devices; your account keeps their details.'), { timeout: 5000 });
+    // the place that uploads is gone from the menu, and nothing was reloaded to get there
+    expect(menu.querySelector('a[href="/upload"]')).toBeNull();
+    expect(container.querySelector('.cloud-footer')).not.toHaveTextContent('cloud library');
+  });
+
   it('shows "You were signed out" when the event stream says the sign-in was revoked', async () => {
     events = 'event: selecta\ndata: {"topic":"session.revoked","payload":{}}\n\n';
     revokedFromCall = 2;

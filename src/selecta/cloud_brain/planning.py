@@ -41,6 +41,7 @@ from selecta.planner_core.vibes import (
     candidate_vibes,
     describe,
     eligible,
+    needs_lyrics,
     resolve_vibe,
     traits_of,
 )
@@ -281,7 +282,14 @@ def ideas(
     """The idea cards these songs support, as the Desktop shows them."""
     traits = _traits(songs, years)
     chosen = language if language != "balanced" else None
-    return [describe(vibe, songs, traits, chosen) for vibe in candidate_vibes(songs, traits)]
+    candidates = candidate_vibes(songs, traits)
+    if not any(song.lines for song in songs):
+        # Cloud fetches no lyrics (T-20261125-9d62), so unless a device sent some, an idea chosen
+        # by lyric themes or hooks matches nothing however many songs are added. On staging
+        # 2026-11-29 a library of 36 analysed songs was told "Getting ready needs 6 more":
+        # a card that can never come true is left out instead.
+        candidates = tuple(vibe for vibe in candidates if not needs_lyrics(vibe))
+    return [describe(vibe, songs, traits, chosen) for vibe in candidates]
 
 
 __all__ = [

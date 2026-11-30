@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Badge, Notice, SettingsCard, SettingsRow } from './AccountLayout';
 import type { Api, Asset } from './api';
+import { useNeedsConnection } from './connection';
 import { RestoreCloudLibrary, type CloudRestoreAsset } from './RestoreCloudLibrary';
 import {
   STORAGE_MODE_EVENT,
@@ -10,9 +13,32 @@ import {
   type MusicStorageState,
 } from './musicStorageMode';
 
-/** Workspace music storage selector (ADR-0455/0465/0489): never uses the word "Move" because
- * local originals on disk are never deleted or moved, and cloud originals are never auto-deleted
- * on switching back to this device. */
+/** The two choices, in the words the glossary settles (docs/glossary.md): what each one keeps
+ * where. Nothing here says "move": a file on a device is never moved or deleted, and a song in the
+ * cloud library is never deleted by switching. */
+export const STORAGE_CHOICES: Record<MusicStorageMode, { name: string; about: string }> = {
+  device: {
+    name: 'On this device',
+    about: 'Songs stay in the folders you choose on your devices. This browser reads and mixes them there, and nothing is uploaded.',
+  },
+  cloud: {
+    name: 'Cloud storage',
+    about: 'Songs you upload are kept privately in your cloud library and play on every device you sign in on. Songs in your folders stay on their device unless you upload them.',
+  },
+};
+
+/** What switching does to the songs the account already has, said before (to On this device) and
+ * after (to Cloud storage) the switch. */
+export const SWITCH_WORDS = {
+  toDeviceTitle: 'Stop uploading and keep new music on this device?',
+  toDevice: 'Uploading stops, and any upload still running is cancelled. Songs already in your cloud library stay there and keep playing, and they still count toward your Cloud storage. Nothing is deleted. Afterwards you can save them to a folder on this device, and you can switch back at any time.',
+  nowCloud: 'Cloud storage is on. Songs on your devices stay where they are. Upload the ones you want on every device from the Library: Add music, then Upload to your cloud library.',
+  nowDevice: 'New music now stays on this device. Songs already in your cloud library are still there and still play.',
+} as const;
+
+/** The Music storage setting (ADR-0455/0465/0489), drawn as the rest of Account is: one card, a
+ * row for each choice with what it means, and the choice in use marked. An account that cannot use
+ * Cloud storage has no choice to make, so it is shown nothing (MusicStorageSection). */
 export function MusicStorageSettings({
   api,
   workspaceId,
@@ -26,6 +52,10 @@ export function MusicStorageSettings({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [asking, setAsking] = useState(false);
+  // what the switch made in this visit did, said once under the rows
+  const [switched, setSwitched] = useState<MusicStorageMode | null>(null);
+  const offline = useNeedsConnection();
   const progress = migrationProgressLine(state.migration);
 
   const choose = async (mode: MusicStorageMode) => {
@@ -37,6 +67,7 @@ export function MusicStorageSettings({
         mode,
         expectedRevision: state.revision,
       });
+      setSwitched(next.mode);
       onChanged(next);
     } catch (problem) {
       setError((problem as Error).message || 'Could not update where your music is kept.');
@@ -45,49 +76,72 @@ export function MusicStorageSettings({
     }
   };
 
+  const row = (mode: MusicStorageMode) => {
+    const choice = STORAGE_CHOICES[mode];
+    const inUse = state.mode === mode;
+    // On this device stops uploads that may be running, so it asks first; Cloud storage stops nothing
+    const press = () => (mode === 'device' ? setAsking(true) : void choose('cloud'));
+    return (
+      <SettingsRow title={choice.name} about={choice.about}>
+        {inUse
+          ? <Badge tone="ok">In use</Badge>
+          : <button type="button" disabled={busy || !!offline || (mode === 'cloud' && !state.can_use_cloud)} aria-busy={busy || undefined} onClick={press}>{`Switch to ${choice.name}`}</button>}
+      </SettingsRow>
+    );
+  };
+
   return (
-    <section className="boxed stack" aria-label="Music storage">
-      <h2>Music storage</h2>
-      <p className="hint">
-        Choose where SelectaDJ keeps and prepares your songs. Switching never deletes your original files.
-      </p>
-      <div className="row" role="group" aria-label="Where your music is kept">
-        <button
-          type="button"
-          className={state.mode === 'device' ? 'primary' : undefined}
-          aria-pressed={state.mode === 'device'}
-          disabled={busy}
-          onClick={() => void choose('device')}
-        >
-          On this device
-        </button>
-        <button
-          type="button"
-          className={state.mode === 'cloud' ? 'primary' : undefined}
-          aria-pressed={state.mode === 'cloud'}
-          disabled={busy || !state.can_use_cloud}
-          onClick={() => void choose('cloud')}
-        >
-          Cloud storage
-        </button>
+    <SettingsCard
+      id="music-storage"
+      title="Music storage"
+      about="Where the songs you add are kept. Switching never deletes a file, on your devices or in your cloud library."
+      busy={busy}
+    >
+      <div className="acct-rows" role="group" aria-label="Where your music is kept" data-mode={state.mode}>
+        {row('device')}
+        {row('cloud')}
       </div>
-      {state.mode === 'device' ? (
-        <p className="hint">
-          Your browser prepares, mixes and exports audio on this device. Your audio files never upload.
-        </p>
-      ) : (
-        <p className="hint">
-          Uploaded files stay private in your cloud library and can play on any signed-in device.
-        </p>
+      {offline && <p className="needs-connection">{offline}</p>}
+      {switched && !error && <Notice tone="ok">{switched === 'cloud' ? SWITCH_WORDS.nowCloud : SWITCH_WORDS.nowDevice}</Notice>}
+      {progress && <Notice tone="info">{progress}</Notice>}
+      {error && <Notice tone="danger" role="alert">{error}</Notice>}
+      {asking && (
+        <ConfirmDialog
+          title={SWITCH_WORDS.toDeviceTitle}
+          body={SWITCH_WORDS.toDevice}
+          confirmLabel="Switch to On this device"
+          cancelLabel="Keep Cloud storage"
+          working="Switching…"
+          onConfirm={() => choose('device')}
+          onClose={() => setAsking(false)}
+        />
       )}
-      {progress && <p role="status">{progress}</p>}
-      {error && <p className="warn" role="alert">{error}</p>}
-    </section>
+    </SettingsCard>
   );
+}
+
+/** Each catalogue song's id by the fingerprint of its file, so a restored file is reported
+ * against the song it is (the migration keeps one item per catalogue song). */
+async function songIdsByFingerprint(api: Api, workspaceId: string): Promise<Map<string, number>> {
+  const found = new Map<string, number>();
+  let after: number | undefined;
+  for (let page = 0; page < 200; page += 1) {
+    const query: string = after === undefined ? '/local-media/songs?limit=100' : `/local-media/songs?limit=100&after=${after}`;
+    const answer = await api<{ songs?: { id: number; content_sha256?: string | null }[]; next?: number | null }>(query, undefined, workspaceId);
+    for (const song of answer.songs ?? []) {
+      const print = song.content_sha256?.toLowerCase();
+      if (print && !found.has(print)) found.set(print, song.id);
+    }
+    if (answer.next === undefined || answer.next === null) break;
+    after = answer.next;
+  }
+  return found;
 }
 
 async function fetchRestoreAssets(api: Api, workspaceId: string): Promise<CloudRestoreAsset[]> {
   const collected: CloudRestoreAsset[] = [];
+  // a catalogue that cannot be read still lets the files be saved; they are just not reported
+  const songs = await songIdsByFingerprint(api, workspaceId).catch(() => new Map<string, number>());
   let cursor: string | null = null;
   for (let page = 0; page < 50; page += 1) {
     const query: string = cursor ? `/assets?limit=200&cursor=${encodeURIComponent(cursor)}` : '/assets?limit=200';
@@ -96,7 +150,7 @@ async function fetchRestoreAssets(api: Api, workspaceId: string): Promise<CloudR
       if (!asset.sha256) continue;
       collected.push({
         assetId: asset.id,
-        songId: collected.length + 1,
+        songId: songs.get(asset.sha256.toLowerCase()) ?? null,
         fileName: asset.name,
         sha256: asset.sha256,
         size: asset.size,
@@ -153,7 +207,7 @@ export function MusicStorageSection({
         if (active) setRestoreAssets(items);
       })
       .catch((problem) => {
-        if (active) setRestoreError((problem as Error).message || 'Could not load your cloud songs to restore.');
+        if (active) setRestoreError((problem as Error).message || 'Could not load your cloud library songs to save.');
       })
       .finally(() => {
         if (active) setRestoreLoading(false);
@@ -162,23 +216,28 @@ export function MusicStorageSection({
   }, [api, workspaceId, restoring]);
 
   if (!state) return null;
+  // Music on devices only, with no Cloud storage to turn on: there is no choice to make, so no
+  // setting is drawn (a control nobody can use). Songs still being saved back keep their panel.
+  const choosable = state.can_use_cloud || state.mode === 'cloud';
 
   return (
     <>
-      <MusicStorageSettings
-        api={api}
-        workspaceId={workspaceId}
-        state={state}
-        onChanged={(next) => {
-          setState(next);
-          onModeChanged?.();
-        }}
-      />
+      {choosable && (
+        <MusicStorageSettings
+          api={api}
+          workspaceId={workspaceId}
+          state={state}
+          onChanged={(next) => {
+            setState(next);
+            onModeChanged?.();
+          }}
+        />
+      )}
       {restoring && (
         restoreLoading ? (
-          <p className="hint" role="status">Loading your cloud library songs…</p>
+          <p className="acct-help" role="status">Loading the songs in your cloud library…</p>
         ) : restoreError ? (
-          <p className="warn" role="alert">{restoreError}</p>
+          <Notice tone="danger" role="alert">{restoreError}</Notice>
         ) : (
           <RestoreCloudLibrary
             api={api}

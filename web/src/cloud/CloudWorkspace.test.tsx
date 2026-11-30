@@ -4,8 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import type { MediaStore, StoredFolderHandle } from '../media';
 import type { WorkshopTab } from '../router';
+import type { PlaceCounts } from '../api';
 import { status as appStatus } from '../test/backend';
+import { cloudAccount } from '../test/cloudAccount';
 import { CloudWorkspace, type FileCheck, type PlaybackFacts } from './CloudWorkspace';
+import { roomWords } from './CloudStorageCard';
+import { cloudStorageFacts, playableAnywhereHere, type CloudStorageFacts } from './cloudStorageFacts';
 
 // cloud.workspace: Workspace in browser-first Cloud keeps only the tabs a browser can fill
 // truthfully. Its diagnostics copy holds capabilities and states, never anything personal.
@@ -27,12 +31,13 @@ const store = (degraded = false) => async () => ({ degraded }) as unknown as Med
 
 function show(tab: WorkshopTab, more: Partial<{
   degraded: boolean; stemsShown: boolean; measuringKeys: boolean; savedMixes: number | null; fileCheck: FileCheck; playback: PlaybackFacts; counts: Record<string, number>;
+  cloudStorage: CloudStorageFacts | null; places: PlaceCounts;
 }> = {}) {
   const status = appStatus();
   return render(
     <CloudWorkspace
       tab={tab}
-      status={{ ...status, counts: { ...status.counts, music: 12, ready: 9, missing: 0, ...more.counts } }}
+      status={{ ...status, counts: { ...status.counts, music: 12, ready: 9, missing: 0, ...more.counts }, ...(more.places ? { places: more.places } : {}) }}
       workspaceId={WORKSPACE}
       openStore={store(more.degraded)}
       connect={<section aria-label="Connect music">connect here</section>}
@@ -42,6 +47,7 @@ function show(tab: WorkshopTab, more: Partial<{
       savedMixes={more.savedMixes === undefined ? 3 : more.savedMixes}
       fileCheck={more.fileCheck ?? { running: false, at: null }}
       playback={more.playback ?? { refusal: null, speaker: null, phase: 'idle' }}
+      cloudStorage={more.cloudStorage}
     />,
   );
 }
@@ -192,6 +198,11 @@ describe('Workspace storage in the browser', () => {
     expect(screen.getByRole('region', { name: 'Stem splitting' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'What this browser keeps' })).toBeVisible();
     expect(await screen.findByRole('note')).toHaveTextContent(/not keeping SelectaDJ’s list of connected files/);
+    // an account without Cloud storage is told about this browser only, as before
+    expect(screen.queryByRole('heading', { name: 'Cloud storage' })).toBeNull();
+    expect(screen.getByText('What SelectaDJ keeps in this browser.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Connect music' })).toHaveAttribute('href', '/workshop/sources');
+    expect(document.body).not.toHaveTextContent(/cloud library/i);
   });
 
   it('leaves out the device data card with cloud.local_media off', async () => {
@@ -288,5 +299,132 @@ describe('browser diagnostics', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Run the audio check' }));
     expect(await screen.findByText('Passed at 48000 Hz with 1 gap in 200 blocks. This shows audio runs here, not that your speakers are on.')).toBeInTheDocument();
     expect(await summary()).toMatchObject({ web_audio: true, audio_check: { ok: true, sample_rate: 48000, scheduling_misses: 1, blocks: 200 } });
+  });
+});
+
+// library.places: an account with Cloud storage keeps the songs it uploads in its cloud library, so
+// Workspace says so on every tab instead of speaking only of this browser (the owner opened Storage
+// on such an account and read nothing but "Browser storage").
+describe('Workspace for an account with Cloud storage', () => {
+  const GB = 1_000_000_000;
+  const facts = (more: Partial<CloudStorageFacts> = {}): CloudStorageFacts => ({ used: 1.2 * GB, limit: 5 * GB, over: false, overBy: 0, uploadPath: '/upload', ...more });
+  // 40 songs: 36 uploaded, 4 on this device (2 of those also uploaded), 2 only on another device
+  const places: PlaceCounts = { here: 4, cloud: 36, both: 2, other: 2, none: 0 };
+  const counts = { music: 40, ready: 4, missing: 0 };
+
+  it('leads Storage with Cloud storage: used of the plan, the songs in it, and the ways on', async () => {
+    show('storage', { cloudStorage: facts(), places, counts });
+    expect(screen.getByText('Your Cloud storage, and what SelectaDJ keeps in this browser.')).toBeVisible();
+    const cloud = screen.getByRole('region', { name: 'Cloud storage' });
+    expect(within(cloud).getByRole('meter', { name: 'Used of your plan' })).toHaveAttribute('aria-valuetext', '1.2 GB of 5.0 GB');
+    expect(cloud).toHaveTextContent('36 songs in your cloud library. 3.8 GB left on your plan.');
+    expect(cloud).toHaveTextContent('Songs you upload are kept in your cloud library and play on all your devices.');
+    expect(within(cloud).getByRole('link', { name: 'Upload music' })).toHaveAttribute('href', '/upload');
+    expect(within(cloud).getByRole('link', { name: 'See these songs' })).toHaveAttribute('href', '/library?show=cloud');
+    expect(within(cloud).getByRole('link', { name: 'Plan & billing' })).toHaveAttribute('href', '/account/billing');
+    // this browser's own storage is still there, second, and says the cloud library is not in it
+    const browser = await screen.findByRole('region', { name: 'Browser storage' });
+    expect(cloud.compareDocumentPosition(browser) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(browser).toHaveTextContent('clearing it never touches them or your cloud library');
+    expect(screen.getByRole('region', { name: 'What this browser keeps' })).toHaveTextContent('never touches your music files, your cloud library or your account');
+    // the way to add music is no longer only a folder
+    expect(screen.getByRole('link', { name: 'Add music' })).toHaveAttribute('href', '/workshop/sources');
+    expect(screen.queryByRole('link', { name: 'Connect music' })).toBeNull();
+  });
+
+  it('says an account over its plan is over, and offers the plan instead of an upload', () => {
+    show('storage', { cloudStorage: facts({ used: 6 * GB, over: true, overBy: 1 * GB }), places, counts });
+    const cloud = screen.getByRole('region', { name: 'Cloud storage' });
+    expect(cloud).toHaveTextContent('Over your plan');
+    expect(cloud).toHaveTextContent('You are 1.0 GB over your plan’s Cloud storage. Uploading waits until there is room');
+    expect(within(cloud).queryByRole('link', { name: 'Upload music' })).toBeNull();
+    expect(within(cloud).getByRole('link', { name: 'Change your plan' })).toHaveAttribute('href', '/account/billing');
+  });
+
+  it('shows what is stored without a meter when the plan has no Cloud storage to add to, and no upload', () => {
+    show('storage', { cloudStorage: facts({ limit: 0, uploadPath: null }), places, counts });
+    const cloud = screen.getByRole('region', { name: 'Cloud storage' });
+    expect(within(cloud).queryByRole('meter')).toBeNull();
+    expect(cloud).toHaveTextContent('1.2 GB stored.');
+    expect(cloud).toHaveTextContent('The songs already in your cloud library stay there and still play.');
+    expect(within(cloud).queryByRole('link', { name: 'Upload music' })).toBeNull();
+  });
+
+  it('counts on Overview the songs that play here from either place, and shows Cloud storage used', () => {
+    show('overview', { cloudStorage: facts(), places, counts });
+    expect(tile('Songs')).toBe('40');
+    // 4 on this device and 36 in the cloud library, 2 of them the same songs
+    expect(tile('Playable here')).toBe('38');
+    expect(tile('Cloud storage')).toBe('1.2 GB');
+    expect(screen.getByText('Cloud storage').closest('a')).toHaveTextContent('of 5.0 GB on your plan');
+    expect(screen.getByText('Cloud storage').closest('a')).toHaveAttribute('href', '/workshop/storage');
+    expect(screen.queryByText('Storage used')).toBeNull();
+    // the folder is asked for only for the 2 songs kept on a device, never for the 36 uploaded
+    expect(screen.getByRole('region', { name: 'Needs attention' })).toHaveTextContent('2 songs are not open in this browser');
+  });
+
+  it('puts a full Cloud storage under Needs attention', () => {
+    show('overview', { cloudStorage: facts({ used: 6 * GB, over: true, overBy: 1 * GB }), places, counts });
+    const needs = screen.getByRole('region', { name: 'Needs attention' });
+    expect(needs).toHaveTextContent('Your Cloud storage is full');
+    expect(needs).toHaveTextContent('You are 1.0 GB over your plan. Uploading waits until there is room.');
+    expect(within(needs).getByRole('link', { name: 'Review storage' })).toHaveAttribute('href', '/workshop/storage');
+    expect(screen.getByText('Cloud storage').closest('a')).toHaveTextContent('1.0 GB over your plan');
+  });
+
+  it('offers an empty library both ways in: upload, or a folder that stays on this device', () => {
+    show('overview', { cloudStorage: facts({ used: 0 }), places: { here: 0, cloud: 0, both: 0, other: 0, none: 0 }, counts: { music: 0, ready: 0 } });
+    const needs = screen.getByRole('region', { name: 'Needs attention' });
+    expect(needs).toHaveTextContent('Upload songs to your cloud library and they play on all your devices. Or choose the folder your songs are in: those files stay on this device.');
+    expect(within(needs).getByRole('link', { name: 'Upload music' })).toHaveAttribute('href', '/upload');
+    expect(within(needs).getByRole('button', { name: 'Choose a folder' })).toBeVisible();
+  });
+
+  it('lists the cloud library as a source, beside the folders on this device', () => {
+    setFlags({ 'cloud.music_folders': true });
+    show('sources', { cloudStorage: facts(), places, counts });
+    expect(screen.getByText('Where your music comes from: this device and your cloud library.')).toBeVisible();
+    const source = screen.getByRole('region', { name: 'Your cloud library' });
+    expect(source).toHaveTextContent('36 songs uploaded');
+    expect(source).toHaveTextContent('Kept in your cloud library, they play on all your devices. 1.2 GB of 5.0 GB of your Cloud storage used.');
+    expect(within(source).getByRole('link', { name: 'Upload music' })).toHaveAttribute('href', '/upload');
+    expect(within(source).getByRole('link', { name: 'See these songs' })).toHaveAttribute('href', '/library?show=cloud');
+    expect(screen.getByRole('region', { name: 'Your music folders' })).toBeVisible();
+    // the songs open here count the cloud library's, and say why the rest are not
+    expect(screen.getByText('38 of 40 songs open here')).toBeVisible();
+    expect(screen.getByText(/Songs in your cloud library play on every device\. The rest are on your other devices/)).toBeVisible();
+  });
+
+  it('keeps the cloud library source with cloud.music_folders off too', () => {
+    setFlags({ 'cloud.music_folders': false });
+    show('sources', { cloudStorage: facts({ used: 0 }), places: { here: 0, cloud: 0, both: 0, other: 0, none: 0 }, counts: { music: 0, ready: 0 } });
+    const source = screen.getByRole('region', { name: 'Your cloud library' });
+    expect(source).toHaveTextContent('No songs uploaded yet');
+    expect(within(source).queryByRole('link', { name: 'See these songs' })).toBeNull();
+  });
+});
+
+describe('the Cloud storage facts Workspace is given', () => {
+  it('are none for an account that keeps no music in Cloud storage', () => {
+    const account = cloudAccount({ used: 0, limit: 0 });
+    (account.usage as unknown as Record<string, unknown>).storage_mode = 'none';
+    expect(cloudStorageFacts(account, '/upload')).toBeNull();
+  });
+
+  it('are the same figures Plan & billing draws, with by how much it is over', () => {
+    const account = cloudAccount({ used: 4.2e9 });
+    (account.usage as unknown as Record<string, unknown>).storage_mode = 'hosted';
+    expect(cloudStorageFacts(account, '/upload')).toMatchObject({ used: account.usage!.storage.used_bytes, limit: account.usage!.storage.limit_bytes, over: false, overBy: 0, uploadPath: '/upload' });
+    const over = cloudAccount({ used: 12e9 });
+    expect(cloudStorageFacts(over, null)).toMatchObject({ over: true, overBy: 2e9, uploadPath: null });
+  });
+
+  it('count a song kept in both places once', () => {
+    expect(playableAnywhereHere({ here: 4, cloud: 36, both: 2, other: 0, none: 0 })).toBe(38);
+    expect(playableAnywhereHere(undefined)).toBeNull();
+  });
+
+  it('say how much room is left in one sentence', () => {
+    expect(roomWords({ used: 1e9, limit: 5e9, over: false, overBy: 0, uploadPath: null })).toBe('4.0 GB left on your plan.');
   });
 });

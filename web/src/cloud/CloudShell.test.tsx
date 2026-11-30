@@ -294,7 +294,7 @@ describe('what the local-first shell mounts', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /stopped working\.$/ })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
     // the shell around the page is still there
-    expect(screen.getByText(/SelectaDJ Cloud\. Your music files stay on your devices/)).toBeVisible();
+    expect(screen.getByText(/^SelectaDJ Cloud\. /)).toBeVisible();
     expect(screen.getAllByRole('main')).toHaveLength(1);
     quiet.mockRestore();
   });
@@ -529,7 +529,24 @@ describe('the account chrome in the local-first shell (hosted frame parity)', ()
     expect(await screen.findByText(/Live updates are paused on this network/)).toBeVisible();
     expect(screen.getByText(/You’re 2.0 GB over Free’s 10.0 GB/)).toBeVisible();
     expect(container.querySelector('.cloud-suspended')).not.toBeNull();
-    expect(container.querySelector('.cloud-footer')).toHaveTextContent('Your music files stay on your devices; your account keeps their details.');
+    // this account still has 12 GB of uploads kept for it, so the footer does not say every file is on a device
+    expect(container.querySelector('.cloud-footer')).toHaveTextContent('Songs you upload are kept privately in your cloud library; music you connect on a device stays there.');
+  });
+
+  it('the footer says every file stays on your devices only to an account with nothing uploaded', async () => {
+    account = localFirst({}, {}, cloudAccount({ used: 0 }));
+    songs = [{ id: 1, title: 'Blue', artist: 'Moon', available_on: 1 }];
+    window.history.replaceState({}, '', '/library');
+    const { container } = render(<CloudApp />);
+    await screen.findByRole('navigation', { name: 'Main' });
+    await waitFor(() => expect(container.querySelector('.cloud-footer')).toHaveTextContent('Your music files stay on your devices; your account keeps their details.'));
+  });
+
+  it('the command palette says Cloud storage of Workspace only to an account with a cloud library', async () => {
+    const { workspaceAbout } = await import('./CloudShell');
+    expect(workspaceAbout(false)).toBe('Your library at a glance, connecting music, this browser’s storage and diagnostics');
+    expect(workspaceAbout(true)).toContain('your Cloud storage');
+    expect(workspaceAbout(true)).not.toMatch(/this browser’s storage/);
   });
 });
 

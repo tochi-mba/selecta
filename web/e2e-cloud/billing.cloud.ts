@@ -9,7 +9,7 @@ test('Plan & billing shows storage, analysis today, the share of Lucy left and e
   await request.post('/test/usage', { data: { user, amounts: { analysis_song: 12, 'lucy_turn.everyday': 9, export: 1 } } });
   await page.goto('/account/billing');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plan & billing');
-  const storage = page.getByRole('region', { name: 'Storage' });
+  const storage = page.getByRole('region', { name: 'Cloud storage' });
   await expect(storage).toContainText('of 10.0 GB');
   await expect(page.getByRole('region', { name: 'Songs analysed today' })).toContainText('12 of 150 songs');
   await expect(page.getByRole('region', { name: 'Songs analysed today' })).toContainText('Resets');
@@ -56,10 +56,12 @@ test('checkout needs all three consents, sends the consent version, and waits fo
   // Back on Selecta before the "webhook" lands: never a premature "You're on Premium".
   await expect(page.getByText('Confirming your payment…')).toBeVisible();
   await expect(page.getByText(/You’re on Premium/)).toHaveCount(0);
-  await expect(page.locator('.cloud-plan-chip')).toHaveText('Free plan');
+  // the plan is said on the side bar's account button, as it was on the older rail's chip
+  const account = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Account: / });
+  await expect(account).toContainText('Free plan');
   await expect(page.getByText('You’re on Premium. Thanks for subscribing.')).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.cloud-plan-chip')).toHaveText('Premium plan');
-  await expect(page.getByRole('region', { name: 'Storage' })).toContainText('of 100.0 GB');
+  await expect(account).toContainText('Premium plan');
+  await expect(page.getByRole('region', { name: 'Cloud storage' })).toContainText('of 100.0 GB');
   expect(new URL(page.url()).search).toBe('');
 });
 

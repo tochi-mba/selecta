@@ -287,6 +287,9 @@ def test_a_file_over_the_quota_is_refused_alone_and_leaves_no_session(cloud_engi
     assert results[0].session is not None
     assert results[1].session is None
     assert results[1].refused.startswith("There isn't enough storage left for this file")
+    # the page says "no room" in its own words from this code (cloud.upload_page)
+    assert results[1].refusal_code == "quota"
+    assert results[0].refusal_code is None
     assert results[2].session is not None
     assert count_sessions(cloud_engine) == 2
     assert fake.count("create_multipart_upload") == 2

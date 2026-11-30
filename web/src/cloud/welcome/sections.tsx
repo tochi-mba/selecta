@@ -52,7 +52,9 @@ export function Promises() {
  * audio. Saying only "title, artist and a fingerprint" understated it: album, genre, year,
  * length, codec and what was measured (tempo, key) are kept too. */
 export const YOURS_TITLE = 'Your files. No platform can switch them off.';
-export const YOURS_KEEPS = 'Your files stay where they are. SelectaDJ keeps each song’s details and measurements, such as title, artist, length, tempo and key, and a fingerprint, never the audio.';
+// "never the audio" is said of music connected from a device only: an account with Cloud storage on
+// uploads songs, and those are kept (copy.ts glossaryPrivacy says both halves once signed in)
+export const YOURS_KEEPS = 'Your files stay where they are. For music you connect from a device, SelectaDJ keeps each song’s details and measurements, such as title, artist, length, tempo and key, and a fingerprint, never the audio.';
 
 export function Durability() {
   return (

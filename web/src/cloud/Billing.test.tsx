@@ -17,7 +17,7 @@ const planCard = (plan: string) => screen.getByRole('radio', { name: new RegExp(
 describe('the meters', () => {
   it('show storage, analysis today, the share of Lucy left and exports, each with when it resets', () => {
     render(<Meters account={cloudAccount()} />);
-    expect(screen.getByRole('region', { name: 'Storage' })).toHaveTextContent('4.2 GB of 10.0 GB');
+    expect(screen.getByRole('region', { name: 'Cloud storage' })).toHaveTextContent('4.2 GB of 10.0 GB');
     expect(screen.getByRole('region', { name: 'Songs analysed today' })).toHaveTextContent('12 of 150 songs');
     expect(screen.getByRole('region', { name: 'Songs analysed today' })).toHaveTextContent(/Resets .*Wed/);
     // Lucy is a share left with the day it comes back, never a count of turns (ADR-0484 rule 4):
@@ -28,7 +28,7 @@ describe('the meters', () => {
     expect(screen.getByRole('region', { name: 'Exports this month' })).toHaveTextContent('1 of 3 exports');
     expect(screen.getByRole('region', { name: 'Exports this month' })).toHaveTextContent('kept 7 days');
     const bar = (name: string) => within(screen.getByRole('region', { name })).getByRole('meter').getAttribute('aria-valuenow');
-    expect([bar('Storage'), bar('Songs analysed today'), bar('Exports this month')]).toEqual(['42', '8', '33']);
+    expect([bar('Cloud storage'), bar('Songs analysed today'), bar('Exports this month')]).toEqual(['42', '8', '33']);
   });
 
   it('say fair use instead of drawing a bar with no limit', () => {
@@ -45,8 +45,8 @@ describe('the meters', () => {
 
   it('name the overage and the paused exports when over quota', () => {
     render(<Meters account={cloudAccount({ used: 12 * 1e9 })} />);
-    expect(screen.getByRole('region', { name: 'Storage' })).toHaveTextContent('2.0 GB over your plan');
-    expect(screen.getByRole('region', { name: 'Exports this month' })).toHaveTextContent('Paused while you are over your storage limit');
+    expect(screen.getByRole('region', { name: 'Cloud storage' })).toHaveTextContent('2.0 GB over your plan');
+    expect(screen.getByRole('region', { name: 'Exports this month' })).toHaveTextContent('Paused while you are over your Cloud storage limit');
   });
 });
 

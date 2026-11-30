@@ -63,7 +63,7 @@ test('an Owner applies each kind of flag change on the Flags page, and each show
   const tag = Date.now().toString(36);
   const why = (step: string) => `e2e ${tag}: ${step}`;
 
-  // A Premium customer with a room open, watching Listen in their own browser.
+  // A Premium customer with a room open, watching their Rooms page in their own browser.
   const customer = listener('customer');
   await request.post('/test/seed', { data: { user: customer, plan: 'premium' } });
   const opened = await request.post('/api/rooms', {
@@ -73,7 +73,7 @@ test('an Owner applies each kind of flag change on the Flags page, and each show
   expect(opened.ok(), await opened.text()).toBeTruthy();
   const theirs = await browser.newContext();
   const them = await theirs.newPage();
-  await signedIn(them, request, customer, { path: '/listen' });
+  await signedIn(them, request, customer, { path: '/rooms' });
   await them.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
   const bigScreen = them.locator('.room-panel').getByRole('heading', { name: 'Display screens' });
   await expect(bigScreen).toBeVisible();

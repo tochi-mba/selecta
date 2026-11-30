@@ -25,6 +25,7 @@ import { LibraryPlacesContext } from '../views/LibraryPlaces';
 import { ConnectMusic, registeredDeviceId } from './ConnectMusic';
 import { forgetCloudLibraryAssets, LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
 import { isHostedAccount } from './deviceMusicGate';
+import { cloudStorageFacts } from './cloudStorageFacts';
 import { lucyTransport as currentLucyTransport, setLucyTransport } from '../lucy/client';
 import { useLocalFirstPlayer } from './deviceMusicPlayer';
 import { BROWSER_MIX_NEEDS } from './deviceMusicMixes';
@@ -79,6 +80,11 @@ const VIEW_PATHS: Record<View, string> = { Mixes: '/mixes', Now: '/listen', Edit
 const IDLE = (): void => {};
 const NO_SONGS: readonly number[] = [];
 const NOT_THIS_MIX = (): void => {};
+/** What the command palette says Workspace holds: an account with a cloud library (library.places)
+ * is told about its Cloud storage, never only this browser's. */
+export const workspaceAbout = (cloudLibrary: boolean): string => (cloudLibrary
+  ? 'Your library at a glance, adding music, your Cloud storage, what this browser keeps and diagnostics'
+  : 'Your library at a glance, connecting music, this browser’s storage and diagnostics');
 /** The account's most recently saved mix, or null when there is none (or it cannot be read). */
 async function newestMix(recipes: { list: () => Promise<{ mix_id: string; name: string; songs: number; updated_at: number }[]> }): Promise<{ mix_id: string; name: string; songs: number } | null> {
   const all = await recipes.list().catch(() => []);
@@ -481,6 +487,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   const route: ShellRoute = (moreRoute && !(workspacePage && moreRoute.id === 'workspace') ? moreRoute : null) ?? parseRoute(path);
   const moreItems = moreDestinationsFor({ mode: 'cloud', feature: on, experience }).filter((place) => !(workspacePage && place.id === 'workspace'));
   const connected = status?.counts.music ?? 0;
+  // library.places: what Workspace says about this account's Cloud storage, beside this browser's
+  const cloudStorage = placesOn ? cloudStorageFacts(account, moreItems.find((place) => place.id === 'uploads')?.path ?? null) : null;
   // Finish later is remembered on this browser: the spine then opens only when asked for
   const [spine, setSpine] = useState(() => !onboardingFinished(workspaceId) && !onboardingPutOff(workspaceId));
   const [spineAsked, setSpineAsked] = useState(false);
@@ -733,7 +741,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   const places = [
     ...destinationsFor({ mode: 'cloud', feature: on, experience }),
     ...moreItems,
-  ].map((place) => ({ id: place.id, label: place.label, path: place.path, about: place.id === 'workspace' && 'icon' in place ? 'Your library at a glance, connecting music, this browser’s storage and diagnostics' : place.about }));
+  ].map((place) => ({ id: place.id, label: place.label, path: place.path, about: place.id === 'workspace' && 'icon' in place ? workspaceAbout(placesOn) : place.about }));
   const controls = useServerFreeControls({ places, player: shellPlayer, now, hasMix: data.mix.length > 0, hasNext: data.mix.length > now.position + 1 });
   const currentMix = useCallback(() => data.mix, [data.mix]);
   // F47: media keys and the lock screen belong to the tab making the sound, never another tab
@@ -749,14 +757,17 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // (cloud only: no folders to watch and no import to carry on)
   useImportCarryOn({ request: media, openStore, workspaceId, enabled: devicesHere, watch: { onAvailabilityChanged: () => sweepLapsed(true), playing: () => playingNow.current() } });
   // cloud.move_to_cloud: the upload queue carries on after a reload; the current mix goes first
-  useCloudUploadQueue({ on: devicesHere && on('cloud.move_to_cloud'), workspaceId, api, openStore, mixSongs: () => data.mix.map((item) => item.song_id), playing: () => playingNow.current(), onAvailabilityChanged: () => sweepLapsed(true) });
+  // (and only while Cloud storage is on: an account switched to On this device has the flag still,
+  // but its uploads are refused, so nothing offers or carries one on)
+  const uploadsFromHere = devicesHere && isHostedAccount(account) && on('cloud.move_to_cloud');
+  useCloudUploadQueue({ on: uploadsFromHere, workspaceId, api, openStore, mixSongs: () => data.mix.map((item) => item.song_id), playing: () => playingNow.current(), onAvailabilityChanged: () => sweepLapsed(true) });
   const connect = devicesHere ? <ConnectMusic request={media} workspaceId={workspaceId} openStore={openStore} onAvailabilityChanged={() => sweepLapsed(true)} /> : null;
   // library.places: what the Library knows about where songs are kept (views/LibraryPlaces.tsx)
   const libraryPlaces = useLibraryPlaces({
     on: placesOn, cloud, workspaceId, accountId: account.user.id, canUpload: isHostedAccount(account) && on('cloud.uploads'),
     offline: servedFrom !== null || offlineReadOnly, otherDevices: !!holdings.devices?.some((one) => one.device_id !== playback.device?.id),
     // cloud.move_to_cloud: a song's details offer "Upload to your cloud library"
-    fromDevice: devicesHere && on('cloud.move_to_cloud') ? { request: media, openStore } : null,
+    fromDevice: uploadsFromHere ? { request: media, openStore } : null,
   });
 
   return (
@@ -795,9 +806,9 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
           api, cloud, request, media, workspaceId, on, route, moreItems, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix,
           data, mixProblem, setMixData, shellPlayer, now, playback, refusal, output, notify, openStore, connect, sweepLapsed, stems, recipes, deviceTrack, book,
           lucyHere, offlineShell, browserHarmonic, workspacePage, coexisting, newMember, spineDeps, setSpine, setSpineAsked, savedMixes, fileCheck, connected, mixReady, localExport, importLive,
-          remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere,
+          remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere, cloudStorage,
         }} /></Section></LibraryPlacesContext.Provider></HolderContext.Provider>
-        <footer className="cloud-footer">{devicesHere ? footerWords(coexisting, flagListed('cloud.move_to_cloud')) : CLOUD_ONLY_FOOTER}</footer>
+        <footer className="cloud-footer">{devicesHere ? footerWords(coexisting || placesOn, uploadsFromHere && flagListed('cloud.move_to_cloud')) : CLOUD_ONLY_FOOTER}</footer>
       </Shell>
       {requesting && on('requests') && (
         <Drawer title="Requests" onClose={() => setRequesting(false)}>

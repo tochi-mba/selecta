@@ -4,6 +4,7 @@ import { navigate } from '../router';
 import { Action } from '../ui/controls';
 import { showToast } from '../ui/toasts';
 import { ROOM_REQUEST_EVENT } from '../cloud/deviceMusicRequests';
+import { cloudLibraryInShell, cloudOnlyOpen } from '../cloud/musicHomes';
 import { AskRow, held, RoomRequests } from '../rooms/RoomRequests';
 import { roomControl, ROOM_EVENT, useRoomLive, waitingCount } from '../rooms/useRoomSession';
 import type { RequestRow, Stage } from './Requests';
@@ -38,7 +39,9 @@ export function startMixWith(send: Request, playback: Playback | undefined, refr
       showToast(`Your mix starts with ${request.title ?? 'that song'}.`);
     } catch (problem) {
       if (!(problem instanceof ApiError && problem.code === 'not_enough_songs')) throw problem;
-      showToast('A mix needs at least two songs that can play on this device.', { tone: 'problem', actions: [{ label: 'Connect music', run: () => navigate('/library') }] });
+      // a folder is only named to an account with music on its devices (musicHomes.ts)
+      const words = cloudOnlyOpen() ? 'A mix needs at least two songs in your cloud library.' : cloudLibraryInShell() ? 'A mix needs at least two songs that can play here.' : 'A mix needs at least two songs that can play on this device.';
+      showToast(words, { tone: 'problem', actions: [{ label: cloudOnlyOpen() ? 'Library' : cloudLibraryInShell() ? 'Add music' : 'Connect music', run: () => navigate('/library') }] });
     }
   };
 }

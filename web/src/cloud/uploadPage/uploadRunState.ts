@@ -1,0 +1,284 @@
+import type { Api } from '../api';
+import type { UploadRights } from '../uploadConsent';
+import type { UploadSession } from '../uploadParts';
+
+// The upload run's state (`cloud.upload_page`): the list of chosen songs and how each is doing.
+//
+// It lives outside React, as the device import does (importSession.ts), so an upload keeps going
+// when the member opens another page of SelectaDJ: the page and the line above every page both
+// read the same snapshot. One run per place songs go to (a workspace, or one venue of an
+// organisation). The files themselves stay in this tab's memory and nowhere else, so a closed or
+// reloaded tab ends the run; what reached storage is kept by the server and carried on when the
+// same file is chosen again (uploadParts.ts).
+
+/** Where one song is. */
+export type FileState =
+  /** chosen, its turn has not come */
+  | 'waiting'
+  /** being read, and asked about */
+  | 'checking'
+  | 'uploading'
+  /** every byte is sent; the cloud library is checking it is real audio */
+  | 'finishing'
+  | 'added'
+  /** nothing sent: the cloud library has it, or it is the same as another song in the list */
+  | 'already'
+  /** not taken, with the reason (too big, empty, not audio after all) */
+  | 'skipped'
+  /** it could go, but did not: the reason and a way to try again */
+  | 'failed'
+  /** stopped by the member; what was sent is kept */
+  | 'stopped';
+
+export type FailWhy = 'room' | 'connection' | 'file' | 'other';
+
+export type UploadItem = {
+  readonly id: number;
+  readonly name: string;
+  readonly size: number;
+  readonly state: FileState;
+  /** Bytes that have reached storage so far. */
+  readonly sent: number;
+  /** It carries on from an upload that did not finish earlier. */
+  readonly resumed: boolean;
+  /** Already in the library, and set aside until the member says skip or keep copies. */
+  readonly held: boolean;
+  readonly why?: FailWhy;
+  /** The reason, in plain words. */
+  readonly detail?: string;
+};
+
+/** Why a run with songs still to go is not moving. */
+export type Halt = 'member' | 'rights' | 'declined' | 'service' | 'sign_in' | 'refused';
+
+export type Tally = {
+  total: number;
+  bytes: number;
+  /** Bytes dealt with in this run: a song that is finished with counts whole. */
+  doneBytes: number;
+  waiting: number;
+  checking: number;
+  /** Uploading or finishing. */
+  uploading: number;
+  added: number;
+  already: number;
+  /** Of `already`: set aside for the skip or keep answer. */
+  held: number;
+  skipped: number;
+  failed: number;
+  /** Of `failed`: no room left in Cloud storage. */
+  noRoom: number;
+  stopped: number;
+  /** Finished with, nothing more to do: added, already there or skipped. */
+  settled: number;
+  /** Still to go in a run: waiting, checking or uploading. */
+  toGo: number;
+  /** Bytes of the songs not yet started. */
+  waitingBytes: number;
+};
+
+export type Attestation = { statement: string; version: string };
+
+export type RunSnapshot = {
+  readonly items: readonly UploadItem[];
+  readonly tally: Tally;
+  readonly running: boolean;
+  readonly halt: Halt | null;
+  /** Plain words for a halt that has some to say. */
+  readonly problem: string | null;
+  /** The run is waiting for the connection and carries on by itself. */
+  readonly offline: boolean;
+  /** Files left out of the list because they are not music the cloud library takes. */
+  readonly ignored: number;
+  /** Songs left out because the list was full. */
+  readonly overflow: number;
+  readonly duplicates: 'undecided' | 'skip' | 'keep';
+  /** An organisation's upload statement, waiting for the member's answer. */
+  readonly ask: Attestation | null;
+  /** The personal upload statement a refused start carried. */
+  readonly rights: UploadRights | null;
+  /** Bytes a second, once it is steady; null before. */
+  readonly rate: number | null;
+  /** A run has ended and the member has not looked at how it went. */
+  readonly unseen: boolean;
+};
+
+const NO_TALLY: Tally = Object.freeze({
+  total: 0, bytes: 0, doneBytes: 0, waiting: 0, checking: 0, uploading: 0, added: 0, already: 0, held: 0, skipped: 0, failed: 0, noRoom: 0,
+  stopped: 0, settled: 0, toGo: 0, waitingBytes: 0,
+});
+
+export const EMPTY_RUN: RunSnapshot = Object.freeze({
+  items: Object.freeze([]) as readonly UploadItem[], tally: NO_TALLY, running: false, halt: null, problem: null, offline: false, ignored: 0,
+  overflow: 0, duplicates: 'undecided', ask: null, rights: null, rate: null, unseen: false,
+});
+
+export type RunDeps = {
+  api: Api;
+  workspaceId: string;
+  /** A business venue the songs are for (ADR-0448 per-venue storage). */
+  venueId?: string;
+  /** Told when songs were added, so the account's storage and the Library read again. */
+  onAccepted?: () => void;
+};
+
+/** What the run keeps for one song that the page never needs: the file and its upload. */
+export type Entry = {
+  file: File;
+  key: string;
+  sha?: string;
+  session?: UploadSession;
+  /** Stops this one song. */
+  stop?: AbortController;
+  /** Taken out of the list while it was on its way. */
+  removed?: boolean;
+  tries: number;
+  /** The member said keep copies, so a copy already in the library does not set it aside. */
+  keepCopy: boolean;
+  /** Its upload was gone and it was asked about once more. */
+  askedAgain: boolean;
+  /** Bytes already in storage when this go began. */
+  base: number;
+  /** Read, asked about and in line for its turn: it still says "waiting", and is not read again. */
+  queued: boolean;
+};
+
+export type Run = {
+  scope: string;
+  deps: RunDeps | null;
+  order: number[];
+  items: Map<number, UploadItem>;
+  entries: Map<number, Entry>;
+  keys: Set<string>;
+  snapshot: RunSnapshot;
+  /** Stops the whole run. */
+  stopAll: AbortController | null;
+  /** Checked and ready for their turn. */
+  ready: number[];
+  preparing: Promise<void> | null;
+  /** Uploads that did not finish, as the server listed them when the run began. */
+  pending: UploadSession[];
+  /** Sessions this run is sending into. */
+  claimed: Set<string>;
+  /** An organisation's confirmed batch, sent with every plan of this run. */
+  batchId: string | null;
+  answer: ((yes: boolean) => void) | null;
+  hadError: boolean;
+  /** Songs being sent right now, and what to call when none is. */
+  active: number;
+  idle: (() => void) | null;
+  /** Bytes sent in this run, for the rate. */
+  moved: number;
+  rateAt: number;
+  rateMoved: number;
+  samples: number;
+  /** The rate as measured, before it is steady enough to say. */
+  rough: number | null;
+  acceptedTimer: ReturnType<typeof setTimeout> | null;
+  flushTimer: ReturnType<typeof setTimeout> | null;
+};
+
+/** One run per workspace, or per venue of an organisation. */
+export function scopeOf(workspaceId: string, venueId?: string): string {
+  return venueId ? `${workspaceId}/${venueId}` : workspaceId;
+}
+
+const runs = new Map<string, Run>();
+const listeners = new Set<() => void>();
+let nextId = 1;
+
+export function newId(): number {
+  return nextId++;
+}
+
+export function runFor(scope: string): Run {
+  let run = runs.get(scope);
+  if (!run) {
+    run = {
+      scope, deps: null, order: [], items: new Map(), entries: new Map(), keys: new Set(), snapshot: EMPTY_RUN, stopAll: null, ready: [],
+      preparing: null, pending: [], claimed: new Set(), batchId: null, answer: null, hadError: false, active: 0, idle: null, moved: 0,
+      rateAt: 0, rateMoved: 0, samples: 0, rough: null, acceptedTimer: null, flushTimer: null,
+    };
+    runs.set(scope, run);
+  }
+  return run;
+}
+
+export function existingRun(scope: string): Run | null {
+  return runs.get(scope) ?? null;
+}
+
+export function everyRun(): Run[] {
+  return [...runs.values()];
+}
+
+export function forgetRun(scope: string): void {
+  const run = runs.get(scope);
+  if (run?.flushTimer) clearTimeout(run.flushTimer);
+  if (run?.acceptedTimer) clearTimeout(run.acceptedTimer);
+  runs.delete(scope);
+}
+
+export function snapshotOf(scope: string): RunSnapshot {
+  return runs.get(scope)?.snapshot ?? EMPTY_RUN;
+}
+
+export function subscribeRuns(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+/** Tell every reader to look again, after runs were forgotten. */
+export function tellEveryone(): void {
+  for (const listener of listeners) listener();
+}
+
+const SETTLED: ReadonlySet<FileState> = new Set(['added', 'already', 'skipped']);
+const TO_GO: ReadonlySet<FileState> = new Set(['waiting', 'checking', 'uploading', 'finishing']);
+
+export function tallyOf(items: readonly UploadItem[]): Tally {
+  const tally = { ...NO_TALLY };
+  for (const item of items) {
+    tally.total += 1;
+    tally.bytes += item.size;
+    const toGo = TO_GO.has(item.state);
+    tally.doneBytes += toGo ? Math.min(item.sent, item.size) : item.size;
+    if (toGo) tally.toGo += 1;
+    if (SETTLED.has(item.state)) tally.settled += 1;
+    if (item.state === 'waiting') { tally.waiting += 1; tally.waitingBytes += item.size; }
+    else if (item.state === 'checking') tally.checking += 1;
+    else if (item.state === 'uploading' || item.state === 'finishing') tally.uploading += 1;
+    else if (item.state === 'added') tally.added += 1;
+    else if (item.state === 'already') { tally.already += 1; if (item.held) tally.held += 1; }
+    else if (item.state === 'skipped') tally.skipped += 1;
+    else if (item.state === 'failed') { tally.failed += 1; if (item.why === 'room') tally.noRoom += 1; }
+    else if (item.state === 'stopped') tally.stopped += 1;
+  }
+  return tally;
+}
+
+/** Tell everyone now: the list and its counts are built again from what the run holds. */
+export function publish(run: Run, change: Partial<Omit<RunSnapshot, 'items' | 'tally'>> = {}): void {
+  if (run.flushTimer) { clearTimeout(run.flushTimer); run.flushTimer = null; }
+  const items = run.order.map((id) => run.items.get(id)!).filter(Boolean);
+  run.snapshot = { ...run.snapshot, ...change, items, tally: tallyOf(items) };
+  for (const listener of listeners) listener();
+}
+
+/** How often a song's bytes redraw the page: a figure that moved, not a state that changed. */
+const PROGRESS_EVERY_MS = 120;
+
+/** Tell everyone soon: for bytes moving, which arrive far more often than anyone can read. */
+export function publishSoon(run: Run): void {
+  run.flushTimer ??= setTimeout(() => { run.flushTimer = null; publish(run); }, PROGRESS_EVERY_MS);
+}
+
+/** Change one song. The item is replaced, never altered, so a row that did not change is not
+ * drawn again. */
+export function patch(run: Run, id: number, change: Partial<Omit<UploadItem, 'id'>>, soon = false): void {
+  const item = run.items.get(id);
+  if (!item) return;
+  run.items.set(id, { ...item, ...change });
+  if (soon) publishSoon(run);
+  else publish(run);
+}

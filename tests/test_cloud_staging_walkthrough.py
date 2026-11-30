@@ -61,3 +61,37 @@ def test_a_storage_failure_says_so_with_a_reference_and_alerts_once(cloud_engine
             .where(platform_alerts.c.kind == failures.ALERT_KIND)
         ).scalars().all()
     assert alerts == ["File storage refused an upload: the bucket does not exist."]
+
+
+def test_an_upload_is_named_from_its_own_tags_and_the_file_name_fills_what_they_lack(cloud_engine):
+    from selecta.storage.catalogue_link import named
+
+    tags = {"title": "FRE$H", "artist": "VICTONY", "album": "AFROBEATS HITS",
+            "genre": "AFROBEATS", "year": "2026-01-09"}
+    assert named("013 Victony FRE$H.flac", tags) == {
+        "title": "FRE$H", "artist": "VICTONY", "album": "AFROBEATS HITS", "genre": "AFROBEATS",
+        "release_year": 2026,
+    }
+    assert named("Adekunle Gold - Call on Me.mp3", {"title": "Call On Me"}) == {
+        "title": "Call On Me", "artist": "Adekunle Gold"}
+    assert named("jam.flac", None) == {"title": "jam", "artist": UNKNOWN_ARTIST}
+    assert "release_year" not in named("jam.flac", {"year": "0000"})
+    with transaction(cloud_engine, "ws") as conn:
+        register_upload(conn, "ws", sha256="b" * 64, file_name="013 Victony FRE$H.flac",
+                        duration_s=1.0, codec="flac", sample_rate=44_100, tags=tags)
+        row = conn.execute(sa.select(local_songs)).mappings().one()
+    assert (row["title"], row["artist"], row["album"], row["genre"], row["release_year"]) == (
+        "FRE$H", "VICTONY", "AFROBEATS HITS", "AFROBEATS", 2026)
+
+
+def test_uploading_again_names_a_song_that_was_named_from_its_file_name(cloud_engine):
+    tags = {"title": "FRE$H", "artist": "VICTONY"}
+    with transaction(cloud_engine, "ws") as conn:
+        register_upload(conn, "ws", sha256="c" * 64, file_name="013 Victony FRE$H.flac",
+                        duration_s=1.0, codec="flac", sample_rate=44_100)
+        first = conn.execute(sa.select(local_songs.c.title, local_songs.c.artist)).one()
+        register_upload(conn, "ws", sha256="c" * 64, file_name="013 Victony FRE$H.flac",
+                        duration_s=1.0, codec="flac", sample_rate=44_100, tags=tags)
+        again = conn.execute(sa.select(local_songs.c.title, local_songs.c.artist)).all()
+    assert tuple(first) == ("013 Victony FRE$H", UNKNOWN_ARTIST)
+    assert [tuple(row) for row in again] == [("FRE$H", "VICTONY")]

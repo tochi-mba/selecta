@@ -143,6 +143,24 @@ def _isrc(value: object) -> str | None:
     return normalise(value) if isinstance(value, str) else None
 
 
+TAG_LIMITS = {"title": 512, "artist": 512, "album": 512, "genre": 128, "year": 32}
+
+
+def _tags(value: object) -> dict[str, str] | None:
+    """Only short, printable words under the names we know cross back from the sandbox."""
+    if not isinstance(value, dict):
+        return None
+    found = {}
+    for name, limit in TAG_LIMITS.items():
+        text = value.get(name)
+        if not isinstance(text, str):
+            continue
+        text = " ".join("".join(ch for ch in text if ch.isprintable()).split())[:limit]
+        if text:
+            found[name] = text
+    return found or None
+
+
 def probe_in_sandbox(
     path: Path, limits: Limits = DEFAULT_LIMITS, *, command: Sequence[str] | None = None
 ) -> Probe:
@@ -167,6 +185,7 @@ def probe_in_sandbox(
             size,
             explicit_tag=tag if (tag := answer.get("explicit_tag")) in EXPLICIT_TAGS else None,
             isrc_tag=_isrc(answer.get("isrc_tag")),
+            tags=_tags(answer.get("tags")),
         )
     except (KeyError, TypeError, ValueError) as error:
         raise Rejected(FAILED) from error

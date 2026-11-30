@@ -25,6 +25,7 @@ import { runningTime } from '../lib';
 import type { Api } from './api';
 import { CloudLibrary } from './CloudLibrary';
 import { CloudWorkspace } from './CloudWorkspace';
+import type { CloudStorageFacts } from './cloudStorageFacts';
 import { UploadEverything } from './uploadEntry';
 import { CannotPlayHere, ListenEmpty, MixesEmpty, NotOnThisAccount, OnlyOnYourComputer, PageNotFound } from './DeviceMusicEmpty';
 import type { useLocalFirstPlayer } from './deviceMusicPlayer';
@@ -43,6 +44,8 @@ import { onboardingFinished } from './onboarding/state';
 import type { useImportShellView } from './importSession';
 import { BrowserHarmonicMatches } from './BrowserHarmonicMatches';
 import { oneMixerOn, oneShellOpen } from './musicHomes';
+import { deviceSongs } from './libraryPlaces';
+import { navigate } from '../router';
 import { CloudSongsAnalysis } from './CloudSongsAnalysis';
 import { CloudOnlyLibrary } from './CloudOnlyLibrary';
 import { ExportElsewhere } from '../views/exportElsewhere';
@@ -116,6 +119,8 @@ export type CloudShellPagesContext = {
   playOn: ReturnType<typeof usePlayOn>;
   /** cloud.one_shell: false with no music on this account's devices (the cloud-only profile) */
   devicesHere: boolean;
+  /** library.places: this account's Cloud storage, for Workspace; null without Cloud storage */
+  cloudStorage: CloudStorageFacts | null;
 };
 
 /** The page CloudShell shows for its route. Moved out of CloudShell.tsx unchanged, so the shell
@@ -135,6 +140,11 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
   const cloudFile = oneMixer && coexisting && cloudFileOn();
   // cloud.one_shell: where the cloud studio is with the uploaded songs, which the older card said
   const uploadsPlace = moreItems?.find((place) => place.id === 'uploads') ?? null;
+  // library.places, music on this device and a cloud library: how many songs kept on devices
+  // still need choosing here, and where this account uploads (empty states, getting started)
+  const kept = devicesHere && on('library.places') && status ? deviceSongs(status) : null;
+  const canUploadTo = devicesHere && on('library.places') && coexisting ? uploadsPlace?.path ?? null : null;
+  const bothPlaces = kept ? { toChoose: Math.max(0, kept.wanted - kept.here), upload: canUploadTo } : undefined;
   const cloudAnalysis = oneShellOpen() && coexisting && on('cloud.hosted_render') ? <CloudSongsAnalysis api={api} workspaceId={workspaceId} upload={uploadsPlace && { path: uploadsPlace.path, label: uploadsPlace.label }} /> : null;
   // cloud.account_mixes: My Mixes lists the account's drafts and the editor opens one (AccountDrafts.tsx)
   const drafts = accountMixesOn() ? accountDraftActions({ request, setMixData, refreshStatus, player: shellPlayer, notify }) : null;
@@ -155,7 +165,8 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
     return (
       <main className="page" id="main" data-page-width="reading">
         <h1 className="display small">Welcome to SelectaDJ</h1>
-        <OnboardingSpine request={media} workspaceId={workspaceId} deps={spineDeps} onDone={() => { setSpine(false); setSpineAsked(false); refreshStatus(); }} />
+        <OnboardingSpine request={media} workspaceId={workspaceId} deps={spineDeps} onDone={() => { setSpine(false); setSpineAsked(false); refreshStatus(); }}
+          upload={canUploadTo ? () => navigate(canUploadTo) : undefined} />
       </main>
     );
   }
@@ -176,8 +187,9 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
         savedMixes={savedMixes}
         fileCheck={fileCheck}
         playback={{ refusal, speaker: playback.view?.speaker ?? null, phase: now.phase }}
+        cloudStorage={at.cloudStorage}
         // cloud.move_to_cloud: draws nothing while the flag is off or no upload queue can run
-        uploadAll={on('cloud.move_to_cloud') ? <UploadEverything request={media} openStore={openStore} songsHere={shared.status.counts.ready ?? null} /> : undefined}
+        uploadAll={on('cloud.move_to_cloud') && coexisting ? <UploadEverything request={media} openStore={openStore} songsHere={shared.status.counts.ready ?? null} /> : undefined}
       />
     );
   }
@@ -197,6 +209,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
           onSetUp={onboardingFinished(workspaceId) ? undefined : () => { setSpineAsked(true); setSpine(true); }}
           checking={importLive.phase === 'running' ? { checked: importLive.registered, total: importLive.total } : undefined}
           cloudOnly={cloudOnly}
+          places={bothPlaces}
         />
       );
       return <>{mixer}{cloudAnalysis}{localExport}</>; }
@@ -219,7 +232,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
       return (
         <>
           {refusal && <div className="page"><CannotPlayHere reason={refusal} /></div>}
-          {data.mix.length ? <Now {...shared} listenQueue={<>{oneMixer && <TransitionsGettingReady workspaceId={workspaceId} />}<ListenQueue mix={data.mix} now={now} player={shellPlayer} /></>} noticeAction={<>{output?.state === 'output_unverified' && <SoundCheck />}{on('cloud.local_media') && <QueueSources mix={data.mix} book={book} problemsOnly={!coexisting || !devicesHere} nothingPlays={now.notice === NOTHING_PLAYABLE_NOTICE} />}</>} /> : mixProblem ? <MixProblem onRetry={refreshMix} /> : <ListenEmpty connected={connected} playable={status?.counts.ready ?? 0} saved={savedMixes} cloudOnly={cloudOnly} />}
+          {data.mix.length ? <Now {...shared} now={devicesHere || now.notice !== NOTHING_PLAYABLE_NOTICE ? shared.now : { ...shared.now, notice: '' }} listenQueue={<>{oneMixer && <TransitionsGettingReady workspaceId={workspaceId} />}<ListenQueue mix={data.mix} now={now} player={shellPlayer} /></>} noticeAction={<>{output?.state === 'output_unverified' && <SoundCheck />}{on('cloud.local_media') && <QueueSources mix={data.mix} book={book} problemsOnly={!coexisting || !devicesHere} nothingPlays={now.notice === NOTHING_PLAYABLE_NOTICE} cloudOnly={cloudOnly} />}</>} /> : mixProblem ? <MixProblem onRetry={refreshMix} /> : <ListenEmpty connected={connected} playable={status?.counts.ready ?? 0} saved={savedMixes} cloudOnly={cloudOnly} places={bothPlaces} />}
         </>
       );
     case 'edit':

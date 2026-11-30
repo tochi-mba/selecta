@@ -149,7 +149,14 @@ def dismiss_surplus(conn: Connection, pool: str, keep: int, now: float) -> list[
 
 
 def someone_listening(conn: Connection, now: float) -> bool:
+    """Whether anyone is listening whose mix a Cloud worker could be asked to work on: a
+    session playing or just paused, in a workspace with songs in its cloud library.
+
+    A listener whose music is all on their own devices never sends a worker anything, so
+    they keep none warm. On staging 2026-11-29 one such tab left playing held a 4 CPU
+    worker up with an empty queue, restarted every time it left for being idle."""
     from selecta.playback.schema import playback_sessions
+    from selecta.storage.schema import assets
 
     return (
         conn.execute(
@@ -158,6 +165,7 @@ def someone_listening(conn: Connection, now: float) -> bool:
             .where(
                 playback_sessions.c.state.in_(("playing", "paused")),
                 playback_sessions.c.updated_at >= now - LISTENING_S,
+                sa.exists().where(assets.c.workspace_id == playback_sessions.c.workspace_id),
             )
             .limit(1)
         ).first()

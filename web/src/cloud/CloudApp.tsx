@@ -11,10 +11,10 @@ import { RoomsCard, roomsCardShown } from '../rooms/RoomsCard';
 import { ROOM_ROUND_EVENT } from '../rooms/useRoomRounds';
 import { LUCY_TURNS_EVENT, LucyCloudSettings } from '../views/LucyCloudSettings';
 import { LUCY_USAGE_EVENT } from './lucyUsage';
-import { accountFlagOn, flagOn, setAccountFeatures, useFlags } from '../flags';
+import { accountFlagOn, flagListed, flagOn, setAccountFeatures, useFlags } from '../flags';
 import { AccountDanger, AccountData } from './AccountData';
 import { SettingsLayout, settingsPlaces } from './AccountLayout';
-import { AccountPage, AccountStrip } from './AccountPage';
+import { AccountPage, AccountStrip, dataGroupAbout } from './AccountPage';
 import { CatalogLookups } from './CatalogLookups';
 export { AccountStrip } from './AccountPage';
 import { AccountProblem, accountProblem } from './accountStates';
@@ -40,6 +40,8 @@ import { WorkspaceNameOffer } from './WorkspaceNameOffer';
 import { MustHaveSurvey } from './survey/MustHaveSurvey';
 import { setProblemReporter } from '../support';
 import { UploadsPanel } from './Uploads';
+import { PageUploadChip } from './uploadPage/PageUploadChip';
+import { endUploadRuns } from './uploadPage/uploadRun';
 import { isHostedAccount } from './deviceMusicGate';
 import { DeviceMusicLabs } from './labs/DeviceMusicLabs';
 import { ReconciliationPanel } from './migration/ReconciliationPanel';
@@ -639,6 +641,7 @@ export function CloudApp() {
   const leave = async () => {
     setSignOutAsk(null);
     await endUploadQueue().catch(() => undefined);
+    endUploadRuns();
     forgetAccountMeasured();
     resetTransport();
     const here = account ? (() => { try { return localStorage.getItem(`selecta.device.${account.workspace.id}`); } catch { return null; } })() : null;
@@ -663,8 +666,12 @@ export function CloudApp() {
       roomsCardShown(account) && <RoomsCard account={account} go={goShell} toRooms={() => navigate('/rooms')} />,
     ]}
     lucy={[lucySettings && <LucyCloudSettings request={workspaceRequest} features={account.features} />]}
+    dataAbout={dataGroupAbout({
+      musicStorage: accountFlagOn('account.music_storage', account.features) && account.experience?.music_storage?.can_use_cloud === true,
+      deviceData: localFirst && flagOn('cloud.local_media') && !flagOn('cloud.workspace'),
+    })}
     data={[
-      <AccountData token={getAccessToken} workspaceId={account.workspace.id} features={account.features} withAudio={holdsHostedStorage(account)} />,
+      <AccountData token={getAccessToken} workspaceId={account.workspace.id} features={account.features} withAudio={holdsHostedStorage(account)} deviceMusic={localFirst && flagOn('library.places')} />,
       accountFlagOn('account.music_storage', account.features) && <MusicStorageSection api={api} workspaceId={account.workspace.id} onModeChanged={() => void refreshAccount()} />,
       localFirst && isHostedAccount(account) && accountFlagOn('cloud.stored_media', account.features) && <ReconciliationPanel request={workspaceRequest} />,
       localFirst && flagOn('cloud.local_media') && !flagOn('cloud.workspace') && <DeviceDataCard workspaceId={account.workspace.id} onCleared={() => window.location.reload()} />,
@@ -679,7 +686,10 @@ export function CloudApp() {
     danger={[<AccountDanger busy={busy('everywhere') || busy('delete')} onSignOutEverywhere={signOutEverywhere} onDelete={deleteAccount} />]}
   />;
   const billing = <SettingsLayout current="billing" places={places}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={() => void openPortal()} /></SettingsLayout>;
-  const uploads = <UploadsPanel api={api} workspaceId={account.workspace.id} setError={setError} setNotice={setNotice} blocked={quotaBlock} onAccepted={() => { void refreshAccount(); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); }} perFile={flagOn(LIBRARY_STATES_FLAG)} side={flagOn('cloud.page_layout') ? <StorageMeter account={account} /> : undefined} />;
+  const uploaded = () => { void refreshAccount(); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); };
+  const uploads = <UploadsPanel api={api} workspaceId={account.workspace.id} setError={setError} setNotice={setNotice} blocked={quotaBlock} onAccepted={uploaded} perFile={flagOn(LIBRARY_STATES_FLAG)} side={flagOn('cloud.page_layout') ? <StorageMeter account={account} /> : undefined} account={account} />;
+  // cloud.upload_page: songs chosen on Upload music keep uploading on every page, shown in one line above it
+  const uploadLine = flagListed('cloud.upload_page') && pageShown(account, 'uploads') && <PageUploadChip api={api} workspaceId={account.workspace.id} onAccepted={uploaded} />;
   // The account places behind More, and the account's notices for the Cloud shell's banner (cloudAppPlaces.tsx)
   const morePanel = morePanelFor({ account, api, settingsPanel, billing, uploads, places, oneShell: true });
   const { all: shellNotices, groups: noticeGroups } = accountNotices({
@@ -693,7 +703,7 @@ export function CloudApp() {
 
   return (
     <Suspense fallback={<GateLoading label="Opening SelectaDJ…" />}>
-      <CloudShell api={api} account={account} more={morePanel} notices={shellNotices} accountNotices={noticeGroups} feedback={shellFeedback} onSignOut={signOutHere} musicHomes={musicHomesFor(account, localFirst)} />
+      <CloudShell api={api} account={account} more={morePanel} notices={<>{shellNotices}{uploadLine}</>} accountNotices={{ ...noticeGroups, progress: <>{noticeGroups.progress}{uploadLine}</> }} feedback={shellFeedback} onSignOut={signOutHere} musicHomes={musicHomesFor(account, localFirst)} />
       {signOutAsk && <ConfirmDialog title="Sign out?" body={signOutAsk} confirmLabel="Sign out" cancelLabel="Cancel" onConfirm={() => void leave()} onClose={() => setSignOutAsk(null)} />}
     </Suspense>
   );

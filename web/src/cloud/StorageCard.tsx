@@ -19,6 +19,9 @@ export const PERSIST_COPY: Record<PersistState, string> = {
 };
 
 export const MUSIC_NEVER_STORED = 'Your music files are never in browser storage, so clearing it never touches them.';
+/** The same promise for an account with Cloud storage (library.places): its songs are in two
+ * places, and clearing this browser touches neither. */
+export const MUSIC_NEVER_STORED_CLOUD = 'Your music files are never in browser storage, so clearing it never touches them or your cloud library.';
 
 const megabytes = (bytes?: number) => (bytes === undefined ? '?' : bytes >= 1_000_000_000 ? `${(bytes / 1_000_000_000).toFixed(1)} GB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 
@@ -38,8 +41,10 @@ function StorageRing({ used, quota }: { used: number; quota: number }) {
 /** Browser storage: how much SelectaDJ uses of what the browser allows, drawn as a meter, whether
  * the browser has agreed to keep it, and the one thing to do about it. The keep-safe button and
  * install offer sit behind `cloud.local_media` and reflow away when it is off. `degraded` says the
- * connected-files list is not being kept. */
-export function StorageCard({ degraded }: { degraded: boolean }) {
+ * connected-files list is not being kept. `cloudLibrary` (library.places) is an account with Cloud
+ * storage: the card says it is about this browser only, and that clearing it leaves the cloud
+ * library alone. */
+export function StorageCard({ degraded, cloudLibrary = false }: { degraded: boolean; cloudLibrary?: boolean }) {
   const on = useFlags();
   const offers = on('cloud.local_media');
   const [space, setSpace] = useState<StorageSpace | null>(null);
@@ -65,7 +70,9 @@ export function StorageCard({ degraded }: { degraded: boolean }) {
       <div className="ui-card-head">
         <div>
           <h2 className="section-title" id="this-device-storage">Browser storage</h2>
-          <p className="section-lead">A few details, such as which of your files are which songs. {MUSIC_NEVER_STORED}</p>
+          <p className="section-lead">{cloudLibrary
+            ? <>What this browser keeps for itself: a few details, such as which files on this device are which songs. {MUSIC_NEVER_STORED_CLOUD}</>
+            : <>A few details, such as which of your files are which songs. {MUSIC_NEVER_STORED}</>}</p>
         </div>
         {alive && space?.supported && <StorageRing used={space.usage ?? 0} quota={space.quota ?? 0} />}
         {space?.supported && <Status kind={state === 'granted' ? 'ready' : 'warning'}>{state === 'granted' ? 'Kept safe on this device' : 'May be cleared'}</Status>}

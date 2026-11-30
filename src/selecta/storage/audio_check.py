@@ -380,7 +380,42 @@ def inspect(path: str, limits: Limits) -> dict[str, Any]:
         "channels": channels,
         "explicit_tag": _explicit_tag(path),
         "isrc_tag": _isrc_tag(path),
+        "tags": _song_tags(path, sniffed),
     }
+
+
+SONG_TAGS = {"title": ("title",), "artist": ("artist", "albumartist"), "album": ("album",),
+             "genre": ("genre",), "year": ("date", "year", "originaldate")}
+"""What a song is called in its own file: each name, and the tags it is read from in order."""
+
+
+def _song_tags(path: str, sniffed: str) -> dict[str, str]:
+    """The file's own title, artist, album, genre and year, read here inside the sandbox like
+    the other tags. Until 2026-11-29 an upload was named from its file name alone, so a tagged
+    album came out as \"013 Victony FRE$H\" by \"Unknown artist\". Missing or unreadable tags
+    are left out; a tag problem never refuses a good file."""
+    import mutagen
+
+    try:
+        audio = mutagen.File(path, options=_readers(sniffed), easy=True)
+        tags = getattr(audio, "tags", None)
+        if not tags:
+            return {}
+        found: dict[str, str] = {}
+        for name, keys in SONG_TAGS.items():
+            for key in keys:
+                try:
+                    value = tags.get(key)
+                except Exception:  # noqa: BLE001 - a key this tag format has no word for
+                    value = None
+                first = value[0] if isinstance(value, list | tuple) and value else value
+                text = " ".join(str(first).split()) if first else ""
+                if text:
+                    found[name] = text[:512]
+                    break
+        return found
+    except Exception:  # noqa: BLE001 - a tag problem never refuses an otherwise good file
+        return {}
 
 
 def _isrc_tag(path: str) -> str | None:

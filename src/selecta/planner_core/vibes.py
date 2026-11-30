@@ -628,6 +628,16 @@ def evidence(vibe: Vibe) -> list[str]:
     return [words for name, words in EVIDENCE_WORDS.items() if name in names]
 
 
+LYRIC_EVIDENCE = frozenset({"about", "hook", "wordy", "english"})
+"""The traits that are read from a song's timed lyrics and nothing else."""
+
+
+def needs_lyrics(vibe: Vibe) -> bool:
+    """Whether this idea chooses its songs by anything read from lyrics. Such an idea can
+    never find a song in a library that has no timed lyrics at all."""
+    return bool(_names_read(vibe.fits) & LYRIC_EVIDENCE)
+
+
 def belonging(name: str, songs: list[SongInfo], traits: dict[int, Traits]) -> dict[int, float]:
     """How much each song suits the mix of this name, 0 to 1, for choosing what to add to it. Songs
     that fit start at a half. A mix someone made themselves has no such opinion."""

@@ -9,8 +9,10 @@ and grouping copies stays that module's job). The shell then lists it, marks it 
 `storage.upload_identity` the song is also found by the song the upload named, its other known
 hashes and its audio id (`storage.upload_identity`).
 
-The title and artist come from the file name: "Artist - Title.mp3" is split at the first " - ";
-anything else is the title with the artist unknown. Tags read later by analysis may replace them.
+The title, artist, album, genre and year come from the file's own tags, read when the upload is
+checked (`audio_check._song_tags`). A file without a title or artist tag is named from its file
+name: "Artist - Title.mp3" is split at the first " - "; anything else is the title with the
+artist unknown.
 """
 
 from __future__ import annotations
@@ -35,10 +37,54 @@ def title_and_artist(file_name: str) -> tuple[str, str]:
     return stem[:512], UNKNOWN_ARTIST
 
 
+def named(file_name: str, tags: dict[str, str] | None) -> dict[str, object]:
+    """What an uploaded song is called: its own tags first, the file name for what they lack."""
+    tags = tags or {}
+    title, artist = title_and_artist(file_name)
+    if tags.get("title"):
+        # a tagged title with no artist tag keeps the artist the file name gave, if any
+        title = tags["title"][:512]
+    if tags.get("artist"):
+        artist = tags["artist"][:512]
+    found: dict[str, object] = {"title": title, "artist": artist}
+    if tags.get("album"):
+        found["album"] = tags["album"][:512]
+    if tags.get("genre"):
+        found["genre"] = tags["genre"][:128]
+    year = (tags.get("year") or "")[:4]
+    if year.isdigit() and 1900 <= int(year) <= 2200:
+        found["release_year"] = int(year)
+    return found
+
+
+def _name_from_tags(conn: Connection, workspace_id: str, song_id: int | None,
+                    file_name: str, tags: dict[str, str] | None) -> None:
+    """A song that was named from a file name (its artist is still unknown) takes the names its
+    file carries, so uploading it again puts right what an earlier upload guessed. A song with
+    an artist keeps every word it has: those came from tags or from the member."""
+    import sqlalchemy as sa
+
+    from selecta.local_media.schema import local_songs
+
+    if song_id is None or not (tags or {}).get("artist"):
+        return
+    try:
+        with conn.begin_nested():
+            conn.execute(
+                sa.update(local_songs)
+                .where(local_songs.c.workspace_id == workspace_id, local_songs.c.id == song_id,
+                       local_songs.c.artist == UNKNOWN_ARTIST)
+                .values(**named(file_name, tags))
+            )
+    except Exception:  # noqa: BLE001 - a naming problem never loses the stored file
+        log.exception("upload.catalogue_link could not name song %s from its tags", song_id)
+
+
 def register_upload(
     conn: Connection, workspace_id: str, *, sha256: str, file_name: str,
     duration_s: float | None, codec: str | None, sample_rate: int | None,
     song_id: int | None = None, audio_id: str | None = None,
+    tags: dict[str, str] | None = None,
 ) -> int | None:
     """Add the uploaded song to the catalogue, or find it there. Returns its catalogue id. A
     failure is logged and leaves the upload accepted: the file is safe either way.
@@ -53,13 +99,14 @@ def register_upload(
     from selecta.storage import upload_identity
 
     if upload_identity.on():
-        title, artist = title_and_artist(file_name)
-        new = {"content_sha256": sha256.lower(), "title": title, "artist": artist,
+        new = {"content_sha256": sha256.lower(), **named(file_name, tags),
                "duration_s": duration_s, "codec": codec, "sample_rate": sample_rate}
         try:
             with conn.begin_nested():
-                return upload_identity.register(conn, workspace_id, sha=sha256.lower(), new=new,
-                                                song_id=song_id, audio_id=audio_id)
+                found = upload_identity.register(conn, workspace_id, sha=sha256.lower(), new=new,
+                                                 song_id=song_id, audio_id=audio_id)
+            _name_from_tags(conn, workspace_id, found, file_name, tags)
+            return found
         except Exception:  # noqa: BLE001 - the stored file must not be lost over its listing
             log.exception("upload.catalogue_link failed for workspace %s", workspace_id)
             return None
@@ -71,9 +118,9 @@ def register_upload(
                local_songs.c.content_sha256 == sha256.lower())
     ).first()
     if known is not None and known.deleted_at is None:
+        _name_from_tags(conn, workspace_id, int(known.id), file_name, tags)
         return int(known.id)
-    title, artist = title_and_artist(file_name)
-    song = {"content_sha256": sha256.lower(), "title": title, "artist": artist,
+    song = {"content_sha256": sha256.lower(), **named(file_name, tags),
             "duration_s": duration_s, "codec": codec, "sample_rate": sample_rate}
     try:
         with conn.begin_nested():
@@ -84,4 +131,4 @@ def register_upload(
     return int(answers[0]["song_id"]) if answers else None
 
 
-__all__ = ["UNKNOWN_ARTIST", "register_upload", "title_and_artist"]
+__all__ = ["UNKNOWN_ARTIST", "named", "register_upload", "title_and_artist"]
