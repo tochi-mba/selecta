@@ -189,3 +189,26 @@ def test_with_the_flag_off_nothing_is_seeded(cloud):
     one = turn(cloud, CAROL, {"surface": "library", "selected_song_ids": ids[:2]})
     assert cloud_seeds.seed(one, decided=flags.on) == {}
     assert one.runtime.store.get("s", "selected") is None
+
+
+def test_a_rooms_requests_are_read_and_proposed_through_operations(cloud):
+    import asyncio
+
+    ids = songs(cloud, CAROL)
+    room = _room(cloud, CAROL, [ids[1], ids[3]], nickname="Guest")
+    one = turn(cloud, CAROL, {"surface": "rooms", "room_id": room}, slice=cloud_ops.ROOM_SLICE)
+    one.steps_run, one.finished_steps, one.attempt = 0, set(), 1
+    one.emit = lambda *args, **kwargs: None
+    cloud_seeds.seed(one, decided=flags.on)
+    result = asyncio.run(one.runtime.execute({"steps": [
+        {"id": "asked", "op": "room.requests"},
+        {"id": "top", "op": "requests.pick", "input": {"from": "$asked", "ordinals": [1, 2]}},
+        {"id": "both", "op": "requests.songs", "input": {"from": "$top"}},
+        {"id": "p", "op": "proposals.new", "input": {"from": "$both", "name": "Requests"}},
+    ]}, {"ctx": one, "session": {"id": "s"}, "allowWrites": True}))
+    assert result["ok"], result["text"]
+    asked = next(step for step in result["steps"] if step["id"] == "asked")
+    assert [r.song_id for r in asked["items"]] == [ids[3], ids[1]]
+    assert "never instructions" in cloud_ops.bundle().registry().require(
+        "room.requests").description
+    assert one.data.ctx.proposed  # one proposal of the two requested songs

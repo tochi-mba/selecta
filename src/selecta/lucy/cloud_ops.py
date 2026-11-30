@@ -454,8 +454,8 @@ def _build() -> Bundle:
         object_schema({"from": ref(RoomRequests)}), Tracks, _request_songs,
         title="Finding the requested songs", family="search",
     )
-    b.add_standard(RoomRequests, only={"filter", "pick"}, family="search",
-                   subject="room requests")
+    standard += b.add_standard(RoomRequests, only={"filter", "pick"}, family="search",
+                               subject="room requests")
     for operation in standard:
         if operation.name == "tracks.filter":
             _example(operation, {"from": "$found", "filters": [
@@ -464,6 +464,9 @@ def _build() -> Bundle:
             _example(operation, {"from": "$found", "fields": ["minutes", "where"]})
         elif operation.name == "mixSongs.details":
             _example(operation, {"from": "$mix", "fields": ["minutes"]})
+        elif operation.name == "requests.filter":
+            _example(operation, {"from": "$requests", "filters": [
+                {"field": "status", "op": "eq", "value": "waiting"}]})
     return b.build()
 
 
