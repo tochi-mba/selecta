@@ -49,3 +49,5 @@ stops mounting the dock, `CloudListen` renders its own bar with the original one
 `LibraryPanel` plays through its own element, exactly as before.
 
 `web/src/devices/useZoneSpeaker.ts`: one audio element, owned by the leased business zone speaker, stopped on lease expiry, handback, focus transfer or unmount.
+
+`web/src/devices/backgroundPlay.ts`: one audio element looping a silent track beside the browser mix (`devices.background_play`). Android shows its media notification and keeps the sound going with the screen off only while an audio element plays, and Safari shows its Now Playing controls the same way. It plays only while the mix plays on this device, never carries music, and pauses or plays the mix when the system pauses or plays it.
