@@ -246,9 +246,29 @@ function start() {
   // a laptop waking from sleep: look again rather than wait for the timer that slept with it
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && state.status !== 'online') void probeNow();
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+      if (document.visibilityState === 'visible' && state.status !== 'online') {
+        if (flagOn('devices.background_play')) leaveOutHiddenTime();
+        void probeNow();
+      }
+      hiddenAt = null;
     });
   }
+}
+
+/** When the page last went to the background, while it is there. */
+let hiddenAt: number | null = null;
+
+/** devices.background_play: time spent hidden is not an outage anyone saw. A phone that locks
+ * drops its connections and its requests fail; on coming back the outage is counted from where
+ * it stood when the page hid (or from now, when it began while hidden), so a long lock never
+ * reads as a long outage, and "Back online" is said only for one the person was there for. The
+ * unreachable grace starts again too, so nothing is said before the probe has answered. */
+function leaveOutHiddenTime(): void {
+  if (state.since === null || hiddenAt === null) return;
+  const now = Date.now();
+  const since = state.since >= hiddenAt ? now : state.since + (now - hiddenAt);
+  set({ since: Math.min(since, now) });
 }
 
 /** The connection state as a hook. */

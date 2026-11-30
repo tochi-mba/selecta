@@ -46,6 +46,9 @@ class HeartbeatBody(DeviceBody):
     # "playing" needs the time a person confirmed the check tone; without it, it is unverified.
     output_status: Literal["playing", "output_unverified", "uncertain", "interrupted"] | None = None
     output_verified_at: float | None = Field(default=None, ge=0)
+    # devices.background_play: the speaker's page is hidden (the screen locked, another app or
+    # tab in front), so its timers may slow down; ignored while the flag is off.
+    background: bool | None = None
 
 
 class TakeOverBody(DeviceBody):

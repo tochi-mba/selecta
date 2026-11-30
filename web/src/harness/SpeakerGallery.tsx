@@ -1,7 +1,7 @@
 // `/cloud-harness.html?page=speaker`: where the music plays (devices.speaker_picker) and the
 // notices that never move the page (cloud.status_line), on invented devices, with no account and
 // no server. The chips, the Play on list and the floating notice line are the real components; the
-// rows come from the real model (devices/speakerSwitch.ts). `&sheet=remote|here|tab|none|asking`
+// rows come from the real model (devices/speakerSwitch.ts). `&sheet=remote|here|tab|offline|background|none|asking`
 // opens the list in that state; `&notes=1` shows the status line with three notices at once.
 import { useEffect, useState } from 'react';
 import '../styles/tokens.css';
@@ -49,6 +49,8 @@ const STATES: Record<string, { now: SpeakerNow; label: string }> = {
   tab: { label: 'Another tab playing', now: { kind: 'other_tab' } },
   carry: { label: 'The playing tab closed', now: { kind: 'carry_on' } },
   offline: { label: 'The laptop stopped answering', now: { kind: 'offline', deviceId: 'laptop', name: 'Tochi’s laptop' } },
+  // devices.background_play: it said SelectaDJ went to the background there before it went quiet
+  background: { label: 'The laptop went quiet in the background', now: { kind: 'offline', deviceId: 'laptop', name: 'Tochi’s laptop', background: true } },
   none: { label: 'Nothing playing', now: { kind: 'none' } },
 };
 

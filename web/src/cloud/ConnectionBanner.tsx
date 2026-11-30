@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { feelOn, onFeelChange } from '../feel/root';
+import { flagOn } from '../flags';
 import { usePresence } from '../ui/exitMotion';
 import { probeNow, useConnection } from './connection';
 import { checkedAt } from './offlineCache';
@@ -54,6 +55,10 @@ export function ConnectionBanner({ plays = false, cachedAt, signedOutOffline = f
   if (signedOutOffline && state.status !== 'online') {
     words = 'You’re offline. Showing what this device knows; you’ll be signed in again when the connection is back.';
     if (state.status === 'unreachable') action = { label: 'Try now', run: () => void probeNow(), busy: state.reconnecting };
+  } else if (state.status === 'offline' && state.reconnecting && state.since !== null && now - state.since < UNREACHABLE_GRACE_MS && flagOn('devices.background_play')) {
+    // devices.background_play: just back from the background (connection.ts counts the outage
+    // from here) and checking again: nothing is said until the check answers
+    words = null;
   } else if (state.status === 'offline') {
     words = plays
       ? 'You’re offline. SelectaDJ keeps playing and will carry on when the connection is back.'

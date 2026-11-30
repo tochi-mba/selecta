@@ -31,6 +31,8 @@ import { deviceRenderOn, type StudioSong } from './deviceStudio';
 import { makeDeviceStudio } from './studioWiring';
 import { CloudSeams, cloudPairsOf, cloudSeamsOn, withCloudSeams, type CloudPair } from './cloudSeams';
 import { browserConnection } from './studioPlan';
+import { askForMusicSession, backgroundPlayOn, presenceTrack, type PresenceTrack } from '../devices/backgroundPlay';
+import { keepSoundWhenHidden } from '../engine/state';
 
 /** The shell player for local-first Cloud (ADR-0462 BF-0462-06): the browser engine's speaker
  * (ADR-0457 BrowserSpeaker) driven through the ADR-0415 playback session (usePlaybackDevice),
@@ -469,6 +471,8 @@ export const startBrowserEngine: EngineStarter = async (resolve, queueLength, se
     const speaker = engine.createSpeaker({
       audio: opened, probe, resolve, queueLength, seam, decoded,
       planAhead: seamLeadOn,
+      // devices.background_play: keep time on the audio clock too, read as it runs
+      background: backgroundPlayOn,
       level: (buffer) => (seamLeadOn() ? songLevels().of(buffer) : Promise.resolve(1)),
     });
     void speaker.limiter().then((installed) => { limiter = installed; roster = rosterNow(); }, () => undefined);
@@ -579,6 +583,34 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   speakerNow.current = speaker;
   const apiNow = useRef(api);
   apiNow.current = api;
+  // devices.background_play: the silent track the system sees while the mix plays here
+  // (devices/backgroundPlay.ts), made on the first press that needs it
+  const presence = useRef<PresenceTrack | null>(null);
+  const playerNow = useRef<LocalFirstPlayer | null>(null);
+  const speakingNow = useRef<() => boolean>(() => false);
+  const presenceNow = useCallback((): PresenceTrack | null => {
+    if (!backgroundPlayOn()) return null;
+    presence.current ??= presenceTrack({
+      // the system paused the track (a call, another app, the notification's own button): the
+      // mix pauses too, so the lock screen never says paused over music, and the other way round
+      onSystemPause: () => {
+        const player = playerNow.current;
+        if (player && speakingNow.current() && player.state.phase === 'playing') void player.togglePause();
+      },
+      onSystemPlay: () => {
+        const player = playerNow.current;
+        if (player && speakingNow.current() && player.state.phase === 'paused') void player.togglePause();
+      },
+    });
+    return presence.current;
+  }, []);
+  useEffect(() => () => { presence.current?.dispose(); presence.current = null; }, []);
+  // hiding the page is no evidence the sound stopped while nothing plays here, or while the
+  // silent track keeps the mix going; a suspended context still says so itself (engine/state.ts)
+  useEffect(() => {
+    keepSoundWhenHidden(() => backgroundPlayOn() && (speakerNow.current?.state().phase !== 'playing' || presence.current?.playing() === true));
+    return () => keepSoundWhenHidden(null);
+  }, []);
   // cloud.device_render: transitions rendered ahead in play order, from the speaker's own decodes
   const studio = useMemo(() => makeDeviceStudio({
     request: (path, init) => apiNow.current(path, init, workspaceId),
@@ -705,6 +737,12 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   const playHere = useCallback(async (at?: StartAt, insist: boolean | 'free' = false): Promise<string> => {
     tabLog('player playHere', { refusal: !!refusal, speaker: !!speaker });
     if (refusal) return '';
+    // devices.background_play: inside the press, before anything waits, ask for a music audio
+    // session and start the silent track once, so both are allowed later without a press
+    if (backgroundPlayOn()) {
+      askForMusicSession();
+      presenceNow()?.prime();
+    }
     startAt.current = at;
     // Open the AudioContext synchronously from the player's press, before the session fetch.
     // iOS Safari and autoplay policies may reject play() if setup waits on network first.
@@ -775,7 +813,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     startAt.current = undefined;
     await pb.playHere(insist === true ? undefined : owner.current, at);
     return '';
-  }, [pb, refusal, resolve, speaker, starter, wiring]);
+  }, [pb, refusal, resolve, speaker, starter, wiring, presenceNow]);
 
   const actions: PlayerActions = { playHere, command: pb.command, remoteControl, speaker };
   const here = speaker?.position() ?? null;
@@ -786,8 +824,18 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     heldVolume: offlinePlaybackOn() ? pb.heldVolume() : null,
   };
   const player = useMemo(() => new LocalFirstPlayer(facts, actions), []);
+  playerNow.current = player;
+  speakingNow.current = pb.isSpeaker;
   // facts change every render; the player tells its listener only when the state moved
   useEffect(() => { player.update(facts, actions); });
+  // devices.background_play: the silent track plays while the mix plays (or loads) here, and
+  // stops with it; every engine change re-renders, so it follows without a timer
+  const soundingHere = pb.isSpeaker() && (engine?.phase === 'playing' || engine?.phase === 'loading');
+  useEffect(() => {
+    const track = soundingHere ? presenceNow() : null;
+    if (track) track.follow(true);
+    else presence.current?.follow(false);
+  }, [soundingHere, presenceNow]);
   // playing offline ended because another device took over (or the sign-in ended): say so
   useEffect(() => { if (pb.offlineNotice) player.say(pb.offlineNotice); }, [player, pb.offlineNotice]);
   // While this device speaks, a real clock moves the played time forward; render-driven

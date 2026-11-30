@@ -22,6 +22,7 @@ from selecta.local_media import places, store, versions
 from selecta.persistence import db_now, transaction
 from selecta.playback import default_speaker
 from selecta.playback.schema import devices as playback_devices
+from selecta.playback.schema import playback_sessions
 from selecta.work import outbox
 
 # A library of 20,000 songs is 20 pages: the Library is waiting on the whole list (staging
@@ -33,6 +34,26 @@ _MAX_AVAILABILITY_SNAPSHOT_IDS = 20_000
 ONLINE_WITHIN_SECONDS = 30.0
 
 HOLDINGS_TOPIC = "devices.holdings"
+
+
+def background_speaker(conn, workspace_id: str, now: float) -> str | None:
+    """devices.background_play: the personal session's speaker while it holds a live lease and
+    has said its page is hidden. Its heartbeats may come a minute apart, so "seen in the last 30
+    seconds" would call it offline between them. The mark is only stored while the flag is on."""
+    row = conn.execute(
+        sa.select(
+            playback_sessions.c.active_device_id,
+            playback_sessions.c.lease_expires_at,
+            playback_sessions.c.speaker_output,
+        )
+        .where(playback_sessions.c.workspace_id == workspace_id)
+        .where(playback_sessions.c.zone_id.is_(None))
+    ).first()
+    if row is None or not row.active_device_id or float(row.lease_expires_at or 0) <= now:
+        return None
+    output = row.speaker_output or {}
+    said = output.get("background") is True and output.get("device_id") == row.active_device_id
+    return row.active_device_id if said else None
 
 
 class SongRegistration(BaseModel):
@@ -287,13 +308,15 @@ def install_routes(
                 .order_by(playback_devices.c.last_seen_at.desc(), playback_devices.c.id)
             ).mappings().all()
             counts = store.holding_counts(conn, workspace_id)
+            hidden_speaker = background_speaker(conn, workspace_id, now)
             answer: dict[str, Any] = {
                 "devices": [
                     {
                         "device_id": row["id"],
                         "name": row["name"],
                         "last_seen_at": row["last_seen_at"],
-                        "online": now - float(row["last_seen_at"]) <= ONLINE_WITHIN_SECONDS,
+                        "online": now - float(row["last_seen_at"]) <= ONLINE_WITHIN_SECONDS
+                        or row["id"] == hidden_speaker,
                         "songs": counts.get(row["id"], {}).get("songs", 0),
                         "reported_at": counts.get(row["id"], {}).get("reported_at"),
                     }

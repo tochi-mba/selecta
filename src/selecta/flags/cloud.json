@@ -775,6 +775,16 @@
       "kind": "release",
       "owner": "playback"
     },
+    "devices.background_play": {
+      "label": "Keeps playing in the background",
+      "about": "The browser player keeps going with the screen locked, another app in front or another tab showing: it asks the browser for a music audio session, plays a silent media track beside the mix so the phone shows its media notification and lock-screen controls, keeps time on the audio clock so the next song still starts, and tells the session it is in the background, which then waits longer before calling it offline. Coming back re-checks the connection before saying anything. Off: everything as before.",
+      "requires": ["devices.browser_player"],
+      "surfaces": ["cloud.listen"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
     "cloud.browser_dsp": {
       "label": "Browser DSP",
       "about": "The browser player's mixing DSP tiers, labelled honestly where they differ musically (ADR-0459).",
