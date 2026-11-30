@@ -69,4 +69,9 @@ BRAIN_SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/discoveries"): None,
     ("POST", "/api/discoveries/sweep"): {"song_ids": [1, 2]},
     ("POST", "/api/discoveries/{discovery_id}/review"): {"verdict": "approved"},
+    # the account's chord matches over its whole library (cloud_brain.harmonic_routes,
+    # cloud.harmonic_matches): workspace-scoped like the discovery routes above
+    ("GET", "/api/harmonic-matches/progress"): None,
+    ("POST", "/api/harmonic-matches/sweep"): {},
+    ("POST", "/api/harmonic-matches/{discovery_id}/hear"): {},
 }
