@@ -11,7 +11,7 @@ import os
 import subprocess
 import sys
 
-HEAVY = ("torch", "librosa", "numba", "sklearn", "demucs")
+HEAVY = ("torch", "librosa", "numba", "sklearn", "demucs", "scipy")
 
 
 def test_starting_the_cloud_api_loads_no_analysis_library():
