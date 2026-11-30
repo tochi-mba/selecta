@@ -6,6 +6,7 @@ import '../styles/lucy.css';
 import { Badge, Notice, SettingsCard } from '../cloud/AccountLayout';
 import { Action, Skeleton } from '../ui/controls';
 import { dateWords } from '../ui/format';
+import { LUCY_TURNS_EVENT } from '../cloud/eventNames';
 import { LUCY_USAGE_EVENT, windowsOf, type LucyMonth, type LucyWindows } from '../cloud/lucyUsage';
 import { LucyMonthMeter, LucyUsageMeter } from './LucyUsageMeter';
 
@@ -54,7 +55,7 @@ export const SENT_TO_LUCYS_AI = 'When Lucy works on a request, SelectaDJ’s AI 
 export const NOT_SENT_TO_LUCYS_AI = 'Never sent:';
 
 /** Said on `window` when the server says a Lucy turn was settled (CloudApp's event stream). */
-export const LUCY_TURNS_EVENT = 'selecta:lucy-turns';
+export { LUCY_TURNS_EVENT };
 
 export function LucyCloudSettings({ request, features = {} }: { request: Request; features?: Record<string, boolean> }) {
   const [status, setStatus] = useState<CloudLucy | null>(null);

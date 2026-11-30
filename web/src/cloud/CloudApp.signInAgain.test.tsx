@@ -29,6 +29,9 @@ vi.mock('@workos-inc/authkit-react', () => ({
 }));
 
 const { CloudApp, SIGN_IN_TIMING } = await import('./CloudApp');
+// What a signed-in account opens is its own chunk (CloudSignedIn.tsx, with the shell): load it once
+// here so transforming it is not counted against the first test's one-second wait for the page.
+await import('./CloudSignedIn');
 const REAL_TIMING = { ...SIGN_IN_TIMING };
 /** The same rules on a short clock, so the tests take moments and never race a real ten seconds. */
 const FAST = { waits: [20, 30, 40], patienceMs: 400, openRetryMs: 40, healFirstMs: 60, healMaxMs: 200 };

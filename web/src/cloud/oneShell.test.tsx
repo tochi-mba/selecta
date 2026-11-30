@@ -32,7 +32,7 @@ vi.mock('../media', async (importOriginal) => {
 
 const media = await import('../media');
 const { CloudApp } = await import('./CloudApp');
-await import('./CloudShell');
+await import('./CloudSignedIn');
 
 type Row = { id: number; title: string; artist: string; available_on: number; content_sha256?: string; cloud?: { asset_id: string; bytes: number; format: string | null; copies: number } | null };
 
