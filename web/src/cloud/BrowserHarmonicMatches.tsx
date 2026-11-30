@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './cloudMusic.css';
+import '../styles/match-deck.css';
 import { musicHome, type MusicHome } from '../copy';
 import type { MediaResolver } from '../media';
 import { releaseAudio, takeAudio } from '../audio/focus';

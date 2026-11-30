@@ -38,6 +38,7 @@ overlap or a new breakpoint fails the test until it is given an owner here.
 | `styles/feel-local.css` | the feel system applied to the local app only: first scan, export, Workspace jobs, errors and the not-found page (ADR-0477) | `main.tsx` |
 | `styles/typography.css` | type roles applied where an earlier rule left a gap, wrapping, tabular numbers (ADR-275) | `main.tsx`, last |
 | `styles/lucy.css` | Lucy conversation, proposals, approval and history | `views/Lucy.tsx` (loaded with the Lucy page) |
+| `styles/match-deck.css` | the Match Deck card on Harmonic matches: covers, titles, keys and tempos, the shared bars, chord pills, Hear blend and the Yes, Skip and No bar | `cloud/BrowserHarmonicMatches.tsx` |
 
 Feature-local sheets live beside the one component that imports them and style nothing else:
 
@@ -146,6 +147,7 @@ wins, and the row says which.
 | `max-width: 620px` | `style.css` | timeline rows and the legacy `.song-row` stack (Library's own rule in operations.css wins) |
 | `max-width: 620px` | `styles/creation.css` | timeline grip column, Story rows |
 | `max-width: 620px` | `styles/listening.css` | vibe cards one column |
+| `max-width: 620px` | `styles/match-deck.css` | the Match Deck card stacks its two songs with the shared bars between them |
 | `max-width: 620px` | `styles/operations.css` | Library rows stack actions under readiness |
 | `max-width: 620px` | `styles/polish.css` | vibe skeleton one column |
 | `min-width: 621px` | `styles/polish.css` | vibe skeleton in the two-column band (621 to 1040px) stands as tall as the real cards, whose words wrap more there (P0032); pairs with the 620px rule above |
