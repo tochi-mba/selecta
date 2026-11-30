@@ -443,3 +443,9 @@ button.g-round-opt:active { background: var(--surface-selected); }
 /* Reduced motion: nothing moves. Every keyframe above only animates from a start state, so the
    resting state (a drawn check, a settled row) is what shows. */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* rooms.vibe_pulse: three kind directions under the playing song, one standing choice per guest */
+.g-vibe { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: var(--space-2); }
+.g-vibe-pill { min-height: var(--control-height); padding: var(--space-2) var(--space-cozy); border-radius: var(--radius-pill); background: transparent; color: var(--ink); border: 1px solid var(--line); font-weight: var(--weight-label); }
+.g-vibe-pill:active { background: var(--surface-selected); }
+.g-vibe-pill[aria-pressed="true"] { border-color: var(--primary-edge); background: var(--primary-fill); color: var(--primary-ink); }

@@ -9,6 +9,7 @@
 // motion: the count simply changes.
 
 import { h } from '../rooms/dom';
+import { vibeLine } from '../rooms/vibeWords';
 import type { Pulse, Round } from '../guest/social/social';
 
 const SPACE = 'http://www.w3.org/2000/svg';
@@ -39,11 +40,14 @@ export function line(pulse: Pulse | undefined): HTMLElement | null {
   const said = pulse.shows.dedications ? pulse.dedication : null;
   const loves = pulse.shows.reactions ? play.loves : 0;
   const loved = Boolean(pulse.shows.reactions && pulse.blend_loved);
-  if (!said && !loves && !loved) return null;
+  // rooms.vibe_pulse: which way the room leans, while any guest has said
+  const vibe = pulse.shows.vibe ? vibeLine(pulse.vibe_pulse) : null;
+  if (!said && !loves && !loved && !vibe) return null;
   return h('p', { className: 'd-social', 'data-key': 'social' },
     said ? h('span', { className: 'd-dedication', 'data-key': `dedication-${said.request_id}` }, said.from ? `${said.words} From ${said.from}.` : said.words) : null,
     loves ? h('span', { className: 'd-loves', 'data-key': 'loves' }, heart('d-heart'), lovesWord(loves)) : null,
-    loved ? h('span', { className: 'd-loved', 'data-key': `loved-${play.play_id}` }, 'The room loved that blend') : null);
+    loved ? h('span', { className: 'd-loved', 'data-key': `loved-${play.play_id}` }, 'The room loved that blend') : null,
+    vibe ? h('span', { className: 'd-vibe', 'data-key': 'vibe' }, `Room vibe: ${vibe}`) : null);
 }
 
 /** Tonight in numbers, for the whole screen once the room has ended. */
