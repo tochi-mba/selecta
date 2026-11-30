@@ -118,6 +118,29 @@ The page (`web/src/cloud/BrowserHarmonicMatches.tsx`) lists these with this brow
 pairs for songs only on the device, and says what it compares for an account with music in the
 cloud library, on its devices, or both (`harmonicWords.ts`).
 
+## What an answer does (`cloud.harmonic_answers_shape_mixes`)
+
+The Desktop keeps a Yes or No on the link and nothing in its planner reads it (to-do
+T-20261130-1c6a). In Cloud, everything that plans for the account reads its answered links
+(`engine_store.discovery.answered`, at most 5,000, newest link's answer standing) into its
+`SeamMemory` through `cloud_brain/chord_answers.py`, in the caller's workspace only:
+`POST /api/planning/order`, `/candidates`, `/candidates/script` and `/suggest`, the uploaded-music
+order (`hosted_brain.plan_order`) and each uploaded-music seam's chooser, which gets the shared
+bars in its job's mix context (`hosted_brain.pair_preferences`, `workers/engine_core.py`).
+What the planner does with them is `planner_core/chord_answers.py`:
+
+- A Yes pulls the two songs together when a mix is ordered (as far as a shared phrase pulls), only
+  among the songs already chosen for that mix, and the step says "you said their chords line up".
+- Where their chords line up as recorded (the link moved nothing) and their bars are the same
+  length, the chooser offers the blend that lays the outgoing song's shared bars over the incoming
+  song's and puts it ahead; the audition's "both at once" is that very overlap. Every option for
+  the pair carries "you said their chords line up", which the seam inspector's "Why this
+  transition?" shows. A link that moved a song gets the pull only: nothing in a mix moves a song's
+  pitch (to-do T-20261130-c85f).
+- A No takes away the credit their keys give two songs towards being put together.
+
+Off, nothing is read, and the page says answers never add anything to a mix, as before.
+
 ## The listening study
 
 `listening.py` keeps every rule; with the flag on every read and write goes through

@@ -20,12 +20,11 @@ from selecta.analysis.key import (
 )
 from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core.chord_answers import (
-    CONFIRMED,
-    LINED_UP,
     LINED_UP_BONUS,
     Lined,
     lined_cues,
     on_the_chords,
+    told,
 )
 from selecta.planner_core.fit import (
     CLOSE_TEMPO,
@@ -315,7 +314,7 @@ def enumerate_candidates(
     `gates` are the limits to apply (`Gates.with_overrides`), today's hand-set ones when None.
     `chords` are the bars A and B share when the member said their chords line up
     (`planner_core.chord_answers`): every option says so, and the blend on those bars is offered
-    and put a little ahead."""
+    and put ahead."""
     gates = gates or DEFAULT_GATES
     recipes = recipes or all_recipes()
     gap = tempo_gap(a, b)
@@ -372,7 +371,8 @@ def enumerate_candidates(
                         and not _safe_outro_intro_blend(a, b, exit_cue, entry_cue, bars)
                     ):
                         # without lyrics or ears, restrict long overlaps to outro->intro zones;
-                        # the member heard the shared-chords overlap before saying yes to it
+                        # except the shared-chords overlap, which the audition offered the member
+                        # by ear ("both at once") before they said yes to it
                         continue
                     candidate = _score(
                         recipe, a, b, exit_cue, entry_cue, bars, gap, blend_gap, gates
@@ -389,7 +389,7 @@ def enumerate_candidates(
                         reasons = candidate.reasons
                         if chords is not None:
                             # chords is None whenever the member hasn't said yes to these two
-                            reasons = (CONFIRMED, *reasons, *((LINED_UP,) if lined_up else ()))
+                            reasons = told(reasons, lined_up, exit_cue, entry_cue)
                         if delta != 0.0 or reasons != candidate.reasons:
                             candidate = Candidate(
                                 recipe=candidate.recipe,

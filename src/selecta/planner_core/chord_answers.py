@@ -13,8 +13,8 @@ Cloud it shapes the account's mixes:
   planner weighs (the energy shape, tempo, how the hand-over will sound) still has its say.
 - When their chords line up as recorded (nothing to move) and their bars are the same length, the
   transition chooser is also offered the blend that lays the outgoing song's shared bars over the
-  incoming song's (`lined_cues`), a little ahead of an equal blend (`LINED_UP_BONUS`). The member
-  heard exactly that overlap ("both at once") before saying yes, so it may overlap where the
+  incoming song's (`lined_cues`), and puts it ahead (`LINED_UP_BONUS`). The audition offers the
+  member exactly that overlap ("both at once") before they answer, so it may overlap where the
   chooser would otherwise keep a blend to the outro for want of lyrics. A pair whose chords only
   meet once one song is moved gets the pull and not this blend: nothing in a SelectaDJ mix moves
   a song's pitch (to-do T-20261130-c85f).
@@ -36,9 +36,11 @@ from selecta.planner_core.fit import fold_ratio
 
 CHORDS_PULL = 0.25
 """How far a yes pulls two songs together in a mix's order: a shared phrase's pull."""
-LINED_UP_BONUS = 0.15
-"""How far ahead of an equal blend the one on the shared chords starts. The member heard that very
-overlap, which is worth more than a preferred move's 0.12 (`choose.enumerate_candidates`)."""
+LINED_UP_BONUS = 0.25
+"""How far ahead the blend on the shared chords starts. The member heard that very overlap and said
+yes, which is worth more than a preferred move's 0.12 (`choose.enumerate_candidates`): on the
+planning tests' songs it puts that blend first, ahead of the pair's own best blend (0.86 against
+0.70 before it). The render's checks still decide, and the repair rule moves on if it fails."""
 CONFIRMED = "you said their chords line up"
 LINED_UP = "they overlap on the chords they share"
 SHARED = "shared chords"
@@ -157,6 +159,15 @@ def lined_cues(a: SongInfo, b: SongInfo, lined: Lined | None) -> tuple[list[Cue]
     return [Cue(exit_bar, leave, SHARED, CUE_QUALITY, free)], entries
 
 
+def told(reasons: tuple[str, ...], lined_up: bool, exit_cue: Cue, entry_cue: Cue) -> tuple:
+    """An option's reasons between two songs the member said yes to: that first, then the
+    option's own, then that it overlaps on their shared chords where it does, unless its cues
+    already say so ("shared chords into shared chords")."""
+    if lined_up and not exit_cue.kind == entry_cue.kind == SHARED:
+        return (CONFIRMED, *reasons, LINED_UP)
+    return (CONFIRMED, *reasons)
+
+
 def on_the_chords(
     lined: Lined | None,
     a: SongInfo,
@@ -191,4 +202,5 @@ __all__ = [
     "lined_from",
     "on_the_chords",
     "signed",
+    "told",
 ]
