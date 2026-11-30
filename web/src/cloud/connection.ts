@@ -28,6 +28,8 @@ export type ConnectionState = {
   nextTryAt: number | null;
   /** When the connection last came back (ms since epoch), for "Back online. Catching up...". */
   backAt: number | null;
+  /** How long the last outage lasted (ms), so a blip of a second says nothing when it ends. */
+  downFor: number;
   /** The sign-in ended (a 401 or AuthKit's LoginRequiredError); cleared by the next success. */
   signedOut: boolean;
 };
@@ -46,6 +48,7 @@ let state: ConnectionState = {
   reconnecting: false,
   nextTryAt: null,
   backAt: null,
+  downFor: 0,
   signedOut: false,
 };
 const listeners = new Set<Listener>();
@@ -124,7 +127,8 @@ export function reportOk(): void {
   if (!browserOnline()) answeredDespiteBrowser = true;
   if (state.status === 'online' && !state.signedOut) return;
   const coming = state.status !== 'online';
-  set({ status: 'online', since: null, nextTryAt: null, reconnecting: false, signedOut: false, backAt: coming ? Date.now() : state.backAt });
+  const now = Date.now();
+  set({ status: 'online', since: null, nextTryAt: null, reconnecting: false, signedOut: false, backAt: coming ? now : state.backAt, downFor: coming ? now - (state.since ?? now) : state.downFor });
 }
 
 /** A request could not reach SelectaDJ (a network error, a timeout, a 502/503/504). */
@@ -269,7 +273,7 @@ export function configureConnection(options: { probe?: () => Promise<boolean>; r
     asking = null;
     answeredDespiteBrowser = false;
     probe = options.probe ?? defaultProbe;
-    state = { status: browserOnline() ? 'online' : 'offline', since: browserOnline() ? null : Date.now(), reconnecting: false, nextTryAt: null, backAt: null, signedOut: false };
+    state = { status: browserOnline() ? 'online' : 'offline', since: browserOnline() ? null : Date.now(), reconnecting: false, nextTryAt: null, backAt: null, downFor: 0, signedOut: false };
     for (const listener of [...listeners]) listener();
   }
 }

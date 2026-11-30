@@ -7,6 +7,11 @@ import './connection.css';
 
 /** How long "Back online. Catching up..." stays after the connection returns. */
 const BACK_MS = 4_000;
+/** The service is said not to answer only once it has not answered for this long: the store's
+ * first probe comes after 2 s, so a blip clears before anything is said. */
+export const UNREACHABLE_GRACE_MS = 3_000;
+/** "Back online" is said only after an outage at least this long; a shorter one was never said. */
+export const BACK_AFTER_MS = UNREACHABLE_GRACE_MS;
 
 /** The one quiet connection banner (plan "Nothing is lost", section 1, `cloud.offline_shell`).
  *
@@ -28,15 +33,17 @@ export function ConnectionBanner({ plays = false, cachedAt, signedOutOffline = f
 }) {
   const state = useConnection();
   const [now, setNow] = useState(() => Date.now());
-  const showingBack = state.status === 'online' && state.backAt !== null && now - state.backAt < BACK_MS;
-  // a slow tick only while there is a countdown or a "back online" to clear
-  const ticking = (state.status === 'unreachable' && state.nextTryAt !== null) || (state.status === 'online' && state.backAt !== null && now - state.backAt < BACK_MS);
+  const showingBack = state.status === 'online' && state.backAt !== null && now - state.backAt < BACK_MS && state.downFor >= BACK_AFTER_MS;
+  // not answering for a moment is not said: the first probe usually settles it
+  const unreachableSaid = state.status === 'unreachable' && state.since !== null && now - state.since >= UNREACHABLE_GRACE_MS;
+  // a slow tick only while there is a countdown, a grace to run out or a "back online" to clear
+  const ticking = (state.status === 'unreachable' && (state.nextTryAt !== null || !unreachableSaid)) || showingBack;
   useEffect(() => {
     if (!ticking) return undefined;
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(timer);
-  }, [ticking, state.backAt, state.nextTryAt]);
+  }, [ticking, state.backAt, state.nextTryAt, state.since]);
 
   const kept = cachedAt !== undefined && !signedOutOffline
     ? cachedAt === null ? 'Showing what this device knows.' : `Showing what this device knows. Last checked ${checkedAt(cachedAt)}.`
@@ -51,7 +58,7 @@ export function ConnectionBanner({ plays = false, cachedAt, signedOutOffline = f
     words = plays
       ? 'You’re offline. SelectaDJ keeps playing and will carry on when the connection is back.'
       : 'You’re offline. SelectaDJ will carry on when the connection is back.';
-  } else if (state.status === 'unreachable') {
+  } else if (unreachableSaid) {
     const seconds = state.nextTryAt !== null ? Math.max(1, Math.ceil((state.nextTryAt - now) / 1_000)) : null;
     words = state.reconnecting
       ? 'SelectaDJ’s service isn’t answering. Trying again now.'
