@@ -82,6 +82,42 @@ names, as recorded. The Desktop's `/hear` (a four-step audition with a chord gui
 shift, rendered from the audio files) has no Cloud route: the server never holds audio. Word links in Cloud stay `GET /api/local-media/links`, from the
 catalogue's lyrics, which write nothing.
 
+## The account's own sweep (`cloud.harmonic_matches`)
+
+The sweep above names songs a device measured and plays, so an account whose songs were measured
+by the cloud studio (uploads) found nothing: Harmonic matches said "All 0 songs on this device"
+over a library of hundreds. With `cloud.harmonic_matches` on, the server chooses the songs itself
+(`engine_store.harmonic`, routes in `cloud_brain/harmonic_routes.py`):
+
+- Every live catalogue song that is not another file of a song, not set aside, and has facts
+  (from the cloud studio or a device) is compared, each with every other.
+- `discovery.sweep_many` compares one song with many in a few matrix products and keeps, for each
+  pair, exactly what `audio_links([a, b], 2)` keeps (`tests/test_harmonic_sweep_many.py` checks
+  pair by pair against it). About 0.5 ms a pair here against 12 ms, so a library of 750 songs is
+  about two and a half minutes of server time in all, and 3,000 songs about 40 minutes, spent a
+  couple of seconds a call while Harmonic matches is open (`POST /api/harmonic-matches/sweep`).
+- Progress is one row a song (`discovery_swept`, migration `es0479disc02`): a song is marked once
+  it has been compared with every song marked before it, so every pair of marked songs has been
+  compared. A song whose facts change (a stamp of its artist, length and measurement) is compared
+  again; one whose arrays can't be read is marked `unreadable:` and tried again when its facts
+  change. A mark is only written when every song marked at that moment is one the song was
+  compared with (PostgreSQL holds the check under a per-workspace advisory lock), so two calls at
+  once can't leave a pair out.
+- Each song keeps its 25 closest sequence links from its comparison, and tonal-profile cousins are
+  not kept (nothing reads them), so a library of songs on the same four chords can't fill the
+  account with links. The list (`GET /api/discoveries`) reads at most the 2,000 best waiting links
+  and 2,000 answered ones.
+- `POST /api/harmonic-matches/{id}/hear` sends the numbers the Desktop's audition is made from:
+  the chords read on both songs' matching bars, the bar starts, and B's chords in its own key. The
+  browser plays the chords on a keyboard tone, A's bars with them underneath, B's bars as recorded
+  with them underneath in B's key, and both at once when the keys already match and the stretches
+  are within the browser stretch's 8 percent (`web/src/cloud/harmonicAudition.ts`), from this
+  device or the cloud library.
+
+The page (`web/src/cloud/BrowserHarmonicMatches.tsx`) lists these with this browser's key-profile
+pairs for songs only on the device, and says what it compares for an account with music in the
+cloud library, on its devices, or both (`harmonicWords.ts`).
+
 ## The listening study
 
 `listening.py` keeps every rule; with the flag on every read and write goes through
@@ -106,3 +142,5 @@ store's, both written as `YYYY-MM-DD HH:MM:SS`). They also prove flag off leaves
 unchanged, the migrations keep every row and the trial order, and backup and restore carry the
 tables. `tests/test_cloud_brain_discovery.py` runs the Cloud routes;
 `tests/test_engine_store_discovery_postgres.py` holds the policy and keys on PostgreSQL (CI only).
+`tests/test_cloud_harmonic_matches.py` runs the account's own sweep, its progress and hearing a
+match on SQLite; its advisory lock and the new table's policy are PostgreSQL's alone.
