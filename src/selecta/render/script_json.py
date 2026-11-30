@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 
 from selecta.config import ANALYSIS_VERSION
-from selecta.render.script import Curve, Echo, Part, TransitionScript, Warp, Wash
+from selecta.render.script import Curve, Echo, KeyMove, Part, TransitionScript, Warp, Wash
 from selecta.render.sources import SongFacts, SourceRef
 
 SCHEMA_VERSION = 1
@@ -94,6 +94,9 @@ def _part(part: Part) -> dict:
     data["render_from"] = _optional(part.render_from)
     data["render_until"] = _optional(part.render_until)
     data["follows_b"] = bool(part.follows_b)
+    if part.key_move is not None:
+        # only a key-moved part says so, so every other script's JSON is exactly as before
+        data["key_move"] = {key: _number(value) for key, value in vars(part.key_move).items()}
     return data
 
 
@@ -111,6 +114,8 @@ def _read_part(data: dict, facts_version: int) -> Part:
         moves[name] = None if data.get(name) is None else _read_number(data[name])
     moves["window_origin"] = _read_number(data["window_origin"])
     moves["follows_b"] = bool(data.get("follows_b", False))
+    if data.get("key_move") is not None:
+        moves["key_move"] = KeyMove(**{k: _read_number(v) for k, v in data["key_move"].items()})
     return Part.from_source(ref, facts, _read_warp(data["warp"]), **moves)
 
 

@@ -83,6 +83,8 @@ class OptionBody(BaseModel):
     # every field of a `Cue`, in order: bar, time, kind, quality, vocal free bars
     exit_cue: list[Any] = Field(min_length=5, max_length=5)
     entry_cue: list[Any] = Field(min_length=5, max_length=5)
+    # the semitones a key-moved blend moves B (`repair.Option.key_move`), as the options carry it
+    key_move: int | None = Field(default=None, ge=-6, le=6)
 
 
 class AttemptBody(BaseModel):
