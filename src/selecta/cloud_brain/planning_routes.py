@@ -666,14 +666,15 @@ def _crowd_blend_marks(store: EngineStore) -> list[tuple[int, int, int]]:
 
 
 def _memory(store: EngineStore):
-    """What this workspace's seams, verdicts, and opt-in room guest blend reactions teach the
-    planner (`planner_core.memory.SeamMemory`)."""
+    """What this workspace's seams, verdicts, opt-in room guest blend reactions and answers on
+    Harmonic matches teach the planner (`planner_core.memory.SeamMemory`)."""
+    from selecta.cloud_brain import chord_answers
     from selecta.engine_store import seams
     from selecta.planner_core.memory import SeamMemory
 
     mem = SeamMemory.from_states(seams.records(store))
     mem.learn_crowd_blends(_crowd_blend_marks(store))
-    return mem
+    return chord_answers.taught(mem, store)
 
 
 def _never(store: EngineStore, ids: list[int]) -> set[int]:

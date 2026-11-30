@@ -19,6 +19,14 @@ from selecta.analysis.key import (
     camelot_energy_boost,
 )
 from selecta.analysis.song import Cue, SongInfo
+from selecta.planner_core.chord_answers import (
+    CONFIRMED,
+    LINED_UP,
+    LINED_UP_BONUS,
+    Lined,
+    lined_cues,
+    on_the_chords,
+)
 from selecta.planner_core.fit import (
     CLOSE_TEMPO,
     COLD_ENTRY_DB,
@@ -300,10 +308,14 @@ def enumerate_candidates(
     used_moves: Mapping[str, int] | None = None,
     avoid_moves: set[str] | frozenset[str] | None = None,
     preferred_moves: set[str] | frozenset[str] | None = None,
+    chords: Lined | None = None,
 ) -> list[Candidate]:
     """Every transition worth trying between two songs, best first. A planner checking many pairs
     can pass in a few cues per song, which is far quicker than working them out each time.
-    `gates` are the limits to apply (`Gates.with_overrides`), today's hand-set ones when None."""
+    `gates` are the limits to apply (`Gates.with_overrides`), today's hand-set ones when None.
+    `chords` are the bars A and B share when the member said their chords line up
+    (`planner_core.chord_answers`): every option says so, and the blend on those bars is offered
+    and put a little ahead."""
     gates = gates or DEFAULT_GATES
     recipes = recipes or all_recipes()
     gap = tempo_gap(a, b)
@@ -311,6 +323,12 @@ def enumerate_candidates(
     blend_gap = folded_gap(a, b)
     exits = a.exit_cues()[:8] if exits is None else exits
     entries = b.entry_cues()[:10] if entries is None else entries
+    # the shared-chords cues only ever pair with each other, never with the songs' own cues
+    extra_exits, extra_entries = lined_cues(a, b, chords)
+    extra_exits = [cue for cue in extra_exits if cue.bar not in {one.bar for one in exits}]
+    extra_entries = [cue for cue in extra_entries if cue.bar not in {one.bar for one in entries}]
+    added = set(extra_exits) | set(extra_entries)
+    exits, entries = [*exits, *extra_exits], [*entries, *extra_entries]
     can_beatmatch = (
         a.grid_confidence >= gates.grid
         and b.grid_confidence >= gates.grid
@@ -339,14 +357,22 @@ def enumerate_candidates(
                 if recipe.beatmatched and exit_cue.bar < bars + 4:
                     continue
                 for entry_cue in entries:
+                    lined_up = on_the_chords(
+                        chords, a, b, recipe.beatmatched, recipe.room is not None,
+                        exit_cue, entry_cue, bars,
+                    )
+                    if not lined_up and (exit_cue in added or entry_cue in added):
+                        continue
                     if (
                         recipe.beatmatched
                         and not (a.vocals_known and b.vocals_known)
                         and bars > 4
                         and not sense_on()
+                        and not lined_up
                         and not _safe_outro_intro_blend(a, b, exit_cue, entry_cue, bars)
                     ):
-                        # without lyrics or ears, restrict long overlaps to outro->intro zones
+                        # without lyrics or ears, restrict long overlaps to outro->intro zones;
+                        # the member heard the shared-chords overlap before saying yes to it
                         continue
                     candidate = _score(
                         recipe, a, b, exit_cue, entry_cue, bars, gap, blend_gap, gates
@@ -358,14 +384,20 @@ def enumerate_candidates(
                         prior = int(used.get(recipe.name, 0))
                         if prior > 0 and style is None:
                             delta -= min(prior, 4) * 0.08
-                        if delta != 0.0:
+                        if lined_up:
+                            delta += LINED_UP_BONUS
+                        reasons = candidate.reasons
+                        if chords is not None:
+                            # chords is None whenever the member hasn't said yes to these two
+                            reasons = (CONFIRMED, *reasons, *((LINED_UP,) if lined_up else ()))
+                        if delta != 0.0 or reasons != candidate.reasons:
                             candidate = Candidate(
                                 recipe=candidate.recipe,
                                 exit_cue=candidate.exit_cue,
                                 entry_cue=candidate.entry_cue,
                                 bars=candidate.bars,
                                 score=candidate.score + delta,
-                                reasons=candidate.reasons,
+                                reasons=reasons,
                                 options=candidate.options,
                             )
                         candidates.append(candidate)

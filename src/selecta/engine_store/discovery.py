@@ -210,6 +210,38 @@ def review(store: EngineStore, link_id: int, verdict: str) -> bool:
     return bool(changed)
 
 
+MOST_ANSWERS = 5000
+"""Answered links one read takes, newest first. Each is a member's click, so few accounts come
+near it, and a planning call never reads an unbounded list."""
+
+
+def answered(store: EngineStore, most: int = MOST_ANSWERS) -> list[tuple[int, int, str, dict]]:
+    """The harmonic links this workspace's members answered, oldest first so a newer link's
+    answer stands (`SeamMemory.learn_chord_answers`): (song A, song B, approved or rejected, the
+    link's payload). A payload that isn't readable JSON is left out."""
+    with store.read() as connection:
+        rows = connection.execute(
+            sa.select(seam_book.c.song_a, seam_book.c.song_b, seam_book.c.status,
+                      seam_book.c.payload)
+            .where(
+                store.mine(seam_book),
+                seam_book.c.kind == HARMONIC,
+                seam_book.c.status.in_(("approved", "rejected")),
+            )
+            .order_by(seam_book.c.id.desc())
+            .limit(most)
+        ).all()
+    found = []
+    for a, b, status, text in reversed(rows):
+        try:
+            payload = json.loads(text)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(payload, dict):
+            found.append((int(a), int(b), str(status), payload))
+    return found
+
+
 def count_touching(store: EngineStore, song_ids: Iterable[int]) -> int:
     """How many links name any of these songs, on either side (the relink preview's count)."""
     ids = sorted(song_ids)
@@ -241,7 +273,9 @@ def table_rows(connection: Connection, store: EngineStore) -> dict[str, list[dic
 __all__ = [
     "BATCH",
     "HARMONIC",
+    "MOST_ANSWERS",
     "Link",
+    "answered",
     "compared",
     "count_touching",
     "harmonic_link",

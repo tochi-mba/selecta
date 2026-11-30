@@ -850,6 +850,16 @@
       "kind": "ops",
       "owner": "playback"
     },
+    "cloud.harmonic_answers_shape_mixes": {
+      "label": "Harmonic matches answers shape mixes",
+      "about": "A member's Yes or No on a chord match in Harmonic matches shapes the mixes SelectaDJ makes for the account (planner_core.chord_answers). Yes pulls the two songs towards each other when a mix is ordered from songs already chosen for it, as far as a shared phrase pulls, and never adds a song to a mix; where their chords line up as recorded, the transition chooser also offers the blend that lays one song's shared bars over the other's, a little ahead of an equal blend, and every option between them says the member said their chords line up. No takes away the credit their keys would give them towards being put together. Read per account from its own answers, by the planning routes, the uploaded-music order and the hosted seam's transition chooser; the page says what an answer does. Off: answers are kept and nothing reads them, and the page says they never add anything to a mix, as before.",
+      "requires": ["cloud.harmonic_matches"],
+      "surfaces": ["discover.harmonic"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
     "cloud.device_analysis": {
       "label": "Whole-song facts measured on this device",
       "about": "In a browser library, the background measuring that makes key profiles also measures each song whole, the way the Desktop does: its beat grid, bars, energy, chroma, tone, key, sections and loudness, kept in this browser. With cloud.brain also on, those numbers (never audio, paths or file names) are saved to the account, and the account's planner orders new browser mixes and chooses each transition from them (docs/engineering/device-to-account.md). Beats come from the Desktop's own tracker, Beat This, run in the browser where its model file is served from SelectaDJ's site, its Tier 3 review has passed and the device is fast enough; elsewhere from a lighter estimate, which the account ranks below the tracker and measures again once the tracker is there (docs/engineering/device-beats.md). Off: songs get their key profile only, nothing is sent, and mixes are ordered and blended as before.",

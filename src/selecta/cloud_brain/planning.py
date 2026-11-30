@@ -13,7 +13,10 @@ the repair rule (docs/engineering/cloud-planning.md). The Desktop's own calls ar
 `order` learns from the workspace's own seams and the member's Good and Bad verdicts, as the
 Desktop's mix build learns from its seam history (`SeamMemory`, built by the route from the seam
 tables, docs/engineering/engine-store-seams.md). No word links are known (`phrases` is empty),
-exactly as a Desktop library without them.
+exactly as a Desktop library without them. With `cloud.harmonic_answers_shape_mixes` the memory
+also holds the member's Yes and No on Harmonic matches (`cloud_brain.chord_answers`), which
+`order` and `pool` follow (`planner_core.chord_answers`); the Desktop keeps the same answers and
+its planner reads none of them.
 """
 
 from __future__ import annotations
@@ -92,12 +95,19 @@ def pool(
     family, as the Desktop's mix build picks each move (`planner_core.beam._best_move`); a pair
     with none of the family keeps every move. When `memory` carries per-account seam ratings or
     opt-in room guest blend reactions, candidate scores are weighted by `memory.move_factor` so
-    the account's engine dynamically adapts to its taste."""
+    the account's engine dynamically adapts to its taste. When the member said on Harmonic
+    matches that A's and B's chords line up, every option says so and the blend on their shared
+    bars is offered (`planner_core.chord_answers`), unless A would leave before `leave_after`."""
     from dataclasses import replace
+
+    from selecta.planner_core.chord_answers import leaving_after
 
     if move is not None and move not in all_recipes():
         raise PlanningRefused("unknown_move", "That isn't a move SelectaDJ can plan.")
-    ranked = enumerate_candidates(a, b, move, exits=exits_after(a, leave_after))
+    chords = memory.chords_line_up(a.id, b.id) if memory is not None else None
+    ranked = enumerate_candidates(
+        a, b, move, exits=exits_after(a, leave_after), chords=leaving_after(chords, a, leave_after)
+    )
     allowed = styles_for_language(language) if move is None and language else None
     if allowed is not None:
         ranked = [one for one in ranked if one.recipe.name in allowed] or ranked

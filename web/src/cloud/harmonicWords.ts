@@ -7,8 +7,14 @@ import type { AccountProgress } from './deviceMusicDiscoveries';
 
 const count = (value: number, one: string, many: string) => `${value.toLocaleString('en-GB')} ${value === 1 ? one : many}`;
 
-/** The page's first paragraph: what SelectaDJ compares, and where the answers are kept. */
-export function introWords({ whole, home, keyPairs }: { whole: boolean; home: MusicHome; keyPairs: boolean }): string {
+/** What an answer on a chord match does with cloud.harmonic_answers_shape_mixes on: the planner
+ * pulls a Yes pair together when both songs are in a mix, and a No pair's keys stop counting for
+ * them (planner_core/chord_answers.py). Never a song added to a mix. */
+export const SHAPES_MIXES = 'A Yes brings the two songs together when both are in a mix, and a No stops SelectaDJ pairing them for harmony.';
+
+/** The page's first paragraph: what SelectaDJ compares, and where the answers are kept. `shapes`:
+ * the account's planner follows the answers on chord matches (cloud.harmonic_answers_shape_mixes). */
+export function introWords({ whole, home, keyPairs, shapes = false }: { whole: boolean; home: MusicHome; keyPairs: boolean; shapes?: boolean }): string {
   if (!whole) {
     return 'SelectaDJ measures each song’s key across the whole song, here on this device, and pairs songs whose key profiles line up. It doesn’t follow the chords bar by bar the way SelectaDJ on a computer does, so treat each pair as a suggestion to check by ear. Your music never leaves this device, and your answers stay in this browser and never add anything to a mix.';
   }
@@ -17,9 +23,14 @@ export function introWords({ whole, home, keyPairs }: { whole: boolean; home: Mu
       : 'every song your account has measured on your devices';
   const chords = `SelectaDJ follows the chords of ${songs} bar by bar, the way SelectaDJ on a computer does, and pairs songs that share a run of chords. It plays you the chords it heard, then each song with them underneath.`;
   if (!keyPairs || home === 'cloud_library') {
-    return `${chords} Your answers are kept with your account, on every device, and never add anything to a mix.`;
+    return shapes
+      ? `${chords} Your answers are kept with your account and shape the mixes SelectaDJ makes for you. ${SHAPES_MIXES}`
+      : `${chords} Your answers are kept with your account, on every device, and never add anything to a mix.`;
   }
-  return `${chords} Songs on this device that your account hasn’t measured yet are paired by their whole-song key instead, a looser suggestion. Answers on chord matches are kept with your account; answers on key matches stay in this browser. Neither adds anything to a mix.`;
+  const keys = 'Songs on this device that your account hasn’t measured yet are paired by their whole-song key instead, a looser suggestion.';
+  return shapes
+    ? `${chords} ${keys} Answers on chord matches are kept with your account and shape the mixes SelectaDJ makes for you. ${SHAPES_MIXES} Answers on key matches stay in this browser and never add anything to a mix.`
+    : `${chords} ${keys} Answers on chord matches are kept with your account; answers on key matches stay in this browser. Neither adds anything to a mix.`;
 }
 
 /** How far the account's sweep has got, a line each: what is still being measured in the cloud

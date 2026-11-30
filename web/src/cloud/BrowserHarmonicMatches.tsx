@@ -9,7 +9,7 @@ import { Icon } from '../ui/Icon';
 import { Action, Problem, Skeleton } from '../ui/controls';
 import { LinkTabs } from '../ui/primitives';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
-import { harmonicBackgroundOn, harmonicMatchesOn } from './accountDiscoveries';
+import { answersShapeMixesOn, harmonicBackgroundOn, harmonicMatchesOn } from './accountDiscoveries';
 import type { AccountProgress, BrowserAudition, BrowserDiscovery, ChordAudition, EdgeAudition, ProfileProgress } from './deviceMusicDiscoveries';
 import { chordSteps, makeChordAudition } from './harmonicAudition';
 import { accountWords, emptyWords, introWords } from './harmonicWords';
@@ -31,7 +31,8 @@ type Held =
  * from the cloud library and the songs a device measured), compared a few seconds at a time
  * while this page is open. Hearing one plays the chords SelectaDJ read and each song's matching
  * bars with them underneath, as the Desktop's audition does (harmonicAudition.ts), from wherever
- * each song plays. A Yes or No on one is kept with the account.
+ * each song plays. A Yes or No on one is kept with the account and, with
+ * cloud.harmonic_answers_shape_mixes, shapes the mixes the account's planner makes (the intro says how).
  *
  * Songs only on this device that the account hasn't measured are still paired by their
  * whole-song key profiles, measured here (cloud.browser_harmonic); their audition plays the end
@@ -231,7 +232,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
   const sweepLines = whole && account ? accountWords(account, progress?.songs ?? 0, background) : [];
   const intro = (
     <>
-      <p className="hint">{introWords({ whole, home: where, keyPairs: (progress?.songs ?? 0) > 0 })}</p>
+      <p className="hint">{introWords({ whole, home: where, keyPairs: (progress?.songs ?? 0) > 0, shapes: whole && answersShapeMixesOn() })}</p>
       {sweepLines.map((line) => <p key={line} className="hint" role="status">{line}</p>)}
       {measuring && <p className="hint" role="status">{measuring}</p>}
     </>

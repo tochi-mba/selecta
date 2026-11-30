@@ -369,6 +369,10 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
             if isinstance(ctx_map.get("preferred_moves"), (list, tuple, set))
             else None
         )
+        # the bars two songs share when the member said their chords line up
+        # (cloud.harmonic_answers_shape_mixes); anything malformed is read as nothing
+        from selecta.planner_core.chord_answers import Lined
+
         take, engine_name = (
             engine_core.core_seam(
                 a,
@@ -378,6 +382,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
                 used_moves=used_moves,
                 avoid_moves=avoid_moves,
                 preferred_moves=preferred_moves,
+                chords=Lined.from_list(ctx_map.get("chords")),
             ),
             engine_core.ENGINE,
         )

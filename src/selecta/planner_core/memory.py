@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from selecta.analysis.key import camelot_distance
 from selecta.analysis.song import SongInfo
+from selecta.planner_core.chord_answers import Lined, lined_from
 from selecta.planner_core.fit import folded_gap
 
 RULES_VERSION = 1
@@ -65,6 +66,10 @@ class SeamMemory:
     disliked_shapes: list[dict] = field(default_factory=list)
     pair_shapes: dict[tuple[int, int], dict] = field(default_factory=dict)
     liked_arcs: list[list[float]] = field(default_factory=list)
+    # the member's answers on Harmonic matches (planner_core.chord_answers), by the two songs,
+    # lower id first, either way round: a yes keeps its link's song A and payload
+    chords_yes: dict[tuple[int, int], tuple[int, Mapping]] = field(default_factory=dict)
+    chords_no: set[tuple[int, int]] = field(default_factory=set)
     _pairs: dict[tuple[int, int], set[Attempt]] | None = field(default=None, repr=False)
 
     @classmethod
@@ -187,6 +192,36 @@ class SeamMemory:
             # Gently lift the move(s) that cleanly delivered a blend guests loved
             for attempt in attempts & self.clean:
                 self.crowd_good_moves[attempt[2]] += min(rooms_count, 2)
+
+    def learn_chord_answers(self, answers: Iterable[tuple[int, int, str, Mapping]]) -> None:
+        """Take in the member's answers on Harmonic matches, oldest link first: (song A, song B,
+        approved or rejected, the link's payload). Two songs found again after their facts
+        changed can hold two links, and the newer link's answer stands."""
+        for a, b, verdict, payload in answers:
+            pair = (min(a, b), max(a, b))
+            if verdict == "approved":
+                self.chords_yes[pair] = (a, payload)
+                self.chords_no.discard(pair)
+            elif verdict == "rejected":
+                self.chords_no.add(pair)
+                self.chords_yes.pop(pair, None)
+
+    def chords_pull(self, a: int, b: int) -> float:
+        """1 when the member said these two songs' chords line up, either way round, else 0."""
+        return 1.0 if (min(a, b), max(a, b)) in self.chords_yes else 0.0
+
+    def keys_count(self, a: int, b: int) -> bool:
+        """False when the member said these two songs' chords don't line up: their keys then
+        earn them nothing towards being put together."""
+        return (min(a, b), max(a, b)) not in self.chords_no
+
+    def chords_line_up(self, a: int, b: int) -> Lined | None:
+        """The bars A and B share, A playing first, when the member said yes to them."""
+        held = self.chords_yes.get((min(a, b), max(a, b)))
+        if held is None:
+            return None
+        first, payload = held
+        return lined_from(payload, outgoing_is_a=a == first)
 
     def taste(self, move: str) -> float:
         """How much the listener's ratings (and opt-in room guest reactions) favour this move,

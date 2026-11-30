@@ -79,6 +79,7 @@ def plan_order(
     `[{"asset_id", "move": None}]`, or None when the planner core can't plan it from the stored
     facts (too few measured songs), and the caller keeps the older order. The move is None
     ("auto"): each transition is the core's own choice when it is rendered."""
+    from selecta.cloud_brain import chord_answers
     from selecta.cloud_brain.planning import PlanningRefused, order
     from selecta.engine_store import seams
     from selecta.engine_store.songs import load_songs
@@ -94,8 +95,10 @@ def plan_order(
     found, _missing = load_songs(store, artifacts, list(asset_of))
     never = _never(store, [song.id for song in found]) if found else set()
     found = [song for song in found if song.id not in never]
+    # cloud.harmonic_answers_shape_mixes: the member's answers on Harmonic matches too
+    memory = chord_answers.taught(SeamMemory.from_states(seams.records(store)), store)
     try:
-        planned = order(found, IDEA, count, memory=SeamMemory.from_states(seams.records(store)))
+        planned = order(found, IDEA, count, memory=memory)
     except PlanningRefused:
         return None
     return [{"asset_id": asset_of[song_id], "move": None} for song_id in planned["order"]]
@@ -136,8 +139,12 @@ def pair_preferences(
     """Rated move preferences for each `(a_sha256, b_sha256)` pair in this workspace (`seams`).
 
     Returns only pairs with explicit verdicts (`avoid_moves` for bad ratings, `preferred_moves`
-    for good ratings), so unrated pairs keep empty context and older seam hashes stay unchanged.
+    for good ratings) or, with `cloud.harmonic_answers_shape_mixes`, two songs the member said
+    on Harmonic matches line up (`chords`: the bars they share, `Lined.as_list`, which the
+    worker's transition chooser reads), so other pairs keep empty context and older seam hashes
+    stay unchanged.
     """
+    from selecta.cloud_brain import chord_answers
     from selecta.engine_store.schema import seams
 
     hashes = {sha.lower() for pair in pairs for sha in pair if sha}
@@ -181,6 +188,14 @@ def pair_preferences(
             entry["preferred_moves"] = prefer
         if entry:
             result[key] = entry
+    shas = [(a.lower(), b.lower()) for a, b in pairs if a and b]
+    lined = chord_answers.pair_chords(
+        store, [(ids[a], ids[b]) for a, b in shas if a in ids and b in ids]
+    )
+    for a, b in shas:
+        chords = lined.get((ids.get(a, -1), ids.get(b, -1)))
+        if chords is not None:
+            result.setdefault((a, b), {})["chords"] = chords
     return result
 
 

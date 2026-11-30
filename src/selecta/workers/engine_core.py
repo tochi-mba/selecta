@@ -32,6 +32,7 @@ from typing import Any
 import numpy as np
 
 from selecta.analysis.song import SongInfo
+from selecta.planner_core.chord_answers import Lined
 from selecta.render.engine import SongCache
 from selecta.seam_kinds import MOVES, STEM_MOVES
 from selecta.workers.context import InputInvalid
@@ -128,21 +129,27 @@ def core_seam(
     used_moves: Mapping[str, int] | None = None,
     avoid_moves: set[str] | frozenset[str] | None = None,
     preferred_moves: set[str] | frozenset[str] | None = None,
+    chords: Lined | None = None,
     render_fn=None,
 ) -> Take:
     """The planner core's choice for this pair (module notes), receiving surrounding mix context
-    (move variety, ratings memory, and ``leave_after``) so hosted seams match local selection."""
+    (move variety, ratings memory, ``leave_after``, and the bars the two share when the member
+    said their chords line up) so hosted seams match the Cloud planner's own choice."""
     from selecta import flags
     from selecta.planner.choose import choose_transition, enumerate_candidates
     from selecta.planner_core.choose import exits_after
+    from selecta.planner_core.chord_answers import leaving_after
     from selecta.planner_core.recipes import all_recipes
 
     cache = cache or SongCache()
     exits = exits_after(a, leave_after)
+    chords = leaving_after(chords, a, leave_after)
     used_dict = dict(used_moves) if used_moves else None
     with flags.bound(_all_flags_with({"analysis.vocal_sense": False})):
         asked = style if style in all_recipes() else None
-        if asked is not None and not enumerate_candidates(a, b, asked, exits=exits):
+        if asked is not None and not enumerate_candidates(
+            a, b, asked, exits=exits, chords=chords
+        ):
             asked = None
         choice = choose_transition(
             a,
@@ -153,6 +160,7 @@ def core_seam(
             used_moves=used_dict,
             avoid_moves=avoid_moves,
             preferred_moves=preferred_moves,
+            chords=chords,
             render_fn=render_fn,
         )
     tried = [

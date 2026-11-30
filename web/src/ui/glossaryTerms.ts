@@ -1,4 +1,4 @@
-import { flagOn, Gate, gateOpen } from '../flags';
+import { flagListed, flagOn, Gate, gateOpen } from '../flags';
 import { copyPlace, words } from '../copy';
 
 /** Music and Selecta words, in plain language, with what each one changes and how to take it back.
@@ -279,6 +279,11 @@ export const GLOSSARY: GlossaryTerm[] = [
     term: 'Harmonic match',
     aka: ['harmonic link', 'chords', 'chord match', 'shared chords'],
     get plain() {
+      // the account's chord matches, whose answers its planner follows (planner_core/chord_answers.py);
+      // listed, since only a server that names the flag has a planner that reads the answers
+      if (flagListed('cloud.harmonic_answers_shape_mixes')) {
+        return 'Two songs that may share a chord pattern. You hear the chords SelectaDJ detected, then each song with them underneath. Your Yes or No shapes the mixes SelectaDJ makes for you: a Yes brings the two songs together when both are in a mix, and a No stops SelectaDJ pairing them for harmony.';
+      }
       return flagOn('cloud.browser_harmonic')
         ? 'Two songs whose keys line up, measured across each whole song on this device. You hear the end of one, then the start of the other. Your Yes or No only records what you hear. It never adds anything to a mix.'
         : 'Two songs that may share a chord pattern. You hear the chords SelectaDJ detected, then each song with them underneath, then both. Your Yes or No only teaches SelectaDJ what you hear. It never adds anything to a mix.';
