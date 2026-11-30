@@ -10,7 +10,9 @@ export type Device = { id: string; name: string; kind: string; signed_in: boolea
 export type ProgrammeRef = { song_id: number; sha256: string };
 /** Where a new speaker's first sound begins. */
 export type StartAt = { song_index: number; offset_ms: number };
-export type SessionState = { mix_revision_id: string | null; song_index: number; offset_ms: number; anchor_at: number | null; state: 'playing' | 'paused' | 'stopped'; active_device_id: string | null; lease_expires_at: number | null; seq: number; fence?: number; state_confidence?: 'fresh' | 'uncertain'; programme?: ProgrammeRef[]; track?: ProgrammeRef | null; output_status?: OutputWire; output_verified_at?: number | null; volume?: number | null };
+export type SessionState = { mix_revision_id: string | null; song_index: number; offset_ms: number; anchor_at: number | null; state: 'playing' | 'paused' | 'stopped'; active_device_id: string | null; lease_expires_at: number | null; seq: number; fence?: number; state_confidence?: 'fresh' | 'uncertain'; programme?: ProgrammeRef[]; track?: ProgrammeRef | null; output_status?: OutputWire; output_verified_at?: number | null; volume?: number | null;
+  /** devices.background_play: the speaker said its page is hidden (screen locked, another app or tab in front). */
+  speaker_background?: boolean };
 /** The speaker's sound-output status as it reaches controllers (ADR-0457 truthful states, BF-0457-03). */
 export type OutputWire = 'playing' | 'output_unverified' | 'uncertain' | 'interrupted';
 /** A press held for an offline speaker (BF-0461-04): `reason` is deferred while it waits, or why it was dropped. */

@@ -1,4 +1,7 @@
+import { quietInBackground } from './backgroundPlay';
 import { extrapolate, type SessionState, type SessionView } from './usePlaybackDevice';
+
+export { quietInBackground };
 
 // The remote on Listen (flag `devices.remote_control`): what a device that is not the speaker can
 // truthfully say about the session, worked out from the session the playback hook already reads.
@@ -86,6 +89,7 @@ export function previousTarget(session: RemoteSession, positionMs: number): { so
 /** The line above the song: where the music is. */
 export function whereWords(view: SessionView): string {
   const name = view.speaker_name ?? 'another device';
+  if (quietInBackground(view)) return `${view.speaker_name ?? 'The speaker'} is in the background`;
   if (view.speaker === 'offline') return `${view.speaker_name ?? 'The speaker'} is offline`;
   if (view.session?.state === 'paused') return `Paused on ${name}`;
   if (view.session?.state === 'stopped') return `Stopped on ${name}`;
@@ -107,6 +111,7 @@ export function soundWords(view: SessionView, output: { state: string } | null):
  * on a speaker that is checking in; null when there is nothing to add. */
 export function stateWords(view: SessionView, session: RemoteSession): string | null {
   const who = view.speaker_name ?? 'The speaker';
+  if (quietInBackground(view)) return `${who} has not checked in since SelectaDJ went to the background there. Open SelectaDJ on ${who} to carry on; anything you press waits for it.`;
   if (view.speaker === 'offline') return `${who} may still be playing. Anything you press waits for it to come back.`;
   if (session.state_confidence === 'uncertain') return `${who} has not checked in recently and may still be playing.`;
   if (session.state === 'stopped') return 'Playback has stopped. Press play to start it again.';

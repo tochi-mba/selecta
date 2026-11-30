@@ -1,6 +1,7 @@
 import { countOf } from '../ui/format';
 import type { DeviceKind } from './deviceInfo';
 import type { SessionView } from './playbackWire';
+import { quietInBackground } from './backgroundPlay';
 import { pickerOrder, whyNot, type Candidate, type Situation } from './whereToPlay';
 
 // devices.speaker_picker: where the music plays, said in one place, and the list that moves it.
@@ -27,8 +28,9 @@ export type SpeakerNow =
   /** the tab that made the sound closed; this one carries on with a press */
   | { kind: 'carry_on' }
   | { kind: 'elsewhere'; deviceId: string; name: string; paused: boolean }
-  /** the speaker stopped checking in; its last place is kept */
-  | { kind: 'offline'; deviceId: string; name: string }
+  /** the speaker stopped checking in; its last place is kept. `background` (devices.background_play):
+   * it said SelectaDJ went to the background there before it went quiet */
+  | { kind: 'offline'; deviceId: string; name: string; background?: true }
   | { kind: 'none' };
 
 export type SpeakerFacts = {
@@ -54,7 +56,7 @@ export function speakerNow({ view, speakingHere, starting, otherTab, carryOn }: 
     return { kind: 'here', paused: true };
   }
   const name = view.speaker_name ?? 'another device';
-  if (view.speaker === 'offline' && session && view.speaker_device_id) return { kind: 'offline', deviceId: view.speaker_device_id, name };
+  if (view.speaker === 'offline' && session && view.speaker_device_id) return { kind: 'offline', deviceId: view.speaker_device_id, name, ...(quietInBackground(view) ? { background: true as const } : {}) };
   if (view.speaker === 'elsewhere' && live && view.speaker_device_id) return { kind: 'elsewhere', deviceId: view.speaker_device_id, name, paused: session.state === 'paused' };
   return { kind: 'none' };
 }
@@ -89,7 +91,7 @@ export function chipWords(now: SpeakerNow, here: string, moving: string | null =
     case 'other_tab': return words('Another tab', 'Playing in ', 'another tab', ' of this browser', 'quiet');
     case 'carry_on': return words('Carry on here', '', 'The tab that was playing closed', '. Carry on here', 'attention');
     case 'elsewhere': return words(now.name, now.paused ? 'Paused on ' : 'Playing on ', now.name, '', 'elsewhere');
-    case 'offline': return words(now.name, '', now.name, ' isn’t answering', 'attention');
+    case 'offline': return words(now.name, '', now.name, now.background ? ' is in the background' : ' isn’t answering', 'attention');
     default: return words('Play on', '', 'Nothing is playing', '', 'quiet');
   }
 }
@@ -190,7 +192,7 @@ export function playOnRows({ now, situation, thisDeviceId, here, playableHere, h
   if (speakerId && now.kind !== 'connecting') {
     const name = speaker?.name ?? (now.kind === 'elsewhere' || now.kind === 'offline' ? now.name : 'Another device');
     rows.push(now.kind === 'offline'
-      ? { deviceId: speakerId, name, subname: null, here: false, current: true, online: false, detail: 'Isn’t answering. Its last place is kept, so another device can carry on from there', action: null, attention: true }
+      ? { deviceId: speakerId, name, subname: null, here: false, current: true, online: false, detail: now.kind === 'offline' && now.background ? 'In the background and not answering. Open SelectaDJ there, or carry on from its last place on another device' : 'Isn’t answering. Its last place is kept, so another device can carry on from there', action: null, attention: true }
       : { deviceId: speakerId, name, subname: null, here: false, current: true, online: true, detail: now.kind === 'elsewhere' && now.paused ? 'Paused' : 'Playing now', action: null });
   }
   // the rest that are open, the ones that can play first (by how much of it they hold), then the

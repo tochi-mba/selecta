@@ -5,6 +5,8 @@ import { flagOn } from '../flags';
 import { isOnline, onReconnect } from '../cloud/connection';
 import { audioTab, tabLog } from './audioTab';
 import { soundAllowedHere } from './playOn';
+import { backgroundPlayOn } from './backgroundPlay';
+import { pageHidden, useBackgroundPresence } from './backgroundPresence';
 
 // This browser as a playback device, and the account's one playback session (ADR-0415).
 //
@@ -63,6 +65,9 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
   const looking = useRef(0);
   // Never let cached/buffered audio outlive the server-issued exclusive lease.
   const leaseDeadline = useRef<number | null>(null);
+  // devices.background_play: the lapsed deadline a heartbeat was already sent for, so one lapse
+  // asks the session once before the music stops
+  const rescued = useRef<number | null>(null);
   // Expiry silences cached audio, but reconnect may resume if the server still owns it.
   const expiredSpeaker = useRef(false);
   const recoveringExpired = useRef(false);
@@ -504,6 +509,14 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
           if (isOnline()) void reconcileRef.current();
           return;
         }
+        // devices.background_play: a page whose timers slept past its lease (hidden, frozen, a
+        // locked phone) asks the session once before it stops. A heartbeat renews the lease when
+        // nobody took over, and stops the music here when somebody did, so nothing plays twice.
+        if (backgroundPlayOn() && isOnline() && speaker?.position() && rescued.current !== leaseDeadline.current) {
+          rescued.current = leaseDeadline.current;
+          void beatNow.current();
+          return;
+        }
         becomeRemote('Playback stopped because this device could not renew its audio lease.', 0);
         expiredSpeaker.current = true;
       }
@@ -523,59 +536,77 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       const next = followPlaying(wake.current, phase === 'playing' ? true : phase === 'paused' ? false : null);
       if (next !== wake.current) { wake.current = next; wakeWasHeld.current = false; return; }
       const held = wake.current?.held() ?? false;
-      if (speaking.current && wakeWasHeld.current && !held) speaker?.wakeLockLost?.();
+      // devices.background_play: the browser always lets a screen wake lock go when the page
+      // hides (and asks again when it shows); that is not losing it, so it says nothing
+      const hiding = backgroundPlayOn() && pageHidden();
+      if (speaking.current && wakeWasHeld.current && !held && !hiding) speaker?.wakeLockLost?.();
       wakeWasHeld.current = held;
     }, 1000);
     return () => window.clearInterval(watchWakeLock);
   }, [deviceId, speaker]);
 
+  /** One heartbeat. `keepalive`: the page is going away or freezing, so the request must outlive
+   * it. `leaving`: the page is unloading, so its music stops: it says paused (devices.background_play). */
+  const sendBeat = useCallback(async (how: { keepalive?: boolean; leaving?: boolean } = {}) => {
+    if (!deviceId || !speaking.current || !speaker) return;
+    const found = speaker.position() ?? (() => {
+      // A route switch or interruption can pause the graph and make its position
+      // unavailable for a beat. Keep the lease and output report current from the last
+      // server snapshot, while reporting the engine's phase truthfully.
+      const session = viewSnapshot.current?.session;
+      if (!session) return null;
+      const phase = speaker.state?.().phase;
+      return {
+        song_index: session.song_index,
+        offset_ms: extrapolate(session, serverNow()),
+        state: phase === 'idle' ? 'stopped' as const : phase === 'paused' ? 'paused' as const : session.state,
+      };
+    })();
+    if (!found) return;
+    // a page that is unloading stops its music with it: it says so rather than "playing"
+    const at = how.leaving && found.state === 'playing' ? { ...found, state: 'paused' as const } : found;
+    // adrift: the reconnect settles the lease first, then heartbeats carry on
+    if (adrift.current) { if (isOnline()) void reconcileRef.current(); return; }
+    // devices.background_play: whether this page is hidden, so the session waits longer for it
+    const background = backgroundPlayOn() ? { background: !how.leaving && pageHidden() } : {};
+    const sentAt = Date.now();
+    try {
+      const answer = await api<{ outcome: string; session: SessionState; server_time: number; envelope_key?: string | null }>('/playback/heartbeat', {
+        method: 'POST', body: JSON.stringify({ device_id: deviceId, ...at, seq: appliedSeq.current, ...(fence.current === null ? {} : { fence: fence.current }), ...outputReport(speaker), ...background }),
+        ...(how.keepalive ? { keepalive: true } : {}),
+      }, workspaceId);
+      learnClock(sentAt, answer.server_time);
+      beatTrouble.current = false;
+      if (!adrift.current) setOffline(false);
+      if (answer.outcome !== 'refused') {
+        leaseDeadline.current = answer.session.lease_expires_at;
+        adopt(answer.session);
+        learnKey(answer.envelope_key);
+        if (heldVolume.current !== null) void sendHeldVolume();
+      }
+      if (answer.outcome === 'refused') {
+        // Another device took over: the session says which, so the message can name it.
+        await poll();
+        becomeRemote('Playback moved to another device');
+      }
+    } catch (problem) {
+      // the lease outlives a missed heartbeat; the next one tries again. A miss because
+      // SelectaDJ can't be reached lets this device play on past the lease (cloud.offline_playback).
+      beatTrouble.current = couldNotReach(problem);
+    }
+  }, [api, becomeRemote, deviceId, poll, sendHeldVolume, speaker, workspaceId]);
+  const beatNow = useRef(sendBeat);
+  beatNow.current = sendBeat;
+
   useEffect(() => {
     if (!deviceId) return;
-    const beat = window.setInterval(async () => {
-      if (!speaking.current || !speaker) return;
-      const at = speaker.position() ?? (() => {
-        // A route switch or interruption can pause the graph and make its position
-        // unavailable for a beat. Keep the lease and output report current from the last
-        // server snapshot, while reporting the engine's phase truthfully.
-        const session = viewSnapshot.current?.session;
-        if (!session) return null;
-        const phase = speaker.state?.().phase;
-        return {
-          song_index: session.song_index,
-          offset_ms: extrapolate(session, serverNow()),
-          state: phase === 'idle' ? 'stopped' as const : phase === 'paused' ? 'paused' as const : session.state,
-        };
-      })();
-      if (!at) return;
-      // adrift: the reconnect settles the lease first, then heartbeats carry on
-      if (adrift.current) { if (isOnline()) void reconcileRef.current(); return; }
-      const sentAt = Date.now();
-      try {
-        const answer = await api<{ outcome: string; session: SessionState; server_time: number; envelope_key?: string | null }>('/playback/heartbeat', {
-          method: 'POST', body: JSON.stringify({ device_id: deviceId, ...at, seq: appliedSeq.current, ...(fence.current === null ? {} : { fence: fence.current }), ...outputReport(speaker) }),
-        }, workspaceId);
-        learnClock(sentAt, answer.server_time);
-        beatTrouble.current = false;
-        if (!adrift.current) setOffline(false);
-        if (answer.outcome !== 'refused') {
-          leaseDeadline.current = answer.session.lease_expires_at;
-          adopt(answer.session);
-          learnKey(answer.envelope_key);
-          if (heldVolume.current !== null) void sendHeldVolume();
-        }
-        if (answer.outcome === 'refused') {
-          // Another device took over: the session says which, so the message can name it.
-          await poll();
-          becomeRemote('Playback moved to another device');
-        }
-      } catch (problem) {
-        // the lease outlives a missed heartbeat; the next one tries again. A miss because
-        // SelectaDJ can't be reached lets this device play on past the lease (cloud.offline_playback).
-        beatTrouble.current = couldNotReach(problem);
-      }
-    }, HEARTBEAT_MS);
+    const beat = window.setInterval(() => { void sendBeat(); }, HEARTBEAT_MS);
     return () => window.clearInterval(beat);
-  }, [api, becomeRemote, deviceId, poll, sendHeldVolume, speaker, workspaceId]);
+  }, [deviceId, sendBeat]);
+
+  // devices.background_play: say at once when the page hides, freezes, unloads or comes back,
+  // rather than at the next timer, which a hidden page may not run for a minute or more
+  useBackgroundPresence({ deviceId, speaker, speaking: () => speaking.current, beat: (how) => beatNow.current(how), look: () => void poll() });
 
   useEffect(() => () => {
     expiredSpeaker.current = false;
@@ -725,7 +756,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
           if (outcome !== 'unanswered' || !current()) return;
           setUnconfirmed({ command: name, seq, before, speakerName });
           commandRefused.current = true;
-          setError(unansweredWords(speakerName));
+          setError(unansweredWords(speakerName, backgroundPlayOn() && viewSnapshot.current?.session?.speaker_background === true));
           // a speaker that carries it out late, within the press's life, puts the display right
           return awaitSpeaker(api, workspaceId, deviceId, answer.command_id as string, { limitMs: LATE_MS, everyMs: 2000, stillWanted: () => pressCount.current === press }).then((late) => {
             if (late !== 'applied' || pressCount.current !== press) return;

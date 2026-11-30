@@ -1,4 +1,4 @@
-import { BACKGROUND_TAB_NOTICE, downgradeDeviceOutput, noticeWhilePlaying, OUTPUT_CHANGED_NOTICE } from './state';
+import { BACKGROUND_TAB_NOTICE, downgradeDeviceOutput, hidingCostsSound, noticeWhilePlaying, OUTPUT_CHANGED_NOTICE } from './state';
 import type { EngineStore, UnsupportedHere } from './state';
 
 /** AudioContext lifecycle for the browser runtime (ADR-0457).
@@ -92,7 +92,9 @@ export function createEngineContext(options: EngineContextOptions): EngineContex
   // A hidden tab may be throttled or discarded without a word; nobody can tell whether sound still
   // reaches the speakers. Coming back to the foreground proves nothing, so there is no upgrade.
   const onVisibility = () => {
-    if (disposed || watchedDocument?.visibilityState !== 'hidden') return;
+    // devices.background_play: while the page says its sound outlives hiding, a hidden tab is no
+    // evidence on its own; the context's own state change still reports a real suspension
+    if (disposed || watchedDocument?.visibilityState !== 'hidden' || !hidingCostsSound()) return;
     // only an engine that is playing has sound to promise; an idle one shows no warning
     downgradeDeviceOutput({ status: 'uncertain' }, noticeWhilePlaying(BACKGROUND_TAB_NOTICE), store);
   };
