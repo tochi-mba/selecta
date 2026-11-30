@@ -587,7 +587,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   // (devices/backgroundPlay.ts), made on the first press that needs it
   const presence = useRef<PresenceTrack | null>(null);
   const playerNow = useRef<LocalFirstPlayer | null>(null);
-  const speakingNow = useRef(() => false);
+  const speakingNow = useRef<() => boolean>(() => false);
   const presenceNow = useCallback((): PresenceTrack | null => {
     if (!backgroundPlayOn()) return null;
     presence.current ??= presenceTrack({

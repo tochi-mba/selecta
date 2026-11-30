@@ -105,7 +105,9 @@ def test_the_route_keeps_the_word_while_the_flag_is_on(party, clock, monkeypatch
     follow_clock(monkeypatch, clock)
     speaker = party.speaker_on()
     answer = _hidden_beat(party, speaker).json()
-    assert answer["session"]["lease_expires_at"] == pytest.approx(clock.now + BACKGROUND_LEASE_SECONDS)
+    assert answer["session"]["lease_expires_at"] == pytest.approx(
+        clock.now + BACKGROUND_LEASE_SECONDS
+    )
     assert answer["session"]["speaker_background"] is True
 
 

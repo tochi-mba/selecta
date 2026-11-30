@@ -2,10 +2,10 @@
 
 The speaker holds a 20-second lease and renews it with a heartbeat every 5 seconds, sending where
 the music is. A speaker whose page is hidden says so (devices.background_play) and gets a longer
-lease, since a hidden page's timers may wake only once a minute. Every other device is a remote. A remote's command carries the sequence number it
-was based on: if anything changed since, it's refused with the current state, so two remotes
-can't fight silently. Each command also carries an idempotency key, so a retried press is answered
-the same way and applied once.
+lease, since a hidden page's timers may wake only once a minute. Every other device is a remote.
+A remote's command carries the sequence number it was based on: if anything changed since, it's
+refused with the current state, so two remotes can't fight silently. Each command also carries
+an idempotency key, so a retried press is answered the same way and applied once.
 
 "Play here" moves the lease and bumps the sequence; the old speaker is told "Playback moved to
 Phone" and fades out. A speaker that loses its connection keeps playing from its buffer. When it
