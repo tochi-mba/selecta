@@ -36,29 +36,19 @@ import soundfile as sf
 from selecta import audio
 from selecta.analysis.features import waveform_peaks
 from selecta.analysis.pipeline import Analysers, analyse_audio
-from selecta.analysis.song import SongInfo, genre_family, refine_sections
+from selecta.analysis.song import SongInfo
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE
 from selecta.seam_kinds import RENDER_VERSION
 from selecta.work.model import Job
 from selecta.work.provenance import build as build_provenance
+from selecta.workers.analysis_file import (  # noqa: F401 - this module's public names
+    SUMMARY_FIELDS,
+    song_from_analysis,
+)
 from selecta.workers.context import Handler, InputInvalid, JobContext, run_tool
 from selecta.workers.export_join import EXPORT_VERSION, render_export  # noqa: F401 - re-exported
 
 SHA256 = re.compile(r"[0-9a-f]{64}")
-SUMMARY_FIELDS = (
-    "bpm",
-    "constant_tempo",
-    "grid_confidence",
-    "beats_per_bar",
-    "key",
-    "camelot",
-    "key_confidence",
-    "lufs",
-    "peak_db",
-    "energy",
-    "sections",
-    "duration",
-)
 
 
 def _hash(payload: Mapping[str, Any]) -> str:
@@ -302,52 +292,6 @@ def analyse(
 
 
 # --- seam.render ---------------------------------------------------------------------------------
-
-
-def song_from_analysis(
-    analysis: Path, audio_path: Path, song_id: int, side: Mapping[str, Any]
-) -> SongInfo:
-    """A `SongInfo` built from an analysis artifact, as `load_song` builds one from the library."""
-    try:
-        with np.load(analysis) as data:
-            arrays = {name: data[name] for name in data.files}
-        summary = json.loads(str(arrays.pop("summary")))
-        missing = [name for name in SUMMARY_FIELDS if name not in summary]
-    except (OSError, ValueError, KeyError) as error:
-        raise InputInvalid("An analysis file is unreadable.") from error
-    if missing or "beats" not in arrays or "bar_starts" not in arrays:
-        raise InputInvalid("An analysis file is incomplete.")
-    beats, bar_starts = arrays["beats"], arrays["bar_starts"]
-    genre = side.get("genre") if isinstance(side.get("genre"), str) else None
-    return SongInfo(
-        id=song_id,
-        path=str(audio_path),
-        artist=str(side.get("artist") or "Unknown artist"),
-        title=str(side.get("title") or "Untitled"),
-        genre=genre,
-        family=genre_family(genre),
-        duration=float(summary["duration"]),
-        bpm=summary["bpm"],
-        beats=beats,
-        bar_starts=bar_starts,
-        beats_per_bar=summary["beats_per_bar"],
-        constant_tempo=bool(summary["constant_tempo"]),
-        grid_confidence=summary["grid_confidence"],
-        sections=refine_sections(summary["sections"], [], beats[bar_starts]),
-        camelot=summary["camelot"],
-        key_confidence=summary["key_confidence"],
-        lufs=summary["lufs"],
-        peak_db=summary["peak_db"],
-        energy=summary["energy"],
-        energy_bars=arrays["energy_bars"].astype(np.float32),
-        low_share_bars=arrays["low_share_bars"].astype(np.float32),
-        lines=[],
-        vocals_known=False,
-        instrumental=False,
-        chroma_bars=arrays["chroma_bars"].astype(np.float32),
-        rms_db_bars=arrays["rms_db_bars"].astype(np.float32),
-        mfcc_bars=arrays["mfcc_bars"].astype(np.float32),
-    )
 
 
 def _song(ctx: JobContext, side: Any, name: str, number: int, ffmpeg: str,
