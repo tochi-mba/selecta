@@ -23,7 +23,8 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Engine
 
-from selecta.engine_store.schema import seam_book, song_overrides
+from selecta.engine_store.mixes import now as stamp
+from selecta.engine_store.schema import preferences, seam_book, song_overrides
 from selecta.persistence import transaction
 from selecta.planner_core.memory import SeamMemory
 from selecta.rooms.social_schema import crowd_marks
@@ -38,6 +39,37 @@ EARLY_SKIP_SECONDS = 30.0
 OFTEN_SKIPPED_THRESHOLD = 3
 DECAY_HALF_LIFE_DAYS = 21.0
 LOOKBACK_DAYS = 90.0
+# The member's "Learn from what I play and skip" switch, kept with the workspace's other
+# library settings (`engine_store.schema.preferences`). Missing means on.
+LEARN_KEY = "taste.learn_from_listening"
+# The most favourites and skipped songs a summary lists (the browser's mixes read them all).
+SUMMARY_MOST = 5000
+
+
+def learning_on(conn: sa.Connection, workspace_id: str) -> bool:
+    """Whether this workspace learns from what is played and skipped (on unless switched off)."""
+    text = conn.execute(
+        sa.select(preferences.c.value).where(
+            preferences.c.workspace_id == workspace_id, preferences.c.key == LEARN_KEY
+        )
+    ).scalar()
+    return text is None or str(text).strip().lower() != "false"
+
+
+def set_learning(conn: sa.Connection, workspace_id: str, on: bool) -> None:
+    """Store the switch inside a transaction the caller holds."""
+    value = "true" if on else "false"
+    changed = conn.execute(
+        sa.update(preferences)
+        .where(preferences.c.workspace_id == workspace_id, preferences.c.key == LEARN_KEY)
+        .values(value=value, updated_at=stamp())
+    ).rowcount
+    if not changed:
+        conn.execute(
+            sa.insert(preferences).values(
+                workspace_id=workspace_id, key=LEARN_KEY, value=value, updated_at=stamp()
+            )
+        )
 
 
 @dataclass(frozen=True)
@@ -51,6 +83,8 @@ class TasteSnapshot:
     harmonic_no: tuple[tuple[int, int], ...] = ()
     house_rules: tuple[str, ...] = ()
     set_aside: frozenset[int] = field(default_factory=frozenset)
+    # Off: what was played and skipped is neither saved nor read (the Settings switch)
+    learn_from_listening: bool = True
 
     def song_prior(self, song_id: int) -> float:
         """Bounded per-song prior combining favourites, crowd loves, and listening affinity."""
@@ -91,6 +125,18 @@ class TasteSnapshot:
             "approved_harmonic_pairs_count": len(self.harmonic_yes),
             "rejected_harmonic_pairs_count": len(self.harmonic_no),
             "house_rules": list(self.house_rules)[:15],
+        }
+
+    def to_summary(self) -> dict[str, Any]:
+        """What the member's own pages read (`GET /api/taste/summary`): the Lucy seed's counts,
+        with every favourite and often-skipped song and each song's prior, so the browser's mixes
+        and the Library's hearts use the same taste the planner does."""
+        return {
+            **self.to_lucy_seed(),
+            "favourite_song_ids": sorted(self.favourites)[:SUMMARY_MOST],
+            "often_skipped_song_ids": sorted(self.often_skipped)[:SUMMARY_MOST],
+            "song_priors": {str(sid): val for sid, val in sorted(self.all_song_priors().items())},
+            "learn_from_listening": self.learn_from_listening,
         }
 
 
@@ -161,7 +207,8 @@ def load_taste(engine: Engine, workspace_id: str, *, now: float | None = None) -
                 elif nxt > 0:
                     crowd_blends.append((sid, nxt, rooms))
 
-            ev_rows = conn.execute(
+            learning = learning_on(conn, workspace_id)
+            ev_rows = [] if not learning else conn.execute(
                 sa.select(
                     workspace_listening_events.c.song_id,
                     workspace_listening_events.c.event,
@@ -232,6 +279,7 @@ def load_taste(engine: Engine, workspace_id: str, *, now: float | None = None) -
         harmonic_no=tuple(sorted(no_pairs)),
         house_rules=rules,
         set_aside=aside,
+        learn_from_listening=learning,
     )
 
 
@@ -250,9 +298,12 @@ __all__ = [
     "CROWD_SONG_MAX_LIFT",
     "EARLY_SKIP_SECONDS",
     "FAVOURITE_LIFT",
+    "LEARN_KEY",
     "OFTEN_SKIPPED_THRESHOLD",
     "SKIP_COOLDOWN_PENALTY",
     "TasteSnapshot",
+    "learning_on",
     "load_taste",
+    "set_learning",
     "teach_memory",
 ]

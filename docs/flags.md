@@ -201,7 +201,10 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `learning.memory` | **What it's learned.** The Learning tab's summary of what ratings have taught the planner. | `ratings` |
 | `listening_study` | **Blind listening study.** Compare two renders without knowing which is which, and grade them. |  |
 | `listening_study.skip_and_stop` | **Skip and stop in the listening study.** Skip a comparison without answering, or stop for now and pick up later, with the skipped ones counted as unanswered. | `listening_study` |
-| `learning.taste_graph` | **Unified Taste Graph.** Unifies song favourites, Cloud listening affinity, crowd marks, seam verdicts, and harmonic answers across the planner and Lucy. **Cloud surface:** headless (Workspace preference graph APIs consumed by the planner, Library favourites, and Lucy). |  |
+| `learning.taste_graph` | **Unified Taste Graph.** Unifies song favourites, Cloud listening affinity, crowd marks, seam verdicts, and harmonic answers across the planner and Lucy. **Cloud surface:** headless (Workspace preference graph APIs consumed by the planner, the browser's mixes, Library favourites, and Lucy). |  |
+| `learning.favourites` | **Favourite songs.** A heart on Listen and on Library rows marks a song as a favourite, which mixes lean towards, and the Library can show only your favourites. | `learning.taste_graph` |
+| `learning.listening_events` | **Learn from what I play and skip.** The Cloud player notes songs heard to the end and songs skipped in the first 30 seconds, so mixes lean towards what you finish and rest what you skip. A switch in Settings stops it, and the server then keeps and reads none of it. | `learning.taste_graph` |
+| `learning.lucy_memory` | **What Lucy remembers.** Settings lists the house rules Lucy keeps for this workspace: add one in your own words, or forget one, which removes it. | `learning.taste_graph` |
 
 ## Workspace
 
@@ -345,6 +348,9 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `rooms.display` | **Room display.** Pair a screen to show the room QR code and playback queue. | `rooms` |
 | `rooms.keeps` | **Keep the songs you liked.** A room guest's heart saves the playing song to a list kept only on their own phone. | `rooms` |
 | `rooms.reactions` | **Room reactions.** Guests love the playing song or the blend into it; the room sees counts, and the planner learns what rooms loved. | `rooms` |
+| `rooms.vibe_pulse` | **Room vibe.** Guests in a room with reactions on can tap Lift energy, Keep pace or Chill down. Only kind directions, no thumbs down; the host and a paired screen see which way the room leans over the last ten minutes, as counts that name nobody. | `rooms.reactions` |
+| `rooms.presets` | **Room presets.** Start a room from a preset (three ready-made ones, or your own), and save a room's settings as a preset for next time. | `rooms` |
+| `rooms.learn_from_guests` | **Learn from guests.** A box when opening a room, and in its settings, that lets guests' reactions shape the host's DJ engine. Unticked for a new room. Off, the box is gone and rooms learn from reactions as rooms always did. | `rooms.reactions` |
 | `rooms.rounds` | **Pick the next song.** The room votes between songs the DJ can blend into, and the winner goes into the mix. | `rooms` |
 | `rooms.dedications` | **Room dedications.** A guest adds one line from a fixed list to their own request, shown while the song plays. | `rooms` |
 | `rooms.recap` | **Tonight in numbers.** When a room ends, the host, its guests and a paired screen see the room's totals. | `rooms` |

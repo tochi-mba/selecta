@@ -51,15 +51,43 @@
       "routes": [
         "POST /api/guest/rooms/{room_id}/reactions",
         "DELETE /api/guest/rooms/{room_id}/reactions",
-        "POST /api/guest/rooms/{room_id}/vibe",
-        "GET /api/crowd-marks",
-        "GET /api/rooms/presets",
-        "POST /api/rooms/presets",
-        "DELETE /api/rooms/presets/{preset_id}"
+        "GET /api/crowd-marks"
       ],
       "requires": ["rooms"],
       "surfaces": ["cloud.listen"],
       "words": ["loved that blend", "Guests can react", "Loved in"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
+    },
+    "rooms.vibe_pulse": {
+      "label": "Room vibe",
+      "about": "Guests in a room with reactions on can tap Lift energy, Keep pace or Chill down. Only kind directions, no thumbs down; the host and a paired screen see which way the room leans over the last ten minutes, as counts that name nobody.",
+      "routes": ["POST /api/guest/rooms/{room_id}/vibe"],
+      "requires": ["rooms.reactions"],
+      "surfaces": ["cloud.listen"],
+      "words": ["Room vibe", "Lift energy", "Keep pace", "Chill down"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
+    },
+    "rooms.presets": {
+      "label": "Room presets",
+      "about": "Start a room from a preset (three ready-made ones, or your own), and save a room's settings as a preset for next time.",
+      "routes": ["GET /api/rooms/presets", "POST /api/rooms/presets", "DELETE /api/rooms/presets/{preset_id}"],
+      "requires": ["rooms"],
+      "surfaces": ["cloud.listen"],
+      "words": ["Start from", "Save as preset"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
+    },
+    "rooms.learn_from_guests": {
+      "label": "Learn from guests",
+      "about": "A box when opening a room, and in its settings, that lets guests' reactions shape the host's DJ engine. Unticked for a new room. Off, the box is gone and rooms learn from reactions as rooms always did.",
+      "requires": ["rooms.reactions"],
+      "surfaces": ["cloud.listen"],
+      "words": ["shape my DJ engine"],
       "modes": ["cloud"],
       "kind": "release",
       "owner": "rooms"

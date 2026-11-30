@@ -322,7 +322,9 @@ def end_in(
 def _rollup_crowd_signals(conn: Connection, room: Room, now: float) -> None:
     """Before guest rows are purged at 30 days, fold anonymized top-upvoted played requests
     (votes >= 2) and closed round winners into `crowd_marks` (`zone_key == ""`), zero guest PII."""
-    if not room.settings.learn_from_guests:
+    from selecta.rooms.host_features import learns_from_guests
+
+    if not learns_from_guests(room.settings):
         return
     from selecta.rooms import reactions
     from selecta.rooms.schema import room_requests, room_votes

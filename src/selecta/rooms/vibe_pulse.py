@@ -1,8 +1,12 @@
 """Positive-only Room Live Vibe Pulse (ADR-0488 compliant: zero negative taps, zero PII).
 
-Guests tap an optional positive direction pill (`higher` = Lift the energy, `steady` = Love this
-pace, `chill` = Chill it down). Votes live in a rolling 10-minute ephemeral window per room,
-one active choice per guest (overwritten if changed), and are exposed only as anonymous counts.
+Guests tap an optional positive direction pill (`higher` = Lift energy, `steady` = Keep pace,
+`chill` = Chill down). Votes live in a rolling 10-minute ephemeral window per room, one active
+choice per guest (overwritten if changed), and are exposed only as anonymous counts. Nothing is
+stored: a restart forgets the window, and an ended room's window is cleared.
+
+A tap is held to the same rules as a heart (`reactions._tap`): the room must be live with
+reactions on, and the guest let in and not put out.
 """
 
 from __future__ import annotations
@@ -10,6 +14,10 @@ from __future__ import annotations
 import threading
 import time
 from typing import Any, Literal
+
+from selecta.persistence import transaction
+from selecta.rooms.errors import Refusal, RoomError
+from selecta.rooms.store import RoomContext, active_guest, live_room, resolve_guest, resolve_now
 
 VibeDirection = Literal["higher", "steady", "chill"]
 VALID_DIRECTIONS = frozenset({"higher", "steady", "chill"})
@@ -92,4 +100,29 @@ class VibePulseStore:
 
 VIBE_PULSES = VibePulseStore()
 
-__all__ = ["VALID_DIRECTIONS", "VIBE_PULSES", "VibeDirection", "VibePulseStore", "WINDOW_SECONDS"]
+
+def cast(
+    ctx: RoomContext, guest_token: str, direction: str, *, store: VibePulseStore = VIBE_PULSES
+) -> dict[str, Any]:
+    """This guest's direction for the room, checked as a heart is: refused when the room has
+    ended, its reactions are off, or the guest is not (or no longer) in it."""
+    if direction not in VALID_DIRECTIONS:
+        raise RoomError(Refusal.NOT_ALLOWED)
+    ref = resolve_guest(ctx, guest_token)
+    with transaction(ctx.engine, ref.workspace_id) as conn:
+        now = resolve_now(conn, None)
+        room = live_room(conn, ref.workspace_id, ref.room_id)
+        if not room.settings.reactions:
+            raise RoomError(Refusal.FEATURE_OFF)
+        active_guest(conn, room, ref.guest_id, now)
+    return store.record(ref.room_id, ref.guest_id, direction)
+
+
+__all__ = [
+    "VALID_DIRECTIONS",
+    "VIBE_PULSES",
+    "VibeDirection",
+    "VibePulseStore",
+    "WINDOW_SECONDS",
+    "cast",
+]

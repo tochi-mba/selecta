@@ -1,4 +1,7 @@
-"""Saved Host Room Presets (`room_host_presets`) + built-in starter templates."""
+"""Saved Host Room Presets (`room_host_presets`) + built-in starter templates.
+
+The built-in ones leave "Learn from guests" unticked, as a new room does (T-20261129-20f7): a
+host who wants it ticks it, and can save that as a preset of their own."""
 
 from __future__ import annotations
 
@@ -25,7 +28,7 @@ BUILTIN_PRESETS: tuple[dict[str, Any], ...] = (
             reactions=True,
             rounds=True,
             dedications=True,
-            learn_from_guests=True,
+            learn_from_guests=False,
             recap=True,
         ).to_json(),
     },
@@ -38,7 +41,7 @@ BUILTIN_PRESETS: tuple[dict[str, Any], ...] = (
             reactions=True,
             rounds=False,
             dedications=True,
-            learn_from_guests=True,
+            learn_from_guests=False,
             recap=True,
         ).to_json(),
     },

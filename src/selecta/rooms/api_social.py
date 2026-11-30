@@ -34,7 +34,7 @@ from selecta.rooms import pulse as pulses
 from selecta.rooms.api_common import check_origin, refusal, song_json
 from selecta.rooms.display import DisplayState, DisplayView
 from selecta.rooms.errors import Refusal, RoomError
-from selecta.rooms.host_features import SOCIAL, HostFeatures, offered
+from selecta.rooms.host_features import SOCIAL, VIBE, HostFeatures, offered
 from selecta.rooms.schema import room_guests
 from selecta.rooms.service import Rooms
 from selecta.rooms.social_schema import room_plays
@@ -308,13 +308,27 @@ def install_guest_routes(
         token, ref = tap(request, room_id)
         return tapped(token, ref, body, on=False)
 
+    # Room vibe (`rooms.vibe_pulse`): Lift energy, Keep pace or Chill down, one standing choice
+    # per guest, with the same tap limits and checks as a heart.
     @app.post("/api/guest/rooms/{room_id}/vibe")
     def guest_vibe(room_id: str, body: VibeBody, request: Request) -> dict[str, Any]:
-        from selecta.rooms.vibe_pulse import VIBE_PULSES
+        from selecta.rooms import vibe_pulse
 
-        _token, ref = tap(request, room_id)
+        token, ref = tap(request, room_id)
         social.offered(ref, "reactions")
-        summary = VIBE_PULSES.record(ref.room_id, ref.guest_id, body.direction)
+        if not social.features.on(ref.workspace_id, VIBE, fresh=True):
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "flag_off",
+                    "flag": VIBE,
+                    "message": "That isn't available in this room.",
+                },
+            )
+        try:
+            summary = vibe_pulse.cast(social.rooms(), token, body.direction)
+        except RoomError as error:
+            raise refusal(error) from error
         social.changed(ref.room_id)
         return {"direction": body.direction, "vibe_pulse": summary}
 
@@ -359,8 +373,9 @@ def _reactions_extra(conn: Any, room: Any, pulse: pulses.Pulse) -> Mapping[str, 
 
 
 def _vibe_extra(conn: Any, room: Any, pulse: pulses.Pulse) -> Mapping[str, Any]:
-    """Positive-only rolling 10-minute room vibe pulse (`higher` | `steady` | `chill`)."""
-    if not pulse.features.get("reactions", False):
+    """Positive-only rolling 10-minute room vibe pulse (`higher` | `steady` | `chill`), while
+    the room offers it (`rooms.vibe_pulse` and the room's reactions)."""
+    if not pulse.features.get("vibe", False):
         return {}
     from selecta.rooms.vibe_pulse import VIBE_PULSES
 

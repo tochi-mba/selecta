@@ -111,7 +111,9 @@ class RoomSettings:
     host_invite: bool = True
     # Whether guests' song/blend reactions feed into this account's long-term DJ engine memory.
     # Off keeps the room isolated (live counts & recap still work, zero effect on personal engine).
-    learn_from_guests: bool = True
+    # Unticked for a new room (T-20261129-20f7); `host_features.learns_from_guests` reads it, and
+    # with `rooms.learn_from_guests` off rooms learn as they always did.
+    learn_from_guests: bool = False
 
     @property
     def crate(self) -> frozenset[int] | None:

@@ -43,12 +43,18 @@ SOCIAL = {
 }
 # `rooms.guest_invite`: the one link a guest is shown after their request is accepted.
 GUEST_INVITE = "rooms.guest_invite"
+# `rooms.vibe_pulse`: Lift energy, Keep pace, Chill down. It rides on the room's reactions setting,
+# so it has a flag of its own but no room setting of its own.
+VIBE = "rooms.vibe_pulse"
+# `rooms.learn_from_guests`: the host's choice whether guests' reactions shape their DJ engine.
+LEARN_FROM_GUESTS = "rooms.learn_from_guests"
 GUEST_FLAGS = (
     "rooms.votes",
     "rooms.nickname_confirm",
     "rooms.display",
     *SOCIAL.values(),
     GUEST_INVITE,
+    VIBE,
 )
 # What a paired screen adds, and the feature each belongs to.
 SCREEN = {
@@ -125,27 +131,42 @@ class HostFeatures:
 
 
 def offered(settings: RoomSettings, decided: Mapping[str, bool]) -> dict[str, bool]:
-    """Which of the five the room offers now: the host's flag and the room's own setting."""
-    return {
+    """Which of the five the room offers now: the host's flag and the room's own setting. The
+    vibe rides on reactions: its own flag, and reactions offered."""
+    on = {
         name: bool(decided.get(flag_id, False)) and bool(getattr(settings, name))
         for name, flag_id in SOCIAL.items()
     }
+    on["vibe"] = on["reactions"] and bool(decided.get(VIBE, False))
+    return on
 
 
 def on_screen(settings: RoomSettings, features: Mapping[str, bool]) -> dict[str, bool]:
-    """Which of them a paired big screen joins in with."""
-    return {
+    """Which of them a paired big screen joins in with (the vibe shows with the reactions)."""
+    shows = {
         name: bool(features.get(name, False)) and bool(getattr(settings, setting))
         for name, setting in SCREEN.items()
     }
+    shows["vibe"] = bool(features.get("vibe", False)) and settings.screen_reactions
+    return shows
+
+
+def learns_from_guests(settings: RoomSettings) -> bool:
+    """Whether guests' reactions in this room shape the host's DJ engine. With
+    `rooms.learn_from_guests` off there is no choice to make, and rooms learn from reactions as
+    they always did; with it on, the host's choice for the room stands."""
+    return settings.learn_from_guests if flags.on(LEARN_FROM_GUESTS) else True
 
 
 __all__ = [
     "GUEST_FLAGS",
     "GUEST_INVITE",
+    "LEARN_FROM_GUESTS",
+    "VIBE",
     "SCREEN",
     "SOCIAL",
     "HostFeatures",
+    "learns_from_guests",
     "offered",
     "on_screen",
 ]

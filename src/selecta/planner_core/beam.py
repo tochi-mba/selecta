@@ -642,6 +642,8 @@ def rank_candidates(
         score = float(np.mean(scores)) if scores else 0.0
         score += BELONGING * belongs.get(song.id, 0.0)
         score += MIX_FIT_WEIGHT * _suits_the_mix(song, around, energy_range)
+        # the member's taste (favourites, listening, rooms), as plan_set and suggest_next use it
+        score += memory.song_lift(song.id)
         reference = before or after
         if reference is not None and _artist(reference) == _artist(song):
             score -= SAME_ARTIST_COST

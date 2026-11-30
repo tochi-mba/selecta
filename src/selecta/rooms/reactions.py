@@ -26,6 +26,7 @@ from sqlalchemy.engine import Connection
 from selecta.persistence import new_id, transaction
 from selecta.rooms import plays
 from selecta.rooms.errors import Refusal, RoomError
+from selecta.rooms.host_features import learns_from_guests
 from selecta.rooms.schema import room_guests
 from selecta.rooms.social_schema import crowd_marks, room_plays, room_reactions
 from selecta.rooms.store import (
@@ -194,7 +195,7 @@ def _tap(
                         .where(room_plays.c.id == play.id)
                         .values({_COUNTED[kind].name: True})
                     )
-                if room.settings.learn_from_guests:
+                if learns_from_guests(room.settings):
                     _bump_mark(conn, room, pair, now, loves=step, rooms=1 if adds_room else 0)
         fresh = plays.load_play(conn, room, play.id)
     return fresh if fresh is not None else play
