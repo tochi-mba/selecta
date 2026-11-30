@@ -48,7 +48,11 @@ export const accountDiscoveriesOn = (): boolean =>
 
 type AccountRow = {
   id: number; song_a: number; song_b: number; title_a: string; title_b: string; artist_a: string; artist_b: string;
-  status: string; score: number; payload: { a_at?: number; a_end?: number; b_at?: number; b_end?: number; bars?: number; transpose?: number; similarity?: number };
+  status: string; score: number;
+  payload: {
+    a_at?: number; a_end?: number; b_at?: number; b_end?: number; bars?: number; transpose?: number; similarity?: number;
+    camelot_a?: string; camelot_b?: string; bpm_a?: number; bpm_b?: number;
+  };
 };
 
 export type AccountDiscoveries = {
@@ -69,6 +73,7 @@ export type AccountDiscoveries = {
 };
 
 const keyOf = (measured: Measured | undefined) => measured?.override_camelot ?? measured?.camelot ?? '';
+const bpmOf = (measured: Measured | undefined) => measured?.override_bpm ?? measured?.bpm ?? undefined;
 
 export function accountDiscoveries(request: Request, workspaceId: string, now: () => number = Date.now): AccountDiscoveries {
   let busy = false;
@@ -135,7 +140,11 @@ export function accountDiscoveries(request: Request, workspaceId: string, now: (
             a_at: row.payload.a_at ?? 0, a_end: row.payload.a_end ?? 0, b_at: row.payload.b_at ?? 0, b_end: row.payload.b_end ?? 0,
             bars: row.payload.bars ?? 0, transpose: row.payload.transpose ?? 0, method: 'chord_sequence_account',
             similarity: row.payload.similarity ?? row.score, edge_similarity: 0,
-            key_a: '', key_b: '', camelot_a: keyOf(measured.get(row.song_a)), camelot_b: keyOf(measured.get(row.song_b)),
+            key_a: '', key_b: '',
+            camelot_a: keyOf(measured.get(row.song_a)) || row.payload.camelot_a || '',
+            camelot_b: keyOf(measured.get(row.song_b)) || row.payload.camelot_b || '',
+            bpm_a: bpmOf(measured.get(row.song_a)) ?? row.payload.bpm_a,
+            bpm_b: bpmOf(measured.get(row.song_b)) ?? row.payload.bpm_b,
           },
         }));
     },

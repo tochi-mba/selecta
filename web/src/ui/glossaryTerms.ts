@@ -279,9 +279,10 @@ export const GLOSSARY: GlossaryTerm[] = [
     term: 'Harmonic match',
     aka: ['harmonic link', 'chords', 'chord match', 'shared chords'],
     get plain() {
-      // the account's chord matches, whose answers its planner follows (planner_core/chord_answers.py);
-      // listed, since only a server that names the flag has a planner that reads the answers
-      if (flagListed('cloud.harmonic_answers_shape_mixes')) {
+      // the account's chord matches, or this computer's, whose answers the planner follows
+      // (planner_core/chord_answers.py); listed, since only a server that names the flag has a
+      // planner that reads the answers
+      if (flagListed('cloud.harmonic_answers_shape_mixes') || flagListed('discover.harmonic_answers_shape_mixes')) {
         return 'Two songs that may share a chord pattern. You hear the chords SelectaDJ detected, then each song with them underneath. Your Yes or No shapes the mixes SelectaDJ makes for you: a Yes brings the two songs together when both are in a mix, and a No stops SelectaDJ pairing them for harmony.';
       }
       return flagOn('cloud.browser_harmonic')

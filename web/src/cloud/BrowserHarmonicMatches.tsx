@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './cloudMusic.css';
-import '../styles/match-deck.css';
 import { musicHome, type MusicHome } from '../copy';
 import type { MediaResolver } from '../media';
 import { releaseAudio, takeAudio } from '../audio/focus';
@@ -16,9 +15,9 @@ import { answersShapeMixesOn, harmonicBackgroundOn, harmonicMatchesOn } from './
 import type { AccountProgress, BrowserAudition, BrowserDiscovery, ChordAudition, EdgeAudition, ProfileProgress } from './deviceMusicDiscoveries';
 import { chordSteps, makeChordAudition } from './harmonicAudition';
 import { accountWords, emptyWords, introWords } from './harmonicWords';
-import { CoverArt } from '../views/CoverArt';
 import { RestingPair, useFeelAlive } from '../views/Links';
 import { LucyHookButton } from '../views/LucyHookButton';
+import { AnswerBar, ChordPills, MatchDeckHead, signedShift } from '../views/MatchDeck';
 
 const OWNER = 'browser-harmonic-matches';
 /** While the account still has songs to compare, one more sweep call this often (the server allows 20 a minute). */
@@ -249,7 +248,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
   const strip = held?.kind === 'chords' && held.id === item?.id
     ? (step === 2 ? { chords: held.plan.b_chords, starts: held.plan.b_bar_starts } : { chords: held.plan.chords, starts: held.plan.bar_starts })
     : null;
-  const shift = item ? Math.abs(item.payload.transpose > 6 ? item.payload.transpose - 12 : item.payload.transpose) : 0;
+  const shift = item ? Math.abs(signedShift(item.payload.transpose)) : 0;
   const pageContext = useMemo(
     () => (item ? {
       surface: 'harmonic' as const,
@@ -259,11 +258,8 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
     [item],
   );
   useLucyPageContext(pageContext);
-  const shiftBadge = shift === 0
-    ? `Exact key · ${item?.payload.bars ?? 8} bars`
-    : shift <= 2
-      ? `Move ${shift} semitone${shift === 1 ? '' : 's'} · ${item?.payload.bars ?? 8} bars`
-      : `Move ${shift} semitones · best on instrumental`;
+  // a Yes on one of the account's chord matches shapes its mixes (cloud.harmonic_answers_shape_mixes)
+  const shapes = chordsHere && answersShapeMixesOn();
 
   let body;
   if (!loaded && !error) {
@@ -306,35 +302,15 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
         />
         {item && (
           <article className="discovery discovery-card" data-pair={`${item.song_a}>${item.song_b}`} data-glow={alive ? '' : undefined} data-arrive={alive ? '' : undefined}>
-            <div className="discovery-eyebrow">
-              <p className="link-kind">{fromAccount && whole ? 'Chord match, a suggestion to check by ear, not a verified match' : 'Key match, a suggestion to check by ear, not a verified match'}</p>
-              <span className={`discovery-shift-badge ${shift === 0 ? 'natural' : shift <= 2 ? 'subtle' : 'extended'}`}>
-                {shiftBadge}
-              </span>
-            </div>
-            <div className="discovery-deck">
-              <div className="discovery-deck-song">
-                {alive && <CoverArt seed={item.song_a} songId={item.song_a} size="small" />}
-                <div className="discovery-deck-meta">
-                  <strong className="discovery-deck-title">{item.title_a}</strong>
-                  <span className="hint">{item.artist_a}</span>
-                  {item.payload.camelot_a && <span className="discovery-key">{item.payload.camelot_a}</span>}
-                </div>
-              </div>
-              <div className="discovery-deck-bridge" aria-hidden="true">
-                <span className="discovery-deck-dots" />
-                <span className="discovery-deck-pill">{item.payload.bars} bars</span>
-                <span className="discovery-deck-dots" />
-              </div>
-              <div className="discovery-deck-song">
-                {alive && <CoverArt seed={item.song_b} songId={item.song_b} size="small" />}
-                <div className="discovery-deck-meta">
-                  <strong className="discovery-deck-title">{item.title_b}</strong>
-                  <span className="hint">{item.artist_b}</span>
-                  {item.payload.camelot_b && <span className="discovery-key">{item.payload.camelot_b}</span>}
-                </div>
-              </div>
-            </div>
+            <MatchDeckHead
+              kind={fromAccount && whole ? 'Chord match, a suggestion to check by ear, not a verified match' : 'Key match, a suggestion to check by ear, not a verified match'}
+              a={{ id: item.song_a, title: item.title_a, artist: item.artist_a, camelot: item.payload.camelot_a, bpm: item.payload.bpm_a }}
+              b={{ id: item.song_b, title: item.title_b, artist: item.artist_b, camelot: item.payload.camelot_b, bpm: item.payload.bpm_b }}
+              bars={item.payload.bars}
+              transpose={item.payload.transpose}
+              badge={fromAccount}
+              alive={alive}
+            />
             <h3 className="visually-hidden">{item.title_a} <span className="soft">{chordsHere ? 'and' : 'into'}</span> {item.title_b}</h3>
             {chordsHere ? (
               <p className="hint">
@@ -353,8 +329,8 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
             </p>
             )}
             <div className="discovery-actions">
-              <button className="primary" disabled={getting} onClick={() => (step !== null ? stop() : void hear(item))}>
-                {getting ? 'Getting it ready…' : step !== null ? <><Icon name="stop" /> Stop</> : chordsHere ? <><Icon name="play" /> Hear what SelectaDJ heard</> : <><Icon name="play" /> Hear one into the other</>}
+              <button className="primary discovery-hear" disabled={getting} onClick={() => (step !== null ? stop() : void hear(item))}>
+                {getting ? 'Getting it ready…' : step !== null ? <><Icon name="stop" /> Stop</> : chordsHere ? <><Icon name="play" /> Hear blend</> : <><Icon name="play" /> Hear one into the other</>}
               </button>
               <LucyHookButton
                 label="Build a mix around these two"
@@ -375,26 +351,15 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
                 </li>
               ))}
             </ol>
-            {strip && (
-              <>
-                <div className="chord-strip" role="img" aria-label={`The chords SelectaDJ heard: ${strip.chords.join(', ')}`}>
-                  {strip.chords.map((chord, index) => (
-                    <span key={index} className={index === bar ? 'now' : ''} aria-current={index === bar ? 'step' : undefined}>
-                      <span className="visually-hidden">Bar {index + 1}: </span>{chord}
-                    </span>
-                  ))}
-                </div>
-                <p className="hint chord-position" aria-live="off">
-                  {step !== null && bar >= 0 && strip.chords[bar] ? `Bar ${bar + 1} of ${strip.chords.length}: ${strip.chords[bar]}` : `${strip.chords.length} chord bars in this comparison.`}
-                </p>
-              </>
-            )}
-            <div className="row wrap" role="group" aria-label={`Do ${item.title_a} and ${item.title_b} sound connected?`}>
-              <span>Hear a connection?</span>
-              <Action waiting={saving} run={() => review(item, 'approved')}>Yes</Action>
-              <Action waiting={saving} run={() => review(item, 'rejected')}>No</Action>
-              {following && <button aria-disabled={saving || undefined} onClick={() => { if (!saving) setSkipped((ids) => [...ids.filter((id) => id !== item.id), item.id]); }}>Skip for now</button>}
-            </div>
+            {strip && <ChordPills chords={strip.chords} bar={bar} playing={step !== null} />}
+            <AnswerBar
+              a={item.title_a}
+              b={item.title_b}
+              saving={saving}
+              shapes={shapes}
+              answer={(verdict) => review(item, verdict)}
+              skip={following ? () => setSkipped((ids) => [...ids.filter((id) => id !== item.id), item.id]) : undefined}
+            />
           </article>
         )}
         {!item && items.length > 0 && <p className="hint">You’ve heard them all.</p>}

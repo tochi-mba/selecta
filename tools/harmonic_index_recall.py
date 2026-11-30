@@ -52,21 +52,30 @@ TOP = 50
 TARGET_YES = 0.90
 TARGET_TOP = 0.80
 
-# common progressions as (root step from the key, minor) per bar, four bars each
-PROGRESSIONS = [
+# a few progressions half of all pop leans on, as (root step from the key, minor) per bar
+COMMON = [
     [(0, 0), (7, 0), (9, 1), (5, 0)],
     [(9, 1), (5, 0), (0, 0), (7, 0)],
     [(0, 0), (9, 1), (5, 0), (7, 0)],
     [(0, 0), (5, 0), (7, 0), (5, 0)],
     [(2, 1), (7, 0), (0, 0), (0, 0)],
-    [(0, 1), (8, 0), (3, 0), (10, 0)],
-    [(0, 1), (10, 0), (8, 0), (7, 0)],
-    [(0, 1), (5, 1), (10, 0), (3, 0)],
-    [(0, 0), (4, 1), (9, 1), (5, 0)],
-    [(5, 0), (7, 0), (4, 1), (9, 1)],
-    [(0, 1), (3, 0), (10, 0), (5, 1)],
-    [(0, 0), (10, 0), (5, 0), (0, 0)],
+    [(9, 1), (7, 0), (5, 0), (7, 0)],
 ]
+# the diatonic triads of a major key; a minor key is the same set from its relative major
+DIATONIC = [(0, 0), (2, 1), (4, 1), (5, 0), (7, 0), (9, 1)]
+COMMON_SHARE = 0.25
+"""How often a section uses one of `COMMON` rather than its own diatonic progression."""
+
+
+def _progression(rng: np.random.Generator) -> list[tuple[int, int]]:
+    """Four bars of chords: a common progression, or the song's own from the key's triads,
+    sometimes with a chord held for two bars."""
+    if rng.random() < COMMON_SHARE:
+        return list(COMMON[int(rng.integers(0, len(COMMON)))])
+    chords = [DIATONIC[int(rng.integers(0, len(DIATONIC)))] for _ in range(4)]
+    if rng.random() < 0.35:
+        chords = [chords[0], chords[0], chords[1], chords[1]]
+    return chords
 
 
 def _chord(root: int, minor: bool, rng: np.random.Generator) -> np.ndarray:
@@ -114,8 +123,7 @@ def made_up(count: int, seed: int) -> tuple[list[SongInfo], set[tuple[int, int]]
     keys, bpms = [], []
     for _ in range(count):
         key = int(rng.integers(0, 12))
-        verse = PROGRESSIONS[int(rng.integers(0, len(PROGRESSIONS)))]
-        chorus = PROGRESSIONS[int(rng.integers(0, len(PROGRESSIONS)))]
+        verse, chorus = _progression(rng), _progression(rng)
         bars: list[np.ndarray] = []
         bars += [_chord(key, False, rng) * rng.uniform(0.3, 0.6) for _ in range(4)]  # intro
         for section in (verse, chorus, verse, chorus, chorus):
@@ -181,8 +189,7 @@ def full_sweep(sheets: list[Sheet]) -> tuple[Kept, float]:
     kept: Kept = {}
     began = time.perf_counter()
     for index, one in enumerate(sheets):
-        for a, b, _kind, payload, score in best_links(one, sheets[:index], MOST_PER_SONG):
-            kept[(a, b)] = max(kept.get((a, b), -9.0), link_rank(payload, score, *_bpms(sheets, a, b)))
+        _keep(kept, best_links(one, sheets[:index], MOST_PER_SONG), sheets)
     return kept, time.perf_counter() - began
 
 
@@ -200,8 +207,7 @@ def indexed_sweep(sheets: list[Sheet], partners: int = PARTNERS) -> tuple[Kept, 
             one.id, one.artist, one.bpm, buckets, allowed_ids=compared, max_candidates=partners
         )
         retrieved += len(found)
-        for a, b, _kind, payload, score in best_links(one, [by_id[i] for i in found], MOST_PER_SONG):
-            kept[(a, b)] = max(kept.get((a, b), -9.0), link_rank(payload, score, *_bpms(sheets, a, b)))
+        _keep(kept, best_links(one, [by_id[i] for i in found], MOST_PER_SONG), sheets)
         index.add(IndexedSong(one.id, one.artist, one.bpm, one.beats_per_bar, buckets))
         compared.add(one.id)
     return kept, time.perf_counter() - began, retrieved / max(1, len(sheets))
@@ -210,26 +216,36 @@ def indexed_sweep(sheets: list[Sheet], partners: int = PARTNERS) -> tuple[Kept, 
 _BPM: dict[int, float | None] = {}
 
 
+def _keep(kept: Kept, links: list, sheets: list[Sheet]) -> None:
+    """Each kept link's pair, with how well it plays (`link_rank`), the best when kept twice."""
+    for a, b, _kind, payload, score in links:
+        rank = link_rank(payload, score, *_bpms(sheets, a, b))
+        kept[(a, b)] = max(kept.get((a, b), -9.0), rank)
+
+
 def _bpms(sheets: list[Sheet], a: int, b: int) -> tuple[float | None, float | None]:
     if not _BPM:
         _BPM.update({one.id: one.bpm for one in sheets})
     return _BPM.get(a), _BPM.get(b)
 
 
-def measure(songs: list[SongInfo], yes: set[tuple[int, int]], partners: int) -> dict:
+def measure(songs: list[SongInfo], yes: set[tuple[int, int]], partners: int, planted: bool) -> dict:
+    """Both sweeps over `songs`. `yes` are a home's approved pairs, or, `planted`, the pairs the
+    made-up library planted, of which only those the full sweep keeps could have been heard and
+    answered: those stand in for the yes pairs."""
     _BPM.clear()
     sheets = sorted((made for made in map(sheet, songs) if made is not None), key=lambda s: s.id)
     full, full_s = full_sweep(sheets)
     indexed, indexed_s, mean_partners = indexed_sweep(sheets, partners)
     top = sorted(full, key=lambda pair: -full[pair])[:TOP]
-    yes_full = [pair for pair in yes if pair in full]
+    answered = [pair for pair in yes if pair in full] if planted else sorted(yes)
     return {
         "songs": len(sheets),
-        "yes_pairs": len(yes),
-        "yes_found_full": len(yes_full),
-        "yes_recall_index": _share([pair in indexed for pair in yes]),
-        "yes_recall_full": _share([pair in full for pair in yes]),
-        "yes_recall_index_of_full": _share([pair in indexed for pair in yes_full]),
+        "planted_pairs": len(yes) if planted else None,
+        "planted_found_full": _share([pair in full for pair in yes]) if planted else None,
+        "planted_found_index": _share([pair in indexed for pair in yes]) if planted else None,
+        "yes_pairs": len(answered),
+        "yes_recall_index": _share([pair in indexed for pair in answered]),
         "top50_recall_index": _share([pair in indexed for pair in top]),
         "links_full": len(full),
         "links_index": len(indexed),
@@ -260,18 +276,20 @@ def main(argv: list[str] | None = None) -> int:
         usable = [song for song in songs if song.chroma_bars is not None]
         print(f"home {args.home}: {len(usable)} analysed songs with chroma, {len(yes)} yes pairs")
         if len(usable) >= args.min_songs:
-            results.append({"library": "home", **measure(usable, yes, args.partners)})
+            results.append({"library": "home", **measure(usable, yes, args.partners, False)})
         else:
             print(f"fewer than {args.min_songs}: measuring a made-up library instead")
     if not results:
         for size in (int(part) for part in args.sizes.split(",") if part.strip()):
             songs, planted = made_up(size, args.seed)
-            results.append({"library": f"made-up {size}", **measure(songs, planted, args.partners)})
+            made = measure(songs, planted, args.partners, True)
+            results.append({"library": f"made-up {size}", **made})
             print(json.dumps(results[-1]), flush=True)
     else:
         print(json.dumps(results[-1]))
     for row in results:
-        ok = (row["yes_recall_index"] or 0) >= TARGET_YES and (row["top50_recall_index"] or 0) >= TARGET_TOP
+        ok = (row["yes_recall_index"] or 0) >= TARGET_YES
+        ok = ok and (row["top50_recall_index"] or 0) >= TARGET_TOP
         print(f"{row['library']}: index recall of yes pairs {row['yes_recall_index']}, of the top "
               f"{TOP} {row['top50_recall_index']}; {row['seconds_full']} s full against "
               f"{row['seconds_index']} s indexed; {'holds' if ok else 'below target'}")

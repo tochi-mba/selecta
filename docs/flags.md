@@ -168,6 +168,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `discover.relationship_map` | **Connection map.** An optional map of the word connections found, drawing only the ones returned. | `discover.word_links` |
 | `discover.scan_reveals` | **Connections found while preparing.** While the first songs are being prepared, the newest word connections the library has really found are named, and nothing is shown until there is one. | `discover.word_links` |
 | `discover.harmonic` | **Harmonic matches.** Songs that might share chords, with an audition in four steps. |  |
+| `discover.harmonic_answers_shape_mixes` | **Harmonic matches answers shape mixes on this computer.** A Yes or No on a chord match in Harmonic matches shapes the mixes SelectaDJ makes on this computer, as the account's answers do in Cloud (planner_core.chord_answers): Yes pulls the two songs towards each other when a mix is ordered from songs already chosen for it, and never adds a song to a mix; where their chords line up as recorded, the transition chooser also offers the blend on their shared bars and puts it ahead. No takes away the credit their keys would give them towards being put together. Read from the library's own answers whenever SelectaDJ refreshes what it has learned (seams.SeamStore.remembered); the page says what an answer does. Off: answers are kept and nothing reads them, and the page says they never add anything to a mix. | `discover.harmonic` |
 
 ## Library
 
@@ -205,7 +206,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `learning.taste_graph` | **Unified Taste Graph.** Unifies song favourites, Cloud listening affinity, crowd marks, seam verdicts, and harmonic answers across the planner and Lucy. **Cloud surface:** headless (Workspace preference graph APIs consumed by the planner, the browser's mixes, Library favourites, and Lucy). |  |
 | `learning.favourites` | **Favourite songs.** A heart on Listen and on Library rows marks a song as a favourite, which mixes lean towards, and the Library can show only your favourites. | `learning.taste_graph` |
 | `learning.listening_events` | **Learn from what I play and skip.** The Cloud player notes songs heard to the end and songs skipped in the first 30 seconds, so mixes lean towards what you finish and rest what you skip. A switch in Settings stops it, and the server then keeps and reads none of it. | `learning.taste_graph` |
-| `learning.lucy_memory` | **What Lucy remembers.** Settings lists the house rules Lucy keeps for this workspace: add one in your own words, or forget one, which removes it. | `learning.taste_graph` |
+| `learning.lucy_memory` | **What Lucy remembers.** Settings lists the house rules Lucy keeps for this workspace: add one in your own words, or forget one, which removes it. Off until Cloud Lucy's turns send the rules (T-20261130-cc14). | `learning.taste_graph` |
 
 ## Workspace
 

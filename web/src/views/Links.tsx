@@ -1,4 +1,4 @@
-import { flagOn } from '../flags';
+import { flagListed, flagOn } from '../flags';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { feelParts, onFeelChange } from '../feel/root';
 import { SongMotif } from '../ui/MusicObjects';
@@ -24,6 +24,7 @@ import { seamFacts } from '../ui/seam';
 import { RelationshipMap } from './RelationshipMap';
 import { sameApartFromClock } from './clockMemo';
 import { LucyHookButton } from './LucyHookButton';
+import { AnswerBar, ChordPills, MatchDeckHead } from './MatchDeck';
 import { ViewProps } from './shared';
 
 const HARMONIC_OWNER = 'harmonic-discoveries';
@@ -31,7 +32,10 @@ const HARMONIC_OWNER = 'harmonic-discoveries';
 type HarmonicDiscovery = {
   id: number; song_a: number; song_b: number; title_a: string; title_b: string;
   artist_a: string; artist_b: string; status: string;
-  payload: { a_at: number; b_at: number; a_end?: number; b_end?: number; bars: number; transpose: number };
+  payload: {
+    a_at: number; b_at: number; a_end?: number; b_end?: number; bars: number; transpose: number;
+    camelot_a?: string; camelot_b?: string; bpm_a?: number; bpm_b?: number;
+  };
 };
 
 type Audition = { chords: string[]; bar_starts: number[]; seconds: number; semitones: number };
@@ -201,12 +205,16 @@ export function HarmonicDiscoveries({ secondsToPrepare }: { onListen?: () => voi
     }
   };
   const skip = (target: HarmonicDiscovery) => setSkipped((ids) => [...ids.filter((id) => id !== target.id), target.id]);
+  // discover.harmonic_answers_shape_mixes: this computer's planner follows the answers (engine_store.discovery.local_chord_answers)
+  const shapes = flagListed('discover.harmonic_answers_shape_mixes');
 
   // P0036: the heading and what this is about are known before any pair arrives, so they stay real and
   // only the pair itself is a placeholder, in a pair card's place
   const harmonicIntro = (
     <p className="hint">
-      SelectaDJ plays you the chords it heard, then each song with them underneath. If they fit both, you’ve got a connection. Your answer only teaches SelectaDJ what you hear. It never adds anything to a mix.<TermHint term="harmonic-match" />
+      SelectaDJ plays you the chords it heard, then each song with them underneath. If they fit both, you’ve got a connection. {shapes
+        ? 'Your Yes or No shapes the mixes SelectaDJ makes: a Yes brings the two songs together when both are in a mix, and a No stops SelectaDJ pairing them for harmony.'
+        : 'Your answer only teaches SelectaDJ what you hear. It never adds anything to a mix.'}<TermHint term="harmonic-match" />
     </p>
   );
   if (!loaded && !error) {
@@ -272,15 +280,21 @@ export function HarmonicDiscoveries({ secondsToPrepare }: { onListen?: () => voi
         }}
       />
       {item && (
-        <article className="discovery" data-pair={`${item.song_a}>${item.song_b}`} data-glow={alive ? '' : undefined} data-arrive={alive ? '' : undefined}>
-          <p className="link-kind">Chord match, a suggestion to check by ear, not a verified match</p>
-          <h3>
+        <article className="discovery discovery-card" data-pair={`${item.song_a}>${item.song_b}`} data-glow={alive ? '' : undefined} data-arrive={alive ? '' : undefined}>
+          <MatchDeckHead
+            kind="Chord match, a suggestion to check by ear, not a verified match"
+            a={{ id: item.song_a, title: item.title_a, artist: item.artist_a, camelot: item.payload.camelot_a, bpm: item.payload.bpm_a }}
+            b={{ id: item.song_b, title: item.title_b, artist: item.artist_b, camelot: item.payload.camelot_b, bpm: item.payload.bpm_b }}
+            bars={item.payload.bars}
+            transpose={item.payload.transpose}
+            alive={alive}
+          />
+          <h3 className="visually-hidden">
             {item.title_a}{item.title_a === item.title_b && <small className="link-id"> (song {item.song_a})</small>} <span className="soft">and</span> {item.title_b}{item.title_a === item.title_b && <small className="link-id"> (song {item.song_b})</small>}
           </h3>
-          <p className="hint">{item.artist_a} · {item.artist_b}</p>
           <div className="discovery-actions">
-            <button className="primary" disabled={getting} onClick={() => (listening ? (keepGoing.current = false, stop()) : void hear(item))}>
-              {getting ? `Getting it ready, ${etaWords(secondsToPrepare ?? 15)}` : listening ? <><Icon name="stop" /> Stop</> : <><Icon name="play" /> Hear what SelectaDJ heard</>}
+            <button className="primary discovery-hear" disabled={getting} onClick={() => (listening ? (keepGoing.current = false, stop()) : void hear(item))}>
+              {getting ? `Getting it ready, ${etaWords(secondsToPrepare ?? 15)}` : listening ? <><Icon name="stop" /> Stop</> : <><Icon name="play" /> Hear blend</>}
             </button>
             <LucyHookButton
               label="Build a mix around these two"
@@ -299,26 +313,17 @@ export function HarmonicDiscoveries({ secondsToPrepare }: { onListen?: () => voi
                   </li>
                 ))}
               </ol>
-              <div className="chord-strip" role="img" aria-label={`The chords SelectaDJ heard: ${audition.chords.join(', ')}`}>
-                {audition.chords.map((chord, index) => (
-                  <span key={index} className={index === bar ? 'now' : ''} aria-current={index === bar ? 'step' : undefined}>
-                    <span className="visually-hidden">Bar {index + 1}: </span>{chord}
-                  </span>
-                ))}
-              </div>
-              <p className="hint chord-position" aria-live="off">
-                {listening && bar >= 0 && audition.chords[bar]
-                  ? `Bar ${bar + 1} of ${audition.chords.length}: ${audition.chords[bar]}`
-                  : `${audition.chords.length} chord bars in this comparison.`}
-              </p>
+              <ChordPills chords={audition.chords} bar={bar} playing={listening} />
             </>
           )}
-          <div className="row wrap" role="group" aria-label={`Do ${item.title_a} and ${item.title_b} sound connected?`}>
-            <span>Hear a connection?</span>
-            <Action waiting={saving} run={() => review(item, 'approved')}>Yes</Action>
-            <Action waiting={saving} run={() => review(item, 'rejected')}>No</Action>
-            {following && <button aria-disabled={saving || undefined} onClick={() => { if (!saving) skip(item); }}>Skip for now</button>}
-          </div>
+          <AnswerBar
+            a={item.title_a}
+            b={item.title_b}
+            saving={saving}
+            shapes={shapes}
+            answer={(verdict) => review(item, verdict)}
+            skip={following ? () => skip(item) : undefined}
+          />
         </article>
       )}
       {!item && items.length > 0 && <p className="hint">You’ve heard them all.</p>}
