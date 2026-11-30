@@ -184,7 +184,10 @@ describe('the landing page for a signed-out visitor', () => {
     open(ALL);
     const promises = within(screen.getByRole('region', { name: 'Three things SelectaDJ will not do' }));
     expect(promises.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(PROMISES.map((promise) => promise.fault));
-    expect(PROMISES.map((promise) => promise.fault)).toEqual(['Play the same song twice', 'Play a song you ruled out', 'Change a song’s pitch to make it fit']);
+    // T-20261130-c85f: the key-moved blend moves a song's pitch on purpose, so the promise is the
+    // pitch sliding with the tempo, and it says when a song is moved
+    expect(PROMISES.map((promise) => promise.fault)).toEqual(['Play the same song twice', 'Play a song you ruled out', 'Let a song’s pitch slide with its tempo']);
+    expect(PROMISES[2].rule).toMatch(/only moved higher or lower when you said two songs fit once one is moved, and only for that transition\.$/);
     for (const promise of PROMISES) expect(promises.getByText(promise.rule)).toBeInTheDocument();
     // T-20261126-fd85: endings, first verses, keys and vocals were checked and are not guaranteed
     const said = PROMISES.map((promise) => `${promise.fault} ${promise.rule}`).join(' ');

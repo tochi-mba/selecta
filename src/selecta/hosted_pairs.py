@@ -166,6 +166,11 @@ def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move
     seam = {"index": index, "planned_move": move, **state, "row": row,
             "move": result.get("move"), "passed": result.get("audit_passed"),
             "fell_back": result.get("fell_back"), "checks": result.get("checks")}
+    moved = _key_move(((row["provenance"] or {}).get("settings") or {}).get("key_move")
+                      if row is not None else None)
+    if moved is not None:
+        # cloud.key_moved_blend: the track list says what the made seam did (hostedWords.ts)
+        seam["key_move"] = moved
     return seam, wanted, rendered
 
 

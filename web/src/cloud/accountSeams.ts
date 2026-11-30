@@ -40,7 +40,9 @@ const AT_EXIT_SECONDS = 0.05;
 
 /** A cue as `repair.Option` sends it: bar, time, kind, quality, vocal-free bars. */
 type CueJson = [number, number, string, number, number];
-type OptionJson = { move: string; bars: number; exit_cue: CueJson; entry_cue: CueJson };
+/** `key_move`: the semitones a key-moved blend moves B (`repair.Option.key_move`,
+ * cloud.key_moved_blend), sent only when it moves one. */
+type OptionJson = { move: string; bars: number; exit_cue: CueJson; entry_cue: CueJson; key_move?: number };
 type CandidatesAnswer = { options: { index: number; option: OptionJson }[]; fallback?: { option: OptionJson } };
 
 export type PlannedSeam = { scripted: ScriptRequest; schedule: SeamSchedule };
@@ -107,6 +109,9 @@ export function cueSeconds(option: OptionJson, a: SongFacts, beatmatched: boolea
 
 /** The live schedule for one planned option, or null when the engine would change it. */
 export function playAsPlanned(option: OptionJson, a: SongFacts, b: SongFacts, ask: AccountSeamAsk, heard: { index: number; seconds: number } | null): PlannedSeam | 'late' | null {
+  // the live engine can't move a song's key: played here it would be the blend in the recorded
+  // keys, the clash the move is there to avoid, so the next option is played instead
+  if (option.key_move) return null;
   const move = liveMoveFor(option.move);
   if (!move || (ask.allowed && !ask.allowed.includes(move.live))) return null;
   const cues = cueSeconds(option, a, move.beatmatched);
