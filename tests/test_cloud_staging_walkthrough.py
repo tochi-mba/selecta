@@ -6,6 +6,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from test_cloud_upload_api import HEADERS, ClosingS3, _cloud_app, _plan, _send
 
+from selecta import flags
 from selecta.admin.schema import platform_alerts
 from selecta.local_media import store
 from selecta.local_media.schema import local_songs
@@ -22,6 +23,7 @@ def test_an_artist_and_title_file_name_is_split():
 
 
 def test_an_accepted_upload_appears_in_the_catalogue(cloud_engine):
+    flags.use("-storage.upload_check_worker")  # the API's own check: no worker here
     objects = ClosingS3()
     with _cloud_app(cloud_engine, objects) as client:
         (planned,) = _plan(client, {"name": "Adekunle Gold - Call on Me.mp3", "size": 10})
