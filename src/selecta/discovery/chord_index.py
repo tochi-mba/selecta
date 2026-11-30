@@ -7,8 +7,7 @@ Each song's usable 8-bar (or 4-bar) chroma windows are quantized to major/minor 
 Because interval steps are identical under any pitch shift 0..11, two songs sharing a chord
 progression in any key collide in the same exact 7-step bucket AND overlapping 4-bar fuzzy
 sub-shingles (tolerating single-bar chroma noise). Candidate retrieval then filters by same
-artist and folded tempo compatibility (<= 8% gap, matching the browser time-stretch envelope)
-and scores matches by musical quality so natural (0-semitone) and vocal-safe (+-1..2) pairs
+artist and folded tempo compatibility (`MAX_TEMPO_GAP`) and scores matches by musical quality so natural (0-semitone) and vocal-safe (+-1..2) pairs
 always rank ahead of large pitch moves.
 """
 
@@ -26,8 +25,11 @@ from selecta.discovery.chords import read_chords
 
 BARS = 8
 SHINGLE_STEPS = 4
-MAX_TEMPO_GAP = 0.08
-"""Folded tempo gap ceiling matching browser time-stretch (0.92..1.08)."""
+MAX_TEMPO_GAP = 0.16
+"""The folded tempo gap past which the index retrieves no partner: twice the browser stretch's 8%,
+because the full sweep keeps any tempo and only ranks a gap down (`musical_score`). Measured with
+tools/harmonic_index_recall.py on 700 made-up songs: at 0.08 the index kept 78% of the full
+sweep's 50 best links, at 0.16 94%, with no tempo limit 98% at twice the partners."""
 VOCAL_SAFE_SEMITONES = 2
 """Largest pitch shift where sung vocals stay natural under formant preservation."""
 INSTRUMENTAL_SAFE_SEMITONES = 3
