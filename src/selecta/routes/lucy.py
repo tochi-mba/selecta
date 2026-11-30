@@ -30,6 +30,7 @@ from selecta.lucy import (
     schema,
 )
 from selecta.lucy import settings as lucy_settings
+from selecta.lucy.page_context import PageContext, expected_of
 
 STREAM_WAIT_SECONDS = 15.0
 
@@ -59,6 +60,8 @@ class TurnBody(BaseModel):
     text: str
     expected_revision: str | None = None
     selection: dict | None = None
+    # what the page shows (ADR-0490 phase 4); the page's word, typed but never trusted
+    page_context: PageContext | None = None
 
 
 class RetryBody(BaseModel):
@@ -285,9 +288,9 @@ def add_routes(app, ctx) -> None:
                 fail(403, "Chatting with Lucy is turned off in Lucy’s settings.", "phase_off")
             conversations.get(conn, conversation)
             try:
-                turn, new = conversations.accept_turn(conn, conversation, body.client_id,
-                                                      body.text, body.expected_revision,
-                                                      body.selection)
+                turn, new = conversations.accept_turn(
+                    conn, conversation, body.client_id, body.text,
+                    expected_of(body.expected_revision, body.page_context), body.selection)
             except ValueError as problem:
                 fail(400, str(problem), "invalid")
             run = None

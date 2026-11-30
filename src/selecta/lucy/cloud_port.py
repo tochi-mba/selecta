@@ -41,8 +41,6 @@ PLACE_BATCH = 500
 """Song ids per read of where songs are kept; safely under every bound-variable limit."""
 WRITE_TIMEOUT_MS = 5_000
 """The longest one statement of the proposal write may take on PostgreSQL."""
-MEASURED_PAGES = 20
-"""Pages of measured facts read at most (`facts_store.MAX_FACTS_PER_WORKSPACE` / `MAX_PAGE`)."""
 BASE_FIELDS = ("title", "artist", "album", "minutes", "never_play", "where")
 MEASURED_FIELDS = ("bpm", "key")
 NEW_MIX, CHANGED_MIX = "new mix", "change to the current mix"
@@ -153,29 +151,14 @@ def bound_statement(conn: Connection, ms: int = WRITE_TIMEOUT_MS) -> None:
 
 
 def read_measured(engine: Engine, workspace_id: str) -> dict[int, dict[str, Any]]:
-    """The account's measured tempo and key by song id, the member's own corrections first.
-    An account with no measurements, or a database with no engine store yet, has none."""
-    from selecta.engine_store import EngineStore, facts_store
+    """The account's measured facts by song id, the member's own corrections first: tempo,
+    key, energy, loudness (LUFS), whether the tempo holds steady, and the sections analysis
+    found (`cloud_measured.fact_of`). Only tempo and key become fields a model reads
+    (`MEASURED_FIELDS`). An account with no measurements, or a database with no engine store
+    yet, has none."""
+    from selecta.lucy import cloud_measured
 
-    found: dict[int, dict[str, Any]] = {}
-    try:
-        engine_store = EngineStore(engine, workspace_id)
-        after = 0
-        for _page in range(MEASURED_PAGES):
-            page = facts_store.measured(engine_store, after=after, limit=facts_store.MAX_PAGE)
-            for row in page["songs"]:
-                found[int(row["song_id"])] = {
-                    "bpm": row["override_bpm"] or row["bpm"],
-                    "key": row["override_camelot"] or row["camelot"],
-                }
-            after = page.get("next") or 0
-            if not after:
-                break
-    except sa.exc.DBAPIError:
-        log.warning("Cloud Lucy: measured facts could not be read; none are shown",
-                    exc_info=True)
-        return {}
-    return found
+    return cloud_measured.read_all(engine, workspace_id)
 
 
 def changed_order(
@@ -233,6 +216,10 @@ class CloudData:
         self._all: list[Track] | None = None
         self._mix: Any = _UNREAD
         self._mixes: list[Mix] | None = None
+        self.room_id: str | None = None
+        """The room the page named. Read only when it is this account's own open room
+        (`cloud_requests.own_room`); with none named, the account's open room is read."""
+        self._room: Any = _UNREAD
 
     # The catalogue -------------------------------------------------------------------------
 
@@ -400,6 +387,16 @@ class CloudData:
             if self._mix is not None:
                 self.ctx.seen_ids.update(song.song_id for song in self._mix.songs)
         return self._mix
+
+    def room(self) -> Any:
+        """The open room's waiting requests and vibe (`cloud_requests.RoomView`), read once per
+        turn; None when the account has no open room, or the page named one that is not its."""
+        if self._room is _UNREAD:
+            from selecta.lucy import cloud_requests
+
+            self._room = cloud_requests.read(self.ctx.engine, self.ctx.workspace_id,
+                                             self.room_id, self.ctx.by_id())
+        return self._room
 
     def mixes(self) -> list[Mix]:
         """The saved mixes, newest first, and which one is current."""

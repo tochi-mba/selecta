@@ -22,6 +22,8 @@ export type LucyPageContext = {
   label: string;
   scopeKind?: 'current' | 'draft';
   draftId?: number;
+  /** The mix this page shows, when it shows one (a Cloud mix id). */
+  mixId?: string;
   playingSongId?: number;
   playingTitle?: string;
   playingIndex?: number;
@@ -30,6 +32,7 @@ export type LucyPageContext = {
   nextSeamReason?: string;
   songsRemaining?: number;
   selectedSongIds?: number[];
+  /** The transition the page points at, counted from 1: #N joins songs N and N + 1. */
   selectedSeamIndex?: number;
   roomId?: string;
   waitingRequests?: number;
@@ -169,8 +172,12 @@ export function startersFor(ctx: LucyPageContext | null): StarterChip[] {
 
 export function serializePageContext(ctx: LucyPageContext | null): Record<string, unknown> | undefined {
   if (!ctx) return undefined;
+  // the server's `PageContext` (src/selecta/lucy/page_context.py) reads these keys; every id
+  // is checked against the account there before Lucy is told anything about it
   return {
     surface: ctx.surface,
+    ...(ctx.label ? { label: ctx.label.slice(0, 160) } : {}),
+    ...(ctx.mixId ? { mix_id: ctx.mixId.slice(0, 64) } : {}),
     ...(ctx.scopeKind ? { scope_kind: ctx.scopeKind } : {}),
     ...(typeof ctx.draftId === 'number' ? { draft_id: ctx.draftId } : {}),
     ...(typeof ctx.playingSongId === 'number' ? { playing_song_id: ctx.playingSongId } : {}),

@@ -82,6 +82,7 @@ from selecta.lucy.cloud_words import (
     request_class,
     tier_words,
 )
+from selecta.lucy.page_context import PageContext
 from selecta.lucy.providers import (
     AnthropicProvider,
     OpenAICompatibleProvider,
@@ -170,6 +171,12 @@ class Job:
     """The flag rules, so the facts Lucy is told are decided as the account's pages are."""
     provider_factory: ProviderFactory = default_provider
     device_id: str | None = None
+    page: PageContext | None = None
+    """What the page said the person is looking at: unchecked until `cloud_seeds` checks it."""
+    selection: dict[str, Any] | None = None
+    """A song or a transition picked in the proposal `expected_revision` (the page's word)."""
+    expected_revision: str | None = None
+    """The proposal revision on screen, already checked to be this conversation's own."""
     stop: threading.Event = field(default_factory=threading.Event)
     result: dict[str, Any] = field(default_factory=dict)
     capped: bool = False

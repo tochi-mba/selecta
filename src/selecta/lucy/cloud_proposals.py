@@ -3,8 +3,9 @@
 A proposal is the songs Lucy suggests, as catalogue song ids, for the account's current mix (a
 change, made from one recipe revision) or for a new mix. Each one Lucy makes, and each edit the
 person makes in the pane, is a numbered revision of the conversation's one proposal; one of them
-is current. Answers come back in the local page's `Revision` shape, with nothing measured:
-tempo, key and energy are null and there are no planned seams, because the browser works each
+is current. Answers come back in the local page's `Revision` shape. Each song carries the tempo,
+key and energy analysis measured (`cloud_measured`, the member's corrections first; null where
+nothing was measured), and there are no planned seams, because the browser works each
 transition out as the mix plays.
 
 Saving is the person's alone (approve, then commit). It writes the next revision of the target
@@ -109,16 +110,21 @@ def add_revision(
 
 
 def _songs_of(conn: Connection, workspace_id: str, song_ids: list[int]) -> list[dict[str, Any]]:
+    from selecta.lucy import cloud_measured
+
+    measured = cloud_measured.facts_for(conn, workspace_id, song_ids)
     out = []
     for position, song_id in enumerate(song_ids):
         song = store.get_song(conn, workspace_id, int(song_id))
+        fact = measured.get(int(song_id)) or {} if song else {}
         out.append({
             "occurrence": f"{position}:{song_id}",
             "song_id": int(song_id),
             "artist": song["artist"] if song else "",
             "title": song["title"] if song else "A song no longer in your library",
             "duration": float(song["duration_s"] or 0) if song else 0.0,
-            "bpm": None, "key": None, "energy": None, "locked": False,
+            "bpm": fact.get("bpm"), "key": fact.get("key"), "energy": fact.get("energy"),
+            "locked": False,
         })
     return out
 
@@ -184,7 +190,8 @@ def revision_json(conn: Connection, workspace_id: str, row: Any) -> dict[str, An
             "evaluation": {
                 "duration": {"source_seconds": total, "low": total, "high": total,
                              "exact": True},
-                "energy": [None for _song in songs], "warnings": warnings, "objective": {},
+                "energy": [song["energy"] for song in songs], "warnings": warnings,
+                "objective": {},
             },
             "versions": {"target": "current mix" if row.mix_id else "new mix",
                          "saved": row.commit_key is not None, "played": bool(row.played)},

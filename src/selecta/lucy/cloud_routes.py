@@ -29,6 +29,7 @@ from selecta.lucy import (
 )
 from selecta.lucy.cloud_proposals import ProposalError
 from selecta.lucy.cloud_store import NotFound
+from selecta.lucy.page_context import PageContext, expected_of
 from selecta.persistence import transaction
 from selecta.usage import meters
 
@@ -56,6 +57,8 @@ class TurnBody(BaseModel):
     selection: dict[str, Any] | None = Field(default=None, max_length=4)
     # the playback device this was typed on (ADR-0476 item 22); unknown ids are ignored
     device_id: str | None = Field(default=None, max_length=36)
+    # what the page shows (ADR-0490 phase 4): the page's word, checked before it is used
+    page_context: PageContext | None = None
 
 
 class RetryBody(BaseModel):
@@ -360,11 +363,26 @@ def install_routes(
             return None, None
         return device.id, device.name
 
+    def shown_revision(conn, ws: str, conversation_id: str, revision: str | None) -> str | None:
+        """The proposal revision the page says is on screen, only when it is this
+        conversation's own; any other id is dropped, never refused."""
+        if not revision:
+            return None
+        try:
+            row = cloud_proposals.row_by_id(conn, ws, revision)
+        except ProposalError:
+            return None
+        return row.id if row.conversation_id == conversation_id else None
+
     def start_turn(principal, conversation_id: str, client_id: str, text: str,
-                   device_id: str | None = None) -> dict:
+                   device_id: str | None = None, *, page: PageContext | None = None,
+                   selection: dict[str, Any] | None = None,
+                   expected_revision: str | None = None) -> dict:
         ws = principal.workspace.id
         with transaction(engine, ws) as conn:
             mine(conn, principal, conversation_id)
+            expected = shown_revision(conn, ws, conversation_id,
+                                      expected_of(expected_revision, page))
             choices = cloud_settings.choices(conn, principal.user.id)
             if not choices["enabled"] or not choices["phases"]["chat"]:
                 raise HTTPException(status_code=403, detail={
@@ -409,7 +427,8 @@ def install_routes(
         runner.start(cloud_agent.Job(
             engine=engine, workspace_id=ws, user_id=principal.user.id,
             conversation_id=conversation_id, turn_id=turn["id"], text=text, plan=plan,
-            device_id=device,
+            device_id=device, page=page, selection=selection if expected else None,
+            expected_revision=expected,
             timezone=principal.user.timezone, proposals_on=choices["phases"]["proposals"],
             rules=getattr(app.state, "flag_rules", None),
             provider_factory=getattr(app.state, "lucy_cloud_provider", None)
@@ -424,7 +443,8 @@ def install_routes(
     ):
         principal = who(request, claims)
         return start_turn(principal, conversation, body.client_id, body.text.strip(),
-                          body.device_id)
+                          body.device_id, page=body.page_context, selection=body.selection,
+                          expected_revision=body.expected_revision)
 
     @app.post("/api/lucy-cloud/conversations/{conversation}/retry")
     def retry(
