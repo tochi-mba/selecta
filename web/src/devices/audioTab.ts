@@ -52,6 +52,9 @@ export function audioTab(workspaceId: string, deps: { locks?: Locks | null; chan
   const page = deps.page ?? PAGE;
   let letGo: (() => void) | null = null;
   let stopHere: (here: boolean) => void = () => undefined;
+  // a press waiting its turn for the lock (`claim(true)`); answered by whichever of this tab's
+  // requests gets the lock first
+  let pressWaiting: ((held: boolean) => void) | null = null;
 
   const release = () => { const free = letGo; letGo = null; free?.(); };
   channel?.addEventListener('message', (event) => {
@@ -72,6 +75,24 @@ export function audioTab(workspaceId: string, deps: { locks?: Locks | null; chan
     }).catch(() => granted(false));
   });
 
+  /** A press's turn for the lock. This tab may already be queued for it by `waitFree` (another
+   * tab was playing), and Web Locks grant in order, so that earlier wait is served first: it
+   * answers the press too, and the press's own request leaves the queue. Without this the press
+   * waited behind its own tab for ever, and every later press was ignored as "still claiming"
+   * (staging, 2026-11-30: Play and Carry on here did nothing after Play in this tab instead). */
+  const holdForPress = () => new Promise<boolean>((granted) => {
+    const stop = new AbortController();
+    let settled = false;
+    const finish = (held: boolean) => { if (settled) return; settled = true; pressWaiting = null; granted(held); };
+    pressWaiting = (held) => { stop.abort(); finish(held); };
+    void locks!.request(name, { signal: stop.signal }, () => {
+      // the wait already answered this press: hand the lock straight back
+      if (settled) return Promise.resolve();
+      tabLog('lock granted');
+      return new Promise<void>((free) => { letGo = free; finish(true); });
+    }).catch(() => finish(letGo !== null));
+  });
+
   return {
     claim: async (takeOver) => {
       if (!locks) return true;
@@ -80,14 +101,14 @@ export function audioTab(workspaceId: string, deps: { locks?: Locks | null; chan
       if (!takeOver) return false;
       tabLog('asking the audio tab to let go');
       channel?.postMessage({ kind: 'take', from: page });
-      return hold(false);
+      return holdForPress();
     },
     release,
     holds: () => !locks || letGo !== null,
     waitFree: (signal) => new Promise<boolean>((granted) => {
       if (!locks) { granted(false); return; }
       if (letGo) { granted(true); return; }
-      void locks.request(name, { signal }, () => new Promise<void>((free) => { letGo = free; tabLog('lock free; held here'); granted(true); }))
+      void locks.request(name, { signal }, () => new Promise<void>((free) => { letGo = free; tabLog('lock free; held here'); granted(true); pressWaiting?.(true); }))
         .catch(() => granted(false));
     }),
     onTaken: (stop) => { stopHere = stop; },

@@ -15,6 +15,12 @@ export type PlayedSeam = { label: string; detail: string | null; fellBack: boole
 export const PlayedTransitions = createContext<Record<string, PlayedSeam>>({});
 export const playedKey = (from: number, into: number) => `${from}>${into}`;
 
+/** Where an upcoming transition made by the cloud studio stands (cloud.studio_seams), by
+ * `playedKey`: `ready` once its clip is here and decoded, `working` while it is asked for,
+ * queued or made. Absent: the browser works it out as the mix plays. */
+export type CloudPrepared = 'ready' | 'working';
+export const CloudPreparedTransitions = createContext<Readonly<Record<string, CloudPrepared>>>({});
+
 /** What a browser mix's shell adds for stem moves (cloud.browser_stems): the stem moves for the
  * Move picker, each disabled with its reason where this device can't play it, and the readiness
  * of each transition's stems. Absent (null) with stems off or the stem model's licence held. */
