@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Api, extrapolate, FADE_MS, SessionState, Speaker, SPEAKER_POLL_MS, START_DELAY_MS, usePlaybackDevice } from './usePlaybackDevice';
+import { Api, extrapolate, FADE_MS, SessionState, Speaker, SPEAKER_POLL_MS, START_DELAY_MS, sameView, usePlaybackDevice } from './usePlaybackDevice';
 
 const session = (over: Partial<SessionState>): SessionState => ({
   mix_revision_id: null, song_index: 2, offset_ms: 10_000, anchor_at: 1000, state: 'playing',
@@ -216,5 +216,59 @@ describe('the playback session on a device', () => {
     const { unmount } = renderHook(() => usePlaybackDevice({ api, workspaceId: 'w1', speaker }));
     unmount();
     expect(speaker.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a look at the session that found nothing new', () => {
+  const quiet: Speaker = {
+    start: async () => undefined, stop: () => undefined, pause: () => undefined,
+    resume: () => undefined, position: () => null, active: () => false,
+  };
+
+  it('counts two looks as the same when only the server time moved', () => {
+    const one = { session: session({}), speaker: 'elsewhere' as const, speaker_device_id: 'd1', speaker_name: 'Tablet', ask_before_playing_here: true, server_time: 1000 };
+    expect(sameView(one, { ...one, session: session({}), server_time: 1002 })).toBe(true);
+    expect(sameView(one, { ...one, session: session({ seq: 5 }) })).toBe(false);
+    expect(sameView(one, { ...one, speaker_name: 'Phone' })).toBe(false);
+  });
+
+  it('does not draw the page again, and a look that did find a change does', async () => {
+    let looks = 0;
+    let seq = 4;
+    const api = (async (path: string) => {
+      if (path === '/devices') return { device: {
+        id: 'remote', name: 'Remote', kind: 'phone', signed_in: true,
+        this_device: true, poor_speaker: false, last_seen_at: 0, warnings: [],
+      }, notice: null };
+      if (path === '/playback/reconnect') return { action: 'stop_moved', session: session({ seq }), message: null };
+      if (path.startsWith('/playback/session')) {
+        looks += 1;
+        return {
+          session: session({ seq }), speaker: 'elsewhere', speaker_device_id: 'd1',
+          speaker_name: 'Tablet', ask_before_playing_here: true, server_time: 1000 + looks,
+        };
+      }
+      throw new Error(`unexpected ${path}`);
+    }) as Api;
+    let renders = 0;
+    const hook = renderHook(() => { renders += 1; return usePlaybackDevice({ api, workspaceId: 'ws-same-view', speaker: quiet }); });
+    try {
+      await waitFor(() => expect(hook.result.current.view?.session?.seq).toBe(4));
+      // let the looks that opening the page makes settle before counting
+      await act(async () => { await new Promise((done) => setTimeout(done, 50)); });
+      const first = hook.result.current.view;
+      const before = renders;
+      const looked = looks;
+      for (let i = 0; i < 5; i += 1) await act(async () => { await hook.result.current.refreshSession(); });
+      expect(looks).toBe(looked + 5);
+      expect(hook.result.current.view).toBe(first);
+      // React may call the hook once more to confirm nothing changed; it was once per look before
+      expect(renders - before).toBeLessThanOrEqual(1);
+      const quietRenders = renders;
+      seq = 5;
+      await act(async () => { await hook.result.current.refreshSession(); });
+      expect(hook.result.current.view?.session?.seq).toBe(5);
+      expect(renders).toBeGreaterThan(quietRenders);
+    } finally { hook.unmount(); }
   });
 });
