@@ -22,6 +22,8 @@ from test_cloud_upload_api import HEADERS, ClosingS3, _cloud_app, _plan, _send, 
 from upload_hostile_files import HOSTILE
 
 from selecta import flags
+from selecta.admin.state import DbWorkControls
+from selecta.business.weight import business_policy
 from selecta.persistence import transaction
 from selecta.scheduling.policy import WorkerCaps
 from selecta.storage import api as storage_api
@@ -29,6 +31,7 @@ from selecta.storage import upload_checks
 from selecta.storage.audio_check import MESSAGES, NOT_AUDIO
 from selecta.storage.schema import assets, upload_sessions
 from selecta.usage import quota
+from selecta.work.cloud_ports import CloudJobEntitlements
 from selecta.work.errors import ResultRejected
 from selecta.work.schema import jobs, outbox_events
 from selecta.work.store import JobStore
@@ -55,8 +58,9 @@ def _job(engine, session_id: str):
     return SimpleNamespace(**row)
 
 
-def _apply(engine, objects, job, result) -> None:
-    apply = upload_checks.applier(engine, None, lambda: (storage_api.uploads_for(objects), objects))
+def _apply(engine, objects, job, result, store=None) -> None:
+    apply = upload_checks.applier(engine, store,
+                                  lambda: (storage_api.uploads_for(objects), objects))
     with transaction(engine, job.workspace_id) as conn:
         apply(conn, job, result, None)
 
@@ -101,8 +105,10 @@ def test_a_workers_answer_keeps_the_file_once_however_often_it_comes(cloud_engin
         client.post(f"/api/uploads/{session_id}/complete", headers=HEADERS)
         job = _job(cloud_engine, session_id)
         result = {"ok": True, "probe": _probe(data), "audio_id": None}
-        _apply(cloud_engine, objects, job, result)
-        _apply(cloud_engine, objects, job, result)  # a repeat changes nothing
+        store = JobStore(cloud_engine, business_policy(),
+                         entitlements=CloudJobEntitlements(cloud_engine), controls=DbWorkControls())
+        _apply(cloud_engine, objects, job, result, store)
+        _apply(cloud_engine, objects, job, result, store)  # a repeat changes nothing
         read = client.post("/api/uploads/checks", headers=HEADERS, json={"ids": [session_id]})
     assert read.status_code == 200, read.text
     (answer,) = read.json()["uploads"]
@@ -113,6 +119,9 @@ def test_a_workers_answer_keeps_the_file_once_however_often_it_comes(cloud_engin
         events = conn.execute(sa.select(outbox_events.c.payload).where(
             outbox_events.c.topic == upload_checks.TOPIC)).scalars().all()
     assert [event["status"] for event in events] == ["accepted"]
+    with cloud_engine.connect() as conn:
+        analysed = conn.execute(sa.select(jobs.c.type).where(jobs.c.type == "analyse.song")).all()
+    assert len(analysed) == 1  # its analysis is queued once it is kept, as the API's check does
     assert ("delete_object", "sel-staging") in {call[:2] for call in objects.calls}
 
 

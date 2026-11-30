@@ -14,7 +14,7 @@ from test_cloud_brain_mixes import _workspace
 from test_cloud_brain_routes import ALICE, _auth, cloud  # noqa: F401
 from test_cloud_harmonic_matches import _add_songs
 
-from selecta.engine_store import harmonic_background
+from selecta.engine_store import harmonic, harmonic_background
 from selecta.engine_store.sweep_due_schema import harmonic_sweep_due
 from selecta.storage import api as storage_api
 from selecta.storage.artifacts import R2ArtifactStore
@@ -66,15 +66,18 @@ def test_the_sweep_route_compares_nothing_and_remembers_the_account(cloud):
     assert workspace in _marks(engine)  # songs are left, so the background will visit
 
 
-def test_a_run_out_of_time_keeps_the_mark_and_the_next_run_carries_on(cloud):
+def test_a_run_out_of_time_keeps_the_mark_and_the_next_run_carries_on(cloud, monkeypatch):
     client, engine = cloud["client"], cloud["engine"]
     workspace = _workspace(cloud)
     _add_songs(client, list(range(11, 21)))
-    ticks = iter(range(10_000))
-    # a clock that runs out after a call or two: the run stops part way
-    harmonic_background.run_once(engine, _artifacts, lambda _w: True, run_s=3.0, slice_s=3.0,
-                                 clock=lambda: float(next(ticks)))
+    real = harmonic.catch_up
+    # every call out of time at once: the run compares nothing and stops part way
+    monkeypatch.setattr(harmonic, "catch_up",
+                        lambda store, artifacts, **_kw: real(store, artifacts, budget_s=-1.0))
+    harmonic_background.run_once(engine, _artifacts, lambda _w: True, run_s=60.0, slice_s=60.0)
     assert workspace in _marks(engine)
+    assert _progress(client)["swept"] == 0
+    monkeypatch.setattr(harmonic, "catch_up", real)
     for _ in range(10):
         harmonic_background.run_once(engine, _artifacts, lambda _w: True, run_s=60.0,
                                      slice_s=60.0)
