@@ -51,14 +51,19 @@ const listeners = new Set<() => void>();
 /** Whether the motion in use was chosen by the person (stored) or is the default, which can still
  * change when the flags arrive. */
 let motionChosen = false;
+/** Whether the side rail state was explicitly chosen by the person (stored) or follows the
+ * viewport default (collapsed on upright tablets, open on laptops/desktops). */
+let railChosen = false;
 
 const MOTIONS: readonly Motion[] = ['still', 'subtle', 'expressive'];
 
 function read(): Prefs {
   motionChosen = false;
+  railChosen = false;
   try {
     const saved = (JSON.parse(window.localStorage.getItem(KEY) ?? '{}') ?? {}) as Partial<Prefs>;
     motionChosen = MOTIONS.includes(saved.motion as Motion);
+    railChosen = typeof saved.railCollapsed === 'boolean';
     // A value the person chose is kept; anything missing or unknown reads as DEFAULT_PREFS, the one
     // place each default is written (docs/saas/11-ui-ux.md "Defaults").
     const pick = <K extends keyof Prefs>(key: K, allowed: readonly Prefs[K][]): Prefs[K] =>
@@ -106,6 +111,7 @@ export function setPrefs(change: Partial<Prefs>) {
   const next = { ...prefs(), ...change };
   current = next;
   if ('motion' in change) motionChosen = true;
+  if ('railCollapsed' in change) railChosen = true;
   try {
     // SF-0241-04: keep choices this build doesn't know (a newer build's), so rolling back and
     // forward again loses none of them
@@ -145,6 +151,7 @@ export function resetPrefs() {
     // nothing stored to forget
   }
   motionChosen = false;
+  railChosen = false;
   current = { ...DEFAULT_PREFS };
   apply(current);
   for (const listener of listeners) listener();
@@ -189,6 +196,12 @@ onFlagsChange(() => {
 
 export function usePrefs(): Prefs {
   return useSyncExternalStore(subscribe, prefs);
+}
+
+/** True when the user has explicitly toggled the side rail rather than inheriting the viewport default. */
+export function isRailChosen(): boolean {
+  prefs();
+  return railChosen;
 }
 
 const SYSTEM_LIGHT = '(prefers-color-scheme: light)';

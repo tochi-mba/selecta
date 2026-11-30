@@ -1,4 +1,4 @@
-import { type KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, ReactNode, RefObject, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { MixItem } from '../api';
 import { registerBeatTarget } from '../feel/beatBus';
@@ -12,7 +12,7 @@ import { useFlags } from '../flags';
 import { NowState } from '../player';
 import { PlayerLike } from '../playerContract';
 import { savedScroll, useLocationText } from '../router';
-import { setPrefs, usePrefs } from '../state/prefs';
+import { isRailChosen, setPrefs, usePrefs } from '../state/prefs';
 import { useUnseenActivity } from '../state/activity';
 import { attentionWords, jobAttention, useJobsStatus } from '../state/jobs';
 import { announce, Drawer, LiveRegion } from '../ui/controls';
@@ -74,6 +74,7 @@ function MiniPlayer({ player, now, song, hasNext, onRequests, waiting, cloud, cl
   const title = useRef<HTMLElement>(null);
   const ring = useRef<HTMLSpanElement>(null);
   const edge = useRef<HTMLSpanElement>(null);
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   useEffect(() => (music && ring.current ? registerBeatTarget(ring.current, 'ring') : undefined), [music]);
   useEffect(() => (music && edge.current ? registerBeatTarget(edge.current, 'edge') : undefined), [music]);
   // pressing the song carries its cover and title into Listen; the page there names its own pair
@@ -83,10 +84,38 @@ function MiniPlayer({ player, now, song, hasNext, onRequests, waiting, cloud, cl
     if (title.current) pairs.push([title.current, 'page-title']);
     return pairs;
   };
+  const startSwipe = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'touch' || !event.isPrimary) return;
+    if ((event.target as Element | null)?.closest('button, input')) return;
+    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+  const endSwipe = (event: ReactPointerEvent<HTMLElement>) => {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (dy <= -36 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+      tick();
+      boxRef.current?.querySelector<HTMLAnchorElement>('a.mini-song')?.click();
+    } else if (dx <= -56 && Math.abs(dx) > Math.abs(dy) * 1.5 && hasNext && now.phase !== 'loading') {
+      tick();
+      void player.next();
+    }
+  };
   // while leaving, the bar gives its shared names up, so Listen's cover and title are the only ones
   const unnamed = closing ? { viewTransitionName: 'none' } : undefined;
   return (
-    <aside ref={boxRef} className="mini" aria-hidden={closing || undefined} inert={closing || undefined} aria-label={now.inSeam ? 'Playing transition' : now.phase === 'paused' ? 'Paused playback' : now.phase === 'loading' ? 'Loading playback' : 'Now playing'}>
+    <aside
+      ref={boxRef}
+      className="mini"
+      aria-hidden={closing || undefined}
+      inert={closing || undefined}
+      aria-label={now.inSeam ? 'Playing transition' : now.phase === 'paused' ? 'Paused playback' : now.phase === 'loading' ? 'Loading playback' : 'Now playing'}
+      onPointerDown={startSwipe}
+      onPointerUp={endSwipe}
+      onPointerCancel={() => { swipe.current = null; }}
+    >
       <i className="mini-progress" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />
       {lit && <i className="mini-head" aria-hidden="true"><i style={{ transform: `translateX(${progress * 100}%)` }} /></i>}
       <span ref={edge} data-beat="edge" aria-hidden="true" />
@@ -277,13 +306,14 @@ function useThemeReveal(bar: { current: HTMLElement | null }) {
     const element = bar.current;
     if (!element) return;
     let replaying = false;
+    let transitioning = false;
     const choose = (event: MouseEvent) => {
       if (replaying) return;
       const item = (event.target as Element | null)?.closest?.('.theme-menu [role="menuitemradio"]');
       const doc = document as RevealDocument;
       const root = document.documentElement;
       if (!(item instanceof HTMLElement) || item.getAttribute('aria-checked') === 'true') return;
-      if (!feelOn('motion') || typeof doc.startViewTransition !== 'function' || root.dataset.nav) return;
+      if (transitioning || !feelOn('motion') || typeof doc.startViewTransition !== 'function' || root.dataset.nav) return;
       const from = (item.closest('.theme-menu')?.querySelector(':scope > button') ?? item).getBoundingClientRect();
       root.style.setProperty('--feel-reveal-x', `${Math.round(from.left + from.width / 2)}px`);
       root.style.setProperty('--feel-reveal-y', `${Math.round(from.top + from.height / 2)}px`);
@@ -294,7 +324,11 @@ function useThemeReveal(bar: { current: HTMLElement | null }) {
         replaying = true;
         try { flushSync(() => item.click()); } finally { replaying = false; }
       };
-      const done = () => { delete root.dataset.themeReveal; };
+      const done = () => {
+        transitioning = false;
+        delete root.dataset.themeReveal;
+      };
+      transitioning = true;
       root.dataset.themeReveal = '';
       try {
         const finished = doc.startViewTransition(press)?.finished;
@@ -451,6 +485,25 @@ export function useKeyboardInset() {
   }, []);
 }
 
+const TABLET_PORTRAIT = '(min-width: 761px) and (max-width: 1024px)';
+
+function useTabletPortrait(): boolean {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(TABLET_PORTRAIT).matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(TABLET_PORTRAIT);
+    setNarrow(media.matches);
+    const update = () => setNarrow(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return narrow;
+}
+
 export function Shell({
   route,
   player,
@@ -519,6 +572,8 @@ export function Shell({
   useEffect(() => { if (playing) nudgeLowPower(); }, [playing]);
   useEffect(() => { nudgeLowPower(); }, [place]);
   const bars = useFeel('music') && playing;
+  const tabletPortrait = useTabletPortrait();
+  const collapsed = isRailChosen() ? prefs.railCollapsed : (prefs.railCollapsed || tabletPortrait);
   // the rail's width springs while its words fade in; only the rail moves, the page takes its new
   // place at once, because sliding the page's margin would lay it out again every frame
   const [railMove, setRailMove] = useState<'opening' | 'closing' | null>(null);
@@ -526,7 +581,7 @@ export function Shell({
     if (!railMove) return;
     const timer = window.setTimeout(() => setRailMove(null), motionMs('--motion-spring-snappy', 320) + 80);
     return () => window.clearTimeout(timer);
-  }, [railMove, prefs.railCollapsed]);
+  }, [railMove, collapsed]);
 
   // A new page starts at the top with focus on its heading, and says where you are. Back and Forward
   // return to where you were. The history entry itself says which: a page left by navigating away
@@ -567,10 +622,10 @@ export function Shell({
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.player = playerShown ? 'on' : 'off';
-    root.dataset.rail = prefs.railCollapsed ? 'collapsed' : 'open';
+    root.dataset.rail = collapsed ? 'collapsed' : 'open';
     if (stage) root.dataset.stage = 'on';
     else delete root.dataset.stage;
-  }, [playerShown, prefs.railCollapsed, stage]);
+  }, [playerShown, collapsed, stage]);
   // Cloud's shared look (styles/cloud-ui.css) also reaches what is drawn outside the frame: dialogs,
   // drawers and toasts. Local mode never carries the mark, so it is exactly as it was.
   useEffect(() => {
@@ -590,7 +645,6 @@ export function Shell({
 
   const editing = route.page === 'edit';
   const here = destinationOf(route);
-  const collapsed = prefs.railCollapsed;
   // One manifest for both modes: in local mode every requirement is permissive, so this is the
   // same list as before; in Cloud the requirements decide (Workspace moves into More).
   const destinations = destinationsFor({ mode, feature: on });
@@ -829,7 +883,7 @@ const MORE_LINES: Record<MoreDestination['id'], string> = {
   devices: 'Browsers signed in to play',
   rooms: 'Let guests ask for songs',
   workspace: 'Connected music and storage here',
-  uploads: 'Upload tracks to your library',
+  uploads: 'Upload songs to your library',
   listening_room: 'Judge transitions by ear',
 };
 

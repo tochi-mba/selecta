@@ -35,7 +35,7 @@ function ProgressLine({ progress }: { progress: Progress }) {
   return (
     <div className="lucy-progress-line">
       {total !== null && (
-        <span className="lucy-progress" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, (progress.done / total) * 100))}%` }} /></span>
+        <span className="lucy-progress" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress.done / total))})` }} /></span>
       )}
       <span className="hint">{progressWords(progress)}</span>
     </div>

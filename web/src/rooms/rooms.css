@@ -23,7 +23,9 @@
 .room-panel button, .room-panel select, .room-panel input:not([type="checkbox"]) { min-height: var(--control-height); }
 .room-panel select { max-width: 100%; width: 100%; }
 .room-panel button.quiet, .asks button.quiet, .ask-list button.quiet { background: none; border-color: transparent; color: var(--text-soft); }
-.room-panel button.quiet:hover:not(:disabled), .asks button.quiet:hover:not(:disabled), .ask-list button.quiet:hover:not(:disabled) { border-color: var(--edge-interactive); color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .room-panel button.quiet:hover:not(:disabled), .asks button.quiet:hover:not(:disabled), .ask-list button.quiet:hover:not(:disabled) { border-color: var(--edge-interactive); color: var(--text); }
+}
 
 /* header: who and how it is on the left, what to do on the right */
 .room-head { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); align-items: center; justify-content: space-between; min-width: 0; }
@@ -49,7 +51,9 @@
 
 .room-share-body { display: grid; gap: var(--space-4); justify-items: center; min-width: 0; }
 .room-panel .room-qr-button { display: block; padding: 0; border: 0; background: none; border-radius: var(--radius); min-height: 0; width: min(100%, 11rem); cursor: zoom-in; }
-.room-qr-button:hover .room-qr { box-shadow: 0 0 0 var(--space-hair) var(--focus); }
+@media (hover: hover) and (pointer: fine) {
+  .room-qr-button:hover:not(:disabled) .room-qr { box-shadow: 0 0 0 var(--space-hair) var(--focus); }
+}
 .room-qr { display: block; width: 100%; background: var(--surface-scan); border-radius: var(--radius); padding: var(--space-2); transition: box-shadow var(--motion-fast) var(--motion-ease); }
 .room-qr svg { display: block; width: 100%; height: auto; }
 .room-share-words { display: grid; gap: var(--space-2); justify-items: center; text-align: center; min-width: 0; width: 100%; }
@@ -59,15 +63,15 @@
 .room-panel .room-copy { flex: none; min-width: 5.5rem; min-height: var(--space-6); padding-block: var(--space-1); }
 
 /* the QR code at full size, over the page or filling the screen */
-.room-qr-screen { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: center; justify-content: center; min-height: 100%; padding: var(--space-5); background: var(--surface-base); color: var(--text); }
-.room-qr-large { flex: 0 1 auto; width: min(60vh, 100%, 34rem); padding: var(--space-4); }
+.room-qr-screen { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: center; justify-content: center; min-height: 100%; padding: max(var(--space-5), var(--safe-top)) max(var(--space-5), var(--safe-right)) max(var(--space-5), var(--safe-bottom)) max(var(--space-5), var(--safe-left)); background: var(--surface-base); color: var(--text); }
+.room-qr-large { flex: 0 1 auto; width: min(60dvh, 100%, 34rem); padding: var(--space-4); }
 .room-qr-words { display: grid; gap: var(--space-3); justify-items: start; min-width: 0; }
 .room-qr-words p { margin: 0; }
 .room-qr-name { font: var(--type-section); overflow-wrap: anywhere; }
 .room-qr-words .room-code { font-size: clamp(var(--text-2xl), 6vw, 4.5rem); }
 .room-qr-link { color: var(--text-soft); overflow-wrap: anywhere; }
 .room-qr-full { display: inline-flex; gap: var(--space-2); align-items: center; margin-top: var(--space-3); }
-.room-qr-screen:fullscreen .room-qr-large { width: min(78vh, 46vw); }
+.room-qr-screen:fullscreen .room-qr-large { width: min(78dvh, 46vw); }
 
 /* guests, and any other short list of people or screens */
 .room-list { list-style: none; margin: 0; padding: 0; }
@@ -174,7 +178,7 @@
 .room-round > li > span:first-child { display: grid; gap: var(--space-hair); min-width: 0; }
 .room-round-count { font-variant-numeric: tabular-nums; }
 .room-round-bar { grid-column: 1 / -1; height: 4px; border-radius: var(--radius-pill); background: var(--surface-control); overflow: hidden; }
-.room-round-bar i { display: block; height: 100%; border-radius: inherit; background: var(--primary-fill); transition: width var(--motion-slow) var(--motion-ease); }
+.room-round-bar i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--primary-fill); transform-origin: 0 50%; transition: transform var(--motion-slow) var(--motion-ease); }
 @media (prefers-reduced-motion: reduce) { .room-round-bar i { transition: none; } }
 .room-limits { display: grid; gap: var(--space-3); }
 .room-limit { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem; gap: var(--space-hair) var(--space-3); align-items: start; }
@@ -195,7 +199,7 @@
 @media (max-width: 560px) {
   .room-card { padding: var(--space-4); }
   .room-start-card { padding: var(--space-4); gap: var(--space-5); }
-  .room-head-actions { width: 100%; flex-wrap: nowrap; }
+  .room-head-actions { width: 100%; flex-wrap: wrap; }
   .room-head-actions > button { flex: 1 1 auto; min-width: 0; padding-inline: var(--space-2); white-space: nowrap; }
   /* one row of three on a phone: the button says "Show QR"; "full screen" is still read out */
   .room-qr-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

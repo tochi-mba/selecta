@@ -23,8 +23,7 @@ function clear(element: HTMLElement) {
   element.style.removeProperty('--my');
 }
 
-function place(element: HTMLElement, x: number, y: number) {
-  const box = element.getBoundingClientRect();
+function place(element: HTMLElement, x: number, y: number, box: DOMRect) {
   element.style.setProperty('--mx', `${Math.round(x - box.left)}px`);
   element.style.setProperty('--my', `${Math.round(y - box.top)}px`);
 }
@@ -53,14 +52,18 @@ export function startPointerLight(): () => void {
 function watch(): () => void {
   const precise = window.matchMedia?.(PRECISE);
   let lit: HTMLElement | null = null;
+  let litBox: DOMRect | null = null;
   let frame = 0;
   let pending: { target: EventTarget | null; x: number; y: number } | null = null;
   let listening = false;
+
+  const invalidateBox = () => { litBox = null; };
 
   const light = (next: HTMLElement | null) => {
     if (next === lit) return;
     if (lit) clear(lit);
     lit = next;
+    litBox = next ? next.getBoundingClientRect() : null;
   };
 
   const flush = () => {
@@ -70,7 +73,10 @@ function watch(): () => void {
     if (!move) return;
     const next = host(move.target);
     light(next);
-    if (next) place(next, move.x, move.y);
+    if (next) {
+      if (!litBox) litBox = next.getBoundingClientRect();
+      place(next, move.x, move.y, litBox);
+    }
   };
 
   const onMove = (event: PointerEvent) => {
@@ -112,6 +118,8 @@ function watch(): () => void {
     document.addEventListener('pointerout', onOut, { passive: true });
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
+    window.addEventListener('scroll', invalidateBox, { passive: true, capture: true });
+    window.addEventListener('resize', invalidateBox, { passive: true });
   };
 
   const quiet = () => {
@@ -121,6 +129,8 @@ function watch(): () => void {
     document.removeEventListener('pointerout', onOut);
     document.removeEventListener('focusin', onFocusIn);
     document.removeEventListener('focusout', onFocusOut);
+    window.removeEventListener('scroll', invalidateBox, { capture: true });
+    window.removeEventListener('resize', invalidateBox);
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     pending = null;

@@ -74,7 +74,10 @@
   background: linear-gradient(155deg, color-mix(in srgb, var(--surface-raised) 94%, var(--selected)), var(--surface-raised) 42%);
   transition: border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 }
-.vibe-card:hover, .vibe-card:focus-within { border-color: var(--border-strong); box-shadow: var(--shadow-raised); }
+.vibe-card:focus-within { border-color: var(--border-strong); box-shadow: var(--shadow-raised); }
+@media (hover: hover) and (pointer: fine) {
+  .vibe-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-raised); }
+}
 /* MP-0283-02: the tempo badge sits on the title's first baseline */
 .vibe-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
 .vibe-card-head h3 { flex: 1 1 170px; font-size: var(--text-xl); overflow-wrap: anywhere; }
@@ -103,7 +106,10 @@
 /* Play on its own, when there's no Shape first in this build, takes the whole row */
 .vibe-card .card-actions[data-count='1'] { grid-template-columns: minmax(0, 1fr); }
 .vibe-card .card-actions .save-draft { grid-column: 1 / -1; width: fit-content; padding-inline: 0; border-color: transparent; color: var(--text-soft); }
-.vibe-card .card-actions .save-draft:hover, .vibe-card .card-actions .save-draft:focus-visible { color: var(--text); text-decoration: underline; }
+.vibe-card .card-actions .save-draft:focus-visible { color: var(--text); text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) {
+  .vibe-card .card-actions .save-draft:hover:not(:disabled, [aria-disabled='true']) { color: var(--text); text-decoration: underline; }
+}
 @media (max-width: 1040px) {
   .vibe-group .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vibe-filters { justify-content: flex-start; }
@@ -265,7 +271,7 @@
      little under the real thing, because a longer title only pushes things further down. */
   .now:not(.stage) { --above-lyrics: 432px; }
   .now:not(.stage):has(.music-visualizer) { --above-lyrics: 540px; }
-  .now:not(.stage) .lyrics:not(.focus) { min-height: max(7.5em, calc(100svh - 36px - var(--above-lyrics))); }
+  .now:not(.stage) .lyrics:not(.focus) { min-height: clamp(9.5rem, calc(100svh - 36px - var(--above-lyrics)), 24rem); }
   /* The words are the first screen, so the button to read them all sits at the bottom of their space,
      with everything else below the screen, instead of wherever the words happen to end. */
   .now:not(.stage) .lyrics:not(.focus) { display: flex; flex-direction: column; }
@@ -275,6 +281,7 @@
 
 /* the Stage: nothing but the music, readable from across the room */
 .now.stage { max-width: none; width: 100%; outline: none; }
+.now.stage.stage-idle { cursor: none; }
 .stage .listen-layout { display: flex; flex-direction: column; align-items: stretch; flex: 1 1 auto; justify-content: center; gap: 0; }
 .stage .listen-main, .stage .listen-side { display: contents; }
 .stage .listen-identity { order: 1; }
@@ -286,13 +293,14 @@
    so it is never shorter than the visualiser or the countdown. */
 .now.stage .lyrics .sung { line-height: 1.4; }
 .now.stage .lyrics {
-  --stage-sung: clamp(2.4rem, 7vw, 6rem);
+  --stage-sung: clamp(2.4rem, 7vw, 7.5rem);
   --stage-line: clamp(1.1rem, 2.6vw, 2rem);
   min-height: calc(var(--stage-sung) * 1.12 * 2 + var(--stage-line) * 1.5 * 2 + 2rem);
 }
 .stage .problem, .stage .skeleton { order: 4; }
 .stage .artist { margin-bottom: var(--space-2); font-size: clamp(1rem, 2vw, 1.6rem); }
-.stage-controls { position: fixed; right: var(--space-4); bottom: calc(var(--space-4) + var(--safe-bottom)); display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-2); max-width: calc(100vw - 2 * var(--space-4)); z-index: var(--layer-sticky); }
+.stage-controls { position: fixed; right: max(var(--space-4), var(--safe-right)); bottom: max(var(--space-4), var(--safe-bottom)); display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-2); max-width: calc(100vw - 2 * var(--space-4) - var(--safe-left) - var(--safe-right)); z-index: var(--layer-sticky); transition: opacity var(--motion-slow) var(--motion-ease); }
+.now.stage.stage-idle .stage-controls:not(:focus-within) { opacity: 0.14; }
 .stage-controls .exit-stage { position: static; opacity: 1; }
 .stage-controls button { background: var(--surface-control); }
 .stage-notice { margin: 0; flex-basis: 100%; text-align: right; }
@@ -519,17 +527,17 @@
 /* Short Stage windows (a laptop at 1280x600, a phone held sideways, 320x568): the heading, visualiser and
    countdown give up height so the current lyric still fits above the fold, with even gutters kept. */
 @media (max-height: 760px) {
-  .now.stage { padding-block: 2vh; }
-  .now.stage .music-visualizer, .now.stage .music-visualizer.focused { height: clamp(48px, 12svh, 110px); margin: 0.5vh 0 1vh; }
-  .now.stage .handoff { padding: var(--space-2) var(--space-4); margin: 0.5vh 0 1.5vh; }
-  .now.stage .countdown-track { height: clamp(16px, 4vh, 32px); }
-  .now.stage .countdown-number strong { font-size: clamp(1.8rem, 6vh, 3rem); }
+  .now.stage { padding-block: 2svh; }
+  .now.stage .music-visualizer, .now.stage .music-visualizer.focused { height: clamp(48px, 12svh, 110px); margin: 0.5svh 0 1svh; }
+  .now.stage .handoff { padding: var(--space-2) var(--space-4); margin: 0.5svh 0 1.5svh; }
+  .now.stage .countdown-track { height: clamp(16px, 4svh, 32px); }
+  .now.stage .countdown-number strong { font-size: clamp(1.8rem, 6svh, 3rem); }
   /* Short Stage lyrics can wrap onto two lines at 1280x720. Keep reading
      leading at 1.4 (SF-0202-07), sizing the glyphs to preserve the same
      two-line height and room for the timing caption and neighbouring lines. */
-  .now.stage .lyrics .sung { font-size: clamp(2.4rem, min(6vw, 6.25vh), 6rem); line-height: 1.4; }
+  .now.stage .lyrics .sung { font-size: clamp(2.4rem, min(6vw, 6.25svh), 6rem); line-height: 1.4; }
   .now.stage .lyrics {
-    --stage-sung: clamp(2.4rem, min(6vw, 6.25vh), 6rem);
+    --stage-sung: clamp(2.4rem, min(6vw, 6.25svh), 6rem);
     min-height: calc(var(--stage-sung) * 1.4 * 2 + var(--stage-line) * 1.5 * 2 + 2rem);
   }
 }
@@ -538,25 +546,25 @@
    Pause and Exit buttons. Those buttons get their own room at the bottom, the visualiser and countdown
    give up some height, and the sung line sizes to the height too, so the whole current line shows. */
 @media (min-width: 761px) and (min-height: 761px) and (max-height: 1050px) {
-  .now.stage { padding-block: 3vh calc(var(--control-height) + 2 * var(--space-4) + var(--safe-bottom)); }
-  .now.stage .music-visualizer, .now.stage .music-visualizer.focused { height: clamp(64px, 12svh, 130px); margin: 0.5vh 0 1vh; }
-  .now.stage .handoff { padding: var(--space-3) var(--space-4); margin: 0.5vh 0 1.5vh; }
-  .now.stage .countdown-track { height: clamp(20px, 4vh, 40px); }
-  .now.stage .countdown-number strong { font-size: clamp(2rem, 6vh, 3.5rem); }
+  .now.stage { padding-block: 3svh calc(var(--control-height) + 2 * var(--space-4) + var(--safe-bottom)); }
+  .now.stage .music-visualizer, .now.stage .music-visualizer.focused { height: clamp(64px, 12svh, 130px); margin: 0.5svh 0 1svh; }
+  .now.stage .handoff { padding: var(--space-3) var(--space-4); margin: 0.5svh 0 1.5svh; }
+  .now.stage .countdown-track { height: clamp(20px, 4svh, 40px); }
+  .now.stage .countdown-number strong { font-size: clamp(2rem, 6svh, 3.5rem); }
   /* The ink and highlighted words need a full line box, not the 1.12 legacy
      leading that clipped the active line on laptop-height screens. */
-  .now.stage .lyrics .sung { font-size: clamp(2.4rem, min(6vw, 8.5vh), 6rem); line-height: 1.4; }
+  .now.stage .lyrics .sung { font-size: clamp(2.4rem, min(6vw, 8.5svh), 6rem); line-height: 1.4; }
   .now.stage .lyrics {
-    --stage-sung: clamp(2.4rem, min(6vw, 8.5vh), 6rem);
+    --stage-sung: clamp(2.4rem, min(6vw, 8.5svh), 6rem);
     min-height: calc(var(--stage-sung) * 1.35 * 2 + var(--stage-line) * 1.5 * 2 + 2rem);
   }
 }
 /* A phone-width Stage (MP-0285-04): the countdown is a compact line, not a second headline, so the lyrics
    keep the most room under it */
 @media (max-width: 760px) {
-  .now.stage .handoff { padding: var(--space-2) var(--space-4); margin: 0.5vh 0 1.5vh; }
-  .now.stage .countdown-track { height: clamp(16px, 4vh, 32px); }
-  .now.stage .countdown-number strong { font-size: clamp(1.8rem, 6vh, 2.25rem); }
+  .now.stage .handoff { padding: var(--space-2) var(--space-4); margin: 0.5svh 0 1.5svh; }
+  .now.stage .countdown-track { height: clamp(16px, 4svh, 32px); }
+  .now.stage .countdown-number strong { font-size: clamp(1.8rem, 6svh, 2.25rem); }
 }
 
 /* SF-0213-06: at 400% zoom a phone-width window is about 200px tall, and the header, the pinned player

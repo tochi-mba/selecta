@@ -87,7 +87,7 @@
       ],
       "requires": ["cloud.hosted_media"],
       "surfaces": ["cloud.home", "cloud.library", "cloud.uploads"],
-      "words": ["Upload tracks"],
+      "words": ["Upload songs"],
       "modes": ["cloud"],
       "kind": "release",
       "owner": "storage"

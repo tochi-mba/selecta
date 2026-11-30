@@ -68,11 +68,18 @@ export function UploadBatch({ run, scope, storage, hold, links, next }: {
       </div>
 
       {phase === 'running' && (
-        <Meter label="Uploaded" value={tally.doneBytes} max={Math.max(tally.bytes, 1)} valueText={countWords(tally)} detail={paceWords(tally, run.rate)} />
+        <Meter label="Uploaded" value={tally.doneBytes} max={Math.max(tally.bytes, 1)} valueText={countWords(tally)} detail={paceWords(tally, run.offline ? null : run.rate)} />
       )}
 
       {run.running && run.offline && (
-        <p className="up-note" data-tone="warn" role="status"><Icon name="warning" size="toolbar" /><span>You’re offline. Uploads carry on by themselves when the connection is back.</span></p>
+        <p className="up-note" data-tone="warn" role="status">
+          <Icon name="warning" size="toolbar" />
+          <span>
+            {run.waitReason === 'unreachable'
+              ? 'SelectaDJ is not answering right now. Uploads carry on by themselves.'
+              : 'You’re offline. Uploads carry on by themselves when the connection is back.'}
+          </span>
+        </p>
       )}
       {!run.running && run.problem && (
         <p className="up-note" data-tone="warn" role="alert"><Icon name="warning" size="toolbar" /><span>{run.problem}</span></p>

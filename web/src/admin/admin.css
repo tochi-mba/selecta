@@ -1,7 +1,7 @@
 /* The staff console (doc 07b §7B.3): calm and dense, hairlines instead of boxes, colour only for
    meaning. Tokens from tokens.css only; no animation of its own. */
 .admin-enter {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   align-content: center;
   gap: var(--space-3);
@@ -10,7 +10,7 @@
   margin: auto;
 }
 .admin-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--surface-base);
   color: var(--text);
   display: grid;
@@ -128,7 +128,9 @@
 .admin-table th, .admin-table td { text-align: left; padding: var(--space-dense) var(--space-2); border-bottom: var(--separator) solid var(--edge-decorative); vertical-align: top; }
 .admin-table thead th { position: sticky; top: 0; background: var(--surface-base); color: var(--text-soft); font-weight: var(--weight-label); }
 .admin-table .numeric { text-align: right; font-variant-numeric: tabular-nums; }
-.admin-table tbody tr:hover { background: var(--surface-panel); }
+@media (hover: hover) and (pointer: fine) {
+  .admin-table tbody tr:hover { background: var(--surface-panel); }
+}
 .admin-sort { border: 0; background: transparent; padding: 0; min-height: auto; color: inherit; font: inherit; }
 .admin-row-open { border: 0; background: transparent; padding: 0; min-height: auto; color: var(--link); text-align: left; font: inherit; }
 .admin-table-tools { display: flex; gap: var(--space-2); justify-content: end; }
@@ -177,7 +179,7 @@
 .admin-dialog-backdrop { position: fixed; inset: 0; z-index: var(--layer-dialog); background: var(--surface-scrim); display: grid; place-items: center; padding: var(--space-4); }
 .admin-dialog, .admin-palette {
   width: min(560px, 100%);
-  max-height: calc(100vh - var(--space-7));
+  max-height: calc(100dvh - var(--space-7));
   overflow: auto;
   display: grid;
   gap: var(--space-3);
@@ -223,7 +225,7 @@
 .admin-role-card input { justify-self: start; min-height: auto; }
 .admin-inline-form > button, .admin-inline-form > .admin-action { align-self: end; }
 /* The sidebar stays in view and Leave console never scrolls away (sticky at its bottom). */
-.admin-nav { position: sticky; top: var(--space-5); align-self: start; max-height: calc(100vh - var(--space-5)); overflow-y: auto; }
+.admin-nav { position: sticky; top: var(--space-5); align-self: start; max-height: calc(100dvh - var(--space-5)); overflow-y: auto; }
 .admin-leave { position: sticky; bottom: 0; margin-top: auto; background: var(--surface-panel); }
 @media (max-width: 768px) {
   .admin-nav { position: static; max-height: none; }
@@ -239,7 +241,7 @@
 .admin-kpi strong { font: inherit; font-size: var(--text-xl); font-weight: var(--weight-strong); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .admin-role-card p { margin: 0; }
 .admin-headline { font-size: var(--text-lg); }
-.admin-nav { height: calc(100vh - var(--space-5)); max-height: none; }
+.admin-nav { height: calc(100dvh - var(--space-5)); max-height: none; }
 @media (max-width: 768px) { .admin-nav { height: auto; } }
 
 /* The feel on the console (ADR-0477 plan 3.14), a calm work tool. Buttons, tables and dialogs take

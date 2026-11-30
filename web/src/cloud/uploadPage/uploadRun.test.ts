@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudError, type Api } from '../api';
 import type { UploadSession } from '../uploadParts';
 import { isAudioFile, pickAudio } from './uploadFiles';
-import { chipWords, headline, restWords, stateOf } from './uploadPageWords';
+import { chipWords, headline, paceWords, restWords, stateOf } from './uploadPageWords';
 import { addFiles, answerDuplicates, bindUploads, clearList, endUploadRuns, removeItem, retryItem, startUploads, stopUploads } from './uploadRun';
 import { UPLOAD_TUNING } from './uploadRunEngine';
 import { snapshotOf } from './uploadRunState';
@@ -236,5 +236,14 @@ describe('a run', () => {
     await settled();
     expect(run().rights).toMatchObject({ statement: 'I have the right.', version: 'v2' });
     expect(run().tally.waiting).toBe(1);
+  });
+
+  it('distinguishes service unreachable from browser offline and omits ETA when stalled (T-20261130-cbb1)', () => {
+    const base = { running: true, halt: null, tally: { ...run().tally, total: 5, settled: 2, bytes: 10_000, doneBytes: 4_000 }, offline: true };
+    expect(headline({ ...base, waitReason: 'unreachable' })).toBe('Waiting for SelectaDJ');
+    expect(headline({ ...base, waitReason: 'offline' })).toBe('Waiting for the connection');
+    expect(chipWords({ ...run(), ...base, waitReason: 'unreachable' }).lead).toBe('Uploads are waiting for SelectaDJ');
+    expect(chipWords({ ...run(), ...base, waitReason: 'offline' }).lead).toBe('Uploads are waiting for the connection');
+    expect(paceWords(base.tally, null)).not.toMatch(/left/);
   });
 });

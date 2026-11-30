@@ -173,7 +173,7 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
                     <li key={option.song_id}>
                       <span><b>{option.song?.title ?? 'A song'}</b><span className="room-help">{option.song?.artist ?? ''}</span></span>
                       <span className="room-round-count">{option.votes} {option.votes === 1 ? 'vote' : 'votes'}</span>
-                      <span className="room-round-bar" aria-hidden="true"><i style={{ width: `${open.total ? Math.round((option.votes / open.total) * 100) : 0}%` }} /></span>
+                      <span className="room-round-bar" aria-hidden="true"><i style={{ transform: `scaleX(${open.total ? Math.min(1, Math.max(0, option.votes / open.total)) : 0})` }} /></span>
                     </li>
                   ))}
                 </ul>

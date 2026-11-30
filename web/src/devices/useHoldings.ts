@@ -31,6 +31,21 @@ export type HoldingsView = {
 
 const NO_IDS: ReadonlyMap<string, ReadonlySet<number>> = new Map();
 
+/** Whether two holdings snapshots draw the same device list. `last_seen_at` ticks on every poll
+ * while a device stays online, so ignoring it avoids redrawing the whole Cloud shell 4×/min
+ * when nothing visible changed (T-20261130-ec66). */
+export function sameDevices(a: readonly DeviceHolding[] | null, b: readonly DeviceHolding[]): boolean {
+  if (!a || a.length !== b.length) return false;
+  return a.every((one, index) => {
+    const other = b[index];
+    return one.device_id === other.device_id
+      && one.name === other.name
+      && one.online === other.online
+      && one.songs === other.songs
+      && one.reported_at === other.reported_at;
+  });
+}
+
 /** `speakerId`: the device playing elsewhere (its ids are `speakerSongs`); null when none is.
  * Every reporting device's ids are read too, each again only when its report changes. */
 export function useHoldings(cloud: Request, enabled: boolean, speakerId: string | null): HoldingsView {
@@ -48,8 +63,9 @@ export function useHoldings(cloud: Request, enabled: boolean, speakerId: string 
       try {
         const counts = await cloud<Holdings>('/local-media/holdings');
         if (!live) return;
-        setDevices(counts.devices);
-        setDefaultId(counts.default_speaker_id ?? null);
+        setDevices((had) => (sameDevices(had, counts.devices) ? had : counts.devices));
+        const nextDefault = counts.default_speaker_id ?? null;
+        setDefaultId((had) => (had === nextDefault ? had : nextDefault));
         const next = new Map<string, { reportedAt: number; songs: ReadonlySet<number> }>();
         let changed = kept.current.size !== counts.devices.filter((device) => device.reported_at !== null).length;
         for (const device of counts.devices) {
@@ -68,7 +84,9 @@ export function useHoldings(cloud: Request, enabled: boolean, speakerId: string 
       }
     };
     void read();
-    const timer = window.setInterval(() => void read(), HOLDINGS_EVERY_MS);
+    const timer = window.setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') void read();
+    }, HOLDINGS_EVERY_MS);
     return () => { live = false; window.clearInterval(timer); };
   }, [cloud, enabled, asked]);
 

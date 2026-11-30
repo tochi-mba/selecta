@@ -109,7 +109,7 @@ Script animations are not stopped by a stylesheet, so every engine in `web/src/f
 | Drag in the editor | dragging a song | drop line follows the pointer, no transition; the dragged row casts `--shadow-float` | pointer | unchanged (it is the pointer) |
 | Spectrum visualizer | playing on Listen | canvas redrawn from the analyser | at most 15fps, stops when hidden or off screen | one still frame |
 | Lyric focus | the player clock | current line and word colour | `--motion-reveal` | instant, still follows the clock |
-| Hand-over progress | the player clock | width follows the transition | 70ms linear, exception: it tracks the clock tick | instant, still follows the clock |
+| Hand-over progress | the player clock | GPU `scaleX` follows the transition | 70ms linear, exception: it tracks the clock tick | instant, still follows the clock |
 | Beat (`styles/feel-music.css`, `feel/beatBus.ts`) | a measured kick or onset, or an analysed grid beat, while playing | the ring round Play, the player's top edge, the glow on the playing thing, the playing row's wash and the playing bars pulse once per beat, transform and opacity only, on at most four elements, at most three pulses a second (halved above 180 beats a minute) | each pulse 220 to 320ms | none: stops when paused, hidden, Still, reduced motion or low power; Subtle keeps only the player's ring, edge and bars |
 | Ambient (`styles/feel-music.css`, `feel/hue.ts`) | a new song; a real hand-over | one fixed layer behind content takes a soft tint in the playing song's hue; during a hand-over the hue travels with the transition | `--motion-slow`; the hand-over's own clock | the tint stays, without easing; removed under low power and forced colours |
 | Shell (`styles/feel-shell.css`) | the rail opens; a menu opens; the page changes; activity; playback | the rail's words (`feel-rail-label`); a menu growing from its button (`feel-menu-grow`); the page's name (`feel-crumb-in`); the bell once on new activity (`feel-ring`); the mini player rising and sinking (`feel-dock-rise`, `feel-dock-sink`); Play turning into Pause (`feel-glyph-swap`); a new song's title (`feel-title-in`); the palette growing from its button (`feel-palette-grow`); the connection banner and import chip (`feel-banner-in`, `feel-banner-out`); a new theme spreading from the theme button (`feel-theme-reveal`) | spring and effects tokens | shown at rest; the theme changes at once |
@@ -163,7 +163,7 @@ is still going, or follows the player clock. Their lengths are named tokens in `
 
 - `button-working` 0.9s, `skeleton-breathe` 1.4s, `lucy-slide` 1.6s, `request-pulse` 1.8s, `pending-flow` 2.4s: loops, longer than any token by design.
 - `blend-head`, `blend-skip`, `blend-ring`, `blend-tag` 8s (`--motion-loop-blend`): one slow pass of the playhead over the blend drawing. Decoration that shows what a blend is; it never claims to follow real audio.
-- `.handoff-progress i` width 70ms linear: smooths the gap between clock ticks; a token would lag the music.
+- `.handoff-progress i` transform 70ms linear: smooths the gap between clock ticks on the compositor; a token would lag the music.
 - The beat bus's pulses (220 to 320ms) are script animations, not stylesheet durations; their lengths live in `MUSIC_MOTIONS` in `web/src/feel/beatBus.ts`, which may touch only transform, translate, scale and opacity.
 
 ## Keyframes

@@ -690,4 +690,16 @@ describe('the server-free palette and keys in the local-first shell (W5 subset)'
     await new Promise((settled) => setTimeout(settled, 50));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('offers Staff console in the side bar AccountMenu for staff with admin.console (T-20261129-be9a)', async () => {
+    const base = member({ 'admin.console': true });
+    account = { ...base, user: { ...base.user, staff: true } };
+    window.history.replaceState({}, '', '/mixes');
+    render(<CloudApp />);
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    const accountBtn = within(nav).getByRole('button', { name: /Account:/ });
+    fireEvent.click(accountBtn);
+    const menu = await screen.findByRole('menu', { name: 'Account' });
+    expect(within(menu).getByRole('menuitem', { name: 'Staff console' })).toBeInTheDocument();
+  });
 });

@@ -6,12 +6,16 @@
 .cloud-welcome,
 .cloud-onboarding {
   box-sizing: border-box;
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   align-content: center;
   justify-items: start;
   gap: var(--space-3);
-  padding: clamp(var(--space-5), 8vw, calc(var(--space-7) * 2));
+  padding:
+    max(clamp(var(--space-5), 8vw, calc(var(--space-7) * 2)), var(--safe-top))
+    max(clamp(var(--space-5), 8vw, calc(var(--space-7) * 2)), var(--safe-right))
+    max(clamp(var(--space-5), 8vw, calc(var(--space-7) * 2)), var(--safe-bottom))
+    max(clamp(var(--space-5), 8vw, calc(var(--space-7) * 2)), var(--safe-left));
   max-width: var(--content-reading);
   margin: auto;
 }
@@ -78,7 +82,7 @@
 .gate,
 .welcome {
   box-sizing: border-box;
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   background: var(--surface-base);
   color: var(--text);
@@ -88,7 +92,7 @@
   justify-items: center;
   align-items: center;
   gap: var(--space-5);
-  padding: var(--space-6) var(--space-4) var(--space-4);
+  padding: max(var(--space-6), var(--safe-top)) max(var(--space-4), var(--safe-right)) max(var(--space-4), var(--safe-bottom)) max(var(--space-4), var(--safe-left));
 }
 .gate-body { inline-size: min(100%, 30rem); display: grid; gap: var(--space-4); }
 .gate-brand {
@@ -156,7 +160,9 @@
   cursor: pointer;
   transition: border-color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease);
 }
-.gate-check:hover { border-color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .gate-check:hover { border-color: var(--text); }
+}
 .gate-check:has(input:checked) { border-color: var(--edge-selected); background: var(--surface-selected); }
 .gate-check:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .gate-check input { flex: none; inline-size: 18px; block-size: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--selected); }
@@ -173,7 +179,9 @@
 }
 .gate-button.primary { padding-inline: var(--space-5); font-weight: var(--weight-strong); }
 .gate-button.quiet { border-color: transparent; color: var(--text-soft); padding-inline: var(--space-3); }
-.gate-button.quiet:hover:not(:disabled) { border-color: var(--edge-interactive); color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .gate-button.quiet:hover:not(:disabled, [aria-disabled='true']) { border-color: var(--edge-interactive); color: var(--text); }
+}
 /* who is signed in, under the card, and the way out */
 .gate-account {
   display: flex;
@@ -338,7 +346,9 @@
   animation-delay: calc((var(--i) + 6) * var(--motion-feedback));
   transition: border-color var(--motion-fast) var(--motion-ease);
 }
-.welcome-benefits li:hover { border-color: var(--edge-interactive); }
+@media (hover: hover) and (pointer: fine) {
+  .welcome-benefits li:hover { border-color: var(--edge-interactive); }
+}
 .welcome-benefit-icon {
   display: grid;
   place-items: center;

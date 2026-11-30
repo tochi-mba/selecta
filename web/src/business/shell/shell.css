@@ -2,7 +2,7 @@
    on phones. Tokens only. One nav element in both layouts, so keyboard order never changes. */
 
 .biz-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: min(220px, 30%) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
@@ -24,7 +24,7 @@
   padding: var(--space-5) var(--space-3);
   border-right: var(--separator) solid var(--edge-decorative);
   background: var(--surface-raised);
-  min-height: calc(100vh - var(--control-height));
+  min-height: calc(100dvh - var(--control-height));
 }
 .biz-shell-brand { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-strong); padding: 0 var(--space-2); }
 .biz-shell-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); align-content: start; }
@@ -37,7 +37,9 @@
   color: var(--text-soft);
   text-decoration: none;
 }
-.biz-shell-nav a:hover { color: var(--text); background: var(--surface-control); }
+@media (hover: hover) and (pointer: fine) {
+  .biz-shell-nav a:hover { color: var(--text); background: var(--surface-control); }
+}
 .biz-shell-nav a[aria-current='page'] { color: var(--text); background: var(--surface-control); font-weight: var(--weight-strong); box-shadow: inset var(--marker) 0 0 var(--selected); }
 .biz-shell-main {
   grid-area: main;
@@ -52,7 +54,7 @@
 .biz-shell[data-role] .biz-shell-main:has(.biz-hq) { width: min(var(--content-work), 100%); }
 .biz-shell-main:focus { outline: none; }
 .biz-page-loading { padding: var(--space-4) 0; }
-.biz-runtime { display: grid; gap: var(--space-3); place-content: center; min-height: 60vh; padding: var(--space-5) 16px; text-align: center; }
+.biz-runtime { display: grid; gap: var(--space-3); place-content: center; min-height: 60dvh; padding: var(--space-5) 16px; text-align: center; }
 
 @media (max-width: 850px) {
   .biz-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; grid-template-areas: 'top' 'main' 'nav'; }
@@ -61,7 +63,7 @@
     bottom: 0;
     top: auto;
     min-height: 0;
-    padding: var(--space-1) var(--space-2);
+    padding: var(--space-1) max(var(--space-2), var(--safe-right)) calc(var(--space-1) + var(--safe-bottom)) max(var(--space-2), var(--safe-left));
     border-right: 0;
     border-top: var(--separator) solid var(--edge-decorative);
     z-index: 2;

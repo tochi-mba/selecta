@@ -26,7 +26,9 @@
   text-decoration: none;
   transition: background var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
 }
-.acct-nav a:hover { background: var(--surface-control); color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .acct-nav a:hover { background: var(--surface-control); color: var(--text); }
+}
 .acct-nav a:active { background: var(--surface-selected); }
 .acct-nav a:focus-visible { outline: 2px solid var(--focus); outline-offset: var(--space-hair); }
 .acct-nav a[aria-current] { background: var(--surface-control); color: var(--text); font-weight: var(--weight-label); box-shadow: inset var(--marker) 0 0 var(--selected); }

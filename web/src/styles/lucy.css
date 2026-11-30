@@ -136,7 +136,10 @@
 .lucy-msg-state { font-weight: 400; color: var(--text-soft); }
 /* the time shows when the message is pointed at or focused; on touch screens, always */
 .lucy-msg-time { font: var(--type-caption); color: var(--text-soft); opacity: 0; transition: opacity var(--motion-fast) ease; }
-.lucy-msg:is(:hover, :focus-within) .lucy-msg-time { opacity: 1; }
+.lucy-msg:focus-within .lucy-msg-time { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .lucy-msg:hover .lucy-msg-time { opacity: 1; }
+}
 @media (hover: none) { .lucy-msg-time { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .lucy-msg-time { transition: none; } }
 :root[data-motion='still'] .lucy-msg-time { transition: none; }
@@ -204,7 +207,7 @@
 @media (prefers-reduced-motion: reduce) { .lucy-indeterminate { display: none; } }
 .lucy-progress-line { display: flex; align-items: center; gap: var(--space-2); }
 .lucy-progress { display: block; flex: 1 1 120px; height: 4px; overflow: hidden; border-radius: var(--radius-hair); background: var(--border); }
-.lucy-progress i { display: block; height: 100%; background: var(--status-working); transition: width var(--motion-reveal) var(--motion-ease); }
+.lucy-progress i { display: block; width: 100%; height: 100%; background: var(--status-working); transform-origin: 0 50%; transition: transform var(--motion-reveal) var(--motion-ease); }
 .lucy-filters { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; }
 .lucy-mini-list { display: grid; gap: var(--space-hair); margin: 0; padding-left: 1.4em; font-size: var(--text-sm); }
 .lucy-mini-list li { overflow-wrap: anywhere; }
@@ -391,7 +394,15 @@
 .lucy-song-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .lucy-song-actions button { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 36px; padding: var(--space-1) var(--space-snug); font-size: var(--text-sm); }
 .lucy-song-actions button[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
-@media (pointer: coarse) { .lucy-song-actions button, .lucy-rule-remove { min-height: 44px; min-width: 44px; } }
+@media (pointer: coarse) {
+  .lucy-song-actions button,
+  .lucy-rule-remove,
+  .lucy-selection button,
+  .lucy-seam button,
+  .lucy-msg-actions button,
+  .lucy-why summary,
+  .lucy-card-details summary { min-height: var(--control-height); min-width: var(--control-height); }
+}
 .lucy-seam {
   display: flex;
   flex-wrap: wrap;
@@ -428,7 +439,9 @@
   color: var(--text);
   text-decoration: none;
 }
-.lucy-history-list li > a:hover { background: var(--surface-control); }
+@media (hover: hover) and (pointer: fine) {
+  .lucy-history-list li > a:hover { background: var(--surface-control); }
+}
 .lucy-history-list li > a[aria-current='page'] { background: var(--surface-selected); box-shadow: inset var(--marker) 0 0 var(--selected); }
 .lucy-history-list b { font-weight: 600; overflow-wrap: anywhere; }
 .lucy-history-list .hint { margin: 0; font-size: var(--text-xs); }

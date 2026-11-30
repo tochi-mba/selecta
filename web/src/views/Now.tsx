@@ -28,6 +28,7 @@ import { setBeatGrid } from '../feel/beatBus';
 import { handoverProgress } from '../feel/hue';
 import { outputDelayMs } from '../feel/outputDelay';
 import { tick } from '../feel/haptics';
+import { followPlaying, type WakeLockHold } from '../devices/wakeLock';
 import { ListenHero } from './ListenHero';
 import { LiveBlend, nearSeam } from './LiveBlend';
 import { BeatSpot, PlayMorph } from './feelBits';
@@ -171,6 +172,7 @@ function TransitionCountdown({
   inSeam,
   switchAt,
   phrase,
+  moveLabel,
 }: {
   detail: SongDetail;
   time: number;
@@ -182,6 +184,8 @@ function TransitionCountdown({
   switchAt?: number;
   /** The shared phrase, passed only when the rendered move really is a word hand-off on it (SF-0213-05). */
   phrase?: string;
+  /** The live transition technique name (e.g. Bass swap, Filter blend) shown alongside the handoff header. */
+  moveLabel?: string;
 }) {
   const beatsPerBar = detail.beats_per_bar ?? 4;
   if (!nextTitle) {
@@ -195,9 +199,13 @@ function TransitionCountdown({
     const progress = handoverProgress(time - outputDelayMs() / 1000, seamAt, switchAt);
     return (
       <section className="handoff active" aria-label={`Transition into ${nextTitle} is playing`}>
-        <div className="handoff-title"><span className="eyebrow">Transition in progress</span><b>{nextTitle}</b></div>
+        <div className="handoff-title">
+          <span className="eyebrow">Transition in progress</span>
+          {moveLabel && <span className="handoff-move">{moveLabel}</span>}
+          <b>{nextTitle}</b>
+        </div>
         {currentTitle && <p className="handoff-pair" dir="auto"><span>From <b>{currentTitle}</b></span><span>Into <b>{nextTitle}</b></span></p>}
-        {switchAt !== undefined && switchAt > 0 && <div className="handoff-progress"><i style={{ width: `${progress * 100}%` }} /></div>}
+        {switchAt !== undefined && switchAt > 0 && <div className="handoff-progress"><i style={{ transform: `scaleX(${Math.max(0, Math.min(1, progress))})` }} /></div>}
         {phrase && <p className="handoff-phrase" dir="auto">On the shared words “{phrase}”</p>}
         <span className="handoff-caption">The next song is entering</span>
       </section>
@@ -597,6 +605,37 @@ export function Now(props: ViewProps) {
   const idle = now.phase === 'idle';
   const resumable = idle && now.songTime > 1;
   const names = status.moves ?? {};
+  const activeMoveLabel = !tail && seam?.status === 'ready'
+    ? (seam.label ?? (seam.style ? names[seam.style] ?? seam.style.replaceAll('_', ' ') : undefined))
+    : undefined;
+  // Keep the screen awake while Stage Mode is actively playing, and gently dim floating Stage
+  // controls + cursor after 4s of inactivity so TV/projector views stay uncluttered.
+  const stageWake = useRef<WakeLockHold | null>(null);
+  useEffect(() => {
+    stageWake.current = followPlaying(stageWake.current, stage && now.phase === 'playing');
+  }, [stage, now.phase]);
+  useEffect(() => () => { stageWake.current?.release(); stageWake.current = null; }, []);
+  const [stageIdle, setStageIdle] = useState(false);
+  useEffect(() => {
+    if (!stage) { setStageIdle(false); return; }
+    let timer = 0;
+    const arm = () => {
+      setStageIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setStageIdle(true), 4000);
+    };
+    arm();
+    window.addEventListener('pointermove', arm, { passive: true });
+    window.addEventListener('touchstart', arm, { passive: true });
+    window.addEventListener('keydown', arm);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointermove', arm);
+      window.removeEventListener('touchstart', arm);
+      window.removeEventListener('keydown', arm);
+      setStageIdle(false);
+    };
+  }, [stage]);
   const eyebrow =
     now.phase === 'loading'
       ? 'Loading'
@@ -638,7 +677,7 @@ export function Now(props: ViewProps) {
   ]).replace(/^./, (first) => first.toUpperCase())}.`;
   const withKey = (text: string, button: ReactElement<{ 'aria-describedby'?: string }>) => (keys ? <Tooltip text={text}>{button}</Tooltip> : button);
   return (
-    <main ref={page} tabIndex={-1} className={`page now ${now.inSeam ? 'in-seam' : ''} ${stage ? 'stage' : ''} ${lyricFocus && !stage ? 'lyric-focus' : ''}`} id="main">
+    <main ref={page} tabIndex={-1} className={`page now ${now.inSeam ? 'in-seam' : ''} ${stage ? 'stage' : ''} ${stage && stageIdle ? 'stage-idle' : ''} ${lyricFocus && !stage ? 'lyric-focus' : ''}`} id="main">
       <div className="listen-layout">
         <div className="listen-main">
           <ListenHero item={item} stage={stage}>
@@ -695,6 +734,7 @@ export function Now(props: ViewProps) {
               inSeam={now.inSeam}
               switchAt={tail ? undefined : seam?.switch_at ?? now.blend?.window}
               phrase={on('listen.handoff_phrase') && !tail ? provenPhrase : undefined}
+              moveLabel={activeMoveLabel}
             />
           )}
           <LiveBlend now={now} leaving={leaving} entering={entering} detail={shown}

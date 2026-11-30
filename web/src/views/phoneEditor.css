@@ -188,7 +188,9 @@
   background: none;
   text-align: start;
 }
-.pe-song-open:hover:not(:disabled) { border-color: transparent; }
+@media (hover: hover) and (pointer: fine) {
+  .pe-song-open:hover:not(:disabled) { border-color: transparent; }
+}
 .pe-song-words { display: flex; flex-direction: column; gap: var(--space-hair); min-width: 0; }
 .pe-song-words h3 {
   margin: 0;
@@ -221,7 +223,9 @@
   background: none;
   color: var(--text-soft);
 }
-.pe-icon-button:hover:not(:disabled), .pe-handle:hover { color: var(--text); background: var(--surface-control); }
+@media (hover: hover) and (pointer: fine) {
+  .pe-icon-button:hover:not(:disabled, [aria-disabled='true']), .pe-handle:hover { color: var(--text); background: var(--surface-control); }
+}
 /* only the handle takes a finger for itself; a finger anywhere else on the row scrolls the list */
 .pe-handle {
   cursor: grab;
@@ -260,7 +264,9 @@
   color: var(--text-soft);
 }
 .pe-seam-open .status { white-space: normal; text-align: start; }
-.pe-seam-open:hover:not(:disabled) { border-color: var(--border); color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .pe-seam-open:hover:not(:disabled) { border-color: var(--border); color: var(--text); }
+}
 .pe-seam.is-open .pe-seam-open { border-color: var(--edge-selected); background: var(--surface-selected); color: var(--text); }
 .pe-seam-note { flex: none; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--selected); color: var(--accent-ink); font: var(--type-label); }
 .pe-chevron { margin-inline-start: auto; flex: none; transform: rotate(-90deg); }

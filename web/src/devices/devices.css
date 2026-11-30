@@ -173,7 +173,9 @@
   background: none;
   text-align: start;
 }
-.remote-next .remote-next-play:hover { background: var(--surface-control); }
+@media (hover: hover) and (pointer: fine) {
+  .remote-next .remote-next-play:hover:not(:disabled) { background: var(--surface-control); }
+}
 .remote-next .remote-next-play:focus-visible { outline: 2px solid var(--focus); outline-offset: var(--space-hair); }
 .remote-next-place { color: var(--text-soft); font: var(--type-meta); font-variant-numeric: tabular-nums; text-align: center; }
 .remote-next-words { display: grid; min-width: 0; }

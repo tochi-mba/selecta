@@ -42,10 +42,10 @@ what is playing. Each row names the CSS that makes it so.
 | Situation | What yields | What stays | Made so by |
 |---|---|---|---|
 | Software keyboard + player + tab bar (phone) | tab bar and mini-player hide; notices hide | the focused field, its dialog and its actions | `:root[data-keyboard='open'] .nav, :root[data-keyboard='open'] .mini { display: none; }` |
-| Software keyboard + notices | notices hide visually but stay in the DOM and the live region | the field being typed in | `:root[data-keyboard='open'] .toasts, :root[data-stage='on'] .toasts {` |
+| Software keyboard + notices | notices float above the header instead of sitting behind the keyboard | the field being typed in and any validation/status toast | `:root[data-keyboard='open'] .toasts {` |
 | Software keyboard + bottom chrome reservations | the reserved tab-bar and player heights drop to zero | the page's own scroll room | `:root[data-keyboard='open'] { --nav-bottom: 0px; --player-height: 0px; }` |
 | Software keyboard + dialog (phone) | the dialog pads itself above the keyboard | the dialog's body scrolls; title and actions stay | `padding-bottom: max(var(--keyboard-inset), var(--safe-bottom));` |
-| Stage + notices | notices hide visually | the Stage and its own controls | `:root[data-keyboard='open'] .toasts, :root[data-stage='on'] .toasts {` |
+| Stage + notices | notices hide visually | the Stage and its own controls | `:root[data-stage='on'] .toasts {` |
 | Stage + shell frame | rail, header, tab bar and mini-player reservations drop to zero | Stage controls, inside the safe area | `:root[data-stage='on'] { --rail-offset: 0px; --nav-bottom: 0px; --player-height: 0px; --header-height: 0px; }` |
 | Dialog + notices | a notice sits under the dialog's scrim (sheet < dialog) | the dialog's consent and destructive actions are never covered | `.toasts` on `--layer-sheet`, `.overlay` on `--layer-dialog` |
 | Dialog in short landscape | the dialog panel caps at the viewport and scrolls its body | title and actions | `.overlay-dialog .overlay-panel { max-height: calc(100dvh - 2 * var(--space-4)); }` |

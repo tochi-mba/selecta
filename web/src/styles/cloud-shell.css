@@ -81,7 +81,9 @@
     transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
   }
   .shell[data-mode='cloud'] .nav li :is(a, button.nav-request) .ui-icon { opacity: 0.85; }
-  .shell[data-mode='cloud'] .nav li :is(a, button.nav-request):hover { background: color-mix(in srgb, var(--surface-control) 70%, transparent); color: var(--text); }
+  @media (hover: hover) and (pointer: fine) {
+    .shell[data-mode='cloud'] .nav li :is(a, button.nav-request:not(:disabled)):hover { background: color-mix(in srgb, var(--surface-control) 70%, transparent); color: var(--text); }
+  }
   .shell[data-mode='cloud'] .nav li :is(a, button.nav-request):active { background: var(--surface-control); }
   .shell[data-mode='cloud'] .nav li :is(a, button):focus-visible { outline-offset: -2px; }
   .shell[data-mode='cloud'] .nav li a:is([aria-current='page'], [aria-current='true']) { background: var(--surface-control); color: var(--text); font-weight: var(--weight-label); }
@@ -137,7 +139,10 @@
     box-shadow: none;
     transition: background-color var(--motion-fast) var(--motion-ease);
   }
-  .shell[data-mode='cloud'] .nav-account-button:is(:hover, [aria-expanded='true'], [data-current='true']) { background: var(--surface-control); }
+  .shell[data-mode='cloud'] .nav-account-button:is([aria-expanded='true'], [data-current='true']) { background: var(--surface-control); }
+  @media (hover: hover) and (pointer: fine) {
+    .shell[data-mode='cloud'] .nav-account-button:hover:not(:disabled) { background: var(--surface-control); }
+  }
   .shell[data-mode='cloud'] .account-caret { margin-inline-start: auto; display: inline-flex; color: var(--text-soft); transition: transform var(--motion-fast) var(--motion-ease); }
   .shell[data-mode='cloud'] .nav-account-button[aria-expanded='true'] .account-caret { transform: rotate(180deg); }
   /* open, the toggle sits at the end of the brand row, so the account keeps the whole foot */
@@ -157,7 +162,9 @@
     background: none;
     color: var(--text-soft);
   }
-  .shell[data-mode='cloud'] .nav-collapse:hover { background: var(--surface-control); color: var(--text); }
+  @media (hover: hover) and (pointer: fine) {
+    .shell[data-mode='cloud'] .nav-collapse:hover:not(:disabled) { background: var(--surface-control); color: var(--text); }
+  }
   .shell[data-mode='cloud'] .nav-collapse[aria-pressed='true'] { background: none; color: var(--text-soft); }
 
   /* the account menu opens upward from the foot and may be wider than the bar */
@@ -198,8 +205,10 @@
     cursor: pointer;
   }
   .shell[data-mode='cloud'] .nav-account-menu [role='menuitem'] .ui-icon { color: var(--text-soft); }
-  .shell[data-mode='cloud'] .nav-account-menu [role='menuitem']:is(:hover, :focus-visible) { background: var(--surface-control); }
-  .shell[data-mode='cloud'] .nav-account-menu [role='menuitem']:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .shell[data-mode='cloud'] .nav-account-menu [role='menuitem']:focus-visible { background: var(--surface-control); outline: 2px solid var(--focus); outline-offset: -2px; }
+  @media (hover: hover) and (pointer: fine) {
+    .shell[data-mode='cloud'] .nav-account-menu [role='menuitem']:hover:not(:disabled) { background: var(--surface-control); }
+  }
   .shell[data-mode='cloud'] .nav-account-menu a[aria-current='page'] { background: var(--surface-selected); font-weight: var(--weight-label); }
   /* Sign out stands apart from the places, under a line of its own */
   .shell[data-mode='cloud'] .nav-account-signout { position: relative; margin-top: var(--space-2); }
@@ -218,7 +227,7 @@
   :root[data-rail='collapsed'] .shell[data-mode='cloud'] .nav-account-button { justify-content: center; padding: 0; }
   :root[data-rail='collapsed'] .shell[data-mode='cloud'] .nav-collapse { position: relative; inset: auto; width: 100%; min-height: var(--control-height); }
   :root[data-rail='collapsed'] .shell[data-mode='cloud'] .nav-account-menu { inset-inline-start: calc(100% + var(--space-3)); bottom: 0; }
-  :root[data-rail='collapsed'] .shell[data-mode='cloud'] .nav :is(button.nav-request, .nav-account-button[aria-expanded='false'], .nav-collapse):is(:hover, :focus-visible)::after {
+  :root[data-rail='collapsed'] .shell[data-mode='cloud'] .nav :is(button.nav-request, .nav-account-button[aria-expanded='false'], .nav-collapse):focus-visible::after {
     content: attr(data-tip);
     position: absolute;
     left: calc(100% + var(--space-3));
@@ -236,7 +245,37 @@
     font-weight: 500;
     pointer-events: none;
   }
-  :root[data-rail='collapsed'] .shell[data-mode='cloud'] .nav li a:is(:hover, :focus-visible)::after { left: calc(100% + var(--space-3)); font-weight: 500; pointer-events: none; }
+  :root[data-rail='collapsed'] .shell[data-mode='cloud'] .nav li a:focus-visible::after { left: calc(100% + var(--space-3)); font-weight: 500; pointer-events: none; }
+  @media (hover: hover) and (pointer: fine) {
+    :root[data-rail='collapsed'] .shell[data-mode='cloud'] .nav :is(button.nav-request:not(:disabled), .nav-account-button[aria-expanded='false']:not(:disabled), .nav-collapse:not(:disabled)):hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      left: calc(100% + var(--space-3));
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: var(--layer-toast);
+      padding: var(--space-1) var(--space-2);
+      white-space: nowrap;
+      color: var(--text);
+      background: var(--surface-overlay);
+      border: 1px solid var(--edge-overlay);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-overlay);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      pointer-events: none;
+    }
+    :root[data-rail='collapsed'] .shell[data-mode='cloud'] .nav li a:hover::after { left: calc(100% + var(--space-3)); font-weight: 500; pointer-events: none; }
+  }
+  /* Touch tablets cannot hover collapsed ::after tooltips; pair icons with compact captions. */
+  @media (pointer: coarse) {
+    :root[data-rail='collapsed'] .shell[data-mode='cloud'] .nav li :is(a, button.nav-request) {
+      flex-direction: column;
+      gap: var(--space-hair);
+      padding: var(--space-1);
+      min-height: var(--control-height);
+    }
+  }
 }
 
 /* A short window with the side bar (a phone on its side): the list of places is taller than the
@@ -264,7 +303,9 @@
 .shell[data-mode='cloud'] .crumbs { font-size: var(--text-sm); }
 .shell[data-mode='cloud'] .crumbs ol { align-items: center; }
 .shell[data-mode='cloud'] .crumbs a { text-decoration: none; border-radius: var(--radius-mark); }
-.shell[data-mode='cloud'] .crumbs a:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .shell[data-mode='cloud'] .crumbs a:hover { color: var(--text); }
+}
 .shell[data-mode='cloud'] .crumbs [aria-current='page'] { font-weight: var(--weight-label); }
 .shell[data-mode='cloud'] .context-actions { gap: var(--space-1); }
 /* every action in the bar is the same quiet square; Search alone carries words */
@@ -283,8 +324,10 @@
   box-shadow: none;
   transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
 }
-.shell[data-mode='cloud'] :is(.context-button, .theme-menu > button):hover:not(:disabled),
 .shell[data-mode='cloud'] .theme-menu > button[aria-expanded='true'] { background: var(--surface-control); border-color: transparent; color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .shell[data-mode='cloud'] :is(.context-button, .theme-menu > button):hover:not(:disabled, [aria-disabled='true']) { background: var(--surface-control); border-color: transparent; color: var(--text); }
+}
 .shell[data-mode='cloud'] :is(.context-button, .theme-menu > button):active:not(:disabled) { background: var(--border); }
 .shell[data-mode='cloud'] .palette-button {
   min-width: min(232px, 40vw);
@@ -296,7 +339,9 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-body);
 }
-.shell[data-mode='cloud'] .palette-button:hover:not(:disabled) { border-color: var(--edge-interactive); background: var(--surface-raised); }
+@media (hover: hover) and (pointer: fine) {
+  .shell[data-mode='cloud'] .palette-button:hover:not(:disabled) { border-color: var(--edge-interactive); background: var(--surface-raised); }
+}
 .shell[data-mode='cloud'] .palette-button kbd { margin-inline-start: auto; padding: 0 var(--space-dense); border-color: var(--border); background: var(--surface-base); color: var(--text-soft); font: var(--type-caption); font-family: var(--mono); }
 .shell[data-mode='cloud'] .context-button .count { min-width: 18px; padding: 0 var(--space-1); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--request) 20%, transparent); color: var(--request); font: var(--weight-strong) var(--text-xs) / 1.5 var(--mono); text-align: center; }
 .shell[data-mode='cloud'] .context-button.health-attention { border-color: transparent; color: var(--status-warning); }
@@ -369,7 +414,10 @@
   text-decoration: none;
   transition: background-color var(--motion-fast) var(--motion-ease);
 }
-.more-sheet li a:hover, .more-sheet li a:active { background: var(--surface-control); }
+.more-sheet li a:active { background: var(--surface-control); }
+@media (hover: hover) and (pointer: fine) {
+  .more-sheet li a:hover { background: var(--surface-control); }
+}
 .more-sheet li a:focus-visible { outline-offset: -2px; }
 .more-sheet li a[aria-current='page'] { border: 0; background: var(--surface-selected); box-shadow: inset var(--marker) 0 0 var(--selected); }
 .more-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--surface-control); color: var(--text); }
@@ -389,29 +437,48 @@
 /* ---- mini player ---- */
 .shell[data-mode='cloud'] .mini {
   gap: var(--space-3);
-  padding: 0 var(--space-4);
+  padding-block: 0;
+  padding-inline:
+    max(var(--space-4), var(--safe-left), calc((100% - var(--content-work)) / 2 + var(--gutter)))
+    max(var(--space-4), var(--safe-right), calc((100% - var(--content-work)) / 2 + var(--gutter)));
   background: var(--surface-panel);
   border-top: 1px solid var(--border);
 }
 .shell[data-mode='cloud'] .mini-progress { top: -1px; height: var(--marker); border-radius: var(--radius-hair); }
 .shell[data-mode='cloud'] .mini .round { display: grid; place-items: center; width: 40px; min-height: 40px; height: 40px; padding: 0; transition: background-color var(--motion-fast) var(--motion-ease); }
-.shell[data-mode='cloud'] .mini .round:hover:not(:disabled) { background: color-mix(in srgb, var(--primary-fill) 88%, var(--primary-ink)); border-color: var(--primary-edge); }
 .shell[data-mode='cloud'] a.mini-song { gap: 0; padding: var(--space-1) var(--space-2); margin-inline: calc(-1 * var(--space-1)) 0; border-radius: var(--radius-sm); line-height: 1.4; transition: background-color var(--motion-fast) var(--motion-ease); }
-.shell[data-mode='cloud'] a.mini-song:hover { background: var(--surface-control); }
 .shell[data-mode='cloud'] .mini-song b { font-size: var(--text-sm); font-weight: var(--weight-label); }
 .shell[data-mode='cloud'] .mini-song span { font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .shell[data-mode='cloud'] .mini-song .mini-notice { color: var(--status-warning); }
 .shell[data-mode='cloud'] .mini :is(.mini-next, .volume .icon) { display: grid; place-items: center; min-width: var(--nav-row); min-height: var(--nav-row); padding: 0; border: 0; background: none; color: var(--text-soft); box-shadow: none; }
-.shell[data-mode='cloud'] .mini :is(.mini-next, .volume .icon):hover:not(:disabled) { background: var(--surface-control); color: var(--text); }
 .shell[data-mode='cloud'] .mini-requests { display: inline-flex; align-items: center; gap: var(--space-dense); min-height: var(--nav-row); padding: 0 var(--space-3); border-color: var(--border); border-radius: var(--radius-pill); background: none; font-size: var(--text-sm); }
-.shell[data-mode='cloud'] .mini-requests:hover { background: var(--surface-control); border-color: var(--edge-interactive); }
+@media (hover: hover) and (pointer: fine) {
+  .shell[data-mode='cloud'] .mini .round:hover:not(:disabled, [aria-disabled='true']) { background: color-mix(in srgb, var(--primary-fill) 88%, var(--primary-ink)); border-color: var(--primary-edge); }
+  .shell[data-mode='cloud'] a.mini-song:hover { background: var(--surface-control); }
+  .shell[data-mode='cloud'] .mini :is(.mini-next, .volume .icon):hover:not(:disabled, [aria-disabled='true']) { background: var(--surface-control); color: var(--text); }
+  .shell[data-mode='cloud'] .mini-requests:hover:not(:disabled) { background: var(--surface-control); border-color: var(--edge-interactive); }
+}
 .shell[data-mode='cloud'] .mini-requests .count[aria-hidden='true'] { display: none; }
 .shell[data-mode='cloud'] .mini-requests .count:not([aria-hidden='true']) { min-width: 18px; padding: 0 var(--space-1); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--request) 20%, transparent); font: var(--weight-strong) var(--text-xs) / 1.5 var(--mono); text-align: center; }
 @media (max-width: 760px) {
-  .shell[data-mode='cloud'] .mini { gap: var(--space-2); padding: 0 var(--space-3); }
-  /* the same selector as the 36px rule above, so this one wins on a phone */
+  .shell[data-mode='cloud'] .mini { gap: var(--space-2); padding: 0 max(var(--space-3), var(--safe-right)) 0 max(var(--space-3), var(--safe-left)); }
+  /* full 44px touch targets on phones (play/pause must never shrink to 40px on touch) */
+  .shell[data-mode='cloud'] .mini .round { width: var(--control-height); min-width: var(--control-height); min-height: var(--control-height); height: var(--control-height); }
   .shell[data-mode='cloud'] .mini :is(.mini-next, .volume .icon) { min-width: var(--control-height); min-height: var(--control-height); }
-  .shell[data-mode='cloud'] .mini-requests { min-height: var(--control-height); }
+  /* Requests already lives in the phone top context bar, so hiding the duplicate pill reclaims ~100px for song title and artist */
+  .shell[data-mode='cloud'] .mini-requests { display: none; }
+}
+/* Coarse pointers at tablet/desktop widths (e.g. iPad landscape): keep every shell control at 44px */
+@media (pointer: coarse) {
+  .shell[data-mode='cloud'] .nav li :is(a, button.nav-request),
+  .shell[data-mode='cloud'] .nav-collapse,
+  .shell[data-mode='cloud'] .nav-account-button,
+  .shell[data-mode='cloud'] .nav-account-menu [role='menuitem'],
+  .shell[data-mode='cloud'] :is(.context-button, .theme-menu > button),
+  .shell[data-mode='cloud'] .mini .round,
+  .shell[data-mode='cloud'] .mini :is(.mini-next, .volume .icon),
+  .shell[data-mode='cloud'] .mini-requests { min-height: var(--control-height); min-width: var(--control-height); }
+  .shell[data-mode='cloud'] .mini .round { width: var(--control-height); height: var(--control-height); }
 }
 
 /* ---- notices: one stack under the top bar, each a row of the same shape ---- */
@@ -454,7 +521,9 @@
 .shell[data-mode='cloud'] .shell-banners > .room-open-line { border-color: color-mix(in srgb, var(--status-ready) 40%, var(--border)); background: color-mix(in srgb, var(--status-ready) 7%, var(--surface-raised)); color: var(--text-soft); }
 .shell[data-mode='cloud'] .room-open-line::before { content: ''; flex: none; width: var(--space-2); height: var(--space-2); border-radius: 50%; background: var(--status-ready); box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--status-ready) 22%, transparent); margin-inline-end: var(--space-1); }
 .shell[data-mode='cloud'] .room-open-line a { color: var(--text); font-weight: var(--weight-label); text-decoration: none; }
-.shell[data-mode='cloud'] .room-open-line a:hover { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) {
+  .shell[data-mode='cloud'] .room-open-line a:hover { text-decoration: underline; }
+}
 .shell[data-mode='cloud'] .room-open-line > span { padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--surface-control); color: var(--text); font-size: var(--text-xs); line-height: 22px; font-variant-numeric: tabular-nums; }
 .shell[data-mode='cloud'] .room-open-line > .room-open-waiting { background: color-mix(in srgb, var(--request) 20%, transparent); color: var(--request); font-weight: var(--weight-label); }
 
@@ -466,7 +535,9 @@
 /* An open room is a compact live pill in the top bar, never a banner above every page title. */
 .shell[data-mode='cloud'] .context-status { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
 .shell[data-mode='cloud'] .context-status .room-open-line { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; min-height: var(--nav-row); margin: 0; padding: 0 var(--space-3) 0 var(--space-2); border: 1px solid color-mix(in srgb, var(--status-ready) 40%, var(--border)); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--status-ready) 7%, var(--surface-raised)); color: var(--text); font-size: var(--text-sm); text-decoration: none; white-space: nowrap; transition: background var(--motion-feedback), border-color var(--motion-feedback); }
-.shell[data-mode='cloud'] .context-status .room-open-line:hover { background: color-mix(in srgb, var(--status-ready) 14%, var(--surface-raised)); }
+@media (hover: hover) and (pointer: fine) {
+  .shell[data-mode='cloud'] .context-status .room-open-line:hover { background: color-mix(in srgb, var(--status-ready) 14%, var(--surface-raised)); }
+}
 .shell[data-mode='cloud'] .context-status .room-open-line b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--weight-label); }
 /* On a computer a top-level page says its name once, in its own heading: the bar keeps the
    trail only for pages inside another. The live status then sits at the bar's start. */

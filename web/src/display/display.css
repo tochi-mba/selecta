@@ -36,8 +36,9 @@
   --selected: var(--accent);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--surface-base); color: var(--ink); font: clamp(1rem, min(2.1vw, 3.4vh), 3.5rem)/1.35 var(--body); overflow: hidden; }
-main { min-height: 100vh; display: grid; place-items: center; padding: 4vmin 5vmin; }
+body { margin: 0; background: var(--surface-base); color: var(--ink); font: clamp(1rem, min(2.2vw, 3.6dvh), 4.5rem)/1.35 var(--body); overflow: hidden; }
+body.d-idle { cursor: none; }
+main { min-height: 100dvh; display: grid; place-items: center; padding: max(5vmin, 48px); }
 h1 { font-family: var(--display); font-weight: var(--weight-display); font-size: 2.6em; line-height: 1.05; letter-spacing: -0.01em; margin: 0 0 0.4em; overflow-wrap: anywhere; }
 h2 { display: flex; align-items: center; gap: 0.6em; font-size: 0.7em; color: var(--soft); margin: 0 0 0.5em; letter-spacing: 0.14em; text-transform: uppercase; font-weight: var(--weight-strong); }
 p { margin: 0.4em 0; }
@@ -69,7 +70,20 @@ p { margin: 0.4em 0; }
 .d-right { min-width: 0; }
 .d-top { margin-bottom: 1em; }
 .d-top h1 { font-size: 1.5em; margin: 0.25em 0 0; }
-.d-now { font-family: var(--display); font-weight: var(--weight-display); font-size: 3em; line-height: 1.05; letter-spacing: -0.01em; overflow-wrap: anywhere; margin: 0; animation: d-arrive calc(var(--motion-slow) * 2) var(--motion-ease) backwards; }
+.d-now-row { display: flex; align-items: center; gap: 1.1em; min-width: 0; }
+.d-art {
+  flex: none;
+  width: 3.4em;
+  height: 3.4em;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 50% 50%, var(--surface-base) 0 10%, oklch(0.76 0.14 var(--art-hue, 125)) 11% 27%, var(--surface-base) 28% 31%, transparent 32%),
+    repeating-radial-gradient(circle at 50% 50%, oklch(0.32 0.05 var(--art-hue, 125) / 0.55) 0 2px, oklch(0.18 0.03 var(--art-hue, 125) / 0.9) 2px 6px),
+    var(--surface-raised);
+  animation: d-arrive calc(var(--motion-slow) * 2) var(--motion-ease) backwards;
+}
+.d-now { flex: 1 1 auto; min-width: 0; font-family: var(--display); font-weight: var(--weight-display); font-size: 3em; line-height: 1.05; letter-spacing: -0.01em; overflow-wrap: anywhere; margin: 0; animation: d-arrive calc(var(--motion-slow) * 2) var(--motion-ease) backwards; }
 .d-now.d-muted { font-size: 2.2em; }
 .d-by { display: block; font-family: var(--body); font-weight: var(--weight-strong); font-size: 0.42em; line-height: 1.3; letter-spacing: 0; color: var(--soft); margin-top: 0.5em; }
 .d-now.d-muted .d-by { font-size: 0.5em; font-weight: 400; }
@@ -100,10 +114,14 @@ p { margin: 0.4em 0; }
 .d-label { font-size: 0.65em; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); font-weight: var(--weight-strong); }
 .d-roomcode { font-family: var(--display); font-weight: var(--weight-display); font-size: 1.9em; line-height: 1.15; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .d-url { font-size: 0.7em; color: var(--soft); overflow-wrap: anywhere; margin-top: 0.3em; }
-.d-disconnect { margin-top: 0.8em; font: inherit; font-size: 0.55em; color: var(--soft); background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); padding: 0.5em 1em; min-height: 44px; cursor: pointer; opacity: 0.75; transition: color var(--motion-slow) var(--motion-ease), border-color var(--motion-slow) var(--motion-ease), opacity var(--motion-slow) var(--motion-ease); }
-.d-disconnect:hover, .d-disconnect:focus-visible { color: var(--ink); border-color: var(--ink); opacity: 1; }
-.d-disconnect:active { transform: scale(0.97); }
-.d-disconnect:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.d-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4em 0.6em; margin-top: 0.8em; transition: opacity calc(var(--motion-slow) * 2) var(--motion-ease); }
+body.d-idle .d-controls:not(:focus-within) { opacity: 0.14; }
+.d-control, .d-disconnect { font: inherit; font-size: 0.55em; color: var(--soft); background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); padding: 0.5em 1em; min-height: 44px; cursor: pointer; opacity: 0.78; transition: color var(--motion-slow) var(--motion-ease), border-color var(--motion-slow) var(--motion-ease), opacity var(--motion-slow) var(--motion-ease); }
+.d-control:focus-visible, .d-disconnect:focus-visible { color: var(--ink); border-color: var(--ink); opacity: 1; outline: 4px solid var(--focus); outline-offset: 4px; }
+@media (hover: hover) and (pointer: fine) {
+  .d-control:hover:not(:disabled), .d-disconnect:hover:not(:disabled) { color: var(--ink); border-color: var(--ink); opacity: 1; }
+}
+.d-control:active, .d-disconnect:active { transform: scale(0.97); }
 .d-disconnect[aria-busy] { cursor: progress; }
 .d-reconnecting { position: fixed; top: 3vmin; right: 3vmin; margin: 0; padding: 0.4em 0.9em; border-radius: var(--radius-pill); background: var(--ink); color: var(--surface-base); font-size: 0.75em; font-weight: var(--weight-strong); animation: d-arrive calc(var(--motion-slow) * 2) var(--motion-ease) backwards; }
 /* What a room does together (ADR-0488, social.ts): the room's hearts under the playing song, and
@@ -130,9 +148,9 @@ p { margin: 0.4em 0; }
 .d-round-won { border-color: var(--selected); }
 .d-round-count { font-family: var(--display); font-weight: var(--weight-display); font-size: 1.3em; font-variant-numeric: tabular-nums; }
 .d-round-bar { grid-column: 1 / -1; height: 0.35em; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
-.d-round-bar i { display: block; height: 100%; border-radius: inherit; background: var(--selected); transition: width var(--motion-slow) var(--motion-ease); }
+.d-round-bar i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--selected); transform-origin: 0 50%; transition: transform var(--motion-slow) var(--motion-ease); }
 .d-rising { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-.d-rise { position: absolute; bottom: 14vh; width: 5vmin; height: 5vmin; fill: var(--selected); opacity: 0; animation: d-rise calc(var(--motion-slow) * 8) var(--motion-ease) forwards; }
+.d-rise { position: absolute; bottom: 14dvh; width: 5vmin; height: 5vmin; fill: var(--selected); opacity: 0; animation: d-rise calc(var(--motion-slow) * 8) var(--motion-ease) forwards; }
 /* ADR-0477: the playing song's colour across the whole screen (ambient.ts). It is the song's own
    hue, worked out from its id like its cover tile, so it says which song is on and never moves to
    the sound. A new song eases the colour across slowly; nothing playing fades it out, and a pause
@@ -154,5 +172,5 @@ p { margin: 0.4em 0; }
 @keyframes d-pop { from { opacity: 0; transform: scale(0.94); } 60% { opacity: 1; transform: scale(1.015); } }
 @keyframes d-drift { from { transform: translate(-0.8vmin, -0.6vmin); } to { transform: translate(0.8vmin, 0.6vmin); } }
 @keyframes d-turn { to { transform: rotate(360deg); } }
-@keyframes d-rise { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-46vh) scale(1.15); } }
+@keyframes d-rise { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-46dvh) scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

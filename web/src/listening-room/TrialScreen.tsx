@@ -78,7 +78,7 @@ function PlayButton({ label, listening, disabled, onPress }: { label: Label; lis
         <span className="lr-play-time" aria-hidden={!progress || undefined}>{said}</span>
       </span>
       <span className="lr-track" aria-hidden="true">
-        <span className="lr-track-fill" style={{ inlineSize: `${fill * 100}%` }} />
+        <span className="lr-track-fill" style={{ transform: `scaleX(${Math.max(0, Math.min(1, fill))})` }} />
         {mark !== null && <span className="lr-track-mark" data-known={progress?.markKnown ? 'yes' : 'no'} data-passed={passed ? 'yes' : 'no'} style={{ insetInlineStart: `${mark * 100}%` }} />}
       </span>
     </button>

@@ -101,7 +101,7 @@ body {
 @media (prefers-color-scheme: light) { body { --tint: color-mix(in srgb, var(--primary-fill) 42%, var(--surface-raised)); } }
 /* the page ends above the bar of chosen songs, so the last control is never under it */
 main {
-  max-width: 34rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column;
+  max-width: 34rem; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column;
   padding: max(var(--space-3), env(safe-area-inset-top)) max(var(--space-3), env(safe-area-inset-right)) calc(var(--space-5) + var(--bar) + env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left));
 }
 #g-shell { display: flex; flex-direction: column; flex: 1; }
@@ -313,7 +313,7 @@ button[aria-busy="true"]::after { content: ''; position: absolute; inset: auto 0
 .g-link { background: none; border: 0; color: var(--ink); text-decoration: underline; padding: 0 var(--space-1); min-height: var(--control-height); }
 .g-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-2); margin: var(--space-3) 0 0; }
 .g-choice { font-weight: var(--weight-label); min-height: 48px; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .g-own a:hover { color: var(--ink); }
   .g-primary:hover:not(:disabled, [aria-disabled="true"]) { background: color-mix(in srgb, var(--primary-fill) 90%, var(--primary-ink)); }
   .g-quiet:hover:not(:disabled, [aria-disabled="true"]), .g-vote:hover, .g-choice:hover, .g-name:hover { border-color: var(--ink); }
@@ -339,7 +339,7 @@ button[aria-busy="true"]::after { content: ''; position: absolute; inset: auto 0
 .g-count > .g-icon { color: var(--soft); transition: transform var(--motion-fast) var(--motion-ease); }
 .g-count[aria-expanded="true"] > .g-icon { transform: rotate(180deg); }
 .g-send { flex: none; min-height: 48px; padding-inline: var(--space-4); border-radius: var(--radius-pill); }
-.g-chosen { max-height: 40vh; overflow-y: auto; margin-bottom: var(--space-2); border-bottom: 1px solid var(--hair); animation: g-settle var(--motion-reveal) var(--motion-ease) backwards; }
+.g-chosen { max-height: 40dvh; overflow-y: auto; margin-bottom: var(--space-2); border-bottom: 1px solid var(--hair); animation: g-settle var(--motion-reveal) var(--motion-ease) backwards; }
 .g-sent { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; animation: g-settle var(--motion-reveal) var(--motion-ease) backwards; }
 .g-sent p { flex: 1; margin: 0; line-height: 1.3; }
 .g-tick { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ok); color: var(--surface-raised); font-size: var(--text-lg); animation: g-pop var(--motion-slow) var(--motion-ease); }
@@ -412,9 +412,9 @@ button.g-round-opt:active { background: var(--surface-selected); }
 .g-round-opt[aria-disabled="true"] { color: var(--soft); }
 .g-round-count { font-variant-numeric: tabular-nums; font-weight: var(--weight-label); }
 .g-round-bar { grid-column: 1 / -1; height: 4px; border-radius: var(--radius-pill); background: var(--surface-control); overflow: hidden; }
-.g-round-bar i { display: block; height: 100%; border-radius: inherit; background: var(--primary-fill); transition: width var(--motion-slow) var(--motion-ease); }
+.g-round-bar i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--primary-fill); transform-origin: 0 50%; transition: transform var(--motion-slow) var(--motion-ease); }
 .g-round-result { margin: 0 0 var(--space-2); font-weight: var(--weight-label); animation: g-settle var(--motion-reveal) var(--motion-ease) backwards; }
-@media (hover: hover) { button.g-round-opt:hover:not([aria-disabled="true"]) { border-color: var(--ink); } }
+@media (hover: hover) and (pointer: fine) { button.g-round-opt:hover:not([aria-disabled="true"]) { border-color: var(--ink); } }
 /* Tonight in numbers, on the ended screen */
 .g-recap { text-align: left; margin-top: var(--space-4); }
 .g-recap-list > li { padding: var(--space-snug) 0; font-weight: var(--weight-label); }
@@ -427,7 +427,7 @@ button.g-round-opt:active { background: var(--surface-selected); }
 .g-kept-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 var(--space-2); }
 .g-earlier .g-section { margin-top: var(--space-3); text-align: left; }
 .g-offscreen { position: fixed; inset: 0 auto auto -200vw; opacity: 0; }
-@media (hover: hover) { .g-heart:hover { border-color: var(--ink); } }
+@media (hover: hover) and (pointer: fine) { .g-heart:hover { border-color: var(--ink); } }
 
 @keyframes g-settle { from { opacity: 0; transform: translateY(6px); } }
 @keyframes g-draw { from { stroke-dashoffset: 1; } }

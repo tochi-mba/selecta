@@ -74,8 +74,13 @@
 /* while the mark is drawn it is the highlight, so an item's own hover and focus fill steps aside;
    in forced colours the mark is not drawn and the items keep theirs */
 @media (forced-colors: none) {
-  :where(:root[data-feel~='motion']) .menu-list[data-indicator] button:not(:disabled):is(:hover, :focus) {
+  :where(:root[data-feel~='motion']) .menu-list[data-indicator] button:not(:disabled):focus {
     background: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :where(:root[data-feel~='motion']) .menu-list[data-indicator] button:not(:disabled):hover {
+      background: none;
+    }
   }
 }
 
