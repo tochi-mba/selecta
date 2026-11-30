@@ -3,10 +3,14 @@ import { LinkIfThere } from '../../shell/PageLink';
 import { Icon } from '../../ui/Icon';
 import { MANAGE_STORAGE_PATH } from '../OverQuota';
 import { AUDIO_ACCEPT, AUDIO_KINDS, canChooseFolder, carriesFiles, filesFromDrop } from './uploadFiles';
+import { handlesFromDrop, keepsHandles, pickFiles, pickFolder, type Chosen } from './uploadHandles';
+import { keepsGoing } from './uploadKeep';
 
 // The way to add music (`cloud.upload_page`): choose files, choose a folder, or drop either
 // anywhere on the page. It is the first thing on the page; once songs are listed it folds to one
-// row so the list sits near the top.
+// row so the list sits near the top. With `cloud.upload_keeps_going`, in a browser that has its own
+// file and folder pickers (Chrome, Edge), those are used, so the songs can be read again after a
+// reload (uploadHandles.ts); elsewhere the plain picker stays.
 
 export type Pickers = {
   /** The two hidden file inputs. Drawn once, by the page. */
@@ -15,26 +19,42 @@ export type Pickers = {
   openFolder: () => void;
   /** Whether this browser can choose a folder at all. */
   folders: boolean;
+  /** A chosen folder is being read. */
+  reading: boolean;
 };
 
+/** A plain chosen file, with its place in a chosen folder where the browser says it. */
+export const chosenOf = (file: File): Chosen => ({ file, path: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name });
+
 /** The browser's own file and folder pickers, opened by any button on the page. */
-export function usePickers(onFiles: (files: File[]) => void, disabled: boolean): Pickers {
+export function usePickers(onChosen: (chosen: Chosen[]) => void, disabled: boolean): Pickers {
   const files = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
   const folders = useMemo(canChooseFolder, []);
+  const [reading, setReading] = useState(false);
   const chosen = (event: ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(event.target.files ?? []);
     // emptied, so choosing the very same files again is still a change
     event.target.value = '';
-    if (picked.length && !disabled) onFiles(picked);
+    if (picked.length && !disabled) onChosen(picked.map(chosenOf));
   };
+  // files the browser can give again after a reload, where it can; the plain picker otherwise,
+  // and when the browser refuses its own (a folder it keeps to itself, say)
+  const kept = (pick: () => Promise<Chosen[] | null>, plain: () => void) => {
+    setReading(true);
+    void pick().then((found) => { if (found?.length) onChosen(found); }, plain).finally(() => setReading(false));
+  };
+  const handles = keepsGoing() && keepsHandles();
   // each hidden input is opened by a button, so the keyboard reaches it (overhaulBans.test.ts)
-  const openFiles = () => { if (!disabled) files.current?.click(); };
-  const openFolder = () => { if (!disabled) folder.current?.click(); };
+  const plainFiles = () => files.current?.click();
+  const plainFolder = () => folder.current?.click();
+  const openFiles = () => { if (disabled) return; if (handles) kept(pickFiles, plainFiles); else plainFiles(); };
+  const openFolder = () => { if (disabled) return; if (handles) kept(pickFolder, plainFolder); else plainFolder(); };
   return {
-    folders,
+    folders: folders || handles,
     openFiles,
     openFolder,
+    reading,
     inputs: (
       <>
         <input ref={files} data-pick="files" type="file" hidden tabIndex={-1} aria-hidden="true" multiple accept={AUDIO_ACCEPT} disabled={disabled} onChange={chosen} />
@@ -46,10 +66,10 @@ export function usePickers(onFiles: (files: File[]) => void, disabled: boolean):
 
 /** Files dragged anywhere over the page are taken, and never opened by the browser instead.
  * Returns whether a drag is over the page now, for the veil that says so. */
-export function usePageDrop(onFiles: (files: File[]) => void, disabled: boolean): boolean {
+export function usePageDrop(onChosen: (chosen: Chosen[]) => void, disabled: boolean): boolean {
   const [over, setOver] = useState(false);
-  const take = useRef(onFiles);
-  take.current = onFiles;
+  const take = useRef(onChosen);
+  take.current = onChosen;
   useEffect(() => {
     // dragenter and dragleave fire for every element crossed: the count says when the page is left
     let depth = 0;
@@ -75,7 +95,10 @@ export function usePageDrop(onFiles: (files: File[]) => void, disabled: boolean)
       depth = 0;
       setOver(false);
       if (disabled) return;
-      void filesFromDrop(event.dataTransfer).then((found) => { if (found.length) take.current(found); });
+      // handles first, asked for inside the drop event, so the songs can be read again later
+      const handles = keepsGoing() ? handlesFromDrop(event.dataTransfer) : null;
+      const found = handles ?? filesFromDrop(event.dataTransfer).then((plain) => plain.map(chosenOf));
+      void found.then((songs) => { if (songs.length) take.current(songs); });
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragleave', leave);
@@ -141,7 +164,8 @@ export function UploadPicker({ pickers, compact, disabled, note, links }: {
       {choose}
       {!compact && <p className="up-picker-kinds">{AUDIO_KINDS}.{pickers.folders ? ' Anything else in a folder is left out.' : ''}</p>}
       {disabled && <p className="up-picker-off" role="status">{disabled}</p>}
-      {note && <p className="up-picker-note" role="status">{note}</p>}
+      {pickers.reading && <p className="up-picker-note" role="status">Reading your songs. One moment.</p>}
+      {note && !pickers.reading && <p className="up-picker-note" role="status">{note}</p>}
     </section>
   );
 }

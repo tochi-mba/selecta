@@ -5,6 +5,9 @@
 //
 //   state   empty | leftovers | ready | fit | running | stopped | done | mixed | duplicates |
 //           rights | blocked | many | chip
+//           and, leaving the tab (`cloud.upload_keeps_going`): kept | kept-choose | asking |
+//           elsewhere | elsewhere-idle | unreachable | offline | stalled | room | notify |
+//           chip-kept | chip-room | chip-offline
 //   theme   light | dark (else the system's)
 //   venue   1 draws it as an organisation's venue page does (one column, no Cloud storage)
 import { useEffect, useMemo, useState } from 'react';
@@ -25,6 +28,7 @@ import { PageUploadChip } from '../cloud/uploadPage/PageUploadChip';
 import { UploadPage } from '../cloud/uploadPage/UploadPage';
 import { addFiles, scopeOf, startUploads, stopUploads } from '../cloud/uploadPage/uploadRun';
 import { UPLOAD_TUNING } from '../cloud/uploadPage/uploadRunEngine';
+import { publish, runFor, type FileHandleLike } from '../cloud/uploadPage/uploadRunState';
 import type { UploadSession } from '../cloud/uploadParts';
 import { setAccountFeatures } from '../flags';
 import { LiveRegion } from '../ui/controls';
@@ -32,6 +36,10 @@ import { Toaster } from '../ui/toasts';
 
 const params = new URLSearchParams(location.search);
 const state = params.get('state') ?? 'empty';
+/** States that show what happens when the member leaves the tab. */
+const KEEPS = ['kept', 'kept-choose', 'asking', 'elsewhere', 'elsewhere-idle', 'unreachable', 'offline', 'stalled', 'room', 'notify', 'chip-kept', 'chip-room', 'chip-offline'];
+const keeps = KEEPS.includes(state);
+const chipState = state === 'chip' || state.startsWith('chip-');
 const venue = params.get('venue') === '1';
 const WORKSPACE = 'ws-harness';
 const MB = 1_000_000;
@@ -115,6 +123,23 @@ function fakeApi(): Api {
 }
 
 /** Pieces that take as long as their size at `speed` bytes a second, saying how far they have got. */
+/** A list as it comes back after a reload: `added` songs already in the cloud library, the rest
+ * waiting for their files (a handle to read again, or to be chosen again). */
+function seedKept(scope: string, files: File[], added: number, away: 'ask' | 'choose', asking = false) {
+  addFiles(scope, files);
+  const run = runFor(scope);
+  const handle = { kind: 'file', name: 'kept', getFile: async () => files[0] } as FileHandleLike;
+  run.order.forEach((id, index) => {
+    const item = run.items.get(id)!;
+    const entry = run.entries.get(id)!;
+    if (index < added) { run.items.set(id, { ...item, state: 'added', sent: item.size }); return; }
+    entry.file = undefined;
+    if (away === 'ask') entry.handle = handle;
+    run.items.set(id, { ...item, away });
+  });
+  publish(run, { kept: { savedAt: Date.now() - 3 * 3600_000, wasRunning: true }, asking });
+}
+
 function installTransport(speed: number) {
   UPLOAD_TUNING.hash = async (file) => { await new Promise((resolve) => window.setTimeout(resolve, 80)); return `sha-${(file as File).name}`; };
   UPLOAD_TUNING.retryMs = () => 300;
@@ -141,8 +166,10 @@ export function UploadGallery() {
     const theme = params.get('theme');
     if (theme) document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.cloud = 'on';
-    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.hosted_render': true, 'cloud.move_to_cloud': state === 'rights', 'cloud.stored_media': true, 'cloud.one_shell': true });
-    installTransport(state === 'running' || state === 'chip' || state === 'stopped' ? 4 * MB : 400 * MB);
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.upload_keeps_going': keeps, 'cloud.hosted_render': true, 'cloud.move_to_cloud': state === 'rights', 'cloud.stored_media': true, 'cloud.one_shell': true });
+    // a bar that never moves, for the time left to be taken away
+    const slow = ['running', 'chip', 'stopped', 'unreachable', 'offline', 'notify', 'chip-offline'].includes(state);
+    installTransport(state === 'stalled' ? 0 : slow ? 4 * MB : 400 * MB);
     setReady(true);
     const later = (work: () => void, ms: number) => window.setTimeout(work, ms);
     const begin = (files: File[], start: boolean) => later(() => { addFiles(scope, files); if (start) later(() => startUploads(scope), 50); }, 200);
@@ -153,21 +180,35 @@ export function UploadGallery() {
     if (state === 'stopped') { begin(songs(14), true); later(() => stopUploads(scope), 4000); }
     if (state === 'done') begin(songs(8), true);
     if (state === 'duplicates') begin([...songs(5), fakeFile('have-it Burna Boy - Ye.flac', 31 * MB), fakeFile('have-it Tems - Higher.mp3', 9 * MB), fakeFile('have-it Wizkid - Ojuelegba.mp3', 8 * MB)], true);
+    const many = (count: number) => Array.from({ length: count }, (_unused, index) => fakeFile(`${String(index + 1).padStart(4, '0')} ${NAMES[index % NAMES.length]}`, (8 + ((index * 7) % 30)) * MB));
+    if (state === 'kept' || state === 'chip-kept') later(() => seedKept(scope, many(2000), 347, 'ask'), 200);
+    if (state === 'kept-choose') later(() => seedKept(scope, many(40), 12, 'choose'), 200);
+    if (state === 'asking') later(() => seedKept(scope, many(2000), 347, 'ask', true), 200);
+    if (state === 'elsewhere' || state === 'elsewhere-idle') {
+      later(() => publish(runFor(scope), { elsewhere: { running: state === 'elsewhere', total: 2000, settled: 641, added: 630, bytes: 23_000 * MB, doneBytes: 7_400 * MB } }), 200);
+    }
+    if (state === 'unreachable' || state === 'offline' || state === 'chip-offline') {
+      begin(songs(14), true);
+      later(() => publish(runFor(scope), { offline: true, waitReason: state === 'unreachable' ? 'unreachable' : 'offline', rate: null }), 1500);
+    }
+    if (state === 'stalled') begin(songs(14), true);
+    if (state === 'notify') begin(many(120), true);
+    if (state === 'room' || state === 'chip-room') begin([...songs(3), fakeFile('no-room Asake - Sungba.flac', 96 * MB), ...songs(6, 'b')], true);
     if (state === 'mixed') begin([...songs(4), fakeFile('too-big Live Set (3 hours).wav', 612 * MB), fakeFile('no-room Asake - Sungba.flac', 96 * MB), fakeFile('not-audio Notes renamed.mp3', 2 * MB), fakeFile('drops Rema - Charm.mp3', 7 * MB), fakeFile('have-it Tems - Higher.mp3', 9 * MB)], true);
   }, [api, scope]);
   if (!ready) return null;
   const who = account(state === 'blocked');
   const blocked = state === 'blocked' ? 'You’re 1.2 GB over your plan’s storage, so new uploads and exports are paused. Remove songs or upgrade to continue.' : null;
-  const page = state === 'chip'
+  const page = chipState
     ? <p className="hint">Another page of SelectaDJ. The upload carries on, and the line above says how it is going.</p>
     : <UploadPage api={api} workspaceId={WORKSPACE} venueId={venue ? 'venue-1' : undefined} blocked={blocked} account={venue ? undefined : who} />;
   return (
     <div className="shell" data-mode="cloud">
       <nav className="nav" aria-label="Main"><span className="brand">SelectaDJ</span><ul><li><a href="#x">Listen</a></li><li><a href="#x">Make a Mix</a></li><li><a href="#x">Library</a></li><li><a href="#x" aria-current="page">Upload music</a></li></ul></nav>
       <div className="content" id="content">
-        <div className="shell-banners">{state === 'chip' && <PageUploadChip api={api} workspaceId={WORKSPACE} />}</div>
+        <div className="shell-banners">{chipState && <PageUploadChip api={api} workspaceId={WORKSPACE} />}</div>
         <main className="page" id="main" data-place="uploads">
-          <h1 className="display small">{state === 'chip' ? 'Library' : venue ? 'Upload music for this venue' : 'Upload music'}</h1>
+          <h1 className="display small">{chipState ? 'Library' : venue ? 'Upload music for this venue' : 'Upload music'}</h1>
           <div className="stack">{page}</div>
         </main>
       </div>
