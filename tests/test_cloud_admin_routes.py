@@ -124,10 +124,11 @@ def test_every_installed_admin_route_is_owned_by_the_admin_flag(admin_world):
         for method in route.methods - {"HEAD"}
     }
     assert routes
-    # Two console pages have a flag of their own, each of which needs admin.console: Workers and
-    # the Must-have survey. Every other admin route belongs to admin.console itself.
+    # Three console pages have a flag of their own, each of which needs admin.console: Workers,
+    # the Must-have survey and Service health. Every other admin route belongs to admin.console.
     own_page = {" /api/admin/hosted/": "admin.workers",
-                " /api/admin/survey/": "admin.must_have_survey"}
+                " /api/admin/survey/": "admin.must_have_survey",
+                " /api/admin/health": "admin.service_health"}
 
     def expected(route: str) -> str:
         return next((flag for prefix, flag in own_page.items() if prefix in route), "admin.console")

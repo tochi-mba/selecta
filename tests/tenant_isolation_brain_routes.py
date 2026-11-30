@@ -16,6 +16,8 @@ BRAIN_SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/song-facts"): None,
     ("PUT", "/api/song-facts/{song_id}/correction"): {"bpm": 120.0},
     ("DELETE", "/api/song-facts/{song_id}/correction"): None,
+    # the beat grid Listen counts bars from (listen.bar_countdown): the caller's own songs only
+    ("GET", "/api/song-facts/{song_id}/grid"): None,
     ("POST", "/api/planning/candidates"): {"a": 1, "b": 2},
     ("POST", "/api/planning/candidates/script"): {
         "a": 1, "b": 2, "option": 0, "fingerprint": "0" * 64,

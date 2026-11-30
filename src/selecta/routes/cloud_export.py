@@ -6,9 +6,10 @@ upload rights statements the workspace confirmed), `assets.json`,
 `mixes.json`, `song-facts.json` with each song's stored arrays (`cloud_brain.export`),
 `survey.json` with the person's own answers to the must-have survey (`survey.must_have`),
 `connection.json` with the connection episodes the workspace's browsers reported
-(`cloud.connection_reports`) and a manifest. `mixes.json` carries every saved mix with each of its revisions, the mix last chosen
-as current and the workspace's playback session; `library.json` the songs' details (never the
-files on a device); `rooms.json` room totals; and the Lucy files the conversations and usage.
+(`cloud.connection_reports`) and a manifest. `mixes.json` carries every saved mix with each of
+its revisions, the mix last chosen as current and the workspace's playback session;
+`library.json` the songs' details (never the files on a device); `rooms.json` room totals; and
+the Lucy files the conversations and usage.
 """
 
 from __future__ import annotations

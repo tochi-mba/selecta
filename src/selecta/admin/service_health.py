@@ -278,7 +278,8 @@ def browsers(conn: Connection, actor: Actor, now: float, seconds: int,
         "closed_while_unreachable": sum(1 for row in unreachable if row.ended == "open"),
         "median_ms": statistics.median(lengths) if lengths else None,
         "longest_ms": lengths[-1] if lengths else None,
-        "short_share": (sum(1 for ms in lengths if ms < 30_000) / len(lengths)) if lengths else None,
+        "short_share": (sum(1 for ms in lengths if ms < 30_000) / len(lengths)
+                        if lengths else None),
         "lengths": [{"label": item["label"], "count": item["count"]} for item in spread],
         "busiest_five_minutes": ({"count": busiest[1], "at": busiest[0] * SLICE_S}
                                  if busiest else None),
