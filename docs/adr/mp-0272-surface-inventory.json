@@ -279,6 +279,20 @@
    "axe": "web/e2e-cloud/bf-accessibility.cloud.ts"
   },
   {
+   "id": "site.admin.health",
+   "site": "admin",
+   "path": "/admin/health",
+   "owner": [
+    "web/src/admin/ServiceHealthPage.tsx",
+    "web/src/admin/serviceHealthTypes.ts"
+   ],
+   "states": [
+    "initial"
+   ],
+   "denominator": 1,
+   "axe": "web/e2e-cloud/bf-accessibility.cloud.ts"
+  },
+  {
    "id": "site.admin.ai",
    "site": "admin",
    "path": "/admin/ai",
