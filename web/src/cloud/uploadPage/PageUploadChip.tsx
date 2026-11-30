@@ -3,7 +3,8 @@ import { flagListed, useFlag } from '../../flags';
 import { navigate, useLocationText } from '../../router';
 import { Icon } from '../../ui/Icon';
 import type { Api } from '../api';
-import { chipWords } from './uploadPageWords';
+import { resumes } from './uploadCopies';
+import { carryOnCount, carryOnLabel, chipWords } from './uploadPageWords';
 import { pipelineChipRest, stagesOf } from './uploadStages';
 import { usePipeline } from './UploadPipeline';
 import { useReadiness } from './uploadReadiness';
@@ -50,6 +51,10 @@ export function PageUploadChip({ api, workspaceId, onAccepted }: { api: Api; wor
   const icon = tone === 'info' ? 'music' : tone === 'ok' ? 'check' : run.running ? 'warning' : 'pause';
   // a song waiting to be chosen again is chosen on the page, not from here
   const canCarryOn = stopped && !run.rights && run.halt !== 'room' && tally.waiting + tally.stopped - (tally.away - tally.awayAsk) > 0;
+  // kept songs waiting for the browser's OK: the one press that asks for all of them, here on every
+  // page, while the list is going too (cloud.upload_resume)
+  const asks = resumes() && tally.awayAsk > 0 && !run.rights && run.halt !== 'room';
+  const carryLabel = asks ? carryOnLabel(carryOnCount(run)) : 'Carry on';
   const share = tally.bytes ? Math.min(1, tally.doneBytes / tally.bytes) : 0;
   const label = [words.lead, words.rest].filter(Boolean).join(' ');
   return (
@@ -59,7 +64,13 @@ export function PageUploadChip({ api, workspaceId, onAccepted }: { api: Api; wor
         ? <button type="button" className="up-chip-words up-chip-open" aria-label={`${label}. Open Upload music`} onClick={() => navigate(UPLOAD_PATH)}><b>{words.lead}</b>{words.rest && <> <span>{words.rest}</span></>}</button>
         : <p className="up-chip-words"><b>{words.lead}</b>{words.rest && <> <span>{words.rest}</span></>}</p>}
       {run.running && <button type="button" className="quiet small" onClick={() => stopUploads(scope)}>{pipeline ? 'Pause' : 'Stop'}</button>}
-      {canCarryOn && <button type="button" className="small" disabled={run.asking} onClick={() => { void carryOn(scope); }}>Carry on</button>}
+      {/* the line keeps one height on a phone: there the button says Carry on, and its name says
+          the rest */}
+      {(canCarryOn || asks) && (
+        <button type="button" className={asks ? 'small primary' : 'small'} aria-label={asks ? carryLabel : undefined} disabled={run.asking} onClick={() => { void carryOn(scope); }}>
+          {asks ? <><span className="up-chip-long">{carryLabel}</span><span className="up-chip-short">Carry on</span></> : carryLabel}
+        </button>
+      )}
       {!pipeline && <button type="button" className="quiet small" onClick={() => navigate(UPLOAD_PATH)}>View</button>}
       {!run.running && !stopped && <button type="button" className="quiet small" onClick={() => markSeen(scope)}>Done</button>}
       {/* decoration: the count is in the words */}

@@ -15,6 +15,10 @@ from typing import Any
 
 LEASE_SECONDS = 20.0  # how long the speaker stays the speaker without a heartbeat
 HEARTBEAT_SECONDS = 5.0  # how often the speaker sends one
+# devices.background_play: the lease a speaker gets while its page is hidden (the screen locked,
+# another app or tab in front). Chrome wakes a hidden page's timers at most once a minute after
+# five minutes, so its heartbeats arrive a minute apart; this covers one late or lost one too.
+BACKGROUND_LEASE_SECONDS = 150.0
 MAX_SIGNED_IN_DEVICES = 10
 DEVICE_NAME_MAX = 60
 
@@ -221,9 +225,19 @@ class SpeakerOutput:
     device_id: str
     status: str
     verified_at: float | None = None
+    # devices.background_play: the speaker said its page is hidden, so a lapsed lease reads as
+    # "in the background" rather than offline. Stored only when true, so older rows read the same.
+    background: bool = False
 
     def to_json(self) -> dict[str, Any]:
-        return {"device_id": self.device_id, "status": self.status, "verified_at": self.verified_at}
+        made: dict[str, Any] = {
+            "device_id": self.device_id,
+            "status": self.status,
+            "verified_at": self.verified_at,
+        }
+        if self.background:
+            made["background"] = True
+        return made
 
 
 @dataclass(frozen=True)
@@ -237,6 +251,8 @@ class Position:
     mix_revision_id: str | None = None
     seq: int | None = None
     output: OutputReport | None = None  # the speaker's sound-output status, if it knows one
+    # devices.background_play: the speaker's page is hidden; None when it did not say
+    background: bool | None = None
 
 
 @dataclass(frozen=True)

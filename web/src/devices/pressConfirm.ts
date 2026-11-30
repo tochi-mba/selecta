@@ -48,8 +48,14 @@ export async function awaitSpeaker(
   return 'unanswered';
 }
 
-/** Said on the remote when the speaker did not carry out a press in time. */
-export const unansweredWords = (speakerName: string | null) => `${speakerName ?? 'The speaker'} didn't answer. Nothing changed there.`;
+/** Said on the remote when the speaker did not carry out a press in time. `background`
+ * (devices.background_play): the speaker said its page is hidden, which is the likely reason and
+ * the fix is on that device. */
+export const unansweredWords = (speakerName: string | null, background = false) => {
+  const who = speakerName ?? 'The speaker';
+  if (background) return `${who} didn't answer: SelectaDJ is in the background there. Open it on ${who} to carry on.`;
+  return `${who} didn't answer. Nothing changed there.`;
+};
 
 /** The session as the remote should show it: while a press is unconfirmed and nothing newer has
  * happened, the state, song and place it had before the press. */

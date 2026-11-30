@@ -87,28 +87,34 @@ export type Leftovers = {
 };
 
 /** The uploads the server still holds open that nothing in this tab is sending: the page's own
- * run and the upload queue for songs on this device (cloudUploadQueue.ts) are left out. */
-export function useLeftovers(api: Api, workspaceId: string, scope: string, running: boolean): Leftovers {
+ * run and the upload queue for songs on this device (cloudUploadQueue.ts) are left out. `kept`
+ * (`cloud.upload_resume`): the list that came back after a reload; when it arrives, the ones its
+ * songs were going into are left out too, whichever answered first. */
+export function useLeftovers(api: Api, workspaceId: string, scope: string, running: boolean, kept?: unknown): Leftovers {
   const [sessions, setSessions] = useState<UploadSession[]>([]);
   const [all, setAll] = useState<UploadSession[]>([]);
   const [clearing, setClearing] = useState<Leftovers['clearing']>(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  const notMine = useCallback((found: UploadSession[]) => {
+    const mine = sessionsInUse(scope);
+    const queued = uploadSnapshot().workspaceId === workspaceId ? new Set(uploadRows().map((row) => row.sessionId)) : new Set<string | null>();
+    return found.filter((session) => !mine.has(session.id) && !queued.has(session.id));
+  }, [workspaceId, scope]);
   const load = useCallback(async () => {
     try {
       const found = await unfinishedUploads(api, workspaceId);
-      const mine = sessionsInUse(scope);
-      const queued = uploadSnapshot().workspaceId === workspaceId ? new Set(uploadRows().map((row) => row.sessionId)) : new Set<string | null>();
       if (live.current) {
         setAll(found);
-        setSessions(found.filter((session) => !mine.has(session.id) && !queued.has(session.id)));
+        setSessions(notMine(found));
       }
     } catch {
       // the line is a convenience: choosing the same files again still carries them on
     }
-  }, [api, workspaceId, scope]);
+  }, [api, workspaceId, notMine]);
   // on opening, and again whenever a run ends (it may have finished some, or left some)
   useEffect(() => { if (!running) void load(); }, [load, running]);
+  useEffect(() => { if (kept) setSessions(notMine(all)); }, [kept, all, notMine]);
   const clear = useCallback(async () => {
     const all = [...sessions];
     const total = all.length;

@@ -3,14 +3,15 @@ import { onAccountMessage, setTabBusy } from '../accountTabs';
 import { showTitle } from '../backgroundImport';
 import { browserPacing, guardUnload, holdScreen } from '../cloudUploadPacing';
 import { endAway, watchAway } from './uploadAway';
+import { resumes } from './uploadCopies';
 import { fileKey, folderOf, isAudioFile, LIST_LIMIT, pickAudio } from './uploadFiles';
-import { askAgain, inTurns, type Chosen } from './uploadHandles';
+import { askAgain, inTurns, readAgain, type Chosen } from './uploadHandles';
 import { dropEveryKept, dropKept, holdsList, keepHooks, keepList, keepsGoing, restoreKept, takeList } from './uploadKeep';
 import { MOVED } from './uploadPageWords';
 import { takesEverything } from './uploadStages';
 import { forgetReadiness } from './uploadReadiness';
 import { drive, halt, letGo, sayEnd, wake } from './uploadRunEngine';
-import { EMPTY_RUN, everyRun, existingRun, forgetRun, newId, patch, publish, runFor, snapshotOf, subscribeRuns, tellEveryone, type Entry, type Run, type RunDeps, type RunSnapshot, type UploadItem } from './uploadRunState';
+import { attachFile, EMPTY_RUN, everyRun, existingRun, forgetRun, newId, patch, publish, runFor, snapshotOf, subscribeRuns, tellEveryone, type Entry, type Run, type RunDeps, type RunSnapshot, type UploadItem } from './uploadRunState';
 
 // What a member does with the upload run (`cloud.upload_page`): choose songs, start, stop one or
 // all of them, carry on, try again, answer the one question about songs already in the library,
@@ -93,7 +94,9 @@ function unguard(): void {
 
 // --- the list ------------------------------------------------------------------------------------
 
-export type Added = { added: number; ignored: number; overflow: number; found?: number; elsewhere?: boolean };
+/** What a choice did. `found`: songs of a kept list it brought back; `left`: songs of that list
+ * still to be chosen after it. */
+export type Added = { added: number; ignored: number; overflow: number; found?: number; left?: number; elsewhere?: boolean };
 
 /** Add chosen or dropped files to the list. Music only; a file already listed is not added twice.
  * Songs added while a run is going join it. */
@@ -112,31 +115,48 @@ export async function addSongs(scope: string, chosen: readonly Chosen[]): Promis
 
 const nameKey = (name: string, size: number) => `${name}\u0000${size}`;
 
-/** The kept songs waiting for their files, by the file's own key, and by name and size for a song
- * chosen another way this time. */
-function awayIndex(run: Run): { byKey: Map<string, number>; byName: Map<string, number> } {
+/** The kept songs waiting for their files, by the file's own key, and by name and size (in list
+ * order) for a song chosen another way this time. */
+function awayIndex(run: Run): { byKey: Map<string, number>; byName: Map<string, number[]> } {
   const byKey = new Map<string, number>();
-  const byName = new Map<string, number>();
+  const byName = new Map<string, number[]>();
   for (const [id, entry] of run.entries) {
     const item = run.items.get(id);
     if (entry.file || !item?.away) continue;
     byKey.set(entry.key, id);
-    byName.set(nameKey(item.name, item.size), id);
+    const name = nameKey(item.name, item.size);
+    byName.set(name, [...(byName.get(name) ?? []), id]);
   }
   return { byKey, byName };
 }
 
-/** A kept song's file is back in this tab: it carries on from where it stopped. */
-function attach(run: Run, id: number, one: Chosen): void {
-  const entry = run.entries.get(id)!;
-  const item = run.items.get(id)!;
-  const { file } = one;
-  // a file that changed since is read afresh
-  if (entry.lastModified && entry.lastModified !== file.lastModified) entry.sha = undefined;
-  entry.file = file;
-  entry.lastModified = file.lastModified;
-  if (one.handle) { entry.handle = one.handle; entry.root = one.root ?? one.handle; }
-  run.items.set(id, { ...item, size: file.size, away: undefined, detail: undefined });
+/** Where a song sat in the folder chosen, from its list key ("Crates/House/a.flac", size, date). */
+const placeOf = (key: string) => key.split('\u0000')[0].replace(/\\/g, '/');
+
+/** Whether one place is the other seen from a folder further up or down: "Music/Crates/a.flac"
+ * and "Crates/a.flac" are the same song chosen from Music or from Crates. */
+const samePlace = (one: string, other: string) => one === other || one.endsWith(`/${other}`) || other.endsWith(`/${one}`);
+
+/** The kept song a chosen file is, or undefined. By its own key first; then, by name and size, the
+ * one in the same place seen from another folder with the same date, so choosing the folder above
+ * the one first chosen finds every song (`cloud.upload_resume`). Without it, as before: the last
+ * song of that name and size. */
+function awayFor(run: Run, away: ReturnType<typeof awayIndex>, file: File, path: string, resume: boolean): number | undefined {
+  const exact = away.byKey.get(fileKey(file, path));
+  if (exact !== undefined) return exact;
+  const named = away.byName.get(nameKey(file.name, file.size));
+  if (!named?.length) return undefined;
+  if (!resume) return named[named.length - 1];
+  const where = path.replace(/\\/g, '/');
+  let best = named[0];
+  let bestScore = -1;
+  for (const id of named) {
+    const entry = run.entries.get(id);
+    if (!entry) continue;
+    const score = (entry.lastModified === file.lastModified ? 2 : 0) + (samePlace(where, placeOf(entry.key)) ? 1 : 0);
+    if (score > bestScore) { best = id; bestScore = score; }
+  }
+  return best;
 }
 
 function addChosen(scope: string, chosen: readonly Chosen[], ignoredBefore: number): Added {
@@ -147,16 +167,21 @@ function addChosen(scope: string, chosen: readonly Chosen[], ignoredBefore: numb
   let ignored = ignoredBefore;
   const away = run.snapshot.tally.away ? awayIndex(run) : null;
   const everything = takesEverything();
+  const resume = resumes();
   for (const one of chosen) {
     const { file } = one;
     if (!isAudioFile(file)) { ignored += 1; continue; }
     const key = fileKey(file, one.path);
-    const back = away ? away.byKey.get(key) ?? away.byName.get(nameKey(file.name, file.size)) : undefined;
+    const back = away ? awayFor(run, away, file, one.path, resume) : undefined;
     if (away && back !== undefined) {
       const item = run.items.get(back)!;
+      const name = nameKey(item.name, item.size);
       away.byKey.delete(run.entries.get(back)!.key);
-      away.byName.delete(nameKey(item.name, item.size));
-      attach(run, back, one);
+      // with resume only this song is taken from its name's songs, so a second of the same name
+      // and size is found too
+      if (resume) away.byName.set(name, (away.byName.get(name) ?? []).filter((id) => id !== back));
+      else away.byName.delete(name);
+      attachFile(run, back, file, { handle: one.handle, root: one.root, ...(resume && one.handle ? { keep: 'handle' as const } : {}) });
       found += 1;
       continue;
     }
@@ -167,11 +192,15 @@ function addChosen(scope: string, chosen: readonly Chosen[], ignoredBefore: numb
     const id = newId();
     run.keys.add(key);
     run.order.push(id);
-    const entry: Entry = { file, key, lastModified: file.lastModified, tries: 0, keepCopy: false, askedAgain: false, base: 0, queued: false };
+    const entry: Entry = { file, key, lastModified: file.lastModified, tries: 0, keepCopy: false, askedAgain: false, base: 0, queued: false, ...(file.type ? { type: file.type } : {}) };
     if (one.handle) { entry.handle = one.handle; entry.root = one.root ?? one.handle; }
     run.entries.set(id, entry);
     const folder = folderOf(one.path);
-    run.items.set(id, { id, name: file.name, size: file.size, state: 'waiting', sent: 0, resumed: false, held: false, ...(folder ? { folder } : {}) });
+    run.items.set(id, {
+      id, name: file.name, size: file.size, state: 'waiting', sent: 0, resumed: false, held: false, ...(folder ? { folder } : {}),
+      // the browser can give it again after a reload (cloud.upload_resume)
+      ...(resume && one.handle ? { keep: 'handle' as const } : {}),
+    });
     added += 1;
   }
   // a confirmed batch covered the songs there were: more songs are asked about again
@@ -179,7 +208,7 @@ function addChosen(scope: string, chosen: readonly Chosen[], ignoredBefore: numb
   // what the last choice left out, said until the next choice
   publish(run, { ignored, overflow, ...(added || found ? { unseen: false } : {}) });
   if ((added || found) && run.snapshot.running) wake(run);
-  return { added, ignored, overflow, found };
+  return { added, ignored, overflow, found, ...(away ? { left: run.snapshot.tally.away } : {}) };
 }
 
 function drop(run: Run, id: number): void {
@@ -290,13 +319,36 @@ async function stopAndWait(scope: string): Promise<void> {
 /** Carry on a list kept from an earlier visit (`cloud.upload_keeps_going`): ask the browser once,
  * from the member's press, to let SelectaDJ read the kept files again, read them, then start
  * (`press` false: the browser already allows it, so nothing is asked). A song whose file is gone,
- * or that the browser would not allow, waits to be chosen again. */
+ * or that the browser would not allow, waits to be chosen again.
+ *
+ * With `cloud.upload_resume` a song the browser would not allow waits for the next press instead,
+ * never to be chosen again (only a file that is gone is), and a press while the list is going
+ * brings the kept songs into it. */
 export async function carryOn(scope: string, press = true): Promise<void> {
   const run = existingRun(scope);
-  if (!run || run.snapshot.running || run.snapshot.asking) return;
+  const resume = resumes();
+  if (!run || run.snapshot.asking || (run.snapshot.running && !resume)) return;
   if (keepsGoing() && !holdsList(scope) && !(await keepList(scope))) return;
   const away = [...run.entries].filter(([id, entry]) => !entry.file && entry.handle && run.items.get(id)?.away === 'ask');
-  if (away.length) {
+  if (away.length && resume) {
+    publish(run, { asking: true, notAllowed: false });
+    let waiting = false;
+    try {
+      const back = await readAgain(away.map(([, entry]) => entry), press);
+      // one redraw for the whole list, not one a song
+      for (const [id, entry] of away) {
+        const answer = back.get(entry);
+        const item = run.items.get(id);
+        if (!answer || !item || run.entries.get(id) !== entry) continue;
+        if (answer.file) attachFile(run, id, answer.file, { keep: 'handle' });
+        else if (answer.why === 'gone') run.items.set(id, { ...item, away: 'choose', detail: MOVED } satisfies UploadItem);
+        else waiting = true;
+      }
+    } finally {
+      // said only after a press: a list that came back by itself has not asked anyone anything
+      publish(run, { asking: false, notAllowed: waiting && press });
+    }
+  } else if (away.length) {
     publish(run, { asking: true });
     try {
       const covers = (entry: Entry) => entry.root ?? entry.handle!;
@@ -309,13 +361,15 @@ export async function carryOn(scope: string, press = true): Promise<void> {
       for (const { id, file, missing } of read) {
         const item = run.items.get(id);
         if (!item || !run.entries.has(id)) continue;
-        if (file) attach(run, id, { file, path: '' });
+        if (file) attachFile(run, id, file);
         else run.items.set(id, { ...item, away: 'choose', detail: missing ? MOVED : undefined } satisfies UploadItem);
       }
     } finally {
       publish(run, { asking: false });
     }
   }
+  // the list is going already: what came back joins it
+  if (run.snapshot.running) { if (resume) wake(run); return; }
   startUploads(scope);
 }
 
@@ -374,12 +428,16 @@ export function answerDuplicates(scope: string, answer: 'skip' | 'keep'): void {
   const run = existingRun(scope);
   if (!run) return;
   let back = 0;
+  const resume = resumes();
   for (const [id, item] of run.items) {
     if (!item.held) continue;
     if (answer === 'skip') { patch(run, id, { held: false }); continue; }
     const entry = run.entries.get(id);
     if (entry) entry.keepCopy = true;
-    patch(run, id, { state: 'waiting', held: false, detail: undefined });
+    // one set aside before a reload has no file in this tab: it waits for it, as the rest of a
+    // kept list does, rather than for a turn that could never come (cloud.upload_resume)
+    const away = resume && entry && !entry.file ? (entry.handle ? 'ask' as const : 'choose' as const) : undefined;
+    patch(run, id, { state: 'waiting', held: false, detail: undefined, ...(away ? { away } : {}) });
     back += 1;
   }
   publish(run, { duplicates: answer });

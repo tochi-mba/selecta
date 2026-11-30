@@ -1,10 +1,11 @@
 """Selecta Cloud workers on Modal, EU region (ADR-0409).
 
 Deployed by step 3 of `infra/deploy/release.sh`. `.github/workflows/deploy.yml` runs that script
-only once the repository variable `SELECTA_CREDENTIAL_BROKER_URL` is set; until then nothing in
-CI deploys this app and it is deployed by hand (the command is below). Deploy it after the API
-and the gateway, from the same commit: the gateway turns away a worker whose engine build
-differs from its own (`work.engine_build`).
+only once the repository variable `SELECTA_CREDENTIAL_BROKER_URL` is set; until then its
+`staging_hooks` job deploys this app to staging after the API and the gateway run the new build,
+and production is deployed by hand (the command is below). Deploy it after the API and the
+gateway, from the same commit: the gateway turns away a worker whose engine build differs from
+its own (`work.engine_build`).
 
 Workers never run on Render (its egress would make every upload to R2 expensive) and audio
 never passes through the API or gateway: a worker downloads and uploads through signed R2 URLs

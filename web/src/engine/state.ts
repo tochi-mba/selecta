@@ -56,6 +56,11 @@ export type EngineStore = {
   downgradeOutput(next: OutputDowngrade, notice?: string): void;
   /** The one way up: a person confirmed they heard the check tone (ADR-0460). */
   confirmHeard(at: number): void;
+  /** devices.background_play: the system gave the sound back (the context runs again after a
+   * call, a lock or a refused wake). 'interrupted' gives way to what was known before it: a
+   * person's confirmation on this tab if there is one, else unverified. Never more than that, and
+   * nothing changes for any other status. Optional, so a hand-made store need not have it. */
+  interruptionOver?(): void;
   subscribe(watch: (state: EngineState) => void): () => void;
 };
 
@@ -74,6 +79,26 @@ export type DowngradeNotice = string | ((store: EngineStore) => string | undefin
 export const BACKGROUND_TAB_NOTICE = 'This tab went to the background, so SelectaDJ cannot promise the sound still reaches your speakers.';
 export const OUTPUT_CHANGED_NOTICE = 'Audio output changed. Check your speakers or headphones before playing on.';
 
+// devices.background_play: the page that owns the player says whether its sound outlives the tab
+// being hidden (a music audio session and a playing media track keep it going). While it does,
+// hiding alone is no evidence the sound stopped: a context the system really suspends still says
+// so through its own state change. The engine reads no flag; the caller sets the rule.
+let soundOutlivesHiding: () => boolean = () => false;
+
+/** Set (or with null, clear) the rule that says this tab's sound carries on while it is hidden. */
+export function keepSoundWhenHidden(rule: (() => boolean) | null): void {
+  soundOutlivesHiding = rule ?? (() => false);
+}
+
+/** Whether the tab going to the background counts as evidence that the sound may have stopped. */
+export function hidingCostsSound(): boolean {
+  try {
+    return !soundOutlivesHiding();
+  } catch {
+    return true;
+  }
+}
+
 /** A notice only engines that are playing should show: an idle engine has no sound to promise.
  * `always` names one engine that gets it regardless (its own event, its own wording). */
 export function noticeWhilePlaying(text: string, always?: EngineStore): DowngradeNotice {
@@ -85,7 +110,7 @@ function watchDeviceOutput(): void {
   const watchedDocument = typeof document === 'undefined' ? null : document;
   const watchedDevices = typeof navigator === 'undefined' ? null : navigator.mediaDevices ?? null;
   const onVisibility = () => {
-    if (watchedDocument?.visibilityState !== 'hidden') return;
+    if (watchedDocument?.visibilityState !== 'hidden' || !hidingCostsSound()) return;
     downgradeDeviceOutput({ status: 'uncertain' }, noticeWhilePlaying(BACKGROUND_TAB_NOTICE));
   };
   const onDeviceChange = () => downgradeDeviceOutput({ status: 'output_unverified' }, OUTPUT_CHANGED_NOTICE);
@@ -163,6 +188,12 @@ export function createEngineStore(initial?: Partial<EngineState>): EngineStore {
     },
     confirmHeard(at) {
       state = { ...state, output: { status: 'verified_at', at } };
+      emit();
+    },
+    interruptionOver() {
+      if (state.output.status !== 'interrupted') return;
+      const output: OutputStatus = deviceOutputConfirmedAt !== null ? { status: 'verified_at', at: deviceOutputConfirmedAt } : { status: 'output_unverified' };
+      state = { ...state, output };
       emit();
     },
     subscribe(watch) {

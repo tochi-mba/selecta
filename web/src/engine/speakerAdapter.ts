@@ -5,7 +5,7 @@ import { installLimiter, InstallLimiterOptions, LimiterInstall } from './limiter
 import { createLoader, Loader } from './loader';
 import type { ProbeResult } from './probe';
 import { createScheduler, LoadedTrack, Scheduler, SchedulerClock, SchedulerTimers, SeamProvider, Transition } from './scheduler';
-import { BACKGROUND_TAB_NOTICE, createEngineStore, downgradeDeviceOutput, EngineState, EngineStore, noticeWhilePlaying, OUTPUT_CHANGED_NOTICE, UnsupportedHere } from './state';
+import { BACKGROUND_TAB_NOTICE, createEngineStore, downgradeDeviceOutput, EngineState, EngineStore, hidingCostsSound, noticeWhilePlaying, OUTPUT_CHANGED_NOTICE, UnsupportedHere } from './state';
 
 /** The browser engine as an ADR-0415 playback device (ADR-0457, BF-0457-05).
  *
@@ -51,6 +51,8 @@ export type BrowserSpeakerOptions = {
   seam?: SeamProvider;
   /** cloud.seam_lead (scheduler.ts SchedulerDeps). */
   planAhead?: () => boolean;
+  /** devices.background_play (scheduler.ts SchedulerDeps). */
+  background?: () => boolean;
   level?: (buffer: AudioBuffer) => Promise<number>;
   /** Told each time a song's audio is ready to play, read only, so a surface can draw it without
    * decoding the file again. Called synchronously on the way to the scheduler: it must only start
@@ -85,7 +87,7 @@ export class BrowserSpeaker implements Speaker {
   private readonly watchedDocument: Document | null;
   private readonly watchedDevices: MediaDevices | null;
   private readonly onVisibilityChange = () => {
-    if (this.disposed || this.watchedDocument?.visibilityState !== 'hidden') return;
+    if (this.disposed || this.watchedDocument?.visibilityState !== 'hidden' || !hidingCostsSound()) return;
     // this speaker keeps its own wording; other engines are told only if they are playing
     downgradeDeviceOutput({ status: 'uncertain' }, noticeWhilePlaying(BACKGROUND_TAB_NOTICE, this.store), this.store);
   };
@@ -117,6 +119,7 @@ export class BrowserSpeaker implements Speaker {
       wake: () => options.audio.wake(),
       seam: options.seam,
       planAhead: options.planAhead,
+      background: options.background,
       level: options.level,
       timers: options.timers,
     });

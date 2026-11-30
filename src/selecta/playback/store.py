@@ -91,7 +91,12 @@ def session_from_row(row: Mapping[str, Any]) -> Session:
 def _output_from_json(raw: Any) -> SpeakerOutput | None:
     if not raw:
         return None
-    return SpeakerOutput(str(raw["device_id"]), str(raw["status"]), raw.get("verified_at"))
+    return SpeakerOutput(
+        str(raw["device_id"]),
+        str(raw["status"]),
+        raw.get("verified_at"),
+        background=raw.get("background") is True,
+    )
 
 
 def programme_from_json(raw: Any) -> tuple[ProgrammeRef, ...] | None:
@@ -276,6 +281,10 @@ def session_payload(session: Session, now: float | None = None) -> dict[str, Any
         status = "uncertain" if payload["state_confidence"] != "fresh" else output.status
         payload["output_status"] = status
         payload["output_verified_at"] = output.verified_at if status == "playing" else None
+        if output.background:
+            # devices.background_play: the speaker's page is hidden, so a remote can tell a phone
+            # in a pocket from one that went away
+            payload["speaker_background"] = True
     if session.programme is not None:
         # ADR-0458 identities only: each device resolves them against its own library.
         payload["programme"] = programme_json(session.programme)

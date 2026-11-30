@@ -8,7 +8,9 @@ import type { FailWhy, FileHandleLike, FileState, RootHandleLike } from './uploa
 // size, the date it last changed, where it sat in a chosen folder, its fingerprint once read, the
 // upload it is going into, where it got to, and, where the browser gave one, the handle that lets
 // SelectaDJ read the file again (Chrome and Edge). Never a byte of audio, and nothing in it is
-// sent anywhere. Only the tab that has the list writes it (uploadKeep.ts holds a Web Lock).
+// sent anywhere: the copies songs keep with `cloud.upload_resume` live apart, in this site's private
+// file storage (uploadCopies.ts). Only the tab that has the list writes it (uploadKeep.ts holds a
+// Web Lock).
 // Where IndexedDB is missing or failing the list simply lives in the tab, as before.
 
 export type KeptRow = {
@@ -19,6 +21,8 @@ export type KeptRow = {
   name: string;
   size: number;
   lastModified: number;
+  /** The file's kind as the browser said it, for a copy read back after a reload. */
+  type?: string;
   handle?: FileHandleLike;
   root?: RootHandleLike;
   sha?: string;

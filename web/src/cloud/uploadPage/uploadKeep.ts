@@ -1,9 +1,11 @@
 import { flagListed } from '../../flags';
 import { browserPacing, heldElsewhere } from '../cloudUploadPacing';
+import { dropCopies, dropEveryCopy, readCopies, resumes, watchCopies } from './uploadCopies';
 import { forgetEveryKept, forgetKept, readKept, writeKept, type KeptList, type KeptRow } from './uploadKeepStore';
 import { folderOf } from './uploadFiles';
-import { allAllowed } from './uploadHandles';
-import { existingRun, forgetRun, newId, publish, runFor, subscribeRuns, type Elsewhere, type Entry, type FileState, type Run, type UploadItem } from './uploadRunState';
+import { allAllowed, readAgain } from './uploadHandles';
+import { MOVED } from './uploadPageWords';
+import { attachFile, existingRun, forgetRun, newId, publish, runFor, subscribeRuns, type Elsewhere, type Entry, type FileState, type Run, type UploadItem } from './uploadRunState';
 
 // The upload list outlives the tab (`cloud.upload_keeps_going`).
 //
@@ -17,6 +19,11 @@ import { existingRun, forgetRun, newId, publish, runFor, subscribeRuns, type Els
 //   handles (Chrome, Edge) one press carries on, and after a reload while uploading, with the
 //   browser still allowing it, the list carries on by itself. Elsewhere the page asks for the same
 //   files or folder again and each song carries on from where it stopped.
+// - With `cloud.upload_resume`: every song the browser still allows reading is read back at once,
+//   however long ago the list stopped (within its 14 days), and a song with a copy kept on the
+//   device (uploadCopies.ts) comes back from it; a list that was uploading carries on by itself
+//   with whatever came back, and only the rest wait for a press, or, with no handle and no copy,
+//   to be chosen again.
 
 export const keepsGoing = (): boolean => flagListed('cloud.upload_keeps_going');
 
@@ -24,7 +31,9 @@ export const keepsGoing = (): boolean => flagListed('cloud.upload_keeps_going');
 const KEEP_FOR_MS = 14 * 24 * 3600_000;
 const DONE_KEEP_MS = 24 * 3600_000;
 /** A list that was uploading when it was last written, and comes back this soon (a reload, a
- * discarded tab), carries on by itself where the browser still allows reading its files. */
+ * discarded tab), carries on by itself where the browser still allows reading its files. With
+ * `cloud.upload_resume` the list's own lifetime is the only limit: a browser that still allows
+ * reading the songs days later means the member chose that. */
 const BY_ITSELF_MS = 30 * 60_000;
 /** How soon a change is written, and how often another tab hears how this one is doing. */
 const WRITE_AFTER_MS = 400;
@@ -213,6 +222,7 @@ function keptState(state: FileState): FileState {
 function rowOf(run: Run, entry: Entry, item: UploadItem, order: number): KeptRow {
   return {
     scope: run.scope, key: entry.key, order, name: item.name, size: item.size, lastModified: entry.lastModified ?? 0,
+    ...(entry.type ? { type: entry.type } : {}),
     ...(entry.handle ? { handle: entry.handle } : {}), ...(entry.root ? { root: entry.root } : {}), ...(entry.sha ? { sha: entry.sha } : {}),
     ...(entry.session ? { upload: entry.session.id } : {}),
     state: keptState(item.state), held: item.held, ...(item.why ? { why: item.why } : {}), ...(item.detail ? { detail: item.detail } : {}), keepCopy: entry.keepCopy,
@@ -243,8 +253,9 @@ async function writeNow(scope: string, running?: boolean): Promise<void> {
   });
   const drop = [...before.keys()].filter((key) => !now.has(key));
   if (!run.order.length) {
-    // an emptied list is forgotten, and another tab may have it
+    // an emptied list is forgotten, with any copies its songs kept, and another tab may have it
     forgetSaved(scope);
+    void dropCopies(scope);
     await forgetKept(scope);
     releaseList(scope);
     say(scope, { kind: 'let-go' });
@@ -280,6 +291,8 @@ function watch(): void {
   if (watching || typeof window === 'undefined') return;
   watching = true;
   subscribeRuns(changed);
+  // the copies songs keep on the device are made for the lists this tab has (cloud.upload_resume)
+  watchCopies(holdsList);
   // hidden or closing: written at once, not a moment later
   window.addEventListener('pagehide', writeAll);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') writeAll(); });
@@ -298,6 +311,7 @@ export function dropKept(scope: string): void {
   if (!keepsGoing()) return;
   forgetSaved(scope);
   void forgetKept(scope);
+  void dropCopies(scope);
   if (held.has(scope)) { releaseList(scope); say(scope, { kind: 'let-go' }); }
 }
 
@@ -311,6 +325,7 @@ export function dropEveryKept(): void {
   channels.clear();
   restored.clear();
   void forgetEveryKept();
+  void dropEveryCopy();
 }
 
 // --- bringing the list back ----------------------------------------------------------------------------
@@ -330,22 +345,31 @@ export async function restoreKept(scope: string): Promise<boolean> {
   const locks = browserPacing.locks();
   if (locks && !held.has(scope) && await heldElsewhere(locks, lockName(scope))) { showElsewhere(scope, null); return false; }
   const kept = await readKept(scope);
-  if (!kept) return false;
+  const resume = resumes();
+  // copies with no list to name them are of no use to anyone
+  if (!kept) { void dropCopies(scope); return false; }
   const age = Date.now() - kept.list.savedAt;
   const nothingLeft = kept.rows.every((row) => SETTLED_KEPT.has(row.state));
-  if (age > KEEP_FOR_MS || (nothingLeft && age > DONE_KEEP_MS)) { await forgetKept(scope); return false; }
+  if (age > KEEP_FOR_MS || (nothingLeft && age > DONE_KEEP_MS)) { await forgetKept(scope); void dropCopies(scope); return false; }
   if (!(await claimList(scope))) { showElsewhere(scope, null); return false; }
   // songs chosen while this was read win: the kept list is not laid over them
+  if (run.order.length) return false;
+  // the copies songs kept on this device, read before anything is drawn so none of them is ever
+  // shown as a song to choose again (left by an earlier visit with cloud.upload_resume on, they go)
+  const copies = resume ? await readCopies(scope, kept.rows.filter((row) => !SETTLED_KEPT.has(row.state))) : new Map<string, File>();
+  if (!resume) void dropCopies(scope);
   if (run.order.length) return false;
   const sign = new Map<string, string>();
   for (const row of kept.rows) {
     const id = newId();
     const toGo = !SETTLED_KEPT.has(row.state);
-    const away = toGo ? (row.handle ? 'ask' : 'choose') : undefined;
+    const copy = toGo ? copies.get(row.key) : undefined;
+    const away = toGo && !copy ? (row.handle ? 'ask' : 'choose') : undefined;
     run.keys.add(row.key);
     run.order.push(id);
     run.entries.set(id, {
       key: row.key, lastModified: row.lastModified, tries: 0, keepCopy: row.keepCopy, askedAgain: false, base: 0, queued: false,
+      ...(copy ? { file: copy } : {}), ...(row.type ? { type: row.type } : {}),
       ...(row.handle ? { handle: row.handle } : {}), ...(row.root ? { root: row.root } : {}), ...(row.sha ? { sha: row.sha } : {}),
     });
     // a song that needed attention is tried again when the list carries on
@@ -353,6 +377,7 @@ export async function restoreKept(scope: string): Promise<boolean> {
     run.items.set(id, {
       id, name: row.name, size: row.size, state: toGo ? 'waiting' : row.state, sent: 0, resumed: false, held: row.held,
       ...(toGo ? { away } : { ...(row.why ? { why: row.why } : {}), ...(row.detail ? { detail: row.detail } : {}), ...(row.asset ? { asset: row.asset } : {}), ...(row.code ? { code: row.code } : {}) }),
+      ...(copy ? { keep: 'copy' as const } : {}),
       ...(folder ? { folder } : {}),
     });
     sign.set(row.key, signature(row));
@@ -361,8 +386,26 @@ export async function restoreKept(scope: string): Promise<boolean> {
   saved.set(scope, sign);
   savedList.set(scope, `${kept.list.running}|${kept.list.duplicates}`);
   publish(run, { kept: { savedAt: kept.list.savedAt, wasRunning: kept.list.running }, duplicates: kept.list.duplicates, unseen: false });
-  if (!kept.list.running || age > BY_ITSELF_MS) return false;
-  const away = [...run.entries.values()].filter((entry) => !entry.file);
-  if (!away.length || away.some((entry) => !entry.handle)) return false;
-  return allAllowed(away.map((entry) => entry.root ?? entry.handle!));
+  if (!resume) {
+    if (!kept.list.running || age > BY_ITSELF_MS) return false;
+    const away = [...run.entries.values()].filter((entry) => !entry.file);
+    if (!away.length || away.some((entry) => !entry.handle)) return false;
+    return allAllowed(away.map((entry) => entry.root ?? entry.handle!));
+  }
+  // every song the browser still allows reading comes back now, with no prompt, however long ago
+  // the list stopped: the rest wait for one press (the browser asks once for all of them)
+  const asked = [...run.entries].filter(([id, entry]) => !entry.file && entry.handle && run.items.get(id)?.away === 'ask');
+  if (asked.length) {
+    const back = await readAgain(asked.map(([, entry]) => entry), false);
+    for (const [id, entry] of asked) {
+      const answer = back.get(entry);
+      const item = run.items.get(id);
+      if (!answer || !item || run.entries.get(id) !== entry) continue;
+      if (answer.file) attachFile(run, id, answer.file, { keep: 'handle' });
+      else if (answer.why === 'gone') run.items.set(id, { ...item, away: 'choose', detail: MOVED });
+    }
+    publish(run);
+  }
+  // a list that was uploading carries on by itself with every song that came back
+  return kept.list.running && [...run.entries.values()].some((entry) => Boolean(entry.file));
 }

@@ -108,6 +108,14 @@ export type SchedulerDeps = {
    * before it ends. A 16-bar blend at 120 BPM starts up to 50 s before the end, so planning at
    * 45 s left prepared many seams too late and they fell back to a 3 s fade. */
   planAhead?: () => boolean;
+  /** devices.background_play, read as it runs. A hidden page's timers may wake once a minute or
+   * not at all, but events from the audio thread still arrive, so each moment that matters (a
+   * hand-over, the time to plan the next one, the end of the set) is also marked by a silent
+   * one-sample source ending on the audio clock, which runs the tick. A hand-over tells the store,
+   * so the page and the lock screen hear of the new song without a timer. A refused wake reports
+   * the output as interrupted, so a remote is told the speaker cannot make sound, and a wake that
+   * works ends that. Off: timers only, as before. */
+  background?: () => boolean;
   /** cloud.seam_lead: the linear gain a song plays at so every song sits at one level
    * (engine/level.ts, -14 LUFS as local mode's SongInfo.gain_db). 1 when absent. */
   level?: (buffer: AudioBuffer) => Promise<number>;
@@ -404,7 +412,58 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       timers.clear(timer);
       timer = null;
     }
+    dropWake();
   };
+
+  // devices.background_play: the one pending audio-clock wake (see SchedulerDeps.background)
+  let wakeNode: AudioBufferSourceNode | null = null;
+  let wakeWhen = Number.POSITIVE_INFINITY;
+  const backgroundOn = () => deps.background?.() === true;
+  function dropWake() {
+    const node = wakeNode;
+    if (!node) return;
+    wakeNode = null;
+    wakeWhen = Number.POSITIVE_INFINITY;
+    node.onended = null;
+    stopSource(node);
+    node.disconnect();
+  }
+  /** Make sure a tick runs at `when` on the audio clock, even if no timer fires by then. */
+  function wakeAt(when: number) {
+    if (!backgroundOn() || !Number.isFinite(when) || typeof context.createBuffer !== 'function') return;
+    if (wakeNode && Math.abs(wakeWhen - when) < 0.005) return;
+    dropWake();
+    try {
+      const node = context.createBufferSource();
+      // one sample of silence: it makes no sound, and its end is the alarm
+      node.buffer = context.createBuffer(1, 1, context.sampleRate);
+      node.connect(context.destination);
+      node.onended = () => {
+        if (wakeNode !== node) return;
+        wakeNode = null;
+        wakeWhen = Number.POSITIVE_INFINITY;
+        node.disconnect();
+        tick();
+      };
+      node.start(Math.max(context.currentTime, when));
+      wakeNode = node;
+      wakeWhen = when;
+    } catch {
+      // the timers still run; the wake only helps a page whose timers are held back
+    }
+  }
+  /** The next moment the tick has work: the hand-over, planning the next song, or the set's end. */
+  function wakeNext(now: number) {
+    if (!backgroundOn() || !current) return;
+    if (planned) { wakeAt(planned.at); return; }
+    const endAt = current.startedAt + (current.duration - current.offset);
+    if (atEnd) { wakeAt(endAt + 0.05); return; }
+    if (planning) return;
+    const base = current.startedAt - current.offset;
+    let planAt = base + current.duration - LOAD_NEXT_WITHIN;
+    if (deps.planAhead?.() === true) planAt = Math.min(planAt, base + PLAN_AHEAD_AFTER);
+    if (planAt > now) wakeAt(planAt + 0.05);
+  }
 
   const startTimer = () => {
     if (timer === null) timer = timers.set(tick, TICK_MS);
@@ -662,6 +721,8 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       planned = { ...made, index: nextIndex, ...entered, duration: buffer.duration };
     } finally {
       planning = false;
+      // planned (or found the end) on a page whose timers may be asleep: set the next alarm
+      if (mine === generation && !disposed && deps.store.get().phase === 'playing') wakeNext(context.currentTime);
     }
   }
 
@@ -686,6 +747,8 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         entering: planned.entering,
       };
       planned = null;
+      // the page reads the new song from here; say so now, not at its next timer
+      if (backgroundOn()) deps.store.set({});
     }
     const left = current.duration - songTime();
     const ahead = deps.planAhead?.() === true && songTime() >= PLAN_AHEAD_AFTER;
@@ -696,7 +759,9 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       silenceAll();
       stopTimer();
       deps.store.set({ phase: 'idle', notice: '' });
+      return;
     }
+    wakeNext(now);
   }
 
   /** Begin a track; `mine` ties every await back to the start that asked. */
@@ -709,8 +774,10 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       if (mine !== generation || disposed) return;
       if (!woken) {
         deps.store.set({ phase: 'idle', notice: 'Your browser is holding the sound back. Press play to start.' });
+        if (backgroundOn()) deps.store.downgradeOutput({ status: 'interrupted' });
         return;
       }
+      if (backgroundOn()) deps.store.interruptionOver?.();
     }
     const loaded = await deps.load(index);
     if (mine !== generation || disposed) return;
@@ -823,11 +890,13 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       const woken = await deps.wake();
       if (mine !== generation || disposed) return;
       if (woken) {
+        if (backgroundOn()) deps.store.interruptionOver?.();
         deps.store.set({ phase: 'playing', notice: '' });
         startTimer();
         tick();
       } else {
         deps.store.set({ notice: 'Your browser is holding the sound back. Press play to carry on.' });
+        if (backgroundOn()) deps.store.downgradeOutput({ status: 'interrupted' });
       }
     },
     position() {

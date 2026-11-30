@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flagOn } from '../flags';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { apiOrigin } from './api';
 
@@ -76,16 +77,29 @@ export function openEventStream(options: StreamOptions): { close: () => void } {
   let lastId = rememberedId(options.workspaceId);
   let failures = 0;
 
+  // a retry waiting on its timer (the stream is down and the tab is polling)
+  let waiting = false;
   const fail = () => {
     if (closed) return;
     failures += 1;
     options.onState('polling');
     const delay = Math.min(maxRetry, firstRetry * 2 ** (failures - 1));
+    waiting = true;
     wait = window.setTimeout(() => void connect(), delay);
   };
 
+  // devices.background_play: a phone drops the stream while it is locked and the retries back off
+  // to half a minute; coming back to the page tries the stream again at once
+  const back = () => {
+    if (closed || !waiting || document.visibilityState !== 'visible' || !flagOn('devices.background_play')) return;
+    window.clearTimeout(wait);
+    void connect();
+  };
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', back);
+
   const connect = async () => {
     if (closed) return;
+    waiting = false;
     controller = new AbortController();
     const mine = controller;
     let silence: number | undefined;
@@ -157,6 +171,7 @@ export function openEventStream(options: StreamOptions): { close: () => void } {
     close: () => {
       closed = true;
       window.clearTimeout(wait);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', back);
       controller?.abort();
     },
   };

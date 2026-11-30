@@ -152,19 +152,36 @@
 .up-every { gap: 0; }
 .up-every[open] { gap: var(--space-3); }
 .up-every-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); min-block-size: var(--control-height); cursor: pointer; font-weight: var(--weight-strong); }
+.up-every-summary > span:first-of-type { flex: 1 1 auto; }
 .up-every-count { color: var(--text-soft); font-weight: normal; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 /* every row one height, so the list can be drawn a screenful at a time (UploadEvery.tsx EVERY_ROW) */
-.up-every-list .up-row { box-sizing: border-box; block-size: 64px; min-block-size: 64px; overflow: hidden; }
+.up-every-list { list-style: none; margin: 0; padding-inline: 0; }
+.up-every-frame:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.up-every-list .up-row { box-sizing: border-box; block-size: 88px; min-block-size: 88px; overflow: hidden; }
 .up-every-list .up-row-meta { flex-wrap: nowrap; overflow: hidden; }
 .up-every-list .up-row-detail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* the line above other pages opens Upload music from its words */
 .up-chip-open { all: unset; box-sizing: border-box; display: block; cursor: pointer; border-radius: var(--radius-sm); }
 .up-chip-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.up-chip-open:hover b { text-decoration: underline; }
+/* a pointer that hovers only: on a touch screen the underline would stick after a tap */
+@media (hover: hover) and (pointer: fine) {
+  .up-chip-open:hover b { text-decoration: underline; }
+}
 
 /* ---- after a reload, another tab, a notification ---- */
 .up-kept-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* the one Carry on uploading press, first on the page (cloud.upload_resume) */
+.up-carry { --tone: var(--request); border-color: color-mix(in srgb, var(--tone) 45%, var(--border)); background: color-mix(in srgb, var(--tone) 6%, var(--surface-raised)); }
+.up-carry[data-tone='warn'] { --tone: var(--status-warning); }
+/* the line above every page keeps one height: on a phone its Carry on button says only that */
+.up-chip-short { display: none; }
+@media (max-width: 640px) {
+  .up-chip-long { display: none; }
+  .up-chip-short { display: inline; }
+}
+/* the songs a reload would ask for again sit inside the run's own card */
+.up-card > .up-reload { grid-template-columns: auto minmax(0, 1fr); }
 .up-notify > p { flex: 1 1 14rem; }
 
 /* a finger's target on a touch screen */
@@ -199,7 +216,7 @@
   .up-row-bar, .up-chip-bar { transition: none; }
 }
 @media (forced-colors: active) {
-  .up-picker, .up-card, .up-note, .up-list, .up-problem { border-color: CanvasText; }
+  .up-picker, .up-card, .up-note, .up-list, .up-problem, .up-carry { border-color: CanvasText; }
   .up-album-art { border: 1px solid CanvasText; }
   .up-row-bar, .up-chip-bar { background: Highlight; }
 }

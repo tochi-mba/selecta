@@ -6,7 +6,7 @@ import { Action } from '../ui/controls';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ELLIPSIS } from '../ui/format';
 import { Api, extrapolate, HEARTBEAT_MS, REMOTE_POLL_MS, SessionState, Speaker, usePlaybackDevice } from './usePlaybackDevice';
-import { whereWords } from './remoteNow';
+import { quietInBackground, whereWords } from './remoteNow';
 import { CoverArt } from '../views/CoverArt';
 import { useFeelPart } from '../rooms/feelHooks';
 import './devices.css';
@@ -86,6 +86,8 @@ export function PlayingBar({ api, workspaceId, source, songName, remoteControl =
     // This device knows its own speaker is running; anyone else only knows what the server last
     // heard, so a lapsed lease (state_confidence uncertain, ADR-0461) is never shown as playing.
     if (here) return 'Playing here';
+    // devices.background_play: it went quiet after saying it was in the background, not gone
+    if (quietInBackground(view)) return `${view.speaker_name ?? 'The speaker'} is in the background and has not checked in`;
     // The server already judged the lease lapsed: say plainly the speaker is offline.
     if (view.speaker === 'offline') return `${view.speaker_name ?? 'The speaker'} is offline and may still be playing`;
     if (session?.state_confidence === 'uncertain') {

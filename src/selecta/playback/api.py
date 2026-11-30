@@ -202,6 +202,16 @@ def install_routes(
         with transaction(engine) as conn:
             return playback_store.db_now(conn)
 
+    def background_from(found, said: bool | None) -> bool | None:
+        """A speaker's word that its page is hidden, kept only while devices.background_play is
+        on for this account; asked only of a heartbeat that says so, so a visible one costs no
+        extra read."""
+        if not said:
+            return None
+        with transaction(engine, found.workspace.id) as conn:
+            on = cloud_gate.decide(conn, found, "devices.background_play", rules).on
+        return True if on else None
+
     def zone_device(found, request: Request, device_id: str | None, zone_id: str) -> str:
         """The caller's own browser, or the kiosk paired to this zone; never another
         member's device. Zone scope is checked by the zone-session operation itself."""
@@ -444,6 +454,7 @@ def install_routes(
             output=None
             if body.output_status is None
             else OutputReport(body.output_status, body.output_verified_at),
+            background=background_from(found, body.background),
         )
         try:
             result = session.heartbeat(

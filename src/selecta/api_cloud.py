@@ -537,7 +537,8 @@ def create_cloud_app(
             return JSONResponse(
                 {"status": "not_ready", "reason": "migrations_pending"}, status_code=503
             )
-        return {"status": "ready", "schema": applied}
+        # `build`: the image's commit, so a deploy can wait for this release (staging_hooks.sh)
+        return {"status": "ready", "schema": applied, "build": os.environ.get("SELECTA_BUILD")}
 
     @app.get("/api/events")
     async def events_stream(

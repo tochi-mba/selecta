@@ -6,8 +6,10 @@ import type { Account, Api } from '../api';
 import type { UploadSession } from '../uploadParts';
 import { UploadsPanel } from '../Uploads';
 import { PageUploadChip } from './PageUploadChip';
-import { endUploadRuns } from './uploadRun';
+import { COPY_TUNING, memoryCopies } from './uploadCopies';
+import { addFiles, endUploadRuns } from './uploadRun';
 import { UPLOAD_TUNING } from './uploadRunEngine';
+import { publish, runFor, type FileHandleLike } from './uploadRunState';
 
 const PART = 4;
 const song = (name: string) => new File(['0123456789'], name, { type: 'audio/mpeg' });
@@ -148,5 +150,149 @@ describe('the line above every page', () => {
     await waitFor(() => expect(line).toHaveTextContent('1 song added to your cloud library'));
     fireEvent.click(within(line).getByRole('button', { name: 'Done' }));
     expect(line).toBeEmptyDOMElement();
+  });
+});
+
+describe('carrying on after a reload (cloud.upload_resume)', () => {
+  const copyBefore = { ...COPY_TUNING };
+  beforeEach(() => {
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.move_to_cloud': false, 'cloud.hosted_render': false, 'cloud.upload_keeps_going': true, 'cloud.upload_resume': true });
+    // the device keeps nothing: no room for a copy of any song
+    COPY_TUNING.store = memoryCopies(0);
+    COPY_TUNING.here = () => true;
+    COPY_TUNING.settleMs = 1;
+  });
+  afterEach(() => { Object.assign(COPY_TUNING, copyBefore); vi.unstubAllGlobals(); });
+
+  /** A list as it comes back after a reload: one song added, the rest kept behind the browser's OK. */
+  function seedKept(count: number) {
+    addFiles('ws', Array.from({ length: count + 1 }, (_unused, index) => song(`s${index}.mp3`)));
+    const run = runFor('ws');
+    let allowed = 'prompt';
+    const handle = { kind: 'file', name: 'kept', getFile: async () => song('s1.mp3'), queryPermission: async () => allowed, requestPermission: vi.fn(async () => { allowed = 'granted'; return allowed; }) };
+    run.order.forEach((id, index) => {
+      const item = run.items.get(id)!;
+      const entry = run.entries.get(id)!;
+      if (index === 0) { run.items.set(id, { ...item, state: 'added', sent: item.size }); return; }
+      entry.file = undefined;
+      entry.handle = handle as FileHandleLike;
+      run.items.set(id, { ...item, away: 'ask' });
+    });
+    publish(run, { kept: { savedAt: Date.now() - 3_600_000, wasRunning: true } });
+    return handle;
+  }
+
+  it('puts one Carry on uploading button at the top of the page and in the line above every page, and one press carries on', async () => {
+    const handle = seedKept(2);
+    const { api } = fakeApi();
+    const { container: page } = render(panel(api));
+    const { container: line } = render(<PageUploadChip api={api} workspaceId="ws" />);
+    const top = within(page).getByRole('region', { name: 'Your uploads can carry on' });
+    expect(page.querySelector('.up-main')?.firstElementChild).toBe(top);
+    expect(within(page).getAllByRole('button', { name: /^Carry on/ })).toHaveLength(1);
+    expect(within(top).getByRole('button', { name: 'Carry on uploading 2 songs' })).toBeEnabled();
+    expect(within(line).getByRole('button', { name: 'Carry on uploading 2 songs' })).toBeInTheDocument();
+    // nothing to choose again while the browser can give the songs back
+    expect(within(page).queryByRole('button', { name: 'Choose a folder' })).toBeNull();
+    await userEvent.click(within(line).getByRole('button', { name: 'Carry on uploading 2 songs' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Your uploads can carry on' })).toBeNull());
+    expect(handle.requestPermission).toHaveBeenCalledTimes(1);
+    await screen.findByRole('heading', { name: 'All 3 songs are in your cloud library' });
+  });
+
+  it('keeps the button after the browser says no, and offers choosing the songs again second', async () => {
+    const handle = seedKept(2);
+    handle.requestPermission.mockImplementation(async () => 'denied');
+    render(panel(fakeApi().api));
+    await userEvent.click(screen.getByRole('button', { name: 'Carry on uploading 2 songs' }));
+    const top = await screen.findByRole('region', { name: 'Your uploads can carry on' });
+    await waitFor(() => expect(top).toHaveTextContent('Your browser did not allow it.'));
+    expect(within(top).getByRole('button', { name: 'Carry on uploading 2 songs' })).toBeEnabled();
+    expect(within(top).getByRole('button', { name: 'Choose them again' })).toBeInTheDocument();
+    expect(screen.queryByText('Choose it again')).toBeNull();
+  });
+
+  it('names the songs a reload would ask for again when the device has no room for their copies', async () => {
+    const { container } = render(panel(fakeApi().api));
+    choose(container, [song('a.mp3'), song('b.mp3')]);
+    const note = await screen.findByRole('region', { name: 'If this page reloads, 2 songs need choosing again' });
+    expect(note).toHaveTextContent('This device has room for a copy of the next songs only');
+    expect(within(note).getByText('a.mp3')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/—|not yet|coming soon/i);
+  });
+
+  it('tries the browser’s own picker again, plainly, before the plain file input', async () => {
+    const file = song('kept.mp3');
+    const handle = { kind: 'file', name: 'kept.mp3', getFile: async () => file };
+    const opened = vi.fn(async (options: { startIn?: string }) => { if (options.startIn) throw new TypeError('This browser does not start in music.'); return [handle]; });
+    vi.stubGlobal('showOpenFilePicker', opened);
+    vi.stubGlobal('showDirectoryPicker', vi.fn());
+    const { container } = render(panel(fakeApi().api));
+    const input = container.querySelector('input[data-pick="files"]') as HTMLInputElement;
+    const plainClick = vi.spyOn(input, 'click');
+    await userEvent.click(screen.getByRole('button', { name: 'Choose files' }));
+    await screen.findByRole('heading', { name: '1 song ready to upload' });
+    expect(opened).toHaveBeenCalledTimes(2);
+    expect(plainClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('songs on their way in (cloud.upload_pipeline)', () => {
+  /** The page's API, and the cloud studio's answer: Tems is analysed, the rest are still working. */
+  function studioApi() {
+    const { api: base, calls } = fakeApi();
+    const api = (async (path: string, init?: RequestInit) => {
+      if (path === '/uploads/plan') {
+        const { files } = JSON.parse(String(init?.body)) as { files: { name: string; size: number; sha256: string }[] };
+        const planned = await base(path, init) as { uploads: Record<string, unknown>[] };
+        return { uploads: planned.uploads.map((one, index) => (files[index].name.startsWith('big') ? { ...one, refused: 'This file is 612.0 MB, over the 500 MB limit per file.', session: null } : one)) };
+      }
+      if (path === '/hosted/songs/ready') {
+        calls.push(`POST ${path}`);
+        const { ids } = JSON.parse(String(init?.body)) as { ids: string[] };
+        return { songs: ids.map((id) => (id.includes('tems') ? { id, state: 'ready', artist: 'Tems', title: 'Free Mind', album: 'For Broken Ears', song_id: 4 } : { id, state: 'working' })) };
+      }
+      const answer = await base(path, init);
+      return path.endsWith('/complete') ? { ...(answer as object), asset_id: `asset-${decodeURIComponent(path.split('/')[2])}` } : answer;
+    }) as Api;
+    return { api, calls };
+  }
+
+  beforeEach(() => {
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.move_to_cloud': false, 'cloud.hosted_render': true, 'cloud.upload_pipeline': true });
+  });
+
+  it('shows the stages, problems first, the songs ready now and every song behind one disclosure', async () => {
+    const { api, calls } = studioApi();
+    const { container } = render(panel(api, { account: account(0, 50_000_000_000) }));
+    choose(container, [song('tems.mp3'), song('b.mp3'), song('big.mp3')]);
+    await userEvent.click(screen.getByRole('button', { name: 'Upload 3 songs' }));
+    const strip = await screen.findByRole('group', { name: 'Where the songs have got' });
+    expect(within(strip).getByRole('progressbar', { name: 'Sent' })).toBeInTheDocument();
+    expect(within(strip).getByRole('progressbar', { name: 'Ready to mix' })).toBeInTheDocument();
+    await screen.findByRole('region', { name: '1 song is ready now' });
+    expect(screen.getByText('No need to wait for the rest.')).toBeInTheDocument();
+    expect(calls.some((call) => call === 'POST /hosted/songs/ready')).toBe(true);
+    expect(screen.getByRole('region', { name: '1 file is too big to upload' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Just became ready' })).toHaveTextContent('For Broken Ears');
+    // the per-song list is closed until asked for, then names songs by their tags
+    const every = container.querySelector('details.up-every') as HTMLDetailsElement;
+    expect(screen.queryByRole('list', { name: 'Every song in this upload' })).toBeNull();
+    every.open = true;
+    fireEvent(every, new Event('toggle'));
+    const list = await screen.findByRole('list', { name: 'Every song in this upload' });
+    expect(list).toHaveTextContent('Tems - Free Mind');
+    expect(list).toHaveTextContent('Ready to mix');
+    expect(document.body).not.toHaveTextContent(/2,000|left out|\u2014/);
+  });
+
+  it('is the page as before with the flag off', async () => {
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.move_to_cloud': false, 'cloud.hosted_render': false, 'cloud.upload_pipeline': false });
+    const { container } = render(panel(studioApi().api, { account: account(0, 50_000_000_000) }));
+    choose(container, [song('a.mp3')]);
+    await userEvent.click(screen.getByRole('button', { name: 'Upload 1 song' }));
+    await screen.findByRole('heading', { name: 'Your song is in your cloud library' });
+    expect(screen.queryByRole('group', { name: 'Where the songs have got' })).toBeNull();
+    expect(container.querySelector('details.up-every')).toBeNull();
   });
 });
