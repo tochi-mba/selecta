@@ -175,9 +175,12 @@ def test_a_confirmed_pair_that_has_to_move_gets_the_key_moved_blend_first():
     assert first.reasons[-1] == moved_words(a, b, 5) == (
         "Song 2 plays 5 semitones higher while they overlap, "
         "then is back in its own key once Song 1 has gone")
-    # every other option between them says what the member said, and moves nothing
+    # every option between them says what the member said; only a blend over the shared bars
+    # (A leaving where they end, B's shared bars last in the overlap) moves B
     assert all(o.reasons[0] == first.reasons[0] for o in options)
-    assert all(o.key_move == 0 for o in options[1:])
+    on_the_chords = [(o.exit_cue.bar, o.entry_cue.bar + o.bars) for o in options if o.key_move]
+    assert set(on_the_chords) == {(40, 16)} and all(o.key_move in (0, 5) for o in options)
+    assert any(o.key_move == 0 for o in options)
     # the same head start as the blend on chords that line up as recorded, weighed on the moved key
     scored = _score(first.recipe, a, b, first.exit_cue, first.entry_cue, first.bars,
                     tempo_gap(a, b), folded_gap(a, b), DEFAULT_GATES, 5)
@@ -186,7 +189,7 @@ def test_a_confirmed_pair_that_has_to_move_gets_the_key_moved_blend_first():
     # the option says so for a player that can't move a key, and only that option
     assert Option.of(first).to_json()["key_move"] == 5
     assert Option.from_json(Option.of(first).to_json()) == Option.of(first)
-    assert all("key_move" not in Option.of(o).to_json() for o in options[1:])
+    assert all(("key_move" in Option.of(o).to_json()) == bool(o.key_move) for o in options)
     # its recipe makes the script with B moved from its first sample until a downbeat after A
     script = first.recipe.make(a, b, first.exit_cue, first.entry_cue, first.bars)
     assert script.a.key_move is None and script.b.key_move.semitones == 5.0
@@ -310,7 +313,8 @@ def test_the_seam_context_carries_the_move_only_with_the_flag(cloud):
     flags.use(f"-{KEY_FLAG}")
     try:
         # the uploaded-music mix's seams as before, and nothing more for the cloud studio's
-        assert pair_preferences(engine, alice, [(one, two)]) == {(one, two): {"chords": [32, 8, 8, 5]}}
+        assert pair_preferences(engine, alice, [(one, two)]) == {
+            (one, two): {"chords": [32, 8, 8, 5]}}
         assert studio_context(engine, alice, one, two) is None
     finally:
         flags.use(None)
