@@ -3,6 +3,7 @@ import { LinkIfThere } from '../../shell/PageLink';
 import { Icon } from '../../ui/Icon';
 import { MANAGE_STORAGE_PATH } from '../OverQuota';
 import { AUDIO_ACCEPT, AUDIO_KINDS, canChooseFolder, carriesFiles, filesFromDrop } from './uploadFiles';
+import { resumes } from './uploadCopies';
 import { handlesFromDrop, keepsHandles, pickFiles, pickFolder, type Chosen } from './uploadHandles';
 import { keepsGoing } from './uploadKeep';
 
@@ -39,10 +40,15 @@ export function usePickers(onChosen: (chosen: Chosen[]) => void, disabled: boole
     if (picked.length && !disabled) onChosen(picked.map(chosenOf));
   };
   // files the browser can give again after a reload, where it can; the plain picker otherwise,
-  // and when the browser refuses its own (a folder it keeps to itself, say)
-  const kept = (pick: () => Promise<Chosen[] | null>, plain: () => void) => {
+  // and when the browser refuses its own (a folder it keeps to itself, say). With
+  // `cloud.upload_resume` a refusal first tries the browser's own picker once more with none of the
+  // optional choices (a browser built on Chrome may refuse where it starts or the music filter),
+  // so a choice falls back to files that cannot be read again only when nothing else opens.
+  const kept = (pick: (how?: { bare?: boolean }) => Promise<Chosen[] | null>, plain: () => void) => {
     setReading(true);
-    void pick().then((found) => { if (found?.length) onChosen(found); }, plain).finally(() => setReading(false));
+    const took = (found: Chosen[] | null) => { if (found?.length) onChosen(found); };
+    const bare = () => pick({ bare: true }).then(took, plain);
+    void pick().then(took, resumes() ? bare : plain).finally(() => setReading(false));
   };
   const handles = keepsGoing() && keepsHandles();
   // each hidden input is opened by a button, so the keyboard reaches it (overhaulBans.test.ts)
@@ -95,8 +101,9 @@ export function usePageDrop(onChosen: (chosen: Chosen[]) => void, disabled: bool
       depth = 0;
       setOver(false);
       if (disabled) return;
-      // handles first, asked for inside the drop event, so the songs can be read again later
-      const handles = keepsGoing() ? handlesFromDrop(event.dataTransfer) : null;
+      // handles first, asked for inside the drop event, so the songs can be read again later (with
+      // cloud.upload_resume a dropped file the browser gives no handle for is still taken)
+      const handles = keepsGoing() ? handlesFromDrop(event.dataTransfer, resumes()) : null;
       const found = handles ?? filesFromDrop(event.dataTransfer).then((plain) => plain.map(chosenOf));
       void found.then((songs) => { if (songs.length) take.current(songs); });
     };

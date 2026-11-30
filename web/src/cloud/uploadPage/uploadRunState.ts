@@ -54,6 +54,10 @@ export type UploadItem = {
    * 'ask' SelectaDJ may read it again once the browser allows it, 'choose' it has to be chosen
    * again. */
   readonly away?: 'ask' | 'choose';
+  /** How it comes back after a reload with no choosing again (`cloud.upload_resume`): 'handle' the
+   * browser can give the file again, 'copy' a copy waits in this site's storage on the device.
+   * None: a reload would ask for it to be chosen again. */
+  readonly keep?: 'handle' | 'copy';
   /** The stored song an added upload became, so Upload music can follow it until it is ready to
    * mix (`cloud.upload_pipeline`). */
   readonly asset?: string;
@@ -96,6 +100,9 @@ export type Tally = {
    * SelectaDJ may read again once the browser allows it. */
   away: number;
   awayAsk: number;
+  /** Songs still to finish whose file is in this tab only: a reload would ask for each to be
+   * chosen again (`cloud.upload_resume`). */
+  unkept: number;
 };
 
 /** Another tab of this browser has the upload list (`cloud.upload_keeps_going`). */
@@ -139,11 +146,17 @@ export type RunSnapshot = {
   readonly elsewhere?: Elsewhere | null;
   /** The browser is being asked to let SelectaDJ read the kept files again. */
   readonly asking?: boolean;
+  /** The last press asked and the browser did not allow reading some kept songs: they wait for
+   * another press (`cloud.upload_resume`). */
+  readonly notAllowed?: boolean;
+  /** The device has no room left for a copy of every song still to go, so some would have to be
+   * chosen again after a reload (`cloud.upload_resume`, uploadCopies.ts). */
+  readonly copies?: 'short' | null;
 };
 
 const NO_TALLY: Tally = Object.freeze({
   total: 0, bytes: 0, doneBytes: 0, waiting: 0, checking: 0, uploading: 0, added: 0, already: 0, held: 0, skipped: 0, failed: 0, noRoom: 0,
-  stopped: 0, settled: 0, toGo: 0, waitingBytes: 0, away: 0, awayAsk: 0,
+  stopped: 0, settled: 0, toGo: 0, waitingBytes: 0, away: 0, awayAsk: 0, unkept: 0,
 });
 
 export const EMPTY_RUN: RunSnapshot = Object.freeze({
@@ -188,6 +201,8 @@ export type Entry = {
   root?: RootHandleLike;
   /** The file's last change, so a kept fingerprint is used only for the very same file. */
   lastModified?: number;
+  /** The file's kind as the browser said it, so a copy read back after a reload says the same. */
+  type?: string;
   sha?: string;
   session?: UploadSession;
   /** Stops this one song. */
@@ -327,8 +342,31 @@ export function tallyOf(items: readonly UploadItem[]): Tally {
     else if (item.state === 'skipped') tally.skipped += 1;
     else if (item.state === 'failed') { tally.failed += 1; if (item.why === 'room') tally.noRoom += 1; }
     else if (item.state === 'stopped') tally.stopped += 1;
+    if (isUnkept(item)) tally.unkept += 1;
   }
   return tally;
+}
+
+/** A song the run still has to finish whose file is in this tab only: a reload would ask for it to
+ * be chosen again (one set aside as already in the library is finished with until the member asks
+ * for a copy). */
+export function isUnkept(item: UploadItem): boolean {
+  return !SETTLED.has(item.state) && !item.away && !item.keep;
+}
+
+/** A song's file is back in this tab (chosen again, read through its handle, or its copy): it
+ * carries on from where it stopped. The item is redrawn by the caller's next publish. */
+export function attachFile(run: Run, id: number, file: File, how: { handle?: FileHandleLike; root?: RootHandleLike; keep?: 'handle' | 'copy' } = {}): void {
+  const entry = run.entries.get(id);
+  const item = run.items.get(id);
+  if (!entry || !item) return;
+  // a file that changed since is read afresh
+  if (entry.lastModified && entry.lastModified !== file.lastModified) entry.sha = undefined;
+  entry.file = file;
+  entry.lastModified = file.lastModified;
+  if (file.type) entry.type = file.type;
+  if (how.handle) { entry.handle = how.handle; entry.root = how.root ?? how.handle; }
+  run.items.set(id, { ...item, size: file.size, away: undefined, detail: undefined, ...(how.keep ? { keep: how.keep } : {}) });
 }
 
 /** Tell everyone now: the list and its counts are built again from what the run holds. */

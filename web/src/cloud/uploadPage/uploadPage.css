@@ -168,6 +168,11 @@
 
 /* ---- after a reload, another tab, a notification ---- */
 .up-kept-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* the one Carry on uploading press, first on the page (cloud.upload_resume) */
+.up-carry { --tone: var(--request); border-color: color-mix(in srgb, var(--tone) 45%, var(--border)); background: color-mix(in srgb, var(--tone) 6%, var(--surface-raised)); }
+.up-carry[data-tone='warn'] { --tone: var(--status-warning); }
+/* the songs a reload would ask for again sit inside the run's own card */
+.up-card > .up-reload { grid-template-columns: auto minmax(0, 1fr); }
 .up-notify > p { flex: 1 1 14rem; }
 
 /* a finger's target on a touch screen */
@@ -202,7 +207,7 @@
   .up-row-bar, .up-chip-bar { transition: none; }
 }
 @media (forced-colors: active) {
-  .up-picker, .up-card, .up-note, .up-list, .up-problem { border-color: CanvasText; }
+  .up-picker, .up-card, .up-note, .up-list, .up-problem, .up-carry { border-color: CanvasText; }
   .up-album-art { border: 1px solid CanvasText; }
   .up-row-bar, .up-chip-bar { background: Highlight; }
 }

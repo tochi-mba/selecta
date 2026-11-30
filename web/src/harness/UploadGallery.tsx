@@ -9,6 +9,10 @@
 //           elsewhere | elsewhere-idle | unreachable | offline | stalled | room | notify |
 //           chip-kept | chip-room | chip-offline | second-tab (nothing of its own: open it beside
 //           a tab in another of these states to see one tab show the other's upload)
+//           and, carrying on after a reload (`cloud.upload_resume`): kept and chip-kept draw the one
+//           Carry on uploading button | carry-refused (the browser said no) | reload-note (the
+//           device has room for a copy of a few songs only, so the page names the rest) |
+//           pipeline-reload (the same, songs on their way in)
 //           and, songs on their way in (`cloud.upload_pipeline`): pipeline (mid-run with problems
 //           and songs already in the library) | pipeline-ready (some ready to mix early) |
 //           pipeline-done | pipeline-many (5,000 songs) | pipeline-paused | chip-pipeline |
@@ -31,8 +35,9 @@ import '../cloud/cloud.css';
 import type { Account, Api } from '../cloud/api';
 import { PageUploadChip } from '../cloud/uploadPage/PageUploadChip';
 import { UploadPage } from '../cloud/uploadPage/UploadPage';
-import { addFiles, scopeOf, startUploads, stopUploads } from '../cloud/uploadPage/uploadRun';
+import { addFiles, addSongs, scopeOf, startUploads, stopUploads } from '../cloud/uploadPage/uploadRun';
 import { UPLOAD_TUNING } from '../cloud/uploadPage/uploadRunEngine';
+import { COPY_TUNING, memoryCopies } from '../cloud/uploadPage/uploadCopies';
 import { forgetEveryKept } from '../cloud/uploadPage/uploadKeepStore';
 import { publish, runFor, type FileHandleLike } from '../cloud/uploadPage/uploadRunState';
 import type { UploadSession } from '../cloud/uploadParts';
@@ -43,11 +48,14 @@ import { Toaster } from '../ui/toasts';
 const params = new URLSearchParams(location.search);
 const state = params.get('state') ?? 'empty';
 /** States that show what happens when the member leaves the tab. */
-const KEEPS = ['second-tab', 'kept', 'kept-choose', 'asking', 'elsewhere', 'elsewhere-idle', 'unreachable', 'offline', 'stalled', 'room', 'notify', 'chip-kept', 'chip-room', 'chip-offline'];
+const KEEPS = ['second-tab', 'kept', 'kept-choose', 'asking', 'elsewhere', 'elsewhere-idle', 'unreachable', 'offline', 'stalled', 'room', 'notify', 'chip-kept', 'chip-room', 'chip-offline', 'carry-refused', 'reload-note'];
 const keeps = KEEPS.includes(state);
 const chipState = state === 'chip' || state.startsWith('chip-');
 /** States drawn with `cloud.upload_pipeline`; `pipeline-off` is the same run with it off. */
 const piped = (state.startsWith('pipeline') || state === 'chip-pipeline') && state !== 'pipeline-off';
+/** The room the invented device has for copies of songs: a few songs' worth where the page says
+ * which a reload would ask for again, else plenty. */
+const COPY_ROOM = state === 'reload-note' || state === 'pipeline-reload' ? 120 * 1_000_000 : null;
 /** Songs whose analysis the invented studio finishes, and how long after acceptance. */
 const READY_AFTER_MS = state === 'pipeline-done' ? 0 : 2500;
 const venue = params.get('venue') === '1';
@@ -158,10 +166,15 @@ function fakeApi(): Api {
 /** Pieces that take as long as their size at `speed` bytes a second, saying how far they have got. */
 /** A list as it comes back after a reload: `added` songs already in the cloud library, the rest
  * waiting for their files (a handle to read again, or to be chosen again). */
-function seedKept(scope: string, files: File[], added: number, away: 'ask' | 'choose', asking = false) {
+function seedKept(scope: string, files: File[], added: number, away: 'ask' | 'choose', asking = false, notAllowed = false) {
   addFiles(scope, files);
   const run = runFor(scope);
-  const handle = { kind: 'file', name: 'kept', getFile: async () => files[0] } as FileHandleLike;
+  // the invented browser asks, and allows reading, with the press
+  let allowed = 'prompt';
+  const handle = {
+    kind: 'file', name: 'kept', getFile: async () => files[0],
+    queryPermission: async () => allowed, requestPermission: async () => { allowed = 'granted'; return allowed; },
+  } as FileHandleLike;
   run.order.forEach((id, index) => {
     const item = run.items.get(id)!;
     const entry = run.entries.get(id)!;
@@ -170,7 +183,7 @@ function seedKept(scope: string, files: File[], added: number, away: 'ask' | 'ch
     if (away === 'ask') entry.handle = handle;
     run.items.set(id, { ...item, away });
   });
-  publish(run, { kept: { savedAt: Date.now() - 3 * 3600_000, wasRunning: true }, asking });
+  publish(run, { kept: { savedAt: Date.now() - 3 * 3600_000, wasRunning: true }, asking, notAllowed });
 }
 
 function installTransport(speed: number) {
@@ -202,9 +215,12 @@ export function UploadGallery() {
     const theme = params.get('theme');
     if (theme) document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.cloud = 'on';
-    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.upload_keeps_going': keeps || piped, 'cloud.hosted_render': true, 'cloud.move_to_cloud': state === 'rights', 'cloud.stored_media': true, 'cloud.one_shell': true, 'cloud.upload_pipeline': piped });
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.upload_keeps_going': keeps || piped, 'cloud.upload_resume': keeps || piped, 'cloud.hosted_render': true, 'cloud.move_to_cloud': state === 'rights', 'cloud.stored_media': true, 'cloud.one_shell': true, 'cloud.upload_pipeline': piped });
+    // the invented device keeps its copies of songs in memory: nothing is written to this browser
+    COPY_TUNING.store = memoryCopies(COPY_ROOM, 400);
+    COPY_TUNING.here = () => true;
     // a bar that never moves, for the time left to be taken away
-    const slow = ['running', 'chip', 'stopped', 'unreachable', 'offline', 'notify', 'chip-offline', 'pipeline', 'pipeline-off', 'pipeline-paused', 'chip-pipeline'].includes(state);
+    const slow = ['running', 'chip', 'stopped', 'unreachable', 'offline', 'notify', 'chip-offline', 'pipeline', 'pipeline-off', 'pipeline-paused', 'chip-pipeline', 'reload-note', 'pipeline-reload'].includes(state);
     installTransport(state === 'stalled' ? 0 : slow ? 4 * MB : 400 * MB);
     // each state starts from nothing: a list an earlier state kept on this device is not brought
     // back (a second tab leaves the first tab's list as it is)
@@ -223,6 +239,11 @@ export function UploadGallery() {
     if (state === 'kept' || state === 'chip-kept') later(() => seedKept(scope, many(2000), 347, 'ask'), 200);
     if (state === 'kept-choose') later(() => seedKept(scope, many(40), 12, 'choose'), 200);
     if (state === 'asking') later(() => seedKept(scope, many(2000), 347, 'ask', true), 200);
+    if (state === 'carry-refused') later(() => seedKept(scope, many(2000), 347, 'ask', false, true), 200);
+    // chosen on the page, so this tab has the list and its songs keep copies as they would here
+    const chosen = (files: File[]) => later(() => { void addSongs(scope, files.map((file) => ({ file, path: file.name }))).then(() => later(() => startUploads(scope), 50)); }, 200);
+    if (state === 'reload-note') chosen(songs(14));
+    if (state === 'pipeline-reload') chosen(songs(24));
     if (state === 'elsewhere' || state === 'elsewhere-idle') {
       later(() => publish(runFor(scope), { elsewhere: { running: state === 'elsewhere', total: 2000, settled: 641, added: 630, bytes: 23_000 * MB, doneBytes: 7_400 * MB } }), 200);
     }

@@ -5,15 +5,17 @@ import { Meter } from '../../ui/Meter';
 import type { Account, Api } from '../api';
 import { RightsStatement } from '../RightsStatement';
 import { agreeToRights, readUploadRights, type Request as RightsRequest, type UploadRights } from '../uploadConsent';
+import { Icon } from '../../ui/Icon';
 import { storageOf, UploadFacts, UploadLeftovers, UploadNext, UploadStorage, useLeftovers } from './UploadAside';
-import { phaseOf, UploadBatch } from './UploadBatch';
+import { carryOnShown, phaseOf, UploadBatch } from './UploadBatch';
+import { resumes } from './uploadCopies';
 import { AUDIO_KINDS, LIST_LIMIT } from './uploadFiles';
-import { countWords, ELSEWHERE_ADD, elsewhereWords, leftOutWords } from './uploadPageWords';
-import { UploadPicker, usePageDrop, usePickers } from './UploadPicker';
+import { carryOnCount, carryOnLabel, carryOnWords, countWords, ELSEWHERE_ADD, elsewhereWords, foundWords, leftOutWords } from './uploadPageWords';
+import { UploadPicker, usePageDrop, usePickers, type Pickers } from './UploadPicker';
 import { runBytesOf } from './uploadStages';
 import { UploadPipeline, usePipeline } from './UploadPipeline';
 import { useReadiness } from './uploadReadiness';
-import { addSongs, answerAttestation, bindUploads, clearRights, markSeen, scopeOf, takeOver, useUploadRun, type Chosen } from './uploadRun';
+import { addSongs, answerAttestation, bindUploads, carryOn, clearRights, markSeen, scopeOf, takeOver, useUploadRun, type Chosen, type RunSnapshot } from './uploadRun';
 import type { Elsewhere } from './uploadRunState';
 import './uploadPage.css';
 
@@ -66,6 +68,33 @@ function UploadElsewhere({ state, scope }: { state: Elsewhere; scope: string }) 
   );
 }
 
+/** Kept songs wait for the browser's OK to be read again (`cloud.upload_resume`): one press, at the
+ * top of the page, asks once for every kept file and folder and carries on. A refusal leaves them
+ * waiting for another press; choosing the same songs again is offered only then, second. */
+function UploadCarryOn({ run, scope, hold, pickers }: { run: RunSnapshot; scope: string; hold: string | null; pickers: Pickers }) {
+  const titleId = useId();
+  const said = carryOnWords(Boolean(run.asking), Boolean(run.notAllowed));
+  const count = carryOnCount(run);
+  return (
+    <section className="up-card up-carry" aria-labelledby={titleId} data-tone={run.notAllowed ? 'warn' : undefined}>
+      <div className="up-batch-head">
+        <div className="up-batch-words">
+          <h2 className="up-title" id={titleId}>{said.title}</h2>
+          <p className="up-lead" role="status">{said.lead}</p>
+        </div>
+        <div className="up-batch-actions">
+          <button type="button" className="primary" disabled={Boolean(hold) || Boolean(run.asking) || count <= 0} onClick={() => { void carryOn(scope); }}>
+            <Icon name="play" size="toolbar" />{carryOnLabel(count)}
+          </button>
+          {run.notAllowed && !run.asking && <button type="button" onClick={pickers.openFiles}>Choose files</button>}
+          {run.notAllowed && !run.asking && pickers.folders && <button type="button" onClick={pickers.openFolder}>Choose a folder</button>}
+        </div>
+      </div>
+      {hold && <p className="up-note" data-tone="warn" role="status"><Icon name="warning" size="toolbar" /><span>{hold}</span></p>}
+    </section>
+  );
+}
+
 export function UploadPage({ api, workspaceId, venueId, blocked, onAccepted, account }: UploadPageProps) {
   const scope = scopeOf(workspaceId, venueId);
   // on every draw, so a run that outlives this page keeps the newest way to ask
@@ -108,13 +137,20 @@ export function UploadPage({ api, workspaceId, venueId, blocked, onAccepted, acc
 
   // --- adding songs ---
   const [refused, setRefused] = useState(false);
+  // what choosing songs again found in a kept list, said until the next choice (cloud.upload_resume)
+  const [found, setFound] = useState('');
   const add = useCallback((chosen: Chosen[]) => {
-    void addSongs(scope, chosen).then((added) => setRefused(Boolean(added.elsewhere)));
+    void addSongs(scope, chosen).then((added) => {
+      setRefused(Boolean(added.elsewhere));
+      setFound(resumes() && added.found ? foundWords(added.found, added.left ?? 0) : '');
+    });
   }, [scope]);
   const elsewhere = run.elsewhere ?? null;
   const pickers = usePickers(add, Boolean(blocked) || Boolean(elsewhere));
   const dragging = usePageDrop(add, Boolean(blocked) || Boolean(elsewhere));
-  const leftovers = useLeftovers(api, workspaceId, scope, run.running);
+  // a list that comes back after a reload names its songs' uploads once it is read, which can be
+  // after the page asked the server: they are never listed as uploads that did not finish
+  const leftovers = useLeftovers(api, workspaceId, scope, run.running, resumes() ? run.kept : undefined);
   const storage = personal ? storageOf(account) : null;
   // songs waiting that match an upload the server holds open only carry on: their Cloud storage
   // is set aside already, so the will-it-fit sum leaves them out (T-20261129-fd56)
@@ -130,7 +166,7 @@ export function UploadPage({ api, workspaceId, venueId, blocked, onAccepted, acc
   const listed = run.items.length > 0;
   const hold = blocked ?? (statement ? 'Agree to the upload statement above to start.' : !rightsKnown ? 'Checking your account. One moment.' : null);
   // with the pipeline the list takes everything chosen, so nothing is ever left out for room
-  const note = refused && elsewhere ? ELSEWHERE_ADD : leftOutWords(run.ignored, pipeline ? 0 : run.overflow, AUDIO_KINDS, LIST_LIMIT);
+  const note = refused && elsewhere ? ELSEWHERE_ADD : [found, leftOutWords(run.ignored, pipeline ? 0 : run.overflow, AUDIO_KINDS, LIST_LIMIT)].filter(Boolean).join(' ');
   const phase = phaseOf(run);
   const piped = pipeline && listed && phase !== 'ready' && phase !== 'kept' ? phase : null;
   const next = <UploadNext api={api} workspaceId={workspaceId} added={run.tally.added} links={personal} librarySongs={account?.usage?.library?.songs ?? null} />;
@@ -138,6 +174,7 @@ export function UploadPage({ api, workspaceId, venueId, blocked, onAccepted, acc
   return (
     <div className="up-page" data-venue={personal ? undefined : ''}>
       <div className="up-main">
+        {carryOnShown(run) && <UploadCarryOn run={run} scope={scope} hold={hold} pickers={pickers} />}
         {/* the list is another tab's: that tab is the place to add to it, until it moves here */}
         {elsewhere && !listed ? <UploadElsewhere state={elsewhere} scope={scope} />
           // the pipeline has its own Add more, so the way to add songs folds into it

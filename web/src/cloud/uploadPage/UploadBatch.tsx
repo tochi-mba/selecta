@@ -6,12 +6,14 @@ import { browserPacing } from '../cloudUploadPacing';
 import { MANAGE_STORAGE_PATH } from '../OverQuota';
 import type { Storage } from './UploadAside';
 import { answerNotifications, mayOfferNotifications } from './uploadAway';
+import { copiesHere, resumes } from './uploadCopies';
 import { keepsHandles } from './uploadHandles';
 import { keepsGoing } from './uploadKeep';
 import { UploadList } from './UploadList';
-import { awayWords, countWords, fitWords, headline, keptWords, paceWords, restWords, sizeWords, songs, stallWords } from './uploadPageWords';
+import { awayWords, countWords, fitWords, headline, keptWords, paceWords, reloadWords, restWords, sizeWords, songs, stallWords } from './uploadPageWords';
 import type { Pickers } from './UploadPicker';
 import { answerDuplicates, carryOn, clearList, clearSettled, retryFailed, stopUploads, type RunSnapshot } from './uploadRun';
+import { isUnkept } from './uploadRunState';
 
 /** A batch this big takes long enough that being told when it ends is worth offering. */
 export const WORTH_TELLING = { songs: 20, bytes: 500_000_000 };
@@ -39,6 +41,46 @@ export function NotifyOffer() {
       <button type="button" onClick={() => answer(true)}>Notify me</button>
       <button type="button" className="quiet" onClick={() => answer(false)}>No thanks</button>
     </div>
+  );
+}
+
+/** Kept songs wait for the browser's OK, so the one Carry on uploading button sits at the top of
+ * Upload music and in the line above every page (`cloud.upload_resume`); the cards below do not
+ * offer a second. */
+export function carryOnShown(run: RunSnapshot): boolean {
+  return resumes() && run.tally.awayAsk > 0 && !run.elsewhere;
+}
+
+/** How a running upload speaks of leaving the tab: a browser that keeps handles, or copies on the
+ * device, carries on after a reload with nothing chosen again. */
+export function leavingWords(): string {
+  return awayWords({ phone: browserPacing.phone(), keepsFiles: keepsHandles() || copiesHere() });
+}
+
+/** Names listed behind the reload note's disclosure, then "and N more". */
+const RELOAD_NAMES = 100;
+
+/** The songs a reload would ask for again, named, where the device has no room to keep a copy of
+ * each (`cloud.upload_resume`, uploadCopies.ts). Nothing while every song has one coming. */
+export function UploadReloadNote({ run }: { run: RunSnapshot }) {
+  const titleId = useId();
+  if (!copiesHere() || run.copies !== 'short' || run.tally.unkept <= 0 || run.elsewhere) return null;
+  const names = run.items.filter(isUnkept);
+  const said = reloadWords(run.tally.unkept);
+  const one = names.length === 1;
+  return (
+    <section className="up-problem up-reload" data-tone="info" aria-labelledby={titleId}>
+      <Icon name="folder" size="toolbar" />
+      <div className="up-problem-words">
+        <h3 className="up-problem-title" id={titleId}>{said.title}</h3>
+        <p className="up-problem-lead">{said.lead}</p>
+      </div>
+      <details className="up-problem-names">
+        <summary>{one ? 'See it' : 'See them'}</summary>
+        <ul>{names.slice(0, RELOAD_NAMES).map((item) => <li key={item.id}><span className="up-problem-name">{item.name}</span></li>)}</ul>
+        {names.length > RELOAD_NAMES && <p>{`And ${(names.length - RELOAD_NAMES).toLocaleString()} more.`}</p>}
+      </details>
+    </section>
   );
 }
 
@@ -75,7 +117,7 @@ export function UploadBatch({ run, scope, storage, hold, links, next, pickers, c
   const carryWords = carrying.count ? ` ${carrying.count === tally.waiting ? (carrying.count === 1 ? 'It carries' : 'They carry') : `${carrying.count.toLocaleString()} of these ${carrying.count === 1 ? 'carries' : 'carry'}`} on from where ${carrying.count === 1 ? 'it' : 'they'} stopped.` : '';
   if (phase === 'ready') lead = `${sizeWords(tally.bytes)} in all.${carryWords}${fit?.fits ? ` ${fit.words}` : ''}`;
   else if (phase === 'running' && run.stalled && !run.offline) lead = stallWords(run.items);
-  else if (phase === 'running') lead = keeping ? awayWords({ phone: browserPacing.phone(), keepsFiles: keepsHandles() }) : 'You can open other pages. Uploads carry on while SelectaDJ stays open in this tab.';
+  else if (phase === 'running') lead = keeping ? leavingWords() : 'You can open other pages. Uploads carry on while SelectaDJ stays open in this tab.';
   else if (keptSaid) lead = keptSaid.lead;
   else if (phase === 'stopped') {
     const choose = tally.away - tally.awayAsk;
@@ -98,9 +140,11 @@ export function UploadBatch({ run, scope, storage, hold, links, next, pickers, c
     </>
   );
   const clear = <button type="button" className="quiet" onClick={() => clearList(scope)}>Clear list</button>;
+  // the card at the top has the one Carry on uploading button while kept songs wait for the browser
+  const topCarry = carryOnShown(run);
   let actions: ReactNode;
   if (phase === 'running') actions = <button type="button" onClick={() => stopUploads(scope)}><Icon name="stop" size="toolbar" />Stop</button>;
-  else if (phase === 'ready' || phase === 'stopped' || phase === 'kept') actions = <>{startable > 0 && start}{chooseAgain}{clear}</>;
+  else if (phase === 'ready' || phase === 'stopped' || phase === 'kept') actions = <>{startable > 0 && !topCarry && start}{chooseAgain}{clear}</>;
   else {
     actions = (
       <>
@@ -125,7 +169,8 @@ export function UploadBatch({ run, scope, storage, hold, links, next, pickers, c
         <Meter label="Uploaded" value={tally.doneBytes} max={Math.max(tally.bytes, 1)} valueText={countWords(tally)} detail={paceWords(tally, run.offline || run.stalled ? null : run.rate)} />
       )}
       {phase === 'running' && keeping && (tally.total >= WORTH_TELLING.songs || tally.bytes >= WORTH_TELLING.bytes) && <NotifyOffer />}
-      {run.asking && <p className="up-note" data-tone="info" role="status"><Icon name="folder" size="toolbar" /><span>Your browser is asking whether SelectaDJ may read these songs again. Allow it to carry on.</span></p>}
+      {run.asking && !topCarry && <p className="up-note" data-tone="info" role="status"><Icon name="folder" size="toolbar" /><span>Your browser is asking whether SelectaDJ may read these songs again. Allow it to carry on.</span></p>}
+      <UploadReloadNote run={run} />
 
       {run.running && run.offline && (
         <p className="up-note" data-tone="warn" role="status">

@@ -7,11 +7,10 @@ import { Icon } from '../../ui/Icon';
 import { Meter } from '../../ui/Meter';
 import { browserPacing } from '../cloudUploadPacing';
 import { MANAGE_STORAGE_PATH } from '../OverQuota';
-import { NotifyOffer, WORTH_TELLING, type Phase } from './UploadBatch';
+import { carryOnShown, leavingWords, NotifyOffer, UploadReloadNote, WORTH_TELLING, type Phase } from './UploadBatch';
 import { UploadEvery } from './UploadEvery';
-import { keepsHandles } from './uploadHandles';
 import { keepsGoing } from './uploadKeep';
-import { awayWords, headline, songs, stallWords } from './uploadPageWords';
+import { headline, songs, stallWords } from './uploadPageWords';
 import type { Pickers } from './UploadPicker';
 import {
   albumsOf, duplicatesOf, duplicateWords, goingIn, initialsOf, nowSending, pipelineHeadline, problemsOf, readyCount, readyWords, stagesOf, stageWords, timeLeftWords,
@@ -160,7 +159,7 @@ export function UploadPipeline({ run, scope, phase, hold, links, pickers, book, 
   if (phase === 'running' && run.stalled && !run.offline) lead = stallWords(items);
   else if (phase === 'running') {
     const away = keeping && !phone ? 'You can leave this page; it carries on.'
-      : keeping ? awayWords({ phone, keepsFiles: keepsHandles() })
+      : keeping ? leavingWords()
         : 'You can open other pages. Uploads carry on while SelectaDJ stays open in this tab.';
     lead = [run.offline ? null : timeLeftWords(tally, run.rate), away].filter(Boolean).join(' ');
   } else if (phase === 'stopped') {
@@ -172,13 +171,15 @@ export function UploadPipeline({ run, scope, phase, hold, links, pickers, book, 
   } else lead = tally.added > 0 && !book ? `${tally.added === 1 ? 'It is' : 'They are'} in your cloud library now.` : null;
 
   const startable = tally.waiting + tally.stopped - (tally.away - tally.awayAsk);
+  // the card at the top has the one Carry on uploading button while kept songs wait for the browser
+  const topCarry = carryOnShown(run);
   const add = <button type="button" disabled={addDisabled || pickers.reading} onClick={pickers.openFiles}><Icon name="plus" size="toolbar" />Add more</button>;
   let actions: ReactNode;
   if (phase === 'running') actions = <><button type="button" onClick={() => stopUploads(scope)}><Icon name="pause" size="toolbar" />Pause</button>{add}</>;
   else {
     actions = (
       <>
-        {startable > 0 && <button type="button" className="primary" disabled={Boolean(hold) || run.asking} onClick={() => { void carryOn(scope); }}>Carry on</button>}
+        {startable > 0 && !topCarry && <button type="button" className="primary" disabled={Boolean(hold) || run.asking} onClick={() => { void carryOn(scope); }}>Carry on</button>}
         {tally.away > tally.awayAsk && <button type="button" onClick={pickers.openFiles}>Choose files</button>}
         {add}
         {phase === 'done' && links && <LinkIfThere to="/library" className="button">Open your Library</LinkIfThere>}
@@ -211,7 +212,8 @@ export function UploadPipeline({ run, scope, phase, hold, links, pickers, book, 
         {sending && <p className="up-now"><Icon name="music" size="toolbar" /><span>{sending}</span></p>}
         {note && <p className="up-note" data-tone="info" role="status"><Icon name="music" size="toolbar" /><span>{note}</span></p>}
         {phase === 'running' && keeping && (tally.total >= WORTH_TELLING.songs || tally.bytes >= WORTH_TELLING.bytes) && <NotifyOffer />}
-        {run.asking && <p className="up-note" data-tone="info" role="status"><Icon name="folder" size="toolbar" /><span>Your browser is asking whether SelectaDJ may read these songs again. Allow it to carry on.</span></p>}
+        {run.asking && !topCarry && <p className="up-note" data-tone="info" role="status"><Icon name="folder" size="toolbar" /><span>Your browser is asking whether SelectaDJ may read these songs again. Allow it to carry on.</span></p>}
+        <UploadReloadNote run={run} />
         {run.running && run.offline && (
           <p className="up-note" data-tone="warn" role="status">
             <Icon name="warning" size="toolbar" />

@@ -72,6 +72,40 @@ export function keptWords(tally: Tally, savedAt: number, folders: boolean): { ti
   return { title, lead: `${done}${stopped}` };
 }
 
+// --- carrying on after a reload (`cloud.upload_resume`) ---
+
+/** How many songs one press of Carry on uploading sends on: while the list is going, the ones
+ * waiting for the browser's OK; otherwise every song that can go, those included. */
+export function carryOnCount(run: Pick<RunSnapshot, 'running' | 'tally'>): number {
+  const { tally } = run;
+  return run.running ? tally.awayAsk : tally.waiting + tally.stopped - (tally.away - tally.awayAsk);
+}
+
+export const carryOnLabel = (count: number) => `Carry on uploading ${songs(count)}`;
+
+/** The card at the top of Upload music while kept songs wait for the browser's OK. */
+export function carryOnWords(asking: boolean, notAllowed: boolean): { title: string; lead: string } {
+  const title = 'Your uploads can carry on';
+  if (asking) return { title, lead: 'Your browser is asking whether SelectaDJ may read these songs again. Allow it to carry on.' };
+  if (notAllowed) return { title, lead: 'Your browser did not allow it. Press Carry on again and choose Allow, or choose the same songs again.' };
+  return { title, lead: 'Your browser asks before SelectaDJ reads your songs again. One press asks once for all of them.' };
+}
+
+/** The songs a reload would ask for again, where the device has no room to keep a copy of each. */
+export function reloadWords(count: number): { title: string; lead: string } {
+  return {
+    title: `If this page reloads, ${count === 1 ? '1 song needs' : `${count.toLocaleString()} songs need`} choosing again`,
+    lead: 'This device has room for a copy of the next songs only, and SelectaDJ keeps more as these finish. A song with a copy carries on by itself after a reload.',
+  };
+}
+
+/** What choosing songs again found in a kept list. */
+export function foundWords(found: number, left: number): string {
+  const back = found === 1 ? 'Found 1 song of this list. It carries on from where it stopped.' : `Found ${found.toLocaleString()} songs of this list. They carry on from where they stopped.`;
+  const rest = left ? ` ${left === 1 ? '1 still needs' : `${left.toLocaleString()} still need`} choosing.` : '';
+  return `${back}${rest}`;
+}
+
 /** Another tab of this browser has the list. */
 export function elsewhereWords(state: { running: boolean; total: number; settled: number }): { title: string; lead: string } {
   if (state.running) {
