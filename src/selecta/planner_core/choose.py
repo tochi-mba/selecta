@@ -419,7 +419,9 @@ def enumerate_candidates(
                             )
                         if delta != 0.0 or reasons != candidate.reasons or moved:
                             candidate = Candidate(
-                                recipe=keyed(candidate.recipe, moved) if moved else candidate.recipe,
+                                recipe=(
+                                    keyed(candidate.recipe, moved) if moved else candidate.recipe
+                                ),
                                 exit_cue=candidate.exit_cue,
                                 entry_cue=candidate.entry_cue,
                                 bars=candidate.bars,
