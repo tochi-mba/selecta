@@ -46,7 +46,9 @@ export function holdsList(scope: string): boolean {
 /** Take the list for this tab. `wait`: wait for the tab that has it to let go (a take-over). */
 export function claimList(scope: string, wait: AbortSignal | null = null): Promise<boolean> {
   const locks = browserPacing.locks();
-  if (!locks || held.has(scope)) return Promise.resolve(true);
+  if (held.has(scope)) return Promise.resolve(true);
+  // without Web Locks no tab can tell another has it: this one keeps it, as every tab did before
+  if (!locks) { held.set(scope, () => { held.delete(scope); }); return Promise.resolve(true); }
   return new Promise<boolean>((resolve) => {
     void locks.request(lockName(scope), wait ? { signal: wait } : { ifAvailable: true }, (lock) => {
       if (!lock) { resolve(false); return undefined; }
