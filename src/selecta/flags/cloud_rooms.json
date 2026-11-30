@@ -77,7 +77,7 @@
       "routes": ["GET /api/room-presets", "POST /api/room-presets", "DELETE /api/room-presets/{preset_id}"],
       "requires": ["rooms"],
       "surfaces": ["cloud.listen"],
-      "words": ["Start from", "Save as preset"],
+      "words": ["Save as preset"],
       "modes": ["cloud"],
       "kind": "release",
       "owner": "rooms"

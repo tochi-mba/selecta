@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useId, useState } from 'react';
 import { useFlag } from '../flags';
 import { Action, Skeleton } from '../ui/controls';
 import { Notice, SettingsCard } from './AccountLayout';
-import { readTaste, saveLearning, type Request } from './taste';
+import { readTaste, saveLearning, tasteConnected, useTaste, type Request } from './taste';
 import './taste.css';
 
 // Two Settings cards over the member's taste (src/selecta/taste/routes.py):
@@ -15,17 +15,19 @@ import './taste.css';
 
 export function ListeningSwitch() {
   const shown = useFlag('learning.listening_events');
-  const [learning, setLearning] = useState<boolean | null>(null);
+  // the account's taste store holds the switch; the signed-in app may connect it just after this
+  // card mounts, and its own first read then fills the card
+  const taste = useTaste();
+  const learning = taste.ready ? taste.learning : null;
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
 
   useEffect(() => {
     if (!shown) return undefined;
     let live = true;
-    readTaste(true).then(
-      (found) => { if (live) { if (found) setLearning(found.learn_from_listening !== false); else setProblem('Your choice could not be read just now. Try again in a moment.'); } },
-      () => { if (live) setProblem('Your choice could not be read just now. Try again in a moment.'); },
-    );
+    readTaste(true).then((found) => {
+      if (live && !found && tasteConnected()) setProblem('Your choice could not be read just now. Try again in a moment.');
+    });
     return () => { live = false; };
   }, [shown]);
 
@@ -35,7 +37,7 @@ export function ListeningSwitch() {
     setSaving(true);
     setProblem('');
     try {
-      setLearning(await saveLearning(next));
+      await saveLearning(next);
     } catch {
       setProblem('Your choice was not saved. Nothing has changed. Try again in a moment.');
     } finally {

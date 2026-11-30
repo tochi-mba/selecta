@@ -188,6 +188,8 @@ export async function saveLearning(on: boolean): Promise<boolean> {
   return learning;
 }
 
+/** Whether the signed-in app has connected the account's request (never in Local mode). */
+export const tasteConnected = (): boolean => !!ask;
 export const isFavourite = (songId: number): boolean => favourites.has(songId);
 export const isOftenSkipped = (songId: number): boolean => skipped.has(songId);
 

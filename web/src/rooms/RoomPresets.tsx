@@ -93,10 +93,13 @@ export function presetSettings(settings: object): Record<string, unknown> {
 export function RoomVibe({ api, workspaceId, base, live }: { api: Api; workspaceId: string; base: string; live: boolean }) {
   const on = useFlag('rooms.vibe_pulse');
   const [vibe, setVibe] = useState<VibePulse | null>(null);
-  useVisiblePoll(async () => {
+  const look = async () => {
     const pulse = await api<{ vibe_pulse?: VibePulse }>(`${base}/pulse`, {}, workspaceId).catch(() => null);
     setVibe(pulse?.vibe_pulse ?? null);
-  }, 5000, on && live);
+  };
+  // read at once, then as often as the room's other counts
+  useEffect(() => { if (on && live) void look(); }, [on, live, base]);
+  useVisiblePoll(look, 5000, on && live);
   const line = on ? vibeLine(vibe) : null;
   if (!line) return null;
   return <span className="room-vibe" data-testid="room-vibe" data-direction={vibe?.direction ?? undefined}>Room vibe: {line}</span>;
