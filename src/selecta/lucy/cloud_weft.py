@@ -502,6 +502,7 @@ class PlanTurn:
 
     def _system(self) -> list[str]:
         job, facts = self.job, self.facts
+        page = cloud_seeds.page_words(getattr(job, "page", None))
         return [
             cloud_prompt.plan_instructions(facts, cloud_cansee.for_turn(self.data, facts)),
             cloud_prompt.dynamic(self.data.library(),
@@ -509,7 +510,7 @@ class PlanTurn:
                                  job.proposals_on),
             _right_now(job, facts.rooms_on)
             + (f"\n{self.allowance}" if self.allowance else "")
-            + (f"\n{page}" if (page := cloud_seeds.page_words(job.page)) else "")
+            + (f"\n{page}" if page else "")
             + f"\n{self._results_line()}",
         ]
 
