@@ -136,6 +136,16 @@
       "kind": "release",
       "owner": "storage"
     },
+    "cloud.upload_keeps_going": {
+      "label": "Uploads keep going",
+      "about": "An upload from Upload music outlives the tab. The list is kept on this device (names, sizes and where each song got to, never audio), so a reload, a closed tab, a tab the browser discarded or a crash brings it back. In Chrome and Edge songs are chosen with the browser's own pickers, whose handles let SelectaDJ read them again: one press carries on, and after a reload while uploading it carries on by itself where the browser still allows it. Elsewhere the page asks for the same songs again and each one carries on from where it stopped. One tab of a browser has the list; another tab shows its progress and can move it over with one press. While the tab is hidden its title and icon show the progress, and a long upload can send one notification when it ends or needs the member, offered with a press. The service not answering (a restart) is waited out without counting against any song, and Cloud storage running out stops the run with the rest waiting. Off: the list lives in the tab only, as before.",
+      "requires": ["cloud.upload_page"],
+      "surfaces": ["cloud.uploads"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "storage"
+    },
     "cloud.stored_media": {
       "label": "Stored media",
       "about": "List, play, export and delete audio already stored in Cloud. Reads of stored media stay open without the cloud library grant, so nobody's library goes dark (ADR-0456).",

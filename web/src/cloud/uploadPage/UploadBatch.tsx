@@ -1,18 +1,42 @@
-import { ReactNode, useId } from 'react';
+import { ReactNode, useId, useState } from 'react';
 import { LinkIfThere } from '../../shell/PageLink';
 import { Icon } from '../../ui/Icon';
 import { Meter } from '../../ui/Meter';
+import { browserPacing } from '../cloudUploadPacing';
 import { MANAGE_STORAGE_PATH } from '../OverQuota';
 import type { Storage } from './UploadAside';
+import { answerNotifications, mayOfferNotifications } from './uploadAway';
+import { keepsHandles } from './uploadHandles';
+import { keepsGoing } from './uploadKeep';
 import { UploadList } from './UploadList';
-import { countWords, fitWords, headline, paceWords, restWords, sizeWords, songs } from './uploadPageWords';
-import { answerDuplicates, clearList, clearSettled, retryFailed, startUploads, stopUploads, type RunSnapshot } from './uploadRun';
+import { awayWords, countWords, fitWords, headline, keptWords, paceWords, restWords, sizeWords, songs, stallWords } from './uploadPageWords';
+import type { Pickers } from './UploadPicker';
+import { answerDuplicates, carryOn, clearList, clearSettled, retryFailed, stopUploads, type RunSnapshot } from './uploadRun';
+
+/** A batch this big takes long enough that being told when it ends is worth offering. */
+const WORTH_TELLING = { songs: 20, bytes: 500_000_000 };
+
+/** The one offer of a notification when a long upload ends or needs the member: from a press, and
+ * only while the browser has not been answered (uploadAway.ts sends it). */
+function NotifyOffer() {
+  const [shown, setShown] = useState(mayOfferNotifications);
+  if (!shown) return null;
+  const answer = (yes: boolean) => { setShown(false); void answerNotifications(yes); };
+  return (
+    <div className="up-note up-notify" data-tone="info" role="group" aria-label="Notification when uploads finish">
+      <Icon name="bell" size="toolbar" />
+      <p>This will take a while. Get a notification when it finishes or needs you, even with SelectaDJ out of sight?</p>
+      <button type="button" onClick={() => answer(true)}>Notify me</button>
+      <button type="button" className="quiet" onClick={() => answer(false)}>No thanks</button>
+    </div>
+  );
+}
 
 // The chosen songs as one piece of work (`cloud.upload_page`): what is ready and whether it fits,
 // one bar for the whole batch while it goes, the one question about songs already in the library,
 // then what happened and what happens next.
 
-export function UploadBatch({ run, scope, storage, hold, links, next }: {
+export function UploadBatch({ run, scope, storage, hold, links, next, pickers, carrying = { bytes: 0, count: 0 } }: {
   run: RunSnapshot;
   scope: string;
   /** Cloud storage, where the account has some to show. */
@@ -23,30 +47,52 @@ export function UploadBatch({ run, scope, storage, hold, links, next }: {
   links: boolean;
   /** What happens next, drawn once songs were added. */
   next: ReactNode;
+  /** The way to choose songs again, for a kept list whose files have to be chosen again. */
+  pickers?: Pickers;
+  /** Waiting songs that only carry on an upload the server holds open, and their bytes. */
+  carrying?: { bytes: number; count: number };
 }) {
   const titleId = useId();
   const { tally } = run;
   const begun = tally.settled + tally.failed + tally.stopped > 0;
-  const phase = run.running ? 'running' : !begun ? 'ready' : tally.toGo + tally.stopped > 0 ? 'stopped' : 'done';
+  const kept = !run.running && Boolean(run.kept) && tally.away > 0;
+  const phase = run.running ? 'running' : kept ? 'kept' : !begun ? 'ready' : tally.toGo + tally.stopped > 0 ? 'stopped' : 'done';
+  const keeping = keepsGoing();
   const rest = restWords(tally);
-  const fit = storage && !storage.over && (phase === 'ready' || phase === 'stopped') && tally.waitingBytes > 0 ? fitWords(tally.waitingBytes, storage.left) : null;
+  const fit = storage && !storage.over && (phase === 'ready' || phase === 'stopped' || phase === 'kept') && tally.waitingBytes - carrying.bytes > 0 ? fitWords(tally.waitingBytes - carrying.bytes, storage.left) : null;
+  const keptSaid = phase === 'kept' && run.kept ? keptWords(tally, run.kept.savedAt, Boolean(pickers?.folders)) : null;
   const retryable = tally.failed;
 
   let lead: string;
-  if (phase === 'ready') lead = `${sizeWords(tally.bytes)} in all.${fit?.fits ? ` ${fit.words}` : ''}`;
-  else if (phase === 'running') lead = 'You can open other pages. Uploads carry on while SelectaDJ stays open in this tab.';
-  else if (phase === 'stopped') lead = [rest, 'What was sent is kept, so carrying on does not start again.'].filter(Boolean).join(' ');
+  const carryWords = carrying.count ? ` ${carrying.count === tally.waiting ? (carrying.count === 1 ? 'It carries' : 'They carry') : `${carrying.count.toLocaleString()} of these ${carrying.count === 1 ? 'carries' : 'carry'}`} on from where ${carrying.count === 1 ? 'it' : 'they'} stopped.` : '';
+  if (phase === 'ready') lead = `${sizeWords(tally.bytes)} in all.${carryWords}${fit?.fits ? ` ${fit.words}` : ''}`;
+  else if (phase === 'running' && run.stalled && !run.offline) lead = stallWords(run.items);
+  else if (phase === 'running') lead = keeping ? awayWords({ phone: browserPacing.phone(), keepsFiles: keepsHandles() }) : 'You can open other pages. Uploads carry on while SelectaDJ stays open in this tab.';
+  else if (keptSaid) lead = keptSaid.lead;
+  else if (phase === 'stopped') {
+    const choose = tally.away - tally.awayAsk;
+    const again = choose ? `Choose the same ${choose === 1 ? 'song' : `${choose.toLocaleString()} songs`} again to carry ${choose === 1 ? 'it' : 'them'} on.` : '';
+    lead = [rest, 'What was sent is kept, so carrying on does not start again.', again].filter(Boolean).join(' ');
+  }
   else lead = rest;
 
+  // songs that have to be chosen again are not started from here: choosing them adds them back
+  const startable = tally.waiting + tally.stopped - (tally.away - tally.awayAsk);
   const start = (
-    <button type="button" className="primary" disabled={Boolean(hold) || tally.waiting + tally.stopped === 0} onClick={() => startUploads(scope)}>
+    <button type="button" className="primary" disabled={Boolean(hold) || startable <= 0 || run.asking} onClick={() => { void carryOn(scope); }}>
       {phase === 'ready' ? `Upload ${songs(tally.waiting)}` : 'Carry on'}
     </button>
+  );
+  const chooseAgain = pickers && tally.away > tally.awayAsk && (
+    <>
+      <button type="button" className={startable > 0 ? undefined : 'primary'} onClick={pickers.openFiles}>Choose files</button>
+      {pickers.folders && <button type="button" onClick={pickers.openFolder}>Choose a folder</button>}
+    </>
   );
   const clear = <button type="button" className="quiet" onClick={() => clearList(scope)}>Clear list</button>;
   let actions: ReactNode;
   if (phase === 'running') actions = <button type="button" onClick={() => stopUploads(scope)}><Icon name="stop" size="toolbar" />Stop</button>;
-  else if (phase === 'ready' || phase === 'stopped') actions = <>{start}{clear}</>;
+  else if (phase === 'ready' || phase === 'stopped' || phase === 'kept') actions = <>{startable > 0 && start}{chooseAgain}{clear}</>;
   else {
     actions = (
       <>
@@ -61,15 +107,17 @@ export function UploadBatch({ run, scope, storage, hold, links, next }: {
     <section className="up-card up-batch" aria-labelledby={titleId} data-phase={phase}>
       <div className="up-batch-head">
         <div className="up-batch-words">
-          <h2 className="up-title" id={titleId}>{headline(run)}</h2>
+          <h2 className="up-title" id={titleId}>{keptSaid ? keptSaid.title : headline(run)}</h2>
           {lead && <p className="up-lead">{lead}</p>}
         </div>
         <div className="up-batch-actions">{actions}</div>
       </div>
 
       {phase === 'running' && (
-        <Meter label="Uploaded" value={tally.doneBytes} max={Math.max(tally.bytes, 1)} valueText={countWords(tally)} detail={paceWords(tally, run.offline ? null : run.rate)} />
+        <Meter label="Uploaded" value={tally.doneBytes} max={Math.max(tally.bytes, 1)} valueText={countWords(tally)} detail={paceWords(tally, run.offline || run.stalled ? null : run.rate)} />
       )}
+      {phase === 'running' && keeping && (tally.total >= WORTH_TELLING.songs || tally.bytes >= WORTH_TELLING.bytes) && <NotifyOffer />}
+      {run.asking && <p className="up-note" data-tone="info" role="status"><Icon name="folder" size="toolbar" /><span>Your browser is asking whether SelectaDJ may read these songs again. Allow it to carry on.</span></p>}
 
       {run.running && run.offline && (
         <p className="up-note" data-tone="warn" role="status">
@@ -81,7 +129,8 @@ export function UploadBatch({ run, scope, storage, hold, links, next }: {
           </span>
         </p>
       )}
-      {!run.running && run.problem && (
+      {/* storage running out says so once, below, with the ways to more room */}
+      {!run.running && run.problem && run.halt !== 'room' && (
         <p className="up-note" data-tone="warn" role="alert"><Icon name="warning" size="toolbar" /><span>{run.problem}</span></p>
       )}
       {hold && phase !== 'running' && tally.waiting + tally.stopped + tally.failed > 0 && (
@@ -97,7 +146,9 @@ export function UploadBatch({ run, scope, storage, hold, links, next }: {
       {tally.noRoom > 0 && !run.running && (
         <div className="up-note" data-tone="warn" role="status">
           <Icon name="warning" size="toolbar" />
-          <p>{tally.noRoom === 1 ? '1 song did not fit in your Cloud storage.' : `${tally.noRoom} songs did not fit in your Cloud storage.`} Make room or get more storage, then try {tally.noRoom === 1 ? 'it' : 'them'} again.</p>
+          <p>{run.halt === 'room' && run.problem
+            ? run.problem
+            : `${tally.noRoom === 1 ? '1 song did not fit in your Cloud storage.' : `${tally.noRoom} songs did not fit in your Cloud storage.`} Make room or get more storage, then try ${tally.noRoom === 1 ? 'it' : 'them'} again.`}</p>
           {links && <LinkIfThere to={MANAGE_STORAGE_PATH} className="button">Manage storage</LinkIfThere>}
           {links && <LinkIfThere to="/account/billing" className="button">See plans</LinkIfThere>}
         </div>

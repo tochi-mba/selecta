@@ -70,6 +70,9 @@ const CLEAR_AT_ONCE = 4;
 
 export type Leftovers = {
   sessions: UploadSession[];
+  /** Every upload the server holds open, this list's own included: a chosen song that matches
+   * one only carries on, and its Cloud storage is already set aside (T-20261129-fd56). */
+  all: UploadSession[];
   /** While clearing: how many are gone of how many. */
   clearing: { done: number; total: number } | null;
   clear: () => Promise<void>;
@@ -79,6 +82,7 @@ export type Leftovers = {
  * run and the upload queue for songs on this device (cloudUploadQueue.ts) are left out. */
 export function useLeftovers(api: Api, workspaceId: string, scope: string, running: boolean): Leftovers {
   const [sessions, setSessions] = useState<UploadSession[]>([]);
+  const [all, setAll] = useState<UploadSession[]>([]);
   const [clearing, setClearing] = useState<Leftovers['clearing']>(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
@@ -87,7 +91,10 @@ export function useLeftovers(api: Api, workspaceId: string, scope: string, runni
       const found = await unfinishedUploads(api, workspaceId);
       const mine = sessionsInUse(scope);
       const queued = uploadSnapshot().workspaceId === workspaceId ? new Set(uploadRows().map((row) => row.sessionId)) : new Set<string | null>();
-      if (live.current) setSessions(found.filter((session) => !mine.has(session.id) && !queued.has(session.id)));
+      if (live.current) {
+        setAll(found);
+        setSessions(found.filter((session) => !mine.has(session.id) && !queued.has(session.id)));
+      }
     } catch {
       // the line is a convenience: choosing the same files again still carries them on
     }
@@ -112,7 +119,7 @@ export function useLeftovers(api: Api, workspaceId: string, scope: string, runni
     await load();
     if (live.current) setClearing(null);
   }, [api, workspaceId, sessions, load]);
-  return { sessions, clearing, clear };
+  return { sessions, all, clearing, clear };
 }
 
 /** Names listed behind the disclosure, then "and N more". */

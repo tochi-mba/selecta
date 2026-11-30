@@ -1,9 +1,14 @@
 import { useSyncExternalStore } from 'react';
+import { onAccountMessage, setTabBusy } from '../accountTabs';
 import { showTitle } from '../backgroundImport';
 import { browserPacing, guardUnload, holdScreen } from '../cloudUploadPacing';
-import { fileKey, LIST_LIMIT, pickAudio } from './uploadFiles';
+import { endAway, watchAway } from './uploadAway';
+import { fileKey, isAudioFile, LIST_LIMIT, pickAudio } from './uploadFiles';
+import { askAgain, inTurns, type Chosen } from './uploadHandles';
+import { dropEveryKept, dropKept, holdsList, keepHooks, keepList, keepsGoing, restoreKept, takeList } from './uploadKeep';
+import { MOVED } from './uploadPageWords';
 import { drive, halt, letGo, sayEnd, wake } from './uploadRunEngine';
-import { EMPTY_RUN, everyRun, existingRun, forgetRun, newId, patch, publish, runFor, snapshotOf, subscribeRuns, tellEveryone, type Run, type RunDeps, type RunSnapshot } from './uploadRunState';
+import { EMPTY_RUN, everyRun, existingRun, forgetRun, newId, patch, publish, runFor, snapshotOf, subscribeRuns, tellEveryone, type Entry, type Run, type RunDeps, type RunSnapshot, type UploadItem } from './uploadRunState';
 
 // What a member does with the upload run (`cloud.upload_page`): choose songs, start, stop one or
 // all of them, carry on, try again, answer the one question about songs already in the library,
@@ -12,6 +17,7 @@ import { EMPTY_RUN, everyRun, existingRun, forgetRun, newId, patch, publish, run
 
 export { scopeOf, EMPTY_RUN } from './uploadRunState';
 export type { FileState, RunSnapshot, Tally, UploadItem } from './uploadRunState';
+export type { Chosen } from './uploadHandles';
 
 /** The run for one place, as React reads it. */
 export function useUploadRun(scope: string): RunSnapshot {
@@ -23,6 +29,22 @@ export function useUploadRun(scope: string): RunSnapshot {
  * the pages, so a run that outlives the page always asks with the newest sign-in. */
 export function bindUploads(scope: string, deps: RunDeps): void {
   runFor(scope).deps = deps;
+  if (!keepsGoing()) return;
+  wakeKeeping();
+  // the list kept on this device comes back once per visit, and carries on by itself after a
+  // reload while it was uploading, where the browser still allows reading the files
+  void restoreKept(scope).then((byItself) => { if (byItself) void carryOn(scope, false); });
+}
+
+let keeping = false;
+
+/** Once a visit: the title and icon follow the runs, and a sign-out in another tab stops them. */
+function wakeKeeping(): void {
+  if (keeping) return;
+  keeping = true;
+  watchAway();
+  keepHooks({ stop: stopAndWait, carryOn: (scope) => { void carryOn(scope, false); } });
+  onAccountMessage((message) => { if (message.kind === 'signed-out') endUploadRuns(); });
 }
 
 // --- one guard for the tab, while any run is going -------------------------------------------------
@@ -45,11 +67,18 @@ function titleNow(): void {
 function guard(): void {
   if (guards || !anyRunning()) return;
   // closing or reloading the tab asks first: the songs are only in this tab's memory
-  const stops = [guardUnload(anyRunning), holdScreen(browserPacing), subscribeRuns(titleNow)];
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', titleNow);
-    stops.push(() => document.removeEventListener('visibilitychange', titleNow));
+  const stops = [guardUnload(anyRunning), holdScreen(browserPacing)];
+  // with the list kept, the title and the tab's icon are uploadAway.ts's
+  if (!keepsGoing()) {
+    stops.push(subscribeRuns(titleNow));
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', titleNow);
+      stops.push(() => document.removeEventListener('visibilitychange', titleNow));
+    }
   }
+  // a sign-out pressed in any tab says first that it stops these uploads
+  setTabBusy({ uploading: true });
+  stops.push(() => setTabBusy({ uploading: false }));
   guards = stops;
 }
 
@@ -57,35 +86,94 @@ function unguard(): void {
   if (!guards || anyRunning()) return;
   for (const stop of guards) stop();
   guards = null;
-  showTitle(null);
+  if (!keepsGoing()) showTitle(null);
 }
 
 // --- the list ------------------------------------------------------------------------------------
 
+export type Added = { added: number; ignored: number; overflow: number; found?: number; elsewhere?: boolean };
+
 /** Add chosen or dropped files to the list. Music only; a file already listed is not added twice.
  * Songs added while a run is going join it. */
-export function addFiles(scope: string, files: readonly File[]): { added: number; ignored: number; overflow: number } {
-  const run = runFor(scope);
+export function addFiles(scope: string, files: readonly File[]): Added {
   const { audio, ignored } = pickAudio(files);
+  const added = addChosen(scope, audio.map((file) => ({ file, path: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name })), ignored);
+  return { added: added.added, ignored: added.ignored, overflow: added.overflow, ...(added.found ? { found: added.found } : {}) };
+}
+
+/** Songs chosen on the page (`cloud.upload_keeps_going`): this tab takes the list first, so only
+ * one tab of the browser has it. Nothing is added while another tab has it. */
+export async function addSongs(scope: string, chosen: readonly Chosen[]): Promise<Added> {
+  if (keepsGoing() && !(await keepList(scope))) return { added: 0, ignored: 0, overflow: 0, elsewhere: true };
+  return addChosen(scope, chosen, 0);
+}
+
+const nameKey = (name: string, size: number) => `${name}\u0000${size}`;
+
+/** The kept songs waiting for their files, by the file's own key, and by name and size for a song
+ * chosen another way this time. */
+function awayIndex(run: Run): { byKey: Map<string, number>; byName: Map<string, number> } {
+  const byKey = new Map<string, number>();
+  const byName = new Map<string, number>();
+  for (const [id, entry] of run.entries) {
+    const item = run.items.get(id);
+    if (entry.file || !item?.away) continue;
+    byKey.set(entry.key, id);
+    byName.set(nameKey(item.name, item.size), id);
+  }
+  return { byKey, byName };
+}
+
+/** A kept song's file is back in this tab: it carries on from where it stopped. */
+function attach(run: Run, id: number, one: Chosen): void {
+  const entry = run.entries.get(id)!;
+  const item = run.items.get(id)!;
+  const { file } = one;
+  // a file that changed since is read afresh
+  if (entry.lastModified && entry.lastModified !== file.lastModified) entry.sha = undefined;
+  entry.file = file;
+  entry.lastModified = file.lastModified;
+  if (one.handle) { entry.handle = one.handle; entry.root = one.root ?? one.handle; }
+  run.items.set(id, { ...item, size: file.size, away: undefined, detail: undefined });
+}
+
+function addChosen(scope: string, chosen: readonly Chosen[], ignoredBefore: number): Added {
+  const run = runFor(scope);
   let added = 0;
+  let found = 0;
   let overflow = 0;
-  for (const file of audio) {
-    const key = fileKey(file);
+  let ignored = ignoredBefore;
+  const away = run.snapshot.tally.away ? awayIndex(run) : null;
+  for (const one of chosen) {
+    const { file } = one;
+    if (!isAudioFile(file)) { ignored += 1; continue; }
+    const key = fileKey(file, one.path);
+    const back = away ? away.byKey.get(key) ?? away.byName.get(nameKey(file.name, file.size)) : undefined;
+    if (away && back !== undefined) {
+      const item = run.items.get(back)!;
+      away.byKey.delete(run.entries.get(back)!.key);
+      away.byName.delete(nameKey(item.name, item.size));
+      attach(run, back, one);
+      found += 1;
+      continue;
+    }
     if (run.keys.has(key)) continue;
     if (run.order.length >= LIST_LIMIT) { overflow += 1; continue; }
     const id = newId();
     run.keys.add(key);
     run.order.push(id);
-    run.entries.set(id, { file, key, tries: 0, keepCopy: false, askedAgain: false, base: 0, queued: false });
+    const entry: Entry = { file, key, lastModified: file.lastModified, tries: 0, keepCopy: false, askedAgain: false, base: 0, queued: false };
+    if (one.handle) { entry.handle = one.handle; entry.root = one.root ?? one.handle; }
+    run.entries.set(id, entry);
     run.items.set(id, { id, name: file.name, size: file.size, state: 'waiting', sent: 0, resumed: false, held: false });
     added += 1;
   }
   // a confirmed batch covered the songs there were: more songs are asked about again
   if (added) run.batchId = null;
   // what the last choice left out, said until the next choice
-  publish(run, { ignored, overflow, ...(added ? { unseen: false } : {}) });
-  if (added && run.snapshot.running) wake(run);
-  return { added, ignored, overflow };
+  publish(run, { ignored, overflow, ...(added || found ? { unseen: false } : {}) });
+  if ((added || found) && run.snapshot.running) wake(run);
+  return { added, ignored, overflow, found };
 }
 
 function drop(run: Run, id: number): void {
@@ -113,6 +201,7 @@ export function removeItem(scope: string, id: number): void {
 
 function forgetList(run: Run): void {
   const deps = run.deps;
+  dropKept(run.scope);
   forgetRun(run.scope);
   if (deps) runFor(run.scope).deps = deps;
   publish(runFor(run.scope));
@@ -145,12 +234,21 @@ export function clearSettled(scope: string): void {
 export function startUploads(scope: string, revive = true): void {
   const run = existingRun(scope);
   if (!run || !run.deps || run.snapshot.running) return;
+  // the list is another tab's: this one takes it first (normally held from the first choice)
+  if (keepsGoing() && !holdsList(scope)) { void keepList(scope).then((mine) => { if (mine) startUploads(scope, revive); }); return; }
   if (revive) for (const [id, item] of run.items) if (item.state === 'stopped') patch(run, id, { state: 'waiting', detail: undefined });
-  if (!run.snapshot.tally.waiting) return;
+  // songs waiting for their files are not this run's until the files are back
+  if (run.snapshot.tally.waiting - run.snapshot.tally.away <= 0) return;
   run.stopAll = new AbortController();
-  publish(run, { running: true, halt: null, problem: null, offline: false, waitReason: null, rate: null, unseen: false });
+  run.startedAt = Date.now();
+  run.movedAt = Date.now();
+  publish(run, { running: true, halt: null, problem: null, offline: false, waitReason: null, rate: null, unseen: false, stalled: false, kept: null });
   guard();
+  let ended: () => void = () => undefined;
+  driving.set(scope, new Promise<void>((resolve) => { ended = resolve; }));
   void drive(run).catch(() => undefined).finally(() => {
+    driving.delete(scope);
+    ended();
     run.stopAll = null;
     if (run.acceptedTimer) { clearTimeout(run.acceptedTimer); run.acceptedTimer = null; }
     run.deps?.onAccepted?.();
@@ -158,6 +256,56 @@ export function startUploads(scope: string, revive = true): void {
     unguard();
     sayEnd(run);
   });
+}
+
+/** Runs going now, by place, settled when each ends. */
+const driving = new Map<string, Promise<void>>();
+
+/** Stop the run and wait for it to end: another tab is taking the list over. */
+async function stopAndWait(scope: string): Promise<void> {
+  const run = existingRun(scope);
+  if (!run?.snapshot.running) return;
+  const ending = driving.get(scope);
+  run.answer?.(false);
+  halt(run, 'moved');
+  await ending;
+}
+
+/** Carry on a list kept from an earlier visit (`cloud.upload_keeps_going`): ask the browser once,
+ * from the member's press, to let SelectaDJ read the kept files again, read them, then start
+ * (`press` false: the browser already allows it, so nothing is asked). A song whose file is gone,
+ * or that the browser would not allow, waits to be chosen again. */
+export async function carryOn(scope: string, press = true): Promise<void> {
+  const run = existingRun(scope);
+  if (!run || run.snapshot.running || run.snapshot.asking) return;
+  if (keepsGoing() && !holdsList(scope) && !(await keepList(scope))) return;
+  const away = [...run.entries].filter(([id, entry]) => !entry.file && entry.handle && run.items.get(id)?.away === 'ask');
+  if (away.length) {
+    publish(run, { asking: true });
+    try {
+      const covers = (entry: Entry) => entry.root ?? entry.handle!;
+      const allowed = press ? await askAgain(away.map(([, entry]) => covers(entry))) : new Set(away.map(([, entry]) => covers(entry)));
+      const read = await inTurns(away, async ([id, entry]) => {
+        if (!allowed.has(covers(entry))) return { id, file: null as File | null, missing: false };
+        try { return { id, file: await entry.handle!.getFile(), missing: false }; } catch { return { id, file: null as File | null, missing: true }; }
+      });
+      // one redraw for the whole list, not one a song
+      for (const { id, file, missing } of read) {
+        const item = run.items.get(id);
+        if (!item || !run.entries.has(id)) continue;
+        if (file) attach(run, id, { file, path: '' });
+        else run.items.set(id, { ...item, away: 'choose', detail: missing ? MOVED : undefined } satisfies UploadItem);
+      }
+    } finally {
+      publish(run, { asking: false });
+    }
+  }
+  startUploads(scope);
+}
+
+/** "Use this tab instead": the list moves here from the tab that has it. */
+export function takeOver(scope: string): Promise<boolean> {
+  return takeList(scope);
 }
 
 /** Stop everything. Songs on their way stop where they are and can be carried on. */
@@ -243,7 +391,9 @@ export function markSeen(scope: string): void {
 
 /** Sessions the run is using, so the page never counts them as "did not finish". */
 export function sessionsInUse(scope: string): ReadonlySet<string> {
-  return existingRun(scope)?.claimed ?? new Set<string>();
+  const run = existingRun(scope);
+  if (!run) return new Set<string>();
+  return run.remembered.size ? new Set([...run.claimed, ...run.remembered]) : run.claimed;
 }
 
 /** Sign-out, or the account changed: every run stops and every list is forgotten. */
@@ -255,6 +405,8 @@ export function endUploadRuns(): void {
   }
   if (guards) { for (const stop of guards) stop(); guards = null; }
   showTitle(null);
+  // nothing chosen here stays on this device for whoever signs in next
+  if (keeping || keepsGoing()) { dropEveryKept(); endAway(); }
   tellEveryone();
 }
 
