@@ -7,7 +7,8 @@
 //           rights | blocked | many | chip
 //           and, leaving the tab (`cloud.upload_keeps_going`): kept | kept-choose | asking |
 //           elsewhere | elsewhere-idle | unreachable | offline | stalled | room | notify |
-//           chip-kept | chip-room | chip-offline
+//           chip-kept | chip-room | chip-offline | second-tab (nothing of its own: open it beside
+//           a tab in another of these states to see one tab show the other's upload)
 //   theme   light | dark (else the system's)
 //   venue   1 draws it as an organisation's venue page does (one column, no Cloud storage)
 import { useEffect, useMemo, useState } from 'react';
@@ -28,6 +29,7 @@ import { PageUploadChip } from '../cloud/uploadPage/PageUploadChip';
 import { UploadPage } from '../cloud/uploadPage/UploadPage';
 import { addFiles, scopeOf, startUploads, stopUploads } from '../cloud/uploadPage/uploadRun';
 import { UPLOAD_TUNING } from '../cloud/uploadPage/uploadRunEngine';
+import { forgetEveryKept } from '../cloud/uploadPage/uploadKeepStore';
 import { publish, runFor, type FileHandleLike } from '../cloud/uploadPage/uploadRunState';
 import type { UploadSession } from '../cloud/uploadParts';
 import { setAccountFeatures } from '../flags';
@@ -37,7 +39,7 @@ import { Toaster } from '../ui/toasts';
 const params = new URLSearchParams(location.search);
 const state = params.get('state') ?? 'empty';
 /** States that show what happens when the member leaves the tab. */
-const KEEPS = ['kept', 'kept-choose', 'asking', 'elsewhere', 'elsewhere-idle', 'unreachable', 'offline', 'stalled', 'room', 'notify', 'chip-kept', 'chip-room', 'chip-offline'];
+const KEEPS = ['second-tab', 'kept', 'kept-choose', 'asking', 'elsewhere', 'elsewhere-idle', 'unreachable', 'offline', 'stalled', 'room', 'notify', 'chip-kept', 'chip-room', 'chip-offline'];
 const keeps = KEEPS.includes(state);
 const chipState = state === 'chip' || state.startsWith('chip-');
 const venue = params.get('venue') === '1';
@@ -170,7 +172,10 @@ export function UploadGallery() {
     // a bar that never moves, for the time left to be taken away
     const slow = ['running', 'chip', 'stopped', 'unreachable', 'offline', 'notify', 'chip-offline'].includes(state);
     installTransport(state === 'stalled' ? 0 : slow ? 4 * MB : 400 * MB);
-    setReady(true);
+    // each state starts from nothing: a list an earlier state kept on this device is not brought
+    // back (a second tab leaves the first tab's list as it is)
+    if (state === 'second-tab') setReady(true);
+    else void forgetEveryKept().then(() => setReady(true));
     const later = (work: () => void, ms: number) => window.setTimeout(work, ms);
     const begin = (files: File[], start: boolean) => later(() => { addFiles(scope, files); if (start) later(() => startUploads(scope), 50); }, 200);
     if (state === 'ready') begin(songs(12), false);
@@ -192,7 +197,12 @@ export function UploadGallery() {
       later(() => publish(runFor(scope), { offline: true, waitReason: state === 'unreachable' ? 'unreachable' : 'offline', rate: null }), 1500);
     }
     if (state === 'stalled') begin(songs(14), true);
-    if (state === 'notify') begin(many(120), true);
+    if (state === 'notify') {
+      // the browser pane answers "denied" for every page; the offer is drawn as a browser that has
+      // not been asked yet draws it
+      try { Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'default' }); } catch { /* no notifications here */ }
+      begin(many(120), true);
+    }
     if (state === 'room' || state === 'chip-room') begin([...songs(3), fakeFile('no-room Asake - Sungba.flac', 96 * MB), ...songs(6, 'b')], true);
     if (state === 'mixed') begin([...songs(4), fakeFile('too-big Live Set (3 hours).wav', 612 * MB), fakeFile('no-room Asake - Sungba.flac', 96 * MB), fakeFile('not-audio Notes renamed.mp3', 2 * MB), fakeFile('drops Rema - Charm.mp3', 7 * MB), fakeFile('have-it Tems - Higher.mp3', 9 * MB)], true);
   }, [api, scope]);

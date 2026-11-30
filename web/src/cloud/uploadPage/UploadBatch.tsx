@@ -129,7 +129,8 @@ export function UploadBatch({ run, scope, storage, hold, links, next, pickers, c
           </span>
         </p>
       )}
-      {!run.running && run.problem && (
+      {/* storage running out says so once, below, with the ways to more room */}
+      {!run.running && run.problem && run.halt !== 'room' && (
         <p className="up-note" data-tone="warn" role="alert"><Icon name="warning" size="toolbar" /><span>{run.problem}</span></p>
       )}
       {hold && phase !== 'running' && tally.waiting + tally.stopped + tally.failed > 0 && (
@@ -145,7 +146,9 @@ export function UploadBatch({ run, scope, storage, hold, links, next, pickers, c
       {tally.noRoom > 0 && !run.running && (
         <div className="up-note" data-tone="warn" role="status">
           <Icon name="warning" size="toolbar" />
-          <p>{tally.noRoom === 1 ? '1 song did not fit in your Cloud storage.' : `${tally.noRoom} songs did not fit in your Cloud storage.`} Make room or get more storage, then try {tally.noRoom === 1 ? 'it' : 'them'} again.</p>
+          <p>{run.halt === 'room' && run.problem
+            ? run.problem
+            : `${tally.noRoom === 1 ? '1 song did not fit in your Cloud storage.' : `${tally.noRoom} songs did not fit in your Cloud storage.`} Make room or get more storage, then try ${tally.noRoom === 1 ? 'it' : 'them'} again.`}</p>
           {links && <LinkIfThere to={MANAGE_STORAGE_PATH} className="button">Manage storage</LinkIfThere>}
           {links && <LinkIfThere to="/account/billing" className="button">See plans</LinkIfThere>}
         </div>

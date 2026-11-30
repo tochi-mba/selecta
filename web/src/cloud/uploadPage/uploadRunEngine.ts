@@ -363,9 +363,6 @@ async function prepare(run: Run, signal: AbortSignal): Promise<void> {
 
 function noteRate(run: Run): void {
   const now = UPLOAD_TUNING.now();
-  run.movedAt = Date.now();
-  // moving again: the time left is said again once it is steady (uploadAway.ts took it away)
-  if (run.snapshot.stalled) run.snapshot = { ...run.snapshot, stalled: false };
   if (!run.rateAt) { run.rateAt = now; run.rateMoved = run.moved; return; }
   const elapsed = now - run.rateAt;
   if (elapsed < 1_000) return;
@@ -394,6 +391,11 @@ async function sendOne(run: Run, id: number, signal: AbortSignal): Promise<void>
       entry.base = 0;
       let last = 0;
       const onBytes = (sent: number) => {
+        if (sent > last) {
+          run.movedAt = Date.now();
+          // moving again: the time left comes back once it is steady (uploadAway.ts took it away)
+          if (run.snapshot.stalled) run.snapshot = { ...run.snapshot, stalled: false };
+        }
         run.moved += Math.max(0, sent - last);
         last = sent;
         noteRate(run);
