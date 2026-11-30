@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.engine import Engine
 from starlette.concurrency import run_in_threadpool
 
+from selecta import flags
 from selecta.admin import state as emergency_state
 from selecta.authz.roles import WorkspaceAction
 from selecta.billing import live_prices, offers, stripe_sync
@@ -52,6 +53,9 @@ class CheckoutRequest(BaseModel):
 
 class PortalRequest(BaseModel):
     return_url: str | None = Field(default=None, max_length=2048)
+    # Open the portal straight at cancelling the plan (flag `billing.one_click_cancel`, UK DMCC):
+    # one confirmation in Stripe, the plan runs to the end of the period and nothing is deleted.
+    cancel: bool = False
 
 
 def _trusted_origin(url: str, origins: tuple[str, ...]) -> bool:
@@ -99,6 +103,17 @@ def _paused(conn: Any, workspace_id: str) -> bool:
         .limit(1)
     ).first()
     return found is not None
+
+
+def _cancellable_subscription(conn: Any, workspace_id: str) -> str | None:
+    """The workspace's live subscription, for the portal's cancel flow, or None."""
+    return conn.execute(
+        select(subscriptions.c.stripe_subscription_id)
+        .where(subscriptions.c.workspace_id == workspace_id,
+               subscriptions.c.status.in_(("active", "trialing", "past_due")))
+        .order_by(subscriptions.c.updated_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
 
 
 def _checkout_prices() -> dict[str, PricePlan]:
@@ -293,10 +308,15 @@ def install_routes(
                     stripe_customers.c.workspace_id == principal.workspace.id
                 )
             ).scalar_one_or_none()
+            cancelling = (
+                _cancellable_subscription(conn, principal.workspace.id)
+                if body.cancel and flags.on("billing.one_click_cancel") else None
+            )
         if not customer_id:
             raise HTTPException(status_code=409, detail={"code": "billing_customer_not_found"})
         try:
             session = stripe().create_portal_session(
+                **({"cancel_subscription_id": cancelling} if cancelling else {}),
                 customer_id=customer_id,
                 return_url=return_url,
                 idempotency_key=_stripe_idempotency(

@@ -58,11 +58,24 @@
       "kind": "release",
       "owner": "billing"
     },
+    "billing.one_click_cancel": {
+      "label": "Cancel in one click",
+      "about": "A Cancel plan button on Plan and billing opens Stripe's portal straight at cancelling, one confirmation away (UK DMCC). The plan runs to the end of the period paid for, then Free follows, and nothing in the library is deleted. Off, cancelling is inside the portal's Change plan, as before.",
+      "default": false,
+      "requires": ["billing.portal"],
+      "surfaces": ["cloud.billing"],
+      "words": ["Cancel plan"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "kind": "release",
+      "owner": "billing"
+    },
     "billing.purchase_celebration": {
       "label": "What you bought, after Checkout",
       "about": "Back from Stripe, a short syncing state while the payment settles, then what is now active with a receipt summary (plan, add-on, renewal date, Cancel any time) and three tiles to start using it. Plays once, never loops, and nothing moves in Still or with reduced motion. Off, the page says the payment is confirmed in one line, as before.",
       "default": false,
       "requires": ["billing.checkout"],
+      "routes": ["GET /api/billing/receipt"],
       "surfaces": ["cloud.billing"],
       "words": ["Cancel any time", "Start here"],
       "modes": ["cloud"],

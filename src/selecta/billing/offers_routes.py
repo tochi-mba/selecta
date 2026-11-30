@@ -272,6 +272,44 @@ def install_routes(
 
         return change_items(request, claims, idempotency_key, choose)
 
+    # What was bought, for the page after Checkout (flag `billing.purchase_celebration`) -------
+
+    @app.get("/api/billing/receipt")
+    def receipt(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
+        """The plan the workspace has now, how it is billed, when it renews, and its add-on:
+        the receipt summary shown once a payment has settled. Names no card and no amount
+        Stripe did not charge."""
+        principal = member(claims, request)
+        workspace_id = principal.workspace.id
+        flag = "billing.purchase_celebration"
+        with transaction(engine, workspace_id) as conn:
+            cloud_gate.require(conn, principal, flag, request.app.state.flag_rules)
+            now = db_now(conn)
+            plan = plan_now(conn, workspace_id, now)
+            row = conn.execute(
+                sa.select(subscriptions.c.price_id, subscriptions.c.current_period_end,
+                          subscriptions.c.cancel_at_period_end)
+                .where(subscriptions.c.workspace_id == workspace_id,
+                       subscriptions.c.status.in_(("active", "trialing", "past_due")))
+                .order_by(subscriptions.c.updated_at.desc())
+                .limit(1)
+            ).first()
+            held = offers.held_addon(conn, workspace_id)
+            pass_state = party_pass.look(conn, workspace_id, now)
+        price = load_price_map().get(row.price_id or "") if row is not None else None
+        return {
+            "plan": plan.id,
+            "plan_label": plan.label,
+            "interval": None if price is None else price.interval,
+            "renews_at": None if row is None or row.cancel_at_period_end
+            else row.current_period_end,
+            "ends_at": row.current_period_end if row is not None and row.cancel_at_period_end
+            else None,
+            "addon": None if held is None else {"id": held.addon.id, "label": held.addon.label,
+                                                "interval": held.interval},
+            "party_pass": party_pass.public(pass_state),
+        }
+
     # The Party Night Pass -------------------------------------------------------------------
 
     def pass_why_not(conn: Any, workspace_id: str, plan: plans.Plan, now: float) -> str | None:

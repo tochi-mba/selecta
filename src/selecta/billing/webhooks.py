@@ -571,8 +571,13 @@ class HttpStripeClient:
         customer_id: str,
         return_url: str,
         idempotency_key: str,
+        cancel_subscription_id: str | None = None,
     ) -> dict[str, Any]:
         data = {"customer": customer_id, "return_url": return_url}
+        if cancel_subscription_id:
+            # straight to cancelling that subscription: one confirmation in Stripe's portal
+            data["flow_data[type]"] = "subscription_cancel"
+            data["flow_data[subscription_cancel][subscription]"] = cancel_subscription_id
         configuration = branding.portal_configuration_id()
         if configuration:
             data["configuration"] = configuration  # SelectaDJ's own portal (billing-portal-setup)
