@@ -24,7 +24,7 @@ vi.mock('@workos-inc/authkit-react', () => ({
 }));
 
 const { CloudApp, pageFor } = await import('./CloudApp');
-await import('./CloudShell');
+await import('./CloudSignedIn');
 const { configureConnection } = await import('./connection');
 
 let account: Account;

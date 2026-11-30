@@ -19,6 +19,7 @@ from selecta.analysis.features import (
     loudness,
     waveform_peaks,
 )
+from selecta.analysis.features_file import read_features
 from selecta.analysis.key import KeyDetector, KeyResult
 from selecta.cache_care import replace_when_free
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE, Settings
@@ -315,10 +316,3 @@ def load_features(
             legacy=settings.features_dir,
         )
     return read_features(features_path(settings, song_id), names)
-
-
-def read_features(path: Path, names: tuple[str, ...] | None = None) -> dict[str, np.ndarray]:
-    """The arrays in one features file, or only `names` of them."""
-    with np.load(path) as data:
-        wanted = data.files if names is None else [name for name in names if name in data.files]
-        return {name: data[name] for name in wanted}

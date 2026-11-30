@@ -616,7 +616,7 @@ def plan_mix(engine: Engine, workspace_id: str, read_object: Callable[[str, Path
     core's from those facts (`hosted_brain.plan_order`) whenever it can plan one."""
     from selecta import flags, hosted_facts
     from selecta.planner.beam import plan_set
-    from selecta.workers.engine_handlers import song_from_analysis
+    from selecta.workers.analysis_file import song_from_analysis
 
     with transaction(engine, workspace_id) as conn:
         songs = _songs(conn, workspace_id, ids)

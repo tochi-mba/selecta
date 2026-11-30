@@ -12,10 +12,8 @@ the upload path can hand it a plain dict or a real mutagen tag object.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import sqlalchemy as sa
@@ -24,27 +22,19 @@ from sqlalchemy.engine import Connection
 from selecta.business.commercial_audit import audit
 from selecta.business.commercial_schema import biz_isrc_edits, biz_play_log
 from selecta.business.errors import BusinessError
+from selecta.business.isrc_tags import (  # noqa: F401 - this module's public names
+    TAG_KEYS,
+    normalise,
+    read_from_file,
+    read_from_tags,
+)
 from selecta.persistence import new_id
 
-_ISRC = re.compile(r"^[A-Z]{2}[A-Z0-9]{3}[0-9]{2}[0-9]{5}$")
-TAG_KEYS = ("TSRC", "isrc", "ISRC", "----:com.apple.iTunes:ISRC", "----:com.apple.iTunes:isrc")
 EDIT_SOURCES = ("tag", "manual")
 
 
 class InvalidIsrc(BusinessError):
     code = "invalid_isrc"
-
-
-def normalise(raw: str | bytes | None) -> str | None:
-    """The 12-character ISRC in `raw`, or None when it is not a valid ISRC."""
-    if raw is None:
-        return None
-    if isinstance(raw, bytes):
-        raw = raw.decode("utf-8", "replace")
-    text = re.sub(r"[\s\-_.]", "", str(raw)).upper()
-    if text.startswith("ISRC"):
-        text = text[4:].lstrip(":")
-    return text if _ISRC.match(text) else None
 
 
 def is_valid(raw: str | bytes | None) -> bool:
@@ -57,53 +47,6 @@ def display(isrc: str) -> str:
     if value is None:
         raise InvalidIsrc("That is not a valid ISRC.")
     return f"{value[:2]}-{value[2:5]}-{value[5:7]}-{value[7:]}"
-
-
-def _texts(value: Any) -> list[Any]:
-    if value is None:
-        return []
-    text = getattr(value, "text", None)  # mutagen ID3 frame
-    if text is not None:
-        return _texts(text)
-    if isinstance(value, str | bytes):
-        return [value]
-    if isinstance(value, list | tuple):
-        out: list[Any] = []
-        for item in value:
-            out.extend(_texts(item))
-        return out
-    return [bytes(value) if isinstance(value, bytearray | memoryview) else str(value)]
-
-
-def read_from_tags(tags: Mapping[str, Any] | Any | None) -> str | None:
-    """The first valid ISRC in a mutagen-like tag mapping, or None."""
-    if tags is None:
-        return None
-    for key in TAG_KEYS:
-        try:
-            value = tags[key]
-        except (KeyError, ValueError, TypeError):
-            continue
-        for text in _texts(value):
-            found = normalise(text)
-            if found:
-                return found
-    return None
-
-
-def read_from_file(path: str | Path) -> str | None:
-    """ISRC from an audio file's tags with mutagen; None when unreadable or untagged."""
-    try:
-        import mutagen
-    except ImportError:  # pragma: no cover - mutagen is a dependency
-        return None
-    try:
-        audio = mutagen.File(str(path))
-    except Exception:  # noqa: BLE001 - a broken tag must never block an upload
-        return None
-    if audio is None:
-        return None
-    return read_from_tags(audio.tags)
 
 
 # ---------------------------------------------------------------------------------------------

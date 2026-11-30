@@ -57,6 +57,16 @@
       "owner": "lucy",
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Changes what Lucy is given about a song and the wording of her settings list; it adds no page or control of its own"
+    },
+    "cloud.idle_rest": {
+      "label": "Idle Cloud pages rest",
+      "about": "With nothing playing or paused on any device and no audio open in this browser, a Cloud page stops drawing its player position again twice a second, because that position cannot move. It starts again the moment a song starts here or on another device. Off: the page is drawn again twice a second all the time, as before.",
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "playback",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Changes how often a page is drawn while nothing plays; it adds no page, control or word"
     }
   }
 }

@@ -32,7 +32,7 @@ vi.mock('../media', async (importOriginal) => {
 
 const media = await import('../media');
 const { CloudApp } = await import('./CloudApp');
-await import('./CloudShell');
+await import('./CloudSignedIn');
 
 type Row = { id: number; title: string; artist: string; available_on: number; content_sha256?: string; cloud?: { asset_id: string; bytes: number; format: string | null; copies: number } | null };
 
@@ -118,7 +118,8 @@ describe('with cloud.one_shell on, every account opens the Cloud shell', () => {
     render(<CloudApp />);
     const nav = await mainNav();
     expect(link(nav, 'Workspace')).not.toBeNull();
-    expect(link(nav, 'Upload music')).toHaveAttribute('href', '/upload');
+    // the Library's Add music is the way in to uploading: the navigation has no place for it
+    expect(link(nav, 'Upload music')).toBeNull();
     expect(screen.queryByText(CLOUD_ONLY_FOOTER)).toBeNull();
   });
 
@@ -129,7 +130,8 @@ describe('with cloud.one_shell on, every account opens the Cloud shell', () => {
     for (const label of ['Listen', 'Make a Mix', 'My Mixes', 'Library']) expect(nav.querySelector(`[aria-label="${label}"]`)).not.toBeNull();
     expect(link(nav, 'Workspace')).toBeNull();
     expect(link(nav, 'This device')).toBeNull();
-    expect(link(nav, 'Upload music')).toHaveAttribute('href', '/upload');
+    // the Library's Add music is the way in to uploading: the navigation has no place for it
+    expect(link(nav, 'Upload music')).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Cloud workspace' })).toBeNull();
     expect(screen.queryByRole('heading', { level: 1, name: 'Overview' })).toBeNull();
     expect(await screen.findByText(CLOUD_ONLY_FOOTER)).toBeInTheDocument();

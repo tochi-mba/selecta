@@ -5,6 +5,7 @@ import { askerOf, openRoomId } from '../rooms/useRoomSession';
 import { accountRequests, accountRequestsOn, type AccountRequest } from './accountRequests';
 import { ACCOUNT_OFFER, accountPlacements, placingOn, type Placement, type Playback } from './accountPlacements';
 import { flagListed } from '../flags';
+import { ROOM_REQUEST_EVENT } from './eventNames';
 import { cloudOnlyOpen } from './musicHomes';
 import { addedOnReturn, comingUp, notHereWords, notOnSpeaker, playsOn, programmeWithNext, speakerHolds, type ControllerLink, type WhereHeld } from '../devices/controller';
 
@@ -34,7 +35,7 @@ import { addedOnReturn, comingUp, notHereWords, notOnSpeaker, playsOn, programme
  */
 
 /** CloudApp dispatches this on `window` for each `requests.room` event on the workspace stream. */
-export const ROOM_REQUEST_EVENT = 'selecta:room-request';
+export { ROOM_REQUEST_EVENT };
 
 export const JOINS_BY_HAND = 'Add next plays a song right after the current one.';
 export const NOT_ON_THIS_DEVICE = 'This song’s file isn’t on this device. Connect it in Library to play it.';

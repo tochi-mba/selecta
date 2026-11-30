@@ -421,7 +421,7 @@ def _song_tags(path: str, sniffed: str) -> dict[str, str]:
 def _isrc_tag(path: str) -> str | None:
     """The file's ISRC tag (ADR-0449 BZ-0449-07), normalised, or None; read in the sandbox for
     the same reason as the explicit tag. A tag problem never refuses a good file."""
-    from selecta.business.isrc import read_from_file
+    from selecta.business.isrc_tags import read_from_file
 
     try:
         return read_from_file(path)

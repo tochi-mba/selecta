@@ -22,6 +22,7 @@ import { canHeal, classify } from './resilientRequest';
 import { libraryFamily } from './deviceMusicLibrary';
 import { isFirst } from './measuringControl';
 import { flagListed } from '../flags';
+import { CATALOGUE_CHANGED_EVENT } from './eventNames';
 import { groupVersions, hereBySong, linkBySong, rememberGrouping, setBySong, whereBySong, type Grouping } from './songVersions';
 
 /** The local-first shell's request adapter (ADR-0462 "one adapter per route family").
@@ -70,7 +71,7 @@ const PAGE = 1000;
  * request waiting (polled every 4 s), read every page of the catalogue again on every poll. */
 export const CATALOGUE_KEEP_MS = 5 * 60_000;
 /** Said on `window` when the server says the library changed (CloudApp's event stream). */
-export const CATALOGUE_CHANGED_EVENT = 'selecta:catalogue-changed';
+export { CATALOGUE_CHANGED_EVENT };
 // counted once for the page, so an adapter made again (its sources changed) leaves no listener behind
 let catalogueChanges = 0;
 if (typeof window !== 'undefined') window.addEventListener(CATALOGUE_CHANGED_EVENT, () => { catalogueChanges += 1; });

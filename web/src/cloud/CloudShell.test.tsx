@@ -37,7 +37,7 @@ vi.mock('./migration/CutoverNotice', () => ({
 const { CloudApp } = await import('./CloudApp');
 // The shell chunk has grown with the feel system (ADR-0477): load it once here so transforming it
 // is not counted against the first test that opens it; each test still goes through CloudApp's lazy import.
-await import('./CloudShell');
+await import('./CloudSignedIn');
 
 let account: Account;
 let songs: { id: number; title: string; artist: string; available_on: number }[] = [];
@@ -87,10 +87,10 @@ describe('which shell an account gets', () => {
     const main = await screen.findByRole('navigation', { name: 'Main' });
     for (const label of ['Listen', 'Make a Mix', 'My Mixes', 'Library']) expect(main.querySelector(`[aria-label="${label}"]`)).not.toBeNull();
     expect(main.querySelector('[aria-label="Workspace"]')).toBeNull();
-    // Upload music is there for an account that may keep songs in the cloud library, and only then
-    const upload = main.querySelector('a[aria-label="Upload music"]');
-    if (uploads) expect(upload).toHaveAttribute('href', '/upload');
-    else expect(upload).toBeNull();
+    // uploading is reached from the Library's Add music, so the navigation has no place for it
+    // (library.places), whether or not this account may upload
+    void uploads;
+    expect(main.querySelector('a[aria-label="Upload music"]')).toBeNull();
     expect(await screen.findByText(CLOUD_ONLY_FOOTER)).toBeInTheDocument();
     // the older hosted pages and their navigation no longer exist
     expect(screen.queryByRole('navigation', { name: 'Cloud workspace' })).toBeNull();

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { announce } from '../ui/controls';
 import { dateWords, userLocale } from '../ui/format';
+import { LUCY_USAGE_EVENT } from './eventNames';
 
 /** Lucy's usage as the server works it out (ADR-0484): one read model, drawn the same way by Lucy's
  * settings, Plan & billing and the twin level meter. The page only draws what it is given: the share
@@ -16,7 +17,7 @@ export type LucyWindowKind = 'session' | 'week';
 export type LucyUsageLine = { kind: LucyWindowKind; name: string; window: LucyWindow };
 
 /** Said on `window` when the server says Lucy's usage moved (topic `lucy.usage`): read it again. */
-export const LUCY_USAGE_EVENT = 'selecta:lucy-usage';
+export { LUCY_USAGE_EVENT };
 
 /** How many segments a ladder has (ADR-0484 rule 11). */
 export const LADDER_SEGMENTS = 5;

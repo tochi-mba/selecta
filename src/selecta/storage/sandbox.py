@@ -11,6 +11,15 @@ file (a plain read); everything that parses it runs in a fresh Python child
 - an isolated interpreter (`-I`), a scrubbed environment, single-threaded maths libraries, and
   its working directory in the upload's own temporary folder.
 
+One API process runs only `checks_at_once()` children at a time (`storage.upload_check_queue`,
+three unless `SELECTA_UPLOAD_CHECKS_AT_ONCE` says otherwise); further checks wait their turn.
+A child and the ffmpeg it may start hold 43 to 50 MB while they decode (measured on Windows,
+2026-11-30), every request thread could start one, and a burst of uploads took a 512 MB
+instance down. Waiting changes no answer, only when it comes. A check that has waited
+`SELECTA_UPLOAD_CHECK_WAIT_S` (45 seconds) without a turn raises `Busy`, which is not a verdict
+on the file: the route answers 429 `upload_check_busy`, the upload stays completed and
+unchecked, and the uploader asks again. Nothing is ever kept without its check.
+
 A crash, a kill, a garbled answer or a timeout all reject the file, so the worst a hostile file
 can do is be refused. Every refusal is `audio_check.Rejected` with a stable `code`.
 """
@@ -23,7 +32,8 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from selecta.storage.audio_check import (
@@ -39,6 +49,83 @@ from selecta.storage.r2 import file_sha256
 from selecta.storage.uploads import Probe
 
 DEFAULT_LIMITS = Limits()
+QUEUE_FLAG = "storage.upload_check_queue"
+CHECKS_AT_ONCE_ENV = "SELECTA_UPLOAD_CHECKS_AT_ONCE"
+DEFAULT_CHECKS_AT_ONCE = 3
+CHECK_WAIT_ENV = "SELECTA_UPLOAD_CHECK_WAIT_S"
+DEFAULT_CHECK_WAIT_S = 45.0
+BUSY_CODE = "upload_check_busy"
+BUSY_RETRY_AFTER_S = 5
+
+
+class Busy(Exception):
+    """Every check slot stayed taken for the whole wait. Says nothing about the file."""
+
+    code = BUSY_CODE
+    retry_after_s = BUSY_RETRY_AFTER_S
+
+    def __init__(self) -> None:
+        super().__init__("Lots of songs are being checked right now. Trying again shortly.")
+
+
+def _setting(name: str, default: float) -> float:
+    """A number from the environment that is zero or more; anything else is the default."""
+    raw = os.environ.get(name, "").strip()
+    try:
+        value = float(raw) if raw else default
+    except ValueError:
+        return default
+    return value if value >= 0 and value == value else default
+
+
+def checks_at_once() -> int:
+    """How many check children one API process runs at a time; 0 means no bound, and so does
+    the flag being off. Three keeps the children under about 150 MB together beside an API
+    process of about 190 MB, and is more than one browser's uploader asks for (two files at
+    once), so a member uploading alone never waits."""
+    from selecta import flags
+
+    if not flags.on(QUEUE_FLAG):
+        return 0
+    return int(_setting(CHECKS_AT_ONCE_ENV, DEFAULT_CHECKS_AT_ONCE))
+
+
+def check_wait_s() -> float:
+    """How long one check waits for its turn before it is `Busy`."""
+    return _setting(CHECK_WAIT_ENV, DEFAULT_CHECK_WAIT_S)
+
+
+_slots_lock = threading.Lock()
+_slots: tuple[int, threading.BoundedSemaphore] | None = None
+
+
+def _slots_for(count: int) -> threading.BoundedSemaphore:
+    """The process's one set of slots. A different count (a test, or the flag switched) starts a
+    fresh set; checks already running finish against the set they took their slot from."""
+    global _slots
+    with _slots_lock:
+        if _slots is None or _slots[0] != count:
+            _slots = (count, threading.BoundedSemaphore(count))
+        return _slots[1]
+
+
+@contextmanager
+def check_slot() -> Iterator[None]:
+    """Hold one of the process's check slots. Waits while they are all taken; `Busy` when the
+    wait runs out."""
+    count = checks_at_once()
+    if count <= 0:
+        yield
+        return
+    slots = _slots_for(count)
+    if not slots.acquire(timeout=check_wait_s()):
+        raise Busy
+    try:
+        yield
+    finally:
+        slots.release()
+
+
 CHILD = ("-I", "-m", "selecta.storage.audio_check")
 # What the child may see of our environment: enough to start Python and find ffmpeg.
 PASSED_ENV = ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LANG", "LC_ALL")
@@ -138,7 +225,7 @@ EXPLICIT_TAGS = ("explicit", "clean", "unknown")
 
 def _isrc(value: object) -> str | None:
     """Only a well-formed ISRC crosses back from the sandbox."""
-    from selecta.business.isrc import normalise
+    from selecta.business.isrc_tags import normalise
 
     return normalise(value) if isinstance(value, str) else None
 
@@ -171,7 +258,8 @@ def probe_in_sandbox(
         raise Rejected(EMPTY)
     if size > limits.max_file_bytes:
         raise Rejected(TOO_LARGE)
-    answer = run_child(path, limits, command)
+    with check_slot():
+        answer = run_child(path, limits, command)
     if not answer.get("ok"):
         code = answer.get("code")
         raise Rejected(code if code in MESSAGES else FAILED)
@@ -191,4 +279,13 @@ def probe_in_sandbox(
         raise Rejected(FAILED) from error
 
 
-__all__ = ["DEFAULT_LIMITS", "Limits", "Rejected", "probe_in_sandbox", "run_child"]
+__all__ = [
+    "Busy",
+    "DEFAULT_LIMITS",
+    "Limits",
+    "Rejected",
+    "check_slot",
+    "checks_at_once",
+    "probe_in_sandbox",
+    "run_child",
+]

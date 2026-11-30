@@ -18,6 +18,9 @@ vi.mock('@workos-inc/authkit-react', () => ({
 }));
 
 const { ACCOUNT_RETRY, CloudApp } = await import('./CloudApp');
+// What a signed-in account opens is its own chunk (CloudSignedIn.tsx, with the shell): load it once
+// here so transforming it is not counted against the first test's one-second wait for the page.
+await import('./CloudSignedIn');
 const { configureConnection, getConnection } = await import('./connection');
 const { rememberAccount } = await import('./offlineCache');
 const { setFlags } = await import('../flags');

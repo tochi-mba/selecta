@@ -41,6 +41,11 @@ function remember(workspaceId: string, id: string) {
 
 /** `remoteControl` false (`devices.remote_control` off): the speaker keeps playing as it is and
  * applies no command from another device, even one that reached the session before the switch. */
+/** Whether two looks at the session say the same thing, apart from when the server answered. */
+export function sameView(a: SessionView, b: SessionView): boolean {
+  return JSON.stringify({ ...a, server_time: 0 }) === JSON.stringify({ ...b, server_time: 0 });
+}
+
 export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = true }: { api: Api; workspaceId: string; speaker: Speaker | null; remoteControl?: boolean }) {
   const [device, setDevice] = useState<Device | null>(null);
   const [notice, setNotice] = useState('');
@@ -367,7 +372,10 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       adopt(next.session);
       if (next.speaker === 'here') learnKey(next.envelope_key);
       viewSnapshot.current = next;
-      setView(next);
+      // `server_time` moves on every look, and nothing drawn reads it (the clock is learnt above).
+      // A look that found nothing else changed keeps the view it had, so an idle page is not
+      // drawn again once or twice a second for an answer that says what it already shows.
+      setView((had) => (had && sameView(had, next) ? had : next));
       if (!commandRefused.current) setError('');
       // playing on offline: the reconnect decides who speaks, never a session read alone
       if (adrift.current) {

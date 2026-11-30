@@ -10,8 +10,6 @@ from __future__ import annotations
 import numpy as np
 import pedalboard
 import soxr
-from scipy.ndimage import median_filter, minimum_filter1d, uniform_filter1d
-from scipy.signal import butter, fftconvolve, sosfiltfilt
 
 from selecta.config import SAMPLE_RATE
 
@@ -24,6 +22,8 @@ _ENV_HOP_TIME = _ENV_HOP / SAMPLE_RATE
 
 def zero_phase_lowpass(audio: np.ndarray, cutoff_hz: float) -> np.ndarray:
     """A second-order Butterworth run both ways: 24 dB per octave with no phase shift."""
+    from scipy.signal import butter, sosfiltfilt
+
     sos = butter(2, cutoff_hz, btype="lowpass", fs=SAMPLE_RATE, output="sos")
     return sosfiltfilt(sos, audio, axis=0).astype(np.float32)
 
@@ -139,6 +139,8 @@ def room_response(decay_seconds: float = 2.2, damping: float = 0.45, seed: int =
 def reverb_tail(
     send: np.ndarray, decay_seconds: float, damping: float, wet: float, return_highpass_hz: float
 ) -> np.ndarray:
+    from scipy.signal import fftconvolve
+
     response = room_response(decay_seconds, damping)
     tail = fftconvolve(send, response, axes=0)[: send.shape[0]]
     return zero_phase_highpass(tail.astype(np.float32) * wet, return_highpass_hz)
@@ -161,6 +163,8 @@ def limit(audio: np.ndarray, ceiling_db: float = -1.1, release_ms: float = 80.0)
     needed = np.minimum(1.0, ceiling / np.maximum(peak, 1e-9))
     if needed.min() >= 1.0:
         return audio
+    from scipy.ndimage import minimum_filter1d, uniform_filter1d
+
     hold = max(3, int(release_ms / 1000 * SAMPLE_RATE)) | 1
     held = minimum_filter1d(needed, size=hold, mode="nearest")
     smooth = uniform_filter1d(held, size=hold, mode="nearest")
@@ -297,6 +301,8 @@ def correct_drift(
     The drift is measured against where onsets should be, and removed with a resample so small
     (under 0.2%, about 3 cents) that nobody can hear the pitch move.
     """
+    from scipy.ndimage import median_filter
+
     mono = stretched.mean(axis=1)
     actual = transient_envelope(mono)
     centres, lags = _stretch_lag(expected_envelope, actual)
