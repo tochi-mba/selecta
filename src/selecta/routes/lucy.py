@@ -68,6 +68,10 @@ class RetryBody(BaseModel):
     turn: str
 
 
+class HooksBody(BaseModel):
+    page_context: PageContext | None = None
+
+
 class BranchBody(BaseModel):
     message: str
 
@@ -298,11 +302,19 @@ def add_routes(app, ctx) -> None:
                 if not turn_limit.allow(conversation):
                     conversations.set_turn_status(conn, turn["id"], "failed")
                     fail(429, "That's a lot of messages at once. Wait a moment.", "rate_limited")
-                run = agent.RUNNER.start(ctx, conn, conversation, turn)
+                run = agent.RUNNER.start(ctx, conn, conversation, turn,
+                                         page=body.page_context)
             else:
                 run = runs.latest_of_turn(conn, turn["id"])
             return {"turn": {"id": turn["id"], "seq": turn["seq"], "status": turn["status"]},
                     "new": new, "run": run}
+
+    @app.post("/api/lucy/hooks")
+    def page_hooks(body: HooksBody) -> dict:
+        """Which Ask Lucy buttons the page shows (`lucy.hooks`, flag `lucy.page_hooks`)."""
+        from selecta.lucy import hooks
+
+        return {"hooks": hooks.shown(body.page_context)}
 
     @app.post("/api/lucy/conversations/{conversation}/stop")
     def stop_turn(conversation: str) -> dict:

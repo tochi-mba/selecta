@@ -235,9 +235,12 @@ def _enforced_route(
     routing: RoutingVersion, deployments: Mapping[str, Deployment], health: HealthPort,
     needs: frozenset[str], policy: PlatformPolicy, now: float, room_usd: float,
     alerts: list[SpendAlert], rules: usage_mode.Rules | None = None,
+    route_class: RequestClass = RequestClass.EVERYDAY,
 ) -> tuple[RoutedDeployment | None, float, str | None, str | None]:
-    # Under the unit model, the request classifier cannot affect routing, admission or price.
-    route_class = RequestClass.EVERYDAY
+    # Under the unit model the request classifier decides neither admission nor the price of a
+    # unit: a metered turn is routed as an everyday one (`route_class`), unless the routing map
+    # routes by kind of message (`lucy.hybrid_routing`, `metered_class`), and is metered by
+    # what its model really costs.
     primary = choose_route(deployments, routing, tier, route_class, workspace_id, health, needs)
     route = primary
     lighter = False
@@ -294,6 +297,16 @@ def _enforced_route(
     return None, 0.0, None, "no_model"
 
 
+def metered_class(requested: RequestClass) -> RequestClass:
+    """The class a metered turn (`lucy.usage_windows`) is routed as: everyday, as always,
+    unless the build routes by kind of message (`registry.hybrid_routing_on`). Then the turn's
+    own class picks the model exactly as it does off the meter, so a Premium deep plan reaches
+    the deep model on either meter (to-do T-20261130-88ce)."""
+    from selecta.ai import registry
+
+    return requested if registry.hybrid_routing_on() else RequestClass.EVERYDAY
+
+
 def plan_turn(
     conn: Connection, *, workspace_id: str, tier: Tier | str, request_class: RequestClass | str,
     prompt_version: str, tool_schema_version: str, conversation_id: str | None = None,
@@ -345,7 +358,7 @@ def plan_turn(
             conn, workspace_id=workspace_id, run_id=run_id, tier=tier, plan_id=entitlement.plan_id,
             routing=routing, deployments=deployments, health=health, needs=needs, policy=policy,
             now=now, room_usd=tier_limits.monthly_cost_ceiling_usd + CAP_TOLERANCE_USD - spent,
-            alerts=alerts, rules=rules,
+            alerts=alerts, rules=rules, route_class=metered_class(requested),
         )
         if chosen is None:
             _refund_turn(conn, workspace_id, month, bucket)

@@ -27,6 +27,7 @@ TABLE_MODULES: tuple[str, ...] = (
     "selecta.local_media.versions_schema",
     "selecta.local_media.hashes_schema",
     "selecta.lucy.cloud_schema",
+    "selecta.lucy.cloud_plan_schema",
     "selecta.work.schema",
     "selecta.ai.schema",
     "selecta.ai.usage_schema",

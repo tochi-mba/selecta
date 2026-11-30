@@ -4,8 +4,9 @@
 
 - the words are classed by Cloud's own rules (`cloud_words.request_class`, the same rules that
   already decide which allowance a turn counts against), each with how sure the rule is;
-- the page slices are Cloud's (`cloud_ops.SLICES`), offered only while `lucy.dj_tools` is on for
-  the account;
+- the page slices are Cloud's, offered only while `lucy.dj_tools` is on for the account: the
+  Rooms page's alone (`cloud_ops.SLICES`), or with `lucy.page_jobs` on, every page that has
+  jobs of its own (`cloud_jobs.JOB_SLICES`);
 - the class decides the model only in a build with `lucy.hybrid_routing` on, whose starting map
   routes by class (`registry.HYBRID_ROUTING`). Off, the request class is exactly what it always
   was, and every class of a plan is answered by that plan's one model.
@@ -19,7 +20,7 @@ from sqlalchemy.engine import Connection
 
 from selecta.ai import registry
 from selecta.ai.registry import RequestClass
-from selecta.lucy import cloud_ops, cloud_seeds
+from selecta.lucy import cloud_jobs, cloud_seeds
 from selecta.lucy.cloud_words import request_class
 from selecta.lucy.core import routing
 from selecta.lucy.page_context import PageContext
@@ -49,8 +50,9 @@ def route(conn: Connection, workspace_id: str, rules: Any, text: str,
     """This turn's route, and the request class it is admitted as."""
     from selecta.lucy import cloud_weft
 
-    slices = (cloud_ops.SLICES if cloud_weft.flag_on(conn, workspace_id, rules, cloud_seeds.FLAG)
-              else {})
+    slices: Any = {}
+    if cloud_weft.flag_on(conn, workspace_id, rules, cloud_seeds.FLAG):
+        slices = cloud_jobs.slices(cloud_jobs.jobs_on(conn, workspace_id, rules))
     found = routing.route(
         routing.Signals(text=text, surface=page.known_surface if page is not None else None),
         slices=slices, decider=DECIDER)

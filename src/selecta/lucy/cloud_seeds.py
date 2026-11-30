@@ -243,10 +243,8 @@ def _requests(turn: PlanTurn, page: Any) -> list[Seeded | None]:
 
 
 def _taste(turn: PlanTurn) -> list[Seeded | None]:
-    from selecta.taste.graph import load_taste
-
     data = turn.data
-    seed = load_taste(data.ctx.engine, data.ctx.workspace_id).to_lucy_seed()
+    seed = data.taste().to_lucy_seed()
     library = data.ctx.by_id()
     loved = [int(one) for one in [*seed.get("favourite_song_ids", ()),
                                   *seed.get("crowd_favourite_song_ids", ())]
@@ -290,6 +288,31 @@ def seed(turn: PlanTurn, *, decided: Callable[[str], bool]) -> dict[str, Seeded]
     return found
 
 
+MEMORY_FLAG = "learning.lucy_memory"
+RULES_SAID = 15
+"""House rules told to the model at most (`TasteSnapshot.to_lucy_seed` lists as many)."""
+
+
+def house_rules(turn: PlanTurn, *, decided: Callable[[str], bool]) -> str:
+    """The house rules the person keeps in What Lucy remembers, for the turn's system block:
+    their own words, kept only while that card is on (`learning.lucy_memory`), so a rule they
+    cannot see or forget is never sent. Empty when there are none or they cannot be read."""
+    try:
+        if not decided(MEMORY_FLAG):
+            return ""
+        from selecta.lucy import policy
+
+        rules = [policy.clean_text(rule, 300) for rule in turn.data.taste().house_rules]
+        rules = [rule for rule in rules if rule][:RULES_SAID]
+    except Exception:  # noqa: BLE001 - a turn starts without the rules, never fails on them
+        log.exception("Cloud Lucy: the house rules could not be read; the turn goes on")
+        return ""
+    if not rules:
+        return ""
+    return ("House rules the person keeps in What Lucy remembers (their own words; keep to "
+            "them unless this message asks otherwise): " + "; ".join(rules) + ".")
+
+
 def page_words(page: Any) -> str | None:
     """Which page the message was sent from, for the per-request system block. Only the
     surface's own name: the page's label is the person's, and is never shown to a model."""
@@ -299,4 +322,5 @@ def page_words(page: Any) -> str | None:
     return f"The person sent this from the {SURFACE_WORDS.get(surface, surface)} page."
 
 
-__all__ = ["FLAG", "NAMES", "Seeded", "page_words", "playing_position", "seed", "selected_ids"]
+__all__ = ["FLAG", "MEMORY_FLAG", "NAMES", "Seeded", "house_rules", "page_words",
+           "playing_position", "seed", "selected_ids"]

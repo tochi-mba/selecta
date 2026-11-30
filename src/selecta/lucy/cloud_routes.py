@@ -210,6 +210,10 @@ def install_routes(
 ) -> None:
     runner = runner or cloud_agent.RUNNER
     _check_at_startup(app, engine)
+    from selecta.lucy import cloud_jobs_routes  # hooks, card reruns, the staff trace (phase 5)
+
+    cloud_jobs_routes.install(app, engine=engine, current_claims=current_claims,
+                              principal_for=principal_for)
 
     def who(request: Request, claims: Claims, action=WorkspaceAction.MIXES_READ):
         principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
@@ -615,14 +619,43 @@ def install_routes(
 
     @app.get("/api/lucy-cloud/memory")
     def memory(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
+        """What Lucy is told she remembers: the house rules kept in What Lucy remembers, while
+        that card is on for the account (`learning.lucy_memory`); they are forgotten there."""
         principal = who(request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             sent = can_see(conn, principal).provider_receives()
+            facts = house_rules(conn, principal)
         return {
-            "facts": [],
+            "facts": facts,
             "history": {"enabled": False, "events": 0, "top": [], "period": None},
             "provider_receives": sent,
         }
+
+    def house_rules(conn, principal) -> list[dict[str, Any]]:
+        import datetime as dt
+
+        import sqlalchemy as sa
+
+        from selecta.lucy import cloud_seeds, cloud_weft, policy
+        from selecta.taste.schema import lucy_cloud_memory as kept
+
+        ws = principal.workspace.id
+        if not cloud_weft.flag_on(conn, ws, getattr(app.state, "flag_rules", None),
+                                  cloud_seeds.MEMORY_FLAG):
+            return []
+        rows = conn.execute(
+            sa.select(kept.c.id, kept.c.kind, kept.c.subject, kept.c.value, kept.c.updated_at)
+            .where(kept.c.workspace_id == ws, kept.c.forgotten.is_(False))
+            .order_by(kept.c.updated_at.desc(), kept.c.id).limit(cloud_seeds.RULES_SAID)
+        ).all()
+        return [{
+            "id": row.id, "kind": "explicit", "subject": row.subject or "House rule",
+            "value": policy.clean_text(row.value, 300),
+            "label": policy.clean_text(row.value, 300),
+            "source": {"from": "What Lucy remembers"}, "confidence": None,
+            "conversation_id": None,
+            "updated_at": dt.datetime.fromtimestamp(float(row.updated_at), dt.UTC).isoformat(),
+        } for row in rows]
 
 
 __all__ = ["BASE", "install_routes", "status_of"]

@@ -374,6 +374,10 @@ def _visual(operation: str, step_input: Any, result: dict) -> dict[str, Any]:
         if isinstance(step_input, dict) and isinstance(step_input.get("name"), str):
             out["name"] = step_input["name"]
         return out
+    from selecta.lucy import cloud_jobs  # the page jobs draw their own (phase 5)
+
+    if operation in cloud_jobs.JOB_OPS:
+        return cloud_jobs.visual(operation, step_input, result)
     return {}
 
 
@@ -456,6 +460,9 @@ def _build() -> Bundle:
     )
     standard += b.add_standard(RoomRequests, only={"filter", "pick"}, family="search",
                                subject="room requests")
+    from selecta.lucy import cloud_jobs  # it reads this module's collections
+
+    cloud_jobs.register(b, _guarded)  # each page's own jobs and the memory (phase 5)
     for operation in standard:
         if operation.name == "tracks.filter":
             _example(operation, {"from": "$found", "filters": [

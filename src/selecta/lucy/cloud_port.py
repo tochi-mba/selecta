@@ -220,6 +220,7 @@ class CloudData:
         """The room the page named. Read only when it is this account's own open room
         (`cloud_requests.own_room`); with none named, the account's open room is read."""
         self._room: Any = _UNREAD
+        self._taste: Any = _UNREAD
 
     # The catalogue -------------------------------------------------------------------------
 
@@ -397,6 +398,15 @@ class CloudData:
             self._room = cloud_requests.read(self.ctx.engine, self.ctx.workspace_id,
                                              self.room_id, self.ctx.by_id())
         return self._room
+
+    def taste(self) -> Any:
+        """The account's taste snapshot (`selecta.taste.graph.load_taste`): favourites, the
+        harmonic pairs the member rated, house rules. Read once per turn."""
+        if self._taste is _UNREAD:
+            from selecta.taste.graph import load_taste
+
+            self._taste = load_taste(self.ctx.engine, self.ctx.workspace_id)
+        return self._taste
 
     def mixes(self) -> list[Mix]:
         """The saved mixes, newest first, and which one is current."""

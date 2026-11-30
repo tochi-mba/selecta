@@ -57,6 +57,8 @@ class Active:
     cancel: threading.Event
     abort: AbortController
     attempt: int = 1
+    page: Any = None
+    """What the page said it shows (`page_context.PageContext`), unchecked until seeded."""
 
 
 class Runner:
@@ -67,7 +69,8 @@ class Runner:
         self.lock = threading.Lock()
         self.threads: list[threading.Thread] = []
 
-    def start(self, app: Any, conn, conversation: str, turn: dict, attempt: int = 1) -> str:
+    def start(self, app: Any, conn, conversation: str, turn: dict, attempt: int = 1,
+              page: Any = None) -> str:
         config = lucy_settings.get(conn)
         status = lucy_settings.status(conn, app.settings.home)
         run = new_id("run")
@@ -79,7 +82,8 @@ class Runner:
                 older.cancel.set()
                 older.abort.abort("superseded by a newer message")
             active = Active(
-                run, turn["id"], conversation, threading.Event(), AbortController(), attempt
+                run, turn["id"], conversation, threading.Event(), AbortController(), attempt,
+                page,
             )
             self.active[conversation] = active
         events.append(
@@ -255,6 +259,9 @@ async def _run(app: Any, active: Active) -> None:
     session = tools.session_id(app, active.conversation)
     runtime = tools.runtime(app)
     include = _include(config)
+    from selecta.lucy import local_seeds
+
+    seeded = local_seeds.seed(runtime.store, session, ctx, active.page)
 
     def stopped() -> str | None:
         if active.cancel.is_set():
@@ -426,7 +433,8 @@ async def _run(app: Any, active: Active) -> None:
                     _set_state(ctx, "streaming", cycles)
                     system = [
                         context.invariant(),
-                        context.dynamic(conn, app, active.conversation, ctx.selection, lib_count),
+                        context.dynamic(conn, app, active.conversation, ctx.selection, lib_count,
+                                        seeded),
                     ]
                     # Count text still in the buffer too: whether it was flushed yet is timing.
                     written = writer.content + writer.buffer
