@@ -78,11 +78,14 @@ def _asset_json(row: Any) -> dict[str, Any]:
 
 class RemoveRequest(BaseModel):
     """Catalogue song ids, not upload ids: a song's copies are found on the server (its own hash
-    and its older ones), so a second copy or one under an older hash is never left behind."""
+    and its older ones), so a second copy or one under an older hash is never left behind.
+    When `drop_unbacked` is true, any of those songs left with no copy on any device or in the
+    cloud library is also soft-deleted from the catalogue in the same transaction."""
 
     model_config = ConfigDict(extra="forbid")
 
     song_ids: list[int] = Field(min_length=1, max_length=MAX_REMOVE)
+    drop_unbacked: bool = False
 
     @model_validator(mode="after")
     def once_each(self) -> RemoveRequest:
@@ -247,13 +250,18 @@ def install_routes(
             raise HTTPException(status_code=403, detail={"code": "not_allowed"})
         workspace_id = principal.workspace.id
         with transaction(engine, workspace_id) as conn:
-            return remove_songs(conn, workspace_id, body.song_ids)
+            return remove_songs(conn, workspace_id, body.song_ids, drop_unbacked=body.drop_unbacked)
 
 
-def remove_songs(conn: Connection, workspace_id: str, song_ids: list[int]) -> dict[str, Any]:
+def remove_songs(
+    conn: Connection, workspace_id: str, song_ids: list[int], *, drop_unbacked: bool = False
+) -> dict[str, Any]:
     """Tombstone every cloud copy of these songs and give their bytes back with one quota
-    recount. A song that is not this workspace's answers `found: false`, as a missing one."""
-    from selecta.local_media import places
+    recount. When `drop_unbacked` is true, any of those songs left with no copy anywhere (neither
+    in the cloud library nor reported on any device) is also soft-deleted from the catalogue in the
+    same transaction so deleted cloud-only songs do not linger as unplayable ghosts. A song that
+    is not this workspace's answers `found: false`, as a missing one."""
+    from selecta.local_media import places, store, versions
 
     live = places.live_songs(conn, workspace_id, song_ids)
     copies = places.copy_ids(conn, workspace_id, live)
@@ -273,15 +281,24 @@ def remove_songs(conn: Connection, workspace_id: str, song_ids: list[int]) -> di
             crates.tombstone_song(conn, workspace_id, asset_id, now=now)
     if released:
         quota.release_deleted(conn, workspace_id, released, ref=f"deletions:{len(removed)}:{first}")
-    if removed:
-        # every open page of the account reads its storage and its library again
-        outbox.emit(conn, REMOVED_TOPIC, workspace_id, {"songs": len(removed)}, db_now(conn))
     nowhere = places.left_nowhere(conn, workspace_id, live)
+    dropped: set[int] = set()
+    if drop_unbacked and nowhere:
+        for song_id in sorted(nowhere):
+            if store.soft_delete(conn, workspace_id, song_id):
+                dropped.add(song_id)
+        if dropped:
+            versions.regroup_versions(conn, workspace_id)
+    touched = set(removed) | dropped
+    if touched:
+        # every open page of the account reads its storage and its library again
+        outbox.emit(conn, REMOVED_TOPIC, workspace_id, {"songs": len(touched)}, db_now(conn))
     return {
         "songs": [
             {"id": song_id, "found": False} if song_id not in live else {
                 "id": song_id, "found": True, "removed": removed.get(song_id, 0),
                 "left_nowhere": song_id in nowhere,
+                **({"removed_from_library": song_id in dropped} if drop_unbacked else {}),
             }
             for song_id in song_ids
         ],

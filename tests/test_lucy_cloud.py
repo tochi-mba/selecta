@@ -339,9 +339,21 @@ def test_a_mix_changed_meanwhile_is_not_overwritten(lucy):
 
 
 def test_save_and_play_makes_a_new_mix_the_current_one(lucy):
-    ids = songs(lucy, CAROL, [("A", "One"), ("B", "Two")])
+    from selecta.engine_store import EngineStore
+    from selecta.engine_store.mix_import import import_recipes
+    from selecta.engine_store.mixes import StoreMixes
+
+    ids = songs(lucy, CAROL, [("A", "One"), ("B", "Two"), ("C", "Three"), ("D", "Four")])
+    ws = lucy.workspaces[CAROL]
+    store = EngineStore(lucy.engine, ws)
+    # Seed an existing current mix in EngineStore (the real Cloud state before Lucy saves a new one)
+    with store.write() as conn:
+        mixes = StoreMixes(conn, store)
+        mixes.write_queue([(ids[0], None, 0), (ids[1], None, 0)])
+        mixes.set_preference("mix_name", "Previous Mix")
+
     script(lucy, [{"calls": [{"name": "propose_new_mix", "input": {
-        "name": "Party", "song_ids": ids, "summary": "Two"}}]}, {"chunks": ["Here."]}])
+        "name": "Party", "song_ids": ids[2:], "summary": "Two"}}]}, {"chunks": ["Here."]}])
     conversation = converse(lucy, CAROL)
     send(lucy, CAROL, conversation, "make a party mix")
     revision = snapshot(lucy, CAROL, conversation)["proposal"]["current"]
@@ -349,6 +361,16 @@ def test_save_and_play_makes_a_new_mix_the_current_one(lucy):
     assert saved.json()["played"] is True and saved.json()["name"] == "Party"
     current = lucy.client.get("/api/local-media/current", headers=auth(CAROL)).json()
     assert current["mix_id"] is not None
+
+    # EngineStore now holds the newly committed Lucy mix as current and archived the previous mix
+    assert import_recipes(store) == 0
+    with store.read() as conn:
+        mixes = StoreMixes(conn, store)
+        assert mixes.preference("mix_name") == "Party"
+        assert [row["song_id"] for row in mixes.queue_rows()] == ids[2:]
+        draft_names = [row["name"] for row in mixes.listed_drafts()]
+        assert "Previous Mix" in draft_names
+        assert "Party" not in draft_names
 
 
 def test_another_person_cannot_read_or_save_a_proposal(lucy):

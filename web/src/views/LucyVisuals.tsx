@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { length } from '../lib';
 import type { Card, Family } from '../lucy/types';
 import { countsWords, humanize, keyDistanceWords, plural, tempoGapWords, valueWords } from '../lucy/words';
@@ -23,18 +23,50 @@ const OPS: Record<string, string> = {
   '<': 'under', lt: 'under', '<=': 'at most', lte: 'at most', in: 'is one of', contains: 'includes', between: 'between', not_in: 'is not one of',
 };
 
-function SongList({ songs, shown = 6, numbered = false }: { songs: Visual[]; shown?: number; numbered?: boolean }) {
+function songMeta(song: Visual): string[] {
+  const pills: string[] = [];
+  const bpm = count(song.bpm);
+  if (bpm !== null && bpm > 0) pills.push(`${Math.round(bpm)} BPM`);
+  const key = str(song.key);
+  if (key) pills.push(key);
+  const mins = count(song.minutes);
+  if (mins !== null && mins > 0) pills.push(`${mins}m`);
+  const where = str(song.where);
+  if (where) pills.push(where);
+  return pills;
+}
+
+function SongList({ songs, shown = 8, numbered = false }: { songs: Visual[]; shown?: number; numbered?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
   if (!songs.length) return null;
   const List = numbered ? 'ol' : 'ul';
+  const visible = expanded ? songs : songs.slice(0, shown);
   return (
-    <>
-      <List className="lucy-mini-list">
-        {songs.slice(0, shown).map((song, index) => (
-          <li key={`${str(song.id) || count(song.id) || index}-${index}`}><span dir="auto">{songName(song)}</span> <span className="soft" dir="auto">{artistName(song)}</span></li>
-        ))}
+    <div className="lucy-result-well">
+      <List className={`lucy-mini-list${numbered ? ' is-numbered' : ''}`}>
+        {visible.map((song, index) => {
+          const pills = songMeta(song);
+          return (
+            <li key={`${str(song.id) || count(song.id) || index}-${index}`}>
+              <span className="lucy-mini-song">
+                <b dir="auto">{songName(song)}</b>{' '}
+                <span className="soft" dir="auto">{artistName(song)}</span>
+              </span>
+              {pills.length > 0 && (
+                <span className="lucy-mini-meta">
+                  {pills.map((pill) => <span key={pill} className="lucy-mini-pill">{pill}</span>)}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </List>
-      {songs.length > shown && <p className="hint">and {plural(songs.length - shown, 'more song')}</p>}
-    </>
+      {songs.length > shown && (
+        <button type="button" className="quiet lucy-mini-more" onClick={() => setExpanded((was) => !was)}>
+          {expanded ? 'Show fewer' : `Show all ${songs.length} shown`}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -42,12 +74,17 @@ const Search: Renderer = ({ visual }) => {
   const filters = rows(visual.filters);
   const matched = count(visual.matched);
   const returned = count(visual.returned);
+  const tallies = rows(visual.tallies);
   return (
     <>
       {filters.length > 0 && (
         <ul className="lucy-filters" aria-label="What Lucy looked for">
           {filters.map((filter, index) => (
-            <li key={index} className="lucy-chip">{humanize(str(filter.field))} {OPS[str(filter.op)] ?? str(filter.op)} {valueWords(filter.value)}</li>
+            <li key={index} className="lucy-chip">
+              {str(filter.field) === 'search'
+                ? valueWords(filter.value)
+                : `${humanize(str(filter.field))} ${OPS[str(filter.op)] ?? str(filter.op)} ${valueWords(filter.value)}`}
+            </li>
           ))}
         </ul>
       )}
@@ -56,6 +93,13 @@ const Search: Renderer = ({ visual }) => {
         {matched !== null && returned !== null && returned < matched ? `, showing ${returned}` : ''}
         {visual.capped === true ? ' (the list was cut short)' : ''}
       </p>
+      {tallies.length > 0 && (
+        <dl className="lucy-facts">
+          {tallies.map((item, index) => (
+            <div key={index}><dt dir="auto">{str(item.label) || 'Item'}</dt><dd dir="auto">{valueWords(item.value)}</dd></div>
+          ))}
+        </dl>
+      )}
       <SongList songs={rows(visual.items)} />
     </>
   );
@@ -126,11 +170,13 @@ const Transition: Renderer = ({ visual }) => {
 const Planning: Renderer = ({ visual }) => {
   const songs = rows(visual.songs);
   const total = count(visual.count) ?? songs.length;
+  const name = str(visual.name);
   const duration = visual.duration && typeof visual.duration === 'object' ? visual.duration as Visual : null;
   const low = count(duration?.low);
   const high = count(duration?.high);
   return (
     <>
+      {name && <p className="lucy-card-line"><b dir="auto">{name}</b></p>}
       {songs.length > 0 && <EnergyThumb values={songs.map((song) => count(song.energy))} className="lucy-energy-thumb" />}
       <p className="lucy-card-line">
         {plural(total, 'song')}
@@ -157,12 +203,24 @@ const Constraints: Renderer = ({ visual }) => {
   );
 };
 
-const RevisionVisual: Renderer = ({ visual }) => (
-  <p className="lucy-card-line">
-    {count(visual.number) !== null ? `Revision ${count(visual.number)}: ` : ''}
-    {countsWords(visual.counts as Record<string, number> | undefined) || 'No details'}
-  </p>
-);
+const RevisionVisual: Renderer = ({ visual }) => {
+  const songs = rows(visual.songs);
+  if (songs.length > 0) {
+    const total = count(visual.count) ?? songs.length;
+    return (
+      <>
+        <p className="lucy-card-line">{plural(total, 'song')}</p>
+        <SongList songs={songs} numbered />
+      </>
+    );
+  }
+  return (
+    <p className="lucy-card-line">
+      {count(visual.number) !== null ? `Revision ${count(visual.number)}: ` : ''}
+      {countsWords(visual.counts as Record<string, number> | undefined) || 'No details'}
+    </p>
+  );
+};
 
 const Render: Renderer = ({ visual }) => {
   const seams = rows(visual.seams);

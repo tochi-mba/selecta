@@ -26,6 +26,8 @@ import { BACKGROUND_TAB_NOTICE, createEngineStore, downgradeDeviceOutput, Engine
  * to it (checked in speakerAdapter.test.ts). */
 export type TrackSource = {
   id: number | string;
+  /** Catalogue song id when `id` is a cache key (such as a lossless cloud copy). */
+  songId?: number;
   /** Read the file's bytes; called at most once per decode, results cached by id. */
   data: () => Promise<ArrayBuffer>;
 };
@@ -208,7 +210,12 @@ export class BrowserSpeaker implements Speaker {
     }
     // a song that must play at a given level (a cloud song next to its clip) says so
     const level = 'level' in source && typeof source.level === 'number' ? { level: source.level } : {};
-    return result.ok ? { kind: 'buffer', buffer: result.buffer, ...level } : { kind: 'failed', error: result.error };
+    const songId = 'songId' in source && typeof source.songId === 'number'
+      ? source.songId
+      : typeof source.id === 'number' ? source.id : undefined;
+    return result.ok
+      ? { kind: 'buffer', buffer: result.buffer, ...level, ...(songId !== undefined ? { songId } : {}) }
+      : { kind: 'failed', error: result.error };
   }
 
   /** A song at a mix position, decoded through the same capped cache the scheduler plays from, so
@@ -280,6 +287,12 @@ export class BrowserSpeaker implements Speaker {
     const latencyMs = Math.round((this.limiterInstalled?.latencySeconds ?? 0) * 1000);
     const offsetMs = Math.max(0, at.offsetMs - latencyMs);
     return { song_index: at.index, offset_ms: offsetMs, state: at.paused ? 'paused' : 'playing' };
+  }
+
+  currentSongId(): number | null {
+    if (this.disposed) return null;
+    const id = this.scheduler.position()?.songId;
+    return typeof id === 'number' ? id : null;
   }
 
   /** The mixed output's frequency bands from the graph's existing analyser, read only, for the

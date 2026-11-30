@@ -225,3 +225,49 @@ describe('playing offline (cloud.offline_playback)', () => {
     expect(heard.at(-1)).toBe('Another device took over while this one was offline, so playback stopped here.');
   });
 });
+
+describe('switching mixes while already playing on this device', () => {
+  it('restarts the local speaker directly and publishes the new programme without a racing seek', async () => {
+    const speaker = {
+      start: vi.fn(async () => undefined),
+      stop: vi.fn(),
+      pause: vi.fn(),
+      resume: vi.fn(),
+      position: vi.fn(() => ({ song_index: 0, offset_ms: 0, state: 'playing' as const })),
+      active: vi.fn(() => true),
+    } as unknown as BrowserSpeaker;
+    const publishProgramme = vi.fn(async () => true);
+    const syncBeat = vi.fn(async () => undefined);
+    const act = actions({ speaker, publishProgramme, syncBeat, remoteControl: true });
+    const switching = facts({
+      mix: [{ song_id: 101, duration: 210 }, { song_id: 102, duration: 195 }],
+      speaking: true,
+      view: view({ speaker: 'here' }, {
+        song_index: 0, offset_ms: 1200,
+        programme: [{ song_id: 1, sha256: 'a' }, { song_id: 2, sha256: 'b' }],
+      }),
+      here: { song_index: 0, offset_ms: 1200, state: 'playing' },
+      engine: { phase: 'playing', output: { status: 'output_unverified' }, notice: '' },
+    });
+    const player = new LocalFirstPlayer(switching, act);
+    await player.playFrom(0);
+    expect(speaker.start).toHaveBeenCalledWith(0, 0, true);
+    expect(publishProgramme).toHaveBeenCalledWith([101, 102], 0);
+    expect(syncBeat).toHaveBeenCalledTimes(1);
+    expect(act.command).not.toHaveBeenCalled();
+  });
+
+  it('ignores a planned seam left over from an earlier mix whose songs no longer match', () => {
+    const schedule = { implementation: 'x', kind: 'beatmatch' as const, startSeconds: 150, windowSeconds: 8, events: [] };
+    const staleSeam = { fromIndex: 0, toIndex: 1, sources: { a: 'hosted' as const, b: 'hosted' as const }, schedule, pair: [1, 2] as const };
+    const now = nowStateFrom(facts({
+      mix: [{ song_id: 101, duration: 210 }, { song_id: 102, duration: 195 }],
+      speaking: true,
+      here: { song_index: 0, offset_ms: 10_000, state: 'playing' },
+      engine: { phase: 'playing', output: { status: 'output_unverified' }, notice: '' },
+      seam: staleSeam,
+    }), SOUND);
+    expect(now.nextReady).toBe(false);
+    expect(now.seamAt).toBeNull();
+  });
+});

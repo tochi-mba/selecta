@@ -197,7 +197,7 @@ function ContextBar({ route, onCommands, onActivity, onHelp, onRequests, waiting
         {on('app.theme_choice') && <ThemeMenu />}
         {on('app.activity') && (
           <button className="context-button context-counted" onClick={onActivity} aria-label={unseen ? `Activity, ${unseen} new` : 'Activity'} title="Activity and Undo">
-            <Icon key={rang} name="bell" className={rang ? 'feel-ring' : undefined} />{unseen ? <span key={rang} className={rang ? 'count feel-pop' : 'count'}>{unseen}</span> : null}
+            <Icon key={`bell-${rang}`} name="bell" className={rang ? 'feel-ring' : undefined} />{unseen ? <span key={`count-${rang}`} className={rang ? 'count feel-pop' : 'count'}>{unseen}</span> : null}
           </button>
         )}
         {attention > 0 && (

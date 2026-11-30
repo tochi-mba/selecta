@@ -258,3 +258,61 @@ def test_a_copy_the_cloud_studio_has_not_measured_is_still_getting_ready(party, 
     assert found[waiting]["measuring"] is True
     assert "measuring" not in found[measured]
     assert "measuring" not in unmeasured[waiting]
+
+
+def test_drop_unbacked_soft_deletes_songs_left_nowhere_and_keeps_device_copies(party, places_on):
+    cloud_only, both, already_nowhere = _register(party, ALICE, 10, 11, 12)
+    a_cloud = _asset(party, ALICE, 10)
+    a_both = _asset(party, ALICE, 11)
+    device = party.register(ALICE, "Laptop")["device"]["id"]
+    sent = party.client.post(
+        "/api/local-media/availability",
+        headers=auth(ALICE),
+        json={"device_id": device, "present": [both], "absent": [], "snapshot": True},
+    )
+    assert sent.status_code == 200, sent.text
+
+    answer = party.client.post(
+        "/api/assets/remove",
+        headers=auth(ALICE),
+        json={"song_ids": [cloud_only, both, already_nowhere], "drop_unbacked": True},
+    )
+    assert answer.status_code == 200, answer.text
+    body = answer.json()
+    assert body["songs"] == [
+        {
+            "id": cloud_only,
+            "found": True,
+            "removed": 1,
+            "left_nowhere": True,
+            "removed_from_library": True,
+        },
+        {
+            "id": both,
+            "found": True,
+            "removed": 1,
+            "left_nowhere": False,
+            "removed_from_library": False,
+        },
+        {
+            "id": already_nowhere,
+            "found": True,
+            "removed": 0,
+            "left_nowhere": True,
+            "removed_from_library": True,
+        },
+    ]
+    assert not _live(party, ALICE, a_cloud)
+    assert not _live(party, ALICE, a_both)
+    remaining = set(_listed(party))
+    assert both in remaining
+    assert cloud_only not in remaining
+    assert already_nowhere not in remaining
+    with transaction(party.engine, party.workspaces[ALICE]) as conn:
+        events = conn.execute(
+            sa.select(outbox_events.c.topic).where(
+                outbox_events.c.workspace_id == party.workspaces[ALICE],
+                outbox_events.c.topic == "asset.removed",
+            )
+        ).scalars().all()
+    assert len(events) >= 1

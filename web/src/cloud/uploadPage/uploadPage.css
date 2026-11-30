@@ -167,6 +167,8 @@
 /* a pointer that hovers only: on a touch screen the underline would stick after a tap */
 @media (hover: hover) and (pointer: fine) {
   .up-chip-open:hover b { text-decoration: underline; }
+  .up-every-summary:hover,
+  .up-problem-names summary:hover { color: var(--text); }
 }
 
 /* ---- after a reload, another tab, a notification ---- */

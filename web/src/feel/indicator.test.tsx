@@ -124,4 +124,26 @@ describe('FL-0477-06 the sliding indicator', () => {
     expect(second.style.getPropertyValue('--ind-w')).toBe('120.0');
     expect(second.style.getPropertyValue('--ind-x')).toBe('80.0px');
   });
+
+  it('un-scales measurements when a floating menu is animating a transform scale', () => {
+    const scale = 0.85;
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function height(this: HTMLElement) {
+      return BOXES[this.dataset.box ?? '']?.height ?? 0;
+    });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: Element) {
+      const box = BOXES[(this as HTMLElement).dataset?.box ?? ''] ?? { left: 0, top: 0, width: 0, height: 0 };
+      const scaled = {
+        left: 10 + (box.left - 10) * scale,
+        top: 20 + (box.top - 20) * scale,
+        width: box.width * scale,
+        height: box.height * scale,
+      };
+      return { ...scaled, right: scaled.left + scaled.width, bottom: scaled.top + scaled.height, x: scaled.left, y: scaled.top, toJSON: () => scaled } as DOMRect;
+    });
+    render(<Tabs />);
+    const strip = screen.getByRole('tablist');
+    expect(strip.style.getPropertyValue('--ind-w')).toBe('80.0');
+    expect(strip.style.getPropertyValue('--ind-h')).toBe('40.0');
+    expect(strip.style.getPropertyValue('--ind-x')).toBe('0.0px');
+  });
 });

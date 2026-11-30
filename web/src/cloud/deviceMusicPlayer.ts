@@ -55,7 +55,7 @@ export const NOTHING_TO_PLAY = 'Nothing to play yet. Connect your music and make
 
 /** Everything the player's state is worked out from. */
 export type PlayerFacts = {
-  mix: readonly Pick<MixItem, 'duration'>[];
+  mix: readonly (Pick<MixItem, 'duration'> & { song_id?: number })[];
   view: SessionView | null;
   /** This device holds the lease and its speaker is running (usePlaybackDevice.isSpeaker). */
   speaking: boolean;
@@ -68,9 +68,9 @@ export type PlayerFacts = {
   /** A sentence about the last action, which wins over the status words while it is fresh. */
   said: string;
   /** The seam most recently scheduled on this device's engine, if any. */
-  seam?: SeamRecord | null;
+  seam?: PlayedRecord | null;
   /** Every seam planned this visit, newest last, so a hand-over can be matched to its plan. */
-  seams?: readonly SeamRecord[];
+  seams?: readonly PlayedRecord[];
   /** The engine's own account of its hand-overs (engine/scheduler.ts clock()), while it plays
    * here. With it, Listen follows the hand-over that really plays (blendState.ts). */
   clock?: SchedulerClock | null;
@@ -114,12 +114,21 @@ export function nowStateFrom(facts: PlayerFacts, sound: { volume: number; muted:
     : session && phase !== 'idle' && !stale ? extrapolate(session, facts.serverNow) : 0;
   const status = statusOf(facts);
   const words = status ? playbackStatusText(status) : '';
-  // only a schedule this device's engine was handed, out of the song playing here, counts
-  const seam = facts.speaking && facts.seam && facts.seam.fromIndex === position ? facts.seam.schedule : null;
+  // only a schedule this device's engine was handed for the current mix's songs counts
+  const matchesMix = (record: PlayedRecord): boolean => {
+    if (!record.pair) return true;
+    const fromId = facts.mix[record.fromIndex]?.song_id;
+    const toId = facts.mix[record.toIndex]?.song_id;
+    if (fromId !== undefined && record.pair[0] !== null && record.pair[0] !== fromId) return false;
+    if (toId !== undefined && record.pair[1] !== null && record.pair[1] !== toId) return false;
+    return true;
+  };
+  const validSeams = (facts.seams ?? (facts.seam ? [facts.seam] : [])).filter(matchesMix);
+  const seam = facts.speaking && facts.seam && facts.seam.fromIndex === position && matchesMix(facts.seam) ? facts.seam.schedule : null;
   const songTime = offsetMs / 1000;
   const level = facts.heldVolume ?? facts.view?.session?.volume;
   const shown = engineHere && facts.clock
-    ? seamShown({ position, songTime }, (index) => facts.mix[index]?.duration ?? 0, facts.seams ?? (facts.seam ? [facts.seam] : []), facts.clock)
+    ? seamShown({ position, songTime }, (index) => facts.mix[index]?.duration ?? 0, validSeams, facts.clock)
     : {
       position,
       songTime,
@@ -155,6 +164,10 @@ export type PlayerActions = {
   /** Whether remote commands work; when off, this device steers its own speaker directly. */
   remoteControl: boolean;
   speaker: BrowserSpeaker | null;
+  /** Sync a newly switched mix's programme to the session without racing a seek command. */
+  publishProgramme?: (songs: readonly number[], songIndex: number) => Promise<boolean>;
+  /** Push an immediate speaker heartbeat after switching mixes or starting a new song locally. */
+  syncBeat?: () => Promise<void>;
 };
 
 /** A volume slider moves many times in one drag: the last level is sent once it is still. */
@@ -286,6 +299,30 @@ export class LocalFirstPlayer implements PlayerLike {
       this.startMovingOnce = false;
       const problem = await this.actions.playHere({ song_index: position, offset_ms: Math.max(0, Math.round(offset * 1000)) }, moving ? true : free ? 'free' : undefined);
       return this.publish(problem);
+    }
+    if (this.actions.speaker) {
+      // Restart the local speaker directly so switching mixes immediately silences the old audio
+      // and pre-planned tracks rather than racing set_programme vs seek or skipping index 0 -> 0.
+      const offsetMs = Math.max(0, Math.round(offset * 1000));
+      const mixIds = this.facts.mix
+        .map((item) => item.song_id)
+        .filter((id): id is number => typeof id === 'number');
+      const serverIds = (this.facts.view?.session?.programme ?? []).map((entry) => entry.song_id);
+      const programmeDiffers = mixIds.length > 0 && (
+        serverIds.length !== mixIds.length || serverIds.some((id, idx) => id !== mixIds[idx])
+      );
+      await this.actions.speaker.start(position, offsetMs, true);
+      if (this.actions.remoteControl) {
+        if (programmeDiffers && this.actions.publishProgramme) {
+          await this.actions.publishProgramme(mixIds, position);
+          await this.actions.syncBeat?.();
+        } else {
+          await this.actions.command('seek', { song_index: position, offset_ms: offsetMs });
+          if (this.facts.view?.session?.state === 'paused') await this.actions.syncBeat?.();
+        }
+      }
+      this.publish('');
+      return;
     }
     await this.seekTo(position, offset);
   }
@@ -420,7 +457,7 @@ export type SeamWiring = {
 /** Opens the engine from a press and makes this device's speaker. Injectable for tests. */
 export type EngineStarter = (
   /** `level`: the gain a song must play at (cloud.studio_seams); measured when absent. */
-  resolve: (index: number) => Promise<{ id: number | string; data: () => Promise<ArrayBuffer>; level?: number } | null>,
+  resolve: (index: number) => Promise<{ id: number | string; songId?: number; data: () => Promise<ArrayBuffer>; level?: number } | null>,
   queueLength?: () => number,
   seams?: SeamWiring,
   /** Told each time the engine has decoded a song to play (engine/speakerAdapter.ts decoded). */
@@ -720,7 +757,9 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     else sources.current.delete(index);
     if (found && 'held' in found && found.held && (found.source ?? 'device') === 'device') held.current.set(index, found.held);
     else held.current.delete(index);
-    return found ? { id: found.id, data: found.data, ...(found.level !== undefined ? { level: found.level } : {}) } : null;
+    return found
+      ? { id: found.id, ...(songId !== undefined ? { songId } : {}), data: found.data, ...(found.level !== undefined ? { level: found.level } : {}) }
+      : null;
   }, [resolver, cloud]);
 
   // A speaker made from a press asks for the lease once it exists.
@@ -815,7 +854,10 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     return '';
   }, [pb, refusal, resolve, speaker, starter, wiring, presenceNow]);
 
-  const actions: PlayerActions = { playHere, command: pb.command, remoteControl, speaker };
+  const actions: PlayerActions = {
+    playHere, command: pb.command, remoteControl, speaker,
+    publishProgramme: pb.publishProgramme, syncBeat: pb.syncBeat,
+  };
   const here = speaker?.position() ?? null;
   const clock = speaker?.clock?.() ?? null;
   const facts: PlayerFacts = {

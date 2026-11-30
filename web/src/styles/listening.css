@@ -402,6 +402,7 @@
 /* Frequency ribbon uses the entire available horizontal song area, including
    Stage. These dimensions don't affect audio or cause layout changes per frame. */
 .music-visualizer { display: block; width: 100%; max-width: 100%; min-width: 0; height: clamp(96px, 11vw, 140px); }
+.now:not(.stage) .music-visualizer[data-active='off'] { height: 0; margin-block: 0; border-width: 0; opacity: 0; overflow: hidden; pointer-events: none; }
 .stage .music-visualizer { height: min(20svh, 180px); }
 
 /* A single native selector scales to six width-first visualizers without six

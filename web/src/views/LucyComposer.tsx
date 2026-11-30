@@ -42,12 +42,16 @@ const VOICE_PROBLEMS: Record<string, string> = {
   network: 'Voice input needs a connection this browser couldn’t make. You can type instead.',
 };
 
-function VoiceButton({ onWords }: { onWords: (words: string) => void }) {
+function VoiceButton({ onWords, onStatus }: {
+  onWords: (words: string) => void;
+  onStatus: (status: { listening: boolean; problem: string }) => void;
+}) {
   const [listening, setListening] = useState(false);
-  const [problem, setProblem] = useState('');
   const recognition = useRef<Recognition | null>(null);
   const said = useRef(onWords);
   said.current = onWords;
+  const report = useRef(onStatus);
+  report.current = onStatus;
   useEffect(() => () => recognition.current?.abort(), []);
   const toggle = () => {
     if (listening) {
@@ -56,7 +60,7 @@ function VoiceButton({ onWords }: { onWords: (words: string) => void }) {
     }
     const Speech = speechRecognition();
     if (!Speech) return;
-    setProblem('');
+    report.current({ listening: false, problem: '' });
     try {
       const heard = new Speech();
       heard.lang = document.documentElement.lang || navigator.language || 'en';
@@ -69,28 +73,26 @@ function VoiceButton({ onWords }: { onWords: (words: string) => void }) {
         }
         if (words.trim()) said.current(words.trim());
       };
-      heard.onerror = (event) => setProblem(VOICE_PROBLEMS[event.error] ?? 'Voice input stopped. You can type instead.');
+      heard.onerror = (event) => report.current({ listening: false, problem: VOICE_PROBLEMS[event.error] ?? 'Voice input stopped. You can type instead.' });
       heard.onend = () => {
         setListening(false);
+        report.current({ listening: false, problem: '' });
         recognition.current = null;
       };
       recognition.current = heard;
       heard.start();
       setListening(true);
+      report.current({ listening: true, problem: '' });
     } catch {
       setListening(false);
-      setProblem('Voice input couldn’t start. You can type instead.');
+      report.current({ listening: false, problem: 'Voice input couldn’t start. You can type instead.' });
     }
   };
   return (
-    <>
-      <button type="button" className="lucy-mic" aria-pressed={listening} onClick={toggle} title={listening ? 'Stop listening' : 'Speak instead of typing'}>
-        <Icon name={listening ? 'stop' : 'mic'} />
-        <span className="visually-hidden">{listening ? 'Stop voice input' : 'Voice input'}</span>
-      </button>
-      {listening && <span className="lucy-listening" role="status">Listening…</span>}
-      {problem && <span className="lucy-voice-problem hint" role="status">{problem}</span>}
-    </>
+    <button type="button" className="lucy-mic" aria-pressed={listening} onClick={toggle} title={listening ? 'Stop listening' : 'Speak instead of typing'}>
+      <Icon name={listening ? 'stop' : 'mic'} />
+      <span className="visually-hidden">{listening ? 'Stop voice input' : 'Voice input'}</span>
+    </button>
   );
 }
 
@@ -111,6 +113,7 @@ export function Composer({ value, onChange, onSend, onStop, running, sending, bl
   boxRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const hintId = useId();
+  const [voiceState, setVoiceState] = useState({ listening: false, problem: '' });
   const latest = useRef(value);
   latest.current = value;
   useLayoutEffect(() => {
@@ -158,7 +161,12 @@ export function Composer({ value, onChange, onSend, onStop, running, sending, bl
       <div className="lucy-composer-row">
         <span id={hintId} className="hint">{blocked || (running ? RUNNING_WORDS() : 'Enter sends · Shift+Enter for a new line')}</span>
         <div className="row">
-          {voice && <VoiceButton onWords={(words) => onChange(latest.current.trim() ? `${latest.current.trimEnd()} ${words}` : words)} />}
+          {voice && (
+            <VoiceButton
+              onWords={(words) => onChange(latest.current.trim() ? `${latest.current.trimEnd()} ${words}` : words)}
+              onStatus={(next) => setVoiceState((prev) => ({ listening: next.listening, problem: next.problem || (next.listening ? '' : prev.problem) }))}
+            />
+          )}
           {/* Stop springs in when real work starts. With the feel's motion on and nothing written,
               Send could do nothing anyway, so Stop takes its place and its weight (the send morphs
               into stop); as soon as there are words to send, Send is back beside Stop, because a new
@@ -167,6 +175,11 @@ export function Composer({ value, onChange, onSend, onStop, running, sending, bl
           {!morph && <button key={returns.current} type="submit" className={`primary${returns.current ? ' feel-pop' : ''}`} disabled={!canSend} aria-busy={sending || undefined}>{sending ? 'Sending…' : 'Send'}</button>}
         </div>
       </div>
+      {(voiceState.listening || voiceState.problem) && (
+        <p className={voiceState.listening ? 'lucy-listening' : 'lucy-voice-problem hint'} role="status">
+          {voiceState.listening ? 'Listening…' : voiceState.problem}
+        </p>
+      )}
     </form>
   );
 }

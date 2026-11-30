@@ -23,7 +23,11 @@ export function accountDraftActions({ request, setMixData, refreshStatus, player
   player: ViewProps['player'];
   notify: ViewProps['notify'];
 }): Actions {
-  const undoCurrent = async () => { setMixData(await request<MixData>('/mix/undo', { method: 'POST' })); };
+  const undoCurrent = async () => {
+    const restored = await request<MixData>('/mix/undo', { method: 'POST' });
+    setMixData(restored);
+    if (player.state.phase !== 'idle' && restored.mix.length) void player.playFrom(0);
+  };
   return {
     openDraft: (id) => navigate(`/mixes/drafts/${id}/edit`),
     playDraft: async (id, from = 0, face) => {

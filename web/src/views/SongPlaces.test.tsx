@@ -77,9 +77,30 @@ describe('Remove from cloud library', () => {
     expect(within(dialog).getByTestId('places-last-copy')).toHaveTextContent('no copy of it will be left anywhere');
     expect(within(dialog).getByText(/Files on your devices are not touched/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from cloud library' }));
-    await waitFor(() => expect(given.removeFromCloud).toHaveBeenCalledWith([4]));
+    await waitFor(() => expect(given.removeFromCloud).toHaveBeenCalledWith([4], { dropUnbacked: true }));
     await waitFor(() => expect(notify).toHaveBeenCalledWith('Night Drive is no longer in your cloud library.'));
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('can keep the song in the library when the checkbox is unchecked', async () => {
+    const given = chrome();
+    shown(song({ cloud: CLOUD }), given);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from cloud library' }));
+    const dialog = await screen.findByRole('alertdialog');
+    const keep = within(dialog).getByRole('checkbox');
+    expect(keep).toBeChecked();
+    fireEvent.click(keep);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from cloud library' }));
+    await waitFor(() => expect(given.removeFromCloud).toHaveBeenCalledWith([4], { dropUnbacked: false }));
+  });
+
+  it('offers Remove from library when a song is not kept anywhere', async () => {
+    const given = chrome();
+    shown(song({}), given);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from library' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove Night Drive from your library?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from library' }));
+    await waitFor(() => expect(given.removeFromCloud).toHaveBeenCalledWith([4], { dropUnbacked: true }));
   });
 
   it('gives no warning while this device still holds the song, and counts kept copies', async () => {

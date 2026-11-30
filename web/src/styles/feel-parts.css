@@ -14,7 +14,7 @@
    marker at its start (staging, 2026-11-30, the side bar). It is absolutely placed, so resizing it
    lays out nothing else. */
 .feel-indicator { display: none; }
-:where(:root[data-feel~='motion']) [data-indicator] { position: relative; }
+:where(:root[data-feel~='motion'] [data-indicator]) { position: relative; }
 :where(:root[data-feel~='motion']) [data-indicator] > .feel-indicator {
   display: block;
   position: absolute;

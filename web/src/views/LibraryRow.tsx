@@ -11,7 +11,7 @@ import { SongMotif } from '../ui/MusicObjects';
 import { CoverArt } from './CoverArt';
 import { DrawnTick, PlayingBars, useReadyPop } from './feelPieces';
 import { Matched } from './feelLibrary';
-import { LibraryPlacesContext } from './LibraryPlaces';
+import { isKeptNowhere, LibraryPlacesContext } from './LibraryPlaces';
 import { PlaceChip } from './PlaceChip';
 
 /** What a Library row asks its page to do. The page passes one stable object, so a poll that leaves a
@@ -25,6 +25,9 @@ export type LibraryRowActions = {
   add: (song: LibrarySong, playNext: boolean) => Promise<boolean | void>;
   priority: (song: LibrarySong) => Promise<void>;
   never: (song: LibrarySong) => Promise<void>;
+  /** library.places: open the removal confirmation directly from the row menu */
+  removeCloud?: (song: LibrarySong) => void;
+  removeUnbacked?: (song: LibrarySong) => void;
 };
 
 export type LibraryRowProps = {
@@ -180,7 +183,7 @@ export const LibraryRow = memo(function LibraryRow({
               ? <Action className="lw-start small" title={`Play on ${movesTo}`} aria-label={`Play ${spoken} on ${movesTo}`} disabled={searching} run={() => actions.add(song, true)}><Icon name="play" size="compact" /><span>Play on {movesTo}</span></Action>
               : !inMix && <Action className="lw-start small" title={`Play next on ${holder?.name}`} aria-label={`Play ${spoken} next on ${holder?.name}`} disabled={searching} run={async () => { if (await actions.add(song, true) === false) return; setAdded(true); window.setTimeout(() => setAdded(false), 3000); }}><Icon name="next" size="compact" /><span>Play next</span></Action>
             : facts.canStartMix && <Action className="lw-start small" title="Build a mix that starts here" aria-label={`Start a mix from ${spoken}`} limit={0} disabled={building || searching} run={() => actions.start(song)}><Icon name="play" size="compact" /><span>Start a mix</span></Action>}
-          {((!facts.setAside && neverFlag) || facts.canAdd) && (
+          {((!facts.setAside && neverFlag) || facts.canAdd || (placesChrome && (song.places?.cloud || isKeptNowhere(song)))) && (
             <Menu title={`More actions for ${spoken}`} label={<><Icon name="more" /><span className="visually-hidden">More actions for {spoken}</span></>}>
               <Action role="menuitem" run={() => actions.open(song.id)}>Song details</Action>
               {facts.canAdd && <Action role="menuitem" disabled={inMix || searching} run={() => actions.add(song, false)}>{inMix ? 'Already in current mix' : 'Add to current mix'}</Action>}
@@ -188,6 +191,16 @@ export const LibraryRow = memo(function LibraryRow({
               {!facts.setAside && neverFlag && <Action role="menuitemcheckbox" aria-checked={song.never} run={() => actions.never(song)} title="SelectaDJ won’t pick this when it builds a mix">
                 {song.never ? 'Never: on' : 'Never play'}
               </Action>}
+              {placesChrome && song.places?.cloud && actions.removeCloud && (
+                <button type="button" role="menuitem" onClick={() => actions.removeCloud?.(song)}>
+                  <Icon name="trash" size="compact" /> Remove from cloud library
+                </button>
+              )}
+              {placesChrome && isKeptNowhere(song) && actions.removeUnbacked && (
+                <button type="button" role="menuitem" onClick={() => actions.removeUnbacked?.(song)}>
+                  <Icon name="trash" size="compact" /> Remove from library
+                </button>
+              )}
             </Menu>
           )}
         </div>

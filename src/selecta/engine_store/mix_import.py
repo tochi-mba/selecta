@@ -90,6 +90,99 @@ def _draft_from(mixes: StoreMixes, name: str, items: list[list]) -> int:
     return mixes.insert_draft(chosen, json.dumps(items))
 
 
+def draft_id_for_recipe(
+    connection: Connection, workspace_id: str, recipe_mix_id: str
+) -> int | None:
+    """The account draft id linked to a recipe in `mix_imports`, when one still exists."""
+    row = connection.execute(
+        sa.select(mix_imports.c.draft_id).where(
+            mix_imports.c.workspace_id == workspace_id,
+            mix_imports.c.source == RECIPE,
+            mix_imports.c.source_id == recipe_mix_id,
+        )
+    ).first()
+    if row is None or row.draft_id is None:
+        return None
+    store = EngineStore(connection.engine, workspace_id)
+    mixes = StoreMixes(connection, store)
+    return int(row.draft_id) if mixes.items_of(int(row.draft_id)) is not None else None
+
+
+def sync_committed_mix(
+    connection: Connection,
+    workspace_id: str,
+    recipe_mix_id: str,
+    name: str,
+    song_ids: list[int],
+    *,
+    played: bool,
+) -> int | None:
+    """Mirror a committed Lucy recipe into the account's `EngineStore` tables in the same
+    transaction so `GET /api/mix` and `GET /api/drafts` reflect it immediately and `import_recipes`
+    never duplicates it. Returns the draft id when saved as a draft, or None when made current."""
+    from selecta import mix as mix_ops
+    from selecta.cloud_brain import mix_current, mixes_routes
+    from selecta.local_media.schema import local_songs
+
+    store = EngineStore(connection.engine, workspace_id)
+    mixes = StoreMixes(connection, store)
+    present = set(
+        connection.execute(
+            sa.select(local_songs.c.id).where(
+                store.mine(local_songs),
+                local_songs.c.id.in_(song_ids or [-1]),
+                local_songs.c.deleted_at.is_(None),
+            )
+        ).scalars()
+    )
+    kept = [(sid, None, 0) for sid in song_ids if sid in present]
+    clean_name = mix_ops._clean_name(name) or UNNAMED
+    existing = connection.execute(
+        sa.select(mix_imports.c.draft_id).where(
+            store.mine(mix_imports),
+            mix_imports.c.source == RECIPE,
+            mix_imports.c.source_id == recipe_mix_id,
+        )
+    ).first()
+
+    if played:
+        before = mix_ops._items(mixes)
+        before_name = mix_ops.mix_name(mixes)
+        if before:
+            same = json.dumps([list(item) for item in before])
+            if not mixes.any_draft_with(same):
+                mix_ops.create_draft(mixes, before_name, before)
+        mix_ops.remember(mixes, f"playing {clean_name}")
+        mixes.write_queue(kept)
+        mixes.set_preference("mix_name", clean_name)
+        if existing is None:
+            _record(connection, store, RECIPE, recipe_mix_id, None)
+        if not _imported(connection, store, CURRENT):
+            _record(connection, store, CURRENT, recipe_mix_id, None)
+        mix_current.told(mixes, mixes_routes.payload(mixes), None)
+        return None
+
+    if existing is not None and existing.draft_id is not None:
+        draft_id = int(existing.draft_id)
+        if mixes.items_of(draft_id) is not None:
+            mixes.write_draft_items(draft_id, json.dumps([list(item) for item in kept]))
+            return draft_id
+    draft_id = _draft_from(mixes, clean_name, [list(item) for item in kept])
+    if existing is None:
+        _record(connection, store, RECIPE, recipe_mix_id, draft_id)
+    else:
+        connection.execute(
+            sa.update(mix_imports)
+            .where(
+                store.mine(mix_imports),
+                mix_imports.c.source == RECIPE,
+                mix_imports.c.source_id == recipe_mix_id,
+            )
+            .values(draft_id=draft_id)
+        )
+    return draft_id
+
+
 def import_recipes(store: EngineStore) -> int:
     """Bring each recipe not yet imported in as a draft, and the current recipe in as the current
     mix. Returns how many drafts were made. Cheap when there is nothing new: one look, no write."""
@@ -198,4 +291,10 @@ def import_cloud_mixes(store: EngineStore) -> dict[str, int]:
     return {"drafts": made, "songs_left_out": skipped}
 
 
-__all__ = ["import_cloud_mixes", "import_recipes", "recipe_items"]
+__all__ = [
+    "draft_id_for_recipe",
+    "import_cloud_mixes",
+    "import_recipes",
+    "recipe_items",
+    "sync_committed_mix",
+]

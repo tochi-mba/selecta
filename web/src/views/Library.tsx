@@ -15,7 +15,7 @@ import { Action, Dialog, Problem, Skeleton } from '../ui/controls';
 import { SearchField } from '../ui/primitives';
 import { BrowserLibraryEmpty, BrowserLibraryHead, BrowserLibraryMeta, BrowserLibraryToolbar, type LibraryBrowserChrome } from './LibraryBrowser';
 import { LibraryRow, LibraryRowActions } from './LibraryRow';
-import { LibraryPlacesContext, placeChips, placeFilter, placeLabel, placeSort, placeSorts, pressPlace, RemoveFromCloud } from './LibraryPlaces';
+import { isKeptNowhere, LibraryPlacesContext, placeChips, placeFilter, placeLabel, placeSort, placeSorts, pressPlace, RemoveFromCloud, RemoveFromCloudDialog, RemoveFromLibrary, RemoveFromLibraryDialog } from './LibraryPlaces';
 import { hasEarlyLibrary, libraryUrl, takeEarlyLibrary } from './libraryPrefetch';
 import { batchLines, batchWords } from './libraryBatchWords';
 import { ViewProps } from './shared';
@@ -604,6 +604,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
   }, [rows]);
   // MI-0162-04: rows get one stable set of actions that always run the newest handlers, and plain facts,
   // so a status, mix or jobs poll re-renders only the rows whose own facts changed.
+  const [rowRemove, setRowRemove] = useState<{ kind: 'cloud' | 'unbacked'; song: LibrarySong } | null>(null);
   const latest = useRef({ toggleBatch, requestStart, analyse, add, setPriority, never, songAsked, now });
   latest.current = { toggleBatch, requestStart, analyse, add, setPriority, never, songAsked, now };
   const rowActions = useMemo<LibraryRowActions>(() => ({
@@ -618,6 +619,8 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
     add: (song, playNext) => latest.current.add(song, playNext ? latest.current.now.position + 1 : undefined),
     priority: (song) => latest.current.setPriority(song),
     never: (song) => latest.current.never(song),
+    removeCloud: (song) => setRowRemove({ kind: 'cloud', song }),
+    removeUnbacked: (song) => setRowRemove({ kind: 'unbacked', song }),
   }), []);
   const linePlaces = useMemo(() => {
     const places = new Map<number, number>();
@@ -637,13 +640,15 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
   // List and cards trade places by gliding the rows on screen; with motion off it just changes
   const changeLayout = (layout: 'list' | 'cards') => void flip(visibleRows(listRef.current, ':scope > li'), () => flushSync(() => setPrefs({ libraryLayout: layout })));
   // cloud.one_shell: with no music on this account's devices, no place chip names this device
-  const chipsFor = (now: NonNullable<typeof placed>) => placeChips(now, places?.otherDevices ?? false).filter((chip) => !browser?.cloudOnly || chip.name !== 'here');
+  const hasNone = (status.places?.none ?? 0) > 0;
+  const chipsFor = (now: NonNullable<typeof placed>) => placeChips(now, places?.otherDevices ?? false, hasNone).filter((chip) => !browser?.cloudOnly || chip.name !== 'here');
 
   return (
     <main className={`page library density${browser ? ' library-browser' : ''}`} id="main" data-select-mode={selecting ? 'on' : undefined}>
       {browser && (
         <BrowserLibraryHead songs={counts.music} playable={counts.ready} setAside={counts.set_aside} action={browser.action}
           places={places ? status.places : undefined} cloudOnly={browser.cloudOnly}
+          onNowhere={() => setAddressQuery({ show: 'none', aside: null, pages: null }, { push: true })}
           onSetAside={() => setAddressQuery({ show: 'set_aside', aside: null, pages: null }, { push: true })} />
       )}
       {!browser && <header className="library-head">
@@ -756,6 +761,13 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
           {places && <RemoveFromCloud songs={visibleSelected} chrome={places} disabled={searching || failed} onDone={async (_answer, words) => {
             setBatchSelection({ identity: selectionIdentity, ids: [] });
             notify(words);
+            refreshStatus();
+            await load();
+          }} />}
+          {places && <RemoveFromLibrary songs={visibleSelected} chrome={places} disabled={searching || failed} onDone={async (_answer, words) => {
+            setBatchSelection({ identity: selectionIdentity, ids: [] });
+            notify(words);
+            refreshStatus();
             await load();
           }} />}
           {/* cloud.move_to_cloud: the selection's songs on this device upload to the cloud library */}
@@ -763,6 +775,23 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         </BrowserLibraryMeta>
       )}
       {placed?.place === 'here' && !placed.aside && !!committedRows?.length && places?.uploadSongs?.(committedRows, 'shown')}
+      {placed?.place === 'none' && !placed.aside && !!committedRows?.length && places && committedRows.some(isKeptNowhere) && (
+        <div className="banner" data-tone="warn" role="status" data-testid="library-none-cleanup">
+          <p>These songs have no audio copy in your cloud library or on any of your devices.</p>
+          <RemoveFromLibrary
+            songs={committedRows}
+            chrome={places}
+            disabled={searching || failed}
+            label={`Remove all ${committedRows.filter(isKeptNowhere).length} shown from library`}
+            onDone={async (_answer, words) => {
+              setBatchSelection({ identity: selectionIdentity, ids: [] });
+              notify(words);
+              refreshStatus();
+              await load();
+            }}
+          />
+        </div>
+      )}
       {!browser && <p className="hint library-count" role="status">{committedRows === null ? '' : <RollingCount value={total} format={(all) => `${countWords(committedRows.length, all, false)}.`} />}</p>}
       {!browser && batch && committedRows !== null && committedRows.length > 0 && filter !== 'set_aside' && (
         <section className="library-batch" aria-label="Select Library recordings">
@@ -862,8 +891,21 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         </p>
       )}
       {tail}
-      {shownDetails && <SongDetails song={shownDetails} onClose={closeDetails} onChanged={() => void load()} notify={notify} onPriority={setPriority} onNever={never} measured={analysisAvailable || shownDetails.bpm !== null} analysedHere={analysisAvailable}
+      {shownDetails && <SongDetails song={shownDetails} onClose={closeDetails} onChanged={() => { refreshStatus(); void load(); }} notify={notify} onPriority={setPriority} onNever={never} measured={analysisAvailable || shownDetails.bpm !== null} analysedHere={analysisAvailable}
         onPlayNext={holder?.speaking && now.phase !== 'idle' ? (song) => add(song, now.position + 1) : undefined} />}
+      {rowRemove && places && (rowRemove.kind === 'cloud' ? (
+        <RemoveFromCloudDialog songs={[rowRemove.song]} chrome={places} onClose={() => setRowRemove(null)} onDone={async (_answer, words) => {
+          notify(words);
+          refreshStatus();
+          await load();
+        }} />
+      ) : (
+        <RemoveFromLibraryDialog songs={[rowRemove.song]} chrome={places} onClose={() => setRowRemove(null)} onDone={async (_answer, words) => {
+          notify(words);
+          refreshStatus();
+          await load();
+        }} />
+      ))}
       {confirmBatch && <Dialog title={batchWords(confirmBatch.action, confirmBatch.songs.length).title} onClose={() => setConfirmBatch(null)}
         footer={<>
           <button onClick={() => setConfirmBatch(null)}>Cancel</button>

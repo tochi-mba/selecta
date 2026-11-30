@@ -16,10 +16,10 @@
 }
 :root[data-feel~='ambient'] .shell[data-mode='cloud'] .now:not(.stage) .listen-bloom {
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
+  inset-block-start: calc(-1 * var(--space-4));
+  inset-inline-start: calc(-1 * var(--space-4));
   z-index: -1;
-  inline-size: calc(var(--art) + var(--space-5) * 2);
+  inline-size: calc(var(--art) + var(--space-7) * 2);
   aspect-ratio: 1;
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--ambient-tint), transparent);
@@ -30,8 +30,31 @@
   border-radius: 50%;
   box-shadow: none;
   background: radial-gradient(closest-side, var(--ambient-tint), transparent);
-  scale: calc(1 + var(--energy, 0) * 0.2);
-  transition: scale var(--motion-spring-snappy) var(--spring-gentle);
+  scale: calc(1 + var(--energy, 0) * 0.28);
+  transition: scale var(--motion-fast) var(--motion-ease);
+}
+/* luminous top accent rim across the Listen hero card that ignites on real kicks */
+:where(:root[data-feel~='music']) .now:not(.stage) .listen-identity > [data-beat='edge'] {
+  inset-inline: var(--space-4);
+  border-radius: var(--radius-pill);
+  opacity: 0.14;
+}
+@supports (color: oklch(from red l c h)) {
+  :where(:root[data-feel~='ambient'][data-feel~='music']) .now:not(.stage) .listen-identity > [data-beat='edge'] {
+    background: oklch(from var(--playing) l c var(--ambient-hue));
+  }
+}
+:where(:root[data-feel~='music']) .now:not(.stage) .listen-identity .eyebrow > [data-playing-bars] {
+  margin-inline-start: var(--space-2);
+  vertical-align: middle;
+}
+:where(:root[data-feel~='ambient']) .shell[data-mode='cloud'] .now[data-playing='on']:not(.stage) .listen-identity > .cover-art {
+  box-shadow: var(--shadow-raised), 0 0 var(--space-5) var(--ambient-tint);
+  transition: box-shadow var(--motion-slow) var(--motion-ease);
+}
+:where(:root[data-feel~='depth']) .shell[data-mode='cloud'] .now.in-seam[data-playing='on']:not(.stage) .listen-identity {
+  box-shadow: var(--glow-accent);
+  transition: box-shadow var(--motion-slow) var(--motion-ease);
 }
 
 /* ---------- Play and Pause, one turning into the other (views/feelBits.tsx PlayMorph) ----------
@@ -441,7 +464,9 @@
     box-shadow: none;
   }
   :root[data-feel] .now .strip b.playhead,
-  :where(:root[data-feel]) :is(.countdown-track span.current-bar, .beat-pips i.on) {
+  :where(:root[data-feel]) :is(.countdown-track span.current-bar, .beat-pips i.on),
+  :where(:root[data-feel]) .now .listen-identity,
+  :where(:root[data-feel]) .now .listen-identity > .cover-art {
     box-shadow: none;
   }
 }

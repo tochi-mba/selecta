@@ -75,8 +75,8 @@ export function LucyUsageLevels({ windows, onSettings }: {
     <span
       className="lucy-levels"
       ref={holder}
-      onMouseEnter={() => { if (canHover()) setHovered(true); }}
-      onMouseLeave={() => setHovered(false)}
+      onPointerEnter={(event) => { if (event.pointerType === 'mouse' && canHover()) setHovered(true); }}
+      onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(false); }}
       onBlur={(event) => {
         pressing.current = false;
         if (!holder.current?.contains(event.relatedTarget as Node | null)) { setFocused(false); setPinned(false); }

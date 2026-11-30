@@ -239,10 +239,12 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
 
   return (
     <div className="lucy-approve">
-      <div className="row wrap">
-        <Action className="primary" disabled={disabled} working="Checking…" run={() => ask('draft')}>{words.save}</Action>
-        <Action disabled={disabled} working="Checking…" run={() => ask('draft_and_play')}>Save and play</Action>
-      </div>
+      {outcome?.state !== 'saved' && (
+        <div className="row wrap">
+          <Action className="primary" disabled={disabled} working="Checking…" run={() => ask('draft')}>{words.save}</Action>
+          <Action disabled={disabled} working="Checking…" run={() => ask('draft_and_play')}>Save and play</Action>
+        </div>
+      )}
       {!isCurrent && <p className="hint">Make this the current revision to approve it</p>}
       {pending.current && pending.current.revision !== revision.id && (
         <div className="problem" role="status">
@@ -257,14 +259,16 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
       {outcome?.state === 'checking' && <p className="hint" role="status">Checking whether it was saved…</p>}
       {outcome?.state === 'saved' && (
         <div className="lucy-saved" role="status">
-          {/* the drawn tick is only for a save confirmed here just now; lucy.css shows it while the
-              feel's motion is on, and the words beside it say the same thing */}
-          {outcome.confirmedHere && (
-            <svg className="lucy-saved-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path className="feel-tick" pathLength={1} d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
-          )}
-          <LifecyclePill stage={outcome.commit.played ? 'playing' : 'draft'} />
+          <div className="lucy-saved-head">
+            {/* the drawn tick is only for a save confirmed here just now; lucy.css shows it while the
+                feel's motion is on, and the words beside it say the same thing */}
+            {outcome.confirmedHere && (
+              <svg className="lucy-saved-tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path className="feel-tick" pathLength={1} d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            )}
+            <LifecyclePill stage={outcome.commit.played ? 'playing' : 'draft'} />
+          </div>
           <p>
             {words.saved} “{outcome.commit.name ?? 'Untitled'}”.
             {outcome.action === 'draft_and_play' && (outcome.commit.played

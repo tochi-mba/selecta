@@ -98,7 +98,7 @@ describe('the Library with ?show=cloud', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Remove 2 songs from your cloud library?' });
     expect(within(dialog).getByTestId('places-last-copy')).toHaveTextContent('1 of these songs is not on any of your devices');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from cloud library' }));
-    await waitFor(() => expect(given.removeFromCloud).toHaveBeenCalledWith([1, 2]));
+    await waitFor(() => expect(given.removeFromCloud).toHaveBeenCalledWith([1, 2], { dropUnbacked: true }));
     await waitFor(() => expect(notify).toHaveBeenCalledWith('2 songs are no longer in your cloud library. One song has no copy left anywhere.'));
   });
 });

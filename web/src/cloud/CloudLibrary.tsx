@@ -13,6 +13,7 @@ import { MusicFolders } from './MusicFolders';
 import { deviceSongs } from './libraryPlaces';
 import { PlacesNote } from './PlacesNote';
 import { LibraryPlacesContext } from '../views/LibraryPlaces';
+import { PageLink } from '../shell/PageLink';
 import { foldAway } from '../views/feelPieces';
 import './libraryWorkspace.css';
 
@@ -85,6 +86,7 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false 
   const session = useImportShellView(connect.workspaceId, { counts: false });
   const importing = session.phase === 'running';
   const [dismissed, setDismissed] = useState(false);
+  const [dismissedNowhere, setDismissedNowhere] = useState(false);
   // the feel (ADR-0477): the "can play here" banner folds shut when dismissed; at once without motion
   const settleBanner = useRef<HTMLDivElement>(null);
   const dismiss = () => {
@@ -102,6 +104,8 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false 
   const wanted = devices ? devices.wanted : connected;
   // songs in the cloud library, which the counts above leave out (0 without library.places)
   const inCloud = devices ? shared.status.places?.cloud ?? 0 : 0;
+  // songs left with no copy on any device or in the cloud library (e.g. removed from cloud)
+  const nowhere = devices ? shared.status.places?.none ?? 0 : 0;
   const holder = useContext(HolderContext);
   // ADR-0475 R7: a browser that cannot keep folder access (most phones) says so once, never on
   // every page; the songs are asked for again when they are needed
@@ -194,6 +198,17 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false 
             <p><b>{`${formatCount(playable)} of ${ofDeviceSongs(wanted, inCloud)} can play here.`}</b> {settleWords(playable, keptHere) ?? ''} Choose your music folder to open the rest.</p>
             <button type="button" onClick={() => handle.current?.chooseFolder()}>{choose}</button>
             <button type="button" className="quiet" onClick={dismiss}>Dismiss</button>
+          </div>
+        )}
+        {nowhere > 0 && !dismissedNowhere && !importing && (
+          <div className="banner" data-tone="warn" role="status" data-testid="library-nowhere-banner">
+            <Icon name="warning" size="toolbar" />
+            <p>
+              <b>{`${countOf(nowhere, 'song')} ${nowhere === 1 ? 'is' : 'are'} not kept anywhere.`}</b>
+              {' '}Reconnect their folder to bring them back, or show them to remove them from your library.
+            </p>
+            <PageLink to="/library?show=none" className="button">Show them</PageLink>
+            <button type="button" className="quiet" onClick={() => setDismissedNowhere(true)}>Dismiss</button>
           </div>
         )}
         {!keepSaid && (playable > 0 || keptHere > 0) && !dirPicker().supported && (

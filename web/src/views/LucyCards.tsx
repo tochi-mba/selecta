@@ -4,6 +4,7 @@ import { isSettled, PlanGroup } from '../lucy/reducer';
 import type { Card, Permission, Progress } from '../lucy/types';
 import { CARD_WORDS, durationWords, humanize, plural, valueWords } from '../lucy/words';
 import { Action, Status } from '../ui/controls';
+import { Icon } from '../ui/Icon';
 import { CardVisual } from './LucyVisuals';
 
 /** What Lucy did on the way to an answer, one card per step. A card says its state in words as well
@@ -47,7 +48,40 @@ function statusLabel(card: Card): string {
   return card.status === 'retrying' || (card.attempt > 1 && !isSettled(card.status)) ? `${words} (attempt ${card.attempt})` : words;
 }
 
-export function ActivityCard({ card, still, index = 0 }: { card: Card; still: boolean; index?: number }) {
+/** Short preview labels pulled from a step's visual (search queries, filter values, or proposed mix name)
+ * so two collapsed "Searching your library" rows are immediately distinguishable before opening. */
+function cardHints(card: Card): string[] {
+  const visual = card.visual && typeof card.visual === 'object' ? card.visual as Record<string, unknown> : null;
+  if (!visual) return [];
+  const filters = Array.isArray(visual.filters) ? visual.filters : [];
+  const terms: string[] = [];
+  for (const item of filters) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const val = valueWords(rec.value);
+    if (!val || val === 'unknown') continue;
+    const field = typeof rec.field === 'string' ? rec.field : '';
+    terms.push(field && field !== 'search' ? `${humanize(field)}: ${val}` : val);
+  }
+  if (terms.length > 0) return terms;
+  if (typeof visual.name === 'string' && visual.name.trim()) return [visual.name.trim()];
+  return [];
+}
+
+function hasVisualBody(card: Card): boolean {
+  const visual = card.visual && typeof card.visual === 'object' ? card.visual as Record<string, unknown> : null;
+  if (!visual || Object.keys(visual).length === 0) return false;
+  return true;
+}
+
+export function ActivityCard({ card, still, index = 0, defaultExpanded = true }: {
+  card: Card;
+  still: boolean;
+  index?: number;
+  defaultExpanded?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const bodyId = useId();
   const kind = CARD_WORDS[card.status]?.kind ?? 'planned';
   const settled = isSettled(card.status);
   // a step seen running here that has now really finished draws its result in once; one that was
@@ -57,35 +91,65 @@ export function ActivityCard({ card, still, index = 0 }: { card: Card; still: bo
   const counted = countWords(card);
   const notices = Array.isArray(card.notices) ? card.notices : [];
   const skipped = skippedWords(card);
+  const hints = cardHints(card);
   // a card with a title of its own already says what the step is; the step's own name is shown
   // only when it is the one name the card has
   const named = !card.title && !!card.op;
   const hasDetails = notices.length > 0 || !!card.error || !!skipped || card.attempt > 1 || typeof card.duration_ms === 'number' || !!card.note || named;
+  const expandable = hasVisualBody(card) || hasDetails || !!card.error || !!skipped;
   return (
-    <article className={`lucy-card is-${card.status}`} aria-label={`${titleOf(card)}: ${statusLabel(card)}`} style={{ '--i': index } as CSSProperties}>
+    <article className={`lucy-card is-${card.status}${expanded ? ' is-open' : ''}`} aria-label={`${titleOf(card)}: ${statusLabel(card)}`} style={{ '--i': index } as CSSProperties}>
       <header className="lucy-card-head">
-        <h4 dir="auto">{titleOf(card)}</h4>
-        <Status kind={kind}>{statusLabel(card)}</Status>
+        {expandable ? (
+          <button
+            type="button"
+            className="lucy-card-toggle"
+            aria-expanded={expanded}
+            aria-controls={bodyId}
+            onClick={() => setExpanded((was) => !was)}
+          >
+            <span className="lucy-card-heading">
+              <Status kind={kind}>{statusLabel(card)}</Status>
+              <span className="lucy-card-title" dir="auto">{titleOf(card)}</span>
+              {!expanded && hints.slice(0, 2).map((hint) => (
+                <span key={hint} className="lucy-milestone-query" dir="auto">{hint}</span>
+              ))}
+            </span>
+            <span className="lucy-card-meta">
+              {counted && <span className="lucy-card-count">{counted}</span>}
+              <Icon name={expanded ? 'up' : 'down'} size="compact" className="lucy-chevron" />
+            </span>
+          </button>
+        ) : (
+          <>
+            <h4 dir="auto">{titleOf(card)}</h4>
+            <Status kind={kind}>{statusLabel(card)}</Status>
+          </>
+        )}
       </header>
       {!settled && card.progress && <ProgressLine progress={card.progress} />}
       {!settled && !card.progress && !still && <span className="lucy-indeterminate" aria-hidden="true"><i /></span>}
-      {counted && <p className="lucy-card-count">{counted}</p>}
-      {card.status === 'failed' && card.error && <p className="warn">{card.error}</p>}
-      {card.status === 'skipped' && skipped && <p className="hint">Skipped because {skipped}</p>}
-      <CardVisual card={card} drawn={justDone} />
-      {hasDetails && (
-        <details className="lucy-card-details">
-          <summary>Details</summary>
-          <dl className="lucy-facts">
-            {card.note && <div><dt>Note</dt><dd dir="auto">{card.note}</dd></div>}
-            {named && <div><dt>Step</dt><dd>{humanize(card.op)}</dd></div>}
-            {card.attempt > 0 && <div><dt>Attempt</dt><dd>{card.attempt}</dd></div>}
-            {typeof card.duration_ms === 'number' && <div><dt>Took</dt><dd>{durationWords(card.duration_ms)}</dd></div>}
-            {skipped && <div><dt>Skipped because</dt><dd>{skipped}</dd></div>}
-            {card.error && <div><dt>What went wrong</dt><dd>{card.error}</dd></div>}
-          </dl>
-          {notices.length > 0 && <ul className="lucy-warnings">{notices.map((notice, index) => <li key={index}>{notice}</li>)}</ul>}
-        </details>
+      {!expandable && counted && <p className="lucy-card-count">{counted}</p>}
+      {(!expandable || expanded) && (
+        <div id={bodyId} className="lucy-card-body">
+          {card.status === 'failed' && card.error && <p className="warn">{card.error}</p>}
+          {card.status === 'skipped' && skipped && <p className="hint">Skipped because {skipped}</p>}
+          <CardVisual card={card} drawn={justDone} />
+          {hasDetails && (
+            <details className="lucy-card-details">
+              <summary>Details</summary>
+              <dl className="lucy-facts">
+                {card.note && <div><dt>Note</dt><dd dir="auto">{card.note}</dd></div>}
+                {named && <div><dt>Step</dt><dd>{humanize(card.op)}</dd></div>}
+                {card.attempt > 0 && <div><dt>Attempt</dt><dd>{card.attempt}</dd></div>}
+                {typeof card.duration_ms === 'number' && <div><dt>Took</dt><dd>{durationWords(card.duration_ms)}</dd></div>}
+                {skipped && <div><dt>Skipped because</dt><dd>{skipped}</dd></div>}
+                {card.error && <div><dt>What went wrong</dt><dd>{card.error}</dd></div>}
+              </dl>
+              {notices.length > 0 && <ul className="lucy-warnings">{notices.map((notice, idx) => <li key={idx}>{notice}</li>)}</ul>}
+            </details>
+          )}
+        </div>
       )}
     </article>
   );
@@ -104,6 +168,7 @@ function milestones(cards: Card[]): Card[] {
 
 export function PlanGroupView({ group, cards, still }: { group: PlanGroup; cards: Card[]; still: boolean }) {
   const [open, setOpen] = useState(false);
+  const [focusedStep, setFocusedStep] = useState<string | null>(null);
   const regionId = useId();
   if (!cards.length) return null;
   const done = cards.filter((card) => card.status === 'completed').length;
@@ -114,30 +179,75 @@ export function PlanGroupView({ group, cards, still }: { group: PlanGroup; cards
     ? `${done} of ${plural(cards.length, 'step')} done${failed ? `, ${failed} didn’t work` : ''}${group.duration_ms ? ` · took ${durationWords(group.duration_ms)}` : ''}`
     : working ? `Working on: ${titleOf(working)} (${done} of ${cards.length} done)` : `${done} of ${plural(cards.length, 'step')} done`;
   const short = milestones(cards);
+  const toggleAll = () => {
+    setFocusedStep(null);
+    setOpen((was) => !was);
+  };
+  const openStep = (stepKey: string) => {
+    setFocusedStep(stepKey);
+    setOpen(true);
+  };
   return (
     // a group, not a landmark: there is one for every request, and a page of identically named
     // regions is noise to anyone moving by landmark
     <section className={`lucy-plan ${settled ? 'is-settled' : 'is-live'}`} role="group" aria-label="Lucy’s steps">
       <div className="lucy-plan-head">
         <p className="lucy-plan-summary">{summary}</p>
-        <button type="button" className="quiet" aria-expanded={open} aria-controls={regionId} onClick={() => setOpen(!open)}>
-          {open ? 'Show less' : `Show all ${plural(cards.length, 'step')}`}
+        <button type="button" className="quiet lucy-plan-toggle" aria-expanded={open} aria-controls={regionId} onClick={toggleAll}>
+          <span>{open ? 'Show less' : `Show all ${plural(cards.length, 'step')}`}</span>
+          <Icon name={open ? 'up' : 'down'} size="compact" className="lucy-chevron" />
         </button>
       </div>
       <div id={regionId}>
         {open
           // opening the plan lays its cards out one after another (feel.css data-stagger, capped)
-          ? <div className="lucy-cards" data-stagger>{cards.map((card, index) => <ActivityCard key={`${card.plan}/${card.step}`} card={card} still={still} index={index} />)}</div>
+          ? (
+            <div className="lucy-cards" data-stagger>
+              {cards.map((card, index) => {
+                const key = `${card.plan}/${card.step}`;
+                return (
+                  <ActivityCard
+                    key={`${key}:${focusedStep ?? 'all'}`}
+                    card={card}
+                    still={still}
+                    index={index}
+                    defaultExpanded={focusedStep === null || focusedStep === key}
+                  />
+                );
+              })}
+            </div>
+          )
           : (
             <ol className="lucy-milestones">
-              {short.map((card) => (
-                <li key={`${card.plan}/${card.step}`}>
-                  <Status kind={CARD_WORDS[card.status]?.kind ?? 'planned'}>{statusLabel(card)}</Status>
-                  <span dir="auto">{titleOf(card)}</span>
-                  {countWords(card) && <span className="soft"> · {countWords(card)}</span>}
+              {short.map((card) => {
+                const key = `${card.plan}/${card.step}`;
+                const hints = cardHints(card);
+                const extra = hints.length > 2 ? hints.length - 2 : 0;
+                const countText = countWords(card);
+                return (
+                  <li key={key}>
+                    <button type="button" className="lucy-milestone-btn" onClick={() => openStep(key)}>
+                      <Status kind={CARD_WORDS[card.status]?.kind ?? 'planned'}>{statusLabel(card)}</Status>
+                      <span className="lucy-milestone-title" dir="auto">{titleOf(card)}</span>
+                      {hints.slice(0, 2).map((hint) => (
+                        <span key={hint} className="lucy-milestone-query" dir="auto">{hint}</span>
+                      ))}
+                      {extra > 0 && <span className="lucy-milestone-query">+{extra}</span>}
+                      <span className="lucy-milestone-tail">
+                        {countText && <span className="soft">{countText}</span>}
+                        <Icon name="down" size="compact" className="lucy-chevron" />
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+              {short.length < cards.length && (
+                <li>
+                  <button type="button" className="lucy-milestone-more" onClick={toggleAll}>
+                    and {plural(cards.length - short.length, 'more step')}
+                  </button>
                 </li>
-              ))}
-              {short.length < cards.length && <li className="soft">and {plural(cards.length - short.length, 'more step')}</li>}
+              )}
             </ol>
           )}
       </div>

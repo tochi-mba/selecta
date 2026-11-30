@@ -409,14 +409,19 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // the mix from its server). Here the engine learns the mix from the next render, so a play asked
   // for straight after a new mix waits for that render instead of playing the old one.
   const mixJustSet = useRef(false);
+  const switchingMix = useRef(false);
   const playWaiting = useRef<{ from: number; offset?: number; done: () => void } | null>(null);
   const setMixData = useCallback((next: MixData) => { mixJustSet.current = true; setData(next); }, []);
   useEffect(() => {
     mixJustSet.current = false;
     const waiting = playWaiting.current;
-    if (!waiting) return;
+    if (!waiting) { switchingMix.current = false; return; }
     playWaiting.current = null;
-    void player.playFrom(waiting.from, waiting.offset).finally(waiting.done);
+    switchingMix.current = true;
+    void player.playFrom(waiting.from, waiting.offset).finally(() => {
+      switchingMix.current = false;
+      waiting.done();
+    });
   }, [data.mix, player]);
   // set each render below: what Play does when another device makes the sound; null plays here
   const soundElsewhere = useRef<(() => boolean) | null>(null);
@@ -429,9 +434,11 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
           const away = hereOnPurpose.current ? null : soundElsewhere.current;
           hereOnPurpose.current = false;
           if (away?.()) return Promise.resolve();
-          return mixJustSet.current
-          ? new Promise<void>((done) => { playWaiting.current = { from, offset, done }; })
-          : target.playFrom(from, offset);
+          if (mixJustSet.current) {
+            switchingMix.current = true;
+            return new Promise<void>((done) => { playWaiting.current = { from, offset, done }; });
+          }
+          return target.playFrom(from, offset);
         };
       }
       const value = Reflect.get(target, key, target) as unknown;
@@ -455,6 +462,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   const agreed = useRef<string | null>(null);
   const adopting = useRef(false);
   useEffect(() => {
+    if (switchingMix.current || playWaiting.current) return;
     if (!remoteControlOn || !sessionNow || !audible || !songOrder.length) return;
     const theirs = (sessionNow.programme ?? []).map((entry) => entry.song_id);
     const turn = programmeTurn(songOrder, theirs, agreed.current);

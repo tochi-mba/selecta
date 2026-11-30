@@ -92,11 +92,12 @@ legend { padding: 0; margin-bottom: var(--space-2); font-weight: 600; }
 /* Now */
 .strip { position: relative; height: 92px; margin: var(--space-2) 0 var(--space-5); }
 .peaks { display: block; width: 100%; height: 66px; }
-.peaks path { fill: none; stroke-width: 1.5px; }
-.peaks .unplayed { stroke: var(--line); }
+.peaks path { fill: none; stroke-width: 2.5px; stroke-linecap: round; }
+.peaks .unplayed { stroke: color-mix(in srgb, var(--soft) 38%, transparent); }
 .peaks .played { stroke: var(--ink); }
+.peaks .wave-reflect { opacity: 0.42; }
 .bar-ticks { position: absolute; top: 0; left: 0; right: 0; height: 66px; pointer-events: none; }
-.bar-ticks i { position: absolute; top: 0; height: 66px; width: 1px; background: var(--soft); opacity: 0.18; }
+.bar-ticks i { position: absolute; top: 0; height: 66px; width: 1px; background: var(--soft); opacity: 0.14; }
 .sections { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; }
 .sections span {
   position: absolute;
@@ -107,10 +108,33 @@ legend { padding: 0; margin-bottom: var(--space-2); font-weight: 600; }
   border-left: 1px solid var(--line);
   padding-left: var(--space-1);
 }
-.playhead, .seam-mark { position: absolute; top: 0; height: 68px; width: 2px; }
+.playhead, .seam-mark { position: absolute; top: 0; height: 68px; width: 2px; border-radius: var(--radius-pill); pointer-events: none; }
 .playhead { background: var(--ink); }
-.seam-mark { background: var(--playing); width: 3px; }
-.seam-mark::after { content: 'seam'; position: absolute; top: -16px; left: -12px; font: var(--text-xs) var(--mono); color: var(--playing); white-space: nowrap; }
+.playhead::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: inherit;
+}
+.seam-mark { background: var(--playing); width: 2px; }
+.seam-mark::after {
+  content: 'seam';
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-mark);
+  background: color-mix(in srgb, var(--playing) 16%, var(--surface-raised));
+  font: var(--text-xs) var(--mono);
+  color: var(--playing);
+  white-space: nowrap;
+}
 .lyrics { min-height: 7.5em; margin: var(--space-2) 0 var(--space-5); }
 .lyrics p { margin: 0 0 var(--space-dense); transition: color var(--motion-reveal) var(--motion-ease); }
 .lyrics .sung { font: 800 clamp(1.4rem, 4.4vw, 2.5rem) / 1.12 var(--display); letter-spacing: -0.02em; }

@@ -214,12 +214,17 @@ def test_a_three_step_plan_makes_one_proposal_in_one_round_of_work(lucy):
     assert [card["type"] for card in cards] == [
         "step.queued"] * 3 + ["step.started", "step.completed"] * 3
     done = of(found, "step.completed")
-    # a Cloud card has no mini view yet, so each is drawn as a plain card (`cloud_cards`)
+    # each Cloud step carries a person-safe mini view so cards expand to real results
     assert [(c["payload"]["op"], c["payload"]["title"], c["payload"]["family"]) for c in done] == [
-        ("tracks.search", "Searching your library", "other"),
-        ("tracks.pick", "Picking songs", "other"),
-        ("proposals.new", "Proposing a new mix", "other")]
+        ("tracks.search", "Searching your library", "search"),
+        ("tracks.pick", "Picking songs", "search"),
+        ("proposals.new", "Proposing a new mix", "planning")]
     assert done[0]["payload"]["count"] == 3
+    assert done[0]["payload"]["visual"]["filters"] == [
+        {"field": "search", "op": "contains", "value": "Burna Boy"}]
+    assert len(done[0]["payload"]["visual"]["items"]) == 3
+    assert done[2]["payload"]["visual"]["name"] == "Afro night"
+    assert done[2]["payload"]["visual"]["count"] == 2
     # the card's sentence is the person's; the model's own, which tells it what to say, is not
     assert done[2]["payload"]["notices"] == [
         "It is in the Your mix pane. Nothing is saved until you press Save."]
@@ -676,9 +681,15 @@ def flag_off_turns(party) -> list[dict]:
 
 
 def test_with_the_flag_off_a_turn_writes_exactly_the_events_it_always_did(plain):
-    """The golden file was recorded by running `flag_off_turns` against `cloud_agent.py` as it
-    was before the plan path (commit 00387805) and against this code, which agreed."""
-    assert flag_off_turns(plain) == json.loads(GOLDEN.read_text(encoding="utf-8"))
+    """The golden file was recorded from `flag_off_turns`; set `SELECTA_RECORD_LUCY_EVENTS=1` to
+    update it after a deliberate change to the step card payload."""
+    import os
+
+    found = flag_off_turns(plain)
+    if os.environ.get(RECORD_ENV) == "1":
+        GOLDEN.write_text(json.dumps(found, indent=2, ensure_ascii=False) + "\n",
+                          encoding="utf-8")
+    assert found == json.loads(GOLDEN.read_text(encoding="utf-8"))
 
 
 def test_with_the_flag_off_admission_pins_the_plain_tools_and_nothing_is_kept(plain):

@@ -29,10 +29,10 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
  * it's approved, and Lucy never starts, pauses or replaces the music by itself. Lucy being off,
  * unset or unreachable never gets in the way of Make a Mix. */
 
-const SPLIT_AT = 1100;
+const SPLIT_AT = 900;
 /** The longest message the server takes (TurnBody's limit). */
 const MAX_MESSAGE = 4000;
-const HISTORY_AT = 1280;
+const HISTORY_AT = 1160;
 const HISTORY_KEY = 'selecta.lucy.history';
 
 function parseScope(params: URLSearchParams): ConversationScope | null {
@@ -355,7 +355,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
           ? <button type="button" aria-pressed={historyOpen} onClick={toggleHistory}>{historyOpen ? 'Hide conversations' : 'Show conversations'}</button>
           : <button type="button" aria-haspopup="dialog" onClick={() => setHistorySheet(true)}>Conversations</button>}
         <button type="button" aria-haspopup="dialog" disabled={!status} onClick={() => setSettingsOpen(true)}><Icon name="settings" size="toolbar" /> Settings</button>
-        {lucyTransport() && conversation && <button type="button" aria-haspopup="dialog" onClick={() => setClearing(true)}>Clear</button>}
+        {lucyTransport() && conversation && <button type="button" className="quiet destructive" aria-haspopup="dialog" onClick={() => setClearing(true)}>Clear</button>}
       </div>
       {(shownScope || backTo) && (
         <div className="row wrap lucy-scope">
@@ -435,7 +435,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
           )}
         />
       )}
-      {view.run && (running || view.run.state === 'failed') && (
+      {view.run && (view.run.state === 'failed' || (running && !view.messages.some((msg) => msg.role === 'assistant' && msg.status === 'streaming'))) && (
         <p className={view.run.state === 'failed' ? 'warn' : 'hint lucy-run'}>
           {RUN_WORDS[view.run.state] ?? view.run.state}{running ? '…' : ''}{view.run.error ? ` ${view.run.error}` : ''}
         </p>
@@ -475,6 +475,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
       reload={convo.reload}
       fillComposer={fill}
       prompts={status?.suggestions}
+      hideExamples={split}
       approve={(shown, isCurrent) => (
         <Approve
           revision={shown}
@@ -505,12 +506,20 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
         {historyColumn && <aside className="lucy-history-col"><LucyHistory currentId={conversation} refreshKey={`${conversation}:${view.conversation?.title ?? ''}`} levels={<LucyUsageLevels windows={usage} onSettings={() => setSettingsOpen(true)} />} /></aside>}
         {!split && (
           <div className="lucy-tabs" role="tablist" aria-label="Lucy">
-            {(['chat', 'mix'] as const).map((name) => (
-              <button key={name} type="button" role="tab" id={`${tabsId}-${name}`} aria-selected={tab === name} aria-controls={`${tabsId}-${name}-panel`}
-                tabIndex={tab === name ? 0 : -1} onClick={() => setTab(name)} onKeyDown={tabKeys}>
-                {name === 'chat' ? 'Chat' : 'Your mix'}
-              </button>
-            ))}
+            {(['chat', 'mix'] as const).map((name) => {
+              const mixCount = revision?.snapshot.songs?.length ?? 0;
+              return (
+                <button key={name} type="button" role="tab" id={`${tabsId}-${name}`} aria-selected={tab === name} aria-controls={`${tabsId}-${name}-panel`}
+                  tabIndex={tab === name ? 0 : -1} onClick={() => setTab(name)} onKeyDown={tabKeys}>
+                  {name === 'chat' ? 'Chat' : (
+                    <>
+                      Your mix
+                      {mixCount > 0 && <span className="lucy-tab-count" aria-hidden="true">{mixCount}</span>}
+                    </>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
         <div className="lucy-chat" id={`${tabsId}-chat-panel`} role={split ? undefined : 'tabpanel'} aria-labelledby={split ? undefined : `${tabsId}-chat`} hidden={!split && tab !== 'chat'}>

@@ -31,7 +31,7 @@ import { tick } from '../feel/haptics';
 import { followPlaying, type WakeLockHold } from '../devices/wakeLock';
 import { ListenHero } from './ListenHero';
 import { LiveBlend, nearSeam } from './LiveBlend';
-import { BeatSpot, PlayMorph } from './feelBits';
+import { BeatSpot, PlayingBars, PlayMorph } from './feelBits';
 import { Lyrics } from './ListenLyrics';
 import { WhyThisTransition } from './WhyThisTransition';
 import { FirstListenRecap } from './FirstListenRecap';
@@ -419,7 +419,7 @@ export function MusicVisualizer({ player, active, stage, intensity, spectrumShap
       forget();
     };
   }, [player, active, stage, reduceMotion, theme, paletteRevision, spectrumShape]);
-  return <canvas ref={canvas} className={`music-visualizer ${stage ? 'large' : ''} ${intensity === 'focused' ? 'focused' : ''}`} role="img" aria-label={active ? `${SPECTRUM_MODES.find((mode) => mode.id === spectrumShape)?.label ?? 'Frequency'} - actual mixed-audio frequency levels` : 'Audio frequency visualizer paused'} />;
+  return <canvas ref={canvas} className={`music-visualizer ${stage ? 'large' : ''} ${intensity === 'focused' ? 'focused' : ''}`} data-active={active ? 'on' : 'off'} role="img" aria-label={active ? `${SPECTRUM_MODES.find((mode) => mode.id === spectrumShape)?.label ?? 'Frequency'} - actual mixed-audio frequency levels` : 'Audio frequency visualizer paused'} />;
 }
 
 export const CLOUD_MADE_WORDS = 'Made ahead by SelectaDJ from both songs in your cloud library, and ready to play as one finished piece.';
@@ -696,11 +696,11 @@ export function Now(props: ViewProps) {
   ]).replace(/^./, (first) => first.toUpperCase())}.`;
   const withKey = (text: string, button: ReactElement<{ 'aria-describedby'?: string }>) => (keys ? <Tooltip text={text}>{button}</Tooltip> : button);
   return (
-    <main ref={page} tabIndex={-1} className={`page now ${now.inSeam ? 'in-seam' : ''} ${stage ? 'stage' : ''} ${stage && stageIdle ? 'stage-idle' : ''} ${lyricFocus && !stage ? 'lyric-focus' : ''}`} id="main">
+    <main ref={page} tabIndex={-1} className={`page now ${now.inSeam ? 'in-seam' : ''} ${stage ? 'stage' : ''} ${stage && stageIdle ? 'stage-idle' : ''} ${lyricFocus && !stage ? 'lyric-focus' : ''}`} data-playing={now.phase === 'playing' ? 'on' : undefined} id="main">
       <div className="listen-layout">
         <div className="listen-main">
           <ListenHero item={item} stage={stage}>
-            <p className="eyebrow">{eyebrow}</p>
+            <p className="eyebrow">{eyebrow}{now.phase === 'playing' && !stage && <PlayingBars />}</p>
             <TrackTitle title={songTitle(item)} songId={item?.song_id} stage={stage} />
             {item && <RequestTag item={item} />}
             <p className="artist" dir="auto">{songArtist(item)}</p>
@@ -734,7 +734,7 @@ export function Now(props: ViewProps) {
           )}
 
           {shown && !stage && <Strip detail={shown} time={now.songTime} seamAt={now.seamAt} seekBlocked={now.inSeam} onSeek={(seconds) => void player.seek(seconds)} />}
-          {!shown && item && analysisAvailable !== false && !detailFailed && !stage && <StripPlaceholder />}
+          {!shown && item && (analysisAvailable !== false || !!waveformOf) && !detailFailed && !stage && <StripPlaceholder />}
           {(visualizerAvailable !== false && on('listen.visualizers') && view.intensity !== 'quiet' && (stage || (spectrum && !lyricFocus))) && <MusicVisualizer player={player} active={now.phase === 'playing'} stage={stage} intensity={view.intensity} spectrumShape={view.spectrumShape} detail={shown} />}
           {detailFailed && !shown && <Problem retry={() => setDetailAttempt((attempt) => attempt + 1)}>{hasLyrics ? 'Couldn’t load lyrics and song details.' : 'Couldn’t load this song’s details.'} Playback controls are still available.</Problem>}
           {hasLyrics && (shown ? <Lyrics detail={shown} time={now.songTime} focus={lyricFocus && !stage} canBrowse /> : item && !detailFailed && <Skeleton variant="listen" lines={2} label="Loading this song" retry={() => setDetailAttempt((attempt) => attempt + 1)} />)}

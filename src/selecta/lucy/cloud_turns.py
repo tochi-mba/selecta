@@ -96,6 +96,82 @@ def _model_history(job: Job, before_seq: int) -> list[dict[str, Any]]:
     return out
 
 
+def _plain_visual(name: str, arguments: Any, text: str) -> dict[str, Any]:
+    """Person-safe mini view for a plain-tool step from its JSON reply."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return {}
+    if not isinstance(data, dict) or data.get("error"):
+        return {}
+    if name == "search_songs":
+        filters: list[dict[str, Any]] = []
+        if isinstance(arguments, dict):
+            query = arguments.get("query")
+            if isinstance(query, str) and query.strip():
+                filters.append({"field": "search", "op": "contains", "value": query.strip()})
+            for item in (arguments.get("queries") or ())[:8]:
+                if isinstance(item, str) and item.strip():
+                    filters.append({"field": "search", "op": "contains", "value": item.strip()})
+        songs_out = [
+            {
+                "id": song.get("id"),
+                "title": song.get("title") or "",
+                "artist": song.get("artist") or "",
+                **({"minutes": song["min"]} if song.get("min") is not None else {}),
+            }
+            for song in (data.get("songs") or [])[:24]
+            if isinstance(song, dict)
+        ]
+        total = data.get("total")
+        return {
+            "filters": filters,
+            "matched": total if isinstance(total, int) else len(songs_out),
+            "items": songs_out,
+        }
+    if name == "list_artists":
+        artists = [
+            {"label": str(a.get("artist") or ""), "value": f"{a.get('songs', 0)} songs"}
+            for a in (data.get("artists") or [])[:20]
+            if isinstance(a, dict)
+        ]
+        return {"tallies": artists, "matched": len(artists)} if artists else {}
+    if name == "get_current_mix":
+        mix_info = data.get("mix")
+        if not isinstance(mix_info, dict):
+            return {}
+        order = [
+            {
+                "id": song.get("id"),
+                "title": song.get("title") or "",
+                "artist": song.get("artist") or "",
+                **({"minutes": song["min"]} if song.get("min") is not None else {}),
+            }
+            for song in (mix_info.get("order") or [])[:24]
+            if isinstance(song, dict)
+        ]
+        return {"songs": order, "count": mix_info.get("songs", len(order))} if order else {}
+    if name == "list_mixes":
+        mixes_out = [
+            {
+                "label": str(m.get("name") or ""),
+                "value": f"{m.get('songs', 0)} songs" + (" (current)" if m.get("current") else ""),
+            }
+            for m in (data.get("mixes") or [])[:20]
+            if isinstance(m, dict)
+        ]
+        return {"items": mixes_out} if mixes_out else {}
+    if name in {"propose_new_mix", "propose_mix_change"}:
+        prop = data.get("proposal")
+        if not isinstance(prop, dict):
+            return {}
+        mins = prop.get("minutes")
+        duration = ({"low": int(mins) * 60, "high": int(mins) * 60}
+                    if isinstance(mins, (int, float)) and mins > 0 else None)
+        return {"count": prop.get("songs"), "duration": duration}
+    return {}
+
+
 @dataclass
 class Attempts:
     """Which model is answering the turn now, and what the attempts before it cost. The
@@ -279,9 +355,11 @@ async def _model_turns(
             outputs.append((call, text, ok))
             notes.append(_note(call.name, call.input, text))
             count = _count_of(text)
+            vis = _plain_visual(call.name, call.input, text) if ok else {}
             events.emit(f"step.{'completed' if ok else 'failed'}",
-                        {**card, "status": "completed" if ok else "failed", "attempt": 1,
-                         "count": count, "notices": [], "visual": {},
+                        {**card, "family": card["family"] if vis else "other",
+                         "status": "completed" if ok else "failed", "attempt": 1,
+                         "count": count, "notices": [], "visual": vis,
                          "error": None if ok else _error_of(text)},
                         plan=plan_id, step=card["id"])
         events.emit("plan.completed", {"ok": all(ok for _c, _t, ok in outputs),

@@ -155,11 +155,11 @@ button[aria-disabled='true'] { cursor: progress; }
 .skeleton .skeleton-action { width: 120px; height: 44px; margin-top: var(--space-3); }
 .skeleton .skeleton-region { height: 88px; }
 .skeleton-cards .skeleton-content, .skeleton-pairs .skeleton-content { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
-.skeleton-cards .skeleton-unit, .skeleton-pairs .skeleton-unit { border: 1px solid var(--border); padding: var(--space-5); border-radius: var(--radius); min-height: 240px; }
+.skeleton-cards .skeleton-unit, .skeleton-pairs .skeleton-unit { border: 1px solid var(--border); padding: var(--space-5); border-radius: var(--radius); background: var(--surface-raised); min-height: 240px; }
 .skeleton-vibes { padding-top: var(--space-5); }
 .skeleton-vibes::before { content: ''; display: block; width: min(560px, 100%); height: 40px; margin-bottom: var(--space-5); border-radius: var(--radius-pill); background: var(--surface-control); }
 .skeleton-vibes .skeleton-content { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.skeleton-vibes .skeleton-unit { border: 1px solid var(--border); padding: var(--space-5); border-radius: var(--radius); min-height: 286px; grid-template-rows: auto auto 1fr auto; }
+.skeleton-vibes .skeleton-unit { border: 1px solid var(--border); padding: var(--space-5); border-radius: var(--radius); background: var(--surface-raised); min-height: 286px; grid-template-rows: auto auto 1fr auto; }
 .skeleton-vibes .skeleton-action { width: 100%; height: 48px; }
 @media (max-width: 1040px) { .skeleton-vibes .skeleton-content { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .skeleton-vibes .skeleton-content { grid-template-columns: minmax(0, 1fr); } .skeleton-vibes .skeleton-unit:nth-child(n + 4) { display: none; } }
@@ -179,6 +179,7 @@ button[aria-disabled='true'] { cursor: progress; }
 }
 /* Library card view: the same tracks and gap as .library-rows.library-cards (music-objects.css) */
 .library .skeleton-cards .skeleton-content { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-3); }
+.library .skeleton-cards .skeleton-unit { min-height: 120px; padding: var(--space-4); }
 .skeleton-listen .skeleton-unit { min-height: 260px; }
 .skeleton-listen .skeleton-region { height: 120px; }
 /* P0035: song rows and the transitions hanging between them, at the timeline's own row heights
@@ -201,7 +202,7 @@ button[aria-disabled='true'] { cursor: progress; }
 }
 .skeleton-inspector .skeleton-unit { min-height: 240px; }
 .skeleton-metrics .skeleton-content { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-.skeleton-metrics .skeleton-unit { min-height: 110px; padding: var(--space-4); }
+.skeleton-metrics .skeleton-unit { min-height: 110px; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); }
 /* P0032: the Mix feeling cards' placeholder follows .vibe-group and .vibe-card (listening.css): a group
    heading rule, then the same 3/2/1 tracks and gap, cards at the same padding and floor, the motif, name,
    summary, facts and disclosure stacked, and the two-up actions with Save draft under them at the foot. */

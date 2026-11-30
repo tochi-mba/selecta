@@ -4,7 +4,7 @@ import { cloudOnlyOpen } from '../cloud/musicHomes';
 import { HolderContext, type MusicHolder } from '../devices/controller';
 import { Action } from '../ui/controls';
 import { relativeTime } from '../ui/format';
-import { LibraryPlacesContext, RemoveFromCloud, sizeWords, type LibraryPlacesChrome } from './LibraryPlaces';
+import { isKeptNowhere, LibraryPlacesContext, RemoveFromCloud, RemoveFromLibrary, sizeWords, type LibraryPlacesChrome } from './LibraryPlaces';
 
 // ADR-0475 I90: a song's details on a device that is one of several say where its file lives
 // (this device, each open device, each closed one and when it was last open), list its versions
@@ -123,6 +123,14 @@ function KeptPlaces({ song, chrome, holder, onPlayNext, onChanged, notify }: {
       {cloud && (
         <div className="row wrap">
           <RemoveFromCloud songs={[song]} chrome={chrome} onDone={(_answer, words) => { notify?.(words); onChanged?.(); }} />
+        </div>
+      )}
+      {isKeptNowhere(song) && (
+        <div className="stack">
+          <p className="hint">This song has no copy on your devices or in your cloud library. Reconnect its folder to bring it back, or remove it from your library.</p>
+          <div className="row wrap">
+            <RemoveFromLibrary songs={[song]} chrome={chrome} onDone={(_answer, words) => { notify?.(words); onChanged?.(); }} />
+          </div>
         </div>
       )}
       {/* Phase 6 (cloud.move_to_cloud): uploading this song from this device goes here */}
