@@ -57,9 +57,15 @@ VERSION = 3
 """Part of every stamp: changing how songs are compared marks every song for comparing again.
 2: only the key moves `chord_index.vocal_safe_shift` allows, the best-playing links kept first.
 3: the chord index's signatures gained 3-step shingles (`chord_index.SHORT_STEPS`)."""
-INDEX_FROM = 6000
+INDEX_FROM = 300
 """Past this many ready songs a song is scored only against the partners the chord-delta index
-retrieves for it (`_catch_up_indexed`), not every swept song (tools/harmonic_index_recall.py)."""
+retrieves for it (`_catch_up_indexed`), not every swept song. Measured with
+tools/harmonic_index_recall.py on made-up libraries (the owner's Desktop library had no analysed
+songs to measure): the index kept 100%, 97% and 96% of the pairs a member would say yes to and
+100%, 94% and 100% of the full sweep's 50 best links at 300, 700 and 1,000 songs, against targets
+of 90% and 80%, in 74%, 49% and 27% of the full sweep's time (48.8, 114.3 and 337.7 ms a song
+for the full sweep). Rebuilding the index from stored signatures takes about 0.14 s a call at
+2,150 songs. Below 300 the full sweep costs under 50 ms a song and finds everything."""
 PARTNERS = 250
 """The most partners the index retrieves for one song."""
 UNREADABLE = "unreadable:"
