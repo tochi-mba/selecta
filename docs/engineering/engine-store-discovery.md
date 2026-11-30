@@ -135,8 +135,24 @@ What the planner does with them is `planner_core/chord_answers.py`:
   length, the chooser offers the blend that lays the outgoing song's shared bars over the incoming
   song's and puts it ahead; the audition's "both at once" is that very overlap. Every option for
   the pair carries "you said their chords line up", which the seam inspector's "Why this
-  transition?" shows. A link that moved a song gets the pull only: nothing in a mix moves a song's
-  pitch (to-do T-20261130-c85f).
+  transition?" shows.
+- A link that moved a song (the audition moved B some semitones, at most six either way) gets,
+  with `cloud.key_moved_blend`, the same blend with the incoming song moved that far while it plays
+  under the outgoing one (`planner_core/recipes/key_move.py`). The move is pitch only, made in one
+  Rubber Band pass with the voice's formants kept (`render/dsp.py stretch_to_warp`), so the tempo
+  match is untouched; the outgoing song is never touched; and the incoming song steps back to its
+  own key on the first downbeat once the outgoing song has gone where it isn't mid-line (a 40 ms
+  equal-power crossfade ending on that downbeat, `render.script.KeyMove`), so the clip still joins
+  the song's own file sample for sample. The chooser weighs that option on the moved key (key
+  distance, key penalty, the clash guessed from the stored chroma), gives it the same head start,
+  and its reasons say "you said their chords line up once WITH YOU moves 5 semitones" and what the
+  move does. Only Rubber Band renders it, so it plays from the cloud studio (`POST
+  /api/hosted/seams`, which with the flag also carries a confirmed pair's shared bars,
+  `hosted_brain.studio_context`) and in uploaded-music mixes; the seam info and the track list say
+  what it did (`hosted_pairs._key_move`). This device's studio refuses the script
+  (`seamMaker.ts cannotRender`) and the live engine passes the option over (`accountSeams.ts`, the
+  option's `key_move`), so on device music the pair gets its next option. Without the flag a link
+  that moved a song gets the pull only, as before.
 - A No takes away the credit their keys give two songs towards being put together.
 
 Off, nothing is read, and the page says answers never add anything to a mix, as before.
