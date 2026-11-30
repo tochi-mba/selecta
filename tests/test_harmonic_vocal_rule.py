@@ -31,8 +31,8 @@ RUN = np.eye(12)[[0, 4, 7, 2, 5, 9, 1, 6]]
 def _with_run(at: int, shift: int, bars: int = 40, seed: int = 0) -> np.ndarray:
     """Quiet noise with RUN at `at`, moved `shift` semitones down (so moving it up meets RUN)."""
     rng = np.random.default_rng(seed)
-    chroma = rng.random((bars, 12)) ** 6 * 0.2 + 0.6
-    chroma[at : at + 8] = np.roll(RUN, -shift, axis=1)
+    chroma = rng.random((bars, 12)) ** 3
+    chroma[at : at + 8] = np.roll(RUN, -shift, axis=1) + rng.random((8, 12)) * 0.02
     return chroma.astype(np.float32)
 
 
@@ -61,18 +61,18 @@ def test_quiet_bars_come_from_lyrics_and_unknown_counts_as_sung():
 
 
 def test_the_desktop_search_never_picks_a_big_move_when_an_allowed_one_scores():
-    a = _with_run(4, 0)
-    only_far = _with_run(10, 5)
+    a = _with_run(4, 0, seed=1)
+    only_far = _with_run(10, 5, seed=2)
     assert harmonic_sequence(a, only_far) is None
-    near = _with_run(10, 2)
+    near = _with_run(10, 2, seed=2)
     match = harmonic_sequence(a, near)
     assert match is not None and (match["a_bar"], match["b_bar"], match["transpose"]) == (4, 10, 2)
     assert VOCAL_FREE not in match
 
 
 def test_three_semitones_only_onto_bars_known_to_have_no_singing():
-    a = _with_run(4, 0)
-    three = _with_run(10, 3)
+    a = _with_run(4, 0, seed=1)
+    three = _with_run(10, 3, seed=2)
     assert harmonic_sequence(a, three) is None
     sung_there = np.ones(len(three), dtype=bool)
     sung_there[12] = False
