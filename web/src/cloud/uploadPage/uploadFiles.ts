@@ -41,6 +41,14 @@ export function fileKey(file: File, path?: string): string {
   return `${where}\u0000${file.size}\u0000${file.lastModified}`;
 }
 
+/** The folder a song was chosen from, by its own name ("Album" for "Music/Album/01 Song.mp3"), or
+ * nothing for a file chosen on its own. A list key (`fileKey`) works too: it starts with the path. */
+export function folderOf(path: string | undefined): string | undefined {
+  const where = (path ?? '').split('\u0000')[0].replace(/\\/g, '/');
+  const parts = where.split('/').filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 2] : undefined;
+}
+
 /** Whether this browser can choose a whole folder. A phone's picker has no folders to offer. */
 export function canChooseFolder(): boolean {
   if (typeof document === 'undefined') return false;

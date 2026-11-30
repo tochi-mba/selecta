@@ -29,6 +29,10 @@ export type KeptRow = {
   why?: FailWhy;
   detail?: string;
   keepCopy: boolean;
+  /** The stored song an added upload became (`cloud.upload_pipeline`). */
+  asset?: string;
+  /** The server's reason a song was not taken. */
+  code?: string;
 };
 
 export type KeptList = {

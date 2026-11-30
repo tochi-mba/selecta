@@ -86,6 +86,7 @@
 .up-storage-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 .up-storage-left { margin: 0; font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .up-storage-used,
+.up-storage-run,
 .up-storage-more { margin: 0; color: var(--text-soft); font-size: var(--text-sm); }
 .up-facts ul { margin: 0; padding-inline-start: var(--space-4); display: grid; gap: var(--space-2); color: var(--text-soft); font-size: var(--text-sm); line-height: 1.5; }
 .up-leftovers-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -105,6 +106,63 @@
 .up-chip > button { flex: none; white-space: nowrap; }
 .up-chip-bar { position: absolute; inset-block-end: 0; inset-inline: 0; block-size: 2px; background: var(--tone); transform-origin: 0 50%; transform: scaleX(var(--share, 0)); transition: transform var(--motion-fast) linear; pointer-events: none; }
 
+/* ---- songs on their way in (UploadPipeline.tsx, cloud.upload_pipeline) ----
+   The run's card, the strip of stages, then one card a problem, the songs ready now, the albums
+   that just became ready and every song folded away. Each stage is the shared Meter, so its motion
+   follows the feel and reduced motion like every other bar. */
+.up-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3) var(--space-4); min-width: 0; }
+.up-stages > .meter { min-width: 0; }
+.up-stages .meter-value { font-variant-numeric: tabular-nums; }
+.up-now { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; color: var(--text-soft); font-size: var(--text-sm); }
+.up-now > .ui-icon { flex: none; color: var(--status-working); }
+.up-now > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.up-problems { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+.up-problem { --tone: var(--status-warning); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--space-2) var(--space-3); min-width: 0; margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--border)); border-radius: var(--radius); background: color-mix(in srgb, var(--tone) 7%, var(--surface-raised)); }
+.up-problem[data-tone='info'] { --tone: var(--request); }
+.up-problem > .ui-icon { color: var(--tone); margin-block-start: var(--space-hair); }
+.up-problem-words { display: grid; gap: var(--space-hair); min-width: 0; }
+.up-problem-title { margin: 0; font: var(--weight-strong) var(--text-md) / 1.35 var(--body); color: var(--text); overflow-wrap: anywhere; }
+.up-problem-lead { margin: 0; color: var(--text-soft); font-size: var(--text-sm); line-height: 1.45; }
+.up-problem-act { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.up-problem-names { grid-column: 2 / -1; color: var(--text-soft); font-size: var(--text-sm); }
+.up-problem-names summary { min-block-size: var(--space-6); display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.up-problem-names ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-dense); max-block-size: 16rem; overflow-y: auto; }
+.up-problem-names li { display: grid; gap: var(--space-hair); min-width: 0; }
+.up-problem-name { color: var(--text); overflow-wrap: anywhere; }
+.up-problem-why { overflow-wrap: anywhere; }
+.up-problem-names p { margin: var(--space-2) 0 0; }
+
+.up-ready { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); border-color: color-mix(in srgb, var(--status-ready) 45%, var(--border)); background: color-mix(in srgb, var(--status-ready) 8%, var(--surface-raised)); }
+.up-ready > .ui-icon { color: var(--status-ready); }
+.up-ready-words { display: grid; gap: var(--space-hair); min-width: 0; }
+
+.up-album-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); }
+.up-album { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); min-width: 0; }
+.up-album-art { --tint: var(--motif); display: grid; place-items: center; inline-size: calc(var(--space-7) * 1.5); block-size: calc(var(--space-7) * 1.5); flex: none; border-radius: var(--radius-sm); object-fit: cover; background: color-mix(in srgb, var(--tint) 24%, var(--surface-control)); color: var(--text); font: var(--weight-strong) var(--text-md) / 1 var(--body); letter-spacing: 0.02em; }
+.up-album-art[data-tint='1'] { --tint: var(--request); }
+.up-album-art[data-tint='2'] { --tint: var(--status-ready); }
+.up-album-art[data-tint='3'] { --tint: var(--selected); }
+.up-album-art[data-tint='4'] { --tint: var(--status-working); }
+.up-album-words { display: grid; gap: var(--space-hair); min-width: 0; }
+.up-album-title { font-weight: var(--weight-label); color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.up-album-by,
+.up-album-count { color: var(--text-soft); font-size: var(--text-sm); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.up-every { gap: 0; }
+.up-every[open] { gap: var(--space-3); }
+.up-every-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); min-block-size: var(--control-height); cursor: pointer; font-weight: var(--weight-strong); }
+.up-every-count { color: var(--text-soft); font-weight: normal; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+/* every row one height, so the list can be drawn a screenful at a time (UploadEvery.tsx EVERY_ROW) */
+.up-every-list .up-row { box-sizing: border-box; block-size: 64px; min-block-size: 64px; overflow: hidden; }
+.up-every-list .up-row-meta { flex-wrap: nowrap; overflow: hidden; }
+.up-every-list .up-row-detail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* the line above other pages opens Upload music from its words */
+.up-chip-open { all: unset; box-sizing: border-box; display: block; cursor: pointer; border-radius: var(--radius-sm); }
+.up-chip-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.up-chip-open:hover b { text-decoration: underline; }
+
 /* ---- after a reload, another tab, a notification ---- */
 .up-kept-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .up-notify > p { flex: 1 1 14rem; }
@@ -112,7 +170,8 @@
 /* a finger's target on a touch screen */
 @media (pointer: coarse) {
   .up-row-acts button { min-block-size: var(--control-height); min-inline-size: var(--control-height); }
-  .up-leftovers-names summary { min-block-size: var(--control-height); }
+  .up-leftovers-names summary,
+  .up-problem-names summary { min-block-size: var(--control-height); }
 }
 
 @media (max-width: 768px) {
@@ -128,12 +187,19 @@
   .up-leftovers-actions > button { flex: 1 1 auto; }
   .up-note > :is(button, a.button) { flex: 1 1 auto; text-align: center; }
   .up-row { padding-inline-start: var(--space-3); }
+  .up-problem { grid-template-columns: auto minmax(0, 1fr); padding-inline: var(--space-3); }
+  .up-problem-act { grid-column: 1 / -1; }
+  .up-problem-act > :is(button, a.button) { flex: 1 1 auto; text-align: center; }
+  .up-problem-names { grid-column: 1 / -1; }
+  .up-ready { grid-template-columns: auto minmax(0, 1fr); }
+  .up-ready > a.button { grid-column: 1 / -1; text-align: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .up-row-bar, .up-chip-bar { transition: none; }
 }
 @media (forced-colors: active) {
-  .up-picker, .up-card, .up-note, .up-list { border-color: CanvasText; }
+  .up-picker, .up-card, .up-note, .up-list, .up-problem { border-color: CanvasText; }
+  .up-album-art { border: 1px solid CanvasText; }
   .up-row-bar, .up-chip-bar { background: Highlight; }
 }

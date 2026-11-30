@@ -104,6 +104,24 @@ def install_routes(
                                            created_by=found.user.id)
         return {"made": made, **hosted_render.songs_status(engine, found.workspace.id)}
 
+    @app.post("/api/hosted/songs/ready")
+    def hosted_songs_ready(request: Request, body: dict = Body(default={}),  # noqa: B008
+                           claims: Claims = Depends(current_claims)):  # noqa: B008
+        """Which of the named uploads are ready to mix, for Upload music (`hosted_ready`, owned
+        by `cloud.upload_pipeline`). Only the caller's own workspace is read: another account's
+        upload id is left out of the answer exactly as a made-up one is. Without the cloud
+        studio nothing is ever analysed, so there is nothing to answer (404)."""
+        from selecta import flags, hosted_ready
+
+        found = principal(request, claims, WorkspaceAction.MIXES_READ)
+        if not flags.on(hosted_render.FLAG):
+            raise HTTPException(404, detail={"code": "not_found"})
+        ids = body.get("ids")
+        if (not isinstance(ids, list) or len(ids) > hosted_ready.MOST
+                or any(not isinstance(one, str) or not _ID.fullmatch(one) for one in ids)):
+            raise HTTPException(400, detail={"code": "invalid_ids"})
+        return hosted_ready.songs_ready(engine, found.workspace.id, ids)
+
     @app.post("/api/hosted/songs/{asset_id}/retry")
     def hosted_retry_song(asset_id: str, request: Request,
                           claims: Claims = Depends(current_claims)):  # noqa: B008

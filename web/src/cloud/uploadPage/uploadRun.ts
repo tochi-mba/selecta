@@ -3,10 +3,12 @@ import { onAccountMessage, setTabBusy } from '../accountTabs';
 import { showTitle } from '../backgroundImport';
 import { browserPacing, guardUnload, holdScreen } from '../cloudUploadPacing';
 import { endAway, watchAway } from './uploadAway';
-import { fileKey, isAudioFile, LIST_LIMIT, pickAudio } from './uploadFiles';
+import { fileKey, folderOf, isAudioFile, LIST_LIMIT, pickAudio } from './uploadFiles';
 import { askAgain, inTurns, type Chosen } from './uploadHandles';
 import { dropEveryKept, dropKept, holdsList, keepHooks, keepList, keepsGoing, restoreKept, takeList } from './uploadKeep';
 import { MOVED } from './uploadPageWords';
+import { takesEverything } from './uploadStages';
+import { forgetReadiness } from './uploadReadiness';
 import { drive, halt, letGo, sayEnd, wake } from './uploadRunEngine';
 import { EMPTY_RUN, everyRun, existingRun, forgetRun, newId, patch, publish, runFor, snapshotOf, subscribeRuns, tellEveryone, type Entry, type Run, type RunDeps, type RunSnapshot, type UploadItem } from './uploadRunState';
 
@@ -144,6 +146,7 @@ function addChosen(scope: string, chosen: readonly Chosen[], ignoredBefore: numb
   let overflow = 0;
   let ignored = ignoredBefore;
   const away = run.snapshot.tally.away ? awayIndex(run) : null;
+  const everything = takesEverything();
   for (const one of chosen) {
     const { file } = one;
     if (!isAudioFile(file)) { ignored += 1; continue; }
@@ -158,14 +161,17 @@ function addChosen(scope: string, chosen: readonly Chosen[], ignoredBefore: numb
       continue;
     }
     if (run.keys.has(key)) continue;
-    if (run.order.length >= LIST_LIMIT) { overflow += 1; continue; }
+    // with `cloud.upload_pipeline` everything chosen is listed: songs are read and asked about a few
+    // at a time just before their turn, so a long list costs nothing up front
+    if (!everything && run.order.length >= LIST_LIMIT) { overflow += 1; continue; }
     const id = newId();
     run.keys.add(key);
     run.order.push(id);
     const entry: Entry = { file, key, lastModified: file.lastModified, tries: 0, keepCopy: false, askedAgain: false, base: 0, queued: false };
     if (one.handle) { entry.handle = one.handle; entry.root = one.root ?? one.handle; }
     run.entries.set(id, entry);
-    run.items.set(id, { id, name: file.name, size: file.size, state: 'waiting', sent: 0, resumed: false, held: false });
+    const folder = folderOf(one.path);
+    run.items.set(id, { id, name: file.name, size: file.size, state: 'waiting', sent: 0, resumed: false, held: false, ...(folder ? { folder } : {}) });
     added += 1;
   }
   // a confirmed batch covered the songs there were: more songs are asked about again
@@ -199,9 +205,19 @@ export function removeItem(scope: string, id: number): void {
   publish(run);
 }
 
+/** Take several songs out at once, with one redraw (`cloud.upload_pipeline`'s Clear them). */
+export function removeItems(scope: string, ids: readonly number[]): void {
+  const run = existingRun(scope);
+  if (!run) return;
+  for (const id of ids) drop(run, id);
+  if (!run.order.length && !run.snapshot.running) { forgetList(run); return; }
+  publish(run);
+}
+
 function forgetList(run: Run): void {
   const deps = run.deps;
   dropKept(run.scope);
+  forgetReadiness(run.scope);
   forgetRun(run.scope);
   if (deps) runFor(run.scope).deps = deps;
   publish(runFor(run.scope));
@@ -405,6 +421,7 @@ export function endUploadRuns(): void {
   }
   if (guards) { for (const stop of guards) stop(); guards = null; }
   showTitle(null);
+  forgetReadiness();
   // nothing chosen here stays on this device for whoever signs in next
   if (keeping || keepsGoing()) { dropEveryKept(); endAway(); }
   tellEveryone();

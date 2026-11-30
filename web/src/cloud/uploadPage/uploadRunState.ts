@@ -54,6 +54,14 @@ export type UploadItem = {
    * 'ask' SelectaDJ may read it again once the browser allows it, 'choose' it has to be chosen
    * again. */
   readonly away?: 'ask' | 'choose';
+  /** The stored song an added upload became, so Upload music can follow it until it is ready to
+   * mix (`cloud.upload_pipeline`). */
+  readonly asset?: string;
+  /** The server's stable reason a song was not taken (`audio_check`'s refusal codes, `quota`),
+   * or the one the page gives a refusal that came without one, for grouping problems. */
+  readonly code?: string;
+  /** The folder the song was chosen from, where the browser said, for grouping by album. */
+  readonly folder?: string;
 };
 
 /** Why a run with songs still to go is not moving. 'room': Cloud storage ran out, so the rest
@@ -111,7 +119,8 @@ export type RunSnapshot = {
   readonly waitReason?: 'offline' | 'unreachable' | null;
   /** Files left out of the list because they are not music the cloud library takes. */
   readonly ignored: number;
-  /** Songs left out because the list was full. */
+  /** Songs left out because the list was full (only with `cloud.upload_pipeline` off: on, the
+   * list takes everything chosen). */
   readonly overflow: number;
   readonly duplicates: 'undecided' | 'skip' | 'keep';
   /** An organisation's upload statement, waiting for the member's answer. */
