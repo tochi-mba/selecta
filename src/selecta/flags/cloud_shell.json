@@ -62,9 +62,10 @@
     },
     "cloud.welcome_plans_dual": {
       "label": "Plus and Pro on the landing page",
-      "about": "The landing page's plans strip shows catalogue v3: Free, Plus and Pro, with a Monthly and Yearly switch. The prices are the one list the plan cards read for v3, and the yearly saving is worked out from each plan's two real prices; the switch names the best of them, rounded down. There is no was price and no countdown. It needs billing.plans_v3, so the page shows Plus and Pro only when this build sells them. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the strip shows Free, Standard and Premium as before (with cloud.welcome_prices on).",
+      "about": "The landing page's plans strip shows catalogue v3: Free, Plus and Pro, with a Monthly and Yearly switch. The prices are the one list the plan cards read for v3, and the yearly saving is worked out from each plan's two real prices; the switch names the best of them, rounded down. There is no was price and no countdown. It needs billing.plans_v3, so the page shows Plus and Pro only when this build sells them; like it, it ships off, and the two are switched on together. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the strip shows Free, Standard and Premium as before (with cloud.welcome_prices on).",
       "requires": ["billing.plans_v3"],
       "modes": ["cloud"],
+      "default": false,
       "kind": "release",
       "owner": "billing"
     },
@@ -79,9 +80,10 @@
     },
     "cloud.welcome_party_pass": {
       "label": "Party Night Pass on the landing page",
-      "about": "Under the v3 plans on the landing page, one line on the Party Night Pass: its one-off price, one room on Pro's terms for a night for a host on Free or Plus, its guests and hours, and that it is opened within 24 hours of buying. It needs billing.party_pass, so it shows only when this build sells the pass. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the pass is not mentioned.",
+      "about": "Under the v3 plans on the landing page, one line on the Party Night Pass: its one-off price, one room on Pro's terms for a night for a host on Free or Plus, its guests and hours, and that it is opened within 24 hours of buying. It needs billing.party_pass, so it shows only when this build sells the pass; like it, it ships off. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the pass is not mentioned.",
       "requires": ["cloud.welcome_plans_dual", "billing.party_pass"],
       "modes": ["cloud"],
+      "default": false,
       "kind": "release",
       "owner": "billing"
     },

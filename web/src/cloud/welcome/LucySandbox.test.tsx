@@ -77,7 +77,8 @@ describe('Meet Lucy on the landing page', () => {
     const steps = () => within(screen.getByRole('list', { name: 'What Lucy does' })).getAllByRole('listitem');
     expect(steps()).toHaveLength(1);
     expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(bridge.steps[0].says);
+    // the newest step is said politely (Lucy's face keeps its own status line for her tricks)
+    expect(screen.getByText(`Lucy: ${bridge.steps[0].says}`)).toHaveAttribute('role', 'status');
     expect(screen.getByRole('list', { name: 'The songs in order, with each transition' })).toHaveTextContent('26.7% apart in tempo');
     const next = screen.getByRole('button', { name: 'Next step' });
     fireEvent.click(next);
