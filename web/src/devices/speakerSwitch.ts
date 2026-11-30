@@ -149,7 +149,9 @@ export type RowsInput = {
 
 export type PlayOnList = { rows: PlayOnRow[]; away: PlayOnRow[] };
 
-const stripName = (why: string, name: string) => (why.startsWith(name) ? why.slice(name.length).trim().replace(/^./, (first) => first.toUpperCase()) : why);
+/** whereToPlay's reason as a row's line: the row already names the device, and its lines carry
+ * no full stop */
+const stripName = (why: string, name: string) => (why.startsWith(name) ? why.slice(name.length).trim().replace(/^./, (first) => first.toUpperCase()) : why).replace(/\.$/, '');
 
 export function playOnRows({ now, situation, thisDeviceId, here, playableHere, hereSongs = 0, musicHere, mixAnywhere = musicHere, serverNow }: RowsInput): PlayOnList {
   const devices: readonly Candidate[] = situation?.devices ?? [];
