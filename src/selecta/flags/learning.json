@@ -69,12 +69,13 @@
     },
     "learning.lucy_memory": {
       "label": "What Lucy remembers",
-      "about": "Settings lists the house rules Lucy keeps for this workspace: add one in your own words, or forget one, which removes it.",
+      "about": "Settings lists the house rules Lucy keeps for this workspace: add one in your own words, or forget one, which removes it. Off until Cloud Lucy's turns send the rules (T-20261130-cc14).",
       "requires": ["learning.taste_graph"],
       "routes": ["GET /api/taste/memory", "POST /api/taste/memory", "DELETE /api/taste/memory/{memory_id}"],
       "surfaces": ["cloud.settings"],
       "words": ["What Lucy remembers"],
       "modes": ["cloud"],
+      "default": false,
       "kind": "release",
       "owner": "learning"
     }
