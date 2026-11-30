@@ -230,7 +230,8 @@ def confirmed_words(lined: Lined | None, b: SongInfo) -> str:
 
 
 def moved_words(a: SongInfo, b: SongInfo, semitones: int) -> str:
-    """What a key-moved blend does to the incoming song, plainly: how far, which way, for how long."""
+    """What a key-moved blend does to the incoming song, plainly: how far, which way and for
+    how long."""
     way = "higher" if semitones > 0 else "lower"
     return (
         f"{_name(b, 'the next song')} plays {_semitones(semitones)} {way} while they overlap, "
