@@ -10,11 +10,10 @@ from sqlalchemy.engine import Engine
 
 from selecta.admin import state as emergency_state
 from selecta.authz import audit
-from selecta.billing import plans, stripe_sync
+from selecta.billing import offers, stripe_sync
 from selecta.billing.stripe_sync import PriceMap, StripeClient
 from selecta.billing.webhooks import pending_events, process_event
 from selecta.persistence import transaction
-from selecta.usage import quota
 from selecta.usage.schema import quota_state
 
 log = logging.getLogger(__name__)
@@ -80,12 +79,7 @@ def drain_stripe_events(
                 # process_event recomputes billing snapshots. Keep storage quotas in sync in the
                 # same transaction so retries cannot leave entitlements and limits out of step.
                 for workspace_id in result.workspaces:
-                    entitlement = stripe_sync.effective_entitlement(connection, workspace_id)
-                    quota.set_limit(
-                        connection,
-                        workspace_id,
-                        plans.plan_for(entitlement.plan_id, entitlement.plan_version),
-                    )
+                    offers.apply_storage_limit(connection, workspace_id)
             status = result.status
             counts[status] = counts.get(status, 0) + 1
         except Exception as error:  # noqa: BLE001 - one broken event must not block the batch
@@ -116,12 +110,7 @@ def reconcile_stripe_billing(
         # accounts too, using the effective entitlement rather than the paid snapshot.
         affected.update(connection.execute(select(quota_state.c.workspace_id)).scalars())
         for workspace_id in sorted(affected):
-            entitlement = stripe_sync.effective_entitlement(connection, workspace_id)
-            quota.set_limit(
-                connection,
-                workspace_id,
-                plans.plan_for(entitlement.plan_id, entitlement.plan_version),
-            )
+            offers.apply_storage_limit(connection, workspace_id)
         # Keep the drift correction and its audit evidence atomic. Values here are limited to
         # the compared billing fields; the Stripe payload itself is never copied into the log.
         for item in report.items:

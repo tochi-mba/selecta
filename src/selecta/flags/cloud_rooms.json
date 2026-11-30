@@ -82,6 +82,17 @@
       "kind": "release",
       "owner": "rooms"
     },
+    "rooms.lucy_requests": {
+      "label": "Lucy weaves room requests",
+      "about": "Lucy reads the open room's waiting requests and weaves them into the mix (ADR-0490 LR-0490-11). From plan catalogue v3 it comes with Pro rooms only; on v1 and v2 every plan with Rooms has it, as before.",
+      "requires": ["rooms"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "kind": "release",
+      "owner": "rooms",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A gate Lucy asks before reading a room's requests; it has no page of its own"
+    },
     "rooms.learn_from_guests": {
       "label": "Learn from guests",
       "about": "A box when opening a room, and in its settings, that lets guests' reactions shape the host's DJ engine. Unticked for a new room. Off, the box is gone and rooms learn from reactions as rooms always did.",

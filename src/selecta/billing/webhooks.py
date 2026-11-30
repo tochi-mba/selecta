@@ -28,7 +28,7 @@ import httpx
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing import branding, lucy_packs
+from selecta.billing import branding, lucy_packs, party_pass
 from selecta.billing.schema import insert_ignore, stripe_events, subscriptions
 from selecta.billing.stripe_sync import (
     PriceMap,
@@ -160,6 +160,7 @@ def event_refs(event: Mapping[str, Any]) -> dict[str, Any]:
             session=stripe_id(obj.get("id")),
         )
         refs.update(lucy_packs.session_refs(obj))  # a pack of extra Lucy usage (ADR-0486)
+        refs.update(party_pass.session_refs(obj))  # a Party Night Pass (billing.party_pass)
     elif kind == "invoice":
         parent = (obj.get("parent") or {}).get("subscription_details") or {}
         refs.update(
@@ -305,6 +306,10 @@ def process_event(
     refs = dict(row["refs"] or {})
     if refs.get("kind") == lucy_packs.KIND:  # a paid pack is credited once; no subscription
         status, error = lucy_packs.credit_from_refs(conn, refs, now)
+        _mark(conn, row["id"], EventStatus(status), now, error)
+        return ProcessResult(event_id, status, error=error)
+    if refs.get("kind") == party_pass.KIND:  # a paid pass is credited once; no subscription
+        status, error = party_pass.credit_from_refs(conn, refs, now)
         _mark(conn, row["id"], EventStatus(status), now, error)
         return ProcessResult(event_id, status, error=error)
     if not _claim(conn, refs):

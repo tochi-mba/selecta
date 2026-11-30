@@ -112,6 +112,23 @@ checkout_consents = sa.Table(
 )
 
 
+# A Party Night Pass (PR #210 Phase 6, flag `billing.party_pass`): one row per paid one-off
+# payment, keyed by Stripe's payment intent so a webhook that arrives twice credits once. It
+# opens one room on Pro's terms before `expires_at`; `room_id` is that room once it opens.
+party_passes = sa.Table(
+    "party_passes",
+    metadata,
+    sa.Column("id", Id, primary_key=True),
+    sa.Column("workspace_id", Id, nullable=False, index=True),
+    sa.Column("payment_id", sa.String(255), nullable=False, unique=True),
+    sa.Column("bought_at", Epoch, nullable=False),
+    sa.Column("expires_at", Epoch, nullable=False),
+    sa.Column("room_id", Id),
+    sa.Column("used_at", Epoch),
+    sa.Column("created_at", Epoch, nullable=False),
+)
+
+
 def insert_ignore(
     conn: Connection, table: sa.Table, values: Mapping[str, Any], conflict: Sequence[str]
 ) -> bool:

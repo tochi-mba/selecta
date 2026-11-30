@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from selecta.admin import state as emergency_state
 from selecta.authz.roles import WorkspaceAction
-from selecta.billing import live_prices, plans, stripe_sync
+from selecta.billing import live_prices, offers, stripe_sync
 from selecta.billing.schema import (
     checkout_consents,
     insert_ignore,
@@ -36,7 +36,6 @@ from selecta.billing.webhooks import (
 )
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
-from selecta.usage import quota
 
 
 class CheckoutRequest(BaseModel):
@@ -183,14 +182,8 @@ def install_routes(
             raise HTTPException(status_code=400, detail={"code": "untrusted_origin"})
         principal = billing_principal(claims, request)
         prices = _checkout_prices()
-        price_id = next(
-            (
-                key
-                for key, value in prices.items()
-                if value.plan_id == body.plan and value.interval == body.interval
-            ),
-            None,
-        )
+        # the current catalogue version's price, never one of a version not released yet
+        price_id = offers.checkout_price(prices, body.plan, body.interval)
         if not price_id:
             raise HTTPException(status_code=503, detail={"code": "price_unavailable"})
         try:
@@ -366,12 +359,8 @@ def install_routes(
                 conn, event_id=stored.event_id, client=stripe(), price_map=price_map
             )
             for workspace_id in result.workspaces:
-                entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
-                quota.set_limit(
-                    conn,
-                    workspace_id,
-                    plans.plan_for(entitlement.plan_id, entitlement.plan_version),
-                )
+                # the plan's limit, or a v3 plan's storage add-on (billing.offers)
+                offers.apply_storage_limit(conn, workspace_id)
         return {"received": True, "status": result.status}
 
     live_prices.install_routes(app)  # GET /api/billing/prices, open to everyone
