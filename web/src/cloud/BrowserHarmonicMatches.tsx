@@ -290,7 +290,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
             <p className="hint">{item.artist_a} · {item.artist_b}</p>
             {chordsHere ? (
               <p className="hint">
-                {item.payload.camelot_a && item.payload.camelot_b ? `Keys: ${item.payload.camelot_a} and ${item.payload.camelot_b}. ` : ''}Their chords line up for {item.payload.bars} bars{shift !== 0 ? ` once the second is moved ${shift} semitone${shift === 1 ? '' : 's'}` : ''}. SelectaDJ plays you the chords it heard, then each song with them underneath. If they fit both, you’ve got a connection.
+                {item.payload.camelot_a && item.payload.camelot_b ? `Keys: ${item.payload.camelot_a} and ${item.payload.camelot_b}. ` : ''}Their chords line up for {item.payload.bars} bars{shift !== 0 ? ` once the second is moved ${shift} semitone${shift === 1 ? '' : 's'}` : ''}. If the chords fit both songs, you’ve got a connection.
               </p>
             ) : fromAccount ? (
               <p className="hint">

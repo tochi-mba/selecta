@@ -11,6 +11,7 @@ import { PlayingBar } from '../devices/PlayingBar';
 import { RoomPanel } from '../rooms/RoomPanel';
 import { Toaster } from '../ui/toasts';
 import { CloudGallery } from './CloudGallery';
+import { HarmonicGallery } from './HarmonicGallery';
 import { UploadGallery } from './UploadGallery';
 import { SpeakerGallery } from './SpeakerGallery';
 import { RuntimeHarness } from './runtime';
@@ -58,7 +59,9 @@ function Harness() {
   );
 }
 
-// `?page=upload` shows the Upload music page in each of its states, with no account or server (UploadGallery.tsx)
-// `?page=speaker`: where the music plays and the notices that never move the page (SpeakerGallery.tsx)
-const shown = params.get('page') === 'gallery' ? <CloudGallery /> : params.get('page') === 'upload' ? <UploadGallery /> : params.get('page') === 'speaker' ? <SpeakerGallery /> : <Harness />;
+// `?page=upload` shows the Upload music page in each of its states, with no account or server (UploadGallery.tsx);
+// `?page=speaker`: where the music plays and the notices that never move the page (SpeakerGallery.tsx);
+// `?page=harmonic` Make a Mix > Harmonic matches in each of its states (HarmonicGallery.tsx)
+const page = params.get('page');
+const shown = page === 'gallery' ? <CloudGallery /> : page === 'upload' ? <UploadGallery /> : page === 'speaker' ? <SpeakerGallery /> : page === 'harmonic' ? <HarmonicGallery /> : <Harness />;
 createRoot(document.getElementById('root')!).render(<StrictMode>{shown}</StrictMode>);
