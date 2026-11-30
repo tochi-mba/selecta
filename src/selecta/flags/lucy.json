@@ -192,13 +192,24 @@
     },
     "lucy.dj_tools": {
       "label": "Lucy's live DJ, harmonic, room, and storage tools",
-      "about": "Gives Lucy page-seeded context ($playing, $nextSeam, $selected, $requests, $taste), seam auditing, bridge finding, live steering, library hygiene, and room request weaving.",
+      "about": "Seeds each plan-path message with what the page shows, every id checked against the account first: $playing and $nextSeam (the account's playback session first, the page's word only when there is none), $selected and $selectedSeam, and $taste (favourites and songs the person's rooms loved). A message sent from the Rooms page is also offered the open room's requests as data ($requests, room.requests, requests.songs): catalogue songs, votes and status, never who asked (ADR-0490 LR-0490-11). Off, Lucy has $mix only and every message is offered the same operations.",
       "requires": ["lucy.cloud_plans"],
       "modes": ["cloud"],
       "kind": "release",
       "owner": "lucy",
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "New read and proposal operations inside Lucy's WeftAI bundle; surfaces through the existing cards and Your mix pane"
+    },
+    "lucy.hybrid_routing": {
+      "label": "Lucy's model chosen by the kind of message",
+      "about": "Routes each Cloud Lucy message by what it asks (ADR-0490 phase 4): a quick lookup on Haiku at low effort, mixing, steering and planning on Sonnet, and Premium's deep plans on Opus, in place of one model per plan. Off by default: the build routes by kind of message only once the paid evaluation has passed its gates and the price baseline has been measured again (ADR-0487 rule 10). The routing map is one for every account, so this is the build's switch (SELECTA_FLAGS=lucy.hybrid_routing); turned off again, an untouched routed map goes back to one model per plan at the next start, and a map an admin changed is never touched.",
+      "requires": ["lucy.cloud_conversation"],
+      "modes": ["cloud"],
+      "default": false,
+      "kind": "ops",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Which model answers a message; no page or control changes"
     },
     "lucy.reruns": {
       "label": "Lucy's persistent plan reruns and staff traces",

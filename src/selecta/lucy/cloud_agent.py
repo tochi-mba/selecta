@@ -37,6 +37,7 @@ from selecta.lucy import (
     cloud_health,
     cloud_limits,
     cloud_prompt,
+    cloud_route,
     cloud_store,
     cloud_tools,
     cloud_weft,
@@ -122,6 +123,7 @@ def _seed_once(conn) -> None:
 def admit(
     conn, workspace_id: str, conversation_id: str, text: str, *, timezone: str | None,
     tier: Tier | None = None, rules: Rules | None = None, proposals_on: bool | None = None,
+    page: PageContext | None = None,
 ) -> gateway.TurnPlan:
     """Plan the turn inside the caller's workspace transaction. Raises `gateway.TurnRefused`.
 
@@ -129,15 +131,18 @@ def admit(
     `lucy.cloud_plans` on for the account, the tool schema version is the hash of the one plan
     tool's text (`cloud_weft.versions`), else the plain tools' version. `run_turn` reads the
     path from that pin. `proposals_on` is the person's own setting, which decides the tool's
-    operations; left out, it is read for the conversation's owner."""
+    operations; left out, it is read for the conversation's owner. `page` is what the page
+    said it shows: routing reads only its surface, for the page's own operations
+    (`cloud_route`), and the request class the routing map serves (`lucy.hybrid_routing`)."""
     _seed_once(conn)
+    route, asked = cloud_route.route(conn, workspace_id, rules, text, page)
     prompt_version, tool_version = cloud_prompt.PROMPT_VERSION, cloud_tools.TOOL_SCHEMA_VERSION
     if cloud_weft.plans_on(conn, workspace_id, rules):
         prompt_version, tool_version = cloud_weft.versions(
-            conn, workspace_id, conversation_id, proposals_on)
+            conn, workspace_id, conversation_id, proposals_on, slice=route.slice)
     return gateway.plan_turn(
         conn, workspace_id=workspace_id, tier=tier or tier_of(conn, workspace_id),
-        request_class=request_class(text), prompt_version=prompt_version,
+        request_class=asked, prompt_version=prompt_version,
         tool_schema_version=tool_version, conversation_id=conversation_id,
         timezone=timezone or "UTC", rules=rules,
     )

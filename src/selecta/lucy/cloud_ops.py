@@ -201,7 +201,8 @@ def _requests(run: Any) -> list[RoomRequest]:
         _notice(run, NO_ROOM)
         return []
     if not view.requests:
-        _notice(run, Said("No songs are waiting in the room.", "No songs are waiting in your room."))
+        _notice(run, Said("No songs are waiting in the room.",
+                          "No songs are waiting in your room."))
     vibe = cloud_requests.vibe_words(view)
     if vibe:
         _notice(run, vibe)

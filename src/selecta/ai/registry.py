@@ -286,6 +286,47 @@ DEFAULT_ROUTING: dict[str, dict[str, list[str]]] = {
     },
     "premium": {_Q: ["opus-high"], _E: ["opus-high"], _P: ["opus-high"], _D: ["opus-high"]},
 }
+"""The starting map of a build with `lucy.hybrid_routing` in its default state (off). The
+price baseline (`audit/lucy_price_baseline`, ADR-0487 rule 10) records this map, so routing
+the default build by turn class needs the paid evaluation and a fresh measurement first."""
+
+HYBRID_ROUTING: dict[str, dict[str, list[str]]] = {
+    # By turn class (ADR-0490 phase 4, `selecta.lucy.core.routing`): a quick lookup on Haiku at
+    # low effort for every plan; mixing, steering and whole-mix planning on Sonnet where the
+    # plan has it; a deep plan on Opus for Premium. Thinking stays on for every model (Sonnet
+    # 5.5 and Opus 5.5 refuse a request with it off): a quick route is cheap by its model and
+    # its low effort, never by switching thinking off. Each falls back down its own chain.
+    "free": {_Q: ["haiku-low"], _E: ["haiku-low"], _P: ["haiku-low"], _D: ["haiku-low"]},
+    "standard": {
+        _Q: ["haiku-low"],
+        _E: ["sonnet-medium"],
+        _P: ["sonnet-medium"],
+        _D: ["sonnet-medium"],
+    },
+    "premium": {_Q: ["haiku-low"], _E: ["sonnet-medium"], _P: ["sonnet-medium"],
+                _D: ["opus-high"]},
+}
+
+HYBRID_FLAG = "lucy.hybrid_routing"
+"""On in the build: new runs are routed by `HYBRID_ROUTING`; off: by `DEFAULT_ROUTING`."""
+
+
+def hybrid_routing_on() -> bool:
+    """Whether this build routes by turn class. The map is one for every account, so this is
+    the build's answer alone (`SELECTA_FLAGS`), read when the starting map is seeded."""
+    from selecta import flags
+
+    try:
+        return bool(flags.effective()[HYBRID_FLAG].on)
+    except KeyError:
+        return False
+
+
+def default_routing() -> dict[str, dict[str, list[str]]]:
+    """The starting map this build wants: by turn class with `lucy.hybrid_routing` on, else
+    one model per plan."""
+    return HYBRID_ROUTING if hybrid_routing_on() else DEFAULT_ROUTING
+
 
 PREVIOUS_DEFAULT_ROUTINGS: tuple[dict[str, dict[str, list[str]]], ...] = (
     {
@@ -305,7 +346,12 @@ PREVIOUS_DEFAULT_ROUTINGS: tuple[dict[str, dict[str, list[str]]], ...] = (
     },
 )
 """Starting maps shipped before. A database still on one of these, untouched by an admin, is
-moved to `DEFAULT_ROUTING` by `seed_defaults`; a map an admin changed is never touched."""
+moved to the map the build wants (`default_routing`) by `seed_defaults`; a map an admin changed
+is never touched."""
+SHIPPED_ROUTINGS: tuple[dict[str, dict[str, list[str]]], ...] = (
+    *PREVIOUS_DEFAULT_ROUTINGS, DEFAULT_ROUTING, HYBRID_ROUTING)
+"""Every starting map this code has shipped: a database on one of them that is not the one the
+build wants is moved, both ways, as `lucy.hybrid_routing` is switched."""
 
 
 def _row_values(deployment: Deployment) -> dict[str, Any]:
@@ -618,7 +664,7 @@ def active_routing(conn: Connection) -> RoutingVersion:
         .first()
     )
     if row is None:
-        return RoutingVersion(version=0, map=normalise_map(DEFAULT_ROUTING), reason="default")
+        return RoutingVersion(version=0, map=normalise_map(default_routing()), reason="default")
     return RoutingVersion(
         version=row["version"],
         map=normalise_map(row["map"]),
@@ -643,22 +689,25 @@ def seed_defaults(conn: Connection, author: str = "system") -> SeedResult:
         if deployment.id not in present:
             save_deployment(conn, deployment)
             result.deployments_added.append(deployment.id)
+    wanted = default_routing()
     any_version = conn.execute(sa.select(model_routing_versions.c.id).limit(1)).first()
     if any_version is None:
         version = create_routing_version(
             conn,
-            DEFAULT_ROUTING,
+            wanted,
             author,
             "Starting map from the proposal (§9.1); evaluation set still to run.",
             activate=True,
             require_eval=False,
         )
         result = replace(result, routing_version=version)
-    elif _on_a_previous_default(conn):
+    elif _on_a_previous_default(conn, wanted):
         version = create_routing_version(
             conn,
-            DEFAULT_ROUTING,
+            wanted,
             author,
+            "By turn class: quick on Haiku, everyday and planning on Sonnet, deep plans on "
+            "Opus for Premium." if wanted is HYBRID_ROUTING else
             "One model per plan: Free on Haiku, Standard on Sonnet, Premium on Opus.",
             activate=True,
             require_eval=False,
@@ -667,9 +716,14 @@ def seed_defaults(conn: Connection, author: str = "system") -> SeedResult:
     return result
 
 
-def _on_a_previous_default(conn: Connection) -> bool:
-    """The active map is a starting map this code shipped before, so no admin chose it."""
+def _on_a_previous_default(conn: Connection,
+                           wanted: Mapping[str, Any] | None = None) -> bool:
+    """The active map is a starting map this code shipped, other than the one the build now
+    wants, so no admin chose it. Turning `lucy.hybrid_routing` off moves an untouched hybrid
+    map back to one model per plan the same way."""
     active = active_routing(conn)
     if not active.active:
         return False
-    return any(active.map == normalise_map(old) for old in PREVIOUS_DEFAULT_ROUTINGS)
+    wanted_map = normalise_map(wanted if wanted is not None else default_routing())
+    return active.map != wanted_map and any(
+        active.map == normalise_map(old) for old in SHIPPED_ROUTINGS)

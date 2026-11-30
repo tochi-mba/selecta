@@ -58,6 +58,7 @@ from selecta.lucy import (
     cloud_ops,
     cloud_port,
     cloud_prompt,
+    cloud_seeds,
     cloud_settings,
     cloud_store,
     cloud_tools,
@@ -78,7 +79,7 @@ from selecta.lucy.cloud_words import (
     plan_host_words,
     plan_note,
 )
-from selecta.lucy.core import AbortController, BoundText, cards
+from selecta.lucy.core import AbortController, BoundText, cards, routing
 from selecta.persistence import db_now, new_id, transaction
 
 if TYPE_CHECKING:
@@ -205,6 +206,8 @@ class Binding:
     proposals_on: bool
     include: Callable[[Any], bool]
     text: BoundText
+    slice: str = ""
+    """The page slice the turn is offered beside the common operations (`cloud_ops.SLICES`)."""
 
     @property
     def version(self) -> str:
@@ -212,21 +215,27 @@ class Binding:
         return f"{VERSION_PREFIX}{self.text.hash[:16]}"
 
 
-def binding(*, proposals_on: bool, dialect: str | None = None, ops: str | None = None) -> Binding:
+def binding(*, proposals_on: bool, dialect: str | None = None, ops: str | None = None,
+            slice: str = "") -> Binding:
     """The tool for these choices; left out, the dialect and the operation set come from the
-    environment (`SELECTA_LUCY_PLAN_DIALECT`, `SELECTA_LUCY_PLAN_OPS`), else the defaults."""
+    environment (`SELECTA_LUCY_PLAN_DIALECT`, `SELECTA_LUCY_PLAN_OPS`), else the defaults.
+    `slice` adds a page's own operations (`cloud_ops.SLICES`); "" offers the common ones only,
+    the tool every turn had before page slices."""
     dialect = dialect if dialect in DIALECTS else _asked(DIALECT_ENV, DIALECTS)
     ops = ops if ops in OPS else _asked(OPS_ENV, OPS)
+    slice = slice if slice in cloud_ops.SLICES else ""
     allowed, variant = cloud_ops.include_for(proposals_on=proposals_on)
+    sliced = routing.include_with(allowed, cloud_ops.SLICES, slice)
 
     def include(operation: Any) -> bool:
         if ops == "trimmed" and operation.name in TRIMMED_OUT:
             return False
-        return allowed(operation)
+        return sliced(operation)
 
-    text = cloud_ops.bundle().bound(include=include, variant=f"{variant}-{ops}",
-                                    dialect=dialect, name=TOOL_NAME)
-    return Binding(dialect, ops, proposals_on, include, text)
+    named = f"{variant}-{ops}" + (f"-{slice}" if slice else "")
+    text = cloud_ops.bundle().bound(include=include, variant=named, dialect=dialect,
+                                    name=TOOL_NAME)
+    return Binding(dialect, ops, proposals_on, include, text, slice)
 
 
 def binding_for(version: str, proposals_on: bool) -> Binding:
@@ -236,11 +245,13 @@ def binding_for(version: str, proposals_on: bool) -> Binding:
     first = binding(proposals_on=proposals_on)
     if first.version == version:
         return first
-    for dialect in DIALECTS:
-        for ops in OPS:
-            other = binding(proposals_on=proposals_on, dialect=dialect, ops=ops)
-            if other.version == version:
-                return other
+    for slice in ("", *cloud_ops.SLICES):
+        for dialect in DIALECTS:
+            for ops in OPS:
+                other = binding(proposals_on=proposals_on, dialect=dialect, ops=ops,
+                                slice=slice)
+                if other.version == version:
+                    return other
     log.warning("Cloud Lucy: no tool text matches the pinned version %s; using today's", version)
     return first
 
@@ -256,9 +267,10 @@ def prompt_version() -> str:
 
 
 def versions(conn: Connection, workspace_id: str, conversation_id: str | None,
-             proposals_on: bool | None = None) -> tuple[str, str]:
+             proposals_on: bool | None = None, slice: str = "") -> tuple[str, str]:
     """The prompt and tool schema versions to pin for a plan-path turn. `proposals_on` is the
-    person's own choice; left out, it is read for the conversation's owner."""
+    person's own choice; left out, it is read for the conversation's owner. `slice` is the
+    page slice routing chose (`cloud_route`)."""
     if proposals_on is None:
         proposals_on = True
         user = None if conversation_id is None else conn.scalar(
@@ -267,7 +279,7 @@ def versions(conn: Connection, workspace_id: str, conversation_id: str | None,
             .where(lucy_cloud_conversations.c.id == conversation_id))
         if user is not None:
             proposals_on = bool(cloud_settings.choices(conn, user)["phases"]["proposals"])
-    return prompt_version(), binding(proposals_on=proposals_on).version
+    return prompt_version(), binding(proposals_on=proposals_on, slice=slice).version
 
 
 # One turn --------------------------------------------------------------------------------
@@ -338,6 +350,8 @@ class PlanTurn:
     """The running plan's notices that have words for the person, by step (`cloud_ops`)."""
     refusals: dict[str, str] = field(default_factory=dict)
     """Why a step of the running plan did not work, in the person's words, by step."""
+    seeded: dict[str, cloud_seeds.Seeded] = field(default_factory=dict)
+    """Names seeded from the page, checked against the account (`cloud_seeds`)."""
     controller: AbortController | None = None
 
     # What the hooks need (`core.port.TurnCtx`) ---------------------------------------------
@@ -479,9 +493,10 @@ class PlanTurn:
         """What the model may still refer to by name, for the per-request system block."""
         mix = self.data.current_mix()
         named = [f"${name} ({'1 song' if count == 1 else f'{count} songs'})"
-                 for name, count in sorted(self.kept.items())]
+                 for name, count in sorted(self.kept.items()) if name not in self.seeded]
         named.append(f"${cloud_ops.SEEDED_MIX} (the current mix, "
                      + ("none yet" if mix is None else f"{len(mix.songs)} songs") + ")")
+        named += [f"${one.name} ({one.words})" for one in self.seeded.values()]
         return (f"Results you can still use: {', '.join(named)}. A plan can have up to "
                 f"{self.plan_steps} steps.")
 
@@ -494,6 +509,7 @@ class PlanTurn:
                                  job.proposals_on),
             _right_now(job, facts.rooms_on)
             + (f"\n{self.allowance}" if self.allowance else "")
+            + (f"\n{page}" if (page := cloud_seeds.page_words(job.page)) else "")
             + f"\n{self._results_line()}",
         ]
 
@@ -630,6 +646,8 @@ class PlanTurn:
             name, kind = result.get("id"), result.get("type")
             if name == cloud_ops.SEEDED_MIX or result.get("kind") != "collection":
                 continue
+            if name in cloud_seeds.NAMES:
+                continue  # read fresh from the page every turn, never kept
             if kind not in (cloud_ops.Tracks.name, cloud_ops.MixSongs.name):
                 continue
             items = result.get("items") or ()
@@ -741,6 +759,8 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
         _reseed(turn, _kept_before(job))
     except Exception:  # noqa: BLE001 - a turn starts without earlier names, never fails on them
         log.exception("Cloud Lucy: the last answer's results could not be stored again")
+    # the page's names last: what the person is looking at now wins over an older name
+    turn.seeded = cloud_seeds.seed(turn, decided=decided)
     return turn
 
 

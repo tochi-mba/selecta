@@ -401,7 +401,7 @@ def install_routes(
                 plan = cloud_agent.admit(
                     conn, ws, conversation_id, text, timezone=principal.user.timezone,
                     rules=getattr(app.state, "flag_rules", None),
-                    proposals_on=bool(choices["phases"]["proposals"]),
+                    proposals_on=bool(choices["phases"]["proposals"]), page=page,
                 )
                 turn = cloud_store.add_turn(conn, ws, conversation_id, client_id, text,
                                             device, device_name)
