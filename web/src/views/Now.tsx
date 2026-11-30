@@ -1,5 +1,5 @@
 import { KeyboardEvent, PointerEvent, ReactElement, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, MixData, SongDetail } from '../api';
+import { ApiError, MixData, SongDetail, SongGrid } from '../api';
 import { useApi } from '../requestContext';
 import { useFlags } from '../flags';
 import { listed } from '../shell/manifest';
@@ -472,7 +472,7 @@ function TransitionTruth({ seam, ready, names, live = false, pair }: { seam: Vie
 }
 
 export function Now(props: ViewProps) {
-  const { mix, mixName, now, player, setView, refreshMix, setMixData, notify, stage, stageFallback, toggleStage, status, openRequests, request, analysisAvailable, visualizerAvailable, waveformOf, noticeAction, listenQueue } = props;
+  const { mix, mixName, now, player, setView, refreshMix, setMixData, notify, stage, stageFallback, toggleStage, status, openRequests, request, analysisAvailable, visualizerAvailable, waveformOf, gridOf: cloudGridOf, noticeAction, listenQueue } = props;
   // ADR-0462: the song detail read and the rating/swap writes go through the injected request.
   const { get, post } = useApi(request);
   const requests = useContext(RequestsContext);
@@ -538,11 +538,20 @@ export function Now(props: ViewProps) {
       setDetail(null);
       setDetailFailed(false);
       if (!item || !waveformOf) return;
-      // no analysis here: the strip is the song's own waveform, with no sections claimed
+      // no analysis here: the strip is the song's own waveform, with no sections claimed, and
+      // (cloud.listen_grid) the beat grid the cloud studio measured, when it measured one
       let live = true;
-      void waveformOf(item.song_id).then((peaks) => {
-        if (live && peaks) setDetail({ id: item.song_id, artist: item.artist, title: item.title, duration: item.duration, bpm: 0, key: '', peaks, sections: [], lines: [] });
-      }).catch(() => undefined);
+      let peaks: number[] | null = null;
+      let grid: SongGrid | null = null;
+      const show = () => {
+        if (!live || !peaks) return;
+        setDetail({
+          id: item.song_id, artist: item.artist, title: item.title, duration: item.duration, bpm: grid?.bpm ?? 0, key: '', peaks, sections: grid?.sections ?? [], lines: [],
+          ...(grid ? { bar_times: grid.bar_times, beat_times: grid.beat_times, beats_per_bar: grid.beats_per_bar } : {}),
+        });
+      };
+      void waveformOf(item.song_id).then((found) => { peaks = found; show(); }).catch(() => undefined);
+      void cloudGridOf?.(item.song_id).then((found) => { grid = found; show(); }).catch(() => undefined);
       return () => { live = false; };
     }
     let live = true;
@@ -552,7 +561,7 @@ export function Now(props: ViewProps) {
     return () => {
       live = false;
     };
-  }, [item?.song_id, detailAttempt, analysisAvailable, waveformOf]);
+  }, [item?.song_id, detailAttempt, analysisAvailable, waveformOf, cloudGridOf]);
 
   useEffect(() => setRated(''), [now.lastSeamKey]);
 

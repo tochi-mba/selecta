@@ -165,6 +165,33 @@ def parse_facts(raw: bytes) -> tuple[song_facts.SongFacts, str | None, str | Non
     return facts, body.content_sha256, body.audio_id
 
 
+def song_grid_of(store: EngineStore, artifacts: ArtifactStore, song_id: int) -> dict[str, Any]:
+    """One measured song's grid as Listen reads it; 404 `not_measured` without one."""
+    from selecta.engine_store.songs import load_songs
+
+    found, _missing = load_songs(store, artifacts, [song_id])
+    song = found[0] if found else None
+    if song is None or not song.beats.size or not song.bar_times.size:
+        raise HTTPException(status_code=404, detail={"code": "not_measured"})
+    bars = song.bar_times
+    last = bars.size - 1
+    return {
+        "id": song.id,
+        "bpm": float(song.bpm),
+        "beats_per_bar": int(song.beats_per_bar),
+        "beat_times": [round(float(at), 3) for at in song.beats],
+        "bar_times": [round(float(at), 3) for at in bars],
+        "sections": [
+            {
+                "label": section["label"],
+                "start": round(float(bars[min(section["start_bar"], last)]), 3),
+                "end": round(float(bars[min(section["end_bar"], last)]), 3),
+            }
+            for section in song.sections
+        ],
+    }
+
+
 def install(
     app: FastAPI,
     *,
@@ -219,6 +246,19 @@ def install(
         store = store_for(request, claims, WorkspaceAction.LIBRARY_READ)
         return facts_store.measured(store, after=after, limit=limit)
 
+    @app.get("/api/song-facts/{song_id}/grid")
+    def song_grid(
+        song_id: int,
+        request: Request,
+        claims: Claims = Depends(current_claims),  # noqa: B008
+    ) -> dict[str, Any]:
+        """The beats, bars and sections measured for one of the account's songs, for Listen's
+        countdown and strip (cloud.listen_grid). The Desktop's song detail sends the same; Cloud
+        had no way to, so Listen counted the hand-off in seconds with \"Beat grid unavailable\"
+        though the cloud studio had measured the song. Numbers only, never audio."""
+        store = store_for(request, claims, WorkspaceAction.LIBRARY_READ)
+        return song_grid_of(store, artifacts(), song_id)
+
     @app.put("/api/song-facts/{song_id}/correction")
     def set_correction(
         song_id: int,
@@ -251,4 +291,4 @@ def install(
             raise HTTPException(status_code=404, detail={"code": "song_not_found"}) from None
 
 
-__all__ = ["MAX_FACTS_BYTES", "FactsRequest", "install", "parse_facts"]
+__all__ = ["MAX_FACTS_BYTES", "FactsRequest", "install", "parse_facts", "song_grid_of"]

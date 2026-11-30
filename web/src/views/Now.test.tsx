@@ -438,6 +438,27 @@ describe('creative Listen states grounded in audio and known timing', () => {
     expect(screen.getByText(/Beat grid unavailable, so time is shown/)).toBeInTheDocument();
     expect(screen.queryByRole('timer')).toBeNull();
   });
+
+  // cloud.listen_grid: a browser mix (no analysis here) counts in bars once the cloud studio's
+  // grid for the playing song arrives; before 2026-11-30 it always counted in seconds
+  it('counts the hand-off in bars from the cloud studio’s grid when the browser has no analysis', async () => {
+    const next: MixItem = { ...mix[0], song_id: 2, position: 1, title: 'Next song',
+      seam: { settings: { move: 'auto' }, state: { status: 'ready', key: 'seam-1' } } };
+    const set = [mix[0], next];
+    const player = new SetPlayer(() => set, () => {});
+    const beats = Array.from({ length: 48 }, (_, beat) => beat * 0.5);
+    const gridOf = vi.fn(async () => ({ id: 1, bpm: 120, beats_per_bar: 4, beat_times: beats, bar_times: beats.filter((_, beat) => beat % 4 === 0), sections: [] }));
+    render(
+      <Now status={status()} mix={set} mixName="Test mix" canUndo={false}
+        refreshMix={() => {}} setMixData={() => {}} refreshStatus={() => {}}
+        analysisAvailable={false} waveformOf={async () => [0.2, 0.5, 0.3]} gridOf={gridOf}
+        player={player} now={{ ...player.state, phase: 'playing', position: 0, songTime: 2, duration: 20, seamAt: 12, nextReady: true }}
+        setView={() => {}} notify={() => {}} stage={false} toggleStage={() => {}} />,
+    );
+    expect(await screen.findByRole('timer')).toBeInTheDocument();
+    expect(screen.queryByText(/Beat grid unavailable/)).toBeNull();
+    expect(gridOf).toHaveBeenCalledWith(1);
+  });
 });
 
 // S3-0055-04, -05 and -08: lyric fallbacks, steering failure and the exact seam a rating is about

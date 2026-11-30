@@ -180,6 +180,9 @@ export type SongDetail = {
   lyric_status?: string | null;
 };
 
+/** cloud.listen_grid: a song's measured grid, from `GET /api/song-facts/{song_id}/grid`. */
+export type SongGrid = Pick<SongDetail, 'bpm' | 'sections'> & { id: number; beat_times: number[]; bar_times: number[]; beats_per_bar: number };
+
 export type Link = {
   phrase: string;
   kind: string;
