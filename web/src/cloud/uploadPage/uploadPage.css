@@ -161,7 +161,10 @@
 /* the line above other pages opens Upload music from its words */
 .up-chip-open { all: unset; box-sizing: border-box; display: block; cursor: pointer; border-radius: var(--radius-sm); }
 .up-chip-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.up-chip-open:hover b { text-decoration: underline; }
+/* a tap on a touch screen never leaves the underline behind */
+@media (hover: hover) and (pointer: fine) {
+  .up-chip-open:hover b { text-decoration: underline; }
+}
 
 /* ---- after a reload, another tab, a notification ---- */
 .up-kept-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
