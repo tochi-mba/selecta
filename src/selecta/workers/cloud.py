@@ -28,7 +28,6 @@ from pathlib import Path
 from selecta.observability import errors, metrics, tracing
 from selecta.scheduling.policy import WorkerCaps
 from selecta.work.catalogue import lookup
-from selecta.workers import engine_handlers
 from selecta.workers.audio_handlers import handlers
 from selecta.workers.remote import RemoteWorkerClient
 from selecta.workers.runner import WorkerRunner
@@ -38,8 +37,20 @@ LIFE_MARGIN_S = 120.0
 MIN_CLAIM_S = 60.0
 
 
+ENGINE_JOBS = ("analyse.song", "seam.render", "export.render")
+"""The jobs `workers.engine_handlers` does. Importing that module loads the analysis pipeline
+(torch, librosa, scipy): 291 MB and 9.9 s against 60 MB and 1.2 s for the handlers a cpu-light
+worker uses (measured on Windows, 2026-11-30). A worker is billed from its first second and a
+song waits to play while its proxy worker starts, so a pool with none of these jobs never
+imports it. `tests/test_cloud_worker_import_weight.py` holds this list to the module."""
+
+
 def handlers_for(pool: str, ffmpeg: str) -> dict:
-    every = {**handlers(ffmpeg=ffmpeg), **engine_handlers.handlers(ffmpeg=ffmpeg)}
+    every = dict(handlers(ffmpeg=ffmpeg))
+    if any(lookup(name).pool == pool for name in ENGINE_JOBS):
+        from selecta.workers import engine_handlers
+
+        every.update(engine_handlers.handlers(ffmpeg=ffmpeg))
     return {name: handler for name, handler in every.items() if lookup(name).pool == pool}
 
 
