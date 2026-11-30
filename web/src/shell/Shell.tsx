@@ -599,8 +599,11 @@ export function Shell({
   const cloudMore = mode === 'cloud' && more.length > 0;
   // The side bar lists the places themselves; the account's own pages sit in the account menu
   // without an account menu (no one to show) the account pages stay plain links, never unreachable
-  const accountPlaces = account ? more.filter((item) => ACCOUNT_PLACES.has(item.id)) : [];
-  const railPlaces = account ? more.filter((item) => !ACCOUNT_PLACES.has(item.id)) : more;
+  // library.places: the Library's Add music is the way in to uploading, so the page keeps its
+  // address but has no place of its own in the navigation (owner, 2026-11-30)
+  const listed = on('library.places') ? more.filter((item) => item.id !== 'uploads') : more;
+  const accountPlaces = account ? listed.filter((item) => ACCOUNT_PLACES.has(item.id)) : [];
+  const railPlaces = account ? listed.filter((item) => !ACCOUNT_PLACES.has(item.id)) : listed;
   const classic = prefs.classicNav && on('app.classic_nav');
   // Cloud's side bar is grouped: the music, the party (Rooms and requests), then settings
   const cloudNav = cloudMore && !classic;
@@ -772,7 +775,7 @@ export function Shell({
                   <MoreRow to={workspace.path} icon={workspace.icon} label={workspace.label} about="Storage and connected music" current={here === workspace.id} onGo={() => setMoreOpen(false)} />
                 </li>
               )}
-              {more.map((item) => (
+              {listed.map((item) => (
                 <li key={item.id}>
                   <MoreRow to={item.path} icon={MORE_ICONS[item.id]} label={item.label} about={MORE_LINES[item.id]} current={route.page === 'more' && route.id === item.id} onGo={() => setMoreOpen(false)} />
                 </li>
