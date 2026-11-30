@@ -8,6 +8,8 @@
   (`work.queue_health`);
 - `survey.routes`: the must-have survey, both its staff tally and the three routes a member
   answers through, mounted here so the survey stays one module.
+- `admin.routes_health`: the Service health page, the browsers' connection reports it shows, and
+  the request timer behind it (the outermost middleware, so mounted last).
 
 Each keeps its own flag ownership and permission checks; this only gathers the mounting.
 """
@@ -26,7 +28,7 @@ from selecta.identity.tokens import Claims
 
 def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claims],
             emergency_cache: EmergencyCache, rule_cache: Any) -> None:
-    from selecta.admin import routes, routes_controls, routes_economics
+    from selecta.admin import routes, routes_controls, routes_economics, routes_health
     from selecta.routes import work_queue
     from selecta.survey import routes as survey_routes
 
@@ -37,6 +39,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
     routes_economics.install_routes(app, engine=engine, current_claims=current_claims)
     work_queue.install_routes(app, engine=engine, current_claims=current_claims)
     survey_routes.install_routes(app, engine=engine, current_claims=current_claims)
+    routes_health.install(app, engine=engine, current_claims=current_claims)
 
 
 __all__ = ["install"]

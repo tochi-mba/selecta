@@ -145,6 +145,16 @@
       "modes": ["cloud"],
       "kind": "ops",
       "owner": "billing"
+    },
+    "admin.service_health": {
+      "label": "Staff console: Service health",
+      "about": "The staff console's Service health page, for the last hour or day: each API process's memory against the instance's limit (SELECTA_MEMORY_LIMIT_MB, else the container's, else 512 MB) and whether it ended cleanly, process starts and ends without a clean stop, request times per route group (50th, 95th and 99th percentile), 5xx answers, requests over 5 and 20 seconds and the slowest routes; the upload pipeline (planned, finished, accepted, refused by code, waiting for a check, checks waiting and running, the wait for a check, upload_check_busy refusals, bytes accepted per hour and the accounts uploading most); what members' browsers reported about reaching SelectaDJ (cloud.connection_reports); and four alert rules (memory over 85%, requests slower than 5 seconds for 5 minutes, repeated restarts, many browsers unable to reach the service) that raise platform alerts and operator mail. Each API process times every request in memory, at a few microseconds each, and writes its counts once a minute; nothing is written per request. Accounts are named only for roles that can open customers, and such a read is audited. Off: requests are not timed, nothing is written, no rule raises an alert and the page and its route are gone; rows already written stay until their keeping time.",
+      "requires": ["admin.console"],
+      "routes": ["GET /api/admin/health"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
     }
   }
 }

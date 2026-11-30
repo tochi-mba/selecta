@@ -11,7 +11,9 @@ wrong now and mails the operator address:
 - `autoscaler`: its last pass, within 5 minutes, couldn't scale a pool on Modal
   (`health.modal` is 0);
 - `spend_ceiling:<pool>`: the autoscaler held a pool at its daily spend ceiling within the last
-  5 minutes (`autoscale.spend_ceiling` alerts).
+  5 minutes (`autoscale.spend_ceiling` alerts);
+- `service:<rule>`: a Service health rule fires now (memory, slow requests, restarts, browsers
+  unreachable; `admin.service_health_rules`, while `admin.service_health` is on).
 
 At most one mail per condition per hour while it lasts (`REPEAT_S`), and one "resolved" mail when
 it clears. What was mailed is kept in the console's read model (`admin_metrics`, name
@@ -157,7 +159,10 @@ def _spend(conn: Connection, now: float) -> list[Condition]:
 def conditions(conn: Connection, now: float, *, gateway_url: str = "",
                check: Callable[[str, str | None], dict] | None = None) -> list[Condition]:
     """Everything wrong now (module notes)."""
+    from selecta.admin import service_health_rules
+
     found = _queue(conn, now) + _autoscaler(conn, now) + _spend(conn, now)
+    found += service_health_rules.conditions(conn, now)
     if gateway_url:
         if check is None:
             from selecta.admin.hosted_status import check_gateway as check
@@ -257,7 +262,11 @@ def run(engine: Engine, env: Mapping[str, str], sender: Sender | None, *,
 
 
 def _title(key: str) -> str:
+    from selecta.admin.service_health_rules import TITLES
+
     kind, _, pool = key.partition(":")
+    if kind == "service":
+        return TITLES.get(pool, key)
     return {"queue_stuck": f"Work is waiting in the {pool} pool and nothing is taking it",
             "gateway": "The worker gateway is not answering its readiness check",
             "autoscaler": "The autoscaler can't scale the worker pools on Modal",

@@ -67,6 +67,9 @@ upload_sessions = sa.Table(
     sa.CheckConstraint("part_size > 0", name="part_size"),
     sa.Index(None, "status", "expires_at"),
     sa.Index(None, "workspace_id", "sha256"),
+    # The staff console's Service health page counts the last hour's or day's uploads by when
+    # they last changed (migration obs1130sh01).
+    sa.Index(None, "updated_at"),
 )
 
 assets = sa.Table(
