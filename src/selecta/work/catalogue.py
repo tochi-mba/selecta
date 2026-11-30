@@ -40,6 +40,11 @@ CATALOGUE = MappingProxyType(
         job.name: job
         for job in (
             JobType("ingest.validate", CPU_LIGHT, Lane.STANDARD, "core.library", 120.0, 3.0),
+            # an uploaded file's check, off the API (`storage.upload_checks`): a member is
+            # waiting on the page, so it starts ahead of standard work; three tries, then the
+            # upload is refused as upload_check_failed
+            JobType("upload.check", CPU_LIGHT, Lane.INTERACTIVE, "storage.upload_check_worker",
+                    300.0, 4.0, max_attempts=3),
             # Hosted-media processing is owned by `cloud.hosted_media` (ADR-0456): analyse.song,
             # seam.render and export.render admit new work only under the grant. `play.proxy`
             # stays on `core.playback` because playback of stored media is not gated.

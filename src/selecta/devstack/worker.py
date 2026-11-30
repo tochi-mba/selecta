@@ -59,6 +59,16 @@ class LocalCloudStore(JobStore):
 
     def download_input(self, context, selector: str | int, destination: Path | None = None) -> Path:
         ref = context.job.input_ref if isinstance(context.job.input_ref, Mapping) else {}
+        if context.job.type == "upload.check":
+            # the gateway's rule (`cloud_ports.staged_upload_key`): its own staged upload only
+            try:
+                key, _size = cloud_ports.staged_upload_key(self.engine, context.job)
+            except ValueError as error:
+                raise InputInvalid(str(error)) from error
+            target = self._target(context, key, destination)
+            with self.artifacts.open_input(key) as found:
+                shutil.copyfile(found, target)
+            return target
         keys = ref.get("objects", [])
         if not isinstance(keys, list):
             raise InputInvalid("A worker job's object inputs must be a list.")
@@ -73,14 +83,19 @@ class LocalCloudStore(JobStore):
         else:
             raise InputInvalid("The claimed job has no input with that name.")
         key = context._own_key(key)
+        target = self._target(context, key, destination)
+        with self.artifacts.open_input(key) as found:
+            shutil.copyfile(found, target)
+        return target
+
+    @staticmethod
+    def _target(context, key: str, destination: Path | None) -> Path:
         scratch = Path(context.scratch).resolve()
         target = Path(destination) if destination is not None else scratch / Path(key).name
         target = (target if target.is_absolute() else scratch / target).resolve()
         if not target.is_relative_to(scratch):
             raise InputInvalid("Input files must be downloaded inside the attempt scratch folder.")
         target.parent.mkdir(parents=True, exist_ok=True)
-        with self.artifacts.open_input(key) as found:
-            shutil.copyfile(found, target)
         return target
 
     def publish_artifact(
@@ -143,6 +158,9 @@ def main() -> None:
         verifier=cloud_ports.R2OutputVerifier(),
         controls=DbWorkControls(),
     )
+    from selecta.gateway_cloud import register_upload_checks
+
+    register_upload_checks(engine, store)
     registry = handlers(ffmpeg)
     runners = []
     for pool in POOLS:

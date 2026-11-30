@@ -31,6 +31,9 @@ export type SendOptions = {
 
 /** Session states that can still take parts. */
 export const RESUMABLE = new Set(['planned', 'uploading']);
+/** Session states whose bytes all arrived: finishing them again gives their answer
+ * (`checking` while a SelectaDJ worker checks the file, `storage.upload_check_worker`). */
+export const TRANSFERRED = new Set(['completed', 'checking']);
 
 /** The upload's SHA-256, the same digest the import uses (media/identity.ts): WebCrypto off the page
  * for a file that fits, and otherwise a streamed hash that yields between small slices, so hashing
@@ -70,6 +73,12 @@ export async function sendParts(
   const { signal } = options;
   const stopped = () => { if (signal?.aborted) throw new DOMException('The upload was stopped.', 'AbortError'); };
   const current = await api<UploadStatus>(`/uploads/${session.id}`, {}, workspaceId);
+  // every byte already arrived (a worker may be checking it): nothing to send, only to finish
+  if (TRANSFERRED.has(current.upload.status)) {
+    onPart(session.part_count, session.part_count, session.part_count);
+    stopped();
+    return api<UploadDone>(`/uploads/${session.id}/complete`, { method: 'POST' }, workspaceId);
+  }
   const finished = new Set(current.uploaded_parts.map((part) => part.number));
   const resumedFrom = finished.size;
   let done = finished.size;

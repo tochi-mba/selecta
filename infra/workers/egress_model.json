@@ -2,6 +2,7 @@
   "about": "Expected bytes uploaded to R2 per finished job, by job type (ADR-0396 SC-0396-07). null means not measured yet: the Phase 0 real-audio benchmark sets each number, and selecta.work.egress compares staging metrics against it (25% tolerance).",
   "bytes_per_job": {
     "ingest.validate": null,
+    "upload.check": 0,
     "play.proxy": null,
     "analyse.song": null,
     "lyrics.fetch": null,
@@ -13,6 +14,7 @@
     "discover.sweep": null
   },
   "notes": {
+    "upload.check": "Uploads nothing: it downloads the staged file once through the gateway's signed link and answers with a small JSON probe, so it is modelled at zero bytes.",
     "catalog.lookup": "Downloads, not uploads, are most of it: MusicBrainz JSON (musicbrainz.org) and one front cover per release from the Cover Art Archive (coverartarchive.org, which redirects to archive.org image hosts). It uploads at most one cover image (the 500 px size; not measured yet) per release not already stored, to the derived bucket under catalog/v1/art/, through the server's own R2 client rather than a signed slot, so it publishes no job artifact and selecta.work.egress counts none of it. It needs SELECTA_DATABASE_URL, so it runs only on the dev stack's worker today; a Modal worker has no handler for it (to-do T-20261125-cf58)."
   }
 }

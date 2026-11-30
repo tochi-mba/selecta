@@ -22,8 +22,8 @@ below and fails when this page and the data disagree.
 | --- | --- | --- | --- | --- |
 | Routes | 17 | 2882 | 220 | 0 |
 | Persistent surfaces | 6 | 264 | 44 | 0 |
-| Overlays | 36 | 1980 | 273 | 0 |
-| **Total** | **59** | **5126** | **537** | **0** |
+| Overlays | 37 | 2046 | 273 | 0 |
+| **Total** | **60** | **5192** | **537** | **0** |
 
-Captured is 10.5% of required and reviewed is 0%. These are machine captures, which are candidates for
+Captured is 10.3% of required and reviewed is 0%. These are machine captures, which are candidates for
 review, not a review.

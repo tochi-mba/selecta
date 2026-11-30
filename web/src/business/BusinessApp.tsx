@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Account, Api, CloudError } from '../cloud/api';
 import { CloudEvent, StreamState, useCloudEvents } from '../cloud/events';
+import { UPLOAD_CHECKED_EVENT } from '../cloud/uploadChecks';
 import { LiveRegion, Problem } from '../ui/controls';
 import { showToast, Toaster } from '../ui/toasts';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
@@ -159,6 +160,8 @@ export default function BusinessApp({ api, route, account, onLeaveToPersonal, to
   }, [orgId, workspaceId, read, tickNow]);
 
   const onEvent = useCallback((event: CloudEvent) => {
+    // a worker's answer on a venue's upload reaches the upload page (uploadChecks.ts)
+    if (event.topic === 'upload.checked') { window.dispatchEvent(new CustomEvent(UPLOAD_CHECKED_EVENT, { detail: event.payload })); return; }
     if (BUSINESS_TOPICS.some((topic) => event.topic.startsWith(topic))) void refresh();
   }, [refresh]);
   const streamed = useCloudEvents({ token: token ?? noToken, workspaceId: token && !forcedStream && on ? workspaceId ?? null : null, onEvent, refresh });

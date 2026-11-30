@@ -58,6 +58,7 @@ from selecta.workers.context import InputInvalid
 from selecta.workers.export_join import render_export
 from selecta.workers.remote import RemoteWorkerClient
 from selecta.workers.runner import WorkerRunner
+from selecta.workers.upload_check import check_upload
 
 TOKEN_SECRET = "contract-test-worker-token-secret-32-bytes"
 BOOTSTRAP = "contract-test-worker-bootstrap-token-32-bytes"
@@ -70,6 +71,7 @@ class Storage:
 
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
+        self.meta: dict[str, dict] = {}
         self.puts: list[str] = []
 
     # the R2 client the gateway and producers use
@@ -82,7 +84,18 @@ class Storage:
     def head_object(self, _bucket, key):
         if key not in self.objects:
             raise R2Error("missing", status=404)
-        return ObjectHead(key, len(self.objects[key]), "etag")
+        return ObjectHead(key, len(self.objects[key]), "etag", metadata=self.meta.get(key, {}))
+
+    # what keeping a checked upload asks of R2 (storage.upload_checks, run by the gateway)
+    def copy_object(self, _src_bucket, src_key, _dst_bucket, dst_key, **kwargs):
+        self.objects[dst_key] = self.objects[src_key]
+        self.meta[dst_key] = dict(kwargs.get("metadata") or {})
+
+    def delete_object(self, _bucket, key):
+        self.objects.pop(key, None)
+
+    def abort_multipart_upload(self, *_args):
+        pass
 
     def get_object(self, _bucket, key, dest):
         dest.write_bytes(self.objects[key])
@@ -251,10 +264,11 @@ def proxy(job, ctx):
             "size_bytes": made.size_bytes, "checksum": made.checksum}
 
 
+# an upload's check is the real handler: the sandboxed check is not the engine
 HANDLERS = {"analyse.song": analyse, "seam.render": seam, "play.proxy": proxy,
-            "export.render": render_export}
-POOL_TYPES = {"cpu-heavy": {"analyse.song", "seam.render"}, "cpu-light": {"play.proxy"},
-              "export": {"export.render"}}
+            "export.render": render_export, "upload.check": check_upload}
+POOL_TYPES = {"cpu-heavy": {"analyse.song", "seam.render"},
+              "cpu-light": {"play.proxy", "upload.check"}, "export": {"export.render"}}
 
 
 def drain(world, pool: str) -> list:
@@ -399,3 +413,47 @@ def test_the_dev_worker_keeps_the_gateways_output_rule(tmp_path):
         context({"output": {"kind": "analysis", "input_hash": digest}}), "analysis", digest,
         source, "analysis.npz")
     assert stored == made.keys
+
+
+def test_an_upload_is_checked_on_a_worker_and_kept_by_the_gateway(world):
+    """storage.upload_check_worker: the API hands the check over; a remote worker reads the
+    staged file through the gateway's signed link and runs the real sandboxed check; the gateway
+    keeps the file, publishes upload.checked and queues its analysis."""
+    from upload_hostile_files import wav
+
+    from selecta.storage import upload_checks
+    from selecta.storage.keys import staging_key
+    from selecta.storage.schema import upload_sessions
+    from selecta.storage.uploads import UploadSession
+    from selecta.work.schema import outbox_events
+
+    data = wav(world.tmp / "tone.wav").read_bytes()
+    session_id = new_id()
+    staged = staging_key(session_id)
+    world.storage.objects[staged] = data
+    with transaction(world.engine, world.workspace) as conn:
+        now = db_now(conn)
+        conn.execute(upload_sessions.insert().values(
+            id=session_id, workspace_id=world.workspace, display_name="tone.wav",
+            declared_size=len(data), content_type="audio/wav", sha256=None, part_size=8 << 20,
+            upload_id="multi", staging_key=staged, status="completed", created_at=now,
+            updated_at=now, expires_at=now + 3600))
+        session = UploadSession.from_row(conn.execute(sa.select(upload_sessions).where(
+            upload_sessions.c.id == session_id)).mappings().one())
+    handed = upload_checks.hand_over(world.engine, world.work.store,
+                                     storage_api.uploads_for(world.storage), world.workspace,
+                                     session)
+    assert handed.status.value == "checking"
+    assert len(drain(world, "cpu-light")) == 1
+    assert states(world, "upload.check") == ["succeeded"]
+    with world.engine.connect() as conn:
+        status = conn.execute(sa.select(upload_sessions.c.status).where(
+            upload_sessions.c.id == session_id)).scalar_one()
+        kept = conn.execute(sa.select(assets.c.format).where(assets.c.id == session_id)).one()
+        events = conn.execute(sa.select(outbox_events.c.payload).where(
+            outbox_events.c.topic == upload_checks.TOPIC)).scalars().all()
+    assert status == "accepted" and kept.format == "wav"
+    assert [event["status"] for event in events] == ["accepted"]
+    assert staged not in world.storage.objects  # the staged file is let go
+    assert world.storage.objects[original_key(world.workspace, session_id)] == data
+    assert states(world, "analyse.song") == ["queued"]

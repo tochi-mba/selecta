@@ -29,8 +29,10 @@ export function storageOf(account: Account | undefined): Storage | null {
   return { used, limit, left: Math.max(0, limit - used), over: isOverQuota(account), overBy: storage?.over_by_bytes ?? Math.max(0, used - limit) };
 }
 
-/** Cloud storage, quietly: how much is left, the bar, and the way to more once it runs low. */
-export function UploadStorage({ storage }: { storage: Storage }) {
+/** Cloud storage, quietly: how much is left, the bar, and the way to more once it runs low. With
+ * `cloud.upload_pipeline` and songs listed, also what this upload adds and what it still has to
+ * send, so the space a big upload takes is never a surprise. */
+export function UploadStorage({ storage, run }: { storage: Storage; run?: { added: number; toCome: number } }) {
   const titleId = useId();
   const share = storage.limit > 0 ? storage.used / storage.limit : 0;
   const low = storage.over || share >= 0.8;
@@ -43,6 +45,12 @@ export function UploadStorage({ storage }: { storage: Storage }) {
       <Meter kind="meter" label="Cloud storage used" showLabel={false} value={Math.min(storage.used, storage.limit)} max={Math.max(storage.limit, 1)}
         valueText={`${bytes(storage.used)} of ${bytes(storage.limit)} used`} warnAt={0.8} dangerAt={1} tone={storage.over ? 'danger' : undefined} />
       <p className="up-storage-used">{`${bytes(storage.used)} of ${bytes(storage.limit)} used`}</p>
+      {run && run.added + run.toCome > 0 && (
+        <p className="up-storage-run">{[
+          run.added > 0 ? `This upload has added ${bytes(run.added)}.` : '',
+          run.toCome > 0 ? `${bytes(run.toCome)} still to send${run.toCome > storage.left ? `, more than the ${bytes(storage.left)} left` : ''}.` : '',
+        ].filter(Boolean).join(' ')}</p>
+      )}
       {low && <p className="up-storage-more"><LinkIfThere to="/account/billing">See plans with more storage</LinkIfThere></p>}
     </section>
   );

@@ -17,7 +17,14 @@ import time
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_upload_api import HEADERS, ClosingS3, _cloud_app, _plan, _send
+from test_cloud_upload_api import (
+    HEADERS,
+    ClosingS3,
+    _cloud_app,
+    _plan,
+    _send,
+    _the_api_checks_uploads,  # noqa: F401 (autouse)
+)
 from upload_hostile_files import GOOD, HOSTILE, flac, has_ffmpeg, m4a
 
 from selecta.storage import api as upload_api
@@ -412,8 +419,13 @@ def test_apply_limits_sets_every_cap_within_the_hard_limits(monkeypatch):
         setrlimit=lambda which, pair: calls.__setitem__(which, pair),
     )
     monkeypatch.setitem(sys.modules, "resource", fake)
+    # the check runs at low CPU priority where the OS has nice; never nice the test run itself
+    niced: list[int] = []
+    monkeypatch.setattr(audio_check.os, "nice", niced.append, raising=False)
     applied = audio_check.apply_limits(Limits(timeout_s=10, memory_bytes=1 << 30))
+    assert niced == [audio_check.CHECK_NICENESS]
     assert applied == {
+        "NICE": audio_check.CHECK_NICENESS,
         "RLIMIT_AS": 1 << 30,
         "RLIMIT_CPU": 11,
         "RLIMIT_FSIZE": 0,

@@ -324,6 +324,10 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/account/labs"): None,
     ("PUT", "/api/account/labs/{flag_id}"): {"enabled": False},
     ("PUT", "/api/account/workspace-name"): {"name": "Tenant check"},
+    # a browser's connection episodes, stored with the workspace the request names
+    ("POST", "/api/account/connection-report"): {
+        "episodes": [{"kind": "unreachable", "lasted_ms": 1000, "ended": "back"}],
+    },
     ("GET", "/api/account/music-storage"): None,
     ("PUT", "/api/account/music-storage"): {"mode": "device"},
     ("GET", "/api/account/music-storage/migration"): None,
@@ -404,6 +408,8 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("POST", "/api/uploads/{session_id}/parts"): {"part_numbers": [1]},
     ("POST", "/api/uploads/{session_id}/complete"): None,
     ("DELETE", "/api/uploads/{session_id}"): None,
+    # storage.upload_check_worker: the caller's own uploads only, read in its own workspace
+    ("POST", "/api/uploads/checks"): {"ids": ["tenant-check"]},
     ("GET", "/api/assets"): None,
     ("GET", "/api/assets/{asset_id}"): None,
     ("DELETE", "/api/assets/{asset_id}"): None,
@@ -419,6 +425,8 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/hosted/songs"): None,
     ("POST", "/api/hosted/songs/prepare"): {},
     ("POST", "/api/hosted/songs/{asset_id}/retry"): None,
+    # which of an upload's songs are ready to mix (cloud.upload_pipeline): the caller's own only
+    ("POST", "/api/hosted/songs/ready"): {"ids": ["tenant-a"]},
     # Covers and details from the web (library.art_lookup, forced on in `world`): each names the
     # caller's workspace first; `test_catalog_never_reaches_another_accounts_songs` checks the
     # songs themselves. The settings are the caller's own, read through the same principal.

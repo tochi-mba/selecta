@@ -40,6 +40,8 @@ GLOBAL_TABLES: dict[str, str] = {
     "admin_metrics": "small platform-wide aggregates read by the operations console",
     "emergency_controls": "platform controls that pause shared services or worker pools",
     "platform_alerts": "security and operations alerts delivered to platform owners",
+    "service_processes": "each API process's own start, last report and memory, for staff",
+    "service_health_buckets": "per-minute and per-hour request and upload counts, for staff",
     "worker_controls": "staff holds on workers in the shared platform fleet",
     "staff_change_windows": "a staff admin session's change mode, which acts on the platform",
     "staff_preferences": "a staff member's own console state: tours, welcome, checklist",

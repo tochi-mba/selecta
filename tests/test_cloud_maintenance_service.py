@@ -73,9 +73,12 @@ def test_every_core_cloud_task_runs_cleanly_and_missing_secrets_are_named(sqlite
         "queue_watch",
         "lost_jobs",
         "operator_alerts",
+        "service_health",
     }
     assert set(plan.disabled) == {
         "derived_gc",
+        "upload_checks",
+        "harmonic_sweep",
         "stripe_events",
         "business.billing.vat_recheck",
         "stripe_reconcile",

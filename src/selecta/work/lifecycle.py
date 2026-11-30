@@ -285,6 +285,21 @@ def progress(
     update_fields(connection, job, now, topic="job.progress", **values)
 
 
+def storable_result(value: Any) -> Any:
+    """A job's result with every NUL character taken out of its strings and keys.
+
+    PostgreSQL's JSONB refuses U+0000, so a result carrying one (an upload check's tags read
+    from a user's file, where ID3 pads with NULs) failed the whole completion there while
+    SQLite kept it. The appliers have already read the raw result; this is only what is kept."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {storable_result(key): storable_result(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [storable_result(item) for item in value]
+    return value
+
+
 def complete(
     connection: Connection,
     store: JobStore,
@@ -335,7 +350,7 @@ def complete(
         through=(S.VALIDATING,),
         payload={"attempt_id": attempt_id, "cost_s": cost},
         actual_cost_s=cost,
-        result=result,
+        result=storable_result(result),
         finished_at=now,
         progress_done=job.progress_total if job.progress_total is not None else job.progress_done,
         error_class=None,

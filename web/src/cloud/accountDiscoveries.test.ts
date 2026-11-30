@@ -92,3 +92,17 @@ describe('the account pairs on Harmonic matches', () => {
     expect(pairSteps(rows[0])).toEqual(['16 seconds of Song 1', '16 seconds of Song 2']);
   });
 });
+
+describe('the account sweep in the background (cloud.harmonic_background)', () => {
+  it('only reads the progress, and asks for a sweep call with the flag off', async () => {
+    const WHOLE = { ...ON, 'cloud.harmonic_matches': true };
+    const { calls, request } = account(4);
+    setFlags({ ...WHOLE, 'cloud.harmonic_background': true });
+    await accountDiscoveries(request, 'ws-1').catchUp();
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(['GET /harmonic-matches/progress']);
+    calls.length = 0;
+    setFlags({ ...WHOLE, 'cloud.harmonic_background': false });
+    await accountDiscoveries(request, 'ws-1').catchUp();
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(['POST /harmonic-matches/sweep']);
+  });
+});

@@ -19,8 +19,11 @@ export type FileState =
   /** being read, and asked about */
   | 'checking'
   | 'uploading'
-  /** every byte is sent; the cloud library is checking it is real audio */
+  /** every byte is sent; the cloud library is finishing the upload */
   | 'finishing'
+  /** every byte arrived and SelectaDJ is checking it is real audio (`storage.upload_check_worker`):
+   * the next songs go meanwhile */
+  | 'verifying'
   | 'added'
   /** nothing sent: the cloud library has it, or it is the same as another song in the list */
   | 'already'
@@ -51,6 +54,14 @@ export type UploadItem = {
    * 'ask' SelectaDJ may read it again once the browser allows it, 'choose' it has to be chosen
    * again. */
   readonly away?: 'ask' | 'choose';
+  /** The stored song an added upload became, so Upload music can follow it until it is ready to
+   * mix (`cloud.upload_pipeline`). */
+  readonly asset?: string;
+  /** The server's stable reason a song was not taken (`audio_check`'s refusal codes, `quota`),
+   * or the one the page gives a refusal that came without one, for grouping problems. */
+  readonly code?: string;
+  /** The folder the song was chosen from, where the browser said, for grouping by album. */
+  readonly folder?: string;
 };
 
 /** Why a run with songs still to go is not moving. 'room': Cloud storage ran out, so the rest
@@ -64,7 +75,7 @@ export type Tally = {
   doneBytes: number;
   waiting: number;
   checking: number;
-  /** Uploading or finishing. */
+  /** Uploading, finishing, or sent and being checked. */
   uploading: number;
   added: number;
   already: number;
@@ -108,7 +119,8 @@ export type RunSnapshot = {
   readonly waitReason?: 'offline' | 'unreachable' | null;
   /** Files left out of the list because they are not music the cloud library takes. */
   readonly ignored: number;
-  /** Songs left out because the list was full. */
+  /** Songs left out because the list was full (only with `cloud.upload_pipeline` off: on, the
+   * list takes everything chosen). */
   readonly overflow: number;
   readonly duplicates: 'undecided' | 'skip' | 'keep';
   /** An organisation's upload statement, waiting for the member's answer. */
@@ -228,6 +240,8 @@ export type Run = {
   /** The rate as measured, before it is steady enough to say. */
   rough: number | null;
   acceptedTimer: ReturnType<typeof setTimeout> | null;
+  /** Songs whose bytes are all sent, waiting for SelectaDJ's check of them, by song. */
+  checks: Map<number, Promise<void>>;
   flushTimer: ReturnType<typeof setTimeout> | null;
   /** When bytes last moved, for saying no time left while nothing moves. */
   movedAt: number;
@@ -254,7 +268,7 @@ export function runFor(scope: string): Run {
     run = {
       scope, deps: null, order: [], items: new Map(), entries: new Map(), keys: new Set(), snapshot: EMPTY_RUN, stopAll: null, ready: [],
       preparing: null, pending: [], claimed: new Set(), remembered: new Set(), batchId: null, answer: null, hadError: false, active: 0, idle: null, moved: 0,
-      rateAt: 0, rateMoved: 0, samples: 0, rough: null, acceptedTimer: null, flushTimer: null, movedAt: 0, startedAt: 0,
+      rateAt: 0, rateMoved: 0, samples: 0, rough: null, acceptedTimer: null, checks: new Map(), flushTimer: null, movedAt: 0, startedAt: 0,
     };
     runs.set(scope, run);
   }
@@ -291,7 +305,7 @@ export function tellEveryone(): void {
 }
 
 const SETTLED: ReadonlySet<FileState> = new Set(['added', 'already', 'skipped']);
-const TO_GO: ReadonlySet<FileState> = new Set(['waiting', 'checking', 'uploading', 'finishing']);
+const TO_GO: ReadonlySet<FileState> = new Set(['waiting', 'checking', 'uploading', 'finishing', 'verifying']);
 
 export function tallyOf(items: readonly UploadItem[]): Tally {
   const tally = { ...NO_TALLY };
@@ -307,7 +321,7 @@ export function tallyOf(items: readonly UploadItem[]): Tally {
       tally.waitingBytes += item.size;
       if (item.away) { tally.away += 1; if (item.away === 'ask') tally.awayAsk += 1; }
     } else if (item.state === 'checking') tally.checking += 1;
-    else if (item.state === 'uploading' || item.state === 'finishing') tally.uploading += 1;
+    else if (item.state === 'uploading' || item.state === 'finishing' || item.state === 'verifying') tally.uploading += 1;
     else if (item.state === 'added') tally.added += 1;
     else if (item.state === 'already') { tally.already += 1; if (item.held) tally.held += 1; }
     else if (item.state === 'skipped') tally.skipped += 1;

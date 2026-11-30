@@ -1,4 +1,4 @@
-"""Cloud playback proxy handler; inputs are downloaded only through the gateway.
+"""Cloud playback proxy and upload check handlers; inputs are downloaded only through the gateway.
 
 ``play.proxy`` input_ref requires ``source_sha256`` and ``sample_rate`` (the analysis
 PCM rate). Input URL slot zero must be the matching original. No paths or URLs from
@@ -65,5 +65,16 @@ def playback_proxy(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict
             "size_bytes": artifact.size_bytes, "checksum": artifact.checksum}
 
 
+def _check_upload(job: Job, ctx: JobContext) -> dict:
+    # imported on its first job, so a worker starts as light as it did
+    from selecta.workers.upload_check import check_upload
+
+    return check_upload(job, ctx)
+
+
 def handlers(*, ffmpeg: str = "ffmpeg") -> dict[str, Handler]:
-    return {"play.proxy": lambda job, ctx: playback_proxy(job, ctx, ffmpeg=ffmpeg)}
+    return {
+        "play.proxy": lambda job, ctx: playback_proxy(job, ctx, ffmpeg=ffmpeg),
+        # an uploaded file's check (`storage.upload_checks`): the sandbox finds ffmpeg itself
+        "upload.check": _check_upload,
+    }

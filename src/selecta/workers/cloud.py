@@ -1,8 +1,8 @@
 """Run ``python -m selecta.workers.cloud`` for a Cloud worker of one pool.
 
 `SELECTA_WORKER_POOL` picks the pool (default cpu-light); the worker registers only the handlers
-whose catalogue pool matches: play.proxy on cpu-light, analyse.song and seam.render on cpu-heavy,
-export.render on export.
+whose catalogue pool matches: play.proxy and upload.check on cpu-light, analyse.song and
+seam.render on cpu-heavy, export.render on export.
 
 A worker started per demand (a Modal function call, `infra/modal/selecta_workers.py`) is billed
 while it runs, so it leaves by itself and nothing has to stop it:

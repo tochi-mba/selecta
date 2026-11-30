@@ -1,6 +1,7 @@
 import { flagListed } from '../../flags';
 import { browserPacing, heldElsewhere } from '../cloudUploadPacing';
 import { forgetEveryKept, forgetKept, readKept, writeKept, type KeptList, type KeptRow } from './uploadKeepStore';
+import { folderOf } from './uploadFiles';
 import { allAllowed } from './uploadHandles';
 import { existingRun, forgetRun, newId, publish, runFor, subscribeRuns, type Elsewhere, type Entry, type FileState, type Run, type UploadItem } from './uploadRunState';
 
@@ -206,7 +207,7 @@ function forgetSaved(scope: string): void {
 /** States a song is kept in. One on its way is kept as waiting: it carries on from the server's
  * record of what landed. */
 function keptState(state: FileState): FileState {
-  return state === 'checking' || state === 'uploading' || state === 'finishing' || state === 'stopped' ? 'waiting' : state;
+  return state === 'checking' || state === 'uploading' || state === 'finishing' || state === 'verifying' || state === 'stopped' ? 'waiting' : state;
 }
 
 function rowOf(run: Run, entry: Entry, item: UploadItem, order: number): KeptRow {
@@ -215,10 +216,12 @@ function rowOf(run: Run, entry: Entry, item: UploadItem, order: number): KeptRow
     ...(entry.handle ? { handle: entry.handle } : {}), ...(entry.root ? { root: entry.root } : {}), ...(entry.sha ? { sha: entry.sha } : {}),
     ...(entry.session ? { upload: entry.session.id } : {}),
     state: keptState(item.state), held: item.held, ...(item.why ? { why: item.why } : {}), ...(item.detail ? { detail: item.detail } : {}), keepCopy: entry.keepCopy,
+    // an added song is followed until it is ready to mix, after a reload too (cloud.upload_pipeline)
+    ...(item.asset ? { asset: item.asset } : {}), ...(item.code ? { code: item.code } : {}),
   };
 }
 
-const signature = (row: KeptRow) => [row.order, row.state, row.held, row.why ?? '', row.detail ?? '', row.sha ?? '', row.upload ?? '', row.keepCopy, row.handle ? 1 : 0].join('|');
+const signature = (row: KeptRow) => [row.order, row.state, row.held, row.why ?? '', row.detail ?? '', row.sha ?? '', row.upload ?? '', row.keepCopy, row.handle ? 1 : 0, row.asset ?? '', row.code ?? ''].join('|');
 
 async function writeNow(scope: string, running?: boolean): Promise<void> {
   const timer = writeTimers.get(scope);
@@ -346,9 +349,11 @@ export async function restoreKept(scope: string): Promise<boolean> {
       ...(row.handle ? { handle: row.handle } : {}), ...(row.root ? { root: row.root } : {}), ...(row.sha ? { sha: row.sha } : {}),
     });
     // a song that needed attention is tried again when the list carries on
+    const folder = folderOf(row.key);
     run.items.set(id, {
       id, name: row.name, size: row.size, state: toGo ? 'waiting' : row.state, sent: 0, resumed: false, held: row.held,
-      ...(toGo ? { away } : { ...(row.why ? { why: row.why } : {}), ...(row.detail ? { detail: row.detail } : {}) }),
+      ...(toGo ? { away } : { ...(row.why ? { why: row.why } : {}), ...(row.detail ? { detail: row.detail } : {}), ...(row.asset ? { asset: row.asset } : {}), ...(row.code ? { code: row.code } : {}) }),
+      ...(folder ? { folder } : {}),
     });
     sign.set(row.key, signature(row));
     if (row.upload) run.remembered.add(row.upload);

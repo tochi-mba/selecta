@@ -20,6 +20,7 @@ import { parseBusinessPath } from '../business/context';
 import { AccountProblemPage, BlockedAccount, GateLoading, OfflineWait, SignInAgain, VerifyEmail, WorkspaceCheck } from './Gate';
 import { Welcome } from './Welcome';
 import { CloudEvent, useCloudEvents } from './events';
+import { UPLOAD_CHECKED_EVENT } from './uploadChecks';
 import { LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
 import { setProblemReporter } from '../support';
 import { useLocationText } from '../router';
@@ -416,6 +417,14 @@ export function CloudApp() {
       // does not carry the upload queue it fences
       void import('./musicStorageMode').then((module) => module.handleStorageModeEvent((event.payload ?? {}) as { mode?: string; revision?: number })).catch(() => undefined);
       void refreshAccount();
+    }
+    // storage.upload_check_worker: a worker's answer on one upload reaches whoever sent it
+    // (uploadChecks.ts); the sender tells the account and the Library, a few seconds apart, so a
+    // big upload's thousands of answers never read the account once each
+    if (event.topic === 'upload.checked') {
+      window.dispatchEvent(new CustomEvent(UPLOAD_CHECKED_EVENT, { detail: event.payload }));
+      if ((event.payload as { status?: string } | null)?.status === 'accepted') window.dispatchEvent(new Event(CATALOGUE_CHANGED_EVENT));
+      return;
     }
     if (event.topic.startsWith('upload.') || event.topic.startsWith('asset.')) { void refreshAccount(); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); }
     // the browser-first catalogue is kept until the library changes (deviceMusicRequest.ts)

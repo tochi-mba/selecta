@@ -17,6 +17,11 @@ measured (`engine_store.harmonic`):
   song, and how far apart their keys are. The browser plays them from the songs themselves
   (`web/src/cloud/harmonicAudition.ts`); nothing here hears or sends audio.
 
+With `cloud.harmonic_background` on, the sweep runs in the maintenance leader instead
+(`engine_store.harmonic_background`), never on the API: the sweep route answers the progress
+without comparing anything, and reading the progress marks an account with songs left to compare,
+so the background sweep visits it even if no measurement marked it.
+
 Each route needs `cloud.harmonic_matches` (which needs `cloud.brain` and `discover.harmonic`) and
 works in the caller's own workspace; the sweep needs library.write, the rest library.read.
 """
@@ -28,6 +33,7 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy as np
+import sqlalchemy as sa
 from fastapi import Depends, FastAPI, HTTPException, Request
 
 from selecta.authz.roles import WorkspaceAction
@@ -94,6 +100,24 @@ def install(
 ) -> None:
     """Mount the account's harmonic sweep, its progress and hearing a match."""
 
+    def background() -> bool:
+        from selecta.engine_store import harmonic_background
+
+        return harmonic_background.on()
+
+    def remember_due(store: EngineStore) -> None:
+        """Mark the account for the background sweep, keeping an earlier mark's time."""
+        from selecta.engine_store.sweep_due_schema import harmonic_sweep_due
+        from selecta.persistence import db_now
+
+        with store.write() as connection:
+            known = connection.execute(sa.select(harmonic_sweep_due.c.workspace_id).where(
+                harmonic_sweep_due.c.workspace_id == store.workspace_id)).first()
+            if known is None:
+                from selecta.engine_store.harmonic_background import mark_due
+
+                mark_due(connection, store.workspace_id, db_now(connection))
+
     def store_for(request: Request, claims: Claims, action: WorkspaceAction) -> EngineStore:
         principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
         if not principal.can(action):
@@ -113,7 +137,11 @@ def install(
     ) -> dict[str, Any]:
         from selecta.engine_store import harmonic
 
-        return harmonic.progress(store_for(request, claims, WorkspaceAction.LIBRARY_READ))
+        store = store_for(request, claims, WorkspaceAction.LIBRARY_READ)
+        found = harmonic.progress(store)
+        if background() and found["swept"] + found["unreadable"] < found["songs"]:
+            remember_due(store)
+        return found
 
     @app.post("/api/harmonic-matches/sweep")
     def harmonic_sweep(
@@ -124,6 +152,12 @@ def install(
         from selecta.engine_store import harmonic
 
         store = store_for(request, claims, WorkspaceAction.LIBRARY_WRITE)
+        if background():
+            # cloud.harmonic_background: compared by the maintenance leader, never here
+            found = harmonic.progress(store)
+            if found["swept"] + found["unreadable"] < found["songs"]:
+                remember_due(store)
+            return {**found, "swept_now": 0, "background": True}
         return harmonic.catch_up(store, artifacts())
 
     @app.post("/api/harmonic-matches/{discovery_id}/hear")

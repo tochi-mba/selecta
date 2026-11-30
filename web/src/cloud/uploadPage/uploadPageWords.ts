@@ -29,6 +29,7 @@ export const NOT_READABLE = 'SelectaDJ could not read this file. If it has moved
 export const NOT_STARTED = 'SelectaDJ could not start this upload. Try again in a moment.';
 export const NOT_AUDIO = 'SelectaDJ could not read this as music, so it was not added.';
 export const NOT_FINISHED = 'This did not finish. Try again and it carries on from where it stopped.';
+export const CHECK_FAILED = 'SelectaDJ could not finish checking this song. Try again to upload it once more.';
 export const SAME_IN_LIST = 'The same as another song in this list.';
 export const SERVICE_DOWN = 'SelectaDJ is not answering right now. Your songs are still listed here. Carry on in a moment.';
 export const DECLINED = 'Nothing was uploaded, because the upload statement was not confirmed.';
@@ -81,8 +82,9 @@ export function elsewhereWords(state: { running: boolean; total: number; settled
 
 /** Bytes have not moved for a while, though the run is going. */
 export function stallWords(items: readonly UploadItem[]): string {
-  const moving = items.filter((item) => item.state === 'uploading' || item.state === 'finishing');
+  const moving = items.filter((item) => item.state === 'uploading' || item.state === 'finishing' || item.state === 'verifying');
   if (moving.length && moving.every((item) => item.state === 'finishing')) return 'SelectaDJ is checking the songs just sent. The rest carry on when it has.';
+  if (moving.length && moving.every((item) => item.state === 'verifying')) return 'Every song is sent. SelectaDJ is checking the last ones.';
   return 'Nothing has moved for a few seconds. SelectaDJ keeps trying by itself.';
 }
 
@@ -90,9 +92,10 @@ export function stallWords(items: readonly UploadItem[]): string {
 export function stateOf(item: UploadItem): { kind: StatusKind; words: string } {
   switch (item.state) {
     case 'waiting': return item.away === 'choose' ? { kind: 'paused', words: 'Choose it again' } : { kind: 'queued', words: 'Waiting' };
-    case 'checking': return { kind: 'working', words: 'Checking' };
+    case 'checking': return { kind: 'working', words: 'Getting ready' };
     case 'uploading': return { kind: 'working', words: `${item.resumed ? 'Carrying on' : 'Uploading'} ${percentOf(item)}%` };
     case 'finishing': return { kind: 'working', words: 'Finishing' };
+    case 'verifying': return { kind: 'working', words: 'Checking' };
     case 'added': return { kind: 'ready', words: 'Added' };
     case 'already': return { kind: 'ready', words: 'Already in your library' };
     case 'skipped': return { kind: 'unavailable', words: 'Skipped' };

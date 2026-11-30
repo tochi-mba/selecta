@@ -8,6 +8,12 @@
 - `service_health` (every minute): raises the Service health alerts (memory, slow requests,
   restarts, browsers unreachable) and drops old service health rows
   (`admin.service_health_rules`).
+- `upload_checks` (every minute): settles uploads a worker was checking whose check job is over
+  without its answer applied (`storage.upload_checks.sweep_unfinished`), so a refused file's
+  storage is released even with no page open. Needs the R2 settings.
+- `harmonic_sweep` (every 20 seconds): the accounts' harmonic sweeps, a bounded run in a thread of
+  its own (`engine_store.harmonic_background`, `cloud.harmonic_background`). Needs the R2
+  settings, where the songs' measured arrays are kept.
 """
 
 from __future__ import annotations
@@ -35,16 +41,45 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
     plan.tasks.append(operator_alerts.task(engine, env))
     plan.tasks.append(service_health_rules.task(engine))
     if not all(env.get(name, "").strip() for name in R2_ENV):
-        plan.disabled["derived_gc"] = "set " + ", ".join(R2_ENV)
+        for name in ("derived_gc", "upload_checks", "harmonic_sweep"):
+            plan.disabled[name] = "set " + ", ".join(R2_ENV)
         return
+    from selecta.engine_store import harmonic_background
     from selecta.storage import api as storage_api
-    from selecta.storage import derived_gc
+    from selecta.storage import derived_gc, upload_checks
+    from selecta.storage.artifacts import R2ArtifactStore
     from selecta.work.maintenance import Task
 
     collector = derived_gc.Collector(
         engine, storage_api.r2_client, storage_api.buckets().derived,
         dry_run=lambda: not _flag_on(derived_gc.FLAG))
     plan.tasks.append(Task(derived_gc.TASK_NAME, derived_gc.EVERY_S, collector))
+
+    stores: list = []
+
+    def analyse(workspace_id: str, asset_id: str) -> None:
+        if not stores:
+            from selecta.admin.state import DbWorkControls
+            from selecta.business.weight import business_policy
+            from selecta.work.cloud_ports import CloudJobEntitlements
+            from selecta.work.store import JobStore
+
+            stores.append(JobStore(engine, business_policy(),
+                                   entitlements=CloudJobEntitlements(engine),
+                                   controls=DbWorkControls()))
+        upload_checks.analyse_accepted(engine, stores[0], workspace_id, asset_id)
+
+    def settle_checks(_fence) -> object:
+        client = storage_api.r2_client()
+        try:
+            return upload_checks.sweep_unfinished(engine, storage_api.uploads_for(client),
+                                                  on_kept=analyse)
+        finally:
+            getattr(client, "close", lambda: None)()
+
+    plan.tasks.append(Task("upload_checks", 60.0, settle_checks))
+    plan.tasks.append(harmonic_background.task(
+        engine, lambda: R2ArtifactStore(storage_api.r2_client(), storage_api.buckets())))
 
 
 __all__ = ["add_tasks"]

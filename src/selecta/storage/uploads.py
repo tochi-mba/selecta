@@ -18,8 +18,8 @@ same outcome:
 
 `expire_sessions` cleans up sessions nobody finished within two days, matching the staging
 bucket's lifecycle. Session statuses: planned (no multipart upload yet: R2 was unreachable while
-planning; `start` retries), uploading, completing, completed, then accepted, rejected, aborted or
-expired.
+planning; `start` retries), uploading, completing, completed, checking (a worker is checking the
+file, `storage.upload_checks`), then accepted, rejected, aborted or expired.
 
 Every method takes the caller's connection and runs inside the caller's transaction. Calls to R2
 happen inside it too, so a failure leaves the database as it was; any R2 object left behind by a
@@ -84,13 +84,18 @@ class Status(StrEnum):
     UPLOADING = "uploading"
     COMPLETING = "completing"
     COMPLETED = "completed"
+    CHECKING = "checking"
     ACCEPTED = "accepted"
     REJECTED = "rejected"
     ABORTED = "aborted"
     EXPIRED = "expired"
 
 
-ACTIVE = frozenset({Status.PLANNED, Status.UPLOADING, Status.COMPLETING, Status.COMPLETED})
+ACTIVE = frozenset({
+    Status.PLANNED, Status.UPLOADING, Status.COMPLETING, Status.COMPLETED, Status.CHECKING,
+})
+TRANSFERRED = frozenset({Status.COMPLETED, Status.CHECKING})
+"""Every byte arrived and the staged object is exactly the declared size: ready to be checked."""
 ENDED = frozenset({Status.ACCEPTED, Status.REJECTED, Status.ABORTED, Status.EXPIRED})
 
 
@@ -142,6 +147,7 @@ class UploadSession:
     updated_at: float
     expires_at: float
     song_id: int | None = None
+    refusal_code: str | None = None
 
     @property
     def part_count(self) -> int:
@@ -416,7 +422,7 @@ class Uploads:
         session = self._load(conn, session_id, workspace_id, lock=True)
         if session.status is Status.ACCEPTED:
             return Outcome(session, asset_id=session.id)
-        if session.status is Status.COMPLETED or session.status in ENDED:
+        if session.status in TRANSFERRED or session.status in ENDED:
             return Outcome(session)
         if session.expires_at <= db_now(conn):
             # Its reservation has run out with it (spec 5.3), so it can't become an asset now.
@@ -480,7 +486,7 @@ class Uploads:
         session = self._load(conn, session_id, workspace_id, lock=True)
         if session.status is Status.ACCEPTED:
             return Outcome(session, asset_id=session.id)
-        if session.status is not Status.COMPLETED:
+        if session.status not in TRANSFERRED:
             raise InvalidState(
                 f"Only a completed upload can be accepted; this one is {session.status}."
             )
@@ -501,7 +507,7 @@ class Uploads:
             reason = identity.accept_refusal(
                 conn, session.workspace_id, session.song_id, probe.sha256, audio_id)
             if reason:
-                return self._finish(conn, session, Status.REJECTED, reason)
+                return self._finish(conn, session, Status.REJECTED, reason, code=identity.MISMATCH)
         asset_id = session.id
         key = original_key(session.workspace_id, asset_id)
         if not self._copy_to_originals(session, key, probe):
@@ -576,15 +582,28 @@ class Uploads:
         return True
 
     def reject(
-        self, conn: Connection, session_id: str, reason: str, *, workspace_id: str | None = None
+        self, conn: Connection, session_id: str, reason: str, *, workspace_id: str | None = None,
+        code: str | None = None,
     ) -> Outcome:
-        """Refuse a file that failed validation: delete it, release its bytes, keep the reason."""
+        """Refuse a file that failed validation: delete it, release its bytes, keep the reason
+        and its stable `code` (`audio_check`'s refusal codes)."""
         session = self._load(conn, session_id, workspace_id, lock=True)
         if session.status is Status.ACCEPTED:
             raise InvalidState("This upload was already accepted; delete the song instead.")
         if session.status in ENDED:
             return Outcome(session)
-        return self._finish(conn, session, Status.REJECTED, reason or "This file couldn't be used.")
+        return self._finish(conn, session, Status.REJECTED, reason or "This file couldn't be used.",
+                            code=code)
+
+    def mark_checking(
+        self, conn: Connection, session_id: str, *, workspace_id: str | None = None
+    ) -> UploadSession:
+        """A completed upload whose check was handed to a worker (`storage.upload_checks`).
+        Repeatable; any other status is left as it is."""
+        session = self._load(conn, session_id, workspace_id, lock=True)
+        if session.status is not Status.COMPLETED:
+            return session
+        return self._update(conn, session, status=Status.CHECKING)
 
     def cancel(
         self,
@@ -681,13 +700,17 @@ class Uploads:
         return started
 
     def _finish(
-        self, conn: Connection, session: UploadSession, status: Status, reason: str
+        self, conn: Connection, session: UploadSession, status: Status, reason: str,
+        *, code: str | None = None,
     ) -> Outcome:
         """End a session that won't become an asset: discard staged data, release its bytes."""
         self._discard(session)
         if session.reservation_id:
             self.quota.release(conn, session.reservation_id)
-        session = self._update(conn, session, status=status, error=reason[:MAX_ERROR_LENGTH])
+        changes: dict[str, Any] = {"status": status, "error": reason[:MAX_ERROR_LENGTH]}
+        if code:
+            changes["refusal_code"] = code[:32]
+        session = self._update(conn, session, **changes)
         return Outcome(session)
 
     def _discard(self, session: UploadSession) -> None:

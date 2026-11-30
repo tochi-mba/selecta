@@ -115,6 +115,17 @@
       "cloud_surface_kind": "operations",
       "cloud_surface_reason": "A queue inside the API; a refused request says when to try again and the uploader does."
     },
+    "storage.upload_check_worker": {
+      "label": "Uploads are checked on a worker",
+      "about": "When an uploaded file's bytes have all arrived, the Cloud API records that and hands its check to a SelectaDJ worker instead of running it itself: the same sandboxed check (content sniffing, header limits, a full bounded decode, tags) with the same limits and refusal codes, then the same acceptance or refusal. The upload says Checking until the worker has answered, and pages learn the answer from the account's live updates, or by asking once for every song still being checked. A check that cannot finish is refused, so nothing is ever kept unchecked. This keeps a large upload from slowing the rest of SelectaDJ, because the API no longer decodes audio. Off: the API checks each file the moment its upload finishes, as before.",
+      "routes": ["POST /api/uploads/checks"],
+      "requires": ["cloud.uploads"],
+      "surfaces": ["cloud.uploads"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "storage"
+    },
     "cloud.move_to_cloud": {
       "label": "Upload songs from this device",
       "about": "A member with a cloud library can upload songs from this device to it, one song at a time, carrying on after a reload or a closed tab, and then play them from the cloud library only: the song leaves this device's list, the file on this device stays exactly as it is, folder checks never add it back, and each song can play from this device again. The build ships it on; an account without the cloud library still sees nothing, because it needs the cloud library grant, uploads and uploads joining their song. Off, nothing about it is shown.",
@@ -139,6 +150,17 @@
     "cloud.upload_keeps_going": {
       "label": "Uploads keep going",
       "about": "An upload from Upload music outlives the tab. The list is kept on this device (names, sizes and where each song got to, never audio), so a reload, a closed tab, a tab the browser discarded or a crash brings it back. In Chrome and Edge songs are chosen with the browser's own pickers, whose handles let SelectaDJ read them again: one press carries on, and after a reload while uploading it carries on by itself where the browser still allows it. Elsewhere the page asks for the same songs again and each one carries on from where it stopped. One tab of a browser has the list; another tab shows its progress and can move it over with one press. While the tab is hidden its title and icon show the progress, and a long upload can send one notification when it ends or needs the member, offered with a press. The service not answering (a restart) is waited out without counting against any song, and Cloud storage running out stops the run with the rest waiting. Off: the list lives in the tab only, as before.",
+      "requires": ["cloud.upload_page"],
+      "surfaces": ["cloud.uploads"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "storage"
+    },
+    "cloud.upload_pipeline": {
+      "label": "Upload music shows each song's way in",
+      "about": "Once an upload starts, Upload music says how many songs are being added, about how long sending has left and that it carries on away from the page, with Pause and Add more. One strip counts the songs sent, checked and, with the cloud studio, ready to mix, each with its own bar; ready to mix comes from the server's own record of each uploaded song's analysis (POST /api/hosted/songs/ready, read gently while songs are still being analysed and the tab is in view). Once some are ready, a card says they can be mixed now and opens Make a Mix. Problems come first, one card a reason with one way on (files that are not audio, files too big, songs over 30 minutes that are kept but not analysed, songs to try again), and songs already in the library are one card that says they were skipped. Songs that just became ready show as albums (by album tag, else folder, else artist), with the catalogue's cover where it has one. Every song is behind one disclosure at the bottom, drawn a screenful at a time, by artist and title where its tags say. Everything chosen is listed: no 2,000-song limit. Cloud storage beside the list says what this upload adds, and the line above other pages counts songs sent and ready and opens the page. Off: the page shows the run as before.",
+      "routes": ["POST /api/hosted/songs/ready"],
       "requires": ["cloud.upload_page"],
       "surfaces": ["cloud.uploads"],
       "modes": ["cloud"],
@@ -796,6 +818,16 @@
       "modes": ["cloud"],
       "default": true,
       "kind": "release",
+      "owner": "playback"
+    },
+    "cloud.harmonic_background": {
+      "label": "Harmonic matches found in the background",
+      "about": "An account's harmonic sweep runs in SelectaDJ's background maintenance, not while Harmonic matches is open: each time a song is measured its account is marked, and the background visits the marked accounts in turn, a few seconds each, until every song is compared with every other. Harmonic matches only reads how far it has got, so matches are ready when the member opens the page and the Cloud API never spends its time comparing songs. Off: the page compares songs a few seconds at a time while it is open, as before.",
+      "requires": ["cloud.harmonic_matches"],
+      "surfaces": ["discover.harmonic"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
       "owner": "playback"
     },
     "cloud.device_analysis": {

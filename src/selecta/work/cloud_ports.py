@@ -154,8 +154,43 @@ class R2OutputVerifier(OutputVerifier):
             client.close()
 
 
-def signed_inputs(job: Any) -> list[dict[str, str]]:
-    """Sign only keys declared by the job and owned by its workspace."""
+def staged_upload_key(engine, job: Any) -> tuple[str, int]:
+    """The staged file an `upload.check` job may read, and its declared size: its own upload's,
+    in its own workspace, while that upload is being checked. `ValueError` otherwise, so a job
+    can never be pointed at another upload's bytes (`storage.upload_checks`)."""
+    from selecta.storage.schema import upload_sessions
+
+    ref = job.input_ref if isinstance(job.input_ref, dict) else {}
+    session_id, staged = ref.get("session_id"), ref.get("staged")
+    if not isinstance(session_id, str) or not isinstance(staged, str):
+        raise ValueError("An upload check names its upload and staged file.")
+    with transaction(engine, job.workspace_id) as conn:
+        row = conn.execute(
+            sa.select(upload_sessions.c.staging_key, upload_sessions.c.status,
+                      upload_sessions.c.declared_size)
+            .where(upload_sessions.c.id == session_id,
+                   upload_sessions.c.workspace_id == job.workspace_id)
+        ).first()
+    if row is None or row.staging_key != staged or row.status not in ("completed", "checking"):
+        raise ValueError("This upload is not waiting for its check.")
+    if validate_key(staged) is not Bucket.STAGING:
+        raise ValueError("An upload check reads only a staged file.")
+    return staged, int(row.declared_size)
+
+
+def signed_inputs(job: Any, engine: Any = None) -> list[dict[str, str]]:
+    """Sign only keys declared by the job and owned by its workspace. An `upload.check` gets its
+    own staged upload alone (`staged_upload_key`), which needs the database (`engine`)."""
+    if getattr(job, "type", None) == "upload.check":
+        if engine is None:
+            raise ValueError("Signing an upload check's file needs the database.")
+        key, size = staged_upload_key(engine, job)
+        client = storage_api._r2_client()
+        try:
+            url = client.presign_get(storage_api._buckets().staging, key, 900)
+        finally:
+            client.close()
+        return [{"key": key, "name": "staged", "url": url, "size_bytes": size}]
     input_ref = job.input_ref
     keys = input_ref.get("objects", []) if isinstance(input_ref, dict) else []
     if not isinstance(keys, list):
@@ -228,5 +263,6 @@ __all__ = [
     "R2OutputVerifier",
     "output_prefix",
     "signed_inputs",
+    "staged_upload_key",
     "signed_outputs",
 ]

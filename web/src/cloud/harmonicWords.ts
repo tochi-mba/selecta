@@ -25,7 +25,7 @@ export function introWords({ whole, home, keyPairs }: { whole: boolean; home: Mu
 /** How far the account's sweep has got, a line each: what is still being measured in the cloud
  * library, how many songs are compared, and anything that can't be. `deviceSongs`: songs this
  * device measures for their key, which count towards a library big enough for pairs. */
-export function accountWords(account: AccountProgress, deviceSongs: number): string[] {
+export function accountWords(account: AccountProgress, deviceSongs: number, background = false): string[] {
   const lines: string[] = [];
   const known = account.songs + account.measuring;
   if (known < 2 && deviceSongs < 2) {
@@ -36,7 +36,7 @@ export function accountWords(account: AccountProgress, deviceSongs: number): str
   }
   if (account.songs >= 2) {
     lines.push(account.swept + account.unreadable < account.songs
-      ? `${count(account.swept, 'song', 'songs')} of ${account.songs.toLocaleString('en-GB')} compared with every other so far. The rest are compared while this page is open, and more pairs can turn up.`
+      ? `${count(account.swept, 'song', 'songs')} of ${account.songs.toLocaleString('en-GB')} compared with every other so far. The rest are compared ${background ? 'in the background, even with this page closed' : 'while this page is open'}, and more pairs can turn up.`
       : `All ${count(account.songs, 'measured song', 'measured songs')} compared with each other.`);
   }
   if (account.unreadable > 0) {

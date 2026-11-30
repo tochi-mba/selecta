@@ -25,13 +25,13 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: calc(var(--radius-sm) / var(--ind-w)) / calc(var(--radius-sm) / var(--ind-h));
+  border-radius: var(--radius-sm);
   background: var(--surface-control);
 }
 @media (min-width: 761px) {
   :root[data-feel~='motion'] .shell[data-mode='cloud'] .nav ul[data-indicator] > li.feel-indicator {
     background:
-      linear-gradient(var(--selected), var(--selected)) 0 50% / calc(var(--marker) / var(--ind-w)) calc(100% - var(--space-2) * 2 / var(--ind-h)) no-repeat,
+      linear-gradient(var(--selected), var(--selected)) 0 50% / var(--marker) calc(100% - var(--space-2) * 2) no-repeat,
       var(--surface-control);
   }
 }
@@ -39,7 +39,7 @@
 @media (max-width: 760px) {
   :root[data-feel~='motion'] .shell[data-mode='cloud'] .nav ul[data-indicator] > li.feel-indicator {
     border-radius: 0;
-    background: linear-gradient(var(--selected), var(--selected)) 50% 0 / calc(var(--space-6) / var(--ind-w)) calc(var(--marker) / var(--ind-h)) no-repeat;
+    background: linear-gradient(var(--selected), var(--selected)) 50% 0 / var(--space-6) var(--marker) no-repeat;
   }
 }
 /* while the mark is drawn it carries the choice's fill and marker, so the place's own are dropped;
@@ -246,9 +246,9 @@
 :where(:root[data-feel~='motion']) .palette-list[data-indicator] { isolation: isolate; }
 :root[data-feel~='motion'] .palette-list[data-indicator] > .feel-indicator {
   z-index: -1;
-  border-radius: calc(var(--radius-sm) / var(--ind-w)) / calc(var(--radius-sm) / var(--ind-h));
+  border-radius: var(--radius-sm);
   background:
-    linear-gradient(var(--selected), var(--selected)) 0 0 / calc(var(--marker) / var(--ind-w)) 100% no-repeat,
+    linear-gradient(var(--selected), var(--selected)) 0 0 / var(--marker) 100% no-repeat,
     var(--surface-selected);
 }
 :root[data-feel~='motion'] .palette-list[data-indicator][data-moved-by='keys'] > .feel-indicator { transition: none; }

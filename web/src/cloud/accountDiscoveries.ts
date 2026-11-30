@@ -35,6 +35,10 @@ export const ACCOUNT_BASE = 2 ** 32;
 export const harmonicMatchesOn = (): boolean =>
   flagListed('cloud.harmonic_matches') && flagListed('cloud.brain') && flagListed('discover.harmonic');
 
+/** The account's sweep runs in SelectaDJ's background maintenance (`cloud.harmonic_background`):
+ * the page only reads how far it has got and never asks for a sweep call. */
+export const harmonicBackgroundOn = (): boolean => harmonicMatchesOn() && flagListed('cloud.harmonic_background');
+
 export const accountDiscoveriesOn = (): boolean =>
   flagListed('cloud.brain') && flagListed('discover.harmonic') && (flagListed('cloud.device_analysis') || harmonicMatchesOn());
 
@@ -99,6 +103,8 @@ export function accountDiscoveries(request: Request, workspaceId: string, now: (
   let catching: Promise<AccountProgress | null> | null = null;
   const catchUp = (): Promise<AccountProgress | null> => {
     if (!harmonicMatchesOn()) return Promise.resolve(null);
+    // cloud.harmonic_background: compared in the background, so this only reads the progress
+    if (harmonicBackgroundOn()) return request<AccountProgress>('/harmonic-matches/progress');
     catching ??= request<AccountProgress>('/harmonic-matches/sweep', { method: 'POST', body: '{}' })
       .finally(() => { catching = null; });
     return catching;

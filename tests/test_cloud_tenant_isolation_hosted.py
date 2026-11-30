@@ -220,3 +220,26 @@ def test_catalog_never_reaches_another_accounts_songs(world):  # noqa: F811
         )).scalars().all()
     assert alices == [True]
     assert _rows_of(world["engine"], world["alice_ws"]) == before
+
+
+def test_which_songs_are_ready_reads_only_the_callers_own(world):  # noqa: F811
+    """Upload music asks which of its songs are ready to mix (`cloud.upload_pipeline`). Alice's
+    own song comes back with its state; Bob naming it gets what a made-up id gets, and asking
+    changes nothing of hers."""
+    client, alice_song = world["client"], world["ids"]["asset_id"]
+    made_up = new_id()
+    mine = client.post("/api/hosted/songs/ready", headers=_auth(ALICE),
+                       json={"ids": [alice_song, made_up]})
+    assert mine.status_code == 200, mine.text
+    assert [song["id"] for song in mine.json()["songs"]] == [alice_song]
+    assert mine.json()["songs"][0]["state"] in {"working", "ready", "failed"}
+    assert sum(mine.json()["counts"].values()) == 1
+    before = _rows_of(world["engine"], world["alice_ws"])
+    theirs = client.post("/api/hosted/songs/ready", headers=_auth(BOB), json={"ids": [alice_song]})
+    missing = client.post("/api/hosted/songs/ready", headers=_auth(BOB), json={"ids": [made_up]})
+    assert theirs.status_code == 200
+    assert theirs.json() == missing.json()
+    assert theirs.json()["songs"] == []
+    assert _rows_of(world["engine"], world["alice_ws"]) == before
+    bad = client.post("/api/hosted/songs/ready", headers=_auth(ALICE), json={"ids": "all"})
+    assert (bad.status_code, bad.json()["detail"]["code"]) == (400, "invalid_ids")
