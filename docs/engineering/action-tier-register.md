@@ -42,6 +42,7 @@ ADR-0234 (themes), ADR-0257 to ADR-0259 (Library selection, Explore truthfulness
 | Listen | playing | `Fullscreen lyrics` | contextual | sometimes | Stage view; playback unchanged | `web/src/views/Now.tsx` |
 | Listen | Stage | `Exit fullscreen` | primary | per Stage | leaves the Stage; focus returns; playback unchanged | `web/src/views/Now.tsx` |
 | Listen | any | `DJ controls` | advanced | rare | discloses visualizer and view options | `web/src/views/Now.tsx` |
+| Listen | any | `Choose where the music plays` | contextual | sometimes | opens Play on (also from the mini player); nothing moves until a device is pressed, and a move offers Move back | `web/src/devices/SpeakerChip.tsx` |
 | Listen | after a transition | `Rate that transition` | contextual | sometimes | records a rating; can be changed | `web/src/views/Now.tsx` |
 | Listen | playing | `Change what plays next` | advanced | rare | opens requests for the next song | `web/src/views/Now.tsx` |
 | My Mixes | continue shortcut | `Continue editing draft` | primary | sometimes | opens that draft's editor at its saved order; playback unchanged | `web/src/views/MyMixes.tsx` |
