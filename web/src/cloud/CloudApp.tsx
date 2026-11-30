@@ -399,6 +399,16 @@ export function CloudApp() {
   // The account's features leave with the app, so nothing after it gates on a stale account.
   useEffect(() => () => setAccountFeatures(null), []);
   useFlags();
+  // Someone signed in will open the shell: its code is fetched while the account is still being
+  // read, not after. The staff console and the business workspace are other downloads, so an
+  // address that opens one of those does not fetch it.
+  const signedIn = !!user;
+  useEffect(() => {
+    if (!signedIn) return;
+    const at = window.location.pathname;
+    if (at.startsWith('/admin') || isBusinessPath(at)) return;
+    void CloudShell.preload();
+  }, [signedIn]);
 
   // After sign-in, AuthKit's redirect callback moves to the page the person started from.
   useEffect(() => {

@@ -3,7 +3,8 @@ import { lazyPage as lazy } from './ui/staleBuild';
 /**
  * S3-0073-06: the pages that are not needed to start listening load as their own chunks.
  *
- * Make a Mix, Listen and Library stay in the first download, and so do the player (player.ts) and
+ * Make a Mix, Listen and Library stay in the app's own download (App.tsx, which RuntimeApp fetches
+ * alongside the first status check), and so do the player (player.ts) and
  * the audio owner (audio/focus.ts, audio/mediaSession.ts): App imports those statically, so the
  * code that schedules seams and gapless hand-overs is always loaded before any page is, and a page
  * that arrives late can never hold up or reschedule the music. Only page code is split here; no
