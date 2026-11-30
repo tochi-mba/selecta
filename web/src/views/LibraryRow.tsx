@@ -8,6 +8,7 @@ import { trackReadiness } from '../state/readiness';
 import { Action, Menu, Status, type StatusKind } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { SongMotif } from '../ui/MusicObjects';
+import { FavouriteHeart, OftenSkipped } from '../cloud/FavouriteHeart';
 import { CoverArt } from './CoverArt';
 import { DrawnTick, PlayingBars, useReadyPop } from './feelPieces';
 import { Matched } from './feelLibrary';
@@ -174,8 +175,12 @@ export const LibraryRow = memo(function LibraryRow({
           </>}
           {/* I84: what the row's tap did, said in the row itself for a moment */}
           {remoteNext && <span className={added || (current && holder?.speaking) ? 'lw-added' : 'lw-added lw-in-mix'} role="status">{added ? `Added to ${holder?.name}’s mix` : current && holder?.speaking ? `Playing now on ${holder.name}` : inMix ? 'In the mix' : ''}</span>}
+          {/* learning.listening_events: said quietly where a song is chosen */}
+          <OftenSkipped songId={song.id} />
         </span>
         <div className="song-actions lw-actions">
+          {/* learning.favourites: drawn only in Cloud, once the account's favourites are known */}
+          <FavouriteHeart songId={song.id} name={`${title} by ${artist}`} />
           {/* I84: on a remote while another device plays, the row's one tap puts the song next
               there, says so for a screen reader, and confirms in the row */}
           {remoteNext

@@ -42,6 +42,8 @@ const FILTERS: ({ name: string; label: string; measures?: true; browserOnly?: tr
   { name: 'attention', label: 'Needs attention' },
   { name: 'priority', label: 'Priority list', flag: 'library.priority', measures: true },
   { name: 'set_aside', label: 'Set aside' },
+  // learning.favourites: the songs with a heart (Cloud keeps favourites; Local mode has none)
+  { name: 'favourites', label: 'Favourites', flag: 'learning.favourites', browserOnly: true },
 ];
 
 const SORTS = [
@@ -83,7 +85,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
   const places = browser ? placesChrome : null;
   const asideAsked = useQueryParam('aside') === '1';
   const placed = places ? placeFilter(shown, asideAsked) : null;
-  const filter = placed ? placed.state : FILTERS.some((option) => option.name === shown) ? shown : 'all';
+  const filter = placed ? placed.state : visible(FILTERS).some((option) => option.name === shown) ? shown : 'all';
   const sortAsked = useQueryParam('sort') ?? 'title';
   const sort = placed ? placeSort(sortAsked, placed) : sortAsked;
   const asideView = filter === 'set_aside' || filter.startsWith('set_aside:');
@@ -641,7 +643,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
   const changeLayout = (layout: 'list' | 'cards') => void flip(visibleRows(listRef.current, ':scope > li'), () => flushSync(() => setPrefs({ libraryLayout: layout })));
   // cloud.one_shell: with no music on this account's devices, no place chip names this device
   const hasNone = (status.places?.none ?? 0) > 0;
-  const chipsFor = (now: NonNullable<typeof placed>) => placeChips(now, places?.otherDevices ?? false, hasNone).filter((chip) => !browser?.cloudOnly || chip.name !== 'here');
+  const chipsFor = (now: NonNullable<typeof placed>) => placeChips(now, places?.otherDevices ?? false, hasNone, on('learning.favourites')).filter((chip) => !browser?.cloudOnly || chip.name !== 'here');
 
   return (
     <main className={`page library density${browser ? ' library-browser' : ''}`} id="main" data-select-mode={selecting ? 'on' : undefined}>

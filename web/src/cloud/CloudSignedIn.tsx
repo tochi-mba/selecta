@@ -1,4 +1,4 @@
-import { Suspense, type Dispatch, type SetStateAction } from 'react';
+import { Suspense, useEffect, type Dispatch, type SetStateAction } from 'react';
 import type { useAuth } from '@workos-inc/authkit-react';
 import { lazyPage as lazy } from '../ui/staleBuild';
 import { DeviceCheck, showsDeviceCheck } from '../devices/DeviceCheck';
@@ -36,6 +36,8 @@ import { endUploadQueue } from './cloudUploadQueue';
 import { forgetAccountMeasured } from './accountFacts';
 import { resetTransport } from './cloudTransport';
 import { MusicStorageSection } from './MusicStorageSettings';
+import { connectTaste } from './taste';
+import { ListeningSwitch, LucyRemembers } from './TasteSettings';
 import { announceSignedOut, signOutWarning, whatTabsAreDoing } from './accountTabs';
 import { businessShown, showsAdmin, type Operation } from './CloudApp';
 import { CloudShell } from './CloudShell';
@@ -93,6 +95,10 @@ export type CloudSignedInProps = {
 export function CloudSignedIn(props: CloudSignedInProps) {
   const { account, user, api, getAccessToken, signOut, refreshAccount, operate, busy, checkout, consentVersion, checkoutError, setCheckoutError } = props;
   const { signOutAsk, setSignOutAsk, openAdmin, openPath, localFirst, workspaceRequest, error, notice, setError, setNotice, problem, retryAccount, exact, place, renewing, polling } = props;
+  // the member's taste (favourites, what they play and skip, the browser's mixes: cloud/taste.ts)
+  // asks with this workspace's request, and lets go of it on sign-out or a change of workspace
+  const tasteWorkspace = account?.workspace.id;
+  useEffect(() => (tasteWorkspace ? connectTaste(workspaceRequest) : undefined), [workspaceRequest, tasteWorkspace]);
 
   const openCheckout = async (plan: 'standard' | 'premium', interval: 'month' | 'year', consent: Consent) => {
     if (!account) return;
@@ -171,7 +177,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
       <WorkspaceNameOffer account={account} rename={async (name) => { await api('/account/workspace-name', { method: 'PUT', body: JSON.stringify({ name }) }, account.workspace.id); await refreshAccount(); }} />,
       roomsCardShown(account) && <RoomsCard account={account} go={goShell} toRooms={() => navigate('/rooms')} />,
     ]}
-    lucy={[lucySettings && <LucyCloudSettings request={workspaceRequest} features={account.features} />]}
+    lucy={[lucySettings && <LucyCloudSettings request={workspaceRequest} features={account.features} />, lucySettings && <LucyRemembers request={workspaceRequest} />]}
     dataAbout={dataGroupAbout({
       musicStorage: accountFlagOn('account.music_storage', account.features) && account.experience?.music_storage?.can_use_cloud === true,
       deviceData: localFirst && flagOn('cloud.local_media') && !flagOn('cloud.workspace'),
@@ -182,6 +188,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
       localFirst && isHostedAccount(account) && accountFlagOn('cloud.stored_media', account.features) && <ReconciliationPanel request={workspaceRequest} />,
       localFirst && flagOn('cloud.local_media') && !flagOn('cloud.workspace') && <DeviceDataCard workspaceId={account.workspace.id} onCleared={() => window.location.reload()} />,
       flagOn('library.art_lookup') && <CatalogLookups request={workspaceRequest} />,
+      <ListeningSwitch />,
       showsPrivacyDraft(account.features) && <PrivacyNoticeDraft />,
     ]}
     advanced={[

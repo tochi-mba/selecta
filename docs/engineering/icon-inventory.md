@@ -71,6 +71,7 @@ The box and stroke live in `ICON_SLOTS` and `ICON_STROKES` (`web/src/ui/Icon.tsx
 | `download` | Download, on the account export button | toolbar | `cloud/AccountData.tsx` | The button's words |
 | `cloud` | A song kept in the cloud library, and uploading to it (Library and Workspace, `library.places`) | compact, toolbar, standard | `views/PlaceChip.tsx`, `cloud/CloudLibrary.tsx`, `cloud/PlacesNote.tsx`, `cloud/CloudOnlyLibrary.tsx`, `cloud/CloudStorageCard.tsx`, `cloud/CloudWorkspace.tsx`, `cloud/onboarding/steps.tsx`, `cloud/QueueSources.tsx` | The chip's words (kept as its name when a phone shows the icons alone), or the menu item's and button's words |
 | `speaker` | Where the music plays: the control on Listen and in the mini player, and each other device in the Play on list (`devices.speaker_picker`) | standard, toolbar | `devices/SpeakerChip.tsx`, `devices/PlayOnSheet.tsx` | The control's sentence ("Playing on Tochi's phone. Choose where the music plays"), or the device's name beside it |
+| `heart` | A favourite song (`learning.favourites`): filled when the song is one of the member's favourites | toolbar, standard | `cloud/FavouriteHeart.tsx` | The button's `aria-label` ("Add {song} to your favourites" or "Take {song} out of your favourites") and its pressed state |
 
 ## Gaps, badges, states and targets (MP-0277-03 to -08)
 

@@ -7,6 +7,7 @@ import type { AccountSuggester } from './accountSuggest';
 import { accountMixesOn, fallsBack, type AccountMixes } from './accountMixes';
 import { currentGrouping } from './songVersions';
 import { cloudLibraryInShell } from './musicHomes';
+import { tasteForMixes, type MixTaste } from './taste';
 
 /** The mix route family of the local-first adapter (ADR-0462 "one adapter per route family",
  * BF-0462-05): `/vibes`, `/vibes/{key}/build`, `/mix`, `/steer` and the destination search the
@@ -99,8 +100,15 @@ function interleaveArtists(ordered: readonly PlayableSong[]): PlayableSong[] {
   return result;
 }
 
+/** How much a browser mix wants a song: the account's taste prior when it was read (favourites,
+ * what rooms loved, what is finished and what is skipped early, as the planner weighs them), else
+ * how many rooms loved it. */
+export function songWeight(id: number, loved?: ReadonlyMap<number, number>, taste?: MixTaste | null): number {
+  return taste ? taste.priors.get(id) ?? 0 : loved?.get(id) ?? 0;
+}
+
 /** Which songs a browser mix plays, in order: `start` first, the chosen ending last. */
-export function chooseSongs(songs: readonly PlayableSong[], count: number, { start, end, loved, seed }: {
+export function chooseSongs(songs: readonly PlayableSong[], count: number, { start, end, loved, seed, taste }: {
   start?: number | null; end?: number | null;
   /** ADR-0488: how many rooms loved each song (crowd marks). A mix shorter than the library
    * takes the songs rooms loved first; a song set to Never play is still left out, because the
@@ -108,11 +116,13 @@ export function chooseSongs(songs: readonly PlayableSong[], count: number, { sta
   loved?: ReadonlyMap<number, number>;
   /** Optional deterministic variety seed so pressing "New mix" offline never plays A–Z. */
   seed?: number | null;
+  /** learning.taste_graph: the account's per-song priors (`GET /api/taste/summary`), which take
+   * the place of `loved` (they already count what rooms loved). */
+  taste?: MixTaste | null;
 } = {}): number[] {
   const playable = songs.filter((song) => song.playable);
-  const rooms = (id: number) => loved?.get(id) ?? 0;
   const sorted = [...playable].sort((one, other) => {
-    const loveDiff = rooms(other.id) - rooms(one.id);
+    const loveDiff = songWeight(other.id, loved, taste) - songWeight(one.id, loved, taste);
     if (loveDiff !== 0) return loveDiff;
     if (seed !== null && seed !== undefined) {
       return hashOrder(one.id, seed) - hashOrder(other.id, seed) || one.id - other.id;
@@ -187,6 +197,8 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
     const end = target ? Number(target) : null;
     // what rooms loved is a soft preference inside the planner, never a pre-planning truncation
     const loved = lovedInRooms ? await lovedInRooms().catch(() => undefined) : undefined;
+    // the account's taste orders a mix made here the way the planner would (null: none to read)
+    const taste = await tasteForMixes().catch(() => null);
     const playable = all.filter((song) => song.playable);
     if (playable.length < BROWSER_MIX_NEEDS) {
       throw refuse(`A mix needs at least ${BROWSER_MIX_NEEDS} songs you can play on this device. Connect more music first.`, 'not_enough_songs');
@@ -211,9 +223,9 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
         ...(end !== null && end !== start && playable.some((s) => s.id === end) ? [end] : []),
       ];
       const ordered = await planOrder(eligibleIds, choices);
-      ids = ordered ?? chooseSongs(all, count, { start, end, loved });
+      ids = ordered ?? chooseSongs(all, count, { start, end, loved, taste });
     } else {
-      ids = chooseSongs(all, count, { start, end, loved });
+      ids = chooseSongs(all, count, { start, end, loved, taste });
     }
     if (ids.length < BROWSER_MIX_NEEDS) {
       throw refuse(`A mix needs at least ${BROWSER_MIX_NEEDS} songs you can play on this device. Connect more music first.`, 'not_enough_songs');
@@ -325,6 +337,9 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
 
     const all = await songs();
     const eligible = all.filter((song) => song.playable && !inMix.has(song.id) && (wanted.length > 0 || !song.never));
+    // learning.listening_events: a song often skipped early says so where it is chosen
+    const taste = await tasteForMixes().catch(() => null);
+    const skippedWords = (songId: number, reason: string) => (taste?.skipped.has(songId) ? 'You often skip this' : reason);
 
     if (suggestFit && eligible.length > 0) {
       const ranked = await suggestFit({
@@ -348,7 +363,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
             if (merged.length >= limit) break;
           }
         }
-        return { songs: merged.slice(0, limit) };
+        return { songs: merged.slice(0, limit).map((song) => ({ ...song, reason: skippedWords(song.song_id, song.reason) })) };
       }
     }
 
@@ -366,7 +381,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
       const oneAdj = neighbourArtists.has(one.artist.trim().toLowerCase()) ? 1 : 0;
       const otherAdj = neighbourArtists.has(other.artist.trim().toLowerCase()) ? 1 : 0;
       if (!wanted && oneAdj !== otherAdj) return oneAdj - otherAdj;
-      const lovedDiff = (loved?.get(other.id) ?? 0) - (loved?.get(one.id) ?? 0);
+      const lovedDiff = songWeight(other.id, loved, taste) - songWeight(one.id, loved, taste);
       if (lovedDiff !== 0) return lovedDiff;
       return one.id - other.id;
     });
@@ -396,7 +411,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
         bpm: null,
         key: null,
         duration: song.duration,
-        reason: (loved?.get(song.id) ?? 0) > 0 ? 'Crowd favourite' : playsHereReason(),
+        reason: skippedWords(song.id, (loved?.get(song.id) ?? 0) > 0 ? 'Crowd favourite' : playsHereReason()),
         analysed: true,
       })),
     };

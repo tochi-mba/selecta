@@ -1,0 +1,14 @@
+/* The member's taste on Cloud pages (cloud/taste.ts): the favourite heart, the quiet "You often
+   skip this" line, and the Settings cards. Every value is a token from styles/tokens.css. */
+
+.favourite-heart { display: inline-grid; place-items: center; padding: 0; min-width: 32px; min-height: 32px; background: none; border-color: transparent; color: var(--text-soft); }
+.favourite-heart[aria-pressed='true'] { color: var(--text); }
+.favourite-heart[aria-pressed='true'] svg { fill: currentColor; }
+.listen-identity .favourite-heart { justify-self: start; }
+
+.often-skipped { color: var(--text-soft); font-size: var(--text-sm); }
+
+.taste-rules { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.taste-rules li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.taste-rule-form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.taste-rule-form input { flex: 1 1 16rem; min-width: 0; }
