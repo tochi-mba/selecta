@@ -12,7 +12,7 @@ import { useMediaKeys } from '../shell/useMediaKeys';
 import { setJobsSource } from '../state/jobs';
 import { Drawer, Section } from '../ui/controls';
 import { showToast } from '../ui/toasts';
-import { PlayedTransitions, StemSurfacesContext } from '../views/liveTransitions';
+import { CloudPreparedTransitions, PlayedTransitions, StemSurfacesContext } from '../views/liveTransitions';
 import { useSplitterNotices } from './stems/useStems';
 import { useStemsEngine } from './stems/useStemsEngine';
 import { playedByPair } from './playedSeams';
@@ -337,7 +337,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
 
   // Listen's waveforms for the visit: from the audio the engine decoded to play each song, else its file
   const [waveforms] = useState(waveformBook);
-  const { player, refusal, device: playback, seams: scheduled, prefetch, output } = useLocalFirstPlayer({
+  const { player, refusal, device: playback, seams: scheduled, prefetch, output, cloudPrepared } = useLocalFirstPlayer({
     api, workspaceId, mix: data.mix, remoteControl: on('devices.remote_control'), resolver, request, decoded: waveforms.fromDecoded,
   });
   // what each transition really played on this device this visit, for the editor (cloud.browser_moves)
@@ -774,6 +774,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     <RequestContext.Provider value={request}>
     <RequestsContext.Provider value={songRequests}>
     <PlayedTransitions.Provider value={played}>
+    <CloudPreparedTransitions.Provider value={cloudPrepared}>
     <StemSurfacesContext.Provider value={stems.surfaces}>
     <BytesContext.Provider value={noBytesHere}>
       <Shell
@@ -819,6 +820,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
       {controls.overlays}
     </BytesContext.Provider>
     </StemSurfacesContext.Provider>
+    </CloudPreparedTransitions.Provider>
     </PlayedTransitions.Provider>
     </RequestsContext.Provider>
     </RequestContext.Provider>

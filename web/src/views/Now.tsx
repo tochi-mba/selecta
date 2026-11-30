@@ -20,7 +20,7 @@ import { clearVisualState, createVisualState, migrateSpectrumShape, paintVisualF
 import { createFeatureTracker } from './visualizer/features';
 import { createFrameSource, gridOf } from './visualizer/source';
 import { ViewProps } from './shared';
-import { PlayedTransitions, playedKey, StemSurfacesContext } from './liveTransitions';
+import { CloudPreparedTransitions, PlayedTransitions, playedKey, StemSurfacesContext } from './liveTransitions';
 import { FirstHandoff } from './FirstHandoff';
 import { Strip, StripPlaceholder } from './NowStrip';
 import { CoverArt } from './CoverArt';
@@ -414,6 +414,9 @@ export function MusicVisualizer({ player, active, stage, intensity, spectrumShap
   return <canvas ref={canvas} className={`music-visualizer ${stage ? 'large' : ''} ${intensity === 'focused' ? 'focused' : ''}`} role="img" aria-label={active ? `${SPECTRUM_MODES.find((mode) => mode.id === spectrumShape)?.label ?? 'Frequency'} - actual mixed-audio frequency levels` : 'Audio frequency visualizer paused'} />;
 }
 
+export const CLOUD_MADE_WORDS = 'Made ahead by SelectaDJ from both songs in your cloud library, and ready to play as one finished piece.';
+export const CLOUD_MAKING_WORDS = 'SelectaDJ is making it from both songs in your cloud library. If it is not ready in time, it is worked out in your browser.';
+
 /** What's coming, what was asked for, and what will really play, kept apart. Whether it exists as
  * audio yet comes from the render, not from the plan. */
 function TransitionTruth({ seam, ready, names, live = false, pair }: { seam: ViewProps['mix'][number]['seam']; ready: boolean; names: Record<string, string>; live?: boolean; pair?: string }) {
@@ -421,6 +424,8 @@ function TransitionTruth({ seam, ready, names, live = false, pair }: { seam: Vie
   const state = seam?.state;
   const rendered = state?.status === 'ready';
   const scheduled = useContext(PlayedTransitions)[pair ?? ''];
+  // cloud.studio_seams: a transition the cloud studio made, or is making, for these two songs
+  const prepared = useContext(CloudPreparedTransitions)[pair ?? ''];
   const stems = useContext(StemSurfacesContext);
   // a browser mix renders nothing ahead: it says what this device has scheduled, or what it will pick
   if (live && state?.status === 'none') {
@@ -430,6 +435,11 @@ function TransitionTruth({ seam, ready, names, live = false, pair }: { seam: Vie
           <>
             <p><Status kind={scheduled.fellBack ? 'warning' : 'ready'}>Scheduled here: {scheduled.label}</Status><TermHint term="transition" /></p>
             {scheduled.detail && <p className="hint">{scheduled.detail}</p>}
+          </>
+        ) : prepared ? (
+          <>
+            <p><Status kind={prepared === 'ready' ? 'ready' : 'working'}>{prepared === 'ready' ? 'Made in your cloud library' : 'Being made in your cloud library'}</Status><TermHint term="transition" /></p>
+            <p className="hint">{prepared === 'ready' ? CLOUD_MADE_WORDS : CLOUD_MAKING_WORDS}</p>
           </>
         ) : (
           <>

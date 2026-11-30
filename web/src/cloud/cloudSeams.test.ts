@@ -269,6 +269,34 @@ describe('the next two cloud seams', () => {
   });
 });
 
+describe('what Up next is told about the cloud studio', () => {
+  // Until 2026-11-30 Up next said "Worked out in your browser" while a finished clip from the
+  // cloud library was waiting to play.
+  it('says a transition is being made, then ready once its clip is decoded, and forgets one dropped', async () => {
+    const { cloud } = studio((_, count) => (count === 1 ? queued() : ready()));
+    const heard = vi.fn();
+    const stop = cloud.onChange(heard);
+    expect(cloud.prepared()).toEqual({});
+    cloud.follow([pair(1, 2), pair(2, 3)], 0);
+    expect(cloud.prepared()).toMatchObject({ '1>2': 'working', '2>3': 'working' });
+    await vi.waitFor(() => expect(cloud.prepared()).toEqual({ '1>2': 'ready', '2>3': 'ready' }));
+    expect(heard).toHaveBeenCalled();
+    // unchanged reads are the same object, as React's external stores need
+    expect(cloud.prepared()).toBe(cloud.prepared());
+    cloud.follow([null, pair(2, 3)], 1);
+    expect(cloud.prepared()).toEqual({ '2>3': 'ready' });
+    stop();
+    cloud.dispose();
+  });
+
+  it('says nothing for a transition the cloud refused, so the browser’s words stand', async () => {
+    const { cloud } = studio(() => ({ state: 'refused', code: 'allowance_used', why: 'Used up' }));
+    cloud.follow([pair(1, 2)], 0);
+    await vi.waitFor(() => expect(cloud.prepared()).toEqual({}));
+    cloud.dispose();
+  });
+});
+
 describe('the seam provider with a clip from the cloud', () => {
   const NOW = 1_700_000_000_000;
   const DEVICE = 'cloud-seams-test-device';

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { MixItem } from '../api';
 import * as provider from '../dsp/seamProvider';
 import { LOAD_NEXT_WITHIN } from '../engine/scheduler';
@@ -605,6 +605,8 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     on: () => cloudSeamsOn() && seamLeadOn(),
   }), [workspaceId]);
   useEffect(() => () => cloud.dispose(), [cloud]);
+  // what the cloud studio has made or is making of the next transitions, for Up next
+  const cloudPrepared = useSyncExternalStore(useCallback((listen: () => void) => cloud.onChange(listen), [cloud]), () => cloud.prepared(), () => cloud.prepared());
   // the song each lossless file plays, for Listen's waveforms
   const cloudFiles = useRef(new Map<string, number>());
   // The stem prefetcher (cloud.browser_stems): splits the windows the next transitions need while
@@ -836,6 +838,6 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     void saveSongLength(request, playingSong.song_id, decoded, workspaceId);
   }, [request, playingSong?.song_id, playingSong?.duration, decoded > 0, workspaceId]);
   // what this device's sound output can truthfully be called now, for the sound check on Listen
-  return { player, device: pb, refusal, seams, prefetch, output: statusOf(facts) };
+  return { player, device: pb, refusal, seams, prefetch, output: statusOf(facts), cloudPrepared };
 }
 

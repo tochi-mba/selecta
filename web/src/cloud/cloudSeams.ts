@@ -7,6 +7,7 @@ import type { Request } from './accountFacts';
 import { LATE_GUARD_SECONDS, type AccountSeamAnswer, type AccountSeamAsk } from './accountSeams';
 import { RENDER_WAIT_MS, renderedSchedule } from './renderedPlan';
 import { planStudios, type ConnectionLike } from './studioPlan';
+import { playedKey, type CloudPrepared } from '../views/liveTransitions';
 
 /** Transitions made in the cloud, played by the shared engine (cloud.studio_seams, two-places
  * plan Phase 5; docs/engineering/device-studio-playback.md, "Transitions made in the cloud").
@@ -200,6 +201,8 @@ export class CloudSeams {
   private readonly fallen = new Set<string>();
   private disposed = false;
   private readonly now: () => number;
+  private readonly listeners = new Set<() => void>();
+  private shown: Readonly<Record<string, CloudPrepared>> = {};
 
   constructor(private readonly deps: CloudSeamsDeps) {
     this.now = deps.now ?? Date.now;
@@ -207,6 +210,34 @@ export class CloudSeams {
 
   private on(): boolean {
     return !this.disposed && (this.deps.on?.() ?? cloudSeamsOn());
+  }
+
+  /** Told whenever an upcoming transition's state changes (`prepared`). */
+  onChange(listen: () => void): () => void {
+    this.listeners.add(listen);
+    return () => { this.listeners.delete(listen); };
+  }
+
+  /** The upcoming transitions the cloud studio is making or has made, by `playedKey`, so Up
+   * next can say so. Until 2026-11-30 the card said "Worked out in your browser" while a
+   * finished clip from the cloud library was waiting to play. Stable between changes. */
+  prepared(): Readonly<Record<string, CloudPrepared>> {
+    return this.shown;
+  }
+
+  private changed(): void {
+    const next: Record<string, CloudPrepared> = {};
+    for (const job of this.jobs.values()) {
+      const state = job.done
+        ? ('audio' in job.done ? 'ready' : null)
+        : job.latest && ['failed', 'refused'].includes(job.latest.state) ? null : 'working';
+      if (state) next[playedKey(job.pair.a, job.pair.b)] = state;
+    }
+    const same = Object.keys(next).length === Object.keys(this.shown).length
+      && Object.entries(next).every(([key, value]) => this.shown[key] === value);
+    if (same) return;
+    this.shown = next;
+    for (const listen of this.listeners) listen();
   }
 
   /** The mix's cloud seams, by the position of the song each leaves (null where a seam is not the
@@ -228,6 +259,7 @@ export class CloudSeams {
       this.jobs.delete(key);
     }
     for (let step = 0; step < SEAMS_AHEAD; step += 1) this.ensure(position + step);
+    this.changed();
   }
 
   /** The job for the seam leaving `index`, started when it has none. */
@@ -244,6 +276,7 @@ export class CloudSeams {
       job.latest = answer;
       job.answeredAt = this.now();
       heard();
+      this.changed();
     }).then(async (asked): Promise<Made> => {
       if ('declined' in asked) return asked;
       const audio = await this.deps.decode(asked.bytes).catch(() => null);
@@ -251,6 +284,7 @@ export class CloudSeams {
     }).then((made) => {
       job.done = made;
       heard();
+      this.changed();
       return made;
     });
     this.jobs.set(key, job);
