@@ -4,9 +4,11 @@ name: deploy
 # configured, a push to main builds one image, migrates and deploys staging, runs the smoke test,
 # then waits for an approval on the protected production environment before doing the same there.
 # Image publication does not depend on deployment credentials, so a fresh Render Blueprint can
-# pull the `main` bootstrap tag before the first full release. Pull requests never trigger this workflow, and no
-# long-lived deploy secret is stored in GitHub: each deploy job trades its OIDC token for
-# credentials that expire within the hour (infra/deploy/oidc_credentials.sh).
+# pull the `main` bootstrap tag before the first full release. Pull requests never trigger this workflow. The
+# broker jobs trade their OIDC token for credentials that expire within the hour
+# (infra/deploy/oidc_credentials.sh). Until the broker exists, staging alone deploys through
+# `staging_hooks`: three Render deploy hooks and a Modal token kept as secrets of the protected
+# `staging` environment, never read by any other job. No production secret is stored in GitHub.
 # tests/test_cloud_deploy_workflow.py checks these rules; actionlint runs in test.yml.
 
 on:
@@ -48,7 +50,8 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
-          docker build -f infra/docker/service.Dockerfile -t "${IMAGE}:${GITHUB_SHA}" .
+          docker build -f infra/docker/service.Dockerfile --build-arg "SELECTA_BUILD=${GITHUB_SHA}" \
+            -t "${IMAGE}:${GITHUB_SHA}" .
           docker push "${IMAGE}:${GITHUB_SHA}"
           docker tag "${IMAGE}:${GITHUB_SHA}" "${IMAGE}:main"
           docker push "${IMAGE}:main"
@@ -111,6 +114,68 @@ jobs:
         env:
           API: ${{ vars.SELECTA_STAGING_API_URL }}
           GATEWAY: ${{ vars.SELECTA_STAGING_GATEWAY_URL }}
+        run: uv run --no-project --with httpx python infra/deploy/smoke.py --api "$API" --gateway "$GATEWAY"
+
+  staging_hooks:
+    name: Deploy staging (deploy hooks)
+    needs: image
+    # Until the credential broker above exists, staging deploys on every merge through Render deploy
+    # hooks (each can only start a deploy of its own service) and a Modal token, kept as secrets of
+    # the protected `staging` environment (ADR-0409, "Staging deploys through deploy hooks").
+    # Production never takes this path: it waits for the broker and its approval.
+    if: vars.SELECTA_CREDENTIAL_BROKER_URL == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: staging
+      url: ${{ vars.SELECTA_STAGING_API_URL || 'https://api.staging.selectadj.app' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.15" # matches infra/docker/service.Dockerfile
+      - name: Deploy hooks set
+        id: hooks
+        env:
+          RENDER_DEPLOY_HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+          RENDER_DEPLOY_HOOK_GATEWAY: ${{ secrets.RENDER_DEPLOY_HOOK_GATEWAY }}
+          RENDER_DEPLOY_HOOK_MAINTAIN: ${{ secrets.RENDER_DEPLOY_HOOK_MAINTAIN }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: bash infra/deploy/staging_hooks.sh check
+      - name: Render services to this commit
+        if: steps.hooks.outputs.ready == 'true'
+        env:
+          TAG: ${{ needs.image.outputs.tag }}
+          RENDER_DEPLOY_HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+          RENDER_DEPLOY_HOOK_GATEWAY: ${{ secrets.RENDER_DEPLOY_HOOK_GATEWAY }}
+          RENDER_DEPLOY_HOOK_MAINTAIN: ${{ secrets.RENDER_DEPLOY_HOOK_MAINTAIN }}
+        run: bash infra/deploy/staging_hooks.sh render
+      - name: API and gateway on this commit
+        if: steps.hooks.outputs.ready == 'true'
+        env:
+          TAG: ${{ needs.image.outputs.tag }}
+          API: ${{ vars.SELECTA_STAGING_API_URL || 'https://api.staging.selectadj.app' }}
+          GATEWAY: ${{ vars.SELECTA_STAGING_GATEWAY_URL || 'https://gateway.staging.selectadj.app' }}
+        run: bash infra/deploy/staging_hooks.sh wait
+      - name: Modal workers from the same commit
+        if: steps.hooks.outputs.ready == 'true'
+        env:
+          SELECTA_ENVIRONMENT: staging
+          PYTHONIOENCODING: utf-8
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        # the same Modal client uv.lock pins
+        run: uv tool run --from 'modal==1.6.4' modal deploy infra/modal/selecta_workers.py --env staging
+      - name: Smoke test
+        if: steps.hooks.outputs.ready == 'true'
+        env:
+          API: ${{ vars.SELECTA_STAGING_API_URL || 'https://api.staging.selectadj.app' }}
+          GATEWAY: ${{ vars.SELECTA_STAGING_GATEWAY_URL || 'https://gateway.staging.selectadj.app' }}
         run: uv run --no-project --with httpx python infra/deploy/smoke.py --api "$API" --gateway "$GATEWAY"
 
   production:

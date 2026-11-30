@@ -1,7 +1,9 @@
 """The deploy workflow's safety rules (SC-0409-03, ADR-0409).
 
-Main deploys to staging; production needs the protected environment's approval; credentials
-come only from OIDC; pull requests can't run it; every job has least-privilege permissions.
+Main deploys to staging; production needs the protected environment's approval; the broker jobs'
+credentials come only from OIDC, and until the broker exists staging alone deploys through deploy
+hooks kept as staging-environment secrets; pull requests can't run it; every job has
+least-privilege permissions.
 actionlint checks the syntax in CI (test.yml, Workflows / actionlint).
 """
 
@@ -64,8 +66,73 @@ def test_the_service_image_publishes_the_blueprints_bootstrap_tag():
     assert image_urls == {"ghcr.io/tochi-mba/selecta-service:main"}
 
 
+HOOK_SECRETS = {
+    "RENDER_DEPLOY_HOOK_API",
+    "RENDER_DEPLOY_HOOK_GATEWAY",
+    "RENDER_DEPLOY_HOOK_MAINTAIN",
+    "MODAL_TOKEN_ID",
+    "MODAL_TOKEN_SECRET",
+}
+
+
+def _secrets_named(job: dict) -> set[str]:
+    named = set()
+    for step in job["steps"]:
+        for value in (step.get("env") or {}).values():
+            named.update(re.findall(r"secrets\.([A-Z0-9_]+)", str(value)))
+        assert "secrets." not in step.get("run", "")
+    assert "secrets." not in str(job.get("if", ""))
+    assert "secrets." not in str(job.get("environment"))
+    return named
+
+
+def test_stored_secrets_are_only_stagings_deploy_hooks_and_modal_token():
+    # The broker jobs use OIDC and the job token only. Until the broker exists, staging alone
+    # deploys through deploy hooks and a Modal token, secrets of the protected `staging`
+    # environment (ADR-0409); production never reads a stored secret.
+    for name, job in JOBS.items():
+        named = _secrets_named(job)
+        if name == "staging_hooks":
+            assert named == HOOK_SECRETS
+        else:
+            assert named == set(), name
+    in_env = sum(
+        str(value).count("secrets.")
+        for step in JOBS["staging_hooks"]["steps"]
+        for value in (step.get("env") or {}).values()
+    )
+    assert TEXT.count("secrets.") == in_env
+
+
+def test_deploy_hooks_stand_in_for_staging_only_until_the_broker_exists():
+    hooks = JOBS["staging_hooks"]
+    assert hooks["needs"] == "image"
+    assert hooks["if"] == "vars.SELECTA_CREDENTIAL_BROKER_URL == ''"
+    assert JOBS["staging"]["if"] == "vars.SELECTA_CREDENTIAL_BROKER_URL != ''"
+    assert hooks["environment"]["name"] == "staging"
+    assert hooks["permissions"] == {"contents": "read"}
+    assert "staging_hooks" not in str(JOBS["production"]["needs"])
+    runs = [step.get("run", "") for step in hooks["steps"]]
+    order = [
+        next(i for i, run in enumerate(runs) if "staging_hooks.sh check" in run),
+        next(i for i, run in enumerate(runs) if "staging_hooks.sh render" in run),
+        next(i for i, run in enumerate(runs) if "staging_hooks.sh wait" in run),
+        next(i for i, run in enumerate(runs) if "modal deploy" in run),
+        next(i for i, run in enumerate(runs) if "smoke.py" in run),
+    ]
+    # API and gateway first, the workers once both run the new build (selecta.work.engine_build)
+    assert order == sorted(order)
+    for step in hooks["steps"][order[0] + 1:]:
+        assert step["if"] == "steps.hooks.outputs.ready == 'true'", step.get("name")
+    script = (ROOT / "infra" / "deploy" / "staging_hooks.sh").read_text("utf-8")
+    assert "set -euo pipefail" in script
+    assert "imgURL=" in script and ".build == $tag" in script
+    build = next(step["run"] for step in JOBS["image"]["steps"]
+                 if step.get("name") == "Build and push")
+    assert '--build-arg "SELECTA_BUILD=${GITHUB_SHA}"' in build
+
+
 def test_no_stored_secret_is_used_only_oidc_and_the_ephemeral_job_token():
-    assert "secrets." not in TEXT
     for name in ("staging", "production"):
         runs = " ".join(step.get("run", "") for step in JOBS[name]["steps"])
         assert f"oidc_credentials.sh {name}" in runs
@@ -94,7 +161,7 @@ def test_untrusted_values_never_reach_a_shell_through_an_expression():
 def test_every_job_has_a_timeout_and_a_smoke_test_follows_each_deploy():
     for name, job in JOBS.items():
         assert job["timeout-minutes"] <= 30, name
-    for name in ("staging", "production"):
+    for name in ("staging", "staging_hooks", "production"):
         assert "smoke.py" in JOBS[name]["steps"][-1]["run"]
 
 

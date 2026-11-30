@@ -133,7 +133,13 @@ def create_gateway_app(*, engine: Engine | None = None) -> FastAPI:
                 status_code=503,
                 detail={"code": "migrations_pending", "current": current, "head": head},
             )
-        return {"service": "worker-gateway", "status": "ready", "schema": current}
+        # `build`: the commit the image was built from, as on the API's /api/ready
+        return {
+            "service": "worker-gateway",
+            "status": "ready",
+            "schema": current,
+            "build": os.environ.get("SELECTA_BUILD"),
+        }
 
     return app
 

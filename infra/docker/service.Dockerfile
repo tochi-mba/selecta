@@ -32,6 +32,11 @@ RUN uv pip install --system --no-cache --no-deps . \
     && useradd --create-home --uid 10001 selecta
 USER selecta
 ENV SELECTA_MODE=cloud PYTHONUNBUFFERED=1 SELECTA_WORKER_POOLS=/app/infra/workers/pools.json
+# The commit this image was built from, answered as `build` by /api/ready on the API and the
+# gateway, so a deploy can tell when a service runs the new release. Last, so it never busts
+# the cached layers above.
+ARG SELECTA_BUILD=""
+ENV SELECTA_BUILD=${SELECTA_BUILD}
 # Render sets the command per service: `selecta web --no-open --port 10000`,
 # `selecta gateway --port 10000` or `selecta maintain`.
 CMD ["selecta", "web", "--no-open", "--port", "10000"]
