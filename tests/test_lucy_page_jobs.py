@@ -33,9 +33,14 @@ from selecta.lucy.cloud_port import CloudData, CurrentMix, MixSong
 from selecta.lucy.page_context import PageContext
 from selecta.taste.graph import TasteSnapshot
 
-FACTS = {1: {"bpm": 120.0, "key": "8A", "energy": 0.5}, 2: {"bpm": 140.0, "key": "2B", "energy": 0.9},
-         3: {"bpm": 128.0, "key": "8A", "energy": 0.6}, 4: {"bpm": 124.0, "key": "9A", "energy": 0.55},
-         5: {"bpm": 126.0, "key": "8A", "energy": 0.62}, 6: {"bpm": 132.0, "key": "9A", "energy": 0.7}}
+FACTS = {
+    1: {"bpm": 120.0, "key": "8A", "energy": 0.5},
+    2: {"bpm": 140.0, "key": "2B", "energy": 0.9},
+    3: {"bpm": 128.0, "key": "8A", "energy": 0.6},
+    4: {"bpm": 124.0, "key": "9A", "energy": 0.55},
+    5: {"bpm": 126.0, "key": "8A", "energy": 0.62},
+    6: {"bpm": 132.0, "key": "9A", "energy": 0.7},
+}
 
 
 class Catalogue:

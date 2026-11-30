@@ -89,6 +89,10 @@ ADR-0234 (themes), ADR-0257 to ADR-0259 (Library selection, Explore truthfulness
 | Lucy quick ask | open | `Ask` | primary | per question | sends the typed message; nothing plays or changes until a proposal is approved | `web/src/views/LucySpotlight.tsx` |
 | Lucy quick ask | open | `Open drawer (L)` | contextual | sometimes | moves the conversation to the drawer; nothing is sent | `web/src/views/LucySpotlight.tsx` |
 | Lucy quick ask | open | `Full workspace` | advanced | rare | opens the full Lucy workspace; nothing is sent | `web/src/views/LucySpotlight.tsx` |
+| Listen | playing, Lucy on | `Steer what’s next` | contextual | sometimes | opens Lucy's drawer with the words and what is playing filled in; nothing is sent | `web/src/lucy/hooks.ts` |
+| Editor | mix loaded, Lucy on | `Check every transition` | contextual | sometimes | opens Lucy's drawer with the words filled in; nothing is sent | `web/src/lucy/hooks.ts` |
+| Library | Lucy on | `What needs tidying?` | contextual | sometimes | opens Lucy's drawer with the words filled in; nothing is sent | `web/src/lucy/hooks.ts` |
+| Lucy | search or filter step done, in Cloud | `Run again` | advanced | rare | runs that step again with the changed filters and no model; nothing is proposed or saved | `web/src/views/LucyCardRerun.tsx` |
 | Lucy Booth | open | `Tap to talk to Lucy` | primary | per request | listens for one spoken request; nothing is sent until it is heard back | `web/src/views/LucyBooth.tsx` |
 | Lucy Booth | open | `Switch to drawer` | contextual | sometimes | moves to the drawer; listening stops | `web/src/views/LucyBooth.tsx` |
 | Lucy Booth | proposal ready | `Review &amp; apply proposal` | primary | per proposal | opens the drawer to review; nothing is applied until approved there | `web/src/views/LucyBooth.tsx` |
