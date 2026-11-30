@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAccountFeatures } from '../../flags';
-import type { Account, Api } from '../api';
+import { CloudError, type Account, type Api } from '../api';
 import type { UploadSession } from '../uploadParts';
 import { UploadsPanel } from '../Uploads';
 import { PageUploadChip } from './PageUploadChip';
@@ -105,6 +105,27 @@ describe('Upload music (cloud.upload_page)', () => {
     expect(screen.getByText('They are in your cloud library now.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open your Library' })).toHaveAttribute('href', '/library');
     expect(onAccepted).toHaveBeenCalled();
+  });
+
+  it('lets a song that needs another try be dismissed, letting go of its upload, with no id shown', async () => {
+    setAccountFeatures({ 'cloud.upload_page': true, 'cloud.upload_pipeline': true, 'cloud.move_to_cloud': false, 'cloud.hosted_render': false });
+    const base = fakeApi();
+    const api = (async (path: string, init?: RequestInit) => {
+      if (path === '/uploads/up-lapsed.mp3/complete') {
+        throw new CloudError("Reservation 01a21a79-2d94-7af0-b9b3-fd9faea737d3 was expired, so it can't be committed.", 400, 'invalid_upload');
+      }
+      return base.api(path, init);
+    }) as Api;
+    const { container } = render(panel(api, { account: account(0, 50_000_000_000) }));
+    choose(container, [song('ok.mp3'), song('lapsed.mp3')]);
+    await userEvent.click(screen.getByRole('button', { name: 'Upload 2 songs' }));
+    const card = await screen.findByRole('region', { name: '1 song needs another try' });
+    expect(card).not.toHaveTextContent(/reservation|01a21a79/i);
+    expect(within(card).getByRole('button', { name: 'Try it again' })).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: '1 song needs another try' })).toBeNull());
+    // the refused upload was let go, so no Cloud storage stays held for a song left out
+    expect(base.calls).toContain('DELETE /uploads/up-lapsed.mp3');
   });
 
   it('says why uploads are paused in place of the way to add songs', () => {

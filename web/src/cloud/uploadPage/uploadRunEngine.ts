@@ -445,9 +445,9 @@ async function sendOne(run: Run, id: number, signal: AbortSignal): Promise<void>
           return;
         }
         if (verdict.kind === 'fail') {
-          // Try again asks about the song afresh rather than repeat a refused upload; the server
-          // carries on the same bytes when that upload is still alive (`same_as`)
-          run.claimed.delete(session.id);
+          // the refused upload is let go at once, so the Cloud storage held for it is free whether
+          // the member tries again (a fresh upload of the song) or dismisses it
+          letGo(run, session.id);
           entry.session = undefined;
           settle(run, id, { state: 'failed', why: verdict.why, detail: verdict.words });
           return;
