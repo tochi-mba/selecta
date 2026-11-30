@@ -86,8 +86,16 @@ class PlannedSong:
     reason: str
 
 
+UNKNOWN_ARTISTS = frozenset({"", "unknown artist", "unknown", "various artists"})
+"""Names that say nobody knows who made the song, not that one act made all of them."""
+
+
 def _artist(song: SongInfo) -> str:
-    return clean_artist(song.artist).casefold()
+    """Who to keep apart in a mix. A song whose artist isn't known stands alone: on staging
+    2026-11-29 a library of 36 uploads, every one \"Unknown artist\", could never follow one
+    song with another, so every mix came back one song long."""
+    name = clean_artist(song.artist).casefold().strip()
+    return f"\0{song.id}" if name in UNKNOWN_ARTISTS else name
 
 
 def _quick_score(
@@ -294,7 +302,8 @@ def plan_set(
     belongs = belongs or {}
     memory = memory or SeamMemory()
     # a mix from a few artists can't keep them ten songs apart, and shouldn't stop short for it
-    separation = min(ARTIST_SEPARATION, max(len({_artist(song) for song in songs}) // 2, 1))
+    # (and a library by one artist keeps none apart: it is still a mix)
+    separation = min(ARTIST_SEPARATION, len({_artist(song) for song in songs}) // 2)
 
     def pair_score(a: SongInfo, song: SongInfo, progress: float) -> float:
         """How good it is for this song to follow that one, at this point in the mix."""
@@ -314,7 +323,7 @@ def plan_set(
         for total, path in beams:
             current = path[-1].song
             used = {item.song.id for item in path}
-            recent = {_artist(item.song) for item in path[-separation:]}
+            recent = {_artist(item.song) for item in path[-separation:]} if separation else set()
             is_destination_step = end_id is not None and step == min(count, len(songs)) - 1
             options = [
                 (

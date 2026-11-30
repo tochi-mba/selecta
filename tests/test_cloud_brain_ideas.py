@@ -90,3 +90,17 @@ def test_an_idea_chosen_by_lyrics_is_left_out_when_no_song_has_lyrics(cloud):
     assert "pick" in shown
     # every card left is one more songs can fill, or already has
     assert not vibes.needs_lyrics(vibes.resolve_vibe("pick"))
+
+
+def test_songs_with_no_known_artist_still_make_a_mix_and_so_does_one_artist(cloud):
+    """Every upload was once "Unknown artist", and the planner keeps one artist's songs apart, so
+    a mix could never get past its first song."""
+    import dataclasses
+
+    songs = _infos(cloud["ids"])
+    assert len(songs) >= 6
+    for artist in ("Unknown artist", "", "Burna Boy"):
+        same = [dataclasses.replace(song, artist=artist) for song in songs]
+        made = planning.order(same, count=6, seed=1)
+        assert len(made["order"]) == min(6, len(same)), artist
+        assert len(made["steps"]) == len(made["order"]) - 1
