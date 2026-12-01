@@ -42,6 +42,8 @@ Later sheets win ties of equal specificity. A sheet only refines what an earlier
 
 `styles/lucy-surfaces.css` is not loaded by `main.tsx` either: `views/Lucy.tsx`, `views/LucyBooth.tsx`, `views/LucyDrawer.tsx`, `views/LucyHeaderPill.tsx`, `views/LucyHookButton.tsx` and `views/LucySpotlight.tsx` import it after `styles/lucy.css`. It owns Lucy away from her page: the header pill, the background chip, Spotlight, the side drawer, the page hooks and the Booth, on meanings from `tokens.css` only, with no `!important`.
 
+`styles/lucy-actions.css` is not loaded by `main.tsx` either: `views/LucyActionCard.tsx` imports it, so it exists only once one of Lucy's action cards is on screen (lucy.actions), in her conversation, the drawer or the Booth. It owns those cards alone, on meanings from `tokens.css` only, with no `!important` and no breakpoint of its own.
+
 `styles/match-deck.css` is not loaded by `main.tsx`: `views/MatchDeck.tsx` imports it, so it arrives with the Match Deck card on Harmonic matches (local and Cloud). It owns the pair's covers, keys and tempos, the shared chord bars, Hear blend and the Yes, Skip and No bar, on meanings from `tokens.css` only, with no `!important`.
 
 ## Feature sheets under the tokens

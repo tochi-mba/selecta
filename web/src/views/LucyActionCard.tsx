@@ -282,9 +282,12 @@ export function ActionCard({ action, handlers, inBooth = false }: { action: Chat
       )}
 
       {lost && !readOnly && (
-        <div className="problem" role="alert">
-          <p>{lost.message}</p>
-          <Action disabled={!online} working="Trying again…" aria-describedby={describedBy} run={again}>Try again</Action>
+        <div className="lucy-action-lost" role="alert">
+          <p className="warn">{lost.message}</p>
+          <div className="lucy-action-buttons">
+            <Action disabled={!online} working="Trying again…" aria-describedby={describedBy} run={again}>Try again</Action>
+            {!online && <span id={offlineId} className="lucy-action-offline" role="status">Needs a connection</span>}
+          </div>
         </div>
       )}
       {refused && shown !== 'stale' && shown !== 'expired' && <p className="hint" role="status" dir="auto">{refused.code === 'not_waiting' ? 'This was already answered, maybe on another device.' : refused.message}</p>}

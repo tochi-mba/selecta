@@ -20,11 +20,14 @@
 .lucy-action-next b { overflow-wrap: anywhere; }
 .lucy-action-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .lucy-action-offline { color: var(--text-soft); }
+.lucy-action-lost { display: grid; gap: var(--space-2); }
 .lucy-action:is(.is-applying, .is-applied) { border-width: 1px; border-color: var(--border); }
 .lucy-action.is-stale { border-width: 1px; border-color: var(--status-warning); }
 .lucy-action.is-failed { border-width: 1px; border-color: var(--status-failed); }
 .lucy-action.is-muted { border-width: 1px; border-color: var(--border); background: transparent; color: var(--text-soft); }
 /* the Booth is read across a dark room: the cards span the controls and their buttons fill a row */
 .lucy-booth-actions { display: grid; gap: var(--space-3); }
+/* inside the Booth's own panel the card is its edge alone, never a second filled box */
+.lucy-booth .lucy-action { background: none; }
 .lucy-action.is-booth { margin-top: 0; justify-self: stretch; }
 .lucy-action.is-booth .lucy-action-buttons > button { flex: 1 1 auto; min-height: var(--control-height); }
