@@ -447,5 +447,6 @@ def test_the_state_block_names_the_room_and_its_waiting_songs(lucy):
     assert ("Playing on: Laptop (playing, song 14 of 24 in the current mix: Gyakie - GRATITUDE, "
             "1:05 in).") in cloud_world.words(playing)
     # the song can't be told: how far in, and never the speaker's own index as a mix position
-    assert "Playing on: Laptop (playing, 1:05 in)." in cloud_world.words({**playing, "playing": None})
+    unknown = {**playing, "playing": None}
+    assert "Playing on: Laptop (playing, 1:05 in)." in cloud_world.words(unknown)
     assert "No room is open." in cloud_world.words(playing)

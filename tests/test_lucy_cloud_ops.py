@@ -385,7 +385,8 @@ def test_a_block_goes_right_after_a_song_even_when_songs_before_it_go():
     assert cloud_port.changed_order([1, 2, 3, 4], add=[9, 8], after_song=2)[0] == [1, 2, 9, 8, 3, 4]
     # the incident: position 2 puts the block in front of song 2, after_song 2 after it
     assert cloud_port.changed_order([1, 2, 3], add=[9], position=2)[0] == [1, 9, 2, 3]
-    assert cloud_port.changed_order([1, 2, 3, 4], add=[9], remove=[1], after_song=3)[0] == [2, 3, 9, 4]
+    removed = cloud_port.changed_order([1, 2, 3, 4], add=[9], remove=[1], after_song=3)
+    assert removed[0] == [2, 3, 9, 4]
     # the song itself removed: the block goes where it was
     assert cloud_port.changed_order([1, 2, 3], add=[9], remove=[2], after_song=2)[0] == [1, 9, 3]
 
@@ -407,7 +408,8 @@ def test_after_playing_adds_after_the_song_playing_now_and_a_position_in_front_o
     ])
     assert result["ok"], result["text"]
     assert list(revisions(cloud, CAROL)[-1].song_ids) == [ids[0], ids[1], ids[3], ids[4], ids[2]]
-    assert not any("in front of the song playing now" in str(n) for n in step(result, "p")["notices"])
+    notices = step(result, "p")["notices"]
+    assert not any("in front of the song playing now" in str(n) for n in notices)
 
     early = run(turn_with(cloud, one), [
         {"id": "new", "op": "tracks.search", "input": {"queries": ["Essence", "Rain"]}},
@@ -442,7 +444,8 @@ def test_after_playing_with_nothing_playing_is_refused_in_plain_words(cloud):
 
 def test_genre_tags_are_searched_and_dnb_reads_as_drum_and_bass(cloud):
     made = cloud.client.post("/api/local-media/songs", headers=auth(CAROL), json={"songs": [
-        {"content_sha256": "a" * 64, "title": "Roller", "artist": "Calibre", "genre": "Drum & Bass"},
+        {"content_sha256": "a" * 64, "title": "Roller", "artist": "Calibre",
+         "genre": "Drum & Bass"},
         {"content_sha256": "b" * 64, "title": "Beautiful Places", "artist": "Tiesto"},
     ]})
     assert made.status_code == 200, made.text
