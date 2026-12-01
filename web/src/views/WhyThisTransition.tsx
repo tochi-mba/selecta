@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { MixItem } from '../api';
 import { camelotCompatible } from '../cloud/deviceMusicDiscoveries';
+import { cleanMoveName } from '../lib';
 import { Status } from '../ui/controls';
 import { seamFamily } from '../ui/MusicObjects';
 
@@ -77,7 +78,7 @@ export function WhyThisTransition({ from, into, names, firstBlends = false }: {
       {!!state.tried?.length && (
         <>
           <p className="hint">Also tried:</p>
-          <ul className="hint">{state.tried.map((attempt) => <li key={attempt.move}>{names[attempt.move] ?? attempt.move}: {attempt.why}</li>)}</ul>
+          <ul className="hint">{state.tried.map((attempt) => <li key={attempt.move}>{cleanMoveName(attempt.move, names)}: {attempt.why}</li>)}</ul>
         </>
       )}
       {!!state.checks?.length && (

@@ -1,3 +1,4 @@
+import { CLEAN_MOVE_NAMES, cleanMoveName } from '../../lib';
 import { displayNames } from '../../media/importer';
 
 // What the hosted card says (cloud.hosted_render): the server's song and mix answers turned into
@@ -88,14 +89,10 @@ export function songsMoving(status: SongsStatus, lastProgressAt: number, now: nu
 /** No song finished for this long: the time left is no longer shown. */
 export const STALL_MS = 5 * 60 * 1000;
 
-export const MOVE_NAMES: Record<string, string> = {
-  bass_swap_blend: 'Blend', filter_sweep: 'Filter sweep', tempo_ramp: 'Tempo ramp', cut_on_one: 'Cut', cut: 'Cut',
-  echo_out: 'Echo out', delay_throw: 'Delay throw', reverb_wash: 'Reverb wash', vocal_ride: 'Vocal ride',
-};
+export const MOVE_NAMES: Record<string, string> = CLEAN_MOVE_NAMES;
 
 export function moveName(move: string | null | undefined): string {
-  if (!move) return 'Transition';
-  return MOVE_NAMES[move] ?? `${move[0].toUpperCase()}${move.slice(1).replace(/_/g, ' ')}`;
+  return cleanMoveName(move);
 }
 
 /** `key_move`: a made key-moved blend (cloud.key_moved_blend, hosted_pairs._key_move), with what it

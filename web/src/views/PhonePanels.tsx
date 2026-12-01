@@ -7,7 +7,8 @@ import { Action, Status } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { SeamDiagram, seamFamily, SongMotif } from '../ui/MusicObjects';
 import { storySeamWords, TransitionsWorkedOutLive } from './editorMode';
-import { PlayedTransitions, playedKey, StemSurfacesContext } from './liveTransitions';
+import { cleanMoveName } from '../lib';
+import { CloudPreparedTransitions, PlayedTransitions, playedKey, StemSurfacesContext } from './liveTransitions';
 import { useMixPath } from './mixScope';
 import { RequestTag } from './Requests';
 
@@ -98,7 +99,9 @@ export function LiveTransitionPanel(props: {
   const { post } = useApi();
   const at = useMixPath();
   const live = useContext(TransitionsWorkedOutLive);
-  const played = useContext(PlayedTransitions)[playedKey(previous.song_id, item.song_id)];
+  const pairId = playedKey(previous.song_id, item.song_id);
+  const played = useContext(PlayedTransitions)[pairId];
+  const cloudStatus = useContext(CloudPreparedTransitions)[pairId];
   const stems = useContext(StemSurfacesContext);
   const seam = item.seam!;
   const chosen = seam.settings.move ?? 'auto';
@@ -106,7 +109,7 @@ export function LiveTransitionPanel(props: {
   const [problem, setProblem] = useState('');
   const [mine, setMine] = useState<string | null>(chosen !== 'auto' ? chosen : null);
   useEffect(() => { if (chosen !== 'auto') setMine(chosen); }, [chosen]);
-  const words = storySeamWords(seam, names, previous.title, live, played);
+  const words = storySeamWords(seam, names, previous.title, live, played, cloudStatus);
   const choose = async (move: string) => {
     setProblem('');
     try {
@@ -117,7 +120,7 @@ export function LiveTransitionPanel(props: {
       return false; // said here, so the button draws no tick
     }
   };
-  const nameOf = (move: string) => pickable.find(([one]) => one === move)?.[1] ?? names[move] ?? move.replaceAll('_', ' ');
+  const nameOf = (move: string) => pickable.find(([one]) => one === move)?.[1] ?? cleanMoveName(move, names);
   return (
     <div className="pe-panel">
       <TransitionPicture previous={previous} item={item} names={names} live={live} waveformOf={waveformOf} />

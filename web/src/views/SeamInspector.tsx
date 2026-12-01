@@ -2,7 +2,7 @@ import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { ApiError, MixItem, SeamOptions, SeamSettings } from '../api';
 import { useApi } from '../requestContext';
 import { flagOn, useFlags } from '../flags';
-import { clock, triedWords } from '../lib';
+import { cleanMoveName, clock, triedWords } from '../lib';
 import { AudioPreview } from '../ui/AudioPreview';
 import { Action, Problem, Skeleton, Status, Workspace } from '../ui/controls';
 import { Icon } from '../ui/Icon';
@@ -152,7 +152,7 @@ function SeamEditor(props: {
   const usesPhrase = ['word_blend', 'word_exchange', 'phrase_roll', 'word_cut'].includes(inPlay);
   const off = options.moves.filter((option) => !option.available);
   const fellBack = state?.status === 'ready' && !!state.style && requested !== 'auto' && state.style !== requested;
-  const askedName = names[requested] ?? options.moves.find((option) => option.name === requested)?.label ?? requested.replaceAll('_', ' ');
+  const askedName = options.moves.find((option) => option.name === requested)?.label ?? cleanMoveName(requested, names);
   const exitRange = cueRange(options.exits);
   const entryRange = cueRange(options.entries);
   const cueProps = problem ? { 'aria-invalid': true as const, 'aria-describedby': problemId } : {};
