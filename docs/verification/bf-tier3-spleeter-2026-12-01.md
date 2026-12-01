@@ -8,8 +8,9 @@
   in the release's `checksum.json`), run at Spleeter's own `4stems-16kHz` preset (the same
   weights over 1536 frequency bins, up to 16.5 kHz).
 - **Feature(s) it would enable:** `stem_separation` in browsers (`web/src/dsp/stems/`,
-  implementation `web-spleeter-4stems-16k-1`) and on the hosted workers (`stems.window`,
-  `src/selecta/workers/stems_window.py`, implementation `spleeter-4stems-16k-v1`), and through
+  implementation `web-spleeter-4stems-16k-1`) and on the hosted workers (hosted seams through
+  `stems.separate_window`, and `stems.window`, `src/selecta/workers/stems_window.py`;
+  implementation `spleeter-4stems-16k-v1`), and through
   them the stem moves: vocal ride, strip and land, intertwined stems and word moves, plus the
   singing spans that let a hosted seam earn a long blend without lyrics.
 - **Why this model:** the owner's product decision of 2026-11-25 (ADR-0479, decision 2): Cloud
@@ -156,7 +157,7 @@ Measured only on the owner's PC (4-core i7-10510U, 2019), which is not a device 
 | Device class | ENABLED / unsupported_here (reason) |
 |---|---|
 | Every class | ENABLED where the device's own evidence passes (`deviceGate.ts`), else unsupported_here with the reason the roster and the stems surfaces show |
-| Hosted workers | ENABLED on the gpu pool's CPU fallback (`stems.window`, behind `cloud.hosted_stems`) |
+| Hosted workers | ENABLED behind `cloud.hosted_stems`: a planner-core seam (`seam.render`) splits the bars it needs on its own worker (`stems.separate_window` in cloud mode, `workers/engine_core.py`), and `stems.window` runs on the gpu pool's CPU workers |
 
 Capability record values: tier 3, feature `stem_separation`, implementation
 `web-spleeter-4stems-16k-1` (`web/src/dsp/capability.ts` `STEMS_LICENCE_RECORD` =

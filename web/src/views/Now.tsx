@@ -461,7 +461,8 @@ function TransitionTruth({ seam, ready, names, live = false, pair }: { seam: Vie
             {state.why && <p className="hint">{state.why}</p>}
           </>
         )}
-        {pair && stems?.readiness(pair)}
+        {/* a transition the cloud library makes splits its own stems there: this device's are beside the point */}
+        {pair && !prepared && stems?.readiness(pair)}
         {stems?.listenNotice}
       </div>
     );

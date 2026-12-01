@@ -23,6 +23,10 @@ exactly the window's samples, adding up to the window (`other` carries what Sple
 leave, everything above 16.5 kHz). The result names their keys and checksums and the window's
 `singing_spans` in song seconds, measured on the voice stem as `analysis.vocal_sense` measures
 a local stem window, so the server can give a seam's audit the singing without lyrics.
+
+A hosted seam (`seam.render` with `cloud.hosted_brain`) does not use this job: which bars two
+songs overlap on is only known once its planner has placed a take, so it splits those stretches
+itself (`selecta.hosted_stems`, `workers.engine_core`).
 """
 
 from __future__ import annotations

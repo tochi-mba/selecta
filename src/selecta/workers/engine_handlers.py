@@ -390,6 +390,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         # (cloud.harmonic_answers_shape_mixes); anything malformed is read as nothing. Whether
         # B may be moved to meet A is the context's to say (cloud.key_moved_blend), since the
         # seam's hash is made from it
+        from selecta.hosted_stems import stems_marked
         from selecta.planner_core.chord_answers import Lined
 
         take, engine_name = (
@@ -404,6 +405,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
                 preferred_moves=preferred_moves,
                 chords=Lined.from_list(ctx_map.get("chords")),
                 key_move=ctx_map.get("key_move") is True,
+                stems=stems_marked(ctx_map),
             ),
             engine_core.ENGINE,
         )

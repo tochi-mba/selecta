@@ -1,4 +1,10 @@
-"""On-demand, windowed stem separation with a strict least-recently-used disk cap."""
+"""On-demand, windowed stem separation with a strict least-recently-used disk cap.
+
+The Desktop splits with Demucs (`run_demucs`). In cloud mode Demucs's weights are not cleared
+and Spleeter's are (docs/saas/licence-register.md), so a hosted worker splits the same windows
+with Spleeter in its own process (`selecta.separator`), into the same four files, and every
+caller (the vocal sense, the stem moves) works unchanged. A cache never mixes the two: a
+Spleeter window has a key of its own."""
 
 from __future__ import annotations
 
@@ -313,14 +319,37 @@ def window_is_ready(settings: Settings, source: Path, start: float, duration: fl
     return all((folder / f"{name}.wav").exists() for name in ("vocals", "drums", "bass", "other"))
 
 
+def spleeter_here() -> bool:
+    """Whether this process splits with Spleeter: in cloud mode, where Demucs may not load."""
+    from selecta.modes.core import Mode, current_mode
+
+    return current_mode() is Mode.CLOUD
+
+
+def _spleeter_window(excerpt: Path, paths: StemWindow) -> None:
+    """Split a window with Spleeter here, into the four files Demucs would write. They add up to
+    the window (Spleeter's `other` carries what its masks leave)."""
+    from selecta.separator import spleeter
+
+    audio, _ = sf.read(excerpt, dtype="float32", always_2d=True)
+    if audio.shape[1] == 1:
+        audio = np.repeat(audio, 2, axis=1)
+    stems = spleeter.separate(audio[:, :2], check_in=jobs.check_in).stems
+    for name, destination in paths.__dict__.items():
+        sf.write(destination, stems[name], SAMPLE_RATE, subtype="FLOAT")
+
+
 def separate_window(
     settings: Settings, source: Path, start: float, duration: float = 46.0
 ) -> StemWindow:
-    """Separate only the transition window; Demucs is optional until this is called. With stems
-    turned off in this build, nothing is ever separated: every caller is meant to have checked."""
+    """Separate only the transition window; Demucs (Spleeter in Cloud) is optional until this is
+    called. With stems turned off in this build, nothing is ever separated: every caller is
+    meant to have checked."""
     flags.require("stems")
+    spleeter = spleeter_here()
+    origin = f"{source.resolve()}:{source.stat().st_mtime}:{start:.3f}:{duration:.3f}"
     key = hashlib.sha256(
-        f"{source.resolve()}:{source.stat().st_mtime}:{start:.3f}:{duration:.3f}".encode()
+        (origin + (":spleeter" if spleeter else "")).encode()
     ).hexdigest()[:20]
     target = settings.home / "stems" / key
     paths = StemWindow(*(target / f"{name}.wav" for name in ("vocals", "drums", "bass", "other")))
@@ -352,12 +381,15 @@ def separate_window(
         capture_output=True,
     )
     started = time.monotonic()
-    produced = run_demucs(excerpt, target)
+    produced = None if spleeter else run_demucs(excerpt, target)
+    if spleeter:
+        _spleeter_window(excerpt, paths)
     took = time.monotonic() - started
     _separating[0] += took
     JobClock(settings.home).record("stem_window", took)
-    for name, destination in paths.__dict__.items():
-        shutil.move(str(produced / f"{name}.wav"), destination)
+    if produced is not None:
+        for name, destination in paths.__dict__.items():
+            shutil.move(str(produced / f"{name}.wav"), destination)
     excerpt.unlink(missing_ok=True)
     (target / "window.json").write_text(
         json.dumps({"source": str(source.resolve()), "start": start, "duration": duration}),

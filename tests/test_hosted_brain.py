@@ -278,17 +278,22 @@ def test_a_hosted_pair_with_unknown_vocals_gets_the_cores_best_safe_candidate(fa
 
 
 def test_lyrics_from_the_store_open_the_long_blends_and_the_core_takes_its_best(fake_studio):
-    """Vocals known (a device found lyrics, `hosted_brain.side_facts`): blends are weighed, and
-    the take is the best ranked candidate, a blend here, not an echo."""
+    """Vocals known (a device found lyrics, `hosted_brain.side_facts`): long blends are weighed
+    (none of them without lyrics, `_ranked` above), and the take is the best ranked candidate.
+    Since the planned moments went on (2026-12-01) that is a drop swap for this pair, so the
+    take is checked against the ranking, not against a move name."""
     import dataclasses
 
     a, b = (dataclasses.replace(song, vocals_known=True, instrumental=True) for song in _pair())
     ranked = _ranked(a, b)
-    assert {c.recipe.name for c in ranked} & {"bass_swap_blend", "filter_sweep"}
+    long_blends = {c.recipe.name for c in ranked if c.recipe.beatmatched and c.bars > 4}
+    assert long_blends & {"bass_swap_blend", "filter_sweep"}
+    deaf = _ranked(*_pair())
+    assert not [c for c in deaf if c.recipe.beatmatched and c.bars > 4
+                and _pair()[1].section_label_at(c.entry_cue.bar) != "intro"]
     fake_studio.verdicts.append(True)
     take = engine_core.core_seam(a, b)
-    assert take.move == ranked[0].recipe.name
-    assert ranked[0].recipe.beatmatched and take.move != "echo_out"
+    assert take.move == ranked[0].recipe.name and take.move != "echo_out"
 
 
 def test_a_core_seam_renders_at_most_six_times_however_often_takes_fail(fake_studio):

@@ -89,6 +89,7 @@ WORKER_ONLY = (
     ("selecta.render.dsp", "reverb_tail"),
     ("selecta.render.dsp", "limit"),
     ("selecta.render.dsp", "correct_drift"),
+    ("selecta.stems", "_spleeter_window"),  # Spleeter on a stems window: a seam worker in Cloud
 )
 """The functions in API-loaded modules that may import an analysis library when they run."""
 
