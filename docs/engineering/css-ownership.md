@@ -40,6 +40,10 @@ Later sheets win ties of equal specificity. A sheet only refines what an earlier
 
 `styles/lucy.css` is not loaded by `main.tsx`: `views/Lucy.tsx` and `views/LucyCloudSettings.tsx` import it, so it only exists once Lucy is on screen. It owns the Lucy page and uses only meanings from `tokens.css`.
 
+`styles/lucy-surfaces.css` is not loaded by `main.tsx` either: `views/Lucy.tsx`, `views/LucyBooth.tsx`, `views/LucyDrawer.tsx`, `views/LucyHeaderPill.tsx`, `views/LucyHookButton.tsx` and `views/LucySpotlight.tsx` import it after `styles/lucy.css`. It owns Lucy away from her page: the header pill, the background chip, Spotlight, the side drawer, the page hooks and the Booth, on meanings from `tokens.css` only, with no `!important`.
+
+`styles/match-deck.css` is not loaded by `main.tsx`: `views/MatchDeck.tsx` imports it, so it arrives with the Match Deck card on Harmonic matches (local and Cloud). It owns the pair's covers, keys and tempos, the shared chord bars, Hear blend and the Yes, Skip and No bar, on meanings from `tokens.css` only, with no `!important`.
+
 ## Feature sheets under the tokens
 
 These sheets load with their own components rather than from `main.tsx`, so they are outside the load order above, but every colour and role in them comes from `tokens.css`. `uf-cascade.test.ts` checks them for raw colours, role definitions and `!important`; `spacing-tokens.test.ts` and `motion-tokens.test.ts` check their spacing and durations (ADR-0462, BF-0462-07).
