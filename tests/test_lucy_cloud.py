@@ -175,7 +175,8 @@ def test_a_turn_streams_uses_tools_proposes_and_settles_through_the_gateway(lucy
     shown = snapshot(lucy, CAROL, conversation)
     reply = shown["messages"][-1]
     assert reply["role"] == "assistant" and reply["status"] == "complete"
-    assert reply["content"] == "Let me look. \n\nI proposed a mix of two songs."
+    # "Let me look." came beside a tool call: a working note, not the answer (cloud_turns.Round)
+    assert reply["content"] == "I proposed a mix of two songs."
     assert shown["conversation"]["title"] == "Make a mix with Afrobeats"
     current = shown["proposal"]["current"]
     assert [s["song_id"] for s in current["snapshot"]["songs"]] == ids[:2]
