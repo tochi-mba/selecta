@@ -35,7 +35,7 @@ export type SceneOptions = {
 export const READY_WAIT_MS = 150;
 
 /** The names a destination may give an element with `data-vt` (feel-scene.css maps each one). */
-export const SHARED_NAMES = ['mix-art', 'song-art', 'page-title', 'player-art', 'brand-mark', 'palette'] as const;
+export const SHARED_NAMES = ['mix-art', 'song-art', 'page-title', 'player-art', 'brand-mark', 'palette', 'seam-diagram', 'song-title'] as const;
 
 type TransitionLike = {
   finished?: Promise<unknown>;
@@ -147,7 +147,13 @@ export function changeScene(update: () => void, doc: Document = document, win: W
   const root = doc.documentElement;
   const direction = options.direction ?? 'jump';
   const mine = ++generation;
-  const unname = nameShared(options.share, doc);
+  let unnamed = false;
+  const rawUnname = nameShared(options.share, doc);
+  const unname = () => {
+    if (unnamed) return;
+    unnamed = true;
+    rawUnname();
+  };
   root.dataset.nav = direction;
   const settle = () => {
     unname();
@@ -159,13 +165,19 @@ export function changeScene(update: () => void, doc: Document = document, win: W
 
   let ready: Promise<unknown> | null = null;
   try { ready = options.ready?.() ?? null; } catch { ready = null; }
-  // with nothing to wait for the swap stays synchronous inside the browser's update callback
+  // Clear source inline view-transition-names right before mounting the new state (after Chromium
+  // has already captured the old snapshot), so a still-mounted list row behind an overlay/inspector
+  // never collides with the destination's CSS view-transition-name in the new snapshot.
   const swap = ready
     ? async () => {
       await Promise.race([ready!.catch(() => undefined), wait(READY_WAIT_MS)]);
+      unname();
       flushSync(update);
     }
-    : () => flushSync(update);
+    : () => {
+      unname();
+      flushSync(update);
+    };
 
   const start = (doc as TransitionDocument).startViewTransition!.bind(doc);
   let transition: TransitionLike | undefined;

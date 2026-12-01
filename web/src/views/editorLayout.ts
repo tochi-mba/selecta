@@ -23,10 +23,11 @@ function matches(query: string): boolean {
 }
 
 export function layoutFor(inspector: boolean): EditorLayout {
+  // Upright phones always get the bottom-sheet PhoneEditor so songs stay visible above the fold.
+  if (matches(COMPACT)) return 'sheet';
   if (inspector) return 'classic';
   // Each layout needs its own query to say yes, so no answer at all (a test page, an old browser, a
   // stub that answers no to everything) keeps the editor as it was.
-  if (matches(COMPACT)) return 'sheet';
   if (matches(SHORT) || matches(NARROWER) || matches(WIDE)) return 'panes';
   return 'classic';
 }

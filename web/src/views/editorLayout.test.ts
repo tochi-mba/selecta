@@ -28,8 +28,10 @@ describe('the editor layout for a window', () => {
     expect(layoutFor(false)).toBe('panes');
   });
 
-  it('with the transition inspector (the local app) the classic editor stays at every size', () => {
-    for (const sizes of [[COMPACT, NARROWER], [SHORT, NARROWER], [NARROWER], [WIDE]]) {
+  it('with the transition inspector (the local app) upright phones get sheet and wider viewports keep classic', () => {
+    windowMatching(COMPACT, NARROWER);
+    expect(layoutFor(true)).toBe('sheet');
+    for (const sizes of [[SHORT, NARROWER], [NARROWER], [WIDE]]) {
       windowMatching(...sizes);
       expect(layoutFor(true)).toBe('classic');
     }

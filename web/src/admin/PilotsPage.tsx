@@ -38,7 +38,7 @@ export function PilotsPage({ api }: { api: AdminFetch }) {
             { key: 'status', label: 'Status', render: (row) => STATUS_WORDS[row.status] ?? row.status },
           ]} />
       </Panel>
-      {pilot && <PilotDetail api={api} pilot={pilot} reload={pilots.reload} />}
+      {pilot && <PilotDetail key={pilot.id} api={api} pilot={pilot} reload={pilots.reload} />}
     </div>
   );
 }
@@ -47,19 +47,21 @@ function PilotDetail({ api, pilot, reload }: { api: AdminFetch; pilot: PilotRow;
   const [days, setDays] = useState(30);
   const [venues, setVenues] = useState(pilot.allowance.venues);
   const [zones, setZones] = useState(pilot.allowance.zones);
+  const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
   const finished = pilot.status === 'converted' || pilot.status === 'ended';
   const run = (action: string, extra: Record<string, unknown> = {}) => async (reason: string) => {
     await api(`/admin/business/pilots/${encodeURIComponent(pilot.id)}/${action}`, post({ reason, ...extra }));
     await reload();
   };
   const latest = pilot.starts_at + 180 * DAY;
-  const extendTo = Math.min(latest, Math.max(pilot.ends_at, Date.now() / 1000) + days * DAY);
+  const atCap = pilot.ends_at >= latest;
+  const extendTo = Math.min(latest, Math.max(pilot.ends_at, nowSec) + days * DAY);
   return (
     <Panel title={pilot.org_name}>
       <p>{STATUS_WORDS[pilot.status]}. Started {when(pilot.starts_at)}, ends {when(pilot.ends_at)}. A pilot lasts at most 180 days (until {when(latest)}).</p>
       {pilot.status !== 'converted' && <div className="admin-filters">
-        <label>Extend by days<input type="number" min={1} max={180} value={days} onChange={(event) => setDays(Math.max(1, Number(event.target.value) || 1))} /></label>
-        <Command label="Extend pilot" run={run('extend', { ends_at: extendTo })} note={`The pilot will end ${when(extendTo)}.`} />
+        <label>Extend by days<input type="number" min={1} max={180} value={days} disabled={atCap} onChange={(event) => setDays(Math.max(1, Number(event.target.value) || 1))} /></label>
+        <Command label="Extend pilot" disabled={atCap} run={run('extend', { ends_at: extendTo })} note={atCap ? 'This pilot has reached the 180-day limit.' : `The pilot will end ${when(extendTo)}.`} />
       </div>}
       {!finished && <>
         <div className="admin-filters">

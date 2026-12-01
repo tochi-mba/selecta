@@ -138,15 +138,20 @@ describe('CI-0171-01 lyric confidence levels', () => {
   };
 
   it.each([
-    ['word-timed', { lyric_status: 'synced', lines: [{ start: 1, end: 4, text: 'Hello there', words: [{ start: 1, end: 2 }, { start: 2, end: 4 }] }] }, /Word highlights follow stored lyric alignment; timing may be approximate\./],
-    ['line-timed', { lyric_status: 'synced', lines: [{ start: 1, end: 4, text: 'Hello there' }] }, /Line-timed lyrics; individual word timing unavailable\./],
-    ['plain', { lyric_status: 'plain', lines: [{ start: 1, end: 4, text: 'Hello there' }] }, /Untimed lyrics - word timing unavailable\./],
-    ['missing', { lyric_status: 'none', lines: [] }, /No lyrics found for this song\./],
-    ['instrumental', { lyric_status: 'instrumental', lines: [] }, /^Instrumental$/],
-  ])('says what kind of lyrics a %s song has, without claiming more precision', async (_kind, more, said) => {
+    ['word-timed', { lyric_status: 'synced', lines: [{ start: 1, end: 4, text: 'Hello there', words: [{ start: 1, end: 2 }, { start: 2, end: 4 }] }] }, /Word highlights follow stored lyric alignment; timing may be approximate\./, true],
+    ['line-timed', { lyric_status: 'synced', lines: [{ start: 1, end: 4, text: 'Hello there' }] }, /Line-timed lyrics; individual word timing unavailable\./, true],
+    ['plain', { lyric_status: 'plain', lines: [{ start: 1, end: 4, text: 'Hello there' }] }, /Untimed lyrics - word timing unavailable\./, true],
+    ['missing', { lyric_status: 'none', lines: [] }, /No lyrics found for this song\./, false],
+    ['instrumental', { lyric_status: 'instrumental', lines: [] }, /^Instrumental$/, false],
+  ])('says what kind of lyrics a %s song has, without claiming more precision', async (_kind, more, said, inTip) => {
     fakeBackend({ 'GET /songs/1': { ...base, ...more } });
     render(view());
-    expect((await screen.findAllByText(said)).length).toBeGreaterThan(0);
+    if (inTip) {
+      const tip = await screen.findByRole('button', { name: 'About lyric timing' });
+      expect(tip.getAttribute('title')).toMatch(said);
+    } else {
+      expect((await screen.findAllByText(said)).length).toBeGreaterThan(0);
+    }
   });
 });
 

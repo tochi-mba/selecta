@@ -14,17 +14,28 @@ export function CommsPage() {
   const [starts, setStarts] = useState('');
   const [ends, setEnds] = useState('');
   const [dismissable, setDismissable] = useState(true);
-  const epoch = (value: string) => (value ? new Date(value).getTime() / 1000 : null);
-  const publish = () => ctx.ask({
-    action: 'banner.publish', title: 'Publish the status banner', button: 'Publish to every customer',
-    consequences: ['Every signed-in customer sees this banner.', data.data?.current ? 'It replaces the banner shown now.' : 'No banner is shown now.', 'End banner takes it down at any time.'],
-    confirmText: 'publish', confirmLabel: 'Type publish to confirm', reasons: REASONS.incident, irreversible: false,
-    run: async (_reason, confirm) => {
-      await write(ctx.api, { path: '/admin/banners', body: { text, level, starts_at: epoch(starts), ends_at: epoch(ends), dismissable, confirm } });
-      ctx.toast({ text: 'The banner is live. End banner takes it down.', tone: 'ok' }); setText(''); await data.reload();
-    },
-    done: 'Published.',
-  });
+  const epoch = (value: string) => {
+    if (!value) return null;
+    const ms = new Date(value).getTime();
+    return Number.isFinite(ms) ? ms / 1000 : Number.NaN;
+  };
+  const startAt = epoch(starts);
+  const endAt = epoch(ends);
+  const invalidWindow = Number.isNaN(startAt) || Number.isNaN(endAt) || (startAt !== null && endAt !== null && endAt <= startAt);
+  const canPublish = text.trim().length > 0 && !invalidWindow;
+  const publish = () => {
+    if (!canPublish) return;
+    ctx.ask({
+      action: 'banner.publish', title: 'Publish the status banner', button: 'Publish to every customer',
+      consequences: ['Every signed-in customer sees this banner.', data.data?.current ? 'It replaces the banner shown now.' : 'No banner is shown now.', 'End banner takes it down at any time.'],
+      confirmText: 'publish', confirmLabel: 'Type publish to confirm', reasons: REASONS.incident, irreversible: false,
+      run: async (reason, confirm) => {
+        await write(ctx.api, { path: '/admin/banners', body: { text: text.trim(), level, starts_at: startAt, ends_at: endAt, dismissable, reason, confirm } });
+        ctx.toast({ text: 'The banner is live. End banner takes it down.', tone: 'ok' }); setText(''); setStarts(''); setEnds(''); await data.reload();
+      },
+      done: 'Published.',
+    });
+  };
   const end = (b: Banner) => careful(ctx, () => write(ctx.api, { path: `/admin/banners/${b.id}/end`, body: {} }).then(() => data.reload()), 'The banner is down.');
   const current = data.data?.current;
   return (
@@ -45,7 +56,8 @@ export function CommsPage() {
         </div>
         <p className="admin-soft">Preview:</p>
         {text.trim() ? <p className={`admin-banner-preview ${level}`}>{text}</p> : <p className="admin-soft">Type the text to see it as customers will.</p>}
-        <ActionButton permission="platform.incidents.manage" onPress={publish}>Publish…</ActionButton>
+        {invalidWindow && <p className="admin-error" role="alert">The end time must be after the start time.</p>}
+        <ActionButton permission="platform.incidents.manage" disabled={!canPublish} onPress={publish}>Publish…</ActionButton>
       </Section>}
       <Section title="Earlier banners" tour="banner-history">
         <AdminTable caption="Banner history" rows={data.data?.history ?? []} rowKey={(b) => b.id} loading={!data.data}

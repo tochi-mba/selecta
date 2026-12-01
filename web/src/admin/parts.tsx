@@ -1,6 +1,7 @@
-import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Status } from '../ui/controls';
 import { AdminError, age, Reading } from './adminApi';
+import { ConsoleContext } from './safety';
 
 /** A number with its freshness: fresh shows its age, stale says so, unknown withholds the value. */
 export function Fresh({ reading, format = String }: { reading: Reading; format?: (value: number) => string }) {
@@ -22,29 +23,58 @@ const COMMAND_TOO_LONG = 'SelectaDJ didn’t answer in time. The change may stil
  * A command button that asks for a reason first. Every admin command is audited with one, so the
  * button stays disabled until a reason is typed.
  */
-export function Command({ label, run, danger, note }: { label: string; run: (reason: string) => Promise<unknown>; danger?: boolean; note?: string }) {
+export function Command({ label, run, danger, note, disabled }: { label: string; run: (reason: string) => Promise<unknown>; danger?: boolean; note?: string; disabled?: boolean }) {
+  const ctx = useContext(ConsoleContext);
+  const viewing = Boolean(ctx && ctx.changesUntil === null);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const submitting = useRef(false);
+  const slowRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    if (slowRef.current !== undefined) window.clearTimeout(slowRef.current);
+  }, []);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (viewing || disabled || submitting.current || !reason.trim()) return;
+    submitting.current = true;
     setBusy(true); setError('');
     // A command that never answers must not hold Working... for ever. After the limit the button is
     // free again and the words say the change may still have landed, so staff check before repeating.
     let over = false;
-    const slow = window.setTimeout(() => { over = true; setBusy(false); setError(COMMAND_TOO_LONG); }, COMMAND_LIMIT_MS);
-    try { await run(reason.trim()); setOpen(false); setReason(''); setError(''); }
-    catch (problem) { if (!over) setError((problem as Error).message); }
-    finally { window.clearTimeout(slow); setBusy(false); }
+    slowRef.current = window.setTimeout(() => {
+      over = true;
+      submitting.current = false;
+      setBusy(false);
+      setError(COMMAND_TOO_LONG);
+    }, COMMAND_LIMIT_MS);
+    try {
+      await run(reason.trim());
+      if (!over) { setOpen(false); setReason(''); setError(''); }
+    } catch (problem) {
+      if (!over) setError((problem as Error).message);
+    } finally {
+      if (slowRef.current !== undefined) { window.clearTimeout(slowRef.current); slowRef.current = undefined; }
+      submitting.current = false;
+      setBusy(false);
+    }
   };
-  if (!open) return <button className={danger ? 'admin-danger' : undefined} onClick={() => setOpen(true)}>{label}</button>;
+  if (!open) {
+    const why = viewing ? 'Press Make changes first' : undefined;
+    return (
+      <span className="admin-action">
+        <button type="button" className={danger ? 'admin-danger' : undefined} disabled={viewing || disabled} title={why} onClick={() => setOpen(true)}>{label}</button>
+        {why && <small className="admin-soft">{why}</small>}
+      </span>
+    );
+  }
   return (
     <form className="admin-command" onSubmit={(event) => void submit(event)} aria-label={label}>
       {note && <p className="admin-note">{note}</p>}
       <label>Reason for “{label}”<input value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={2000} autoFocus /></label>
-      <button className={danger ? 'admin-danger' : 'primary'} disabled={busy || !reason.trim()}>{busy ? 'Working…' : label}</button>
-      <button type="button" onClick={() => { setOpen(false); setError(''); }}>Cancel</button>
+      <button type="submit" className={danger ? 'admin-danger' : 'primary'} disabled={viewing || disabled || busy || !reason.trim()}>{busy ? 'Working…' : label}</button>
+      <button type="button" disabled={busy} onClick={() => { setOpen(false); setError(''); }}>Cancel</button>
       {error && <p className="admin-error" role="alert">{error}</p>}
     </form>
   );

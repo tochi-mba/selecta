@@ -60,6 +60,8 @@ export function useArcTrail(values: readonly number[]) {
     if (!drawing.current) return;
     drawing.current = false;
     setSettled(true);
+    // Deterministic cleanup when transition duration is 0ms (reduced motion/Still) or browser skips transitionend.
+    window.setTimeout(() => setPoints(null), 500);
   };
   const clear = useCallback(() => {
     drawing.current = false;

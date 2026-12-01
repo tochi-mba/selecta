@@ -25,7 +25,11 @@ const boxOf = (element: Element | null | undefined): Box | null => {
 export function travelFrom(was: Box, now: Box): string {
   const dx = was.left - now.left;
   const dy = was.top - now.top;
-  const scale = now.height ? was.height / now.height : 1;
+  const sy = now.height ? was.height / now.height : 1;
+  const sx = now.width ? was.width / now.width : sy;
+  // Use the tighter axis clamped cleanly so a 2-line wrapped title morphing into a 1-line Stage
+  // headline never explodes horizontally off-screen.
+  const scale = Math.min(Math.max(0.35, Math.min(sx, sy)), 2.2);
   return `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${scale.toFixed(3)})`;
 }
 
@@ -109,16 +113,18 @@ export function useStageTravel(header: RefObject<HTMLElement | null>, stage: boo
     const titleNow = boxOf(title);
     if (was.title && titleNow) play(title, [{ transform: travelFrom(was.title, titleNow), transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration, easing });
 
+    const activeOverlays: HTMLElement[] = [];
     if (stage) {
       // the cover has gone from the page: a copy of it grows out to the whole screen and fades into
       // the wash, which fades in under it (feel-listen.css)
       if (was.cover && was.coverBox) {
         const ghost = ghostOf(was.cover, was.coverBox, was.look);
+        activeOverlays.push(ghost);
         const gone = () => ghost.remove();
         window.setTimeout(gone, duration + 80);
         play(ghost, [{ transform: 'none', opacity: 1 }, { transform: fillFrom(was.coverBox, view), opacity: 0 }], { duration, easing, fill: 'forwards' }, gone);
       }
-      return;
+      return () => { for (const el of activeOverlays) el.remove(); };
     }
     // back from Stage: the wash (drawn only with the ambient part) fades away over the page, and the
     // cover settles from the full screen into its place
@@ -127,6 +133,7 @@ export function useStageTravel(header: RefObject<HTMLElement | null>, stage: boo
       wash.className = 'stage-travel-wash';
       wash.setAttribute('aria-hidden', 'true');
       document.body.appendChild(wash);
+      activeOverlays.push(wash);
       const washGone = () => wash.remove();
       window.setTimeout(washGone, duration + 80);
       play(wash, [{ opacity: 1 }, { opacity: 0 }], { duration: Math.max(fade, duration / 2), easing: 'ease-out', fill: 'forwards' }, washGone);
@@ -134,5 +141,6 @@ export function useStageTravel(header: RefObject<HTMLElement | null>, stage: boo
     const cover = node.querySelector(':scope > .cover-art');
     const coverNow = boxOf(cover);
     if (coverNow) play(cover, [{ transform: fillFrom(coverNow, view), opacity: 0 }, { transform: 'none', opacity: 1 }], { duration, easing });
+    return () => { for (const el of activeOverlays) el.remove(); };
   }, [stage, header]);
 }

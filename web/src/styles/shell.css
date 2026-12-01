@@ -62,6 +62,7 @@ a.button.primary { background: var(--primary-fill); color: var(--primary-ink); b
 .nav li a i { font-style: normal; width: 1.4em; text-align: center; flex: none; }
 .nav a[aria-current='true'] { color: var(--text); }
 .nav .count, .mini .count, .context-bar .count { color: var(--request); font: 700 var(--text-sm) var(--mono); font-variant-numeric: tabular-nums; }
+.context-bar .health-attention .count { color: var(--status-warning); }
 
 /* One frame. Every bit of its shape is measured from the numbers in tokens.css, so there is exactly one
    answer to how much room the bars take, whichever bars are showing. */
@@ -396,8 +397,8 @@ button.icon { padding: var(--space-dense) var(--space-2); min-width: 40px; }
 /* notifications sit above whatever else is along the bottom */
 .toasts {
   position: fixed;
-  /* A consent dialog/drawer is the active task; notifications must stay behind it. */
-  z-index: var(--layer-sheet);
+  /* Non-inert toasts live outside #root so Undo stays clickable even while a dialog is open. */
+  z-index: var(--layer-toast);
   right: max(var(--space-4), var(--safe-right));
   bottom: calc(var(--bottom-chrome) + var(--keyboard-inset) + var(--space-3));
   display: grid;
@@ -813,9 +814,11 @@ main.page h1[tabindex='-1']:focus { outline: none; }
   /* Request a song has a row of its own, on one line, with the side bar's toggle under it: side by
      side the words wrapped onto two lines. Kept tight, so the local app's rail still fits a short
      window (1280x500): a rail that can scroll even by 2px catches the wheel meant for the page */
-  .nav-foot { flex-direction: column; align-items: stretch; gap: var(--space-hair); padding-top: var(--space-2); border-top: 1px solid var(--border); }
-  .nav-request { flex: none; justify-content: flex-start; white-space: nowrap; }
-  .nav-collapse { align-self: flex-start; }
+  .nav-foot { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+  .nav-request { flex: 1 1 auto; justify-content: flex-start; white-space: nowrap; min-width: 0; }
+  .nav-collapse { flex: none; align-self: center; }
+  .nav-collapse[aria-pressed='true'] { background: none; color: var(--text-soft); border-color: var(--border); }
+  :root[data-rail='collapsed'] .nav-foot { flex-direction: column; align-items: stretch; gap: var(--space-hair); }
   :root[data-rail='collapsed'] .nav-request { justify-content: center; }
   :root[data-rail='collapsed'] .nav-collapse { align-self: stretch; }
   /* Workspace is already in the rail beside More, so the drawer does not list it twice */

@@ -484,9 +484,10 @@ export function createController(deps: ControllerDeps) {
       }
       draw();
     },
-    /** Staff tapped Tap to start: one tap lasts for the page's life. */
+    /** Staff tapped Tap to start: one tap lasts for the page's life once audio actually unlocks. */
     async tap(): Promise<void> {
-      tapped = (await deps.audio.unlock()) || true;
+      const unlocked = await deps.audio.unlock();
+      if (unlocked) tapped = true;
       syncPlayback();
       draw();
     },

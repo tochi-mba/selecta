@@ -27,12 +27,16 @@ async function readAll(response: Response, onProgress?: (progress: ExportProgres
   const total = Number.isFinite(size) && size > 0 ? size : null;
   const parts: BlobPart[] = [];
   let received = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    received += value.byteLength;
-    onProgress?.({ received, total });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      received += value.byteLength;
+      onProgress?.({ received, total });
+    }
+  } finally {
+    reader.releaseLock();
   }
   return new Blob(parts, { type: response.headers?.get('Content-Type') ?? 'application/zip' });
 }
@@ -43,10 +47,17 @@ const EXPORT_REFUSALS: Record<string, string> = {
   asset_integrity_unavailable: 'One of your audio files didn’t check out against what was stored, so the export stopped. Nothing was lost. Try again, or contact support if it keeps happening.',
 };
 
-export async function downloadExport(token: string, workspaceId: string, fetchImpl: typeof fetch = fetch, onProgress?: (progress: ExportProgress) => void) {
-  const response = await fetchImpl(`${apiOrigin}/api/account/export`, {
-    headers: { Authorization: `Bearer ${token}`, 'X-Workspace-ID': workspaceId },
-  });
+export async function downloadExport(token: string, workspaceId: string, fetchImpl: typeof fetch = fetch, onProgress?: (progress: ExportProgress) => void, signal?: AbortSignal) {
+  let response: Response;
+  try {
+    response = await fetchImpl(`${apiOrigin}/api/account/export`, {
+      headers: { Authorization: `Bearer ${token}`, 'X-Workspace-ID': workspaceId },
+      ...(signal ? { signal } : {}),
+    });
+  } catch (error) {
+    if ((error as { name?: string })?.name === 'AbortError') throw error;
+    throw new CloudError('Your export couldn’t be reached just now. Check your connection and try again.', 0);
+  }
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     // a bare code is never shown (9c3fd508): the two the export can answer get plain words, any other refusal its status words
@@ -60,9 +71,13 @@ export async function downloadExport(token: string, workspaceId: string, fetchIm
   anchor.href = url;
   anchor.download = EXPORT_FILE;
   document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  try {
+    anchor.click();
+  } finally {
+    anchor.remove();
+  }
+  // Keep the object URL alive long enough for Safari/Firefox/mobile download managers to hand off large ZIPs.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return blob.size;
 }
 

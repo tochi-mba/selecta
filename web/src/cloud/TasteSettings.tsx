@@ -21,6 +21,7 @@ export function ListeningSwitch() {
   const learning = taste.ready ? taste.learning : null;
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!shown) return undefined;
@@ -33,10 +34,10 @@ export function ListeningSwitch() {
 
   if (!shown) return null;
 
-  const [optimistic, setOptimistic] = useState<boolean | null>(null);
   const shownLearning = optimistic ?? learning;
 
   const change = async (next: boolean) => {
+    if (saving) return;
     setOptimistic(next);
     setSaving(true);
     setProblem('');
@@ -56,7 +57,7 @@ export function ListeningSwitch() {
         ? <Skeleton lines={1} label="Reading your choice" />
         : shownLearning !== null && (
           <label className="choice">
-            <input type="checkbox" role="switch" checked={shownLearning} aria-busy={saving || undefined} onChange={(event) => void change(event.target.checked)} aria-describedby="cloud-taste-listening-what" />
+            <input type="checkbox" role="switch" checked={shownLearning} disabled={saving} aria-busy={saving || undefined} onChange={(event) => void change(event.target.checked)} aria-describedby="cloud-taste-listening-what" />
             Learn from what I play and skip
           </label>
         )}

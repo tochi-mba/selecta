@@ -123,5 +123,7 @@ export function sanitiseKioskView(input: unknown): KioskView {
   put('network', raw.network === 'online' || raw.network === 'offline' || raw.network === 'unknown' ? raw.network : undefined);
   put('version', text(raw.version)?.slice(0, 40));
   put('pins_on', bool(raw.pins_on));
+  const fade = num(raw.closing_fade_s);
+  put('closing_fade_s', raw.closing_fade_s === null ? null : fade === undefined ? undefined : Math.max(0, Math.min(3600, fade)));
   return view;
 }

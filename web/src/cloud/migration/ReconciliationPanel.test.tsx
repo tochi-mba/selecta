@@ -49,9 +49,11 @@ describe('ReconciliationPanel', () => {
     return { calls, request: request as unknown as <T>(path: string, init?: RequestInit) => Promise<T> };
   }
 
-  it('lists matched and unmatched across every page, with reasons', async () => {
-    const { request } = server();
+  it('waits for explicit click before reading, then lists matched and unmatched across every page, with reasons', async () => {
+    const { calls, request } = server();
     render(<ReconciliationPanel request={request} />);
+    expect(calls).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Compare my libraries' }));
     expect(await screen.findByText('1 matched · 3 only in your cloud library · 2 only on your devices')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Matched' })).getByText('Track One.mp3')).toBeInTheDocument();
     const hosted = screen.getByRole('region', { name: 'Only in your cloud library' });
@@ -63,6 +65,7 @@ describe('ReconciliationPanel', () => {
   it('only ever reads: no delete, no upload, no write of any kind', async () => {
     const { calls, request } = server();
     render(<ReconciliationPanel request={request} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Compare my libraries' }));
     await screen.findByText(/1 matched/);
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
     await screen.findByText(/1 matched/);
@@ -75,6 +78,7 @@ describe('ReconciliationPanel', () => {
   it('says plainly when it cannot load, and changes nothing', async () => {
     const request = vi.fn(async () => { throw new Error('offline'); }) as unknown as <T>(path: string, init?: RequestInit) => Promise<T>;
     render(<ReconciliationPanel request={request} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Compare my libraries' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was changed.');
   });
 
@@ -89,6 +93,7 @@ describe('ReconciliationPanel', () => {
     const request = calls as unknown as <T>(path: string, init?: RequestInit) => Promise<T>;
 
     render(<ReconciliationPanel request={request} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Compare my libraries' }));
 
     expect(await screen.findByText(/10,000-item safety limit/)).toBeInTheDocument();
     expect(calls.mock.calls.filter(([path]) => path.startsWith('/assets'))).toHaveLength(100);
@@ -107,6 +112,7 @@ describe('ReconciliationPanel', () => {
     const request = calls as unknown as <T>(path: string, init?: RequestInit) => Promise<T>;
 
     render(<ReconciliationPanel request={request} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Compare my libraries' }));
 
     expect(await screen.findByText(/10,000-item safety limit/)).toBeInTheDocument();
     expect(calls.mock.calls.filter(([path]) => path.startsWith('/local-media/songs'))).toHaveLength(100);

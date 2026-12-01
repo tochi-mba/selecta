@@ -134,23 +134,26 @@ export function CommandPalette({ commands, onClose, searchSongs = true }: {
     if (last && last.group === group) last.items.push({ command, index });
     else sections.push({ group, items: [{ command, index }] });
   });
-  const option = ({ command, index }: { command: Command; index: number }) => (
-    <li
-      key={command.id}
-      id={optionId(index)}
-      role="option"
-      // the kind comes first, so a song is never heard as a page or an action
-      aria-label={`${kindOf(command)}: ${command.label}${command.unavailable ? `. ${command.unavailable}` : command.detail ? `. ${command.detail}` : ''}`}
-      aria-selected={index === activeIndex}
-      aria-disabled={command.unavailable ? true : undefined}
-      className={`palette-item ${index === activeIndex ? 'on' : ''} ${command.unavailable ? 'off' : ''}`}
-      onMouseEnter={() => { movedBy('mouse'); moveTo(index); }}
-      onClick={() => run(command)}
-    >
-      <bdi>{command.label}</bdi>
-      <small>{command.unavailable ?? (command.detail ? `${command.group} · ${command.detail}` : command.group)}</small>
-    </li>
-  );
+  const option = ({ command, index }: { command: Command; index: number }) => {
+    const subtext = command.unavailable ?? (command.detail ? `${command.group} · ${command.detail}` : command.group);
+    return (
+      <li
+        key={command.id}
+        id={optionId(index)}
+        role="option"
+        // Include both visible label and subtext so WCAG 2.5.3 label-content-name-mismatch always passes.
+        aria-label={`${kindOf(command)}: ${command.label} ${subtext}`}
+        aria-selected={index === activeIndex}
+        aria-disabled={command.unavailable ? true : undefined}
+        className={`palette-item ${index === activeIndex ? 'on' : ''} ${command.unavailable ? 'off' : ''}`}
+        onMouseEnter={() => { movedBy('mouse'); moveTo(index); }}
+        onClick={() => run(command)}
+      >
+        <bdi>{command.label}</bdi>{' '}
+        <small>{subtext}</small>
+      </li>
+    );
+  };
   return (
     <Dialog title="Search and commands" onClose={onClose}>
       <div className="palette">

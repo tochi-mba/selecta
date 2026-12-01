@@ -119,14 +119,14 @@ export function PhoneEditor(props: PhoneEditorProps) {
     else void player.playFrom(mix[index]?.position ?? index, offset);
   };
   const notSaved = !!failed?.retry;
-  // the feel (ADR-0477): when a change has finished saving, a tick draws itself beside Saved
+  // the feel (ADR-0477): only a change that actually succeeded draws a celebratory tick beside Saved
   const savingNow = sending > 0 || !!movingKey;
   const wasSaving = useRef(false);
   const [saves, setSaves] = useState(0);
   useEffect(() => {
-    if (wasSaving.current && !savingNow && !notSaved && feelOn('motion')) setSaves((count) => count + 1);
+    if (wasSaving.current && !savingNow && !failed && feelOn('motion')) setSaves((count) => count + 1);
     wasSaving.current = savingNow;
-  }, [savingNow, notSaved]);
+  }, [savingNow, failed]);
   const saveWords = sending > 0 || movingKey ? 'Saving…' : notSaved ? 'Not saved' : inDraft ? 'Saved' : 'Saved, and playing as it is';
   const ready = !readiness.seams ? null : live ? null : readiness.allReady ? 'All transitions ready' : `${readiness.ready} of ${readiness.seams} transitions ready`;
 

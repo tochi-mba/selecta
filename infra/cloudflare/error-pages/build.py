@@ -62,36 +62,41 @@ MARK = (
 
 STYLE = """
 :root{color-scheme:dark light;--bg:#100f0c;--card:#1a1814;--ink:#f4f0e4;--soft:#a8a292;
---line:#3a362c;--lime:#e8ff3a;--lime-ink:#14140a}
+--line:#3a362c;--lime:#e8ff3a;--lime-ink:#14140a;--ctrl:#24211b}
 @media (prefers-color-scheme:light){:root{--bg:#f5f2e9;--card:#fffdf6;--ink:#16140e;
---soft:#6a6555;--line:#d5cfbd}}
+--soft:#5c5749;--line:#d5cfbd;--ctrl:#ece8db}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);
 color:var(--ink);font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 main{max-width:520px;width:100%;padding:28px;border:1px solid var(--line);border-radius:10px;
 background:var(--card)}
-.brand{display:flex;align-items:center;gap:10px;margin:0 0 20px;
-font:900 20px/1 'Arial Black','Helvetica Neue',Impact,sans-serif}
-h1{margin:0 0 12px;font:900 clamp(1.5rem,5vw,2rem)/1.15 'Arial Black','Helvetica Neue',Impact,
-sans-serif}
+.brand{display:flex;align-items:center;gap:10px;margin:0 0 20px;font-weight:700;font-size:20px;
+line-height:1;letter-spacing:-.025em;font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif}
+h1{margin:0 0 12px;font-weight:700;font-size:clamp(1.5rem,5vw,2rem);line-height:1.12;
+letter-spacing:-.025em;font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif}
 p{margin:0 0 16px}
 .soft{color:var(--soft);font-size:14px}
-button{min-height:44px;padding:10px 18px;border:1px solid #16140e;border-radius:8px;
-background:var(--lime);color:var(--lime-ink);font:600 16px/1 inherit;cursor:pointer}
-button[aria-busy=true]{cursor:progress;opacity:.8}
+button{min-height:44px;padding:10px 18px;border:1px solid rgba(22,20,14,.28);border-radius:8px;
+background:var(--lime);color:var(--lime-ink);font-family:inherit;font-size:16px;font-weight:600;
+line-height:1;cursor:pointer;transition:opacity .12s ease,border-color .12s ease}
+button.secondary{background:var(--ctrl);color:var(--ink);border-color:var(--line)}
+button:hover{opacity:.9}
+button:focus-visible,a:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+button[aria-busy=true]{cursor:progress;opacity:.75}
 a{color:inherit}
 code{user-select:all}
 .mark .disc,.mark .hole{transform-box:fill-box;transform-origin:center}
 @media (prefers-reduced-motion:no-preference){
 .mark .disc{animation:feel-mark-settle .56s cubic-bezier(.2,.9,.3,1.16) both}
 .mark .hole{animation:feel-mark-settle .4s .2s cubic-bezier(.2,.9,.3,1.16) both}}
+@media (forced-colors:active){button,button.secondary{border:2px solid ButtonText}}
 @keyframes feel-mark-settle{from{opacity:0;transform:scale(.4)}}
 """
 
 SCRIPT = """
-(function(){var l='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint8Array(8),c='';
+(function(){var ray='::RAY_ID::';var l='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint8Array(8),c='';
 if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(r);
-for(var i=0;i<8;i++)c+=l[r[i]%l.length];var ref='R-'+c.slice(0,4)+'-'+c.slice(4),
+for(var i=0;i<8;i++)c+=l[r[i]%l.length];var ref=(ray&&ray.indexOf('::')===-1)?ray:'R-'+c.slice(0,4)+'-'+c.slice(4),
 t=new Date().toISOString();document.getElementById('ref').textContent=ref+' at '+t;
 var a=document.getElementById('mail');a.href='mailto:SUPPORT?subject='+
 encodeURIComponent(document.title)+'&body='+encodeURIComponent('Reference: '+ref+' at '+t+
@@ -99,12 +104,15 @@ encodeURIComponent(document.title)+'&body='+encodeURIComponent('Reference: '+ref
 """
 
 
-def page(title: str, words: str, widget: str) -> str:
+def page(name: str, title: str, words: str, widget: str) -> str:
+    calm = name in ("blocked.html", "rate-limited.html")
+    cls = ' class="secondary"' if calm else ""
+    label = "Check again later" if calm else "Try again"
     retry = (
         "" if widget else
         # the press says it is working while the page reloads, since a slow site can take a while
-        "<p><button type=\"button\" onclick=\"this.setAttribute('aria-busy','true');"
-        "this.textContent='Trying again…';location.reload()\">Try again</button></p>"
+        f"<p><button type=\"button\"{cls} onclick=\"this.setAttribute('aria-busy','true');"
+        f"this.textContent='Trying again…';location.reload()\">{label}</button></p>"
     )
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
@@ -122,7 +130,7 @@ def page(title: str, words: str, widget: str) -> str:
 def main() -> None:
     PUBLISHED.mkdir(parents=True, exist_ok=True)
     for name, (title, words, widget) in PAGES.items():
-        html = page(title, words, widget)
+        html = page(name, title, words, widget)
         for folder in (HERE, PUBLISHED):
             (folder / name).write_text(html, encoding="utf-8", newline="\n")
         print(name)

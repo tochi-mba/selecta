@@ -137,10 +137,12 @@ export function SongDetails({ song, onClose, onChanged, notify, onPriority, onNe
       (tempoWrong ? bpmBox : keyBox).current?.focus();
       return;
     }
+    const trimmedBpm = bpm.trim();
+    const trimmedKey = camelot.trim();
     await send({
-      ...(bpm ? { bpm: parseDecimal(bpm) } : {}),
-      ...(camelot ? { camelot: camelot.trim() } : {}),
-      clear: [...(bpm ? [] : ['bpm']), ...(camelot ? [] : ['camelot'])],
+      ...(trimmedBpm ? { bpm: parseDecimal(trimmedBpm) } : {}),
+      ...(trimmedKey ? { camelot: trimmedKey } : {}),
+      clear: [...(trimmedBpm ? [] : ['bpm']), ...(trimmedKey ? [] : ['camelot'])],
     }, 'Saved your correction.');
   };
   const detectedTempo = song.detected_bpm ? Math.round(song.detected_bpm) : null;

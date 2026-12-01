@@ -118,7 +118,7 @@ function SeamEditor(props: {
         if (latestIntent.current !== next) return;
         setProblem('');
         refreshMix();
-        notify('Changed that seam. Rendering it now.', true);
+        notify('Changed that transition. Rendering it now.', true);
       } catch (error) {
         // A failed older request must not delete the user's newer selection or prevent
         // the serialized queue from sending it.

@@ -71,9 +71,7 @@ button[aria-pressed='true'] .soft { color: inherit; }
   margin: 0 0 var(--space-snug);
   overflow-wrap: anywhere;
 }
-/* the heavy face's glyphs reach a little past its tight line box; the padding holds them, and the margin
-   gives that room back, so a long wrapped name reads whole without the box being cut (MP-0280-04) */
-.display.small { font: var(--type-page); letter-spacing: -.025em; padding-bottom: 0.15em; margin-bottom: calc(var(--space-snug) - 0.15em); }
+.display.small { font: var(--type-page); letter-spacing: -.025em; }
 .artist { color: var(--soft); font-size: var(--text-lg); margin: 0 0 var(--space-5); }
 
 .panel { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-5); margin: var(--space-4) 0; }
@@ -88,6 +86,7 @@ legend { padding: 0; margin-bottom: var(--space-2); font-weight: 600; }
   .results button:hover:not(:disabled) { background: var(--surface-raised); }
 }
 .results span { color: var(--soft); }
+[role='listbox'] [role='option'][aria-selected='true'] { background: var(--surface-selected); outline: 1px solid var(--selected); border-radius: var(--radius-sm); }
 
 /* Now */
 .strip { position: relative; height: 92px; margin: var(--space-2) 0 var(--space-5); }
@@ -281,8 +280,8 @@ legend { padding: 0; margin-bottom: var(--space-2); font-weight: 600; }
 .link-handoff q { display: block; color: var(--soft); font-style: italic; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); margin: var(--space-3) 0; }
 .metrics div { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-cozy); display: grid; }
-.metrics strong { font: 900 var(--text-2xl) var(--display); }
-.metrics span { color: var(--soft); font-size: var(--text-sm); }
+.metrics strong { font: 700 var(--text-2xl) var(--display); letter-spacing: -0.02em; }
+.metrics > div > span { color: var(--soft); font-size: var(--text-sm); }
 
 .start { padding-top: 12svh; }
 /* MI-0141-07: room to scroll the folder field, Start and a problem above an on-screen keyboard */

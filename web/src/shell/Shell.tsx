@@ -162,7 +162,8 @@ function ContextBar({ route, onCommands, onActivity, onHelp, onRequests, waiting
   const attention = jobAttention(jobs);
   const on = useFlags();
   const bar = useRef<HTMLElement>(null);
-  useHeaderBlock(bar);
+  const headerKey = `${crumbs.map((c) => c.label).join('/')}|${waiting}|${attention}|${unseen}|${palette}|${Boolean(status)}`;
+  useHeaderBlock(bar, headerKey);
   // S4-0092-09: a new blocker is said once, on whatever page is open; a count that falls is not news
   const heard = useRef(0);
   const speak = on('app.attention_announce');
@@ -235,10 +236,10 @@ function measureHeaderBlock(element: HTMLElement) {
   if (root.style.getPropertyValue('--header-block') !== value) root.style.setProperty('--header-block', value);
 }
 
-function useHeaderBlock(bar: { current: HTMLElement | null }) {
+function useHeaderBlock(bar: { current: HTMLElement | null }, depsKey: string) {
   useLayoutEffect(() => {
     if (bar.current) measureHeaderBlock(bar.current);
-  });
+  }, [bar, depsKey]);
   useEffect(() => {
     const element = bar.current;
     const root = document.documentElement;

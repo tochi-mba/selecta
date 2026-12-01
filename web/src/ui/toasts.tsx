@@ -230,9 +230,9 @@ function ToastRow({ toast, closing = false, onGone, depth = 0 }: { toast: Toast;
     } catch (error) {
       showProblem((error as Error).message || 'Couldn’t undo that.');
       setUndoing(false);
+      start();
     } finally {
       inFlight.current = false;
-      start();
     }
   };
   return (
@@ -246,9 +246,9 @@ function ToastRow({ toast, closing = false, onGone, depth = 0 }: { toast: Toast;
       inert={closing || undefined}
       style={{ '--depth': depth } as CSSProperties}
       onMouseEnter={closing ? undefined : hold}
-      onMouseLeave={closing ? undefined : start}
+      onMouseLeave={closing ? undefined : () => { if (!row.current?.contains(document.activeElement)) start(); }}
       onFocus={closing ? undefined : hold}
-      onBlur={closing ? undefined : start}
+      onBlur={closing ? undefined : (event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) start(); }}
       onPointerDown={dragStart}
       onPointerMove={dragMove}
       onPointerUp={(event) => dragEnd(event)}
@@ -298,7 +298,7 @@ export function Toaster() {
   if (!rows.length) return null;
   const live = rows.filter((item) => !item.closing).map((item) => item.toast.id);
   return createPortal(
-    <div className="toasts" aria-label="Notifications">
+    <div className="toasts" role="region" aria-label="Notifications">
       {rows.map(({ toast, closing }) => <ToastRow key={toast.id} toast={toast} closing={closing} onGone={finished} depth={closing ? 0 : live.length - 1 - live.indexOf(toast.id)} />)}
     </div>,
     document.body,

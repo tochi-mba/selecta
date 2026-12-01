@@ -56,13 +56,17 @@ export function useZoneSpeaker({ api, workspaceId, zoneId, zoneName, speakerFor 
   const segments = useRef<Segment[]>([]);
   const wake = useRef<WakeLockHold | null>(null);
   const speaking = useRef(false);
+  const starting = useRef(false);
+  const deviceWorkspace = useRef<string | null>(null);
   const focusId: FocusId = `zone:${workspaceId}:${zoneId}`;
+  const focusIdRef = useRef<FocusId>(focusId);
+  focusIdRef.current = focusId;
 
   const serverNow = () => Date.now() / 1000 + offset.current;
   const learnClock = (sentAt: number, serverTime: number) => { offset.current = serverTime - (sentAt + Date.now()) / 2000; };
 
   const register = useCallback(async (): Promise<string> => {
-    if (device.current) return device.current;
+    if (device.current && deviceWorkspace.current === workspaceId) return device.current;
     const facts = currentFacts();
     const made = await api<{ device: { id: string } }>('/devices', {
       method: 'POST',
@@ -70,6 +74,7 @@ export function useZoneSpeaker({ api, workspaceId, zoneId, zoneName, speakerFor 
     }, workspaceId);
     remember(workspaceId, made.device.id);
     device.current = made.device.id;
+    deviceWorkspace.current = workspaceId;
     return made.device.id;
   }, [api, workspaceId]);
 
@@ -85,6 +90,20 @@ export function useZoneSpeaker({ api, workspaceId, zoneId, zoneName, speakerFor 
     const answer = await api<{ url: string }>(SPEAKER_ROUTES.segment(zoneId), { method: 'POST', body: JSON.stringify({ key: found.key }) }, workspaceId);
     return answer?.url ?? null;
   }, [api, loadHorizon, workspaceId, zoneId]);
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
+
+  // Switching zones or workspaces must never keep fetching segments or playing from the previous zone.
+  const scopeRef = useRef(`${workspaceId}:${zoneId}`);
+  useEffect(() => {
+    const nextScope = `${workspaceId}:${zoneId}`;
+    if (scopeRef.current === nextScope) return;
+    scopeRef.current = nextScope;
+    segments.current = [];
+    if (speaking.current) void handBackRef.current();
+    speaker.current?.dispose?.();
+    speaker.current = null;
+  }, [workspaceId, zoneId]);
 
   const stop = useCallback((why: string, fadeMs = FADE_MS) => {
     speaking.current = false;
@@ -99,6 +118,8 @@ export function useZoneSpeaker({ api, workspaceId, zoneId, zoneName, speakerFor 
   }, [focusId]);
 
   const playHere = useCallback(async (confirm = false): Promise<'speaking' | 'confirm' | 'failed'> => {
+    if (starting.current) return 'failed';
+    starting.current = true;
     setError(''); setMessage(''); setPhase('starting');
     try {
       const id = await register();
@@ -108,7 +129,7 @@ export function useZoneSpeaker({ api, workspaceId, zoneId, zoneName, speakerFor 
       session.current = moved.session;
       fence.current = moved.session.fence;
       await loadHorizon();
-      if (!speaker.current) speaker.current = speakerFor(new Audio(), source);
+      if (!speaker.current) speaker.current = speakerFor(new Audio(), (idx) => sourceRef.current(idx));
       if (typeof moved.session.volume === 'number') speaker.current.setVolume?.(Math.min(1, Math.max(0, moved.session.volume / 100)));
       wake.current = wake.current ?? holdWakeLock();
       speaking.current = true;
@@ -123,8 +144,10 @@ export function useZoneSpeaker({ api, workspaceId, zoneId, zoneName, speakerFor 
       stop('', 0);
       setError(refused.message);
       return 'failed';
+    } finally {
+      starting.current = false;
     }
-  }, [focusId, loadHorizon, register, source, speakerFor, stop, zoneId, zoneName]);
+  }, [focusId, loadHorizon, register, speakerFor, stop, zoneId, zoneName]);
 
   const handBack = useCallback(async () => {
     const id = device.current;
@@ -176,7 +199,7 @@ export function useZoneSpeaker({ api, workspaceId, zoneId, zoneName, speakerFor 
   useEffect(() => () => {
     if (speaking.current) void handBackRef.current();
     speaker.current?.dispose?.();
-    releaseFocus(focusId);
+    releaseFocus(focusIdRef.current);
   }, []);
 
   return {

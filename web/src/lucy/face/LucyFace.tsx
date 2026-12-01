@@ -197,7 +197,7 @@ export function LucyFace({
           {faceBody}
         </span>
       )}
-      {interactive && <span className="sr-only" role="status" aria-live="polite">{said}</span>}
+      {interactive && <span className="visually-hidden" role="status" aria-live="polite">{said}</span>}
     </div>
   );
 }

@@ -450,6 +450,7 @@ export class SetPlayer {
     const mix = this.getMix();
     const item = mix[position];
     if (!item) return;
+    stopPreviewsOnly();
     this.stopAll();
     const generation = this.playGeneration;
     const context = this.audio();
@@ -458,6 +459,11 @@ export class SetPlayer {
     if (!woken) {
       this.update({ phase: 'idle', position, songTime: offset, duration: item.duration, inSeam: false, notice: 'Your browser is holding the sound back. Press play to start.' });
       return;
+    }
+    if (this.master) {
+      const now = context.currentTime;
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setValueAtTime(1, now);
     }
     this.update({ phase: 'loading', position, songTime: offset, duration: item.duration, notice: '', inSeam: false });
     let buffer: AudioBuffer;
@@ -499,13 +505,14 @@ export class SetPlayer {
   async pause() {
     if (this.state.phase !== 'playing' || !this.context) return;
     const context = this.context;
-    // Flip UI synchronously on press (0ms) and ramp gain down in 8ms before suspending.
+    // Flip UI synchronously on press (0ms) and ramp master gain down in 8ms before suspending so
+    // any scheduled seam fade envelopes on individual layers remain intact across pause/resume.
     this.update({ phase: 'paused' });
-    if (this.current && context.state === 'running') {
+    if (this.master && context.state === 'running') {
       const now = context.currentTime;
-      this.current.gain.gain.cancelScheduledValues(now);
-      this.current.gain.gain.setValueAtTime(this.current.gain.gain.value, now);
-      this.current.gain.gain.linearRampToValueAtTime(0, now + 0.008);
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setValueAtTime(this.master.gain.value, now);
+      this.master.gain.linearRampToValueAtTime(0, now + 0.008);
     }
     await this.hold(context);
   }
@@ -521,11 +528,11 @@ export class SetPlayer {
     // Optimistically show playing immediately; roll back if the browser refuses to wake audio.
     this.update({ phase: 'playing', notice: '' });
     if (await this.wake(context)) {
-      if (this.current && context.state === 'running') {
+      if (this.master && context.state === 'running') {
         const now = context.currentTime;
-        this.current.gain.gain.cancelScheduledValues(now);
-        this.current.gain.gain.setValueAtTime(0, now);
-        this.current.gain.gain.linearRampToValueAtTime(1, now + 0.008);
+        this.master.gain.cancelScheduledValues(now);
+        this.master.gain.setValueAtTime(0, now);
+        this.master.gain.linearRampToValueAtTime(1, now + 0.008);
       }
     } else {
       this.update({ phase: 'paused', notice: 'Your browser is holding the sound back. Press play to carry on.' });
@@ -543,8 +550,8 @@ export class SetPlayer {
     mainPlayerTouched();
     stopPreviewsOnly();
     const current = this.current;
-    // pressed again while the last press is still loading: carry on from where that was going
-    if (!current && this.state.phase !== 'loading') return;
+    // pressed again while loading, or after a paused seek cleared the live layer
+    if (!current && this.state.phase !== 'loading' && this.state.phase !== 'paused') return;
     const found = current ? audiblePosition(this.getMix(), current.songId, current.position) : this.state.position;
     // a playing song that was removed has no place: what slid into it comes next, not the top of the mix
     const nextPosition = current && found < 0 ? current.position : found + 1;
@@ -570,7 +577,15 @@ export class SetPlayer {
     stopPreviewsOnly();
     const current = this.current;
     if (!current) {
-      if (this.state.phase === 'idle' || this.state.phase === 'loading') await this.playFrom(Math.max(this.state.position - 1, 0));
+      if (this.state.phase === 'idle' || this.state.phase === 'loading') {
+        await this.playFrom(Math.max(this.state.position - 1, 0));
+      } else if (this.state.phase === 'paused') {
+        if (this.state.songTime > RESTART_WITHIN || this.state.position <= 0) {
+          this.update({ songTime: 0 });
+        } else {
+          await this.playFrom(this.state.position - 1);
+        }
+      }
       return;
     }
     if (this.transitionIsLive()) {
@@ -637,7 +652,25 @@ export class SetPlayer {
     stopPreviewsOnly();
     const mix = this.getMix();
     const current = this.current;
-    if (!current) return;
+    if (!current) {
+      if (this.state.phase === 'paused') {
+        const position = this.state.position;
+        const seam = mix[position + 1]?.seam?.state;
+        if (seam?.status === 'ready' && seam.a_source_start !== undefined) {
+          const target = Math.max(seam.a_source_start - SKIP_LEAD, 0);
+          if (target > this.state.songTime + 1) {
+            await this.playFrom(position, target);
+            this.update({ notice: 'Jumped to just before the seam.' });
+            return;
+          }
+        }
+        if (mix[position + 1]) {
+          await this.playFrom(position + 1);
+          this.update({ notice: seam?.status === 'ready' ? '' : 'That seam wasn’t ready, so this skipped straight on.' });
+        }
+      }
+      return;
+    }
     const seam = mix[current.position + 1]?.seam?.state;
     if (seam?.status === 'ready' && seam.a_source_start !== undefined) {
       const target = Math.max(seam.a_source_start - SKIP_LEAD, 0);
@@ -802,7 +835,12 @@ export class SetPlayer {
     if (!nextItem) {
       if (now > current.startedAt + (current.duration - current.offset)) {
         listenEnded(current.songId, 'complete', this.heardOf(current), time);
-        this.update({ phase: 'idle', songTime: 0 });
+        this.stopAll();
+        if (this.timer !== null) {
+          window.clearInterval(this.timer);
+          this.timer = null;
+        }
+        this.update({ phase: 'idle', songTime: 0, inSeam: false, seamAt: null });
       }
       return;
     }
@@ -872,7 +910,7 @@ export class SetPlayer {
     clip.gain.gain.setValueAtTime(1, clipEnd - SEAM_FADE);
     clip.gain.gain.linearRampToValueAtTime(0, clipEnd);
     const after = this.layer(nextBuffer);
-    const offset = (seam.b_source_end ?? 0) - SEAM_FADE;
+    const offset = Math.max(0, (seam.b_source_end ?? 0) - SEAM_FADE);
     after.gain.gain.setValueAtTime(0, clipEnd - SEAM_FADE);
     after.gain.gain.linearRampToValueAtTime(1, clipEnd);
     after.source.start(clipEnd - SEAM_FADE, offset);
@@ -944,6 +982,14 @@ export class SetPlayer {
     }
     const playing = this.layer(buffer);
     const at = Math.max(context.currentTime + 0.05, current.startedAt + (current.duration - current.offset) - END_FADE);
+    current.gain.gain.cancelScheduledValues(at);
+    current.gain.gain.setValueAtTime(1, at);
+    current.gain.gain.linearRampToValueAtTime(0, at + END_FADE);
+    try {
+      current.source.stop(at + END_FADE + 0.05);
+    } catch {
+      /* outgoing source may already have ended */
+    }
     playing.gain.gain.setValueAtTime(0, at);
     playing.gain.gain.linearRampToValueAtTime(1, at + END_FADE);
     playing.source.start(at);

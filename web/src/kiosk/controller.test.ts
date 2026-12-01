@@ -36,9 +36,17 @@ function setup(over: { paired?: boolean; autoplay?: boolean; online?: boolean; w
     mode: () => 'horizon' as const, playing: () => player.started, fadingOut: () => false,
     position: () => ({ segment: null, offsetS: 0 }), level: () => -20, contextState: () => 'running', current: () => null,
   };
+  let unlocked = over.autoplay ?? true;
   const audio = {
-    player, context: null, unlocked: () => over.autoplay ?? true,
-    unlock: vi.fn(async () => over.autoplay ?? true), playing: () => player.started, savedHoursAhead: () => 2,
+    player, context: null, unlocked: () => unlocked,
+    unlock: vi.fn(async () => {
+      if (!unlocked) {
+        // First call during boot reflects blocked autoplay; explicit tap unlocks.
+        unlocked = true;
+        return false;
+      }
+      return true;
+    }), playing: () => player.started, savedHoursAhead: () => 2,
   } as unknown as ZoneAudio;
   const api = {
     setNonce: vi.fn(), nonce: () => 'n',

@@ -44,7 +44,7 @@ export function StaffControlDeck({ zoneName, paused, steerable, onSteer, onSkip,
       {steerable && <BigAction run={onSkip}>{STAFF_COPY.skip}</BigAction>}
       {paused
         ? <BigAction run={onResume}>{STAFF_COPY.resume}</BigAction>
-        : <BigAction run={onPause} disabled={steerable ? null : undefined}>{STAFF_COPY.pause}</BigAction>}
+        : <BigAction run={onPause} disabled={steerable ? null : STAFF_COPY.nothingNow}>{STAFF_COPY.pause}</BigAction>}
       <BigAction run={onRequests} detail={`${requests} waiting`}>{STAFF_COPY.requests}</BigAction>
       {stayLate?.kind === 'offer' && <BigAction className="biz-deck-wide" run={stayLate.run} disabled={stayLate.disabled}>{stayLate.words}</BigAction>}
       {stayLate?.kind === 'on' && <p className="biz-staff-line biz-deck-wide">{stayLate.words}</p>}

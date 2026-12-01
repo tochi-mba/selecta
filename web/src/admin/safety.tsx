@@ -47,21 +47,26 @@ export async function write<T>(api: AdminFetch, { path, method = 'POST', body }:
  * Billing role") or the console is in view mode; ignores clicks for 500 ms after it becomes
  * enabled, so a button appearing under the pointer is never pressed by accident.
  */
-export function ActionButton({ permission, onPress, children, danger, label }: { permission: string; onPress: () => void; children: ReactNode; danger?: boolean; label?: string }) {
+export function ActionButton({ permission, onPress, children, danger, label, disabled: extraDisabled }: { permission: string; onPress: () => void; children: ReactNode; danger?: boolean; label?: string; disabled?: boolean }) {
   const ctx = useConsole();
   const allowed = ctx.can(permission);
   const viewing = ctx.changesUntil === null;
   const enabledAt = useRef(0);
-  const disabled = !allowed || viewing;
+  const timer = useRef<number | undefined>(undefined);
+  const disabled = !allowed || viewing || Boolean(extraDisabled);
   const [pending, setPending] = useState(false);
   useEffect(() => { if (!disabled) enabledAt.current = Date.now(); }, [disabled]);
+  useEffect(() => () => { if (timer.current !== undefined) window.clearTimeout(timer.current); }, []);
   const why = !allowed ? ctx.needs(permission) : viewing ? 'Press Make changes first' : undefined;
   return (
     <span className="admin-action">
       <button type="button" className={danger ? 'admin-danger' : undefined} aria-label={label} disabled={disabled || pending} aria-describedby={undefined} title={why}
         onClick={() => {
           if (Date.now() - enabledAt.current < 500) return;
-          setPending(true); onPress(); window.setTimeout(() => setPending(false), 800);
+          setPending(true);
+          onPress();
+          if (timer.current !== undefined) window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => { timer.current = undefined; setPending(false); }, 800);
         }}>{children}</button>
       {why && <small className="admin-soft">{why}</small>}
     </span>
@@ -86,26 +91,65 @@ export function DangerDialog({ request, environment, onClose }: { request: Dange
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const submitting = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);
   const [armedAt] = useState(() => Date.now());
-  useEffect(() => { cancel.current?.focus(); }, []);
+  useEffect(() => {
+    cancel.current?.focus();
+    const restore = opener.current;
+    return () => {
+      if (restore && restore.isConnected) restore.focus();
+    };
+  }, []);
   const ok = reason.trim().length > 0 && typed.trim().toLowerCase() === request.confirmText.trim().toLowerCase();
   const keys = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') { event.preventDefault(); onClose(); }
-    // Enter never confirms a dangerous dialog: only a click (or Space) on its button does.
-    if (event.key === 'Enter' && (event.target as HTMLElement).tagName !== 'BUTTON') event.preventDefault();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (!submitting.current) onClose();
+      return;
+    }
+    // Enter never confirms a dangerous dialog: only a click (or Space) on its confirm button does.
+    if (event.key === 'Enter' && event.target !== cancel.current) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === 'Tab' && dialogRef.current) {
+      const focusables = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'));
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
   };
   const proceed = async () => {
-    if (!ok || busy || Date.now() - armedAt < 500) return;
+    if (!ok || submitting.current || Date.now() - armedAt < 500) return;
+    submitting.current = true;
     setBusy(true); setError('');
-    try { await request.run(reason.trim(), typed.trim()); onClose(); }
-    catch (problem) { setError((problem as Error).message); }
-    finally { setBusy(false); }
+    let over = false;
+    const slow = window.setTimeout(() => {
+      over = true;
+      submitting.current = false;
+      setBusy(false);
+      setError('SelectaDJ didn’t answer in time. The change may still have been made: reload this page to check before trying again.');
+    }, 60_000);
+    try {
+      await request.run(reason.trim(), typed.trim());
+      if (!over) onClose();
+    } catch (problem) {
+      if (!over) setError((problem as Error).message);
+    } finally {
+      window.clearTimeout(slow);
+      submitting.current = false;
+      setBusy(false);
+    }
   };
   const production = environment === 'production';
   return (
     <div className="admin-dialog-backdrop">
-      <div className="admin-dialog" role="alertdialog" aria-modal="true" aria-labelledby="danger-title" aria-describedby="danger-what" onKeyDown={keys}>
+      <div ref={dialogRef} className="admin-dialog" role="alertdialog" aria-modal="true" aria-labelledby="danger-title" aria-describedby="danger-what" onKeyDown={keys}>
         <h2 id="danger-title">{request.title}{production && <span className="admin-badge bad">Production</span>}</h2>
         <div id="danger-what">
           <p>This will:</p>
@@ -122,7 +166,7 @@ export function DangerDialog({ request, environment, onClose }: { request: Dange
         </label>
         {error && <p className="admin-error" role="alert">{error}</p>}
         <div className="admin-dialog-buttons">
-          <button ref={cancel} type="button" onClick={onClose}>Cancel</button>
+          <button ref={cancel} type="button" disabled={busy} onClick={onClose}>Cancel</button>
           <button type="button" className="admin-danger" disabled={!ok || busy} onClick={() => void proceed()}>{busy ? 'Working…' : request.button}</button>
         </div>
       </div>

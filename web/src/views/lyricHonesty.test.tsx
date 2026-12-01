@@ -24,13 +24,14 @@ function listen(detail: Partial<SongDetail>) {
 describe('timed lyrics say how they are timed', () => {
   it('word-aligned lyrics say their timing may be approximate', async () => {
     listen({ lyric_status: 'synced', lines: [{ start: 1, end: 4, text: 'one two', words: [{ start: 1, end: 2 }, { start: 2, end: 4 }] }] } as Partial<SongDetail>);
-    expect(await screen.findByText('Word highlights follow stored lyric alignment; timing may be approximate.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'About lyric timing' })).toHaveAttribute('title', 'Word highlights follow stored lyric alignment; timing may be approximate.');
   });
 
   it('line-timed lyrics never claim word timing', async () => {
     listen({ lyric_status: 'synced', lines: [{ start: 1, end: 4, text: 'one two' }] } as Partial<SongDetail>);
-    expect(await screen.findByText('Line-timed lyrics; individual word timing unavailable.')).toBeInTheDocument();
-    expect(screen.queryByText(/timing may be approximate/)).toBeNull();
+    const tip = await screen.findByRole('button', { name: 'About lyric timing' });
+    expect(tip).toHaveAttribute('title', 'Line-timed lyrics; individual word timing unavailable.');
+    expect(tip.getAttribute('title')).not.toMatch(/timing may be approximate/);
   });
 
   it('untimed lyrics say so instead of following along', async () => {

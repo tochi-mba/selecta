@@ -46,15 +46,15 @@ export function ScopeTag({ scope }: { scope: SettingScope }) {
 
 /** `savesEveryMix`: the browser runtime, where every mix made is saved to My Mixes and each
  * transition is worked out as it plays rather than prepared ahead. */
-export function MixIntentGuide({ replacing, mixName, savesEveryMix = false }: { replacing: boolean; mixName: string; savesEveryMix?: boolean }) {
+export function MixIntentGuide({ replacing, mixName, savesEveryMix = false, defaultOpen = false }: { replacing: boolean; mixName: string; savesEveryMix?: boolean; defaultOpen?: boolean }) {
   const on = useFlags();
   const editor = on('editor');
   const drafts = on('drafts');
   const lucy = on('lucy');
   const keep = editor || drafts || lucy;
   return (
-    <section className="mix-intents" aria-labelledby="mix-intents-title" data-flag="mixes.intent_language">
-      <h2 id="mix-intents-title" className="eyebrow">What would you like to do?</h2>
+    <details className="mix-intents" open={defaultOpen} data-flag="mixes.intent_language">
+      <summary id="mix-intents-title" className="eyebrow">How Make a Mix works</summary>
       <div className="mix-intent-pair">
         <article className="mix-intent" data-intent="quick-listen">
           <h3>Quick listen</h3>
@@ -108,6 +108,6 @@ export function MixIntentGuide({ replacing, mixName, savesEveryMix = false }: { 
           )}
         </ul>
       </details>
-    </section>
+    </details>
   );
 }

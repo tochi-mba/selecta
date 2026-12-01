@@ -7,7 +7,7 @@
 // used on the header band and the main button only when the server says it passes 4.5:1 in
 // both themes. The guest token lives in an HttpOnly cookie the page can't read.
 
-import { ApiError, call, h, patch, replace, type Song } from '../rooms/dom';
+import { ApiError, call, h, patch, replace, safeAccentStyle, safeLogoUrl, type Song } from '../rooms/dom';
 import * as social from './social/social';
 
 type Branding = { venue_name: string; zone_name: string; footer: string; logo_url: string | null; welcome: string | null; accent: string | null; accent_ink: string | null };
@@ -27,7 +27,7 @@ const UNAVAILABLE = "Requests aren't available here";
 
 /** Visible for tests: the accent styles to apply, or none when the server didn't approve one. */
 export function accentStyle(branding: Pick<Branding, 'accent' | 'accent_ink'>): string {
-  return branding.accent && branding.accent_ink ? `background:${branding.accent};color:${branding.accent_ink}` : '';
+  return safeAccentStyle(branding);
 }
 
 export function startVenue(root: HTMLElement, code: string): void {
@@ -155,11 +155,20 @@ export function startVenue(root: HTMLElement, code: string): void {
   }
 
   function draw(): void {
-    if (!state) return;
+    if (!state) {
+      if (notice) {
+        replace(root, h('section', { className: 'g-card' },
+          h('h1', {}, 'Could not load this room'),
+          h('p', { className: 'g-error', role: 'alert' }, notice),
+          h('button', { className: 'g-primary', type: 'button', onclick: () => { notice = ''; void refresh(); } }, 'Try again')));
+      }
+      return;
+    }
     const view = state;
     const brand = state.branding;
+    const logoUrl = safeLogoUrl(brand.logo_url);
     const band = h('header', { className: 'g-brand', 'data-key': 'brand', style: accentStyle(brand) },
-      brand.logo_url ? h('img', { src: brand.logo_url, alt: '', className: 'g-logo', width: 48, height: 48 }) : null,
+      logoUrl ? h('img', { src: logoUrl, alt: '', className: 'g-logo', width: 48, height: 48 }) : null,
       h('p', { className: 'g-eyebrow' }, brand.venue_name),
       h('h1', {}, brand.zone_name));
     const parts: (Node | null)[] = [band];

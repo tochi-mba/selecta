@@ -1,4 +1,4 @@
-import { Fragment, ReactNode } from 'react';
+import { Fragment, ReactNode, useState } from 'react';
 import { listed } from '../shell/manifest';
 import { Icon } from '../ui/Icon';
 import { Badge, SETTINGS_ANCHORS, SettingsGroup, SettingsLayout, SettingsPlace } from './AccountLayout';
@@ -67,13 +67,32 @@ export function AccountPage({ places, profile, lucy, data, dataAbout = dataGroup
   const lucyCards = some(lucy);
   const advancedCards = some(advanced);
   const dangerCards = some(danger);
+  const profileCards = some(profile);
+  const dataCards = some(data);
+  const tabs: { id: 'all' | 'profile' | 'lucy' | 'data' | 'advanced' | 'danger'; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'profile', label: 'Profile' },
+    ...(lucyCards ? [{ id: 'lucy' as const, label: 'Lucy' }] : []),
+    { id: 'data', label: 'Data & privacy' },
+    ...(advancedCards ? [{ id: 'advanced' as const, label: 'Advanced' }] : []),
+    ...(dangerCards ? [{ id: 'danger' as const, label: 'Danger zone' }] : []),
+  ];
+  const [section, setSection] = useState<'all' | 'profile' | 'lucy' | 'data' | 'advanced' | 'danger'>('all');
+  const show = (id: 'profile' | 'lucy' | 'data' | 'advanced' | 'danger') => section === 'all' || section === id;
   return (
     <SettingsLayout current="profile" places={places}>
-      <SettingsGroup id={SETTINGS_ANCHORS.profile} title="Profile" about="Who is signed in on this device.">{some(profile)}</SettingsGroup>
-      {lucyCards && <SettingsGroup id={SETTINGS_ANCHORS.lucy} title="Lucy" about="Your AI mixing assistant: when it helps, and what it may see.">{lucyCards}</SettingsGroup>}
-      <SettingsGroup id={SETTINGS_ANCHORS.data} title="Data & privacy" about={dataAbout}>{some(data)}</SettingsGroup>
-      {advancedCards && <SettingsGroup id={SETTINGS_ANCHORS.advanced} title="Advanced" about="Previews and checks. Most people never need these.">{advancedCards}</SettingsGroup>}
-      {dangerCards && <SettingsGroup id="settings-danger" tone="danger" title="Danger zone">{dangerCards}</SettingsGroup>}
+      <nav className="chips acct-section-tabs" aria-label="Account sections">
+        {tabs.map((tab) => (
+          <button key={tab.id} type="button" aria-pressed={section === tab.id} onClick={() => setSection(tab.id)}>
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+      {show('profile') && <SettingsGroup id={SETTINGS_ANCHORS.profile} title="Profile" about="Who is signed in on this device.">{profileCards}</SettingsGroup>}
+      {lucyCards && show('lucy') && <SettingsGroup id={SETTINGS_ANCHORS.lucy} title="Lucy" about="Your AI mixing assistant: when it helps, and what it may see.">{lucyCards}</SettingsGroup>}
+      {show('data') && <SettingsGroup id={SETTINGS_ANCHORS.data} title="Data & privacy" about={dataAbout}>{dataCards}</SettingsGroup>}
+      {advancedCards && show('advanced') && <SettingsGroup id={SETTINGS_ANCHORS.advanced} title="Advanced" about="Previews and checks. Most people never need these.">{advancedCards}</SettingsGroup>}
+      {dangerCards && show('danger') && <SettingsGroup id="settings-danger" tone="danger" title="Danger zone">{dangerCards}</SettingsGroup>}
     </SettingsLayout>
   );
 }

@@ -45,7 +45,7 @@ function describe(rule: Rule) {
   const p = rule.params;
   if (rule.kind === 'kill_switch') return 'Off for everyone';
   if (rule.kind === 'segment') return `${p.on ? 'On' : 'Off'} for ${(p.plans as string[] | undefined)?.join(', ') ?? 'a segment'}`;
-  if (rule.kind === 'users') return `${p.on ? 'On' : 'Off'} for ${(p.ids as string[]).length} users`;
+  if (rule.kind === 'users') return `${p.on ? 'On' : 'Off'} for ${Array.isArray(p.ids) ? p.ids.length : 0} users`;
   if (rule.kind === 'percentage') return `${p.percent}% rollout${p.plans ? ` of ${(p.plans as string[]).join(', ')}` : ''}`;
   if (rule.kind === 'schedule') return `${p.on === false ? 'Off' : 'On'} ${p.from ? `from ${when(p.from as number)}` : ''} ${p.until ? `until ${when(p.until as number)}` : ''}`.trim();
   if (rule.kind === 'follows') return `${p.on === false ? 'Off' : 'On'} wherever ${String(p.flag)} is on`;
@@ -58,7 +58,11 @@ export function paramsFor(action: FlagAction, form: { plan: string; users: strin
   if (action === 'off_for_users') return { user_ids: form.users.split(/[\s,]+/).filter(Boolean) };
   if (action === 'rollout') return { percent: form.percent, plans: form.plan ? [form.plan] : undefined };
   if (action === 'schedule') {
-    const at = (text: string) => (text ? Math.floor(new Date(text).getTime() / 1000) : undefined);
+    const at = (text: string) => {
+      if (!text) return undefined;
+      const ms = new Date(text).getTime();
+      return Number.isFinite(ms) ? Math.floor(ms / 1000) : undefined;
+    };
     return { from: at(form.from), until: at(form.until), on: true };
   }
   return {};
@@ -100,15 +104,21 @@ function FlagDetail({ api, flag, can, onChanged }: { api: AdminFetch; flag: Flag
   const [saved, setSaved] = useState(0);
   const [savedNow, setSavedNow] = useState(false);
   const moving = useMotionOn();
-  const history = useLoad(() => api<{ versions: Version[] }>(`/admin/flags/history?flag_id=${encodeURIComponent(flag.id)}`), [api, flag.id]);
+  const encodedId = encodeURIComponent(flag.id);
+  const history = useLoad(() => api<{ versions: Version[] }>(`/admin/flags/history?flag_id=${encodedId}`), [api, encodedId]);
   const body = (reason = '') => ({ action, reason, params: paramsFor(action, form) });
+  const updateForm = (patch: Partial<typeof form>) => {
+    setForm((prev) => ({ ...prev, ...patch }));
+    // Any rule edit invalidates an earlier impact preview so broad rollouts cannot ship unpreviewed.
+    setImpact(null);
+  };
   const preview = async (event: FormEvent) => {
     event.preventDefault(); setError(''); setOutcome(''); setSavedNow(false);
-    try { setImpact(await api<Impact>(`/admin/flags/${flag.id}/impact`, post(body()))); }
+    try { setImpact(await api<Impact>(`/admin/flags/${encodedId}/impact`, post(body()))); }
     catch (problem) { setError((problem as Error).message); setImpact(null); }
   };
   const apply = async (reason: string) => {
-    const done = await api<Outcome>(`/admin/flags/${flag.id}/change`, post(body(reason)));
+    const done = await api<Outcome>(`/admin/flags/${encodedId}/change`, post(body(reason)));
     setOutcome(done.applied ? `Saved as version ${done.version}.${done.warnings.length ? ` ${done.warnings.join(' ')}` : ''}`
       : `This is a broad change, so it waits: it runs after ${when(done.execute_after)} unless cancelled (action ${done.action_id?.slice(0, 8)}).`);
     setSavedNow(done.applied); if (done.applied) setSaved((count) => count + 1);
@@ -120,7 +130,12 @@ function FlagDetail({ api, flag, can, onChanged }: { api: AdminFetch; flag: Flag
     setSavedNow(done.applied); if (done.applied) setSaved((count) => count + 1);
     await history.reload(); onChanged();
   };
-  const previewSelf = async (on: boolean, reason: string) => { await api(`/admin/flags/${flag.id}/preview`, post({ on, reason })); setOutcome(on ? 'On for your account only.' : 'Your preview is off.'); setSavedNow(false); };
+  const previewSelf = async (on: boolean, reason: string) => { await api(`/admin/flags/${encodedId}/preview`, post({ on, reason })); setOutcome(on ? 'On for your account only.' : 'Your preview is off.'); setSavedNow(false); };
+  const canApply = action === 'kill_switch'
+    ? can('flags.kill_switch')
+    : action === 'off_for_users'
+      ? (can('flags.user_override') || can('flags.rules.propose'))
+      : can('flags.rules.propose');
   const counts = impact?.flags[flag.id];
   return (
     <Panel title={`${flag.label} (${flag.id})`}>
@@ -129,12 +144,12 @@ function FlagDetail({ api, flag, can, onChanged }: { api: AdminFetch; flag: Flag
         <form className="admin-filters" aria-label="Flag change" onSubmit={(event) => void preview(event)}>
           <label>Action<select value={action} onChange={(event) => { setAction(event.target.value as FlagAction); setImpact(null); }}>
             {ACTIONS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
-          {(action === 'off_for_tier' || action === 'rollout') && <label>Tier<select value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })}>
+          {(action === 'off_for_tier' || action === 'rollout') && <label>Tier<select value={form.plan} onChange={(e) => updateForm({ plan: e.target.value })}>
             {action === 'rollout' && <option value="">every tier</option>}{PLANS.map((p) => <option key={p}>{p}</option>)}</select></label>}
-          {action === 'off_for_users' && <label>User ids<input value={form.users} onChange={(e) => setForm({ ...form, users: e.target.value })} placeholder="comma separated" /></label>}
-          {action === 'rollout' && <label>Percent<input type="number" min={0} max={100} value={form.percent} onChange={(e) => setForm({ ...form, percent: Number(e.target.value) })} /></label>}
-          {action === 'schedule' && <><label>From<input type="datetime-local" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} /></label>
-            <label>Until<input type="datetime-local" value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} /></label></>}
+          {action === 'off_for_users' && <label>User ids<input value={form.users} onChange={(e) => updateForm({ users: e.target.value })} placeholder="comma separated" /></label>}
+          {action === 'rollout' && <label>Percent<input type="number" min={0} max={100} value={form.percent} onChange={(e) => updateForm({ percent: Number(e.target.value) })} /></label>}
+          {action === 'schedule' && <><label>From<input type="datetime-local" value={form.from} onChange={(e) => updateForm({ from: e.target.value })} /></label>
+            <label>Until<input type="datetime-local" value={form.until} onChange={(e) => updateForm({ until: e.target.value })} /></label></>}
           <button className="primary">Preview impact</button>
         </form>
         <Failure error={error} />
@@ -145,7 +160,7 @@ function FlagDetail({ api, flag, can, onChanged }: { api: AdminFetch; flag: Flag
           {impact.dependents.length > 0 && <p>These follow it, because they need it: {impact.dependents.join(', ')}.</p>}
           {impact.broad && action !== 'kill_switch' && <p className="admin-note">This is a broad change: it will wait 15 minutes before it runs.</p>}
           {action === 'kill_switch' && <p className="admin-note">A kill switch is instant and alerts every Owner.</p>}
-          {(can('flags.rules.propose') || can('flags.kill_switch') || can('flags.user_override')) && <Command danger={action === 'kill_switch'} label={`Apply: ${ACTIONS.find((a) => a.id === action)?.label}`} run={apply} />}
+          {canApply && <Command danger={action === 'kill_switch'} label={`Apply: ${ACTIONS.find((a) => a.id === action)?.label}`} run={apply} />}
         </div>}
         {can('flags.preview_self') && <div className="admin-actions" aria-label="Preview on my account">
           <Command label="Preview on my account" run={(r) => previewSelf(true, r)} />

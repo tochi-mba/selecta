@@ -6,6 +6,15 @@
      parts     buttons, rows and the shell, built from the meanings
 
    A status is never colour alone: every one also has a mark and words (see Status in ui/controls). */
+/* Offline-bundled geometric display face (SIL OFL Space Grotesk variable, weights 300–700). */
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/fonts/space-grotesk-latin.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
 
@@ -34,15 +43,15 @@
   --light-panel-2: #ece8db;
   --light-line: #d5cfbd;
   --light-ink: #16140e;
-  --light-soft: #6a6555;
-  --light-accent: #2b2a14;
+  --light-soft: #5c5749;
+  --light-accent: #252c12;
   --light-accent-ink: #f5f2e9;
   --light-warn: #b93d10;
   --light-ok: #3f7a1a;
   --light-request: #086a93;
   --light-primary-fill: #e8ff3a;
   --light-primary-ink: #14140a;
-  --light-primary-edge: #16140e;
+  --light-primary-edge: color-mix(in srgb, #16140e 28%, transparent);
   --light-shadow-raised: 0 6px 24px rgb(40 34 20 / 18%);
   --light-shadow-overlay: 0 1px 2px rgb(40 34 20 / 10%), 0 12px 32px rgb(40 34 20 / 16%);
   /* Light's depth and light (ADR-0477): cream shows a shadow, so the lift is a shadow and the lit
@@ -120,8 +129,8 @@
   --link: var(--accent);
   --motif: color-mix(in srgb, var(--accent) 55%, var(--soft));
 
-  /* type: the display face is the personality, and everything else stays out of its way */
-  --display: 'Arial Black', 'Helvetica Neue', Impact, system-ui, sans-serif;
+  /* type: Space Grotesk gives a crisp geometric music/editorial display voice; system body stays fast */
+  --display: 'Space Grotesk', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   --text-xs: 0.75rem;
@@ -138,8 +147,8 @@
   --weight-body: 400;     /* running text */
   --weight-label: 600;    /* a label, a chosen tab, a th */
   --weight-strong: 700;   /* a name in a row, the current place, an emphasised word */
-  --weight-heading: 800;  /* a heading in the display face */
-  --weight-display: 900;  /* the display face at its loudest */
+  --weight-heading: 700;  /* a heading in the display face */
+  --weight-display: 700;  /* the display face at its loudest */
   --tracking-eyebrow: 0.075em; /* the one letter-spacing for small capitals over a heading */
   /* The type roles (MP-0275-01), largest first. Each is a whole `font` so a role is one declaration:
        display   a hero headline or the playing song (.display; Listen fits its title, never below 24px)
@@ -156,10 +165,10 @@
                  fitted to the window; neighbouring lines step down to body size and dim
      Numbers that change while you watch (time, BPM, percentages, counts) are tabular wherever they
      appear; see styles/typography.css. Proof: web/e2e/mp-0275-typography.e2e.ts. */
-  --type-display: 900 clamp(2.4rem, 8vw, 5.2rem) / 1.08 var(--display);
-  --type-page: 900 clamp(1.8rem, 3.5vw, 2.8rem) / 1.12 var(--display);
+  --type-display: 700 clamp(2.4rem, 8vw, 5.2rem) / 1.06 var(--display);
+  --type-page: 700 clamp(1.8rem, 3.5vw, 2.8rem) / 1.12 var(--display);
   --heading-size: clamp(1.8rem, 3.5vw, 2.8rem);
-  --type-section: 800 clamp(1.15rem, 2vw, 1.5rem) / 1.2 var(--display);
+  --type-section: 700 clamp(1.15rem, 2vw, 1.5rem) / 1.2 var(--display);
   --type-song: 700 1rem / 1.3 var(--body);
   --type-meta: 400 var(--text-sm) / 1.4 var(--body);
   --type-label: 600 var(--text-xs) / 1.35 var(--body);
@@ -169,8 +178,8 @@
        hero      the single headline of a first screen: Start, the Cloud welcome and sign-in states
        figure    a number or code to read at a glance: a plan price, a room code, a metric
        eyebrow   small capitals over a heading (with --tracking-eyebrow and uppercase) */
-  --type-hero: 900 var(--text-hero) / 1.03 var(--display);
-  --type-figure: 900 var(--text-2xl) / 1.05 var(--display);
+  --type-hero: 700 var(--text-hero) / 1.03 var(--display);
+  --type-figure: 700 var(--text-2xl) / 1.05 var(--display);
   --type-eyebrow: 600 var(--text-xs) / 1.35 var(--mono);
   --title-floor: 24px;    /* the smallest a focal song title (Listen, Stage) is ever fitted to */
 

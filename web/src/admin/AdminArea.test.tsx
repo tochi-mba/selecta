@@ -284,6 +284,7 @@ describe('the Flags page', () => {
   it('previews a tier switch-off, then shows it queued as a broad change', async () => {
     changeAnswer = { applied: false, version: null, action_id: 'action-77', execute_after: 2_000_000_000, warnings: [] };
     await enter('/admin/flags');
+    await makeChanges();
     await userEvent.click(await screen.findByRole('button', { name: 'Open flag rooms' }));
     await userEvent.selectOptions(screen.getByLabelText('Action'), 'off_for_tier');
     await userEvent.click(screen.getByRole('button', { name: 'Preview impact' }));
