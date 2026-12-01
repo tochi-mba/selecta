@@ -144,6 +144,22 @@
       "label": "Heard harmony",
       "about": "Key scoring also hears the measured chroma of the exact bars that will play together, not just the two key labels."
     },
+    "cloud.phase_lock": {
+      "label": "Browser beats locked by ear",
+      "about": "Before a browser blend plays, the two songs' kicks are measured against each other at the start and end of the overlap and the next song is moved and sped up or slowed to land on them, so the beats stay within 20 ms instead of drifting up to an eighth of a beat. Songs an octave apart in tempo play on one pulse. A blend that can't be held together uses a move that needs no locked beat. Off: browser blends use the beat grids as estimated, as before.",
+      "requires": [
+        "cloud.browser_dsp"
+      ],
+      "surfaces": [
+        "cloud.listen"
+      ],
+      "modes": [
+        "cloud"
+      ],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
     "analysis.drops": {
       "label": "Drops",
       "about": "A section that comes in loud after quieter bars, with its kick and bass back, counts as a drop: the next song can come in on it, and a song with one is left only once its first drop has played. Read from what every song already has measured. Off until it has been listened to.",
