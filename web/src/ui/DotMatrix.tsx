@@ -106,7 +106,10 @@ export function DotMatrix({ className, lanes, restShare, pointer, driver, clock 
   const blind = typeof IntersectionObserver === 'undefined';
   useEffect(() => { matrix.setGate({ still: still || blind }); }, [matrix, still, blind]);
   useEffect(() => { if (lanes !== undefined) matrix.setLanes(lanes); }, [matrix, lanes]);
-  useEffect(() => () => matrix.dispose(), [matrix]);
+  useEffect(() => {
+    matrix.mount();
+    return () => matrix.dispose();
+  }, [matrix]);
 
   // on screen, the page shown, and the drawing's size
   useEffect(() => {

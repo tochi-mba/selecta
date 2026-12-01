@@ -1,5 +1,8 @@
-import { CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
+import { CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { feelOn, onFeelChange } from '../feel/root';
+import { LucyFace } from '../lucy/face/LucyFace';
+import { DotMatrix } from '../ui/DotMatrix';
+import type { DotMatrixDriver } from '../ui/dotMatrixEngine';
 import { Icon, type IconName } from '../ui/Icon';
 import { Notice } from './AccountLayout';
 
@@ -82,10 +85,27 @@ export function PurchaseCelebration({ state, kind, planLabel, receipt }: {
   receipt: Receipt | null;
 }) {
   const moving = useSyncExternalStore(onFeelChange, () => feelOn('motion'), () => false);
+  const driver = useRef<DotMatrixDriver>(null);
+  const pulsed = useRef(false);
+
+  // Fire a single restrained radial activation pulse on the dot-matrix canvas once active.
+  useEffect(() => {
+    if (state === 'active' && moving && !pulsed.current) {
+      pulsed.current = true;
+      driver.current?.pulse({ x: 0.5, y: 0.5, strength: 1.0 });
+    }
+  }, [state, moving]);
+
   if (state === 'syncing') {
     return (
       <section className="cloud-celebrate" data-state="syncing" aria-busy="true" aria-label="Your purchase">
-        <Notice tone="info" icon="clock">Syncing with Stripe. This takes a few seconds, and you can stay on this page.</Notice>
+        <div className="cloud-celebrate-stage" aria-hidden="true">
+          <DotMatrix lanes={null} driver={driver} className="cloud-celebrate-dots" />
+        </div>
+        <div className="cloud-celebrate-hero">
+          <LucyFace size="peek" mood="working" label="Lucy activating your purchase" />
+          <Notice tone="info" icon="clock">Syncing with Stripe. This takes a few seconds, and you can stay on this page.</Notice>
+        </div>
       </section>
     );
   }
@@ -93,17 +113,25 @@ export function PurchaseCelebration({ state, kind, planLabel, receipt }: {
   const label = receipt?.plan_label ?? planLabel;
   return (
     <section className="cloud-celebrate" data-state="active" aria-labelledby="cloud-celebrate-title">
-      <h2 id="cloud-celebrate-title" className="cloud-celebrate-title"><Icon name="check" />{headline(kind, label)}</h2>
-      {receipt && (
-        <dl className="cloud-celebrate-receipt" data-testid="purchase-receipt">
-          <div><dt>Plan</dt><dd>{receipt.interval ? `${label}, billed ${INTERVAL_WORDS[receipt.interval]}` : label}</dd></div>
-          {receipt.addon && <div><dt>Add-on</dt><dd>{`${receipt.addon.label} Cloud storage, billed ${INTERVAL_WORDS[receipt.addon.interval]}`}</dd></div>}
-          {kind === 'pass' && receipt.party_pass && <div><dt>Party Night Pass</dt><dd>{`Use it by ${receiptDate(receipt.party_pass.expires_at)}`}</dd></div>}
-          {receipt.renews_at && <div><dt>Renews</dt><dd>{receiptDate(receipt.renews_at)}</dd></div>}
-          {receipt.ends_at && <div><dt>Ends</dt><dd>{receiptDate(receipt.ends_at)}</dd></div>}
-        </dl>
-      )}
-      <p className="cloud-celebrate-cancel">Cancel any time from this page. Nothing in your library is ever deleted.</p>
+      <div className="cloud-celebrate-stage" aria-hidden="true">
+        <DotMatrix lanes={null} driver={driver} className="cloud-celebrate-dots" />
+      </div>
+      <div className="cloud-celebrate-hero">
+        <LucyFace size="peek" mood="done" interactive label="Lucy celebrating your upgrade. Press to say hello." />
+        <div className="cloud-celebrate-copy">
+          <h2 id="cloud-celebrate-title" className="cloud-celebrate-title"><Icon name="check" />{headline(kind, label)}</h2>
+          {receipt && (
+            <dl className="cloud-celebrate-receipt" data-testid="purchase-receipt">
+              <div><dt>Plan</dt><dd>{receipt.interval ? `${label}, billed ${INTERVAL_WORDS[receipt.interval]}` : label}</dd></div>
+              {receipt.addon && <div><dt>Add-on</dt><dd>{`${receipt.addon.label} Cloud storage, billed ${INTERVAL_WORDS[receipt.addon.interval]}`}</dd></div>}
+              {kind === 'pass' && receipt.party_pass && <div><dt>Party Night Pass</dt><dd>{`Use it by ${receiptDate(receipt.party_pass.expires_at)}`}</dd></div>}
+              {receipt.renews_at && <div><dt>Renews</dt><dd>{receiptDate(receipt.renews_at)}</dd></div>}
+              {receipt.ends_at && <div><dt>Ends</dt><dd>{receiptDate(receipt.ends_at)}</dd></div>}
+            </dl>
+          )}
+          <p className="cloud-celebrate-cancel">Cancel any time from this page. Nothing in your library is ever deleted.</p>
+        </div>
+      </div>
       <h3 className="cloud-celebrate-start">Start here</h3>
       <ul className="cloud-celebrate-tiles" data-stagger={moving || undefined}>
         {tiles.map((tile, index) => (

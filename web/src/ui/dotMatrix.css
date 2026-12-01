@@ -4,7 +4,7 @@
 .dot-matrix {
   --dot-rest: var(--line);
   --dot-warm: var(--soft);
-  --dot-lit: var(--accent);
+  --dot-lit: var(--primary-fill);
   position: relative;
   display: block;
   min-inline-size: 0;

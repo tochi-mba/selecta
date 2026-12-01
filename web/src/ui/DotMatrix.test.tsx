@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react';
-import { createRef } from 'react';
+import { StrictMode, createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetPrefs, setPrefs } from '../state/prefs';
 import { DotMatrix } from './DotMatrix';
@@ -149,5 +149,17 @@ describe('the dot matrix component', () => {
   it('never makes or touches a sound', () => {
     const { view } = mount();
     expect(view.container.querySelector('audio, video')).toBeNull();
+  });
+
+  it('keeps painting after React StrictMode mount -> cleanup -> remount', () => {
+    const driver = createRef<DotMatrixDriver>();
+    render(<StrictMode><div><DotMatrix driver={driver} /></div></StrictMode>);
+    visible(true);
+    expect(frames).toBeGreaterThan(0);
+    flush();
+    expect(draws).toBeGreaterThan(0);
+    const before = frames;
+    act(() => driver.current!.pulse());
+    expect(frames).toBeGreaterThan(before);
   });
 });

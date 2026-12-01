@@ -5,7 +5,7 @@
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  --lucy-face-ring: var(--accent);
+  --lucy-face-ring: var(--motif);
 }
 
 .lucy-face[data-tone='warn'] {

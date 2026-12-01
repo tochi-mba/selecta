@@ -189,8 +189,8 @@ export function RemoveFromCloudDialog({ songs, chrome, onClose, onDone }: {
     setProblem('');
     try {
       const ids = inCloud.map((song) => song.id);
-      const answer = shouldDrop
-        ? await chrome.removeFromCloud(ids, { dropUnbacked: true })
+      const answer = said.nowhere > 0
+        ? await chrome.removeFromCloud(ids, { dropUnbacked: shouldDrop })
         : await chrome.removeFromCloud(ids);
       onClose();
       await onDone(answer, removedWords(inCloud, answer));

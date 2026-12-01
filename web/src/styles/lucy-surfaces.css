@@ -19,8 +19,8 @@
 
 .lucy-header-pill.is-open,
 .lucy-header-pill.is-active-chip {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface-control));
+  border-color: color-mix(in srgb, var(--primary-edge) 55%, var(--border));
+  background: color-mix(in srgb, var(--motif) 10%, var(--surface-control));
 }
 
 .lucy-pill-note {
@@ -114,8 +114,8 @@
   .lucy-starter-chip:hover,
   .lucy-hook-btn:hover,
   .lucy-header-pill:hover {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface-control));
+    border-color: var(--primary-edge);
+    background: color-mix(in srgb, var(--motif) 10%, var(--surface-control));
   }
 }
 
@@ -206,10 +206,7 @@
 .lucy-drawer-empty {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface-raised);
+  padding: var(--space-2) 0;
 }
 
 .lucy-drawer-empty p {
@@ -364,7 +361,7 @@
 .lucy-booth-heard {
   margin: 0;
   font-size: var(--text-md);
-  color: var(--accent);
+  color: var(--motif);
   max-width: 42ch;
 }
 
@@ -376,7 +373,7 @@
   padding: var(--space-3);
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: var(--surface-raised);
+  background: transparent;
 }
 
 .lucy-booth-controls {
@@ -424,7 +421,7 @@
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
-  background: var(--surface-raised);
+  background: transparent;
   color: var(--text);
   font-size: var(--text-sm);
 }

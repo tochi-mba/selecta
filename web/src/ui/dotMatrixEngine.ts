@@ -106,6 +106,8 @@ export type DotMatrix = DotMatrixDriver & {
   repaint(): void;
   /** Whether a frame is asked for now (for tests and the component's own checks). */
   waiting(): boolean;
+  /** Re-enable drawing after a React StrictMode cleanup/remount cycle. */
+  mount(): void;
   dispose(): void;
 };
 
@@ -285,11 +287,15 @@ export function createDotMatrix(painter: () => Painter | null, clock: FrameClock
       wake();
     },
     waiting: () => frame !== null,
+    mount() {
+      disposed = false;
+      stale = true;
+      wake();
+    },
     dispose() {
       disposed = true;
       cancel();
       rings = [];
-      reader = null;
     },
   };
 }

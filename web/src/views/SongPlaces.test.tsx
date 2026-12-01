@@ -98,7 +98,7 @@ describe('Remove from cloud library', () => {
     const given = chrome();
     shown(song({}), given);
     fireEvent.click(screen.getByRole('button', { name: 'Remove from library' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Remove Night Drive from your library?' });
+    const dialog = await screen.findByRole('alertdialog', { name: /Remove .*Night Drive.* from your library\?/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from library' }));
     await waitFor(() => expect(given.removeFromCloud).toHaveBeenCalledWith([4], { dropUnbacked: true }));
   });

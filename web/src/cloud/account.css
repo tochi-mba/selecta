@@ -231,7 +231,11 @@
 
 /* what was bought, after Checkout (billing.purchase_celebration): a receipt and three tiles to
    start with. The tiles arrive once with the feel's motion on (data-stagger); nothing loops. */
-.cloud-celebrate { display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius); background: var(--surface-control); }
+.cloud-celebrate { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: var(--space-3); padding: var(--space-5); border: var(--separator) solid var(--edge-decorative); border-radius: var(--radius); background: var(--surface-control); }
+.cloud-celebrate-stage { position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-mask-image: radial-gradient(circle at 50% 35%, black 20%, transparent 82%); mask-image: radial-gradient(circle at 50% 35%, black 20%, transparent 82%); }
+.cloud-celebrate-dots { inline-size: 100%; block-size: 100%; }
+.cloud-celebrate-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.cloud-celebrate-copy { display: grid; gap: var(--space-2); min-inline-size: 0; flex: 1 1 240px; }
 .cloud-celebrate .cloud-celebrate-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font: var(--type-song); color: var(--text); }
 .cloud-celebrate-receipt { display: grid; gap: var(--space-1); margin: 0; }
 .cloud-celebrate-receipt > div { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
@@ -244,7 +248,7 @@
 .cloud-celebrate-tiles a:focus-visible { outline: 2px solid var(--focus); outline-offset: var(--space-1); }
 .cloud-celebrate-tiles a > span:last-child { display: grid; gap: var(--space-1); font: var(--type-meta); color: var(--text-soft); }
 .cloud-celebrate-tiles b { color: var(--text); font-weight: var(--weight-label); }
-.cloud-celebrate-mark { flex: none; color: var(--accent); }
+.cloud-celebrate-mark { flex: none; color: var(--motif); }
 
 /* storage add-ons, the Party Night Pass and Lucy packs (billing.storage_addons, billing.party_pass,
    billing.lucy_packs) */

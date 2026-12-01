@@ -21,7 +21,7 @@ function fillCapsule(
 /** Frequency bars: the whole log-frequency spectrum, auto-gained, with rounded capsules and falling
  * peak caps. A kick throws a bright full-width horizon flash and lifts the bass bars at once. */
 export const bars: Painter = (context, width, height, f, brush, state) => {
-  const count = Math.min(72, Math.max(24, Math.floor(width / 10)));
+  const count = Math.min(72, Math.max(24, Math.floor(width / 9)));
   const levels = resample(f.levels, count);
   if (!state.peaks || state.peaks.length !== count) state.peaks = new Float32Array(count);
   const peaks = state.peaks;
