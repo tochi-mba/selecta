@@ -50,6 +50,7 @@ from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache, user_preferences
 from selecta.identity.schema import users, workspaces
 from selecta.lucy import (
+    cloud_actions,
     cloud_builtin,
     cloud_cansee,
     cloud_cards,
@@ -215,6 +216,8 @@ class Binding:
     """Whether the page jobs are offered (`lucy.page_jobs`, `cloud_jobs`)."""
     memory: bool = False
     """Whether the memory operations are offered (`cloud_memory_ops`)."""
+    actions: bool = False
+    """Whether Lucy's one-click actions are offered (`lucy.actions`, `cloud_actions`)."""
 
     @property
     def version(self) -> str:
@@ -223,18 +226,22 @@ class Binding:
 
 
 def binding(*, proposals_on: bool, dialect: str | None = None, ops: str | None = None,
-            slice: str = "", jobs: bool = False, memory: bool = False) -> Binding:
+            slice: str = "", jobs: bool = False, memory: bool = False,
+            actions: bool = False) -> Binding:
     """The tool for these choices; left out, the dialect and the operation set come from the
     environment (`SELECTA_LUCY_PLAN_DIALECT`, `SELECTA_LUCY_PLAN_OPS`), else the defaults.
     `slice` adds a page's own operations (`cloud_jobs.slices`); "" offers the common ones only,
     the tool every turn had before page slices. `jobs` offers each page's jobs on its page and
     `memory` the memory operations on every page; with both off the tool is exactly the one
-    before phase 5."""
+    before phase 5. `actions` offers the one-click actions (`cloud_actions`), only with
+    proposals on; off, the tool is exactly the one before them."""
     dialect = dialect if dialect in DIALECTS else _asked(DIALECT_ENV, DIALECTS)
     ops = ops if ops in OPS else _asked(OPS_ENV, OPS)
     slice = slice if slice in cloud_jobs.slices(jobs) else ""
+    actions = actions and proposals_on
     allowed, variant = cloud_ops.include_for(proposals_on=proposals_on)
-    sliced = cloud_jobs.include_for(allowed, slice=slice, jobs=jobs, memory=memory)
+    sliced = cloud_actions.include_for(
+        cloud_jobs.include_for(allowed, slice=slice, jobs=jobs, memory=memory), actions=actions)
 
     def include(operation: Any) -> bool:
         if ops == "trimmed" and operation.name in TRIMMED_OUT:
@@ -242,10 +249,10 @@ def binding(*, proposals_on: bool, dialect: str | None = None, ops: str | None =
         return sliced(operation)
 
     named = (f"{variant}-{ops}" + ("-jobs" if jobs else "") + ("-memory" if memory else "")
-             + (f"-{slice}" if slice else ""))
+             + (f"-{slice}" if slice else "") + ("-actions" if actions else ""))
     text = cloud_ops.bundle().bound(include=include, variant=named, dialect=dialect,
                                     name=TOOL_NAME)
-    return Binding(dialect, ops, proposals_on, include, text, slice, jobs, memory)
+    return Binding(dialect, ops, proposals_on, include, text, slice, jobs, memory, actions)
 
 
 def binding_for(version: str, proposals_on: bool) -> Binding:
@@ -255,15 +262,17 @@ def binding_for(version: str, proposals_on: bool) -> Binding:
     first = binding(proposals_on=proposals_on)
     if first.version == version:
         return first
-    for jobs in (False, True):
-        for memory in (False, True):
-            for slice in ("", *cloud_jobs.slices(jobs)):
-                for dialect in DIALECTS:
-                    for ops in OPS:
-                        other = binding(proposals_on=proposals_on, dialect=dialect, ops=ops,
-                                        slice=slice, jobs=jobs, memory=memory)
-                        if other.version == version:
-                            return other
+    for actions in (False, True):
+        for jobs in (False, True):
+            for memory in (False, True):
+                for slice in ("", *cloud_jobs.slices(jobs)):
+                    for dialect in DIALECTS:
+                        for ops in OPS:
+                            other = binding(proposals_on=proposals_on, dialect=dialect,
+                                            ops=ops, slice=slice, jobs=jobs, memory=memory,
+                                            actions=actions)
+                            if other.version == version:
+                                return other
     log.warning("Cloud Lucy: no tool text matches the pinned version %s; using today's", version)
     return first
 
@@ -273,28 +282,33 @@ def pinned(plan: gateway.TurnPlan) -> bool:
     return (plan.tool_schema_version or "").startswith(VERSION_PREFIX)
 
 
-def prompt_version() -> str:
-    """The prompt version pinned for a plan-path turn."""
-    return cloud_prompt.PLAN_PROMPT_VERSION
+def prompt_version(actions: bool = False) -> str:
+    """The prompt version pinned for a plan-path turn: its own with the actions offered."""
+    return cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS if actions else cloud_prompt.PLAN_PROMPT_VERSION
 
 
 def versions(conn: Connection, workspace_id: str, conversation_id: str | None,
              proposals_on: bool | None = None, slice: str = "", jobs: bool = False,
-             memory: bool = False) -> tuple[str, str]:
+             memory: bool = False, actions: bool = False) -> tuple[str, str]:
     """The prompt and tool schema versions to pin for a plan-path turn. `proposals_on` is the
     person's own choice; left out, it is read for the conversation's owner. `slice` is the
     page slice routing chose (`cloud_route`); `jobs` and `memory` say whether the page jobs and
-    the memory operations are on for the account (`cloud_jobs`)."""
-    if proposals_on is None:
-        proposals_on = True
+    the memory operations are on for the account (`cloud_jobs`); `actions` whether
+    `lucy.actions` is, which also needs the person's proposals and saving on."""
+    user = None
+    if proposals_on is None or actions:
         user = None if conversation_id is None else conn.scalar(
             sa.select(lucy_cloud_conversations.c.user_id)
             .where(lucy_cloud_conversations.c.workspace_id == workspace_id)
             .where(lucy_cloud_conversations.c.id == conversation_id))
-        if user is not None:
-            proposals_on = bool(cloud_settings.choices(conn, user)["phases"]["proposals"])
-    return prompt_version(), binding(proposals_on=proposals_on, slice=slice, jobs=jobs,
-                                     memory=memory).version
+    phases = cloud_settings.choices(conn, user)["phases"] if user is not None else None
+    if proposals_on is None:
+        proposals_on = bool(phases["proposals"]) if phases is not None else True
+    if actions and phases is not None:
+        actions = bool(phases["commit"])
+    actions = actions and bool(proposals_on)
+    return prompt_version(actions), binding(proposals_on=proposals_on, slice=slice, jobs=jobs,
+                                            memory=memory, actions=actions).version
 
 
 # One turn --------------------------------------------------------------------------------
@@ -379,6 +393,14 @@ class PlanTurn:
     """What `spent` was when the last plan's trace was written."""
     no_model: bool = False
     controller: AbortController | None = None
+    auto_apply: bool = False
+    """The person's "Apply my mix changes without asking" (`cloud_actions.AUTO_KINDS`)."""
+    action_results: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """What each action step that ran in the turn did, by step, for its card (`cloud_actions`)."""
+    action_outcomes: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """Why an action step that ran in the turn was refused, by step."""
+    action_words: str = ""
+    """What became of the actions Lucy asked for since her last answer (`cloud_seeds`)."""
 
     # What the hooks need (`core.port.TurnCtx`) ---------------------------------------------
 
@@ -481,6 +503,7 @@ class PlanTurn:
                 "notices": [], "visual": {},
             }, step=item["id"])
         started = time.monotonic()
+        proposed_before = len(self.data.ctx.proposed)
         self.controller = controller = AbortController()
         if self.plans is not None:
             self.plans.next_plan = self.plan_id  # the plan store keeps it under this id
@@ -505,6 +528,11 @@ class PlanTurn:
             note = plan_note(done)
             if note:
                 self.notes.append(note)
+        if self.binding.actions and not self.no_model:
+            # each action this plan asked for becomes a card, and its newest proposal one too
+            told = await cloud_actions.after_plan(self, result, steps, proposed_before)
+            if told:
+                result = {**result, "text": f"{result['text']}{told}"}
         invalid = result.get("issues") is not None
         self._fail_listed(listed, {step["id"] for step in result["steps"]},
                           cloud_cards.NOT_FOLLOWED if invalid else cloud_cards.DID_NOT_WORK)
@@ -557,7 +585,9 @@ class PlanTurn:
         job, facts = self.job, self.facts
         page = cloud_seeds.page_words(getattr(job, "page", None))
         return [
-            cloud_prompt.plan_instructions(facts, cloud_cansee.for_turn(self.data, facts)),
+            cloud_prompt.plan_instructions(facts, cloud_cansee.for_turn(self.data, facts),
+                                           actions=self.binding.actions,
+                                           auto_apply=self.auto_apply),
             cloud_prompt.dynamic(self.data.library(),
                                  dt.datetime.now(dt.UTC).strftime("%A %d %B %Y"),
                                  job.proposals_on),
@@ -565,6 +595,7 @@ class PlanTurn:
             + (f"\n{self.allowance}" if self.allowance else "")
             + (f"\n{page}" if page else "")
             + (f"\n{self.house_rules}" if self.house_rules else "")
+            + (f"\n{self.action_words}" if self.action_words else "")
             + f"\n{self._results_line()}",
         ]
 
@@ -799,6 +830,11 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
     measured = cloud_cansee.measured_for(job.engine, job.workspace_id, decided)
     tags = cloud_cansee.tags_for(decided)  # genre, style family and year from the tags
     bundle = cloud_ops.bundle()
+    pinned_tool = binding_for(plan.tool_schema_version, job.proposals_on)
+    # with the actions pinned at admission, Lucy reads and changes the account mix that plays
+    # (`cloud.account_mixes`); else the browser's recipes, as before
+    ctx.account = pinned_tool.actions and all(
+        decided(flag_id) for flag_id in cloud_actions.ACCOUNT_FLAGS)
     kept = cloud_plans.TurnPlans(job.engine, job.workspace_id, job.conversation_id, job.turn_id,
                                  keep=decided(cloud_plans.FLAG))
     runtime = bundle.runtime(limits={
@@ -806,16 +842,19 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
         "maxSteps": PLAN_STEPS[tier],
         "stepTimeoutMs": STEP_SECONDS * 1000,
         "planTimeoutMs": plan.limits.max_seconds * 1000,
-    }, plans=kept)
+    }, plans=kept, approval_ttl_ms=cloud_actions.TTL_MS if pinned_tool.actions else None)
     kept.results = runtime.store
     turn = PlanTurn(
         job=job, events=events, stopped=stopped,
         data=cloud_port.CloudData(ctx, measured=measured, facts=facts, tags=tags), bundle=bundle,
-        runtime=runtime, binding=binding_for(plan.tool_schema_version, job.proposals_on),
+        runtime=runtime, binding=pinned_tool,
         notes=notes, session=job.turn_id, facts=facts, allowance=allowance,
         plan_steps=PLAN_STEPS[tier], turn_steps=TURN_STEPS[tier], plans=kept,
         tracing=decided(cloud_trace.FLAG),
     )
+    if pinned_tool.actions:
+        turn.auto_apply = cloud_seeds.auto_apply(turn)
+        turn.action_words = cloud_seeds.action_words(turn)
     cloud_ops.seed(runtime.store, turn.session, turn.data)
     try:
         _reseed(turn, _kept_before(job))

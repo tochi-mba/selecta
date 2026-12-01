@@ -214,6 +214,20 @@ def install_routes(
 
     cloud_jobs_routes.install(app, engine=engine, current_claims=current_claims,
                               principal_for=principal_for)
+    from selecta.lucy import cloud_actions_routes  # the action cards (`lucy.actions`)
+
+    cloud_actions_routes.install(app, engine=engine, current_claims=current_claims,
+                                 principal_for=principal_for)
+
+    def actions_of(conn, principal, conversation_id: str) -> list[dict[str, Any]]:
+        """The conversation's action cards; none while `lucy.actions` is off for the account."""
+        from selecta.lucy import cloud_actions, cloud_actions_store, cloud_weft
+
+        if not cloud_weft.flag_on(conn, principal.workspace.id,
+                                  getattr(app.state, "flag_rules", None), cloud_actions.FLAG):
+            return []
+        return cloud_actions_store.for_conversation(conn, principal.workspace.id,
+                                                    conversation_id)
 
     def who(request: Request, claims: Claims, action=WorkspaceAction.MIXES_READ):
         principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
@@ -310,6 +324,7 @@ def install_routes(
                 "proposal": cloud_proposals.snapshot(conn, ws, row.id),
                 "run": cloud_store.last_run(conn, ws, row.id),
                 "permissions": [], "cards": [],
+                "actions": actions_of(conn, principal, row.id),
                 "cursor": cursor,
                 "event_schema": cloud_store.EVENT_SCHEMA,
             }

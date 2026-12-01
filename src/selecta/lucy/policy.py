@@ -6,6 +6,9 @@ Tiers, from harmless to never-automatic:
 - propose: write a new proposal revision (never a draft). Lucy may do this on its own.
 - compute: start expensive work (new analysis). Only after the person allows the exact request.
 - save: keep something durable the person asked for in their own words (a memory).
+- ask: a change the person makes with one click (Cloud Lucy's actions, `cloud_actions`). The
+  operation is a WeftAI write that waits for the person (`approval`): nothing in it happens until
+  they accept it on its card, and it re-checks what it changes when it runs.
 - change / play / destructive: never tools at all. Saving a draft is the host's approval flow;
   playing needs a further confirmation; nothing can delete music.
 
@@ -22,7 +25,7 @@ from collections import deque
 from collections.abc import Mapping
 from typing import Any
 
-TIERS = ("read", "propose", "compute", "save", "change", "play", "destructive")
+TIERS = ("read", "propose", "compute", "save", "ask", "change", "play", "destructive")
 AUTONOMOUS = {"read", "propose"}
 NEVER_TOOLS = {"change", "play", "destructive"}
 

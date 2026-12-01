@@ -36,9 +36,15 @@ def device_name(mixes: StoreMixes, device_id: str | None) -> str | None:
     ).scalar()
 
 
-def told(mixes: StoreMixes, answer: dict, device_id: str | None) -> dict:
+def told(mixes: StoreMixes, answer: dict, device_id: str | None, *,
+         origin: str | None = None) -> dict:
     """Send `mix.current` for the current mix in `answer` (the route's own reply, so the order is
-    the one every device reads back). Returns `answer`."""
+    the one every device reads back). Returns `answer`.
+
+    `origin` says who changed it when it was not a device's own edit: "lucy" for one of Lucy's
+    actions the person accepted, "undo" for its Undo (docs/engineering/lucy-actions.md). Such
+    a change keeps the music playing (`keep_playing`): the speaker merges the new order in
+    rather than offering to start it from the top. Left out, the event is exactly as before."""
     from selecta.persistence import db_now
     from selecta.work import outbox
 
@@ -55,6 +61,9 @@ def told(mixes: StoreMixes, answer: dict, device_id: str | None) -> dict:
         "updated_at": now,
         "updated_by_device_name": device_name(mixes, device_id),
     }
+    if origin is not None:
+        event["origin"] = origin
+        event["keep_playing"] = True
     outbox.emit(connection, TOPIC, mixes.store.workspace_id, event, now)
     return answer
 

@@ -133,11 +133,54 @@ def _base_ids(conn: Connection, workspace_id: str, row: Any) -> list[int] | None
     """The songs of the mix the proposal changes, as they are now; None for a new mix."""
     if row.mix_id is None:
         return None
+    if row.mix_id == ACCOUNT:
+        return [int(item[0]) for item in _account_items(conn, workspace_id)]
     try:
         mix = recipes.read(conn, workspace_id, row.mix_id)["mix"]
     except recipes.RecipeError:
         return []
     return [int(song["song_id"]) for song in mix["songs"]]
+
+
+ACCOUNT = "account"
+"""A proposal's `mix_id` when it changes the account's own mix that plays (`cloud.account_mixes`
+with `lucy.actions`, `cloud_actions_run.ACCOUNT`); its `base_revision` is then the hash of the
+order it was made from (`cloud_actions_run.order_hash`)."""
+
+
+def _account_mixes(conn: Connection, workspace_id: str) -> Any:
+    from selecta.engine_store import EngineStore
+    from selecta.engine_store.mixes import StoreMixes
+
+    return StoreMixes(conn, EngineStore(conn.engine, workspace_id))
+
+
+def _account_items(conn: Connection, workspace_id: str) -> list[tuple]:
+    from selecta import mix
+
+    return mix._items(_account_mixes(conn, workspace_id))
+
+
+def _account_commit(conn: Connection, workspace_id: str, row: Any, ids: list[int],
+                    play: bool) -> tuple[dict[str, Any], bool, int | None]:
+    """Save for a proposal made from the account mix: as a draft, or (Save and play) into the
+    mix that plays, by the same rule as Lucy's Apply (`cloud_actions_run.write_order`), so each
+    transition is kept where its two songs still meet."""
+    from selecta import mix
+    from selecta.lucy import cloud_actions_run as actions
+
+    mixes = _account_mixes(conn, workspace_id)
+    if play:
+        items = mix._items(mixes)
+        if actions.order_hash(actions.fingerprint(items)) != row.base_revision:
+            raise ProposalError("stale_revision", "Your mix changed since Lucy made this. Ask "
+                                "Lucy again.", 409)
+        actions.write_order(mixes, ids, f"saving {row.name}")
+        after = mix._items(mixes)
+        actions.told(mixes)
+        return {"revision": actions.order_hash(actions.fingerprint(after))}, True, None
+    draft = mix.create_draft(mixes, row.name, [(one, None, 0) for one in ids])
+    return {"revision": None}, False, draft
 
 
 def diff_ids(before: list[int], after: list[int], titles: dict[int, str]) -> dict[str, Any]:
@@ -281,7 +324,13 @@ def approve(conn: Connection, workspace_id: str, row: Any, hash_: str, action: s
     missing = [i for i in ids if store.get_song(conn, workspace_id, i) is None]
     if missing:
         problems.append("Some of these songs are no longer in your library.")
-    if row.mix_id is not None:
+    if row.mix_id == ACCOUNT:
+        from selecta.lucy import cloud_actions_run as actions
+
+        now = actions.order_hash(actions.fingerprint(_account_items(conn, workspace_id)))
+        if now not in {row.base_revision, row.saved_revision}:
+            problems.append("Your mix changed since Lucy made this. Ask Lucy again.")
+    elif row.mix_id is not None:
         base = _base_ids(conn, workspace_id, row)
         try:
             latest = recipes.read(conn, workspace_id, row.mix_id)["mix"]["revision"]
@@ -357,6 +406,20 @@ def commit(
     if not row.current:
         raise ProposalError("stale_revision", "Make this the current revision to save it.", 409)
     ids = [int(i) for i in row.song_ids]
+    if row.mix_id == ACCOUNT:
+        play = asked["action"] == "draft_and_play" and confirm_play
+        saved, played, draft_id = _account_commit(conn, workspace_id, row, ids, play)
+        conn.execute(
+            proposals.update()
+            .where(proposals.c.workspace_id == workspace_id)
+            .where(proposals.c.id == row.id)
+            .values(saved_revision=saved["revision"], commit_key=key, played=played))
+        from selecta.lucy.cloud_store import append_event
+
+        answer = {"key": key, "status": "committed", "draft_id": draft_id, "name": row.name,
+                  "played": played, "repeat": False}
+        append_event(conn, workspace_id, row.conversation_id, "commit.updated", answer)
+        return answer
     try:
         if row.mix_id is None:
             mix = recipes.create(conn, workspace_id, user_id, row.name, ids, key=f"lucy:{key}")

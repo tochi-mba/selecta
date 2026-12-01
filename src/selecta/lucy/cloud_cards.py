@@ -39,6 +39,8 @@ EARLIER_FAILED = "an earlier step did not work"
 EARLIER_SKIPPED = "an earlier step was skipped"
 STOPPED = "the work was stopped"
 NOT_REACHED = "the steps before it did not finish"
+WAITS_FOR_YOU = "it waits for your answer on an earlier step"
+DECLINED = "you said no to it"
 """Why a step never ran. Each follows the page's own "Skipped because"."""
 
 
@@ -48,6 +50,10 @@ def skipped_words(reason: Any) -> str | None:
     if not reason:
         return None
     said = str(reason).casefold()
+    if "waiting for approval" in said or "held until" in said:
+        return WAITS_FOR_YOU
+    if "declined by the person" in said:
+        return DECLINED
     if "cancel" in said or "abort" in said:
         return STOPPED
     if "was skipped" in said:
@@ -109,5 +115,99 @@ def listed(step: dict) -> dict:
     return {**step, "family": family(step)}
 
 
-__all__ = ["DID_NOT_WORK", "EARLIER_FAILED", "EARLIER_SKIPPED", "NOT_FOLLOWED", "NOT_REACHED",
-           "NO_VIEW", "STOPPED", "bare", "family", "for_person", "listed", "skipped_words"]
+# Action cards (`cloud_actions`, flag `lucy.actions`) ---------------------------------------------
+# What each kind of action is called on its card, the step card's title while it waits, and its
+# buttons. The page draws only these words; the operation names stay out of sight.
+
+ACTION_TITLES: dict[str, str] = {
+    "mix.apply": "Change your mix",
+    "mix.playNew": "Play a new mix",
+    "mix.saveDraft": "Save as a draft",
+    "mix.playNext": "Play a song next",
+    "mix.skipTo": "Skip to a song",
+    "mix.steer": "Steer the rest of your mix",
+    "mix.transition": "Change a transition",
+    "mix.lock": "Keep a song in place",
+    "songs.neverPlay": "Never play these songs",
+    "songs.favourite": "Favourite these songs",
+    "transitions.rate": "Rate a transition",
+    "room.open": "Open a room",
+    "room.end": "End your room",
+    "room.requests": "Answer room requests",
+    "playback.moveTo": "Move the music",
+}
+"""The card headline for each kind; an action's own `title` may say more (its song or room)."""
+
+ACTION_STEP_TITLES: dict[str, str] = {
+    kind: f"Asking you: {title[0].lower()}{title[1:]}" for kind, title in ACTION_TITLES.items()
+}
+"""The step card's title for an action step: it asks, it does not do."""
+
+OPTION_LABELS: dict[str, str] = {
+    "apply": "Apply",
+    "after_this_song": "Play after this song",
+    "now": "Play now",
+    "save": "Save",
+    "accept": "Accept",
+}
+
+ACCEPT_LABELS: dict[str, str] = {
+    "mix.playNext": "Play next",
+    "mix.skipTo": "Skip to it",
+    "mix.steer": "Steer",
+    "mix.transition": "Use this move",
+    "mix.lock": "Keep it there",
+    "songs.neverPlay": "Never play",
+    "songs.favourite": "Favourite",
+    "transitions.rate": "Rate it",
+    "room.open": "Open the room",
+    "room.end": "End the room",
+    "room.requests": "Answer them",
+    "playback.moveTo": "Move the music",
+}
+"""The main button of a kind whose one option is `accept`, in the kind's own words."""
+
+STALE_WORDS = "Your mix changed since. Ask Lucy to redo it."
+"""A mix action refused because the mix is no longer the one it was made against."""
+CHANGED_WORDS = "This changed since Lucy asked. Ask Lucy to redo it."
+"""Any other action refused because what it changes is no longer as it was."""
+NOT_LATEST = ("Your mix has changed since, so this can't be undone here. Undo in the editor, "
+              "or ask Lucy.")
+REPLACED_UNDO = "A later change replaced this one, so it can't be undone here."
+NO_UNDO: dict[str, str] = {
+    "mix.skipTo": "Skipping can't be undone; ask Lucy to go back to a song.",
+    "room.end": "An ended room can't be opened again; open a new one.",
+    "room.requests": "A guest's song once answered can't be taken back here.",
+    "playback.moveTo": "Move the music back from Devices, or ask Lucy.",
+}
+"""Why a kind has no Undo, said on its card."""
+
+
+def action_options(kind: str) -> list[dict[str, Any]]:
+    """The buttons of an action card, the main one first."""
+    if kind == "mix.apply":
+        ids = ["apply"]
+    elif kind == "mix.playNew":
+        ids = ["after_this_song", "now"]
+    elif kind == "mix.saveDraft":
+        ids = ["save"]
+    else:
+        ids = ["accept"]
+    return [{"id": one, "primary": at == 0,
+             "label": ACCEPT_LABELS.get(kind, OPTION_LABELS[one]) if one == "accept"
+             else OPTION_LABELS[one]}
+            for at, one in enumerate(ids)]
+
+
+def action_title(kind: str, about: str | None = None) -> str:
+    """An action's headline: the kind's own words, and what it is about when that is short."""
+    title = ACTION_TITLES.get(kind, "Do this")
+    shown = policy.clean_text(about, 120) if about else ""
+    return f"{title}: {shown}" if shown else title
+
+
+__all__ = ["ACCEPT_LABELS", "ACTION_STEP_TITLES", "ACTION_TITLES", "CHANGED_WORDS",
+           "DID_NOT_WORK", "EARLIER_FAILED", "EARLIER_SKIPPED", "NOT_FOLLOWED", "NOT_LATEST",
+           "NOT_REACHED", "NO_UNDO", "NO_VIEW", "OPTION_LABELS", "REPLACED_UNDO", "STALE_WORDS",
+           "STOPPED", "action_options", "action_title", "bare", "family", "for_person",
+           "listed", "skipped_words"]

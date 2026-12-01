@@ -133,6 +133,27 @@ def host_json(view: HostView) -> dict[str, Any]:
     }
 
 
+def may_open(engine: Engine, found: Any, rules: RulesCache) -> str:
+    """The workspace of `found` (a signed-in principal), when it may open a room now; else the
+    page's own refusal (an HTTPException). A plan without Rooms whose free room is spent hears
+    that, not only that Rooms are part of another plan. `POST /api/rooms` and Lucy's `room.open`
+    action (`lucy.cloud_actions_run`) both ask this."""
+    with transaction(engine, found.workspace.id) as conn:
+        try:
+            cloud_gate.require(conn, found, "rooms", rules)
+        except HTTPException as refused:
+            detail = refused.detail if isinstance(refused.detail, dict) else {}
+            locked = detail.get("code") == "plan_required"
+            spent = cloud_gate.first_room(conn, found, rules) if locked else None
+            if spent is not None and spent.state == first_free.USED:
+                # v3 names Plus and the Party Night Pass; before v3 the words stay as they were
+                words = (tiers.free_room_used_words()
+                         if plans.current_version() >= 3 else None)
+                raise refusal(RoomError(Refusal.FREE_ROOM_USED, words)) from refused
+            raise
+    return found.workspace.id
+
+
 def install_routes(
     app: FastAPI,
     *,
@@ -159,23 +180,8 @@ def install_routes(
             raise refusal(error) from error
 
     def opening(request: Request, claims: Claims) -> str:
-        """The workspace that may open a room now. A plan without Rooms whose free room is
-        spent hears that, not only that Rooms are part of another plan."""
         found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        with transaction(engine, found.workspace.id) as conn:
-            try:
-                cloud_gate.require(conn, found, "rooms", rules)
-            except HTTPException as refused:
-                detail = refused.detail if isinstance(refused.detail, dict) else {}
-                locked = detail.get("code") == "plan_required"
-                spent = cloud_gate.first_room(conn, found, rules) if locked else None
-                if spent is not None and spent.state == first_free.USED:
-                    # v3 names Plus and the Party Night Pass; before v3 the words stay as they were
-                    words = (tiers.free_room_used_words()
-                             if plans.current_version() >= 3 else None)
-                    raise refusal(RoomError(Refusal.FREE_ROOM_USED, words)) from refused
-                raise
-        return found.workspace.id
+        return may_open(engine, found, rules)
 
     @app.post("/api/rooms", status_code=201)
     def open_room(
@@ -366,4 +372,4 @@ def install_routes(
         )
 
 
-__all__ = ["host_json", "install_routes", "room_json"]
+__all__ = ["host_json", "install_routes", "may_open", "room_json"]

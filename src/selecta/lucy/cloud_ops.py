@@ -492,6 +492,9 @@ def _build() -> Bundle:
         elif operation.name == "requests.filter":
             _example(operation, {"from": "$requests", "filters": [
                 {"field": "status", "op": "eq", "value": "waiting"}]})
+    from selecta.lucy import cloud_actions  # the one-click actions, offered by flag
+
+    cloud_actions.register(b)
     return b.build()
 
 
