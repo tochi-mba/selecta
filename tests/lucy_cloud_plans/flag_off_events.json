@@ -318,7 +318,7 @@
     "payload": {
       "message": "<id>",
       "status": "complete",
-      "content": "Let me look. \n\nI proposed a mix of two songs.",
+      "content": "I proposed a mix of two songs.",
       "meta": {
         "followups": [
           "Make it shorter",

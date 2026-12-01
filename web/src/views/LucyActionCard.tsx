@@ -71,6 +71,16 @@ export function songWords(song: ActionSong | null | undefined): string {
   return artist && title ? `${artist} - ${title}` : title || artist;
 }
 
+/** The result's words without their closing "Next up: A - T." when the card says the next song
+ * on its own line, so it is named once (`cloud_actions_run._said_next` ends a message with it,
+ * for the model). */
+export function withoutNextUp(message: string | null | undefined, next: string): string {
+  const said = (message ?? '').trim();
+  if (!next) return said;
+  const tail = ` Next up: ${next}.`;
+  return said.endsWith(tail) ? said.slice(0, -tail.length).trim() : said;
+}
+
 /** The change in one line: "82 to 61 songs, 21 removed, next up: Rihanna - Umbrella". */
 export function previewWords(preview: ActionPreview | null | undefined): string {
   if (!preview) return '';
@@ -243,7 +253,7 @@ export function ActionCard({ action, handlers, inBooth = false }: { action: Chat
 
       {shown === 'applied' && (
         <>
-          <p className="lucy-action-result" dir="auto">{action.result?.message || 'Done.'}</p>
+          <p className="lucy-action-result" dir="auto">{withoutNextUp(action.result?.message, nextUp) || 'Done.'}</p>
           {nextUp && <p className="lucy-action-next">Next up: <b dir="auto">{nextUp}</b></p>}
           {action.undo.available && buttons ? (
             <div className="lucy-action-buttons">

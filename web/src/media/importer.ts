@@ -1,7 +1,7 @@
 import { assertNoPath, fileSha256, normalise } from './identity';
 import { AUDIO_ID_PATTERN, fileIdentity } from './audioIdentity';
 import { flagOn } from '../flags';
-import { readFileTags } from './tags';
+import { readFileTags, TAGS_READ } from './tags';
 import { captureArt } from './art';
 import { isQuotaError, MediaStore } from './store';
 import { withSource, type DirectoryHandleLike, type FileHandleLike, type FileRef, type SongSource } from './store';
@@ -35,6 +35,9 @@ export type SongRegistration = {
   title: string;
   artist: string;
   album?: string;
+  /** The file's own genre tag ("Drum & Bass"), as written; Lucy reads it (`lucy.cloud_tags`). */
+  genre?: string;
+  release_year?: number;
   duration_s?: number;
   codec?: string;
   sample_rate?: number;
@@ -75,7 +78,7 @@ export type ImportEvent =
 /** Reads display tags and duration from a file. The default parses the filename and probes
  * duration through an audio element; a real tag parser can be injected without touching the
  * pipeline. Must never return a path. */
-export type TagReader = (file: File, known?: { duration_s?: number }) => Promise<{ title?: string; artist?: string; album?: string; duration_s?: number; codec?: string; sample_rate?: number }>;
+export type TagReader = (file: File, known?: { duration_s?: number }) => Promise<{ title?: string; artist?: string; album?: string; genre?: string; release_year?: number; duration_s?: number; codec?: string; sample_rate?: number }>;
 
 export type ImportWait = { why: 'offline' | 'server' | 'signin'; retryAt: number | null };
 
@@ -209,6 +212,8 @@ export const defaultTagReader: TagReader = async (file, known) => {
     title,
     artist,
     ...(tags.album ? { album: tags.album } : {}),
+    ...(tags.genre ? { genre: tags.genre } : {}),
+    ...(tags.year ? { release_year: tags.year } : {}),
     duration_s: known?.duration_s ?? await probeDuration(file),
     codec: extensionOf(file.name) || undefined,
   };
@@ -368,6 +373,9 @@ export async function registrationOf(
       : {}),
     ...(codec ? { codec } : {}),
     ...(tags.sample_rate ? { sample_rate: tags.sample_rate } : {}),
+    // what the file's own tags say: no path or name leaves the device
+    ...(tags.genre?.trim() ? { genre: tags.genre.trim().slice(0, 128) } : {}),
+    ...(tags.release_year && tags.release_year >= 1900 && tags.release_year <= 2100 ? { release_year: tags.release_year } : {}),
     // a hash, like the file hash: no audio, path or name leaves the device
     ...(audioId && AUDIO_ID_PATTERN.test(audioId) ? { audio_id: audioId } : {}),
   };
@@ -425,6 +433,7 @@ export async function runImport(options: ImportOptions): Promise<ImportSummary> 
           },
           ref: item.ref,
           importedAt: Date.now(),
+          tagsRead: TAGS_READ,
           ...(fingerprints?.isRemembered(item.entry.content_sha256) ? { fingerprint: 'remembered' as const } : {}),
           ...(await keptSources(store, song.song_id, item.source)),
         });

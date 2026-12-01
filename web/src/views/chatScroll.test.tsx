@@ -1,0 +1,166 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { END_PX, followBy, PEEK_PX, spacerFor, useChatScroll } from './chatScroll';
+
+const VIEW = 600;
+const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 300, width: 300, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+
+/** A drawer-like chat: a 600px box that scrolls, holding a transcript of parts with set heights.
+ * jsdom lays nothing out, so each part's place comes from the heights above it. */
+function chat(heights: Array<[string, number]>) {
+  const box = document.createElement('div');
+  const root = document.createElement('section');
+  const log = document.createElement('div');
+  log.setAttribute('role', 'log');
+  const list = document.createElement('ol');
+  list.className = 'lucy-log';
+  log.append(list);
+  const spacer = document.createElement('div');
+  spacer.className = 'lucy-log-spacer';
+  root.append(log, spacer);
+  box.append(root);
+  document.body.append(box);
+  let top = 0;
+  const items: HTMLElement[] = [];
+  const spacerHeight = () => parseFloat(spacer.style.height) || 0;
+  const total = () => items.reduce((sum, one) => sum + Number(one.dataset.h), 0) + spacerHeight();
+  const offsetOf = (item: HTMLElement) => items.slice(0, items.indexOf(item)).reduce((sum, one) => sum + Number(one.dataset.h), 0);
+  Object.defineProperty(box, 'clientHeight', { get: () => VIEW });
+  Object.defineProperty(box, 'scrollHeight', { get: total });
+  Object.defineProperty(box, 'scrollTop', { get: () => top, set: (value: number) => { top = Math.max(0, Math.min(value, Math.max(0, total() - VIEW))); } });
+  box.getBoundingClientRect = () => rect(0, VIEW);
+  const add = (className: string, height: number) => {
+    const item = document.createElement('li');
+    item.className = className;
+    item.dataset.h = String(height);
+    item.getBoundingClientRect = () => rect(offsetOf(item) - top, Number(item.dataset.h));
+    items.push(item);
+    list.append(item);
+    return item;
+  };
+  for (const [className, height] of heights) add(className, height);
+  return { box, root, spacer, add, spacerHeight, top: () => top, scrollTo: (value: number) => { box.scrollTop = value; } };
+}
+
+function follow(world: ReturnType<typeof chat>, options: { openAt?: 'page' | 'latest'; ongoing?: boolean } = {}) {
+  let key = 0;
+  const hook = renderHook(({ contentKey }) => {
+    const scroll = useChatScroll({ scroller: () => world.box, log: () => world.root, contentKey, active: true, scope: 'c1', ...options });
+    scroll.spacerRef(world.spacer);
+    return scroll;
+  }, { initialProps: { contentKey: 'k0' } });
+  const changed = () => { key += 1; hook.rerender({ contentKey: `k${key}` }); };
+  return { ...hook, changed };
+}
+
+/** The person moves the box themselves: a wheel, then the scroll it makes. */
+function yourScroll(world: ReturnType<typeof chat>, to: number) {
+  act(() => {
+    world.box.dispatchEvent(new Event('wheel'));
+    world.scrollTo(to);
+    world.box.dispatchEvent(new Event('scroll'));
+  });
+}
+
+afterEach(() => { document.body.innerHTML = ''; });
+
+describe('the arithmetic', () => {
+  it('follows only far enough to show the newest part, and never past its start', () => {
+    expect(followBy({ top: 100, bottom: 300 }, { top: 0, bottom: 600 })).toBe(0);
+    expect(followBy({ top: 500, bottom: 700 }, { top: 0, bottom: 600 })).toBe(100);
+    // taller than the view: its start stops a peek under the top
+    expect(followBy({ top: 300, bottom: 1500 }, { top: 0, bottom: 600 })).toBe(300 - PEEK_PX);
+    expect(followBy({ top: -40, bottom: 900 }, { top: 0, bottom: 600 })).toBe(0);
+  });
+
+  it('makes room for the message to reach the top, and none once the turn fills the view', () => {
+    expect(spacerFor(750, 800, { top: 0, bottom: 600 })).toBe(600 - PEEK_PX - 50);
+    expect(spacerFor(100, 2000, { top: 0, bottom: 600 })).toBe(0);
+  });
+});
+
+describe('UF-0387-07 sending keeps what matters in view, and streaming never takes away your place', () => {
+  it('puts your message at the top when you send, then shows the steps under it and a long answer from its start', () => {
+    const world = chat([['lucy-msg is-assistant', 400], ['lucy-msg is-user', 50], ['lucy-msg is-assistant', 300]]);
+    const view = follow(world);
+    act(() => view.result.current.sent());
+    world.add('lucy-msg is-user is-sending', 50);
+    view.changed();
+    // your message sits a peek under the top, with room made under it
+    expect(world.top()).toBe(750 - PEEK_PX);
+    expect(world.spacerHeight()).toBe(VIEW - PEEK_PX - 50);
+
+    // Lucy's steps fit under it: nothing moves
+    world.add('lucy-log-plan', 200);
+    view.changed();
+    expect(world.top()).toBe(750 - PEEK_PX);
+
+    // a long answer: its start comes to the top, its tail is not chased
+    const answer = world.add('lucy-msg is-assistant', 900);
+    view.changed();
+    expect(answer.getBoundingClientRect().top).toBe(PEEK_PX);
+  });
+
+  it('keeps a card that asks you to decide in view when it arrives under the answer', () => {
+    const world = chat([['lucy-msg is-user', 50]]);
+    const view = follow(world);
+    act(() => view.result.current.sent());
+    world.add('lucy-msg is-user', 50);
+    view.changed();
+    world.add('lucy-log-plan', 300);
+    world.add('lucy-msg is-assistant', 250);
+    const card = world.add('lucy-log-action', 180);
+    view.changed();
+    const shown = card.getBoundingClientRect();
+    expect(shown.top).toBeGreaterThanOrEqual(0);
+    expect(shown.bottom).toBeLessThanOrEqual(VIEW);
+  });
+
+  it('a finished conversation stays where the page opened it, at its top', () => {
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900], ['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900]]);
+    const view = follow(world);
+    world.add('lucy-note', 40);
+    view.changed();
+    expect(world.top()).toBe(0);
+  });
+
+  it('leaves you where you are once you scroll up, counts what is new, and takes you to it only when asked', () => {
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900]]);
+    const view = follow(world, { ongoing: true });
+    yourScroll(world, 100);
+    world.add('lucy-log-plan', 200);
+    view.changed();
+    world.add('lucy-msg is-assistant', 300);
+    view.changed();
+    expect(world.top()).toBe(100);
+    expect(view.result.current.fresh).toBe(2);
+
+    act(() => view.result.current.jump());
+    expect(view.result.current.fresh).toBe(0);
+    const last = world.root.querySelector<HTMLElement>('.lucy-log > li:last-child')!.getBoundingClientRect();
+    expect(last.bottom).toBeLessThanOrEqual(VIEW);
+  });
+
+  it('follows again once you scroll back to the end yourself', () => {
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900]]);
+    const view = follow(world, { ongoing: true });
+    yourScroll(world, 0);
+    yourScroll(world, 50 + 900 - VIEW - END_PX / 2);
+    const added = world.add('lucy-log-plan', 200);
+    view.changed();
+    expect(added.getBoundingClientRect().bottom).toBeLessThanOrEqual(VIEW);
+    expect(view.result.current.fresh).toBe(0);
+  });
+
+  it('a scroll it made itself is never taken as yours', () => {
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900]]);
+    const view = follow(world, { ongoing: true });
+    act(() => {
+      world.scrollTo(0);
+      world.box.dispatchEvent(new Event('scroll'));
+    });
+    const added = world.add('lucy-log-plan', 200);
+    view.changed();
+    expect(added.getBoundingClientRect().bottom).toBeLessThanOrEqual(VIEW);
+  });
+});

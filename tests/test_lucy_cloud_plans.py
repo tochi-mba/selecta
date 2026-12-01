@@ -195,7 +195,8 @@ def test_a_three_step_plan_makes_one_proposal_in_one_round_of_work(lucy):
 
     said = reply(lucy, CAROL, conversation)
     assert said["status"] == "complete"
-    assert said["content"] == "Let me look. \n\nI proposed two by Burna Boy."
+    # "Let me look." came beside the plan: a working note, not the answer (cloud_turns.Round)
+    assert said["content"] == "I proposed two by Burna Boy."
     assert said["meta"]["followups"] == ["Make it shorter", "Leave out the slowest songs"]
     [stored] = revisions(lucy, CAROL)
     assert stored.name == "Afro night" and set(stored.song_ids) <= set(ids[:3])

@@ -186,10 +186,15 @@
 
 /* Selecta's signature Dot Matrix LED grid revealed around --mx/--my (feel/pointerLight.ts writes
    them on this element alone), paired with a motif-lit perimeter edge near the pointer. Without a
-   position it sits in the middle, which is where keyboard focus puts it. */
+   position it sits in the middle, which is where keyboard focus puts it. It is a hint, not a
+   spotlight: the three strengths stay low so the card's own words and art stay the brightest
+   thing on it (owner, 2026-12-01: the first version was "too bright"). */
 :where(:root[data-feel~='pointer'] [data-glow]) {
   position: relative;
   isolation: isolate;
+  --glow-dots: 18%;
+  --glow-wash: 4%;
+  --glow-edge: 32%;
 }
 :where(:root[data-feel~='pointer'] [data-glow])::after {
   content: '';
@@ -200,9 +205,9 @@
   border-radius: inherit;
   pointer-events: none;
   background:
-    radial-gradient(circle 1.15px at 50% 50%, color-mix(in srgb, var(--motif) 42%, transparent) 1px, transparent 1.25px) 0 0 / 12px 12px padding-box,
-    radial-gradient(circle 10rem at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--motif) 14%, transparent), transparent 72%) padding-box,
-    radial-gradient(circle 9rem at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--motif) 65%, var(--border)), transparent 75%) border-box;
+    radial-gradient(circle 1.15px at 50% 50%, color-mix(in srgb, var(--motif) var(--glow-dots), transparent) 1px, transparent 1.25px) 0 0 / 12px 12px padding-box,
+    radial-gradient(circle 10rem at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--motif) var(--glow-wash), transparent), transparent 72%) padding-box,
+    radial-gradient(circle 9rem at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--motif) var(--glow-edge), var(--border)), transparent 75%) border-box;
   -webkit-mask-image: radial-gradient(circle 13rem at var(--mx, 50%) var(--my, 50%), currentColor 0%, color-mix(in srgb, currentColor 55%, transparent) 45%, transparent 100%);
   mask-image: radial-gradient(circle 13rem at var(--mx, 50%) var(--my, 50%), currentColor 0%, color-mix(in srgb, currentColor 55%, transparent) 45%, transparent 100%);
   opacity: var(--glow-shown, 0);

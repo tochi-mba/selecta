@@ -28,6 +28,11 @@ from selecta.persistence import db_now
 
 # The metadata a registration may carry, besides the required identity fields.
 OPTIONAL_FIELDS = ("album", "genre", "release_year", "duration_s", "codec", "sample_rate")
+KEPT_UNLESS_SAID = ("genre", "release_year", "duration_s", "codec", "sample_rate")
+"""Fields a registration that leaves them out does not clear (`register_songs`): left out means
+not known to that device, never "has none"."""
+FILLED = ("genre", "release_year")
+"""What a `fill_only` registration may fill, and only where the song has none yet."""
 
 # Availability is a device observation, not a permanent assertion. If a browser does not
 # refresh its report, stop promising that its copy is still playable after 30 days. The next
@@ -77,7 +82,10 @@ def register_songs(
     """Upsert each song by `(workspace_id, content_sha256)` and answer, in order, with
     `{"song_id", "content_sha256"}` plus `"duplicate_of"` where the file is a version of a song
     already here (same normalised title and artist, length within a few seconds). Identical
-    bytes are always the same entry. Re-registering a soft-deleted hash restores it.
+    bytes are always the same entry. Re-registering a soft-deleted hash restores it. Genre, year,
+    length, codec and sample rate a registration leaves out stay as they were (`KEPT_UNLESS_SAID`).
+    A `fill_only` song (tags read again by a device) only fills a live song's blank genre and
+    year (`FILLED`), never makes, restores or renames one, and gets no answer.
 
     With `audio_ids` (`library.audio_identity`), a song may carry a checked `audio_id`, and a
     file hash is also found among a song's other known hashes (`local_song_hashes`). A new file
@@ -95,6 +103,20 @@ def register_songs(
     answers: list[dict[str, Any]] = []
     for song in songs:
         sha = str(song["content_sha256"]).lower()
+        if song.get("fill_only"):
+            # tags read again for a song already sent: fill its blanks, answer nothing new
+            known = _by_hash(conn, workspace_id, sha)
+            given = {name: song.get(name) for name in FILLED if song.get(name) is not None}
+            if known is not None and given:
+                conn.execute(
+                    local_songs.update()
+                    .where(local_songs.c.workspace_id == workspace_id)
+                    .where(local_songs.c.id == known.id)
+                    .where(local_songs.c.deleted_at.is_(None))
+                    .values(updated_at=now, **{
+                        name: sa.func.coalesce(local_songs.c[name], value)
+                        for name, value in given.items()}))
+            continue
         title, artist = str(song["title"]), str(song["artist"])
         fields = {name: song.get(name) for name in OPTIONAL_FIELDS}
         audio = (song.get("audio_id") or None) if audio_ids else None
@@ -133,12 +155,16 @@ def register_songs(
             # an older song learns its audio id the next time a device registers it; one it
             # already has is never replaced by a device's claim
             fill = {"audio_id": audio} if audio is not None and existing.audio_id is None else {}
+            # a registration that does not say a genre or year (an older device, a file with no
+            # such tag) leaves the one already known: an upload's tags are never wiped by it
+            changed = {name: value for name, value in fields.items()
+                       if value is not None or name not in KEPT_UNLESS_SAID}
             conn.execute(
                 local_songs.update()
                 .where(local_songs.c.workspace_id == workspace_id)
                 .where(local_songs.c.id == existing.id)
                 .values(
-                    title=title, artist=artist, deleted_at=None, updated_at=now, **fields, **fill
+                    title=title, artist=artist, deleted_at=None, updated_at=now, **changed, **fill
                 )
             )
             song_id, duplicate_of = int(existing.id), existing.duplicate_of

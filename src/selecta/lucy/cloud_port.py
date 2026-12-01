@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -190,14 +191,22 @@ def energy_ranks(measured: Mapping[int, Mapping[str, Any]]) -> dict[int, int]:
 def changed_order(
     order: list[int], *, add: Iterable[int] = (), position: int | None = None,
     remove: Iterable[int] = (), move: Iterable[int] = (), to: int | None = None,
+    after_song: int | None = None,
 ) -> tuple[list[int], dict[str, Any]]:
     """A mix's order after one change, by `propose_mix_change`'s rules: removes first, then
-    adds (a block at the 1-based `position`, else at the end; a song already there stays),
-    then moves (a block to the 1-based `to`). Also what happened, for the checks and notices."""
+    adds (a block right after `after_song`, else at the 1-based `position`, in front of the
+    song there, else at the end; a song already there stays), then moves (a block to the
+    1-based `to`). Also what happened, for the checks and notices."""
     removing = set(remove)
     absent = sorted(removing - set(order))
     after = [song for song in order if song not in removing]
     start = None if position is None else max(0, min(len(after), position - 1))
+    if after_song is not None:
+        if after_song in after:
+            start = after.index(after_song) + 1
+        else:  # the song itself is removed: the block goes where it was
+            at = order.index(after_song) if after_song in order else len(order)
+            start = sum(1 for song in order[:at] if song not in removing)
     added: list[int] = []
     already = 0
     for song in dict.fromkeys(add):
@@ -213,6 +222,36 @@ def changed_order(
     after[at:at] = moving
     return after, {"added": added, "already": already, "absent": absent,
                    "removing": len(removing), "moved": len(moving)}
+
+
+_ALIASES = (
+    (re.compile(r"\b(?:dnb|d\s*&\s*b|d\s*n\s*b|drum\s*(?:&|and|n|'n'|'n)\s*bass|drum'?n'?bass)\b"),
+     "drum bass"),
+    (re.compile(r"\br\s*&\s*b\b"), "rnb"),
+    (re.compile(r"\bhip[\s-]+hop\b"), "hiphop"),
+)
+"""Short and spelled-out names of one style read the same way, in a search and in a genre tag:
+"dnb", "D&B" and "Drum & Bass" are all "drum bass"."""
+
+
+def _aliased(text: str) -> str:
+    for pattern, said in _ALIASES:
+        text = pattern.sub(said, text)
+    return text
+
+
+def _in_front(order: list[int], added: Iterable[int], now: MixSong | None,
+              playing: int | None) -> int:
+    """How many of the `added` songs come before the song playing now in `order` (its place
+    nearest where it played, as the speaker finds it). 0 when nothing plays or it left."""
+    if now is None or playing is None:
+        return 0
+    places = [at for at, song in enumerate(order) if song == now.song_id]
+    if not places:
+        return 0
+    at = min(places, key=lambda place: abs(place - (playing - 1)))
+    new = set(added)
+    return sum(1 for song in order[:at] if song in new)
 
 
 _UNREAD: Any = object()
@@ -250,6 +289,9 @@ class CloudData:
         (`cloud_requests.own_room`); with none named, the account's open room is read."""
         self._room: Any = _UNREAD
         self._taste: Any = _UNREAD
+        self.page: Any = None
+        """The page the message came from (`page_context`). Its word on what plays counts only
+        when the account's playback session says nothing (`cloud_seeds.playing_position`)."""
 
     # The catalogue -------------------------------------------------------------------------
 
@@ -291,8 +333,14 @@ class CloudData:
         return self._fields
 
     def library(self) -> dict[str, Any]:
-        """Counts and the leading music artists, for the turn's library line."""
-        return cloud_tools.library_summary(self.ctx)
+        """Counts and the leading music artists, for the turn's library line; with `tags`, also
+        how many songs have a genre from their own tags (`genre_known`), so Lucy never says a
+        style is missing when the library simply doesn't say."""
+        summary = cloud_tools.library_summary(self.ctx)
+        if self.tags:
+            summary["genre_known"] = sum(1 for song in self.ctx.songs()
+                                         if self._tag(song, "genre"))
+        return summary
 
     def search(self, text: str | None = None,
                queries: Iterable[Any] | None = None) -> tuple[list[Track], list[str]]:
@@ -318,7 +366,7 @@ class CloudData:
         found: dict[int, dict[str, Any]] = {}
         searched = 0
         for one in asked:
-            words = [w for w in cloud_tools._WORD.findall(cloud_tools.fold(one))
+            words = [w for w in cloud_tools._WORD.findall(_aliased(cloud_tools.fold(one)))
                      if w not in cloud_tools.STOP]
             shown = policy.clean_text(one, 80)
             if not words:
@@ -338,11 +386,16 @@ class CloudData:
         return self._typed(list(found.values())), notices
 
     def _folded(self) -> list[tuple[dict[str, Any], str, str, str]]:
+        """Each song with its folded title and artist, and the text a search looks in: title,
+        artist and album, and with `tags` its genre too, so "drum bass" or "house" finds songs
+        whose own tags say so."""
         if self._index is None:
             fold = cloud_tools.fold
             self._index = [
                 (song, fold(song["title"]), fold(song["artist"]),
-                 f"{fold(song['title'])} {fold(song['artist'])} {fold(song['album'])}")
+                 _aliased(f"{fold(song['title'])} {fold(song['artist'])} {fold(song['album'])}"
+                          + (f" {fold(genre)}" if self.tags and (genre := self._tag(song, "genre"))
+                             else "")))
                 for song in self.ctx.songs()
             ]
         return self._index
@@ -509,13 +562,26 @@ class CloudData:
         title = policy.clean_text(name)[:NAME_LIMIT].strip() or "Lucy's mix"
         return self._propose("proposals.new", None, None, title, ids, summary), notices
 
+    def playing_position(self) -> int | None:
+        """The 1-based place in the current mix of the song playing now, found by the song
+        itself (`cloud_seeds.playing_position`); None when nothing plays or it can't be told."""
+        from selecta.lucy import cloud_seeds  # it imports this module
+
+        try:
+            return cloud_seeds.playing_position(self, self.page)
+        except Exception:  # noqa: BLE001 - not knowing is said as not knowing
+            log.exception("Cloud Lucy: the song playing now could not be placed in the mix")
+            return None
+
     def propose_change(
         self, *, add: Iterable[Track] = (), position: int | None = None,
-        remove: Iterable[MixSong] = (), move: Iterable[MixSong] = (), to: int | None = None,
-        summary: str = "",
+        after_playing: bool = False, remove: Iterable[MixSong] = (),
+        move: Iterable[MixSong] = (), to: int | None = None, summary: str = "",
     ) -> tuple[dict[str, Any], list[str]]:
-        """Propose a change to the current mix, by `propose_mix_change`'s rules. Returns the
-        answer and what to tell the model about parts that did nothing."""
+        """Propose a change to the current mix, by `propose_mix_change`'s rules, with added
+        songs right after the song playing now when `after_playing`. Returns the answer and
+        what to tell the model about parts that did nothing, and about added songs that would
+        go in front of the song playing now (they would not play this time through)."""
         mix = self.current_mix()
         if mix is None:
             raise Refused("There is no current mix to change, so nothing was proposed. Use "
@@ -523,11 +589,31 @@ class CloudData:
                           person="There is no current mix to change, so nothing was proposed.")
         adding = list(add)
         before = [song.song_id for song in mix.songs]
+        playing = self.playing_position()
+        if after_playing and playing is None:
+            raise Refused("Nothing is playing, so there is no song to add after and nothing "
+                          "was proposed. Leave after_playing out to add at the end, or give a "
+                          "position.",
+                          person="Nothing is playing right now, so there is no song to add "
+                                 "after. Nothing was proposed.")
+        now = mix.songs[playing - 1] if playing is not None else None
         order, did = changed_order(
             before, add=[int(track.id) for track in adding], position=position,
             remove=[int(song.song_id) for song in remove],
-            move=[int(song.song_id) for song in move], to=to)
+            move=[int(song.song_id) for song in move], to=to,
+            after_song=now.song_id if after_playing and now is not None else None)
         notices = self._addable([t for t in adding if t.id in did["added"]], did["added"])
+        early = _in_front(order, did["added"], now, playing)
+        if early and now is not None:
+            said = label(now.artist, now.title)
+            goes = "goes" if early == 1 else "go"
+            notices.append(Said(
+                f"{early} of the added songs {goes} in front of the song playing now (song "
+                f"{playing}, {said}), so {'it' if early == 1 else 'they'} won't play this time "
+                "through. To put them after it, propose again with after_playing: true and no "
+                "position.",
+                f"{early} of these songs {goes} in front of the song playing now, so "
+                f"{'it' if early == 1 else 'they'} won't play this time through."))
         if did["absent"] and not did["added"] and did["removing"] == len(did["absent"]):
             raise Refused("None of the songs to remove are in the current mix, so nothing was "
                           "proposed. Read it again with mix.current.",

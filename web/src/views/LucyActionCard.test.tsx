@@ -93,6 +93,13 @@ describe('Lucy’s action card', () => {
     expect(given.onUpdate).toHaveBeenCalledWith(undone);
   });
 
+  it('applied: the next song is named once, not in the message and again on its own line', () => {
+    render(<ActionCard action={action({ status: 'applied', result: { message: 'Your mix now has 24 songs. Next up: VICTONY - SLICK.', next_up: { title: 'SLICK', artist: 'VICTONY' } }, undo: { available: true } })} handlers={handlers()} />);
+    expect(screen.getByText('Your mix now has 24 songs.')).toBeInTheDocument();
+    expect(screen.getAllByText(/Next up:/)).toHaveLength(1);
+    expect(screen.getByText('Next up:', { exact: false })).toHaveTextContent('Next up: VICTONY - SLICK');
+  });
+
   it('applied with Undo gone: says why, with no button', () => {
     render(<ActionCard action={action({ status: 'applied', result: { message: 'Done.' }, undo: { available: false, reason: 'Your mix changed again since, so this can’t be undone.' } })} handlers={handlers()} />);
     expect(screen.getByText('Your mix changed again since, so this can’t be undone.')).toBeInTheDocument();

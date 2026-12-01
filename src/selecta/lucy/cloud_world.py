@@ -47,12 +47,13 @@ def _devices(conn: Connection, workspace_id: str) -> list[dict[str, Any]]:
 
 
 def _position(session) -> str | None:
-    """Where the playing mix is: song number and time into it (no titles: the speaker's own
-    programme is the device's; this is the session's shared position)."""
+    """How far into the playing song the session is. Never its song number: the session's
+    index is a place in the speaker's own programme, not in the current mix, and goes stale
+    the moment the mix changes. Which song plays is `playing` (`cloud_seeds.playing_words`)."""
     if session is None or session.state.value != "playing":
         return None
     seconds = int((session.offset_ms or 0) / 1000)
-    return f"song {session.song_index + 1}, {seconds // 60}:{seconds % 60:02d} in"
+    return f"{seconds // 60}:{seconds % 60:02d} in"
 
 
 def _room(conn: Connection, workspace_id: str) -> dict[str, Any] | None:
@@ -107,6 +108,7 @@ def snapshot(
             mix_name = None
     return {
         "position": _position(session),
+        "playing": None,  # the caller names the song (`cloud_seeds.playing_words`)
         "room": _room(conn, workspace_id),
         "sender": by_id.get(sender_device) if sender_device else None,
         "devices": devices,
@@ -145,8 +147,10 @@ def words(state: dict[str, Any], rooms: bool = True) -> str:
     if speaker:
         whose = (" It is another member's device: say whose session it is and ask before "
                  "suggesting a change to what plays.") if state["speaker_is_someone_elses"] else ""
+        song = f", {state['playing']}" if state.get("playing") else ""
         where = f", {state['position']}" if state.get("position") else ""
-        lines.append(f"- Playing on: {speaker['name']} ({state['speaker_state']}{where}).{whose}")
+        lines.append(f"- Playing on: {speaker['name']} ({state['speaker_state']}{song}{where})."
+                     f"{whose}")
     else:
         lines.append("- Nothing is playing on any device.")
     if state["default_speaker"]:

@@ -56,6 +56,19 @@ def _proposal_songs(env: run.Env, revision: str) -> tuple[Any, list[int]]:
     return row, list(dict.fromkeys(int(one) for one in row.song_ids))
 
 
+def _in_front(old: Sequence[int], new: Sequence[int], at: int | None) -> int:
+    """How many songs new to the mix come before the song playing now (`old[at]`) in `new`, at
+    its place nearest where it played, as the speaker's merge finds it."""
+    if at is None:
+        return 0
+    places = [place for place, one in enumerate(new) if one == old[at]]
+    if not places:
+        return 0
+    here = min(places, key=lambda place: abs(place - at))
+    known = set(old)
+    return sum(1 for one in new[:here] if one not in known)
+
+
 def _apply(env: run.Env, args: dict[str, Any]) -> dict[str, Any]:
     from selecta import mix
 
@@ -63,8 +76,9 @@ def _apply(env: run.Env, args: dict[str, Any]) -> dict[str, Any]:
     with run.account(env.engine, env.workspace_id, write=False) as mixes:
         items = mix._items(mixes)
         old = [int(item[0]) for item in items]
-        coming = run.next_up(mixes, items, [(one,) for one in new],
-                             run.session_of(mixes.connection, env.workspace_id))
+        session = run.session_of(mixes.connection, env.workspace_id)
+        coming = run.next_up(mixes, items, [(one,) for one in new], session)
+        at = run.playing_index(session, old)
         locked_out = [one for one, _seam, lock in items if lock and int(one) not in new]
         minutes = _minutes(mixes, new)
     removed = sum(1 for one in old if one not in new)
@@ -72,6 +86,12 @@ def _apply(env: run.Env, args: dict[str, Any]) -> dict[str, Any]:
     summary = policy.clean_text(row.summary, 300) or (
         f"{_songs(removed)} out, {_songs(added)} in." if removed or added else
         "The same songs in a new order.")
+    early = _in_front(old, new, at)
+    if early:
+        # checked here, not taken from Lucy's summary: the person sees it before Apply
+        summary += (f" {early} of the added songs {'goes' if early == 1 else 'go'} in front "
+                    f"of the song playing now, so {'it' if early == 1 else 'they'} won't play "
+                    "this time through.")
     if locked_out:
         summary += f" It cuts {_songs(len(locked_out))} you locked."
     card = {"before": len(old), "after": len(new), "removed": removed, "added": added,

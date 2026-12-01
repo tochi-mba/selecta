@@ -11,6 +11,7 @@ Migration up and down for `local_songs` and `local_song_availability` is covered
 from __future__ import annotations
 
 import pytest
+import sqlalchemy as sa
 from cloud_helpers import grant_hosted_media
 from cloud_party import ALICE, BOB, CAROL, auth
 
@@ -142,6 +143,46 @@ def test_registering_the_same_hash_again_returns_the_same_id(party, local_media_
     listed = party.client.get("/api/local-media/songs", headers=auth(ALICE)).json()["songs"]
     assert len(listed) == 1
     assert listed[0]["title"] == "Night Drive (tagged)"
+
+
+def _row(party, token: str, song_id: int):
+    from selecta.local_media.schema import local_songs
+
+    with transaction(party.engine, party.workspaces[token]) as conn:
+        return conn.execute(sa.select(local_songs).where(local_songs.c.id == song_id)).first()
+
+
+def test_a_registration_that_leaves_genre_out_never_clears_the_one_known(party, local_media_on):
+    [made] = _register(party, ALICE, [song(SHA_A, genre="Drum & Bass", release_year=2001,
+                                           duration_s=200.0, codec="mp3")])
+    # an older device registers the same file with names only
+    _register(party, ALICE, [song(SHA_A, "Night Drive (tagged)")])
+    row = _row(party, ALICE, made["song_id"])
+    assert (row.title, row.genre, row.release_year, row.duration_s, row.codec) == (
+        "Night Drive (tagged)", "Drum & Bass", 2001, 200.0, "mp3")
+    # a device that does say one is believed
+    _register(party, ALICE, [song(SHA_A, genre="Jungle")])
+    assert _row(party, ALICE, made["song_id"]).genre == "Jungle"
+
+
+def test_fill_only_fills_blanks_and_never_renames_makes_or_restores(party, local_media_on):
+    [plain, tagged] = _register(party, ALICE, [song(SHA_A), song(SHA_B, "Dawn", genre="House")])
+    filled = _register(party, ALICE, [
+        song(SHA_A, "Wrong title", "Wrong artist", genre="Drum & Bass", release_year=1999,
+             fill_only=True),
+        song(SHA_B, "Dawn", genre="Techno", release_year=2010, fill_only=True),
+        song("c" * 64, "Never registered", genre="Pop", fill_only=True),
+    ])
+    assert filled == []  # nothing new to answer
+    first, second = _row(party, ALICE, plain["song_id"]), _row(party, ALICE, tagged["song_id"])
+    assert (first.title, first.artist, first.genre, first.release_year) == (
+        "Night Drive", "Rex", "Drum & Bass", 1999)
+    assert (second.genre, second.release_year) == ("House", 2010)  # a known genre stays
+    listed = party.client.get("/api/local-media/songs", headers=auth(ALICE)).json()["songs"]
+    assert len(listed) == 2
+    party.client.delete(f"/api/local-media/songs/{plain['song_id']}", headers=auth(ALICE))
+    _register(party, ALICE, [song(SHA_A, genre="Pop", fill_only=True)])
+    assert _row(party, ALICE, plain["song_id"]).deleted_at is not None
 
 
 def test_paging_hands_back_a_cursor(party, local_media_on):

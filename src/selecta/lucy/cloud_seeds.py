@@ -124,6 +124,49 @@ def playing_position(data: CloudData, page: Any) -> int | None:
     return at[0]
 
 
+def _programme_song(data: CloudData) -> int | None:
+    """The song the account's speaker plays by its own programme, when it has one: the song
+    itself, not its place, which is the speaker's and not the current mix's."""
+    from selecta.playback import store as playback_store
+    from selecta.playback.model import PlayState
+
+    ctx = data.ctx
+    with transaction(ctx.engine, ctx.workspace_id) as conn:
+        session = playback_store.load_session(conn, ctx.workspace_id)
+    if session is None or session.state is PlayState.STOPPED or not session.programme:
+        return None
+    index = session.song_index
+    return session.programme[index].song_id if 0 <= index < len(session.programme) else None
+
+
+def playing_words(data: CloudData, page: Any = None) -> str | None:
+    """Which song plays, for the "Right now" block: its place in the current mix and its name,
+    found by the song itself (`playing_position`), never by the speaker's own index, which is a
+    place in the speaker's programme and goes stale the moment the mix changes. None when it
+    can't be told."""
+    from selecta.lucy.cloud_port import label
+
+    try:
+        mix = data.current_mix()
+        position = playing_position(data, page)
+        if mix is not None and position is not None:
+            now = mix.songs[position - 1]
+            return (f"song {position} of {len(mix.songs)} in the current mix: "
+                    f"{label(now.artist, now.title)}")
+        song = _programme_song(data)
+        if song is None:
+            song = getattr(page, "playing_song_id", None)
+        if song is None or song not in data.ctx.by_id():
+            return None
+        found = data.tracks_by_id([song])
+        if not found:
+            return None
+        return f"a song that is not in the current mix: {label(found[0].artist, found[0].title)}"
+    except Exception:  # noqa: BLE001 - the block is said without the song, never fails on it
+        log.exception("Cloud Lucy: the song playing now could not be read for the Right now block")
+        return None
+
+
 def _pair(mix: CurrentMix, first: int) -> tuple[MixSong, MixSong] | None:
     """Songs `first` and `first + 1` (1-based) of the mix, or None past its end."""
     if 1 <= first < len(mix.songs):
@@ -371,4 +414,5 @@ def action_words(turn: PlanTurn) -> str:
 
 
 __all__ = ["ACCOUNT_MIX", "FLAG", "MEMORY_FLAG", "NAMES", "Seeded", "action_words", "auto_apply",
-           "house_rules", "page_words", "playing_position", "seed", "selected_ids"]
+           "house_rules", "page_words", "playing_position", "playing_words", "seed",
+           "selected_ids"]

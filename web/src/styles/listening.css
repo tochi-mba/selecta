@@ -158,13 +158,13 @@
 .countdown-track span.current-bar > i {
   width: 100%;
   transform-origin: left center;
-  transition: transform 140ms linear;
+  transition: transform var(--motion-reveal) linear;
   will-change: transform;
 }
 .countdown-meta { font-variant-numeric: tabular-nums; }
 .beat-pips i {
   flex: none;
-  transition: opacity 140ms ease, background-color 140ms ease, transform 140ms ease;
+  transition: opacity var(--motion-reveal) ease, background-color var(--motion-reveal) ease, transform var(--motion-reveal) ease;
 }
 .now:not(.stage) .handoff-next { padding-top: var(--space-2); }
 

@@ -118,7 +118,7 @@ def prepare_studio(job, ctx, *, ffmpeg: str = "ffmpeg") -> dict:
     from selecta import studio
     from selecta.config import Settings
     from selecta.workers.context import InputInvalid
-    from selecta.workers.engine_handlers import _source_hash, _song
+    from selecta.workers.engine_handlers import _song, _source_hash
 
     ref = job.input_ref
     if not isinstance(ref, Mapping):
@@ -210,7 +210,8 @@ def render_studio_seam(job, ctx, *, ffmpeg: str = "ffmpeg") -> dict:
     }
     checks = [
         {"name": c.name, "passed": bool(c.passed), "value": round(float(c.value), 3),
-         "limit": round(float(c.limit), 3), **({"unit": c.unit} if getattr(c, "unit", None) else {})}
+         "limit": round(float(c.limit), 3),
+         **({"unit": c.unit} if getattr(c, "unit", None) else {})}
         for c in report.checks
     ]
     why = "Your Studio grid, made from both songs' stems."

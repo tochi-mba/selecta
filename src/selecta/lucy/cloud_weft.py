@@ -69,7 +69,7 @@ from selecta.lucy import (
     policy,
 )
 from selecta.lucy.cloud_schema import lucy_cloud_conversations
-from selecta.lucy.cloud_turns import Stopped, _model_history
+from selecta.lucy.cloud_turns import Round, Stopped, _model_history
 from selecta.lucy.cloud_words import (
     CUT_OFF,
     LAST_ROUND,
@@ -591,7 +591,7 @@ class PlanTurn:
             cloud_prompt.dynamic(self.data.library(),
                                  dt.datetime.now(dt.UTC).strftime("%A %d %B %Y"),
                                  job.proposals_on),
-            _right_now(job, facts.rooms_on)
+            _right_now(job, facts.rooms_on, self.data)
             + (f"\n{self.allowance}" if self.allowance else "")
             + (f"\n{page}" if page else "")
             + (f"\n{self.house_rules}" if self.house_rules else "")
@@ -651,11 +651,13 @@ class PlanTurn:
                 break
             cycles += 1
             events.state("streaming", cycles, self.steps_run)
-            written = writer.text()
-            if written and not written.endswith("\n"):
-                await writer.write("\n\n")
+            held = Round(writer)
             result = await asyncio.wait_for(
-                provider.turn(system, messages, tools, writer.write), remaining)
+                provider.turn(system, messages, tools, held.write), remaining)
+            if result.calls:
+                held.dropped()  # working notes beside a plan are not the answer
+            else:
+                await held.answer()
             cache_read = getattr(result, "cache_read", 0)
             cache_write = getattr(result, "cache_write", 0)
             usage["tokens_in"] += result.tokens_in
@@ -855,6 +857,7 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
     if pinned_tool.actions:
         turn.auto_apply = cloud_seeds.auto_apply(turn)
         turn.action_words = cloud_seeds.action_words(turn)
+    turn.data.page = getattr(job, "page", None)  # what plays, when the session says nothing
     cloud_ops.seed(runtime.store, turn.session, turn.data)
     try:
         _reseed(turn, _kept_before(job))

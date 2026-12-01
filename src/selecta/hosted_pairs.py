@@ -195,7 +195,8 @@ def _reusable_seam(
             return None
         recent = mix_context.get("recent_moves") or []
         last_move = recent[-1] if isinstance(recent, list) and recent else None
-        used = mix_context.get("used_moves") if isinstance(mix_context.get("used_moves"), dict) else {}
+        used = mix_context.get("used_moves")
+        used = used if isinstance(used, dict) else {}
         avoid = set(mix_context.get("avoid_moves") or ())
         leave_after = mix_context.get("leave_after")
         eligible = [

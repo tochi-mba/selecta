@@ -379,3 +379,81 @@ def test_the_order_of_a_change_follows_todays_rules():
     assert did == {"added": [9, 8], "already": 1, "absent": [7], "removing": 2, "moved": 1}
     assert cloud_port.changed_order([1, 2], add=[5])[0] == [1, 2, 5]
     assert cloud_port.changed_order([1, 2, 3], move=[1, 2], to=9)[0] == [3, 1, 2]
+
+
+def test_a_block_goes_right_after_a_song_even_when_songs_before_it_go():
+    assert cloud_port.changed_order([1, 2, 3, 4], add=[9, 8], after_song=2)[0] == [1, 2, 9, 8, 3, 4]
+    # the incident: position 2 puts the block in front of song 2, after_song 2 after it
+    assert cloud_port.changed_order([1, 2, 3], add=[9], position=2)[0] == [1, 9, 2, 3]
+    removed = cloud_port.changed_order([1, 2, 3, 4], add=[9], remove=[1], after_song=3)
+    assert removed[0] == [2, 3, 9, 4]
+    # the song itself removed: the block goes where it was
+    assert cloud_port.changed_order([1, 2, 3], add=[9], remove=[2], after_song=2)[0] == [1, 9, 3]
+
+
+def _playing(index: int, song: int) -> Any:
+    from types import SimpleNamespace
+
+    return SimpleNamespace(playing_song_id=song, playing_index=index)
+
+
+def test_after_playing_adds_after_the_song_playing_now_and_a_position_in_front_of_it_is_said(cloud):
+    ids = songs(cloud, CAROL, LIBRARY)
+    a_mix(cloud, CAROL, ids[:3])
+    one = turn(cloud, CAROL)
+    one.data.page = _playing(1, ids[1])  # nothing on the session: the page's word, checked
+    result = run(one, [
+        {"id": "new", "op": "tracks.search", "input": {"queries": ["Essence", "Rain"]}},
+        {"id": "p", "op": "proposals.change", "input": {"add": "$new", "after_playing": True}},
+    ])
+    assert result["ok"], result["text"]
+    assert list(revisions(cloud, CAROL)[-1].song_ids) == [ids[0], ids[1], ids[3], ids[4], ids[2]]
+    notices = step(result, "p")["notices"]
+    assert not any("in front of the song playing now" in str(n) for n in notices)
+
+    early = run(turn_with(cloud, one), [
+        {"id": "new", "op": "tracks.search", "input": {"queries": ["Essence", "Rain"]}},
+        {"id": "p", "op": "proposals.change", "input": {"add": "$new", "position": 2}},
+    ])
+    said = [str(n) for n in step(early, "p")["notices"]]
+    assert any(n.startswith("2 of the added songs go in front of the song playing now (song 2, "
+                            "Burna Boy - Last Last)") and "after_playing: true" in n for n in said)
+
+
+def turn_with(party, before: Turn) -> Turn:
+    """A fresh turn that sees the same song playing as `before`."""
+    again = turn(party, CAROL)
+    again.data.page = before.data.page
+    return again
+
+
+def test_after_playing_with_nothing_playing_is_refused_in_plain_words(cloud):
+    ids = songs(cloud, CAROL, LIBRARY)
+    a_mix(cloud, CAROL, ids[:3])
+    one = turn(cloud, CAROL)
+    result = run(one, [
+        {"id": "new", "op": "tracks.search", "input": {"text": "Essence"}},
+        {"id": "p", "op": "proposals.change", "input": {"add": "$new", "after_playing": True}},
+    ])
+    assert "Nothing is playing, so there is no song to add after" in step(result, "p")["error"]
+    both = run(one, [{"id": "new", "op": "tracks.search", "input": {"text": "Rain"}},
+                     {"id": "p", "op": "proposals.change",
+                      "input": {"add": "$new", "after_playing": True, "position": 2}}])
+    assert not both["ok"] and "after_playing or position, not both" in both["text"]
+
+
+def test_genre_tags_are_searched_and_dnb_reads_as_drum_and_bass(cloud):
+    made = cloud.client.post("/api/local-media/songs", headers=auth(CAROL), json={"songs": [
+        {"content_sha256": "a" * 64, "title": "Roller", "artist": "Calibre",
+         "genre": "Drum & Bass"},
+        {"content_sha256": "b" * 64, "title": "Beautiful Places", "artist": "Tiesto"},
+    ]})
+    assert made.status_code == 200, made.text
+    one = turn(cloud, CAROL, tags=True)
+    for asked in ("dnb", "drum and bass", "D&B"):
+        found = run(one, [{"id": "f", "op": "tracks.search", "input": {"text": asked}}])
+        assert [t.title for t in step(found, "f")["items"]] == ["Roller"], asked
+    assert one.data.library()["genre_known"] == 1
+    plain = turn(cloud, CAROL)
+    nothing = run(plain, [{"id": "f", "op": "tracks.search", "input": {"text": "dnb"}}])
+    assert step(nothing, "f")["count"] == 0  # with tags off the genre is never read
