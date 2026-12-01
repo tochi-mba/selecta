@@ -407,15 +407,46 @@ def test_the_service_image_runs_as_a_user_and_installs_the_locked_closure():
     assert "SELECTA_MODE=cloud" in dockerfile
 
 
+def _left_out_of_the_service_image() -> set[str]:
+    dockerfile = (INFRA / "docker" / "service.Dockerfile").read_text("utf-8")
+    return set(re.findall(r"--no-emit-package ([A-Za-z0-9_.\-]+)", dockerfile))
+
+
 def test_the_service_image_can_install_every_index_the_lock_uses():
     """An exported requirements file drops pyproject's extra indexes, so the image must pass any
-    the lock depends on, or the build can't find (for example) torch's CPU-only wheels."""
+    index a package it installs comes from, or the build can't find (for example) torch's
+    CPU-only wheels. It installs nothing from them today: torch and torchaudio, the only packages
+    on PyTorch's index, are left out of the image."""
     import tomllib
 
     dockerfile = (INFRA / "docker" / "service.Dockerfile").read_text("utf-8")
     project = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
+    lock = tomllib.loads((ROOT / "uv.lock").read_text("utf-8"))
+    left_out = _left_out_of_the_service_image()
     for index in project.get("tool", {}).get("uv", {}).get("index", []):
-        assert f"--extra-index-url {index['url']}" in dockerfile, index["name"]
+        served = {package["name"] for package in lock["package"]
+                  if package.get("source", {}).get("registry") == index["url"]}
+        if served - left_out:
+            assert f"--extra-index-url {index['url']}" in dockerfile, index["name"]
+
+
+def test_the_service_image_leaves_out_everything_built_on_torch():
+    """The API, gateway and maintenance never run the analysis models (the workers do, on Modal,
+    from their own images), and torch was half of the image's dependency layer (T-20261201-dc25).
+    Leaving torch out also means leaving out every package that needs it, or the hash-pinned
+    install fails: the Dockerfile's list must be exactly those, from the lock."""
+    import tomllib
+
+    lock = tomllib.loads((ROOT / "uv.lock").read_text("utf-8"))
+    needs = {package["name"]: {dep["name"] for dep in package.get("dependencies", [])}
+             for package in lock["package"]}
+    built_on_torch = {"torch"}
+    while True:
+        more = {name for name, deps in needs.items() if deps & built_on_torch} - built_on_torch
+        if not more:
+            break
+        built_on_torch |= more
+    assert _left_out_of_the_service_image() == built_on_torch - {"selecta"}
 
 
 def test_the_service_image_copies_every_file_the_package_build_reads():

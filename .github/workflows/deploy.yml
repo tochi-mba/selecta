@@ -50,7 +50,12 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
+          # Build on the last release's layers (the inline cache in :main): while uv.lock and the
+          # base image are unchanged, the dependency layer is the same blob, so a Render machine
+          # that has it pulls only the small app layers. Built fresh, two releases shared 45 MB of
+          # 478 MB, and a fresh machine took 7 to 10 minutes to start (T-20261201-dc25).
           docker build -f infra/docker/service.Dockerfile --build-arg "SELECTA_BUILD=${GITHUB_SHA}" \
+            --cache-from "${IMAGE}:main" --build-arg BUILDKIT_INLINE_CACHE=1 \
             -t "${IMAGE}:${GITHUB_SHA}" .
           docker push "${IMAGE}:${GITHUB_SHA}"
           docker tag "${IMAGE}:${GITHUB_SHA}" "${IMAGE}:main"
