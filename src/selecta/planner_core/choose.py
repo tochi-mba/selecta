@@ -196,7 +196,8 @@ def _variety_delta(
 def _style_fit(recipe: Recipe, a: SongInfo, b: SongInfo, bars: int, gap: float) -> float:
     """How much to want each move. Beatmatched blends anchor close-tempo pairs when fresh,
     while creative energy and tail moves score high enough on their signature musical moments
-    (energy lifts, tempo/genre jumps, vocal endings, cooldowns) to rotate naturally through a set."""
+    (energy lifts, tempo/genre jumps, vocal endings, cooldowns) to rotate naturally through a
+    set."""
     rap = a.family == "hiphop" and b.family == "hiphop"
     if recipe.name == "loop_room":
         return LOOP_ROOM_FIT - (RAP_BLEND_COST if rap else 0.0)
