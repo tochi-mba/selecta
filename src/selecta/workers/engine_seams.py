@@ -74,6 +74,7 @@ def best_seam(
     order = fallback_order(a.id, b.id, False, used or Counter(), False)
     skipped = sorted(STEM_MOVES & set(MOVES))
     held: tuple | None = None
+    best_musical: tuple | None = None
     if style and style != "auto" and style in MOVES and style not in STEM_MOVES:
         order = [style, *[move for move in order if move != style]]
     for move in order:
@@ -88,12 +89,20 @@ def best_seam(
             return Take(rendered, report, move, why, move != order[0], tried, skipped)
         if held is None and good_enough(report):
             held = (rendered, report, why, move)
+        if not any(
+            c.name in {"true peak", "vocal overlap", "quiet time"}
+            or (c.name == "beat alignment" and c.value > c.limit + 20.0)
+            for c in report.failures
+        ):
+            if best_musical is None or len(report.failures) < len(best_musical[1].failures):
+                best_musical = (rendered, report, why, move)
         tried.append({"move": move, "why": ", ".join(c.name for c in report.failures)})
     choice = choose_transition(a, b, "cut_on_one", cache=cache)
-    if choice.report.passed or held is None:
+    keep = held or best_musical
+    if choice.report.passed or keep is None:
         why = "; ".join(choice.candidate.reasons)
         return Take(choice.rendered, choice.report, "cut_on_one", why, True, tried, skipped)
-    rendered, report, why, move = held
+    rendered, report, why, move = keep
     return Take(rendered, report, move, why, True, tried, skipped)
 
 

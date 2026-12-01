@@ -86,10 +86,15 @@ def _clean_bar(song: SongInfo, bar: int, usual_energy: float) -> bool:
     start, end = song.bar_time(bar), _bar_end(song, bar)
     if end is None:
         return False
-    if not song.instrumental and (
-        song.vocal_seconds(start - EDGE_SECONDS, end + EDGE_SECONDS) > SUNG_SECONDS
-    ):
-        return False
+    if not song.instrumental:
+        if song.vocals_known:
+            if song.vocal_seconds(start - EDGE_SECONDS, end + EDGE_SECONDS) > SUNG_SECONDS:
+                return False
+        elif song.vocal_bars is not None and bar < song.vocal_bars.size:
+            if float(song.vocal_bars[bar]) >= 0.30:
+                return False
+        else:
+            return False
     if song.energy_bars.size > bar and song.energy_bars[bar] < DRUMS_SHARE * usual_energy:
         return False
     first = song.beat_index_of_bar(bar)
@@ -109,8 +114,9 @@ def _section_start(song: SongInfo, bar: int) -> int:
 
 def clean_run(song: SongInfo, exit_bar: int, limit: int) -> int:
     """How many whole bars just before `exit_bar` are clean, up to `limit`, never reaching back
-    past the start of the section the last of them sits in. Zero when singing can't be checked."""
-    if not (song.vocals_known or song.instrumental) or exit_bar < 1:
+    past the start of the section the last of them sits in. Uses lyrics when known, instrumental
+    mark, or bar-level `vocal_bars` when available; zero when singing cannot be checked."""
+    if not song.has_vocal_signal() or exit_bar < 1:
         return 0
     usual = float(np.median(song.energy_bars)) if song.energy_bars.size else 0.0
     floor = _section_start(song, exit_bar - 1)

@@ -26,11 +26,13 @@ from collections.abc import Callable
 from typing import Any
 
 import sqlalchemy as sa
-from weftai import FieldSpec, StepExecutionError, collection, ref, value
+from weftai import FieldSpec, StepExecutionError, collection, ref, value, with_sources
 from weftai.operation import OperationExample
 from weftai.schema.spec import (
+    any_schema,
     array_schema,
     boolean_schema,
+    enum_schema,
     integer_schema,
     object_schema,
     string_schema,
@@ -64,6 +66,9 @@ _TRACK_FIELDS = {
     "genre": FieldSpec("genre", lambda t: t.genre, aliases=("style",)),
     "family": FieldSpec("family", lambda t: t.family, aliases=("genre_family",)),
     "year": FieldSpec("year", lambda t: t.year, aliases=("release_year",)),
+    "blendable": FieldSpec("blendable", lambda t: t.blendable),
+    "intro_bars": FieldSpec("intro_bars", lambda t: t.intro_bars),
+    "outro_bars": FieldSpec("outro_bars", lambda t: t.outro_bars),
 }
 _MIX_MEASURED = ("bpm", "key", "energy")
 """A mix song's measured fields: present exactly when the catalogue's songs have them."""
@@ -238,11 +243,250 @@ def _request_songs(run: Any) -> list[Track]:
     return run.ctx.data.tracks_by_id([int(r.song_id) for r in run.input["from"].items])
 
 
+def _rated_sets(data: cloud_port.CloudData) -> tuple[set[tuple[int, int]], set[tuple[int, int]]]:
+    from selecta.lucy.transition_context import pair_key
+
+    try:
+        taste = data.taste()
+    except Exception:  # noqa: BLE001
+        return set(), set()
+    return (
+        {pair_key(*one) for one in getattr(taste, "harmonic_no", ())},
+        {pair_key(*one) for one in getattr(taste, "harmonic_yes", ())},
+    )
+
+
+def _song_id_of(item: Any) -> int:
+    return int(item.song_id) if isinstance(item, MixSong) else int(item.id)
+
+
+@_guarded
+def _mixable_with(run: Any) -> list[Track]:
+    from selecta.lucy.transition_context import rank_mixable_tracks
+
+    data: cloud_port.CloudData = run.ctx.data
+    facts = data.measured()
+    if not facts:
+        raise cloud_port.Refused(
+            "Tempo and key are not measured for these songs yet, so compatibility cannot be "
+            "scored.",
+            person="Tempo and key aren't measured for these songs yet.",
+        )
+    seed_ref = run.input.get("song") or run.input.get("from_song")
+    seed_items = list(seed_ref.items) if seed_ref is not None else []
+    if not seed_items:
+        raise cloud_port.Refused("Name one song to find transition matches for.")
+    seed_id = _song_id_of(seed_items[0])
+    pool_ref = run.input.get("from")
+    if pool_ref is not None:
+        pool_ids = {_song_id_of(one) for one in pool_ref.items}
+        candidates = [row for row in data.ctx.songs() if int(row["id"]) in pool_ids]
+    else:
+        candidates = data.ctx.songs()
+    direction = str(run.input.get("direction") or "next")
+    mode = str(run.input.get("mode") or "seamless")
+    limit = int(run.input.get("limit") or 12)
+    rated_no, rated_yes = _rated_sets(data)
+    matches = rank_mixable_tracks(
+        seed_id,
+        candidates,
+        facts,
+        direction=direction,
+        mode=mode,
+        rated_no=rated_no,
+        rated_yes=rated_yes,
+        limit=limit,
+    )
+    ordered = data.tracks_by_id([m.song_id for m in matches])
+    by_id = {t.id: t for t in ordered}
+    if matches:
+        top_notes = [
+            f"{by_id[m.song_id].title}: {m.prediction.compat_score}/100 ({m.prediction.tier}, "
+            f"{m.prediction.predicted_move}, {m.prediction.harmonic_relation})"
+            for m in matches[:6]
+            if m.song_id in by_id
+        ]
+        _notice(
+            run,
+            Said(
+                f"Best {mode} matches ({direction}): " + "; ".join(top_notes),
+                f"Found {len(ordered)} songs that transition well.",
+            ),
+        )
+    else:
+        _notice(
+            run,
+            Said(
+                "No measured songs matched cleanly; check if more songs have tempo and key "
+                "measured.",
+                "No measured transition matches found yet.",
+            ),
+        )
+    return ordered
+
+
+@_guarded
+def _sequence_mix(run: Any) -> list[Track]:
+    from selecta.lucy.transition_context import sequence_tracks
+
+    data: cloud_port.CloudData = run.ctx.data
+    items = list(run.input["from"].items)
+    ids = list(dict.fromkeys(_song_id_of(one) for one in items))
+    if len(ids) < 2:
+        raise cloud_port.Refused("Give at least two songs to sequence into a smooth mix.")
+    facts = data.measured()
+    arc = str(run.input.get("arc") or "wave")
+    feel = str(run.input.get("feel") or "balanced")
+    start_ref = run.input.get("start")
+    end_ref = run.input.get("end")
+    start_id = (
+        _song_id_of(start_ref.items[0]) if start_ref is not None and start_ref.items else None
+    )
+    end_id = _song_id_of(end_ref.items[0]) if end_ref is not None and end_ref.items else None
+    rated_no, rated_yes = _rated_sets(data)
+    seq = sequence_tracks(
+        ids,
+        facts,
+        arc=arc,
+        feel=feel,
+        start_id=start_id,
+        end_id=end_id,
+        rated_no=rated_no,
+        rated_yes=rated_yes,
+    )
+    ordered = data.tracks_by_id(seq.order)
+    top_moves = sorted(seq.move_counts.items(), key=lambda kv: -kv[1])[:5]
+    moves_summary = ", ".join(f"{k} x{v}" for k, v in top_moves)
+    model_msg = (
+        f"Sequenced {len(ordered)} songs ({arc} arc, {feel} feel): flow {seq.flow_score}/100, "
+        f"rough={seq.rough_count}, cut_risk={seq.cut_risk_count}. "
+        f"Predicted moves: {moves_summary or 'n/a'}."
+    )
+    if seq.highlights:
+        model_msg += " Highlights: " + "; ".join(seq.highlights) + "."
+    _notice(
+        run,
+        Said(
+            model_msg,
+            f"Ordered {len(ordered)} songs for smooth transitions (flow {seq.flow_score}/100).",
+        ),
+    )
+    return ordered
+
+
+@_guarded
+def _preview_seams(run: Any) -> Any:
+    from selecta.lucy import cloud_jobs_music as music
+    from selecta.lucy.transition_context import preview_mix_seams
+
+    data: cloud_port.CloudData = run.ctx.data
+    given = run.input.get("from")
+    if given is not None:
+        items = list(given.items)
+    else:
+        mix = data.current_mix()
+        if mix is None or not mix.songs:
+            raise cloud_port.Refused("There is no current mix to preview transitions for.")
+        items = list(mix.songs)
+    ids = [_song_id_of(one) for one in items]
+    if len(ids) < 2:
+        raise cloud_port.Refused("Need at least two songs in order to preview transitions.")
+    facts = data.measured()
+    rated_no, rated_yes = _rated_sets(data)
+    feel = str(run.input.get("feel") or "balanced")
+    preview = preview_mix_seams(ids, facts, rated_no=rated_no, rated_yes=rated_yes, feel=feel)
+    by_id = data.ctx.by_id()
+    all_rows = data.ctx.songs()
+    in_mix = set(ids)
+    rough_ids: list[int] = []
+    enriched: list[dict[str, Any]] = []
+    for idx, seam in enumerate(preview["seams"], start=1):
+        a_row = by_id.get(seam["from_id"]) or {}
+        b_row = by_id.get(seam["to_id"]) or {}
+        entry = {
+            "position": idx,
+            "from": cloud_port.label(
+                a_row.get("artist") or "Unknown", a_row.get("title") or "Untitled"
+            ),
+            "into": cloud_port.label(
+                b_row.get("artist") or "Unknown", b_row.get("title") or "Untitled"
+            ),
+            "tier": seam["tier"],
+            "compat_score": seam["compat_score"],
+            "predicted_move": seam["predicted_move"],
+            "alternate_moves": seam["alternate_moves"],
+            "harmonic_relation": seam["harmonic_relation"],
+            "tempo_gap_pct": seam["tempo_gap_pct"],
+            "reasons": seam["reasons"],
+        }
+        if seam["tier"] in ("rough", "cut_risk"):
+            rough_ids.extend([seam["from_id"], seam["to_id"]])
+            bridge_ids = music.bridges(
+                seam["from_id"], seam["to_id"], all_rows, facts, rated_no, leave_out=in_mix, most=2
+            )
+            if bridge_ids:
+                entry["suggested_bridges"] = [
+                    cloud_port.label(
+                        (by_id.get(bid) or {}).get("artist") or "Unknown",
+                        (by_id.get(bid) or {}).get("title") or "Untitled",
+                    )
+                    for bid in bridge_ids
+                    if bid in by_id
+                ]
+        enriched.append(entry)
+    result_payload = {
+        "flow_score": preview["flow_score"],
+        "seam_count": preview["seam_count"],
+        "golden_count": preview["golden_count"],
+        "smooth_count": preview["smooth_count"],
+        "creative_fx_count": preview["creative_fx_count"],
+        "rough_count": preview["rough_count"],
+        "cut_risk_count": preview["cut_risk_count"],
+        "move_variety": preview["move_variety"],
+        "seams": enriched[:30],
+    }
+    _notice(
+        run,
+        Said(
+            f"Mix transition preview: flow {preview['flow_score']}/100 across "
+            f"{preview['seam_count']} seams ({preview['golden_count']} golden, "
+            f"{preview['smooth_count']} smooth, {preview['creative_fx_count']} creative FX, "
+            f"{preview['rough_count']} rough, {preview['cut_risk_count']} cut-risk).",
+            f"Checked {preview['seam_count']} transitions (flow {preview['flow_score']}/100).",
+        ),
+    )
+    source_tracks = data.tracks_by_id(list(dict.fromkeys(rough_ids or ids)))
+    return with_sources(result_payload, Tracks, source_tracks)
+
+
 @_guarded
 def _new(run: Any) -> dict[str, Any]:
-    made, notices = run.ctx.data.propose_new(
-        run.input["from"].items, name=run.input["name"], summary=run.input.get("summary") or "")
-    for notice in notices:
+    data: cloud_port.CloudData = run.ctx.data
+    chosen = list(run.input["from"].items)
+    extra_notices: list[str] = []
+    if run.input.get("auto_order") and len(chosen) >= 2 and data.measured():
+        from selecta.lucy.transition_context import sequence_tracks
+
+        ids = list(dict.fromkeys(int(t.id) for t in chosen))
+        rated_no, rated_yes = _rated_sets(data)
+        arc = str(run.input.get("arc") or "wave")
+        feel = str(run.input.get("feel") or "balanced")
+        seq = sequence_tracks(
+            ids, data.measured(), arc=arc, feel=feel, rated_no=rated_no, rated_yes=rated_yes
+        )
+        by_id = {int(t.id): t for t in chosen}
+        chosen = [by_id[sid] for sid in seq.order if sid in by_id]
+        extra_notices.append(
+            Said(
+                f"Auto-sequenced for smooth transitions ({arc} arc, {feel} feel): "
+                f"flow {seq.flow_score}/100.",
+                f"Ordered for smooth transitions (flow {seq.flow_score}/100).",
+            )
+        )
+    made, notices = data.propose_new(
+        chosen, name=run.input["name"], summary=run.input.get("summary") or ""
+    )
+    for notice in [*extra_notices, *notices]:
         _notice(run, notice)
     _notice(run, SHOWN)
     return made
@@ -350,12 +594,23 @@ def _visual(operation: str, step_input: Any, result: dict) -> dict[str, Any]:
     count = result.get("count")
     data = result.get("data")
     if operation in {"tracks.search", "tracks.filter", "tracks.pick", "tracks.first",
-                     "tracks.details", *ROOM_ONLY}:
+                     "tracks.details", "tracks.mixableWith", "mix.sequence", *ROOM_ONLY}:
         matched = count if isinstance(count, int) else len(items)
         return {
             "filters": _filters_from(step_input),
             "matched": matched,
             "items": [_track_visual(item) for item in items[:_VISUAL_SONGS]],
+        }
+    if operation == "seams.preview" and isinstance(data, dict):
+        return {
+            "matched": data.get("seam_count") or 0,
+            "items": [
+                {
+                    "label": f"{row['from']} into {row['into']}",
+                    "value": f"{row['predicted_move']} ({row['tier']})",
+                }
+                for row in data.get("seams", [])[:20]
+            ],
         }
     if operation == "tracks.countBy":
         if isinstance(data, dict) and data:
@@ -445,14 +700,71 @@ def _build() -> Bundle:
         object_schema({}), Mixes, _mixes, title="Looking at your mixes", family="history",
     )
     b.define(
+        "tracks.mixableWith",
+        "Find library songs that transition cleanly with a seed song (tempo lock, half/double "
+        "time, Camelot harmony, energy, and predicted move). Give `song` (one track or mix song), "
+        "optional `from` pool, `direction` (next or prev), `mode` (seamless, energy_lift, "
+        "creative, cooldown), and `limit` (1 to 25).",
+        object_schema({
+            "song": ref(Tracks).optional(),
+            "from_song": ref(MixSongs).optional(),
+            "from": ref(Tracks).optional(),
+            "direction": enum_schema("next", "prev").optional(),
+            "mode": enum_schema("seamless", "energy_lift", "creative", "cooldown").optional(),
+            "limit": integer_schema().min(1).max(25).optional(),
+        }),
+        Tracks, _mixable_with, title="Finding smooth transition matches", family="search",
+        examples=[{"input": {"song": "$found[1]", "mode": "seamless", "limit": 10}}],
+    )
+    b.define(
+        "mix.sequence",
+        "Order a set of songs (2 to 200) for the smoothest, most creative transitions using "
+        "tempo/key/energy-arc optimization, minimizing rough jumps and cuts. Returns the reordered "
+        "songs ready to preview or build into a mix. Optional `arc` (wave, build, peak, chill, "
+        "journey), `feel` (balanced, seamless, punchy, creative), and optional pinned `start` / "
+        "`end` song.",
+        object_schema({
+            "from": ref(Tracks),
+            "arc": enum_schema("wave", "build", "peak", "chill", "journey").optional(),
+            "feel": enum_schema("balanced", "seamless", "punchy", "creative").optional(),
+            "start": ref(Tracks).optional(),
+            "end": ref(Tracks).optional(),
+        }),
+        Tracks, _sequence_mix,
+        title="Sequencing your mix for smooth transitions", family="planning",
+        examples=[{"input": {"from": "$picked", "arc": "wave", "feel": "balanced"}}],
+    )
+    b.define(
+        "seams.preview",
+        "Preview every transition in a song list or the current mix: flow score (0-100), predicted "
+        "engine move per seam, harmonic relation, move variety, cut-risk warnings, and bridge "
+        "suggestions for any rough jump.",
+        object_schema({
+            "from": ref(Tracks).optional(),
+            "feel": enum_schema("balanced", "seamless", "punchy", "creative").optional(),
+        }),
+        value(any_schema()), _preview_seams, title="Previewing mix transitions", family="revision",
+        sources=Tracks,
+        examples=[{"input": {"from": "$sequenced"}}],
+    )
+    b.define(
         "proposals.new",
-        "Propose a new mix of these songs, in this order (2 to 200). Leave never_play songs "
+        "Propose a new mix of these songs (2 to 200). Set `auto_order: true` (or run mix.sequence "
+        "first) so Selecta orders them for smooth, varied transitions instead of accidental tempo "
+        "or key cliffs, unless the person asked for an exact song order. Leave never_play songs "
         "out unless the person named them. The person sees it in the Your mix pane; nothing "
         "is saved until they press Save.",
-        object_schema({"from": ref(Tracks), "name": string_schema(),
-                       "summary": string_schema().optional()}),
+        object_schema({
+            "from": ref(Tracks),
+            "name": string_schema(),
+            "summary": string_schema().optional(),
+            "auto_order": boolean_schema().optional(),
+            "arc": enum_schema("wave", "build", "peak", "chill", "journey").optional(),
+            "feel": enum_schema("balanced", "seamless", "punchy", "creative").optional(),
+        }),
         PROPOSED, _new, tier="propose", title="Proposing a new mix", family="planning",
         examples=[{"input": {"from": "$picked", "name": "Friday warm-up",
+                             "auto_order": True, "arc": "wave",
                              "summary": "Twelve Afrobeats songs, about 45 minutes."}}],
     )
     b.define(

@@ -46,6 +46,11 @@ class PairRequest(BaseModel):
     leave_after: float | None = Field(default=None, ge=0, le=MAX_SONG_SECONDS)
     # the member's transition feel (`mixes.shaping.feel`): with no move named, that feel's moves
     language: Language | None = None
+    # optional mix-level variety & creative steering context (device studio & Lucy hints)
+    used_moves: dict[str, int] | None = None
+    recent_moves: list[str] | None = Field(default=None, max_length=32)
+    avoid_moves: list[str] | None = Field(default=None, max_length=32)
+    preferred_moves: list[str] | None = Field(default=None, max_length=32)
 
     @model_validator(mode="after")
     def two_songs(self) -> PairRequest:
@@ -244,6 +249,10 @@ def install(
                 body.scripts,
                 body.language,
                 memory=_memory(store),
+                used_moves=body.used_moves,
+                recent_moves=body.recent_moves,
+                avoid_moves=body.avoid_moves,
+                preferred_moves=body.preferred_moves,
             )
         except planning.PlanningRefused as error:
             raise _refused(error) from None
@@ -267,6 +276,10 @@ def install(
                 body.leave_after,
                 body.language,
                 memory=_memory(store),
+                used_moves=body.used_moves,
+                recent_moves=body.recent_moves,
+                avoid_moves=body.avoid_moves,
+                preferred_moves=body.preferred_moves,
             )
         except planning.PlanningRefused as error:
             raise _refused(error) from None

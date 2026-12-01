@@ -1,7 +1,7 @@
 import { accountFlagOn } from '../flags';
 import { Meter as Bar } from '../ui/Meter';
 import { NumberRoll } from '../feel/numberRoll';
-import { Account, Allowance, bytes, holdsHostedStorage, isOverQuota, resetWords } from './api';
+import { Account, Allowance, bytes, displayCloudStorageUsed, holdsHostedStorage, isOverQuota, resetWords } from './api';
 import { windowsOf, type LucyMonth, type LucyWindows } from './lucyUsage';
 import { LucyMonthMeter, LucyUsageMeter } from '../views/LucyUsageMeter';
 
@@ -70,10 +70,11 @@ export function StorageMeter({ account }: { account: Account }) {
   if (!holdsHostedStorage(account)) return null;
   const storage = account.usage?.storage;
   const used = storage?.used_bytes ?? account.entitlement.storage_used_bytes;
+  const shownUsed = displayCloudStorageUsed(used);
   const limit = storage?.limit_bytes ?? account.entitlement.storage_limit_bytes;
   const over = isOverQuota(account);
   // "Cloud storage" is the allowance's one name (docs/glossary.md): the space uploaded songs take
-  return <Meter label="Cloud storage" used={used} limit={limit} warn={over} figure={bytes(used)} rest={`of ${bytes(limit)}`}
+  return <Meter label="Cloud storage" used={shownUsed} limit={limit} warn={over} figure={bytes(shownUsed)} rest={`of ${bytes(limit)}`}
     reset={over ? `${bytes(storage?.over_by_bytes ?? Math.max(0, used - limit))} over your plan` : `${bytes(Math.max(0, limit - used))} free`} />;
 }
 

@@ -109,6 +109,12 @@ class Track(BaseModel):
     genre: str | None = None
     family: str | None = None
     year: int | None = None
+    blendable: bool | None = None
+    """True when the beat grid is steady enough for beatmatched blends; False for free tempo."""
+    intro_bars: int | None = None
+    """Clean intro runway bars when measured."""
+    outro_bars: int | None = None
+    """Clean outro/break runway bars when measured."""
 
 
 class MixSong(BaseModel):
@@ -457,6 +463,21 @@ class CloudData:
                     bpm=round(float(bpm), 1) if bpm else None,
                     key=policy.clean_text(fact.get("key"), 8) or None,
                     energy=energy.get(row["id"]),
+                    blendable=(
+                        fact.get("blendable")
+                        if isinstance(fact.get("blendable"), bool)
+                        else None
+                    ),
+                    intro_bars=(
+                        int(fact["intro_bars"])
+                        if isinstance(fact.get("intro_bars"), int) and fact["intro_bars"] > 0
+                        else None
+                    ),
+                    outro_bars=(
+                        int(fact["outro_bars"])
+                        if isinstance(fact.get("outro_bars"), int) and fact["outro_bars"] > 0
+                        else None
+                    ),
                     **{name: self._tag(row, name) for name in tagged},
                 )
         self.ctx.seen_ids.update(row["id"] for row in rows)

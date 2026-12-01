@@ -29,7 +29,8 @@ export type FactsBody = {
   peak_db: number;
   energy: number;
   sections: { start_bar: number; end_bar: number; label: string; energy: number; group: number; chorus_prob: number }[];
-  arrays: Record<'beats' | 'bar_starts' | 'energy_bars' | 'low_share_bars' | 'rms_db_bars' | 'chroma_bars' | 'mfcc_bars', WireArray>;
+  arrays: Record<'beats' | 'bar_starts' | 'energy_bars' | 'low_share_bars' | 'rms_db_bars' | 'chroma_bars' | 'mfcc_bars', WireArray>
+    & Partial<Record<'pattern_bars' | 'swing_bars' | 'vocal_bars' | 'keyness_bars' | 'centroid_bars' | 'sub_bass_bars', WireArray>>;
 };
 
 /** The body's top-level keys, in the schema's order. A test holds every request to this list. */
@@ -38,6 +39,7 @@ export const FACTS_FIELDS = [
   'key_confidence', 'key_agrees_chroma', 'lufs', 'peak_db', 'energy', 'sections', 'arrays',
 ] as const;
 export const FACTS_ARRAYS = ['beats', 'bar_starts', 'energy_bars', 'low_share_bars', 'rms_db_bars', 'chroma_bars', 'mfcc_bars'] as const;
+export const OPTIONAL_FACTS_ARRAYS = ['pattern_bars', 'swing_bars', 'vocal_bars', 'keyness_bars', 'centroid_bars', 'sub_bass_bars'] as const;
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
@@ -103,6 +105,16 @@ export function factsBody(sha: string, facts: SongFacts): FactsBody | null {
       rms_db_bars: wire(arrays.rms_db_bars, '<f4', [bars]),
       chroma_bars: wire(arrays.chroma_bars, '<f4', [bars, 12]),
       mfcc_bars: wire(arrays.mfcc_bars, '<f4', [bars, arrays.mfcc_bars.length / bars]),
+      ...(arrays.pattern_bars && arrays.swing_bars && arrays.pattern_bars.length === bars * 32 && arrays.swing_bars.length === bars
+        ? {
+          pattern_bars: wire(arrays.pattern_bars, '<f4', [bars, 32]),
+          swing_bars: wire(arrays.swing_bars, '<f4', [bars]),
+        }
+        : {}),
+      ...(arrays.vocal_bars && arrays.vocal_bars.length === bars ? { vocal_bars: wire(arrays.vocal_bars, '<f4', [bars]) } : {}),
+      ...(arrays.keyness_bars && arrays.keyness_bars.length === bars ? { keyness_bars: wire(arrays.keyness_bars, '<f4', [bars]) } : {}),
+      ...(arrays.centroid_bars && arrays.centroid_bars.length === bars ? { centroid_bars: wire(arrays.centroid_bars, '<f4', [bars]) } : {}),
+      ...(arrays.sub_bass_bars && arrays.sub_bass_bars.length === bars ? { sub_bass_bars: wire(arrays.sub_bass_bars, '<f4', [bars]) } : {}),
     },
   };
 }

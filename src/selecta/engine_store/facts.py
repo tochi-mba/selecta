@@ -103,8 +103,16 @@ ARRAY_TYPES: dict[str, str] = {
 BAR_ARRAYS = ("energy_bars", "low_share_bars", "rms_db_bars", "chroma_bars", "mfcc_bars")
 # Accepted when sent, never needed (`analysis.song.RHYTHM_ARRAYS`), and only as a pair.
 OPTIONAL_ARRAY_TYPES: dict[str, str] = {"pattern_bars": "<f4", "swing_bars": "<f4"}
+# Independent optional per-bar arrays (each validated individually when present).
+EXTRA_OPTIONAL_ARRAY_TYPES: dict[str, str] = {
+    "vocal_bars": "<f4",
+    "keyness_bars": "<f4",
+    "centroid_bars": "<f4",
+    "sub_bass_bars": "<f4",
+}
 PATTERN_WIDTH = 32  # 16 steps of the low band, then 16 of the high band
 SWING_RANGE = (0.4, 0.7)  # features.SWING_LOW and SWING_HIGH
+CENTROID_RANGE = (0.0, 22_050.0)
 _RANK_TWO = ("chroma_bars", "mfcc_bars", "pattern_bars")
 
 
@@ -182,7 +190,12 @@ def decode_arrays(wire: Mapping[str, Any]) -> dict[str, np.ndarray]:
     """The arrays from their wire form: each `{"dtype", "shape", "data"}`, `data` base64 of the
     little-endian values. Only the planner's arrays, each in its one type; the optional rhythm
     arrays only as a pair."""
-    unknown = sorted(set(wire) - set(ARRAY_TYPES) - set(OPTIONAL_ARRAY_TYPES))
+    unknown = sorted(
+        set(wire)
+        - set(ARRAY_TYPES)
+        - set(OPTIONAL_ARRAY_TYPES)
+        - set(EXTRA_OPTIONAL_ARRAY_TYPES)
+    )
     if unknown:
         raise _refuse("unknown_array", unknown[0], "Only the planner's arrays are accepted.")
     missing = [name for name in ARRAY_TYPES if name not in wire]
@@ -192,8 +205,9 @@ def decode_arrays(wire: Mapping[str, Any]) -> dict[str, np.ndarray]:
     if sent and len(sent) != len(OPTIONAL_ARRAY_TYPES):
         lacking = next(name for name in OPTIONAL_ARRAY_TYPES if name not in wire)
         raise _refuse("missing_array", lacking, "The drum pattern and swing come together.")
+    extra = {name: dtype for name, dtype in EXTRA_OPTIONAL_ARRAY_TYPES.items() if name in wire}
     arrays: dict[str, np.ndarray] = {}
-    for name, dtype in {**ARRAY_TYPES, **sent}.items():
+    for name, dtype in {**ARRAY_TYPES, **sent, **extra}.items():
         item = wire[name]
         if not isinstance(item, Mapping) or set(item) != {"dtype", "shape", "data"}:
             raise _refuse("bad_array", name, "An array is its dtype, shape and data.")
@@ -221,7 +235,11 @@ def decode_arrays(wire: Mapping[str, Any]) -> dict[str, np.ndarray]:
 
 def encode_array(name: str, values: np.ndarray) -> dict[str, Any]:
     """One array in its wire form (the inverse of `decode_arrays`), for a studio or a test."""
-    dtype = ARRAY_TYPES.get(name) or OPTIONAL_ARRAY_TYPES[name]
+    dtype = (
+        ARRAY_TYPES.get(name)
+        or OPTIONAL_ARRAY_TYPES.get(name)
+        or EXTRA_OPTIONAL_ARRAY_TYPES[name]
+    )
     data = np.ascontiguousarray(values, dtype=dtype)
     return {
         "dtype": dtype,
@@ -272,6 +290,15 @@ def _check_arrays(arrays: dict[str, np.ndarray], duration: float) -> int:
     _within("mfcc_bars", arrays["mfcc_bars"], -MFCC_LIMIT, MFCC_LIMIT)
     if any(name in arrays for name in OPTIONAL_ARRAY_TYPES):
         _check_rhythm(arrays, bars)
+    for name in EXTRA_OPTIONAL_ARRAY_TYPES:
+        if name not in arrays:
+            continue
+        if arrays[name].ndim != 1 or arrays[name].shape[0] != bars:
+            raise _refuse("bad_length", name, "Every bar array has one entry per bar.")
+        if name == "centroid_bars":
+            _within(name, arrays[name], *CENTROID_RANGE)
+        else:
+            _within(name, arrays[name], 0.0, 1.0)
     return bars
 
 
@@ -340,8 +367,12 @@ def check(facts: SongFacts, duration: float | None) -> None:
 
 def features_bytes(arrays: Mapping[str, np.ndarray]) -> bytes:
     """The features file the engine store reads (`analysis.pipeline.read_features`): only the
-    planner's arrays, in their checked types, with the rhythm pair when it was sent."""
-    names = [*ARRAY_TYPES, *(name for name in OPTIONAL_ARRAY_TYPES if name in arrays)]
+    planner's arrays, in their checked types, with optional rhythm and bar arrays when sent."""
+    names = [
+        *ARRAY_TYPES,
+        *(name for name in OPTIONAL_ARRAY_TYPES if name in arrays),
+        *(name for name in EXTRA_OPTIONAL_ARRAY_TYPES if name in arrays),
+    ]
     stream = io.BytesIO()
     np.savez_compressed(stream, **{name: arrays[name] for name in names})
     return stream.getvalue()

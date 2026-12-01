@@ -127,10 +127,10 @@ def analyse_audio(
     elif analysers.key is not None:
         key = analysers.key.detect(mono_22k, FEATURE_SR, features.chroma_profile)
     else:
-        from selecta.analysis.key import camelot, chroma_key
+        from selecta.analysis.key import camelot, chroma_key_edma
 
-        name = chroma_key(features.chroma_profile)
-        key = KeyResult(name, camelot(name), 0.2, True, name)
+        name, conf = chroma_key_edma(features.chroma_profile)
+        key = KeyResult(name, camelot(name), conf, True, name)
     tick = timer.lap("key", tick)
 
     lufs, peak_db = loudness(stereo, SAMPLE_RATE)
@@ -191,6 +191,26 @@ def analyse_song(
                 # an older analysis, which the planner reads as no opinion on rhythm
                 pattern_bars=features.pattern_bars.astype(np.float16),
                 swing_bars=features.swing_bars.astype(np.float16),
+                **(
+                    {"vocal_bars": features.vocal_bars.astype(np.float16)}
+                    if features.vocal_bars is not None
+                    else {}
+                ),
+                **(
+                    {"keyness_bars": features.keyness_bars.astype(np.float16)}
+                    if features.keyness_bars is not None
+                    else {}
+                ),
+                **(
+                    {"centroid_bars": features.centroid_bars.astype(np.float32)}
+                    if features.centroid_bars is not None
+                    else {}
+                ),
+                **(
+                    {"sub_bass_bars": features.sub_bass_bars.astype(np.float16)}
+                    if features.sub_bass_bars is not None
+                    else {}
+                ),
                 peaks=waveform_peaks(mono),
             )
         replace_when_free(partial, target)

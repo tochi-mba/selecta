@@ -57,23 +57,45 @@ class Verdict:
     """"smooth", "rough", "you said no", "you said yes" or "unknown"."""
     tempo_gap_pct: int | None
     key_steps: int | None
+    predicted_move: str | None = None
+    compat_score: int | None = None
+    harmonic_relation: str | None = None
 
 
 def judge(a: int, b: int, facts: Mapping[int, Fact], rated_no: set[tuple[int, int]],
           rated_yes: set[tuple[int, int]]) -> Verdict:
-    """The member's own rating first, then the measured tempo and key."""
+    """The member's own rating first, then measured tempo, key, and predicted engine move."""
+    from selecta.lucy.transition_context import predict_transition
+
     one, two = facts.get(a) or {}, facts.get(b) or {}
     gap = tempo_gap(one.get("bpm"), two.get("bpm"))
     steps = key_steps(one.get("key"), two.get("key"))
     pct = None if gap is None else round(gap * 100)
+    pred = predict_transition(a, b, facts, rated_no=rated_no, rated_yes=rated_yes)
     if pair(a, b) in rated_no:
-        return Verdict("you said no", pct, steps)
+        return Verdict(
+            "you said no", pct, steps, pred.predicted_move, pred.compat_score,
+            pred.harmonic_relation,
+        )
     if pair(a, b) in rated_yes:
-        return Verdict("you said yes", pct, steps)
+        return Verdict(
+            "you said yes", pct, steps, pred.predicted_move, pred.compat_score,
+            pred.harmonic_relation,
+        )
     if gap is None and steps is None:
-        return Verdict("unknown", pct, steps)
+        return Verdict(
+            "unknown", pct, steps, pred.predicted_move, pred.compat_score,
+            pred.harmonic_relation,
+        )
     rough = (gap is not None and gap > ROUGH_TEMPO) or (steps is not None and steps > ROUGH_KEY)
-    return Verdict("rough" if rough else "smooth", pct, steps)
+    return Verdict(
+        "rough" if rough else "smooth",
+        pct,
+        steps,
+        pred.predicted_move,
+        pred.compat_score,
+        pred.harmonic_relation,
+    )
 
 
 def needs_work(verdict: Verdict) -> bool:

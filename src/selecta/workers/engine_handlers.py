@@ -252,9 +252,28 @@ def analyse(
          "swing_bars": features.swing_bars.astype(np.float16)}
         if features.pattern_bars is not None and features.swing_bars is not None else {}
     )
+    extra_bars = {
+        **(
+            {"vocal_bars": features.vocal_bars.astype(np.float16)}
+            if features.vocal_bars is not None else {}
+        ),
+        **(
+            {"keyness_bars": features.keyness_bars.astype(np.float16)}
+            if features.keyness_bars is not None else {}
+        ),
+        **(
+            {"centroid_bars": features.centroid_bars.astype(np.float32)}
+            if features.centroid_bars is not None else {}
+        ),
+        **(
+            {"sub_bass_bars": features.sub_bass_bars.astype(np.float16)}
+            if features.sub_bass_bars is not None else {}
+        ),
+    }
     np.savez_compressed(
         output,
         **rhythm,
+        **extra_bars,
         beats=grid.beats,
         bar_starts=grid.bar_starts.astype(np.int32),
         raw_beats=grid.raw_beats.astype(np.float32),
@@ -444,6 +463,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         versions=_versions(),
         settings={
             "style": style or "auto", "cues": cues, "engine": engine_name, "move": take.move,
+            "engine_rev": 2,
             "passed": bool(take.report.passed), "fell_back": take.fell_back,
             "why": take.why[:300], "tried": take.tried[:8], "checks": checks_payload,
             **_played(take.rendered.script),
@@ -457,6 +477,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         "style": take.rendered.script.style,
         "move": take.move,
         "engine": engine_name,
+        "engine_rev": 2,
         "why": take.why[:300],
         "audit_passed": bool(take.report.passed),
         "fell_back": take.fell_back,

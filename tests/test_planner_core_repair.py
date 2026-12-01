@@ -122,26 +122,28 @@ def _old_loop(pool: list[Option], audits: dict[int, AuditFacts | None], max_repa
     def key(o):
         return (o.move, o.exit_cue[0], o.entry_cue[0], o.bars)
 
-    def next_candidate(failed, report, tried):
+    def next_candidate(failed, report, tried, move_renders):
         fixes = {check.fix for check in report.failures}
         remaining = [c for c in pool if key(c) not in tried]
-        if "shorten" in fixes:
-            shorter = [c for c in remaining if c.move == failed.move and c.bars < failed.bars]
-            if shorter:
-                return shorter[0]
-        if "move_cue" in fixes or "close_gap" in fixes:
-            moved = [
-                c
-                for c in remaining
-                if c.move == failed.move
-                and (c.exit_cue != failed.exit_cue or c.entry_cue != failed.entry_cue)
-            ]
-            if moved:
-                return moved[0]
+        if move_renders < 2:
+            if "shorten" in fixes:
+                shorter = [c for c in remaining if c.move == failed.move and c.bars < failed.bars]
+                if shorter:
+                    return shorter[0]
+            if "move_cue" in fixes or "close_gap" in fixes:
+                moved = [
+                    c
+                    for c in remaining
+                    if c.move == failed.move
+                    and (c.exit_cue != failed.exit_cue or c.entry_cue != failed.entry_cue)
+                ]
+                if moved:
+                    return moved[0]
         other = [c for c in remaining if c.move != failed.move]
         return other[0] if other else (remaining[0] if remaining else None)
 
     tried, order = set(), []
+    move_counts: dict[str, int] = {}
     candidate = pool[0] if pool else None
     renders = 0
     while candidate is not None and renders <= max_repairs:
@@ -153,9 +155,10 @@ def _old_loop(pool: list[Option], audits: dict[int, AuditFacts | None], max_repa
             candidate = next((c for c in pool if key(c) not in tried), None)
             continue
         renders += 1
+        move_counts[candidate.move] = move_counts.get(candidate.move, 0) + 1
         if report.passed:
             return order, ("accept", index)
-        candidate = next_candidate(candidate, report, tried)
+        candidate = next_candidate(candidate, report, tried, move_counts[candidate.move])
     return order, ("fallback", None)
 
 

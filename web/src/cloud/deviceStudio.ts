@@ -56,11 +56,13 @@ type Audio = AudioBuffer;
 /** What `clipFor` is handed by the seam provider: the pair, decoded, and the levels it plays at. */
 export type ClipAsk = { a: StudioSong; b: StudioSong; from: Audio; to: Audio; levels: { a: number; b: number } };
 
+export type VarietyContext = { used_moves?: Record<string, number>; recent_moves?: string[] };
+
 export type StudioDeps = {
   /** The planner's answer for a pair, with scripts; null when it cannot be had. */
-  candidates(a: number, b: number): Promise<CandidatesAnswer | null>;
+  candidates(a: number, b: number, variety?: VarietyContext): Promise<CandidatesAnswer | null>;
   /** One more option's script, by index (`candidates/script`). */
-  script(a: number, b: number, index: number, fingerprint: string): Promise<unknown | null>;
+  script(a: number, b: number, index: number, fingerprint: string, variety?: VarietyContext): Promise<unknown | null>;
   /** Whether both songs are measured here and in the account. */
   measured(a: StudioSong, b: StudioSong): Promise<boolean>;
   /** The decoded song at a mix position, the speaker's own (the same decode it plays). */
@@ -123,6 +125,9 @@ export class DeviceStudio {
   private readonly asks = new Map<Asker, Wanted[]>();
   private requested: Wanted[] = [];
   private readonly book = new Map<string, Booked>();
+  private readonly usedMoves: Record<string, number> = {};
+  private readonly recentMoves: string[] = [];
+  private readonly pairVariety = new Map<string, VarietyContext | undefined>();
   private made = 0;
   private readonly activity = observable<StudioActivity>({ making: null, waiting: 0, made: 0 });
   /** What the studio is doing now, read by the Activity drawer. */
@@ -139,15 +144,23 @@ export class DeviceStudio {
     this.log = deps.log ?? (() => undefined);
   }
 
+  private currentVariety(): VarietyContext | undefined {
+    if (!this.recentMoves.length) return undefined;
+    return { used_moves: { ...this.usedMoves }, recent_moves: this.recentMoves.slice(-8) };
+  }
+
   /** The planner's answer for a pair, asked once while the pair is wanted. */
   candidates(a: number, b: number): Promise<CandidatesAnswer | null> {
     const key = `${a}>${b}`;
     let found = this.asked.get(key);
     if (!found) {
-      found = this.deps.candidates(a, b).catch(() => null);
+      const variety = this.currentVariety();
+      this.pairVariety.set(key, variety);
+      found = this.deps.candidates(a, b, variety).catch(() => null);
       this.asked.set(key, found);
       void found.then((answer) => { if (!answer) this.asked.delete(key); });
       while (this.asked.size > 8) this.asked.delete(this.asked.keys().next().value as string);
+      while (this.pairVariety.size > 16) this.pairVariety.delete(this.pairVariety.keys().next().value as string);
     }
     return found;
   }
@@ -194,8 +207,14 @@ export class DeviceStudio {
 
   private keep(pair: { a: number; b: number }, made: MadeSeam, answer: CandidatesAnswer): void {
     const key = `${pair.a}>${pair.b}`;
+    const alreadyBooked = this.book.has(key);
     this.book.delete(key);
     this.book.set(key, { made, answer });
+    if (!alreadyBooked && made.move) {
+      this.usedMoves[made.move] = (this.usedMoves[made.move] ?? 0) + 1;
+      this.recentMoves.push(made.move);
+      if (this.recentMoves.length > 16) this.recentMoves.shift();
+    }
     while (this.book.size > BOOK_KEPT) this.book.delete(this.book.keys().next().value as string);
   }
 
@@ -334,7 +353,7 @@ export class DeviceStudio {
       if (!answer?.options?.length || !answer.fingerprint) return none('the planner had no transition for these songs');
       const clipKey: ClipKey = { shaA: job.a.sha, shaB: job.b.sha, fingerprint: answer.fingerprint, levels: songs.levels, implementation: STUDIO_IMPLEMENTATION };
       const stored = await this.deps.store?.get(clipKey).catch(() => null);
-      if (stored) {
+      if (stored && !(stored.fellBack && stored.move === 'cut_on_one')) {
         this.log(`[studio] ${job.a.songId} > ${job.b.songId}: kept from before, ${stored.move}${stored.passed ? '' : ' (did not pass every check)'}`);
         this.deps.report?.({ a: job.a.songId, b: job.b.songId }, stored, answer);
         this.keep({ a: job.a.songId, b: job.b.songId }, stored, answer);
@@ -342,6 +361,7 @@ export class DeviceStudio {
       }
       const { options, fallback } = rankedFrom(answer);
       const fingerprint = answer.fingerprint;
+      const variety = this.pairVariety.get(`${job.a.songId}>${job.b.songId}`);
       const outcome = await makeSeam({
         options,
         fallback,
@@ -350,7 +370,7 @@ export class DeviceStudio {
         b: { songId: job.b.songId, audio: songs.to, level: songs.levels.b },
         render: this.deps.render,
         fetchScript: async (index) => {
-          const script = await this.deps.script(job.a.songId, job.b.songId, index, fingerprint);
+          const script = await this.deps.script(job.a.songId, job.b.songId, index, fingerprint, variety);
           return script && typeof script === 'object' ? JSON.stringify(script) : null;
         },
         deadline: began + SEAM_BUDGET_MS,

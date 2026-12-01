@@ -89,6 +89,11 @@ def pool(
     leave_after: float | None = None,
     language: str | None = None,
     memory: SeamMemory | None = None,
+    *,
+    used_moves: dict[str, int] | None = None,
+    recent_moves: Sequence[str] | None = None,
+    avoid_moves: Sequence[str] | set[str] | frozenset[str] | None = None,
+    preferred_moves: Sequence[str] | set[str] | frozenset[str] | None = None,
 ) -> list[Candidate]:
     """The ranked candidates, as the Desktop's choose loop enumerates them, at most
     `MAX_OPTIONS`. With a transition feel (`language`) and no move named, only that feel's
@@ -106,7 +111,15 @@ def pool(
         raise PlanningRefused("unknown_move", "That isn't a move SelectaDJ can plan.")
     chords = memory.chords_line_up(a.id, b.id) if memory is not None else None
     ranked = enumerate_candidates(
-        a, b, move, exits=exits_after(a, leave_after), chords=leaving_after(chords, a, leave_after)
+        a,
+        b,
+        move,
+        exits=exits_after(a, leave_after),
+        used_moves=used_moves,
+        recent_moves=recent_moves,
+        avoid_moves=frozenset(avoid_moves) if avoid_moves else None,
+        preferred_moves=frozenset(preferred_moves) if preferred_moves else None,
+        chords=leaving_after(chords, a, leave_after),
     )
     allowed = styles_for_language(language) if move is None and language else None
     if allowed is not None:
@@ -172,10 +185,26 @@ def candidates(
     scripts: int = SCRIPTED,
     language: str | None = None,
     memory: SeamMemory | None = None,
+    *,
+    used_moves: dict[str, int] | None = None,
+    recent_moves: Sequence[str] | None = None,
+    avoid_moves: Sequence[str] | set[str] | frozenset[str] | None = None,
+    preferred_moves: Sequence[str] | set[str] | frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """Every ranked option for A into B with its score and reasons, the first `scripts` with
     their scripts, and the fallback cut with its own."""
-    ranked = pool(a, b, move, leave_after, language, memory=memory)
+    ranked = pool(
+        a,
+        b,
+        move,
+        leave_after,
+        language,
+        memory=memory,
+        used_moves=used_moves,
+        recent_moves=recent_moves,
+        avoid_moves=avoid_moves,
+        preferred_moves=preferred_moves,
+    )
     options = [Option.of(candidate) for candidate in ranked]
     safe = fallback_candidate(a, b)
     scripts = max(0, min(int(scripts), MAX_SCRIPTED))
@@ -201,9 +230,25 @@ def one_script(
     leave_after: float | None = None,
     language: str | None = None,
     memory: SeamMemory | None = None,
+    *,
+    used_moves: dict[str, int] | None = None,
+    recent_moves: Sequence[str] | None = None,
+    avoid_moves: Sequence[str] | set[str] | frozenset[str] | None = None,
+    preferred_moves: Sequence[str] | set[str] | frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """One option's script by its place in the list a `candidates` answer sent."""
-    ranked = pool(a, b, move, leave_after, language, memory=memory)
+    ranked = pool(
+        a,
+        b,
+        move,
+        leave_after,
+        language,
+        memory=memory,
+        used_moves=used_moves,
+        recent_moves=recent_moves,
+        avoid_moves=avoid_moves,
+        preferred_moves=preferred_moves,
+    )
     if fingerprint([Option.of(candidate) for candidate in ranked]) != expected:
         raise PlanningRefused(
             "plan_changed", "These songs' facts changed since the options were sent; ask again."

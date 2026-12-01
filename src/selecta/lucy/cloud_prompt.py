@@ -95,6 +95,10 @@ proposals.change after_playing: true and no position; never work out a position 
 position puts the first added song at that place, in front of the song there now."""
 _PLAN_CURRENT_MIX = """- Anything about the current mix (what is in it, what comes after a song, \
 its order or length, sorting or reordering it): answer from "$mix"."""
+_PLAN_TRANSITIONS = """- For smooth, creative mixes: use tracks.mixableWith to find songs that \
+blend cleanly into or out of a song; use mix.sequence (or auto_order: true on proposals.new) \
+to order a new mix for steady tempo flow, harmonic cohesion, and varied moves unless the person \
+asked for an exact song order; use seams.preview to check flow, cut risks, and bridge ideas."""
 _PLAN_LOOK_UP = """- Product questions: the SelectaDJ facts below are short. When they do not \
 answer a question about plans or prices, look it up with plans.list; for the person's own plan, \
 allowance, free room or features, use account.me. Never state a price from memory."""
@@ -277,6 +281,7 @@ def _how_you_work(facts: Facts, cansee: CanSee, plan: bool, actions: bool = Fals
             _PLAN_AFTER_PLAYING if propose else "",
             _MIX_LENGTH if propose else "",
             _PLAN_CURRENT_MIX,
+            _PLAN_TRANSITIONS if propose else "",
         ]
     else:
         tools = [

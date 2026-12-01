@@ -3,7 +3,7 @@ import { Status } from '../ui/controls';
 import { countOf } from '../ui/format';
 import { Icon } from '../ui/Icon';
 import { Meter } from '../ui/Meter';
-import { bytes } from './api';
+import { bytes, displayCloudStorageUsed } from './api';
 import type { CloudStorageFacts } from './cloudStorageFacts';
 import './libraryWorkspace.css';
 
@@ -23,6 +23,7 @@ export function roomWords(facts: CloudStorageFacts): string {
  * storage, because that is where this account's music is kept. */
 export function CloudStorageCard({ facts, songs }: { facts: CloudStorageFacts; songs: number | null }) {
   const capped = facts.limit > 0;
+  const shownUsed = displayCloudStorageUsed(facts.used);
   return (
     <section className="ui-card lw-storage" aria-labelledby="cloud-storage-title">
       <div className="ui-card-head">
@@ -33,8 +34,8 @@ export function CloudStorageCard({ facts, songs }: { facts: CloudStorageFacts; s
         <Status kind={facts.over ? 'warning' : 'ready'}>{facts.over ? 'Over your plan' : 'Kept in your cloud library'}</Status>
       </div>
       {capped
-        ? <Meter kind="meter" label="Used of your plan" value={facts.used} max={facts.limit} valueText={`${bytes(facts.used)} of ${bytes(facts.limit)}`} warnAt={0.8} dangerAt={1} tone={facts.over ? 'danger' : undefined} />
-        : <p><b>{bytes(facts.used)}</b> stored.</p>}
+        ? <Meter kind="meter" label="Used of your plan" value={shownUsed} max={facts.limit} valueText={`${bytes(shownUsed)} of ${bytes(facts.limit)}`} warnAt={0.8} dangerAt={1} tone={facts.over ? 'danger' : undefined} />
+        : <p><b>{bytes(shownUsed)}</b> stored.</p>}
       <p className="lw-storage-state" data-over={facts.over || undefined}>
         {songs !== null && <>{songs === 0 ? 'No songs in your cloud library yet. ' : `${countOf(songs, 'song')} in your cloud library. `}</>}
         {roomWords(facts)}

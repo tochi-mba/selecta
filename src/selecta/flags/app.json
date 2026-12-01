@@ -72,6 +72,11 @@
       "label": "Ambient colour",
       "about": "A soft tint taken from the playing song, which travels to the next song's colour during a blend. Off: no tint."
     },
+    "app.feel_ambient_aurora": {
+      "label": "Aurora background",
+      "about": "The ambient colour becomes three pools in the playing song's hues, behind every page: the low pool swells with the bass and punches on each measured kick, the right pool drifts with the mids, the top pool brightens with the highs, and all three bloom when a section starts (never more than three times a second). With the beat off (Still, reduced motion) they stay still in colour. Off: one soft wash from the top of the page.",
+      "requires": ["app.feel_ambient"]
+    },
     "app.feel_moments": {
       "label": "Big moments",
       "about": "A short celebration at rare moments: setup finished, a mix built, the first blend heard, a room opened, a plan upgraded, an export ready. Off: the plain words only.",

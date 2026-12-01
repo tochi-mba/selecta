@@ -14,7 +14,7 @@ import { summaryWords, type ConnectMusicHandle } from './ConnectMusic';
 import { checkedWords, formatCount } from './ImportStatus';
 import { useImportSession } from './importSession';
 import { useResumeOffer } from './importResume';
-import { bytes } from './api';
+import { bytes, displayCloudStorageUsed } from './api';
 import { OnlyOnYourComputer } from './DeviceMusicEmpty';
 import { readPersistState, subscribePersist, type PersistState } from './persistence';
 import { StorageCard } from './StorageCard';
@@ -290,7 +290,7 @@ function Overview({ status, workspaceId, connect, degraded, savedMixes, fileChec
         <Tile to="/library?show=ready" label="Playable here" value={<NumberRoll value={playsHere} format={formatCount} />} detail={songs ? `of ${formatCount(songs)} in this browser` : 'in this browser'} />
         {cloudStorage
           // library.places: the storage that holds this account's music is its Cloud storage
-          ? <Tile to="/workshop/storage" label="Cloud storage" value={<NumberRoll value={cloudStorage.used} format={bytes} />} detail={cloudStorage.over ? `${bytes(cloudStorage.overBy)} over your plan` : cloudStorage.limit > 0 ? `of ${bytes(cloudStorage.limit)} on your plan` : 'in your cloud library'} />
+          ? <Tile to="/workshop/storage" label="Cloud storage" value={<NumberRoll value={displayCloudStorageUsed(cloudStorage.used)} format={bytes} />} detail={cloudStorage.over ? `${bytes(cloudStorage.overBy)} over your plan` : cloudStorage.limit > 0 ? `of ${bytes(cloudStorage.limit)} on your plan` : 'in your cloud library'} />
           : <Tile to="/workshop/storage" label="Storage used" value={space === null ? null : space.supported ? <NumberRoll value={space.usage ?? 0} format={bytes} /> : 'Not known'} detail={space?.supported ? `of ${bytes(space.quota ?? 0)} allowed` : 'in this browser'} />}
         <Tile to="/mixes/mine" label="Saved mixes" value={savedMixes === null ? null : <NumberRoll value={savedMixes} format={formatCount} />} detail="in My Mixes" />
       </div>

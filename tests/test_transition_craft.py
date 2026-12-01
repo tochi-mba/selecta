@@ -63,15 +63,25 @@ def test_no_four_bar_overlaps_are_planned(tmp_path):
     assert all(c.bars >= 8 for c in beatmatched)
 
 
-def test_far_keys_reject_every_move(tmp_path):
+def test_far_keys_reject_blends_while_allowing_tempo_free_exits(tmp_path):
     a, b = _pair(tmp_path, camelot_b="2A")  # six steps around the wheel
-    assert enumerate_candidates(a, b) == []
-
-
-def test_dead_zone_grid_never_beat_locks(tmp_path):
-    a, b = _pair(tmp_path, confidence=0.7)
     pool = enumerate_candidates(a, b)
     assert all(not c.recipe.beatmatched for c in pool)
+    assert any(c.recipe.name != "cut_on_one" for c in pool)
+    with flags.bound({"planner.smart_routing": False}):
+        assert enumerate_candidates(a, b) == []
+
+
+def test_dead_zone_grid_limits_blends_and_legacy_never_beat_locks(tmp_path):
+    a, b = _pair(tmp_path, confidence=0.55)
+    pool = enumerate_candidates(a, b)
+    assert all(not c.recipe.beatmatched for c in pool)
+    # Moderate syncopated confidence (0.7) allows only short <= 8 bar blends under smart routing
+    a_mod, b_mod = _pair(tmp_path, confidence=0.7)
+    mod_pool = enumerate_candidates(a_mod, b_mod)
+    assert all(c.bars <= 8 for c in mod_pool if c.recipe.beatmatched)
+    with flags.bound({"planner.smart_routing": False}):
+        assert all(not c.recipe.beatmatched for c in enumerate_candidates(a_mod, b_mod))
 
 
 def test_half_time_pair_counts_as_close_tempo(tmp_path):
@@ -81,9 +91,11 @@ def test_half_time_pair_counts_as_close_tempo(tmp_path):
     assert any(c.recipe.beatmatched for c in pool), "one pulse, so blends should be offered"
 
 
-def test_tempo_ramp_only_renders_when_asked(tmp_path):
-    a, b = _pair(tmp_path, bpm_a=120.0, bpm_b=130.0)
-    assert all(c.recipe.name != "tempo_ramp" for c in enumerate_candidates(a, b))
+def test_tempo_ramp_bridges_the_moderate_tempo_dead_zone(tmp_path):
+    a, b = _pair(tmp_path, bpm_a=120.0, bpm_b=130.0)  # 8.3% gap
+    assert any(c.recipe.name == "tempo_ramp" for c in enumerate_candidates(a, b))
+    with flags.bound({"planner.smart_routing": False}):
+        assert all(c.recipe.name != "tempo_ramp" for c in enumerate_candidates(a, b))
 
 
 def test_exits_fall_on_phrase_lines(tmp_path):
@@ -142,26 +154,37 @@ def test_reasonless_punctuation_scores_far_lower(tmp_path):
         assert with_reason[key] < without[key] * 0.5
 
 
-def test_energy_intent_refuses_hot_exit_into_cold_landing(tmp_path):
+def test_energy_intent_penalizes_hot_exit_into_cold_landing(tmp_path):
     a, b = _pair(tmp_path)
     a.energy_bars[:] = 0.9
     b.energy_bars[:] = 0.2
     pool = enumerate_candidates(a, b, "echo_out")
     cold = [c for c in pool if c.entry_cue.kind != "chorus"]
-    assert cold == []
-    flags.use("-planner.energy_intent")
-    try:
+    with flags.bound({"planner.energy_intent": False}):
         allowed = [
             c for c in enumerate_candidates(a, b, "echo_out") if c.entry_cue.kind != "chorus"
         ]
-        assert allowed, "with the flag off, the old landings return"
-    finally:
-        flags.use(None)
+        assert allowed
+    if cold:
+        assert max(c.score for c in cold) < max(c.score for c in allowed)
+    with flags.bound({"planner.smart_routing": False}):
+        legacy_cold = [
+            c for c in enumerate_candidates(a, b, "echo_out") if c.entry_cue.kind != "chorus"
+        ]
+        assert legacy_cold == []
 
 
-def test_the_last_resort_is_a_cut(tmp_path):
+def test_smart_fallback_prefers_musical_exit_and_legacy_returns_cut(tmp_path):
     a, b = _pair(tmp_path)
-    assert fallback_candidate(a, b).recipe.name == "cut_on_one"
+    assert fallback_candidate(a, b).recipe.name in {
+        "echo_out",
+        "hp_tension_cut",
+        "reverb_wash",
+        "drop_swap",
+        "vinyl_brake",
+    }
+    with flags.bound({"planner.smart_routing": False}):
+        assert fallback_candidate(a, b).recipe.name == "cut_on_one"
 
 
 def test_memory_folds_tempo_traits(tmp_path):

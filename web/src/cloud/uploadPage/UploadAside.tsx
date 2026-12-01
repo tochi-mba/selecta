@@ -5,7 +5,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { Truncate } from '../../ui/format';
 import { Icon } from '../../ui/Icon';
 import { Meter } from '../../ui/Meter';
-import { bytes, holdsHostedStorage, isOverQuota, type Account, type Api } from '../api';
+import { bytes, displayCloudStorageUsed, holdsHostedStorage, isOverQuota, type Account, type Api } from '../api';
 import { uploadRows, uploadSnapshot } from '../cloudUploadQueue';
 import { BROWSER_MIX_NEEDS } from '../deviceMusicMixes';
 import { totalsOf, type SongsStatus } from '../hosted/hostedWords';
@@ -34,6 +34,7 @@ export function storageOf(account: Account | undefined): Storage | null {
  * send, so the space a big upload takes is never a surprise. */
 export function UploadStorage({ storage, run }: { storage: Storage; run?: { added: number; toCome: number } }) {
   const titleId = useId();
+  const shownUsed = displayCloudStorageUsed(storage.used);
   const share = storage.limit > 0 ? storage.used / storage.limit : 0;
   const low = storage.over || share >= 0.8;
   return (
@@ -42,9 +43,9 @@ export function UploadStorage({ storage, run }: { storage: Storage; run?: { adde
         <h2 className="up-title" id={titleId}>Cloud storage</h2>
         <p className="up-storage-left">{storage.over ? `${bytes(storage.overBy)} over your plan` : `${bytes(storage.left)} left`}</p>
       </div>
-      <Meter kind="meter" label="Cloud storage used" showLabel={false} value={Math.min(storage.used, storage.limit)} max={Math.max(storage.limit, 1)}
-        valueText={`${bytes(storage.used)} of ${bytes(storage.limit)} used`} warnAt={0.8} dangerAt={1} tone={storage.over ? 'danger' : undefined} />
-      <p className="up-storage-used">{`${bytes(storage.used)} of ${bytes(storage.limit)} used`}</p>
+      <Meter kind="meter" label="Cloud storage used" showLabel={false} value={Math.min(shownUsed, storage.limit)} max={Math.max(storage.limit, 1)}
+        valueText={`${bytes(shownUsed)} of ${bytes(storage.limit)} used`} warnAt={0.8} dangerAt={1} tone={storage.over ? 'danger' : undefined} />
+      <p className="up-storage-used">{`${bytes(shownUsed)} of ${bytes(storage.limit)} used`}</p>
       {run && run.added + run.toCome > 0 && (
         <p className="up-storage-run">{[
           run.added > 0 ? `This upload has added ${bytes(run.added)}.` : '',

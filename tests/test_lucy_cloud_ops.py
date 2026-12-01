@@ -457,3 +457,51 @@ def test_genre_tags_are_searched_and_dnb_reads_as_drum_and_bass(cloud):
     plain = turn(cloud, CAROL)
     nothing = run(plain, [{"id": "f", "op": "tracks.search", "input": {"text": "dnb"}}])
     assert step(nothing, "f")["count"] == 0  # with tags off the genre is never read
+
+
+def test_transition_ops_mixable_sequence_preview_and_auto_order_proposal(cloud):
+    ids = songs(cloud, CAROL, [
+        ("Warmup", "DJ One"),
+        ("Peak Bang", "DJ Two"),
+        ("Groove Two", "DJ Three"),
+        ("Mid Bridge", "DJ Four"),
+    ])
+    measured = {
+        ids[0]: {
+            "bpm": 100.0, "key": "8A", "energy": 0.45, "grid_confidence": 0.92, "blendable": True,
+        },
+        ids[1]: {
+            "bpm": 128.0, "key": "2A", "energy": 0.92, "grid_confidence": 0.90, "blendable": True,
+        },
+        ids[2]: {
+            "bpm": 102.0, "key": "9A", "energy": 0.55, "grid_confidence": 0.90, "blendable": True,
+        },
+        ids[3]: {
+            "bpm": 115.0, "key": "10A", "energy": 0.72, "grid_confidence": 0.90, "blendable": True,
+        },
+    }
+    one = turn(cloud, CAROL, measured=measured)
+    result = run(one, [
+        {"id": "all", "op": "tracks.search"},
+        {"id": "matches", "op": "tracks.mixableWith",
+         "input": {"song": "$all[1]", "mode": "seamless", "limit": 3}},
+        {"id": "ordered", "op": "mix.sequence",
+         "input": {"from": "$all", "arc": "build", "feel": "balanced"}},
+        {"id": "preview", "op": "seams.preview", "input": {"from": "$ordered"}},
+        {"id": "prop", "op": "proposals.new",
+         "input": {"from": "$all", "name": "Smooth Build", "auto_order": True, "arc": "build"}},
+    ])
+    assert result["ok"], result["text"]
+    # Closest seamless match to Warmup (100 BPM / 8A) must be Groove Two (102 BPM / 9A)
+    match_titles = [t.title for t in step(result, "matches")["items"]]
+    assert match_titles[0] == "Groove Two"
+    # Sequenced order must beat naive alternating order
+    seq_ids = [t.id for t in step(result, "ordered")["items"]]
+    assert set(seq_ids) == set(ids)
+    preview_data = step(result, "preview")["data"]
+    assert preview_data["seam_count"] == 3
+    assert preview_data["flow_score"] >= 60
+    # Proposal auto_order stored the optimized order
+    [stored] = revisions(cloud, CAROL)
+    assert list(stored.song_ids) == seq_ids
+

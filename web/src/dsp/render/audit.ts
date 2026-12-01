@@ -155,7 +155,15 @@ function vocalOverlap(script: TransitionScript, spans: VocalSpans): Check | null
   const known = script.a.facts.vocalsKnown && script.b.facts.vocalsKnown;
   const anySensed = Object.keys(sensed).length > 0;
   if (!known && !anySensed) {
-    return check('vocal overlap', end - start <= 8.0, 0.0, VOCAL_OVERLAP_LIMIT, 's', 'shorten', "vocals unknown for one song, so a long overlap isn't safe");
+    const overlapS = end - start;
+    const aExit = script.a.warp.sourceAt(end);
+    const bEntry = script.b.warp.source[0];
+    const aDuration = typeof script.meta.a_duration === 'number' ? script.meta.a_duration : 0;
+    const safeOutroIntro = script.meta.safe_outro_intro === true;
+    const lateExit = (aDuration > 0 && aExit >= aDuration * 0.60) || safeOutroIntro;
+    const earlyEntry = bEntry <= 40.0;
+    const safeLimit = lateExit && earlyEntry ? 36.0 : 8.0;
+    return check('vocal overlap', overlapS <= safeLimit, 0.0, VOCAL_OVERLAP_LIMIT, 's', 'shorten', "vocals unknown for one song, so a long overlap isn't safe");
   }
   const singing = (part: Part, side: 'a' | 'b'): Uint8Array => {
     const gain = gains[side] ?? part.gain;

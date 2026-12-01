@@ -460,11 +460,7 @@ export class SetPlayer {
       this.update({ phase: 'idle', position, songTime: offset, duration: item.duration, inSeam: false, notice: 'Your browser is holding the sound back. Press play to start.' });
       return;
     }
-    if (this.master) {
-      const now = context.currentTime;
-      this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setValueAtTime(1, now);
-    }
+    this.rampMaster(context, 1);
     this.update({ phase: 'loading', position, songTime: offset, duration: item.duration, notice: '', inSeam: false });
     let buffer: AudioBuffer;
     // A download that never answers must not leave "Loading" for ever: Play gives up waiting, drops

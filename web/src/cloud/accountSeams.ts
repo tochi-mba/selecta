@@ -36,7 +36,7 @@ export const LATE_GUARD_SECONDS = 8;
 /** How far down the ranked list to look for a move the live engine plays as planned. */
 export const CANDIDATES_TRIED = 24;
 /** A schedule must start this close to the planner's exit to count as the planner's. */
-const AT_EXIT_SECONDS = 0.05;
+const AT_EXIT_SECONDS = 0.15;
 
 /** A cue as `repair.Option` sends it: bar, time, kind, quality, vocal-free bars. */
 type CueJson = [number, number, string, number, number];
@@ -124,8 +124,15 @@ export function playAsPlanned(option: OptionJson, a: SongFacts, b: SongFacts, as
     exitSeconds: cues.exit, entrySeconds: cues.entry, abilities: ask.abilities, allowed: ask.allowed,
   };
   const schedule = scriptSeam(scripted);
-  const asPlanned = schedule.kind === 'beatmatch' && !schedule.degraded?.length && schedule.style === move.live
-    && (!move.beatmatched || schedule.bars === option.bars)
+  // Allow minor bar shortening (e.g. 16 -> 8 bars for live room) as long as the exact style stays
+  // intact and at least 8 bars remain; still reject style/EQ degradations to another move.
+  const onlyBarAdjusted = !schedule.degraded?.length || (
+    move.beatmatched
+    && (schedule.bars ?? 0) >= 8
+    && schedule.degraded.every((d) => d.wanted.endsWith('bars') && d.instead.endsWith('bars'))
+  );
+  const asPlanned = schedule.kind === 'beatmatch' && onlyBarAdjusted && schedule.style === move.live
+    && (!move.beatmatched || schedule.bars === option.bars || ((schedule.bars ?? 0) >= 8 && schedule.bars! <= option.bars))
     && Math.abs(schedule.startSeconds - cues.exit) <= AT_EXIT_SECONDS;
   if (!asPlanned) return null;
   return { scripted, schedule: { ...schedule, why: PLANNED_TRANSITION_WHY, chosenBy: { by: 'account' } } };

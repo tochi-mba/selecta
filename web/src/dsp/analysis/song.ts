@@ -54,6 +54,13 @@ export interface SongArrays {
   chroma_bars: Float32Array;
   /** bars x 20, row-major. */
   mfcc_bars: Float32Array;
+  /** Optional rhythm & bar-level intelligence arrays (matching Python `features.py`). */
+  pattern_bars?: Float32Array;
+  swing_bars?: Float32Array;
+  vocal_bars?: Float32Array;
+  keyness_bars?: Float32Array;
+  centroid_bars?: Float32Array;
+  sub_bass_bars?: Float32Array;
   raw_beats: Float32Array;
   raw_downbeats: Float32Array;
   peaks: Uint8Array;
@@ -174,6 +181,13 @@ export function analyseSong(
     rms_db_bars: Float32Array.from(features.rmsDbBars),
     chroma_bars: Float32Array.from(features.chromaBars),
     mfcc_bars: Float32Array.from(features.mfccBars),
+    ...(features.patternBars && features.swingBars
+      ? { pattern_bars: features.patternBars, swing_bars: features.swingBars }
+      : {}),
+    ...(features.vocalBars ? { vocal_bars: features.vocalBars } : {}),
+    ...(features.keynessBars ? { keyness_bars: features.keynessBars } : {}),
+    ...(features.centroidBars ? { centroid_bars: features.centroidBars } : {}),
+    ...(features.subBassBars ? { sub_bass_bars: features.subBassBars } : {}),
     raw_beats: Float32Array.from(grid.rawBeats),
     raw_downbeats: Float32Array.from(grid.rawDownbeats),
     peaks: waveformPeaks(prepared.mono),

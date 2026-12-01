@@ -211,6 +211,20 @@ export function lockPhase(request: ScriptRequest, schedule: SeamSchedule, from: 
     const afterMs: [number, number] = [round(after.startMs), round(after.endMs)];
     return { schedule: keep({ phase: note({ corrected: true, afterMs }) })(again), request: corrected };
   }
+  // Before giving up on beatmatching altogether, try shortening a 16+ bar overlap to 8 bars:
+  // halving the overlap halves accumulated drift and often locks cleanly within PHASE_LIMIT_MS.
+  if (schedule.bars > 8) {
+    const shorter: ScriptRequest = { ...corrected, bars: 8 };
+    const shorterSchedule = scriptSeam(shorter);
+    const shorterMeasure = shorterSchedule.kind === 'beatmatch' ? measureSeam(shorterSchedule, from, to, beat) : null;
+    if (shorterMeasure && shorterMeasure.match >= MIN_MATCH && within(shorterMeasure, PHASE_LIMIT_MS)) {
+      const afterMs: [number, number] = [round(shorterMeasure.startMs), round(shorterMeasure.endMs)];
+      return {
+        schedule: keep({ phase: note({ corrected: true, afterMs, note: 'shortened to 8 bars to lock kicks' }) })(shorterSchedule),
+        request: shorter,
+      };
+    }
+  }
   // the beats can't be held together: the moves that need no locked beat take over
   const reason = `the beats could not be locked within ${PHASE_LIMIT_MS} ms (${Math.round(Math.abs(before.startMs))} to ${Math.round(Math.abs(before.endMs))} ms apart)`;
   const loose: ScriptRequest = { ...request, move: 'auto', b: { ...request.b, tempo: { ...request.b.tempo, confidence: 0 } } };

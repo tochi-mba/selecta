@@ -79,7 +79,7 @@ const BAR_CHOICES = [32, 16, 8, 4, 2, 1];
 export type SeamMove =
   | 'auto' | 'blend' | 'bass_swap_blend' | 'filter_sweep' | 'tempo_ramp'
   | 'cut_on_one' | 'echo_out' | 'reverb_wash' | 'delay_throw'
-  | 'drop_swap' | 'hp_tension_cut';
+  | 'drop_swap' | 'hp_tension_cut' | 'vinyl_brake' | 'loop_roll_build';
 
 /** What the device can do, from its capability record; a reason whenever it cannot. */
 export type Ability = { ok: true } | { ok: false; reason: string };
@@ -153,12 +153,14 @@ const NEEDS: Partial<Record<SeamMove, { ability: keyof SeamAbilities; wanted: st
   reverb_wash: { ability: 'echo', wanted: 'wash' },
   drop_swap: { ability: 'echo', wanted: 'wash' },
   hp_tension_cut: { ability: 'eqFilters', wanted: 'eq' },
+  vinyl_brake: { ability: 'eqFilters', wanted: 'eq' },
+  loop_roll_build: { ability: 'eqFilters', wanted: 'eq' },
   delay_throw: { ability: 'stems', wanted: 'stems' },
 };
 
 function known(move: string | null | undefined): SeamMove | null {
   const name = move || 'blend';
-  return ['auto', 'blend', 'bass_swap_blend', 'filter_sweep', 'tempo_ramp', 'cut_on_one', 'echo_out', 'reverb_wash', 'delay_throw', 'drop_swap', 'hp_tension_cut']
+  return ['auto', 'blend', 'bass_swap_blend', 'filter_sweep', 'tempo_ramp', 'cut_on_one', 'echo_out', 'reverb_wash', 'delay_throw', 'drop_swap', 'hp_tension_cut', 'vinyl_brake', 'loop_roll_build']
     .includes(name) ? name as SeamMove : null;
 }
 
@@ -189,7 +191,7 @@ export function barsThatFit(wanted: number, beatSeconds: number, tempoGap: numbe
 
 /** Local mode's universal fallback and its tempo-free moves need only A's beat: B lands on its
  * chosen entry, on its own beat when that is known. */
-const TEMPO_FREE: readonly SeamMove[] = ['cut_on_one', 'echo_out', 'reverb_wash', 'drop_swap', 'hp_tension_cut'];
+const TEMPO_FREE: readonly SeamMove[] = ['cut_on_one', 'echo_out', 'reverb_wash', 'drop_swap', 'hp_tension_cut', 'vinyl_brake', 'loop_roll_build'];
 /** No family in local mode gets an overlap shorter than this: every rated 4-bar one was disliked. */
 export const AUTO_MIN_BARS = 8;
 /** Below this tempo gap the grids barely drift, so nothing is stretched. */
@@ -245,8 +247,10 @@ const MOVE_FAMILY: Partial<Record<SeamMove, MoveFamily>> = {
   tempo_ramp: 'blend',
   hp_tension_cut: 'energy',
   drop_swap: 'energy',
+  loop_roll_build: 'energy',
   echo_out: 'tail',
   reverb_wash: 'tail',
+  vinyl_brake: 'tail',
   delay_throw: 'tail',
   cut_on_one: 'cut',
 };
@@ -507,16 +511,33 @@ export function scriptSeam(asked: ScriptRequest): SeamSchedule {
       ];
       return done({ ...finish(events, cut - d, d * 1.25, move, degraded, abilities.eqFilters.ok, true), effects: { wash: { ...washFor(), decaySeconds: 0.85 } } });
     }
-    if (move === 'hp_tension_cut') {
+    if (move === 'hp_tension_cut' || move === 'loop_roll_build') {
       const d = CUT_DECLICK_SECONDS;
-      const sweepStart = Math.max(0, cut - beat * BEATS_PER_BAR * 2);
+      const sweepBars = move === 'loop_roll_build' ? 1 : 2;
+      const sweepStart = Math.max(0, cut - beat * BEATS_PER_BAR * sweepBars);
       const events: SeamEvent[] = [
         { deck: 'b', kind: 'start', at: cut - d, sourceAt: Math.max(0, entry - d) },
         { deck: 'a', kind: 'eq', band: 'low', at: sweepStart, value: 1 },
-        { deck: 'a', kind: 'eq', band: 'low', at: cut, value: 0.28 },
+        { deck: 'a', kind: 'eq', band: 'low', at: cut, value: move === 'loop_roll_build' ? 0.2 : 0.28 },
         { deck: 'a', kind: 'filter', filter: 'highpass', at: sweepStart, hz: 70 },
-        { deck: 'a', kind: 'filter', filter: 'highpass', at: cut, hz: 460 },
+        { deck: 'a', kind: 'filter', filter: 'highpass', at: cut, hz: move === 'loop_roll_build' ? 950 : 460 },
         { deck: 'a', kind: 'gain', at: cut - d * 0.25, value: 1 },
+        { deck: 'a', kind: 'gain', at: cut + d, value: 0 },
+        { deck: 'b', kind: 'gain', at: cut - d, value: 0 },
+        { deck: 'b', kind: 'gain', at: cut - d * 0.25, value: 1 },
+        { deck: 'a', kind: 'stop', at: cut + d + 1e-6 },
+      ];
+      return done(finish(events, cut - d, d * 1.25, move, degraded, true, false));
+    }
+    if (move === 'vinyl_brake') {
+      const d = CUT_DECLICK_SECONDS;
+      const brakeStart = Math.max(0, cut - beat * 1.5);
+      const events: SeamEvent[] = [
+        { deck: 'b', kind: 'start', at: cut - d, sourceAt: Math.max(0, entry - d) },
+        { deck: 'a', kind: 'filter', filter: 'lowpass', at: brakeStart, hz: 18000 },
+        { deck: 'a', kind: 'filter', filter: 'lowpass', at: cut, hz: 180 },
+        { deck: 'a', kind: 'gain', at: brakeStart, value: 1 },
+        { deck: 'a', kind: 'gain', at: cut, value: 0.25 },
         { deck: 'a', kind: 'gain', at: cut + d, value: 0 },
         { deck: 'b', kind: 'gain', at: cut - d, value: 0 },
         { deck: 'b', kind: 'gain', at: cut - d * 0.25, value: 1 },

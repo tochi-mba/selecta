@@ -9,6 +9,7 @@ export const FEEL_OFF = {
   'app.feel_pointer_light': false,
   'app.feel_music': false,
   'app.feel_ambient': false,
+  'app.feel_ambient_aurora': false,
   'app.feel_moments': false,
   'app.feel_haptics': false,
 } as const;

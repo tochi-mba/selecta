@@ -222,6 +222,38 @@ def revision_json(conn: Connection, workspace_id: str, row: Any) -> dict[str, An
     if any(not song["artist"] and song["duration"] == 0 for song in songs):
         warnings.append("A song in this proposal is no longer in your library.")
     summary_hash = _hash(ids, row.name)
+    # Lightweight transition preview from measured song facts (zero audio I/O)
+    seams_preview: list[dict[str, Any]] = []
+    objective: dict[str, Any] = {}
+    if len(ids) >= 2:
+        try:
+            from selecta.lucy import cloud_measured
+            from selecta.lucy.transition_context import preview_mix_seams
+
+            facts = cloud_measured.facts_for(conn, workspace_id, ids)
+            if facts:
+                preview = preview_mix_seams(ids, facts)
+                seams_preview = [
+                    {
+                        "from_song_id": s["from_id"],
+                        "to_song_id": s["to_id"],
+                        "move": s["predicted_move"],
+                        "alternate_moves": s["alternate_moves"],
+                        "tier": s["tier"],
+                        "compat_score": s["compat_score"],
+                        "harmonic_relation": s["harmonic_relation"],
+                        "tempo_gap_pct": s["tempo_gap_pct"],
+                        "reasons": s["reasons"],
+                    }
+                    for s in preview["seams"]
+                ]
+                objective = {
+                    "flow_score": preview["flow_score"],
+                    "cut_risk_count": preview["cut_risk_count"],
+                    "move_variety": preview["move_variety"],
+                }
+        except Exception:  # noqa: BLE001 - preview is additive and never blocks proposals
+            seams_preview = []
     return {
         "id": row.id, "proposal": row.conversation_id, "number": int(row.number),
         "parent": None, "branch": "main", "kind": "plan" if row.turn_id else "revise",
@@ -229,12 +261,12 @@ def revision_json(conn: Connection, workspace_id: str, row: Any) -> dict[str, An
         "created_at": _iso(row.created_at),
         "snapshot": {
             "title": row.name, "ready_only": False, "variant": "",
-            "songs": songs, "seams": [], "constraints": [],
+            "songs": songs, "seams": seams_preview, "constraints": [],
             "evaluation": {
                 "duration": {"source_seconds": total, "low": total, "high": total,
                              "exact": True},
                 "energy": [song["energy"] for song in songs], "warnings": warnings,
-                "objective": {},
+                "objective": objective,
             },
             "versions": {"target": "current mix" if row.mix_id else "new mix",
                          "saved": row.commit_key is not None, "played": bool(row.played)},

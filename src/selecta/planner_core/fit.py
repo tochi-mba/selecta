@@ -118,6 +118,49 @@ def fold_ratio(a: SongInfo, b: SongInfo) -> float:
     return min((1.0, 2.0, 0.5), key=lambda ratio: abs(a.bpm * ratio / b.bpm - 1.0))
 
 
+def ishizaki_tempo_comfort(a: SongInfo, b: SongInfo) -> float:
+    """Perceptual tempo-change comfort in [0, 1] after Ishizaki et al. (2009): listeners tolerate
+    speeding a track up substantially better than slowing it down (~1.227x vs ~0.852x), and 86%
+    of professional blends stay within 5%."""
+    fold = fold_ratio(a, b)
+    folded_b = b.bpm / fold
+    if folded_b <= 0 or a.bpm <= 0:
+        return 0.0
+    # Upward tempo progression (folded_b > a.bpm) feels markedly more natural than dragging down
+    ratio = folded_b / a.bpm
+    delta = ratio - 1.0
+    if abs(delta) <= 0.015:
+        return 1.0
+    # Slowing down (folded_b < a.bpm, delta < 0) incurs ~1.5x higher discomfort per percent
+    penalty_scale = 0.085 if delta < 0 else 0.125
+    return float(np.clip(1.0 - abs(delta) / penalty_scale, 0.0, 1.0))
+
+
+def timbre_window_similarity(
+    a: SongInfo, b: SongInfo, exit_bar: int, entry_bar: int, bars: int
+) -> float:
+    """Local MFCC timbre similarity [0, 1] over the actual transition bars (Vande Veire 2018 /
+    Mosaikbox 2024: sonic continuity ranks ahead of key matching for smooth transitions)."""
+    if a.mfcc_bars is None or b.mfcc_bars is None:
+        return 0.75
+    if a.mfcc_bars.ndim != 2 or b.mfcc_bars.ndim != 2:
+        return 0.75
+    width = min(a.mfcc_bars.shape[1], b.mfcc_bars.shape[1], _TIMBRE_WIDTH)
+    if width <= 2:
+        return 0.75
+    span = max(bars, 4)
+    va = a.mfcc_bars[max(exit_bar - span, 0) : max(exit_bar, 1), 1:width]
+    vb = b.mfcc_bars[max(entry_bar, 0) : max(entry_bar + span, 1), 1:width]
+    if va.size == 0 or vb.size == 0:
+        return 0.75
+    ma, mb = va.mean(axis=0).astype(np.float64), vb.mean(axis=0).astype(np.float64)
+    na, nb = float(np.linalg.norm(ma)), float(np.linalg.norm(mb))
+    if na < 1e-6 or nb < 1e-6:
+        return 0.75
+    cos = float(np.dot(ma, mb) / (na * nb))
+    return float(np.clip(0.5 + 0.5 * cos, 0.0, 1.0))
+
+
 def relative_level(song: SongInfo, first_bar: int, last_bar: int) -> float | None:
     """How loud these bars are against the song's own usual level, in dB."""
     if song.rms_db_bars is None or song.rms_db_bars.size == 0:

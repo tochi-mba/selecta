@@ -176,6 +176,7 @@ def _reusable_seam(
                 seams_table.c.style,
                 seams_table.c.rating,
                 seams_table.c.passed,
+                seams_table.c.fell_back,
             )
             .join(
                 made,
@@ -202,6 +203,7 @@ def _reusable_seam(
         eligible = [
             r for r in rows
             if r["passed"] is not False
+            and r["fell_back"] is not True
             and r["rating"] != "bad"
             and r["style"] not in avoid
             and (last_move is None or r["style"] != last_move)
@@ -212,6 +214,7 @@ def _reusable_seam(
         eligible.sort(
             key=lambda r: (
                 0 if r["rating"] == "good" else 1,
+                1 if r["style"] == "cut_on_one" else 0,
                 int(used.get(r["style"], 0)),
             )
         )
@@ -259,18 +262,42 @@ def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move
     rendered = None if row is None else {
         "a_sha256": a["sha256"], "b_sha256": b["sha256"], "digest": digest, "row": row}
     job = render._latest_job(conn, workspace_id, render.SEAM, f"hosted-seam:{digest}")
+    result = (job["result"] if job is not None else None) or {}
+    prov_settings = ((row["provenance"] or {}).get("settings") or {}) if row is not None else {}
+    cached_move = result.get("move") or prov_settings.get("move") or reused_move
+    cached_fell_back = result.get("fell_back")
+    if cached_fell_back is None:
+        cached_fell_back = prov_settings.get("fell_back")
+    cached_passed = result.get("audit_passed")
+    if cached_passed is None:
+        cached_passed = prov_settings.get("passed")
+    cached_rev = int(result.get("engine_rev") or prov_settings.get("engine_rev") or 0)
+    from selecta import flags
+
+    stale_legacy_cut = (
+        row is not None
+        and move is None
+        and flags.on("planner.smart_routing")
+        and cached_move == "cut_on_one"
+        and (cached_fell_back is True or cached_passed is False)
+        and cached_rev < 2
+    )
     state = render._state(row, job)
     # a failed transition is tried again only on Try again (it plays as a plain change
-    # meanwhile); a job that can never publish, or was cancelled, is replaced at once
-    why = hosted_status.needs_new(row is not None, job, render._output("seam", digest),
-                                  retry=retry)
+    # meanwhile); a job that can never publish, or was cancelled, is replaced at once.
+    # Legacy pre-upgrade auto `cut_on_one` fallbacks/warnings self-heal once (`engine_rev < 2`).
+    why = hosted_status.needs_new(
+        row is not None and not stale_legacy_cut,
+        job,
+        render._output("seam", digest),
+        retry=retry or stale_legacy_cut,
+    )
     wanted = None
     if row is None and not (a["analysis_key"] and b["analysis_key"]):
         state = {"state": "waiting_for_analysis"}
     elif why is not None:
         wanted = (index, a, b, move, job, pair, mix_context)
         state = {"state": "queued"}
-    result = (job["result"] if job is not None else None) or {}
     from selecta.engine_store.hosted_seams import worker_seam_key
 
     seam = {"index": index, "planned_move": move, **state, "row": row,
@@ -397,11 +424,16 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
             )
         else:
             studio_wanted = False
-            # cloud.key_moved_blend: two songs the member said line up carry their shared bars, as an
-            # uploaded-music mix's seams do (`hosted_brain.pair_preferences`); every other pair, and
-            # every pair with the flag off, asks exactly as before
-            context = (hosted_brain.studio_context(engine, workspace_id, songs[0]["sha256"],
-                                                   songs[1]["sha256"]) if brain is not None else None)
+            # cloud.key_moved_blend: two songs the member said line up carry their shared bars,
+            # as an uploaded-music mix's seams do (`hosted_brain.pair_preferences`); every other
+            # pair, and every pair with the flag off, asks exactly as before
+            context = (
+                hosted_brain.studio_context(
+                    engine, workspace_id, songs[0]["sha256"], songs[1]["sha256"]
+                )
+                if brain is not None
+                else None
+            )
             if brain is not None:
                 pair_key = (songs[0]["sha256"].lower(), songs[1]["sha256"].lower())
                 prefs = hosted_brain.pair_preferences(

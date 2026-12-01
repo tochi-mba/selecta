@@ -35,6 +35,14 @@ class SongFeatures:
     """Each bar's drum pattern: 16 steps of low-band onsets, then 16 of high-band onsets."""
     swing_bars: np.ndarray | None = None
     """Where each bar's off-beat hits land within the beat: 0.5 straight, about 0.67 swung."""
+    vocal_bars: np.ndarray | None = None
+    """Per-bar estimated vocal activity in [0, 1] from vocal-band energy & syllabic modulation."""
+    keyness_bars: np.ndarray | None = None
+    """Per-bar tonal clarity in [0, 1]: low on drum-only intros, high on melodic synths/chords."""
+    centroid_bars: np.ndarray | None = None
+    """Per-bar spectral centroid in Hz, for adaptive filter & brightness shaping."""
+    sub_bass_bars: np.ndarray | None = None
+    """Per-bar sub-bass share (<90 Hz vs <200 Hz) in [0, 1], distinguishing 808/log-drum sub."""
 
 
 def _bar_frames(bar_times: np.ndarray, duration: float) -> np.ndarray:
@@ -113,7 +121,63 @@ def extract(
     features.pattern_bars, features.swing_bars = rhythm_bars(
         power, frequencies, bar_times, duration, beats_per_bar
     )
+    features.vocal_bars = vocal_activity_bars(power, frequencies, bar_times, duration)
+    from selecta.analysis.key import keyness_from_chroma
+
+    features.keyness_bars = keyness_from_chroma(features.chroma_bars)
+    features.centroid_bars = bright_bars.astype(np.float32)
+    sub_mask = frequencies < 90.0
+    low_mask = frequencies < 200.0
+    sub_share = power[sub_mask].sum(axis=0) / np.maximum(power[low_mask].sum(axis=0), 1e-10)
+    features.sub_bass_bars = np.clip(_aggregate(sub_share, frames)[0], 0.0, 1.0).astype(np.float32)
     return features
+
+
+def vocal_activity_bars(
+    power: np.ndarray,
+    frequencies: np.ndarray,
+    bar_times: np.ndarray,
+    duration: float,
+) -> np.ndarray:
+    """Fast, licence-free bar-level vocal-presence probability in [0, 1] derived from the same
+    STFT: combines vocal formant band share (300-3400 Hz), spectral peakiness (harmonicity vs
+    broadband hi-hat/noise), and 3-7 Hz syllabic envelope modulation per bar."""
+    if bar_times.size == 0 or power.shape[1] == 0:
+        return np.zeros(0, dtype=np.float32)
+    total = np.maximum(power.sum(axis=0), 1e-10)
+    vocal_mask = (frequencies >= 300.0) & (frequencies <= 3400.0)
+    vocal_spec = power[vocal_mask]
+    vocal_energy = vocal_spec.sum(axis=0)
+    band_ratio = vocal_energy / total
+
+    # Harmonic tonality inside the vocal band: 1 - geometric_mean / arithmetic_mean (flatness)
+    log_mean = np.mean(np.log(np.maximum(vocal_spec, 1e-12)), axis=0)
+    arith_mean = np.maximum(np.mean(vocal_spec, axis=0), 1e-12)
+    tonality = np.clip(1.0 - np.exp(log_mean) / arith_mean, 0.0, 1.0)
+
+    # Frame-level syllabic modulation energy (3-7 Hz band on dB envelope of vocal band)
+    env_db = 10.0 * np.log10(np.maximum(vocal_energy, 1e-10))
+    frame_rate = FEATURE_SR / HOP
+    edges = _bar_frames(bar_times, duration)
+    out = np.zeros(bar_times.size, dtype=np.float32)
+    for bar in range(bar_times.size):
+        lo = int(np.clip(edges[bar], 0, power.shape[1]))
+        hi = int(np.clip(max(edges[bar + 1], lo + 1), 1, power.shape[1]))
+        if hi - lo < 4:
+            continue
+        r = float(np.mean(band_ratio[lo:hi]))
+        t = float(np.mean(tonality[lo:hi]))
+        seg = env_db[lo:hi]
+        seg = seg - float(np.mean(seg))
+        spec = np.abs(np.fft.rfft(seg)) ** 2
+        mod_freqs = np.fft.rfftfreq(seg.size, d=1.0 / frame_rate)
+        syllabic = float(spec[(mod_freqs >= 2.5) & (mod_freqs <= 7.5)].sum())
+        all_mod = float(spec[1:].sum()) + 1e-9
+        mod_share = min(syllabic / all_mod * 2.0, 1.0)
+        # Require meaningful vocal-band share (>0.18), harmonic presence, and syllabic movement
+        raw = _scale(np.array([r]), 0.16, 0.62)[0] * (0.45 + 0.55 * t) * (0.40 + 0.60 * mod_share)
+        out[bar] = float(np.clip(raw, 0.0, 1.0))
+    return out
 
 
 PATTERN_STEPS = 16

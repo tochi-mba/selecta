@@ -77,6 +77,10 @@
   white-space: nowrap;
 }
 .shell[data-mode='cloud'] .context-status .status-chips > .cloud-import-chip > :is(p, span) { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell[data-mode='cloud'] .context-status .status-chips > .cloud-import-chip > .lw-chip-progress { display: flex; flex: 0 1 auto; align-items: center; gap: var(--space-2); min-width: 0; }
+.shell[data-mode='cloud'] .context-status .status-chips > .cloud-import-chip > .lw-chip-progress > p { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell[data-mode='cloud'] .context-status .status-chips > .cloud-import-chip > .lw-chip-progress > .ui-meter { flex: none; width: 72px; }
+.shell[data-mode='cloud'] .context-status .status-chips > .cloud-import-chip > .lw-chip-progress > small { display: none; }
 .shell[data-mode='cloud'] .context-status .status-chips > .cloud-import-chip button { min-height: 0; height: calc(var(--nav-row) - 2 * var(--space-1)); padding: 0 var(--space-2); font-size: var(--text-sm); }
 .status-notes {
   flex: none;

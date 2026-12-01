@@ -12,6 +12,7 @@ migration, so CI can fail when someone changes a table without writing a migrati
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import functools
 import re
 from pathlib import Path
@@ -78,15 +79,53 @@ def schema_state(engine: Engine) -> tuple[str, str | None]:
     return ("behind" if applied is None or applied in shipped else "ahead"), applied
 
 
+@contextmanager
+def _migration_connection(engine: Engine):
+    """Open a migration transaction, suspending SQLite foreign-key checks around table rebuilds.
+
+    Alembic's `batch_alter_table` on SQLite recreates tables via copy-and-drop; with
+    `PRAGMA foreign_keys=ON`, dropping a parent table fails with `FOREIGN KEY constraint failed`
+    whenever child rows reference it. SQLite ignores `PRAGMA foreign_keys` inside a transaction,
+    so we toggle it on the raw DBAPI connection before `BEGIN` and restore it after commit/rollback.
+    """
+    if engine.dialect.name != "sqlite":
+        with engine.begin() as connection:
+            yield connection
+        return
+    with engine.connect() as connection:
+        raw = connection.connection.dbapi_connection
+        was_on = False
+        if raw is not None:
+            cursor = raw.cursor()
+            try:
+                cursor.execute("PRAGMA foreign_keys")
+                row = cursor.fetchone()
+                was_on = bool(row and row[0])
+                if was_on:
+                    cursor.execute("PRAGMA foreign_keys=OFF")
+            finally:
+                cursor.close()
+        try:
+            with connection.begin():
+                yield connection
+        finally:
+            if was_on and raw is not None:
+                cursor = raw.cursor()
+                try:
+                    cursor.execute("PRAGMA foreign_keys=ON")
+                finally:
+                    cursor.close()
+
+
 def upgrade(engine: Engine, target: str = "head") -> None:
     """Apply every migration up to `target`, in one transaction where the database allows."""
-    with engine.begin() as connection:
+    with _migration_connection(engine) as connection:
         command.upgrade(_config(connection), target)
 
 
 def downgrade(engine: Engine, target: str = "base") -> None:
     """Roll schema revisions back to `target`; callers must arrange their own data backup."""
-    with engine.begin() as connection:
+    with _migration_connection(engine) as connection:
         command.downgrade(_config(connection), target)
 
 

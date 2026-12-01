@@ -151,6 +151,13 @@ export function bytes(value: number) {
   return `${(value / (unit === 'GB' ? 1_000_000_000 : 1_000_000)).toFixed(1)} ${unit}`;
 }
 
+/** Cloud storage usage below 100 MB is shown as 0 to the user. */
+export const CLOUD_STORAGE_DISPLAY_FLOOR_BYTES = 100_000_000;
+
+export function displayCloudStorageUsed(usedBytes: number): number {
+  return usedBytes < CLOUD_STORAGE_DISPLAY_FLOOR_BYTES ? 0 : usedBytes;
+}
+
 /** When an allowance resets, in the listener's own language: "Resets 11 Nov" (or "Dec 1"), or with the time for
  * a daily one. `timeZone` is the account's, so the date matches the server's period. */
 export function resetWords(epochSeconds: number, period: 'day' | 'month', timeZone?: string) {

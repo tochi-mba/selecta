@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import numpy as np
 
+from selecta import flags
 from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core.fit import fold_ratio
 from selecta.planner_core.recipes.timing import BlendTiming, blend_timing, tempo_gap
 from selecta.planner_core.rhythm import one_drummer
+from selecta.planner_core.shaping import shape_for
 from selecta.render.script import Curve, Part, TransitionScript, fade_in, fade_out, sweep
 
 _FADE_SHARE = 0.65
@@ -41,13 +43,38 @@ def _swap_time(timing: BlendTiming, bars: int, beats_per_bar: int, swap_at: floa
     return timing.overlap_start + swap_bar * bar_seconds
 
 
-def _low_curves(swap: float, beat: float) -> tuple[Curve, Curve]:
-    """Constant-power bass swap across one beat with a gentle -1.5 dB crossover dip at the
-    midpoint so coherent kicks never double the sub-bass headroom."""
-    half = beat / 2.0
-    a_low = Curve([(swap - half, 1.0), (swap, 0.58), (swap + half, 0.0)])
-    b_low = Curve([(swap - half, 0.0), (swap, 0.58), (swap + half, 1.0)])
+def _low_curves(
+    swap: float, beat: float, *, swap_beats: float = 1.0, mid_dip: float = 0.58
+) -> tuple[Curve, Curve]:
+    """Constant-power bass swap across `swap_beats` (1 beat snap for techno/DnB/amapiano vs
+    2-4 beat glide for melodic/trance) with a crossover dip at the midpoint so coherent kicks
+    never double sub-bass headroom."""
+    half = max(beat * swap_beats, beat * 0.5) / 2.0
+    a_low = Curve([(swap - half, 1.0), (swap, mid_dip), (swap + half, 0.0)])
+    b_low = Curve([(swap - half, 0.0), (swap, mid_dip), (swap + half, 1.0)])
     return a_low, b_low
+
+
+def _mid_carve_curve(start: float, swap: float, end: float, carve: float) -> Curve:
+    """Gentle outgoing mid scoop while both songs overlap, creating a clean pocket for B."""
+    if carve >= 0.99:
+        return Curve.constant(1.0)
+    ramp = max((swap - start) * 0.35, 0.25)
+    return Curve([(start, 1.0), (start + ramp, carve), (end, carve)])
+
+
+def _is_safe_outro_intro(a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue) -> bool:
+    in_intro = (
+        entry_cue.kind in ("song start", "intro")
+        or b.section_label_at(entry_cue.bar) == "intro"
+        or entry_cue.time <= 25.0
+    )
+    late_exit = (
+        exit_cue.kind == "outro"
+        or a.section_label_at(max(exit_cue.bar - 1, 0)) in ("outro", "break")
+        or (a.duration > 0 and exit_cue.time >= a.duration * 0.60)
+    )
+    return in_intro and late_exit
 
 
 def bass_swap_blend(
@@ -63,16 +90,42 @@ def bass_swap_blend(
     if timing is None:
         return None
     start, end = timing.overlap_start, timing.overlap_end
-    span = (end - start) * _FADE_SHARE
-    swap_at = _swap_position(a, b, exit_cue.bar, entry_cue.bar) if swap_at is None else swap_at
-    drummer = one_drummer(a, b, exit_cue.bar, entry_cue.bar, bars)
-    if drummer:
+    shaping = flags.on("planner.move_shaping")
+    shape = shape_for(a, b, exit_cue, entry_cue, bars, "bass_swap_blend") if shaping else None
+    span_a = (end - start) * (shape.fade_share_a if shape else _FADE_SHARE)
+    span_b = (end - start) * (shape.fade_share_b if shape else _FADE_SHARE)
+    if swap_at is None:
+        swap_at = shape.swap_at if shape else _swap_position(a, b, exit_cue.bar, entry_cue.bar)
+    drummer = shape.one_drummer if shape else one_drummer(a, b, exit_cue.bar, entry_cue.bar, bars)
+    if drummer or (shape and bars >= 8):
         swap_at = _phrase_swap(bars, swap_at)
     swap = _swap_time(timing, bars, a.beats_per_bar, swap_at)
-    a_low, b_low = _low_curves(swap, timing.master_period)
-    meta = {"bars": bars, "swap": swap, "swap_at": swap_at, "period": timing.master_period}
-    a_part = Part(song=a, warp=timing.a_warp, gain=fade_out(end - span, end), low=a_low)
-    b_part = Part(song=b, warp=timing.b_warp, gain=fade_in(start, start + span), low=b_low)
+    a_low, b_low = _low_curves(
+        swap,
+        timing.master_period,
+        swap_beats=shape.swap_beats if shape else 1.0,
+        mid_dip=shape.swap_mid_dip if shape else 0.58,
+    )
+    meta: dict = {
+        "bars": bars,
+        "swap": swap,
+        "swap_at": swap_at,
+        "period": timing.master_period,
+        "a_duration": float(a.duration),
+    }
+    if _is_safe_outro_intro(a, b, exit_cue, entry_cue):
+        meta["safe_outro_intro"] = True
+    if shape:
+        meta["playbook"] = shape.playbook
+    a_mid = (
+        _mid_carve_curve(start, swap, end, shape.mid_carve_a)
+        if shape and shape.mid_carve_a < 0.99
+        else Curve.constant(1.0)
+    )
+    a_part = Part(
+        song=a, warp=timing.a_warp, gain=fade_out(end - span_a, end), low=a_low, mid=a_mid
+    )
+    b_part = Part(song=b, warp=timing.b_warp, gain=fade_in(start, start + span_b), low=b_low)
     if drummer:
         # one drummer: B's highs (hats, the snare's crack) wait with its kick, and A's go with
         # its kick, all on the phrase line. Without stems this is by frequency band, so the
@@ -157,28 +210,123 @@ def filter_sweep(
     if timing is None:
         return None
     start, end = timing.overlap_start, timing.overlap_end
-    swap_at = _swap_position(a, b, exit_cue.bar, entry_cue.bar) if swap_at is None else swap_at
+    shaping = flags.on("planner.move_shaping")
+    shape = shape_for(a, b, exit_cue, entry_cue, bars, "filter_sweep") if shaping else None
+    if swap_at is None:
+        swap_at = shape.swap_at if shape else _swap_position(a, b, exit_cue.bar, entry_cue.bar)
+    drummer = shape.one_drummer if shape else False
+    if drummer or (shape and bars >= 8):
+        swap_at = _phrase_swap(bars, swap_at)
     swap = _swap_time(timing, bars, a.beats_per_bar, swap_at)
-    a_low, b_low = _low_curves(swap, timing.master_period)
-    fade = (end - start) * 0.35
+    a_low, b_low = _low_curves(
+        swap,
+        timing.master_period,
+        swap_beats=shape.swap_beats if shape else 1.0,
+        mid_dip=shape.swap_mid_dip if shape else 0.58,
+    )
+    fade_a = (end - start) * (shape.fade_share_a if shape else 0.35)
+    fade_b = (end - start) * (shape.fade_share_b if shape else 0.35)
+    hp_from = shape.hpf_start_hz if shape else 30.0
+    hp_to = shape.hpf_end_hz if shape else 2000.0
+    lp_from = shape.lpf_start_hz if shape else 300.0
+    lp_to = shape.lpf_end_hz if shape else 20000.0
+    a_mid = (
+        _mid_carve_curve(start, swap, end, shape.mid_carve_a)
+        if shape and shape.mid_carve_a < 0.99
+        else Curve.constant(1.0)
+    )
+    a_part = Part(
+        song=a,
+        warp=timing.a_warp,
+        gain=fade_out(end - fade_a, end),
+        low=a_low,
+        mid=a_mid,
+        highpass=sweep(start, end, hp_from, hp_to),
+    )
+    b_part = Part(
+        song=b,
+        warp=timing.b_warp,
+        gain=fade_in(start, start + fade_b),
+        low=b_low,
+        lowpass=sweep(start, end, lp_from, lp_to),
+    )
+    meta: dict = {
+        "bars": bars,
+        "swap": swap,
+        "swap_at": swap_at,
+        "period": timing.master_period,
+        "a_duration": float(a.duration),
+    }
+    if _is_safe_outro_intro(a, b, exit_cue, entry_cue):
+        meta["safe_outro_intro"] = True
+    if shape:
+        meta["playbook"] = shape.playbook
+    if drummer:
+        a_part.high, b_part.high = _high_curves(swap, timing.master_period)
+        meta["one_drummer"] = True
     return TransitionScript(
         style="filter_sweep",
         duration=timing.duration,
-        a=Part(
-            song=a,
-            warp=timing.a_warp,
-            gain=fade_out(end - fade, end),
-            low=a_low,
-            highpass=sweep(start, end, 30.0, 2000.0),
-        ),
-        b=Part(
-            song=b,
-            warp=timing.b_warp,
-            gain=fade_in(start, start + fade),
-            low=b_low,
-            lowpass=sweep(start, end, 300.0, 20000.0),
-        ),
+        a=a_part,
+        b=b_part,
         overlap=(start, end),
         expects_beats_aligned=True,
-        meta={"bars": bars, "swap": swap, "swap_at": swap_at, "period": timing.master_period},
+        meta=meta,
+    )
+
+
+def double_drop(
+    a: SongInfo,
+    b: SongInfo,
+    exit_cue: Cue,
+    entry_cue: Cue,
+    bars: int = 16,
+    **options,
+) -> TransitionScript | None:
+    """Synchronized double drop for DnB, bass, and high-energy dance sets: brings B's build in
+    bar-for-bar alongside A's build with B's sub held out and LPF opening, slams both drops
+    together at the midpoint phrase line while handing the sub-bass cleanly to B, then filters
+    A out cleanly at the end of the drop phrase."""
+    if bars < 8:
+        return None
+    timing = blend_timing(a, b, exit_cue.bar, entry_cue.bar, bars, fold=fold_ratio(a, b))
+    if timing is None:
+        return None
+    start, end = timing.overlap_start, timing.overlap_end
+    beat = timing.master_period
+    drop_bar = max(4, (bars // 2 // 4) * 4)
+    bar_s = (end - start) / bars
+    drop_time = start + drop_bar * bar_s
+    # Crisp 1-beat sub-bass handover right on the double-drop downbeat (one bass at a time!)
+    a_low, b_low = _low_curves(drop_time, beat, swap_beats=1.0, mid_dip=0.52)
+    a_part = Part(
+        song=a,
+        warp=timing.a_warp,
+        gain=fade_out(drop_time, end),
+        low=a_low,
+        mid=Curve([(start, 1.0), (drop_time, 0.85), (end, 0.72)]),
+        highpass=sweep(drop_time, end, 40.0, 2200.0),
+    )
+    b_part = Part(
+        song=b,
+        warp=timing.b_warp,
+        gain=fade_in(start, drop_time),
+        low=b_low,
+        lowpass=sweep(start, drop_time, 450.0, 20000.0),
+    )
+    return TransitionScript(
+        style="double_drop",
+        duration=timing.duration,
+        a=a_part,
+        b=b_part,
+        overlap=(start, end),
+        expects_beats_aligned=True,
+        meta={
+            "bars": bars,
+            "swap": drop_time,
+            "swap_at": drop_bar / bars,
+            "period": beat,
+            "double_drop": True,
+            "a_duration": float(a.duration),
+        },
     )
