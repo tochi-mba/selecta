@@ -85,17 +85,33 @@ def test_override_cannot_lift_clean_only():
     ce.test_an_override_never_lifts_clean_only()
 
 
+# Lucy's one door into business code: the venue tools (ADR-0450, ADR-0490 LR-0490-10). Their
+# songs are the zone's effective pool, a proposal is checked again before it applies, and a rule
+# change is only ever suggested (test_business_content_sheet_planner); the venue bundle's tiers
+# are read and propose only (test_lucy_contracts).
+VENUE_DOOR = "selecta.business.content.lucy_venue"
+
+
+def _imported_names(tree: ast.AST) -> set[str]:
+    """Every module or name a file imports, in full: `from a.b import c` gives `a.b.c`."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.update(f"{node.module}.{alias.name}" for alias in node.names)
+    return names
+
+
 def test_lucy_cannot_suggest_or_apply_a_blocked_song():
-    """Lucy has no tool that reaches a business zone's queue: a business zone plays only what
-    the zone planner draws from the content engine's effective pool, which never holds a
-    refused song. If Lucy is ever given a business tool, this test fails until it goes through
-    the same gate."""
+    """Lucy reaches a business zone only through the venue tools, which draw from the content
+    engine's effective pool, and that never holds a refused song. If Lucy is ever given another
+    business tool, this test fails until it goes through the same gate."""
     for path in (ROOT / "src" / "selecta" / "lucy").glob("*.py"):
-        tree = ast.parse(path.read_text("utf-8"))
-        imported = {node.module for node in ast.walk(tree)
-                    if isinstance(node, ast.ImportFrom) and node.module}
-        assert not any(name.startswith(("selecta.business", "selecta.playback.zone"))
-                       for name in imported), path.name
+        reached = {name for name in _imported_names(ast.parse(path.read_text("utf-8")))
+                   if name.startswith(("selecta.business", "selecta.playback.zone"))}
+        assert all(name == VENUE_DOOR or name.startswith(f"{VENUE_DOOR}.")
+                   for name in reached), (path.name, sorted(reached))
     pool = effective_pool([song("ok"), song("bad", artist="Nope")],
                           snap(entries=[entry("artist", "Nope")]), NOW)
     assert [s.song_id for s in pool.songs] == ["ok"]
