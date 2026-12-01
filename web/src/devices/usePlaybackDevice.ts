@@ -718,11 +718,12 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       return true;
     };
     if (hereOffline() && (adrift.current || !isOnline())) return actHere();
-    const liveSession = viewSnapshot.current?.session ?? view?.session;
+    const liveView = viewSnapshot.current ?? view;
+    const liveSession = liveView?.session;
     if (!deviceId || !liveSession) return false;
     if (name === 'set_volume') ownLevelAt.current = Date.now();
     const before = liveSession;
-    const speakerName = view.speaker_name;
+    const speakerName = liveView?.speaker_name;
     // G3 (67): one key per press, kept for its retry, so a press that went out once is applied once
     const key = newKey();
     const post = () => api<{ status?: string; session?: { seq?: number }; command_id?: string; applied_seq?: number | null } | null>('/playback/commands', {
@@ -732,7 +733,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     const press = ++pressCount.current;
     // G3 (55): on a remote the press is pending from the moment it is made; it shows as done only
     // once the speaker has carried it out
-    const waits = view.speaker === 'elsewhere' && CONFIRMED_PRESSES.has(name);
+    const waits = liveView?.speaker === 'elsewhere' && CONFIRMED_PRESSES.has(name);
     setPending(waits ? { command: name, seq: -1, before, speakerName } : null);
     try {
       let answer;

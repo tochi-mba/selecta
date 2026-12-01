@@ -18,7 +18,8 @@ import { consentVersionFor, useCheckoutReturn } from './checkout';
 import { ACCOUNT_STATES_FLAG, BUSINESS_FLAG, BUSINESS_JOIN_PATH, isBusinessPath, resolveRoute } from './cloudRoutes';
 import { parseBusinessPath } from '../business/context';
 import { AccountProblemPage, BlockedAccount, GateLoading, OfflineWait, SignInAgain, VerifyEmail, WorkspaceCheck } from './Gate';
-import { Welcome } from './Welcome';
+
+const Welcome = lazy(() => import('./Welcome').then((m) => ({ default: m.Welcome })));
 import { CloudEvent, useCloudEvents } from './events';
 import { UPLOAD_CHECKED_EVENT } from './uploadChecks';
 import { LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
@@ -539,7 +540,7 @@ export function CloudApp() {
     );
   }
   if (elsewhere) return <OtherTabAccount state={elsewhere} onSignIn={startSignIn} />;
-  if (!user) return <Welcome problem={signInProblem} onSignIn={startSignIn} onSignUp={() => signUp({ state: { returnTo: `${window.location.pathname}${window.location.search}` } })} />;
+  if (!user) return <Suspense fallback={<GateLoading label="Opening SelectaDJ…" />}><Welcome problem={signInProblem} onSignIn={startSignIn} onSignUp={() => signUp({ state: { returnTo: `${window.location.pathname}${window.location.search}` } })} /></Suspense>;
   if (signInAgain) return <SignInAgain onSignIn={signInAgainPressed} />;
   if (blocked) return <BlockedAccount code={blocked} distinct={exact} email={user.email} onSignOut={() => restartSignIn()} />;
   if (!user.emailVerified) return <VerifyEmail email={user.email} onSignOut={() => signOut({ returnTo: window.location.origin })} />;

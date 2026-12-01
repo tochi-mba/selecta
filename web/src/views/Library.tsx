@@ -416,7 +416,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
   }, [typed, query]);
 
   const holder = useContext(HolderContext);
-  const inMix = new Set(mix.map((item) => item.song_id));
+  const inMix = useMemo(() => new Set(mix.map((item) => item.song_id)), [mix]);
   const add = async (song: LibrarySong, position?: number) => {
     // "play next" means next in what's on screen, so it stops if that's changed
     const guard = position === undefined ? undefined : { 'x-mix-order': orderOf(mix) };

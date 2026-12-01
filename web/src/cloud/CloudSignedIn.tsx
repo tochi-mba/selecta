@@ -10,8 +10,8 @@ import { SettingsLayout, settingsPlaces } from './AccountLayout';
 import { AccountPage, AccountStrip, dataGroupAbout } from './AccountPage';
 import { CatalogLookups } from './CatalogLookups';
 import type { AccountProblem } from './accountStates';
+import { Skeleton } from '../ui/controls';
 import { Account, holdsHostedStorage, idempotencyKey, isOverQuota, Page, pageShown, planName } from './api';
-import { Billing } from './Billing';
 import { PrivacyNoticeDraft, showsPrivacyDraft } from './PrivacyNoticeDraft';
 import { checkoutBody, checkoutProblem, Consent, rememberPlanBeforeCheckout, type useCheckoutReturn } from './checkout';
 import { LIBRARY_STATES_FLAG } from './libraryState';
@@ -20,8 +20,10 @@ import { blockedByQuota } from './OverQuota';
 import { LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
 import { WorkspaceNameOffer } from './WorkspaceNameOffer';
 import { MustHaveSurvey } from './survey/MustHaveSurvey';
-import { UploadsPanel } from './Uploads';
 import { PageUploadChip } from './uploadPage/PageUploadChip';
+
+const Billing = lazy(() => import('./Billing').then((m) => ({ default: m.Billing })));
+const UploadsPanel = lazy(() => import('./Uploads').then((m) => ({ default: m.UploadsPanel })));
 import { endUploadRuns } from './uploadPage/uploadRun';
 import { isHostedAccount } from './deviceMusicGate';
 import { DeviceMusicLabs } from './labs/DeviceMusicLabs';
@@ -148,7 +150,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
     });
   };
 
-  const businessEntry = account && businessShown(account) ? <Suspense fallback={null}><PersonalSwitcher api={api} account={account} open={openPath} /></Suspense> : null;
+  const businessEntry = account && businessShown(account) ? <Suspense fallback={<Skeleton variant="rows" lines={1} label="Loading workspace switcher" />}><PersonalSwitcher api={api} account={account} open={openPath} /></Suspense> : null;
   const quotaBlock = blockedByQuota(account);
   // R12: say first what signing out stops in any tab; sign this device out on the server (its
   // playback ends cleanly and it leaves the account's device list), tell the other tabs, then go
@@ -195,13 +197,13 @@ export function CloudSignedIn(props: CloudSignedInProps) {
     advanced={[
       labsShown && <DeviceMusicLabs request={<T,>(path: string, init?: RequestInit) => api<T>(path, init, account.workspace.id)} onChanged={() => void refreshAccount()} />,
       showsDeviceCheck(account.features) && <DeviceCheck />,
-      flagOn('cloud.venue_tablet') && <Suspense fallback={null}><VenuePosture workspaceId={account.workspace.id} places={{ localFirst, devices: flagOn('devices'), rooms: flagOn('rooms'), library: localFirst || pageShown(account, 'library') }} /></Suspense>,
+      flagOn('cloud.venue_tablet') && <Suspense fallback={<Skeleton variant="rows" lines={2} label="Loading venue posture" />}><VenuePosture workspaceId={account.workspace.id} places={{ localFirst, devices: flagOn('devices'), rooms: flagOn('rooms'), library: localFirst || pageShown(account, 'library') }} /></Suspense>,
     ]}
     danger={[<AccountDanger busy={busy('everywhere') || busy('delete')} onSignOutEverywhere={signOutEverywhere} onDelete={deleteAccount} />]}
   />;
-  const billing = <SettingsLayout current="billing" places={places}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={(flow) => void openPortal(flow)} api={api} workspaceId={account.workspace.id} /></SettingsLayout>;
+  const billing = <SettingsLayout current="billing" places={places}><Suspense fallback={<Skeleton variant="cards" lines={3} label="Loading plan and billing" />}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={(flow) => void openPortal(flow)} api={api} workspaceId={account.workspace.id} /></Suspense></SettingsLayout>;
   const uploaded = () => { void refreshAccount(); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); };
-  const uploads = <UploadsPanel api={api} workspaceId={account.workspace.id} setError={setError} setNotice={setNotice} blocked={quotaBlock} onAccepted={uploaded} perFile={flagOn(LIBRARY_STATES_FLAG)} side={flagOn('cloud.page_layout') ? <StorageMeter account={account} /> : undefined} account={account} />;
+  const uploads = <Suspense fallback={<Skeleton variant="rows" lines={4} label="Loading uploads" />}><UploadsPanel api={api} workspaceId={account.workspace.id} setError={setError} setNotice={setNotice} blocked={quotaBlock} onAccepted={uploaded} perFile={flagOn(LIBRARY_STATES_FLAG)} side={flagOn('cloud.page_layout') ? <StorageMeter account={account} /> : undefined} account={account} /></Suspense>;
   // cloud.upload_page: songs chosen on Upload music keep uploading on every page, shown in one line above it
   const uploadLine = flagListed('cloud.upload_page') && pageShown(account, 'uploads') && <PageUploadChip api={api} workspaceId={account.workspace.id} onAccepted={uploaded} />;
   // The account places behind More, and the account's notices for the Cloud shell's banner (cloudAppPlaces.tsx)
