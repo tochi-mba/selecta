@@ -1,19 +1,18 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import type { Plugin } from 'vite';
+
 // The browser beat model, served from SelectaDJ's own site (docs/engineering/device-beats.md).
 //
 // This repository holds no model weights, so the site's build fetches the file from the release
 // that carries it and puts it where the browser asks for it (`artefact.json` `path`), checked
 // against the size and SHA-256 the browser itself verifies, with the model's MIT notice beside
-// it. It runs only on Cloudflare Pages builds (CF_PAGES=1) or when SELECTA_FETCH_MODELS=1, so a
-// local build or a test run never downloads it. Any failure is a warning and the site still
-// builds: without the file every browser keeps its lighter beat finder (beatThis/gate.ts).
+// it. As a Vite plugin it runs however the build is started. It acts only on Cloudflare Pages
+// builds (CF_PAGES=1) or with SELECTA_FETCH_MODELS=1, so a local build or a test run never
+// downloads it. Any failure is a warning and the site still builds: without the file every
+// browser keeps its lighter beat finder (dsp/analysis/beatThis/gate.ts).
 
-import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const here = dirname(fileURLToPath(import.meta.url));
-const web = join(here, '..');
 const RELEASE = 'https://github.com/tochi-mba/selecta/releases/download/model-beat-this-small0-1';
 const NOTICE = `Beat This small0, exported to ONNX for SelectaDJ (https://github.com/CPJKU/beat_this).
 
@@ -40,13 +39,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 `;
 
-const wanted = process.env.CF_PAGES === '1' || process.env.SELECTA_FETCH_MODELS === '1';
+type Artefact = { file: string; path: string; bytes: number; sha256: string };
 
-async function main() {
-  if (!wanted) return;
-  const artefact = JSON.parse(await readFile(join(web, 'src/dsp/analysis/beatThis/artefact.json'), 'utf8'));
-  const target = join(web, 'dist', artefact.path.replace(/^\//, ''));
-  const response = await fetch(`${RELEASE}/${artefact.file}`, { redirect: 'follow', signal: AbortSignal.timeout(120_000) });
+export const fetchingModels = (env: NodeJS.ProcessEnv = process.env): boolean =>
+  env.CF_PAGES === '1' || env.SELECTA_FETCH_MODELS === '1';
+
+/** Fetch the beat model into `outDir`, checked, with its notice. Returns what was written. */
+export async function addBeatModel(root: string, outDir: string, fetcher: typeof fetch = fetch): Promise<string> {
+  const artefact = JSON.parse(await readFile(join(root, 'src/dsp/analysis/beatThis/artefact.json'), 'utf8')) as Artefact;
+  const target = join(outDir, artefact.path.replace(/^\//, ''));
+  const response = await fetcher(`${RELEASE}/${artefact.file}`, { redirect: 'follow', signal: AbortSignal.timeout(120_000) });
   if (!response.ok) throw new Error(`the release answered ${response.status}`);
   const bytes = Buffer.from(await response.arrayBuffer());
   const sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -56,9 +58,24 @@ async function main() {
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, bytes);
   await writeFile(join(dirname(target), 'LICENSE.txt'), NOTICE);
-  console.log(`beat model: ${artefact.path} (${bytes.length} bytes, sha256 ${sha256})`);
+  return `${artefact.path} (${bytes.length} bytes, sha256 ${sha256})`;
 }
 
-main().catch((problem) => {
-  console.warn(`beat model not added to the site, so browsers keep their lighter beat finder: ${problem instanceof Error ? problem.message : problem}`);
-});
+export function beatModel(root: string): Plugin {
+  let outDir: string | null = null;
+  return {
+    name: 'selecta-beat-model',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    async closeBundle() {
+      if (!outDir || !fetchingModels()) return;
+      try {
+        console.log(`beat model: ${await addBeatModel(root, outDir)}`);
+      } catch (problem) {
+        console.warn(`beat model not added to the site, so browsers keep their lighter beat finder: ${problem instanceof Error ? problem.message : problem}`);
+      }
+    },
+  };
+}

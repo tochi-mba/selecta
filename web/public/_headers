@@ -24,7 +24,3 @@
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-
-# The browser beat model (scripts/fetch-models.mjs): its name is its SHA-256, so it never changes.
-/models/*
-  Cache-Control: public, max-age=31536000, immutable
