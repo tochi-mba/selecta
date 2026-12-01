@@ -68,7 +68,8 @@ def test_every_catalogue_route_is_mounted_and_owned():
 
 
 def test_every_route_is_refused_while_the_flag_is_off(world):
-    flags.use(None)
+    # on by default since 2026-12-01, so the guard is checked with it switched off explicitly
+    flags.use("-library.art_lookup")
     for method, path in [
         ("POST", "/api/catalog/art"),
         ("GET", "/api/catalog/art/abc/500"),

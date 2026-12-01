@@ -108,8 +108,8 @@
     },
     "library.art_lookup": {
       "label": "Covers and song details from the web",
-      "about": "For a song whose file has no cover, looks up the release on MusicBrainz and its cover on the Cover Art Archive, and keeps the result in SelectaDJ's own catalogue. Only the artist, title, album and length are sent (ADR-0478). Off by default: the sources' terms are the owner's to clear first.",
-      "default": false,
+      "about": "For a song whose file has no cover, looks up the release on MusicBrainz and its cover on the Cover Art Archive, and keeps the result in SelectaDJ's own catalogue. Only the artist, title, album and length are sent (ADR-0478). On by default since 2026-12-01: the owner cleared the sources' terms; each account can still switch lookups off in its own settings.",
+      "default": true,
       "kind": "release",
       "owner": "legal",
       "modes": ["cloud"],
