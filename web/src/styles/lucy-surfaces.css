@@ -128,6 +128,18 @@
   min-height: 0;
 }
 
+/* The phone sheet is as tall as its content up to a cap (styles/shell.css), so the drawer's
+   `height: 100%` had nothing to measure: it grew to the whole conversation, the sheet's own body
+   scrolled the header, the tabs and the composer away with it, and the chat's box (below) never
+   scrolled. Giving the sheet a definite height makes the chat's box the one thing that scrolls. */
+@media (max-width: 760px) {
+  .lucy-drawer-overlay .overlay-panel { height: min(92dvh, 100%); max-height: 92dvh; }
+  /* the head, tabs and composer take most of a phone's sheet: tighter, so the chat keeps room */
+  .lucy-drawer { gap: var(--space-2); }
+  .lucy-drawer-head { padding-bottom: var(--space-2); gap: var(--space-2); }
+  .lucy-drawer-chat, .lucy-drawer-mix { gap: var(--space-2); }
+}
+
 .lucy-drawer-head {
   display: flex;
   flex-wrap: wrap;
@@ -202,6 +214,10 @@
   overflow-y: auto;
   overscroll-behavior: contain; /* the page under the drawer never scrolls instead */
   padding-inline-end: var(--space-1);
+}
+
+@media (max-width: 760px) {
+  .lucy-drawer-stream { min-height: min(180px, 22dvh); }
 }
 
 .lucy-drawer-empty {

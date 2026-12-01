@@ -13,7 +13,8 @@ import type { LucyView } from '../lucy/reducer';
 //   is read from the top and never chased to its tail.
 // - Scrolling, a wheel, a swipe or a scroll key of yours stops all of that, and new parts are
 //   counted on a "New messages" button instead; reaching the end again, the button or a new send
-//   starts following again. Selecting text holds the view still too.
+//   starts following again. Selecting text holds the view still too. While a finger is down, and
+//   while the swipe it started is still coasting, nothing is ever scrolled for you.
 // - A conversation that opens finished stays where the page put it (LX, 2026-11-12: it opens at
 //   its top); `openAt: 'latest'` (the narrow drawer) opens at the last exchange instead.
 //
@@ -26,6 +27,10 @@ export const PEEK_PX = 56;
 export const END_PX = 48;
 /** A scroll this soon after your wheel, touch, key or scrollbar press is yours. */
 const INTENT_MS = 350;
+/** While a swipe coasts, each scroll it makes keeps it yours for this much longer. */
+const COAST_MS = 140;
+/** A finger that never reports lifting (its element went away) stops counting after this. */
+const TOUCH_STALE_MS = 3000;
 /** A send whose message never shows up stops waiting for it. */
 const PIN_WAIT_MS = 10_000;
 
@@ -58,7 +63,13 @@ function partsOf(root: HTMLElement): { newest: HTMLElement | null; sent: HTMLEle
 function viewOf(scroller: HTMLElement | null): { top: number; bottom: number } {
   if (scroller) {
     const rect = scroller.getBoundingClientRect();
-    return { top: rect.top + scroller.clientTop, bottom: rect.top + scroller.clientTop + scroller.clientHeight };
+    // Never taller than the screen: a box that has grown to hold everything (its spacer counted
+    // in its own height) would otherwise ask for a spacer as tall as itself, again and again.
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    return {
+      top: Math.max(0, rect.top + scroller.clientTop),
+      bottom: Math.min(height > 0 ? height : Infinity, rect.top + scroller.clientTop + scroller.clientHeight),
+    };
   }
   const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   const height = window.visualViewport?.height ?? window.innerHeight;
@@ -116,6 +127,10 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
 }) {
   const mode = useRef<Mode>(ongoing ? 'following' : 'reading');
   const intentUntil = useRef(0);
+  /** A finger is down, or the swipe it started is still coasting, until this time. */
+  const touchUntil = useRef(0);
+  const touching = useRef(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pin = useRef<{ count: number; until: number } | null>(null);
   const sentThisScope = useRef(false);
   const lastSent = useRef(0);
@@ -146,7 +161,7 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
     }
     const waiting = pin.current;
     if (waiting && Date.now() > waiting.until) pin.current = null;
-    if (pin.current && sent && sentCount > pin.current.count) {
+    if (pin.current && sent && sentCount > pin.current.count && Date.now() >= touchUntil.current) {
       // your message is here: to the top, with a peek of what came before
       pin.current = null;
       mode.current = 'following';
@@ -154,8 +169,16 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
       return;
     }
     if (!newest || (mode.current !== 'following' && !force) || selecting(list)) return;
+    // never move the view under a finger, or while its swipe is still coasting: catch up after
+    if (Date.now() < touchUntil.current) {
+      clearTimeout(holdTimer.current);
+      holdTimer.current = setTimeout(() => settleRef.current(), COAST_MS + 20);
+      return;
+    }
     scrollByPx(box, followBy(newest.getBoundingClientRect(), view));
   }, [active, log, scroller]);
+  const settleRef = useRef<(force?: boolean) => void>(() => {});
+  settleRef.current = settle;
 
   // a new conversation: nothing carried over; it opens where the page or the drawer wants it
   useLayoutEffect(() => {
@@ -223,8 +246,25 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
       if (!typing && SCROLL_KEYS.has(event.key)) yours();
     };
     const press = (event: PointerEvent) => { if (box && event.target === box) yours(); };
+    // a finger: yours from the first touch, through the swipe, and while it coasts after letting go
+    const drag = () => { touching.current = true; touchUntil.current = Date.now() + TOUCH_STALE_MS; yours(); };
+    const up = () => {
+      if (!touching.current) return;
+      touching.current = false;
+      touchUntil.current = Date.now() + INTENT_MS;
+      yours();
+    };
     const scrolled = () => {
-      if (Date.now() > intentUntil.current) return; // ours, or the browser's own anchoring
+      const now = Date.now();
+      const touched = now < touchUntil.current;
+      if (now > intentUntil.current && !touched) return; // ours, or the browser's own anchoring
+      if (touched && touching.current) {
+        touchUntil.current = now + TOUCH_STALE_MS;
+      } else if (touched) {
+        // coasting: each scroll it makes keeps it yours a little longer
+        touchUntil.current = Math.max(touchUntil.current, now + COAST_MS);
+        intentUntil.current = Math.max(intentUntil.current, now + COAST_MS);
+      }
       pin.current = null;
       if (atEnd(box)) {
         mode.current = 'following';
@@ -234,18 +274,25 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
       }
     };
     target.addEventListener('wheel', yours, { passive: true });
-    target.addEventListener('touchmove', yours, { passive: true });
+    target.addEventListener('touchstart', drag, { passive: true });
+    target.addEventListener('touchmove', drag, { passive: true });
+    window.addEventListener('touchend', up, { passive: true });
+    window.addEventListener('touchcancel', up, { passive: true });
     target.addEventListener('scroll', scrolled, { passive: true });
     window.addEventListener('keydown', key);
     box?.addEventListener('pointerdown', press);
     return () => {
       target.removeEventListener('wheel', yours);
-      target.removeEventListener('touchmove', yours);
+      target.removeEventListener('touchstart', drag);
+      target.removeEventListener('touchmove', drag);
+      window.removeEventListener('touchend', up);
+      window.removeEventListener('touchcancel', up);
       target.removeEventListener('scroll', scrolled);
       window.removeEventListener('keydown', key);
       box?.removeEventListener('pointerdown', press);
     };
   }, [scroller, active]);
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
 
   /** You sent something: follow again, and put your message at the top once it shows. */
   const sent = useCallback(() => {
