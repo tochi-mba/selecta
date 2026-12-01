@@ -1,4 +1,4 @@
-import { Fragment, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { feelOn } from '../feel/root';
 import { whenWords } from '../cloud/lucyUsage';
 import { flagOn, useFlag } from '../flags';
@@ -360,64 +360,6 @@ export function Transcript({ view, still, pending, empty, canBranch, onBranch, o
       {scrollTail && <div ref={scrollTail} className="lucy-log-spacer" aria-hidden="true" />}
     </section>
   );
-}
-
-const nearBottom = () => {
-  const dock = document.querySelector<HTMLElement>('.lucy-dock');
-  if (dock) {
-    const rect = dock.getBoundingClientRect();
-    if (rect.height > 0) return rect.bottom <= window.innerHeight + 120;
-  }
-  return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 120;
-};
-
-const scrollChatBottom = () => {
-  const dock = document.querySelector<HTMLElement>('.lucy-dock');
-  if (dock && typeof dock.scrollIntoView === 'function') {
-    dock.scrollIntoView({ block: 'end' });
-    return;
-  }
-  window.scrollTo({ top: document.documentElement.scrollHeight });
-};
-
-/** Keeps the newest message in view only while someone is already reading at the bottom. Anyone who
- * has scrolled up to read stays where they are, and gets a count of what's new instead. */
-export function useStickToBottom(contentKey: string, messages: number, active: boolean, scope: string | null = null) {
-  // null until it's known: a conversation that has just opened is where the page put it (the top, or
-  // the newest message when it's still going), never pulled down just because it loaded (LX, 2026-11-12:
-  // a finished conversation opened about 360px down, under its own heading)
-  const atBottom = useRef<boolean | null>(null);
-  const opened = useRef(scope);
-  if (opened.current !== scope) {
-    opened.current = scope;
-    atBottom.current = null;
-  }
-  const [fresh, setFresh] = useState(0);
-  const seen = useRef(messages);
-  useEffect(() => {
-    const scrolled = () => {
-      atBottom.current = nearBottom();
-      if (atBottom.current) setFresh(0);
-    };
-    window.addEventListener('scroll', scrolled, { passive: true });
-    return () => window.removeEventListener('scroll', scrolled);
-  }, []);
-  useLayoutEffect(() => {
-    if (atBottom.current === null) atBottom.current = nearBottom();
-    if (active && atBottom.current) scrollChatBottom();
-  }, [contentKey, active]);
-  useEffect(() => {
-    const added = messages - seen.current;
-    seen.current = messages;
-    if (added > 0 && !(active && atBottom.current)) setFresh((count) => count + added);
-    if (added < 0) setFresh(0);
-  }, [messages, active]);
-  const jump = useCallback(() => {
-    atBottom.current = true;
-    setFresh(0);
-    scrollChatBottom();
-  }, []);
-  return { fresh, jump };
 }
 
 const SAY_EVERY_MS = 2000;

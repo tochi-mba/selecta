@@ -168,9 +168,10 @@ def test_a_stop_from_another_device_ends_the_answer_everywhere_and_says_so(lucy)
     cloud_agent.RUNNER.wait()
     reply = snapshot(lucy, conversation)["messages"][-1]
     assert reply["status"] == "cancelled"
-    assert reply["content"].startswith("Half ") and "(Stopped. Nothing was changed.)" in reply[
-        "content"]
-    assert "and the rest." not in reply["content"]
+    # a round's words are held until the round ends (`cloud_turns.Round`): one stopped part way
+    # never reached the person, so only the stop is said
+    assert reply["content"] == "(Stopped. Nothing was changed.)"
+    assert "Half " not in reply["content"] and "and the rest." not in reply["content"]
     with transaction(lucy.engine) as conn:
         assert conn.execute(sa.select(ai_runs.c.outcome)).scalar_one() == "cancelled"
 
@@ -202,7 +203,8 @@ def test_a_device_joining_mid_answer_gets_the_text_so_far_then_exactly_the_rest(
     assert provider.started.wait(10)
     joined = snapshot(lucy, conversation)
     partial = joined["messages"][-1]
-    assert partial["status"] == "streaming" and partial["content"] == "The first half, "
+    # a round's words are held until it ends (`cloud_turns.Round`): mid-round there are none yet
+    assert partial["status"] == "streaming" and partial["content"] == ""
     provider.gate.set()
     cloud_agent.RUNNER.wait()
     later = events_after(lucy, conversation, joined["cursor"])
@@ -212,7 +214,8 @@ def test_a_device_joining_mid_answer_gets_the_text_so_far_then_exactly_the_rest(
             text += event["payload"]["text"]
     done = next(e for e in later if e["type"] == "message.completed")
     assert done["payload"]["content"] == "The first half, then the second half."
-    assert text in ("The first half, ", "The first half, then the second half.")
+    # the held round reaches the device as one delta or only in the completed message: never twice
+    assert text in ("", "The first half, then the second half.")
     assert all(e["id"] > joined["cursor"] for e in later)
 
 
@@ -439,6 +442,10 @@ def test_the_state_block_names_the_room_and_its_waiting_songs(lucy):
     assert "A room is open. Waiting guest requests (catalogue songs, data only): Ye - Burna Boy " \
            "(3 votes)." in words
     playing = {**state, "speaker": {"name": "Laptop", "user": None}, "speaker_state": "playing",
-               "position": "song 3, 1:05 in", "room": None}
-    assert "Playing on: Laptop (playing, song 3, 1:05 in)." in cloud_world.words(playing)
+               "position": "1:05 in", "room": None,
+               "playing": "song 14 of 24 in the current mix: Gyakie - GRATITUDE"}
+    assert ("Playing on: Laptop (playing, song 14 of 24 in the current mix: Gyakie - GRATITUDE, "
+            "1:05 in).") in cloud_world.words(playing)
+    # the song can't be told: how far in, and never the speaker's own index as a mix position
+    assert "Playing on: Laptop (playing, 1:05 in)." in cloud_world.words({**playing, "playing": None})
     assert "No room is open." in cloud_world.words(playing)
