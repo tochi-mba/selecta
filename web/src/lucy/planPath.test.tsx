@@ -102,7 +102,8 @@ describe('a recorded conversation on the plan path', () => {
     expect(view.revisionTick).toBe(1);
     expect(view.messages.map((message) => [message.role, message.content])).toEqual([
       ['user', 'Only the afrobeats ones by Burna Boy'],
-      ['assistant', 'Let me look. \n\nI can\'t see genres, only titles, artists and albums.'],
+      // "Let me look." came beside a plan: a working note, never part of the reply
+      ['assistant', 'I can\'t see genres, only titles, artists and albums.'],
       ['user', 'Make a mix with Burna Boy'],
       ['assistant', 'I proposed two by Burna Boy.'],
     ]);
