@@ -71,6 +71,12 @@ export function mergeOrder(ids: readonly number[], planned: readonly number[], c
   return [...(first === null ? [] : [first]), ...run, ...rest, ...(last === null ? [] : [last])];
 }
 
+/** The Cloud API plans one mix at a time per account (`cloud_brain/plan_runs.py`): a newer press,
+ * here or on another device, replaced this one, and that press's mix is the one being made. */
+export function planReplaced(): ApiError {
+  return new ApiError('A newer request is planning this mix, so this one stopped.', 409, 'plan_replaced', 'device-music:mix');
+}
+
 /** The planner for one workspace's mixes. */
 export function accountOrderPlanner(request: Request, workspaceId: string, within = ORDER_WITHIN_MS): OrderPlanner {
   return async (ids, choices) => {
@@ -103,6 +109,7 @@ export function accountOrderPlanner(request: Request, workspaceId: string, withi
       const code = (error as { code?: string })?.code;
       // Expected refusal (e.g. too_few_measured for a genre/vibe) lets the caller report readiness clearly.
       if (code === 'too_few_measured') return null;
+      if (code === 'plan_replaced') throw planReplaced();
       throw new ApiError(
         'SelectaDJ could not plan this mix right now. Your current mix was kept - try again.',
         (error as { status?: number })?.status || 503,

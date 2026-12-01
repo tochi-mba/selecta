@@ -441,7 +441,7 @@ describe('the beat model fetch', () => {
       removeEntry: async () => undefined,
     });
     const state = await beatModelManager({ fetchImpl, root: noFiles }).download();
-    expect(state).toMatchObject({ kind: 'failed', why: 'network' });
+    expect(state).toMatchObject({ kind: 'failed', why: 'not_published' });
     expect(fetched).toHaveLength(1);
     const url = new URL(fetched[0].url);
     expect(url.origin).toBe(location.origin);

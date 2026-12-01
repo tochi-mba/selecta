@@ -1,6 +1,6 @@
 import { ApiError, type VibeCard } from '../api';
 import { accountMeasured, answerWithin, askWithin, planningOn, type Request } from './accountFacts';
-import { ORDER_NEEDS, ORDER_WITHIN_MS, orderBody, type OrderChoices } from './accountOrder';
+import { ORDER_NEEDS, ORDER_WITHIN_MS, orderBody, planReplaced, type OrderChoices } from './accountOrder';
 import { rememberFeel } from './mixFeel';
 
 export type PlayableLike = { id: number; title: string; playable: boolean; never?: boolean };
@@ -86,6 +86,7 @@ export function accountIdeas(request: Request, workspaceId: string, within = ORD
       } catch (error) {
         const code = (error as { code?: string })?.code;
         if (code === 'too_few_measured') return null;
+        if (code === 'plan_replaced') throw planReplaced();
         throw new ApiError(
           'SelectaDJ could not plan this mix right now. Your current mix was kept - try again.',
           (error as { status?: number })?.status || 503,

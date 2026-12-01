@@ -51,7 +51,7 @@ MODAL_FUNCTIONS: Mapping[str, tuple[str, str | None]] = {
 }
 """Pool -> (its Modal function, the function for its fallback launch). The one place the
 autoscaler and the Modal app agree on names; `tests/test_cloud_infra.py` parses the app file."""
-POOL_MODELS: Mapping[str, tuple[str, ...]] = {"gpu": ("demucs.htdemucs",)}
+POOL_MODELS: Mapping[str, tuple[str, ...]] = {"gpu": ("spleeter.4stems",)}
 """Pool -> the models its jobs load. A pool is scaled only when the licence register
 (`modes/model_allowlist.json`) allows every one of them in Cloud."""
 START_GRACE_S = 180.0

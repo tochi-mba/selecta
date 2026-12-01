@@ -225,11 +225,13 @@ def test_a_staff_stop_dismisses_every_worker_and_falling_demand_dismisses_none(
     assert _draining(cloud_engine) == {"cpu-heavy-0", "cpu-heavy-1"}
 
 
-def test_the_gpu_pool_is_left_out_while_the_licence_register_blocks_demucs(
+def test_the_gpu_pool_is_left_out_while_the_licence_register_blocks_its_separator(
     cloud_engine, monkeypatch, caplog
 ):
     """Staging once tried to start a T4 every 30 seconds because someone was listening."""
     _work(cloud_engine, "stems.window", 5.0, 2)
+    monkeypatch.setattr(autoscale_leader, "blocked_pools", lambda: {
+        "gpu": "the licence register doesn't allow spleeter.4stems in Cloud"})
     with transaction(cloud_engine, "ws-a") as conn:
         conn.execute(playback_sessions.insert().values(
             workspace_id="ws-a", state="playing", song_index=0, offset_ms=0, seq=0,

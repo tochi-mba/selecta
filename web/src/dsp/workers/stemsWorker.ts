@@ -1,17 +1,17 @@
 /** Module worker running the stem splitter off the page (ADR-0459 Tier 3).
  *
  * Spawned by `stemsSpawn.ts`. A stereo 44.1 kHz window arrives transferred; the worker loads the
- * verified model (once per hash), runs chunked inference with overlap-add, and transfers the
- * eight stem channels back. Progress is reported per segment, and a `cancel` message stops the
- * job at the next segment boundary. Nothing here touches the audio callback.
+ * verified model (once per hash), runs the model's own pipeline (Spleeter's STFT masks, one
+ * segment per call: stems/spleeter.ts) and transfers the eight stem channels back. Progress is
+ * reported per segment, and a `cancel` message stops the job at the next segment boundary.
+ * Nothing here touches the audio callback.
  *
  * `handleStemRequest` is exported with injectable dependencies so tests run the exact code the
  * worker runs without a Worker, onnxruntime-web or OPFS.
  */
 
 import { bytesSha256 } from '../../media/identity';
-import { separateChunked } from '../stems/chunked';
-import { readStemModelBytes, STEM_MODEL, STEM_SEGMENT_SAMPLES } from '../stems/model';
+import { readStemModelBytes, STEM_MODEL } from '../stems/model';
 import { loadStemRuntime, type StemBackend, type StemRuntime } from '../stems/runtime';
 
 export interface StemModelRef {
@@ -83,10 +83,7 @@ export async function handleStemRequest(request: StemWorkerRequest, deps: StemWo
     if (request.sampleRate !== STEM_MODEL.sampleRate) throw new Error(`stems need ${STEM_MODEL.sampleRate} Hz audio, got ${request.sampleRate}`);
     const [left, right] = request.channels;
     const runtime = await runtimeFor(request.model, deps);
-    const stems = await separateChunked(left, right, runtime.runSegment, {
-      segmentSamples: STEM_SEGMENT_SAMPLES,
-      overlap: STEM_MODEL.overlap,
-      planes: STEM_MODEL.stems.length * 2,
+    const stems = await runtime.separate(left, right, {
       isCancelled: () => cancelled.has(id),
       onProgress: (done, total) => deps.post({ type: 'progress', id, done, total }),
     });

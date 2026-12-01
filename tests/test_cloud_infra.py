@@ -319,7 +319,7 @@ def modal_functions() -> dict[str, ast.FunctionDef]:
     return {node.name: node for node in ast.parse(source).body
             if isinstance(node, ast.FunctionDef)
             and any(name in ast.unparse(d) for d in node.decorator_list
-                    for name in ("app.function", "gpu_function"))}
+                    for name in ("app.function", "gpu_function", "cuda_function"))}
 
 
 def served_pool(node: ast.FunctionDef) -> str:
@@ -407,15 +407,46 @@ def test_the_service_image_runs_as_a_user_and_installs_the_locked_closure():
     assert "SELECTA_MODE=cloud" in dockerfile
 
 
+def _left_out_of_the_service_image() -> set[str]:
+    dockerfile = (INFRA / "docker" / "service.Dockerfile").read_text("utf-8")
+    return set(re.findall(r"--no-emit-package ([A-Za-z0-9_.\-]+)", dockerfile))
+
+
 def test_the_service_image_can_install_every_index_the_lock_uses():
     """An exported requirements file drops pyproject's extra indexes, so the image must pass any
-    the lock depends on, or the build can't find (for example) torch's CPU-only wheels."""
+    index a package it installs comes from, or the build can't find (for example) torch's
+    CPU-only wheels. It installs nothing from them today: torch and torchaudio, the only packages
+    on PyTorch's index, are left out of the image."""
     import tomllib
 
     dockerfile = (INFRA / "docker" / "service.Dockerfile").read_text("utf-8")
     project = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
+    lock = tomllib.loads((ROOT / "uv.lock").read_text("utf-8"))
+    left_out = _left_out_of_the_service_image()
     for index in project.get("tool", {}).get("uv", {}).get("index", []):
-        assert f"--extra-index-url {index['url']}" in dockerfile, index["name"]
+        served = {package["name"] for package in lock["package"]
+                  if package.get("source", {}).get("registry") == index["url"]}
+        if served - left_out:
+            assert f"--extra-index-url {index['url']}" in dockerfile, index["name"]
+
+
+def test_the_service_image_leaves_out_everything_built_on_torch():
+    """The API, gateway and maintenance never run the analysis models (the workers do, on Modal,
+    from their own images), and torch was half of the image's dependency layer (T-20261201-dc25).
+    Leaving torch out also means leaving out every package that needs it, or the hash-pinned
+    install fails: the Dockerfile's list must be exactly those, from the lock."""
+    import tomllib
+
+    lock = tomllib.loads((ROOT / "uv.lock").read_text("utf-8"))
+    needs = {package["name"]: {dep["name"] for dep in package.get("dependencies", [])}
+             for package in lock["package"]}
+    built_on_torch = {"torch"}
+    while True:
+        more = {name for name, deps in needs.items() if deps & built_on_torch} - built_on_torch
+        if not more:
+            break
+        built_on_torch |= more
+    assert _left_out_of_the_service_image() == built_on_torch - {"selecta"}
 
 
 def test_the_service_image_copies_every_file_the_package_build_reads():
@@ -487,9 +518,17 @@ def test_the_modal_image_bakes_the_pinned_beat_model_where_torch_looks_for_it():
     assert '"TORCH_HOME": f"{MODEL_ROOT}/torch"' in source
     assert "model_lock.verify(model_lock.load_lock(Path(MODEL_LOCK)), Path(MODEL_ROOT))" in source
     # torch's hub keeps checkpoints at $TORCH_HOME/hub/checkpoints, where the lock puts them
-    (beat,) = model_lock.load_lock(ROOT / "services" / "worker" / "models.lock.json")
-    assert beat.model_id == "beat_this.small0"
+    pinned = {model.model_id: model for model in
+              model_lock.load_lock(ROOT / "services" / "worker" / "models.lock.json")}
+    beat = pinned["beat_this.small0"]
     assert f"{root}/{beat.path}" == f"{root}/torch/hub/checkpoints/beat_this-small0.ckpt"
+    # Spleeter's archive sits where selecta.separator.spleeter.model_file looks: TORCH_HOME's
+    # parent plus its LOCK_PATH
+    from selecta.separator import spleeter
+
+    stems = pinned["spleeter.4stems"]
+    assert stems.path == spleeter.LOCK_PATH
+    assert (stems.sha256, stems.size) == (spleeter.RELEASE_SHA256, spleeter.RELEASE_BYTES)
 
 
 def test_the_gpu_functions_deploy_only_when_stems_are_allowed_in_cloud():
@@ -497,11 +536,14 @@ def test_the_gpu_functions_deploy_only_when_stems_are_allowed_in_cloud():
     use; on 2026-11-29 that image failed to build and stopped every CPU worker deploying too."""
     source = (INFRA / "modal" / "selecta_workers.py").read_text("utf-8")
     functions = modal_functions()
-    for name in ("gpu_stems", "gpu_stems_fallback"):
-        (decorator,) = functions[name].decorator_list
-        assert ast.unparse(decorator).startswith("gpu_function("), name
+    (decorator,) = functions["gpu_stems_fallback"].decorator_list
+    assert ast.unparse(decorator).startswith("gpu_function("), "gpu_stems_fallback"
+    # the T4 deploys only with its own switch on, since its CUDA image does not build
+    (decorator,) = functions["gpu_stems"].decorator_list
+    assert ast.unparse(decorator).startswith("cuda_function("), "gpu_stems"
+    assert "CUDA_STEMS = False" in source and "if STEMS_ALLOWED and CUDA_STEMS:" in source
     for name in ("cpu_light", "cpu_heavy", "export"):
         (decorator,) = functions[name].decorator_list
         assert ast.unparse(decorator).startswith("app.function("), name
-    assert 'models.allowed_in_cloud("demucs.htdemucs")' in source
+    assert 'models.allowed_in_cloud("spleeter.4stems")' in source
     assert "return lambda function: function" in source

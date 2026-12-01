@@ -222,7 +222,7 @@ def test_a_persons_choice_survives_a_rerun(cloud_engine):
 def test_nothing_is_queued_while_the_flag_is_off(cloud_engine):
     user, ws = person(cloud_engine, "alice")
     song = add_song(cloud_engine, ws)
-    flags.use(None)
+    flags.use("-library.art_lookup")
 
     assert not service.enqueue_for_song(cloud_engine, ws, user, song, isrc=ISRC)
     assert link(cloud_engine, ws, song) is None and lookup_jobs(cloud_engine) == []

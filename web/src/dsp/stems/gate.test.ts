@@ -20,6 +20,7 @@ import {
   type KeyValueStore,
   type StemCalibration,
 } from './gate';
+import { STEM_MODEL } from './model';
 
 function memoryStore(): KeyValueStore & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -31,7 +32,7 @@ const SHA = 'cd'.repeat(32);
 const calibration = (overrides: Partial<StemCalibration> = {}): StemCalibration => ({
   implementation: STEM_CALIBRATION_IMPLEMENTATION,
   deviceId: 'dev',
-  modelImplementation: 'htdemucs-onnx-v1',
+  modelImplementation: STEM_MODEL.implementation,
   modelSha256: SHA,
   backend: 'webgpu',
   calibratedAt: NOW,

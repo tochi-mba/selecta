@@ -18,9 +18,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
-from selecta.cloud_brain import idea_songs, planning
+from selecta.cloud_brain import idea_songs, plan_runs, planning
 from selecta.engine_store import EngineStore, facts_store
 from selecta.identity.tokens import Claims
+from selecta.planner_core import stop as plan_stop
 from selecta.storage.artifacts import ArtifactStore
 
 if TYPE_CHECKING:
@@ -311,8 +312,13 @@ def install(
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> dict[str, Any]:
         """The order of a mix from these songs and the move into each, as the Desktop builds
-        an idea. Songs not measured yet are named, never dropped silently."""
+        an idea. Songs not measured yet are named, never dropped silently. One plan at a time
+        for each account, and none outlives its browser's wait (`plan_runs`)."""
         store = store_for(request, claims)
+        with plan_runs.one_at_a_time(store.workspace_id):
+            return _order(store, body)
+
+    def _order(store: EngineStore, body: OrderRequest) -> dict[str, Any]:
         named = (
             list(dict.fromkeys(body.songs))
             if body.songs is not None
@@ -326,6 +332,7 @@ def install(
                 store, named, body.idea, (body.start, body.end), loved=body.loved, taste=taste
             )
         pool_ids = many[0] if many else named
+        plan_stop.check()  # a newer plan replaced this one while the library was read
         found, missing = songs_of(store, pool_ids, playable=True)
         # Keep explicitly pinned opener/ending even if marked never_play on the account.
         found_ids = {song.id for song in found}
@@ -356,6 +363,7 @@ def install(
                 )
         years = _release_years(store, [song.id for song in found])
         phrases = _word_phrases(store, [song.id for song in found])
+        plan_stop.check()
         try:
             answer = planning.order(
                 found,

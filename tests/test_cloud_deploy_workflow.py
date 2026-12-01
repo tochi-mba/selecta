@@ -66,6 +66,18 @@ def test_the_service_image_publishes_the_blueprints_bootstrap_tag():
     assert image_urls == {"ghcr.io/tochi-mba/selecta-service:main"}
 
 
+def test_the_service_image_builds_on_the_last_releases_layers():
+    """Built fresh, two releases shared 45 MB of a 478 MB image: the 404 MB dependency layer was a
+    new blob every time though uv.lock hadn't changed, and a fresh Render machine took 7 to 10
+    minutes to start (2026-12-01, T-20261201-dc25). The inline cache in :main keeps it the same."""
+    build = next(step["run"] for step in JOBS["image"]["steps"]
+                 if step.get("name") == "Build and push")
+    service = build[build.index("docker build -f infra/docker/service.Dockerfile"):]
+    service = service[: service.index(" .\n") + 2]
+    assert '--cache-from "${IMAGE}:main"' in service
+    assert "--build-arg BUILDKIT_INLINE_CACHE=1" in service
+
+
 HOOK_SECRETS = {
     "RENDER_DEPLOY_HOOK_API",
     "RENDER_DEPLOY_HOOK_GATEWAY",

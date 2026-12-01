@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bytesSha256 } from '../../media/identity';
-import { readStemModelBytes, StemModelManager, stemArtefactUrl, stemModelFileName, type ModelDirectory, type StemModelArtefact } from './model';
+import { readStemModelBytes, STEM_MODEL, STEM_MODEL_ARTEFACT, StemModelManager, stemArtefactUrl, stemModelFileName, stemModelVerifiedHere, stemPartUrl, type ModelDirectory, type StemModelArtefact } from './model';
+import record from './artefact.json';
 
 /** An OPFS directory with real write positions, keepExistingData and commit-on-close. */
 function fakeOpfs(behaviour: { fullAfter?: number } = {}) {
@@ -97,9 +98,13 @@ describe('stem model artefact on this device', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
-  it('refuses to download when no artefact has been published (the honest state of this build)', async () => {
-    const manager = new StemModelManager();
-    expect(manager.artefact).toBeNull();
+  it('knows the published Spleeter build, served in parts, and refuses to download without one', async () => {
+    const published = new StemModelManager();
+    expect(published.artefact).toEqual({ implementation: STEM_MODEL.implementation, url: record.path, sha256: record.sha256, bytes: record.bytes, partBytes: record.partBytes });
+    expect(STEM_MODEL_ARTEFACT?.url).toBe(`/models/stems/${STEM_MODEL.implementation}/${record.sha256}.onnx`);
+    expect(Math.ceil(record.bytes / record.partBytes)).toBe(record.parts);
+    expect(record.partBytes).toBeLessThan(25 * 1024 * 1024); // the site's host refuses bigger files
+    const manager = new StemModelManager({ artefact: null });
     await expect(manager.download()).resolves.toEqual({ kind: 'failed', why: 'not_published' });
     expect(manager.state.get()).toEqual({ kind: 'failed', why: 'not_published' });
   });
@@ -193,6 +198,53 @@ describe('stem model artefact on this device', () => {
     const artefact = await artefactFor(payload);
     const manager = new StemModelManager({ artefact, root: fakeOpfs().root, fetchImpl: fakeServer(payload, { status: 503 }).fetchImpl });
     await expect(manager.download()).resolves.toEqual({ kind: 'failed', why: 'network', detail: 'the server answered 503' });
+  });
+
+  it('joins a parted file in order, resumes inside a part, and checks the whole', async () => {
+    const artefact = { ...(await artefactFor(payload)), partBytes: 25 };
+    const asked: { url: string; range: string | null }[] = [];
+    const parts = (abortAt?: { bytes: number; controller: () => void }) => (async (url: string, init?: RequestInit) => {
+      const range = new Headers(init?.headers).get('Range');
+      asked.push({ url, range });
+      const index = [0, 1, 2].find((n) => url === stemPartUrl(artefact.url, n));
+      if (index === undefined) return { status: 404, ok: false, headers: new Headers(), body: null };
+      const piece = payload.slice(index * 25, index * 25 + 25);
+      const start = range ? Number(/bytes=(\d+)-/.exec(range)?.[1] ?? 0) : 0;
+      const headers = new Headers(range ? { 'Content-Range': `bytes ${start}-${piece.length - 1}/${piece.length}` } : {});
+      let offset = start;
+      return {
+        status: range ? 206 : 200,
+        ok: true,
+        headers,
+        body: { getReader: () => ({ read: async () => {
+          if (abortAt && index * 25 + offset >= abortAt.bytes) { abortAt.controller(); throw new DOMException('aborted', 'AbortError'); }
+          if (offset >= piece.length) return { done: true, value: undefined };
+          const value = piece.slice(offset, offset + 10);
+          offset += value.length;
+          return { done: false, value };
+        } }) },
+      };
+    }) as unknown as typeof fetch;
+    const opfs = fakeOpfs();
+    const pausing: StemModelManager = new StemModelManager({ artefact, root: opfs.root, fetchImpl: parts({ bytes: 30, controller: () => pausing.pause() }) });
+    // ten-byte chunks: the pause lands at 35, ten bytes into the second part
+    await expect(pausing.download()).resolves.toEqual({ kind: 'absent', partialBytes: 35 });
+    asked.length = 0;
+    const resumed = new StemModelManager({ artefact, root: opfs.root, fetchImpl: parts() });
+    await expect(resumed.download()).resolves.toEqual({ kind: 'ready' });
+    expect(asked).toEqual([
+      { url: stemPartUrl(artefact.url, 1), range: 'bytes=10-' },
+      { url: stemPartUrl(artefact.url, 2), range: null },
+    ]);
+    expect(Array.from(opfs.files.get(stemModelFileName(artefact.sha256)) ?? [])).toEqual(Array.from(payload));
+    expect(stemModelVerifiedHere(artefact)).toBe(artefact.sha256);
+    expect(stemModelVerifiedHere({ ...artefact, sha256: 'ee'.repeat(32) })).toBeNull();
+  });
+
+  it('a site that does not serve the file reads as not published, not as a network failure', async () => {
+    const artefact = { ...(await artefactFor(payload)), partBytes: 25 };
+    const manager = new StemModelManager({ artefact, root: fakeOpfs().root, fetchImpl: fakeServer(payload, { status: 404 }).fetchImpl });
+    await expect(manager.download()).resolves.toEqual({ kind: 'failed', why: 'not_published', detail: 'the site does not serve the splitter' });
   });
 
   it('says unavailable where the browser has no private file storage', async () => {

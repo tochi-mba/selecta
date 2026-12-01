@@ -1,4 +1,4 @@
-import { CapabilityRegistry, registerBrowserDspCapabilities } from '../dsp/capability';
+import { CapabilityRegistry, registerBrowserDspCapabilities, type StemEvidence } from '../dsp/capability';
 import { createEngineContext, EngineContext, EngineContextOptions, isUnsupported } from './context';
 import { COMPRESSOR_FALLBACK_IMPLEMENTATION, LimiterInstall } from './limiter';
 import { probeCapability, ProbeResult } from './probe';
@@ -75,13 +75,16 @@ export type RosterEvidence = {
   workerBudget?: WorkerBudgetEvidence | null;
   /** The stretch module's self-test on this device (Engine.stretchEvidence). */
   stretch?: StretchEvidence | null;
+  /** This device's stem evidence (dsp/stems/deviceGate.ts stemEvidenceHere); without it stem
+   * separation stays unsupported_here. */
+  stems?: StemEvidence | null;
   /** Epoch milliseconds; defaults to Date.now() for calibration expiry checks. */
   now?: number;
 };
 
 /** The device's capability roster (ADR-0459): Tier 1 ready only when the probe passed, the
  * limiter named by the implementation actually installed, Tier 2 only on a measured device,
- * Tier 3 never. */
+ * Tier 3 only with that device's own evidence (stem separation: `stems`). */
 export function buildCapabilityRoster(evidence: RosterEvidence, registry = new CapabilityRegistry()): CapabilityRegistry {
   const limiter = evidence.limiter;
   return registerBrowserDspCapabilities(registry, {
@@ -93,6 +96,7 @@ export function buildCapabilityRoster(evidence: RosterEvidence, registry = new C
     workerBudget: evidence.workerBudget ?? null,
     now: evidence.now,
     stretch: evidence.stretch ?? null,
+    stems: evidence.stems ?? null,
     // The integration token now means "the stretch self-tested on this device, and this build's
     // playback path plays its clips": the seam provider renders B's stretched entry and
     // scheduler.ts hands it over to native B. Both ship together in this engine, so the token

@@ -6,9 +6,9 @@ import { createLevels, type Levels } from '../engine/level';
 import { browserMovesAllowed, browserMovesOn, browserStemMovesAllowed } from './browserMoves';
 import { flagOn } from '../flags';
 import { isOnline } from './connection';
-import { armCrashGuard, disarmCrashGuard, spawnStemsWorker, STEM_MODEL_ARTEFACT, StemPrefetcher, stemWindow, workerSeparator, type Observable, type PrefetchState } from '../dsp/stems';
+import { stemEvidenceHere, stemWindow, type Observable, type PrefetchState, type StemPrefetcher } from '../dsp/stems';
 import type { StemReading } from '../dsp/stemSchedule';
-import { stemsFlagOn, stemsLicenceHold } from './stems/flag';
+import { usePlayerStems } from './stems/usePlayerStems';
 import type { MusicSource, SeamRecord, SeamSettingsLike } from '../dsp/seamProvider';
 
 /** A scheduled seam and the two songs (by id) it joined when it was planned. */
@@ -523,7 +523,9 @@ export const startBrowserEngine: EngineStarter = async (resolve, queueLength, se
     // the limiter that really went in, once the speaker has installed it: without it the roster
     // named the compressor fallback even when the worklet limiter was running
     let limiter: Awaited<ReturnType<BrowserSpeaker['limiter']>> | null = null;
-    const rosterNow = () => engine.roster({ probe, limiter, workerBudget: budgetEvidence, stretch });
+    // stems (cloud.browser_stems): this device's own evidence, read each time, since a benchmark
+    // or a download may land while the mix plays (dsp/stems/deviceGate.ts)
+    const rosterNow = () => engine.roster({ probe, limiter, workerBudget: budgetEvidence, stretch, stems: stemEvidenceHere({ budgetAtFloor: budgetEvidence?.atFloor }) });
     let roster = rosterNow();
     // Resolve time-stretch self-test lazily in the background; it is only needed at transitions.
     void engine.stretchEvidence().then((found) => { stretch = found; roster = rosterNow(); }, () => undefined);
@@ -532,7 +534,10 @@ export const startBrowserEngine: EngineStarter = async (resolve, queueLength, se
       calibration: seams.workerCalibration,
       deviceId: seams.deviceId,
       patient: seamLeadOn,
-      abilities: () => provider.abilitiesFrom((feature) => roster.get(feature)),
+      abilities: () => {
+        roster = rosterNow();
+        return provider.abilitiesFrom((feature) => roster.get(feature));
+      },
       sourceSafe: (source) => provider.abilityOf((feature) => roster.get(feature), `seam_source_${source}`),
       onBudgetState: (state) => {
         if (budgetEvidence) {
@@ -721,25 +726,9 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   const cloudPrepared = useSyncExternalStore(useCallback((listen: () => void) => cloud.onChange(listen), [cloud]), () => cloud.prepared(), () => cloud.prepared());
   // the song each lossless file plays, for Listen's waveforms
   const cloudFiles = useRef(new Map<string, number>());
-  // The stem prefetcher (cloud.browser_stems): splits the windows the next transitions need while
-  // this song plays. Only with the flag on, the stem model's licence cleared and a model published.
-  const prefetcher = useMemo(() => {
-    const artefact = STEM_MODEL_ARTEFACT;
-    if (!stemsFlagOn(flagOn) || stemsLicenceHold() || !artefact) return null;
-    return new StemPrefetcher({
-      separate: workerSeparator(spawnStemsWorker(), { sha256: artefact.sha256 }),
-      getAudio: async (songId) => {
-        const track = await (await resolver())?.(songId);
-        if (!track || typeof OfflineAudioContext === 'undefined') return null;
-        return new OfflineAudioContext(2, 1, 44100).decodeAudioData(await track.data());
-      },
-      scope: () => ({ workspaceId, shared: flagOn('cloud.content_cache') }),
-      guard: { arm: () => armCrashGuard(), disarm: () => disarmCrashGuard() },
-    });
-  }, [workspaceId, resolver]);
-  useEffect(() => () => prefetcher?.dispose(), [prefetcher]);
-  const prefetchRef = useRef(prefetcher);
-  prefetchRef.current = prefetcher;
+  // the stem prefetcher (cloud.browser_stems, stems/usePlayerStems.ts), made below once the
+  // song playing is known; the seam path reads it through this ref
+  const prefetchRef = useRef<StemPrefetcher | null>(null);
   const seamsRef = useRef<PlayedRecord[]>([]);
   const stemReading = useMemo<StemReading>(() => ({
     read: async (songId, part) => {
@@ -934,11 +923,9 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     return () => window.clearInterval(clock);
   }, [speaking, player]);
   seamsRef.current = seams;
-  // each time a new song starts here, prepare the stems the next transitions will need
   const position = player.state.position;
-  useEffect(() => {
-    prefetcher?.plan(mix.map((item) => ({ songId: item.song_id, durationS: item.duration })), position);
-  }, [prefetcher, position, mix]);
+  const prefetcher = usePlayerStems({ workspaceId, resolver, mix, position });
+  prefetchRef.current = prefetcher;
   // the next two transitions rendered ahead, from the songs this device holds (deviceStudio.ts)
   // cloud.live_merge: the engine's own place, merged already, rather than the last one drawn
   const placeNow = () => (liveMergeOn() ? speaker?.position()?.song_index : undefined) ?? position;

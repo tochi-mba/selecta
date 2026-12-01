@@ -93,7 +93,7 @@ def test_the_worker_runs_as_a_user_without_secrets_baked_in():
 
 def test_the_lock_pins_only_allowed_models_by_full_hash():
     models = model_lock.load_lock(LOCK)
-    assert [model.model_id for model in models] == ["beat_this.small0"]
+    assert [model.model_id for model in models] == ["beat_this.small0", "spleeter.4stems"]
     beat = models[0]
     assert beat.path == "torch/hub/checkpoints/beat_this-small0.ckpt"
     assert len(beat.sha256) == 64

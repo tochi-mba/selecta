@@ -92,6 +92,13 @@ describe('the order from the account', () => {
     expect(await accountOrderPlanner(account.request, 'ws-1')(ids, { start: null, end: null, steering })).toBeNull();
   });
 
+  it('says a newer request replaced this plan, not that planning failed (one plan at a time per account)', async () => {
+    const account = fakeAccount(ids, () => new CloudError('replaced', 409, 'plan_replaced'));
+    await expect(accountOrderPlanner(account.request, 'ws-1')(ids, { start: null, end: null, steering })).rejects.toMatchObject({
+      status: 409, code: 'plan_replaced', message: 'A newer request is planning this mix, so this one stopped.',
+    });
+  });
+
   it('fails cleanly instead of silently serving alphabetical order when the answer is slower than the bound', async () => {
     const slow = (async <T,>(path: string): Promise<T> => {
       if (path.startsWith('/song-facts?')) return { songs: ids.map((song_id) => ({ song_id, implementation: 'web-dsp-1', source: 'device' })) } as T;

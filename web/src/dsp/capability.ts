@@ -4,9 +4,10 @@
  * measured devices. Tier 3 features need per-device benchmark evidence plus a model licence
  * review. The registry refuses a Tier 3 `ready` record unless it arrives with evidence that
  * passes its check: `stemSeparationEvidenceState` for stem separation, `neuralBeatsState`
- * (analysis/beatThis/gate.ts) for neural beats. Both need a passed licence record, and this
- * build has none, so both stay unsupported_here. `unsupported_here` is a first-class state with
- * a reason, never an error.
+ * (analysis/beatThis/gate.ts) for neural beats. Both need a passed licence record (both have
+ * one: Spleeter's and Beat This's, signed under the owner's delegation) and each device's own
+ * evidence; a device without it stays unsupported_here. `unsupported_here` is a first-class
+ * state with a reason, never an error.
  *
  * Every analysis or rendering result produced elsewhere in `web/src/dsp/` carries the
  * implementation id (name + version) of the code that made it, so a cached result imported from
@@ -52,15 +53,19 @@ export interface Capability {
 /** Thrown when a record breaks the honesty rules rather than silently stored. */
 export class CapabilityError extends Error {}
 
-/** The licence record (docs/verification/bf-tier3-*.md) whose every section says PASS for the
- * stem model. null: the review is pending (bf-tier3-htdemucs-2026-11-19.md), so stems are
- * unsupported_here on every device. */
-export const STEMS_LICENCE_RECORD: string | null = null;
+/** The Tier 3 record the stem model is cleared under: Spleeter 4 stems (Deezer, MIT code and
+ * weights), docs/verification/bf-tier3-spleeter-2026-12-01.md, signed under the owner's delegated
+ * decision of 2026-12-01. Each device still proves itself (stemSeparationEvidenceState): the
+ * verified file, a clear crash guard and its own benchmark. htdemucs stays uncleared
+ * (bf-tier3-htdemucs-2026-11-19.md) and is never published. */
+export const STEMS_LICENCE_RECORD: string | null = 'bf-tier3-spleeter-2026-12-01';
 
 /** Record ids that have passed review; a Tier 3 licence claim must name one of these. */
 export const PASSED_TIER3_RECORDS: readonly string[] = [STEMS_LICENCE_RECORD, BEATS_LICENCE_RECORD].filter((record): record is string => record !== null);
 
 export const STEMS_LICENCE_REASON = "the stem model's licence is still under review";
+/** No evidence from this device at all: nothing has been downloaded or measured here. */
+export const STEMS_NOT_HERE_REASON = 'the stem splitter is not on this device';
 
 /** What stem separation's readiness rests on (ADR-0459 Tier 3, BF-0459-07). */
 export interface StemEvidence {
@@ -85,7 +90,8 @@ export function stemSeparationEvidenceState(
 ): Tier3EvidenceState {
   const passed = options.passedRecords ?? PASSED_TIER3_RECORDS;
   const expectedSha = options.modelSha256 === undefined ? STEM_MODEL_ARTEFACT?.sha256 ?? null : options.modelSha256;
-  if (!evidence?.licenceRecord || !passed.includes(evidence.licenceRecord)) return { supported: false, reason: STEMS_LICENCE_REASON };
+  if (!evidence) return { supported: false, reason: STEMS_NOT_HERE_REASON };
+  if (!evidence.licenceRecord || !passed.includes(evidence.licenceRecord)) return { supported: false, reason: STEMS_LICENCE_REASON };
   if (!expectedSha) return { supported: false, reason: 'the stem splitter is not published, so songs play whole' };
   if (evidence.modelSha256 !== expectedSha) return { supported: false, reason: 'the stem splitter on this device is missing or not the published one' };
   if (!evidence.crashGuard.clear) return { supported: false, reason: evidence.crashGuard.reason };
@@ -211,8 +217,8 @@ const NOT_A_PLAYER = (reason: string) => `this device cannot play here: ${reason
  *  - Tier 2 is ready only on a measured device (probe passed and a calibrated budget exists and
  *    is not at its floor); time-stretch additionally needs its module loaded and self-tested
  *    on this device (stretchLoader.ts), else it stays unsupported_here.
- *  - Tier 3 is unsupported_here, except stem separation when every condition of
- *    `stemSeparationEvidenceState` holds (never in this build: the licence is pending). */
+ *  - Tier 3 is unsupported_here, except neural beats and stem separation on a device whose
+ *    own evidence passes (`neuralBeatsState`, `stemSeparationEvidenceState`). */
 export function registerBrowserDspCapabilities(
   registry: CapabilityRegistry = capabilities,
   evidence: DspEvidence = { probe: { ok: false, reason: 'the capability probe has not run' } },

@@ -148,6 +148,7 @@ wins, and the row says which.
 | `max-width: 760px` | `styles/creation.css` | editor actions grid, scope status |
 | `max-width: 760px` | `styles/listening.css` | Listen stacks transport before display options |
 | `max-width: 760px` | `styles/lucy.css` | Lucy messages full width |
+| `max-width: 760px` | `styles/lucy-surfaces.css` | the Lucy sheet on a phone: a definite height so its chat box is what scrolls and the composer stays on screen, with tighter gaps (same number as `styles/shell.css`) |
 | `max-width: 760px` | `styles/polish.css` | page top, card and panel padding on phones |
 | `max-width: 760px` | `styles/feel-shell.css` | the phone's Cloud tab bar marks the current tab with a short line along its top (same number as `styles/shell.css`) |
 | `max-width: 760px` | `styles/feel-local.css` | the local app's Listen header keeps a smaller cover beside the song on a phone, with the feel on (same number as `styles/shell.css`) |

@@ -11,10 +11,17 @@ and the song's lyrics, if a device found them (`hosted_brain.side_facts`). The w
   `MAX_REPAIRS` + 1 takes, then the fallback cut. Every take shares one `SongCache`, so each
   song is decoded once per job.
 
-The server has no stems and no ears for voices (no separator runs in Cloud), so the loop runs
-with `analysis.vocal_sense` bound off: moves that need vocal information are skipped, and a
-blend longer than 4 bars is only offered when both songs' vocals are known from lyrics. That
-is the planner core's own rule for songs whose vocals are unknown (`enumerate_candidates`).
+Stems (`cloud.hosted_stems`): when the server marked the seam's mix context
+(`hosted_stems.with_stems`), the loop runs with `analysis.vocal_sense` on, as the
+Desktop does: a song without lyrics can earn a blend longer than 4 bars, and the audit hears
+who is singing in the bars it placed, splitting just those stretches with Spleeter in this
+process (`stems.separate_window` splits with Spleeter in cloud mode). A seam asked for as a vocal
+ride (with lyrics a device found) or as intertwined stems is then made by the Desktop's own seam
+maker first (`seam_making`), and the planner's choice is kept when it can't be made or doesn't
+pass. Word moves still need the lyric aligner, which the worker does not carry. Unmarked, the
+loop runs with `analysis.vocal_sense` bound off: moves that need vocal information are skipped,
+and a blend longer than 4 bars is only offered when both songs' vocals are known from lyrics,
+the planner core's own rule for songs whose vocals are unknown (`enumerate_candidates`).
 
 Worst case per seam: 5 takes and 1 fallback cut, 6 renders (the older path, `engine_seams`,
 could render 5 moves at 4 placements each, with a beat-tightening re-render each, and then the
@@ -40,6 +47,8 @@ from selecta.workers.engine_seams import Take
 
 ENGINE = "planner-core"
 MARK = "core"
+HOSTED_STEM_MOVES = frozenset({"vocal_ride", "stem_intertwine"})
+"""Stem moves a hosted seam with stems can make (module notes)."""
 BAR_NAMES = ("energy_bars", "low_share_bars", "rms_db_bars", "chroma_bars", "mfcc_bars")
 
 
@@ -132,13 +141,15 @@ def core_seam(
     preferred_moves: set[str] | frozenset[str] | None = None,
     chords: Lined | None = None,
     key_move: bool = False,
+    stems: bool = False,
     render_fn=None,
 ) -> Take:
     """The planner core's choice for this pair (module notes), receiving surrounding mix context
     (move variety, ratings memory, ``leave_after``, and the bars the two share when the member
     said their chords line up) so hosted seams match the Cloud planner's own choice. `key_move`
     is the context's word that B may be moved to meet A (`cloud.key_moved_blend`): the job's
-    hash is made from the context, so the context decides, not this worker's own flags."""
+    hash is made from the context, so the context decides, not this worker's own flags; so
+    does `stems`, the server's mark that this seam may split stems (module notes)."""
     from selecta import flags
     from selecta.planner.choose import choose_transition, enumerate_candidates
     from selecta.planner_core.choose import exits_after
@@ -149,7 +160,10 @@ def core_seam(
     exits = exits_after(a, leave_after)
     chords = leaving_after(chords, a, leave_after)
     used_dict = dict(used_moves) if used_moves else None
-    with flags.bound(_all_flags_with({"analysis.vocal_sense": False, KEY_FLAG: key_move})):
+    with flags.bound(_all_flags_with({"analysis.vocal_sense": stems, KEY_FLAG: key_move})):
+        made = _stem_take(a, b, style, cache, leave_after) if stems else None
+        if isinstance(made, Take):
+            return made
         asked = style if style in all_recipes() else None
         if asked is not None and not enumerate_candidates(
             a, b, asked, exits=exits, chords=chords
@@ -168,17 +182,39 @@ def core_seam(
             chords=chords,
             render_fn=render_fn,
         )
-    tried = [
+    tried = [*(made or []), *(
         {"move": attempt.candidate.recipe.name,
          "why": "no script there" if attempt.report is None
          else ", ".join(check.name for check in attempt.report.failures)}
         for attempt in choice.attempts
         if attempt.report is None or not attempt.report.passed
-    ]
-    skipped = sorted(STEM_MOVES & set(MOVES))
+    )]
+    skipped = sorted((STEM_MOVES - (HOSTED_STEM_MOVES if stems else frozenset())) & set(MOVES))
     why = "; ".join(choice.candidate.reasons)
     return Take(choice.rendered, choice.report, choice.candidate.recipe.name, why,
                 choice.fell_back, tried, skipped)
+
+
+def _stem_take(a: SongInfo, b: SongInfo, style: str | None, cache: SongCache,
+               leave_after: float | None) -> Take | list[dict] | None:
+    """A stem move asked for by name, made by the Desktop's seam maker: the take when it passes,
+    else what was tried (for the result), else None when no stem move was asked for."""
+    if style not in HOSTED_STEM_MOVES:
+        return None
+    from selecta.config import Settings, default_home
+    from selecta.seam_kinds import CannotRender, SeamRequest
+    from selecta.seam_making import _stem_render
+
+    request = SeamRequest(a.id, b.id, style, leave_after=leave_after)
+    try:
+        rendered, report, why = _stem_render(Settings(home=default_home()), None, request, a, b,
+                                             cache)
+    except CannotRender as problem:
+        return [{"move": style, "why": str(problem)}]
+    if not report.passed:
+        return [{"move": style, "why": ", ".join(check.name for check in report.failures)}]
+    skipped = sorted((STEM_MOVES - HOSTED_STEM_MOVES) & set(MOVES))
+    return Take(rendered, report, style, why, False, [], skipped)
 
 
 def renders_at_most() -> int:
@@ -188,5 +224,5 @@ def renders_at_most() -> int:
     return MAX_REPAIRS + 1 + 1
 
 
-__all__ = ["ENGINE", "MARK", "core_seam", "facts_of", "hash_part", "renders_at_most",
-           "song_from_facts"]
+__all__ = ["ENGINE", "HOSTED_STEM_MOVES", "MARK", "core_seam", "facts_of", "hash_part",
+           "renders_at_most", "song_from_facts"]

@@ -431,6 +431,17 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Routes a device and a studio call; with cloud.device_analysis on, the browser sends its measurements and plays the planner's order and transitions, which changes no screen"
     },
+    "cloud.one_plan_at_a_time": {
+      "label": "One mix plan at a time per account",
+      "about": "The Cloud API plans one mix at a time for each account (POST /api/planning/order): a new plan asks the account's plan already running to stop, which answers 409 plan_replaced, and a plan stops 45 seconds after it started, when the browser has given up waiting (503 planning_too_long). The planner stops between songs (cloud_brain.plan_runs). A big plan is tens of seconds of CPU on a small instance, and before this each Try again planned beside the plans already abandoned, slowing every request. Off: every plan runs to its end, however many there are and whether or not anyone still waits.",
+      "requires": ["cloud.brain"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "playback",
+      "cloud_surface_kind": "operations",
+      "cloud_surface_reason": "A limit inside the API; a replaced plan's browser has already asked again, and one that took too long says to try again."
+    },
     "cloud.account_mixes": {
       "label": "Your mixes in one place",
       "about": "The account's mixes come from one place on every device: the current mix and every draft are kept with the account in the same form the Desktop app keeps them (ADR-0479, docs/engineering/engine-store-mixes.md), and the browser reads and changes them through the Desktop's own mix routes, which also need cloud.brain. The account's song requests are kept with it the same way and answer the Desktop's request routes, since a request joins the account's mix. The first time an account uses them, its saved browser mixes and uploaded-music mixes are copied in as drafts once; nothing about them is changed or removed. My Mixes then lists the drafts, a draft opens in the editor, and a change of the current mix reaches every open device. Mixes hold catalogue song ids and transition choices, never audio or file paths. On for every account with the cloud library (it needs cloud.hosted_media, decided per account) and off for every other: there the browser keeps its saved browser mixes as before, and these routes answer flag_off.",
@@ -904,7 +915,7 @@
     },
     "cloud.browser_stems": {
       "label": "Browser stem moves",
-      "about": "Splitting songs into voice, drums, bass and melody on this device, only around each transition, for vocal ride, strip and land and intertwined stems in browser mixes (ADR-0459 Tier 3). Each device reports unsupported until the stem model's licence review and that device's evidence record pass.",
+      "about": "Splitting songs into voice, drums, bass and melody on this device, only around each transition, for vocal ride, strip and land and intertwined stems in browser mixes (ADR-0459 Tier 3), with Spleeter 4 stems (Deezer, MIT; docs/verification/bf-tier3-spleeter-2026-12-01.md). The splitter (157 MB, once per device) is fetched from SelectaDJ's own site and verified; each device measures itself once and splits only when fast enough, pausing on low battery or when it slows down to stay cool. Off: no splitter is offered or fetched and browser mixes play their other moves.",
       "requires": ["cloud.browser_moves", "stems"],
       "surfaces": ["cloud.listen", "edit", "cloud.settings"],
       "modes": ["cloud"],

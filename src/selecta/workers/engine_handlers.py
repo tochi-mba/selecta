@@ -12,6 +12,7 @@ Input references (no paths or URLs; every source names its SHA-256 and is checke
 - `analyse.song`: `{"source_sha256", "source_key"?}`; the source is input `source` (or slot 0).
 - `seam.render`: `{"a": side, "b": side, "style"?}`.
 - `export.render`: `{"timeline": [part, ...]}` (`workers.export_join`).
+- `stems.window`: one window of a stored song split into four stems (`workers.stems_window`).
 
 A side is `{"source_sha256", "source_key"?, "analysis_key"?, "title"?, "artist"?, "genre"?}`;
 without keys the worker downloads inputs named `{side}` and `{side}_analysis` (`a`, `a_analysis`,
@@ -387,6 +388,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         # (cloud.harmonic_answers_shape_mixes); anything malformed is read as nothing. Whether
         # B may be moved to meet A is the context's to say (cloud.key_moved_blend), since the
         # seam's hash is made from it
+        from selecta.hosted_stems import stems_marked
         from selecta.planner_core.chord_answers import Lined
 
         take, engine_name = (
@@ -401,6 +403,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
                 preferred_moves=preferred_moves,
                 chords=Lined.from_list(ctx_map.get("chords")),
                 key_move=ctx_map.get("key_move") is True,
+                stems=stems_marked(ctx_map),
             ),
             engine_core.ENGINE,
         )
@@ -479,4 +482,12 @@ def handlers(
         "seam.render": lambda job, ctx: render_seam(job, ctx, ffmpeg=ffmpeg),
         # joins the parts the player plays (export_join): no engine, no ffmpeg
         "export.render": lambda job, ctx: render_export(job, ctx),
+        # Spleeter on one window (stems_window, cloud.hosted_stems); the model loads on first use
+        "stems.window": lambda job, ctx: _stems_window(job, ctx, ffmpeg),
     }
+
+
+def _stems_window(job: Job, ctx: JobContext, ffmpeg: str) -> dict:
+    from selecta.workers.stems_window import separate_window
+
+    return separate_window(job, ctx, ffmpeg=ffmpeg)

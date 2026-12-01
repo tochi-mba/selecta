@@ -46,7 +46,7 @@ POOL_JOBS = {
     "cpu-light": "playback files (play.proxy) and small lookups",
     "cpu-heavy": "song analysis (analyse.song) and transitions (seam.render)",
     "export": "whole-mix exports (export.render)",
-    "gpu": "stems (stems.window); no handler is deployed for it yet",
+    "gpu": "stems (stems.window): Spleeter on one window of a stored song, on CPU workers",
 }
 HOSTED_TYPES = ("analyse.song", "seam.render", "play.proxy", "export.render", "stems.window")
 WORKER_SEEN_S = 120.0

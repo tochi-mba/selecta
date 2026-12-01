@@ -241,12 +241,19 @@ def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move
     """Where one hand-off stands: (its entry, what to make or None, the rendered seam for
     `keep_in_store` or None)."""
     render = hosted_render
+    asked = mix_context
+    if brain is not None:
+        # cloud.hosted_stems: a planner-core seam may split the stretches it needs, and its hash
+        # says so (hosted_stems.with_stems); the job below carries the same context
+        from selecta.hosted_stems import with_stems
+
+        mix_context = with_stems(mix_context)
     core, pair = render._core_part(brain, a, b, mix_context)
     digest = render.seam_hash(a["sha256"], b["sha256"], move, core)
     row = render._artifact(conn, workspace_id, "seam", digest)
     reused_move: str | None = None
-    if row is None and move is None and not retry and mix_context:
-        reused = _reusable_seam(conn, workspace_id, a["sha256"], b["sha256"], mix_context)
+    if row is None and move is None and not retry and asked:
+        reused = _reusable_seam(conn, workspace_id, a["sha256"], b["sha256"], asked)
         if reused is not None:
             row, digest, reused_move = reused
     rendered = None if row is None else {
