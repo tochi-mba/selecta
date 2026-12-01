@@ -6,6 +6,7 @@ import {
   type FileHandleLike, type FolderState, type ImportSummary, type MediaStore, type StoredFolderHandle, type StoredSong, type WatchedFolder,
 } from '../media';
 import type { Request } from '../media/importer';
+import { fillTags } from '../media/tagFill';
 import { askReadAccess } from '../media/withTimeout';
 import { showToast } from '../ui/toasts';
 import { countOf } from '../ui/format';
@@ -239,6 +240,9 @@ async function checkOne(id: string, signal: AbortSignal, turn: Turn): Promise<vo
     if (summary?.cancelled && !gone()) { publish({ checking: null }); return; }
   }
   if (plan.missing.length) store.noteAvailabilityChanged();
+  // lucy.cloud_tags: songs sent before genre and year were read get theirs once, quietly
+  if (flagOn('lucy.cloud_tags')) await fillTags(own.request, store, id, facts, signal).catch(() => 0);
+  if (gone()) return;
   const songs = songsIn(id, await store.all());
   const next = setRow(id, { state: 'watching', checkedAt: Date.now(), songs, lastNew: added, missing: plan.missing.length });
   if (next) await persist(next);

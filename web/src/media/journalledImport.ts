@@ -1,4 +1,5 @@
 import { assertNoPath } from './identity';
+import { TAGS_READ } from './tags';
 import {
   BATCH_SIZE, collect, defaultTagReader, FIRST_BATCH, isAbort, keptSources, noteSource, postJson, registrationOf, settleFingerprints, sourceOf,
   type Candidate, type ImportOptions, type ImportSummary, type ImportWait, type RegisteredSong, type RetryPolicy, type SongRegistration,
@@ -166,6 +167,7 @@ export async function runJournalled(options: ImportOptions & { journal: ImportJo
       },
       ref: item.ref,
       importedAt: Date.now(),
+      tagsRead: TAGS_READ,
       ...(fingerprints?.isRemembered(item.entry.content_sha256) ? { fingerprint: 'remembered' as const } : {}),
       ...(await keptSources(store, song.song_id, item.source)),
     });

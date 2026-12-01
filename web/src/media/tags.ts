@@ -3,6 +3,11 @@
 // VORBIS_COMMENT (flac), and ilst atoms (m4a/mp4/aac). Anything unreadable is simply absent,
 // and the importer falls back to its filename heuristic. Nothing here leaves the browser.
 
+/** The tag reader's version, kept on each song this browser registers (`StoredSong.tagsRead`): 2
+ * reads genre and year as well as the names, so a song read by an older one is read again once
+ * (`tagFill`). */
+export const TAGS_READ = 2;
+
 export type FileTags = { title?: string; artist?: string; album?: string; genre?: string; year?: number };
 
 /** The text fields read straight from a tag, before genre and year are tidied (`finish`). */

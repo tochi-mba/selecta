@@ -71,6 +71,9 @@ class SongRegistration(BaseModel):
     # `library.audio_identity`: a hash of the audio alone, like the file hash a hash and never
     # audio. Its form is checked only with the flag on (`_audio_ids`); off, it is dropped unread.
     audio_id: str | None = Field(default=None, max_length=67)
+    # a device reading tags again for songs it already sent: only a known song's blank genre and
+    # year are filled; nothing is made, restored or renamed (`store.register_songs`)
+    fill_only: bool = False
 
 
 AUDIO_FLAG = "library.audio_identity"
@@ -177,7 +180,7 @@ def install_routes(
             touched = {
                 versions.name_key(song.title, song.artist)
                 for song in body.songs
-                if song.title or song.artist
+                if (song.title or song.artist) and not song.fill_only
             }
             if touched:
                 versions.regroup_versions(conn, workspace_id, only_names=touched)

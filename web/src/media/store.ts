@@ -47,6 +47,9 @@ export type StoredSong = {
    * only in this browser, never sent anywhere (ADR-0455). A song is its content hash, so the
    * same song found in two folders is one row that belongs to both. */
   sources?: SongSource[];
+  /** Which version of the tag reader last read this song's file (`tags.TAGS_READ`). Rows saved
+   * before genre and year were read have none, and a folder check reads them once more. */
+  tagsRead?: number;
 };
 
 /** Where one watched folder holds a song's file: its path relative to that folder, and the size
