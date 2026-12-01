@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -223,6 +224,22 @@ def changed_order(
                    "removing": len(removing), "moved": len(moving)}
 
 
+_ALIASES = (
+    (re.compile(r"\b(?:dnb|d\s*&\s*b|d\s*n\s*b|drum\s*(?:&|and|n|'n'|'n)\s*bass|drum'?n'?bass)\b"),
+     "drum bass"),
+    (re.compile(r"\br\s*&\s*b\b"), "rnb"),
+    (re.compile(r"\bhip[\s-]+hop\b"), "hiphop"),
+)
+"""Short and spelled-out names of one style read the same way, in a search and in a genre tag:
+"dnb", "D&B" and "Drum & Bass" are all "drum bass"."""
+
+
+def _aliased(text: str) -> str:
+    for pattern, said in _ALIASES:
+        text = pattern.sub(said, text)
+    return text
+
+
 def _in_front(order: list[int], added: Iterable[int], now: MixSong | None,
               playing: int | None) -> int:
     """How many of the `added` songs come before the song playing now in `order` (its place
@@ -316,8 +333,14 @@ class CloudData:
         return self._fields
 
     def library(self) -> dict[str, Any]:
-        """Counts and the leading music artists, for the turn's library line."""
-        return cloud_tools.library_summary(self.ctx)
+        """Counts and the leading music artists, for the turn's library line; with `tags`, also
+        how many songs have a genre from their own tags (`genre_known`), so Lucy never says a
+        style is missing when the library simply doesn't say."""
+        summary = cloud_tools.library_summary(self.ctx)
+        if self.tags:
+            summary["genre_known"] = sum(1 for song in self.ctx.songs()
+                                         if self._tag(song, "genre"))
+        return summary
 
     def search(self, text: str | None = None,
                queries: Iterable[Any] | None = None) -> tuple[list[Track], list[str]]:
@@ -343,7 +366,7 @@ class CloudData:
         found: dict[int, dict[str, Any]] = {}
         searched = 0
         for one in asked:
-            words = [w for w in cloud_tools._WORD.findall(cloud_tools.fold(one))
+            words = [w for w in cloud_tools._WORD.findall(_aliased(cloud_tools.fold(one)))
                      if w not in cloud_tools.STOP]
             shown = policy.clean_text(one, 80)
             if not words:
@@ -363,11 +386,16 @@ class CloudData:
         return self._typed(list(found.values())), notices
 
     def _folded(self) -> list[tuple[dict[str, Any], str, str, str]]:
+        """Each song with its folded title and artist, and the text a search looks in: title,
+        artist and album, and with `tags` its genre too, so "drum bass" or "house" finds songs
+        whose own tags say so."""
         if self._index is None:
             fold = cloud_tools.fold
             self._index = [
                 (song, fold(song["title"]), fold(song["artist"]),
-                 f"{fold(song['title'])} {fold(song['artist'])} {fold(song['album'])}")
+                 _aliased(f"{fold(song['title'])} {fold(song['artist'])} {fold(song['album'])}"
+                          + (f" {fold(genre)}" if self.tags and (genre := self._tag(song, "genre"))
+                             else "")))
                 for song in self.ctx.songs()
             ]
         return self._index

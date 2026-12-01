@@ -534,7 +534,12 @@ def _refusal(result: Any) -> str | None:
     return None if result.get("ok") else PROBLEM
 
 
-def _nothing_found(ask: Ask) -> str:
+def _nothing_found(ask: Ask, tags: bool = False) -> str:
+    """Nothing matched: say what was looked at. With `lucy.cloud_tags` a genre tag was looked at
+    too, but many songs carry none, so a style is never said to be missing."""
+    if tags:
+        return (f"Nothing in your library has {_quoted(ask)} in a title, artist, album or genre "
+                "tag. Many songs have no genre tag, so some could still be that style.")
     return (f"Nothing in your library has {_quoted(ask)} in a title, artist or album. I match "
             "names only right now, not genres or moods.")
 
@@ -602,7 +607,7 @@ async def _make(turn: _Turn) -> None:
 
 def _too_few(ask: Ask, matched: list[Any], left: dict[str, int]) -> str:
     if not matched:
-        return _nothing_found(ask) + " I proposed nothing."
+        return _nothing_found(ask, turn.data.tags) + " I proposed nothing."
     if left["usable"] == 1:
         only = next(track for track in matched if not track.never_play
                     and not (ask.without and _matches(track, ask.without)))
@@ -662,7 +667,8 @@ async def _add(turn: _Turn) -> None:
     picked = _items(result, "picked")
     if not matched:
         empty = not turn.data.songs()
-        await turn.write(EMPTY_LIBRARY if empty else _nothing_found(ask) + " I added nothing.")
+        await turn.write(EMPTY_LIBRARY if empty else _nothing_found(ask, turn.data.tags)
+                         + " I added nothing.")
         return
     if mix is None:
         example = f"make a mix with {ask.names[0]}" if ask.names else "make a 1 hour mix"

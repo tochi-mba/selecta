@@ -67,6 +67,9 @@ for it first. If it is not in the library, say so plainly and offer what is ther
 _STYLES = """- Styles and moods: {unread}you may use what you generally know about an artist \
 (for example that an artist is known for Afrobeats or house) to pick songs, but say it is your \
 guess from the artist, and search by artist names."""
+_GENRE_KNOWN = """Only {known} of the {songs} songs have a genre from their own file tags. A song \
+with no genre can still be any style, so never say a style is missing from the library: say how \
+many tagged songs match, then pick the rest by artist and say that part is your guess."""
 _UNREAD = """you are given no {missing} for a song, even where the person's library shows \
 one, so say you can't read those from here; """
 
@@ -447,6 +450,9 @@ def dynamic(library: dict[str, Any], today: str, proposals_on: bool) -> str:
     ]
     if library["top_artists"]:
         lines.append("Artists with the most songs: " + ", ".join(library["top_artists"]) + ".")
+    known = library.get("genre_known")
+    if known is not None and library["songs"] and known < library["songs"]:
+        lines.append(_GENRE_KNOWN.format(known=known, songs=library["songs"]))
     if library["songs"] == 0:
         lines.append("The library is empty: the person needs to connect their music first.")
     if not proposals_on:

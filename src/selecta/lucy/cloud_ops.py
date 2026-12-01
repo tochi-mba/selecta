@@ -415,11 +415,14 @@ def _build() -> Bundle:
     b.define(
         "tracks.search",
         "Songs in the person's library. Start here. `text` keeps the songs that have all of "
-        "its words in their title, artist or album. `queries` runs up to 8 such searches at "
-        "once, one name each, and joins them. Give neither for the whole library. Fields: "
-        "title, artist, album, minutes, never_play, where (device or cloud; not recorded "
-        "means no open device has it now), and bpm and key only where they were measured. "
-        "An empty result means it is not in the library: say so, never invent a song.",
+        "its words in their title, artist, album or genre tag. `queries` runs up to 8 such "
+        "searches at once, one name each, and joins them. Give neither for the whole library. "
+        "Fields: title, artist, album, minutes, never_play, where (device or cloud; not "
+        "recorded means no open device has it now), bpm and key only where they were "
+        "measured, and genre, family (afro, hiphop, latin, rnb, dance, rock or pop) and year "
+        "only where the file's own tags say. For a style, filter family, or genre with op "
+        "contains. An empty result for a name means it is not in the library: say so, never "
+        "invent a song. An empty result for a style only means no song's tags say it.",
         object_schema({"text": string_schema().optional(),
                        "queries": array_schema(string_schema()).optional()}),
         Tracks, _search, title="Searching your library", family="search",
