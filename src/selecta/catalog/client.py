@@ -219,6 +219,20 @@ class MusicBrainz:
         recordings = (body or {}).get("recordings") or []
         return [r for r in recordings if isinstance(r, dict)]
 
+    def search_recordings_by_title(
+        self, title: str, duration_s: float, *, limit: int = SEARCH_LIMIT
+    ) -> list[dict[str, Any]]:
+        """Recordings matching a cleaned title within a tight duration window, used only when the
+        artist tag is mangled or unknown."""
+        if not title.strip() or duration_s <= 0:
+            return []
+        low_ms = max(0, int((duration_s - 4.0) * 1000))
+        high_ms = int((duration_s + 4.0) * 1000)
+        query = f"recording:{phrase(title)} AND dur:[{low_ms} TO {high_ms}]"
+        body = self._json("/recording", {"query": query, "limit": max(1, min(limit, 25))})
+        recordings = (body or {}).get("recordings") or []
+        return [r for r in recordings if isinstance(r, dict)]
+
     def recording(self, recording_id: str) -> dict[str, Any] | None:
         """One recording with its releases, their release groups, the credit and the ISRCs."""
         return self._json(

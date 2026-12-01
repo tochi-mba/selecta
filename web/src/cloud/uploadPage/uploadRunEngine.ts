@@ -1,3 +1,4 @@
+import { captureArt } from '../../media/art';
 import { fileSha256 } from '../../media/identity';
 import { announce } from '../../ui/controls';
 import { CloudError } from '../api';
@@ -309,6 +310,8 @@ async function prepare(run: Run, signal: AbortSignal): Promise<void> {
       signal.removeEventListener('abort', stopOne);
     }
     if (entry.stop.signal.aborted) continue;
+    // Cache any embedded cover picture locally on idle (ADR-0478, library.art_embedded)
+    captureArt(file, entry.sha);
     const open = run.pending.filter((session) => !run.claimed.has(session.id) && !taken.has(session.id));
     const earlier = entry.keepCopy ? null : resumableFor(open, { size: file.size, sha256: entry.sha });
     if (earlier) makeReady(run, id, earlier, true);

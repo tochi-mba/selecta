@@ -26,14 +26,24 @@ log = logging.getLogger(__name__)
 
 UNKNOWN_ARTIST = "Unknown artist"
 _EXTENSION = re.compile(r"\.[A-Za-z0-9]{2,5}$")
+# Leading track numbers from ripped filenames ("015. Harry Styles - ...", "01 - Wizkid - ...",
+# "04_Burna Boy - ...") without touching numeric artist names like "21 Savage" or "50 Cent".
+_LEADING_TRACK = re.compile(r"^(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-–]\s+))+")
+
+
+def clean_leading_track(value: str) -> str:
+    """Strip a leading track number prefix while preserving numeric artist names."""
+    cleaned = _LEADING_TRACK.sub("", value.strip()).strip()
+    return cleaned or value.strip()
 
 
 def title_and_artist(file_name: str) -> tuple[str, str]:
-    """("Call on Me", "Adekunle Gold") from "Adekunle Gold - Call on Me.mp3"."""
+    """("Call on Me", "Adekunle Gold") from "015. Adekunle Gold - Call on Me.mp3"."""
     stem = _EXTENSION.sub("", file_name.strip()).strip() or "Untitled"
+    stem = clean_leading_track(stem) or stem
     artist, sep, title = stem.partition(" - ")
     if sep and artist.strip() and title.strip():
-        return title.strip()[:512], artist.strip()[:512]
+        return title.strip()[:512], clean_leading_track(artist)[:512]
     return stem[:512], UNKNOWN_ARTIST
 
 
