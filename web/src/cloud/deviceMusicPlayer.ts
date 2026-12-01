@@ -56,7 +56,7 @@ export const NOTHING_TO_PLAY = 'Nothing to play yet. Connect your music and make
 
 /** Everything the player's state is worked out from. */
 export type PlayerFacts = {
-  mix: readonly (Pick<MixItem, 'duration'> & { song_id?: number })[];
+  mix: readonly (Pick<MixItem, 'duration'> & { song_id?: number; seam?: { settings?: unknown; state?: { status?: string; key?: string } } | null })[];
   view: SessionView | null;
   /** This device holds the lease and its speaker is running (usePlaybackDevice.isSpeaker). */
   speaking: boolean;
@@ -139,6 +139,8 @@ export function nowStateFrom(facts: PlayerFacts, sound: { volume: number; muted:
       nextReady: !!seam,
       blend: null,
     };
+  const arrivedSeam = facts.mix[shown.position]?.seam?.state;
+  const lastSeamKey = shown.position > 0 && arrivedSeam?.status === 'ready' && arrivedSeam.key ? arrivedSeam.key : null;
   return {
     phase,
     position: shown.position,
@@ -148,7 +150,7 @@ export function nowStateFrom(facts: PlayerFacts, sound: { volume: number; muted:
     seamAt: shown.seamAt,
     notice: facts.said || facts.engine?.notice || words,
     nextReady: shown.nextReady,
-    lastSeamKey: null,
+    lastSeamKey,
     volume: level == null ? sound.volume : Math.max(0, Math.min(1, level / 100)),
     muted: level === 0 || sound.muted,
     ...(shown.blend ? { blend: shown.blend } : {}),

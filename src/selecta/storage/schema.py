@@ -75,6 +75,7 @@ upload_sessions = sa.Table(
     # The staff console's Service health page counts the last hour's or day's uploads by when
     # they last changed (migration obs1130sh01).
     sa.Index(None, "updated_at"),
+    sa.Index("ix_upload_sessions_workspace_created", "workspace_id", "created_at"),
 )
 
 assets = sa.Table(
@@ -99,6 +100,7 @@ assets = sa.Table(
     sa.Column("venue_id", Id, nullable=True),
     sa.CheckConstraint("size > 0", name="size"),
     sa.Index(None, "workspace_id", "sha256"),
+    sa.Index("ix_assets_workspace_created_id", "workspace_id", "created_at", "id"),
 )
 
 deletions = sa.Table(

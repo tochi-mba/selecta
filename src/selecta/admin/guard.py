@@ -16,6 +16,7 @@ The state comes from `EmergencyCache`, so a hot path reads the table at most eve
 Each refusal carries `Retry-After`, since every one of these is temporary.
 """
 
+import asyncio
 import re
 
 from fastapi import FastAPI
@@ -71,7 +72,7 @@ def install(app: FastAPI, cache: EmergencyCache) -> None:
     async def emergency_controls(request, call_next):
         method, path = request.method, request.url.path
         if path.startswith("/api/") and method not in READS:
-            answer = refusal_for(cache.state(), method, path)
+            answer = refusal_for(await asyncio.to_thread(cache.state), method, path)
             if answer is not None:
                 return answer
         return await call_next(request)

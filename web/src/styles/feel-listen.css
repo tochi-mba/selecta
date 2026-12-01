@@ -33,10 +33,10 @@
   scale: calc(1 + var(--energy, 0) * 0.28);
   transition: scale var(--motion-fast) var(--motion-ease);
 }
-/* luminous top accent rim across the Listen hero card that ignites on real kicks */
+/* luminous top accent rim across the Listen hero card that ignites on real kicks, flush to card corners */
 :where(:root[data-feel~='music']) .now:not(.stage) .listen-identity > [data-beat='edge'] {
-  inset-inline: var(--space-4);
-  border-radius: var(--radius-pill);
+  inset-inline: 0;
+  border-radius: 0;
   opacity: 0.14;
 }
 @supports (color: oklch(from red l c h)) {

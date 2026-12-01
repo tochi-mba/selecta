@@ -33,7 +33,11 @@ export function ListeningSwitch() {
 
   if (!shown) return null;
 
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  const shownLearning = optimistic ?? learning;
+
   const change = async (next: boolean) => {
+    setOptimistic(next);
     setSaving(true);
     setProblem('');
     try {
@@ -41,22 +45,23 @@ export function ListeningSwitch() {
     } catch {
       setProblem('Your choice was not saved. Nothing has changed. Try again in a moment.');
     } finally {
+      setOptimistic(null);
       setSaving(false);
     }
   };
 
   return (
     <SettingsCard id="cloud-taste-listening" title="Listening" about="SelectaDJ can notice which songs you hear to the end and which you skip in the first 30 seconds, and lean your mixes that way." busy={saving}>
-      {learning === null && !problem
+      {shownLearning === null && !problem
         ? <Skeleton lines={1} label="Reading your choice" />
-        : learning !== null && (
+        : shownLearning !== null && (
           <label className="choice">
-            <input type="checkbox" role="switch" checked={learning} disabled={saving} aria-busy={saving || undefined} onChange={(event) => void change(event.target.checked)} aria-describedby="cloud-taste-listening-what" />
+            <input type="checkbox" role="switch" checked={shownLearning} aria-busy={saving || undefined} onChange={(event) => void change(event.target.checked)} aria-describedby="cloud-taste-listening-what" />
             Learn from what I play and skip
           </label>
         )}
       <p className="acct-card-about" id="cloud-taste-listening-what">
-        {learning === false
+        {shownLearning === false
           ? 'Off: nothing you play is saved, and your mixes no longer use what was saved before.'
           : 'Only the song, whether you finished or skipped it, and how long it played are saved, for 90 days. Songs you skip are rested, never banned.'}
       </p>

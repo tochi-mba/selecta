@@ -50,6 +50,7 @@ workspace_listening_events = sa.Table(
         ondelete="CASCADE",
     ),
     sa.Index("ix_wle_workspace_song_time", "workspace_id", "song_id", "created_at"),
+    sa.Index("ix_wle_workspace_time", "workspace_id", "created_at"),
 )
 
 room_host_presets = sa.Table(

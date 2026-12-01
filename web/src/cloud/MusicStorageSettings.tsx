@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Skeleton } from '../ui/controls';
 import { Badge, Notice, SettingsCard, SettingsRow } from './AccountLayout';
 import type { Api, Asset } from './api';
 import { useNeedsConnection } from './connection';
@@ -235,7 +236,7 @@ export function MusicStorageSection({
       )}
       {restoring && (
         restoreLoading ? (
-          <p className="acct-help" role="status">Loading the songs in your cloud library…</p>
+          <Skeleton variant="rows" lines={3} label="Loading the songs in your cloud library" />
         ) : restoreError ? (
           <Notice tone="danger" role="alert">{restoreError}</Notice>
         ) : (

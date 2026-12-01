@@ -488,6 +488,12 @@ export function Now(props: ViewProps) {
   const [detailFailed, setDetailFailed] = useState(false);
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [rated, setRated] = useState('');
+  const [slowLoad, setSlowLoad] = useState(false);
+  useEffect(() => {
+    if (now.phase !== 'loading') { setSlowLoad(false); return; }
+    const timer = window.setTimeout(() => setSlowLoad(true), 150);
+    return () => window.clearTimeout(timer);
+  }, [now.phase]);
   const [problem, setProblem] = useState('');
   const swapInFlight = useRef(false);
   const [swapBusy, setSwapBusy] = useState(false);
@@ -717,7 +723,7 @@ export function Now(props: ViewProps) {
                 <button
                   className="primary big"
                   aria-busy={now.phase === 'loading' || undefined}
-                  data-working={now.phase === 'loading' || undefined}
+                  data-working={(now.phase === 'loading' && slowLoad) || undefined}
                   onClick={() => void player.togglePause()}
                 >
                   <PlayMorph playing={now.phase === 'playing'} />
