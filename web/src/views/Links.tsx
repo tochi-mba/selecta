@@ -7,7 +7,7 @@ import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { answerWithin, ApiError, Link, LinkList, MixData, SeamState } from '../api';
 import { useApi } from '../requestContext';
 import { releaseAudio, takeAudio } from '../audio/focus';
-import { etaWords } from '../lib';
+import { cleanMoveName, etaWords } from '../lib';
 import { setQuery as setAddressQuery, useQueryParam } from '../router';
 import { exploreTabs } from '../shell/manifest';
 import { LinkIfThere } from '../shell/PageLink';
@@ -430,7 +430,7 @@ const LinkCard = memo(function LinkCard({ link, onAdd, names, onRated, drafts, l
       <div className="chips" role="group" aria-label="Which move">
         {link.moves.map((name) => (
           <Action key={name} waiting={rendering} aria-pressed={move === name} run={() => render(name)}>
-            {names[name] ?? name}
+            {cleanMoveName(name, names)}
           </Action>
         ))}
       </div>

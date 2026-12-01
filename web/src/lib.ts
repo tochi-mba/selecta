@@ -61,6 +61,44 @@ export function storageWords(storage: Storage): { summary: string; detail: strin
   };
 }
 
+/** Canonical human-readable move names so raw snake_case IDs never leak into the UI. */
+export const CLEAN_MOVE_NAMES: Record<string, string> = {
+  auto: 'Let SelectaDJ pick',
+  blend: 'Plain blend',
+  beatmatch: 'Blend',
+  bass_swap_blend: 'Blend',
+  filter_sweep: 'Filter sweep',
+  drop_swap: 'Drop swap',
+  hp_tension_cut: 'Filter drop',
+  vinyl_brake: 'Vinyl brake',
+  loop_roll_build: 'Loop roll',
+  loop_room: 'Loop and blend',
+  tempo_bridge: 'Tempo bridge',
+  tempo_ramp: 'Tempo ramp',
+  cut_on_one: 'Cut',
+  cut: 'Cut',
+  echo_out: 'Echo out',
+  delay_throw: 'Delay throw',
+  reverb_wash: 'Reverb wash',
+  vocal_ride: 'Vocal ride',
+  stem_arrange: 'Strip and land',
+  stem_intertwine: 'Intertwined stems',
+  word_cut: 'Word cut',
+  word_blend: 'Word blend',
+  phrase_roll: 'Phrase roll',
+};
+
+/** Turn any move id or server label into a clean human label with zero underscores. */
+export function cleanMoveName(move: string | null | undefined, names?: Record<string, string>): string {
+  if (!move) return 'Transition';
+  const trimmed = move.trim();
+  if (!trimmed) return 'Transition';
+  const mapped = names?.[trimmed] ?? CLEAN_MOVE_NAMES[trimmed];
+  if (mapped && !mapped.includes('_')) return mapped;
+  const spaced = trimmed.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return spaced ? `${spaced[0].toUpperCase()}${spaced.slice(1)}` : 'Transition';
+}
+
 /** What the current seam state means, in words. */
 export function seamStatusWords(status: string, passed?: boolean): string {
   switch (status) {
