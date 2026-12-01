@@ -389,6 +389,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         # B may be moved to meet A is the context's to say (cloud.key_moved_blend), since the
         # seam's hash is made from it
         from selecta.planner_core.chord_answers import Lined
+        from selecta.workers.stems_window import stems_marked
 
         take, engine_name = (
             engine_core.core_seam(
@@ -402,6 +403,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
                 preferred_moves=preferred_moves,
                 chords=Lined.from_list(ctx_map.get("chords")),
                 key_move=ctx_map.get("key_move") is True,
+                stems=stems_marked(ctx_map),
             ),
             engine_core.ENGINE,
         )
