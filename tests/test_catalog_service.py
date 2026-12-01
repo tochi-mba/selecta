@@ -222,14 +222,11 @@ def test_a_persons_choice_survives_a_rerun(cloud_engine):
 def test_nothing_is_queued_while_the_flag_is_off(cloud_engine):
     user, ws = person(cloud_engine, "alice")
     song = add_song(cloud_engine, ws)
-    # the lookup is on by default since 2026-12-01, so the test turns it off itself
     flags.use("-library.art_lookup")
-    try:
-        assert not service.enqueue_for_song(cloud_engine, ws, user, song, isrc=ISRC)
-        assert link(cloud_engine, ws, song) is None and lookup_jobs(cloud_engine) == []
-        assert service.run_lookup(cloud_engine, "0" * 64) == {"skipped": "flag_off"}
-    finally:
-        flags.use(None)
+
+    assert not service.enqueue_for_song(cloud_engine, ws, user, song, isrc=ISRC)
+    assert link(cloud_engine, ws, song) is None and lookup_jobs(cloud_engine) == []
+    assert service.run_lookup(cloud_engine, "0" * 64) == {"skipped": "flag_off"}
 
 
 def test_nothing_is_queued_while_the_persons_setting_is_off(cloud_engine):
