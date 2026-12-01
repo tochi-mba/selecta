@@ -122,7 +122,7 @@ export function bestLag(a: Float32Array, b: Float32Array, maxLag: number): { lag
 
 /** Where B's kicks fall against A's at the start and the end of a beatmatched overlap, as the
  * schedule plays them. Null when the schedule is not a measurable beatmatch. */
-export function measureSeam(schedule: SeamSchedule, from: PcmLike, to: PcmLike, beatSeconds: number): { startMs: number; endMs: number; match: number; spanSeconds: number } | null {
+export function measureSeam(schedule: SeamSchedule, from: PcmLike, to: PcmLike, beatSeconds: number): { startMs: number; endMs: number; match: number; spanSeconds: number; windowSeconds: number } | null {
   if (schedule.kind !== 'beatmatch' || !schedule.bars) return null;
   const startEvent = schedule.events.find((event) => event.deck === 'b' && event.kind === 'start');
   if (!startEvent || startEvent.sourceAt === undefined) return null;
@@ -145,6 +145,7 @@ export function measureSeam(schedule: SeamSchedule, from: PcmLike, to: PcmLike, 
     endMs: last.lag * HOP_SECONDS * 1000,
     match: Math.min(first.match, last.match),
     spanSeconds: end - window - start,
+    windowSeconds: window,
   };
 }
 
@@ -188,10 +189,11 @@ export function lockPhase(request: ScriptRequest, schedule: SeamSchedule, from: 
   }
   const startEvent = schedule.events.find((event) => event.deck === 'b' && event.kind === 'start')!;
   const rate = schedule.stretch?.ratio ?? 1;
-  // B late by `startMs` at the start: its beat is that much further into its own audio; B later
-  // still by the end: it runs slow by that share of the span
-  const shift = (before.startMs / 1000) * rate;
+  // each lag is the middle of its window: B later still by the end means it runs slow by that share
+  // of the span between the two middles, and its lag on the overlap's first beat is the first
+  // window's less half a window of that drift. B is that much further into its own audio there.
   const drift = before.spanSeconds > 0 ? (before.endMs - before.startMs) / 1000 / before.spanSeconds : 0;
+  const shift = (before.startMs / 1000 - drift * (before.windowSeconds / 2)) * rate;
   const pivot = startEvent.sourceAt!;
   const b = correctedTiming(request.b, pivot, shift, 1 - drift);
   // the same move, exit and length as first scripted: only where B lands and how fast it runs move

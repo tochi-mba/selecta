@@ -305,6 +305,8 @@ describe('stretched entries', () => {
       abilities: STRETCHY,
       timing: (_buffer, part) => headAndTail(part),
       onPlanned: (record) => records.push(record),
+      // the old eighth-of-a-beat drift budget; cloud.phase_lock's 20 ms one is phaseLock.test.ts's
+      phaseLock: () => false,
     });
     // the analysis says two minutes, but only ten seconds of B decoded: the clip comes back short
     const short = clicks(120, 10);
