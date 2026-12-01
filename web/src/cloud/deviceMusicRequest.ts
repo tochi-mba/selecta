@@ -635,6 +635,13 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
       if (method !== 'GET') catalogue = null;
       return cloud<T>(path, init);
     }
+    // Cloud Stem Studio routes: forward directly to the Cloud API (supports ?draft=N)
+    if (
+      (method === 'POST' && /^\/mix\/\d+\/studio(?:\/(?:tune|use))?$/.test(route))
+      || (method === 'GET' && /^\/studio\/[0-9a-f]{64}\/[ab]\/(?:vocals|drums|bass|other)$/.test(route))
+    ) {
+      return cloud<T>(path, init);
+    }
     // ADR-0478: covers and details from SelectaDJ's own catalogue (and "Wrong cover?") are the
     // server's, gated there by library.art_lookup and the account's own lookup setting
     if (route.startsWith('/catalog/')) return cloud<T>(path, init);

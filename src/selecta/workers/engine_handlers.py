@@ -342,7 +342,7 @@ def _played(script) -> dict:
 
 
 def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
-    from selecta.workers import engine_core, engine_seams
+    from selecta.workers import engine_core, engine_seams, engine_studio
 
     ref = job.input_ref
     if not isinstance(ref, Mapping):
@@ -350,6 +350,8 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
     style = ref.get("style")
     if style is not None and not isinstance(style, str):
         raise InputInvalid("A seam style must be a name.")
+    if style == engine_studio.STUDIO_STYLE and ref.get("shape") is not None:
+        return engine_studio.render_studio_seam(job, ctx, ffmpeg=ffmpeg)
     # `cloud.hosted_brain` on the server: the planner core's loop (engine_core); a job without
     # the mark (every kiosk seam, and hosted seams with the flag off) renders as before
     core = ref.get("brain") == engine_core.MARK
@@ -478,11 +480,18 @@ def handlers(
     return {
         "analyse.song": lambda job, ctx: analyse(job, ctx, analysers=once, ffmpeg=ffmpeg),
         "seam.render": lambda job, ctx: render_seam(job, ctx, ffmpeg=ffmpeg),
+        "studio.session": lambda job, ctx: _studio_session(job, ctx, ffmpeg),
         # joins the parts the player plays (export_join): no engine, no ffmpeg
         "export.render": lambda job, ctx: render_export(job, ctx),
         # Spleeter on one window (stems_window, cloud.hosted_stems); the model loads on first use
         "stems.window": lambda job, ctx: _stems_window(job, ctx, ffmpeg),
     }
+
+
+def _studio_session(job: Job, ctx: JobContext, ffmpeg: str) -> dict:
+    from selecta.workers.engine_studio import prepare_studio
+
+    return prepare_studio(job, ctx, ffmpeg=ffmpeg)
 
 
 def _stems_window(job: Job, ctx: JobContext, ffmpeg: str) -> dict:

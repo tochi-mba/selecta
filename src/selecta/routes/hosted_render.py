@@ -207,12 +207,14 @@ def install_routes(
         found = principal(request, claims, WorkspaceAction.MIXES_EDIT)
         a, b, move, lane = _pair(body)
         used_moves, recent_moves = _mix_variety(body)
+        shape = body.get("shape") if isinstance(body.get("shape"), (dict, str)) else None
         client = object_client_factory()
         try:
             return hosted_pairs.pair_state(
                 engine, work, found.workspace.id, a, b, move, lane, client=client,
                 buckets=buckets, created_by=found.user.id, retry=body.get("retry") is True,
-                read_object=read_object, used_moves=used_moves, recent_moves=recent_moves)
+                read_object=read_object, used_moves=used_moves, recent_moves=recent_moves,
+                shape=shape)
         except hosted_pairs.NoCloudCopy as missing:
             raise HTTPException(404, detail={"code": "no_cloud_copy",
                                              "sides": missing.sides}) from None

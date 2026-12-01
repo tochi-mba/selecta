@@ -232,21 +232,31 @@ def output_prefix(job: Any, attempt_id: str) -> str | None:
 def signed_outputs(store, attempt, names: list[str]) -> list[dict[str, str]]:
     """Give this live attempt short-lived PUT links under only its declared artifact namespace."""
     job = store.job(attempt.job_id)
-    output = job.input_ref.get("output") if job and isinstance(job.input_ref, dict) else None
-    if not isinstance(output, dict):
+    ref = job.input_ref if job and isinstance(job.input_ref, dict) else None
+    output = ref.get("output") if isinstance(ref, dict) else None
+    outputs_map = ref.get("outputs") if isinstance(ref, dict) else None
+    if not isinstance(output, dict) and not isinstance(outputs_map, dict):
         raise ValueError("This job has no declared artifact output namespace.")
     if len(set(names)) != len(names):
         raise ValueError("Output file names must be unique.")
-    keys = [
-        derived_key(
-            job.workspace_id,
-            output.get("kind"),
-            output.get("input_hash"),
-            attempt.id,
-            name,
+    keys = []
+    for name in names:
+        target = (
+            outputs_map.get(name)
+            if isinstance(outputs_map, dict) and isinstance(outputs_map.get(name), dict)
+            else output
         )
-        for name in names
-    ]
+        if not isinstance(target, dict):
+            raise ValueError("This job has no declared artifact output namespace.")
+        keys.append(
+            derived_key(
+                job.workspace_id,
+                target.get("kind"),
+                target.get("input_hash"),
+                attempt.id,
+                name,
+            )
+        )
     client = storage_api._r2_client()
     buckets = storage_api._buckets()
     try:
