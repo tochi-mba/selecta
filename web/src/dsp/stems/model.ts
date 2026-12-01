@@ -73,7 +73,7 @@ export interface StemModelArtefact {
 }
 
 /** The published Spleeter build (artefact.json), served by the site's own build
- * (web/scripts/fetch-models.mjs). */
+ * (web/models.vite.ts). */
 export const STEM_MODEL_ARTEFACT: StemModelArtefact | null = {
   implementation: record.implementation,
   url: record.path,

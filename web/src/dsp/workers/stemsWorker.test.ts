@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleStemRequest, resetStemWorkerForTests, trustedStemRequest, type StemWorkerDeps, type StemWorkerResponse } from './stemsWorker';
 import { separateInWorker } from './stemsSpawn';
 import { STEM_SEGMENT_SAMPLES } from '../stems/model';
+import { separateChunked, type SegmentRunner } from '../stems/chunked';
 import type { StemRuntime } from '../stems/runtime';
+
+/** A runtime that splits in fixed segments around `runSegment`, as a real model does. */
+const chunking = (runSegment: SegmentRunner): StemRuntime['separate'] => (left, right, callbacks = {}) =>
+  separateChunked(left, right, runSegment, { segmentSamples: STEM_SEGMENT_SAMPLES, overlap: 0.25, planes: 8, ...callbacks });
 
 const SHA = 'aa'.repeat(32);
 
@@ -11,7 +16,7 @@ function deps(overrides: Partial<StemWorkerDeps> = {}) {
   const runtime: StemRuntime = {
     backend: 'wasm',
     implementation: 'htdemucs-onnx-v1',
-    runSegment: async (left, right) => Array.from({ length: 8 }, (_, plane) => (plane % 2 ? right : left).slice()),
+    separate: chunking(async (left, right) => Array.from({ length: 8 }, (_, plane) => (plane % 2 ? right : left).slice())),
     release: async () => undefined,
   };
   const loadRuntime = vi.fn(async () => runtime);
@@ -68,7 +73,7 @@ describe('stem worker', () => {
       loadRuntime: async () => ({
         backend: 'wasm',
         implementation: 'htdemucs-onnx-v1',
-        runSegment: async (left, right) => { await gate; return Array.from({ length: 8 }, (_, plane) => (plane % 2 ? right : left)); },
+        separate: chunking(async (left, right) => { await gate; return Array.from({ length: 8 }, (_, plane) => (plane % 2 ? right : left)); }),
         release: async () => undefined,
       }),
     });

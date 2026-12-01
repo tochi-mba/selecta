@@ -19,7 +19,9 @@ projects:
                 fromRegistryCreds:
                   name: ghcr
             region: frankfurt
-            plan: starter
+            # 1 CPU / 2 GB: on 0.5 CPU a big mix plan took most of the browser's 45 s and slowed
+            # every other request while it ran (2026-12-01, T-20261201-beac; owner approved)
+            plan: standard
             numInstances: 1
             healthCheckPath: /api/ready
             preDeployCommand: selecta db upgrade

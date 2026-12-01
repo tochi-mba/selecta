@@ -19,6 +19,7 @@ from selecta.analysis.key import (
     camelot_power_leap,
 )
 from selecta.analysis.song import SongInfo
+from selecta.planner_core import stop
 from selecta.planner_core.arc import target_energy
 from selecta.planner_core.choose import enumerate_candidates, styles_for_language
 from selecta.planner_core.chord_answers import CHORDS_PULL, CONFIRMED, Lined
@@ -380,6 +381,8 @@ def plan_set(
         (0.0, [PlannedSong(first, None, "You started here")])
     ]
     for step in range(1, min(count, len(songs))):
+        # a plan nobody waits for any more ends here, between songs (planner_core.stop)
+        stop.check()
         progress = step / max(count - 1, 1)
         expanded: list[tuple[float, list[PlannedSong]]] = []
         for total, path in beams:

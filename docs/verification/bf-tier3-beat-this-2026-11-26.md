@@ -32,7 +32,7 @@ file arrives verified and the device is fast enough.**
   think is best". Decision taken under that delegation: allowed for commercial SaaS use and for
   browser redistribution. The code and the published weights are MIT; the training-data note is
   the authors' general caveat and does not restrict the weights' own licence. The MIT notice
-  travels with the file: `LICENSE.txt` beside it on the site (web/scripts/fetch-models.mjs) and in
+  travels with the file: `LICENSE.txt` beside it on the site (web/models.vite.ts) and in
   the release that carries it (`model-beat-this-small0-1`).
 
 ## 2. Conversion - PASS

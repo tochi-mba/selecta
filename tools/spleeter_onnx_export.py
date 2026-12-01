@@ -27,7 +27,7 @@ Two checks, both before the record is written:
    PyTorch do not share one.
 
 Beside the file it writes ``LICENSE``, Spleeter's MIT notice, which travels with the file in its
-GitHub release and on the site (web/scripts/fetch-models.mjs).
+GitHub release and on the site (web/models.vite.ts).
 
 Script only, run by hand:
 

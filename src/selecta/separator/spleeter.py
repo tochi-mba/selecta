@@ -143,14 +143,15 @@ def _torch_modules() -> Any:
         def __init__(self) -> None:
             super().__init__()
             ins = (2, *FILTERS[:-1])
-            self.down = nn.ModuleList(nn.Conv2d(i, o, 5, stride=2) for i, o in zip(ins, FILTERS))
+            self.down = nn.ModuleList(
+                nn.Conv2d(i, o, 5, stride=2) for i, o in zip(ins, FILTERS, strict=True))
             self.down_norm = nn.ModuleList(
                 nn.BatchNorm2d(o, eps=BATCH_NORM_EPSILON) for o in FILTERS)
             up_in = (FILTERS[5], 2 * FILTERS[4], 2 * FILTERS[3], 2 * FILTERS[2], 2 * FILTERS[1],
                      2 * FILTERS[0])
             up_out = (FILTERS[4], FILTERS[3], FILTERS[2], FILTERS[1], FILTERS[0], 1)
             self.up = nn.ModuleList(
-                nn.ConvTranspose2d(i, o, 5, stride=2) for i, o in zip(up_in, up_out))
+                nn.ConvTranspose2d(i, o, 5, stride=2) for i, o in zip(up_in, up_out, strict=True))
             self.up_norm = nn.ModuleList(
                 nn.BatchNorm2d(o, eps=BATCH_NORM_EPSILON) for o in up_out)
             self.last = nn.Conv2d(1, 2, 4, dilation=2, padding=3)
@@ -160,7 +161,7 @@ def _torch_modules() -> Any:
             hidden = magnitude
             conv = magnitude
             for index in range(6):
-                # TensorFlow's "same" padding for an even size, kernel 5, stride 2: 1 before, 2 after
+                # TensorFlow's "same" padding, even size, kernel 5, stride 2: 1 before, 2 after
                 conv = self.down[index](functional.pad(hidden, (1, 2, 1, 2)))
                 skips.append(conv)
                 hidden = functional.elu(self.down_norm[index](conv))
