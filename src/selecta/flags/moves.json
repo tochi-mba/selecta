@@ -144,6 +144,32 @@
       "label": "Heard harmony",
       "about": "Key scoring also hears the measured chroma of the exact bars that will play together, not just the two key labels."
     },
+    "analysis.drops": {
+      "label": "Drops",
+      "about": "A section that comes in loud after quieter bars, with its kick and bass back, counts as a drop: the next song can come in on it, and a song with one is left only once its first drop has played. Read from what every song already has measured. Off until it has been listened to.",
+      "default": false
+    },
+    "planner.phrase_offsets": {
+      "label": "Phrases that line up",
+      "about": "A blend is scored on how well the two songs' 8, 16 and 32-bar phrases line up where the next song comes in, and a song is never left from its chorus or drop while the next one is still in its intro. Off until it has been listened to.",
+      "default": false
+    },
+    "planner.breakdown_swap": {
+      "label": "Breakdown swap",
+      "about": "A blend whose next song's drop lands just as the first song leaves is preferred: the next song builds under the first, and its drop is the one that hits. Off until it has been listened to.",
+      "requires": ["analysis.drops"],
+      "default": false
+    },
+    "planner.style_trajectory": {
+      "label": "A set that moves without wandering",
+      "about": "Each next song is chosen to keep moving the way the set has been moving, while being pulled back toward the heart of the library, so a long mix drifts slowly instead of wandering off. Off until it has been listened to.",
+      "default": false
+    },
+    "planner.moments": {
+      "label": "Planned moments",
+      "about": "About once every 20 to 30 minutes, at a peak of the mix's energy shape, one transition is chosen to be a moment (a drop swap, or a lift of two keys) rather than a smooth blend. Off until it has been listened to.",
+      "default": false
+    },
     "planner.arrival": {
       "label": "Rolls land on arrivals",
       "about": "A phrase roll promises a drop, so the next song has to arrive on one: a chorus coming in, or its energy stepping up."
