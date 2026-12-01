@@ -115,6 +115,35 @@ export interface ScriptRequest {
   usedMoves?: Readonly<Record<string, number>>;
   /** Ordered list of the most recent moves used earlier in this mix, for back-to-back cooldown. */
   recentMoves?: readonly string[];
+  /** cloud.phase_lock: an unstretched overlap may drift this many milliseconds, not an eighth of a
+   * beat (about 59 ms at 128 BPM, well into a flam). */
+  phaseLimitMs?: number;
+  /** cloud.phase_lock: two tempos an octave apart play on one pulse (`foldTimings`). */
+  foldTempo?: boolean;
+}
+
+/** Half/double time: tempos an octave apart within this share play on the slower song's pulse. */
+export const FOLD_TOLERANCE = 0.03;
+/** Tempos this close are one pulse, whatever octave either song's estimate doubts. */
+const SAME_PULSE = 0.08;
+
+const sure = (track: TrackTiming): TrackTiming => (track.tempo.ambiguous ? { ...track, tempo: { ...track.tempo, ambiguous: false } } : track);
+
+/** The faster song counted at half time: every other beat is its beat. */
+function halved(track: TrackTiming): TrackTiming {
+  return { ...track, beats: track.beats.filter((_beat, index) => index % 2 === 0), tempo: { ...track.tempo, bpm: track.tempo.bpm / 2, ambiguous: false } };
+}
+
+/** Two songs' timings on one pulse: an exact 2:1 within FOLD_TOLERANCE plays on the slower song's
+ * beat ("one bar of the half-time song is two bars of the other"), and a song whose own octave is in
+ * doubt is not refused a beatmatch with a song at its very tempo. */
+export function foldTimings(a: TrackTiming, b: TrackTiming): { a: TrackTiming; b: TrackTiming; folded: 'a' | 'b' | null } {
+  if (!(a.tempo.bpm > 0) || !(b.tempo.bpm > 0)) return { a, b, folded: null };
+  const ratio = a.tempo.bpm / b.tempo.bpm;
+  const octave = Math.round(Math.log2(ratio));
+  if (octave === 0) return Math.abs(ratio - 1) <= SAME_PULSE ? { a: sure(a), b: sure(b), folded: null } : { a, b, folded: null };
+  if (Math.abs(octave) !== 1 || Math.abs(ratio / 2 ** octave - 1) > FOLD_TOLERANCE) return { a, b, folded: null };
+  return octave === 1 ? { a: halved(a), b: sure(b), folded: 'a' } : { a: sure(a), b: halved(b), folded: 'b' };
 }
 
 const DEFAULT_BARS: Record<string, number> = { bass_swap_blend: 16, filter_sweep: 8, blend: 4, tempo_ramp: 4 };
@@ -147,10 +176,13 @@ function withDegrades(schedule: SeamSchedule, style: string, degraded: SeamDegra
   };
 }
 
-/** The largest bar count that fits the window bound and the no-stretch drift bound. */
-export function barsThatFit(wanted: number, beatSeconds: number, tempoGap: number, roomSeconds = MAX_WINDOW_SECONDS): number {
+/** The largest bar count that fits the window bound and the no-stretch drift bound: an eighth of a
+ * beat, or `limitMs` milliseconds when given (cloud.phase_lock). */
+export function barsThatFit(wanted: number, beatSeconds: number, tempoGap: number, roomSeconds = MAX_WINDOW_SECONDS, limitMs?: number): number {
   const byWindow = Math.min(MAX_WINDOW_SECONDS, roomSeconds) / (BEATS_PER_BAR * beatSeconds);
-  const byDrift = tempoGap > 0 ? MAX_DRIFT_BEATS / (BEATS_PER_BAR * tempoGap) : Infinity;
+  const byDrift = !(tempoGap > 0) ? Infinity : limitMs !== undefined
+    ? limitMs / 1000 / (BEATS_PER_BAR * beatSeconds * tempoGap)
+    : MAX_DRIFT_BEATS / (BEATS_PER_BAR * tempoGap);
   const limit = Math.min(wanted, byWindow, byDrift);
   return BAR_CHOICES.find((bars) => bars <= limit) ?? 0;
 }
@@ -305,7 +337,7 @@ export function chooseMove(request: ScriptRequest, room: number): Choice {
   const gap = Math.abs(a.tempo.bpm / b.tempo.bpm - 1);
   const canStretch = stretchable(request);
   const stretched = canStretch && gap >= MIN_STRETCH_GAP;
-  const bars = barsThatFit(16, beat, canStretch ? 0 : gap, room);
+  const bars = barsThatFit(16, beat, canStretch ? 0 : gap, room, request.phaseLimitMs);
   if (bars >= AUTO_MIN_BARS) {
     const sweepBars = Math.min(bars, 8);
     const lead = gap < MIN_STRETCH_GAP
@@ -342,7 +374,7 @@ export function chooseMove(request: ScriptRequest, room: number): Choice {
     }
     return { move: 'blend', bars, why: `${lead} both play in time for ${bars} bars.` };
   }
-  const tooFar = barsThatFit(16, beat, canStretch ? 0 : gap) < AUTO_MIN_BARS;
+  const tooFar = barsThatFit(16, beat, canStretch ? 0 : gap, MAX_WINDOW_SECONDS, request.phaseLimitMs) < AUTO_MIN_BARS;
   return tempoFree(!tooFar
     ? 'There isn’t room left in the song for a long blend'
     : abilities.stretch.ok
@@ -373,7 +405,9 @@ export function entryStretch(a: TrackTiming, b: TrackTiming, start: number, end:
 
 /** Build the schedule for the seam from A into B, playing the asked-for move as far as this
  * device honestly can. Times are on A's own timeline, as the scheduler expects. */
-export function scriptSeam(request: ScriptRequest): SeamSchedule {
+export function scriptSeam(asked: ScriptRequest): SeamSchedule {
+  // cloud.phase_lock: an octave apart is one pulse, and an octave doubt is no reason to refuse
+  const request = asked.foldTempo ? { ...asked, ...pick(foldTimings(asked.a, asked.b)) } : asked;
   const { a, b, abilities } = request;
   const degraded: SeamDegrade[] = [];
   const leaveAfter = Math.max(request.leaveAfterSeconds ?? LEAVE_AFTER_SECONDS, LEAVE_AFTER_SECONDS);
@@ -522,17 +556,18 @@ export function scriptSeam(request: ScriptRequest): SeamSchedule {
   const wantedBars = Math.max(1, Math.round(bars ?? DEFAULT_BARS[move] ?? DEFAULT_BARS[style] ?? 8));
   // the overlap has to end inside A, after the settle rule and a snap of up to one beat
   const room = roomAfter(beat);
-  const fitted = barsThatFit(wantedBars, beat, drift, room);
-  if (fitted === 0 && barsThatFit(wantedBars, beat, drift) > 0) {
+  const limit = request.phaseLimitMs;
+  const fitted = barsThatFit(wantedBars, beat, drift, room, limit);
+  if (fitted === 0 && barsThatFit(wantedBars, beat, drift, MAX_WINDOW_SECONDS, limit) > 0) {
     return fade(exitWanted(3), 'overlap', 'the song is too short after the 30 s settle rule for a beatmatched overlap');
   }
   if (fitted === 0) {
     return fade(exitWanted(3), 'stretch', `the tempos are ${percent(gap)} percent apart and ${noStretch}`);
   }
   if (fitted < wantedBars) {
-    const reason = fitted < barsThatFit(wantedBars, beat, drift)
+    const reason = fitted < barsThatFit(wantedBars, beat, drift, MAX_WINDOW_SECONDS, limit)
       ? 'the song ends too soon after the 30 s settle rule for a longer overlap'
-      : fitted < barsThatFit(wantedBars, beat, 0)
+      : fitted < barsThatFit(wantedBars, beat, 0, MAX_WINDOW_SECONDS, limit)
         ? `the tempos are ${percent(gap)} percent apart and ${noStretch}, so a longer overlap would drift off the beat`
         : `a browser seam window is at most ${MAX_WINDOW_SECONDS} s`;
     degraded.push({ wanted: `${wantedBars} bars`, instead: `${fitted} bars`, reason });
@@ -587,6 +622,8 @@ export function scriptSeam(request: ScriptRequest): SeamSchedule {
   if (stretch) scheduled.stretch = stretch;
   return done(scheduled);
 }
+
+const pick = ({ a, b }: { a: TrackTiming; b: TrackTiming }) => ({ a, b });
 
 function finish(events: SeamEvent[], start: number, window: number, style: string, degraded: SeamDegrade[], moves: boolean, effects = false): SeamSchedule {
   events.sort((left, right) => left.at - right.at);

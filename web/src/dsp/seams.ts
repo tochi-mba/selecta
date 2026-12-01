@@ -23,6 +23,7 @@ import {
 } from './crossfade';
 import type { TempoEstimate } from './analysis/tempo';
 import type { StemName, StemSeamPlan } from './stemMoves/types';
+import type { PhaseNote } from './phaseLock';
 
 export const SEAMS_IMPLEMENTATION = 'scripted-seam-windows-v1';
 
@@ -124,6 +125,9 @@ export interface SeamSchedule {
   instead?: SeamSchedule;
   /** With `rendered`: how the device studio got there, for the seam's record (no audio). */
   studio?: StudioNote;
+  /** cloud.phase_lock: where the two songs' kicks were measured against each other, and what was
+   * corrected (phaseLock.ts). Kept on the record, so ratings can be read against real timing. */
+  phase?: PhaseNote;
 }
 
 /** The studio's loop for one seam (dsp/render/seamMaker.ts): the move it played, whether that

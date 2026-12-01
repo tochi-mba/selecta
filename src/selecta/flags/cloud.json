@@ -795,6 +795,22 @@
       "kind": "release",
       "owner": "playback"
     },
+    "cloud.phase_lock": {
+      "label": "Browser beats locked by ear",
+      "about": "Before a browser blend plays, the two songs' kicks are measured against each other at the start and end of the overlap and the next song is moved and sped up or slowed to land on them, so the beats stay within 20 ms instead of drifting up to an eighth of a beat. Songs an octave apart in tempo play on one pulse. A blend that can't be held together uses a move that needs no locked beat. Off: browser blends use the beat grids as estimated, as before.",
+      "requires": [
+        "cloud.browser_dsp"
+      ],
+      "surfaces": [
+        "cloud.listen"
+      ],
+      "modes": [
+        "cloud"
+      ],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
     "cloud.seam_lead": {
       "label": "Browser transitions planned early",
       "about": "In a browser mix, each transition is worked out as its song starts instead of 45 seconds before it ends, every song plays at one level (-14 LUFS, as on Desktop), and a slow analysis moment is waited for instead of turning beatmatching off for the visit (ADR-0479 phase 1). Off: transitions are planned late and songs play at their own level, as before.",

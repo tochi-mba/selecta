@@ -32,6 +32,8 @@ import type { StretchRamp } from './stretchLimits';
 import { spawnStretchWorker, stretchInWorker, STRETCH_TIMEOUT_MS } from './workers/stretchSpawn';
 import type { AccountSeamAnswer, AccountSeamAsk } from '../cloud/accountSeams';
 import { settleRendered } from '../cloud/renderedPlan';
+import { flagOn } from '../flags';
+import { lockPhase, PHASE_LIMIT_MS } from './phaseLock';
 
 /** At most this much of each song is analysed for one seam. */
 export const ANALYSE_SECONDS = 60;
@@ -181,7 +183,18 @@ export type SeamProviderOptions = {
   /** Stem moves (stemSchedule.ts): the prefetcher's cache and the mix's stem settings. Without
    * it no stem move is weighed. Only the worker provider plays them. */
   stems?: StemReading;
+  /** cloud.phase_lock: measure each beatmatch's real kick alignment and lock B onto A before it
+   * plays, fold tempos an octave apart, and hold unstretched drift to 20 ms. Read per seam. */
+  phaseLock?: () => boolean;
 };
+
+export const PHASE_LOCK_FLAG = 'cloud.phase_lock';
+const phaseLockOn = (options: SeamProviderOptions) => (options.phaseLock ?? (() => flagOn(PHASE_LOCK_FLAG)))();
+
+/** The request as cloud.phase_lock scripts it. */
+function locking(request: ScriptRequest, on: boolean): ScriptRequest {
+  return on ? { ...request, phaseLimitMs: PHASE_LIMIT_MS, foldTempo: true } : request;
+}
 
 export type SeamRequestLike = { fromIndex: number; from: PcmLike; toIndex: number; to: PcmLike; fromLevel?: number; toLevel?: number };
 
@@ -271,7 +284,8 @@ export function makeSeamProvider(options: SeamProviderOptions) {
       };
     } else {
       const history = mixHistory(plannedMoves, request.fromIndex);
-      const scripted: ScriptRequest = {
+      const lock = phaseLockOn(options);
+      let scripted: ScriptRequest = locking({
         a, b,
         move: settings.move,
         bars: settings.bars,
@@ -280,8 +294,9 @@ export function makeSeamProvider(options: SeamProviderOptions) {
         abilities: options.abilities(),
         allowed: options.allowed?.(),
         ...history,
-      };
+      }, lock);
       schedule = scriptSeam(scripted);
+      if (lock) ({ schedule, request: scripted } = lockPhase(scripted, schedule, request.from, request.to));
       if (schedule.stretch) {
         try {
           const input = clipInput(schedule, request.to);
@@ -439,7 +454,8 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
         : undefined;
       const abilities = options.abilities();
       const history = mixHistory(plannedMoves, request.fromIndex);
-      const scripted: ScriptRequest = plan ? plan.scripted : {
+      const lock = phaseLockOn(options);
+      let scripted: ScriptRequest = locking(plan ? plan.scripted : {
         a, b,
         // a stem move's fallback is the move SelectaDJ would pick without stems
         move: isStemMove(settings.move) ? 'auto' : settings.move,
@@ -449,7 +465,7 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
         abilities,
         allowed: options.allowed?.(),
         ...history,
-      };
+      }, lock);
       let schedule: SeamSchedule = plan && !(unsafe && !unsafe.ok) ? plan.schedule : unsafe && !unsafe.ok
         ? {
             ...fadeSchedule(Math.max(30, a.durationSeconds - 5), 0, `mixed-source seam: ${unsafe.reason}`),
@@ -457,6 +473,9 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
             degraded: [{ wanted: settings.move || 'blend', instead: 'fade' as const, reason: `one music path is not seam-safe: ${unsafe.reason}` }],
           }
         : scriptSeam(scripted);
+      // the planner's choice keeps its move and length; only where B lands and how fast it runs are
+      // corrected to what the audio says (phaseLock.ts)
+      if (lock && !(unsafe && !unsafe.ok)) ({ schedule, request: scripted } = lockPhase(scripted, schedule, request.from, request.to));
       // the planner's choice is played as planned; stems are weighed only when this device chooses
       if (options.stems && !plan && !(unsafe && !unsafe.ok)) {
         const stretchStem: StemStretcher = async (channels, sampleRate, ramp) => {
