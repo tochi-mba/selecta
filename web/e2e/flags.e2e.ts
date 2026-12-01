@@ -116,7 +116,9 @@ async function problems(page: Page, where: string, on: (id: FlagId) => boolean):
   for (const id of FLAG_IDS) {
     if (on(id)) continue;
     for (const words of REGISTRY[id].words ?? []) {
-      if (text.includes(words)) found.push(`${where}: says “${words}”, but ${id} is off`);
+      // whole words only: the plan name “Pro” is not the start of “Proposal”
+      const said = new RegExp(`(?<![\\p{L}\\p{N}])${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u');
+      if (said.test(text)) found.push(`${where}: says “${words}”, but ${id} is off`);
     }
   }
   return found;
