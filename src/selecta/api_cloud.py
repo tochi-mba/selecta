@@ -477,9 +477,10 @@ def create_cloud_app(
         allow_credentials=True,
         # Every method a route is served with, PUT included: test_cloud_account_meters checks it.
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        # Every header the site sends here (X-Mix-Order guards each mix change, Add next included)
         allow_headers=(
             "Authorization Content-Type Idempotency-Key Last-Event-ID "
-            "X-Workspace-ID X-Operation-ID X-Admin-Session X-Upload-Batch"
+            "X-Workspace-ID X-Operation-ID X-Mix-Order X-Admin-Session X-Upload-Batch"
         ).split(),
         expose_headers=["X-Request-ID", "Retry-After"],
         max_age=600,
