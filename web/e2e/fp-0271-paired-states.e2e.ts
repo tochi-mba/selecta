@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { APIRequestContext, expect, Page, Request, test } from '@playwright/test';
 import { resetMix } from './helpers';
 import { assertNoPersonalData, controlSemantics, provenance, sha256 } from './pairedEvidence';
 
@@ -118,6 +118,12 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const candidates: Array<{ id: string; mp: string; theme: string; width: number; height: number; semanticSha256: string; screenshot: string }> = [];
+    // A page's Ask Lucy buttons come a moment after it settles: a 250 ms pause, then POST /api/lucy/hooks
+    // (lucy/hooks.ts). Both themes wait for that answer, so neither capture races it.
+    const asking = new Set<Request>();
+    const isHooks = (request: Request) => new URL(request.url()).pathname === '/api/lucy/hooks';
+    page.on('request', (request) => { if (isHooks(request)) asking.add(request); });
+    for (const done of ['requestfinished', 'requestfailed'] as const) page.on(done, (request) => asking.delete(request));
     for (const state of STATES) {
       const seen = new Map<string, string>();
       const raw = new Map<string, string>();
@@ -129,6 +135,8 @@ for (const viewport of VIEWPORTS) {
         await page.evaluate((chosen) => localStorage.setItem('selecta.prefs', JSON.stringify({ theme: chosen, motion: 'still' })), theme);
         await state.drive(page, request);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await page.waitForTimeout(300);
+        await expect.poll(() => asking.size, { message: 'Ask Lucy buttons still being asked for', timeout: 15_000 }).toBe(0);
         await page.waitForTimeout(180);
         const semantics = await controlSemantics(page, state.root, state.clock);
         const semanticSha256 = sha256(semantics);
