@@ -2,7 +2,7 @@
 
 `SELECTA_WORKER_POOL` picks the pool (default cpu-light); the worker registers only the handlers
 whose catalogue pool matches: play.proxy and upload.check on cpu-light, analyse.song and
-seam.render on cpu-heavy, export.render on export.
+seam.render on cpu-heavy, export.render on export, stems.window on gpu.
 
 A worker started per demand (a Modal function call, `infra/modal/selecta_workers.py`) is billed
 while it runs, so it leaves by itself and nothing has to stop it:
@@ -37,7 +37,7 @@ LIFE_MARGIN_S = 120.0
 MIN_CLAIM_S = 60.0
 
 
-ENGINE_JOBS = ("analyse.song", "seam.render", "export.render")
+ENGINE_JOBS = ("analyse.song", "seam.render", "export.render", "stems.window")
 """The jobs `workers.engine_handlers` does. Importing that module loads the analysis pipeline
 (torch, librosa, scipy): 291 MB and 9.9 s against 60 MB and 1.2 s for the handlers a cpu-light
 worker uses (measured on Windows, 2026-11-30). A worker is billed from its first second and a

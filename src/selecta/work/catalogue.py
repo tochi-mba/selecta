@@ -53,7 +53,9 @@ CATALOGUE = MappingProxyType(
             JobType("lyrics.fetch", CPU_LIGHT, Lane.STANDARD, "lyrics.lookup", 60.0, 1.0),
             JobType("catalog.lookup", CPU_LIGHT, Lane.STANDARD, "library.art_lookup", 120.0, 4.0),
             JobType("lyrics.align", CPU_HEAVY, Lane.STANDARD, "lyrics.word_timing", 300.0, 25.0),
-            JobType("stems.window", GPU, Lane.STANDARD, "stems", 600.0, 5.0),
+            # Spleeter on one window of a stored song (workers.stems_window); the gpu pool runs
+            # it on its CPU fallback, since Spleeter needs no GPU
+            JobType("stems.window", GPU, Lane.STANDARD, "cloud.hosted_stems", 600.0, 5.0),
             JobType("seam.render", CPU_HEAVY, Lane.STANDARD, "cloud.hosted_media", 600.0, 40.0),
             JobType(
                 "mix.prepare", INTERNAL, Lane.STANDARD, "core.make_a_mix", 0.0, 0.0, workflow=True

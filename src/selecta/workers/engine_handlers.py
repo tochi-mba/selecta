@@ -12,6 +12,7 @@ Input references (no paths or URLs; every source names its SHA-256 and is checke
 - `analyse.song`: `{"source_sha256", "source_key"?}`; the source is input `source` (or slot 0).
 - `seam.render`: `{"a": side, "b": side, "style"?}`.
 - `export.render`: `{"timeline": [part, ...]}` (`workers.export_join`).
+- `stems.window`: one window of a stored song split into four stems (`workers.stems_window`).
 
 A side is `{"source_sha256", "source_key"?, "analysis_key"?, "title"?, "artist"?, "genre"?}`;
 without keys the worker downloads inputs named `{side}` and `{side}_analysis` (`a`, `a_analysis`,
@@ -479,4 +480,12 @@ def handlers(
         "seam.render": lambda job, ctx: render_seam(job, ctx, ffmpeg=ffmpeg),
         # joins the parts the player plays (export_join): no engine, no ffmpeg
         "export.render": lambda job, ctx: render_export(job, ctx),
+        # Spleeter on one window (stems_window, cloud.hosted_stems); the model loads on first use
+        "stems.window": lambda job, ctx: _stems_window(job, ctx, ffmpeg),
     }
+
+
+def _stems_window(job: Job, ctx: JobContext, ffmpeg: str) -> dict:
+    from selecta.workers.stems_window import separate_window
+
+    return separate_window(job, ctx, ffmpeg=ffmpeg)

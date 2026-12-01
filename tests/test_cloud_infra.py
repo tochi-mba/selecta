@@ -319,7 +319,7 @@ def modal_functions() -> dict[str, ast.FunctionDef]:
     return {node.name: node for node in ast.parse(source).body
             if isinstance(node, ast.FunctionDef)
             and any(name in ast.unparse(d) for d in node.decorator_list
-                    for name in ("app.function", "gpu_function"))}
+                    for name in ("app.function", "gpu_function", "cuda_function"))}
 
 
 def served_pool(node: ast.FunctionDef) -> str:
@@ -487,9 +487,17 @@ def test_the_modal_image_bakes_the_pinned_beat_model_where_torch_looks_for_it():
     assert '"TORCH_HOME": f"{MODEL_ROOT}/torch"' in source
     assert "model_lock.verify(model_lock.load_lock(Path(MODEL_LOCK)), Path(MODEL_ROOT))" in source
     # torch's hub keeps checkpoints at $TORCH_HOME/hub/checkpoints, where the lock puts them
-    (beat,) = model_lock.load_lock(ROOT / "services" / "worker" / "models.lock.json")
-    assert beat.model_id == "beat_this.small0"
+    pinned = {model.model_id: model for model in
+              model_lock.load_lock(ROOT / "services" / "worker" / "models.lock.json")}
+    beat = pinned["beat_this.small0"]
     assert f"{root}/{beat.path}" == f"{root}/torch/hub/checkpoints/beat_this-small0.ckpt"
+    # Spleeter's archive sits where selecta.separator.spleeter.model_file looks: TORCH_HOME's
+    # parent plus its LOCK_PATH
+    from selecta.separator import spleeter
+
+    stems = pinned["spleeter.4stems"]
+    assert stems.path == spleeter.LOCK_PATH
+    assert (stems.sha256, stems.size) == (spleeter.RELEASE_SHA256, spleeter.RELEASE_BYTES)
 
 
 def test_the_gpu_functions_deploy_only_when_stems_are_allowed_in_cloud():
@@ -497,11 +505,14 @@ def test_the_gpu_functions_deploy_only_when_stems_are_allowed_in_cloud():
     use; on 2026-11-29 that image failed to build and stopped every CPU worker deploying too."""
     source = (INFRA / "modal" / "selecta_workers.py").read_text("utf-8")
     functions = modal_functions()
-    for name in ("gpu_stems", "gpu_stems_fallback"):
-        (decorator,) = functions[name].decorator_list
-        assert ast.unparse(decorator).startswith("gpu_function("), name
+    (decorator,) = functions["gpu_stems_fallback"].decorator_list
+    assert ast.unparse(decorator).startswith("gpu_function("), "gpu_stems_fallback"
+    # the T4 deploys only with its own switch on, since its CUDA image does not build
+    (decorator,) = functions["gpu_stems"].decorator_list
+    assert ast.unparse(decorator).startswith("cuda_function("), "gpu_stems"
+    assert "CUDA_STEMS = False" in source and "if STEMS_ALLOWED and CUDA_STEMS:" in source
     for name in ("cpu_light", "cpu_heavy", "export"):
         (decorator,) = functions[name].decorator_list
         assert ast.unparse(decorator).startswith("app.function("), name
-    assert 'models.allowed_in_cloud("demucs.htdemucs")' in source
+    assert 'models.allowed_in_cloud("spleeter.4stems")' in source
     assert "return lambda function: function" in source

@@ -6,6 +6,12 @@
       "path": "torch/hub/checkpoints/beat_this-small0.ckpt",
       "sha256": "6074be2c4d490c5f6101fcc374a1ec72ae93456e23bb6019783b849f5dc7d47b",
       "bytes": 8451101
+    },
+    "spleeter.4stems": {
+      "url": "https://github.com/deezer/spleeter/releases/download/v1.4.0/4stems.tar.gz",
+      "path": "torch/spleeter/4stems.tar.gz",
+      "sha256": "3adb4a50ad4eb18c7c4d65fcf4cf2367a07d48408a5eb7d03cd20067429dfaa8",
+      "bytes": 146308147
     }
   }
 }

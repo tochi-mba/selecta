@@ -210,8 +210,15 @@ def test_a_worker_that_left_by_itself_is_not_a_failure():
     assert fake.started("cpu_heavy") == 2
 
 
-def test_a_pool_the_licence_register_blocks_is_never_touched():
-    assert set(modal_launcher.blocked_pools()) == {"gpu"}  # Demucs is under review (ADR-0405)
+def test_a_pool_the_licence_register_blocks_is_never_touched(monkeypatch):
+    # Spleeter, the gpu pool's separator, is allowed (bf-tier3-spleeter-2026-12-01), so no pool
+    # is blocked; a register that stopped allowing it blocks the pool again
+    assert modal_launcher.POOL_MODELS == {"gpu": ("spleeter.4stems",)}
+    assert modal_launcher.blocked_pools() == {}
+    from selecta.modes import models
+
+    monkeypatch.setattr(models, "allowed_in_cloud", lambda model_id: False)
+    assert set(modal_launcher.blocked_pools()) == {"gpu"}
     fake = FakeModal()
     launcher = _launcher(fake)
     launcher.scale("gpu", 1, T4, fallback=False, live=0)

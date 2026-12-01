@@ -915,7 +915,7 @@
     },
     "cloud.browser_stems": {
       "label": "Browser stem moves",
-      "about": "Splitting songs into voice, drums, bass and melody on this device, only around each transition, for vocal ride, strip and land and intertwined stems in browser mixes (ADR-0459 Tier 3). Each device reports unsupported until the stem model's licence review and that device's evidence record pass.",
+      "about": "Splitting songs into voice, drums, bass and melody on this device, only around each transition, for vocal ride, strip and land and intertwined stems in browser mixes (ADR-0459 Tier 3), with Spleeter 4 stems (Deezer, MIT; docs/verification/bf-tier3-spleeter-2026-12-01.md). The splitter (157 MB, once per device) is fetched from SelectaDJ's own site and verified; each device measures itself once and splits only when fast enough, pausing on low battery or when it slows down to stay cool. Off: no splitter is offered or fetched and browser mixes play their other moves.",
       "requires": ["cloud.browser_moves", "stems"],
       "surfaces": ["cloud.listen", "edit", "cloud.settings"],
       "modes": ["cloud"],

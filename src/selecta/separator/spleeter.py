@@ -235,7 +235,11 @@ def load_state(tensors: Mapping[str, np.ndarray]) -> dict[str, np.ndarray]:
 
 def read_release(archive: bytes | Path) -> dict[str, np.ndarray]:
     """The checkpoint's tensors from Deezer's `4stems.tar.gz`, read in memory (nothing from the
-    archive is written to disk, so no member path is ever trusted)."""
+    archive is written to disk, so no member path is ever trusted). In cloud mode the licence
+    register must allow the model first (`require_model`), before any weights are read."""
+    from selecta.modes.models import require_model
+
+    require_model("spleeter.4stems")
     data = archive if isinstance(archive, bytes) else Path(archive).read_bytes()
     if hashlib.sha256(data).hexdigest() != RELEASE_SHA256:
         raise ValueError("The Spleeter archive is not Deezer's published 4stems.tar.gz.")

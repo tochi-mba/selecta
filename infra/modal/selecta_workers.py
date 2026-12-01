@@ -101,26 +101,38 @@ secrets = [modal.Secret.from_name(f"selecta-{ENVIRONMENT}-workers")]
 
 def _stems_allowed() -> bool:
     """Whether this build may run stem separation in Cloud: the licence register's own answer
-    for the Demucs weights (ADR-0405), the gate the autoscaler uses to leave the gpu pool
-    alone. A register that cannot be read means no."""
+    for the separator the gpu pool's jobs load (`spleeter.4stems`, the same id
+    `selecta.work.modal_launcher.POOL_MODELS` names), the gate the autoscaler uses to leave the
+    gpu pool alone. A register that cannot be read means no."""
     try:
         from selecta.modes import models
 
-        return models.allowed_in_cloud("demucs.htdemucs")
+        return models.allowed_in_cloud("spleeter.4stems")
     except Exception:  # noqa: BLE001 - any doubt deploys nothing for the gpu pool
         return False
 
 
 STEMS_ALLOWED = _stems_allowed()
+CUDA_STEMS = False
+"""Whether the T4 function deploys. Off: Spleeter runs well on CPU (a 46 s window in about 13 s
+on 4 threads), and the CUDA image fails its build (the lock's hashes are for the CPU wheels,
+T-20261201-de83), which on 2026-11-29 took the whole deploy, CPU workers included, down
+with it. The autoscaler starts the CPU fallback instead: its first T4 start fails, which it
+reads as no capacity."""
 
 
 def gpu_function(**options):
-    """`app.function` for the gpu pool. While stems are not allowed the function is left as
-    plain Python, so the app deploys no gpu function, builds no CUDA image and can never
-    start a billed T4. On 2026-11-29 the CUDA image alone failed its build (the lock's
-    hashes are for the CPU wheels) and took the whole deploy, CPU workers included, down
-    with it."""
+    """`app.function` for the gpu pool's CPU fallback. While stems are not allowed the function
+    is left as plain Python, so the app deploys no gpu function and starts no stems worker."""
     if STEMS_ALLOWED:
+        return app.function(**options)
+    return lambda function: function
+
+
+def cuda_function(**options):
+    """`app.function` for the T4: deployed only with stems allowed and `CUDA_STEMS` on, so the
+    CUDA image is never built while it cannot build."""
+    if STEMS_ALLOWED and CUDA_STEMS:
         return app.function(**options)
     return lambda function: function
 
@@ -173,18 +185,19 @@ def cpu_heavy() -> None:
     _serve("cpu-heavy")
 
 
-@gpu_function(
+@cuda_function(
     image=gpu_image, region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, gpu="T4",
     max_containers=1 if ENVIRONMENT == "staging" else 4,
 )
 def gpu_stems() -> None:
-    """Stem separation. Blocked until the Demucs weights row leaves Review (ADR-0405)."""
+    """Stem separation on a T4; off while `CUDA_STEMS` is (Spleeter runs on the CPU fallback)."""
     _serve("gpu")
 
 
 @gpu_function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **GPU_FALLBACK)
 def gpu_stems_fallback() -> None:
-    """The gpu pool's CPU fallback when Modal has no GPU capacity: the same jobs, slower."""
+    """The gpu pool's CPU workers: stems.window with Spleeter (workers.stems_window), deployed
+    with stems allowed in Cloud; also the T4's fallback when Modal has no GPU capacity."""
     _serve("gpu")
 
 

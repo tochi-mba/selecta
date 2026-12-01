@@ -160,6 +160,22 @@
       "kind": "release",
       "owner": "playback"
     },
+    "cloud.hosted_stems": {
+      "label": "Stems for cloud-library songs",
+      "about": "The stems.window job: a cloud worker splits one window of a stored song (at most 46 s, where two songs meet) into voice, drums, bass and melody with Spleeter 4 stems (Deezer, MIT), and says where someone is singing in it, so a hosted transition can blend, ride a vocal or move stems without lyrics (T-20261126-fdde). It runs on the gpu pool's CPU workers. Off: no stems.window job is admitted and hosted transitions keep the moves they make without stems.",
+      "requires": [
+        "cloud.hosted_media",
+        "stems"
+      ],
+      "modes": [
+        "cloud"
+      ],
+      "default": true,
+      "kind": "release",
+      "owner": "playback",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A worker job underneath hosted transitions; it adds no page or control of its own."
+    },
     "analysis.drops": {
       "label": "Drops",
       "about": "A section that comes in loud after quieter bars, with its kick and bass back, counts as a drop: the next song can come in on it, and a song with one is left only once its first drop has played. Read from what every song already has measured. Off until it has been listened to.",
