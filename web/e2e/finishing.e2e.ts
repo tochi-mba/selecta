@@ -358,8 +358,13 @@ test('the full Studio grid works at the smallest size: it scrolls by itself, and
   await page.getByRole('button', { name: 'Change', exact: true }).first().click();
   await page.getByRole('tab', { name: 'Studio' }).click();
   await page.getByRole('button', { name: 'Open the Studio' }).click();
+  // a phone opens on the simpler Shape editor (Studio.tsx); the full grid is one press away
+  const fullGrid = page.getByRole('button', { name: 'Detailed grid' });
+  await expect(fullGrid).toBeVisible({ timeout: 60_000 });
+  await fullGrid.click();
+  await expect(fullGrid).toHaveAttribute('aria-pressed', 'true');
   const squares = page.locator('.studio-cell');
-  await expect(squares.first()).toBeVisible({ timeout: 60_000 });
+  await expect(squares.first()).toBeVisible();
   expect(await squares.count()).toBe(64);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const first = squares.first();

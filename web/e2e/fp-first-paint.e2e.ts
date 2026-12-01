@@ -40,7 +40,9 @@ for (const saved of ['light', 'dark', 'system'] as const) {
       await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
       await page.goto('/mixes');
       const first = await page.evaluate(look);
-      expect(await page.locator('#root').evaluate((root) => root.childElementCount), 'the app did not run').toBe(0);
+      // index.html paints a static boot splash in the root (ADR-0477), which the app replaces once it runs
+      const painted = await page.locator('#root').evaluate((root) => [...root.children].map((child) => child.classList.contains('boot-splash')));
+      expect(painted, 'the app did not run').toEqual([true]);
       expect(first.attr).toBe(saved);
       expect(first.scheme).toBe(shown);
       expect(first.bars).toEqual(bars);

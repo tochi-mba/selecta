@@ -1,7 +1,7 @@
 import { ApiError, get as localGet, send, type Request } from '../api';
 import type {
-  Approval, ApproveAction, CardFilter, Commit, Conversation, ConversationScope, Diff, EditOp, EventsPage, Ledger, LucyStatus,
-  Memory, MemoryFact, MemoryKind, Permission, RerunAnswer, Revision, SettingsChange, Snapshot, TurnAccepted, TurnBody,
+  ActionOptionId, Approval, ApproveAction, CardFilter, ChatAction, Commit, Conversation, ConversationScope, Diff, EditOp, EventsPage,
+  Ledger, LucyStatus, Memory, MemoryFact, MemoryKind, Permission, RerunAnswer, Revision, SettingsChange, Snapshot, TurnAccepted, TurnBody,
 } from './types';
 
 /** Every Lucy address, typed. Errors come back as the app's own ApiError, so a page can tell a stale
@@ -107,6 +107,16 @@ export const lucy = {
   /** Cloud (ADR-0476): was this answer useful? Kept for Lucy's evaluation. */
   rate: (message: string, rating: 'up' | 'down') => change<{ rating: string }>('POST', `/lucy/messages/${at(message)}/rating`, { rating }),
   decide: (id: string, decision: 'allow' | 'deny') => change<Permission>('POST', `/lucy/permissions/${at(id)}`, { decision }),
+
+  /** Cloud (lucy.actions): the person's answer to an action Lucy asked for. Accept and Undo carry a
+   * key kept until they are answered, so a lost reply is sent again under it, never twice. */
+  acceptAction: (id: string, body: { idempotency_key: string; option?: ActionOptionId }) =>
+    change<ChatAction>('POST', `/lucy/actions/${at(id)}/accept`, body),
+  declineAction: (id: string) => change<ChatAction>('POST', `/lucy/actions/${at(id)}/decline`, {}),
+  undoAction: (id: string, body: { idempotency_key: string }) => change<ChatAction>('POST', `/lucy/actions/${at(id)}/undo`, body),
+  /** How the page's own part of an accepted action went (`run_on_page`). */
+  actionDone: (id: string, body: { outcome: 'applied' | 'failed'; message?: string }) =>
+    change<ChatAction>('POST', `/lucy/actions/${at(id)}/done`, body),
 
   /** Which Ask Lucy buttons this page shows, by id (`lucy.page_hooks`). */
   hooks: (pageContext: Record<string, unknown> | undefined) =>

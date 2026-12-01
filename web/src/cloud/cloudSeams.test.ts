@@ -192,6 +192,22 @@ describe('the next two cloud seams', () => {
     cloud.dispose();
   });
 
+  it('after the mix changes under the music, waits for its new seams rather than asking about the pair that sat there (cloud.live_merge)', async () => {
+    const { account, cloud } = studio(() => queued(), { sleep: never });
+    cloud.follow([pair(1, 2), pair(2, 3)], 0);
+    await vi.waitFor(() => expect(account.asked).toHaveLength(2));
+    cloud.mixChanged();
+    let answer: unknown = 'waiting';
+    void cloud.planned(ask()).then((made) => { answer = made; });
+    await new Promise((done) => setTimeout(done, 20));
+    expect(answer).toBe('waiting');
+    // the new mix: song 2 removed, and the seam out of song 1 is not the cloud's
+    cloud.follow([null, pair(3, 4)], 0);
+    await vi.waitFor(() => expect(answer).toBeNull());
+    expect(account.asked.filter((body) => body.a === 1)).toHaveLength(1);
+    cloud.dispose();
+  });
+
   it('plays a song next to a cloud seam from its lossless file at its clip’s level', async () => {
     const { account, cloud } = studio((_, count) => (count === 1 ? queued() : ready()), { sleep: never });
     const usual = vi.fn(async () => null);

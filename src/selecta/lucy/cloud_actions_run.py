@@ -220,7 +220,8 @@ def told(mixes: Any, origin: str = "lucy") -> None:
     """Every open device hears the account mix changed, and keeps playing (`mix_current`)."""
     from selecta.cloud_brain import mix_current, mixes_routes
 
-    mix_current.told(mixes, mixes_routes.payload(mixes), None, origin=origin)
+    mix_current.told(mixes, mixes_routes.payload(mixes), None, origin=origin,
+                     keep_playing=True)
 
 
 def write_order(mixes: Any, song_ids: Sequence[int], label: str, *,

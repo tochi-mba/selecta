@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.12.*"
 resolution-markers = [
     "sys_platform != 'darwin'",
@@ -1742,7 +1742,7 @@ requires-dist = [
     { name = "torchaudio", specifier = ">=2.7", index = "https://download.pytorch.org/whl/cpu" },
     { name = "typer", specifier = ">=0.29.3" },
     { name = "uvicorn", specifier = ">=0.30" },
-    { name = "weftai", specifier = "==0.7.0" },
+    { name = "weftai", specifier = "==0.8.0" },
 ]
 provides-extras = ["observability", "autoscale"]
 
@@ -2161,14 +2161,14 @@ wheels = [
 
 [[package]]
 name = "weftai"
-version = "0.7.0"
+version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/46/fe/9e379827c22c6de372caa418980c0f4f7198e8efb820137b9a8a5d4a4575/weftai-0.7.0.tar.gz", hash = "sha256:cb640904402179caa306f343fe0834bf43fbc36cd17d845064a4bd446d882f73", size = 64037, upload-time = "2026-10-28T13:02:44.164Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/84/07/c517d29111ac88451e48c532fb4ce1803120601446f7fbba9deaa95e56d1/weftai-0.8.0.tar.gz", hash = "sha256:61748d56a6fb468280888b4d4381d6b8ecc0f9475fff49c9d7321a6f5775ccd4", size = 69376, upload-time = "2026-12-01T14:08:59.616Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f4/1f/b61c906029e9c70b52c1fc061294e8615c07c829d7783c46856b54129ad5/weftai-0.7.0-py3-none-any.whl", hash = "sha256:2b1e1ef80d4eeb367c8cf6b3aa7bff28f079fc0f9adba4082a8b09c481434e81", size = 87559, upload-time = "2026-10-28T13:02:38.004Z" },
+    { url = "https://files.pythonhosted.org/packages/35/c8/9b7052b12389ddc9165e961c2dcea9d1ccb8e944ecde81cba48b6b587d01/weftai-0.8.0-py3-none-any.whl", hash = "sha256:a301820b6afd8339970bd92c79205c052079b14163f4bcd2976b053e8c1be589", size = 93761, upload-time = "2026-12-01T14:08:54.5Z" },
 ]
 
 [[package]]

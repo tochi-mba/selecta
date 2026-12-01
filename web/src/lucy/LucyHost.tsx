@@ -11,7 +11,7 @@ import { moodFromView, OUTCOME_MS, type FaceOutcome, type Mood } from './face/mo
 import { serializePageContext, type LucyPageContext } from './pageStarters';
 import { EMPTY_VIEW, isRunActive, type LucyView } from './reducer';
 import type { StreamState } from './stream';
-import type { LucyStatus, Revision } from './types';
+import type { ChatAction, LucyStatus, Revision } from './types';
 import { useConversation, type LoadState } from './useConversation';
 
 export type LucyOverlayMode = 'closed' | 'spotlight' | 'drawer' | 'booth';
@@ -52,6 +52,8 @@ export type LucyHostValue = {
   reload: () => void;
   adopt: (revision: Revision) => void;
   older: () => Promise<void>;
+  /** An action as a reply just gave it (lucy.actions). */
+  adoptAction: (action: ChatAction) => void;
   player: PlayerLike;
   setMixData: (data: MixData) => void;
   request?: Request;
@@ -96,6 +98,7 @@ const NOOP_HOST: LucyHostValue = {
   reload: () => {},
   adopt: () => {},
   older: async () => {},
+  adoptAction: () => {},
   player: null as unknown as PlayerLike,
   setMixData: () => {},
   refreshMix: async () => {},
@@ -300,11 +303,12 @@ export function LucyHostProvider({
       return liveCard?.title || 'Lucy is thinking';
     }
     if (view.permissions.some((p) => p.status === 'pending')) return 'Needs approval';
+    if (flagOn('lucy.actions') && view.actions.some((action) => action.status === 'pending')) return 'Needs you';
     if (view.proposal && !hasCommit) return 'Mix ready · Review';
     if (outcome?.kind === 'done') return 'Done';
     if (outcome?.kind === 'failed') return 'Needs attention';
     return null;
-  }, [conversationId, hasCommit, mode, outcome?.kind, running, view.cards, view.permissions, view.proposal]);
+  }, [conversationId, hasCommit, mode, outcome?.kind, running, view.cards, view.permissions, view.proposal, view.actions]);
 
   const value = useMemo<LucyHostValue>(() => ({
     available,
@@ -340,6 +344,7 @@ export function LucyHostProvider({
     reload: convo.reload,
     adopt: convo.adopt,
     older: convo.older,
+    adoptAction: convo.adoptAction,
     player,
     setMixData,
     request,
@@ -350,7 +355,7 @@ export function LucyHostProvider({
     available, mode, conversationId, status, view, revision, convo.load, convo.stream, running, sending,
     sendError, mood, runnerNote, pageContext, detachedContext, draft, composing, setPageContext,
     detachContext, openDrawer, openSpotlight, openBooth, close, openFullView, send, stop, startNew,
-    convo.reload, convo.adopt, convo.older, player, setMixData, request, usageRequest, settingsPanel, refreshMix,
+    convo.reload, convo.adopt, convo.older, convo.adoptAction, player, setMixData, request, usageRequest, settingsPanel, refreshMix,
   ]);
 
   return <LucyHostContext.Provider value={value}>{children}</LucyHostContext.Provider>;

@@ -1,8 +1,9 @@
-import { KeyboardEvent, memo, ReactNode, RefObject, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { KeyboardEvent, memo, ReactNode, RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { answerWithin, ApiError, MixData, problemKind, ProblemKind } from '../api';
 import { useApi } from '../requestContext';
 import { confirmExtraUsage, useLucyUsage } from '../cloud/lucyUsage';
 import { lucy, lucyTransport, newId } from '../lucy/client';
+import { useLucyHost } from '../lucy/LucyHost';
 import { isRunActive } from '../lucy/reducer';
 import type { ConversationScope, LucyStatus, Selection } from '../lucy/types';
 import { forgetSent, keepUnsent, unsentKey, useUnsent } from '../lucy/unsent';
@@ -21,6 +22,7 @@ import { ExamplePrompts, ProposalPane } from './LucyProposal';
 import { LucySettings } from './LucySettings';
 import { LucyUsageLevels } from './LucyUsageLevels';
 import { Announcer, Pending, Transcript, useAnnouncer, useStickToBottom } from './LucyTranscript';
+import type { ActionHandlers } from './LucyActionCard';
 import type { ViewProps } from './shared';
 import '../styles/lucy.css';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -143,6 +145,8 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
   const announcer = useAnnouncer();
   const convo = useConversation(conversation, announcer.say);
   const { view, revision } = convo;
+  // the app's player for the mix that plays: on a remote, the one that steers the speaker
+  const hostPlayer = useLucyHost().player;
   const unsent = useUnsent(conversation);
   const unsentNow = useRef(unsent);
   unsentNow.current = unsent;
@@ -203,7 +207,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
   const historyColumn = width >= HISTORY_AT && historyOpen;
   const lastMessage = view.messages[view.messages.length - 1];
   const settledCards = Object.values(view.cards).filter((card) => card.status !== 'queued' && card.status !== 'running').length;
-  const contentKey = `${view.messages.length}:${lastMessage?.content.length ?? 0}:${lastMessage?.status}:${view.notes.length}:${view.planOrder.length}:${settledCards}:${pending?.state}:${view.permissions.length}`;
+  const contentKey = `${view.messages.length}:${lastMessage?.content.length ?? 0}:${lastMessage?.status}:${view.notes.length}:${view.planOrder.length}:${settledCards}:${pending?.state}:${view.permissions.length}:${view.actions.map((action) => action.status).join(',')}`;
   const sticky = useStickToBottom(contentKey, view.messages.length, split || tab === 'chat', conversation);
   // still going: Lucy is working, or a reply is still arriving
   const ongoing = running || (!!pending && pending.state !== 'failed') || lastMessage?.status === 'streaming';
@@ -320,6 +324,18 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
     navigate(`/mixes/lucy/${made.id}`);
   };
   const decide = async (id: string, decision: 'allow' | 'deny') => { await lucy.decide(id, decision); reloadUnlessLive(); };
+  // lucy.actions: a stale card asks Lucy again in this conversation, shown as sent until it's here
+  const askLucy = useRef<(text: string) => Promise<void>>(async () => {});
+  askLucy.current = async (text: string) => {
+    if (!conversation) return;
+    const accepted = await answerWithin(lucy.sendTurn(conversation, { client_id: newId(), text, expected_revision: view.proposal?.currentId ?? null }));
+    setPending({ conversation, text, state: 'sent', turn: accepted.turn.id });
+    sticky.jump();
+  };
+  const actionPlayer = hostPlayer ?? player;
+  const actionHandlers = useMemo<ActionHandlers | undefined>(() => (lucyTransport()
+    ? { player: actionPlayer, onUpdate: convo.adoptAction, onAsk: (text) => askLucy.current(text) }
+    : undefined), [actionPlayer, convo.adoptAction]);
   const chooseBuiltin = async () => setStatus(await lucy.saveSettings({ provider: { kind: 'builtin' } }));
   const turnOn = async () => setStatus(await lucy.saveSettings({ enabled: true }));
   const startPlaying = async () => {
@@ -440,6 +456,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
           onBranch={branch}
           onRetry={retry}
           onDecide={decide}
+          actions={actionHandlers}
           onEdit={lucyTransport() ? fill : undefined}
           onOlder={convo.older}
           // ADR-0486 rule 3: only a Cloud account can say yes to extra usage

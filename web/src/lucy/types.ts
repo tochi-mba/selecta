@@ -270,6 +270,41 @@ export type Permission = {
   run: string | null;
 };
 
+/** Lucy's one-click actions (lucy.actions, docs/engineering/lucy-actions.md): something she asks
+ * to do, which waits for the person's click. The server holds the truth; the page shows it. */
+export type ActionKind =
+  | 'mix.apply' | 'mix.playNew' | 'mix.saveDraft' | 'mix.playNext' | 'mix.skipTo' | 'mix.steer' | 'mix.transition' | 'mix.lock'
+  | 'songs.neverPlay' | 'songs.favourite' | 'transitions.rate' | 'room.open' | 'room.end' | 'room.requests' | 'playback.moveTo';
+export type ActionStatus = 'pending' | 'applying' | 'applied' | 'declined' | 'stale' | 'replaced' | 'failed' | 'undone';
+export type ActionSong = { title: string; artist: string };
+export type ActionPreview = { before?: number; after?: number; removed?: number; added?: number; minutes?: number; next_up?: ActionSong };
+export type ActionOptionId = 'apply' | 'after_this_song' | 'now' | 'save' | 'accept';
+export type ActionOption = { id: ActionOptionId; label: string; primary: boolean };
+/** Work only the page can do (playback kinds): it does it, then says how it went (`/done`). */
+export type PageRun = { kind: string; args: Record<string, unknown> };
+
+export type ChatAction = {
+  id: string;
+  kind: ActionKind;
+  status: ActionStatus;
+  title: string;
+  summary: string;
+  preview: ActionPreview | null;
+  options: ActionOption[];
+  result: { message: string; next_up?: ActionSong } | null;
+  undo: { available: boolean; reason?: string };
+  error: string | null;
+  run_on_page: PageRun | null;
+  conversation_id: string;
+  turn_id: string | null;
+  /** Seconds. */
+  created_at: number;
+  updated_at: number;
+};
+
+/** Why the server would not take a press (409 and 403 `code`s). */
+export type ActionRefusalCode = 'stale' | 'not_waiting' | 'expired' | 'not_allowed' | 'flag_off' | 'lucy_off';
+
 export type Snapshot = {
   conversation: Conversation;
   messages: Message[];
@@ -281,6 +316,8 @@ export type Snapshot = {
   event_schema: number;
   /** Cloud: older messages exist before the first one here (read them a page at a time). */
   more?: boolean;
+  /** Cloud (lucy.actions): the actions Lucy asked for in this conversation. */
+  actions?: ChatAction[];
 };
 
 export type Selection = { occurrence?: string; seam?: [string, string] };
