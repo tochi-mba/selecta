@@ -563,7 +563,7 @@ export function Now(props: ViewProps) {
     return () => {
       live = false;
     };
-  }, [item?.song_id, detailAttempt, analysisAvailable, waveformOf, cloudGridOf]);
+  }, [item?.song_id, detailAttempt, analysisAvailable, waveformOf, cloudGridOf, cloudState?.status]);
 
   useEffect(() => setRated(''), [now.lastSeamKey]);
 

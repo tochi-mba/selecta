@@ -325,6 +325,13 @@ export function CloudApp() {
         setNeedsOnboarding(true);
         setAccountFeatures(null);
         setAccount(null);
+      } else if (shownAccount.current && accountMisses.current < 2 && isOnline()) {
+        // When the account is already loaded, quietly retry transient blips twice before
+        // flashing the "Can't reach SelectaDJ Cloud" banner over the active page.
+        window.clearTimeout(accountRetry.current);
+        const wait = Math.min(ACCOUNT_RETRY.maxMs, ACCOUNT_RETRY.firstMs * 2 ** accountMisses.current);
+        accountMisses.current += 1;
+        accountRetry.current = window.setTimeout(() => void refreshLatest.current(), wait);
       } else {
         setError((problem as Error).message);
         setProblem({ kind: accountProblem(problem), message: (problem as Error).message });

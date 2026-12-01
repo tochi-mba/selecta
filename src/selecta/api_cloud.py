@@ -388,20 +388,15 @@ def create_cloud_app(
 
         def check() -> tuple[str, HTTPException | None]:
             nonlocal answers
+            claims = _bearer(request, verifier)
+            request.state.verified_claims = claims
             principal = _principal(
-                engine,
-                _bearer(request, verifier),
-                request.headers.get("x-workspace-id"),
-                allow_suspended=True,
+                engine, claims, request.headers.get("x-workspace-id"), allow_suspended=True,
             )
             with transaction(engine, principal.workspace.id) as conn:
-                # one read of the account answers every question this request asks of it
                 account = cloud_gate.Reading(conn, principal, rule_cache)
                 if binding:
                     answers = account.answers()
-                # The same live decision drives the per-cohort request metric. This keeps the
-                # rollout dashboard tied to actual account targeting instead of browser claims,
-                # request parameters or an inferred account identity.
                 local_first = account.decide("cloud.local_first").on
                 cohort = "browser_first" if local_first else "hosted"
                 if route_is_self_gated:
@@ -492,7 +487,8 @@ def create_cloud_app(
     )
 
     def current_claims(request: Request) -> Claims:
-        return _bearer(request, verifier)
+        cached = getattr(request.state, "verified_claims", None)
+        return cached if cached is not None else _bearer(request, verifier)
 
     def rule_snapshot():
         rule_cache.refresh_if_stale()
@@ -647,8 +643,8 @@ def create_cloud_app(
                 if len(batch) >= 100:
                     await fanout.wait(waiter, 0)
                 else:
-                    # Check revoked sessions promptly, even while PostgreSQL LISTEN is live.
-                    await fanout.wait(waiter, min(fanout.poll_s(), 2.0))
+                    # Check revoked sessions promptly without polling Postgres every 2s per tab.
+                    await fanout.wait(waiter, min(fanout.poll_s(), 5.0))
 
         return StreamingResponse(
             frames(),

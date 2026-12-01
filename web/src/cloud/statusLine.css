@@ -13,12 +13,14 @@
   height: 0;
   padding: 0 var(--page-gutter);
   overflow: visible;
+  pointer-events: none;
 }
 :root[data-status-line='on'] .shell[data-mode='cloud'] .shell-banners.shell-banners > :is([data-notice-expanded], [data-notice-folded]) {
   max-width: 100%;
   margin: var(--space-2) 0 0;
   padding-inline-end: calc(var(--control-height) + var(--space-2));
   box-shadow: var(--shadow-overlay);
+  pointer-events: auto;
 }
 :root[data-status-line='on'] .shell[data-mode='cloud'] .shell-banners.shell-banners > :is([data-notice-expanded], [data-notice-folded]):not(.warn, [role='alert'], .room-open-line) {
   background: var(--surface-overlay);
@@ -43,6 +45,7 @@
   border: 0;
   background: none;
   color: var(--text-soft);
+  pointer-events: auto;
 }
 /* while the waiting notes are open the line's own button is still there; nothing else moves */
 

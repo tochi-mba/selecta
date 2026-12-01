@@ -12,6 +12,7 @@ import { CatalogLookups } from './CatalogLookups';
 import type { AccountProblem } from './accountStates';
 import { Skeleton } from '../ui/controls';
 import { Account, holdsHostedStorage, idempotencyKey, isOverQuota, Page, pageShown, planName } from './api';
+import { Billing } from './Billing';
 import { PrivacyNoticeDraft, showsPrivacyDraft } from './PrivacyNoticeDraft';
 import { checkoutBody, checkoutProblem, Consent, rememberPlanBeforeCheckout, type useCheckoutReturn } from './checkout';
 import { LIBRARY_STATES_FLAG } from './libraryState';
@@ -22,7 +23,6 @@ import { WorkspaceNameOffer } from './WorkspaceNameOffer';
 import { MustHaveSurvey } from './survey/MustHaveSurvey';
 import { PageUploadChip } from './uploadPage/PageUploadChip';
 
-const Billing = lazy(() => import('./Billing').then((m) => ({ default: m.Billing })));
 const UploadsPanel = lazy(() => import('./Uploads').then((m) => ({ default: m.UploadsPanel })));
 import { endUploadRuns } from './uploadPage/uploadRun';
 import { isHostedAccount } from './deviceMusicGate';
@@ -201,7 +201,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
     ]}
     danger={[<AccountDanger busy={busy('everywhere') || busy('delete')} onSignOutEverywhere={signOutEverywhere} onDelete={deleteAccount} />]}
   />;
-  const billing = <SettingsLayout current="billing" places={places}><Suspense fallback={<Skeleton variant="cards" lines={3} label="Loading plan and billing" />}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={(flow) => void openPortal(flow)} api={api} workspaceId={account.workspace.id} /></Suspense></SettingsLayout>;
+  const billing = <SettingsLayout current="billing" places={places}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={(flow) => void openPortal(flow)} api={api} workspaceId={account.workspace.id} /></SettingsLayout>;
   const uploaded = () => { void refreshAccount(); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); };
   const uploads = <Suspense fallback={<Skeleton variant="rows" lines={4} label="Loading uploads" />}><UploadsPanel api={api} workspaceId={account.workspace.id} setError={setError} setNotice={setNotice} blocked={quotaBlock} onAccepted={uploaded} perFile={flagOn(LIBRARY_STATES_FLAG)} side={flagOn('cloud.page_layout') ? <StorageMeter account={account} /> : undefined} account={account} /></Suspense>;
   // cloud.upload_page: songs chosen on Upload music keep uploading on every page, shown in one line above it
