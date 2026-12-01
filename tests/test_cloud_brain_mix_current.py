@@ -233,3 +233,63 @@ def test_on_for_an_account_with_the_cloud_library_and_off_for_one_without(cloud)
         assert answer.json()["detail"]["flag"] == "cloud.account_mixes"
     assert _events(cloud, alice) == []
     assert client.get("/api/mix", headers=_auth(BOB)).status_code == 200
+
+
+def test_each_event_says_what_made_the_change_and_whether_the_music_keeps_playing(cloud):
+    """cloud.live_merge: `origin` (device, lucy or undo) and `keep_playing`. A device's change is
+    a new mix unless it says it keeps playing; Lucy's keeps playing unless told otherwise; Undo
+    always does. Only a device of this workspace is named, by id as by name."""
+    from selecta.cloud_brain.mix_current import asked
+
+    client, (a, b, c, *_rest) = cloud["client"], cloud["ids"]
+    with cloud["engine"].connect() as connection:
+        alice = _owner_workspace(connection, ALICE)
+    phone = _device(cloud, "Phone")
+    bobs = _device(cloud, "Bob's phone", BOB)
+
+    def last() -> dict:
+        return _events(cloud, alice)[-1]
+
+    client.put(
+        f"/api/mix/order?device_id={phone}", headers=_auth(ALICE),
+        json={"song_ids": [a, b, c], "name": "Friday"},
+    )
+    assert last()["origin"] == "device" and last()["keep_playing"] is False
+    assert last()["updated_by_device_id"] == phone
+
+    client.put(
+        f"/api/mix/order?device_id={phone}&keep_playing=1", headers=_auth(ALICE),
+        json={"song_ids": [a, c]},
+    )
+    assert last()["origin"] == "device" and last()["keep_playing"] is True
+
+    client.put(
+        f"/api/mix/order?device_id={phone}&origin=lucy", headers=_auth(ALICE),
+        json={"song_ids": [c, a]},
+    )
+    assert last()["origin"] == "lucy" and last()["keep_playing"] is True
+    assert last()["order"] == _joined([c, a])
+
+    client.put(
+        "/api/mix/order?origin=lucy&keep_playing=0", headers=_auth(ALICE),
+        json={"song_ids": [b, c]},
+    )
+    assert last()["origin"] == "lucy" and last()["keep_playing"] is False
+    assert last()["updated_by_device_id"] is None
+
+    # a query never claims Undo; the Undo route always keeps playing
+    client.put(
+        f"/api/mix/order?device_id={bobs}&origin=undo", headers=_auth(ALICE),
+        json={"song_ids": [a, b]},
+    )
+    assert last()["origin"] == "device" and last()["keep_playing"] is False
+    assert last()["updated_by_device_id"] is None and last()["updated_by_device_name"] is None
+    undone = client.post(f"/api/mix/undo?device_id={phone}&origin=lucy", headers=_auth(ALICE))
+    assert undone.json()["undone"]
+    assert last()["origin"] == "undo" and last()["keep_playing"] is True
+    assert last()["order"] == _joined(_order(undone)) == _joined([b, c])
+
+    assert asked(None, None) == ("device", False)
+    assert asked("lucy", None) == ("lucy", True)
+    assert asked("lucy", "no") == ("lucy", False)
+    assert asked("something", "true") == ("device", True)

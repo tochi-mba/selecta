@@ -295,9 +295,17 @@ def _room_for(mixes: StoreMixes, draft: int | None, more: int) -> None:
         raise HTTPException(409, f"A mix holds at most {MOST_SONGS} songs.")
 
 
-def _told(mixes: StoreMixes, request: Request, answer: dict) -> dict:
-    """Every open device hears that the current mix is now `answer`'s."""
-    return mix_current.told(mixes, answer, request.query_params.get(mix_current.DEVICE_PARAM))
+def _told(mixes: StoreMixes, request: Request, answer: dict, *, undo: bool = False) -> dict:
+    """Every open device hears that the current mix is now `answer`'s: what made the change, and
+    whether the music keeps playing (`mix_current.asked`; Undo always keeps playing)."""
+    query = request.query_params
+    origin, keep_playing = mix_current.asked(
+        query.get(mix_current.ORIGIN_PARAM), query.get(mix_current.KEEP_PLAYING_PARAM)
+    )
+    if undo:
+        origin, keep_playing = "undo", True
+    device = query.get(mix_current.DEVICE_PARAM)
+    return mix_current.told(mixes, answer, device, origin=origin, keep_playing=keep_playing)
 
 
 def _a_new_draft(mixes: StoreMixes) -> None:
@@ -580,7 +588,7 @@ def install(
             undone = mix.undo(mixes, draft)
             answer = {**payload(mixes, draft), "undone": undone}
             # Undo of the current mix brings back the one before, on every device
-            return _told(mixes, request, answer) if draft is None and undone else answer
+            return _told(mixes, request, answer, undo=True) if draft is None and undone else answer
 
     @app.post("/api/mix/clear")
     def clear_mix(

@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { setFlags } from '../flags';
 import { Api, extrapolate, FADE_MS, SessionState, Speaker, SPEAKER_POLL_MS, START_DELAY_MS, sameView, usePlaybackDevice } from './usePlaybackDevice';
 
 const session = (over: Partial<SessionState>): SessionState => ({
@@ -273,6 +274,9 @@ describe('a look at the session that found nothing new', () => {
   });
 
   it('reloads audio when the session programme replaces the song at the same index', async () => {
+    // cloud.live_merge off, as before it: with it on, the replaced song plays out first
+    // (usePlaybackDevice.liveMerge.test.ts)
+    setFlags({ 'cloud.live_merge': false });
     const clock = Date.now() / 1000;
     let currentSeq = 4;
     let currentProgramme = [{ song_id: 1, sha256: 'a' }];
@@ -315,6 +319,6 @@ describe('a look at the session that found nothing new', () => {
       await act(async () => { await hook.result.current.refreshSession(); });
       expect(speaker.start).toHaveBeenCalledTimes(2);
       expect(loadedSong).toBe(99);
-    } finally { hook.unmount(); }
+    } finally { hook.unmount(); setFlags(null); }
   });
 });

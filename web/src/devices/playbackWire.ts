@@ -91,6 +91,9 @@ export interface Speaker {
   position(): Position | null;
   /** The catalogue song id actually loaded and sounding in the engine, when known. */
   currentSongId?(): number | null;
+  /** cloud.live_merge: the playing song was removed from the programme and plays out; the song
+   * now at its place comes next (engine/programmeMerge.ts). */
+  detached?(): boolean;
   active(): boolean;
   /** Release listeners and locally cached audio when the device UI unmounts. */
   dispose?(): void;
