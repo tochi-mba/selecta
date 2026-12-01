@@ -162,10 +162,20 @@ LATER_MOVES_OFF = {
 }
 
 
+PLANNER_AS_BEFORE = {
+    "planner.rhythm_fit": False,
+    "planner.phrase_offsets": False,
+    "planner.style_trajectory": False,
+    "planner.moments": False,
+}
+"""Planner rules on by default since the baseline (the owner's approval, 2026-12-01): off, the
+planner scores as the baseline did."""
+
+
 def as_before(a, b, also=None, **keywords) -> list[list]:
     """The candidates for the pair with the moves that came after the baseline off, and any
     flags in `also` as given."""
-    with flags.bound({**LATER_MOVES_OFF, **(also or {})}):
+    with flags.bound({**LATER_MOVES_OFF, **PLANNER_AS_BEFORE, **(also or {})}):
         return as_rows(enumerate_candidates(a, b, **keywords))
 
 
@@ -185,8 +195,9 @@ def test_the_later_moves_are_what_the_baseline_leaves_out():
 # --- Flags off: nothing changes ------------------------------------------------------------------
 
 
-def test_both_flags_are_off_by_default():
-    assert not flags.on("planner.rhythm_fit") and not flags.on("planner.calibrated_gates")
+def test_one_drummer_is_on_and_calibrated_gates_off_by_default():
+    # one drummer went on by the owner's approval (2026-12-01); applying calibration stays theirs
+    assert flags.on("planner.rhythm_fit") and not flags.on("planner.calibrated_gates")
 
 
 @pytest.mark.parametrize("label", list(pairs()))
@@ -207,8 +218,9 @@ def test_overrides_without_the_flag_change_nothing(label):
 
 def test_with_the_flag_off_no_one_drummer_and_no_pattern_read():
     a, b = pairs()["four into broken"]
-    assert not one_drummer(a, b, 48, 0, 16)
-    script = _blend_script(a, b)
+    with flags.bound({"planner.rhythm_fit": False}):
+        assert not one_drummer(a, b, 48, 0, 16)
+        script = _blend_script(a, b)
     assert "one_drummer" not in script.meta and script.b.high.is_constant(1.0)
 
 
@@ -247,7 +259,8 @@ def test_a_song_with_no_pattern_gets_no_opinion_and_no_error():
 
 def test_with_the_flag_on_a_clash_is_named_and_costs_a_little():
     a, b = pairs()["four into broken"]
-    with flags.bound(RHYTHM_ON):
+    # the one-drummer rule alone, against the baseline: the other planner rules stay as before
+    with flags.bound({**PLANNER_AS_BEFORE, **RHYTHM_ON}):
         found = enumerate_candidates(a, b)
     blends = [c for c in found if c.recipe.name == "bass_swap_blend"]
     assert blends and all("one song's drums at a time" in c.reasons for c in blends)

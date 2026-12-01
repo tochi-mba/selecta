@@ -35,6 +35,12 @@ TARGET_LUFS = -14.0
 PEAK_CEILING_DB = -1.0
 VOCAL_MARGIN = 0.25
 HOOK_LEAD_BARS = (4, 8, 16)
+# analysis.drops: a drop is a section that comes in this much louder than the bars before it (the
+# step `arrival_at` already counts as an arrival), with the low band's share of the level up by
+# this much: the kick and bass are back ("Smooth DJ mix transitions": the drop is the payoff).
+DROP_ENERGY_RISE = 0.12
+DROP_LOW_RISE = 0.04
+DROP_LOOK_BARS = 4
 # r8d: what a SongInfo is built from. The raw beats and the waveform stay in the file unread.
 SONG_ARRAYS = (
     "beats",
@@ -118,6 +124,7 @@ class SongInfo:
     swing_bars: np.ndarray | None = None
     _line_index: tuple | None = field(default=None, repr=False, compare=False)
     _phrases: dict[int, float] | None = field(default=None, repr=False, compare=False)
+    _drops: list[int] | None = field(default=None, repr=False, compare=False)
 
     @property
     def name(self) -> str:
@@ -206,6 +213,34 @@ class SongInfo:
             self._phrases = found
         return self._phrases
 
+    def drop_start_bars(self) -> list[int]:
+        """Bars where a drop lands: a section that comes in loud after quieter bars, with its kick
+        and bass back. Read from the bar arrays every analysed song already has, in both Cloud
+        modes, so nothing is measured again (analysis.drops)."""
+        if self._drops is None:
+            energy, low = self.energy_bars, self.low_share_bars
+            found: list[int] = []
+            if energy is not None and energy.size and low is not None and low.size == energy.size:
+                for section in self.sections[1:]:
+                    start = int(section["start_bar"])
+                    if start < DROP_LOOK_BARS or start + 1 >= energy.size:
+                        continue
+                    before = slice(start - DROP_LOOK_BARS, start)
+                    stop = min(start + DROP_LOOK_BARS, int(section["end_bar"]), energy.size)
+                    after = slice(start, stop)
+                    rise = float(energy[after].mean()) - float(energy[before].mean())
+                    low_rise = float(low[after].mean()) - float(low[before].mean())
+                    if rise >= DROP_ENERGY_RISE and low_rise >= DROP_LOW_RISE:
+                        found.append(start)
+            self._drops = found
+        return self._drops
+
+    def section_at(self, bar: int) -> dict | None:
+        for section in self.sections:
+            if section["start_bar"] <= bar < section["end_bar"]:
+                return section
+        return None
+
     def section_label_at(self, bar: int) -> str | None:
         for section in self.sections:
             if section["start_bar"] <= bar < section["end_bar"]:
@@ -241,6 +276,12 @@ class SongInfo:
         floor = min_played
         if first_chorus_end is not None:
             floor = max(self.bar_time(first_chorus_end), min_played)
+        if flags.on("analysis.drops"):
+            # the payoff first: a song with a drop is left only once its first drop has played
+            first_drop = min(self.drop_start_bars(), default=None)
+            section = self.section_at(first_drop) if first_drop is not None else None
+            if section is not None:
+                floor = max(floor, self.bar_time(int(section["end_bar"])))
         phrases = flags.on("analysis.phrases")
         cues = self._exit_cues_after(floor, party, phrases)
         cues = cues or self._exit_cues_after(min_played, party, phrases)
@@ -307,6 +348,7 @@ class SongInfo:
         limit = self.duration * 0.55
         cues: list[Cue] = []
         seen: set[int] = set()
+        drops = set(self.drop_start_bars()) if flags.on("analysis.drops") else set()
         for section in self.sections:
             bar = section["start_bar"]
             if bar in seen or bar >= bars.size:
@@ -320,6 +362,8 @@ class SongInfo:
                 continue
             if bar == 0:
                 quality, kind = 0.85, "song start"
+            elif drops and bar in drops:
+                quality, kind = 0.7, "drop"
             elif section["label"] == "chorus":
                 quality, kind = 0.7, "chorus"
             elif section["label"] == "verse":

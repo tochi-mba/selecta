@@ -9,7 +9,7 @@ from selecta.api_cloud import CloudConfigurationError, CloudSettings, create_clo
 from selecta.flags import signed_out
 from selecta.identity.tokens import Claims
 from selecta.modes import Mode, current_mode
-from selecta.persistence import make_engine, metadata
+from selecta.persistence import make_engine, metadata, migrate
 from selecta.persistence.migrate import current, downgrade, head, pending_changes, upgrade
 from selecta.persistence.registry import load_all_tables
 from selecta.rooms.cloud_ports import RoomPorts
@@ -65,6 +65,31 @@ def test_cloud_health_and_readiness_are_explicit(cloud):
         result = client.get("/api/ready")
         assert result.status_code == 200
         assert result.json()["schema"] == head() == current(engine)
+
+
+def test_readiness_holds_while_a_newer_release_migrates_and_refuses_a_database_behind(cloud):
+    """Render pulls an instance whose health check fails, and with one instance that is an outage.
+    A deploy migrates before its new instances start, so the running code meets a migration it
+    doesn't ship and stays ready; a database behind the code is not ready (2026-12-01)."""
+    app, engine, _ = cloud
+    metadata.drop_all(engine)
+    upgrade(engine)
+    older = next(rev for rev in migrate._shipped()[1] if rev != head())
+
+    def at(revision: str):
+        with engine.begin() as connection:
+            connection.execute(sa.text("UPDATE alembic_version SET version_num = :rev"),
+                               {"rev": revision})
+        return client.get("/api/ready")
+
+    with TestClient(app) as client:
+        newer = at("from_a_newer_release")
+        assert newer.status_code == 200
+        assert newer.json()["schema"] == "from_a_newer_release"
+        behind = at(older)
+        assert behind.status_code == 503
+        assert behind.json() == {"status": "not_ready", "reason": "migrations_pending"}
+    assert migrate.schema_state(engine) == ("behind", older)
 
 
 def test_cloud_factory_does_not_query_database_before_server_binds(tmp_path):

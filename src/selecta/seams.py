@@ -973,6 +973,7 @@ class SeamStore:
             "passed": report.passed,
             "near_miss": not report.passed and good_enough(report),
             "checks": _plain_checks(report),
+            "measures": dict(report.measures),
             "pair": pair_facts(script),
         }
         (folder / "seam.json").write_text(json.dumps(result, indent=1), "utf-8")

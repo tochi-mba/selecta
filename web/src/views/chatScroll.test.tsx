@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { END_PX, followBy, PEEK_PX, spacerFor, useChatScroll } from './chatScroll';
 
 const VIEW = 600;
@@ -25,10 +25,11 @@ function chat(heights: Array<[string, number]>) {
   const spacerHeight = () => parseFloat(spacer.style.height) || 0;
   const total = () => items.reduce((sum, one) => sum + Number(one.dataset.h), 0) + spacerHeight();
   const offsetOf = (item: HTMLElement) => items.slice(0, items.indexOf(item)).reduce((sum, one) => sum + Number(one.dataset.h), 0);
-  Object.defineProperty(box, 'clientHeight', { get: () => VIEW });
+  let viewHeight = () => VIEW;
+  Object.defineProperty(box, 'clientHeight', { get: () => viewHeight() });
   Object.defineProperty(box, 'scrollHeight', { get: total });
   Object.defineProperty(box, 'scrollTop', { get: () => top, set: (value: number) => { top = Math.max(0, Math.min(value, Math.max(0, total() - VIEW))); } });
-  box.getBoundingClientRect = () => rect(0, VIEW);
+  box.getBoundingClientRect = () => rect(0, viewHeight());
   const add = (className: string, height: number) => {
     const item = document.createElement('li');
     item.className = className;
@@ -39,7 +40,7 @@ function chat(heights: Array<[string, number]>) {
     return item;
   };
   for (const [className, height] of heights) add(className, height);
-  return { box, root, spacer, add, spacerHeight, top: () => top, scrollTo: (value: number) => { box.scrollTop = value; } };
+  return { box, root, spacer, add, spacerHeight, total, setViewHeight: (next: () => number) => { viewHeight = next; }, top: () => top, scrollTo: (value: number) => { box.scrollTop = value; } };
 }
 
 function follow(world: ReturnType<typeof chat>, options: { openAt?: 'page' | 'latest'; ongoing?: boolean } = {}) {
@@ -162,5 +163,102 @@ describe('UF-0387-07 sending keeps what matters in view, and streaming never tak
     const added = world.add('lucy-log-plan', 200);
     view.changed();
     expect(added.getBoundingClientRect().bottom).toBeLessThanOrEqual(VIEW);
+  });
+});
+
+/** A finger on the box: it goes down, drags (the scroll that makes), and the page reports each step. */
+function finger(world: ReturnType<typeof chat>) {
+  const fire = (type: string, target: EventTarget = world.box) => act(() => { target.dispatchEvent(new Event(type, { bubbles: true })); });
+  return {
+    down: () => fire('touchstart'),
+    move: (to: number) => { fire('touchmove'); act(() => { world.scrollTo(to); world.box.dispatchEvent(new Event('scroll')); }); },
+    coast: (to: number) => act(() => { world.scrollTo(to); world.box.dispatchEvent(new Event('scroll')); }),
+    up: () => fire('touchend', window),
+  };
+}
+
+describe('a finger scrolling Lucy on a phone', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('is never pulled back to the newest part while it drags, however much arrives', () => {
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 1400]]);
+    const view = follow(world, { ongoing: true });
+    const touch = finger(world);
+    world.scrollTo(500);
+    touch.down();
+    // a resize with nothing scrolled yet (the address bar, a streaming step) must not take the view
+    world.add('lucy-log-plan', 200);
+    view.changed();
+    const held = world.top();
+    expect(held).toBe(500);
+    touch.move(held - 120);
+    world.add('lucy-msg is-assistant', 300);
+    view.changed();
+    world.add('lucy-log-plan', 100);
+    view.changed();
+    expect(world.top()).toBe(held - 120);
+    touch.up();
+    expect(view.result.current.fresh).toBe(2);
+  });
+
+  it('keeps the swipe its own while it coasts after the finger lifts, so a late scroll is still yours', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 1400]]);
+    const view = follow(world, { ongoing: true });
+    const touch = finger(world);
+    touch.down();
+    touch.move(600);
+    touch.up();
+    // the fling carries on well past the old 350 ms window, one frame at a time
+    for (let at = 16, to = 560; at <= 900; at += 16, to -= 6) {
+      act(() => { vi.setSystemTime(at); });
+      touch.coast(to);
+    }
+    // it came to rest away from the end: reading, so new parts are counted, never chased
+    const rested = world.top();
+    world.add('lucy-log-plan', 200);
+    view.changed();
+    expect(world.top()).toBe(rested);
+    expect(view.result.current.fresh).toBe(1);
+  });
+
+  it('catches up with what arrived once the finger and its coasting are done, if it was following', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900]]);
+    const view = follow(world, { ongoing: true });
+    world.scrollTo(900 + 50 - VIEW);
+    const touch = finger(world);
+    touch.down();
+    const added = world.add('lucy-log-plan', 200);
+    view.changed();
+    // held still while the finger is down
+    expect(added.getBoundingClientRect().bottom).toBeGreaterThan(VIEW);
+    touch.up();
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(added.getBoundingClientRect().bottom).toBeLessThanOrEqual(VIEW);
+  });
+
+  it('a wheel still lets the page follow the moment it stops, as before', () => {
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900]]);
+    const view = follow(world, { ongoing: true });
+    yourScroll(world, 50 + 900 - VIEW);
+    const added = world.add('lucy-log-plan', 200);
+    view.changed();
+    expect(added.getBoundingClientRect().bottom).toBeLessThanOrEqual(VIEW);
+  });
+});
+
+describe('a box that has grown to hold the whole chat', () => {
+  it('never asks for a spacer taller than the screen, so it cannot feed on itself', () => {
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 400]]);
+    // no height of its own: it is as tall as everything inside it, the spacer too
+    world.setViewHeight(() => world.total());
+    const view = follow(world, { ongoing: true });
+    act(() => view.result.current.sent());
+    world.add('lucy-msg is-user is-sending', 50);
+    for (let round = 0; round < 6; round += 1) view.changed();
+    expect(world.spacerHeight()).toBeLessThanOrEqual(window.innerHeight);
   });
 });

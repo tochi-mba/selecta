@@ -535,6 +535,35 @@ def styles_for_language(language: str, stems: str = "sometimes") -> set[str] | N
     return {move for move in family if move_on(move)} or None
 
 
+# planner.phrase_offsets: how well two songs' phrase grids agree where B comes in, by the level they
+# still agree at. Listeners count 8-bar phrases inside 16- and 32-bar sections, so an offset breaks
+# every level above it ("Smooth DJ mix transitions", after Lerdahl and Jackendoff; real DJ blends
+# peak at 32-beat multiples, Kim et al. 2020).
+PHRASE_LEVELS = ((32, 1.0), (16, 0.8), (8, 0.5), (4, 0.2))
+PHRASE_OFFSET_WEIGHT = 0.2
+
+
+def phrase_offset_fit(a: SongInfo, b: SongInfo, a_bar: int, b_bar: int) -> float | None:
+    """1.0 when A at `a_bar` and B at `b_bar` sit at the same place in their 32-bar phrase grids
+    (counted from each one's section start), down to 0 when they are not even 4 bars apart."""
+    a_section, b_section = a.section_at(a_bar), b.section_at(b_bar)
+    if a_section is None or b_section is None:
+        return None
+    offset = abs((a_bar - int(a_section["start_bar"])) - (b_bar - int(b_section["start_bar"])))
+    return next((fit for level, fit in PHRASE_LEVELS if offset % level == 0), 0.0)
+
+
+def _peak_into_intro(a: SongInfo, b: SongInfo, a_leaves: int, b_at: int) -> bool:
+    """A leaves from its chorus or its drop while B is still in its intro: the momentum drops
+    ("don't mix from a high-intensity section into an intro", Mixed In Key)."""
+    section = a.section_at(max(a_leaves - 1, 0))
+    if section is None or b.section_label_at(b_at) != "intro":
+        return False
+    return section["label"] == "chorus" or (
+        flags.on("analysis.drops") and int(section["start_bar"]) in a.drop_start_bars()
+    )
+
+
 def _score(
     recipe: Recipe,
     a: SongInfo,
@@ -582,12 +611,34 @@ def _score(
             reasons.append("vocals take turns")
         share = _hook_in_fade(a, b, entry_cue, together)
         vocal_term *= 1.0 - HOOK_IN_FADE_PENALTY * share
+    phrase_term = 1.0
+    placing = flags.on("planner.phrase_offsets")
     if recipe.beatmatched:
         # B walks `fold` of its own bars for each of A's, so the landing bar scales with it
         landing = entry_cue.bar + round(together * fold_ratio(a, b))
         if landing in b.chorus_start_bars():
             entry_quality = min(1.0, entry_quality + 0.25)
             reasons.append("B's chorus lands as A leaves")
+        elif flags.on("planner.breakdown_swap") and landing in b.drop_start_bars():
+            # the breakdown swap: B's run-in plays under A, and B's drop is the one that lands
+            entry_quality = min(1.0, entry_quality + 0.25)
+            reasons.append("B's drop lands as A leaves")
+        if placing:
+            if _peak_into_intro(a, b, exit_cue.bar, landing):
+                return None
+            b_enters = exit_cue.bar - bars if room is None else room.b_enters_bar
+            same_pulse = fold_ratio(a, b) == 1
+            fit = phrase_offset_fit(a, b, b_enters, entry_cue.bar) if same_pulse else None
+            if fit is not None:
+                phrase_term = 1.0 - PHRASE_OFFSET_WEIGHT * (1.0 - fit)
+                if fit == 1.0:
+                    reasons.append("the two songs' phrases line up")
+    elif (
+        placing
+        and recipe.name != "cut_on_one"
+        and _peak_into_intro(a, b, exit_cue.bar, entry_cue.bar)
+    ):
+        return None
     motivation = 1.0
     if not recipe.beatmatched:
         landing = _tempo_free_landing(a, b, exit_cue, entry_cue, gap, gates)
@@ -643,7 +694,7 @@ def _score(
         + 0.15 * energy_term
         + 0.10 * (1.0 - key_penalty)
         + 0.10 * vocal_term
-    ) * (0.7 + 0.3 * _level_term(a, b, exit_cue, entry_cue, together)) * motivation
+    ) * (0.7 + 0.3 * _level_term(a, b, exit_cue, entry_cue, together)) * motivation * phrase_term
     # with the hand-set gate, 4 bars or fewer; a calibrated one counts from its own length
     hand_set = gates.overlap == MIN_OVERLAP_BARS
     short = bars <= SHORT_OVERLAP_BARS if hand_set else bars < gates.overlap

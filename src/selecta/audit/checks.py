@@ -50,6 +50,14 @@ TRUE_PEAK_LIMIT_DB = -1.0
 LOW_CLASH_LIMIT = 0.15
 STRETCH_TARGET = 0.05
 STRETCH_LIMIT = 0.08
+# Measured on every seam and kept on its record, but not a check yet: each becomes one only if the
+# owner's rated seams show it separates Good from Bad ("Smooth DJ mix transitions": kicks within
+# 10 ms, and no more than about 1 LU of level change at the switch).
+KICK_BAND_HZ = 150.0
+KICK_HOP_SECONDS = 0.001
+KICK_MAX_LAG_MS = 80
+KICK_MIN_MATCH = 0.3
+SWITCH_WINDOW_SECONDS = 3.0
 
 
 @dataclass
@@ -66,6 +74,9 @@ class Check:
 @dataclass
 class AuditReport:
     checks: list[Check] = field(default_factory=list)
+    measures: dict[str, float] = field(default_factory=dict)
+    """Numbers measured on the seam that no check judges yet (`kick lag ms`, `switch step lu`):
+    kept on the seam's record so ratings can be read against them."""
 
     @property
     def passed(self) -> bool:
@@ -393,6 +404,71 @@ def _low_clash(rendered: Rendered) -> Check | None:
     )
 
 
+def _kick_envelope(audio: np.ndarray) -> np.ndarray:
+    """The rise of a song's low band, one value per millisecond: where its kicks land."""
+    low = dsp.zero_phase_lowpass(audio, KICK_BAND_HZ).mean(axis=1)
+    hop = int(KICK_HOP_SECONDS * SAMPLE_RATE)
+    usable = low.size - low.size % hop
+    if usable < 2 * hop:
+        return np.zeros(0)
+    level = np.log1p(1000.0 * np.mean(low[:usable].reshape(-1, hop) ** 2, axis=1))
+    return np.maximum(np.diff(level, prepend=level[0]), 0.0)
+
+
+def kick_lag_ms(rendered: Rendered) -> float | None:
+    """How far B's kicks land behind A's through the overlap (+ is B late), from the low band of
+    each song as rendered: the lag that lines the two up best. None when there is no shared kick
+    to measure (a break, or no drums)."""
+    start, end = rendered.script.overlap
+    if end - start < 2.0:
+        return None
+    lo, hi = int(start * SAMPLE_RATE), int(end * SAMPLE_RATE)
+    env_a = _kick_envelope(rendered.a_dry[lo:hi])
+    env_b = _kick_envelope(rendered.b_dry[lo:hi])
+    size = min(env_a.size, env_b.size)
+    reach = int(KICK_MAX_LAG_MS / 1000 / KICK_HOP_SECONDS)
+    if size <= 2 * reach:
+        return None
+    env_a, env_b = env_a[:size], env_b[:size]
+    scale = float(np.sqrt(np.dot(env_a, env_a) * np.dot(env_b, env_b)))
+    if scale <= 0:
+        return None
+    def matched(lag: int) -> float:
+        early, late = max(0, -lag), max(0, lag)
+        return float(np.dot(env_a[early : size - late], env_b[late : size - early]))
+
+    scores = np.array([matched(lag) for lag in range(-reach, reach + 1)]) / scale
+    best = int(np.argmax(scores))
+    if scores[best] < KICK_MIN_MATCH:
+        return None
+    offset = 0.0
+    if 0 < best < scores.size - 1:
+        left, peak, right = scores[best - 1], scores[best], scores[best + 1]
+        curve = left - 2 * peak + right
+        if curve < 0:
+            offset = float(np.clip(0.5 * (left - right) / curve, -0.5, 0.5))
+    return round((best - reach + offset) * KICK_HOP_SECONDS * 1000.0, 1)
+
+
+def switch_step_lu(rendered: Rendered) -> float | None:
+    """How much louder the mix is just after the overlap ends than just before it, in LU, on
+    SWITCH_WINDOW_SECONDS either side (EBU R 128's short-term window)."""
+    import pyloudnorm
+
+    switch = rendered.script.overlap[1]
+    window = int(SWITCH_WINDOW_SECONDS * SAMPLE_RATE)
+    at = int(switch * SAMPLE_RATE)
+    audio = rendered.audio
+    if at - window < 0 or at + window > audio.shape[0]:
+        return None
+    meter = pyloudnorm.Meter(SAMPLE_RATE)
+    before = float(meter.integrated_loudness(audio[at - window : at].astype(np.float64)))
+    after = float(meter.integrated_loudness(audio[at : at + window].astype(np.float64)))
+    if not (np.isfinite(before) and np.isfinite(after)):
+        return None
+    return round(after - before, 2)
+
+
 def _chroma_frames(audio: np.ndarray) -> np.ndarray:
     import librosa
 
@@ -456,6 +532,13 @@ def audit(
             fix="change_recipe",
         )
     )
+    if script.expects_beats_aligned:
+        lag = kick_lag_ms(rendered)
+        if lag is not None:
+            report.measures["kick lag ms"] = lag
+    step = switch_step_lu(rendered)
+    if step is not None:
+        report.measures["switch step lu"] = step
     stretch = max(script.a.warp.max_stretch, script.b.warp.max_stretch)
     report.checks.append(
         Check(
