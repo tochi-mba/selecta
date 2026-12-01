@@ -309,6 +309,13 @@ FLAG_DARK = {
     # routes act only on the caller's own user id and workspace (`test_bf_local_first_labs.py`).
     ("POST", "/api/account/labs/local-first/join"),
     ("POST", "/api/account/labs/local-first/feedback"),
+    # Billing v3 / add-ons / party pass / purchase celebration ship dark until Stripe prices exist.
+    ("GET", "/api/billing/receipt"),
+    ("GET", "/api/billing/storage-addon"),
+    ("PUT", "/api/billing/storage-addon"),
+    ("DELETE", "/api/billing/storage-addon"),
+    ("GET", "/api/billing/party-pass"),
+    ("POST", "/api/billing/party-pass/checkout"),
 }
 
 # Every route that can reach a workspace's data, with a body valid enough to get past
@@ -348,6 +355,8 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("POST", "/api/account/survey"): {"feeling": "very_disappointed"},
     ("POST", "/api/account/survey/dismiss"): None,
     ("GET", "/api/account/lucy"): None,
+    ("POST", "/api/lucy-cloud/hooks"): {"kind": "listen.steer", "page": "listen"},
+    ("POST", "/api/lucy-cloud/plans/{plan}/rerun"): {},
     # Lucy's conversation in Cloud (ADR-0476): every route names the workspace before anything
     ("GET", "/api/lucy-cloud/status"): None,
     ("PUT", "/api/lucy-cloud/settings"): {"enabled": True},
@@ -731,6 +740,7 @@ def world(tmp_path, monkeypatch):
                 "discovery_id": 1,
                 "memory_id": new_id(),
                 "preset_id": new_id(),
+                "plan": new_id(),
             },
             "derived": derived,
             "alice_keys": {original_key(alice_ws, asset_id), derived, f"s/{session_id}/object"},

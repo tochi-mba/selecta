@@ -24,6 +24,8 @@ Highest first:
 | R | Request a song | Typing | Same |
 | Z | Undo the newest change in the mix on screen | Browser undo is Ctrl Z, which is left alone | No modifier is used |
 | F | Fullscreen lyrics | Typing | Same |
+| L | Ask Lucy | Typing | Same |
+| Shift L | Quick ask Lucy | Typing | Same |
 | / | Search your library | Firefox quick find | The page takes it, because a search is what's being asked for |
 | ? | This list | Typing | Same |
 | Ctrl K or Cmd K | Search and commands | Some browsers focus their own search on it | The page takes it, unless the preference is off |

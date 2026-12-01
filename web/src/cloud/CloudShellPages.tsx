@@ -181,7 +181,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
           : route.page === 'listen' ? 'listen'
             : route.page === 'discover' ? 'pairs'
               : 'rows';
-    return <main className="page" id="main" aria-busy={!statusProblem}><h1 className="display small">{describeRoute(route).title}</h1>{statusProblem ? (offlineShell ? <StatusProblem words={statusProblem} onRetry={() => { setStatusProblem(''); refreshStatus(); refreshMix(); }} /> : <p role="alert">{statusProblem}</p>) : <Skeleton variant={bootVariant} lines={4} label="Opening your library" />}</main>;
+    return <main className="page" id="main" aria-busy={!statusProblem}><h1 className="display small">{describeRoute(route).title}</h1>{statusProblem ? (offlineShell ? <StatusProblem words={statusProblem} onRetry={() => { setStatusProblem(''); refreshStatus(); refreshMix(); }} /> : <p role="alert">{statusProblem}</p>) : <Skeleton variant={bootVariant} lines={bootVariant === 'vibes' ? 3 : bootVariant === 'library' ? 6 : 4} label="Opening your library" />}</main>;
   }
   if (newMember) {
     return (
