@@ -161,7 +161,7 @@ describe('capability registry', () => {
     expect(stemSeparationEvidenceState(stemEvidence('bf-tier3-htdemucs-pass'), { ...options, modelSha256: null }))
       .toMatchObject({ supported: false, reason: expect.stringMatching(/not published/) });
     expect(stemSeparationEvidenceState({ ...stemEvidence('bf-tier3-htdemucs-pass'), modelSha256: 'ff'.repeat(32) }, options))
-      .toMatchObject({ supported: false, reason: expect.stringMatching(/not the published one/) });
+      .toMatchObject({ supported: false, reason: expect.stringMatching(/older one/) });
     expect(stemSeparationEvidenceState({ ...stemEvidence('bf-tier3-htdemucs-pass'), crashGuard: { clear: false, reason: 'the last attempt to split stems on this device stopped the page', at: null } }, options))
       .toMatchObject({ supported: false, reason: expect.stringMatching(/stopped the page/) });
     expect(stemSeparationEvidenceState({ ...stemEvidence('bf-tier3-htdemucs-pass'), benchmark: stemBenchmark(0.8) }, options))

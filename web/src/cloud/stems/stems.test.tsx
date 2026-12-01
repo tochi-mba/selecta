@@ -215,6 +215,16 @@ describe('StemReadiness (seam row and Up next)', () => {
     expect(readinessWords(undefined)).toBeNull();
   });
 
+  it('stays quiet on a transition skipped only because this device has no working splitter', () => {
+    const skipped = { state: 'skipped' as const, why: 'the stem splitter isn’t downloaded on this device' };
+    expect(readinessWords(skipped, { state: 'absent', bytes: 1, needBytes: 2 })).toBeNull();
+    expect(readinessWords(skipped, { state: 'unsupported', code: 'other', reason: 'x' })).toBeNull();
+    expect(readinessWords(skipped, { state: 'downloading', received: 1, total: 2, paused: false })).toBeNull();
+    // with the splitter here, a skip says why
+    expect(readinessWords({ state: 'skipped', why: 'Too close to the end' }, { state: 'ready', bytes: 1, implementation: 'x' }))
+      .toBe('No stems for this transition: too close to the end.');
+  });
+
   it('marks a failed window as a warning', () => {
     render(<StemReadiness enabled status={{ state: 'failed', why: 'out of memory' }} />);
     expect(screen.getByRole('status')).toHaveClass('warn');

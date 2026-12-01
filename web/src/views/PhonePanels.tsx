@@ -149,7 +149,7 @@ export function LiveTransitionPanel(props: {
       )}
       <p className="hint">{hearWords}{words.detail ? ` ${words.detail}` : ''}</p>
       {stems?.offer(chosen)}
-      {stems?.readiness(playedKey(previous.song_id, item.song_id))}
+      {!cloudStatus && stems?.readiness(playedKey(previous.song_id, item.song_id))}
       {problem && <p className="warn" role="alert">{problem}</p>}
       <button type="button" className="pe-quiet" onClick={onAddBetween}><Icon name="plus" /> Add a song between these</button>
     </div>

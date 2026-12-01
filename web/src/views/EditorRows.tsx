@@ -190,7 +190,7 @@ const SeamRow = memo(function SeamRow({ item, previous, rowKey, seamKey, open, n
       )}
       {live && blocked && <p className="hint" id={blockedId}>{blocked}</p>}
       {live && stems?.offer(chosen)}
-      {live && stems?.readiness(playedKey(previous.song_id, item.song_id))}
+      {live && !cloudStatus && stems?.readiness(playedKey(previous.song_id, item.song_id))}
       {problem && <p className="warn" role="alert">{problem}</p>}
       {affected && <p className="drop-affected-note">Changes if the song is dropped there</p>}
       {/* keyed by what is planned and made, so when the real re-plan lands the diagram is drawn anew

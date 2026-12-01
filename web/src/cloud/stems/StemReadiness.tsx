@@ -14,7 +14,9 @@ export function readinessWords(status: WindowStatus | undefined, splitter?: Spli
     case 'running': return stalled ? READINESS.paused : READINESS.running(status.progress);
     case 'ready': return READINESS.ready;
     case 'failed': return READINESS.failed(status.why);
-    case 'skipped': return READINESS.skipped(status.why);
+    // skipped because this device has no working splitter: the stems card says why and offers it,
+    // so each transition stays quiet rather than repeating it
+    case 'skipped': return splitter && splitter.state !== 'ready' && splitter.state !== 'paused' ? null : READINESS.skipped(status.why);
   }
 }
 
