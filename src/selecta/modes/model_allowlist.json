@@ -5,6 +5,7 @@
     "beat_this.small0": {"status": "allowed", "used_for": "Beats and downbeats"},
     "beat_this.final0": {"status": "allowed", "used_for": "Beats and downbeats"},
     "demucs.htdemucs": {"status": "review", "used_for": "Stem separation"},
+    "spleeter.4stems": {"status": "allowed", "used_for": "Stem separation"},
     "torchaudio.wav2vec2_asr_base_960h": {"status": "allowed", "used_for": "Lyric alignment"}
   }
 }
