@@ -13,7 +13,10 @@ import type { Plugin } from 'vite';
 // downloads it. Any failure is a warning and the site still builds: without the file every
 // browser keeps its lighter beat finder (dsp/analysis/beatThis/gate.ts).
 
-const RELEASE = 'https://github.com/tochi-mba/selecta/releases/download/model-beat-this-small0-1';
+// The release and its file are fixed here, not read from artefact.json, so the build only ever
+// downloads from this one address; a record naming any other file is refused.
+const FILE = 'beat-this-small0.onnx';
+const SOURCE = `https://github.com/tochi-mba/selecta/releases/download/model-beat-this-small0-1/${FILE}`;
 const NOTICE = `Beat This small0, exported to ONNX for SelectaDJ (https://github.com/CPJKU/beat_this).
 
 MIT License
@@ -47,8 +50,9 @@ export const fetchingModels = (env: NodeJS.ProcessEnv = process.env): boolean =>
 /** Fetch the beat model into `outDir`, checked, with its notice. Returns what was written. */
 export async function addBeatModel(root: string, outDir: string, fetcher: typeof fetch = fetch): Promise<string> {
   const artefact = JSON.parse(await readFile(join(root, 'src/dsp/analysis/beatThis/artefact.json'), 'utf8')) as Artefact;
+  if (artefact.file !== FILE) throw new Error(`artefact.json names ${artefact.file}, but the release carries ${FILE}`);
   const target = join(outDir, artefact.path.replace(/^\//, ''));
-  const response = await fetcher(`${RELEASE}/${artefact.file}`, { redirect: 'follow', signal: AbortSignal.timeout(120_000) });
+  const response = await fetcher(SOURCE, { redirect: 'follow', signal: AbortSignal.timeout(120_000) });
   if (!response.ok) throw new Error(`the release answered ${response.status}`);
   const bytes = Buffer.from(await response.arrayBuffer());
   const sha256 = createHash('sha256').update(bytes).digest('hex');

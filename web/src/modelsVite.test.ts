@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -25,6 +25,19 @@ describe('the beat model in the site build (models.vite.ts)', () => {
     out = await mkdtemp(join(tmpdir(), 'models-'));
     await expect(addBeatModel(root, out, answering(new Uint8Array([1, 2, 3])))).rejects.toThrow(/not the recorded one/);
     await expect(addBeatModel(root, out, answering(new Uint8Array(), 404))).rejects.toThrow(/404/);
+  });
+
+  it('downloads only from the fixed release, and refuses a record naming another file', async () => {
+    out = await mkdtemp(join(tmpdir(), 'models-'));
+    const asked: string[] = [];
+    const recording = (async (url: string) => { asked.push(url); return new Response(new Uint8Array(), { status: 404 }); }) as unknown as typeof fetch;
+    await expect(addBeatModel(root, out, recording)).rejects.toThrow(/404/);
+    expect(asked).toEqual(['https://github.com/tochi-mba/selecta/releases/download/model-beat-this-small0-1/beat-this-small0.onnx']);
+    const other = join(out, 'root');
+    await mkdir(join(other, 'src/dsp/analysis/beatThis'), { recursive: true });
+    await writeFile(join(other, 'src/dsp/analysis/beatThis/artefact.json'), JSON.stringify({ ...artefact, file: 'elsewhere.onnx' }));
+    await expect(addBeatModel(other, out, recording)).rejects.toThrow(/names elsewhere.onnx/);
+    expect(asked).toHaveLength(1);
   });
 
   it.runIf(Boolean(process.env.SELECTA_LOCAL_BEAT_MODEL))('writes the recorded file where the browser asks for it, with its notice', async () => {
