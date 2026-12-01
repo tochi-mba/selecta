@@ -171,3 +171,24 @@ class TimbreSpace:
         if va is None or vb is None:
             return None
         return float(np.sqrt((((va - vb) / self.scale) ** 2).sum()) / self.typical)
+
+    def _scaled(self, song: SongInfo) -> np.ndarray | None:
+        vector = _timbre(song)
+        return None if vector is None else (vector - self.mean) / self.scale
+
+    def trajectory_fit(
+        self, previous: SongInfo | None, current: SongInfo, song: SongInfo
+    ) -> float | None:
+        """How close `song` sits to where the set is heading, 0 to 1 (planner.style_trajectory). The
+        target keeps moving the way the set has been moving, pulled back toward the library's
+        centre:
+        0.4 x centre + 0.6 x (1.1 x current - 0.1 x previous) (Vande Veire and De Bie 2018, whose
+        style-guided mix was preferred by 17 of 18 listeners). The centre is 0 in this scaled
+        space."""
+        here, there = self._scaled(current), self._scaled(song)
+        if here is None or there is None:
+            return None
+        before = self._scaled(previous) if previous is not None else None
+        heading = here if before is None else 1.1 * here - 0.1 * before
+        target = 0.6 * heading
+        return max(0.0, 1.0 - float(np.sqrt(((there - target) ** 2).sum())) / self.typical)

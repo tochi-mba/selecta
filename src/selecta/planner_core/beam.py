@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from selecta import flags
 from selecta.analysis.key import (
     camelot_diagonal_lift,
     camelot_distance,
@@ -78,6 +79,17 @@ MIX_FIT_WEIGHT = 0.25
 SAME_ARTIST_COST = 0.3
 SURE_GRID = 0.9
 OFF_MENU_PENALTY = 0.3
+# planner.style_trajectory: how far keeping to the set's heading pulls, below energy and tempo fit
+TRAJECTORY_WEIGHT = 0.15
+# planner.moments: a key lift into more energy is a moment; one is wanted every MOMENT_MINUTES or
+# so, at a peak of the energy shape, and not before ("save key energy boosts for every 20-30
+# minutes", Mixed In Key). A moment out of turn gives back the quick score's own small lift bonus.
+MOMENT_MINUTES = 20.0
+MOMENT_BONUS = 0.12
+MOMENT_OUT_OF_TURN = -0.06
+MOMENT_PEAK = 0.75
+# how long a song plays in a mix, for counting minutes along a path (a club mix plays 3-4 minutes)
+PLAYED_SECONDS = 210.0
 
 
 @dataclass(frozen=True)
@@ -265,6 +277,30 @@ def _best_move(
     return max(candidates, key=varied_score)
 
 
+def _is_moment(a: SongInfo, b: SongInfo) -> bool:
+    return b.energy > a.energy and camelot_energy_boost(a.camelot, b.camelot)
+
+
+def _moment_delta(
+    path: list[PlannedSong], current: SongInfo, song: SongInfo, progress: float, arc: str,
+    energy_arc: Sequence[float] | None,
+) -> float:
+    """A moment's pull: due (MOMENT_MINUTES since the last) at a peak of the energy shape, it is
+    wanted; any other time it gives back the small lift bonus the quick score gave it."""
+    if not _is_moment(current, song):
+        return 0.0
+    played = 0.0
+    for earlier, later in zip(reversed(path[:-1]), reversed(path), strict=False):
+        played += min(later.song.duration, PLAYED_SECONDS)
+        if _is_moment(earlier.song, later.song):
+            break
+    else:
+        played = MOMENT_MINUTES * 60.0  # none yet: the first is due
+    due = played >= MOMENT_MINUTES * 60.0
+    peak = target_energy(progress, arc, energy_arc) >= MOMENT_PEAK
+    return MOMENT_BONUS if due and peak else MOMENT_OUT_OF_TURN
+
+
 def plan_set(
     songs: list[SongInfo],
     start_id: int | None = None,
@@ -338,6 +374,8 @@ def plan_set(
             + memory.song_lift(song.id)
         )
 
+    heading = flags.on("planner.style_trajectory")
+    timed = flags.on("planner.moments")
     beams: list[tuple[float, list[PlannedSong]]] = [
         (0.0, [PlannedSong(first, None, "You started here")])
     ]
@@ -366,6 +404,21 @@ def plan_set(
                 # handoff and searches alternative bridges earlier in the beam.
                 options = [(score, song) for score, song in options if song.id != destination.id]
                 options.append((pair_score(current, destination, progress), destination))
+            if heading and space is not None:
+                before = path[-2].song if len(path) >= 2 else None
+                options = [
+                    (
+                        score + TRAJECTORY_WEIGHT
+                        * (space.trajectory_fit(before, current, song) or 0.0),
+                        song,
+                    )
+                    for score, song in options
+                ]
+            if timed:
+                options = [
+                    (score + _moment_delta(path, current, song, progress, arc, energy_arc), song)
+                    for score, song in options
+                ]
             if rng is not None:
                 options = [
                     (score + float(rng.normal(0.0, FRESHNESS)), song) for score, song in options

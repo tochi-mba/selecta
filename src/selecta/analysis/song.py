@@ -226,7 +226,8 @@ class SongInfo:
                     if start < DROP_LOOK_BARS or start + 1 >= energy.size:
                         continue
                     before = slice(start - DROP_LOOK_BARS, start)
-                    after = slice(start, min(start + DROP_LOOK_BARS, int(section["end_bar"]), energy.size))
+                    stop = min(start + DROP_LOOK_BARS, int(section["end_bar"]), energy.size)
+                    after = slice(start, stop)
                     rise = float(energy[after].mean()) - float(energy[before].mean())
                     low_rise = float(low[after].mean()) - float(low[before].mean())
                     if rise >= DROP_ENERGY_RISE and low_rise >= DROP_LOW_RISE:

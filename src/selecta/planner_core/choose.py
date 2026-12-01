@@ -627,12 +627,17 @@ def _score(
             if _peak_into_intro(a, b, exit_cue.bar, landing):
                 return None
             b_enters = exit_cue.bar - bars if room is None else room.b_enters_bar
-            fit = phrase_offset_fit(a, b, b_enters, entry_cue.bar) if fold_ratio(a, b) == 1 else None
+            same_pulse = fold_ratio(a, b) == 1
+            fit = phrase_offset_fit(a, b, b_enters, entry_cue.bar) if same_pulse else None
             if fit is not None:
                 phrase_term = 1.0 - PHRASE_OFFSET_WEIGHT * (1.0 - fit)
                 if fit == 1.0:
                     reasons.append("the two songs' phrases line up")
-    elif placing and recipe.name != "cut_on_one" and _peak_into_intro(a, b, exit_cue.bar, entry_cue.bar):
+    elif (
+        placing
+        and recipe.name != "cut_on_one"
+        and _peak_into_intro(a, b, exit_cue.bar, entry_cue.bar)
+    ):
         return None
     motivation = 1.0
     if not recipe.beatmatched:
