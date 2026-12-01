@@ -20,10 +20,10 @@ from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
 from selecta.identity.tokens import Claims
-from selecta.local_media.schema import local_songs
 from selecta.persistence import new_id, transaction
+from selecta.taste import favourites
 from selecta.taste.graph import LOOKBACK_DAYS, learning_on, load_taste, set_learning
-from selecta.taste.schema import lucy_cloud_memory, song_favourites, workspace_listening_events
+from selecta.taste.schema import lucy_cloud_memory, workspace_listening_events
 
 # The most events one batch may carry; the Cloud player sends a handful at a time.
 MOST_EVENTS = 50
@@ -79,20 +79,7 @@ def install(
             raise HTTPException(status_code=403, detail={"code": "not_allowed"})
         return str(principal.workspace.id)
 
-    def songs_here(conn: sa.Connection, workspace_id: str, song_ids: set[int]) -> set[int]:
-        """Which of these songs are this workspace's own, and not deleted."""
-        if not song_ids:
-            return set()
-        return {
-            int(found)
-            for found in conn.execute(
-                sa.select(local_songs.c.id).where(
-                    local_songs.c.workspace_id == workspace_id,
-                    local_songs.c.id.in_(sorted(song_ids)),
-                    local_songs.c.deleted_at.is_(None),
-                )
-            ).scalars()
-        }
+    songs_here = favourites.songs_here
 
     @app.get("/api/taste/summary")
     def taste_summary(
@@ -113,20 +100,7 @@ def install(
         with transaction(engine, workspace_id) as conn:
             if not songs_here(conn, workspace_id, {song_id}):
                 raise HTTPException(status_code=404, detail={"code": "not_found"})
-            exists = conn.execute(
-                sa.select(song_favourites.c.song_id).where(
-                    song_favourites.c.workspace_id == workspace_id,
-                    song_favourites.c.song_id == song_id,
-                )
-            ).first()
-            if exists is None:
-                conn.execute(
-                    sa.insert(song_favourites).values(
-                        workspace_id=workspace_id,
-                        song_id=song_id,
-                        created_at=now,
-                    )
-                )
+            favourites.add(conn, workspace_id, song_id, now)
         return {"song_id": song_id, "favourite": True}
 
     @app.delete("/api/taste/favourites/{song_id}")
@@ -137,12 +111,7 @@ def install(
     ) -> dict[str, Any]:
         workspace_id = auth(request, claims, WorkspaceAction.LIBRARY_WRITE)
         with transaction(engine, workspace_id) as conn:
-            conn.execute(
-                sa.delete(song_favourites).where(
-                    song_favourites.c.workspace_id == workspace_id,
-                    song_favourites.c.song_id == song_id,
-                )
-            )
+            favourites.remove(conn, workspace_id, song_id)
         return {"song_id": song_id, "favourite": False}
 
     @app.post("/api/taste/listening-events")

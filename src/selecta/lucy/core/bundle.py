@@ -137,14 +137,15 @@ class Bundle:
             return made
 
     def runtime(self, *, store: Any = None, limits: Mapping[str, Any] | None = None,
-                plans: Any = ...) -> Any:
+                plans: Any = ..., approval_ttl_ms: float | None = None) -> Any:
         """A new WeftAI runtime with this bundle's card hooks.
 
         `store` None gives the runtime a fresh memory result store of its own. `limits` are
         WeftAI's (`maxSteps`, `stepTimeoutMs`, `planTimeoutMs`, `maxParallel`); they belong to
         the runtime, which is why a caller with per-turn budgets makes a runtime per turn.
         `plans` left out keeps executed plans in memory so a later plan can rerun one; None
-        keeps none, and a rerun is refused."""
+        keeps none, and a rerun is refused. `approval_ttl_ms` is how long a write that waits
+        for the person (tier "ask") may wait before approving it is refused (ADR-0016)."""
         options: dict[str, Any] = {
             "registry": self.registry(),
             "store": store if store is not None else create_memory_store(),
@@ -153,6 +154,8 @@ class Bundle:
         }
         if plans is not ...:
             options["plans"] = plans
+        if approval_ttl_ms is not None:
+            options["approvalTtlMs"] = approval_ttl_ms
         return create_runtime(options)
 
     def bound(self, *, include: Include | None = None, dialect: str = "loose",
@@ -215,13 +218,22 @@ class Builder:
 
     def define(self, name: str, description: str, input: Any, output: Any, run: Any, *,
                tier: str = "read", title: str | None = None, family: str | None = None,
-               examples: list | None = None, sources: Any = None) -> Any:
+               examples: list | None = None, sources: Any = None, approval: Any = None,
+               preview: Any = None) -> Any:
         """Define an operation with its host-enforced tier; effects follow from the tier.
 
         `sources` is the collection a value or grouped result was computed from: its handler
         returns `weftai.with_sources(data, sources, items)`, and a reference to the step then
-        resolves to those items (provenance)."""
+        resolves to those items (provenance).
+
+        Tier "ask" is a WeftAI write that waits for the person (ADR-0016): `approval` is
+        "always" unless given (a function of the step's input and context may let a write run
+        in the turn, as Lucy's auto-apply setting does), it is idempotent (running it again
+        with the same input changes nothing more), and `preview` is the read-only description
+        of the change its card shows. No other tier takes either."""
         self._check_tier(name, tier)
+        if tier != "ask" and (approval is not None or preview is not None):
+            raise ValueError(f"{name}: only an ask-tier operation waits for a person")
         spec: dict = {
             "name": name,
             "description": description,
@@ -230,8 +242,12 @@ class Builder:
             "run": run,
             "effects": "read" if tier == "read" else "write",
             "annotations": {"openWorld": False} if tier == "read"
-            else {"openWorld": False, "destructive": False, "idempotent": False},
+            else {"openWorld": False, "destructive": False, "idempotent": tier == "ask"},
         }
+        if tier == "ask":
+            spec["approval"] = approval if approval is not None else "always"
+            if preview is not None:
+                spec["preview"] = preview
         if examples:
             spec["examples"] = examples
         if sources is not None:

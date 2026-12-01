@@ -34,6 +34,7 @@ from selecta.ai.runs import Outcome
 from selecta.ai.usage_mode import Rules
 from selecta.billing import plans, stripe_sync
 from selecta.lucy import (
+    cloud_actions,
     cloud_health,
     cloud_jobs,
     cloud_limits,
@@ -142,7 +143,8 @@ def admit(
         jobs = cloud_jobs.jobs_on(conn, workspace_id, rules)
         prompt_version, tool_version = cloud_weft.versions(
             conn, workspace_id, conversation_id, proposals_on, slice=route.slice, jobs=jobs,
-            memory=jobs and cloud_jobs.memory_on(conn, workspace_id, rules))
+            memory=jobs and cloud_jobs.memory_on(conn, workspace_id, rules),
+            actions=cloud_weft.flag_on(conn, workspace_id, rules, cloud_actions.FLAG))
     return gateway.plan_turn(
         conn, workspace_id=workspace_id, tier=tier or tier_of(conn, workspace_id),
         request_class=asked, prompt_version=prompt_version,

@@ -38,6 +38,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("selecta.lucy.cloud")
 
+ACCOUNT_MIX = "account"
+"""`CurrentMix.mix_id` of the account's own mix (`cloud_actions_run.ACCOUNT`)."""
 FLAG = "lucy.dj_tools"
 PLAYING, NEXT_SEAM, SELECTED = "playing", "nextSeam", "selected"
 SELECTED_SEAM, REQUESTS, TASTE = "selectedSeam", "requests", "taste"
@@ -96,7 +98,14 @@ def playing_position(data: CloudData, page: Any) -> int | None:
 
         with transaction(ctx.engine, ctx.workspace_id) as conn:
             session = playback_store.load_session(conn, ctx.workspace_id)
-        if (session is not None and session.state is not PlayState.STOPPED
+        if mix.mix_id == ACCOUNT_MIX:
+            # the account mix that plays (`lucy.actions`): the session points into it
+            from selecta.lucy.cloud_actions_run import playing_index
+
+            found = playing_index(session, [song_.song_id for song_ in mix.songs])
+            if found is not None:
+                return found + 1
+        elif (session is not None and session.state is not PlayState.STOPPED
                 and session.mix_revision_id == mix.revision
                 and 0 <= session.song_index < len(mix.songs)):
             return session.song_index + 1
@@ -322,5 +331,44 @@ def page_words(page: Any) -> str | None:
     return f"The person sent this from the {SURFACE_WORDS.get(surface, surface)} page."
 
 
-__all__ = ["FLAG", "MEMORY_FLAG", "NAMES", "Seeded", "house_rules", "page_words",
-           "playing_position", "seed", "selected_ids"]
+def auto_apply(turn: PlanTurn) -> bool:
+    """The person's "Apply my mix changes without asking" (`cloud_settings` phase
+    `auto_apply`), read once per turn; off when it cannot be read."""
+    job = turn.job
+    try:
+        from selecta.lucy import cloud_settings
+
+        with transaction(job.engine, job.workspace_id) as conn:
+            return bool(cloud_settings.choices(conn, job.user_id)["phases"]["auto_apply"])
+    except Exception:  # noqa: BLE001 - off is the safe answer: every action asks
+        log.exception("Cloud Lucy: the auto-apply setting could not be read; every action asks")
+        return False
+
+
+def action_words(turn: PlanTurn) -> str:
+    """The world fact Lucy's turn is told about her actions (`lucy.actions`): what the person
+    accepted, declined or undid, and what failed or was stale, since her last answer (the
+    conversation's previous turn). Empty when nothing did, or it cannot be read."""
+    job = turn.job
+    try:
+        import sqlalchemy as sa
+
+        from selecta.lucy import cloud_actions_store, cloud_store
+        from selecta.lucy.cloud_schema import lucy_cloud_turns as turns
+
+        with transaction(job.engine, job.workspace_id) as conn:
+            seq = cloud_store.turn_row(conn, job.workspace_id, job.turn_id).seq
+            since = conn.scalar(
+                sa.select(turns.c.created_at)
+                .where(turns.c.workspace_id == job.workspace_id,
+                       turns.c.conversation_id == job.conversation_id, turns.c.seq < seq)
+                .order_by(turns.c.seq.desc()).limit(1))
+            return cloud_actions_store.since_words(conn, job.workspace_id, job.conversation_id,
+                                                   float(since or 0))
+    except Exception:  # noqa: BLE001 - a turn starts without the fact, never fails on it
+        log.exception("Cloud Lucy: what became of the actions could not be read")
+        return ""
+
+
+__all__ = ["ACCOUNT_MIX", "FLAG", "MEMORY_FLAG", "NAMES", "Seeded", "action_words", "auto_apply",
+           "house_rules", "page_words", "playing_position", "seed", "selected_ids"]

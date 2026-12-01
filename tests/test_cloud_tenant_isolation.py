@@ -357,6 +357,12 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/account/lucy"): None,
     ("POST", "/api/lucy-cloud/hooks"): {"kind": "listen.steer", "page": "listen"},
     ("POST", "/api/lucy-cloud/plans/{plan}/rerun"): {},
+    # Lucy's action cards (`lucy.actions`): another person's action answers like a made-up one
+    # (`test_lucy_cloud_actions.py`)
+    ("POST", "/api/lucy-cloud/actions/{action}/accept"): {"idempotency_key": "tenant"},
+    ("POST", "/api/lucy-cloud/actions/{action}/decline"): None,
+    ("POST", "/api/lucy-cloud/actions/{action}/undo"): {"idempotency_key": "tenant"},
+    ("POST", "/api/lucy-cloud/actions/{action}/done"): {"outcome": "applied"},
     # Lucy's conversation in Cloud (ADR-0476): every route names the workspace before anything
     ("GET", "/api/lucy-cloud/status"): None,
     ("PUT", "/api/lucy-cloud/settings"): {"enabled": True},
@@ -741,6 +747,7 @@ def world(tmp_path, monkeypatch):
                 "memory_id": new_id(),
                 "preset_id": new_id(),
                 "plan": new_id(),
+                "action": new_id(),
             },
             "derived": derived,
             "alice_keys": {original_key(alice_ws, asset_id), derived, f"s/{session_id}/object"},

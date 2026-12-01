@@ -72,7 +72,12 @@ def told(
     keep_playing: bool = False,
 ) -> dict:
     """Send `mix.current` for the current mix in `answer` (the route's own reply, so the order is
-    the one every device reads back). Returns `answer`."""
+    the one every device reads back). Returns `answer`.
+
+    `origin` says who changed it when it was not a device's own edit: "lucy" for one of Lucy's
+    actions the person accepted, "undo" for its Undo (docs/engineering/lucy-actions.md). Such
+    a change keeps the music playing (`keep_playing`): the speaker merges the new order in
+    rather than offering to start it from the top. Left out, the event is exactly as before."""
     from selecta.persistence import db_now
     from selecta.work import outbox
 

@@ -225,20 +225,22 @@
     },
     "lucy.actions": {
       "label": "Lucy's one-click actions",
-      "about": "When the person wants something done, Cloud Lucy asks with an action card in her chat (in the conversation, the drawer and the Booth) instead of only proposing: change the playing mix, play a new mix after this song or now, save a draft, play next, skip to, steer, a transition, keep a song in place, song marks, transition ratings, rooms and moving the music to another device. Nothing happens until the person presses it; one press applies it, with Undo after, and every open page sees the card change. Lucy's settings gain Apply my mix changes without asking (off by default); playback, rooms and song marks always ask. Off: Lucy asks for nothing, no card is drawn, the setting is gone and the Your mix pane and Save work exactly as before.",
+      "about": "When the person wants something done, Cloud Lucy asks with an action card in her chat and nothing happens until they click it (WeftAI approvals, ADR-0016; docs/engineering/lucy-actions.md). She can ask to change the mix that is playing (from her proposed change, keeping transitions and locks where the songs still meet), play a new mix after this song or now (the old one becomes a draft), save a draft, play a song next, skip to a song, steer the rest of the mix, choose a transition's move, lock a song in place, mark songs never play or favourite, rate a transition, open or end a room, take or turn down guests' requests, and move the music to another open device. Each runs the same store code as the page's own button, re-checks what it changes and refuses a stale one in plain words, and most can be undone from the card. With account mixes on (cloud.account_mixes), she reads and changes the account's mix that plays rather than the browser's saved recipes. The setting \"Apply my mix changes without asking\" (off by default) lets the mix kinds apply at the end of her turn with Undo on the card; playback, room and song marks always ask. Off: no action operations or cards, she reads the recipes as before, and the Your mix pane and its Save are exactly as they were.",
       "requires": ["lucy.cloud_plans"],
       "routes": [
-        "POST /api/lucy-cloud/actions/{id}/accept",
-        "POST /api/lucy-cloud/actions/{id}/decline",
-        "POST /api/lucy-cloud/actions/{id}/undo",
-        "POST /api/lucy-cloud/actions/{id}/done"
+        "POST /api/lucy-cloud/actions/{action}/accept",
+        "POST /api/lucy-cloud/actions/{action}/decline",
+        "POST /api/lucy-cloud/actions/{action}/undo",
+        "POST /api/lucy-cloud/actions/{action}/done"
       ],
       "surfaces": ["lucy"],
       "modes": ["cloud"],
+      "scope": "workspace",
+      "default": true,
       "kind": "release",
       "owner": "lucy",
       "cloud_surface_kind": "headless",
-      "cloud_surface_reason": "Cards inside Lucy's existing conversation, drawer and Booth, and one setting in her existing settings card; no page of its own"
+      "cloud_surface_reason": "An action card inside Lucy's existing chat, drawer and booth; no page of its own"
     },
     "lucy.page_jobs": {
       "label": "Lucy's jobs on each page",
