@@ -75,6 +75,10 @@ def make_engine(url: str, **options) -> Engine:
             dbapi_connection.isolation_level = None
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute("PRAGMA cache_size=-64000")
+            cursor.execute("PRAGMA temp_store=MEMORY")
+            cursor.execute("PRAGMA mmap_size=268435456")
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.execute("PRAGMA busy_timeout=30000")
             cursor.close()
@@ -90,6 +94,9 @@ def make_engine(url: str, **options) -> Engine:
 
         return engine
     options.setdefault("pool_pre_ping", True)
+    options.setdefault("pool_size", int(os.environ.get("SELECTA_DB_POOL_SIZE", "20")))
+    options.setdefault("max_overflow", int(os.environ.get("SELECTA_DB_MAX_OVERFLOW", "20")))
+    options.setdefault("pool_recycle", int(os.environ.get("SELECTA_DB_POOL_RECYCLE", "1800")))
     return sa.create_engine(url, **options)
 
 

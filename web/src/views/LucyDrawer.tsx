@@ -140,7 +140,8 @@ export function LucyDrawer() {
                           key={chip.label}
                           type="button"
                           className="lucy-starter-chip"
-                          onClick={() => void host.send(chip.prompt)}
+                          aria-disabled={host.sending || undefined}
+                          onClick={() => { if (!host.sending) void host.send(chip.prompt); }}
                         >
                           {chip.label}
                         </button>

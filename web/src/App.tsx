@@ -734,7 +734,23 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
       >
         <Section name={pageTitle} key={route.page}>
           {/* a split page names itself straight away, so the loading shell is never a page without a heading */}
-          <Suspense fallback={<main className={`page${route.page === 'edit' ? ' mix' : ''}`} id="main" aria-busy="true"><h1 className="display small">{pageTitle}</h1><Skeleton label={`Opening ${pageTitle}`} /><SlowToArrive /></main>}>
+          <Suspense fallback={(
+            <main className={`page${route.page === 'edit' ? ' mix' : ''}`} id="main" aria-busy="true">
+              <h1 className="display small">{pageTitle}</h1>
+              <Skeleton
+                variant={
+                  route.page === 'edit' ? 'timeline'
+                    : route.page === 'mixes' ? (route.tab === 'browse' ? 'vibes' : 'cards')
+                      : route.page === 'library' ? 'library'
+                        : route.page === 'listen' ? 'listen'
+                          : route.page === 'discover' ? 'pairs'
+                            : 'rows'
+                }
+                label={`Opening ${pageTitle}`}
+              />
+              <SlowToArrive />
+            </main>
+          )}>
           {route.page === 'mixes' && route.tab === 'mine' && <MyMixes {...shared} />}
           {route.page === 'mixes' && route.tab === 'browse' && <Mixes {...shared} />}
           {nothingToHear && <ListenEmpty />}

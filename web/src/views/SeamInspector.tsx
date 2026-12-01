@@ -6,9 +6,11 @@ import { clock, triedWords } from '../lib';
 import { AudioPreview } from '../ui/AudioPreview';
 import { Action, Problem, Skeleton, Status, Workspace } from '../ui/controls';
 import { Icon } from '../ui/Icon';
+import { Meter } from '../ui/Meter';
 import { Tabs } from '../ui/primitives';
 import { seamFacts, seamLayers } from '../ui/seam';
 import { SeamDiagram, SongMotif } from '../ui/MusicObjects';
+import { CloudPreparedTransitions, playedKey, PlayedTransitions } from './liveTransitions';
 import { MixScope, useMixPath } from './mixScope';
 import { useStickyClearance } from '../ui/useStickyClearance';
 import { Undo } from './shared';
@@ -346,8 +348,19 @@ export function SeamInspector(props: {
   const tempo = previous.bpm && item.bpm ? `${Math.round(previous.bpm)} to ${Math.round(item.bpm)} BPM` : null;
   const keys = previous.key && item.key ? `${previous.key} to ${item.key}` : null;
   const on = useFlags();
+  const cloudPrepared = useContext(CloudPreparedTransitions);
+  const played = useContext(PlayedTransitions);
+  const pairId = playedKey(previous.song_id, item.song_id);
+  const cloudStatus = state.status === 'none' ? cloudPrepared[pairId] : undefined;
+  const scheduledHere = played[pairId];
   const tabs = TABS.filter((item) => item.id !== 'studio' || on('stem_studio'));
   const shownTab = tabs.some((item) => item.id === tab) ? tab : 'listen';
+  const statusKind = cloudStatus === 'ready' ? 'ready' : cloudStatus === 'working' ? 'working' : facts.kind;
+  const statusWords = cloudStatus === 'ready'
+    ? (scheduledHere ? `Ready · ${scheduledHere.label}` : 'Ready · Prepared in your cloud library')
+    : cloudStatus === 'working'
+      ? 'Rendering in your cloud library…'
+      : facts.words;
   return (
     // the feel (ADR-0477): an opened transition arrives (page-title is the page's own travelling name)
     <div className="inspector" data-arrive="">
@@ -358,7 +371,7 @@ export function SeamInspector(props: {
           <span>{scope === null ? 'In the current mix' : 'In a draft'}</span>
           {layers.version && <span>Version {layers.version}</span>}
         </p>
-        <p className="inspector-state"><Status kind={facts.kind}>{facts.words}</Status></p>
+        <p className="inspector-state"><Status kind={statusKind}>{statusWords}</Status></p>
       </div>
       <SeamDiagram seam={seam} from={previous.title} into={item.title} names={names} />
       <Tabs label="This transition" tabs={tabs} current={shownTab} onChange={setTab}>
@@ -378,6 +391,22 @@ export function SeamInspector(props: {
                 )}
                 {on('seam_inspector.compare') && <SeamCompare pair={pair} now={{ key: state.key, label: state.label ?? layers.heard }} title={`${previous.title} into ${item.title}`} />}
               </>
+            ) : cloudStatus === 'ready' ? (
+              <div className="stack">
+                <p className="hint">{scheduledHere ? `${scheduledHere.label}. ${scheduledHere.detail}` : 'Prepared in your cloud library and ready for seamless playback.'}</p>
+                {on('ratings') && state.key && (
+                  <div className="thumbs" role="group" aria-label="Rate this seam">
+                    <span>How was it?</span>
+                    <Action aria-pressed={state.rating === 'good'} run={() => rate('good')}>Good</Action>
+                    <Action aria-pressed={state.rating === 'bad'} run={() => rate('bad')}>Bad</Action>
+                  </div>
+                )}
+              </div>
+            ) : cloudStatus === 'working' ? (
+              <div className="stack">
+                <p className="hint">Rendering this transition in your cloud library…</p>
+                <Meter showLabel={false} label="Rendering transition" />
+              </div>
             ) : state.status === 'failed' ? (
               <p className="hint">There’s nothing to hear yet, because this one couldn’t be made. Try another move under Change.</p>
             ) : (

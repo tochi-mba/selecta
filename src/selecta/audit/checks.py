@@ -179,9 +179,15 @@ def _vocal_overlap(
     else:
         sensed = {}
     if not (a.vocals_known and b.vocals_known) and not sensed:
+        overlap_s = script.overlap[1] - script.overlap[0]
+        # Allow standard 8-16 bar beatmatched blends from A's late section/outro into B's intro
+        # when Cloud lacks synced lyrics, while keeping mid-song overlaps <= 8s.
+        late_exit = a.duration > 0 and script.a.exit_time >= a.duration * 0.60
+        early_entry = script.b.entry_time <= 35.0
+        safe_limit = 24.0 if (late_exit and early_entry) else 8.0
         return Check(
             "vocal overlap",
-            script.overlap[1] - script.overlap[0] <= 8.0,
+            overlap_s <= safe_limit,
             0.0,
             VOCAL_OVERLAP_LIMIT,
             "s",

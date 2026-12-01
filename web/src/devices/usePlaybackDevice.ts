@@ -211,10 +211,11 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     wakeWasHeld.current = false;
     // G51: start quiet and rise to the session's level, so taking over never jumps loud
     const target = Math.min(1, Math.max(0, levelOf(session) / 100));
+    const riseMs = Math.min(VOLUME_RISE_MS, 180);
     speaker.setVolume?.(0);
     try {
       await speaker.start(session.song_index, extrapolate(session, serverNow()), session.state === 'playing');
-      for (let step = 1; step <= 10; step += 1) window.setTimeout(() => { if (speaking.current) speaker.setVolume?.(target * step / 10); }, (VOLUME_RISE_MS / 10) * step);
+      for (let step = 1; step <= 6; step += 1) window.setTimeout(() => { if (speaking.current) speaker.setVolume?.(target * step / 6); }, (riseMs / 6) * step);
     } catch (problem) {
       // it could not make sound: stop holding the lease, or every other device would read
       // "Playing on this device" over silence
@@ -247,7 +248,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     const expectedSong = session.programme?.[session.song_index]?.song_id ?? session.track?.song_id ?? null;
     const actualSong = speaker.currentSongId?.() ?? null;
     const songChanged = expectedSong !== null && actualSong !== null && actualSong !== expectedSong;
-    const moved = !here || songChanged || here.song_index !== session.song_index || Math.abs(here.offset_ms - target) > 2500;
+    const moved = !here || songChanged || here.song_index !== session.song_index || Math.abs(here.offset_ms - target) > 600;
     if (moved) {
       try {
         await speaker.start(session.song_index, target, session.state === 'playing');
@@ -649,20 +650,24 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       learnClock(sentAt, moved.server_time);
       adopt(moved.session);
       learnKey(moved.envelope_key);
-      if (moved.previous_device) await new Promise((resolve) => window.setTimeout(resolve, START_DELAY_MS));
-      // A rapid second takeover (or a reload) can happen during the old speaker's
-      // fade. Verify current ownership before producing audio: an old response does
-      // not grant permission to start after a newer transfer.
-      const current = await poll(true);
-      if (!current || current.speaker !== 'here' || !current.session) {
-        setError('Playback moved to another device or could not be verified. Check the speaker before trying again.');
-        setMessage('');
-        return;
+      const wasPaused = viewSnapshot.current?.session?.state === 'paused';
+      if (moved.previous_device && !wasPaused) await new Promise((resolve) => window.setTimeout(resolve, START_DELAY_MS));
+      // Verify current ownership when taking over from another active device; if nobody else was
+      // playing, moved.session from POST /playback/take-over is already authoritative.
+      let activeSession: SessionState | null = moved.session;
+      if (moved.previous_device) {
+        const current = await poll(true);
+        if (!current || current.speaker !== 'here' || !current.session) {
+          setError('Playback moved to another device or could not be verified. Check the speaker before trying again.');
+          setMessage('');
+          return;
+        }
+        activeSession = current.session;
       }
       // the press named a place to start: begin there, and the heartbeat tells the session
       await startSpeaking(startAt ? {
-        ...current.session, song_index: startAt.song_index, offset_ms: startAt.offset_ms, anchor_at: null, state: 'playing',
-      } : current.session);
+        ...activeSession, song_index: startAt.song_index, offset_ms: startAt.offset_ms, anchor_at: null, state: 'playing',
+      } : activeSession);
       // Say where the music starts at once. Until the first regular heartbeat (up to five
       // seconds) the session still held the last speaker's place, so a remote showed this song
       // at its end.
@@ -713,10 +718,12 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       return true;
     };
     if (hereOffline() && (adrift.current || !isOnline())) return actHere();
-    if (!deviceId || !view?.session) return false;
+    const liveView = viewSnapshot.current ?? view;
+    const liveSession = liveView?.session;
+    if (!deviceId || !liveSession) return false;
     if (name === 'set_volume') ownLevelAt.current = Date.now();
-    const before = view.session;
-    const speakerName = view.speaker_name;
+    const before = liveSession;
+    const speakerName = liveView?.speaker_name;
     // G3 (67): one key per press, kept for its retry, so a press that went out once is applied once
     const key = newKey();
     const post = () => api<{ status?: string; session?: { seq?: number }; command_id?: string; applied_seq?: number | null } | null>('/playback/commands', {
@@ -726,7 +733,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     const press = ++pressCount.current;
     // G3 (55): on a remote the press is pending from the moment it is made; it shows as done only
     // once the speaker has carried it out
-    const waits = view.speaker === 'elsewhere' && CONFIRMED_PRESSES.has(name);
+    const waits = liveView?.speaker === 'elsewhere' && CONFIRMED_PRESSES.has(name);
     setPending(waits ? { command: name, seq: -1, before, speakerName } : null);
     try {
       let answer;
@@ -748,7 +755,19 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       setError('');
       setUnconfirmed(null);
       // the state this press made, so a control can tell its own answer from an older one
-      if (typeof answer?.session?.seq === 'number') sentSeq.current = answer.session.seq;
+      if (typeof answer?.session?.seq === 'number') {
+        sentSeq.current = answer.session.seq;
+        // Advance local snapshot seq immediately so rapid consecutive presses never hit 409 stale_command.
+        if (viewSnapshot.current?.session && answer.session.seq > viewSnapshot.current.session.seq) {
+          viewSnapshot.current = {
+            ...viewSnapshot.current,
+            session: { ...viewSnapshot.current.session, seq: answer.session.seq },
+          };
+        }
+        if (speaking.current && LOCAL_PRESSES.has(name)) {
+          appliedSeq.current = Math.max(appliedSeq.current, answer.session.seq);
+        }
+      }
       // G3 (68): on a remote, the change counts once the speaker has carried it out
       const seq = answer?.applied_seq;
       if (!(answer?.status === 'applied' && answer.command_id && typeof seq === 'number' && waits)) setPending(null);

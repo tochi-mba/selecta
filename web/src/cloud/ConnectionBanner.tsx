@@ -103,7 +103,14 @@ export function ConnectionBanner({ plays = false, cachedAt, signedOutOffline = f
         </p>
       )}
       {action && (
-        <button type="button" className="quiet connection-banner-action" onClick={action.run} disabled={action.busy} aria-busy={action.busy || undefined}>
+        <button
+          type="button"
+          className="quiet connection-banner-action"
+          onClick={() => { if (!action.busy) action.run(); }}
+          aria-disabled={action.busy || undefined}
+          aria-busy={action.busy || undefined}
+          data-working={action.busy || undefined}
+        >
           {action.label}
         </button>
       )}

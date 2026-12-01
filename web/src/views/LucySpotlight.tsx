@@ -73,7 +73,13 @@ export function LucySpotlight() {
           {host.running ? (
             <button type="button" className="primary" onClick={() => void host.stop()}>Stop</button>
           ) : (
-            <button type="submit" className="primary" disabled={!host.draft.trim() || host.sending}>
+            <button
+              type="submit"
+              className="primary"
+              aria-disabled={!host.draft.trim() || host.sending || undefined}
+              aria-busy={host.sending || undefined}
+              data-working={host.sending || undefined}
+            >
               {host.sending ? 'Sending…' : 'Ask'}
             </button>
           )}
@@ -87,7 +93,8 @@ export function LucySpotlight() {
               key={chip.label}
               type="button"
               className="lucy-starter-chip"
-              onClick={() => void host.send(chip.prompt)}
+              aria-disabled={host.sending || undefined}
+              onClick={() => { if (!host.sending) void host.send(chip.prompt); }}
             >
               {chip.label}
             </button>

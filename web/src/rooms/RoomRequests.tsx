@@ -197,15 +197,13 @@ export function RoomRequests({ variant, mix, control, votes = false, off = false
 
   const latest = useRef(room);
   latest.current = room;
-  /** Do the thing, read the room again, and stay busy until the row has left its list (or a few
-   * seconds have passed: it didn't work, and the row is put back as it was). */
-  const settle = async (id: string, row: RequestRow | null, work: () => Promise<unknown>, from: 'inbox' | 'coming' = 'coming') => {
+  /** Do the thing, refresh the room, and release immediately once the request succeeds so the UI
+   * feels snappy instead of busy-waiting up to 4 seconds for a polled snapshot. */
+  const settle = async (id: string, row: RequestRow | null, work: () => Promise<unknown>, _from: 'inbox' | 'coming' = 'coming') => {
     if (row) setGoing((now) => ({ ...now, [id]: row }));
     try {
       await work();
       await onChanged?.();
-      const until = Date.now() + LEAVE_MS;
-      while (Date.now() < until && latest.current?.[from].some((ask) => ask.request_id === id)) await new Promise((done) => window.setTimeout(done, 100));
     } finally {
       if (row) setGoing((now) => { const { [id]: _gone, ...rest } = now; return rest; });
     }

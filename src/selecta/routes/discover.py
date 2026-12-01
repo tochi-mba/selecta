@@ -59,7 +59,8 @@ def add_routes(app, ctx) -> None:
                     "JOIN songs b ON b.id=d.song_b "
                     "WHERE d.kind='harmonic_sequence_candidate' AND a.is_music=1 AND b.is_music=1 "
                     "AND a.duplicate_of IS NULL AND b.duplicate_of IS NULL "
-                    "ORDER BY d.score DESC,d.id"
+                    "ORDER BY d.score DESC,d.id LIMIT ?",
+                    (max(limit * 4, 200),),
                 ).fetchall()
             found = [{**dict(row), "payload": json.loads(row["payload"])} for row in rows]
             songs = {int(row["song_a"]) for row in found} | {int(row["song_b"]) for row in found}

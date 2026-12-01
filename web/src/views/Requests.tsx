@@ -887,7 +887,7 @@ export function RequestsPanel() {
       )}
       {error && <p className="warn" role="alert">{error}</p>}
       {message && <p className="hint" role="status">{message}</p>}
-      {requests === null && !error && <p className="hint">Loading your requests…</p>}
+      {requests === null && !error && <Skeleton variant="rows" lines={3} label="Loading your requests" />}
       {requests?.filter((row) => !row.room_name).length === 0 && !text && (
         <p className="hint">{flagOn('requests.bridges')
           ? 'Ask for a song any time. SelectaDJ finds a spot where it fits, without interrupting the mix.'

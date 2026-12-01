@@ -94,11 +94,15 @@ def primaries(conn: Connection, workspace_id: str) -> Primaries:
     return found
 
 
-def regroup_versions(conn: Connection, workspace_id: str) -> dict[str, int]:
-    """Re-evaluate every live row's group with today's rule, in id order, and write only what
-    changed. Idempotent: a second run changes nothing. It fixes rows grouped by name alone before
-    durations counted (a remix marked a copy), rows pointing at a primary that was deleted, and
-    chains (a version of a version). Ids are never changed or merged."""
+def regroup_versions(
+    conn: Connection,
+    workspace_id: str,
+    *,
+    only_names: set[tuple[str, str]] | None = None,
+) -> dict[str, int]:
+    """Re-evaluate live rows' groups with today's rule, in id order, and write only what
+    changed. When `only_names` is provided, only rows matching those normalised (title, artist)
+    keys are evaluated (O(batch) instead of O(N^2) during multi-batch imports)."""
     rows = conn.execute(
         sa.select(
             local_songs.c.id, local_songs.c.title, local_songs.c.artist,
@@ -108,6 +112,8 @@ def regroup_versions(conn: Connection, workspace_id: str) -> dict[str, int]:
         .where(local_songs.c.deleted_at.is_(None))
         .order_by(local_songs.c.id)
     ).all()
+    if only_names is not None:
+        rows = [row for row in rows if name_key(row.title, row.artist) in only_names]
     groups = Primaries()
     made = {"checked": len(rows), "now_versions": 0, "now_songs": 0, "moved": 0}
     for row in rows:

@@ -185,6 +185,8 @@ export class LocalFirstPlayer implements PlayerLike {
   /** A level set here that the session has not said back yet (0 to 1), and when to stop waiting
    * for it. While it stands, the session's older volume does not replace what the person chose. */
   private chosen: { level: number; until: number } | null = null;
+  /** An optimistic play/pause phase requested here before the server session catches up. */
+  private wanted: { phase: 'playing' | 'paused'; until: number } | null = null;
   private volumeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(facts: PlayerFacts, actions: PlayerActions) {
@@ -230,7 +232,14 @@ export class LocalFirstPlayer implements PlayerLike {
 
   private publish(said?: string) {
     if (said !== undefined) this.facts = { ...this.facts, said };
-    const next = nowStateFrom(this.shownFacts(), this.sound);
+    let next = nowStateFrom(this.shownFacts(), this.sound);
+    if (this.wanted) {
+      if (next.phase === this.wanted.phase || Date.now() >= this.wanted.until) {
+        this.wanted = null;
+      } else if (next.phase === 'playing' || next.phase === 'paused') {
+        next = { ...next, phase: this.wanted.phase };
+      }
+    }
     if (JSON.stringify(next) === JSON.stringify(this.state)) return;
     // The render loop must never be the clock: a publish re-renders the host, the host's
     // effect updates this player, and time has moved a little, so publishing on time alone
@@ -333,8 +342,12 @@ export class LocalFirstPlayer implements PlayerLike {
 
   private async seekTo(position: number, seconds: number) {
     const offsetMs = Math.max(0, Math.round(seconds * 1000));
-    if (this.actions.remoteControl) await this.actions.command('seek', { song_index: position, offset_ms: offsetMs });
-    else if (this.speaking) await this.actions.speaker?.start(position, offsetMs, true);
+    if (this.speaking && this.actions.speaker) {
+      await this.actions.speaker.start(position, offsetMs, this.state.phase !== 'paused');
+      if (this.actions.remoteControl) void this.actions.command('seek', { song_index: position, offset_ms: offsetMs });
+    } else if (this.actions.remoteControl) {
+      await this.actions.command('seek', { song_index: position, offset_ms: offsetMs });
+    }
     this.publish('');
   }
 
@@ -356,18 +369,29 @@ export class LocalFirstPlayer implements PlayerLike {
       await this.actions.speaker?.start(0, 0, true);
       return this.publish('');
     }
-    if (this.actions.remoteControl) await this.actions.command(playing ? 'pause' : 'play');
-    else if (this.speaking) {
-      if (playing) this.actions.speaker?.pause();
-      else this.actions.speaker?.resume();
+    // Optimistically flip visual phase on the click frame (0ms).
+    const targetPhase: 'playing' | 'paused' = playing ? 'paused' : 'playing';
+    this.wanted = { phase: targetPhase, until: Date.now() + VOLUME_HOLD_MS };
+    this.publish('');
+    if (this.speaking && this.actions.speaker) {
+      // Active speaker acts locally first (<15ms audio) and syncs to server asynchronously.
+      if (playing) this.actions.speaker.pause();
+      else this.actions.speaker.resume();
+      if (this.actions.remoteControl) void this.actions.command(playing ? 'pause' : 'play');
+    } else if (this.actions.remoteControl) {
+      await this.actions.command(playing ? 'pause' : 'play');
     }
     this.publish('');
   }
 
   async next(): Promise<void> {
     if (this.state.position + 1 >= this.facts.mix.length) return;
-    if (this.actions.remoteControl) await this.actions.command('skip');
-    else if (this.speaking) await this.actions.speaker?.start(this.state.position + 1, 0, true);
+    if (this.speaking && this.actions.speaker) {
+      await this.actions.speaker.start(this.state.position + 1, 0, true);
+      if (this.actions.remoteControl) void this.actions.command('skip');
+    } else if (this.actions.remoteControl) {
+      await this.actions.command('skip');
+    }
     this.publish('');
   }
 
@@ -482,12 +506,14 @@ export const startBrowserEngine: EngineStarter = async (resolve, queueLength, se
     let budgetEvidence = seams?.workerCalibration && seams.deviceId
       ? { calibration: seams.workerCalibration, deviceId: seams.deviceId, atFloor: false, deadlineMisses: 0 }
       : null;
-    const stretch = await engine.stretchEvidence();
+    let stretch: Awaited<ReturnType<Engine['stretchEvidence']>> | null = null;
     // the limiter that really went in, once the speaker has installed it: without it the roster
     // named the compressor fallback even when the worklet limiter was running
     let limiter: Awaited<ReturnType<BrowserSpeaker['limiter']>> | null = null;
     const rosterNow = () => engine.roster({ probe, limiter, workerBudget: budgetEvidence, stretch });
     let roster = rosterNow();
+    // Resolve time-stretch self-test lazily in the background; it is only needed at transitions.
+    void engine.stretchEvidence().then((found) => { stretch = found; roster = rosterNow(); }, () => undefined);
     const seam = seams ? provider.makeWorkerSeamProvider({
       ...seams,
       calibration: seams.workerCalibration,
@@ -793,7 +819,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     let madeSpeaker: BrowserSpeaker | null = null;
     if (needsSpeaker) {
       const measured = calibration.current;
-      if (measured && !measured.record && measured.measuring) await measured.measuring;
+      // Do not block first-note playback waiting for background DSP calibration to finish.
       const made = await starter(resolve, () => songs.current.length, {
         ...wiring,
         workerCalibration: measured?.record ?? null,

@@ -257,9 +257,10 @@ def guest_view(ctx: RoomContext, guest_token: str, *, now: float | None = None) 
             raise RoomError(Refusal.BANNED)
         if guest.status is GuestStatus.REMOVED:
             raise RoomError(Refusal.NOT_A_GUEST)
-        conn.execute(
-            sa.update(room_guests).where(room_guests.c.id == guest.id).values(last_seen_at=now)
-        )
+        if guest.last_seen_at is None or (now - guest.last_seen_at) >= 15.0:
+            conn.execute(
+                sa.update(room_guests).where(room_guests.c.id == guest.id).values(last_seen_at=now)
+            )
         mine = [
             request_from_row(row)
             for row in conn.execute(

@@ -174,7 +174,13 @@ def install_routes(
                 audio_ids=audio_ids,
             )
             # a re-registered file may carry new tags, which can change its song
-            versions.regroup_versions(conn, workspace_id)
+            touched = {
+                versions.name_key(song.title, song.artist)
+                for song in body.songs
+                if song.title or song.artist
+            }
+            if touched:
+                versions.regroup_versions(conn, workspace_id, only_names=touched)
         return {"songs": answers}
 
     @app.post("/api/local-media/songs/never")

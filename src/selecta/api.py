@@ -19,6 +19,7 @@ from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Response
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from selecta import flags, mix
@@ -141,6 +142,7 @@ def create_app(
     discover_routes(app, ctx)
     lucy_routes(app, ctx)
     progress("All routes registered; configuring middleware...")
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
     connect = ctx.connect
     ranked_links = ctx.ranked_links
     watch_for_new_songs = ctx.watch_for_new_songs

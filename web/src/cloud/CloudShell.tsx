@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MixData, Request, SongGrid, Status } from '../api';
 import { accountFlagOn, flagListed, setFlags, useFlags } from '../flags';
 import { findLapsed, makeResolver, makeSourceBook, MediaStore, reportDeviceAvailability, deviceAvailabilitySnapshot, type LapsedWhy, type MediaResolver } from '../media';
@@ -10,7 +10,8 @@ import { describeRoute, destinationsFor, moreDestinationsFor, moreRouteOf, type 
 import { Shell } from '../shell/Shell';
 import { useMediaKeys } from '../shell/useMediaKeys';
 import { setJobsSource } from '../state/jobs';
-import { Drawer, Section } from '../ui/controls';
+import { Drawer, Section, Skeleton } from '../ui/controls';
+import { SlowToArrive } from '../ui/staleBuild';
 import { showToast } from '../ui/toasts';
 import { CloudPreparedTransitions, PlayedTransitions, StemSurfacesContext } from '../views/liveTransitions';
 import { useSplitterNotices } from './stems/useStems';
@@ -740,15 +741,20 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // a room that opened or closed changes which requests wait: a closed room's leave the list and the count
   const openRoomNow = room?.id;
   useEffect(() => { if (requestsOn) void refreshRoomRequests.current?.(); }, [openRoomNow, requestsOn]);
+  const gridOf = useMemo(
+    () => (on('cloud.listen_grid') ? (songId: number) => cloud<SongGrid>(`/song-facts/${songId}/grid`).catch(() => null) : undefined),
+    [cloud, on],
+  );
+  const setView = useCallback((view: View) => navigate(VIEW_PATHS[view]), []);
   const shared: ViewProps | null = status && {
     status, mix: data.mix, mixName: data.name, currentMixName: data.name, canUndo: data.can_undo, mixEta: data.eta,
     renderReview: data.render_review,
     refreshMix, setMixData, refreshStatus, request, player: shellPlayer, now, readyNeeded: BROWSER_MIX_NEEDS,
     analysisAvailable: false, transitionEditingAvailable: false, visualizerAvailable: true, waveformOf,
     // cloud.listen_grid: the beat grid the cloud studio measured, for Listen's countdown
-    gridOf: on('cloud.listen_grid') ? (songId: number) => cloud<SongGrid>(`/song-facts/${songId}/grid`).catch(() => null) : undefined,
+    gridOf,
     startedAMix: (savedMixes ?? 0) > 0,
-    setView: (view: View) => navigate(VIEW_PATHS[view]), notify, stage: false, toggleStage: IDLE,
+    setView, notify, stage: false, toggleStage: IDLE,
     playOn: playsOn,
   };
   const song = data.mix[now.position];
@@ -827,12 +833,12 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
         playerNote={speakerSwitch.on ? speakerSwitch.chip('mini') : on('cloud.page_layout') && route.page !== 'listen' ? otherTabNote(playback, () => void shellPlayer.togglePause()) : undefined}
       >
         {/* one page's render error stays inside that page, as in the hosted shell */}
-        <HolderContext.Provider value={holderValue}><LibraryPlacesContext.Provider value={libraryPlaces}><Section key={route.page === 'more' ? `more-${route.id}` : route.page} name={describeRoute(route).title}><CloudShellPages at={{
+        <HolderContext.Provider value={holderValue}><LibraryPlacesContext.Provider value={libraryPlaces}><Section key={route.page === 'more' ? `more-${route.id}` : route.page} name={describeRoute(route).title}><Suspense fallback={<main className="page" id="main" aria-busy="true"><h1 className="display small">{describeRoute(route).title}</h1><Skeleton variant={route.page === 'edit' ? 'timeline' : route.page === 'mixes' ? (route.tab === 'browse' ? 'vibes' : 'cards') : route.page === 'library' ? 'library' : route.page === 'listen' ? 'listen' : route.page === 'discover' ? 'pairs' : 'rows'} lines={4} label={`Opening ${describeRoute(route).title}`} /><SlowToArrive /></main>}><CloudShellPages at={{
           api, cloud, request, media, workspaceId, on, route, moreItems, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix,
           data, mixProblem, setMixData, shellPlayer, now, playback, refusal, output, notify, openStore, connect, sweepLapsed, stems, recipes, deviceTrack, resolveTrack, book,
           lucyHere, offlineShell, browserHarmonic, workspacePage, coexisting, newMember, spineDeps, setSpine, setSpineAsked, savedMixes, fileCheck, connected, mixReady, localExport, importLive,
           remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere, cloudStorage, speakerLine: speakerSwitch.chip('page'),
-        }} /></Section></LibraryPlacesContext.Provider></HolderContext.Provider>
+        }} /></Suspense></Section></LibraryPlacesContext.Provider></HolderContext.Provider>
         <footer className="cloud-footer">{devicesHere ? footerWords(coexisting || placesOn, uploadsFromHere && flagListed('cloud.move_to_cloud')) : CLOUD_ONLY_FOOTER}</footer>
       </Shell>
       {requesting && on('requests') && (

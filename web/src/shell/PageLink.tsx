@@ -1,5 +1,6 @@
 import { MouseEvent, ReactNode } from 'react';
 import { useFlags } from '../flags';
+import { routeReady } from '../routeChunks';
 import { navigate, parseRoute } from '../router';
 import { routeOn } from './manifest';
 import type { SharedElement } from './sceneTransition';
@@ -33,5 +34,16 @@ function Link({ to, children, share, ...rest }: LinkProps) {
     if (share) navigate(to, { share: share() });
     else navigate(to);
   };
-  return <a {...rest} href={to} onClick={follow}>{children}</a>;
+  const prefetch = () => { void routeReady(to); };
+  return (
+    <a
+      {...rest}
+      href={to}
+      onPointerEnter={(event) => { rest.onPointerEnter?.(event); prefetch(); }}
+      onFocus={(event) => { rest.onFocus?.(event); prefetch(); }}
+      onClick={follow}
+    >
+      {children}
+    </a>
+  );
 }

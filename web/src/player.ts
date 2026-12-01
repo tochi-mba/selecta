@@ -490,19 +490,46 @@ export class SetPlayer {
     listenStarted(item.song_id, offset, this.heard.get(item.song_id) ?? 0);
     if (this.timer === null) this.timer = window.setInterval(() => this.tick(), 50);
     this.tick();
+    // Pre-warm the next song in the background so early Next presses are instant cache hits.
+    const nextItem = this.getMix()[position + 1];
+    if (nextItem) void this.loadSong(nextItem.song_id).catch(() => {});
   }
 
   /** Pause or carry on because something else needs the sound, not because anyone asked. */
   async pause() {
     if (this.state.phase !== 'playing' || !this.context) return;
-    await this.hold(this.context);
+    const context = this.context;
+    // Flip UI synchronously on press (0ms) and ramp gain down in 8ms before suspending.
     this.update({ phase: 'paused' });
+    if (this.current && context.state === 'running') {
+      const now = context.currentTime;
+      this.current.gain.gain.cancelScheduledValues(now);
+      this.current.gain.gain.setValueAtTime(this.current.gain.gain.value, now);
+      this.current.gain.gain.linearRampToValueAtTime(0, now + 0.008);
+    }
+    await this.hold(context);
   }
 
   async resume() {
-    if (this.state.phase !== 'paused' || !this.context) return;
-    if (await this.wake(this.context)) this.update({ phase: 'playing', notice: '' });
-    else this.update({ notice: 'Your browser is holding the sound back. Press play to carry on.' });
+    if (this.state.phase !== 'paused') return;
+    if (!this.current) {
+      await this.playFrom(this.state.position, this.state.songTime);
+      return;
+    }
+    if (!this.context) return;
+    const context = this.context;
+    // Optimistically show playing immediately; roll back if the browser refuses to wake audio.
+    this.update({ phase: 'playing', notice: '' });
+    if (await this.wake(context)) {
+      if (this.current && context.state === 'running') {
+        const now = context.currentTime;
+        this.current.gain.gain.cancelScheduledValues(now);
+        this.current.gain.gain.setValueAtTime(0, now);
+        this.current.gain.gain.linearRampToValueAtTime(1, now + 0.008);
+      }
+    } else {
+      this.update({ phase: 'paused', notice: 'Your browser is holding the sound back. Press play to carry on.' });
+    }
   }
 
   /** Is a transition being heard right now? What's already sounding can't be taken back. */
@@ -580,8 +607,14 @@ export class SetPlayer {
     const position = audiblePosition(this.getMix(), current.songId, current.position);
     if (position < 0) return;
     const target = Math.min(Math.max(seconds, 0), Math.max(current.duration - 1, 0));
+    if (wasPaused) {
+      // Update paused playhead directly without waking and re-suspending the AudioContext.
+      this.stopAll();
+      this.current = null;
+      this.update({ phase: 'paused', position, songTime: target });
+      return;
+    }
     await this.playFrom(position, target);
-    if (wasPaused) await this.pause();
   }
 
   async togglePause() {
@@ -589,12 +622,11 @@ export class SetPlayer {
     stopPreviewsOnly();
     const context = this.audio();
     if (this.state.phase === 'playing') {
-      await this.hold(context);
-      this.update({ phase: 'paused' });
+      await this.pause();
     } else if (this.state.phase === 'paused') {
-      if (await this.wake(context)) this.update({ phase: 'playing', notice: '' });
-      else this.update({ notice: 'Your browser is holding the sound back. Press play to carry on.' });
+      await this.resume();
     } else if (this.state.phase === 'idle') {
+      void context;
       await this.playFrom(this.state.position, this.state.songTime);
     }
   }

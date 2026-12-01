@@ -532,8 +532,9 @@ export function Now(props: ViewProps) {
     }
   };
 
+  const cloudPreparedMap = useContext(CloudPreparedTransitions);
+  const nextPrepared = item && next ? cloudPreparedMap[playedKey(item.song_id, next.song_id)] : undefined;
   useEffect(() => {
-    // Browser-first Cloud has catalogue metadata and playback, but no server-side song analysis
     // endpoint. Don't request `/songs/{id}` there: the adapter correctly refuses that route, and
     // treating this expected capability gap as a load error produces a permanent warning on Listen.
     if (!item || analysisAvailable === false) {
@@ -563,7 +564,7 @@ export function Now(props: ViewProps) {
     return () => {
       live = false;
     };
-  }, [item?.song_id, detailAttempt, analysisAvailable, waveformOf, cloudGridOf]);
+  }, [item?.song_id, detailAttempt, analysisAvailable, waveformOf, cloudGridOf, nextPrepared]);
 
   useEffect(() => setRated(''), [now.lastSeamKey]);
 
@@ -713,7 +714,12 @@ export function Now(props: ViewProps) {
               {/* SF-0209-02: Previous, Play/Pause and Next are one named group; Play/Pause is its one primary */}
               <div className="transport" role="group" aria-label="Song controls">
                 {withKey('Previous song (P)', <button aria-label="Previous song" title={keys ? undefined : 'Previous song'} disabled={idle} data-nudge="back" onClick={() => void player.previous()}><Icon name="previous" /></button>)}
-                <button className="primary big" disabled={now.phase === 'loading'} onClick={() => void player.togglePause()}>
+                <button
+                  className="primary big"
+                  aria-busy={now.phase === 'loading' || undefined}
+                  data-working={now.phase === 'loading' || undefined}
+                  onClick={() => void player.togglePause()}
+                >
                   <PlayMorph playing={now.phase === 'playing'} />
                   {resumable ? `Resume from ${transportClock(now.songTime)}` : playLabel(now.phase)}
                   <BeatSpot kind="ring" />

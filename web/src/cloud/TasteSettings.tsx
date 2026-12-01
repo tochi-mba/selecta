@@ -103,11 +103,15 @@ export function LucyRemembers({ request }: { request: Request }) {
   };
   const forget = async (rule: Rule) => {
     setProblem('');
+    const previous = rules;
+    // Optimistically remove immediately; roll back on error.
+    setRules((now) => (now ?? []).filter((kept) => kept.id !== rule.id));
+    setSaid('Forgotten.');
     try {
       await request(`/taste/memory/${encodeURIComponent(rule.id)}`, { method: 'DELETE' });
-      setRules((now) => (now ?? []).filter((kept) => kept.id !== rule.id));
-      setSaid('Forgotten.');
     } catch {
+      setRules(previous);
+      setSaid('');
       setProblem('That was not forgotten. Try again in a moment.');
     }
   };
