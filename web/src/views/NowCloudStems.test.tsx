@@ -9,7 +9,7 @@ import { CLOUD_MAKING_WORDS, Now } from './Now';
 // A browser mix's next transition, worked out as it plays (`status: 'none'`), so the Now panel
 // draws its live transition: from the cloud library when that is making it, else this device.
 const first: MixItem = { position: 0, song_id: 1, artist: 'Burna Boy', title: 'First', duration: 20, bpm: 120, key: '8A', locked: false, seam: null };
-const next: MixItem = { ...first, position: 1, song_id: 2, title: 'Second', seam: { settings: { move: 'vocal_ride' }, state: { status: 'none' } } };
+const next: MixItem = { ...first, position: 1, song_id: 2, title: 'Second', seam: { settings: { move: 'vocal_ride' }, state: { status: 'none', key: '' } } };
 const set = [first, next];
 
 const DEVICE_LINE = 'No stems for this transition: the stem splitter isn’t downloaded on this device.';
