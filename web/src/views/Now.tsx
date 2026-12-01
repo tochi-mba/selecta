@@ -704,11 +704,47 @@ export function Now(props: ViewProps) {
     display && 'change the listening display',
   ]).replace(/^./, (first) => first.toUpperCase())}.`;
   const withKey = (text: string, button: ReactElement<{ 'aria-describedby'?: string }>) => (keys ? <Tooltip text={text}>{button}</Tooltip> : button);
+  const showVisualizer = visualizerAvailable !== false && on('listen.visualizers') && view.intensity !== 'quiet' && (stage || (spectrum && !lyricFocus));
+  const currentSpectrumMode = SPECTRUM_MODES.find((mode) => mode.id === view.spectrumShape) ?? SPECTRUM_MODES[0];
+  const cycleSpectrumShape = () => {
+    const index = SPECTRUM_MODES.findIndex((mode) => mode.id === view.spectrumShape);
+    const nextMode = SPECTRUM_MODES[(index + 1) % SPECTRUM_MODES.length];
+    if (nextMode) choose({ spectrumShape: nextMode.id });
+  };
+  const heroVisualizer = !stage && showVisualizer ? (
+    <MusicVisualizer player={player} active={now.phase === 'playing'} stage={false} intensity={view.intensity} spectrumShape={view.spectrumShape} detail={shown} />
+  ) : undefined;
+  const heroActions = !stage && (showVisualizer || on('listen.stage')) ? (
+    <>
+      {showVisualizer && (
+        <button
+          type="button"
+          className="icon-button listen-hero-tool"
+          aria-label={`Visualizer: ${currentSpectrumMode.label}. Switch style`}
+          title={`Visualizer: ${currentSpectrumMode.label} (click to switch)`}
+          onClick={cycleSpectrumShape}
+        >
+          <Icon name="thread" size="toolbar" />
+        </button>
+      )}
+      {on('listen.stage') && withKey('Fullscreen stage (F)', (
+        <button
+          type="button"
+          className="icon-button listen-hero-tool"
+          aria-label="Open fullscreen stage"
+          title={keys ? undefined : 'Fullscreen stage'}
+          onClick={toggleStage}
+        >
+          <Icon name="expand" size="toolbar" />
+        </button>
+      ))}
+    </>
+  ) : undefined;
   return (
     <main ref={page} tabIndex={-1} className={`page now ${now.inSeam ? 'in-seam' : ''} ${stage ? 'stage' : ''} ${stage && stageIdle ? 'stage-idle' : ''} ${lyricFocus && !stage ? 'lyric-focus' : ''}`} data-playing={now.phase === 'playing' ? 'on' : undefined} id="main">
       <div className="listen-layout">
         <div className="listen-main">
-          <ListenHero item={item} stage={stage}>
+          <ListenHero item={item} stage={stage} visualizer={heroVisualizer} visualizerActions={heroActions}>
             <p className="eyebrow">{eyebrow}{now.phase === 'playing' && !stage && <PlayingBars />}</p>
             <TrackTitle title={songTitle(item)} songId={item?.song_id} stage={stage} />
             {item && <RequestTag item={item} />}
@@ -751,7 +787,7 @@ export function Now(props: ViewProps) {
 
           {shown && !stage && <Strip detail={shown} time={now.songTime} seamAt={now.seamAt} seekBlocked={now.inSeam} onSeek={(seconds) => void player.seek(seconds)} />}
           {!shown && item && (analysisAvailable !== false || !!waveformOf) && !detailFailed && !stage && <StripPlaceholder />}
-          {(visualizerAvailable !== false && on('listen.visualizers') && view.intensity !== 'quiet' && (stage || (spectrum && !lyricFocus))) && <MusicVisualizer player={player} active={now.phase === 'playing'} stage={stage} intensity={view.intensity} spectrumShape={view.spectrumShape} detail={shown} />}
+          {stage && showVisualizer && <MusicVisualizer player={player} active={now.phase === 'playing'} stage intensity={view.intensity} spectrumShape={view.spectrumShape} detail={shown} />}
           {detailFailed && !shown && <Problem retry={() => setDetailAttempt((attempt) => attempt + 1)}>{hasLyrics ? 'Couldn’t load lyrics and song details.' : 'Couldn’t load this song’s details.'} Playback controls are still available.</Problem>}
           {hasLyrics && (shown ? <Lyrics detail={shown} time={now.songTime} focus={lyricFocus && !stage} canBrowse /> : item && !detailFailed && <Skeleton variant="listen" lines={2} label="Loading this song" retry={() => setDetailAttempt((attempt) => attempt + 1)} />)}
         </div>
