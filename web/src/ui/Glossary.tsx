@@ -118,14 +118,24 @@ export function TermHint({ term, label }: { term: string; label?: string }) {
   const entry = glossaryTerm(term);
   const preferences = usePrefs();
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const glossary = useFlag('app.glossary');
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointer = (event: PointerEvent) => {
+      if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    return () => document.removeEventListener('pointerdown', onPointer);
+  }, [open]);
   if (!entry || !preferences.termHints || !glossary) return null;
   // "What is studio lane?", but BPM and Selecta stay as they're written
   const name = label ?? (/^[A-Z][a-z]/.test(entry.term) && !entry.term.startsWith('Selecta') ? entry.term[0].toLowerCase() + entry.term.slice(1) : entry.term);
   return (
     <span
+      ref={root}
       className="term-hint"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
@@ -150,7 +160,54 @@ export function TermHint({ term, label }: { term: string; label?: string }) {
       {open && (
         <span id={panelId} className="term-hint-panel">
           <b>{entry.term}.</b> {entry.plain}
-          <button type="button" className="link term-hint-more" onClick={() => openGlossary(entry.id)}>All music terms</button>
+          <button type="button" className="link term-hint-more" onClick={() => { setOpen(false); openGlossary(entry.id); }}>All music terms</button>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** A quiet ? disclosure for technical caveats that shouldn't clutter hero surfaces. */
+export function InfoTip({ label, text, className }: { label: string; text: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointer = (event: PointerEvent) => {
+      if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    return () => document.removeEventListener('pointerdown', onPointer);
+  }, [open]);
+  return (
+    <span
+      ref={root}
+      className={`term-hint${className ? ` ${className}` : ''}`}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          event.stopPropagation();
+          setOpen(false);
+          button.current?.focus();
+        }
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        className="term-hint-button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={panelId}
+        title={text}
+        onClick={() => setOpen((was) => !was)}
+      >
+        <span aria-hidden="true">?</span>
+      </button>
+      {open && (
+        <span id={panelId} className="term-hint-panel">
+          {text}
         </span>
       )}
     </span>

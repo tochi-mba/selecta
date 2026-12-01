@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { accountFlagOn } from '../flags';
-import { Account, bytes, idempotencyKey } from './api';
+import { Account, bytes, CloudError, idempotencyKey } from './api';
 import { SettingsCard } from './AccountLayout';
 import { listedOn } from './billingPlans';
 import { ConsentForm } from './BillingConsent';
@@ -43,17 +43,19 @@ type PacksView = {
 function useOffer<T>(api: Api, workspaceId: string, path: string, on: boolean, round = 0): T | null {
   const [said, setSaid] = useState<T | null>(null);
   useEffect(() => {
-    if (!on) return undefined;
+    if (!on) { setSaid(null); return undefined; }
     let live = true;
     api<T>(path, undefined, workspaceId).then((value) => { if (live) setSaid(value); }, () => undefined);
     return () => { live = false; };
   }, [api, workspaceId, path, on, round]);
+  useEffect(() => { setSaid(null); }, [workspaceId, path]);
   return on ? said : null;
 }
 
 function problemWords(problem: unknown): string {
-  const detail = (problem as { detail?: { message?: string } } | null)?.detail;
-  return detail?.message ?? 'That didn’t go through. Try again in a moment.';
+  if (problem instanceof CloudError && problem.message) return problem.message;
+  const record = problem as { detail?: { message?: string }; payload?: { detail?: { message?: string } }; message?: string } | null;
+  return record?.detail?.message ?? record?.payload?.detail?.message ?? (record?.message || 'That didn’t go through. Try again in a moment.');
 }
 
 export function StorageAddons({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
@@ -64,6 +66,7 @@ export function StorageAddons({ account, api, workspaceId, offline }: { account:
   const [chosen, setChosen] = useState<StorageAddonId>('storage_100');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState(false);
   // nothing on sale here, or a plan that bundles its storage: the card is not drawn at all
   if (!view || view.reason === 'addons_not_configured' || view.reason === 'storage_comes_with_plan') return null;
   const change = async (method: 'PUT' | 'DELETE') => {
@@ -73,6 +76,7 @@ export function StorageAddons({ account, api, workspaceId, offline }: { account:
         method, headers: { 'Idempotency-Key': idempotencyKey() },
         ...(method === 'PUT' ? { body: JSON.stringify({ addon: chosen, interval }) } : {}),
       }, workspaceId);
+      setConfirmRemove(false);
       setRound((value) => value + 1);
     } catch (error) {
       setProblem(problemWords(error));
@@ -81,7 +85,11 @@ export function StorageAddons({ account, api, workspaceId, offline }: { account:
     }
   };
   const current = view.current;
-  const pick = STORAGE_ADDONS.find((addon) => addon.id === chosen)!;
+  const catalog = view.addons?.length
+    ? view.addons.map((addon) => ({ id: addon.id, label: addon.label, monthPence: addon.month, yearPence: addon.year, onSale: addon.on_sale }))
+    : STORAGE_ADDONS.map((addon) => ({ id: addon.id, label: addon.label, monthPence: addon.monthPence, yearPence: addon.yearPence, onSale: { month: true, year: true } }));
+  const pick = catalog.find((addon) => addon.id === chosen) ?? catalog[0]!;
+  const pickOnSale = pick.onSale?.[interval] !== false;
   const price = interval === 'month' ? pick.monthPence : pick.yearPence;
   return (
     <SettingsCard id="cloud-storage-addons" title="Cloud storage add-on" about={`Your plan has a ${TRIAL_LOCKER.gb} GB trial locker with ${TRIAL_LOCKER.exports} Cloud exports a month. Add more room on the same subscription; every change is prorated.`}>
@@ -90,11 +98,12 @@ export function StorageAddons({ account, api, workspaceId, offline }: { account:
         <button type="button" aria-pressed={interval === 'year'} onClick={() => setInterval('year')}>Annual</button>
       </div>
       <div className="cloud-offer-grid" role="radiogroup" aria-label="Storage add-on">
-        {STORAGE_ADDONS.map((addon) => {
+        {catalog.map((addon) => {
           const saving = yearlySavingPence(addon.monthPence, addon.yearPence);
+          const availableHere = view.available && addon.onSale?.[interval] !== false;
           return (
             <label key={addon.id} data-chosen={chosen === addon.id || undefined}>
-              <input type="radio" name="cloud-storage-addon" value={addon.id} checked={chosen === addon.id} onChange={() => setChosen(addon.id)} disabled={!view.available} />
+              <input type="radio" name="cloud-storage-addon" value={addon.id} checked={chosen === addon.id} onChange={() => setChosen(addon.id)} disabled={!availableHere} />
               <b>{addon.label}</b>
               <p className="cloud-offer-price">{interval === 'month' ? `${formatPence(addon.monthPence)} / month` : `${formatPence(addon.yearPence)} / year`}</p>
               {interval === 'year' && saving > 0 && <p>{`Save ${formatPence(saving)} on twelve monthly payments.`}</p>}
@@ -109,9 +118,17 @@ export function StorageAddons({ account, api, workspaceId, offline }: { account:
           : current ? `You have ${current.label}. Removing it deletes nothing: songs over ${TRIAL_LOCKER.gb} GB stay playable and uploads pause.` : `${pick.label}, ${formatPence(price)} ${interval === 'month' ? 'a month' : 'a year'}, added to your plan’s bill.`)}</p>
         {view.available && (
           <span>
-            {current && <button type="button" disabled={busy || !!offline} onClick={() => void change('DELETE')}>Remove add-on</button>}
+            {current && (confirmRemove ? (
+              <>
+                <button type="button" className="danger" disabled={busy || !!offline} aria-busy={busy || undefined} onClick={() => void change('DELETE')}>Confirm remove</button>
+                {' '}
+                <button type="button" disabled={busy} onClick={() => setConfirmRemove(false)}>Cancel</button>
+              </>
+            ) : (
+              <button type="button" disabled={busy || !!offline} onClick={() => setConfirmRemove(true)}>Remove add-on</button>
+            ))}
             {' '}
-            <button type="button" className="primary" disabled={busy || !!offline || (current?.id === chosen && current.interval === interval)} aria-busy={busy || undefined} onClick={() => void change('PUT')}>{current ? `Switch to ${pick.label}` : `Add ${pick.label}`}</button>
+            <button type="button" className="primary" disabled={busy || !!offline || !pickOnSale || (current?.id === chosen && current.interval === interval)} aria-busy={busy || undefined} onClick={() => void change('PUT')}>{current ? `Switch to ${pick.label}` : `Add ${pick.label}`}</button>
           </span>
         )}
       </div>

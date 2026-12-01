@@ -1,6 +1,8 @@
 import { CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { feelOn, onFeelChange } from '../feel/root';
+import { flagOn } from '../flags';
 import { LucyFace } from '../lucy/face/LucyFace';
+import { PageLink } from '../shell/PageLink';
 import { DotMatrix } from '../ui/DotMatrix';
 import type { DotMatrixDriver } from '../ui/dotMatrixEngine';
 import { Icon, type IconName } from '../ui/Icon';
@@ -36,16 +38,17 @@ export function launchTiles(kind: PurchaseKind, plan: string): LaunchTile[] {
     ];
   }
   if (kind === 'addon') {
+    const uploadReady = flagOn('cloud.uploads');
     return [
-      { title: 'Upload your music', words: 'Your new room is ready for songs.', href: '/upload', icon: 'cloud' },
+      { title: uploadReady ? 'Upload your music' : 'Add your music', words: 'Your new room is ready for songs.', href: uploadReady ? '/upload' : '/library', icon: 'cloud' },
       { title: 'Open your library', words: 'Everything you upload plays everywhere you sign in.', href: '/library', icon: 'library' },
-      { title: 'Plan a mix', words: 'Make a mix from your whole library.', href: '/', icon: 'mixes' },
+      { title: 'Plan a mix', words: 'Make a mix from your whole library.', href: '/mixes', icon: 'mixes' },
     ];
   }
   if (kind === 'pack') {
     return [
-      { title: 'Ask Lucy', words: 'Your extra usage starts once the weekly share is used.', href: '/', icon: 'thread' },
-      { title: 'Plan a mix', words: 'Lucy plans it with you.', href: '/', icon: 'mixes' },
+      { title: 'Ask Lucy', words: 'Your extra usage starts once the weekly share is used.', href: '/lucy', icon: 'thread' },
+      { title: 'Plan a mix', words: 'Lucy plans it with you.', href: '/mixes', icon: 'mixes' },
       { title: 'Open your library', words: 'Pick the songs to start from.', href: '/library', icon: 'library' },
     ];
   }
@@ -53,13 +56,13 @@ export function launchTiles(kind: PurchaseKind, plan: string): LaunchTile[] {
     return [
       { title: 'Open a Party Room', words: 'Guests scan a QR code and ask for songs.', href: '/listen', icon: 'users' },
       { title: 'Put it on the TV', words: 'The stage shows the queue, the votes and the vibe.', href: '/listen', icon: 'system' },
-      { title: 'Plan with Lucy', words: 'Lucy Advanced, for the big night.', href: '/', icon: 'thread' },
+      { title: 'Plan with Lucy', words: 'Lucy Advanced, for the big night.', href: '/lucy', icon: 'thread' },
     ];
   }
   return [
     { title: 'Open a Hangout Room', words: 'Two a month, each for up to 15 guests.', href: '/listen', icon: 'users' },
-    { title: 'Plan with Lucy', words: 'More of Lucy each week.', href: '/', icon: 'thread' },
-    { title: 'Make a mix', words: 'Start from the songs you love.', href: '/library', icon: 'mixes' },
+    { title: 'Plan with Lucy', words: 'More of Lucy each week.', href: '/lucy', icon: 'thread' },
+    { title: 'Make a mix', words: 'Start from the songs you love.', href: '/mixes', icon: 'mixes' },
   ];
 }
 
@@ -77,10 +80,11 @@ function headline(kind: PurchaseKind, planLabel: string): string {
   return `You’re on ${planLabel}`;
 }
 
-export function PurchaseCelebration({ state, kind, planLabel, receipt }: {
+export function PurchaseCelebration({ state, kind, planLabel, plan, receipt }: {
   state: 'syncing' | 'active';
   kind: PurchaseKind;
   planLabel: string;
+  plan?: string;
   /** the receipt from `GET /api/billing/receipt`, once read; the summary waits for it */
   receipt: Receipt | null;
 }) {
@@ -109,8 +113,10 @@ export function PurchaseCelebration({ state, kind, planLabel, receipt }: {
       </section>
     );
   }
-  const tiles = launchTiles(kind, receipt?.plan ?? 'standard');
+  const tiles = launchTiles(kind, receipt?.plan ?? plan ?? 'standard');
   const label = receipt?.plan_label ?? planLabel;
+  const planInterval = receipt?.interval ? INTERVAL_WORDS[receipt.interval] : undefined;
+  const addonInterval = receipt?.addon?.interval ? INTERVAL_WORDS[receipt.addon.interval] : undefined;
   return (
     <section className="cloud-celebrate" data-state="active" aria-labelledby="cloud-celebrate-title">
       <div className="cloud-celebrate-stage" aria-hidden="true">
@@ -122,8 +128,8 @@ export function PurchaseCelebration({ state, kind, planLabel, receipt }: {
           <h2 id="cloud-celebrate-title" className="cloud-celebrate-title"><Icon name="check" />{headline(kind, label)}</h2>
           {receipt && (
             <dl className="cloud-celebrate-receipt" data-testid="purchase-receipt">
-              <div><dt>Plan</dt><dd>{receipt.interval ? `${label}, billed ${INTERVAL_WORDS[receipt.interval]}` : label}</dd></div>
-              {receipt.addon && <div><dt>Add-on</dt><dd>{`${receipt.addon.label} Cloud storage, billed ${INTERVAL_WORDS[receipt.addon.interval]}`}</dd></div>}
+              <div><dt>Plan</dt><dd>{planInterval ? `${label}, billed ${planInterval}` : label}</dd></div>
+              {receipt.addon && <div><dt>Add-on</dt><dd>{addonInterval ? `${receipt.addon.label} Cloud storage, billed ${addonInterval}` : `${receipt.addon.label} Cloud storage`}</dd></div>}
               {kind === 'pass' && receipt.party_pass && <div><dt>Party Night Pass</dt><dd>{`Use it by ${receiptDate(receipt.party_pass.expires_at)}`}</dd></div>}
               {receipt.renews_at && <div><dt>Renews</dt><dd>{receiptDate(receipt.renews_at)}</dd></div>}
               {receipt.ends_at && <div><dt>Ends</dt><dd>{receiptDate(receipt.ends_at)}</dd></div>}
@@ -136,10 +142,10 @@ export function PurchaseCelebration({ state, kind, planLabel, receipt }: {
       <ul className="cloud-celebrate-tiles" data-stagger={moving || undefined}>
         {tiles.map((tile, index) => (
           <li key={tile.title} style={moving ? ({ '--i': index } as CSSProperties) : undefined}>
-            <a href={tile.href}>
+            <PageLink to={tile.href}>
               <span className="cloud-celebrate-mark" aria-hidden="true"><Icon name={tile.icon} /></span>
               <span><b>{tile.title}</b><span>{tile.words}</span></span>
-            </a>
+            </PageLink>
           </li>
         ))}
       </ul>
@@ -154,8 +160,9 @@ type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promis
 export function useReceipt(api: Api | undefined, workspaceId: string | undefined, active: boolean): Receipt | null {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   useEffect(() => {
-    if (!active || !api || !workspaceId) return undefined;
+    if (!active || !api || !workspaceId) { setReceipt(null); return undefined; }
     let live = true;
+    setReceipt(null);
     api<Receipt>('/billing/receipt', undefined, workspaceId).then((said) => { if (live) setReceipt(said); }, () => undefined);
     return () => { live = false; };
   }, [active, api, workspaceId]);

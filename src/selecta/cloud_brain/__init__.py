@@ -57,6 +57,7 @@ def install_routes(
         planning_routes,
         requests_routes,
         seams_routes,
+        studio_routes,
     )
 
     def artifacts() -> R2ArtifactStore:
@@ -99,6 +100,15 @@ def install_routes(
             artifacts=artifacts,
             rules=rules,
         )
+    studio_routes.install(
+        app,
+        engine=engine,
+        current_claims=current_claims,
+        principal_for=principal_for,
+        object_client_factory=object_client_factory,
+        buckets=buckets,
+        rules=rules,
+    )
 
 
 __all__ = ["FLAG", "install_routes"]

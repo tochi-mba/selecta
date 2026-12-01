@@ -133,9 +133,17 @@ let offFeel: (() => void) | null = null;
 
 let ambientPhase = 0;
 
+let cachedAmbient: HTMLElement[] | null = null;
+let cachedAmbientAt = 0;
+
 function ambientLayers(): HTMLElement[] {
   if (typeof document === 'undefined') return [];
-  return Array.from(document.querySelectorAll<HTMLElement>('.ambient-layer'));
+  const now = performance.now();
+  if (!cachedAmbient || now - cachedAmbientAt > 2000 || cachedAmbient.some((el) => !el.isConnected)) {
+    cachedAmbient = Array.from(document.querySelectorAll<HTMLElement>('.ambient-layer'));
+    cachedAmbientAt = now;
+  }
+  return cachedAmbient;
 }
 
 function clearAmbientMotion() {
@@ -150,7 +158,7 @@ function clearAmbientMotion() {
 function running(): boolean {
   const hasAmbient = typeof document !== 'undefined'
     && feelOn('ambient')
-    && !!document.querySelector('.ambient-layer');
+    && ambientLayers().length > 0;
   return !!player
     && (targets.size > 0 || hasAmbient)
     && player.state.phase === 'playing'

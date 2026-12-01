@@ -329,7 +329,8 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
                created_by: str | None = None, retry: bool = False,
                read_object: Callable[[str, Path], Path] | None = None,
                used_moves: dict[str, int] | None = None,
-               recent_moves: Sequence[str] | None = None) -> dict[str, Any]:
+               recent_moves: Sequence[str] | None = None,
+               shape: dict[str, Any] | str | None = None) -> dict[str, Any]:
     """Ask for the hand-off from song `a` to song `b` and say where it stands (module notes).
 
     Raises `NoCloudCopy` naming the sides (`a`, `b`) with no cloud copy. Answers `state`
@@ -354,31 +355,86 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
         if len(songs) < 2:  # its upload was deleted a moment ago
             have = {song["id"] for song in songs}
             raise NoCloudCopy([side for side, i in zip("ab", ids, strict=True) if i not in have])
-        # cloud.key_moved_blend: two songs the member said line up carry their shared bars, as an
-        # uploaded-music mix's seams do (`hosted_brain.pair_preferences`); every other pair, and
-        # every pair with the flag off, asks exactly as before
-        context = (hosted_brain.studio_context(engine, workspace_id, songs[0]["sha256"],
-                                               songs[1]["sha256"]) if brain is not None else None)
-        if brain is not None:
-            pair_key = (songs[0]["sha256"].lower(), songs[1]["sha256"].lower())
-            prefs = hosted_brain.pair_preferences(
-                engine, workspace_id, [pair_key]
-            ).get(pair_key)
-            if prefs:
-                context = {**(context or {}), **prefs}
-            if move is None and (used_moves or recent_moves):
-                variety: dict[str, Any] = {}
-                if used_moves:
-                    variety["used_moves"] = dict(used_moves)
-                if recent_moves:
-                    variety["recent_moves"] = list(recent_moves[-4:])
-                context = {**(context or {}), **variety}
-        seam, wanted, rendered = look(conn, workspace_id, 0, songs[0], songs[1], move, brain,
-                                      retry, mix_context=context)
+        if move == "stem_studio" and shape is not None:
+            from selecta import hosted_studio, studio
+            from selecta.engine_store.hosted_seams import worker_seam_key
+            from selecta.workers import engine_studio
+
+            cleaned = studio.clean_shape(shape)
+            session_id = engine_studio.session_hash(songs[0]["sha256"], songs[1]["sha256"])
+            core = engine_studio.shape_part(cleaned, session_id)
+            digest = hosted_render.seam_hash(
+                songs[0]["sha256"], songs[1]["sha256"], engine_studio.STUDIO_STYLE, core
+            )
+            row = hosted_render._artifact(conn, workspace_id, "seam", digest)
+            job = hosted_render._latest_job(
+                conn, workspace_id, hosted_render.SEAM, f"hosted-seam:{digest}"
+            )
+            state_info = hosted_render._state(row, job)
+            result = (job["result"] if job is not None else None) or {}
+            seam = {
+                "index": 0,
+                "planned_move": move,
+                **state_info,
+                "row": row,
+                "seam_key": worker_seam_key(digest),
+                "move": result.get("move") or move,
+                "passed": result.get("audit_passed"),
+                "fell_back": result.get("fell_back"),
+                "checks": result.get("checks"),
+            }
+            rendered = None if row is None else {
+                "a_sha256": songs[0]["sha256"],
+                "b_sha256": songs[1]["sha256"],
+                "digest": digest,
+                "row": row,
+            }
+            needs = hosted_status.needs_new(
+                row is not None, job, hosted_render._output("seam", digest), retry=retry
+            )
+            studio_wanted = needs is not None and bool(
+                songs[0]["analysis_key"] and songs[1]["analysis_key"]
+            )
+        else:
+            studio_wanted = False
+            # cloud.key_moved_blend: two songs the member said line up carry their shared bars, as an
+            # uploaded-music mix's seams do (`hosted_brain.pair_preferences`); every other pair, and
+            # every pair with the flag off, asks exactly as before
+            context = (hosted_brain.studio_context(engine, workspace_id, songs[0]["sha256"],
+                                                   songs[1]["sha256"]) if brain is not None else None)
+            if brain is not None:
+                pair_key = (songs[0]["sha256"].lower(), songs[1]["sha256"].lower())
+                prefs = hosted_brain.pair_preferences(
+                    engine, workspace_id, [pair_key]
+                ).get(pair_key)
+                if prefs:
+                    context = {**(context or {}), **prefs}
+                if move is None and (used_moves or recent_moves):
+                    variety: dict[str, Any] = {}
+                    if used_moves:
+                        variety["used_moves"] = dict(used_moves)
+                    if recent_moves:
+                        variety["recent_moves"] = list(recent_moves[-4:])
+                    context = {**(context or {}), **variety}
+            seam, wanted, rendered = look(conn, workspace_id, 0, songs[0], songs[1], move, brain,
+                                          retry, mix_context=context)
         durations = hosted_estimate.Durations(conn, workspace_id, hosted_render.FIRST_GUESS_S)
     keep_in_store(engine, workspace_id, analysed, [rendered] if rendered else [], read_object,
                   client, buckets)
     paused = None
+    if move == "stem_studio" and shape is not None:
+        if studio_wanted:
+            try:
+                spec, _ = hosted_studio.studio_seam_spec(
+                    engine, workspace_id, songs[0], songs[1], cleaned,
+                    lane=lane, created_by=created_by, client=client, buckets=buckets,
+                    read_object=read_object,
+                )
+                hosted_render._make(work, spec, job)
+                seam["state"] = "queued"
+            except LookupError:
+                seam.update(state="failed", why="Open the Studio to prepare stems first.")
+        return _answer(workspace_id, songs, seam, playback, client, buckets, paused)
     if wanted is not None:
         refused, by_allowance = make(engine, work, workspace_id, wanted, lane, created_by,
                                      durations)

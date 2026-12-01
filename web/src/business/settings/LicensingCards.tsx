@@ -6,7 +6,7 @@ import { DrawnTick, useMotionOn } from '../../views/feelPieces';
 import { EXPORT_COPY as COPY } from '../copy/console';
 import { businessOn, useBusiness } from '../context';
 import { dayWords } from '../time';
-import type { Venue } from '../types';
+import type { TermsAccess, Venue } from '../types';
 import { useLoad } from '../venue/useVenue';
 
 export function RetentionCard() {
@@ -36,15 +36,22 @@ export function RetentionCard() {
   </form>;
 }
 
-export function TermsCard() {
+export function TermsCard({ initial, onAccepted }: { initial?: TermsAccess | null; onAccepted?: (terms: TermsAccess) => void } = {}) {
   const { org, client } = useBusiness();
   const on = businessOn(org.features, 'business.licensing');
-  const access = useLoad(() => (on ? client.termsAccess() : Promise.resolve(null)), [client, on]);
+  const access = useLoad(() => (on && !initial ? client.termsAccess() : Promise.resolve(initial ?? null)), [client, on, initial]);
   const [status, setStatus] = useState('');
-  if (!on || !access.data) return null;
-  const terms = access.data;
+  const terms = access.data ?? initial ?? null;
+  if (!on || !terms) return null;
   const accept = async () => {
-    try { access.set(await client.acceptTerms()); setStatus(''); } catch (problem) { setStatus((problem as Error).message); }
+    try {
+      const next = await client.acceptTerms();
+      access.set(next);
+      onAccepted?.(next);
+      setStatus('');
+    } catch (problem) {
+      setStatus((problem as Error).message);
+    }
   };
   return <section className="biz-card" aria-labelledby="biz-terms">
     <h2 id="biz-terms">{COPY.termsTitle}</h2>
@@ -82,5 +89,5 @@ export function TermsGate({ children, skip = false }: { children: ReactNode; ski
   const on = !skip && businessOn(org.features, 'business.licensing');
   const access = useLoad(() => (on ? client.termsAccess() : Promise.resolve(null)), [client, on]);
   if (!on || !access.data || access.data.accepted) return <>{children}</>;
-  return <section className="biz biz-stack"><h1>{COPY.termsTitle}</h1><TermsCard /></section>;
+  return <section className="biz biz-stack"><h1>{COPY.termsTitle}</h1><TermsCard initial={access.data} onAccepted={access.set} /></section>;
 }

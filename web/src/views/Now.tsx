@@ -529,7 +529,8 @@ export function Now(props: ViewProps) {
       page.current?.focus({ preventScroll: true });
     } else if (stageWasOpen.current) {
       const launcher = page.current?.querySelector<HTMLButtonElement>('[data-stage-launcher]');
-      (launcher ?? page.current)?.focus({ preventScroll: true });
+      const visible = launcher && launcher.offsetParent !== null ? launcher : null;
+      (visible ?? page.current)?.focus({ preventScroll: true });
     }
     stageWasOpen.current = stage;
   }, [stage]);
@@ -545,6 +546,7 @@ export function Now(props: ViewProps) {
 
   const cloudPreparedMap = useContext(CloudPreparedTransitions);
   const nextPrepared = item && next ? cloudPreparedMap[playedKey(item.song_id, next.song_id)] : undefined;
+  void nextPrepared;
   useEffect(() => {
     // endpoint. Don't request `/songs/{id}` there: the adapter correctly refuses that route, and
     // treating this expected capability gap as a load error produces a permanent warning on Listen.
@@ -575,7 +577,7 @@ export function Now(props: ViewProps) {
     return () => {
       live = false;
     };
-  }, [item?.song_id, detailAttempt, analysisAvailable, waveformOf, cloudGridOf, nextPrepared]);
+  }, [item?.song_id, detailAttempt, analysisAvailable, waveformOf, cloudGridOf]);
 
   useEffect(() => setRated(''), [now.lastSeamKey]);
 
@@ -716,11 +718,24 @@ export function Now(props: ViewProps) {
     const nextMode = SPECTRUM_MODES[(index + 1) % SPECTRUM_MODES.length];
     if (nextMode) choose({ spectrumShape: nextMode.id });
   };
+  const [arcOpen, setArcOpen] = useState(false);
   const heroVisualizer = !stage && showVisualizer ? (
     <MusicVisualizer player={player} active={now.phase === 'playing'} stage={false} intensity={view.intensity} spectrumShape={view.spectrumShape} detail={shown} />
   ) : undefined;
-  const heroActions = !stage && (showVisualizer || on('listen.stage')) ? (
+  const heroActions = !stage && (mix.length > 1 || showVisualizer || on('listen.stage')) ? (
     <>
+      {mix.length > 1 && (
+        <button
+          type="button"
+          className="icon-button listen-hero-tool"
+          aria-label="View mix arc and upcoming transitions"
+          aria-pressed={arcOpen}
+          title="Mix arc"
+          onClick={() => setArcOpen((was) => !was)}
+        >
+          <Icon name="mixes" size="toolbar" />
+        </button>
+      )}
       {showVisualizer && (
         <button
           type="button"
@@ -736,6 +751,7 @@ export function Now(props: ViewProps) {
         <button
           type="button"
           className="icon-button listen-hero-tool"
+          data-stage-launcher=""
           aria-label="Open fullscreen stage"
           title={keys ? undefined : 'Fullscreen stage'}
           onClick={toggleStage}
@@ -749,7 +765,17 @@ export function Now(props: ViewProps) {
     <main ref={page} tabIndex={-1} className={`page now ${now.inSeam ? 'in-seam' : ''} ${stage ? 'stage' : ''} ${stage && stageIdle ? 'stage-idle' : ''} ${lyricFocus && !stage ? 'lyric-focus' : ''}`} data-playing={now.phase === 'playing' ? 'on' : undefined} id="main">
       <div className="listen-layout">
         <div className="listen-main">
-          <ListenHero item={item} stage={stage} visualizer={heroVisualizer} visualizerActions={heroActions}>
+          <ListenHero
+            item={item}
+            mix={mix}
+            currentIndex={now.position}
+            arcOpen={arcOpen}
+            onCloseArc={() => setArcOpen(false)}
+            onJumpToSong={(idx) => void player.playFrom(idx)}
+            stage={stage}
+            visualizer={heroVisualizer}
+            visualizerActions={heroActions}
+          >
             <p className="eyebrow">{eyebrow}{now.phase === 'playing' && !stage && <PlayingBars />}</p>
             <TrackTitle title={songTitle(item)} songId={item?.song_id} stage={stage} />
             {item && <RequestTag item={item} />}

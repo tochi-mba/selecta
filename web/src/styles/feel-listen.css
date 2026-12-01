@@ -237,54 +237,241 @@
   border-radius: var(--radius);
 }
 
-/* ---------- The build moment (views/BuildMoment.tsx) ----------
-   Over Listen's hero, never taking a press: the songs arrive one after another (data-stagger), the
-   arcs between them draw (.feel-tick), and the whole line folds away. Its fade starts after two
-   glides, so it is gone in about a second, and views/BuildMoment.tsx removes it by MAX_MS at most. */
-:where(:root[data-feel~='moments']) .build-moment {
+/* When Listen's hero cover tile is rendered, suppress the redundant inline circular motif beside the title. */
+.now:not(.stage) .listen-identity:has(> .cover-art) .track-title > .song-motif { display: none; }
+
+/* ---------- The build moment & Mix arc visualizer (views/BuildMoment.tsx) ----------
+   Draws the planned song chain along its energy contour with move-styled Bezier arcs, a traveling
+   glow spark, and Song 1 FLIP-morphing into Listen's hero cover. Also opens interactively on demand
+   from Listen's hero tools ("Mix arc"). */
+.build-moment {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 6;
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   align-content: center;
-  gap: var(--space-1);
-  padding: var(--space-5);
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
   border-radius: inherit;
-  background: var(--surface-raised);
-  pointer-events: none;
-  animation: feel-listen-build-out var(--motion-spring-snappy) var(--spring-gentle) forwards;
-  animation-delay: calc(var(--motion-spring-glide) * 2);
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--playing) 14%, transparent), transparent 68%),
+    color-mix(in srgb, var(--surface-raised) 96%, var(--surface-base));
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+  transition: opacity var(--motion-spring-glide) var(--spring-gentle), transform var(--motion-spring-glide) var(--spring-gentle);
 }
-:where(:root[data-feel~='moments']) .build-moment-arcs {
-  order: -1;
+.build-moment.is-exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+.build-moment.is-exiting .build-moment-node:not(.is-lead) {
+  opacity: 0;
+  transform: translate(-50%, -50%) translateY(var(--space-4)) scale(0.88);
+  transition: opacity var(--motion-reveal) var(--motion-ease), transform var(--motion-spring-glide) var(--spring-gentle);
+}
+.build-moment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.build-moment-eyebrow {
+  font: var(--type-eyebrow);
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--text-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.build-moment-skip,
+.build-moment-close {
+  flex: none;
+  font-size: var(--text-xs);
+  min-height: var(--space-6);
+  padding: var(--space-1) var(--space-2);
+}
+.build-moment-stage {
+  position: relative;
   inline-size: 100%;
-  block-size: var(--space-5);
+  min-block-size: 148px;
+}
+.build-moment-arcs {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
   overflow: visible;
   fill: none;
-  stroke: var(--playing);
-  stroke-width: var(--space-hair);
+  pointer-events: none;
+}
+.build-moment.is-interactive .build-moment-arcs { pointer-events: auto; }
+.bm-arc path {
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
-:where(:root[data-feel~='moments']) .build-moment-arcs path {
-  animation-delay: calc(var(--i, 0) * var(--motion-stagger) * 3);
+.bm-arc-glow {
+  stroke: var(--playing);
+  stroke-width: 6;
+  opacity: 0.14;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: bm-arc-draw var(--arc-dur, var(--motion-spring-release)) var(--spring-gentle) var(--arc-delay, 0ms) forwards;
 }
-:where(:root[data-feel~='moments']) .build-moment-line {
+.bm-arc-stroke {
+  stroke: url(#bm-arc-blend);
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: bm-arc-draw var(--arc-dur, var(--motion-spring-release)) var(--spring-gentle) var(--arc-delay, 0ms) forwards;
+}
+.bm-arc-braid {
+  stroke: var(--request);
+  stroke-width: 1.5;
+  opacity: 0.85;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: bm-arc-draw var(--arc-dur, var(--motion-spring-release)) var(--spring-gentle) calc(var(--arc-delay, 0ms) + 70ms) forwards;
+}
+.bm-arc-wordplay .bm-arc-stroke,
+.bm-arc-wordplay .bm-arc-glow { stroke: var(--warn); }
+.bm-arc-cut .bm-arc-stroke { stroke: var(--playing); stroke-width: 2.2; }
+.bm-arc-planning .bm-arc-stroke {
+  stroke: color-mix(in srgb, var(--playing) 62%, var(--text-soft));
+  stroke-width: 1.75;
+  stroke-dasharray: 5 5;
+  stroke-dashoffset: 0;
+  opacity: 0.78;
+  animation: none;
+}
+.bm-arc-planning .bm-arc-glow {
+  stroke: var(--playing);
+  opacity: 0.1;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+  animation: none;
+}
+.bm-arc.is-active .bm-arc-stroke { stroke-width: 3; }
+.bm-arc.is-active .bm-arc-glow { opacity: 0.3; }
+.bm-spark {
+  fill: var(--playing);
+  opacity: 0;
+  animation: bm-spark-fade var(--arc-dur, var(--motion-spring-release)) var(--motion-ease) var(--arc-delay, 0ms) forwards;
+}
+.bm-arc-wordplay .bm-spark { fill: var(--warn); }
+.bm-arc-pill {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: var(--space-hair) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-overlay);
+  color: var(--text);
+  font: var(--type-caption);
+  white-space: nowrap;
+  max-inline-size: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0;
+  animation: bm-pill-in var(--motion-reveal) var(--motion-ease) var(--arc-delay, 0ms) forwards;
+}
+.bm-arc-pill-wordplay {
+  border-color: color-mix(in srgb, var(--warn) 60%, var(--border));
+  color: var(--warn);
+}
+.build-moment-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
   display: grid;
-  grid-template-columns: repeat(var(--count, 1), minmax(0, 1fr));
   justify-items: center;
+  gap: var(--space-1);
+  inline-size: 96px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: center;
+  opacity: 0;
+  animation: bm-node-in var(--motion-spring-snappy) var(--spring-snappy) var(--node-delay, 0ms) forwards;
 }
-/* The local app does not draw cover tiles (listening.css); here each song still has its place. */
-:root[data-feel~='moments'] .build-moment .cover-art {
+button.build-moment-node { cursor: pointer; }
+.build-moment-cover {
   display: grid;
   place-items: center;
-  inline-size: calc(var(--space-6) + var(--space-1));
-  aspect-ratio: 1;
-  border: 1px solid var(--border);
+  inline-size: 44px;
+  block-size: 44px;
   border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-control);
+  overflow: hidden;
+  box-shadow: var(--shadow-rest);
+  animation: bm-node-ignite var(--motion-spring-snappy) var(--spring-snappy) var(--ignite-delay, 0ms) 1;
 }
+.build-moment-node.is-current .build-moment-cover,
+button.build-moment-node:hover .build-moment-cover,
+button.build-moment-node:focus-visible .build-moment-cover {
+  border-color: var(--playing);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--playing) 35%, transparent);
+}
+.build-moment-cover .cover-art {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  border: 0;
+  border-radius: inherit;
+}
+.build-moment-cover .cover-art > * { grid-area: 1 / 1; }
+.build-moment-cover .cover-art-image {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.build-moment-title {
+  font: var(--type-caption);
+  color: var(--text-soft);
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.build-moment-node.is-current .build-moment-title,
+button.build-moment-node:hover .build-moment-title { color: var(--text); }
 
-@keyframes feel-listen-build-out {
-  to { opacity: 0; scale: 0.92; }
+@keyframes bm-arc-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes bm-spark-fade {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes bm-node-in {
+  from { opacity: 0; transform: translate(-50%, -35%) scale(0.86); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes bm-node-ignite {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); border-color: var(--playing); box-shadow: 0 0 0 3px color-mix(in srgb, var(--playing) 35%, transparent); }
+  100% { transform: scale(1); }
+}
+@keyframes bm-pill-in {
+  from { opacity: 0; transform: translate(-50%, -30%); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bm-arc-stroke,
+  .bm-arc-braid,
+  .bm-arc-glow { stroke-dashoffset: 0; animation: none; }
+  .build-moment-node,
+  .bm-arc-pill { opacity: 1; animation: none; }
+  .bm-spark { display: none; }
 }
 
 /* ---------- Make a Mix: the step line (cloud/QuickMix.tsx) ----------

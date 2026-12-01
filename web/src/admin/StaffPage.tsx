@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { pressKey, when } from './adminApi';
 import { useLoad } from './parts';
 import { AdminRoute, adminPath, go, setQuery } from './route';
@@ -8,7 +8,18 @@ import { AdminTable, Badge, Empty, Problem, Section, Time, words } from './ui';
 type Person = { user_id: string; email: string | null; suspended: boolean; last_session: number | null; mfa: string;
   roles: { id: string; role: string; scope: string; expires_at: number | null; reason: string; since: number; active: boolean }[] };
 type Session = { id: string; user_id: string; email: string; issued_at: number; expires_at: number; you: boolean };
-type Action = { id: string; description: string; reason: string; proposer_id: string; execute_after: number; payload_hash: string };
+type Action = { id: string; kind?: string; description: string; reason: string; proposer_id: string; execute_after: number; payload_hash: string };
+
+const ACTION_PERMISSION: Record<string, string> = {
+  emergency_control_disable: 'emergency.controls.disable',
+  flag_broad_rule: 'flags.rules.propose',
+  mass_entitlement_override: 'entitlements.override.mass',
+  owner_assign: 'roles.assign.owner',
+  content_access_grant: 'content.access.grant',
+  account_delete: 'accounts.delete',
+  jobs_expire_queued: 'jobs.cancel',
+};
+const actionPermissionFor = (a: Action) => (a.kind && ACTION_PERMISSION[a.kind]) || 'security.roles.manage';
 type Event = { id: string; time: string; actor_id: string | null; action: string; result: string; resource_type: string | null; resource_id: string | null; reason: string | null };
 type Alert = { id: string; kind: string; summary: string; created_at: number; acknowledged_at: number | null };
 
@@ -150,6 +161,7 @@ function Sessions() {
   const end = (s: Session) => careful(ctx, () => write(ctx.api, { path: `/admin/staff/sessions/${s.id}/end`, body: { reason: 'Ended from the console' } }).then(() => data.reload()), `Ended ${s.email}'s admin session.`);
   return (
     <Section title="Admin sessions" help="Each lasts at most an hour from a fresh sign-in. Ending one signs that person out of the console only.">
+      <Problem error={data.error} onRetry={() => void data.reload()} />
       <AdminTable caption="Admin sessions" rows={data.data?.sessions ?? []} rowKey={(s) => s.id} loading={!data.data}
         empty={<Empty title="Nobody is in the console." />}
         cols={[{ key: 'email', label: 'Person', render: (s) => <>{s.email}{s.you && <> <Badge>You</Badge></>}</> }, { key: 'issued_at', label: 'Started', render: (s) => <Time at={s.issued_at} /> }, { key: 'expires_at', label: 'Ends', render: (s) => <Time at={s.expires_at} /> },
@@ -161,31 +173,79 @@ function Sessions() {
 function Actions() {
   const ctx = useConsole();
   const data = useLoad(() => ctx.api<{ actions: Action[] }>('/admin/actions'), [ctx.api]);
-  const cancel = (a: Action) => careful(ctx, () => write(ctx.api, { path: `/admin/actions/${a.id}/cancel`, body: { reason: 'Cancelled from the console' } }).then(() => data.reload()), `Cancelled: ${a.description}`);
-  const run = (a: Action) => careful(ctx, () => write(ctx.api, { path: `/admin/actions/${a.id}/execute`, body: {} }).then(() => data.reload()), `Ran: ${a.description}`);
+  const cancel = (a: Action) => ctx.ask({
+    action: 'action.cancel', title: `Cancel waiting action`, button: 'Cancel waiting action',
+    consequences: [`Stops “${a.description}” from running.`, 'The proposer and Owners see this cancellation in the audit log.'],
+    confirmText: 'cancel', confirmLabel: 'Type cancel to confirm', reasons: REASONS.incident, irreversible: false,
+    run: async (reason) => {
+      await write(ctx.api, { path: `/admin/actions/${encodeURIComponent(a.id)}/cancel`, body: { reason } });
+      ctx.toast({ text: `Cancelled: ${a.description}`, tone: 'ok' });
+      await data.reload();
+    },
+    done: 'Cancelled.',
+  });
   // A second staff member approves; nobody approves their own (the server refuses it too).
-  const approve = (a: Action) => careful(ctx, () => write(ctx.api, { path: `/admin/actions/${a.id}/approve`, body: { payload_hash: a.payload_hash } }).then(() => data.reload()), `Approved: ${a.description}. Run it now or let it run when due.`);
+  const approve = (a: Action) => ctx.ask({
+    action: 'action.approve', title: `Approve waiting action`, button: 'Approve action',
+    consequences: [`Approves “${a.description}” (proposed for: ${a.reason}).`, 'It can then run when due or immediately via Run now.'],
+    confirmText: 'approve', confirmLabel: 'Type approve to confirm', reasons: REASONS.staff, irreversible: false,
+    run: async (reason) => {
+      await write(ctx.api, { path: `/admin/actions/${encodeURIComponent(a.id)}/approve`, body: { payload_hash: a.payload_hash, reason } });
+      ctx.toast({ text: `Approved: ${a.description}. Run it now or let it run when due.`, tone: 'ok' });
+      await data.reload();
+    },
+    done: 'Approved.',
+  });
+  const run = (a: Action) => ctx.ask({
+    action: 'action.execute', title: `Run waiting action now`, button: 'Run action now',
+    consequences: [`Executes “${a.description}” immediately.`, 'This takes effect across live accounts at once.'],
+    confirmText: 'run now', confirmLabel: 'Type run now to confirm', reasons: REASONS.incident, irreversible: true,
+    run: async (reason) => {
+      await write(ctx.api, { path: `/admin/actions/${encodeURIComponent(a.id)}/execute`, body: { reason } });
+      ctx.toast({ text: `Ran: ${a.description}`, tone: 'ok' });
+      await data.reload();
+    },
+    done: 'Ran.',
+  });
   return (
     <Section title="Waiting dangerous actions" help="The most dangerous actions wait 15 minutes, alert every Owner, and can be cancelled. When due they run on their own, or here.">
+      <Problem error={data.error} onRetry={() => void data.reload()} />
       <AdminTable caption="Waiting actions" rows={data.data?.actions ?? []} rowKey={(a) => a.id} loading={!data.data}
         empty={<Empty title="Nothing is waiting.">Owner assignments, account deletions, mass overrides and releases of emergency controls wait here for 15 minutes.</Empty>}
         cols={[{ key: 'description', label: 'Action' }, { key: 'reason', label: 'Why' }, { key: 'execute_after', label: 'Runs', render: (a) => <Time at={a.execute_after} /> },
-          { key: 'do', label: '', render: (a) => <span className="admin-actions"><ActionButton permission="platform.dashboard.read" onPress={() => void cancel(a)}>Cancel</ActionButton>{a.proposer_id !== ctx.me.user_id && <ActionButton permission="platform.dashboard.read" onPress={() => void approve(a)}>Approve</ActionButton>}<ActionButton permission="platform.dashboard.read" onPress={() => void run(a)}>Run now</ActionButton></span> }]} />
+          { key: 'do', label: '', render: (a) => {
+            const perm = actionPermissionFor(a);
+            return (
+              <span className="admin-actions">
+                <ActionButton permission={perm} onPress={() => cancel(a)}>Cancel</ActionButton>
+                {a.proposer_id !== ctx.me.user_id && <ActionButton permission={perm} onPress={() => approve(a)}>Approve</ActionButton>}
+                <ActionButton permission={perm} danger onPress={() => run(a)}>Run now</ActionButton>
+              </span>
+            );
+          } }]} />
     </Section>
   );
 }
 
 function Audit({ route }: { route: AdminRoute }) {
   const ctx = useConsole();
-  const q = { actor_id: route.query.get('actor') ?? '', action: route.query.get('action') ?? '', result: route.query.get('result') ?? '' };
+  const actor = route.query.get('actor') ?? '';
+  const action = route.query.get('action') ?? '';
+  const result = route.query.get('result') ?? '';
+  const q = { actor_id: actor, action, result };
   const [form, setForm] = useState(q);
+  useEffect(() => { setForm({ actor_id: actor, action, result }); }, [actor, action, result]);
   const query = new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString();
   const data = useLoad(() => ctx.api<{ events: Event[] }>(`/admin/audit?limit=100${query ? `&${query}` : ''}`), [ctx.api, query]);
   const exportCsv = () => careful(ctx, async () => {
     const text = await ctx.api<string>('/admin/audit-export', { method: 'POST', headers: { 'Idempotency-Key': pressKey() }, body: JSON.stringify({ ...q, actor_id: q.actor_id || null, action: q.action || null, result: q.result || null }) });
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
-    link.download = 'selectadj-audit.csv'; link.click();
+    link.href = url;
+    link.download = 'selectadj-audit.csv';
+    document.body.append(link);
+    try { link.click(); } finally { link.remove(); }
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }, 'Exported up to 5,000 rows of the current filter. The export itself is audited.');
   return (
     <Section title="Audit log" tour="audit" actions={<ActionButton permission="audit.read" onPress={() => void exportCsv()}>Export CSV</ActionButton>}>

@@ -11,6 +11,7 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SongDetail } from '../api';
 import { flagOn } from '../flags';
+import { InfoTip } from '../ui/Glossary';
 import { feelCalm } from '../feel/root';
 import { motionMs } from '../ui/exitMotion';
 import { useMediaQuery } from '../ui/useMediaQuery';
@@ -136,7 +137,7 @@ export function Lyrics({ detail, time, focus, canBrowse = false }: { detail: Son
   const mark = (role: string) => (moving ? role : undefined);
   return (
     <div ref={box} className={`lyrics ${focus ? 'focus' : ''} ${reading ? 'reading' : ''}`} aria-live="off">
-      <p className="lyric-confidence">{timingWords}</p>
+      <div className="lyric-confidence"><InfoTip label="About lyric timing" text={timingWords} /></div>
       {!phone && browse}
       {reading ? (
         <div className="lyrics-scroll" tabIndex={0} role="region" aria-label="All timed lyrics, scroll manually">

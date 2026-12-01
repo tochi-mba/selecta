@@ -78,8 +78,8 @@ export type SeamAnswer = {
 type Ready = SeamAnswer & { clip: ClipLink; levels: Levels; files: { a: FileLink; b: FileLink } };
 
 /** One transition asked of the cloud studio: catalogue song ids and the planned move. */
-export type CloudPair = { a: number; b: number; move: string | null };
-export const pairKey = (pair: CloudPair): string => `${pair.a}>${pair.b}|${pair.move ?? ''}`;
+export type CloudPair = { a: number; b: number; move: string | null; shape?: string | null };
+export const pairKey = (pair: CloudPair): string => `${pair.a}>${pair.b}|${pair.move ?? ''}${pair.shape ? `|${pair.shape}` : ''}`;
 
 /** The clip's bytes with the answer they belong to, or why there is none. */
 export type Asked = { ready: Ready; bytes: ArrayBuffer } | { declined: string };
@@ -112,6 +112,9 @@ export type MixVariety = { used_moves?: Record<string, number>; recent_moves?: s
 /** One ask of the route; it throws as the account's API throws. */
 export function askOnce(deps: AskDeps, pair: CloudPair, lane: Lane, variety?: MixVariety): Promise<SeamAnswer> {
   const payload: Record<string, unknown> = { a: pair.a, b: pair.b, move: pair.move, lane };
+  if (pair.move === 'stem_studio' && pair.shape) {
+    payload.shape = pair.shape;
+  }
   if (pair.move === null && variety?.used_moves && Object.keys(variety.used_moves).length > 0) {
     payload.used_moves = variety.used_moves;
   }
@@ -480,7 +483,7 @@ export class CloudSeams {
 }
 
 /** A mix song as the plan reads it: the seam settings of the transition into it. */
-export type MixSong = { song_id: number; seam?: { settings?: { move?: string | null; exit_bar?: number | null; entry_bar?: number | null } | null } | null };
+export type MixSong = { song_id: number; seam?: { settings?: { move?: string | null; shape?: string | null; exit_bar?: number | null; entry_bar?: number | null } | null } | null };
 
 /** The planned move a seam asks the cloud for: a named move, or none for SelectaDJ to choose. */
 const moveOf = (song: MixSong): string | null => {
@@ -498,7 +501,12 @@ export async function cloudPairsOf(mix: readonly MixSong[], ownCopies: (songIds:
     here: options.here?.(index) ?? false,
     cued: song.seam?.settings?.exit_bar != null || song.seam?.settings?.entry_bar != null,
   })), { cloud: true, device: options.device, connection: options.connection });
-  return plan.seams.map((studio, index) => (studio === 'cloud' ? { a: mix[index].song_id, b: mix[index + 1].song_id, move: moveOf(mix[index + 1]) } : null));
+  return plan.seams.map((studio, index) => {
+    if (studio !== 'cloud') return null;
+    const move = moveOf(mix[index + 1]);
+    const shape = move === 'stem_studio' ? (mix[index + 1].seam?.settings?.shape ?? null) : null;
+    return shape ? { a: mix[index].song_id, b: mix[index + 1].song_id, move, shape } : { a: mix[index].song_id, b: mix[index + 1].song_id, move };
+  });
 }
 
 type Planner = (ask: AccountSeamAsk) => Promise<AccountSeamAnswer>;

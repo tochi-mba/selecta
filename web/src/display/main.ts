@@ -9,7 +9,7 @@
 // When the host disconnects the screen, the next look says `unpaired` and a new code appears;
 // "Disconnect this screen" does the same from the screen's side.
 
-import { ApiError, call, h, patch, replace, Song } from '../rooms/dom';
+import { ApiError, call, h, patch, replace, safeAccentStyle, safeLogoUrl, Song } from '../rooms/dom';
 import { qrSvg } from '../rooms/qr';
 import { holdWakeLock, type WakeLockHold } from '../devices/wakeLock';
 import type { Pulse } from '../guest/social/social';
@@ -237,10 +237,12 @@ function drawRoom(view: View): void {
   const fresh = freshAsks(view.code, view.upcoming);
   // ADR-0477: the whole screen takes the playing song's colour
   paintAmbient(now, view.music_paused);
+  const accentCss = safeAccentStyle(view.branding);
+  const logoUrl = safeLogoUrl(view.branding?.logo_url);
   patch(document.getElementById('d-info') as HTMLElement,
     h('header', { className: 'd-top', 'data-key': 'top' }, brand(),
-      view.branding?.logo_url ? h('img', { className: 'd-logo', src: view.branding.logo_url, alt: '' }) : null,
-      h('h1', { className: view.branding?.accent && view.branding.accent_ink ? 'd-accented' : undefined, style: view.branding?.accent && view.branding.accent_ink ? `background:${view.branding.accent};color:${view.branding.accent_ink}` : undefined }, view.room_name ?? 'Room'),
+      logoUrl ? h('img', { className: 'd-logo', src: logoUrl, alt: '' }) : null,
+      h('h1', { className: accentCss ? 'd-accented' : undefined, style: accentCss || undefined }, view.room_name ?? 'Room'),
       view.branding?.welcome ? h('p', { className: 'd-muted' }, view.branding.welcome) : null),
     h('div', { className: 'd-playing', 'data-key': 'playing', 'data-on': playing },
       h('h2', { 'data-key': 'now-title' }, h('span', { className: 'd-eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), waitingOn ? (view.music === 'reconnecting' ? 'Paused' : 'Waiting') : now && view.music_paused ? 'Paused' : 'Now playing'),

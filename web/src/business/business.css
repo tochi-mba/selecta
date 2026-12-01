@@ -40,6 +40,9 @@
 .biz-attention li { display: grid; gap: var(--space-1); }
 
 .biz-pilot-badge { display: inline-flex; padding: var(--space-1) var(--space-2); border: var(--separator) solid var(--edge-decorative); border-radius: var(--radius-pill); font: var(--type-meta); }
+.biz-field { display: grid; gap: var(--field-gap); min-width: 0; font: var(--type-label); }
+.biz-error { color: var(--danger); margin: 0; font: var(--type-meta); }
+.biz-hq-wall { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); max-width: none; }
 
 /* The feel on the work tools (ADR-0477 plan 3.14). A zone's mark pings once when its state changes
    (components/ZoneStatus.tsx): the wrapper takes no box of its own, and only the mark moves. */

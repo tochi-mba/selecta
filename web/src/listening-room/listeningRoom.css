@@ -51,7 +51,7 @@
 .lr-track-fill { position: absolute; inset: 0; border-radius: var(--radius-pill); background: var(--playing); transform-origin: 0 50%; transition: transform var(--motion-clock) linear; }
 .lr-track-mark { position: absolute; inset-block: -6px; inline-size: 2px; margin-inline-start: -1px; background: var(--text); border-radius: var(--radius-hair); }
 .lr-track-mark[data-known='no'] { background: var(--text-soft); }
-.lr-track-mark[data-passed='yes'] { background: var(--marker); }
+.lr-track-mark[data-passed='yes'] { background: var(--playing); }
 .lr-under-plays { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .lr-heard { margin: 0; font: var(--type-caption); color: var(--text-soft); }
 

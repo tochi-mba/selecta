@@ -68,7 +68,7 @@ describe('UF-0381-05 timing edits are guarded and say they re-render', () => {
     const { notify } = show(item, previous, 'change');
     const leave = await screen.findByLabelText(/Leave .* at/);
     await userEvent.selectOptions(leave, '48');
-    await waitFor(() => expect(notify).toHaveBeenCalledWith('Changed that seam. Rendering it now.', true));
+    await waitFor(() => expect(notify).toHaveBeenCalledWith('Changed that transition. Rendering it now.', true));
     const writes = calls.filter((call) => call.method === 'POST');
     expect(writes.map((call) => call.path)).toEqual(['/mix/2/seam', '/mix/2/render']);
     expect(writes[0].body).toMatchObject({ exit_bar: 48, soft: false });

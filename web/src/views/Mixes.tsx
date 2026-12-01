@@ -242,8 +242,6 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
       )}
       <LinkTabs label="Make a Mix" items={exploreTabs()} current={exploreTabs().some((tab) => tab.path === here) ? here : '/mixes'} />
       {mix.length > 0 && analysisAvailable && <CurrentMix mix={mix} mixName={mixName} now={now} player={player} setView={setView} />}
-      {/* in a browser the page is short (one pick, no feelings), so Play leads and the guide follows it */}
-      {on('mixes.intent_language') && !firstMix && analysisAvailable && <MixIntentGuide replacing={replacing} mixName={mixName} savesEveryMix={false} />}
 
       {!analysisAvailable && (
         <QuickMix
@@ -310,7 +308,6 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
           {replacing ? ` Playing a new mix replaces ${current}${analysisAvailable ? '; you can undo that' : ', which stays in My Mixes'}.${on('drafts') ? ' To keep it playing, use Save as draft.' : ''}` : ''}
         </p>
       </section>
-      {on('mixes.intent_language') && firstMix && <MixIntentGuide replacing={replacing} mixName={mixName} savesEveryMix={!analysisAvailable} />}
 
       {on('lucy') && (
       <section className="mix-create" aria-labelledby="mix-create-title">
@@ -324,7 +321,7 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
       </div>}
 
       {problem && analysisAvailable && <p className="warn" role="alert">{problem}</p>}
-      {on('mixes.intent_language') && !firstMix && !analysisAvailable && <MixIntentGuide replacing={replacing} mixName={mixName} savesEveryMix />}
+      {on('mixes.intent_language') && <MixIntentGuide replacing={replacing} mixName={mixName} savesEveryMix={!analysisAvailable} defaultOpen={firstMix} />}
 
       {/* Loaded and empty reflows away: a header with no feelings under it promises nothing
           (the waiting and nudge sections below say what would unlock ideas). */}

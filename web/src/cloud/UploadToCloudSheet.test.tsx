@@ -116,13 +116,13 @@ describe('the rights statement and the choice', () => {
     expect(uploadButton()).toBeEnabled();
   });
 
-  it('plays them from the cloud library only by default, and starts with keepHere false', async () => {
+  it('keeps playing them from this device by default, and starts with keepHere true', async () => {
     const { start, onClose } = sheet(server({ rights: ANSWERED }), [song(1), song(2)]);
     await screen.findByText(/^2 songs to upload/);
-    expect(screen.getByRole('radio', { name: /Play these from your cloud library only/ })).toBeChecked();
-    expect(screen.getByRole('radio', { name: /Keep playing them from this device too/ })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /Keep playing them from this device too/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Play these from your cloud library only/ })).not.toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Upload 2 songs' }));
-    await waitFor(() => expect(start).toHaveBeenCalledWith(expect.any(Array), { keepHere: false }));
+    await waitFor(() => expect(start).toHaveBeenCalledWith(expect.any(Array), { keepHere: true }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
@@ -135,12 +135,12 @@ describe('the rights statement and the choice', () => {
     expect(new Set(given.calls)).toEqual(new Set(['GET /api/uploads/rights', 'POST /api/uploads/preview', 'POST /api/uploads/rights']));
   });
 
-  it('starts with keepHere true when the member keeps playing them from this device', async () => {
+  it('starts with keepHere false when the member chooses cloud library only', async () => {
     const { start } = sheet(server({ rights: ANSWERED }), [song(1)]);
     await screen.findByText(/^1 song to upload/);
-    fireEvent.click(screen.getByRole('radio', { name: /Keep playing them from this device too/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Play these from your cloud library only/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Upload 1 song' }));
-    await waitFor(() => expect(start).toHaveBeenCalledWith(expect.any(Array), { keepHere: true }));
+    await waitFor(() => expect(start).toHaveBeenCalledWith(expect.any(Array), { keepHere: false }));
   });
 
   it('a business workspace is not asked', async () => {

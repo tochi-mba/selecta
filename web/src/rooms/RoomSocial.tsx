@@ -65,7 +65,10 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
   const [left, setLeft] = useState(0);
   const ends = useRef(0);
   const live = useRef(true);
-  useEffect(() => () => { live.current = false; }, []);
+  useEffect(() => {
+    live.current = true;
+    return () => { live.current = false; };
+  }, []);
 
   const look = async () => {
     const pulse = await api<Pulse>(`${base}/pulse`, {}, workspaceId);
@@ -79,12 +82,26 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
   };
   // the button says what is true: a vote the timer or another device started shows here too
   useEffect(() => {
-    if (!on.rounds || !settings.rounds) return undefined;
-    void look().catch(() => undefined);
+    if (!on.rounds || !settings.rounds) {
+      setOpen(null);
+      setLeft(0);
+      return undefined;
+    }
+    let cancelled = false;
+    const pollOnce = () => {
+      void api<Pulse>(`${base}/pulse`, {}, workspaceId).then((pulse) => {
+        if (cancelled || !live.current) return;
+        const round = pulse.round && pulse.round.state === 'open' ? pulse.round : null;
+        ends.current = round ? Date.now() + Math.max(0, round.closes_at - pulse.now) * 1000 : 0;
+        setOpen(round);
+        setLeft(round ? Math.ceil(Math.max(0, round.closes_at - pulse.now)) : 0);
+      }, () => undefined);
+    };
+    pollOnce();
     // a vote in progress is read as often as the phones read it, so the counts here keep up
-    const timer = window.setInterval(() => void look().catch(() => undefined), open ? 2000 : 5000);
-    return () => window.clearInterval(timer);
-  }, [base, on.rounds, settings.rounds, Boolean(open)]);
+    const timer = window.setInterval(pollOnce, open ? 2000 : 5000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [api, workspaceId, base, on.rounds, settings.rounds, Boolean(open)]);
   useEffect(() => {
     if (!open) return undefined;
     const tick = window.setInterval(() => setLeft(Math.ceil(Math.max(0, ends.current - Date.now()) / 1000)), 1000);

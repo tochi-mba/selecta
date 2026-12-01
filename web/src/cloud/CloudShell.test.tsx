@@ -669,8 +669,8 @@ describe('the server-free palette and keys in the local-first shell (W5 subset)'
     const palette = await screen.findByRole('dialog', { name: 'Search and commands' });
     const options = within(palette).getAllByRole('option').map((option) => option.getAttribute('aria-label'));
     // Workspace is one of this shell's places now (cloud.workspace): the browser's own page
-    for (const place of ['Page: Listen', 'Page: Make a Mix', 'Page: My Mixes', 'Page: Library', 'Page: Workspace', 'Page: Account']) expect(options).toContain(place);
-    expect(options).not.toContain('Page: This device');
+    for (const place of ['Page: Listen', 'Page: Make a Mix', 'Page: My Mixes', 'Page: Library', 'Page: Workspace', 'Page: Account']) expect(options.some((label) => label?.startsWith(place))).toBe(true);
+    expect(options.some((label) => label?.startsWith('Page: This device'))).toBe(false);
     expect(options.some((label) => /Play|Pause/.test(label ?? ''))).toBe(true);
     for (const local of [/Request a song/, /Undo/, /Analyse/, /Edit current mix/]) expect(options.some((label) => local.test(label ?? ''))).toBe(false);
     const box = within(palette).getByRole('combobox');

@@ -84,7 +84,7 @@ export function UploadToCloudSheet({ request, songs, start, onClose, onStarted }
   const [rightsProblem, setRightsProblem] = useState('');
   const [preview, setPreview] = useState<UploadPreview | null>(null);
   const [previewProblem, setPreviewProblem] = useState('');
-  const [keepHere, setKeepHere] = useState(false);
+  const [keepHere, setKeepHere] = useState(true);
   const [changed, setChanged] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [attempt, setAttempt] = useState(0);

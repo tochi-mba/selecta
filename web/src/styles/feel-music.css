@@ -107,9 +107,8 @@
   opacity: var(--ambient-bright, 0.85);
   transition:
     --ambient-hue var(--motion-slow) var(--motion-ease),
-    transform var(--motion-spring-snappy) cubic-bezier(0.22, 1, 0.36, 1),
-    opacity var(--motion-slow) ease-out;
-  will-change: transform, opacity;
+    transform var(--motion-spring-snappy) var(--spring-gentle),
+    opacity var(--motion-slow) var(--motion-ease);
 }
 /* During a hand-over (feel/hue.ts travelAmbient) the song coming in has a second layer over this
    one, each tinted once, and the two cross-fade by opacity. Easing the hue itself repainted the

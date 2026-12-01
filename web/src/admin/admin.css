@@ -73,6 +73,9 @@
 .admin-page > * { min-width: 0; }
 .admin-section { display: grid; gap: var(--space-2); min-width: 0; padding-top: var(--space-3); border-top: var(--separator) solid var(--edge-decorative); }
 .admin-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+.admin-panel { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: var(--separator) solid var(--edge-decorative); border-radius: var(--radius); background: var(--surface-raised); }
+.admin-panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+.admin-impact { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--separator) solid var(--edge-interactive); border-radius: var(--radius-sm); background: var(--surface-control); }
 .admin-section h2 { margin: 0; font: var(--type-section); display: inline-flex; gap: var(--space-2); align-items: baseline; }
 .admin-section h3 { margin: var(--space-3) 0 0; font: var(--type-label); }
 .admin-headline { margin: 0; font: var(--type-section); }

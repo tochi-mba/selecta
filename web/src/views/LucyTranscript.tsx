@@ -372,18 +372,24 @@ export function useAnnouncer() {
   const timer = useRef<number | undefined>(undefined);
   const speak = useCallback(() => {
     timer.current = undefined;
-    const said = [...new Set(queued.current)];
+    const said = [...new Set(queued.current)].map((line) => line.replace(/\.+$/, ''));
     queued.current = [];
     if (!said.length) return;
     lastAt.current = Date.now();
-    setWords(`${said.join('. ')}.`);
+    const next = `${said.join('. ')}.`;
+    setWords((prev) => (prev === next ? `${next}\u00A0` : next));
   }, []);
   const say = useCallback((phrases: string[]) => {
     queued.current.push(...phrases);
     if (timer.current !== undefined) return;
     timer.current = window.setTimeout(speak, Math.max(0, lastAt.current + SAY_EVERY_MS - Date.now()));
   }, [speak]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => () => {
+    if (timer.current !== undefined) {
+      window.clearTimeout(timer.current);
+      timer.current = undefined;
+    }
+  }, []);
   return { words, say };
 }
 

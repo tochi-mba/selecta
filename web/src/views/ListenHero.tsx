@@ -63,8 +63,13 @@ function leave(ghosts: Ghost[], duration: number, lift: number) {
   }
 }
 
-export function ListenHero({ item, stage, visualizer, visualizerActions, children }: {
+export function ListenHero({ item, mix, currentIndex, arcOpen, onCloseArc, onJumpToSong, stage, visualizer, visualizerActions, children }: {
   item?: MixItem;
+  mix?: readonly MixItem[];
+  currentIndex?: number;
+  arcOpen?: boolean;
+  onCloseArc?: () => void;
+  onJumpToSong?: (index: number) => void;
   stage: boolean;
   visualizer?: ReactNode;
   visualizerActions?: ReactNode;
@@ -145,7 +150,7 @@ export function ListenHero({ item, stage, visualizer, visualizerActions, childre
       {children}
       {/* learning.favourites: the playing song's heart, in Cloud once the account's favourites are known */}
       {item && !stage && <FavouriteHeart songId={item.song_id} name={`${item.title} by ${item.artist}`} size="standard" />}
-      {!stage && <BuildMoment />}
+      {!stage && <BuildMoment mix={mix} currentIndex={currentIndex} open={arcOpen} onClose={onCloseArc} onJumpToSong={onJumpToSong} heroRef={header} />}
     </header>
   );
 }

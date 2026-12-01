@@ -332,6 +332,22 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
     const what = found.count === 1 ? `a new song, ${found.first}` : `${found.count} new songs`;
     notify(`Found ${what} in your folder. Adding to your library and analysing.`);
   }, [status?.new_songs, notify]);
+function samePlayerApartFromTime(a: NowState, b: NowState): boolean {
+  return a.phase === b.phase
+    && a.position === b.position
+    && a.duration === b.duration
+    && a.inSeam === b.inSeam
+    && a.seamTail === b.seamTail
+    && a.seamAt === b.seamAt
+    && a.nextReady === b.nextReady
+    && a.notice === b.notice
+    && a.volume === b.volume
+    && a.muted === b.muted
+    && a.lastSeamKey === b.lastSeamKey
+    && a.blend?.window === b.blend?.window
+    && a.blend?.move === b.blend?.move;
+}
+
   const [now, setNow] = useState<NowState>(player.state);
   // the music ticks 20 times a second. Listen wants that fairly often, for the lyrics, and every other
   // page only needs to know when something other than the time has changed, or a second has gone by
@@ -340,9 +356,7 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
   useEffect(() => {
     player.onChange = (next) => {
       const before = shownNow.current;
-      const { songTime: _time, ...rest } = next;
-      const { songTime: _was, ...restBefore } = before;
-      const sameOtherwise = JSON.stringify(rest) === JSON.stringify(restBefore);
+      const sameOtherwise = samePlayerApartFromTime(before, next);
       const moment = performance.now();
       const listening = routeRef.current.page === 'listen';
       const due = listening ? moment - shownAt.current >= 80 : Math.floor(next.songTime) !== Math.floor(before.songTime);

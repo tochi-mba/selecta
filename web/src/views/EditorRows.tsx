@@ -202,6 +202,7 @@ const SeamRow = memo(function SeamRow({ item, previous, rowKey, seamKey, open, n
 }, (before, after) => before.rowKey === after.rowKey
   && before.seamKey === after.seamKey
   && before.open === after.open
+  && before.nextUp === after.nextUp
   && before.affected === after.affected
   && before.guard === after.guard
   && before.names === after.names

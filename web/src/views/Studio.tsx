@@ -27,6 +27,7 @@ type Session = {
   start_shape?: Shape;
   shape?: Shape | null;
   eta?: Eta;
+  urls?: Record<string, string>;
 };
 
 const LANE_WORDS: Record<Lane, string> = { vocals: 'Voice', drums: 'Drums', bass: 'Bass', other: 'Melody' };
@@ -308,7 +309,7 @@ export function Studio(props: {
     latestShape.current = chosen;
     setShape(chosen);
     made
-      .load((side, lane) => `/api/studio/${session.key}/${side}/${lane}`)
+      .load((side, lane) => session.urls?.[`${side}_${lane}`] ?? `/api/studio/${session.key}/${side}/${lane}`)
       .then((lost) => {
         setMissing(Array.isArray(lost) ? lost : []);
         setLoaded(true);

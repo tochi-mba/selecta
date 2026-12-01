@@ -222,7 +222,7 @@ export function PhoneStory(props: {
                 <button type="button" className="pe-song-open" aria-current={selectedSong === index ? 'true' : undefined} onClick={(event) => { takeFocus(event); onOpenSong(index); }}>
                   <SongMotif songId={item.song_id} />
                   <span className="pe-song-words">
-                    <h3 dir="auto"><span className="visually-hidden">{index + 1}. </span>{item.title}</h3>
+                    <span className="pe-song-title" role="heading" aria-level={3} dir="auto"><span className="visually-hidden">{index + 1}. </span>{item.title}</span>
                     <span className="pe-song-facts"><span dir="auto">{item.artist}</span> · <span className="visually-hidden">length </span>{clock(item.duration)}{playingIndex === index && <b className="pe-tag"> · Playing now</b>}{item.locked && flagOn('editor.locks') && <b className="pe-tag"> · Locked</b>}</span>
                   </span>
                 </button>

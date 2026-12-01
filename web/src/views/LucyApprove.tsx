@@ -118,6 +118,7 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
         window.clearTimeout(poll.current.timer);
         poll.current.timer = window.setTimeout(() => void reconcile(asked), POLL_MS);
       } else {
+        poll.current.count = 0;
         setOutcome({ state: 'unknown', message: 'SelectaDJ is still working on it.' });
       }
       return;
@@ -127,6 +128,7 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
     if (settled.current.has(asked.key)) return;
     settled.current.add(asked.key);
     if (commit.status === 'failed') {
+      confirmedHere.current.delete(asked.key);
       setOutcome({ state: 'failed', message: 'Nothing was saved.', problems: commit.problems ?? [] });
       return;
     }
@@ -134,11 +136,11 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
     // commit made earlier never does.
     const here = confirmedHere.current.has(asked.key);
     const startedHere = commit.played && asked.action === 'draft_and_play' && here;
+    confirmedHere.current.delete(asked.key);
     setOutcome({ state: 'saved', commit, action: asked.action, startedHere, confirmedHere: here });
     // a save confirmed on this page, just now, that the server says really happened
     if (here) success();
     if (startedHere) {
-      confirmedHere.current.delete(asked.key);
       await startPlaying().catch(() => {});
     }
   };
@@ -167,7 +169,9 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
       await settle(asked, commit);
     } catch (error) {
       if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408) {
+        confirmedHere.current.delete(asked.key);
         finish(asked.key);
+        if (!alive.current || asked.revision !== revisionNow.current) return;
         if (error.code === 'stale_revision') onStale();
         setOutcome({ state: 'failed', message: error.message, problems: [] });
         return;

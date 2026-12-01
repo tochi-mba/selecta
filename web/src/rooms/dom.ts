@@ -18,6 +18,28 @@ function listen(node: Handled, type: string, handler: (event: Event) => void): v
   node._on[type] = handler;
 }
 
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+/** Strict CSS hex colour validator for venue branding inline styles (prevents CSS injection). */
+export function safeAccentStyle(branding: { accent?: string | null; accent_ink?: string | null } | null | undefined): string {
+  const accent = branding?.accent?.trim() ?? '';
+  const ink = branding?.accent_ink?.trim() ?? '';
+  return HEX_COLOR.test(accent) && HEX_COLOR.test(ink) ? `background:${accent};color:${ink}` : '';
+}
+
+/** Allow only https:// URLs or single-slash relative paths for venue logo images. */
+export function safeLogoUrl(url: string | null | undefined): string | null {
+  const trimmed = url?.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function h(tag: string, props: Props = {}, ...children: Child[]): HTMLElement {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {

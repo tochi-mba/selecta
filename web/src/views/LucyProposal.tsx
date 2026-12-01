@@ -8,6 +8,7 @@ import type { Diff, EditOp, Phases, ProposalSnapshot, Revision, Rule, Selection 
 import { countsWords, EXAMPLE_PROMPTS, isReadyStatus, plural, whenWords } from '../lucy/words';
 import { Action, Menu, Skeleton } from '../ui/controls';
 import { Icon } from '../ui/Icon';
+import { InfoTip } from '../ui/Glossary';
 import { EnergyBars, SongsAndSeams } from './LucySongs';
 
 /** The mix Lucy is proposing. It's only ever a proposal here: nothing is built, saved or played until
@@ -236,7 +237,14 @@ export function ProposalPane({ proposal, revision, phases, selection, onAsk, ado
       <p className="lucy-summary">
         <b>{plural(songs.length, 'song')}</b> · {live ? 'transitions worked out as it plays' : `${ready} of ${plural(needed, 'transition')} ready`} · {durationText(snap)}
       </p>
-      {ledger && !live && <p className="hint">Readiness checked {whenWords(ledger.checked_at) || 'recently'}{ledger.playable_now && ready === needed ? '. Every directed transition has verified playable audio.' : '. Readiness is not guaranteed until checked again at approval.'}</p>}
+      {ledger && !live && (
+        <p className="hint">
+          Readiness checked {whenWords(ledger.checked_at) || 'recently'}
+          {ledger.playable_now && ready === needed
+            ? '. Every transition is ready.'
+            : <> <InfoTip label="About readiness" text="Readiness is checked again before saving or playing." /></>}
+        </p>
+      )}
       {snap.ready_only && ready < needed && <p className="lucy-readiness-warning" role="status">Only {ready} of {needed} required directed transitions have verified audio. This strict plan cannot be saved as ready-only yet. Ask Lucy for a shorter ready route, or explicitly change the rule before approving.</p>}
 
       {live && shown.summary && (

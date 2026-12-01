@@ -908,7 +908,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         </p>
       )}
       {tail}
-      {shownDetails && <SongDetails song={shownDetails} onClose={closeDetails} onChanged={() => { refreshStatus(); void load(); }} notify={notify} onPriority={setPriority} onNever={never} measured={analysisAvailable || shownDetails.bpm !== null} analysedHere={analysisAvailable}
+      {shownDetails && <SongDetails key={shownDetails.id} song={shownDetails} onClose={closeDetails} onChanged={() => { refreshStatus(); void load(); }} notify={notify} onPriority={setPriority} onNever={never} measured={analysisAvailable || shownDetails.bpm !== null} analysedHere={analysisAvailable}
         onPlayNext={holder?.speaking && now.phase !== 'idle' ? (song) => add(song, now.position + 1) : undefined} />}
       {rowRemove && places && (rowRemove.kind === 'cloud' ? (
         <RemoveFromCloudDialog songs={[rowRemove.song]} chrome={places} onClose={() => setRowRemove(null)} onDone={async (_answer, words) => {

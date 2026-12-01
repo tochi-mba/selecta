@@ -104,10 +104,12 @@ async function allSongs(request: Request): Promise<PageResult<LocalSong>> {
   return { items: found, truncated: hasMore };
 }
 
-type Loaded = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; rows: ReconciledRow[]; truncated: boolean };
+type Loaded = { state: 'idle' } | { state: 'loading' } | { state: 'failed' } | { state: 'ready'; rows: ReconciledRow[]; truncated: boolean };
+
+const GROUP_PAGE_SIZE = 50;
 
 export function ReconciliationPanel({ request }: { request: Request }) {
-  const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+  const [loaded, setLoaded] = useState<Loaded>({ state: 'idle' });
   const current = useRef(0);
   const load = useCallback(() => {
     const run = ++current.current;
@@ -122,10 +124,7 @@ export function ReconciliationPanel({ request }: { request: Request }) {
       if (run === current.current) setLoaded({ state: 'failed' });
     });
   }, [request]);
-  useEffect(() => {
-    load();
-    return () => { current.current += 1; };
-  }, [load]);
+  useEffect(() => () => { current.current += 1; }, []);
 
   return (
     <section className="cloud-card cloud-reconcile" aria-labelledby="cloud-reconcile-title">
@@ -140,6 +139,11 @@ export function ReconciliationPanel({ request }: { request: Request }) {
         </div>
         <p className="cloud-hint">After adding music, return here and choose Check again. A match is based on identical audio bytes; a different encoding remains a separate recording.</p>
       </div>
+      {loaded.state === 'idle' && (
+        <div className="cloud-actions">
+          <button type="button" onClick={load}>Compare my libraries</button>
+        </div>
+      )}
       {loaded.state === 'loading' && <Skeleton variant="rows" lines={3} label="Comparing your libraries" />}
       {loaded.state === 'failed' && (
         <div role="alert">
@@ -189,11 +193,14 @@ function Report({ rows, truncated, onRefresh }: { rows: ReconciledRow[]; truncat
 }
 
 function Group({ title, rows }: { title: string; rows: ReconciledRow[] }) {
+  const [shown, setShown] = useState(GROUP_PAGE_SIZE);
+  const visible = rows.slice(0, shown);
+  const remaining = rows.length - visible.length;
   return (
     <section className="cloud-reconcile-group" aria-label={title}>
       <h3>{title}</h3>
       <ul className="cloud-reconcile-list">
-        {rows.map((row) => {
+        {visible.map((row) => {
           const key = row.kind === 'device_only' ? `song-${row.song.id}` : `asset-${row.asset.id}`;
           const name = row.kind === 'device_only' ? `${row.song.title} · ${row.song.artist}` : row.asset.name;
           return (
@@ -207,6 +214,11 @@ function Group({ title, rows }: { title: string; rows: ReconciledRow[] }) {
           );
         })}
       </ul>
+      {remaining > 0 && (
+        <button type="button" className="quiet" onClick={() => setShown((n) => n + GROUP_PAGE_SIZE)}>
+          Show {Math.min(GROUP_PAGE_SIZE, remaining)} more ({remaining} remaining)
+        </button>
+      )}
     </section>
   );
 }

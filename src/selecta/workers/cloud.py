@@ -37,7 +37,7 @@ LIFE_MARGIN_S = 120.0
 MIN_CLAIM_S = 60.0
 
 
-ENGINE_JOBS = ("analyse.song", "seam.render", "export.render", "stems.window")
+ENGINE_JOBS = ("analyse.song", "seam.render", "studio.session", "export.render", "stems.window")
 """The jobs `workers.engine_handlers` does. Importing that module loads the analysis pipeline
 (torch, librosa, scipy): 291 MB and 9.9 s against 60 MB and 1.2 s for the handlers a cpu-light
 worker uses (measured on Windows, 2026-11-30). A worker is billed from its first second and a

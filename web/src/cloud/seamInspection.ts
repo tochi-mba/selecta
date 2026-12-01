@@ -1,6 +1,7 @@
 import type { MixData, Request, SeamOptions, SeamState } from '../api';
 import type { MadeSeam } from '../dsp/render/seamMaker';
 import { encodeWav } from '../engine/wav';
+import { flagOn } from '../flags';
 import { BROWSER_MOVE_WORDS, browserMoveNames } from './browserMoves';
 import { deviceRenderOn, type Booked } from './deviceStudio';
 import { moveName } from './hosted/hostedWords';
@@ -157,7 +158,9 @@ export function seamOptions(): SeamOptions {
     exits: [],
     entries: [],
     lengths: [],
-    studio: { available: false, reason: 'Stem Studio works in the SelectaDJ app on a computer.' },
+    studio: flagOn('stem_studio')
+      ? { available: true, reason: null }
+      : { available: false, reason: 'Stem Studio works in the SelectaDJ app on a computer.' },
     links: [],
     tempo_gap: 0,
     keys: [],

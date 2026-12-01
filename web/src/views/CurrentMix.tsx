@@ -7,6 +7,7 @@ import { MixSignature } from '../ui/MusicObjects';
 import { PageLink } from '../shell/PageLink';
 import { mixReadiness } from '../state/readiness';
 import { Action, Status } from '../ui/controls';
+import { InfoTip } from '../ui/Glossary';
 import { ViewProps } from './shared';
 import { PlayingBars } from './feelBits';
 import { MixArt } from './MixArt';
@@ -42,7 +43,7 @@ export function CurrentMix({ mix, mixName, now, player, setView, prominent, lead
         <h2>{mixName}</h2>
         <div className="mix-identity">
           <MixSignature items={mix} />
-          {prominent && <small className="soft">A picture of the song order, not the sound</small>}
+          {prominent && <InfoTip label="About this mix graphic" text="A picture of the song order, not the sound." />}
         </div>
         <p className="soft">{mix.length} {mix.length === 1 ? 'song' : 'songs'}{prominent && mix.length ? `, about ${length(runningTime(mix))}` : ''}</p>
         {prominent && facts.seams > 0 && (

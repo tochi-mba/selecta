@@ -31,7 +31,7 @@ const moved = (from: number, to: number): MixData => {
   order.splice(to, 0, item);
   return { mix: order.map((song, position) => ({ ...song, position, seam: position === 0 ? null : song.seam ?? ready(`n${position}`) })), name: 'Test mix', can_undo: true } as unknown as MixData;
 };
-const titles = () => [...document.querySelectorAll('.pe-story .pe-song h3')].map((h) => h.textContent?.replace(/^\d+\.\s*/, ''));
+const titles = () => [...document.querySelectorAll('.pe-story .pe-song [role="heading"]')].map((h) => h.textContent?.replace(/^\d+\.\s*/, ''));
 const phone = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === COMPACT || query === NARROWER, addEventListener: () => {}, removeEventListener: () => {} }));
 
 // the editor for every screen is a browser mix's (the local app keeps its inspector and classic editor)

@@ -4,16 +4,19 @@
    the rest are counted in the top bar and shown, still over the page, when that count is pressed.
    Ongoing work is a chip in the top bar (.status-chips), whose height never changes. */
 
-:root[data-status-line='on'] .shell[data-mode='cloud'] .content > .shell-banners.shell-banners {
+:root[data-status-line='on'] .shell[data-mode='cloud'] .content > .shell-banners.shell-banners:has(> :not([hidden], .notice-live)) {
   position: sticky;
   top: var(--header-block);
   z-index: calc(var(--layer-header) - 1);
   display: block;
   max-width: var(--page-frame, 100%);
-  height: 0;
+  height: auto;
   padding: 0 var(--page-gutter);
   overflow: visible;
   pointer-events: none;
+}
+:root[data-status-line='on'] .shell[data-mode='cloud'] .shell-banners.shell-banners > :not([hidden], .notice-live) {
+  pointer-events: auto;
 }
 :root[data-status-line='on'] .shell[data-mode='cloud'] .shell-banners.shell-banners > :is([data-notice-expanded], [data-notice-folded]) {
   max-width: min(560px, 100%);
@@ -88,15 +91,12 @@
 }
 .status-notes[aria-expanded='true'] { background: var(--surface-selected); border-color: var(--selected); }
 @media (hover: hover) and (pointer: fine) {
-  .shell[data-mode='cloud'] .shell-banners > .notice-aside:hover { color: var(--text); }
+  :root[data-status-line='on'] .shell[data-mode='cloud'] .shell-banners > .notice-aside:hover { color: var(--text); }
   .status-notes:hover { background: color-mix(in srgb, var(--status-warning) 14%, var(--surface-raised)); border-color: var(--status-warning); }
 }
-/* a phone: one chip of work at a time, its lead words and its last button; the page itself says
-   the rest (Upload music, Workspace) */
+/* a phone: one chip of work at a time, preserving progress text and actionable confirm buttons */
 @media (max-width: 760px) {
   .shell[data-mode='cloud'] .context-status .status-chips > .cloud-import-chip ~ .cloud-import-chip { display: none; }
-  .shell[data-mode='cloud'] .context-status .status-chips > .cloud-import-chip > :is(p, span) span { display: none; }
-  .shell[data-mode='cloud'] .context-status .status-chips > .cloud-import-chip > button:not(:last-of-type) { display: none; }
   .status-notes { min-height: var(--control-height); }
 }
 /* a bar with no chip and no room keeps its page name on a phone */
@@ -105,5 +105,7 @@
   .shell[data-mode='cloud'] .context-bar:has(.status-chips):not(:has(.room-open-line, .status-chips > *)) .crumbs { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
 }
 @media (pointer: coarse) {
-  .shell[data-mode='cloud'] .shell-banners > .notice-aside { min-height: var(--control-height); }
+  :root[data-status-line='on'] .shell[data-mode='cloud'] .shell-banners > .notice-aside,
+  .status-notes,
+  .shell[data-mode='cloud'] .context-status .status-chips > .cloud-import-chip button { min-height: var(--control-height); height: auto; }
 }
