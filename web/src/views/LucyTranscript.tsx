@@ -270,7 +270,11 @@ function actionPlace(view: LucyView, action: ChatAction): { key: number; order: 
   return asked ? { key: asked.seq, order: 1.5 } : { key: Number.MAX_SAFE_INTEGER, order: 3 };
 }
 
-export function Transcript({ view, still, pending, empty, canBranch, onBranch, onRetry, onDecide, onEdit, onRate, onOlder, onExtra, actions }: {
+export function Transcript({ view, still, pending, empty, canBranch, onBranch, onRetry, onDecide, onEdit, onRate, onOlder, onExtra, actions, rootRef, scrollTail }: {
+  /** The transcript's own element, for `chatScroll.useChatScroll`. */
+  rootRef?: (node: HTMLElement | null) => void;
+  /** `chatScroll`'s spacer after the last turn, so your message can reach the top. */
+  scrollTail?: (node: HTMLElement | null) => void;
   /** Lucy's one-click actions (lucy.actions): left out, no action card is drawn. */
   actions?: ActionHandlers;
   view: LucyView;
@@ -335,7 +339,7 @@ export function Transcript({ view, still, pending, empty, canBranch, onBranch, o
   // the stand-in stays until the server's own copy of the message is on screen, never both at once
   const showPending = !!pending && !(pending.turn && view.messages.some((message) => message.turn === pending.turn));
   return (
-    <section className="lucy-transcript" aria-label="Conversation with Lucy">
+    <section ref={rootRef} className="lucy-transcript" aria-label="Conversation with Lucy">
       {!entries.length && !showPending && empty}
       {view.more && onOlder && <p className="lucy-older"><Action className="quiet" working="Reading…" run={onOlder}>Show earlier messages</Action></p>}
       <div role="log" aria-live="off" aria-label="Messages">
@@ -353,6 +357,7 @@ export function Transcript({ view, still, pending, empty, canBranch, onBranch, o
         </ol>
       </div>
       {waiting.map((permission) => <PermissionCard key={permission.id} permission={permission} onDecide={onDecide} />)}
+      {scrollTail && <div ref={scrollTail} className="lucy-log-spacer" aria-hidden="true" />}
     </section>
   );
 }

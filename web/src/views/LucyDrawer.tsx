@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { confirmExtraUsage } from '../cloud/lucyUsage';
 import { useFlags } from '../flags';
 import { lucy, lucyTransport } from '../lucy/client';
@@ -14,6 +14,7 @@ import { Composer, speechRecognition } from './LucyComposer';
 import type { ActionHandlers } from './LucyActionCard';
 import { ProposalPane } from './LucyProposal';
 import { Transcript } from './LucyTranscript';
+import { contentKeyOf, useChatScroll } from './chatScroll';
 import '../styles/lucy.css';
 import '../styles/lucy-surfaces.css';
 
@@ -26,8 +27,20 @@ export function LucyDrawer() {
   const [tab, setTab] = useState<'chat' | 'mix'>('chat');
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const tabsId = useId();
+  // the drawer's own box scrolls: it opens at the last exchange, your message goes to the top
+  // when you send, and the newest part of Lucy's answer stays in view (chatScroll)
+  const stream = useRef<HTMLDivElement | null>(null);
+  const transcript = useRef<HTMLElement | null>(null);
+  const transcriptRef = useCallback((node: HTMLElement | null) => { transcript.current = node; }, []);
+  const theStream = useCallback(() => stream.current, []);
+  const theTranscript = useCallback(() => transcript.current, []);
+  const open = host.available && host.mode === 'drawer';
+  const scroll = useChatScroll({
+    scroller: theStream, log: theTranscript, contentKey: contentKeyOf(host.view, host.sending ? 'sending' : undefined),
+    active: open && tab === 'chat', scope: host.conversationId ?? null, openAt: 'latest', ongoing: host.running,
+  });
 
-  if (!host.available || host.mode !== 'drawer') return null;
+  if (!open) return null;
 
   const activeCtx = host.detachedContext ? null : host.pageContext;
   const starters = startersFor(activeCtx);
@@ -49,8 +62,12 @@ export function LucyDrawer() {
   };
 
   // lucy.actions: the cards press through the app's player; a stale one asks Lucy again here
+  const send = (text?: string) => {
+    scroll.sent();
+    return host.send(text);
+  };
   const actions: ActionHandlers | undefined = lucyTransport()
-    ? { player: host.player, onUpdate: host.adoptAction, onAsk: (text) => host.send(text) }
+    ? { player: host.player, onUpdate: host.adoptAction, onAsk: (text) => send(text) }
     : undefined;
 
   const drawerMood = host.mood === 'asleep' ? 'idle' : host.mood;
@@ -117,8 +134,10 @@ export function LucyDrawer() {
 
         {tab === 'chat' ? (
           <div className="lucy-drawer-chat">
-            <div className="lucy-drawer-stream">
+            <div className="lucy-drawer-stream" ref={stream}>
               <Transcript
+                rootRef={transcriptRef}
+                scrollTail={scroll.spacerRef}
                 view={host.view}
                 still={still}
                 pending={
@@ -148,7 +167,7 @@ export function LucyDrawer() {
                           type="button"
                           className="lucy-starter-chip"
                           aria-disabled={host.sending || undefined}
-                          onClick={() => { if (!host.sending) void host.send(chip.prompt); }}
+                          onClick={() => { if (!host.sending) void send(chip.prompt); }}
                         >
                           {chip.label}
                         </button>
@@ -163,10 +182,11 @@ export function LucyDrawer() {
               onFocus={() => host.setComposing(true)}
               onBlur={() => host.setComposing(false)}
             >
+              {scroll.fresh > 0 && <button type="button" className="lucy-new feel-pop" onClick={scroll.jump}>New messages ({scroll.fresh})</button>}
               <Composer
                 value={host.draft}
                 onChange={host.setDraft}
-                onSend={() => void host.send()}
+                onSend={() => void send()}
                 onStop={host.stop}
                 running={host.running && !!host.conversationId}
                 sending={host.sending}

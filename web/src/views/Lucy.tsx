@@ -21,7 +21,8 @@ import { LucyHistory } from './LucyHistory';
 import { ExamplePrompts, ProposalPane } from './LucyProposal';
 import { LucySettings } from './LucySettings';
 import { LucyUsageLevels } from './LucyUsageLevels';
-import { Announcer, Pending, Transcript, useAnnouncer, useStickToBottom } from './LucyTranscript';
+import { Announcer, Pending, Transcript, useAnnouncer } from './LucyTranscript';
+import { contentKeyOf, useChatScroll } from './chatScroll';
 import type { ActionHandlers } from './LucyActionCard';
 import type { ViewProps } from './shared';
 import '../styles/lucy.css';
@@ -206,18 +207,27 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
   const live = convo.stream === 'live' || convo.stream === 'polling';
   const historyColumn = width >= HISTORY_AT && historyOpen;
   const lastMessage = view.messages[view.messages.length - 1];
-  const settledCards = Object.values(view.cards).filter((card) => card.status !== 'queued' && card.status !== 'running').length;
-  const contentKey = `${view.messages.length}:${lastMessage?.content.length ?? 0}:${lastMessage?.status}:${view.notes.length}:${view.planOrder.length}:${settledCards}:${pending?.state}:${view.permissions.length}:${view.actions.map((action) => action.status).join(',')}`;
-  const sticky = useStickToBottom(contentKey, view.messages.length, split || tab === 'chat', conversation);
+  const contentKey = contentKeyOf(view, pending?.state);
   // still going: Lucy is working, or a reply is still arriving
   const ongoing = running || (!!pending && pending.state !== 'failed') || lastMessage?.status === 'streaming';
   const ongoingRef = useRef(ongoing);
   ongoingRef.current = ongoing;
+  // the page itself scrolls: your message goes to the top when you send, and the newest part of
+  // Lucy's answer stays in view while you follow it (chatScroll)
+  const transcriptRoot = useRef<HTMLElement | null>(null);
+  const transcriptRef = useCallback((node: HTMLElement | null) => { transcriptRoot.current = node; }, []);
+  const theTranscript = useCallback(() => transcriptRoot.current, []);
+  const thePage = useCallback(() => null, []);
+  const sticky = useChatScroll({ scroller: thePage, log: theTranscript, contentKey, active: split || tab === 'chat', scope: conversation, ongoing });
+  const sentRecently = useRef(sticky.recentlySent);
+  sentRecently.current = sticky.recentlySent;
 
   // A conversation opens at its top, heading first. Only one that is still going opens at the newest
   // message, and its heading is still a scroll (or Home) away (LX, 2026-11-12).
   useEffect(() => {
     if (convo.load.state !== 'ready') return;
+    // a conversation your own send just made is already where chatScroll put your message
+    if (sentRecently.current()) return;
     const frame = window.requestAnimationFrame(() => window.scrollTo({ top: ongoingRef.current ? document.documentElement.scrollHeight : 0 }));
     return () => window.cancelAnimationFrame(frame);
   }, [conversation, convo.load.state]);
@@ -248,9 +258,9 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
     let id = conversation;
     unsent.hold();
     setPending({ conversation: id, text, state: 'sending' });
-    // whoever sends is following the conversation now: their message and Lucy's answer come
-    // into view, rather than arriving out of sight behind a "New messages" count
-    if (conversation) sticky.jump();
+    // whoever sends is following the conversation now: their message goes to the top and Lucy's
+    // answer comes into view under it, rather than arriving out of sight behind a count
+    sticky.sent();
     try {
       if (!id) {
         const scope = askedScope ?? undefined;
@@ -329,8 +339,8 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
   askLucy.current = async (text: string) => {
     if (!conversation) return;
     const accepted = await answerWithin(lucy.sendTurn(conversation, { client_id: newId(), text, expected_revision: view.proposal?.currentId ?? null }));
+    sticky.sent();
     setPending({ conversation, text, state: 'sent', turn: accepted.turn.id });
-    sticky.jump();
   };
   const actionPlayer = hostPlayer ?? player;
   const actionHandlers = useMemo<ActionHandlers | undefined>(() => (lucyTransport()
@@ -449,6 +459,8 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
         </div>
       ) : (convo.load.state === 'ready' || convo.load.state === 'idle' || (convo.load.state === 'loading' && !!pending)) && (
         <Transcript
+          rootRef={transcriptRef}
+          scrollTail={sticky.spacerRef}
           view={view}
           still={still}
           pending={pending}

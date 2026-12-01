@@ -405,6 +405,14 @@
   padding: var(--space-2) 0 var(--space-3);
   background: var(--surface);
 }
+/* chatScroll's room after the last turn, so a short answer can sit under your message at the top:
+   blank, never focusable, and no gap of its own */
+.lucy-log-spacer {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+}
 .lucy-new {
   position: absolute;
   top: calc(-1 * var(--space-1));
