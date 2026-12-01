@@ -1,8 +1,12 @@
 /** The stem splitter's model artefact: what it is, and getting it onto this device (ADR-0459 Tier 3).
  *
- * The model is htdemucs converted to ONNX by `tools/stems_onnx_export.py`. Until that conversion
- * has run and its artefact is published, `STEM_MODEL_ARTEFACT` is null and a download honestly
- * fails with `not_published`; nothing here invents a hash or a size.
+ * The model is Spleeter's 4-stem network (Deezer, MIT; docs/verification/bf-tier3-spleeter-2026-12-01.md),
+ * exported to ONNX by `tools/spleeter_onnx_export.py`; artefact.json is that tool's record (hash,
+ * size, the source archive and its hash, licence, the equivalence it measured). The file is
+ * served from SelectaDJ's own site at a path that carries its hash, in parts of `partBytes`
+ * (the site's host refuses files over 25 MiB), joined here into one file and verified by SHA-256.
+ * The htdemucs path (adapter.ts, chunked.ts) stays beside it, unpublished: its weights' licence
+ * is not cleared (bf-tier3-htdemucs-2026-11-19.md).
  *
  * The file lives in OPFS under the derived-cache prefix, so "clear everything on this device"
  * (`cacheClearAll`) removes it with the rest. The same prefix means quota pressure from a stem
@@ -10,23 +14,40 @@
  */
 
 import { fileSha256 } from '../../media/identity';
+import record from './artefact.json';
 import { observable, type Observable } from './observable';
+import { SPLEETER_SEGMENT_SAMPLES } from './spleeter';
 
 export type StemName = 'drums' | 'bass' | 'other' | 'vocals';
 
-/** What the model computes. Stem order is htdemucs's own source order. */
+/** What the model computes. `stems` is the order every separation returns its planes in. */
 export interface StemModelSpec {
+  /** Which pipeline runs it: Spleeter's STFT masks (spleeter.ts) or htdemucs's waveform chunks. */
+  kind: 'spleeter' | 'htdemucs';
   implementation: string;
   sampleRate: 44100;
   stems: readonly StemName[];
   channels: 2;
-  /** htdemucs's training segment, the length every inference call sees. */
+  /** Audio one inference call covers. */
   segmentS: number;
-  /** Fraction of each segment shared with its neighbour, crossfaded linearly (demucs default). */
+  /** Fraction of each segment shared with its neighbour (htdemucs only; Spleeter's segments meet). */
   overlap: number;
 }
 
+/** The model every device runs: Spleeter 4 stems at its 16 kHz setting. */
 export const STEM_MODEL: StemModelSpec = {
+  kind: 'spleeter',
+  implementation: record.implementation,
+  sampleRate: 44100,
+  stems: ['drums', 'bass', 'other', 'vocals'],
+  channels: 2,
+  segmentS: SPLEETER_SEGMENT_SAMPLES / 44100,
+  overlap: 0,
+};
+
+/** htdemucs, kept for its adapter; never published while its weights' licence is open. */
+export const HTDEMUCS_MODEL: StemModelSpec = {
+  kind: 'htdemucs',
   implementation: 'htdemucs-onnx-v1',
   sampleRate: 44100,
   stems: ['drums', 'bass', 'other', 'vocals'],
@@ -35,7 +56,10 @@ export const STEM_MODEL: StemModelSpec = {
   overlap: 0.25,
 };
 
-export const STEM_SEGMENT_SAMPLES = Math.round(STEM_MODEL.segmentS * STEM_MODEL.sampleRate);
+export const HTDEMUCS_SEGMENT_SAMPLES = Math.round(HTDEMUCS_MODEL.segmentS * HTDEMUCS_MODEL.sampleRate);
+
+/** Samples one inference call of the active model covers (the benchmark's window). */
+export const STEM_SEGMENT_SAMPLES = STEM_MODEL.kind === 'spleeter' ? SPLEETER_SEGMENT_SAMPLES : HTDEMUCS_SEGMENT_SAMPLES;
 
 /** One published, immutable build of the model. The URL path carries the hash, so a cached
  * response can never be a different file. */
@@ -44,11 +68,24 @@ export interface StemModelArtefact {
   url: string;
   sha256: string;
   bytes: number;
+  /** Served in parts of this many bytes at `${url}.part${n}`; absent: one file at `url`. */
+  partBytes?: number;
 }
 
-/** Pending: the conversion has not run, so there is no artefact to fetch
- * (docs/verification/bf-tier3-htdemucs-2026-11-19.md). */
-export const STEM_MODEL_ARTEFACT: StemModelArtefact | null = null;
+/** The published Spleeter build (artefact.json), served by the site's own build
+ * (web/scripts/fetch-models.mjs). */
+export const STEM_MODEL_ARTEFACT: StemModelArtefact | null = {
+  implementation: record.implementation,
+  url: record.path,
+  sha256: record.sha256,
+  bytes: record.bytes,
+  partBytes: record.partBytes,
+};
+
+/** Where part `index` of a parted artefact is served. */
+export function stemPartUrl(url: string, index: number): string {
+  return `${url}.part${index}`;
+}
 
 /** The content-hashed path an artefact is published under. */
 export function stemArtefactUrl(base: string, implementation: string, sha256: string): string {
@@ -272,6 +309,19 @@ export class StemModelManager {
     return this.settle({ kind: 'ready' });
   }
 
+  /** The pieces a download fetches in order: one file, or the parts the site serves. */
+  private pieces(artefact: StemModelArtefact): { url: string; start: number; length: number }[] {
+    const part = artefact.partBytes;
+    if (!part || !Number.isInteger(part) || part <= 0 || part >= artefact.bytes) {
+      return [{ url: artefact.url, start: 0, length: artefact.bytes }];
+    }
+    const pieces: { url: string; start: number; length: number }[] = [];
+    for (let start = 0, index = 0; start < artefact.bytes; start += part, index += 1) {
+      pieces.push({ url: stemPartUrl(artefact.url, index), start, length: Math.min(part, artefact.bytes - start) });
+    }
+    return pieces;
+  }
+
   private async transfer(
     root: ModelDirectory,
     artefact: StemModelArtefact,
@@ -289,63 +339,73 @@ export class StemModelManager {
     let received = existing;
     this.settle({ kind: 'downloading', received, total });
     let writable: Writable | null = null;
+    let handle: FileHandle | null = null;
+    const open = async () => {
+      handle ??= await root.getFileHandle(name, { create: true });
+      const next = await handle.createWritable({ keepExistingData: received > 0 });
+      if (received > 0) await next.seek?.(received);
+      return next;
+    };
     try {
-      const response = await this.fetchImpl(artefact.url, {
-        signal,
-        headers: received > 0 ? { Range: `bytes=${received}-` } : undefined,
-      });
-      if (response.status === 206) {
-        const range = response.headers.get('Content-Range') ?? '';
-        const start = Number(/bytes\s+(\d+)-/.exec(range)?.[1] ?? NaN);
-        if (start !== received) throw Object.assign(new Error('the server resumed at the wrong place'), { name: 'RangeMismatch' });
-      } else if (response.ok) {
-        received = 0; // the server ignored the range: start over
-      } else {
-        return this.settle({ kind: 'failed', why: 'network', detail: `the server answered ${response.status}` });
-      }
-      if (!response.body) return this.settle({ kind: 'failed', why: 'network', detail: 'the download had no body' });
-      const handle = await root.getFileHandle(name, { create: true });
-      const open = async () => {
-        const next = await handle.createWritable({ keepExistingData: received > 0 });
-        if (received > 0) await next.seek?.(received);
-        return next;
-      };
-      writable = await open();
-      this.settle({ kind: 'downloading', received, total });
-      const reader = response.body.getReader();
-      let sinceCommit = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (received + value.byteLength > total) {
-          await writable.abort?.();
-          writable = null;
-          return this.discardAs(root, name, { kind: 'failed', why: 'checksum', detail: `the download is larger than the published ${this.noun}` });
+      for (const piece of this.pieces(artefact)) {
+        const end = piece.start + piece.length;
+        if (received >= end) continue;
+        const offset = received - piece.start;
+        const response = await this.fetchImpl(piece.url, {
+          signal,
+          headers: offset > 0 ? { Range: `bytes=${offset}-` } : undefined,
+        });
+        if (response.status === 206) {
+          const range = response.headers.get('Content-Range') ?? '';
+          const start = Number(/bytes\s+(\d+)-/.exec(range)?.[1] ?? NaN);
+          if (start !== offset) throw Object.assign(new Error('the server resumed at the wrong place'), { name: 'RangeMismatch' });
+        } else if (response.ok) {
+          received = piece.start; // the server ignored the range: this piece starts over
+        } else if (response.status === 404 && received === 0) {
+          // the site's build carries no file (its release is not published): nothing to fetch
+          return this.settle({ kind: 'failed', why: 'not_published', detail: `the site does not serve the ${this.noun}` });
+        } else {
+          return this.settle({ kind: 'failed', why: 'network', detail: `the server answered ${response.status}` });
         }
-        await writable.write(value);
-        received += value.byteLength;
-        sinceCommit += value.byteLength;
-        if (sinceCommit >= COMMIT_EVERY_BYTES) {
-          await writable.close();
-          writable = await open();
-          sinceCommit = 0;
-        }
+        if (!response.body) return this.settle({ kind: 'failed', why: 'network', detail: 'the download had no body' });
+        writable = await open();
         this.settle({ kind: 'downloading', received, total });
+        const reader = response.body.getReader();
+        let sinceCommit = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (received + value.byteLength > end) {
+            await writable.abort?.();
+            writable = null;
+            return this.discardAs(root, name, { kind: 'failed', why: 'checksum', detail: `the download is larger than the published ${this.noun}` });
+          }
+          await writable.write(value);
+          received += value.byteLength;
+          sinceCommit += value.byteLength;
+          if (sinceCommit >= COMMIT_EVERY_BYTES) {
+            await writable.close();
+            writable = await open();
+            sinceCommit = 0;
+          }
+          this.settle({ kind: 'downloading', received, total });
+        }
+        await writable.close();
+        writable = null;
+        if (received !== end) return this.discardAs(root, name, { kind: 'failed', why: 'checksum', detail: 'the download ended at the wrong size' });
       }
-      await writable.close();
-      writable = null;
       const file = await existingFile(root, name);
       if (!file) return this.settle({ kind: 'failed', why: 'unavailable', detail: 'the downloaded file could not be read back' });
       if (file.size !== total) return this.discardAs(root, name, { kind: 'failed', why: 'checksum', detail: 'the download ended at the wrong size' });
       return this.verify(root, artefact, file);
     } catch (error) {
       if (isQuota(error)) {
-        await writable?.abort?.().catch(() => undefined);
+        await (writable as Writable | null)?.abort?.().catch(() => undefined);
         return this.settle({ kind: 'failed', why: 'storage_full', detail: `this browser has no room left for the ${this.noun}` });
       }
       // Commit what arrived, so a resume does not fetch it twice.
       try {
-        await writable?.close();
+        await (writable as Writable | null)?.close();
       } catch {
         // The stream was already closed or broken.
       }

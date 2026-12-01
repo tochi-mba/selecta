@@ -1,0 +1,81 @@
+{
+ "implementation": "web-spleeter-4stems-16k-1",
+ "file": "spleeter-4stems-16k.onnx",
+ "sha256": "f55b7b52fe247ffb2da91cae70cdc723b25a9f0c6095f79127cccdcc0f897773",
+ "bytes": 157283047,
+ "path": "/models/stems/web-spleeter-4stems-16k-1/f55b7b52fe247ffb2da91cae70cdc723b25a9f0c6095f79127cccdcc0f897773.onnx",
+ "partBytes": 20971520,
+ "parts": 8,
+ "opset": 17,
+ "dtype": "float32",
+ "inputs": {
+  "magnitude": "float32 [1, 2, 512, 1536], |STFT| of one 512-frame segment"
+ },
+ "outputs": {
+  "masks": "float32 [1, 4, 2, 512, 1536], vocals, drums, bass, other"
+ },
+ "stft": {
+  "sampleRate": 44100,
+  "frameLength": 4096,
+  "frameStep": 1024,
+  "window": "periodic hann",
+  "leadingZeros": 4096,
+  "modelBins": 1536,
+  "maskAbove": "zeros",
+  "windowCompensation": "2/3"
+ },
+ "source": {
+  "package": "spleeter (https://github.com/deezer/spleeter), release v1.4.0",
+  "checkpoint": "4stems, run at the 4stems-16kHz preset",
+  "url": "https://github.com/deezer/spleeter/releases/download/v1.4.0/4stems.tar.gz",
+  "sha256": "3adb4a50ad4eb18c7c4d65fcf4cf2367a07d48408a5eb7d03cd20067429dfaa8",
+  "bytes": 146308147
+ },
+ "licence": {
+  "code": "MIT (deezer/spleeter LICENSE, 2019-present Deezer SA)",
+  "weights": "MIT: Deezer's JOSS paper (paper.md in the repository) says the source code and pre-trained models are distributed under a MIT license",
+  "register": "docs/saas/licence-register.md (spleeter.4stems)",
+  "tier3Record": "docs/verification/bf-tier3-spleeter-2026-12-01.md"
+ },
+ "tools": {
+  "torch": "2.15.0+cpu",
+  "onnx": "1.23.2",
+  "onnxruntime": "1.32.0",
+  "numpy": "2.5.5"
+ },
+ "equivalence": {
+  "onnxAgainstTorch": {
+   "maxAbsMask": 3.263354301452637e-05,
+   "tolerance": 0.0001
+  },
+  "againstSpleeter": {
+   "run": true,
+   "against": "spleeter 2.4.2 on tensorflow 2.12.1, preset spleeter:4stems-16kHz",
+   "signals": {
+    "loop": {
+     "samples": 617400,
+     "maxAbs": 0.0011173039674758911,
+     "minSnrDb": 77.3
+    },
+    "noise": {
+     "samples": 132300,
+     "maxAbs": 5.245208740234375e-06,
+     "minSnrDb": 101.4
+    },
+    "short": {
+     "samples": 777,
+     "maxAbs": 5.4836273193359375e-06,
+     "minSnrDb": 101.9
+    },
+    "sweep": {
+     "samples": 242550,
+     "maxAbs": 0.0008394569158554077,
+     "minSnrDb": 69.1
+    }
+   },
+   "maxAbsStem": 0.0011173039674758911,
+   "minSnrDb": 69.1,
+   "snrFloorDb": 60.0
+  }
+ }
+}
