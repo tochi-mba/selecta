@@ -224,6 +224,8 @@ export class CloudSeams {
   private readonly fallen = new Set<string>();
   /** Moves chosen for earlier seams in this mix (by seam index), so auto seams rotate creatively. */
   private readonly chosenMoves = new Map<number, string>();
+  /** Bounded LRU of recently decoded transition clips (by clip sha256) so skip-back/replay is 0ms. */
+  private readonly decodedCache = new Map<string, Decoded>();
   private disposed = false;
   private readonly now: () => number;
   private readonly listeners = new Set<() => void>();
@@ -331,7 +333,21 @@ export class CloudSeams {
       this.changed();
     }, variety).then(async (asked): Promise<Made> => {
       if ('declined' in asked) return asked;
+      const sha = asked.ready.clip.sha256;
+      const cached = this.decodedCache.get(sha);
+      if (cached) {
+        this.decodedCache.delete(sha);
+        this.decodedCache.set(sha, cached);
+        return { audio: cached, ready: asked.ready };
+      }
       const audio = await this.deps.decode(asked.bytes).catch(() => null);
+      if (audio) {
+        this.decodedCache.set(sha, audio);
+        if (this.decodedCache.size > 6) {
+          const oldest = this.decodedCache.keys().next().value;
+          if (oldest !== undefined) this.decodedCache.delete(oldest);
+        }
+      }
       return audio ? { audio, ready: asked.ready } : { declined: 'the transition from your cloud library could not be read here' };
     }).then((made) => {
       job.done = made;

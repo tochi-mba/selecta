@@ -131,9 +131,28 @@ const gaps: number[] = [];
 let lastEnergy = -Infinity;
 let offFeel: (() => void) | null = null;
 
+let ambientPhase = 0;
+
+function ambientLayers(): HTMLElement[] {
+  if (typeof document === 'undefined') return [];
+  return Array.from(document.querySelectorAll<HTMLElement>('.ambient-layer'));
+}
+
+function clearAmbientMotion() {
+  for (const layer of ambientLayers()) {
+    layer.style.removeProperty('--ambient-x');
+    layer.style.removeProperty('--ambient-y');
+    layer.style.removeProperty('--ambient-scale');
+    layer.style.removeProperty('--ambient-bright');
+  }
+}
+
 function running(): boolean {
+  const hasAmbient = typeof document !== 'undefined'
+    && feelOn('ambient')
+    && !!document.querySelector('.ambient-layer');
   return !!player
-    && targets.size > 0
+    && (targets.size > 0 || hasAmbient)
     && player.state.phase === 'playing'
     && !(typeof document !== 'undefined' && document.hidden)
     && feelOn('music');
@@ -152,6 +171,7 @@ function halt() {
   frame = 0;
   idle = 0;
   for (const target of targets.values()) settle(target);
+  clearAmbientMotion();
   tracker.reset();
   lastPhase = null;
   lastEvent = -Infinity;
@@ -247,6 +267,26 @@ function energy(features: Features, now: number) {
     if (target.energy === value) continue;
     target.energy = value;
     target.element.style.setProperty('--energy', value);
+  }
+  const layers = feelOn('ambient') && prefs().motion !== 'still' ? ambientLayers() : [];
+  if (layers.length > 0) {
+    const loudness = Math.max(0, Math.min(1, features.loudness));
+    const bass = Math.max(0, Math.min(1, features.bands[0] ?? loudness));
+    const mid = Math.max(0, Math.min(1, features.bands[1] ?? loudness));
+    const subtle = prefs().motion === 'subtle';
+    const gain = subtle ? 0.45 : 1;
+    // Phase advances only with real measured audio loudness, so silence holds completely still.
+    if (loudness > 0.01) ambientPhase += (0.045 + loudness * 0.14 + bass * 0.08) * gain;
+    const x = `${(Math.sin(ambientPhase) * (3.5 + bass * 4.5) * gain).toFixed(2)}vw`;
+    const y = `${(Math.cos(ambientPhase * 0.72) * (1.5 + mid * 2.5) * gain).toFixed(2)}vh`;
+    const scale = (1.06 + (loudness * 0.16 + bass * 0.09) * gain).toFixed(3);
+    const bright = (0.78 + loudness * 0.22 * gain).toFixed(3);
+    for (const layer of layers) {
+      layer.style.setProperty('--ambient-x', x);
+      layer.style.setProperty('--ambient-y', y);
+      layer.style.setProperty('--ambient-scale', scale);
+      layer.style.setProperty('--ambient-bright', bright);
+    }
   }
 }
 

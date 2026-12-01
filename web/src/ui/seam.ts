@@ -36,7 +36,7 @@ export function seamLayers(seam: MixItem['seam'] | undefined, names: Record<stri
   if (state.status !== 'ready') {
     return { requested, inProgress, rendered: null, heard: NOT_YET, version: null, fellBack: false };
   }
-  const label = state.label ?? 'A transition';
+  const label = state.label ? cleanMoveName(state.label, names) : 'A transition';
   const fellBack = !!state.fell_back || (!!chosen && !!state.style && state.style !== chosen);
   return {
     requested,
@@ -65,7 +65,7 @@ export function seamFacts(seam: MixItem['seam'] | undefined, names: Record<strin
   const asked = chosen ? names[chosen] ?? chosen.replaceAll('_', ' ') : undefined;
   switch (state.status) {
     case 'ready': {
-      const label = state.label ?? 'Transition';
+      const label = state.label ? cleanMoveName(state.label, names) : 'Transition';
       if (seam.too_soon) return { kind: 'warning', words: `${label} would be missed`, asked };
       if (state.fell_back || (chosen && state.style && state.style !== chosen)) {
         return { kind: 'warning', words: `${label} will play, because ${asked ?? 'that move'} wouldn’t work here`, asked };

@@ -140,6 +140,101 @@ def read_songs(conn: Connection, workspace_id: str, ids: Sequence[str], playback
     return songs, analysed
 
 
+def _reusable_seam(
+    conn: Connection,
+    workspace_id: str,
+    a_sha: str,
+    b_sha: str,
+    mix_context: dict[str, Any] | None,
+) -> tuple[Any, str, str | None] | None:
+    """Reuse an already-rendered, audit-passed Cloud seam for (a, b) whose move is fresh for this
+    mix context (not rated bad, not avoided, not repeating the immediately preceding move, and
+    respecting `leave_after`) so identical song pairs never burn worker CPU twice."""
+    if not mix_context:
+        return None
+    try:
+        from selecta.engine_store import seams as stored
+        from selecta.engine_store.schema import seam_attestations as made
+        from selecta.engine_store.schema import seams as seams_table
+        from selecta.local_media.schema import local_songs
+        from selecta.storage.schema import artifacts
+
+        song_rows = conn.execute(
+            sa.select(local_songs.c.id, local_songs.c.content_sha256).where(
+                local_songs.c.workspace_id == workspace_id,
+                local_songs.c.deleted_at.is_(None),
+                local_songs.c.content_sha256.in_([a_sha.lower(), b_sha.lower()]),
+            )
+        ).all()
+        by_sha = {str(r.content_sha256).lower(): int(r.id) for r in song_rows if r.content_sha256}
+        song_a, song_b = by_sha.get(a_sha.lower()), by_sha.get(b_sha.lower())
+        if song_a is None or song_b is None:
+            return None
+        rows = conn.execute(
+            sa.select(
+                seams_table.c.key,
+                seams_table.c.style,
+                seams_table.c.rating,
+                seams_table.c.passed,
+            )
+            .join(
+                made,
+                sa.and_(
+                    made.c.workspace_id == seams_table.c.workspace_id,
+                    made.c.key == seams_table.c.key,
+                    made.c.studio == stored.WORKER,
+                ),
+            )
+            .where(
+                seams_table.c.workspace_id == workspace_id,
+                seams_table.c.song_a == song_a,
+                seams_table.c.song_b == song_b,
+            )
+        ).mappings().all()
+        if not rows:
+            return None
+        recent = mix_context.get("recent_moves") or []
+        last_move = recent[-1] if isinstance(recent, list) and recent else None
+        used = mix_context.get("used_moves") if isinstance(mix_context.get("used_moves"), dict) else {}
+        avoid = set(mix_context.get("avoid_moves") or ())
+        leave_after = mix_context.get("leave_after")
+        eligible = [
+            r for r in rows
+            if r["passed"] is not False
+            and r["rating"] != "bad"
+            and r["style"] not in avoid
+            and (last_move is None or r["style"] != last_move)
+            and isinstance(r["key"], str) and r["key"].startswith("w")
+        ]
+        if not eligible:
+            return None
+        eligible.sort(
+            key=lambda r: (
+                0 if r["rating"] == "good" else 1,
+                int(used.get(r["style"], 0)),
+            )
+        )
+        for cand in eligible:
+            prefix = cand["key"][1:]
+            art_row = conn.execute(
+                sa.select(artifacts).where(
+                    artifacts.c.workspace_id == workspace_id,
+                    artifacts.c.kind == "seam",
+                    artifacts.c.input_hash.like(f"{prefix}%"),
+                )
+            ).mappings().first()
+            if art_row is None:
+                continue
+            if isinstance(leave_after, int | float):
+                cues = hosted_render._cues(art_row)
+                if cues is None or cues[0] <= float(leave_after):
+                    continue
+            return art_row, str(art_row["input_hash"]), cand["style"]
+    except Exception:  # noqa: BLE001 - cache reuse is best-effort and never blocks rendering
+        return None
+    return None
+
+
 def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move: str | None,
          brain: dict | None, retry: bool, mix_context: dict[str, Any] | None = None):
     """Where one hand-off stands: (its entry, what to make or None, the rendered seam for
@@ -148,6 +243,11 @@ def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move
     core, pair = render._core_part(brain, a, b, mix_context)
     digest = render.seam_hash(a["sha256"], b["sha256"], move, core)
     row = render._artifact(conn, workspace_id, "seam", digest)
+    reused_move: str | None = None
+    if row is None and move is None and not retry and mix_context:
+        reused = _reusable_seam(conn, workspace_id, a["sha256"], b["sha256"], mix_context)
+        if reused is not None:
+            row, digest, reused_move = reused
     rendered = None if row is None else {
         "a_sha256": a["sha256"], "b_sha256": b["sha256"], "digest": digest, "row": row}
     job = render._latest_job(conn, workspace_id, render.SEAM, f"hosted-seam:{digest}")
@@ -167,7 +267,7 @@ def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move
 
     seam = {"index": index, "planned_move": move, **state, "row": row,
             "seam_key": worker_seam_key(digest),
-            "move": result.get("move"), "passed": result.get("audit_passed"),
+            "move": result.get("move") or reused_move, "passed": result.get("audit_passed"),
             "fell_back": result.get("fell_back"), "checks": result.get("checks")}
     moved = _key_move(((row["provenance"] or {}).get("settings") or {}).get("key_move")
                       if row is not None else None)

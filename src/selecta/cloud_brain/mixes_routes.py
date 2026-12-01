@@ -177,11 +177,24 @@ def _enrich_worker_seams(mixes: StoreMixes, items: list[dict[str, Any]]) -> None
         found = by_pair.get((int(items[i - 1]["song_id"]), int(items[i]["song_id"])))
         if found is None:
             continue
+        from selecta.seam_kinds import MOVES
+
+        raw_style = str(found["style"] or "")
+        move_entry = MOVES.get(raw_style)
+        clean_label = (
+            move_entry[0]
+            if isinstance(move_entry, tuple) and move_entry
+            else (
+                raw_style.replace("_", " ").capitalize()
+                if raw_style
+                else "Transition"
+            )
+        )
         seam["state"] = {
             "status": "ready",
             "key": found["key"],
             "style": found["style"],
-            "label": found["style"],
+            "label": clean_label,
             "why": _record_why(found["record"]) or PREPARED_IN_CLOUD,
             **({"rating": found["rating"]} if found.get("rating") else {}),
         }

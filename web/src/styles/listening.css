@@ -149,8 +149,23 @@
   align-items: baseline;
   column-gap: var(--space-2);
 }
-.now:not(.stage) .countdown-number strong { font-size: clamp(1.5rem, 4cqi, 2.1rem); }
-.now:not(.stage) .countdown-track { height: 12px; }
+.now:not(.stage) .countdown-number strong {
+  font-size: clamp(1.5rem, 4cqi, 2.1rem);
+  font-variant-numeric: tabular-nums;
+  min-width: 3ch;
+}
+.now:not(.stage) .countdown-track { height: 10px; align-items: center; }
+.countdown-track span.current-bar > i {
+  width: 100%;
+  transform-origin: left center;
+  transition: transform 140ms linear;
+  will-change: transform;
+}
+.countdown-meta { font-variant-numeric: tabular-nums; }
+.beat-pips i {
+  flex: none;
+  transition: opacity 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
 .now:not(.stage) .handoff-next { padding-top: var(--space-2); }
 
 .listen-identity .artist { margin-bottom: var(--space-4); }

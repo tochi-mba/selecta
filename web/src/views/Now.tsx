@@ -237,11 +237,15 @@ function TransitionCountdown({
         <span>{countdown.aligned ? 'bars to transition' : 'beats to transition'}</span>
       </div>
       <div className="countdown-track" aria-hidden="true">
-        {countdown.aligned && Array.from({ length: shownBars }, (_, index) => (
+        {countdown.aligned ? Array.from({ length: shownBars }, (_, index) => (
           <span className={index === 0 ? 'current-bar' : undefined} key={index}>
-            {index === 0 && <i style={{ width: `${countdown.barProgress * 100}%` }} />}
+            {index === 0 && <i style={{ transform: `scaleX(${Math.max(0, Math.min(1, countdown.barProgress))})` }} />}
           </span>
-        ))}
+        )) : (
+          <span className="current-bar">
+            <i style={{ transform: `scaleX(${Math.max(0, Math.min(1, (countdown.beatInBar - 1 + countdown.barProgress) / Math.max(1, beatsPerBar)))})` }} />
+          </span>
+        )}
         <i className="countdown-end" />
       </div>
       <div className="countdown-meta">
