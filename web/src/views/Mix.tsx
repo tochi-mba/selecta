@@ -900,6 +900,7 @@ function MixView(props: ViewProps) {
                     open={selectedIndex === index}
                     actions={rowActions}
                     affected={dropPreview?.seams.has(index) ?? false}
+                    nextUp={playingIndex === index - 1}
                   />
                 )}
                 <SongLine

@@ -1,12 +1,12 @@
 import { Fragment, KeyboardEvent, PointerEvent as ReactPointerEvent, RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MixItem } from '../api';
 import { flagOn } from '../flags';
-import { clock } from '../lib';
+import { cleanMoveName, clock } from '../lib';
 import { announce, Status } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { SongMotif } from '../ui/MusicObjects';
 import { storySeamWords, TransitionsWorkedOutLive } from './editorMode';
-import { type PlayedSeam, PlayedTransitions, playedKey } from './liveTransitions';
+import { type CloudPrepared, CloudPreparedTransitions, type PlayedSeam, PlayedTransitions, playedKey } from './liveTransitions';
 import { ComingSongs, RequestTag } from './Requests';
 import { tick } from '../feel/haptics';
 import { unfold, useRowGlide } from './feelPieces';
@@ -23,14 +23,16 @@ export type StoryDrag = { from: number; to: number; offset: number };
 export const takeFocus = (event: { currentTarget: HTMLElement }) => event.currentTarget.focus({ preventScroll: true });
 
 /** What a transition says on the list: what will happen, in a few words, and its state. */
-export function connectorWords(item: MixItem, previous: MixItem, names: Record<string, string>, live: boolean, played: PlayedSeam | undefined) {
+export function connectorWords(item: MixItem, previous: MixItem, names: Record<string, string>, live: boolean, played: PlayedSeam | undefined, cloudStatus?: CloudPrepared) {
   const seam = item.seam;
-  const words = storySeamWords(seam, names, previous.title, live, played);
+  const words = storySeamWords(seam, names, previous.title, live, played, cloudStatus);
   const chosen = seam?.settings.move ?? 'auto';
   if (live && seam?.state.status === 'none' && !played) {
+    if (cloudStatus === 'working') return { kind: 'working' as const, headline: 'Rendering next…' };
+    if (cloudStatus === 'ready') return { kind: 'ready' as const, headline: chosen === 'auto' ? 'Ready' : cleanMoveName(chosen, names) };
     return chosen === 'auto'
       ? { kind: words.kind, headline: 'SelectaDJ picks as it plays' }
-      : { kind: words.kind, headline: names[chosen] ?? chosen.replaceAll('_', ' ') };
+      : { kind: words.kind, headline: cleanMoveName(chosen, names) };
   }
   return { kind: words.kind, headline: played && !played.fellBack ? `Played: ${played.label}` : words.headline };
 }
@@ -60,6 +62,7 @@ export function PhoneStory(props: {
   const { mix, keys, names, selectedSeam, selectedSong, playingIndex, movingKey, affected, onOpenSeam, onOpenSong, onMove, onCarry, headingId, list, requests } = props;
   const live = useContext(TransitionsWorkedOutLive);
   const played = useContext(PlayedTransitions);
+  const cloudPrepared = useContext(CloudPreparedTransitions);
   const [drag, setDrag] = useState<StoryDrag | null>(null);
   const held = useRef<{ id: number; from: number; startY: number; lastY: number; moved: boolean; tops: number[]; frame: number } | null>(null);
   const dragNow = useRef(drag);
@@ -195,7 +198,8 @@ export function PhoneStory(props: {
           const key = keys[index];
           const previous = mix[index - 1];
           const lifted = drag?.from === index;
-          const words = previous ? connectorWords(item, previous, names, live, played[playedKey(previous.song_id, item.song_id)]) : null;
+          const pair = previous ? playedKey(previous.song_id, item.song_id) : '';
+          const words = previous ? connectorWords(item, previous, names, live, played[pair], cloudPrepared[pair]) : null;
           return (
             <Fragment key={key}>
             <li className="pe-item" data-song-key={key} data-position={item.position}>

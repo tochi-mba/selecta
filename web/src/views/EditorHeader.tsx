@@ -5,7 +5,7 @@ import { etaRangeWords, length, nth } from '../lib';
 import { DraftNames, getDraftNames } from '../state/draftNames';
 import { MixReadiness, orderOf } from '../state/readiness';
 import { Status, StatusKind } from '../ui/controls';
-import { TransitionsWorkedOutLive } from './liveTransitions';
+import { CloudPreparedTransitions, PlayedTransitions, playedKey, TransitionsWorkedOutLive } from './liveTransitions';
 import { DrawnTick, useFeelOn } from './feelPieces';
 import { MixArt } from './MixArt';
 import { feelOn } from '../feel/root';
@@ -37,10 +37,31 @@ export function revisionOf(mix: Pick<MixItem, 'song_id'>[]): string {
   return (hash >>> 0).toString(16).padStart(8, '0').slice(0, 4);
 }
 
-function readinessWords(state: MixReadiness, live: boolean): { kind: StatusKind; words: string } {
+function readinessWords(
+  state: MixReadiness,
+  live: boolean,
+  liveCounts?: { ready: number; working: number },
+): { kind: StatusKind; words: string } {
   if (!state.seams) return { kind: 'planned', words: 'Add another song to make a transition' };
-  // nothing is rendered ahead here, so a count of rendered transitions would only ever read zero
-  if (live) return { kind: 'planned', words: 'Transitions worked out as it plays' };
+  if (live) {
+    const ready = liveCounts?.ready ?? 0;
+    const working = liveCounts?.working ?? 0;
+    if (working > 0) {
+      return {
+        kind: 'working',
+        words: ready > 0
+          ? `Rendering next… (${ready} of ${state.seams} ready)`
+          : `Rendering ${working === 1 ? 'next transition' : `${working} transitions`}…`,
+      };
+    }
+    if (ready > 0) {
+      return {
+        kind: 'ready',
+        words: ready >= state.seams ? 'All transitions ready' : `${ready} of ${state.seams} transitions ready`,
+      };
+    }
+    return { kind: 'planned', words: 'Transitions worked out as it plays' };
+  }
   if (state.allReady) return { kind: 'ready', words: 'All transitions ready' };
   const done = `${state.ready} of ${state.seams} transitions made`;
   if (state.failed) return { kind: 'warning', words: `${done}, ${state.failed} couldn’t be made` };
@@ -99,7 +120,20 @@ export function EditorHeader(props: {
   const saves = useSavedTicks(saving, orderOf(mix));
   const inDraft = draftId !== null;
   const live = useContext(TransitionsWorkedOutLive);
-  const facts = readinessWords(readiness, live);
+  const cloudPrepared = useContext(CloudPreparedTransitions);
+  const played = useContext(PlayedTransitions);
+  const liveCounts = live ? (() => {
+    let readyCount = 0;
+    let workingCount = 0;
+    for (let i = 1; i < mix.length; i += 1) {
+      const pair = playedKey(mix[i - 1].song_id, mix[i].song_id);
+      const status = cloudPrepared[pair];
+      if (status === 'working') workingCount += 1;
+      else if (status === 'ready' || played[pair]) readyCount += 1;
+    }
+    return { ready: readyCount, working: workingCount };
+  })() : undefined;
+  const facts = readinessWords(readiness, live, liveCounts);
   const { seams, ready } = readiness;
   // the feel (ADR-0477): the mix's face, the destination a saved mix's tile travels to on Edit.
   // With every feel part off nothing is drawn here.

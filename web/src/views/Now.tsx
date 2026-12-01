@@ -3,7 +3,7 @@ import { ApiError, MixData, SongDetail, SongGrid } from '../api';
 import { useApi } from '../requestContext';
 import { useFlags } from '../flags';
 import { listed } from '../shell/manifest';
-import { clock } from '../lib';
+import { cleanMoveName, clock } from '../lib';
 import { VolumeControl } from '../shell/Shell';
 import { playLabel, SEAM_LABEL, songArtist, songTitle, transportClock } from '../audio/transportWords';
 import { orderOf } from '../state/readiness';
@@ -634,7 +634,7 @@ export function Now(props: ViewProps) {
   const resumable = idle && now.songTime > 1;
   const names = status.moves ?? {};
   const activeMoveLabel = !tail && seam?.status === 'ready'
-    ? (seam.label ?? (seam.style ? names[seam.style] ?? seam.style.replaceAll('_', ' ') : undefined))
+    ? (seam.label && !seam.label.includes('_') ? seam.label : (seam.style ? cleanMoveName(seam.style, names) : undefined))
     : undefined;
   // Keep the screen awake while Stage Mode is actively playing, and gently dim floating Stage
   // controls + cursor after 4s of inactivity so TV/projector views stay uncluttered.

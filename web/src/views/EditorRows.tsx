@@ -2,13 +2,13 @@ import { DragEvent, KeyboardEvent, memo, MouseEvent, PointerEvent, RefObject, us
 import { MixItem } from '../api';
 import { useApi } from '../requestContext';
 import { flagOn, useFlags } from '../flags';
-import { clock, etaWords, seamStatusWords } from '../lib';
+import { cleanMoveName, clock, etaWords, seamStatusWords } from '../lib';
 import { Action, announce, Menu } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { SeamDiagram, SongMotif } from '../ui/MusicObjects';
 import { useStickyClearance } from '../ui/useStickyClearance';
 import { TransitionsWorkedOutLive } from './editorMode';
-import { PlayedTransitions, playedKey, StemSurfacesContext } from './liveTransitions';
+import { CloudPreparedTransitions, PlayedTransitions, playedKey, StemSurfacesContext } from './liveTransitions';
 import { useMixPath } from './mixScope';
 import { RequestTag, useRequestComing } from './Requests';
 import { unfold } from './feelPieces';
@@ -53,18 +53,24 @@ type SeamRowProps = {
   actions: RefObject<RowActions>;
   /** this transition would be replaced if the carried song were dropped where it is hovering */
   affected?: boolean;
+  /** true when this transition leaves the currently playing song (highest render priority) */
+  nextUp?: boolean;
 };
 
 /** A transition isn't a song, so it doesn't look like one: it hangs between two songs, with its own
  * state, and selecting it opens it beside the timeline. Nothing here plays unless Hear it is pressed. */
-const SeamRow = memo(function SeamRow({ item, previous, rowKey, seamKey, open, names, guard, actions, affected = false }: SeamRowProps) {
+const SeamRow = memo(function SeamRow({ item, previous, rowKey, seamKey, open, names, guard, actions, affected = false, nextUp = false }: SeamRowProps) {
   const { post } = useApi();
   const seam = item.seam!;
   const state = seam.state;
   const chosen = seam.settings.move ?? 'auto';
   const at = useMixPath();
   const live = useContext(TransitionsWorkedOutLive) && state.status === 'none';
-  const label = state.status === 'ready' || live ? (state.label ?? names[chosen]) : (names[chosen] ?? chosen);
+  const pairId = playedKey(previous.song_id, item.song_id);
+  const cloudPrepared = useContext(CloudPreparedTransitions);
+  const cloudStatus = state.status === 'none' ? cloudPrepared[pairId] : undefined;
+  const rawLabel = state.status === 'ready' || live ? (state.label ?? names[chosen] ?? chosen) : (names[chosen] ?? chosen);
+  const label = rawLabel.includes('_') ? cleanMoveName(rawLabel, names) : rawLabel;
   const rate = async (rating: string) => {
     await post(`/seams/${state.key}/rate`, { rating: state.rating === rating ? 'none' : rating });
     actions.current.refresh();
@@ -74,7 +80,7 @@ const SeamRow = memo(function SeamRow({ item, previous, rowKey, seamKey, open, n
   const inspect = on('seam_inspector');
   // a browser mix (cloud.browser_moves): the move is chosen right here, and the row says what
   // really played on this device this visit
-  const played = useContext(PlayedTransitions)[playedKey(previous.song_id, item.song_id)];
+  const played = useContext(PlayedTransitions)[pairId];
   const stems = useContext(StemSurfacesContext);
   const pickable: [string, string, string?][] = live && on('cloud.browser_moves')
     ? [
@@ -111,12 +117,24 @@ const SeamRow = memo(function SeamRow({ item, previous, rowKey, seamKey, open, n
       )}
       <div className="seam-line">
         {(() => {
+          const pillStatus = live
+            ? (cloudStatus === 'working' ? 'rendering'
+              : cloudStatus === 'ready' ? 'ready'
+              : played ? (played.fellBack ? 'ready warned' : 'ready')
+              : state.status)
+            : `${state.status}${state.status === 'ready' && !state.passed ? ' warned' : ''}`;
+          const pillWords = live
+            ? (cloudStatus === 'working' ? (nextUp ? 'Rendering next…' : 'Rendering…')
+              : cloudStatus === 'ready' ? 'Ready'
+              : played ? (played.fellBack ? 'Faded' : 'Ready')
+              : nextUp ? 'Up next' : 'Live')
+            : seamStatusWords(state.status, state.passed);
           const name = (
             <>
               <b>{label}</b>
-              <span className={`pill ${state.status} ${state.status === 'ready' && !state.passed ? 'warned' : ''}`}>
-                {live ? 'Live' : seamStatusWords(state.status, state.passed)}
-                {state.eta !== undefined && etaWords(state.eta) && `, ${etaWords(state.eta)}`}
+              <span className={`pill ${pillStatus}`}>
+                {pillWords}
+                {!live && state.eta !== undefined && etaWords(state.eta) && `, ${etaWords(state.eta)}`}
               </span>
             </>
           );
@@ -160,6 +178,11 @@ const SeamRow = memo(function SeamRow({ item, previous, rowKey, seamKey, open, n
           )}
         </div>
       </div>
+      {live && cloudStatus === 'working' && !played && (
+        <p className="seam-played hint">
+          {nextUp ? 'Rendering the next transition in your cloud library…' : 'Preparing in your cloud library…'}
+        </p>
+      )}
       {live && played && (
         <p className={`seam-played ${played.fellBack ? 'warn' : 'hint'}`}>
           <b>Scheduled here: {played.label}.</b>{played.detail && ` ${played.detail}`}
