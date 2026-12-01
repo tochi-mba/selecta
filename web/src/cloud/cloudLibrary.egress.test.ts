@@ -36,7 +36,7 @@ const ALLOWED: ReadonlyArray<[string, RegExp]> = [
 ];
 
 /** The body keys each request may carry, and nothing else. */
-const BODY_KEYS: Record<string, string[]> = { '/assets/remove': ['song_ids'], '/hosted/seams': ['a', 'b', 'move', 'lane'] };
+const BODY_KEYS: Record<string, string[]> = { '/assets/remove': ['song_ids'], '/hosted/seams': ['a', 'b', 'move', 'lane', 'used_moves', 'recent_moves'] };
 
 const FLAGS = { 'cloud.local_export': true, 'cloud.one_mixer': true, 'cloud.hosted_render': true, 'cloud.device_render': false };
 const item = (song_id: number, position: number): MixItem => ({ position, song_id, artist: 'Rex', title: `Song ${song_id}`, duration: 120, bpm: null, key: null, locked: false, seam: null });
@@ -61,7 +61,9 @@ function heldTo(sent: readonly Sent[]) {
     expect(one.body).not.toMatch(/\.(mp3|flac|wav|m4a|aiff?)\b|Users|Music/i);
     if (!one.body) continue;
     assertNoPath(JSON.parse(one.body));
-    expect(Object.keys(JSON.parse(one.body))).toEqual(BODY_KEYS[one.path] ?? ['songs']);
+    const allowedKeys = BODY_KEYS[one.path] ?? ['songs'];
+    const keys = Object.keys(JSON.parse(one.body));
+    for (const key of keys) expect(allowedKeys).toContain(key);
   }
 }
 

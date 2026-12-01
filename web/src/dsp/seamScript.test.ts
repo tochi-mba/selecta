@@ -319,6 +319,30 @@ describe('SelectaDJ picking a move in the browser (cloud.browser_moves)', () => 
     expect(scriptSeam({ a: track(120), b: track(120), move: 'reverb_wash', abilities: ALL }).kind).toBe('fade');
   });
 
+  it('rotates creatively across move families instead of repeating blends back-to-back', () => {
+    const usedMoves: Record<string, number> = {};
+    const recentMoves: string[] = [];
+    const chosen: string[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const schedule = scriptSeam({
+        a: track(124),
+        b: track(124),
+        move: 'auto',
+        abilities: ECHO,
+        usedMoves: { ...usedMoves },
+        recentMoves: [...recentMoves],
+      });
+      const style = schedule.style ?? '';
+      chosen.push(style);
+      usedMoves[style] = (usedMoves[style] ?? 0) + 1;
+      recentMoves.push(style);
+    }
+    expect(chosen[0]).toBe('bass_swap_blend');
+    expect(chosen[1]).toBe('filter_sweep');
+    expect(new Set(chosen).size).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < chosen.length; i += 1) expect(chosen[i]).not.toBe(chosen[i - 1]);
+  });
+
   it('leaves on the last 8-bar phrase line that fits, never before the settle rule', () => {
     const a = track(120);
     expect(phraseExit(a, 8, LEAVE_AFTER_SECONDS)).toBeCloseTo(160, 6);

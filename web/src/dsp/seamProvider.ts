@@ -234,9 +234,25 @@ function unstretched(request: ScriptRequest, problem: unknown): SeamSchedule {
   return { ...schedule, degraded: [...(schedule.degraded ?? []), { wanted: 'stretch', instead, reason }] };
 }
 
+/** Collect prior moves planned earlier in the mix so live transitions rotate creatively. */
+function mixHistory(planned: ReadonlyMap<number, string>, beforeIndex: number): { usedMoves?: Record<string, number>; recentMoves?: string[] } {
+  const ordered = Array.from(planned.entries())
+    .filter(([idx, move]) => idx < beforeIndex && move && move !== 'auto')
+    .sort((a, b) => a[0] - b[0]);
+  if (ordered.length === 0) return {};
+  const usedMoves: Record<string, number> = {};
+  const recentMoves: string[] = [];
+  for (const [, move] of ordered) {
+    usedMoves[move] = (usedMoves[move] ?? 0) + 1;
+    recentMoves.push(move);
+  }
+  return { usedMoves, recentMoves: recentMoves.slice(-4) };
+}
+
 /** A SeamProvider (engine/scheduler.ts) over the analysis and the seam script. */
 export function makeSeamProvider(options: SeamProviderOptions) {
   const timing = options.timing ?? analyseTiming;
+  const plannedMoves = new Map<number, string>();
   return (request: SeamRequestLike): SeamSchedule => {
     const sources = { a: options.sourceOf?.(request.fromIndex) ?? null, b: options.sourceOf?.(request.toIndex) ?? null };
     const a = timing(request.from, 'tail');
@@ -254,6 +270,7 @@ export function makeSeamProvider(options: SeamProviderOptions) {
         degraded: [{ wanted: settings.move || 'blend', instead: 'fade', reason: `one music path is not seam-safe: ${unsafe.reason}` }],
       };
     } else {
+      const history = mixHistory(plannedMoves, request.fromIndex);
       const scripted: ScriptRequest = {
         a, b,
         move: settings.move,
@@ -262,6 +279,7 @@ export function makeSeamProvider(options: SeamProviderOptions) {
         entryBar: settings.entry_bar,
         abilities: options.abilities(),
         allowed: options.allowed?.(),
+        ...history,
       };
       schedule = scriptSeam(scripted);
       if (schedule.stretch) {
@@ -275,6 +293,7 @@ export function makeSeamProvider(options: SeamProviderOptions) {
         }
       }
     }
+    if (schedule.style) plannedMoves.set(request.fromIndex, schedule.style);
     options.onPlanned?.({ fromIndex: request.fromIndex, toIndex: request.toIndex, sources, schedule: recordable(schedule) });
     return schedule;
   };
@@ -315,6 +334,7 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
   let worker: Worker | null = null;
   let stretcher: Worker | null = null;
   let disposed = false;
+  const plannedMoves = new Map<number, string>();
   const now = options.now ?? (() => Date.now());
   const calibrationState = () => workerCalibrationState(options.calibration, options.deviceId, now());
   const liveBudget = calibrationState().supported && options.calibration
@@ -418,6 +438,7 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
         ? [sources.a, sources.b].map((source) => options.sourceSafe?.(source) ?? { ok: true as const }).find((ability) => !ability.ok)
         : undefined;
       const abilities = options.abilities();
+      const history = mixHistory(plannedMoves, request.fromIndex);
       const scripted: ScriptRequest = plan ? plan.scripted : {
         a, b,
         // a stem move's fallback is the move SelectaDJ would pick without stems
@@ -427,6 +448,7 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
         entryBar: settings.entry_bar,
         abilities,
         allowed: options.allowed?.(),
+        ...history,
       };
       let schedule: SeamSchedule = plan && !(unsafe && !unsafe.ok) ? plan.schedule : unsafe && !unsafe.ok
         ? {
@@ -478,6 +500,7 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
       // who chose it, said on the record for the Listening Room and the seam inspector
       if (chosenBy && !schedule.chosenBy) schedule = { ...schedule, chosenBy };
       if (fromCloud) schedule = { ...fromCloud.schedule, instead: schedule };
+      if (schedule.style) plannedMoves.set(request.fromIndex, schedule.style);
       options.onPlanned?.({ fromIndex: request.fromIndex, toIndex: request.toIndex, sources, schedule: recordable(schedule) });
       return schedule;
     } catch (problem) {

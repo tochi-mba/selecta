@@ -111,6 +111,10 @@ export interface ScriptRequest {
   allowed?: readonly string[];
   /** Per-account learned move multipliers (`move -> factor around 1.0`) from SeamMemory. */
   taste?: Readonly<Record<string, number>>;
+  /** Counts of moves already used earlier in this mix, for DJ variety. */
+  usedMoves?: Readonly<Record<string, number>>;
+  /** Ordered list of the most recent moves used earlier in this mix, for back-to-back cooldown. */
+  recentMoves?: readonly string[];
 }
 
 const DEFAULT_BARS: Record<string, number> = { bass_swap_blend: 16, filter_sweep: 8, blend: 4, tempo_ramp: 4 };
@@ -200,15 +204,70 @@ const percent = (gap: number) => (gap * 100).toFixed(1);
 
 type Choice = { move: SeamMove; bars?: number; why: string } | { fade: string; wanted: string };
 
-/** What SelectaDJ plays when the seam asks it to pick: local mode's preference order
- * (src/selecta/planner/choose.py `_style_fit`: a beatmatched bass swap first, a filter sweep
- * next, then the tempo-free moves with echo out as the universal fallback), limited to what this
- * device measured and can do, and to the moves this account has on. */
+type MoveFamily = 'blend' | 'energy' | 'tail' | 'cut';
+
+const MOVE_FAMILY: Partial<Record<SeamMove, MoveFamily>> = {
+  bass_swap_blend: 'blend',
+  filter_sweep: 'blend',
+  blend: 'blend',
+  tempo_ramp: 'blend',
+  hp_tension_cut: 'energy',
+  drop_swap: 'energy',
+  echo_out: 'tail',
+  reverb_wash: 'tail',
+  delay_throw: 'tail',
+  cut_on_one: 'cut',
+};
+
+/** Mix-wide DJ variety multiplier: avoids repeating the same move back-to-back, decays overused
+ * moves, and balances across move families (blend, energy, tail) as a set progresses. */
+function varietyFactor(
+  move: SeamMove,
+  usedMoves?: Readonly<Record<string, number>>,
+  recentMoves?: readonly string[],
+): number {
+  const used = usedMoves ?? {};
+  const recent = recentMoves ?? [];
+  const totalUsed = Object.values(used).reduce((sum, n) => sum + n, 0) || recent.length;
+  if (totalUsed === 0) return 1.0;
+  let mult = 1.0;
+  const prior = used[move] ?? 0;
+  if (prior > 0) mult /= 1 + 0.35 * prior;
+  if (recent.length > 0 && recent[recent.length - 1] === move) {
+    mult *= 0.52;
+  } else if (recent.slice(-3, -1).includes(move)) {
+    mult *= 0.78;
+  }
+  const family = MOVE_FAMILY[move];
+  if (family && totalUsed >= 2) {
+    let familyCount = 0;
+    if (Object.keys(used).length > 0) {
+      for (const [name, count] of Object.entries(used)) {
+        if (MOVE_FAMILY[name as SeamMove] === family) familyCount += count;
+      }
+    } else {
+      for (const name of recent) {
+        if (MOVE_FAMILY[name as SeamMove] === family) familyCount += 1;
+      }
+    }
+    if (familyCount >= 2) mult *= 0.75;
+    else if (familyCount === 0 && move !== 'cut_on_one') mult *= 1.18;
+  }
+  return mult;
+}
+
+/** What SelectaDJ plays when the seam asks it to pick: weighs musical fit, learned account taste,
+ * and mix-wide variety (recent moves and family balance) across every move this device can play
+ * and this account has on. */
 export function chooseMove(request: ScriptRequest, room: number): Choice {
   const { a, b, abilities } = request;
   const may = (move: SeamMove) => !request.allowed || request.allowed.includes(move);
   const taste = request.taste ?? currentMoveTaste();
-  const factor = (move: SeamMove) => taste[move] ?? 1.0;
+  const factor = (move: SeamMove) => (taste[move] ?? 1.0) * varietyFactor(move, request.usedMoves, request.recentMoves);
+  const hasHistory = Boolean(
+    (request.recentMoves && request.recentMoves.length > 0)
+    || (request.usedMoves && Object.keys(request.usedMoves).length > 0),
+  );
   if (!abilities.beatmatch.ok) return { fade: abilities.beatmatch.reason, wanted: 'beatmatch' };
   if (!confident(a)) {
     // local mode still plays a tempo-free move when it can't lock the beat; a room forgives an
@@ -259,7 +318,23 @@ export function chooseMove(request: ScriptRequest, room: number): Choice {
       eqOptions.push({ score: 1.0 * factor('bass_swap_blend'), choice: { move: 'bass_swap_blend', bars, why: `${lead} both play in time for ${bars} bars and trade the bass on a bar line.` } });
     }
     if (abilities.eqFilters.ok && may('filter_sweep')) {
-      eqOptions.push({ score: 0.95 * factor('filter_sweep'), choice: { move: 'filter_sweep', bars: sweepBars, why: `${lead} the first song filters away as the next opens up over ${sweepBars} bars.` } });
+      eqOptions.push({ score: 0.94 * factor('filter_sweep'), choice: { move: 'filter_sweep', bars: sweepBars, why: `${lead} the first song filters away as the next opens up over ${sweepBars} bars.` } });
+    }
+    // Once a mix has established its groove, unlock creative energy and tail moves on beatmatched
+    // pairs too so a long set doesn't repeat blends back-to-back.
+    if (hasHistory) {
+      if (abilities.eqFilters.ok && may('hp_tension_cut')) {
+        eqOptions.push({ score: 0.84 * factor('hp_tension_cut'), choice: { move: 'hp_tension_cut', why: `${lead} the low end sweeps away for tension before snapping the next song in on beat one.` } });
+      }
+      if (abilities.echo.ok && may('drop_swap')) {
+        eqOptions.push({ score: 0.82 * factor('drop_swap'), choice: { move: 'drop_swap', why: `${lead} it rides to the phrase line with a quick breath and slams into the next drop.` } });
+      }
+      if (abilities.echo.ok && may('echo_out')) {
+        eqOptions.push({ score: 0.78 * factor('echo_out'), choice: { move: 'echo_out', why: `${lead} the last beat echoes out cleanly as the next song lands under the tail.` } });
+      }
+      if (abilities.echo.ok && may('reverb_wash')) {
+        eqOptions.push({ score: 0.74 * factor('reverb_wash'), choice: { move: 'reverb_wash', why: `${lead} the outgoing track dissolves into reverb as the next song arrives.` } });
+      }
     }
     if (eqOptions.length > 0) {
       eqOptions.sort((one, other) => other.score - one.score);

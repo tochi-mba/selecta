@@ -106,24 +106,34 @@ const within = <T>(work: Promise<T>, ms: number): Promise<T | null> => Promise.r
 const statusOf = (problem: unknown) => Number((problem as { status?: unknown } | null)?.status);
 const isReady = (answer: SeamAnswer): answer is Ready => answer.state === 'ready' && !!answer.clip && !!answer.levels && !!answer.files?.a && !!answer.files?.b;
 
+/** Prior moves already chosen earlier in this mix, for DJ variety on auto seams. */
+export type MixVariety = { used_moves?: Record<string, number>; recent_moves?: string[] };
+
 /** One ask of the route; it throws as the account's API throws. */
-export function askOnce(deps: AskDeps, pair: CloudPair, lane: Lane): Promise<SeamAnswer> {
+export function askOnce(deps: AskDeps, pair: CloudPair, lane: Lane, variety?: MixVariety): Promise<SeamAnswer> {
+  const payload: Record<string, unknown> = { a: pair.a, b: pair.b, move: pair.move, lane };
+  if (pair.move === null && variety?.used_moves && Object.keys(variety.used_moves).length > 0) {
+    payload.used_moves = variety.used_moves;
+  }
+  if (pair.move === null && variety?.recent_moves && variety.recent_moves.length > 0) {
+    payload.recent_moves = variety.recent_moves.slice(-4);
+  }
   return deps.request<SeamAnswer>('/hosted/seams', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ a: pair.a, b: pair.b, move: pair.move, lane }),
+    body: JSON.stringify(payload),
   });
 }
 
 /** Ask for one pair until its clip is ready, refused or failed, or POLL_FOR_MS has passed.
  * `told` hears every answer, for the lossless files and levels it carries. */
-export async function askPair(pair: CloudPair, lane: Lane, deps: AskDeps, signal: AbortSignal, told?: (answer: SeamAnswer) => void): Promise<Asked> {
+export async function askPair(pair: CloudPair, lane: Lane, deps: AskDeps, signal: AbortSignal, told?: (answer: SeamAnswer) => void, variety?: MixVariety): Promise<Asked> {
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? nap;
   const began = now();
   let errors = 0;
   for (let step = 0; !signal.aborted; step += 1) {
     try {
-      const answer = await askOnce(deps, pair, lane);
+      const answer = await askOnce(deps, pair, lane, variety);
       errors = 0;
       if (signal.aborted) break;
       told?.(answer);
@@ -210,6 +220,8 @@ export class CloudSeams {
   /** Each decoded song's file, so a clip plays only between the files it was made from. */
   private readonly files = new WeakMap<object, string>();
   private readonly fallen = new Set<string>();
+  /** Moves chosen for earlier seams in this mix (by seam index), so auto seams rotate creatively. */
+  private readonly chosenMoves = new Map<number, string>();
   private disposed = false;
   private readonly now: () => number;
   private readonly listeners = new Set<() => void>();
@@ -273,6 +285,19 @@ export class CloudSeams {
     this.changed();
   }
 
+  /** Collect prior moves chosen before `index` in this mix so auto seams stay varied. */
+  private varietyBefore(index: number): MixVariety | undefined {
+    const used: Record<string, number> = {};
+    const recent: string[] = [];
+    for (let i = 0; i < index; i += 1) {
+      const move = this.chosenMoves.get(i) ?? this.seams[i]?.move ?? null;
+      if (!move || move === 'auto') continue;
+      used[move] = (used[move] ?? 0) + 1;
+      recent.push(move);
+    }
+    return recent.length > 0 ? { used_moves: used, recent_moves: recent.slice(-4) } : undefined;
+  }
+
   /** The job for the seam leaving `index`, started when it has none. */
   private ensure(index: number): Job | null {
     const pair = this.seams[index];
@@ -282,13 +307,15 @@ export class CloudSeams {
     if (had) return had;
     const control = new AbortController();
     let heard = () => undefined as void;
+    const variety = pair.move === null ? this.varietyBefore(index) : undefined;
     const job: Job = { key, pair, control, latest: null, answeredAt: 0, answered: new Promise<void>((done) => { heard = done; }), outcome: Promise.resolve({ declined: '' }), done: null };
     job.outcome = askPair(pair, 'interactive', this.deps, control.signal, (answer) => {
       job.latest = answer;
       job.answeredAt = this.now();
+      if (answer.move) this.chosenMoves.set(index, answer.move);
       heard();
       this.changed();
-    }).then(async (asked): Promise<Made> => {
+    }, variety).then(async (asked): Promise<Made> => {
       if ('declined' in asked) return asked;
       const audio = await this.deps.decode(asked.bytes).catch(() => null);
       return audio ? { audio, ready: asked.ready } : { declined: 'the transition from your cloud library could not be read here' };
