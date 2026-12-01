@@ -5,6 +5,7 @@ import { LucyFace } from '../lucy/face/LucyFace';
 import { MOOD_TEXT } from '../lucy/face/moods';
 import { Workspace } from '../ui/controls';
 import { Icon } from '../ui/Icon';
+import { Meter } from '../ui/Meter';
 import { speechRecognition } from './LucyComposer';
 import '../styles/lucy.css';
 import '../styles/lucy-surfaces.css';
@@ -114,6 +115,7 @@ export function LucyBooth() {
             </p>
           )}
           {heard && <p className="lucy-booth-heard" dir="auto">“{heard}”</p>}
+          {host.running && <Meter showLabel={false} label="Lucy is working" />}
           {latestAssistant && !host.running && (
             <p className="lucy-booth-reply" dir="auto">{latestAssistant.content}</p>
           )}

@@ -27,6 +27,17 @@ function cloudflareAssetLimit(): Plugin {
 export default defineConfig({
   // the Rooms guest page and big-screen display are their own tiny entries (rooms.vite.ts)
   plugins: [react(), slimFlagRegistry(), roomPages(import.meta.dirname), cloudflareAssetLimit()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) return 'react-vendor';
+          if (id.includes('node_modules/@workos-inc/')) return 'auth-vendor';
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     host: '127.0.0.1',
     proxy: { '/api': process.env.SELECTA_API ?? 'http://127.0.0.1:8733' },

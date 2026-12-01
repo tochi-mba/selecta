@@ -109,6 +109,7 @@ room_requests = sa.Table(
     sa.CheckConstraint(_one_of("status", REQUEST_STATUSES), name="status"),
     sa.CheckConstraint(_one_of("source", REQUEST_SOURCES), name="source"),
     sa.Index("ix_room_requests_workspace_id_song_request_id", "workspace_id", "song_request_id"),
+    sa.Index("ix_room_requests_guest_created", "guest_id", "created_at"),
 )
 
 sa.Index(

@@ -126,12 +126,11 @@ jobs:
           python-version: "3.12"
           version: "0.12.15" # matches infra/docker/service.Dockerfile
           enable-cache: true
-      - run: uv sync --locked
-      - run: uv run ruff check .
+      - run: uvx ruff check .
       - name: No file over 1,000 lines, and no live secret committed
-        run: uv run pytest tests/test_file_length.py tests/test_no_committed_secrets.py -q
+        run: uvx pytest tests/test_file_length.py tests/test_no_committed_secrets.py -q
       - name: No user-agent capability gates in frontend code
-        run: uv run python tools/check_no_user_agent_gates.py
+        run: python3 tools/check_no_user_agent_gates.py
 
   python:
     # Every pytest case is assigned to exactly one isolated Windows runner. Three shards: with

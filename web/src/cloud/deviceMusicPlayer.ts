@@ -56,7 +56,7 @@ export const NOTHING_TO_PLAY = 'Nothing to play yet. Connect your music and make
 
 /** Everything the player's state is worked out from. */
 export type PlayerFacts = {
-  mix: readonly (Pick<MixItem, 'duration'> & { song_id?: number })[];
+  mix: readonly (Pick<MixItem, 'duration'> & { song_id?: number; seam?: { settings?: unknown; state?: { status?: string; key?: string } } | null })[];
   view: SessionView | null;
   /** This device holds the lease and its speaker is running (usePlaybackDevice.isSpeaker). */
   speaking: boolean;

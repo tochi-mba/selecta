@@ -8,6 +8,7 @@ import { Lane, LANES, Shape, SHAPES, Side, SIDES, StemDeck } from '../studio';
 import { Action, announce, Problem } from '../ui/controls';
 import { TermHint } from '../ui/Glossary';
 import { Icon } from '../ui/Icon';
+import { Meter } from '../ui/Meter';
 import { SongMotif } from '../ui/MusicObjects';
 import { moveInGrid } from '../ui/primitives';
 import { seamFacts } from '../ui/seam';
@@ -578,12 +579,20 @@ export function Studio(props: {
       </header>
       {failed && (loaded ? <p className="warn" role="alert">{failed}</p> : <Problem retry={() => { deck.current?.close(); deck.current = null; setSession(null); setAttempt((value) => value + 1); }}>{failed}</Problem>)}
       {!failed && preparing && (
-        <p className="hint" role="status">
-          Separating vocals, drums, bass and melody from both songs.
-          {session?.eta?.late ? ' This is taking longer than usual.' : session?.eta ? ` Estimated time: ${etaRangeWords(session.eta)}.` : ' This may take a few minutes.'} Your mix keeps playing until you start a preview.
-        </p>
+        <div className="stack">
+          <p className="hint" role="status">
+            Separating vocals, drums, bass and melody from both songs.
+            {session?.eta?.late ? ' This is taking longer than usual.' : session?.eta ? ` Estimated time: ${etaRangeWords(session.eta)}.` : ' This may take a few minutes.'} Your mix keeps playing until you start a preview.
+          </p>
+          <Meter showLabel={false} label="Separating stems" />
+        </div>
       )}
-      {!failed && session?.status === 'ready' && !loaded && <p className="hint" role="status">Loading the stems…</p>}
+      {!failed && session?.status === 'ready' && !loaded && (
+        <div className="stack">
+          <p className="hint" role="status">Loading the stems…</p>
+          <Meter showLabel={false} label="Loading stems" />
+        </div>
+      )}
       {shape && loaded && (
         <>
           <dl className="studio-states" aria-label="Where this shape has got to">
