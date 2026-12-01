@@ -49,7 +49,7 @@ describe('GP-0260-01/06 auditions and verdicts never change a mix', () => {
     });
     render(<Links {...shown} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Play it' }));
-    fireEvent.click(screen.getByRole('button', { name: 'word_cut' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Word cut' }));
     await waitFor(() => expect(calls.some((call) => call.path === '/seams' && call.method === 'POST')).toBe(true));
     expect(calls.filter((call) => MIX_ROUTES.test(call.path))).toEqual([]);
     expect(shown.setMixData).not.toHaveBeenCalled();
