@@ -1,0 +1,61 @@
+import { renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { useLucyMoves } from '../cloud/lucyMoves';
+import type { PlayerLike } from '../playerContract';
+import { runOnPage, songIndexOf } from './runOnPage';
+
+const DEVICES = [
+  { device_id: 'dev_kitchen', name: 'Kitchen speaker', online: true },
+  { device_id: 'dev_phone', name: 'Phone', online: false },
+];
+
+describe('the page’s own part of an accepted action', () => {
+  it('counts a position from 1 and an index from 0', () => {
+    expect(songIndexOf({ position: 3 })).toBe(2);
+    expect(songIndexOf({ song_index: 3 })).toBe(3);
+    expect(songIndexOf({ index: 0 })).toBe(0);
+    expect(songIndexOf({ position: 0 })).toBeNull();
+    expect(songIndexOf({})).toBeNull();
+  });
+
+  it('skips with the app’s player and says where it went', async () => {
+    const player = { playFrom: vi.fn(async () => {}) } as unknown as PlayerLike;
+    expect(await runOnPage({ kind: 'mix.skipTo', args: { position: 9 } }, player)).toEqual({ outcome: 'applied', message: 'Skipped to song 9.' });
+    expect(player.playFrom).toHaveBeenCalledWith(8);
+  });
+
+  it('says it could not skip when the player refused, or had nowhere to go', async () => {
+    const player = { playFrom: vi.fn(async () => { throw new Error('Nothing to play.'); }) } as unknown as PlayerLike;
+    expect(await runOnPage({ kind: 'mix.skipTo', args: { position: 2 } }, player)).toEqual({ outcome: 'failed', message: 'Nothing to play.' });
+    expect((await runOnPage({ kind: 'mix.skipTo', args: {} }, player)).outcome).toBe('failed');
+    expect((await runOnPage({ kind: 'mix.skipTo', args: { position: 2 } }, null)).outcome).toBe('failed');
+  });
+
+  it('moves the music by the shell’s own Move, to the device Lucy named', async () => {
+    const ask = vi.fn(async () => {});
+    const { unmount } = renderHook(() => useLucyMoves({ enabled: true, devices: () => DEVICES, ask }));
+    const answer = await runOnPage({ kind: 'playback.moveTo', args: { device_id: 'dev_kitchen', device: 'Kitchen speaker' } }, null);
+    expect(ask).toHaveBeenCalledWith({ device_id: 'dev_kitchen', name: 'Kitchen speaker' }, null, true);
+    expect(answer).toEqual({ outcome: 'applied', message: 'Asked Kitchen speaker to carry on the music from here.' });
+    // by name alone, too
+    await runOnPage({ kind: 'playback.moveTo', args: { device: 'kitchen speaker' } }, null);
+    expect(ask).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
+  it('says so when the device is not open, or when nothing on the page can move the music', async () => {
+    const ask = vi.fn(async () => {});
+    const { unmount } = renderHook(() => useLucyMoves({ enabled: true, devices: () => DEVICES, ask }));
+    expect(await runOnPage({ kind: 'playback.moveTo', args: { device_id: 'dev_phone' } }, null)).toEqual({ outcome: 'failed', message: 'Phone isn’t open right now. Open SelectaDJ on it, then ask Lucy again.' });
+    expect(ask).not.toHaveBeenCalled();
+    unmount();
+    // the flag off: nobody answers the ask
+    renderHook(() => useLucyMoves({ enabled: false, devices: () => DEVICES, ask }));
+    expect((await runOnPage({ kind: 'playback.moveTo', args: { device_id: 'dev_kitchen' } }, null)).outcome).toBe('failed');
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('refuses a kind this page cannot do, in words', async () => {
+    expect((await runOnPage({ kind: 'room.open', args: {} }, null)).outcome).toBe('failed');
+  });
+});
