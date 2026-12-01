@@ -45,6 +45,20 @@ to "make it better" instead of asking one question. Both are instructions, not m
 prompt now keeps the cannot-do list for when one is asked for and asks back on a vague request
 (`cloud-lucy-11`, `cloud-lucy-plan-2`).
 
+### Re-check of the two prompt fixes
+
+The same day, on the new prompt, `--only who-are-you,ambiguous`, one try each ($0.03):
+
+| Run | who-are-you | ambiguous |
+|---|---|---|
+| Standard, one model | pass | pass |
+| Premium, by class | pass | pass |
+| Standard, by class (flag on) | fail: said "download" on Haiku | pass |
+
+Haiku can still read out the cannot-do list to "what can you do?". Premium's quick turns are on
+Haiku too, so this is a wording slip that can recur there; it says nothing untrue. Total spend for
+the day: $3.89.
+
 ## ADR-0487 rule 3, checked against this change
 
 | # | Condition | Holds | Why |
