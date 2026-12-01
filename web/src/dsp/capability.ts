@@ -64,6 +64,8 @@ export const STEMS_LICENCE_RECORD: string | null = 'bf-tier3-spleeter-2026-12-01
 export const PASSED_TIER3_RECORDS: readonly string[] = [STEMS_LICENCE_RECORD, BEATS_LICENCE_RECORD].filter((record): record is string => record !== null);
 
 export const STEMS_LICENCE_REASON = "the stem model's licence is still under review";
+/** No evidence from this device at all: nothing has been downloaded or measured here. */
+export const STEMS_NOT_HERE_REASON = 'the stem splitter is not on this device';
 
 /** What stem separation's readiness rests on (ADR-0459 Tier 3, BF-0459-07). */
 export interface StemEvidence {
@@ -88,7 +90,8 @@ export function stemSeparationEvidenceState(
 ): Tier3EvidenceState {
   const passed = options.passedRecords ?? PASSED_TIER3_RECORDS;
   const expectedSha = options.modelSha256 === undefined ? STEM_MODEL_ARTEFACT?.sha256 ?? null : options.modelSha256;
-  if (!evidence?.licenceRecord || !passed.includes(evidence.licenceRecord)) return { supported: false, reason: STEMS_LICENCE_REASON };
+  if (!evidence) return { supported: false, reason: STEMS_NOT_HERE_REASON };
+  if (!evidence.licenceRecord || !passed.includes(evidence.licenceRecord)) return { supported: false, reason: STEMS_LICENCE_REASON };
   if (!expectedSha) return { supported: false, reason: 'the stem splitter is not published, so songs play whole' };
   if (evidence.modelSha256 !== expectedSha) return { supported: false, reason: 'the stem splitter on this device is missing or not the published one' };
   if (!evidence.crashGuard.clear) return { supported: false, reason: evidence.crashGuard.reason };

@@ -69,7 +69,7 @@ export async function separateSpleeter(
   const samples = left.length;
   if (right.length !== samples) throw new Error('Both channels of a window must be the same length.');
   const placed = options.order.map((name) => SPLEETER_STEMS.indexOf(name as (typeof SPLEETER_STEMS)[number]));
-  if (placed.some((index) => index < 0) || placed.length !== SPLEETER_STEMS.length) {
+  if (placed.some((index) => index < 0) || new Set(placed).size !== SPLEETER_STEMS.length || placed.length !== SPLEETER_STEMS.length) {
     throw new Error('Spleeter makes vocals, drums, bass and other; the order must name each once.');
   }
   const frames = frameCount(samples);

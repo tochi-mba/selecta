@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeStems, encodeStems, readStemWindow, stemCacheKey, writeStemWindow, type StemCacheIo } from './cache';
 import { HEAD_WINDOW_S, cutStereoWindow, resampleLinear, stemWindow, transitionWindows, type StemSongRef } from './windows';
+import { STEM_MODEL } from './model';
 
 const SHA = 'ab'.repeat(32);
 
@@ -21,8 +22,8 @@ describe('stem cache keys', () => {
   it('share by content hash only when content caching is on', () => {
     const song = { songId: 7, contentSha256: SHA };
     const window = { startMs: 120000, endMs: 180000 };
-    expect(stemCacheKey(song, window, { workspaceId: 'ws1', shared: true })).toBe(`stems-v1-${SHA}-htdemucs-onnx-v1-120000-180000-44100`);
-    expect(stemCacheKey(song, window, { workspaceId: 'ws1', shared: false })).toBe('stems-v1-ws1:7-htdemucs-onnx-v1-120000-180000-44100');
+    expect(stemCacheKey(song, window, { workspaceId: 'ws1', shared: true })).toBe(`stems-v1-${SHA}-${STEM_MODEL.implementation}-120000-180000-44100`);
+    expect(stemCacheKey(song, window, { workspaceId: 'ws1', shared: false })).toBe(`stems-v1-ws1:7-${STEM_MODEL.implementation}-120000-180000-44100`);
     expect(stemCacheKey({ songId: 7, contentSha256: 'not-a-hash' }, window, { workspaceId: 'ws1', shared: true })).toContain('ws1:7');
   });
 
@@ -57,7 +58,7 @@ describe('stem encoding', () => {
     const planes = Array.from({ length: 8 }, (_, plane) => new Float32Array(10).fill((plane + 1) / 10));
     expect(await writeStemWindow(song, window, scope, planes, io)).toEqual({ ok: true });
     const set = await readStemWindow(song, window, scope, io);
-    expect(set?.implementation).toBe('htdemucs-onnx-v1');
+    expect(set?.implementation).toBe(STEM_MODEL.implementation);
     expect(set?.stems.vocals[1][0]).toBeCloseTo(0.8, 4);
     expect(set?.stems.drums[0][0]).toBeCloseTo(0.1, 4);
     const key = stemCacheKey(song, window, scope);

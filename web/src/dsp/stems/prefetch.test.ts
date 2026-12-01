@@ -173,4 +173,34 @@ describe('stem prefetch', () => {
     expect(prefetcher.state.get().windows.filter((entry) => entry.status.state === 'ready')).toHaveLength(3);
     expect(prefetcher.state.get().windows[3].status.state).toBe('queued');
   });
+
+  it('queues the windows the gate skipped again once the device passes (a benchmark finished)', async () => {
+    const separate = vi.fn(passThrough);
+    let measured = false;
+    const { prefetcher } = make({ separate, canRun: () => (measured ? { ok: true } : { ok: false, why: 'this device has not been measured for stem splitting yet' }) });
+    prefetcher.plan(songs, 0);
+    await settle(prefetcher, 2);
+    expect(prefetcher.state.get().windows.every((entry) => entry.status.state === 'skipped')).toBe(true);
+    measured = true;
+    prefetcher.retrySkipped();
+    await vi.waitFor(() => expect(prefetcher.state.get().windows.every((entry) => entry.status.state === 'ready')).toBe(true));
+    expect(separate).toHaveBeenCalledTimes(2);
+  });
+
+  it('lifts a thermal pause after its cool-down, with the speed set once it is measured', async () => {
+    let now = 0;
+    const separate: StemSeparator = async (channels, options) => {
+      now += 100_000;
+      return passThrough(channels, options);
+    };
+    const { prefetcher } = make({ separate, clock: () => now, transitions: 3, thermalCoolMs: 20 });
+    prefetcher.setExpectedSpeed(0.2);
+    let paused = false;
+    prefetcher.state.subscribe(() => { paused ||= prefetcher.state.get().paused.some((pause) => pause.reason === 'thermal'); });
+    prefetcher.plan([...songs, { songId: 4, durationS: 2 }], 0);
+    await vi.waitFor(() => expect(paused).toBe(true));
+    await vi.waitFor(() => expect(prefetcher.state.get().windows.every((entry) => entry.status.state === 'ready')).toBe(true));
+    expect(prefetcher.state.get().paused).toEqual([]);
+    prefetcher.dispose();
+  });
 });
