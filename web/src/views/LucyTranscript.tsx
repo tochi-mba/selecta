@@ -1,13 +1,14 @@
 import { Fragment, ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { feelOn } from '../feel/root';
 import { whenWords } from '../cloud/lucyUsage';
-import { flagOn } from '../flags';
+import { flagOn, useFlag } from '../flags';
 import { limitSteps, type LucyView } from '../lucy/reducer';
-import type { CardStatus, LimitNotice, Message } from '../lucy/types';
+import type { CardStatus, ChatAction, LimitNotice, Message } from '../lucy/types';
 import { humanize } from '../lucy/words';
 import { Action } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { showProblem } from '../ui/toasts';
+import { ActionCard, type ActionHandlers } from './LucyActionCard';
 import { PermissionCard, PlanGroupView } from './LucyCards';
 import { LucyLimitStep, type ExtraOutcome } from './LucyLimitStep';
 
@@ -236,7 +237,7 @@ function useFresh(view: LucyView, pending: Pending | null) {
   if (state.current.scope !== scope) state.current = blankFresh(scope);
   const seen = state.current;
   if (pending) seen.risen.add(pending.text.trim());
-  const others = [...view.planOrder.map((plan) => `plan-${plan}`), ...view.notes.map((note) => note.id)];
+  const others = [...view.planOrder.map((plan) => `plan-${plan}`), ...view.notes.map((note) => note.id), ...view.actions.map((action) => `action-${action.id}`)];
   if (!seen.known) {
     if (view.loaded) {
       seen.known = new Set([...view.messages.map((message) => message.id), ...others]);
@@ -260,7 +261,18 @@ function useFresh(view: LucyView, pending: Pending | null) {
   return { message: (message: Message) => seen.messages.get(message.id), other: (id: string) => seen.others.has(id) };
 }
 
-export function Transcript({ view, still, pending, empty, canBranch, onBranch, onRetry, onDecide, onEdit, onRate, onOlder, onExtra }: {
+/** Where an action's card sits: after Lucy's answer to the turn that asked for it, or after what was
+ * asked while she is still answering; one from no turn shown here goes last. */
+function actionPlace(view: LucyView, action: ChatAction): { key: number; order: number } {
+  const answered = action.turn_id ? view.messages.find((message) => message.role === 'assistant' && message.turn === action.turn_id) : undefined;
+  if (answered) return { key: answered.seq, order: 3 };
+  const asked = action.turn_id ? view.messages.find((message) => message.role === 'user' && message.turn === action.turn_id) : undefined;
+  return asked ? { key: asked.seq, order: 1.5 } : { key: Number.MAX_SAFE_INTEGER, order: 3 };
+}
+
+export function Transcript({ view, still, pending, empty, canBranch, onBranch, onRetry, onDecide, onEdit, onRate, onOlder, onExtra, actions }: {
+  /** Lucy's one-click actions (lucy.actions): left out, no action card is drawn. */
+  actions?: ActionHandlers;
   view: LucyView;
   still: boolean;
   pending: Pending | null;
@@ -277,6 +289,7 @@ export function Transcript({ view, still, pending, empty, canBranch, onBranch, o
 }) {
   const newest = [...view.messages].reverse().find((message) => message.role === 'assistant')?.id;
   const fresh = useFresh(view, pending);
+  const actionsOn = useFlag('lucy.actions') && !!actions;
   const limits = limitSteps(view.messages);
   // the step Lucy is really running for a turn, named by its own step events (a card's title)
   const stepOf = (turn: string | null) => {
@@ -302,6 +315,12 @@ export function Transcript({ view, still, pending, empty, canBranch, onBranch, o
   }
   for (const note of view.notes) {
     entries.push({ key: note.afterSeq, order: 2, node: <li key={note.id} className={`lucy-note is-${note.tone}`} data-arrive={fresh.other(note.id) || undefined}><p>{note.text}</p></li> });
+  }
+  if (actionsOn && actions) {
+    for (const action of view.actions) {
+      const place = actionPlace(view, action);
+      entries.push({ ...place, node: <li key={`action-${action.id}`} className="lucy-log-action" data-arrive={fresh.other(`action-${action.id}`) || undefined}><ActionCard action={action} handlers={actions} /></li> });
+    }
   }
   // ADR-0483 rule 3: a lighter Lucy says so once a session. That notice is a live event, which a
   // page that reads the conversation afterwards never hears, so there the reply's own note says it

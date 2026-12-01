@@ -40,6 +40,7 @@ overlap or a new breakpoint fails the test until it is given an owner here.
 | `styles/lucy.css` | Lucy conversation, proposals, approval and history | `views/Lucy.tsx` (loaded with the Lucy page) |
 | `styles/match-deck.css` | the Match Deck card on Harmonic matches: covers, titles, keys and tempos, the shared bars, chord pills, Hear blend and the Yes, Skip and No bar | `views/MatchDeck.tsx` |
 | `styles/lucy-surfaces.css` | Lucy on every page: the header entry and its running note, the drawer, the quick ask, the inline "Ask Lucy" buttons and the DJ Booth (lucy.everywhere) | `views/LucyHeaderPill.tsx`, `views/LucyDrawer.tsx`, `views/LucySpotlight.tsx`, `views/LucyBooth.tsx`, `views/LucyHookButton.tsx`, `views/Lucy.tsx` |
+| `styles/lucy-actions.css` | Lucy's one-click action cards in her chat, the drawer and the Booth: the waiting edge, the change in one line, the option buttons and the settled, quiet and out-of-date states (lucy.actions) | `views/LucyActionCard.tsx` |
 
 Feature-local sheets live beside the one component that imports them and style nothing else:
 

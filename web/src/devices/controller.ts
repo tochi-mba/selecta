@@ -90,6 +90,11 @@ export const MOVE_OFFER_EVENT = 'selecta-move-offer';
 export const MOVE_NOW_EVENT = 'selecta-move-now';
 /** `programme`: the speaker's song now and what follows, which the moved music carries on with. */
 export type MoveOffer = { songId: number; title: string; device: string; speaker: string; programme: number[] };
+/** lucy.actions: the person accepted Lucy's "move the music to {device}". The programme that is
+ * playing moves there from where it is, as the speaker picker's Move does (no new mix). Whoever
+ * can move it calls `preventDefault` on the event, then `reply` once it has asked the device. */
+export const MOVE_TO_DEVICE_EVENT = 'selecta-move-to-device';
+export type MoveToDevice = { deviceId: string | null; name: string | null; reply: (answer: { ok: boolean; message: string }) => void };
 export const moveWords = (offer: Pick<MoveOffer, 'title' | 'device'>) => `${offer.title} is on ${offer.device}. Move the music there?`;
 /** R4: kept for a speaker that is away. */
 export const addedOnReturn = (speakerName: string) => `Will be added when ${speakerName} is back.`;

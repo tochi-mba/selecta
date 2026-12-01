@@ -90,7 +90,8 @@ describe('Lucy settings in Cloud', () => {
     expect(screen.queryByRole('checkbox', { name: /Memory and history/ })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: /Share/ })).toBeNull();
     expect(document.body.textContent).not.toMatch(/remembers what you tell it|These choices send text/);
-    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent?.trim().split(' ')[0])).toEqual(['Use', 'Chat', 'Proposals', 'Saving', 'Voice']);
+    // Apply my mix changes without asking is Cloud's own (lucy.actions)
+    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent?.trim().split(' ')[0])).toEqual(['Use', 'Chat', 'Proposals', 'Saving', 'Voice', 'Apply']);
   });
 
   it('leaves out a phase whose feature is off for this account', async () => {

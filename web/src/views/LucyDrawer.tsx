@@ -11,6 +11,7 @@ import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { Approve } from './LucyApprove';
 import { Composer, speechRecognition } from './LucyComposer';
+import type { ActionHandlers } from './LucyActionCard';
 import { ProposalPane } from './LucyProposal';
 import { Transcript } from './LucyTranscript';
 import '../styles/lucy.css';
@@ -46,6 +47,11 @@ export function LucyDrawer() {
     await host.refreshMix();
     await host.player.playFrom(0);
   };
+
+  // lucy.actions: the cards press through the app's player; a stale one asks Lucy again here
+  const actions: ActionHandlers | undefined = lucyTransport()
+    ? { player: host.player, onUpdate: host.adoptAction, onAsk: (text) => host.send(text) }
+    : undefined;
 
   const drawerMood = host.mood === 'asleep' ? 'idle' : host.mood;
 
@@ -124,6 +130,7 @@ export function LucyDrawer() {
                 onBranch={async () => {}}
                 onRetry={retry}
                 onDecide={decide}
+                actions={actions}
                 onEdit={lucyTransport() ? (text) => host.setDraft(text) : undefined}
                 onOlder={host.older}
                 onExtra={host.usageRequest ? () => confirmExtraUsage(host.usageRequest!) : undefined}
