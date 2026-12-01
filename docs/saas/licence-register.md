@@ -10,7 +10,7 @@ Package licences below were read from the installed package metadata on 2026-11-
 
 | Model | Model id | Used for | Where | Licence | Cloud mode |
 |---|---|---|---|---|---|
-| S-KEY (Deezer) | `skey` | Key detection | `src/selecta/analysis/key.py`, `analysis/skey_model.py` | Weights licensed for **non-commercial research only** (`skey_model.py:5-6`) | **Blocked.** Replace before any paid plan (see [§10.3](10-audio-engine-in-cloud.md#103-model-licences-release-blocker)) |
+| S-KEY (Deezer) | `skey` | Key detection | `src/selecta/analysis/key.py`, `analysis/skey_model.py` | Weights licensed for **non-commercial research only** (`skey_model.py:5-6`) | **Blocked.** Cloud uses the chroma key instead (owner-delegated decision, 2026-12-01, T-20261125-9e2e): the other known key models are non-commercial (madmom), AGPL (Essentia) or GPL (libKeyFinder) |
 | Beat This (CPJKU), `small0` / `final0` | `beat_this.small0`, `beat_this.final0` | Beats and downbeats | `src/selecta/analysis/beats.py` | MIT code and weights per the project; training data licences not stated | **Allowed**, in Cloud and redistributed to browsers (owner-delegated decision, 2026-12-01; docs/verification/bf-tier3-beat-this-2026-11-26.md). The MIT notice ships beside the file |
 | Demucs `htdemucs` | `demucs.htdemucs` | Stem separation | `src/selecta/stems.py` | Code MIT (package 4.1.0); weights licence not stated; trained partly on research datasets; original repo archived Jan 2025, maintained fork exists | **Review** |
 | wav2vec2 `WAV2VEC2_ASR_BASE_960H` (torchaudio) | `torchaudio.wav2vec2_asr_base_960h` | Lyric alignment | `src/selecta/lyrics/align.py` | fairseq code MIT; LibriSpeech training data CC BY 4.0 | Allowed with attribution |
