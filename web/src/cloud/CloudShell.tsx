@@ -39,6 +39,7 @@ import { useHoldings } from '../devices/useHoldings';
 import { DEVICE_REGISTERED } from '../devices/playbackWire';
 import { tabLog } from '../devices/audioTab';
 import { movedFrom, soundAllowedHere, usePlayOn, type StartAsk, type StartResult } from '../devices/playOn';
+import { useLucyMoves } from './lucyMoves';
 import { ROOM_REQUEST_EVENT } from './deviceMusicRequests';
 import { useRoomRounds, addable, askWords, useRoomLive, useRoomSession, waitingCount, ROOM_EVENT, type AskKind, type RoomAsk } from '../rooms/useRoomSession';
 import { recipeStore } from './recipeStore';
@@ -581,6 +582,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     cloud, deviceId: playback.device?.id ?? null, enabled: on('devices.remote_control'), serverNow: playback.serverNow,
     onAsk: (ask) => startAskedMix(ask, false),
   });
+  // lucy.actions: Lucy's "move the music to {device}", once its card is accepted, moves it as Move does
+  useLucyMoves({ enabled: on('lucy.actions') && on('devices.remote_control'), devices: () => holdings.devices ?? [], ask: playOn.ask });
   // the other device is the speaker now: what was said while asking has done its job
   const resetAsk = playOn.reset;
   const speakerHereNow = remote?.view.speaker === 'elsewhere';
