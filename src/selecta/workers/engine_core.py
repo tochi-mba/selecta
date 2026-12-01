@@ -12,7 +12,7 @@ and the song's lyrics, if a device found them (`hosted_brain.side_facts`). The w
   song is decoded once per job.
 
 Stems (`cloud.hosted_stems`): when the server marked the seam's mix context
-(`workers.stems_window.with_stems`), the loop runs with `analysis.vocal_sense` on, as the
+(`hosted_stems.with_stems`), the loop runs with `analysis.vocal_sense` on, as the
 Desktop does: a song without lyrics can earn a blend longer than 4 bars, and the audit hears
 who is singing in the bars it placed, splitting just those stretches with Spleeter in this
 process (`stems.separate_window` splits with Spleeter in cloud mode). A seam asked for as a vocal

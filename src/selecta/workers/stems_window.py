@@ -24,11 +24,9 @@ leave, everything above 16.5 kHz). The result names their keys and checksums and
 `singing_spans` in song seconds, measured on the voice stem as `analysis.vocal_sense` measures
 a local stem window, so the server can give a seam's audit the singing without lyrics.
 
-A hosted seam (`seam.render` with `cloud.hosted_brain`) splits the stretches it needs itself, as
-the Desktop does: which bars two songs overlap on is only known once the planner has placed a
-take, so no window can be asked for ahead. The server marks such a seam's mix context with
-`with_stems` while `cloud.hosted_stems` is on, so its hash is its own, and the worker then lets
-the planner hear voices (`workers.engine_core`).
+A hosted seam (`seam.render` with `cloud.hosted_brain`) does not use this job: which bars two
+songs overlap on is only known once its planner has placed a take, so it splits those stretches
+itself (`selecta.hosted_stems`, `workers.engine_core`).
 """
 
 from __future__ import annotations
@@ -49,32 +47,6 @@ MAX_WINDOW_S = 46.0
 MODEL = "spleeter.4stems"
 STEMS = ("vocals", "drums", "bass", "other")
 NAMES = tuple(f"{stem}.flac" for stem in STEMS)
-
-
-STEMS_MARK = "stems"
-"""The mix-context key that lets a hosted seam split stems; its value is STEMS_VERSION."""
-
-
-def hosted_stems_on() -> bool:
-    """Whether hosted seams may split stems now: `cloud.hosted_stems` on (it needs `stems`) and
-    the licence register allowing the separator."""
-    from selecta import flags
-    from selecta.modes.models import allowed_in_cloud
-
-    return flags.on("cloud.hosted_stems") and flags.on("stems") and allowed_in_cloud(MODEL)
-
-
-def with_stems(mix_context: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """A planner-core seam's mix context, marked when hosted stems are on, so a seam made with
-    stems never shares a hash with one made without. Unchanged (None stays None) when off."""
-    if not hosted_stems_on():
-        return dict(mix_context) if mix_context else None
-    return {**(mix_context or {}), STEMS_MARK: STEMS_VERSION}
-
-
-def stems_marked(mix_context: Any) -> bool:
-    """Whether the server let this seam split stems."""
-    return isinstance(mix_context, Mapping) and mix_context.get(STEMS_MARK) == STEMS_VERSION
 
 
 def _seconds(value: Any, what: str) -> float:
@@ -188,6 +160,5 @@ def separate_window(job, ctx, *, ffmpeg: str = "ffmpeg",
     }
 
 
-__all__ = ["MAX_WINDOW_S", "MODEL", "NAMES", "STEMS_JOB", "STEMS_KIND", "STEMS_MARK",
-           "STEMS_VERSION", "hosted_stems_on", "separate_window", "stems_marked", "window_hash",
-           "with_stems"]
+__all__ = ["MAX_WINDOW_S", "MODEL", "NAMES", "STEMS_JOB", "STEMS_KIND", "STEMS_VERSION",
+           "separate_window", "window_hash"]

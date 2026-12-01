@@ -1,6 +1,6 @@
 """Hosted seams that split stems (`cloud.hosted_stems`, T-20261126-fdde).
 
-- The server marks a planner-core seam's mix context (`workers.stems_window.with_stems`), so the
+- The server marks a planner-core seam's mix context (`hosted_stems.with_stems`), so the
   seam's hash is its own and the job's context and the worker's hash agree.
 - The worker then runs the planner core with `analysis.vocal_sense` on: a song without lyrics
   can earn a long blend, and the audit hears the stretches it placed, split with Spleeter in
@@ -24,11 +24,11 @@ import pytest
 import soundfile as sf
 from brain_helpers import song_info
 
-from selecta import flags, hosted_render
+from selecta import flags, hosted_render, hosted_stems
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION, CannotRender
-from selecta.workers import engine_core, stems_window
+from selecta.workers import engine_core
 
 WORKSPACE = "ws-stems"
 A = {"id": "asset-a", "sha256": "a" * 64, "display_name": "Artist - One", "analysis_key": "ka"}
@@ -42,13 +42,13 @@ def _worker_hash(payload: dict) -> str:
 
 def test_a_core_seam_is_marked_only_with_hosted_stems_on_and_both_sides_hash_it_alike():
     with flags.bound({**ON, "cloud.hosted_stems": False}):
-        assert stems_window.with_stems(None) is None
-        assert stems_window.with_stems({"leave_after": 40.0}) == {"leave_after": 40.0}
+        assert hosted_stems.with_stems(None) is None
+        assert hosted_stems.with_stems({"leave_after": 40.0}) == {"leave_after": 40.0}
     with flags.bound(ON):
-        assert stems_window.hosted_stems_on()
-        ctx = stems_window.with_stems({"leave_after": 40.0})
-    assert ctx == {"leave_after": 40.0, "stems": stems_window.STEMS_VERSION}
-    assert stems_window.stems_marked(ctx) and not stems_window.stems_marked({"stems": 99})
+        assert hosted_stems.hosted_stems_on()
+        ctx = hosted_stems.with_stems({"leave_after": 40.0})
+    assert ctx == {"leave_after": 40.0, "stems": hosted_stems.MARK_VERSION}
+    assert hosted_stems.stems_marked(ctx) and not hosted_stems.stems_marked({"stems": 99})
     facts = {"a" * 64: {"correction": None, "lyric": None},
              "b" * 64: {"correction": None, "lyric": None}}
     core, pair = hosted_render._core_part(facts, A, B, ctx)
@@ -69,8 +69,8 @@ def test_the_licence_register_can_hold_hosted_stems_off(monkeypatch):
 
     monkeypatch.setattr(models, "register", lambda: {"spleeter.4stems": "review"})
     with flags.bound(ON):
-        assert not stems_window.hosted_stems_on()
-        assert stems_window.with_stems({"a": 1}) == {"a": 1}
+        assert not hosted_stems.hosted_stems_on()
+        assert hosted_stems.with_stems({"a": 1}) == {"a": 1}
 
 
 @pytest.fixture
@@ -229,7 +229,7 @@ def test_two_songs_without_lyrics_get_a_long_blend_that_passes_with_real_stems(
                       "facts": {"correction": None, "lyric": None}})
     monkeypatch.setenv("SELECTA_MODE", "cloud")
     ref = {"a": sides[0], "b": sides[1], "brain": engine_core.MARK,
-           "mix_context": {"stems": stems_window.STEMS_VERSION}}
+           "mix_context": {"stems": hosted_stems.MARK_VERSION}}
     job = _job("seam.render", ref)
     with flags.bound({**ON, "cloud.hosted_brain": True}):
         result = run["seam.render"](job, _ctx(store, tmp_path, job, "seam"))

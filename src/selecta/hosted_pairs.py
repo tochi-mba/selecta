@@ -244,8 +244,8 @@ def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move
     asked = mix_context
     if brain is not None:
         # cloud.hosted_stems: a planner-core seam may split the stretches it needs, and its hash
-        # says so (workers.stems_window.with_stems); the job below carries the same context
-        from selecta.workers.stems_window import with_stems
+        # says so (hosted_stems.with_stems); the job below carries the same context
+        from selecta.hosted_stems import with_stems
 
         mix_context = with_stems(mix_context)
     core, pair = render._core_part(brain, a, b, mix_context)

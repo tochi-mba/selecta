@@ -185,4 +185,5 @@ def test_each_pool_registers_only_its_own_handlers():
     assert set(cloud.handlers_for("cpu-light", "ffmpeg")) == {"play.proxy", "upload.check"}
     assert set(cloud.handlers_for("cpu-heavy", "ffmpeg")) == {"analyse.song", "seam.render"}
     assert set(cloud.handlers_for("export", "ffmpeg")) == {"export.render"}
-    assert cloud.handlers_for("gpu", "ffmpeg") == {}
+    # Spleeter on one window of a stored song (workers.stems_window, cloud.hosted_stems)
+    assert set(cloud.handlers_for("gpu", "ffmpeg")) == {"stems.window"}
