@@ -173,7 +173,7 @@
     "httpx": {
       "licence": "BSD License",
       "status": "allowed",
-      "version": "0.28.1"
+      "version": "0.29.0"
     },
     "httpx2": {
       "licence": "BSD-3-Clause",
@@ -604,7 +604,7 @@
     "weftai": {
       "licence": "MIT",
       "status": "allowed",
-      "version": "0.7.0"
+      "version": "0.8.0"
     },
     "yarl": {
       "licence": "Apache-2.0",
