@@ -6,7 +6,7 @@ import { createLevels, type Levels } from '../engine/level';
 import { browserMovesAllowed, browserMovesOn, browserStemMovesAllowed } from './browserMoves';
 import { flagOn } from '../flags';
 import { isOnline } from './connection';
-import { armCrashGuard, disarmCrashGuard, spawnStemsWorker, STEM_MODEL_ARTEFACT, StemPrefetcher, stemWindow, workerSeparator, type Observable, type PrefetchState } from '../dsp/stems';
+import { armCrashGuard, disarmCrashGuard, measureStemsHere, spawnStemsWorker, STEM_MODEL_ARTEFACT, stemEvidenceHere, StemPrefetcher, stemSpeedHere, stemsRunHere, stemWindow, watchBattery, workerSeparator, type Observable, type PrefetchState } from '../dsp/stems';
 import type { StemReading } from '../dsp/stemSchedule';
 import { stemsFlagOn, stemsLicenceHold } from './stems/flag';
 import type { MusicSource, SeamRecord, SeamSettingsLike } from '../dsp/seamProvider';
@@ -523,7 +523,9 @@ export const startBrowserEngine: EngineStarter = async (resolve, queueLength, se
     // the limiter that really went in, once the speaker has installed it: without it the roster
     // named the compressor fallback even when the worklet limiter was running
     let limiter: Awaited<ReturnType<BrowserSpeaker['limiter']>> | null = null;
-    const rosterNow = () => engine.roster({ probe, limiter, workerBudget: budgetEvidence, stretch });
+    // stems (cloud.browser_stems): this device's own evidence, read each time, since a benchmark
+    // or a download may land while the mix plays (dsp/stems/deviceGate.ts)
+    const rosterNow = () => engine.roster({ probe, limiter, workerBudget: budgetEvidence, stretch, stems: stemEvidenceHere({ budgetAtFloor: budgetEvidence?.atFloor }) });
     let roster = rosterNow();
     // Resolve time-stretch self-test lazily in the background; it is only needed at transitions.
     void engine.stretchEvidence().then((found) => { stretch = found; roster = rosterNow(); }, () => undefined);
@@ -532,7 +534,10 @@ export const startBrowserEngine: EngineStarter = async (resolve, queueLength, se
       calibration: seams.workerCalibration,
       deviceId: seams.deviceId,
       patient: seamLeadOn,
-      abilities: () => provider.abilitiesFrom((feature) => roster.get(feature)),
+      abilities: () => {
+        roster = rosterNow();
+        return provider.abilitiesFrom((feature) => roster.get(feature));
+      },
       sourceSafe: (source) => provider.abilityOf((feature) => roster.get(feature), `seam_source_${source}`),
       onBudgetState: (state) => {
         if (budgetEvidence) {
@@ -722,12 +727,23 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   // the song each lossless file plays, for Listen's waveforms
   const cloudFiles = useRef(new Map<string, number>());
   // The stem prefetcher (cloud.browser_stems): splits the windows the next transitions need while
-  // this song plays. Only with the flag on, the stem model's licence cleared and a model published.
-  const prefetcher = useMemo(() => {
+  // this song plays. Only with the flag on, the stem model's licence cleared and a model published,
+  // and only on a device whose own evidence passes (dsp/stems/deviceGate.ts): the verified file, a
+  // clear crash guard and its benchmark; low battery and a thermal slowdown pause it.
+  const stemsSeparate = useMemo(() => {
     const artefact = STEM_MODEL_ARTEFACT;
     if (!stemsFlagOn(flagOn) || stemsLicenceHold() || !artefact) return null;
+    return workerSeparator(spawnStemsWorker(), { sha256: artefact.sha256 });
+  }, []);
+  const prefetcher = useMemo(() => {
+    if (!stemsSeparate) return null;
     return new StemPrefetcher({
-      separate: workerSeparator(spawnStemsWorker(), { sha256: artefact.sha256 }),
+      separate: stemsSeparate,
+      canRun: () => {
+        const here = stemsRunHere();
+        return here.supported ? { ok: true } : { ok: false, why: here.reason };
+      },
+      expectedSecondsPerAudioSecond: stemSpeedHere(),
       getAudio: async (songId) => {
         const track = await (await resolver())?.(songId);
         if (!track || typeof OfflineAudioContext === 'undefined') return null;
@@ -736,8 +752,19 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
       scope: () => ({ workspaceId, shared: flagOn('cloud.content_cache') }),
       guard: { arm: () => armCrashGuard(), disarm: () => disarmCrashGuard() },
     });
-  }, [workspaceId, resolver]);
+  }, [stemsSeparate, workspaceId, resolver]);
   useEffect(() => () => prefetcher?.dispose(), [prefetcher]);
+  useEffect(() => {
+    if (!prefetcher) return undefined;
+    let gone = false;
+    let stop: (() => void) | null = null;
+    void watchBattery((reason) => (reason ? prefetcher.pause('battery', reason) : prefetcher.resume('battery')))
+      .then((unsubscribe) => (gone ? unsubscribe() : (stop = unsubscribe)));
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, [prefetcher]);
   const prefetchRef = useRef(prefetcher);
   prefetchRef.current = prefetcher;
   const seamsRef = useRef<PlayedRecord[]>([]);
@@ -939,6 +966,21 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   useEffect(() => {
     prefetcher?.plan(mix.map((item) => ({ songId: item.song_id, durationS: item.duration })), position);
   }, [prefetcher, position, mix]);
+  // a device that has the splitter but no measurement measures itself once (one segment through
+  // the real worker), then the windows its gate skipped meanwhile are queued again; checked as
+  // each song starts, since the splitter may have been downloaded during the last one
+  useEffect(() => {
+    if (!prefetcher || !stemsSeparate) return undefined;
+    let gone = false;
+    void measureStemsHere(stemsSeparate).then(() => {
+      if (gone) return;
+      prefetcher.setExpectedSpeed(stemSpeedHere());
+      prefetcher.retrySkipped();
+    });
+    return () => {
+      gone = true;
+    };
+  }, [prefetcher, stemsSeparate, position]);
   // the next two transitions rendered ahead, from the songs this device holds (deviceStudio.ts)
   // cloud.live_merge: the engine's own place, merged already, rather than the last one drawn
   const placeNow = () => (liveMergeOn() ? speaker?.position()?.song_index : undefined) ?? position;

@@ -41,6 +41,8 @@ export interface PrefetchState {
 }
 
 export const HIDDEN_MESSAGE = 'Stems are prepared while this tab is open';
+/** A device that slowed down to stay cool gets this long before splitting resumes. */
+export const THERMAL_COOL_MS = 5 * 60 * 1000;
 
 export interface StemPrefetcherOptions {
   separate: StemSeparator;
@@ -55,6 +57,8 @@ export interface StemPrefetcherOptions {
   /** The device's benchmarked speed, for the thermal watch; null turns the watch off. */
   expectedSecondsPerAudioSecond?: number | null;
   guard?: { arm: () => void; disarm: () => void };
+  /** How long a thermal pause lasts before splitting is tried again. */
+  thermalCoolMs?: number;
   /** The document whose visibility pauses work; null to ignore visibility. */
   document?: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'> | null;
   clock?: () => number;
@@ -74,7 +78,8 @@ export class StemPrefetcher {
   private readonly options: StemPrefetcherOptions;
   private readonly io: StemCacheIo;
   private readonly guard: { arm: () => void; disarm: () => void };
-  private readonly thermal: ThermalWatch | null;
+  private thermal: ThermalWatch | null;
+  private thermalTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly clock: () => number;
   private planned: PlannedWindow[] = [];
   private readonly songs = new Map<number, StemSongRef>();
@@ -148,6 +153,19 @@ export class StemPrefetcher {
     void this.pump();
   }
 
+  /** The device's benchmarked speed, once it is measured: turns the thermal watch on. */
+  setExpectedSpeed(secondsPerAudioSecond: number | null): void {
+    this.thermal = secondsPerAudioSecond && secondsPerAudioSecond > 0 ? new ThermalWatch(secondsPerAudioSecond) : null;
+  }
+
+  /** Queue again the windows the device gate skipped (it may pass now: a benchmark finished). */
+  retrySkipped(): void {
+    const windows = this.current.get().windows;
+    if (!windows.some((entry) => entry.status.state === 'skipped')) return;
+    this.publish({ windows: windows.map((entry) => (entry.status.state === 'skipped' ? { ...entry, status: { state: 'queued' } } : entry)) });
+    void this.pump();
+  }
+
   /** Stop everything: the running job is cancelled and the queue emptied. */
   cancel(): void {
     this.running?.controller.abort();
@@ -157,6 +175,7 @@ export class StemPrefetcher {
 
   dispose(): void {
     this.disposed = true;
+    if (this.thermalTimer !== null) clearTimeout(this.thermalTimer);
     this.cancel();
     this.doc?.removeEventListener('visibilitychange', this.onVisibility);
   }
@@ -264,6 +283,13 @@ export class StemPrefetcher {
       this.setStatus(id, { state: 'ready' });
     }
     const thermal = this.thermal?.record(audioSeconds, tookSeconds) ?? null;
-    if (thermal) this.pause('thermal', thermal);
+    if (thermal) {
+      this.pause('thermal', thermal);
+      if (this.thermalTimer !== null) clearTimeout(this.thermalTimer);
+      this.thermalTimer = setTimeout(() => {
+        this.thermalTimer = null;
+        this.resume('thermal');
+      }, this.options.thermalCoolMs ?? THERMAL_COOL_MS);
+    }
   }
 }

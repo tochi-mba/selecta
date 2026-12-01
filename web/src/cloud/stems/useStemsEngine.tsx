@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { crashGuardState, hasWebGpu, noticeCrashOnLoad, observable, retryAfterCrash, StemModelManager, type PrefetchState, type Observable } from '../../dsp/stems';
+import { crashGuardState, noticeCrashOnLoad, observable, retryAfterCrash, stemDeviceReason, stemEvidenceChanges, StemModelManager, type PrefetchState, type Observable } from '../../dsp/stems';
 import { useFlags } from '../../flags';
 import type { StemSurfaces } from '../../views/liveTransitions';
 import { browserMovesOffered, BROWSER_STEM_MOVES } from '../browserMoves';
@@ -31,10 +31,11 @@ export function useStemsEngine({ role, programme, prefetch }: { role: StemsRole;
   }, [enabled, manager]);
   const store = useMemo(() => {
     if (!enabled) return null;
-    const sources: Observable<unknown>[] = [manager.state, pausedByMember, ...(prefetch ? [prefetch] : [])];
+    const sources: Observable<unknown>[] = [manager.state, pausedByMember, stemEvidenceChanges, ...(prefetch ? [prefetch] : [])];
     return engineStemsStore(() => ({
       licenceHold: stemsLicenceHold(),
-      deviceCannot: hasWebGpu() ? null : 'this browser has no WebGPU, and splitting without it is too slow',
+      // this device's own measurement (dsp/stems/deviceGate.ts): too slow, or the splitter failed to run
+      deviceCannot: stemDeviceReason(),
       crash: crashGuardState(),
       model: manager.state.get(),
       artefactBytes: manager.artefact?.bytes ?? null,

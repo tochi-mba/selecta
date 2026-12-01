@@ -1,4 +1,4 @@
-import type { CrashGuardState, Observable, PrefetchState, StemModelState } from '../../dsp/stems';
+import { STEM_MODEL, type CrashGuardState, type Observable, type PrefetchState, type StemModelState } from '../../dsp/stems';
 import { playedKey } from '../../views/liveTransitions';
 import type { PauseReason, SplitterState, StemsActions, StemsRole, StemsSnapshot, StemsStore, WindowStatus } from './types';
 
@@ -6,7 +6,7 @@ import type { PauseReason, SplitterState, StemsActions, StemsRole, StemsSnapshot
 export type EngineFacts = {
   /** The capability's reason when the stem model may not run anywhere yet (its licence review). */
   licenceHold: string | null;
-  /** Any other reason this device can't split stems (no WebGPU and WASM too slow, budget floor). */
+  /** Any other reason this device can't split stems (its benchmark too slow, the splitter failed to run). */
   deviceCannot: string | null;
   crash: CrashGuardState;
   model: StemModelState;
@@ -35,7 +35,7 @@ export function splitterFrom(facts: EngineFacts): SplitterState {
   const paused = facts.prefetch?.paused.find((entry) => entry.reason !== 'manual');
   switch (facts.model.kind) {
     case 'ready':
-      return paused ? { state: 'paused', why: paused.reason as PauseReason } : { state: 'ready', bytes, implementation: 'htdemucs-onnx-v1' };
+      return paused ? { state: 'paused', why: paused.reason as PauseReason } : { state: 'ready', bytes, implementation: STEM_MODEL.implementation };
     case 'downloading':
       return { state: 'downloading', received: facts.model.received, total: facts.model.total, paused: false };
     case 'failed':

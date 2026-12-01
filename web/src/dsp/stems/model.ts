@@ -430,6 +430,15 @@ export class StemModelManager {
   }
 }
 
+/** The SHA-256 of the stem model this browser has verified (the manager's marker), when it is the
+ * published one; read without touching OPFS, so the capability roster can say so synchronously. */
+export function stemModelVerifiedHere(artefact: StemModelArtefact | null = STEM_MODEL_ARTEFACT): string | null {
+  if (!validArtefact(artefact)) return null;
+  const marker = readMarker();
+  return marker?.sha256 === artefact.sha256 && marker.bytes === artefact.bytes &&
+    marker.implementation === artefact.implementation ? artefact.sha256 : null;
+}
+
 /** Read the verified model into memory for inference. Works in a worker as well as the page. */
 export async function readStemModelBytes(
   sha256: string,

@@ -1,7 +1,9 @@
-/** The in-browser stem splitter (ADR-0459 Tier 3), shipped dark: `stem_separation` stays
- * unsupported_here until a licence record and device evidence exist (dsp/capability.ts). */
+/** The in-browser stem splitter (ADR-0459 Tier 3): Spleeter 4 stems (Deezer, MIT), cleared by
+ * its Tier 3 record; `stem_separation` is ready on a device only with that device's own evidence
+ * (deviceGate.ts, dsp/capability.ts). */
 
 export * from './cache';
+export * from './deviceGate';
 export * from './gate';
 export * from './model';
 export * from './observable';
