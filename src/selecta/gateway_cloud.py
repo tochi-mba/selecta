@@ -6,6 +6,7 @@ allowlist. It does not load WorkOS or customer API configuration and never start
 
 from __future__ import annotations
 
+import asyncio
 import os
 from contextlib import asynccontextmanager
 
@@ -20,8 +21,8 @@ from selecta.flags.rules import RulesCache
 from selecta.observability import errors, metrics, tracing
 from selecta.persistence import make_engine
 from selecta.persistence.listen import PgListener
-from selecta.persistence.migrate import current as migration_current
 from selecta.persistence.migrate import head as migration_head
+from selecta.persistence.migrate import schema_state
 from selecta.work import cloud_ports, gateway_api
 from selecta.work.store import JobStore
 
@@ -122,16 +123,17 @@ def create_gateway_app(*, engine: Engine | None = None) -> FastAPI:
         return {"service": "worker-gateway", "status": "ok"}
 
     @app.get("/api/ready")
-    def ready():
+    async def ready():
+        # Render's health check, as on the API: off the request threads, the migrations read
+        # once, and a database a newer release migrated still counts as ready during its deploy.
         try:
-            current = migration_current(engine)
-            head = migration_head()
+            state, current = await asyncio.to_thread(schema_state, engine)
         except Exception as error:
             raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from error
-        if current != head:
+        if state == "behind":
             raise HTTPException(
                 status_code=503,
-                detail={"code": "migrations_pending", "current": current, "head": head},
+                detail={"code": "migrations_pending", "current": current, "head": migration_head()},
             )
         # `build`: the commit the image was built from, as on the API's /api/ready
         return {

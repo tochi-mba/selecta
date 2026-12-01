@@ -12,6 +12,7 @@ migration, so CI can fail when someone changes a table without writing a migrati
 
 from __future__ import annotations
 
+import functools
 import re
 from pathlib import Path
 
@@ -40,15 +41,41 @@ def _config(connection=None) -> Config:
     return config
 
 
+@functools.cache
+def _shipped() -> tuple[str | None, frozenset[str]]:
+    """The newest migration this code ships and every one it ships, read from the files once.
+
+    They can't change while the code runs. Reading them on every `/api/ready` cost 50 ms idle and
+    6 s beside a mix being planned on another thread (each file read waits for the GIL), which
+    made Render's 5 s health check fail and pull the API (2026-12-01)."""
+    script = ScriptDirectory.from_config(_config())
+    return script.get_current_head(), frozenset(rev.revision for rev in script.walk_revisions())
+
+
 def head() -> str | None:
     """The newest migration the code knows about."""
-    return ScriptDirectory.from_config(_config()).get_current_head()
+    return _shipped()[0]
 
 
 def current(engine: Engine) -> str | None:
     """The migration a database is at, or None before the first one."""
     with engine.connect() as connection:
         return MigrationContext.configure(connection).get_current_revision()
+
+
+def schema_state(engine: Engine) -> tuple[str, str | None]:
+    """How this database stands against this code, and the migration it is at.
+
+    "ready": at the code's newest migration. "ahead": at one this code doesn't ship, so a newer
+    release migrated it; this code keeps serving, as "expand, deploy, contract" promises (a deploy
+    runs its migrations before its new instances start, and an old instance that called itself
+    not ready then was pulled by Render, leaving no instance at all until the new one was up).
+    "behind": the code has migrations the database lacks, so it must not serve yet. One query."""
+    applied = current(engine)
+    newest, shipped = _shipped()
+    if applied == newest:
+        return "ready", applied
+    return ("behind" if applied is None or applied in shipped else "ahead"), applied
 
 
 def upgrade(engine: Engine, target: str = "head") -> None:
@@ -115,3 +142,4 @@ def revision(engine: Engine, message: str) -> None:
     """Write a new migration from the differences, against an up-to-date database."""
     with engine.begin() as connection:
         command.revision(_config(connection), message=message, autogenerate=True)
+    _shipped.cache_clear()

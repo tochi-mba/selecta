@@ -80,8 +80,7 @@ from selecta.observability import errors, metrics, tracing
 from selecta.observability.cohorts import CohortCache
 from selecta.persistence import db_now, make_engine, transaction
 from selecta.persistence.listen import PgListener
-from selecta.persistence.migrate import current as migration_current
-from selecta.persistence.migrate import head as migration_head
+from selecta.persistence.migrate import schema_state
 from selecta.playback import api as device_playback_routes
 from selecta.playback.zones import SQL_ZONES
 from selecta.rooms import wiring as rooms_wiring
@@ -522,14 +521,16 @@ def create_cloud_app(
         }
 
     @app.get("/api/ready")
-    def ready():
+    async def ready():
+        # Render's health check: it asks every few seconds, allows 5 s, and pulls the only
+        # instance after 15 s of misses, so every request then gets a 502. Async, with its one
+        # query on a thread outside the request pool, so it never queues behind busy request
+        # threads (as /api/status above); the migrations it compares with are read once.
         try:
-            with engine.connect() as connection:
-                connection.exec_driver_sql("SELECT 1")
-            expected, applied = migration_head(), migration_current(engine)
+            state, applied = await asyncio.to_thread(schema_state, engine)
         except Exception:
             return JSONResponse({"status": "not_ready", "reason": "database_unavailable"}, 503)
-        if expected is None or applied != expected:
+        if state == "behind":
             return JSONResponse(
                 {"status": "not_ready", "reason": "migrations_pending"}, status_code=503
             )
