@@ -836,6 +836,7 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
         )
         seams, wanted, rendered = [], [], []
         used_moves: dict[str, int] = {}
+        recent_moves: list[str] = []
         prev_b_end: float | None = None
         for index in range(len(songs) - 1):
             a_song, b_song = songs[index], songs[index + 1]
@@ -874,6 +875,8 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
                     dyn_ctx["leave_after"] = round(prev_b_end, 4)
                 if need_variety:
                     dyn_ctx["used_moves"] = dict(used_moves)
+                    if recent_moves:
+                        dyn_ctx["recent_moves"] = list(recent_moves[-4:])
                 seam, want, made = pairs.look(
                     conn, workspace_id, index, a_song, b_song, planned_move, brain, retry,
                     mix_context=dyn_ctx,
@@ -887,6 +890,7 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
                 chosen_move = seam.get("move")
                 if isinstance(chosen_move, str) and chosen_move:
                     used_moves[chosen_move] = used_moves.get(chosen_move, 0) + 1
+                    recent_moves.append(chosen_move)
             else:
                 prev_b_end = None
         slots = fleet.pool_slots(conn, "cpu-heavy", db_now(conn) - WORKER_SEEN_S)

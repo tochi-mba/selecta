@@ -1,10 +1,54 @@
 /* The member's taste on Cloud pages (cloud/taste.ts): the favourite heart, the quiet "You often
    skip this" line, and the Settings cards. Every value is a token from styles/tokens.css. */
 
-.favourite-heart { display: inline-grid; place-items: center; padding: 0; min-width: 32px; min-height: 32px; background: none; border-color: transparent; color: var(--text-soft); }
-.favourite-heart[aria-pressed='true'] { color: var(--text); }
-.favourite-heart[aria-pressed='true'] svg { fill: currentColor; }
-.listen-identity .favourite-heart { justify-self: start; }
+button.icon-button.favourite-heart {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  border-color: transparent;
+  color: var(--text-soft);
+}
+button.icon-button.favourite-heart[data-size='standard'] {
+  width: var(--control-height);
+  height: var(--control-height);
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+}
+button.icon-button.favourite-heart[aria-pressed='true'] {
+  background: none;
+  border-color: transparent;
+  color: var(--text);
+}
+button.icon-button.favourite-heart[aria-pressed='true'] svg { fill: currentColor; }
+@media (hover: hover) and (pointer: fine) {
+  button.icon-button.favourite-heart:hover:not(:disabled, [aria-disabled='true']),
+  button.icon-button.favourite-heart[aria-pressed='true']:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--surface-control);
+    border-color: transparent;
+    color: var(--text);
+  }
+}
+@media (pointer: coarse) {
+  button.icon-button.favourite-heart {
+    width: var(--control-height);
+    height: var(--control-height);
+    min-width: var(--control-height);
+    min-height: var(--control-height);
+  }
+}
+.listen-identity .favourite-heart {
+  align-self: flex-start;
+  justify-self: start;
+  margin-top: var(--space-2);
+  margin-inline-start: calc(var(--space-2) * -1);
+}
 
 .often-skipped { color: var(--text-soft); font-size: var(--text-sm); }
 

@@ -52,11 +52,32 @@ MAX_CANDIDATES_KEPT = 10
 
 _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 _DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
+# Leading track numbers from ripped filenames ("031. Asake", "01 - Wizkid", "04_Burna Boy")
+_LEADING_TRACK = re.compile(r"^(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-–]\s+))+")
+# Non-recording noise tags common in DJ / cloud libraries ("(Mixed)", "(Explicit)", "(320kbps)", "[Prod. ...]")
+_EXTRA_TITLE_NOISE = re.compile(
+    r"[\(\[][^\)\]]*(?:\bmixed\b|\bexplicit\b|\bclean\b|\bdirty\b|\bradio\s+edit\b|"
+    r"\blyrics?\b|\bprod\.?\b|\b320\s*kbps\b|\bvisualizer\b)[^\)\]]*[\)\]]",
+    re.IGNORECASE,
+)
 # "(Live)", "[Acoustic]", "- Radio Remix": a different version of the song, not the song
 _VERSION_PART = re.compile(r"[\(\[]([^\)\]]*)[\)\]]|\s[-–]\s(.+)$")
 _VERSION_WORD = re.compile(
     r"\b(live|remix|acoustic|instrumental|demo|karaoke|unplugged)\b", re.IGNORECASE
 )
+TITLE_FALLBACK_DURATION_S = 2.5
+MIN_TITLE_FALLBACK = 0.92
+
+
+def _clean_artist_text(artist: str | None) -> str:
+    raw = (artist or "").strip()
+    cleaned = _LEADING_TRACK.sub("", raw).strip()
+    return cleaned or raw
+
+
+def _clean_title_text(title: str | None) -> str:
+    cleaned = _EXTRA_TITLE_NOISE.sub(" ", _TITLE_NOISE.sub(" ", title or ""))
+    return _FEAT_TAIL.sub("", cleaned).strip(" -")
 
 
 def versions(title: str | None) -> set[str]:
@@ -75,17 +96,17 @@ def _fold(text: str) -> str:
 
 
 def normalise_title(title: str | None) -> str:
-    """The title without featuring credits, "(Official Video)" and the like, folded."""
-    return _fold(_FEAT_TAIL.sub("", _TITLE_NOISE.sub(" ", title or "")))
+    """The title without featuring credits, "(Official Video)", "(Mixed)" and the like, folded."""
+    return _fold(_clean_title_text(title))
 
 
 def normalise_artist(artist: str | None) -> str:
-    """The lead artist only (before "feat.", "&", "," and so on), folded."""
-    return _fold(_ARTIST_SPLIT.split(artist or "")[0])
+    """The lead artist only (without leading track numbers or featuring credits), folded."""
+    return _fold(_ARTIST_SPLIT.split(_clean_artist_text(artist))[0])
 
 
 def normalise_full_artist(artist: str | None) -> str:
-    return _fold(artist or "")
+    return _fold(_clean_artist_text(artist))
 
 
 @dataclass(frozen=True)
@@ -99,11 +120,11 @@ class Query:
     isrc: str | None = None
 
     def sent(self) -> dict[str, Any]:
-        """The query as stored on the lookup row and searched with: the lead artist and the
-        title without featuring credits or "(Official Video)", case and punctuation kept."""
+        """The query as stored on the lookup row and searched with: the cleaned lead artist and
+        title without leading track numbers, featuring credits or rip noise."""
         return {
-            "artist": _ARTIST_SPLIT.split(self.artist or "")[0].strip()[:200],
-            "title": _FEAT_TAIL.sub("", _TITLE_NOISE.sub(" ", self.title or "")).strip(" -")[:200],
+            "artist": _ARTIST_SPLIT.split(_clean_artist_text(self.artist))[0].strip()[:200],
+            "title": _clean_title_text(self.title)[:200],
             "album": (self.album or "").strip()[:200] or None,
             "duration_s": round(self.duration_s) if self.duration_s else None,
             "isrc": self.isrc,
@@ -272,6 +293,41 @@ def choose(query: Query, recordings: list[dict[str, Any]]) -> Outcome:
     if len(groups) > 1 and best - groups[1][0].score < MARGIN:
         return Outcome("ambiguous", candidates=tuple(kept))
     return _winner(groups[0], "search", best, kept)
+
+
+def choose_by_title(query: Query, recordings: list[dict[str, Any]]) -> Outcome:
+    """Fallback matching when the artist tag is mangled or unknown: requires a tight title match
+    and duration within `TITLE_FALLBACK_DURATION_S`, and accepts only a single unambiguous group."""
+    ours = query.duration_s
+    if not ours or not normalise_title(query.title):
+        return Outcome("no_match")
+    scored: list[Candidate] = []
+    for recording in recordings:
+        if not recording.get("id"):
+            continue
+        theirs = length_s(recording)
+        if theirs is None:
+            continue
+        delta = abs(ours - theirs)
+        if delta > TITLE_FALLBACK_DURATION_S:
+            continue
+        if versions(recording.get("title")) - versions(query.title):
+            continue
+        title = similarity(normalise_title(query.title), normalise_title(recording.get("title")))
+        if title < MIN_TITLE_FALLBACK:
+            continue
+        value = 0.72 * title + 0.28 * (1.0 - delta / TITLE_FALLBACK_DURATION_S)
+        scored.append(_candidate(recording, value))
+    kept = sorted(scored, key=lambda c: -c.score)[:MAX_CANDIDATES_KEPT]
+    if not scored:
+        return Outcome("no_match")
+    groups = _groups(scored)
+    best = groups[0][0].score
+    if best < MIN_SCORE:
+        return Outcome("no_match", candidates=tuple(kept))
+    if len(groups) > 1 and best - groups[1][0].score < MARGIN:
+        return Outcome("ambiguous", candidates=tuple(kept))
+    return _winner(groups[0], "title_duration", best, kept)
 
 
 def by_isrc(query: Query, recordings: list[dict[str, Any]]) -> Outcome:

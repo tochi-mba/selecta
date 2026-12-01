@@ -219,7 +219,9 @@ def file_key(workspace_id: str, song_id: str, made) -> str | None:
 def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_id: int,
                move: str | None = None, lane: Lane = Lane.STANDARD, *, client, buckets,
                created_by: str | None = None, retry: bool = False,
-               read_object: Callable[[str, Path], Path] | None = None) -> dict[str, Any]:
+               read_object: Callable[[str, Path], Path] | None = None,
+               used_moves: dict[str, int] | None = None,
+               recent_moves: Sequence[str] | None = None) -> dict[str, Any]:
     """Ask for the hand-off from song `a` to song `b` and say where it stands (module notes).
 
     Raises `NoCloudCopy` naming the sides (`a`, `b`) with no cloud copy. Answers `state`
@@ -250,11 +252,19 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
         context = (hosted_brain.studio_context(engine, workspace_id, songs[0]["sha256"],
                                                songs[1]["sha256"]) if brain is not None else None)
         if brain is not None:
+            pair_key = (songs[0]["sha256"].lower(), songs[1]["sha256"].lower())
             prefs = hosted_brain.pair_preferences(
-                engine, workspace_id, songs[0]["sha256"], songs[1]["sha256"]
-            )
+                engine, workspace_id, [pair_key]
+            ).get(pair_key)
             if prefs:
                 context = {**(context or {}), **prefs}
+            if move is None and (used_moves or recent_moves):
+                variety: dict[str, Any] = {}
+                if used_moves:
+                    variety["used_moves"] = dict(used_moves)
+                if recent_moves:
+                    variety["recent_moves"] = list(recent_moves[-4:])
+                context = {**(context or {}), **variety}
         seam, wanted, rendered = look(conn, workspace_id, 0, songs[0], songs[1], move, brain,
                                       retry, mix_context=context)
         durations = hosted_estimate.Durations(conn, workspace_id, hosted_render.FIRST_GUESS_S)

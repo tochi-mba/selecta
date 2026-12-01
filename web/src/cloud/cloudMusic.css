@@ -112,7 +112,7 @@
   .shell[data-mode='cloud'] .now:not(.stage) .listen-main > .seek-note { order: 3; min-height: 0; }
   .shell[data-mode='cloud'] .now:not(.stage) .listen-main > .transport { order: 4; justify-content: center; }
   .shell[data-mode='cloud'] .now:not(.stage) .listen-main > .transport-more { order: 4; justify-content: space-between; }
-  .shell[data-mode='cloud'] .now:not(.stage) .listen-main > :is(.speaker-chip, .music-visualizer, .notice, .banner) { order: 5; }
+  .shell[data-mode='cloud'] .now:not(.stage) .listen-main > :is(.speaker-chip, .notice, .banner) { order: 5; }
 }
 .shell[data-mode='cloud'] .now .transport { gap: var(--space-3); min-height: 0; }
 .shell[data-mode='cloud'] .now .transport button:not(.primary) { width: 48px; height: 48px; padding: 0; border-radius: var(--radius-pill); border-color: transparent; background: none; }
@@ -154,20 +154,6 @@
 .shell[data-mode='cloud'] .now .strip .time { top: auto; bottom: var(--space-1); right: var(--space-3); }
 .shell[data-mode='cloud'] .now .strip .peaks .played { stroke: var(--playing); }
 .shell[data-mode='cloud'] .now .strip .playhead { background: var(--playing); }
-.shell[data-mode='cloud'] .now .music-visualizer {
-  height: 76px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--surface-raised) 74%, transparent);
-  transition: height var(--motion-reveal) var(--motion-ease), opacity var(--motion-reveal) var(--motion-ease);
-}
-.shell[data-mode='cloud'] .now:not(.stage) .music-visualizer[data-active='off'] {
-  height: 0;
-  margin: 0;
-  border-width: 0;
-  opacity: 0;
-  overflow: hidden;
-}
 
 /* what is coming: one panel, three parts */
 .shell[data-mode='cloud'] .now:not(.stage) .listen-side {

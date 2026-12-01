@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -127,6 +127,7 @@ def core_seam(
     cache: SongCache | None = None,
     leave_after: float | None = None,
     used_moves: Mapping[str, int] | None = None,
+    recent_moves: Sequence[str] | None = None,
     avoid_moves: set[str] | frozenset[str] | None = None,
     preferred_moves: set[str] | frozenset[str] | None = None,
     chords: Lined | None = None,
@@ -161,6 +162,7 @@ def core_seam(
             cache=cache,
             exits=exits,
             used_moves=used_dict,
+            recent_moves=tuple(recent_moves) if recent_moves else None,
             avoid_moves=avoid_moves,
             preferred_moves=preferred_moves,
             chords=chords,

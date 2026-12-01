@@ -345,10 +345,20 @@ def _claim(engine: Engine, key: str, asker: Asker | None) -> dict:
 
 def _search(mb: MusicBrainz, query: match.Query) -> match.Outcome:
     outcome = match.Outcome("no_match")
+    sent = query.sent()
     if query.isrc:
         outcome = match.by_isrc(query, mb.recordings_by_isrc(query.isrc))
-    if not outcome.matched and query.artist and query.title and query.duration_s:
-        outcome = match.choose(query, mb.search_recordings(query.artist, query.title))
+    if not outcome.matched and sent["artist"] and sent["title"] and query.duration_s:
+        outcome = match.choose(query, mb.search_recordings(sent["artist"], sent["title"]))
+    if (
+        outcome.status == "no_match"
+        and sent["title"]
+        and query.duration_s
+        and hasattr(mb, "search_recordings_by_title")
+    ):
+        outcome = match.choose_by_title(
+            query, mb.search_recordings_by_title(sent["title"], query.duration_s)
+        )
     return outcome
 
 

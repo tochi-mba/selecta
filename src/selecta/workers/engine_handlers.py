@@ -368,6 +368,11 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
             if isinstance(ctx_map.get("used_moves"), Mapping)
             else None
         )
+        recent_moves = (
+            tuple(str(m) for m in ctx_map["recent_moves"] if isinstance(m, str) and m)
+            if isinstance(ctx_map.get("recent_moves"), (list, tuple))
+            else None
+        )
         avoid_moves = (
             {str(m) for m in ctx_map["avoid_moves"]}
             if isinstance(ctx_map.get("avoid_moves"), (list, tuple, set))
@@ -391,6 +396,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
                 style,
                 leave_after=leave_after,
                 used_moves=used_moves,
+                recent_moves=recent_moves,
                 avoid_moves=avoid_moves,
                 preferred_moves=preferred_moves,
                 chords=Lined.from_list(ctx_map.get("chords")),

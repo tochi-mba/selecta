@@ -52,7 +52,13 @@ function leave(ghosts: Ghost[], duration: number, lift: number) {
   }
 }
 
-export function ListenHero({ item, stage, children }: { item?: MixItem; stage: boolean; children: ReactNode }) {
+export function ListenHero({ item, stage, visualizer, visualizerActions, children }: {
+  item?: MixItem;
+  stage: boolean;
+  visualizer?: ReactNode;
+  visualizerActions?: ReactNode;
+  children: ReactNode;
+}) {
   const header = useRef<HTMLElement>(null);
   const ambient = useFeelPart('ambient');
   const songId = item?.song_id;
@@ -118,11 +124,13 @@ export function ListenHero({ item, stage, children }: { item?: MixItem; stage: b
 
   return (
     <header ref={header} className="listen-identity">
+      {!stage && visualizer}
       {item && !stage && <CoverArt seed={item.song_id} songId={item.song_id} size="hero" />}
       {/* the room's tint gathered behind the cover; it brightens on measured kicks and swells with the
           measured loudness the bus writes (--energy), and is still when nothing is measured */}
       {item && !stage && ambient && <span className="listen-bloom" aria-hidden="true"><BeatSpot kind="glow" /></span>}
       {item && !stage && <BeatSpot kind="edge" />}
+      {!stage && visualizerActions && <div className="listen-hero-tools">{visualizerActions}</div>}
       {children}
       {/* learning.favourites: the playing song's heart, in Cloud once the account's favourites are known */}
       {item && !stage && <FavouriteHeart songId={item.song_id} name={`${item.title} by ${item.artist}`} size="standard" />}

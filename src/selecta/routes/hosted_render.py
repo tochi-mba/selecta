@@ -51,6 +51,30 @@ def _order(body: dict[str, Any]) -> list[dict[str, Any]]:
     return order
 
 
+def _mix_variety(body: dict[str, Any]) -> tuple[dict[str, int] | None, list[str] | None]:
+    raw_used = body.get("used_moves")
+    used_moves: dict[str, int] | None = None
+    if isinstance(raw_used, dict):
+        cleaned = {
+            k: min(int(v), 20)
+            for k, v in raw_used.items()
+            if isinstance(k, str) and _ID.fullmatch(k)
+            and isinstance(v, int) and not isinstance(v, bool) and v > 0
+        }
+        if cleaned:
+            used_moves = dict(list(cleaned.items())[:16])
+    raw_recent = body.get("recent_moves")
+    recent_moves: list[str] | None = None
+    if isinstance(raw_recent, list):
+        cleaned_recent = [
+            m for m in raw_recent
+            if isinstance(m, str) and _ID.fullmatch(m)
+        ][-4:]
+        if cleaned_recent:
+            recent_moves = cleaned_recent
+    return used_moves, recent_moves
+
+
 def _pair(body: dict[str, Any]):
     """(a, b, move, lane) of a `POST /api/hosted/seams` body: two catalogue song ids."""
     a, b, move = body.get("a"), body.get("b"), body.get("move")
@@ -182,12 +206,13 @@ def install_routes(
         or not a song of this workspace, is 404 `no_cloud_copy` naming it."""
         found = principal(request, claims, WorkspaceAction.MIXES_EDIT)
         a, b, move, lane = _pair(body)
+        used_moves, recent_moves = _mix_variety(body)
         client = object_client_factory()
         try:
             return hosted_pairs.pair_state(
                 engine, work, found.workspace.id, a, b, move, lane, client=client,
                 buckets=buckets, created_by=found.user.id, retry=body.get("retry") is True,
-                read_object=read_object)
+                read_object=read_object, used_moves=used_moves, recent_moves=recent_moves)
         except hosted_pairs.NoCloudCopy as missing:
             raise HTTPException(404, detail={"code": "no_cloud_copy",
                                              "sides": missing.sides}) from None

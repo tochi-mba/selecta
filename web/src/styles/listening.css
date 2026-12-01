@@ -181,6 +181,8 @@
    During a real handoff the trim changes state without adding fake movement. */
 .now:not(.stage) .listen-identity {
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
   min-width: 0;
   padding: clamp(var(--space-4), 3vw, var(--space-6));
   border: 1px solid var(--border);
@@ -189,6 +191,60 @@
     radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--selected) 10%, transparent), transparent 62%),
     linear-gradient(140deg, var(--surface-raised), var(--surface));
   overflow-wrap: anywhere;
+}
+.now:not(.stage) .listen-identity > :not(.music-visualizer, .listen-bloom, [data-beat='edge'], .build-moment, .listen-hero-tools, .cover-art) {
+  position: relative;
+  z-index: 2;
+}
+.now:not(.stage) .listen-identity > .cover-art { z-index: 2; }
+.now:not(.stage) .listen-identity:has(> .listen-hero-tools) .eyebrow { padding-inline-end: var(--space-8); }
+.listen-hero-tools {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  opacity: 0.58;
+  transition: opacity var(--motion-fast) var(--motion-ease);
+}
+.listen-identity:hover .listen-hero-tools,
+.listen-hero-tools:focus-within { opacity: 1; }
+@media (hover: none), (pointer: coarse) {
+  .listen-hero-tools { opacity: 0.85; }
+}
+button.icon-button.listen-hero-tool {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  border-color: transparent;
+  color: var(--text-soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  button.icon-button.listen-hero-tool:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--surface-control);
+    border-color: transparent;
+    color: var(--text);
+  }
+}
+@media (pointer: coarse) {
+  button.icon-button.listen-hero-tool {
+    width: var(--control-height);
+    height: var(--control-height);
+    min-width: var(--control-height);
+    min-height: var(--control-height);
+  }
+}
+@media (max-width: 560px) {
+  .listen-hero-tools { inset-block-start: var(--space-2); inset-inline-end: var(--space-2); }
 }
 .now:not(.stage) .listen-identity::before {
   content: '';
@@ -270,7 +326,6 @@
      player, at whatever height this phone happens to be. The space above the words is a floor, a
      little under the real thing, because a longer title only pushes things further down. */
   .now:not(.stage) { --above-lyrics: 432px; }
-  .now:not(.stage):has(.music-visualizer) { --above-lyrics: 540px; }
   .now:not(.stage) .lyrics:not(.focus) { min-height: clamp(9.5rem, calc(100svh - 36px - var(--above-lyrics)), 24rem); }
   /* The words are the first screen, so the button to read them all sits at the bottom of their space,
      with everything else below the screen, instead of wherever the words happen to end. */
@@ -400,9 +455,37 @@
 }
 
 /* Frequency ribbon uses the entire available horizontal song area, including
-   Stage. These dimensions don't affect audio or cause layout changes per frame. */
+   Stage. Outside Stage it lives flush inside the Now Playing hero card as a
+   soft ambient backdrop with zero extra box or layout shift when paused. */
 .music-visualizer { display: block; width: 100%; max-width: 100%; min-width: 0; height: clamp(96px, 11vw, 140px); }
-.now:not(.stage) .music-visualizer[data-active='off'] { height: 0; margin-block: 0; border-width: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+.now:not(.stage) .listen-identity > .music-visualizer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  pointer-events: none;
+  opacity: 0.42;
+  transition: opacity var(--motion-reveal) var(--motion-ease);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, color-mix(in srgb, currentColor 38%, transparent) 44%, currentColor 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, color-mix(in srgb, currentColor 38%, transparent) 44%, currentColor 100%);
+}
+.now:not(.stage) .listen-identity > .music-visualizer.focused {
+  height: 100%;
+  opacity: 0.72;
+  -webkit-mask-image: linear-gradient(180deg, color-mix(in srgb, currentColor 24%, transparent) 0%, currentColor 70%, currentColor 100%);
+  mask-image: linear-gradient(180deg, color-mix(in srgb, currentColor 24%, transparent) 0%, currentColor 70%, currentColor 100%);
+}
+.now:not(.stage) .listen-identity > .music-visualizer[data-active='off'] {
+  height: 100%;
+  margin-block: 0;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 .stage .music-visualizer { height: min(20svh, 180px); }
 
 /* A single native selector scales to six width-first visualizers without six

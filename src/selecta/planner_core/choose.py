@@ -9,7 +9,7 @@ Rendering and auditing live in `selecta.planner.choose`.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -143,45 +143,96 @@ TEMPO_BRIDGE_FIT = 0.6
 RAP_BLEND_COST = 0.3
 
 
+_MOVE_FAMILY: dict[str, str] = {
+    "bass_swap_blend": "blend",
+    "filter_sweep": "blend",
+    "loop_room": "blend",
+    "tempo_bridge": "blend",
+    "tempo_ramp": "blend",
+    "drop_swap": "energy",
+    "hp_tension_cut": "energy",
+    "loop_roll_build": "energy",
+    "echo_out": "tail",
+    "delay_throw": "tail",
+    "reverb_wash": "tail",
+    "vinyl_brake": "tail",
+    "cut_on_one": "cut",
+}
+
+
+def _variety_delta(
+    name: str,
+    used: Mapping[str, int],
+    recent: Sequence[str],
+) -> float:
+    """Keep a mix sounding like a creative DJ: penalize exact repeats, cool down the move just
+    played, and balance across move families (blend, energy, tail) once two seams are in."""
+    if not used and not recent:
+        return 0.0
+    delta = 0.0
+    prior = int(used.get(name, 0))
+    if prior > 0:
+        delta -= min(prior, 4) * 0.11
+    if recent:
+        if recent[-1] == name:
+            delta -= 0.12
+        elif name in recent[-3:-1]:
+            delta -= 0.05
+    total_used = sum(int(v) for v in used.values()) if used else len(recent)
+    family = _MOVE_FAMILY.get(name)
+    if family and total_used >= 2:
+        family_count = sum(
+            int(count) for move, count in used.items() if _MOVE_FAMILY.get(move) == family
+        )
+        if not used and recent:
+            family_count = sum(1 for move in recent if _MOVE_FAMILY.get(move) == family)
+        if family_count >= 2:
+            delta -= 0.06
+        elif family_count == 0 and name != "cut_on_one":
+            delta += 0.06
+    return delta
+
+
 def _style_fit(recipe: Recipe, a: SongInfo, b: SongInfo, bars: int, gap: float) -> float:
-    """How much to want each move. The first reel's ratings set the order: four of five
-    beatmatched blends rated well, and none of the four tempo-free moves did."""
+    """How much to want each move. Beatmatched blends anchor close-tempo pairs when fresh,
+    while creative energy and tail moves score high enough on their signature musical moments
+    (energy lifts, tempo/genre jumps, vocal endings, cooldowns) to rotate naturally through a set."""
     rap = a.family == "hiphop" and b.family == "hiphop"
     if recipe.name == "loop_room":
         return LOOP_ROOM_FIT - (RAP_BLEND_COST if rap else 0.0)
     if recipe.name == "tempo_bridge":
         return TEMPO_BRIDGE_FIT - (RAP_BLEND_COST if rap else 0.0)
     if recipe.name == "bass_swap_blend":
-        fit = 0.95 if gap <= 0.03 else 0.7
+        fit = 0.95 if gap <= 0.03 else 0.72
         if rap:
             fit -= 0.3
         if a.family == "dance" or b.family == "dance":
             fit += 0.05
         return fit
     if recipe.name == "filter_sweep":
-        return 0.75 if gap <= 0.03 else 0.55
+        return 0.86 if gap <= 0.03 else 0.68
     if recipe.name == "tempo_ramp":
         return 0.6
     if recipe.name == "cut_on_one":
-        return 0.42 if rap else 0.34
+        return 0.48 if rap else 0.36
     if recipe.name == "echo_out":
-        return 0.52
+        return 0.70
     if recipe.name == "delay_throw":
-        return 0.48
+        return 0.72
     if recipe.name == "reverb_wash":
-        return 0.44
+        return 0.68 if b.energy <= a.energy else 0.62
     if recipe.name == "drop_swap":
-        # Shines on energetic dance/afro/hiphop drops when a beatmatched blend/bridge doesn't fit
-        return 0.56 if (b.energy >= a.energy or rap or b.family in {"dance", "afro"}) else 0.46
+        # Shines on energetic dance/afro/hiphop drops and energy lifts
+        return 0.78 if (b.energy >= a.energy or rap or b.family in {"dance", "afro"}) else 0.58
     if recipe.name == "hp_tension_cut":
-        # Open-format & club tension builder when tempo gap rules out a blend
-        return 0.55 if gap > 0.04 else 0.46
+        # Open-format & club tension builder on tempo gaps or rising energy
+        return 0.76 if (gap > 0.03 or b.energy > a.energy) else 0.62
     if recipe.name == "vinyl_brake":
-        # Best reserved for genuine tempo/genre jumps (classic open-format reset)
-        return 0.54 if gap > 0.08 or a.family != b.family else 0.38
+        # Classic open-format reset for tempo or genre jumps
+        return 0.74 if (gap > 0.06 or a.family != b.family) else 0.50
     if recipe.name == "loop_roll_build":
         # Peak club tension builder for dance/afro/pop energy lifts
-        return 0.56 if (b.energy > a.energy and b.family in {"dance", "afro", "pop"}) else 0.44
+        return 0.78 if (b.energy > a.energy and b.family in {"dance", "afro", "pop"}) else 0.56
     return 0.5
 
 
@@ -320,6 +371,7 @@ def enumerate_candidates(
     gates: Gates | None = None,
     *,
     used_moves: Mapping[str, int] | None = None,
+    recent_moves: Sequence[str] | None = None,
     avoid_moves: set[str] | frozenset[str] | None = None,
     preferred_moves: set[str] | frozenset[str] | None = None,
     chords: Lined | None = None,
@@ -356,6 +408,7 @@ def enumerate_candidates(
     avoid = avoid_moves or frozenset()
     preferred = preferred_moves or frozenset()
     used = used_moves or {}
+    recent = tuple(recent_moves) if recent_moves else ()
     # how far the blend on the shared bars moves B (0: they line up as recorded), and the words
     # every option between the two says, said once here
     moves = chords.semitones if chords is not None and chords.moves_key else 0
@@ -405,9 +458,8 @@ def enumerate_candidates(
                         delta = 0.0
                         if recipe.name in preferred:
                             delta += 0.12
-                        prior = int(used.get(recipe.name, 0))
-                        if prior > 0 and style is None:
-                            delta -= min(prior, 4) * 0.08
+                        if style is None:
+                            delta += _variety_delta(recipe.name, used, recent)
                         if lined_up:
                             delta += LINED_UP_BONUS
                         reasons = candidate.reasons

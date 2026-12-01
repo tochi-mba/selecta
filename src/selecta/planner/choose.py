@@ -7,6 +7,7 @@ numbers to the rule and does what it says. Everything the core decides stays imp
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
 from selecta.analysis.song import Cue, SongInfo
@@ -100,6 +101,7 @@ def choose_transition(
     exits: list[Cue] | None = None,
     *,
     used_moves: dict[str, int] | None = None,
+    recent_moves: Sequence[str] | None = None,
     avoid_moves: set[str] | frozenset[str] | None = None,
     preferred_moves: set[str] | frozenset[str] | None = None,
     chords: Lined | None = None,
@@ -115,6 +117,7 @@ def choose_transition(
         style,
         exits=exits,
         used_moves=used_moves,
+        recent_moves=recent_moves,
         avoid_moves=avoid_moves,
         preferred_moves=preferred_moves,
         chords=chords,
