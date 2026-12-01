@@ -27,22 +27,14 @@ from selecta.arrange import can_arrange
 from selecta.audit.checks import AuditReport
 from selecta.cache_care import write_flac_atomically
 from selecta.config import SAMPLE_RATE, Settings
+from selecta.engine_store.discovery import local_chord_answers
 from selecta.eta import JobClock, combine
 from selecta.lyrics.align import Aligner
 from selecta.planner.choose import choose_transition
 from selecta.planner.memory import RULES_VERSION, SeamMemory
 from selecta.planner.wordreel import CannotTrust, modes_for, ride_lines
 from selecta.render.engine import Rendered, SongCache, in_context
-from selecta.scheduling.policy import (
-    LATER,
-    LINE,
-    MIX,
-    PREPARING,
-    REQUEST,
-    URGENT,
-    Lane,
-    from_rank,
-)
+from selecta.scheduling.policy import LATER, LINE, MIX, PREPARING, REQUEST, URGENT, Lane, from_rank
 from selecta.seam_context import pair_facts
 from selecta.seam_kinds import (
     CHECK_WORDS,
@@ -582,6 +574,7 @@ class SeamStore:
                     print(f"[MEMORY] Indexed {len(records)} files in {elapsed:.0f}s...", flush=True)
                     last_report = time.monotonic()
             memory = SeamMemory.from_states(states.values() if mirrored is None else mirrored)
+            memory.learn_chord_answers(local_chord_answers(self.settings))
             self._records = records if mirrored is None else self._records
             # Writes that arrived during the scan force another refresh, rather
             # than treating a potentially stale snapshot as recently valid.

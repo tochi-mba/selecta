@@ -60,6 +60,49 @@
       "kind": "release",
       "owner": "rooms"
     },
+    "rooms.vibe_pulse": {
+      "label": "Room vibe",
+      "about": "Guests in a room with reactions on can tap Lift energy, Keep pace or Chill down. Only kind directions, no thumbs down; the host and a paired screen see which way the room leans over the last ten minutes, as counts that name nobody.",
+      "routes": ["POST /api/guest/rooms/{room_id}/vibe"],
+      "requires": ["rooms.reactions"],
+      "surfaces": ["cloud.listen"],
+      "words": ["Room vibe", "Lift energy", "Keep pace", "Chill down"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
+    },
+    "rooms.presets": {
+      "label": "Room presets",
+      "about": "Start a room from a preset (three ready-made ones, or your own), and save a room's settings as a preset for next time.",
+      "routes": ["GET /api/room-presets", "POST /api/room-presets", "DELETE /api/room-presets/{preset_id}"],
+      "requires": ["rooms"],
+      "surfaces": ["cloud.listen"],
+      "words": ["Save as preset"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
+    },
+    "rooms.lucy_requests": {
+      "label": "Lucy weaves room requests",
+      "about": "Lucy reads the open room's waiting requests and weaves them into the mix (ADR-0490 LR-0490-11). From plan catalogue v3 it comes with Pro rooms only; on v1 and v2 every plan with Rooms has it, as before.",
+      "requires": ["rooms"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "kind": "release",
+      "owner": "rooms",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A gate Lucy asks before reading a room's requests; it has no page of its own"
+    },
+    "rooms.learn_from_guests": {
+      "label": "Learn from guests",
+      "about": "A box when opening a room, and in its settings, that lets guests' reactions shape the host's DJ engine. Unticked for a new room. Off, the box is gone and rooms learn from reactions as rooms always did.",
+      "requires": ["rooms.reactions"],
+      "surfaces": ["cloud.listen"],
+      "words": ["shape my DJ engine"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
+    },
     "rooms.rounds": {
       "label": "Pick the next song",
       "about": "The room votes between songs the DJ can blend into, and the winner goes into the mix.",

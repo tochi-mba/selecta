@@ -52,7 +52,9 @@ const PLACE_CHIPS: { name: string; label: string; others?: true }[] = [
 const LINK_ONLY: Record<string, string> = { none: 'Not kept anywhere', ready: 'Plays here', playable_now: 'Can play now' };
 /** The places Set aside combines with. */
 const COMBINES = ['here', 'cloud', 'other', 'none'];
-const KNOWN = [...PLACE_CHIPS.map((chip) => chip.name), ...Object.keys(LINK_ONLY)];
+/** learning.favourites: the songs with a heart, a filter of its own beside the places. */
+const FAVOURITES = { name: 'favourites', label: 'Favourites' };
+const KNOWN = [...PLACE_CHIPS.map((chip) => chip.name), ...Object.keys(LINK_ONLY), FAVOURITES.name];
 
 export type PlaceFilter = { place: string; aside: boolean; state: string };
 
@@ -78,9 +80,10 @@ export function pressPlace(now: PlaceFilter, name: string): { show: string | nul
 
 /** The chips to draw, and whether each is pressed. When orphaned "Not kept anywhere" songs exist,
  * show that chip directly so the member can inspect and clean them up in one click. */
-export function placeChips(now: PlaceFilter, otherDevices: boolean, hasNone = false): { name: string; label: string; pressed: boolean }[] {
+export function placeChips(now: PlaceFilter, otherDevices: boolean, hasNone = false, favourites = false): { name: string; label: string; pressed: boolean }[] {
   const chips = PLACE_CHIPS.filter((chip) => !chip.others || otherDevices || now.place === chip.name)
     .map((chip) => ({ name: chip.name, label: chip.label, pressed: chip.name === 'set_aside' ? now.aside : chip.name === now.place }));
+  if (favourites || now.place === FAVOURITES.name) chips.push({ ...FAVOURITES, pressed: now.place === FAVOURITES.name });
   if (hasNone && now.place !== 'none') chips.push({ name: 'none', label: LINK_ONLY.none, pressed: false });
   const linked = LINK_ONLY[now.place];
   return linked ? [...chips, { name: now.place, label: linked, pressed: true }] : chips;
@@ -88,7 +91,7 @@ export function placeChips(now: PlaceFilter, otherDevices: boolean, hasNone = fa
 
 /** The label of the filter shown, for an empty view; null for All. */
 export function placeLabel(now: PlaceFilter): string | null {
-  const place = PLACE_CHIPS.find((chip) => chip.name === now.place)?.label ?? LINK_ONLY[now.place] ?? null;
+  const place = PLACE_CHIPS.find((chip) => chip.name === now.place)?.label ?? LINK_ONLY[now.place] ?? (now.place === FAVOURITES.name ? FAVOURITES.label : null);
   if (!now.aside) return now.place === 'all' ? null : place;
   return now.place === 'all' ? 'Set aside' : `Set aside, ${place}`;
 }
@@ -186,8 +189,8 @@ export function RemoveFromCloudDialog({ songs, chrome, onClose, onDone }: {
     setProblem('');
     try {
       const ids = inCloud.map((song) => song.id);
-      const answer = shouldDrop
-        ? await chrome.removeFromCloud(ids, { dropUnbacked: true })
+      const answer = said.nowhere > 0
+        ? await chrome.removeFromCloud(ids, { dropUnbacked: shouldDrop })
         : await chrome.removeFromCloud(ids);
       onClose();
       await onDone(answer, removedWords(inCloud, answer));

@@ -63,6 +63,11 @@
       "about": "When a first listening session ends, or pauses after a couple of blends, a short recap names the best blend, any lyric links heard and how many songs flowed, with a button to keep listening. Only counts of what was really heard, and never an offer to pay. Shown once per device. Off: nothing is shown.",
       "surfaces": ["listen"]
     },
+    "listen.mix_recap": {
+      "label": "Mix recap card",
+      "about": "After a set, or when a room ends, a card sums up what really happened: the blends heard to their end, the highest measured tempo among their songs, how many of those blends joined two measured keys that sit together on the Camelot wheel, and for a room how many loves its guests gave. Only measured values: a figure SelectaDJ did not measure is left out, and with no blend heard the card is not shown. It never takes focus and never starts or stops sound. Off: nothing is shown.",
+      "surfaces": ["listen"]
+    },
     "listen.first_handoff": {
       "label": "First hand-off note",
       "about": "Once the first finished transition has really been heard, a small note names the two songs it joined. It can be dismissed and never comes back.",

@@ -1,0 +1,87 @@
+{
+  "area": "Billing",
+  "flags": {
+    "billing.plans_v3": {
+      "label": "Plus and Pro (plan catalogue v3)",
+      "about": "Makes catalogue v3 current: Plus (two Hangout Rooms a month) and Pro (Party Rooms with no monthly limit), the 5 GB trial locker in place of bundled storage, and the v3 built-in prices. Off, every account stays on v2 and sees exactly what it saw before. An account on a v3 price is on v3 whatever this says, because its subscription names the version, and the owner creates those prices in Stripe.",
+      "default": false,
+      "requires": ["billing.checkout"],
+      "surfaces": ["cloud.billing"],
+      "words": ["Plus", "Pro", "Hangout Rooms", "Party Rooms"],
+      "modes": ["cloud"],
+      "scope": "global",
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.storage_addons": {
+      "label": "Cloud storage add-ons",
+      "about": "Add 100, 250 or 500 GB of Cloud storage as a second item on the plan's subscription, prorated on every change. Shown only to accounts with the hosted grant (cloud.hosted_media), and only once the owner has set SELECTA_STRIPE_OFFER_PRICES. Removing one deletes nothing: a library over the new size stays playable and uploads pause.",
+      "default": false,
+      "requires": ["billing.plans_v3", "cloud.hosted_media"],
+      "routes": [
+        "GET /api/billing/storage-addon",
+        "PUT /api/billing/storage-addon",
+        "DELETE /api/billing/storage-addon"
+      ],
+      "surfaces": ["cloud.billing"],
+      "words": ["Cloud storage add-on", "trial locker"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.party_pass": {
+      "label": "Party Night Pass",
+      "about": "A one-off payment that opens one room on Pro's terms (100 guests, 12 hours, every Pro room feature) within 24 hours, for a host on Free or Plus. The room runs its full length even when the 24 hours end while it is on. Only on sale once the owner has set its price in SELECTA_STRIPE_OFFER_PRICES.",
+      "default": false,
+      "requires": ["billing.plans_v3", "rooms"],
+      "routes": [
+        "GET /api/billing/party-pass",
+        "POST /api/billing/party-pass/checkout"
+      ],
+      "surfaces": ["cloud.billing", "cloud.listen"],
+      "words": ["Party Night Pass"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.lucy_packs": {
+      "label": "Lucy packs on Plan and billing",
+      "about": "Plan and billing lists the Lucy extra usage packs on sale (Boost and Marathon) with their prices, and buys one through the existing prepaid path (lucy.extra_usage). Off, packs are bought only where Lucy's meter offers them.",
+      "default": false,
+      "requires": ["lucy.extra_usage"],
+      "surfaces": ["cloud.billing"],
+      "words": ["Lucy packs"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.one_click_cancel": {
+      "label": "Cancel in one click",
+      "about": "A Cancel plan button on Plan and billing opens Stripe's portal straight at cancelling, one confirmation away (UK DMCC). The plan runs to the end of the period paid for, then Free follows, and nothing in the library is deleted. Off, cancelling is inside the portal's Change plan, as before.",
+      "default": false,
+      "requires": ["billing.portal"],
+      "surfaces": ["cloud.billing"],
+      "words": ["Cancel plan"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "kind": "release",
+      "owner": "billing"
+    },
+    "billing.purchase_celebration": {
+      "label": "What you bought, after Checkout",
+      "about": "Back from Stripe, a short syncing state while the payment settles, then what is now active with a receipt summary (plan, add-on, renewal date, Cancel any time) and three tiles to start using it. Plays once, never loops, and nothing moves in Still or with reduced motion. Off, the page says the payment is confirmed in one line, as before.",
+      "default": false,
+      "requires": ["billing.checkout"],
+      "routes": ["GET /api/billing/receipt"],
+      "surfaces": ["cloud.billing"],
+      "words": ["Cancel any time", "Start here"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "kind": "release",
+      "owner": "billing"
+    }
+  }
+}

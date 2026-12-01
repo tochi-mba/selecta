@@ -33,7 +33,7 @@ if (theme === 'light' || theme === 'dark') document.documentElement.dataset.them
 
 const chordPair = (id: number, a: [string, string], b: [string, string], transpose: number, keys: [string, string]): BrowserDiscovery => ({
   id: ACCOUNT_BASE + id, song_a: id * 10 + 1, song_b: id * 10 + 2, title_a: a[0], artist_a: a[1], title_b: b[0], artist_b: b[1], status: 'new',
-  payload: { a_at: 61.2, a_end: 77.6, b_at: 92.4, b_end: 108.1, bars: 8, transpose, method: 'chord_sequence_account', similarity: 0.96, edge_similarity: 0, key_a: '', key_b: '', camelot_a: keys[0], camelot_b: keys[1] },
+  payload: { a_at: 61.2, a_end: 77.6, b_at: 92.4, b_end: 108.1, bars: 8, transpose, method: 'chord_sequence_account', similarity: 0.96, edge_similarity: 0, key_a: '', key_b: '', camelot_a: keys[0], camelot_b: keys[1], bpm_a: 99 + id, bpm_b: 101 + id },
   score: 0.96,
 });
 const keyPair = (id: number): BrowserDiscovery => ({

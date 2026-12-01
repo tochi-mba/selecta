@@ -45,7 +45,8 @@ def engine(cloud_engine, clock, monkeypatch):
 def party(engine):
     rooms = make_rooms(engine)
     rooms.now_playing = Deck(rooms.catalog)
-    opened = rooms.open_room(HOST, "Party")
+    # these rooms learn from their guests, which a host ticks (unticked by default, T-20261129-20f7)
+    opened = rooms.open_room(HOST, "Party", {"learn_from_guests": True})
     guests = [rooms.join(opened.code, rooms.hash_ip(f"203.0.113.{n}")) for n in range(1, 5)]
     return rooms, opened, guests
 
@@ -72,13 +73,16 @@ def _play_id(rooms, opened) -> str:
 def test_the_five_are_on_by_default_and_each_needs_its_flag_and_its_setting():
     settings = RoomSettings()
     every = dict.fromkeys(SOCIAL.values(), True)
-    assert offered(settings, every) == dict.fromkeys(SOCIAL, True)
+    # the vibe (rooms.vibe_pulse) rides on reactions with a flag of its own, not named here
+    assert offered(settings, every) == {**dict.fromkeys(SOCIAL, True), "vibe": False}
     assert offered(settings, {**every, "rooms.rounds": False})["rounds"] is False
     quiet = RoomSettings.from_json({"reactions": False, "screen_rounds": False})
     features = offered(quiet, every)
     assert features["reactions"] is False and features["keeps"] is True
     shows = on_screen(quiet, features)
-    assert shows == {"rounds": False, "reactions": False, "dedications": True, "recap": True}
+    assert shows == {
+        "rounds": False, "reactions": False, "dedications": True, "recap": True, "vibe": False
+    }
 
 
 def test_settings_clamp_the_vote_and_drop_lines_the_list_does_not_have():

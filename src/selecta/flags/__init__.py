@@ -64,6 +64,7 @@ AREAS = (
     "cloud_rooms",
     "cloud_admin",
     "cloud_shell",
+    "billing",
     "autopilot",
     "business",
 )
@@ -97,6 +98,9 @@ SURFACES = frozenset(
         "overlay.export",
         "overlay.shaping",
         "overlay.song_details",
+        "overlay.lucy_drawer",
+        "overlay.lucy_spotlight",
+        "overlay.lucy_booth",
         # The Cloud site's pages (web/src/cloud), swept by web/e2e-cloud/flags.cloud.ts.
         "cloud.home",
         "cloud.listen",

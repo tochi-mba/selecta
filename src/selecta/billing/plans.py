@@ -71,12 +71,37 @@ class LucyTurns:
 
 @dataclass(frozen=True)
 class RoomsAllowance:
-    """What a plan that includes Rooms may run (docs/saas/11a-devices-and-rooms.md §11A.2)."""
+    """What a plan that includes Rooms may run (docs/saas/11a-devices-and-rooms.md §11A.2).
+
+    From v3 on a room's size and what it can do depend on the plan. `rooms_per_month` is how
+    many rooms a calendar month (UTC) may open, `None` for no monthly limit. Each switch below is
+    one thing a room can do; v1 and v2 sold Rooms whole, so every switch is on there, and from v3
+    each switch matches the flag it gates (`ROOM_FEATURE_FLAGS`, checked by `problems()`)."""
 
     open_rooms: int
     max_guests: int
     max_hours: int
     request_renders_per_hour: int
+    rooms_per_month: int | None = None
+    tv_stage: bool = True
+    rounds: bool = True
+    dedications: bool = True
+    vibe_pulse: bool = True
+    presets: bool = True
+    lucy_request_weaving: bool = True
+
+
+# Each per-room switch and the flag that gates it for an account.
+ROOM_FEATURE_FLAGS: Mapping[str, str] = MappingProxyType(
+    {
+        "tv_stage": "rooms.display",
+        "rounds": "rooms.rounds",
+        "dedications": "rooms.dedications",
+        "vibe_pulse": "rooms.vibe_pulse",
+        "presets": "rooms.presets",
+        "lucy_request_weaving": "rooms.lucy_requests",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -106,6 +131,12 @@ class Plan:
     devices_signed_in: int
     devices_playing: int
     flags: frozenset[str] = field(default_factory=frozenset)
+    # v3: the one free room of a plan without Rooms runs on these terms. None (v1, v2): on the
+    # terms of the cheapest plan of the same version that has Rooms.
+    first_free_room: RoomsAllowance | None = None
+    # v3: `storage_bytes` is only the trial locker; hosted storage past it comes from a storage
+    # add-on (`billing.offers`), a second item on the subscription.
+    storage_from_addon: bool = False
 
     def lane_concurrency(self, lane: str) -> int:
         return self.concurrency[lane]
@@ -271,15 +302,100 @@ PREMIUM_2 = replace(
     ),
 )
 
+# --- v3: Free, Plus and Pro (PR #210 Phase 6) ---------------------------------------------------
+#
+# The ids stay "standard" and "premium" (subscriptions, the price map and Lucy's tables key on
+# them); members see Plus and Pro. Rooms come in two sizes: Plus has two Hangout Rooms a month
+# (15 guests, 4 hours, with QR requests, upvotes, love and blend taps and the recap); Pro has
+# Party Rooms with no monthly limit (100 guests, 12 hours) and adds the TV stage, voting rounds,
+# the live Vibe Pulse, dedications, saved host presets and Lucy weaving requests into the mix.
+# Free keeps its one free room ever, now at 25 guests and 4 hours with Plus's features.
+#
+# Local-first core plans stop bundling hosted storage: for an account with the hosted grant,
+# each plan has the 5 GB trial locker with 3 Cloud exports a month, and more storage is a
+# storage add-on (`billing.offers`), a second item on the same subscription.
+#
+# Lucy follows the hybrid routing map (`ai.registry.HYBRID_ROUTING`): quick turns on Haiku,
+# everyday and planning turns on Sonnet, and Pro's deep plans on Opus.
+#
+# v3 is staged: until `billing.plans_v3` is on, `plan_for(id)` and `current_plans()` stay on v2,
+# so no account sees a change. An account on a v3 price (one the owner created in Stripe) is on
+# v3 whatever the flag says, because its subscription names the version.
+
+TRIAL_LOCKER_BYTES = 5 * GB
+TRIAL_LOCKER_EXPORTS = 3
+
+# What a Hangout Room can do: requests, upvotes, love and blend taps, guests keeping songs, and
+# the recap. The switches name what it can't.
+_HANGOUT = {
+    "tv_stage": False,
+    "rounds": False,
+    "dedications": False,
+    "vibe_pulse": False,
+    "presets": False,
+    "lucy_request_weaving": False,
+}
+PLUS_ROOM_FLAGS = frozenset(
+    {"rooms", "rooms.votes", "rooms.keeps", "rooms.reactions", "rooms.recap"}
+)
+PRO_ROOM_FLAGS = PLUS_ROOM_FLAGS | frozenset(ROOM_FEATURE_FLAGS.values())
+
+FREE_3 = replace(
+    FREE_2,
+    version=3,
+    storage_bytes=TRIAL_LOCKER_BYTES,
+    exports_per_month=TRIAL_LOCKER_EXPORTS,
+    storage_from_addon=True,
+    first_free_room=RoomsAllowance(
+        open_rooms=1, max_guests=25, max_hours=4, request_renders_per_hour=60, **_HANGOUT
+    ),
+)
+STANDARD_3 = replace(
+    STANDARD_2,
+    version=3,
+    label="Plus",
+    storage_bytes=TRIAL_LOCKER_BYTES,
+    exports_per_month=TRIAL_LOCKER_EXPORTS,
+    storage_from_addon=True,
+    rooms=RoomsAllowance(
+        open_rooms=1,
+        max_guests=15,
+        max_hours=4,
+        request_renders_per_hour=60,
+        rooms_per_month=2,
+        **_HANGOUT,
+    ),
+    flags=EVERY_PLAN | PLUS_ROOM_FLAGS,
+)
+PREMIUM_3 = replace(
+    PREMIUM_2,
+    version=3,
+    label="Pro",
+    storage_bytes=TRIAL_LOCKER_BYTES,
+    exports_per_month=TRIAL_LOCKER_EXPORTS,
+    storage_from_addon=True,
+    lucy=(
+        LucyTurns("sonnet", "everyday", 150),
+        LucyTurns("opus", "deep_plan", 25),
+        LucyTurns("haiku", "quick", None),
+    ),
+    rooms=RoomsAllowance(open_rooms=1, max_guests=100, max_hours=12, request_renders_per_hour=60),
+    flags=EVERY_PLAN | PRO_ROOM_FLAGS | {"lucy.deep_plan"},
+)
+
 # Every version of every plan, oldest first. Add a version; never change or remove one, because
 # subscriptions point at it.
 CATALOGUE: Mapping[str, tuple[Plan, ...]] = MappingProxyType(
     {
-        "free": (FREE_1, FREE_2),
-        "standard": (STANDARD_1, STANDARD_2),
-        "premium": (PREMIUM_1, PREMIUM_2),
+        "free": (FREE_1, FREE_2, FREE_3),
+        "standard": (STANDARD_1, STANDARD_2, STANDARD_3),
+        "premium": (PREMIUM_1, PREMIUM_2, PREMIUM_3),
     }
 )
+
+# A version that waits for a flag before it becomes current. A version not named here is
+# current as soon as it is the newest.
+RELEASE_FLAGS: Mapping[int, str] = MappingProxyType({3: "billing.plans_v3"})
 
 DEFAULT_PLAN = "free"
 PLAN_IDS = tuple(CATALOGUE)
@@ -289,6 +405,31 @@ class UnknownPlan(LookupError):
     """A plan id or version the catalogue doesn't have."""
 
 
+def released(version: int) -> bool:
+    """Whether a version may be current: it waits for no flag, or its flag is on."""
+    flag_id = RELEASE_FLAGS.get(version)
+    if flag_id is None:
+        return True
+    try:
+        return flags.on(flag_id)
+    except KeyError:
+        return False
+
+
+def current_version() -> int:
+    """The newest released catalogue version."""
+    newest = max((plan.version for versions in CATALOGUE.values() for plan in versions), default=1)
+    return max((v for v in range(1, newest + 1) if released(v)), default=1)
+
+
+def _current(versions: tuple[Plan, ...]) -> Plan:
+    """The newest released version of one plan; its oldest when none is released."""
+    for plan in reversed(versions):
+        if released(plan.version):
+            return plan
+    return versions[0]
+
+
 def plan_for(plan_id: str | None, version: int | None = None) -> Plan:
     """That plan's version, or its current one. `None` is the default plan (Free)."""
     plan_id = DEFAULT_PLAN if plan_id is None else plan_id
@@ -296,7 +437,7 @@ def plan_for(plan_id: str | None, version: int | None = None) -> Plan:
     if not versions:
         raise UnknownPlan(f"There's no plan called {plan_id!r}; plans are {', '.join(PLAN_IDS)}.")
     if version is None:
-        return versions[-1]
+        return _current(versions)
     for plan in versions:
         if plan.version == version:
             return plan
@@ -306,13 +447,17 @@ def plan_for(plan_id: str | None, version: int | None = None) -> Plan:
 def current_plans() -> tuple[Plan, ...]:
     """The current version of each plan, cheapest first. A plan with no versions has no current
     one; `problems()` reports it."""
-    current = (versions[-1] for versions in CATALOGUE.values() if versions)
+    current = (_current(versions) for versions in CATALOGUE.values() if versions)
     return tuple(sorted(current, key=lambda p: p.rank))
 
 
-def plan_gated_flags() -> frozenset[str]:
-    """Flags some current plans include and others don't."""
-    plans = current_plans()
+def plans_of_version(version: int) -> tuple[Plan, ...]:
+    """Every plan's entry at one catalogue version, cheapest first."""
+    found = (plan for versions in CATALOGUE.values() for plan in versions)
+    return tuple(sorted((p for p in found if p.version == version), key=lambda p: p.rank))
+
+
+def _gated(plans: tuple[Plan, ...]) -> frozenset[str]:
     if not plans:
         return frozenset()
     named = frozenset().union(*(plan.flags for plan in plans))
@@ -320,13 +465,54 @@ def plan_gated_flags() -> frozenset[str]:
     return named - everywhere
 
 
+def plan_gated_flags() -> frozenset[str]:
+    """Flags some current plans include and others don't."""
+    return _gated(current_plans())
+
+
+def grandfathered_flags(plan: Plan) -> frozenset[str]:
+    """Flags an older version never gated but the current catalogue does, so an account still on
+    that version keeps them as it had them: v2 Premium keeps the Vibe Pulse and presets that v3
+    gives only to Pro. Empty for a plan of the current version."""
+    if plan.version >= current_version():
+        return frozenset()
+    return plan_gated_flags() - _gated(plans_of_version(plan.version))
+
+
 def entitled_flags(plan_id: str | None, version: int | None = None) -> frozenset[str]:
     """The flags an account on this plan version includes. An unknown plan gets the default's,
     so a bad id can never unlock more than Free."""
     try:
-        return plan_for(plan_id, version).flags
+        plan = plan_for(plan_id, version)
     except UnknownPlan:
         return plan_for(DEFAULT_PLAN).flags
+    return plan.flags | grandfathered_flags(plan)
+
+
+def rooms_terms(plan: Plan) -> RoomsAllowance | None:
+    """The terms a plan's rooms run on: its own Rooms, or, for a plan without them, its one free
+    room's (`first_free_room`, else the cheapest plan of its version that has Rooms)."""
+    if plan.rooms is not None:
+        return plan.rooms
+    if plan.first_free_room is not None:
+        return plan.first_free_room
+    with_rooms = rooms_plan(plan.version)
+    return None if with_rooms is None else with_rooms.rooms
+
+
+def rooms_plan(version: int | None = None) -> Plan | None:
+    """The cheapest plan of a version (the current one when None) that includes Rooms."""
+    candidates = current_plans() if version is None else plans_of_version(version)
+    for plan in candidates:
+        if plan.rooms is not None and "rooms" in plan.flags and plan.rooms.open_rooms >= 1:
+            return plan
+    return None
+
+
+def room_feature(plan: Plan | None, feature: str) -> bool:
+    """Whether a room on this plan can do one thing (a key of `ROOM_FEATURE_FLAGS`)."""
+    terms = None if plan is None else rooms_terms(plan)
+    return bool(terms is not None and getattr(terms, feature))
 
 
 def unlocking_plan(flag_id: str) -> str | None:
@@ -432,20 +618,42 @@ def _plan_problems(plan_id: str, plan: Plan, registry: Mapping[str, flags.Flag])
             found.append(f"{name}: {allowance.model_class} isn't a Lucy model class")
         if allowance.turns is not None and allowance.turns < 0:
             found.append(f"{name}: Lucy turns can't be negative")
-    if plan.rooms is not None:
-        room = plan.rooms
+    for terms in (plan.rooms, plan.first_free_room):
+        if terms is None:
+            continue
         if (
-            min(room.open_rooms, room.max_guests, room.max_hours, room.request_renders_per_hour)
-            <= 0
+            min(terms.open_rooms, terms.max_guests, terms.max_hours,
+                terms.request_renders_per_hour) <= 0
         ):
             found.append(f"{name}: every Rooms limit must be more than 0")
+        if terms.rooms_per_month is not None and terms.rooms_per_month <= 0:
+            found.append(f"{name}: rooms_per_month must be more than 0, or None")
+    if plan.rooms is not None:
         if "rooms" not in plan.flags:
             found.append(f"{name}: has Rooms limits but doesn't include the rooms flag")
+        if plan.first_free_room is not None:
+            found.append(f"{name}: has Rooms, so it has no free room of its own")
     elif "rooms" in plan.flags:
         found.append(f"{name}: includes the rooms flag but has no Rooms limits")
+    if plan.version >= 3:
+        found += _room_switch_problems(name, plan)
+    if plan.storage_from_addon and plan.storage_bytes != TRIAL_LOCKER_BYTES:
+        found.append(f"{name}: storage comes from an add-on, so the plan holds the trial locker")
     for flag_id in sorted(plan.flags):
         if flag_id not in registry and flag_id not in PLANNED_FLAGS:
             found.append(f"{name}: includes {flag_id}, which isn't a flag")
+    return found
+
+
+def _room_switch_problems(name: str, plan: Plan) -> list[str]:
+    """From v3 each per-room switch matches the flag that gates it, so the plan card, the room
+    page and every gate read the same answer."""
+    found: list[str] = []
+    for feature, flag_id in ROOM_FEATURE_FLAGS.items():
+        on = plan.rooms is not None and getattr(plan.rooms, feature)
+        if on != (flag_id in plan.flags):
+            said = "is on" if on else "is off"
+            found.append(f"{name}: the {feature} switch {said} but the flags say otherwise")
     return found
 
 
@@ -538,7 +746,30 @@ LUCY_USAGE_1 = LucyUsageVersion(
     venue_weekly_units=773_000,
 )
 
-# Every version, oldest first.
+# Version 2 is sized for the hybrid routing map (`ai.registry.HYBRID_ROUTING`) and the v3 prices
+# (Plus GBP 7.99, Pro GBP 14.99). A maxed-out week costs about 40% of the plan's monthly price
+# after VAT and Stripe's fees (ADR-0464's 40% rule, recomputed in `usage.unit_economics`).
+# Fewer dollars than version 1, but more turns: measured cost per turn (ADR-0490, 2026-11-29)
+# is about $0.0005 on Haiku, $0.010 on Sonnet and $0.025 on Opus, and the hybrid map answers
+# quick turns on Haiku and Pro's everyday turns on Sonnet instead of Opus.
+#
+# It is NOT in `LUCY_USAGE` yet, so nothing meters against it: the sizes are the owner's call
+# (T-20261125-4771), and ADR-0487 rule 10 asks for the price-change measurement first. Add it
+# to `LUCY_USAGE` with that measurement (`audit.lucy_price_baseline --write`).
+LUCY_USAGE_2 = LucyUsageVersion(
+    version=2,
+    base_weekly_units=57_692,
+    plans=MappingProxyType(
+        {
+            "free": LUCY_USAGE_1.plans["free"],
+            "standard": replace(LUCY_USAGE_1.plans["standard"], multiplier_milli=12_500),
+            "premium": replace(LUCY_USAGE_1.plans["premium"], multiplier_milli=24_000),
+        }
+    ),
+    venue_weekly_units=773_000,
+)
+
+# Every version in effect, oldest first.
 LUCY_USAGE: tuple[LucyUsageVersion, ...] = (LUCY_USAGE_1,)
 
 

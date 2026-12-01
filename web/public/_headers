@@ -13,10 +13,13 @@
 # - media-src: blob: for music read from the person's own folders, and R2 for hosted songs.
 # - script-src 'wasm-unsafe-eval': the stem splitter runs ONNX Runtime as WebAssembly.
 # - style-src-attr: React sets a few inline style attributes (meters, widths).
+# - Permissions-Policy microphone=(self): Lucy's voice input and the DJ Booth listen through the
+#   browser's speech recognition, which browsers gate on the microphone policy. Our own pages
+#   only; never a framed or third-party origin. The owner approved this on 2026-11-30.
 /*
   Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
   Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-mPlg8TmCXBVJkQzdWNyqnrkRKybM5dlTncWMN0B7Wm0='; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: https://*.r2.cloudflarestorage.com; connect-src 'self' https://api.selectadj.app https://api.staging.selectadj.app https://auth.selectadj.app https://auth.staging.selectadj.app https://api.workos.com https://*.r2.cloudflarestorage.com; worker-src 'self' blob:; manifest-src 'self'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(self), screen-wake-lock=(self), fullscreen=(self), autoplay=(self)
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(self), screen-wake-lock=(self), fullscreen=(self), autoplay=(self)
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff

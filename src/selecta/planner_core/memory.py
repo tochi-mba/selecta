@@ -60,6 +60,8 @@ class SeamMemory:
     bad_moves: Counter[str] = field(default_factory=Counter)
     crowd_good_moves: Counter[str] = field(default_factory=Counter)
     crowd_loved_pairs: dict[tuple[int, int], int] = field(default_factory=dict)
+    # Unified Taste Graph per-song bounded priors (favourites, single-song crowd marks, affinity)
+    song_priors: dict[int, float] = field(default_factory=dict)
     good_traits: Counter[str] = field(default_factory=Counter)
     bad_traits: Counter[str] = field(default_factory=Counter)
     liked_shapes: list[dict] = field(default_factory=list)
@@ -192,6 +194,17 @@ class SeamMemory:
             # Gently lift the move(s) that cleanly delivered a blend guests loved
             for attempt in attempts & self.clean:
                 self.crowd_good_moves[attempt[2]] += min(rooms_count, 2)
+
+    def learn_song_priors(self, priors: Mapping[int, float]) -> None:
+        """Fold bounded per-song priors (favourites, crowd marks, listening affinity)."""
+        for song_id, value in priors.items():
+            clamped = max(-0.15, min(0.32, float(value)))
+            if abs(clamped) >= 1e-4:
+                self.song_priors[int(song_id)] = clamped
+
+    def song_lift(self, song_id: int) -> float:
+        """Per-song taste prior for beam and next-song scoring (0.0 when no taste prior exists)."""
+        return float(self.song_priors.get(song_id, 0.0))
 
     def learn_chord_answers(self, answers: Iterable[tuple[int, int, str, Mapping]]) -> None:
         """Take in the member's answers on Harmonic matches, oldest link first: (song A, song B,

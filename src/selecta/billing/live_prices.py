@@ -70,7 +70,21 @@ CATALOGUE: Mapping[str, Mapping[str, int]] = MappingProxyType(
         "premium": MappingProxyType({"month": 1299, "year": 10900}),
     }
 )
+# The v3 built-in prices (Plus and Pro, flag `billing.plans_v3`): what is shown once v3 is the
+# current catalogue and Stripe's own cannot be read.
+CATALOGUE_V3: Mapping[str, Mapping[str, int]] = MappingProxyType(
+    {
+        "free": MappingProxyType({"month": 0, "year": 0}),
+        "standard": MappingProxyType({"month": 799, "year": 6900}),
+        "premium": MappingProxyType({"month": 1499, "year": 12900}),
+    }
+)
 PLAN_ORDER = ("free", "standard", "premium")
+
+
+def built_in() -> Mapping[str, Mapping[str, int]]:
+    """The built-in prices of the current catalogue version."""
+    return CATALOGUE_V3 if plans.current_version() >= 3 else CATALOGUE
 
 # Why the built-in prices are being shown, for the log and for staff. `{price}` is the plan,
 # interval and Stripe price id the problem is with, when it is about one price. Each says what
@@ -133,6 +147,8 @@ class PriceList:
             "source": self.source,
             "currency": CURRENCY,
             "prices_include_vat": self.includes_vat,
+            # which catalogue the amounts belong to, so a page compares them with its own
+            "catalogue_version": plans.current_version(),
             "plans": [
                 {
                     "id": plan_id,
@@ -146,7 +162,7 @@ class PriceList:
 
 
 def catalogue(reason: str | None = None, price: str | None = None) -> PriceList:
-    return PriceList("catalogue", CATALOGUE, reason=reason, price=price)
+    return PriceList("catalogue", built_in(), reason=reason, price=price)
 
 
 class Unusable(Exception):
@@ -159,7 +175,7 @@ class Unusable(Exception):
 
 
 def configured(environ: Mapping[str, str] | None = None) -> dict[tuple[str, str], str] | None:
-    """The price id Checkout uses for each paid plan and interval (the first the map names, as
+    """The price id Checkout uses for each paid plan and interval (`offers.checkout_price`, as
     `/api/billing/checkout` picks it), or None when the setting cannot be read."""
     env = os.environ if environ is None else environ
     try:
@@ -168,9 +184,14 @@ def configured(environ: Mapping[str, str] | None = None) -> dict[tuple[str, str]
         )
     except (ValueError, TypeError):
         return None
+    from selecta.billing import offers
+
     found: dict[tuple[str, str], str] = {}
-    for price_id, plan in price_map.items():
-        found.setdefault((plan.plan_id, plan.interval), price_id)
+    for plan_id in PAID:
+        for interval in INTERVALS:
+            price_id = offers.checkout_price(price_map, plan_id, interval)
+            if price_id is not None:
+                found[(plan_id, interval)] = price_id
     return found
 
 
@@ -369,10 +390,10 @@ def drift_line(prices: PriceList | None = None) -> str | None:
         return f"The site is showing the built-in plan prices, not Stripe's: {why}."
     changed = [
         f"{plans.plan_for(plan_id).label} {interval}ly is {money(prices.pence(plan_id, interval))}"
-        f" in Stripe, {money(CATALOGUE[plan_id][interval])} built in"
+        f" in Stripe, {money(built_in()[plan_id][interval])} built in"
         for plan_id in PAID
         for interval in INTERVALS
-        if prices.pence(plan_id, interval) != CATALOGUE[plan_id][interval]
+        if prices.pence(plan_id, interval) != built_in()[plan_id][interval]
     ]
     if not changed:
         return None
@@ -397,7 +418,8 @@ def install_routes(app: Any) -> None:
 
 
 __all__ = [
-    "CATALOGUE", "FLAG", "LivePrices", "PriceList", "catalogue", "configured", "current",
+    "CATALOGUE", "CATALOGUE_V3", "FLAG", "LivePrices", "PriceList", "catalogue", "configured",
+    "current",
     "drift_line", "install_routes", "invalidate", "money", "on_stripe_event", "read",
-    "reason_words", "use",
+    "reason_words", "built_in", "use",
 ]

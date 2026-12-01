@@ -1,8 +1,8 @@
 {
-  "recorded_on": "2026-11-25",
-  "measured_on": null,
-  "measurement": null,
-  "note": "No measurement has been run yet. These are the starting figures, all estimates until LM-0487-02 and LM-0487-03 are done. The next rewrite must name a measurement (ADR-0487 rule 10).",
+  "recorded_on": "2026-12-01",
+  "measured_on": "2026-11-30",
+  "measurement": "docs/verification/2026-11-30-lucy-premium-routing.md",
+  "note": "These figures are backed by the measurement named here (ADR-0487 rule 10).",
   "model_prices": {
     "claude-haiku-5-5": {
       "input_usd_per_mtok": 0.1,
@@ -87,13 +87,13 @@
     },
     "premium": {
       "quick": [
-        "opus-high"
+        "haiku-low"
       ],
       "everyday": [
-        "opus-high"
+        "sonnet-medium"
       ],
       "planning": [
-        "opus-high"
+        "sonnet-medium"
       ],
       "deep_plan": [
         "opus-high"

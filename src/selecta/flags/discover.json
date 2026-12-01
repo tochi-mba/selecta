@@ -41,6 +41,14 @@
       "surfaces": ["discover.harmonic", "mixes", "overlay.palette"],
       "words": ["Harmonic matches", "Songs that might share chords"],
       "cli": ["discover"]
+    },
+    "discover.harmonic_answers_shape_mixes": {
+      "label": "Harmonic matches answers shape mixes on this computer",
+      "about": "A Yes or No on a chord match in Harmonic matches shapes the mixes SelectaDJ makes on this computer, as the account's answers do in Cloud (planner_core.chord_answers): Yes pulls the two songs towards each other when a mix is ordered from songs already chosen for it, and never adds a song to a mix; where their chords line up as recorded, the transition chooser also offers the blend on their shared bars and puts it ahead. No takes away the credit their keys would give them towards being put together. Read from the library's own answers whenever SelectaDJ refreshes what it has learned (seams.SeamStore.remembered); the page says what an answer does. Off: answers are kept and nothing reads them, and the page says they never add anything to a mix.",
+      "requires": ["discover.harmonic"],
+      "surfaces": ["discover.harmonic"],
+      "modes": ["local"],
+      "owner": "playback"
     }
   }
 }

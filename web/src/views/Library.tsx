@@ -14,6 +14,7 @@ import { operationId } from '../state/async';
 import { Action, Dialog, Problem, Skeleton } from '../ui/controls';
 import { SearchField } from '../ui/primitives';
 import { BrowserLibraryEmpty, BrowserLibraryHead, BrowserLibraryMeta, BrowserLibraryToolbar, type LibraryBrowserChrome } from './LibraryBrowser';
+import { useTaste } from '../cloud/taste';
 import { LibraryRow, LibraryRowActions } from './LibraryRow';
 import { isKeptNowhere, LibraryPlacesContext, placeChips, placeFilter, placeLabel, placeSort, placeSorts, pressPlace, RemoveFromCloud, RemoveFromCloudDialog, RemoveFromLibrary, RemoveFromLibraryDialog } from './LibraryPlaces';
 import { hasEarlyLibrary, libraryUrl, takeEarlyLibrary } from './libraryPrefetch';
@@ -25,6 +26,7 @@ import { flip } from '../feel/flip';
 import { INDICATOR_CLASS, useSlidingIndicator } from '../feel/indicator';
 import { RollingCount, useArrivalFlash, useFeelOn, visibleRows } from './feelPieces';
 import { cascadeTicks, openFromRow, useRowSwipe } from './feelLibrary';
+import { LucyPageHooks } from './LucyHookButton';
 
 /** How many songs the list shows, in the words the count line has always used. */
 const countWords = (shown: number, total: number, grouped: boolean) => {
@@ -42,6 +44,8 @@ const FILTERS: ({ name: string; label: string; measures?: true; browserOnly?: tr
   { name: 'attention', label: 'Needs attention' },
   { name: 'priority', label: 'Priority list', flag: 'library.priority', measures: true },
   { name: 'set_aside', label: 'Set aside' },
+  // learning.favourites: the songs with a heart (Cloud keeps favourites; Local mode has none)
+  { name: 'favourites', label: 'Favourites', flag: 'learning.favourites', browserOnly: true },
 ];
 
 const SORTS = [
@@ -83,7 +87,10 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
   const places = browser ? placesChrome : null;
   const asideAsked = useQueryParam('aside') === '1';
   const placed = places ? placeFilter(shown, asideAsked) : null;
-  const filter = placed ? placed.state : FILTERS.some((option) => option.name === shown) ? shown : 'all';
+  // learning.favourites: the Favourites filter, once the account's favourites are known (Cloud only)
+  const favouritesShown = useTaste().favourites;
+  const shownFilters = visible(FILTERS).filter((option) => option.name !== 'favourites' || favouritesShown);
+  const filter = placed ? placed.state : FILTERS.some((option) => option.name === shown && (option.name !== 'favourites' || favouritesShown)) ? shown : 'all';
   const sortAsked = useQueryParam('sort') ?? 'title';
   const sort = placed ? placeSort(sortAsked, placed) : sortAsked;
   const asideView = filter === 'set_aside' || filter.startsWith('set_aside:');
@@ -641,7 +648,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
   const changeLayout = (layout: 'list' | 'cards') => void flip(visibleRows(listRef.current, ':scope > li'), () => flushSync(() => setPrefs({ libraryLayout: layout })));
   // cloud.one_shell: with no music on this account's devices, no place chip names this device
   const hasNone = (status.places?.none ?? 0) > 0;
-  const chipsFor = (now: NonNullable<typeof placed>) => placeChips(now, places?.otherDevices ?? false, hasNone).filter((chip) => !browser?.cloudOnly || chip.name !== 'here');
+  const chipsFor = (now: NonNullable<typeof placed>) => placeChips(now, places?.otherDevices ?? false, hasNone, favouritesShown).filter((chip) => !browser?.cloudOnly || chip.name !== 'here');
 
   return (
     <main className={`page library density${browser ? ' library-browser' : ''}`} id="main" data-select-mode={selecting ? 'on' : undefined}>
@@ -670,9 +677,11 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         <p className="library-readiness-help">{words().libraryReadyMeaning}</p>
       </header>}
       {lead}
+      {/* lucy.page_hooks: the songs selected here, for Lucy and her Ask Lucy buttons */}
+      <LucyPageHooks context={{ surface: 'library', label: selectedIds.length ? `Library: ${selectedIds.length} selected` : 'Library', ...(selectedIds.length ? { selectedSongIds: selectedIds.slice(0, 200) } : {}) }} />
       {browser && (
         <BrowserLibraryToolbar typed={typed} onTyped={setTyped}
-          filters={placed ? chipsFor(placed) : visible(FILTERS).filter((option) => analysisAvailable || !option.measures).map((option) => ({ name: option.name, label: option.name === 'all' ? 'All' : option.name === 'ready' ? (browser.cloudOnly ? 'Plays here' : 'On this device') : option.label }))}
+          filters={placed ? chipsFor(placed) : shownFilters.filter((option) => analysisAvailable || !option.measures).map((option) => ({ name: option.name, label: option.name === 'all' ? 'All' : option.name === 'ready' ? (browser.cloudOnly ? 'Plays here' : 'On this device') : option.label }))}
           pressed={placed ? (name) => chipsFor(placed).some((chip) => chip.name === name && chip.pressed) : undefined}
           filter={filter} onFilter={(name) => setAddressQuery(placed ? { ...pressPlace(placed, name), pages: null } : { show: name === 'all' ? null : name, pages: null }, { push: true })}
           sorts={placed ? placeSorts(SORTS.filter((option) => option.name !== 'tempo'), placed) : SORTS.filter((option) => analysisAvailable || option.name !== 'tempo')} sort={sort}
@@ -699,7 +708,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         )}
       </div>
       <div className="chips library-filters" role="group" aria-label="Filter Library recordings" ref={filterStrip}>
-        {visible(FILTERS).filter((option) => (analysisAvailable || !option.measures) && !option.browserOnly).map((option) => (
+        {shownFilters.filter((option) => (analysisAvailable || !option.measures) && !option.browserOnly).map((option) => (
           <button key={option.name} aria-pressed={filter === option.name} onClick={() => setAddressQuery({ show: option.name === 'all' ? null : option.name, pages: null }, { push: true })}>
             {option.label}
           </button>

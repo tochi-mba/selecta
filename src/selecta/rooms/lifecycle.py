@@ -24,6 +24,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.billing import party_pass
 from selecta.persistence import new_id, transaction
 from selecta.rooms import codes, first_free
 from selecta.rooms.errors import Refusal, RoomError
@@ -51,6 +52,8 @@ from selecta.rooms.store import (
 
 ROOM_NAME_MAX = 40
 CODE_ATTEMPTS = 8
+# A Party Night Pass that ran out, or was spent, between reading it and opening the room.
+PASS_ENDED_WORDS = "Your Party Night Pass has ended, so this room can't open on it."
 
 
 class EndReason:
@@ -103,9 +106,12 @@ def open_room(
     if not entitlement.allowed:
         if entitlement.first_free_state == first_free.IN_USE:
             raise RoomError(Refusal.ALREADY_OPEN, first_free.OPEN_WORDS)
+        if entitlement.refusal == Refusal.MONTHLY_ROOMS_USED:
+            # v3: this month's rooms are used, in words that name what opens more
+            raise RoomError(Refusal.MONTHLY_ROOMS_USED, entitlement.message)
         if entitlement.first_free_state == first_free.USED:
-            raise RoomError(Refusal.FREE_ROOM_USED)
-        raise RoomError(Refusal.NOT_PREMIUM)
+            raise RoomError(Refusal.FREE_ROOM_USED, entitlement.message)
+        raise RoomError(Refusal.NOT_PREMIUM, entitlement.message)
     if settings is None:
         settings = RoomSettings()
     elif not isinstance(settings, RoomSettings):
@@ -119,7 +125,8 @@ def open_room(
         if not (callable(waiting) and waiting(workspace_id, settings.crate) > 0):
             raise RoomError(Refusal.NO_SONGS)
     try:
-        return _open(ctx, workspace_id, name, settings, entitlement.first_free, now)
+        return _open(ctx, workspace_id, name, settings, entitlement.first_free, now,
+                     party=entitlement.party_pass)
     except first_free.SpentElsewhere:
         # the same person or email has had a free room in another workspace: say so from now
         # on, in its own transaction, since the one that tried has rolled back
@@ -134,6 +141,8 @@ def _open(
     settings: RoomSettings,
     free: bool,
     now: float | None,
+    *,
+    party: bool = False,
 ) -> OpenedRoom:
     with transaction(ctx.engine, workspace_id) as conn:
         now = resolve_now(conn, now)
@@ -148,6 +157,9 @@ def _open(
             # spent here, with the room: two presses at once open one room, and a room that
             # fails to open below takes this back with it
             first_free.claim(conn, ctx.pepper, workspace_id, room_id, now)
+        if party and not party_pass.claim(conn, workspace_id, room_id, now):
+            # the pass ran out (or was spent) between reading it and opening: nothing opens
+            raise RoomError(Refusal.NOT_PREMIUM, PASS_ENDED_WORDS)
         for _ in range(CODE_ATTEMPTS):
             seed = codes.new_seed()
             code = codes.derive(seed, ctx.pepper)
@@ -308,11 +320,60 @@ def end_in(
         )
         withdrawn.append(request.song_request_id)
     expire_displays(conn, room, now)
+    _rollup_crowd_signals(conn, room, now)
+    from selecta.rooms.vibe_pulse import VIBE_PULSES
+
+    VIBE_PULSES.clear_room(room.id)
     ctx.publish(conn, room, "room.ended", {"reason": reason})
     if first_free.is_free_room(conn, room.workspace_id, room.id):
         # the host's open pages read the account again: the free room is used now
         ctx.publish(conn, room, first_free.EVENT, {"state": first_free.USED})
     return withdrawn
+
+
+def _rollup_crowd_signals(conn: Connection, room: Room, now: float) -> None:
+    """Before guest rows are purged at 30 days, fold anonymized top-upvoted played requests
+    (votes >= 2) and closed round winners into `crowd_marks` (`zone_key == ""`), zero guest PII."""
+    from selecta.rooms.host_features import learns_from_guests
+
+    if not learns_from_guests(room.settings):
+        return
+    from selecta.rooms import reactions
+    from selecta.rooms.schema import room_requests, room_votes
+    from selecta.rooms.social_schema import room_rounds
+
+    rolled: dict[int, int] = {}
+    upvoted = conn.execute(
+        sa.select(room_requests.c.song_id, sa.func.count(room_votes.c.id).label("votes"))
+        .select_from(
+            room_requests.join(room_votes, room_votes.c.request_id == room_requests.c.id)
+        )
+        .where(
+            room_requests.c.workspace_id == room.workspace_id,
+            room_requests.c.room_id == room.id,
+            room_requests.c.status == RequestStatus.PLAYED.value,
+        )
+        .group_by(room_requests.c.song_id)
+        .having(sa.func.count(room_votes.c.id) >= 2)
+    ).all()
+    for song_id, votes in upvoted:
+        sid = int(song_id)
+        rolled[sid] = max(rolled.get(sid, 0), int(votes))
+
+    winners = conn.execute(
+        sa.select(room_rounds.c.winner_song_id).where(
+            room_rounds.c.workspace_id == room.workspace_id,
+            room_rounds.c.room_id == room.id,
+            room_rounds.c.status == "closed",
+            room_rounds.c.winner_song_id.is_not(None),
+        )
+    ).scalars()
+    for song_id in winners:
+        sid = int(song_id)
+        rolled[sid] = max(rolled.get(sid, 0), 1)
+
+    for song_id, weight in rolled.items():
+        reactions._bump_mark(conn, room, (song_id, 0), now, loves=weight, rooms=1)
 
 
 def expire_displays(conn: Connection, room: Room, now: float) -> None:

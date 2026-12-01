@@ -19,7 +19,7 @@ import { apiOrigin } from '../api';
  * `billing.live_prices` is the one that is not a part of the page: it says whether the prices
  * shown are read from Stripe (cloud/livePrices.ts), on the landing page and on the plan cards.
  */
-export const LANDING_FLAGS = ['cloud.welcome_jobs', 'cloud.try_blend', 'cloud.welcome_prices', 'cloud.welcome_durability', 'cloud.welcome_promises', 'billing.live_prices'] as const satisfies readonly FlagId[];
+export const LANDING_FLAGS = ['cloud.welcome_jobs', 'cloud.try_blend', 'cloud.welcome_prices', 'cloud.welcome_durability', 'cloud.welcome_promises', 'cloud.welcome_stage', 'cloud.welcome_lucy', 'cloud.welcome_plans_dual', 'cloud.welcome_storage_addons', 'cloud.welcome_party_pass', 'billing.live_prices'] as const satisfies readonly FlagId[];
 export type LandingFlag = (typeof LANDING_FLAGS)[number];
 
 /** How long the status request may take before the registry defaults are used instead. */

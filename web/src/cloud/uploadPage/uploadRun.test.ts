@@ -3,7 +3,7 @@ import { setAccountFeatures } from '../../flags';
 import { CloudError, type Api } from '../api';
 import type { UploadSession } from '../uploadParts';
 import { isAudioFile, pickAudio } from './uploadFiles';
-import { chipWords, headline, paceWords, restWords, stateOf } from './uploadPageWords';
+import { chipWords, headline, paceWords, RAN_OUT_OF_TIME, restWords, stateOf } from './uploadPageWords';
 import { addFiles, answerDuplicates, bindUploads, clearList, endUploadRuns, removeItem, retryItem, startUploads, stopUploads } from './uploadRun';
 import { UPLOAD_TUNING } from './uploadRunEngine';
 import { snapshotOf } from './uploadRunState';
@@ -20,6 +20,7 @@ function fakeApi(options: { unfinished?: UploadSession[]; done?: number[]; planF
   const planned: string[][] = [];
   const deleted: string[] = [];
   let made = 0;
+  const lateSeen = new Set<string>();
   const api = (async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push(`${method} ${path}`);
@@ -45,7 +46,13 @@ function fakeApi(options: { unfinished?: UploadSession[]; done?: number[]; planF
       const [number] = (JSON.parse(String(init?.body)) as { part_numbers: number[] }).part_numbers;
       return { part_urls: { [String(number)]: `put://${id}/${number}` } };
     }
-    if (tail === '/complete') return id.includes('notes') ? { status: 'rejected', error: 'This file is not audio SelectaDJ can read.' } : { status: 'accepted' };
+    if (tail === '/complete') {
+      // ran out of time once: the second upload of the same song is kept
+      if (id.includes('late') && !lateSeen.has(id.replace(/^up-\d+-/, ''))) { lateSeen.add(id.replace(/^up-\d+-/, '')); return { status: 'expired', error: 'This upload took too long and expired; please upload the file again.' }; }
+      if (id.includes('tight')) return { status: 'rejected', rejection_code: 'quota', error: 'That needs 0.1 GB, and 4.9 GB of 5.0 GB is in use.' };
+      if (id.includes('lapsed')) throw new CloudError("Reservation 01a21a79-2d94-7af0-b9b3-fd9faea737d3 was expired, so it can't be committed.", 400, 'invalid_upload');
+      return id.includes('notes') ? { status: 'rejected', error: 'This file is not audio SelectaDJ can read.' } : { status: 'accepted' };
+    }
     return { upload: { id, name: '', size: 10, status: 'uploading', error: null }, uploaded_parts: (options.done ?? []).map((number) => ({ number, etag: 'e', size: PART })) };
   }) as Api;
   return { api, calls, planned, deleted };
@@ -148,6 +155,22 @@ describe('a run', () => {
     expect(run().items.find((item) => item.name === 'full.flac')).toMatchObject({ state: 'failed', why: 'room', detail: 'There is not enough Cloud storage left for this song.' });
     expect(run().items.find((item) => item.name === 'notes.mp3')).toMatchObject({ state: 'skipped', detail: 'This file is not audio SelectaDJ can read.' });
     expect(restWords(run().tally)).toBe('2 skipped, 1 did not fit in your Cloud storage.');
+  });
+
+  it('starts an upload that ran out of time afresh by itself, and says no room or a lapse in plain words', async () => {
+    const fake = fakeApi();
+    bindUploads(SCOPE, { api: fake.api, workspaceId: 'ws' });
+    addFiles(SCOPE, [song('late.mp3'), song('tight.mp3'), song('lapsed.mp3')]);
+    startUploads(SCOPE);
+    await settled();
+    // asked about twice: the first upload ran out of time, the second was kept
+    expect(fake.planned.flat().filter((name) => name === 'late.mp3')).toHaveLength(2);
+    expect(stateBy('late.mp3')).toBe('added');
+    expect(run().items.find((item) => item.name === 'tight.mp3')).toMatchObject({ state: 'failed', why: 'room', detail: 'There is not enough Cloud storage left for this song.' });
+    const lapsed = run().items.find((item) => item.name === 'lapsed.mp3')!;
+    expect(lapsed.state).toBe('failed');
+    expect(lapsed.detail).not.toMatch(/reservation|01a21a79/i);
+    expect(lapsed.detail).toBe(RAN_OUT_OF_TIME);
   });
 
   it('sets songs the library already has aside and asks once: skip them, or keep copies', async () => {

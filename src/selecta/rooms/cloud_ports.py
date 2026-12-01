@@ -28,7 +28,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta.billing import plans, stripe_sync
 from selecta.persistence import db_now, transaction
 from selecta.playback import session as playback_session
-from selecta.rooms import first_free
+from selecta.rooms import tiers
 from selecta.rooms.ports import (
     NothingPlaying,
     NowPlayingPort,
@@ -46,19 +46,13 @@ class CloudPlans:
         self.engine = engine
 
     def rooms_entitlement(self, workspace_id: str) -> RoomEntitlement:
+        """The plan's Rooms, held to its monthly number (v3); else a Party Night Pass; else the
+        one free room, if it is still there to open (`rooms.tiers`)."""
         with transaction(self.engine, workspace_id) as conn:
-            entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
+            now = db_now(conn)
+            entitlement = stripe_sync.effective_entitlement(conn, workspace_id, now)
             plan = plans.plan_for(entitlement.plan_id, entitlement.plan_version)
-            allowance = plan.rooms
-            if allowance is None or not first_free.includes_rooms(plan):
-                # no Rooms on this plan: the one free room, if it is still there to open
-                return first_free.entitlement(conn, workspace_id)
-        return RoomEntitlement(
-            allowed=True,
-            max_guests=allowance.max_guests,
-            max_hours=float(allowance.max_hours),
-            renders_per_hour=allowance.request_renders_per_hour,
-        )
+            return tiers.entitlement(conn, workspace_id, plan, now)
 
 
 class CloudSpeakers:

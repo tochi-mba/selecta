@@ -50,12 +50,12 @@ export const PLAN_PRICES: PlanPrices = {
 };
 
 /** The price list with other amounts for the paid plans, printed the same way. Free stays free,
- * and the names stay the built-in ones. */
-export function planPrices(pence: Readonly<Record<PaidPlanId, { month: number; year: number }>>): PlanPrices {
+ * and the names stay the built-in ones (of `names`, v2's unless another list is given). */
+export function planPrices(pence: Readonly<Record<PaidPlanId, { month: number; year: number }>>, names: PlanPrices = PLAN_PRICES): PlanPrices {
   return {
-    free: PLAN_PRICES.free,
-    standard: plan('standard', PLAN_PRICES.standard.name, pence.standard.month, pence.standard.year),
-    premium: plan('premium', PLAN_PRICES.premium.name, pence.premium.month, pence.premium.year),
+    free: names.free,
+    standard: plan('standard', names.standard.name, pence.standard.month, pence.standard.year),
+    premium: plan('premium', names.premium.name, pence.premium.month, pence.premium.year),
   };
 }
 
@@ -77,3 +77,45 @@ export function perDayWords(price: PlanPrice): string | null {
   const pence = perDayPence(price);
   return pence > 0 ? `about ${formatPence(pence)} a day` : null;
 }
+
+// Plan catalogue v3 (flag `billing.plans_v3`, src/selecta/billing/plans.py): Plus and Pro. The
+// ids stay standard and premium, as the server's do. The amounts match CATALOGUE_V3 in
+// src/selecta/billing/live_prices.py; prices.test.ts holds the two together.
+export const PLAN_PRICES_V3: PlanPrices = {
+  free: plan('free', 'Free', 0, 0),
+  standard: plan('standard', 'Plus', 799, 6900),
+  premium: plan('premium', 'Pro', 1499, 12900),
+};
+
+/** The built-in prices of a catalogue version: v3's from 3 on, else the ones above. */
+export function builtInPrices(version: number): PlanPrices {
+  return version >= 3 ? PLAN_PRICES_V3 : PLAN_PRICES;
+}
+
+/** What paying yearly saves against twelve monthly payments, in pence, worked out from the two
+ * real prices (never a made-up "was" price); 0 when it saves nothing. */
+export function yearlySavingPence(monthPence: number, yearPence: number): number {
+  return Math.max(0, monthPence * 12 - yearPence);
+}
+
+/** Cloud storage add-ons (flag `billing.storage_addons`, src/selecta/billing/offers.py): shown
+ * only to accounts with the hosted grant. The amounts match STORAGE_ADDONS there. */
+export type StorageAddonId = 'storage_100' | 'storage_250' | 'storage_500';
+export type StorageAddon = { id: StorageAddonId; label: string; monthPence: number; yearPence: number };
+export const STORAGE_ADDONS: readonly StorageAddon[] = [
+  { id: 'storage_100', label: '100 GB', monthPence: 499, yearPence: 4900 },
+  { id: 'storage_250', label: '250 GB', monthPence: 999, yearPence: 9900 },
+  { id: 'storage_500', label: '500 GB', monthPence: 1799, yearPence: 17900 },
+];
+/** The trial locker every v3 plan has for an account with the hosted grant. */
+export const TRIAL_LOCKER = { gb: 5, exports: 3 } as const;
+
+/** The Party Night Pass (flag `billing.party_pass`): one Pro room within 24 hours, on Free or Plus. */
+export const PARTY_PASS = { pence: 499, hours: 24, guests: 100, roomHours: 12 } as const;
+
+/** Lucy's extra usage packs as Plan and billing names them (flag `billing.lucy_packs`); what is on
+ * sale comes from the server's pack catalogue, and these name its price. */
+export const LUCY_PACK_OFFERS = [
+  { id: 'boost', label: 'Boost', pence: 399 },
+  { id: 'marathon', label: 'Marathon', pence: 999 },
+] as const;

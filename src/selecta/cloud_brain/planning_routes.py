@@ -10,7 +10,7 @@ loop (FastAPI runs a plain `def` route there), and the stricter `planning` rate 
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import sqlalchemy as sa
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -22,6 +22,9 @@ from selecta.cloud_brain import idea_songs, planning
 from selecta.engine_store import EngineStore, facts_store
 from selecta.identity.tokens import Claims
 from selecta.storage.artifacts import ArtifactStore
+
+if TYPE_CHECKING:
+    from selecta.taste.graph import TasteSnapshot
 
 Language = Literal["balanced", "seamless", "punchy", "wordplay"]
 Stems = Literal["never", "sometimes", "often"]
@@ -315,10 +318,12 @@ def install(
             if body.songs is not None
             else _all_workspace_song_ids(store)
         )
+        # one read of the member's taste serves the shortlist and the planner's memory
+        taste = _taste(store)
         many = None
         if len(named) > planning.MAX_ORDER_SONGS:
             many = _best_suited(
-                store, named, body.idea, (body.start, body.end), loved=body.loved
+                store, named, body.idea, (body.start, body.end), loved=body.loved, taste=taste
             )
         pool_ids = many[0] if many else named
         found, missing = songs_of(store, pool_ids, playable=True)
@@ -362,7 +367,7 @@ def install(
                 body.stems,
                 None if body.energy_arc is None else [p / 100 for p in body.energy_arc],
                 body.seed,
-                memory=_memory(store),
+                memory=_memory(store, taste),
                 years=years,
                 phrases=phrases,
             )
@@ -610,9 +615,11 @@ def _best_suited(
     keep: tuple[int | None, ...],
     *,
     loved: dict[int, int] | None = None,
+    taste: TasteSnapshot | None = None,
 ) -> tuple[list[int], set[int], set[int]]:
     """Of a big library, the `MAX_ORDER_SONGS` songs that suit the idea and pinned anchors best
-    (musically — never by title), plus the pinned opener/ending songs."""
+    (musically, never by title), plus the pinned opener/ending songs. `taste`: the member's
+    snapshot when the caller already read it (read here otherwise)."""
     from selecta.planner_core.vibes import eligible, resolve_vibe, traits_of
 
     vibe = resolve_vibe(idea)
@@ -629,22 +636,38 @@ def _best_suited(
     years = _release_years(store, [song.id for song in found])
     traits = traits_of(found, years)
     loved_map = loved or {}
+    if taste is None:
+        taste = _taste(store)
+    harmonic_protected = taste.protected_harmonic_ids()
 
     def rank_key(song):
         belongs = float(vibe.belongs(song, traits[song.id]))
         affinity = _anchor_affinity(song, anchors)
         room_soft = min(max(int(loved_map.get(song.id, 0)), 0), 5) * 0.02
-        return (-(affinity + belongs + room_soft), song.id)
+        taste_prior = taste.song_prior(song.id)
+        harmonic_lift = 0.25 if song.id in harmonic_protected else 0.0
+        return (-(affinity + belongs + room_soft + taste_prior + harmonic_lift), song.id)
 
     ranked = sorted(eligible(vibe, pool, traits), key=rank_key)
+    # Protect pinned anchors AND approved harmonic pairs before MAX_ORDER_SONGS truncation
     wanted = list(dict.fromkeys(pinned_ids))
-    best = [song.id for song in ranked if song.id not in set(wanted)]
-    return [*wanted, *best[: planning.MAX_ORDER_SONGS - len(wanted)]], set(ids), out
+    eligible_ids = {song.id for song in ranked}
+    for a_id, b_id in taste.harmonic_yes:
+        if len(wanted) >= planning.MAX_ORDER_SONGS - 2:
+            break
+        if a_id in eligible_ids and b_id in eligible_ids:
+            if a_id not in wanted:
+                wanted.append(a_id)
+            if b_id not in wanted:
+                wanted.append(b_id)
+    wanted_set = set(wanted)
+    best = [song.id for song in ranked if song.id not in wanted_set]
+    return [*wanted, *best[: max(0, planning.MAX_ORDER_SONGS - len(wanted))]], set(ids), out
 
 
 def _crowd_blend_marks(store: EngineStore) -> list[tuple[int, int, int]]:
-    """Room-loved blends (`next_song_id > 0, rooms > 0`) from rooms where `learn_from_guests`
-    was enabled."""
+    """Personal room-loved blends (`zone_key == ""`, `next_song_id > 0, rooms > 0`) from rooms
+    where `learn_from_guests` was enabled. Strictly excludes Business venue-zone marks."""
     if not store.workspace_id:
         return []
     from selecta.rooms.social_schema import crowd_marks
@@ -658,6 +681,7 @@ def _crowd_blend_marks(store: EngineStore) -> list[tuple[int, int, int]]:
                     crowd_marks.c.rooms,
                 ).where(
                     crowd_marks.c.workspace_id == store.workspace_id,
+                    crowd_marks.c.zone_key == "",
                     crowd_marks.c.next_song_id > 0,
                     crowd_marks.c.rooms > 0,
                 )
@@ -667,15 +691,25 @@ def _crowd_blend_marks(store: EngineStore) -> list[tuple[int, int, int]]:
     return [(int(row.song_id), int(row.next_song_id), int(row.rooms)) for row in rows]
 
 
-def _memory(store: EngineStore):
-    """What this workspace's seams, verdicts, opt-in room guest blend reactions and answers on
-    Harmonic matches teach the planner (`planner_core.memory.SeamMemory`)."""
+def _taste(store: EngineStore) -> TasteSnapshot:
+    """The member's taste snapshot (`taste.graph.load_taste`), read once per request."""
+    from selecta.taste.graph import load_taste
+
+    return load_taste(store.engine, store.workspace_id)
+
+
+def _memory(store: EngineStore, taste: TasteSnapshot | None = None):
+    """What this workspace's seams, verdicts, Unified Taste Graph (favourites, listening affinity,
+    opt-in room guest reactions) and Harmonic matches teach the planner (`SeamMemory`). `taste`:
+    the snapshot the caller already read, so one request reads it once."""
     from selecta.cloud_brain import chord_answers
     from selecta.engine_store import seams
     from selecta.planner_core.memory import SeamMemory
+    from selecta.taste.graph import teach_memory
 
     mem = SeamMemory.from_states(seams.records(store))
-    mem.learn_crowd_blends(_crowd_blend_marks(store))
+    # the snapshot's crowd blends are the same personal, opted-in marks `_crowd_blend_marks` reads
+    teach_memory(mem, _taste(store) if taste is None else taste)
     return chord_answers.taught(mem, store)
 
 

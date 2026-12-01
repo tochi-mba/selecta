@@ -422,7 +422,7 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
 }
 
 /** From the side on a wide screen, from the bottom on a phone. */
-export function Drawer(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Drawer(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; keepsChrome?: boolean; className?: string }) {
   return <Overlay kind="drawer" {...props} />;
 }
 

@@ -12,6 +12,7 @@ import numpy as np
 
 from selecta import flags
 from selecta.analysis.song import SongInfo
+from selecta.discovery.chord_index import quiet_bars
 from selecta.discovery.sequence import harmonic_sequence
 from selecta.lyrics.lrclib import clean_artist, parse_lrc
 from selecta.lyrics.match import LyricLink, SongFacts, discover
@@ -49,6 +50,57 @@ def spread_out(rows: list[dict], limit: int) -> list[dict]:
             seen_artists |= set(names(row))
         left = later
     return [*chosen, *left][:limit]
+
+
+TempoAndKey = dict[int, tuple[float | None, str | None]]
+"""A song's tempo and key as Harmonic matches shows them: (bpm, Camelot), corrections first."""
+
+
+def listed_rows(found: list[dict], limit: int, facts: TempoAndKey | None = None) -> list[dict]:
+    """What Harmonic matches lists, on the Desktop and in Cloud: the links not answered yet whose
+    key move a suggestion may use (`chord_index.vocal_safe_shift`; a link found before that rule
+    may move a song further), those that play best first and spread out, at most `limit` (200 at
+    most), then every answered link as it is. `facts` puts each song's tempo and key on the
+    payload (`bpm_a`, `camelot_a`, ...) for the card."""
+    from selecta.discovery.chord_index import rank_discovery_rows
+
+    known = facts or {}
+    for row in found:
+        payload = row.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        for side in ("a", "b"):
+            bpm, camelot = known.get(int(row[f"song_{side}"]), (None, None))
+            if camelot and not payload.get(f"camelot_{side}"):
+                payload[f"camelot_{side}"] = camelot
+            if bpm and not payload.get(f"bpm_{side}"):
+                payload[f"bpm_{side}"] = round(float(bpm), 1)
+    bpms = {song_id: float(bpm) for song_id, (bpm, _) in known.items() if bpm}
+    waiting = rank_discovery_rows(
+        [row for row in found if row["status"] == "new"], bpm_by_song=bpms, vocal_safe_only=True
+    )
+    answered = [row for row in found if row["status"] != "new"]
+    return [*spread_out(waiting, max(0, min(limit, 200))), *answered]
+
+
+def library_facts(conn: sqlite3.Connection, song_ids: set[int]) -> TempoAndKey:
+    """The Desktop library's tempo and key for these songs, a correction winning (`listed_rows`)."""
+    ids = sorted(int(song_id) for song_id in song_ids)
+    facts: TempoAndKey = {}
+    for start in range(0, len(ids), 500):
+        chunk = ids[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for table in ("analysis", "song_overrides"):
+            try:
+                rows = conn.execute(
+                    f"SELECT song_id, bpm, camelot FROM {table} WHERE song_id IN ({marks})", chunk
+                ).fetchall()
+            except sqlite3.Error:
+                continue
+            for song_id, bpm, camelot in rows:
+                was_bpm, was_key = facts.get(int(song_id), (None, None))
+                facts[int(song_id)] = (bpm or was_bpm, camelot or was_key)
+    return facts
 
 
 def _save(conn: sqlite3.Connection, a: int, b: int, kind: str, payload: dict, score: float) -> None:
@@ -213,7 +265,9 @@ def audio_links(
         if before_pair is not None:
             before_pair()
         full = max(matches[pair[0]], matches[pair[1]]) >= MOST_PER_SONG
-        sequence = None if full else harmonic_sequence(a.chroma_bars, b.chroma_bars)
+        sequence = (
+            None if full else harmonic_sequence(a.chroma_bars, b.chroma_bars, b_quiet=quiet_bars(b))
+        )
         if sequence is not None:
             a_bar, b_bar = sequence["a_bar"], sequence["b_bar"]
             if a_bar >= len(a.bar_times) or b_bar >= len(b.bar_times):

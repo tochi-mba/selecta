@@ -54,6 +54,7 @@ const paths = {
   download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   cloud: 'M7 18h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.3 1.5A3.3 3.3 0 0 0 7 18Z',
   speaker: 'M6 3h12v18H6ZM12 7v.1M15 14.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  heart: 'M12 20s-8-4.6-8-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 8 2.4C20 15.4 12 20 12 20Z',
 } as const;
 
 export type IconName = keyof typeof paths;

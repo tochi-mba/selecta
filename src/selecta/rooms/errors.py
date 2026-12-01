@@ -44,6 +44,8 @@ class Refusal(StrEnum):
     # The first room is on us (`rooms.first_free`).
     FREE_ROOM_USED = "free_room_used"
     VERIFY_EMAIL = "verified_email_required"
+    # Plan catalogue v3: a plan with a monthly number of rooms has opened them all this month.
+    MONTHLY_ROOMS_USED = "monthly_rooms_used"
 
 
 MESSAGES = {
@@ -94,6 +96,9 @@ MESSAGES = {
     Refusal.NO_SPEAKER: "No device is playing the music right now, so the room can't vote.",
     Refusal.FREE_ROOM_USED: "You've hosted your free room. Rooms are part of Premium.",
     Refusal.VERIFY_EMAIL: "Verify your email address first, then open your free room.",
+    Refusal.MONTHLY_ROOMS_USED: (
+        "You've opened this month's rooms on your plan. They come back on the 1st."
+    ),
 }
 
 

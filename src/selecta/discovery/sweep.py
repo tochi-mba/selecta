@@ -13,7 +13,9 @@ import numpy as np
 from selecta.analysis.song import SongInfo
 from selecta.discovery.search import audio_links, audio_search, store_of
 
-VERSION = 1
+VERSION = 2
+"""Part of every pair's fingerprint: changing how pairs are compared compares every pair again.
+2: only the key moves `chord_index.vocal_safe_shift` allows (`harmonic_sequence`)."""
 # what the old path makes on its first run; `lib0009discovery` makes the same table
 COMPARISONS = '''CREATE TABLE IF NOT EXISTS discovery_comparisons (
         song_a INTEGER NOT NULL, song_b INTEGER NOT NULL,

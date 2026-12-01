@@ -94,6 +94,7 @@ const ELSEWHERE: Partial<Record<FlagId, string>> = {
   'lucy.cloud_conversation': `Lucy's conversation in the browser. ${LOCAL_FIRST_SHELL}`,
   ...Object.fromEntries(([
     'cloud.welcome_jobs', 'cloud.try_blend', 'cloud.welcome_prices', 'cloud.welcome_durability', 'cloud.welcome_promises',
+    'cloud.welcome_stage', 'cloud.welcome_lucy', 'cloud.welcome_plans_dual', 'cloud.welcome_storage_addons', 'cloud.welcome_party_pass',
   ] as FlagId[]).map((id) => [id, LANDING_PAGE])),
 };
 

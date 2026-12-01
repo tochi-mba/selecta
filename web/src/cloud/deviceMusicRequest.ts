@@ -24,6 +24,7 @@ import { isFirst } from './measuringControl';
 import { flagListed } from '../flags';
 import { CATALOGUE_CHANGED_EVENT } from './eventNames';
 import { groupVersions, hereBySong, linkBySong, rememberGrouping, setBySong, whereBySong, type Grouping } from './songVersions';
+import { isFavourite } from './taste';
 
 /** The local-first shell's request adapter (ADR-0462 "one adapter per route family").
  *
@@ -267,6 +268,8 @@ export function libraryPage(songs: CatalogueSong[], search: URLSearchParams, kno
       if (placed !== null) return placed;
       const where = availabilityOf(song, known);
       if (song.set_aside && state !== 'attention' && state !== 'missing') return false;
+      // learning.favourites: the songs with a heart (cloud/taste.ts)
+      if (state === 'favourites') return isFavourite(song.id);
       if (state === 'ready') return where === 'here' || where === 'hosted';
       // R6: plays now, here or on another of the person's devices that is open
       if (state === 'playable_now') return where === 'here' || where === 'hosted' || (known.elsewhere?.(song.id).online.length ?? 0) > 0;

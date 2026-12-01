@@ -76,8 +76,8 @@ describe('before the free room opens', () => {
     await settle();
     current = room();
     await press('Open my free room');
-    // the room opens with the host's answer to "Let guests' transition reactions shape my DJ engine", ticked to begin with
-    expect(calls).toContainEqual({ path: '/rooms', method: 'POST', body: JSON.stringify({ name: 'Party', settings: { learn_from_guests: true } }) });
+    // the room opens with the host's answer to "Let guests' transition reactions shape my DJ engine", unticked to begin with (T-20261129-20f7)
+    expect(calls).toContainEqual({ path: '/rooms', method: 'POST', body: JSON.stringify({ name: 'Party', settings: { learn_from_guests: false } }) });
     expect(screen.getByText('Party is open. This is your free room. Share the code to let guests in.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'First party' })).toBeInTheDocument();
     // the room's own limits, as it opened with them
@@ -86,13 +86,23 @@ describe('before the free room opens', () => {
 });
 
 describe('what the host chose before opening', () => {
-  it('opens the room without learning from guests when the host unticks it', async () => {
+  it('opens the room learning from guests only when the host ticks it', async () => {
     mount();
     await settle();
     await act(async () => { screen.getByRole('checkbox', { name: /Let guests’ transition reactions shape my DJ engine/ }).click(); });
     current = room({ first_free: false });
     await press('Open room');
-    expect(calls).toContainEqual({ path: '/rooms', method: 'POST', body: JSON.stringify({ name: 'Party', settings: { learn_from_guests: false } }) });
+    expect(calls).toContainEqual({ path: '/rooms', method: 'POST', body: JSON.stringify({ name: 'Party', settings: { learn_from_guests: true } }) });
+  });
+
+  it('has no learning box with rooms.learn_from_guests off, and opens with nothing to say about it', async () => {
+    setFlags({ 'rooms.learn_from_guests': false });
+    mount();
+    await settle();
+    expect(screen.queryByRole('checkbox', { name: /shape my DJ engine/ })).toBeNull();
+    current = room({ first_free: false });
+    await press('Open room');
+    expect(calls).toContainEqual({ path: '/rooms', method: 'POST', body: JSON.stringify({ name: 'Party', settings: {} }) });
   });
 });
 

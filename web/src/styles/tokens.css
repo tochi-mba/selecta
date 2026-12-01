@@ -23,6 +23,9 @@
   --request: #6fd3ff;
   /* a QR code's quiet zone is white in either theme, or phones cannot read it (rooms, display) */
   --scan-white: #fff;
+  /* Lucy's character face stays dark ink with cream eyes in both themes (LUCY-ui) */
+  --lucy-face-ink: #10150f;
+  --lucy-face-eye: #f4f4eb;
   /* Light's palette, written once. Light is switched on two ways, chosen by hand ([data-theme='light'])
      or by a light device while the choice is System; both switches below only point here, so the two
      can never drift apart again. */

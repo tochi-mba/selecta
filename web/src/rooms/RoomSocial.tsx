@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useFlag } from '../flags';
 import { Action } from '../ui/controls';
 import { Field } from '../ui/primitives';
 import { NumberField } from './RoomLimits';
@@ -57,6 +58,8 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
   save: (change: Partial<SocialSettings>, group: SocialGroup) => void;
   tell: (words: string, problem?: boolean) => void;
 }) {
+  // rooms.learn_from_guests: the host's choice exists only with its flag on (T-20261129-20f7)
+  const learnFlag = useFlag('rooms.learn_from_guests');
   const [open, setOpen] = useState<Round | null>(null);
   // seconds left, counted down here between reads so the host sees the same clock as the phones
   const [left, setLeft] = useState(0);
@@ -125,11 +128,11 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
         <SettingsSection title="Together" saved={saved === 'together'}>
           {on.keeps && <Check label="Guests can keep songs" help="A heart saves the playing song on the guest’s own phone." checked={settings.keeps} change={(keeps) => save({ keeps }, 'together')} />}
           {on.reactions && <Check label="Guests can react" help="Guests love a song or the blend into it. The room sees counts, never who tapped." checked={settings.reactions} change={(reactions) => save({ reactions }, 'together')} />}
-          {on.reactions && settings.reactions && (
+          {on.reactions && settings.reactions && learnFlag && (
             <Check
               label="Let guests’ transition reactions shape my DJ engine"
-              help="Guests’ “Loved that blend” taps gently train your account’s transitions over time. Turn off to keep this room separate."
-              checked={settings.learn_from_guests ?? true}
+              help="Guests’ “Loved that blend” taps gently train your account’s transitions over time. Leave it off to keep this room separate."
+              checked={settings.learn_from_guests ?? false}
               change={(learn_from_guests) => save({ learn_from_guests }, 'together')}
             />
           )}

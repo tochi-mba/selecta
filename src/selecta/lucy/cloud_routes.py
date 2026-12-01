@@ -29,6 +29,7 @@ from selecta.lucy import (
 )
 from selecta.lucy.cloud_proposals import ProposalError
 from selecta.lucy.cloud_store import NotFound
+from selecta.lucy.page_context import PageContext, expected_of
 from selecta.persistence import transaction
 from selecta.usage import meters
 
@@ -56,6 +57,8 @@ class TurnBody(BaseModel):
     selection: dict[str, Any] | None = Field(default=None, max_length=4)
     # the playback device this was typed on (ADR-0476 item 22); unknown ids are ignored
     device_id: str | None = Field(default=None, max_length=36)
+    # what the page shows (ADR-0490 phase 4): the page's word, checked before it is used
+    page_context: PageContext | None = None
 
 
 class RetryBody(BaseModel):
@@ -207,6 +210,10 @@ def install_routes(
 ) -> None:
     runner = runner or cloud_agent.RUNNER
     _check_at_startup(app, engine)
+    from selecta.lucy import cloud_jobs_routes  # hooks, card reruns, the staff trace (phase 5)
+
+    cloud_jobs_routes.install(app, engine=engine, current_claims=current_claims,
+                              principal_for=principal_for)
 
     def who(request: Request, claims: Claims, action=WorkspaceAction.MIXES_READ):
         principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
@@ -360,11 +367,26 @@ def install_routes(
             return None, None
         return device.id, device.name
 
+    def shown_revision(conn, ws: str, conversation_id: str, revision: str | None) -> str | None:
+        """The proposal revision the page says is on screen, only when it is this
+        conversation's own; any other id is dropped, never refused."""
+        if not revision:
+            return None
+        try:
+            row = cloud_proposals.row_by_id(conn, ws, revision)
+        except ProposalError:
+            return None
+        return row.id if row.conversation_id == conversation_id else None
+
     def start_turn(principal, conversation_id: str, client_id: str, text: str,
-                   device_id: str | None = None) -> dict:
+                   device_id: str | None = None, *, page: PageContext | None = None,
+                   selection: dict[str, Any] | None = None,
+                   expected_revision: str | None = None) -> dict:
         ws = principal.workspace.id
         with transaction(engine, ws) as conn:
             mine(conn, principal, conversation_id)
+            expected = shown_revision(conn, ws, conversation_id,
+                                      expected_of(expected_revision, page))
             choices = cloud_settings.choices(conn, principal.user.id)
             if not choices["enabled"] or not choices["phases"]["chat"]:
                 raise HTTPException(status_code=403, detail={
@@ -383,7 +405,7 @@ def install_routes(
                 plan = cloud_agent.admit(
                     conn, ws, conversation_id, text, timezone=principal.user.timezone,
                     rules=getattr(app.state, "flag_rules", None),
-                    proposals_on=bool(choices["phases"]["proposals"]),
+                    proposals_on=bool(choices["phases"]["proposals"]), page=page,
                 )
                 turn = cloud_store.add_turn(conn, ws, conversation_id, client_id, text,
                                             device, device_name)
@@ -409,7 +431,8 @@ def install_routes(
         runner.start(cloud_agent.Job(
             engine=engine, workspace_id=ws, user_id=principal.user.id,
             conversation_id=conversation_id, turn_id=turn["id"], text=text, plan=plan,
-            device_id=device,
+            device_id=device, page=page, selection=selection if expected else None,
+            expected_revision=expected,
             timezone=principal.user.timezone, proposals_on=choices["phases"]["proposals"],
             rules=getattr(app.state, "flag_rules", None),
             provider_factory=getattr(app.state, "lucy_cloud_provider", None)
@@ -424,7 +447,8 @@ def install_routes(
     ):
         principal = who(request, claims)
         return start_turn(principal, conversation, body.client_id, body.text.strip(),
-                          body.device_id)
+                          body.device_id, page=body.page_context, selection=body.selection,
+                          expected_revision=body.expected_revision)
 
     @app.post("/api/lucy-cloud/conversations/{conversation}/retry")
     def retry(
@@ -595,14 +619,43 @@ def install_routes(
 
     @app.get("/api/lucy-cloud/memory")
     def memory(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
+        """What Lucy is told she remembers: the house rules kept in What Lucy remembers, while
+        that card is on for the account (`learning.lucy_memory`); they are forgotten there."""
         principal = who(request, claims)
         with transaction(engine, principal.workspace.id) as conn:
             sent = can_see(conn, principal).provider_receives()
+            facts = house_rules(conn, principal)
         return {
-            "facts": [],
+            "facts": facts,
             "history": {"enabled": False, "events": 0, "top": [], "period": None},
             "provider_receives": sent,
         }
+
+    def house_rules(conn, principal) -> list[dict[str, Any]]:
+        import datetime as dt
+
+        import sqlalchemy as sa
+
+        from selecta.lucy import cloud_seeds, cloud_weft, policy
+        from selecta.taste.schema import lucy_cloud_memory as kept
+
+        ws = principal.workspace.id
+        if not cloud_weft.flag_on(conn, ws, getattr(app.state, "flag_rules", None),
+                                  cloud_seeds.MEMORY_FLAG):
+            return []
+        rows = conn.execute(
+            sa.select(kept.c.id, kept.c.kind, kept.c.subject, kept.c.value, kept.c.updated_at)
+            .where(kept.c.workspace_id == ws, kept.c.forgotten.is_(False))
+            .order_by(kept.c.updated_at.desc(), kept.c.id).limit(cloud_seeds.RULES_SAID)
+        ).all()
+        return [{
+            "id": row.id, "kind": "explicit", "subject": row.subject or "House rule",
+            "value": policy.clean_text(row.value, 300),
+            "label": policy.clean_text(row.value, 300),
+            "source": {"from": "What Lucy remembers"}, "confidence": None,
+            "conversation_id": None,
+            "updated_at": dt.datetime.fromtimestamp(float(row.updated_at), dt.UTC).isoformat(),
+        } for row in rows]
 
 
 __all__ = ["BASE", "install_routes", "status_of"]

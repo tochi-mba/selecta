@@ -70,8 +70,9 @@ def _line(text: str, source: str) -> str:
 
 
 def dynamic(conn: sqlite3.Connection, app: Any, conversation: str, selection: dict | None,
-            lib_count: int | None = None) -> str:
-    """Live facts and memory, highest priority first, cut to the budget (LU-310-05)."""
+            lib_count: int | None = None, seeded: list[str] | None = None) -> str:
+    """Live facts and memory, highest priority first, cut to the budget (LU-310-05).
+    `seeded` names what the page seeded this turn (`local_seeds`), each already checked."""
     stamp = now_iso()
     config = lucy_settings.get(conn)
     sections: list[tuple[str, list[str]]] = []
@@ -103,6 +104,8 @@ def dynamic(conn: sqlite3.Connection, app: Any, conversation: str, selection: di
         focus.append(_line(f"This conversation is about: {scope}", "opened from the editor"))
     if selection:
         focus.append(_line(f"Selected in the proposal: {selection}", "the person's selection"))
+    for words in seeded or ():
+        focus.append(_line(f"Stored as {words}; use the name in a plan", "the page"))
     if focus:
         sections.append(("What the person is pointing at", focus))
     explicit = [f for f in memory.facts(conn, conversation) if f["kind"] == "explicit"]

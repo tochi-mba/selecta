@@ -77,9 +77,11 @@ STARTING_TABLE = [
     (Tier.STANDARD, RequestClass.EVERYDAY, "sonnet-medium"),
     (Tier.STANDARD, RequestClass.PLANNING, "sonnet-medium"),
     (Tier.STANDARD, RequestClass.DEEP_PLAN, "sonnet-medium"),
-    (Tier.PREMIUM, RequestClass.QUICK, "opus-high"),
-    (Tier.PREMIUM, RequestClass.EVERYDAY, "opus-high"),
-    (Tier.PREMIUM, RequestClass.PLANNING, "opus-high"),
+    # Premium routes by turn class since 2026-11-30
+    # (docs/verification/2026-11-30-lucy-premium-routing.md)
+    (Tier.PREMIUM, RequestClass.QUICK, "haiku-low"),
+    (Tier.PREMIUM, RequestClass.EVERYDAY, "sonnet-medium"),
+    (Tier.PREMIUM, RequestClass.PLANNING, "sonnet-medium"),
     (Tier.PREMIUM, RequestClass.DEEP_PLAN, "opus-high"),
 ]
 

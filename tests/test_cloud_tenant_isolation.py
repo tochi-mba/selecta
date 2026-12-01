@@ -26,6 +26,7 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from tenant_isolation_brain_routes import BRAIN_SCOPED
 from tenant_isolation_staff_routes import STAFF_ONLY
+from tenant_isolation_taste_routes import TASTE_SCOPED
 
 from selecta.api_cloud import create_cloud_app
 from selecta.identity.tokens import BadSignature, Claims
@@ -77,6 +78,7 @@ CAPABILITY_ONLY = {
     ("GET", "/api/guest/rooms/{room_id}/pulse"), ("GET", "/api/guest/rooms/{room_id}/recap"),
     ("POST", "/api/guest/rooms/{room_id}/reactions"),
     ("DELETE", "/api/guest/rooms/{room_id}/reactions"),
+    ("POST", "/api/guest/rooms/{room_id}/vibe"),
     ("POST", "/api/guest/rooms/{room_id}/rounds/{round_id}/vote"),
     ("PUT", "/api/guest/rooms/{room_id}/requests/{request_id}/dedication"),
     ("DELETE", "/api/guest/rooms/{room_id}/requests/{request_id}/dedication"),
@@ -546,6 +548,8 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/room-recaps"): None,
     # song facts and planning over the caller's own catalogue (cloud.brain)
     **BRAIN_SCOPED,
+    # favourites, listening, What Lucy remembers and room presets: the caller's own only
+    **TASTE_SCOPED,
 }
 # The scoped routes that name one resource. In his own workspace, Bob asking for Alice's
 # resource must get the same answer as asking for one that doesn't exist.
@@ -636,7 +640,8 @@ def world(tmp_path, monkeypatch):
     # `library.places`, one cloud hand-off behind `cloud.studio_seams` and the export by
     # catalogue song behind `cloud.one_mixer`; on here for the same reason.
     flags.use("+business.orgs +business.zones +library.art_embedded +library.art_lookup"
-              " +storage.upload_identity +library.places +cloud.studio_seams +cloud.one_mixer")
+              " +storage.upload_identity +library.places +cloud.studio_seams +cloud.one_mixer"
+              " +learning.lucy_memory")
 
     engine = make_engine(f"sqlite:///{tmp_path / 'cloud.sqlite'}")
     migrate.upgrade(engine)
@@ -724,6 +729,8 @@ def world(tmp_path, monkeypatch):
                 "draft": 1,
                 "position": 1,
                 "discovery_id": 1,
+                "memory_id": new_id(),
+                "preset_id": new_id(),
             },
             "derived": derived,
             "alice_keys": {original_key(alice_ws, asset_id), derived, f"s/{session_id}/object"},

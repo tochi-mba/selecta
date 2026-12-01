@@ -16,9 +16,10 @@ from sqlalchemy import select
 from sqlalchemy.engine import Engine
 from starlette.concurrency import run_in_threadpool
 
+from selecta import flags
 from selecta.admin import state as emergency_state
 from selecta.authz.roles import WorkspaceAction
-from selecta.billing import live_prices, plans, stripe_sync
+from selecta.billing import live_prices, offers, stripe_sync
 from selecta.billing.schema import (
     checkout_consents,
     insert_ignore,
@@ -36,7 +37,6 @@ from selecta.billing.webhooks import (
 )
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
-from selecta.usage import quota
 
 
 class CheckoutRequest(BaseModel):
@@ -53,6 +53,9 @@ class CheckoutRequest(BaseModel):
 
 class PortalRequest(BaseModel):
     return_url: str | None = Field(default=None, max_length=2048)
+    # Open the portal straight at cancelling the plan (flag `billing.one_click_cancel`, UK DMCC):
+    # one confirmation in Stripe, the plan runs to the end of the period and nothing is deleted.
+    cancel: bool = False
 
 
 def _trusted_origin(url: str, origins: tuple[str, ...]) -> bool:
@@ -100,6 +103,17 @@ def _paused(conn: Any, workspace_id: str) -> bool:
         .limit(1)
     ).first()
     return found is not None
+
+
+def _cancellable_subscription(conn: Any, workspace_id: str) -> str | None:
+    """The workspace's live subscription, for the portal's cancel flow, or None."""
+    return conn.execute(
+        select(subscriptions.c.stripe_subscription_id)
+        .where(subscriptions.c.workspace_id == workspace_id,
+               subscriptions.c.status.in_(("active", "trialing", "past_due")))
+        .order_by(subscriptions.c.updated_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
 
 
 def _checkout_prices() -> dict[str, PricePlan]:
@@ -183,14 +197,8 @@ def install_routes(
             raise HTTPException(status_code=400, detail={"code": "untrusted_origin"})
         principal = billing_principal(claims, request)
         prices = _checkout_prices()
-        price_id = next(
-            (
-                key
-                for key, value in prices.items()
-                if value.plan_id == body.plan and value.interval == body.interval
-            ),
-            None,
-        )
+        # the current catalogue version's price, never one of a version not released yet
+        price_id = offers.checkout_price(prices, body.plan, body.interval)
         if not price_id:
             raise HTTPException(status_code=503, detail={"code": "price_unavailable"})
         try:
@@ -300,10 +308,15 @@ def install_routes(
                     stripe_customers.c.workspace_id == principal.workspace.id
                 )
             ).scalar_one_or_none()
+            cancelling = (
+                _cancellable_subscription(conn, principal.workspace.id)
+                if body.cancel and flags.on("billing.one_click_cancel") else None
+            )
         if not customer_id:
             raise HTTPException(status_code=409, detail={"code": "billing_customer_not_found"})
         try:
             session = stripe().create_portal_session(
+                **({"cancel_subscription_id": cancelling} if cancelling else {}),
                 customer_id=customer_id,
                 return_url=return_url,
                 idempotency_key=_stripe_idempotency(
@@ -366,12 +379,8 @@ def install_routes(
                 conn, event_id=stored.event_id, client=stripe(), price_map=price_map
             )
             for workspace_id in result.workspaces:
-                entitlement = stripe_sync.effective_entitlement(conn, workspace_id)
-                quota.set_limit(
-                    conn,
-                    workspace_id,
-                    plans.plan_for(entitlement.plan_id, entitlement.plan_version),
-                )
+                # the plan's limit, or a v3 plan's storage add-on (billing.offers)
+                offers.apply_storage_limit(conn, workspace_id)
         return {"received": True, "status": result.status}
 
     live_prices.install_routes(app)  # GET /api/billing/prices, open to everyone
@@ -379,6 +388,13 @@ def install_routes(
     from selecta.billing import lucy_packs_routes  # here: that module borrows this one's helpers
 
     lucy_packs_routes.install_routes(
+        app, engine=engine, allowed_origins=allowed_origins, current_claims=current_claims,
+        principal_for=principal_for,
+    )
+
+    from selecta.billing import offers_routes  # storage add-ons and the Party Night Pass
+
+    offers_routes.install_routes(
         app, engine=engine, allowed_origins=allowed_origins, current_claims=current_claims,
         principal_for=principal_for,
     )

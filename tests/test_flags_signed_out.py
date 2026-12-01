@@ -36,10 +36,20 @@ def test_every_signed_out_flag_is_a_cloud_release_flag_that_can_be_turned_off():
         assert "flags/signed_out.py" in flag.about, flag_id
 
 
+# The landing parts that show what billing sells follow the billing flag that sells it, and ship
+# off as it does; with both on, every signed-out part is on.
+SOLD = ("cloud.welcome_plans_dual", "cloud.welcome_storage_addons", "cloud.welcome_party_pass")
+BILLING = ("billing.plans_v3", "billing.storage_addons", "billing.party_pass")
+SELLING = " ".join(f"+{flag_id}" for flag_id in (*BILLING, *SOLD))
+
+
 def test_the_answers_follow_the_build_and_name_nothing_else():
     flags.use("")
+    said = signed_out.answers()
+    assert {flag_id for flag_id, on in said.items() if not on} == set(SOLD)
+    flags.use(SELLING)
     assert signed_out.answers() == dict.fromkeys(signed_out.SIGNED_OUT, True)
-    flags.use("-cloud.try_blend -cloud.welcome_prices")
+    flags.use(f"{SELLING} -cloud.try_blend -cloud.welcome_prices")
     said = signed_out.answers()
     assert said["cloud.try_blend"] is False
     assert said["cloud.welcome_prices"] is False
@@ -65,3 +75,21 @@ def test_no_promise_on_the_landing_page_outruns_the_flag_that_describes_it():
         assert kept in about
     for dropped in ("vocals", "first verse", "clashing", "ending", "30 seconds"):
         assert dropped not in about
+
+
+def test_the_v3_plans_on_the_landing_page_need_the_plans_this_build_sells():
+    """Plus and Pro, the storage add-on and the pass are shown only when billing sells them."""
+    flags.use("+billing.plans_v3 +billing.party_pass")
+    # the billing flags alone do not put anything on the landing page
+    assert not any(signed_out.answers()[flag_id] for flag_id in SOLD)
+    flags.use(
+        "+billing.plans_v3 +billing.party_pass +cloud.welcome_plans_dual +cloud.welcome_party_pass"
+    )
+    said = signed_out.answers()
+    assert said["cloud.welcome_plans_dual"] is True
+    assert said["cloud.welcome_party_pass"] is True
+    # the add-on is for accounts with the hosted grant, so it needs its own flag and billing's
+    assert said["cloud.welcome_storage_addons"] is False
+    flags.use(f"{SELLING} -billing.plans_v3")
+    said = signed_out.answers()
+    assert not any(said[flag_id] for flag_id in SOLD)

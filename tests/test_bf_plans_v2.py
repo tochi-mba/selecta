@@ -153,7 +153,8 @@ def test_v1_stays_first_in_every_catalogue_tuple_oldest_first():
     assert plans.CATALOGUE["standard"][0] is STANDARD_1
     assert plans.CATALOGUE["premium"][0] is PREMIUM_1
     for versions in plans.CATALOGUE.values():
-        assert [plan.version for plan in versions] == [1, 2]
+        # v3 (Plus and Pro) follows, staged behind billing.plans_v3 (test_billing_plans_v3.py)
+        assert [plan.version for plan in versions] == [1, 2, 3]
 
 
 # v2 is current, and differs from v1 only on version and the library soft cap (ADR-0464: the

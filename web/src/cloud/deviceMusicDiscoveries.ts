@@ -36,6 +36,8 @@ export type BrowserDiscovery = {
     // the account's: the Desktop's chord-sequence sweep over stored facts (accountDiscoveries.ts)
     method: 'whole_song_chroma_browser' | 'chord_sequence_account'; similarity: number; edge_similarity: number;
     key_a: string; key_b: string; camelot_a: string; camelot_b: string;
+    /** Each song's tempo, where it is measured: shown beside its key on the card. */
+    bpm_a?: number; bpm_b?: number;
   };
   score: number;
 };

@@ -113,6 +113,18 @@ class _QuotaAdapter(QuotaPort):
     def commit(self, conn: Connection, reservation_id: str) -> None:
         quota.commit(conn, reservation_id)
 
+    def renew(self, conn: Connection, reservation_id: str, until: float) -> None:
+        quota.renew(conn, reservation_id, until)
+
+    def revive(self, conn: Connection, reservation_id: str) -> None:
+        try:
+            quota.revive(conn, reservation_id)
+        except quota.QuotaExceeded as error:
+            raise UploadQuotaExceeded(
+                error.usage.workspace_id, error.requested, error.usage.available_bytes,
+                str(error),
+            ) from error
+
     def release(self, conn: Connection, reservation_id: str) -> None:
         quota.release(conn, reservation_id)
 
@@ -305,6 +317,12 @@ def install_routes(
     def map_error(error: Exception) -> HTTPException:
         if isinstance(error, SessionNotFound):
             return HTTPException(status_code=404, detail=dict(UPLOAD_NOT_FOUND))
+        if isinstance(error, quota.ReservationClosed):
+            # never the reservation's id: the page starts the song's upload afresh
+            return HTTPException(status_code=409, detail={
+                "code": "upload_expired",
+                "message": "This upload ran out of time before it could be kept.",
+            })
         if isinstance(error, (InvalidState, ValueError)):
             return HTTPException(
                 status_code=400, detail={"code": "invalid_upload", "message": str(error)}
@@ -502,7 +520,8 @@ def install_routes(
             _analyse_upload(workspace_id, outcome.asset_id)
         if outcome.error == upload_identity.MISMATCH_WORDS:
             return _outcome_json(outcome, rejection_code=upload_identity.MISMATCH)
-        return _outcome_json(outcome)
+        # a refusal's own code (no room, from a lapsed hold that could not be taken again)
+        return _outcome_json(outcome, rejection_code=upload_checks.rejection_code(outcome))
 
     def jobs():
         """The process's one job store for the work uploads start (analysis, worker checks)."""

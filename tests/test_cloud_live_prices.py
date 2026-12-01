@@ -188,8 +188,11 @@ def test_any_doubt_about_a_price_shows_the_built_in_ones(live, stripe, break_it,
 
     assert found.source == "catalogue" and found.reason == reason and found.price == named
     assert found.amounts == CATALOGUE and found.includes_vat is False
-    # what anyone may read says where the prices came from and nothing about why
-    assert set(found.public()) == {"source", "currency", "prices_include_vat", "plans"}
+    # what anyone may read says where the prices came from, and which catalogue (v2 or v3,
+    # billing.plans_v3) they belong to, and nothing about why
+    assert set(found.public()) == {
+        "source", "currency", "prices_include_vat", "catalogue_version", "plans"
+    }
 
 
 @pytest.mark.parametrize(
@@ -471,6 +474,7 @@ def test_anyone_may_read_the_prices_and_they_carry_no_account_data(client, strip
         "source": "stripe",
         "currency": "gbp",
         "prices_include_vat": True,
+        "catalogue_version": 2,
         "plans": [
             {"id": "free", "name": "Free", "month": 0, "year": 0},
             {"id": "standard", "name": "Standard", "month": 799, "year": 5900},

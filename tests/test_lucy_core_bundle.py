@@ -69,14 +69,9 @@ def test_effects_and_annotations_follow_the_tier_as_local_define_does():
                                  "openWorld": False}
 
 
-def test_two_bundles_do_not_share_tiers_or_touch_the_module_map(monkeypatch):
-    class Untouchable(dict):
-        def _no(self, *args, **kwargs):
-            raise AssertionError("the core read policy.OPERATION_TIERS")
-
-        __getitem__ = get = __contains__ = __setitem__ = setdefault = __iter__ = _no
-
-    monkeypatch.setattr(policy, "OPERATION_TIERS", Untouchable())
+def test_two_bundles_do_not_share_tiers_and_there_is_no_module_map():
+    # LR-0490-13: the module-level tier table is gone; each bundle holds its own tiers
+    assert not hasattr(policy, "OPERATION_TIERS")
     one, two = tiny("cloud", save_tier="save"), tiny("venue", save_tier="propose")
     assert one.tiers["notes.keep"] == "save" and two.tiers["notes.keep"] == "propose"
     assert one.registry() is not two.registry()

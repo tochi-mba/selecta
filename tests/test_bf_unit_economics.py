@@ -102,7 +102,10 @@ def test_the_cost_summary_keeps_observed_io_separate_from_authorizations():
 
 
 def test_usage_observations_capture_mode_and_provenance(world):
-    hosted, default = _seed(world, "2026-11")
+    import datetime as dt
+
+    month = dt.datetime.now(dt.UTC).strftime("%Y-%m")
+    hosted, default = _seed(world, month)
     with transaction(world.engine) as conn:
         read_id = observability.observe(
             conn, hosted, "object_read_bytes", 120,
@@ -115,7 +118,7 @@ def test_usage_observations_capture_mode_and_provenance(world):
         observability.observe(
             conn, default, "render_seconds", 1.5, source="render.worker",
         )
-        rows = {row.workspace_id: row for row in unit_economics.gather(conn, "2026-11")}
+        rows = {row.workspace_id: row for row in unit_economics.gather(conn, month)}
         read = (
             conn.execute(usage_ledger.select().where(usage_ledger.c.id == read_id))
             .mappings()

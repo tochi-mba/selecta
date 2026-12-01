@@ -78,6 +78,12 @@ class RoomEntitlement:
     # for a workspace whose plan has no Rooms. Both empty for a plan with Rooms.
     first_free: bool = False
     first_free_state: str | None = None
+    # A Party Night Pass (`billing.party_pass`): opening a room now spends it, on Pro's terms.
+    party_pass: bool = False
+    # Why a room can't open now, beyond the free room's state: a `Refusal` code (the plan's rooms
+    # for this month are used, say) and the words that name the plan or pass that opens more.
+    refusal: str | None = None
+    message: str | None = None
 
 
 class PlanPort(Protocol):

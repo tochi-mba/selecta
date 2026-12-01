@@ -47,7 +47,7 @@ describe('Harmonic matches in the browser', () => {
     expect(page).toHaveTextContent('Measured here: C major (8B) and G major (9B).');
     expect(page).toHaveTextContent('1 to hear');
     // local mode's chord audition is not offered here
-    expect(screen.queryByRole('button', { name: /Hear what SelectaDJ heard/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Hear blend/ })).toBeNull();
     expect(page).not.toHaveTextContent(/share a chord pattern|chords SelectaDJ detected/);
   });
 
@@ -130,7 +130,7 @@ describe('Harmonic matches in the browser', () => {
   it('skips a pair for now without answering it', async () => {
     const calls = fakeBackend({ 'GET /discoveries': [pair(7, 'First', 'Second'), pair(8, 'Third', 'Fourth')], 'GET /discoveries/progress': progress(4, 4) });
     render(<BrowserHarmonicMatches resolveTrack={everySong} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
     expect(await screen.findByRole('heading', { level: 3, name: 'Third into Fourth' })).toBeVisible();
     expect(calls.every((call) => call.method === 'GET')).toBe(true);
     expect(screen.getByText('2 to hear')).toBeVisible();

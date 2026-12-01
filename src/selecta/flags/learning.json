@@ -34,6 +34,50 @@
       "requires": ["listening_study"],
       "surfaces": ["listening"],
       "words": ["Skip this comparison", "Stop for now"]
+    },
+    "learning.taste_graph": {
+      "label": "Unified Taste Graph",
+      "about": "Unifies song favourites, Cloud listening affinity, crowd marks, seam verdicts, and harmonic answers across the planner and Lucy.",
+      "routes": ["GET /api/taste/summary"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "learning",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Workspace preference graph APIs consumed by the planner, the browser's mixes, Library favourites, and Lucy"
+    },
+    "learning.favourites": {
+      "label": "Favourite songs",
+      "about": "A heart on Listen and on Library rows marks a song as a favourite, which mixes lean towards, and the Library can show only your favourites.",
+      "requires": ["learning.taste_graph"],
+      "routes": ["PUT /api/taste/favourites/{song_id}", "DELETE /api/taste/favourites/{song_id}"],
+      "surfaces": ["cloud.listen", "cloud.library"],
+      "words": ["Favourites", "Add to favourites"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "learning"
+    },
+    "learning.listening_events": {
+      "label": "Learn from what I play and skip",
+      "about": "The Cloud player notes songs heard to the end and songs skipped in the first 30 seconds, so mixes lean towards what you finish and rest what you skip. A switch in Settings stops it, and the server then keeps and reads none of it.",
+      "requires": ["learning.taste_graph"],
+      "routes": ["POST /api/taste/listening-events", "GET /api/taste/settings", "PUT /api/taste/settings"],
+      "surfaces": ["cloud.settings", "cloud.library"],
+      "words": ["Learn from what I play and skip", "You often skip this"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "learning"
+    },
+    "learning.lucy_memory": {
+      "label": "What Lucy remembers",
+      "about": "Settings lists the house rules Lucy keeps for this workspace: add one in your own words, or forget one, which removes it. Off until Cloud Lucy's turns send the rules (T-20261130-cc14).",
+      "requires": ["learning.taste_graph"],
+      "routes": ["GET /api/taste/memory", "POST /api/taste/memory", "DELETE /api/taste/memory/{memory_id}"],
+      "surfaces": ["cloud.settings"],
+      "words": ["What Lucy remembers"],
+      "modes": ["cloud"],
+      "default": false,
+      "kind": "release",
+      "owner": "learning"
     }
   }
 }

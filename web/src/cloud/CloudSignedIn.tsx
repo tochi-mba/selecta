@@ -1,4 +1,4 @@
-import { Suspense, type Dispatch, type SetStateAction } from 'react';
+import { Suspense, useEffect, type Dispatch, type SetStateAction } from 'react';
 import type { useAuth } from '@workos-inc/authkit-react';
 import { lazyPage as lazy } from '../ui/staleBuild';
 import { DeviceCheck, showsDeviceCheck } from '../devices/DeviceCheck';
@@ -36,6 +36,8 @@ import { endUploadQueue } from './cloudUploadQueue';
 import { forgetAccountMeasured } from './accountFacts';
 import { resetTransport } from './cloudTransport';
 import { MusicStorageSection } from './MusicStorageSettings';
+import { connectTaste } from './taste';
+import { ListeningSwitch, LucyRemembers } from './TasteSettings';
 import { announceSignedOut, signOutWarning, whatTabsAreDoing } from './accountTabs';
 import { businessShown, showsAdmin, type Operation } from './CloudApp';
 import { CloudShell } from './CloudShell';
@@ -93,6 +95,10 @@ export type CloudSignedInProps = {
 export function CloudSignedIn(props: CloudSignedInProps) {
   const { account, user, api, getAccessToken, signOut, refreshAccount, operate, busy, checkout, consentVersion, checkoutError, setCheckoutError } = props;
   const { signOutAsk, setSignOutAsk, openAdmin, openPath, localFirst, workspaceRequest, error, notice, setError, setNotice, problem, retryAccount, exact, place, renewing, polling } = props;
+  // the member's taste (favourites, what they play and skip, the browser's mixes: cloud/taste.ts)
+  // asks with this workspace's request, and lets go of it on sign-out or a change of workspace
+  const tasteWorkspace = account?.workspace.id;
+  useEffect(() => (tasteWorkspace ? connectTaste(workspaceRequest) : undefined), [workspaceRequest, tasteWorkspace]);
 
   const openCheckout = async (plan: 'standard' | 'premium', interval: 'month' | 'year', consent: Consent) => {
     if (!account) return;
@@ -112,12 +118,13 @@ export function CloudSignedIn(props: CloudSignedInProps) {
     });
   };
 
-  const openPortal = async () => {
+  const openPortal = async (flow?: 'cancel') => {
     if (!account) return;
     await operate('portal', async () => {
       const result = await api<{ url: string }>('/billing/portal', {
         method: 'POST', headers: { 'Idempotency-Key': idempotencyKey() },
-        body: JSON.stringify({ return_url: `${window.location.origin}/account/billing` }),
+        // 'cancel' opens Stripe's portal straight at cancelling (billing.one_click_cancel)
+        body: JSON.stringify({ return_url: `${window.location.origin}/account/billing`, ...(flow === 'cancel' ? { cancel: true } : {}) }),
       }, account.workspace.id);
       window.location.assign(result.url);
     });
@@ -171,7 +178,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
       <WorkspaceNameOffer account={account} rename={async (name) => { await api('/account/workspace-name', { method: 'PUT', body: JSON.stringify({ name }) }, account.workspace.id); await refreshAccount(); }} />,
       roomsCardShown(account) && <RoomsCard account={account} go={goShell} toRooms={() => navigate('/rooms')} />,
     ]}
-    lucy={[lucySettings && <LucyCloudSettings request={workspaceRequest} features={account.features} />]}
+    lucy={[lucySettings && <LucyCloudSettings request={workspaceRequest} features={account.features} />, lucySettings && <LucyRemembers request={workspaceRequest} />]}
     dataAbout={dataGroupAbout({
       musicStorage: accountFlagOn('account.music_storage', account.features) && account.experience?.music_storage?.can_use_cloud === true,
       deviceData: localFirst && flagOn('cloud.local_media') && !flagOn('cloud.workspace'),
@@ -182,6 +189,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
       localFirst && isHostedAccount(account) && accountFlagOn('cloud.stored_media', account.features) && <ReconciliationPanel request={workspaceRequest} />,
       localFirst && flagOn('cloud.local_media') && !flagOn('cloud.workspace') && <DeviceDataCard workspaceId={account.workspace.id} onCleared={() => window.location.reload()} />,
       flagOn('library.art_lookup') && <CatalogLookups request={workspaceRequest} />,
+      <ListeningSwitch />,
       showsPrivacyDraft(account.features) && <PrivacyNoticeDraft />,
     ]}
     advanced={[
@@ -191,7 +199,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
     ]}
     danger={[<AccountDanger busy={busy('everywhere') || busy('delete')} onSignOutEverywhere={signOutEverywhere} onDelete={deleteAccount} />]}
   />;
-  const billing = <SettingsLayout current="billing" places={places}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={() => void openPortal()} /></SettingsLayout>;
+  const billing = <SettingsLayout current="billing" places={places}><Billing account={account} busy={busy('checkout') || busy('portal')} phase={checkout} consentVersion={consentVersion} error={checkoutError} blocked={isOverQuota(account)} onCheckout={(plan, interval, consent) => void openCheckout(plan, interval, consent)} onPortal={(flow) => void openPortal(flow)} api={api} workspaceId={account.workspace.id} /></SettingsLayout>;
   const uploaded = () => { void refreshAccount(); window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT)); };
   const uploads = <UploadsPanel api={api} workspaceId={account.workspace.id} setError={setError} setNotice={setNotice} blocked={quotaBlock} onAccepted={uploaded} perFile={flagOn(LIBRARY_STATES_FLAG)} side={flagOn('cloud.page_layout') ? <StorageMeter account={account} /> : undefined} account={account} />;
   // cloud.upload_page: songs chosen on Upload music keep uploading on every page, shown in one line above it

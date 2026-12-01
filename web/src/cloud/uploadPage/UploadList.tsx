@@ -2,7 +2,7 @@ import { CSSProperties, memo, useEffect, useMemo, useState } from 'react';
 import { Status, type StatusKind } from '../../ui/controls';
 import { Truncate } from '../../ui/format';
 import { IconButton } from '../../ui/primitives';
-import { percentOf, sizeWords, stateOf } from './uploadPageWords';
+import { memberWords, percentOf, sizeWords, stateOf } from './uploadPageWords';
 import { removeItem, retryItem, stopItem, type UploadItem } from './uploadRun';
 
 // The chosen songs, one line each: name, size and where it is (`cloud.upload_page`). A long list
@@ -39,7 +39,7 @@ export const Row = memo(function Row({ item, scope, idle, label, status, posinse
           {/* before the start nothing is waiting on anything: the size is all there is to say */}
           {!(idle && item.state === 'waiting') && <Status kind={state.kind}>{state.words}</Status>}
         </p>
-        {item.detail && <p className="up-row-detail">{item.detail}</p>}
+        {item.detail && <p className="up-row-detail">{memberWords(item.detail)}</p>}
       </div>
       <div className="up-row-acts">
         {(item.state === 'checking' || item.state === 'uploading') && <button type="button" className="small quiet" aria-label={`Stop ${name}`} onClick={() => stopItem(scope, item.id)}>Stop</button>}

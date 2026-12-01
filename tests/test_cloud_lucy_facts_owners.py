@@ -100,7 +100,7 @@ def test_no_price_device_count_plan_name_or_reset_day_is_typed_into_the_prompt()
 def test_the_prompt_is_the_same_words_for_the_same_facts():
     assert cloud_prompt.instructions(DEFAULT) == cloud_prompt.instructions(cloud_facts.defaults())
     assert cloud_prompt.INSTRUCTIONS == cloud_prompt.instructions(DEFAULT)
-    assert cloud_prompt.PROMPT_VERSION == "cloud-lucy-10"
+    assert cloud_prompt.PROMPT_VERSION == "cloud-lucy-11"
     assert "—" not in cloud_prompt.INSTRUCTIONS
 
 

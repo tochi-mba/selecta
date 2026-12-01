@@ -34,7 +34,7 @@ from selecta.rooms import pulse as pulses
 from selecta.rooms.api_common import check_origin, refusal, song_json
 from selecta.rooms.display import DisplayState, DisplayView
 from selecta.rooms.errors import Refusal, RoomError
-from selecta.rooms.host_features import SOCIAL, HostFeatures, offered
+from selecta.rooms.host_features import SOCIAL, VIBE, HostFeatures, offered
 from selecta.rooms.schema import room_guests
 from selecta.rooms.service import Rooms
 from selecta.rooms.social_schema import room_plays
@@ -70,6 +70,15 @@ class RoundBody(BaseModel):
     opened_by: Literal["host", "timer"] = "host"
 
 
+class VibeBody(BaseModel):
+    direction: Literal["higher", "steady", "chill"]
+
+
+class PresetBody(BaseModel):
+    name: str = Field(min_length=1, max_length=48)
+    settings: dict[str, Any] = Field(default_factory=dict)
+
+
 class Social:
     def __init__(self, rooms: Callable[[], Rooms], features: HostFeatures) -> None:
         self.rooms = rooms
@@ -80,6 +89,7 @@ class Social:
             lambda conn, room, pulse: _round_extra(self, conn, room, pulse),
             _dedication_extra,
             _reactions_extra,
+            _vibe_extra,
         ]
         self.screen_parts: list[Callable[[DisplayView], Mapping[str, Any]]] = [
             lambda shown: _screen_recap(self, shown),
@@ -298,6 +308,30 @@ def install_guest_routes(
         token, ref = tap(request, room_id)
         return tapped(token, ref, body, on=False)
 
+    # Room vibe (`rooms.vibe_pulse`): Lift energy, Keep pace or Chill down, one standing choice
+    # per guest, with the same tap limits and checks as a heart.
+    @app.post("/api/guest/rooms/{room_id}/vibe")
+    def guest_vibe(room_id: str, body: VibeBody, request: Request) -> dict[str, Any]:
+        from selecta.rooms import vibe_pulse
+
+        token, ref = tap(request, room_id)
+        social.offered(ref, "reactions")
+        if not social.features.on(ref.workspace_id, VIBE, fresh=True):
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "flag_off",
+                    "flag": VIBE,
+                    "message": "That isn't available in this room.",
+                },
+            )
+        try:
+            summary = vibe_pulse.cast(social.rooms(), token, body.direction)
+        except RoomError as error:
+            raise refusal(error) from error
+        social.changed(ref.room_id)
+        return {"direction": body.direction, "vibe_pulse": summary}
+
 
 def _screen_recap(social: Social, shown: DisplayView) -> Mapping[str, Any]:
     """The recap for a paired screen, for ten minutes after its room ended, while the host's
@@ -336,6 +370,16 @@ def _reactions_extra(conn: Any, room: Any, pulse: pulses.Pulse) -> Mapping[str, 
         "blend_loved": pulse.play.previous_song_id is not None
         and tap_rules.worth_saying(pulse.play.blends, online),
     }
+
+
+def _vibe_extra(conn: Any, room: Any, pulse: pulses.Pulse) -> Mapping[str, Any]:
+    """Positive-only rolling 10-minute room vibe pulse (`higher` | `steady` | `chill`), while
+    the room offers it (`rooms.vibe_pulse` and the room's reactions)."""
+    if not pulse.features.get("vibe", False):
+        return {}
+    from selecta.rooms.vibe_pulse import VIBE_PULSES
+
+    return {"vibe_pulse": VIBE_PULSES.summary(room.id)}
 
 
 def _mine(social: Social, ref: GuestRef) -> Mapping[str, Any]:
@@ -542,6 +586,45 @@ def install_host_routes(
         workspace_id = workspace(request, claims, "rooms.reactions")
         with transaction(engine, workspace_id) as conn:
             return {"marks": reactions.loved_songs(conn, workspace_id)}
+
+    @app.get("/api/room-presets")
+    def room_presets(
+        request: Request, claims: Claims = Depends(current_claims)  # noqa: B008
+    ) -> dict[str, Any]:
+        from selecta.rooms import presets
+
+        workspace_id = workspace(request, claims)
+        return {"presets": presets.list_presets(engine, workspace_id)}
+
+    @app.post("/api/room-presets", status_code=201)
+    def save_room_preset(
+        body: PresetBody,
+        request: Request,
+        claims: Claims = Depends(current_claims),  # noqa: B008
+    ) -> dict[str, Any]:
+        from selecta.rooms import presets
+
+        workspace_id = workspace(request, claims)
+        try:
+            saved = presets.save_preset(engine, workspace_id, body.name, body.settings)
+        except ValueError as problem:
+            raise HTTPException(
+                status_code=400, detail={"code": "invalid_preset", "message": str(problem)}
+            ) from problem
+        return saved
+
+    @app.delete("/api/room-presets/{preset_id}")
+    def delete_room_preset(
+        preset_id: str,
+        request: Request,
+        claims: Claims = Depends(current_claims),  # noqa: B008
+    ) -> dict[str, Any]:
+        from selecta.rooms import presets
+
+        workspace_id = workspace(request, claims)
+        if not presets.delete_preset(engine, workspace_id, preset_id):
+            raise HTTPException(status_code=404, detail={"code": "not_found"})
+        return {"deleted": True, "id": preset_id}
 
 
 __all__ = ["Gate", "Hit", "Social", "TapBody", "install_guest_routes", "install_host_routes"]

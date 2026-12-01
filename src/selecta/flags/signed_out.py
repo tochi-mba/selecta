@@ -21,6 +21,12 @@ SIGNED_OUT: tuple[str, ...] = (
     "cloud.welcome_prices",
     "cloud.welcome_durability",
     "cloud.welcome_promises",
+    "cloud.welcome_stage",
+    "cloud.welcome_lucy",
+    # the v3 plans and their two extras each need the billing flag that sells them
+    "cloud.welcome_plans_dual",
+    "cloud.welcome_storage_addons",
+    "cloud.welcome_party_pass",
     # Not a part of the page: whether the prices on it are read from Stripe
     # (billing/live_prices.py). Its one route, GET /api/billing/prices, is open to everyone and
     # carries no account data, which is why a visitor's page may ask it.

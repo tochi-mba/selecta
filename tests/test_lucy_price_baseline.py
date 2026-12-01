@@ -53,8 +53,9 @@ def test_the_fixture_is_valid_json_with_the_expected_keys():
 def test_the_snapshot_is_plain_json_and_does_not_share_the_codes_lists():
     now = baseline.current()
     assert json.loads(json.dumps(now)) == now
+    before = list(registry.DEFAULT_ROUTING["premium"]["planning"])
     now["routing"]["premium"]["planning"].append("x")
-    assert registry.DEFAULT_ROUTING["premium"]["planning"] == ["opus-high"]
+    assert registry.DEFAULT_ROUTING["premium"]["planning"] == before
 
 
 def test_a_model_price_change_is_named(monkeypatch):
@@ -115,11 +116,11 @@ def test_a_deployment_added_or_removed_is_named(monkeypatch):
 def test_a_routing_change_is_named(monkeypatch):
     before = baseline.current()
     routing = copy.deepcopy(registry.DEFAULT_ROUTING)
-    routing["premium"]["planning"] = ["sonnet-medium"]
+    routing["premium"]["planning"] = ["opus-high"]
     routing["standard"]["quick"] = ["haiku-medium", "sonnet-medium"]
     monkeypatch.setattr(registry, "DEFAULT_ROUTING", routing)
     assert baseline.diff(before, baseline.current()) == [
-        "premium now routes planning to sonnet-medium (was opus-high)",
+        "premium now routes planning to opus-high (was sonnet-medium)",
         "standard now routes quick to haiku-medium, then sonnet-medium (was sonnet-medium)",
     ]
 

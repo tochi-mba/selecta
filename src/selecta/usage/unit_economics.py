@@ -360,15 +360,228 @@ def cost_report(
     return {"month": month, **summarise(gather(conn, month, rules=rules), rates)}
 
 
+# --- What each offering earns: live rates and margins (PR #210 Phase 6) ------------------------
+#
+# The plan's margin table was written by hand. `offer_margins` recomputes it from the code: the
+# v3 prices in `billing.live_prices` and `billing.offers`, Lucy's allowance table sized for the
+# hybrid routing map (`plans.LUCY_USAGE_2`), the model prices in `ai.registry.MODEL_PRICES` and
+# the rates below. Margin is profit over the price without VAT: price less VAT, less Stripe's
+# fees, less what the offering costs to run. Worst case spends every unit of Lucy and fills every
+# byte of storage; typical uses the shares below, which are assumptions until beta measures
+# them (the 40% rule, `usage.lucy_ceiling`).
+
+
+@dataclass(frozen=True)
+class LiveRates:
+    """Rates in force when this was written (2026-11-30), with their source."""
+
+    stripe_percent: float = 0.015  # Stripe, UK standard cards
+    stripe_fixed_gbp: float = 0.20  # per payment, so once per invoice however many items it has
+    billing_percent: float = 0.007  # Stripe Billing, on recurring payments only
+    tax_percent: float = 0.005  # Stripe Tax, per transaction
+    vat_rate: float = 0.20  # UK prices to consumers include VAT (T-20261124-8c73)
+    usd_per_gbp: float = 1.27  # the rate `usage.lucy_ceiling` sized the existing ceilings with
+    r2_usd_per_gb_month: float = 0.015  # Cloudflare R2 Standard
+    r2_backup_usd_per_gb_month: float = 0.01  # the Infrequent Access backup copy (`Rates`)
+    r2_egress_usd_per_gb: float = 0.0  # R2 has no egress fee
+    typical_lucy_share: float = 0.35  # of a plan's weekly Lucy allowance, used in a typical week
+    typical_storage_share: float = 0.5  # of an add-on's bytes, filled in a typical month
+    typical_pack_share: float = 0.7  # of a Lucy pack's units, spent before it expires
+    source: str = (
+        "Stripe UK pricing (1.5% + 20p, Billing 0.7%, Tax 0.5%) and Cloudflare R2 ($0.015 per"
+        " GB-month, $0 egress), checked 2026-11-30; model prices from ai.registry; shares are"
+        " assumptions until beta measures them"
+    )
+
+
+LIVE_RATES = LiveRates()
+
+# Tokens one Lucy turn takes, by model class, sized so the registry's prices give the cost per
+# case ADR-0490 measured on 2026-11-29 ($0.0005 Haiku, $0.010 Sonnet, about $0.024 Opus).
+TURN_TOKENS: Mapping[str, tuple[int, int]] = {
+    "haiku": (2_500, 500),
+    "sonnet": (2_500, 500),
+    "opus": (2_500, 700),
+}
+MODEL_OF_CLASS: Mapping[str, str] = {
+    "haiku": "claude-haiku-5-5",
+    "sonnet": "claude-sonnet-5-5",
+    "opus": "claude-opus-5-5",
+}
+# How a typical month's turns split across the hybrid routing map's model classes.
+HYBRID_TURN_MIX: Mapping[str, Mapping[str, float]] = {
+    "free": {"haiku": 1.0},
+    "standard": {"haiku": 0.4, "sonnet": 0.6},
+    "premium": {"haiku": 0.35, "sonnet": 0.55, "opus": 0.10},
+}
+
+
+def turn_usd(model_class: str) -> float:
+    """What one typical turn costs on a model class, at the registry's list prices."""
+    from selecta.ai.registry import MODEL_PRICES
+
+    tokens_in, tokens_out = TURN_TOKENS[model_class]
+    price_in, price_out = MODEL_PRICES[MODEL_OF_CLASS[model_class]]
+    return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
+
+
+def blended_turn_usd(plan_id: str) -> float:
+    """A typical turn on a plan under the hybrid routing map."""
+    return sum(share * turn_usd(model) for model, share in HYBRID_TURN_MIX[plan_id].items())
+
+
+def lucy_month_usd(plan_id: str, usage: Any = None) -> float:
+    """A plan's Lucy allowance spent in full for a month, in dollars (`plans.LUCY_USAGE_2`)."""
+    from selecta.billing import plans
+
+    usage = plans.LUCY_USAGE_2 if usage is None else usage
+    return plans.lucy_weekly_limit(usage, plan_id) * 52 / 12 / 1_000_000
+
+
+def net_of_fees_gbp(
+    pence: int, rates: LiveRates = LIVE_RATES, *, recurring: bool, second_item: bool = False
+) -> tuple[float, float]:
+    """A price as (revenue without VAT, Stripe's fees), in pounds. An add-on rides on the plan's
+    own invoice, so it pays no second fixed fee."""
+    gross = pence / 100
+    ex_vat = gross / (1 + rates.vat_rate)
+    fees = gross * (rates.stripe_percent + rates.tax_percent)
+    if recurring:
+        fees += gross * rates.billing_percent
+    if not second_item:
+        fees += rates.stripe_fixed_gbp
+    return ex_vat, fees
+
+
+@dataclass(frozen=True)
+class Offering:
+    id: str
+    label: str
+    pence: int
+    per: str  # "month", "year" or "purchase"
+    recurring: bool
+    second_item: bool
+    typical_cost_usd: float  # over the period `per` names
+    worst_cost_usd: float
+    note: str = ""
+
+
+def offerings(rates: LiveRates = LIVE_RATES) -> list[Offering]:
+    """Everything v3 sells, each with what it costs to run in a typical and a worst period."""
+    from selecta.billing import offers, plans
+    from selecta.billing.live_prices import CATALOGUE_V3
+
+    per_gb = rates.r2_usd_per_gb_month + rates.r2_backup_usd_per_gb_month
+    locker_usd = plans.TRIAL_LOCKER_BYTES / GB * per_gb
+    found: list[Offering] = []
+    free_lucy = lucy_month_usd("free")
+    found.append(Offering(
+        "free", "Free", 0, "month", False, False,
+        free_lucy * rates.typical_lucy_share, free_lucy + locker_usd,
+        "no revenue: the cost of one Free account, Lucy plus a full trial locker",
+    ))
+    for plan_id, label in (("standard", "Plus"), ("premium", "Pro")):
+        lucy = lucy_month_usd(plan_id)
+        turns = lucy / blended_turn_usd(plan_id)
+        for interval, months in (("month", 1), ("year", 12)):
+            found.append(Offering(
+                f"{plan_id}_{interval}", f"{label} {interval}ly",
+                CATALOGUE_V3[plan_id][interval], interval, True, False,
+                lucy * rates.typical_lucy_share * months, (lucy + locker_usd) * months,
+                f"Lucy {lucy:.2f} USD a month in full, about {turns:.0f} turns on the hybrid"
+                " map; room hosting is not metered",
+            ))
+    for addon in offers.STORAGE_ADDONS:
+        full = addon.storage_bytes / GB * per_gb
+        for interval, months in (("month", 1), ("year", 12)):
+            found.append(Offering(
+                f"{addon.id}_{interval}", f"{addon.label} add-on {interval}ly",
+                addon.pence(interval), interval, True, True,
+                full * rates.typical_storage_share * months, full * months,
+                "R2 plus its backup copy; Class A and B operations not included",
+            ))
+    found.append(Offering(
+        offers.PARTY_PASS.id, offers.PARTY_PASS.label, offers.PARTY_PASS.pence, "purchase",
+        False, False, 0.0, 0.0,
+        "Lucy in the room spends the host's own allowance; room hosting is not metered",
+    ))
+    for pack in offers.LUCY_PACK_OFFERS:
+        spent = pack.units / 1_000_000
+        turns = spent / blended_turn_usd("standard")
+        found.append(Offering(
+            f"lucy_{pack.id}", f"Lucy {pack.label}", pack.pence, "purchase", False, False,
+            spent * rates.typical_pack_share, spent,
+            f"{pack.units:,} units, about {turns:.0f} Plus turns",
+        ))
+    return found
+
+
+def _margin(revenue: float, fees: float, cost: float) -> float | None:
+    return None if revenue <= 0 else round((revenue - fees - cost) / revenue, 4)
+
+
+def offer_margins(rates: LiveRates = LIVE_RATES) -> list[dict[str, Any]]:
+    """Each offering's typical and worst-case margin, recomputed from the rates and the code."""
+    rows: list[dict[str, Any]] = []
+    for offer in offerings(rates):
+        revenue, fees = (
+            net_of_fees_gbp(offer.pence, rates, recurring=offer.recurring,
+                            second_item=offer.second_item)
+            if offer.pence else (0.0, 0.0)
+        )
+        typical = offer.typical_cost_usd / rates.usd_per_gbp
+        worst = offer.worst_cost_usd / rates.usd_per_gbp
+        rows.append({
+            "id": offer.id,
+            "label": offer.label,
+            "price_gbp": round(offer.pence / 100, 2),
+            "per": offer.per,
+            "revenue_ex_vat_gbp": round(revenue, 4),
+            "fees_gbp": round(fees, 4),
+            "typical_cost_gbp": round(typical, 4),
+            "worst_cost_gbp": round(worst, 4),
+            "typical_margin": _margin(revenue, fees, typical),
+            "worst_margin": _margin(revenue, fees, worst),
+            "note": offer.note,
+        })
+    return rows
+
+
+def _pct(value: float | None) -> str:
+    return "n/a" if value is None else f"{value * 100:.1f}%"
+
+
+def margin_table(rows: Iterable[Mapping[str, Any]] | None = None) -> str:
+    """The margins as a plain text table, for a test to print and a person to read."""
+    rows = offer_margins() if rows is None else list(rows)
+    head = f"{'offering':<26}{'price':>9} {'per':<9}{'ex VAT':>8}{'fees':>7}"
+    head += f"{'typ cost':>9}{'worst':>8}{'typ margin':>11}{'worst margin':>13}"
+    lines = [head]
+    for row in rows:
+        lines.append(
+            f"{row['label']:<26}{row['price_gbp']:>9.2f} {row['per']:<9}"
+            f"{row['revenue_ex_vat_gbp']:>8.2f}{row['fees_gbp']:>7.2f}"
+            f"{row['typical_cost_gbp']:>9.2f}{row['worst_cost_gbp']:>8.2f}"
+            f"{_pct(row['typical_margin']):>11}{_pct(row['worst_margin']):>13}"
+        )
+    return "\n".join(lines)
+
+
 __all__ = [
     "MODES",
     "AccountCost",
     "AccountUsage",
+    "LIVE_RATES",
+    "LiveRates",
+    "Offering",
     "Rates",
     "cost_report",
     "gather",
     "gaps",
     "is_live",
+    "margin_table",
+    "offer_margins",
+    "offerings",
     "month_bounds",
     "price",
     "summarise",

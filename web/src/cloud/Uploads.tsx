@@ -12,6 +12,7 @@ import { UnfinishedUploads } from './UnfinishedUploads';
 import { RightsStatement } from './RightsStatement';
 import { agreeToRights, readUploadRights, rightsAsked, type Request as RightsRequest, type UploadRights } from './uploadConsent';
 import { UploadPage } from './uploadPage/UploadPage';
+import { memberWords } from './uploadPage/uploadPageWords';
 
 type Item = UploadResult;
 
@@ -268,7 +269,7 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
     </div>
   );
   // each file's line arrives as its upload ends, and an accepted one ticks (feel motion only)
-  const results = items.length > 0 && <ul className="cloud-upload-list" aria-label={perFile ? 'Each file’s result' : undefined} data-stagger={moving || undefined}>{items.map((item, index) => <li key={`${item.name}-${index}`} data-outcome={perFile ? item.outcome : undefined} style={moving ? ({ '--i': index } as CSSProperties) : undefined}><Truncate text={item.name} /><b>{moving && item.outcome === 'added' && <UploadTick />}{item.status}</b>{item.detail && <small>{item.detail}</small>}</li>)}</ul>;
+  const results = items.length > 0 && <ul className="cloud-upload-list" aria-label={perFile ? 'Each file’s result' : undefined} data-stagger={moving || undefined}>{items.map((item, index) => <li key={`${item.name}-${index}`} data-outcome={perFile ? item.outcome : undefined} style={moving ? ({ '--i': index } as CSSProperties) : undefined}><Truncate text={item.name} /><b>{moving && item.outcome === 'added' && <UploadTick />}{item.status}</b>{item.detail && <small>{memberWords(item.detail)}</small>}</li>)}</ul>;
   return (
     <section className="cloud-upload-panel" data-columns={side ? '' : undefined}>
       {side ? (

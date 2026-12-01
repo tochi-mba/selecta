@@ -82,6 +82,20 @@ ADR-0234 (themes), ADR-0257 to ADR-0259 (Library selection, Explore truthfulness
 | Shell | anywhere | `Activity and Undo` | advanced | sometimes | opens the activity list; nothing changes | `web/src/shell/Shell.tsx` |
 | Shell | anywhere | `Search and commands` | advanced | sometimes | opens the command palette; every command also has an ordinary control | `web/src/shell/Shell.tsx` |
 | Shell | anywhere | `Keyboard shortcuts` | advanced | rare | lists shortcuts; none is the only way to act | `web/src/shell/Shell.tsx` |
+| Shell | anywhere | `Ask Lucy (L)` | contextual | often | opens Lucy's drawer beside the page; nothing is sent and playback is unchanged | `web/src/views/LucyHeaderPill.tsx` |
+| Lucy drawer | open | `Send` | primary | per message | sends the typed message; nothing plays or changes until a proposal is approved | `web/src/views/LucyComposer.tsx` |
+| Lucy drawer | open | `Booth` | advanced | rare | switches to the hands-free Booth; nothing is sent or played | `web/src/views/LucyDrawer.tsx` |
+| Lucy drawer | open | `Full view` | advanced | rare | opens the full Lucy workspace; the conversation carries over | `web/src/views/LucyDrawer.tsx` |
+| Lucy quick ask | open | `Ask` | primary | per question | sends the typed message; nothing plays or changes until a proposal is approved | `web/src/views/LucySpotlight.tsx` |
+| Lucy quick ask | open | `Open drawer (L)` | contextual | sometimes | moves the conversation to the drawer; nothing is sent | `web/src/views/LucySpotlight.tsx` |
+| Lucy quick ask | open | `Full workspace` | advanced | rare | opens the full Lucy workspace; nothing is sent | `web/src/views/LucySpotlight.tsx` |
+| Listen | playing, Lucy on | `Steer what’s next` | contextual | sometimes | opens Lucy's drawer with the words and what is playing filled in; nothing is sent | `web/src/lucy/hooks.ts` |
+| Editor | mix loaded, Lucy on | `Check every transition` | contextual | sometimes | opens Lucy's drawer with the words filled in; nothing is sent | `web/src/lucy/hooks.ts` |
+| Library | Lucy on | `What needs tidying?` | contextual | sometimes | opens Lucy's drawer with the words filled in; nothing is sent | `web/src/lucy/hooks.ts` |
+| Lucy | search or filter step done, in Cloud | `Run again` | advanced | rare | runs that step again with the changed filters and no model; nothing is proposed or saved | `web/src/views/LucyCardRerun.tsx` |
+| Lucy Booth | open | `Tap to talk to Lucy` | primary | per request | listens for one spoken request; nothing is sent until it is heard back | `web/src/views/LucyBooth.tsx` |
+| Lucy Booth | open | `Switch to drawer` | contextual | sometimes | moves to the drawer; listening stops | `web/src/views/LucyBooth.tsx` |
+| Lucy Booth | proposal ready | `Review &amp; apply proposal` | primary | per proposal | opens the drawer to review; nothing is applied until approved there | `web/src/views/LucyBooth.tsx` |
 
 ## Consequence-specific labels (FP-0269-05)
 

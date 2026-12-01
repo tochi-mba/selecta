@@ -42,6 +42,9 @@ const SURFACES: Record<string, { at: string; open?: (page: Page) => Promise<void
   'overlay.export': { at: '/mix/current/edit', open: (page) => press(page, 'Download audio') },
   'overlay.shaping': { at: '/mixes', open: (page) => press(page, 'Customize') },
   'overlay.song_details': { at: '/library', open: (page) => press(page, /^Details for/) },
+  'overlay.lucy_drawer': { at: '/mixes', open: (page) => press(page, /^Ask Lucy/) },
+  'overlay.lucy_spotlight': { at: '/mixes', open: async (page) => { await page.keyboard.press('Shift+L'); await page.waitForTimeout(250); } },
+  'overlay.lucy_booth': { at: '/mixes/lucy', open: (page) => press(page, /^DJ Booth/) },
 };
 
 async function press(page: Page, name: string | RegExp, role: 'button' | 'tab' = 'button') {

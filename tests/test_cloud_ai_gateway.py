@@ -49,6 +49,19 @@ DEFAULTS = {deployment.id: deployment for deployment in DEFAULT_DEPLOYMENTS}
 Q, E, P, D = (RequestClass(name) for name in ("quick", "everyday", "planning", "deep_plan"))
 POLICY = PlatformPolicy(daily_cap_usd=25.0, monthly_cap_usd=500.0, alert_percents=())
 
+@pytest.fixture(autouse=True)
+def one_model_premium(monkeypatch):
+    """Every Premium turn starts on Opus, as the starting map did before 2026-11-30: these tests
+    are about the gateway's allowance and fallbacks along the whole three-model chain, which
+    Premium's map by turn class only uses for a deep plan (registry.DEFAULT_ROUTING)."""
+    from selecta.ai import registry as _registry
+
+    routing = {tier: {kind: list(chain) for kind, chain in classes.items()}
+               for tier, classes in _registry.DEFAULT_ROUTING.items()}
+    routing["premium"] = {kind: ["opus-high"] for kind in routing["premium"]}
+    monkeypatch.setattr(_registry, "DEFAULT_ROUTING", routing)
+
+
 
 class Health:
     def __init__(self, unhealthy=()) -> None:

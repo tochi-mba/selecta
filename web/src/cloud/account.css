@@ -228,3 +228,35 @@
 .acct-card.lucy-settings .lucy-cloud-save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; padding-top: var(--space-4); border-top: var(--separator) solid var(--edge-decorative); }
 /* Save stays focusable while it can't be pressed, so it is dimmed here rather than disabled */
 .acct-card.lucy-settings .lucy-cloud-save button[aria-disabled='true']:not([aria-busy]) { opacity: 0.5; cursor: not-allowed; }
+
+/* what was bought, after Checkout (billing.purchase_celebration): a receipt and three tiles to
+   start with. The tiles arrive once with the feel's motion on (data-stagger); nothing loops. */
+.cloud-celebrate { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: var(--space-3); padding: var(--space-5); border: var(--separator) solid var(--edge-decorative); border-radius: var(--radius); background: var(--surface-control); }
+.cloud-celebrate-stage { position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-mask-image: radial-gradient(circle at 50% 35%, black 20%, transparent 82%); mask-image: radial-gradient(circle at 50% 35%, black 20%, transparent 82%); }
+.cloud-celebrate-dots { inline-size: 100%; block-size: 100%; }
+.cloud-celebrate-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.cloud-celebrate-copy { display: grid; gap: var(--space-2); min-inline-size: 0; flex: 1 1 240px; }
+.cloud-celebrate .cloud-celebrate-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font: var(--type-song); color: var(--text); }
+.cloud-celebrate-receipt { display: grid; gap: var(--space-1); margin: 0; }
+.cloud-celebrate-receipt > div { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.cloud-celebrate-receipt dt { min-width: 9ch; color: var(--text-soft); font: var(--type-meta); }
+.cloud-celebrate-receipt dd { margin: 0; color: var(--text); font: var(--type-meta); }
+.cloud-celebrate p.cloud-celebrate-cancel { margin: 0; color: var(--text-soft); font: var(--type-meta); max-width: 64ch; }
+.cloud-celebrate .cloud-celebrate-start { margin: var(--space-2) 0 0; font: var(--type-meta); font-weight: var(--weight-label); color: var(--text); }
+.cloud-celebrate-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.cloud-celebrate-tiles a { display: flex; align-items: flex-start; gap: var(--space-3); min-height: var(--control-height); padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); text-decoration: none; }
+.cloud-celebrate-tiles a:focus-visible { outline: 2px solid var(--focus); outline-offset: var(--space-1); }
+.cloud-celebrate-tiles a > span:last-child { display: grid; gap: var(--space-1); font: var(--type-meta); color: var(--text-soft); }
+.cloud-celebrate-tiles b { color: var(--text); font-weight: var(--weight-label); }
+.cloud-celebrate-mark { flex: none; color: var(--motif); }
+
+/* storage add-ons, the Party Night Pass and Lucy packs (billing.storage_addons, billing.party_pass,
+   billing.lucy_packs) */
+.cloud-offer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
+.cloud-offer-grid > label { display: grid; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-sm); background: var(--surface-control); cursor: pointer; }
+.cloud-offer-grid > label[data-chosen] { box-shadow: inset 0 0 0 var(--separator) var(--selected); }
+.cloud-offer-grid > label > input { margin: 0; justify-self: start; }
+.cloud-offer-grid p { margin: 0; color: var(--text-soft); font: var(--type-meta); }
+.cloud-offer-grid p.cloud-offer-price { color: var(--text); font-weight: var(--weight-label); }
+.cloud-offer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.cloud-offer-foot p, p.cloud-offer-note { margin: 0; color: var(--text-soft); font: var(--type-meta); max-width: 64ch; }

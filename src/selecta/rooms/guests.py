@@ -226,6 +226,10 @@ def ban_guest(
             # so does their say in a vote for the next song that is still open
             reactions.forget_guest(conn, room, guest.id)
             rounds.forget_vote(conn, room, guest.id)
+            # and their standing vibe, which lives only in memory
+            from selecta.rooms.vibe_pulse import VIBE_PULSES
+
+            VIBE_PULSES.forget_guest(room.id, guest.id)
             ctx.publish(conn, room, "room.guest", {"guest_id": guest.id, "status": "banned"})
         guest = load_guest(conn, room, guest_id)
     withdraw_from_planner(ctx, workspace_id, withdrawn)

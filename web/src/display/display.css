@@ -174,3 +174,6 @@ body.d-idle .d-controls:not(:focus-within) { opacity: 0.14; }
 @keyframes d-turn { to { transform: rotate(360deg); } }
 @keyframes d-rise { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-46dvh) scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* rooms.vibe_pulse: the room's lean beside the hearts, plain words that name nobody */
+.d-vibe { font-variant-numeric: tabular-nums; }

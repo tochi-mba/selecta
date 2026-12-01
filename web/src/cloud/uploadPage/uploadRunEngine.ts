@@ -8,7 +8,7 @@ import { rightsAsked } from '../uploadConsent';
 import { isChecking, waitForCheck } from '../uploadChecks';
 import { resumableFor, sendParts, unfinishedUploads, type UploadDone, type UploadEntry, type UploadSession, type UploadStatus } from '../uploadParts';
 import { keepsGoing } from './uploadKeep';
-import { CHECK_FAILED, CONNECTION_LOST, DECLINED, endWords, NO_ROOM, NO_ROOM_REST, NOT_AUDIO, NOT_FINISHED, NOT_READABLE, NOT_STARTED, RIGHTS_FIRST, SAME_IN_LIST, SERVICE_DOWN, songs } from './uploadPageWords';
+import { CHECK_FAILED, CONNECTION_LOST, DECLINED, endWords, memberWords, NO_ROOM, NO_ROOM_REST, NOT_AUDIO, NOT_FINISHED, NOT_READABLE, NOT_STARTED, RAN_OUT_OF_TIME, RIGHTS_FIRST, SAME_IN_LIST, SERVICE_DOWN, songs } from './uploadPageWords';
 import { patch, publish, publishSoon, type Attestation, type Entry, type FailWhy, type Halt, type Run } from './uploadRunState';
 import { browserPut, progressFetch, type Put } from './uploadTransport';
 
@@ -128,7 +128,8 @@ function judge(problem: unknown): Verdict {
   if (problem.status === 401) return { kind: 'halt', why: 'sign_in', words: FAILURE_WORDS.signed_out };
   if (problem.status === 413 || problem.code === 'storage_quota_exceeded' || problem.code === 'over_quota_read_only') return { kind: 'fail', why: 'room', words: NO_ROOM };
   if (problem.status === 403) return { kind: 'halt', why: 'refused', words: plainMessage(problem) };
-  if (problem.status === 404) return { kind: 'gone' };
+  // the upload is gone, or ran out of time before it could be kept: the song is asked about afresh
+  if (problem.status === 404 || problem.code === 'upload_expired') return { kind: 'gone' };
   if (canHeal(classify(problem))) return { kind: 'again' };
   return { kind: 'fail', why: 'other', words: plainMessage(problem) };
 }
@@ -153,7 +154,8 @@ export function halt(run: Run, why: Halt, words: string | null = null): void {
 function settle(run: Run, id: number, change: Parameters<typeof patch>[2]): void {
   const entry = run.entries.get(id);
   if (entry) entry.stop = undefined;
-  patch(run, id, change);
+  // the service's words pass through memberWords, so an id or a reservation never reaches the page
+  patch(run, id, 'detail' in change ? { ...change, detail: memberWords(change.detail) } : change);
 }
 
 /** Let go of an upload the run will not use, and the Cloud storage held for it. Best effort: the
@@ -442,7 +444,14 @@ async function sendOne(run: Run, id: number, signal: AbortSignal): Promise<void>
           noRoom(run, id);
           return;
         }
-        if (verdict.kind === 'fail') { settle(run, id, { state: 'failed', why: verdict.why, detail: verdict.words }); return; }
+        if (verdict.kind === 'fail') {
+          // the refused upload is let go at once, so the Cloud storage held for it is free whether
+          // the member tries again (a fresh upload of the song) or dismisses it
+          letGo(run, session.id);
+          entry.session = undefined;
+          settle(run, id, { state: 'failed', why: verdict.why, detail: verdict.words });
+          return;
+        }
         if (verdict.kind === 'gone') {
           // its upload lapsed or was cleared: ask about the song afresh, once
           run.claimed.delete(session.id);
@@ -476,7 +485,17 @@ async function sendOne(run: Run, id: number, signal: AbortSignal): Promise<void>
 function finished(run: Run, id: number, done: UploadDone): void {
   const item = run.items.get(id);
   const size = item?.size ?? 0;
+  const entry = run.entries.get(id);
   if (done.status === 'accepted') { settle(run, id, { state: 'added', sent: size, ...(done.asset_id ? { asset: done.asset_id } : {}) }); accepted(run); }
+  // refused at the last step for room (a hold that lapsed and no longer fits): the room card
+  else if (done.status === 'rejected' && done.rejection_code === 'quota') noRoom(run, id);
+  // the upload ended without becoming a song (it ran out of time, or its bytes were lost): its
+  // session is over, so the song is asked about afresh once, by itself, rather than failing
+  else if ((done.status === 'expired' || done.status === 'aborted') && entry && !entry.askedAgain) {
+    entry.askedAgain = true;
+    patch(run, id, { state: 'waiting', sent: 0, resumed: false, detail: undefined, why: undefined });
+    if (run.snapshot.running) wake(run);
+  } else if (done.status === 'expired') settle(run, id, { state: 'failed', why: 'other', detail: RAN_OUT_OF_TIME });
   // a check that could not finish is worth another go: a fresh upload of the song
   else if (done.status === 'rejected' && done.rejection_code === 'upload_check_failed') settle(run, id, { state: 'failed', why: 'other', detail: done.error || CHECK_FAILED });
   else if (done.status === 'rejected') settle(run, id, { state: 'skipped', detail: done.error || NOT_AUDIO, ...(done.rejection_code ? { code: done.rejection_code } : {}) });

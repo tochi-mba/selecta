@@ -1,0 +1,26 @@
+/* The recap after a set or a room (views/MixRecapCard.tsx, flag listen.mix_recap): a band of still
+   dots drawing the measured tempos, a title and plain facts. Tokens only. */
+.mix-recap {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.mix-recap > h2 { margin: 0; }
+.mix-recap-dots { block-size: 56px; min-inline-size: 0; }
+.mix-recap-dots > .dot-matrix { inline-size: 100%; block-size: 100%; }
+.mix-recap-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.mix-recap-facts > div { display: grid; align-content: start; gap: var(--space-hair); min-inline-size: 0; }
+.mix-recap-facts dt { color: var(--text-soft); font: var(--type-meta); }
+.mix-recap-facts dd { display: grid; gap: var(--space-hair); margin: 0; min-inline-size: 0; }
+.mix-recap-facts b { color: var(--text); font: var(--type-counter); }
+.mix-recap-facts span { color: var(--text-soft); font: var(--type-meta); overflow-wrap: anywhere; }
+.mix-recap > button { justify-self: start; }

@@ -74,6 +74,10 @@ const NOT_SHOWN: Record<string, string> = {
   // ui/staleBuild.tsx: a deploy under an open tab, tested in staleBuild.test.tsx
   UPDATED_WORDS: 'the words of the updated panel', isChunkLoadError: 'error classification', markStale: 'sets the stale state', isStale: 'reads the stale state', reloadedBefore: 'reload-loop guard', reloadForUpdate: 'reloads the tab', lazyPage: 'React.lazy with a retry', listenForStaleBuilds: 'started once by main.tsx', useStale: 'a stale-state hook', StaleBuildPanel: 'shown only when a page file is gone after a deploy', VERSION_CHECK_MS: 'polling interval', useNewVersion: 'a new-build hook', UpdateLine: 'mounted once by main.tsx, shown only when a newer build is live',
   SLOW_PAGE_MS: 'how long a page file may stall', SlowToArrive: 'inside a page loading fallback, shown only after a page file stalls for 30 seconds',
+  // ui/DotMatrix.tsx & ui/dotMatrixEngine.ts: reactive canvas surface shown on the cloud landing stage, Lucy sandbox and purchase celebration
+  DotMatrix: 'decorative canvas backdrop driven by stage audio and pointer gestures; inspected on Welcome and PurchaseCelebration',
+  PITCH: 'dot-matrix grid spacing', MOST_DOTS: 'dot-matrix dot cap', DOT_RADIUS: 'dot-matrix dot radius', PULSE_MS: 'dot-matrix pulse duration', RIPPLE_MS: 'dot-matrix ripple duration', MOST_RINGS: 'dot-matrix ring cap',
+  steadyLane: 'dot-matrix lane helper', STEADY_LANES: 'dot-matrix default lanes', browserClock: 'dot-matrix animation clock', createDotMatrix: 'dot-matrix canvas engine',
 };
 
 /** Every value export of a module: functions, constants, classes and re-exported names. Types are not specimens. */

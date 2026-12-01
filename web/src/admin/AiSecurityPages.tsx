@@ -1,7 +1,9 @@
+import { flagOn } from '../flags';
 import { DataTable } from '../ui/DataTable';
 import { ELLIPSIS } from '../ui/format';
 import { AdminFetch } from './adminApi';
 import { EmergencyControls } from './EmergencyPage';
+import { LucyTraceLookup, TRACE_NEEDS } from './LucyTrace';
 import { LucyUsageReport } from './LucyUsage';
 import { Failure, Panel, useLoad } from './parts';
 
@@ -27,6 +29,7 @@ export function AiPage({ api, can }: { api: AdminFetch; can: (permission: string
             { key: 'per_turn_cost_cap_usd', label: 'Cost cap per turn ($)', numeric: true }]} />
       </Panel></div>
       {can('platform.dashboard.read') && <LucyUsageReport api={api} />}
+      {can(TRACE_NEEDS) && flagOn('lucy.staff_trace') && <LucyTraceLookup api={api} />}
       <div data-tour="ai-emergency"><EmergencyControls only={['lucy.disabled', 'lucy.deployment_disabled']} /></div>
     </div>
   );

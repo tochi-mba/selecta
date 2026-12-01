@@ -46,7 +46,10 @@ from selecta.planner_core.fit import fold_ratio
 KEY_FLAG = "cloud.key_moved_blend"
 MOST_SEMITONES = 6
 """The furthest the key-moved blend moves a song: half an octave, the most the audition moves one
-(`signed`), so every pair the member said yes to by ear can be played as they heard it."""
+(`signed`), so every pair the member said yes to by ear can be played as they heard it. New
+suggestions move a song less (`discovery.chord_index.vocal_safe_shift`, the one home of that rule:
+at most 2 semitones, 3 where the moved song's shared bars are known to have no singing), but an
+answer already given keeps the move it was heard with."""
 
 
 def key_moves_on() -> bool:

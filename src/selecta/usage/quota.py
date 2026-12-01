@@ -385,6 +385,59 @@ def _settle(
     return moved, held
 
 
+def renew(connection: Connection, reservation_id: str, until: float) -> None:
+    """Keep an active reservation held until `until`, so an upload session given more time (its
+    last byte arrived and a check is due) keeps its bytes for as long. A reservation that is
+    already settled, or held longer, is left as it is."""
+    connection.execute(
+        sa.update(storage_reservations)
+        .where(storage_reservations.c.id == reservation_id)
+        .where(storage_reservations.c.state == ReservationState.ACTIVE.value)
+        .where(storage_reservations.c.expires_at < until)
+        .values(expires_at=until)
+    )
+
+
+def revive(
+    connection: Connection, reservation_id: str, *, ttl: float = RESERVATION_TTL
+) -> Reservation:
+    """Hold an upload's bytes again when its reservation lapsed before the upload could be kept
+    (a song checked days after it was sent), or raise `QuotaExceeded` when they no longer fit.
+    An active or committed reservation comes back as it is; a released or expired one becomes
+    active again with a fresh time to live, under the workspace's quota lock."""
+    found = connection.execute(
+        sa.select(storage_reservations.c.workspace_id)
+        .where(storage_reservations.c.id == reservation_id)
+    ).first()
+    if found is None:
+        raise LookupError(f"There's no reservation {reservation_id}.")
+    held = _locked(connection, found.workspace_id)
+    current = _reservation(connection.execute(
+        sa.select(storage_reservations).where(storage_reservations.c.id == reservation_id)
+    ).one())
+    if current.state in (ReservationState.ACTIVE, ReservationState.COMMITTED):
+        return current
+    if held.read_only or held.used_bytes + current.bytes > held.limit_bytes:
+        raise QuotaExceeded(held, current.bytes)
+    now = persistence.db_now(connection)
+    connection.execute(
+        sa.update(storage_reservations)
+        .where(storage_reservations.c.id == reservation_id)
+        .values(state=ReservationState.ACTIVE.value, expires_at=now + ttl, settled_at=None)
+    )
+    _store(connection, held, reserved=held.reserved_bytes + current.bytes)
+    return Reservation(
+        current.id,
+        current.workspace_id,
+        current.upload_session_id,
+        current.bytes,
+        ReservationState.ACTIVE,
+        current.created_at,
+        now + ttl,
+        None,
+    )
+
+
 def commit(connection: Connection, reservation_id: str) -> Reservation:
     """The upload was accepted: its reserved bytes become committed, and the ledger records them.
     Committing twice is harmless; committing a released or expired reservation is refused."""

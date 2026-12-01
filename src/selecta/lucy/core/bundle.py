@@ -215,8 +215,12 @@ class Builder:
 
     def define(self, name: str, description: str, input: Any, output: Any, run: Any, *,
                tier: str = "read", title: str | None = None, family: str | None = None,
-               examples: list | None = None) -> Any:
-        """Define an operation with its host-enforced tier; effects follow from the tier."""
+               examples: list | None = None, sources: Any = None) -> Any:
+        """Define an operation with its host-enforced tier; effects follow from the tier.
+
+        `sources` is the collection a value or grouped result was computed from: its handler
+        returns `weftai.with_sources(data, sources, items)`, and a reference to the step then
+        resolves to those items (provenance)."""
         self._check_tier(name, tier)
         spec: dict = {
             "name": name,
@@ -230,6 +234,8 @@ class Builder:
         }
         if examples:
             spec["examples"] = examples
+        if sources is not None:
+            spec["sources"] = sources
         return self.add(define_operation(spec), tier=tier, title=title, family=family)
 
     def add(self, operation: Any, *, tier: str = "read", title: str | None = None,

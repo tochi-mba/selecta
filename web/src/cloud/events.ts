@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { flagOn } from '../flags';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { apiOrigin } from './api';
+import { reportOk } from './connection';
 
 // One server-sent event stream per signed-in tab (docs/saas/11-ui-ux.md §11.3).
 //
@@ -135,11 +136,13 @@ export function openEventStream(options: StreamOptions): { close: () => void } {
       // caught by the silence timer, since the server sends a heartbeat every 20 seconds.
       let heard = false;
       failures = 0;
+      reportOk();
       options.onState('live');
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         heard = true;
+        reportOk();
         quiet();
         buffer += decoder.decode(value, { stream: true });
         const parsed = parseFrames(buffer);

@@ -6,7 +6,11 @@ import { Welcome } from './Welcome';
 import { LANDING_FLAGS, setLandingFlags, type LandingFlag } from './welcome/landingFlags';
 import { EVERY_PLAN, PROMISES, YOURS_KEEPS, YOURS_TITLE } from './welcome/sections';
 
-const ALL = Object.fromEntries(LANDING_FLAGS.map((id) => [id, true])) as Record<LandingFlag, boolean>;
+// The v3 plans strip and its extras (cloud.welcome_plans_dual and the two after it) need billing
+// flags this build ships off, so the page here is the one a default build shows: the v2 strip.
+// welcome/plansDual.test.tsx covers the v3 strip.
+const SOLD: LandingFlag[] = ['cloud.welcome_plans_dual', 'cloud.welcome_storage_addons', 'cloud.welcome_party_pass'];
+const ALL = Object.fromEntries(LANDING_FLAGS.map((id) => [id, !SOLD.includes(id)])) as Record<LandingFlag, boolean>;
 const open = (flags: Partial<Record<LandingFlag, boolean>> | null, handlers: { onSignIn?: () => unknown; onSignUp?: () => unknown } = {}) => {
   setLandingFlags(flags);
   return render(<Welcome problem={null} onSignIn={handlers.onSignIn ?? (() => undefined)} onSignUp={handlers.onSignUp ?? (() => undefined)} />);
@@ -67,7 +71,7 @@ describe('the landing page for a signed-out visitor', () => {
     // Rooms are Premium's, and the host card says so
     expect(screen.getByText(/With Premium, guests ask for songs from their own phones and you stay in charge\./)).toBeInTheDocument();
     expect(Array.from(page(container).children, (child) => child.className)).toEqual([
-      'welcome-top', 'welcome-hero', 'welcome-try', 'welcome-benefits', 'welcome-steps', 'welcome-promises', 'welcome-yours', 'welcome-plans', 'gate-foot',
+      'welcome-top', 'welcome-hero', 'welcome-try', 'welcome-lucy', 'welcome-benefits', 'welcome-steps', 'welcome-promises', 'welcome-yours', 'welcome-plans', 'gate-foot',
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
@@ -80,6 +84,7 @@ describe('the landing page for a signed-out visitor', () => {
     const sections = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
     expect(sections).toEqual([
       'Blend two of your songs',
+      'Meet Lucy',
       'Host the night without babysitting the laptop', 'Make your own music feel new', 'Your own music',
       'From a folder of songs to a full set',
       'Three things SelectaDJ will not do',
@@ -215,10 +220,17 @@ describe('the landing page for a signed-out visitor', () => {
       'cloud.welcome_prices': 'welcome-plans',
       'cloud.welcome_durability': 'welcome-yours',
       'cloud.welcome_promises': 'welcome-promises',
+      // the dots sit inside the hero: off, the hero stays and only they go
+      'cloud.welcome_stage': null,
+      'cloud.welcome_lucy': 'welcome-lucy',
+      // the v3 strip takes the plans strip's place, and its extras sit inside it
+      'cloud.welcome_plans_dual': null,
+      'cloud.welcome_storage_addons': null,
+      'cloud.welcome_party_pass': null,
       // off, the plans strip shows the built-in prices, so no part of the page goes
       'billing.live_prices': null,
     };
-    const expected = ['welcome-top', 'welcome-hero', 'welcome-try', 'welcome-benefits', 'welcome-steps', 'welcome-promises', 'welcome-yours', 'welcome-plans', 'gate-foot'].filter((name) => name !== parts[off]);
+    const expected = ['welcome-top', 'welcome-hero', 'welcome-try', 'welcome-lucy', 'welcome-benefits', 'welcome-steps', 'welcome-promises', 'welcome-yours', 'welcome-plans', 'gate-foot'].filter((name) => name !== parts[off]);
     expect(Array.from(page(container).children, (child) => child.className)).toEqual(expected);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(off === 'cloud.welcome_jobs' ? 'Your music, mixed seamlessly.' : 'Host the night, not the laptop.');
     // no empty container or heading is left behind

@@ -52,18 +52,56 @@ POOL = 2000
 (`cloud.harmonic_matches`) can find tens of thousands in a big library, and forty are shown."""
 
 
+def _song_bpms_and_keys(
+    store: EngineStore, song_ids: set[int]
+) -> tuple[dict[int, float], dict[int, str]]:
+    """Read effective BPM and Camelot key so natural/tempo-tight pairs rank first."""
+    if not song_ids:
+        return {}, {}
+    import sqlalchemy as sa
+
+    from selecta.engine_store.schema import analysis, song_overrides
+
+    bpms: dict[int, float] = {}
+    keys: dict[int, str] = {}
+    with store.read() as connection:
+        rows = connection.execute(
+            sa.select(analysis.c.song_id, analysis.c.bpm, analysis.c.camelot).where(
+                store.mine(analysis), analysis.c.song_id.in_(sorted(song_ids))
+            )
+        ).all()
+        for sid, bpm, camelot in rows:
+            if bpm is not None:
+                bpms[int(sid)] = float(bpm)
+            if camelot:
+                keys[int(sid)] = str(camelot)
+        overrides = connection.execute(
+            sa.select(
+                song_overrides.c.song_id, song_overrides.c.bpm, song_overrides.c.camelot
+            ).where(
+                store.mine(song_overrides), song_overrides.c.song_id.in_(sorted(song_ids))
+            )
+        ).all()
+        for sid, bpm, camelot in overrides:
+            if bpm is not None:
+                bpms[int(sid)] = float(bpm)
+            if camelot:
+                keys[int(sid)] = str(camelot)
+    return bpms, keys
+
+
 def listed(store: EngineStore, limit: int) -> list[dict]:
-    """routes/discover.discoveries, over the store: waiting links spread out, then answered. The
-    same rows as the Desktop's while the account has fewer than `POOL` of each."""
-    from selecta.discovery.search import spread_out
+    """routes/discover.discoveries, over the store (`search.listed_rows`): waiting links whose key
+    move a suggestion may use, those that play best first and spread out, then answered."""
+    from selecta.discovery.search import listed_rows
     from selecta.engine_store import discovery
 
     rows = discovery.listed(store, pool=POOL)
     found = [{**row, "payload": json.loads(row["payload"])} for row in rows]
-    wanted = max(0, min(limit, 200))
-    waiting = [row for row in found if row["status"] == "new"]
-    answered = [row for row in found if row["status"] != "new"]
-    return [*spread_out(waiting, wanted), *answered]
+    song_ids = {int(row["song_a"]) for row in found} | {int(row["song_b"]) for row in found}
+    bpms, keys = _song_bpms_and_keys(store, song_ids)
+    facts = {song_id: (bpms.get(song_id), keys.get(song_id)) for song_id in song_ids}
+    return listed_rows(found, limit, facts)
 
 
 def swept(store: EngineStore, artifacts: ArtifactStore, body: SweepBody) -> dict[str, Any]:

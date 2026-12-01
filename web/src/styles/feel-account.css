@@ -301,15 +301,14 @@
 }
 :where(:root[data-feel~='depth']) .shell[data-mode='cloud'] .link-card:focus-within > .link-handoff:has(> .cover-art)::after { background: var(--motif); }
 /* a harmonic match: the two covers, and the two measured keys lit */
-:where(:root[data-feel]) .discovery-covers { position: relative; display: flex; align-items: center; gap: var(--space-3); }
+:where(:root[data-feel]) .discovery-covers { position: relative; display: inline-flex; width: fit-content; align-items: center; gap: var(--space-3); }
 :where(:root[data-feel]) .shell[data-mode='cloud'] .discovery-covers > .cover-art[data-size] { inline-size: var(--space-6); }
-/* the two keys' songs joined by a line drawn across once the match arrives (decoration: the words
-   under it name both keys) */
+/* the two keys' songs joined by a compact line only between the two covers */
 :where(:root[data-feel]) .shell[data-mode='cloud'] .discovery-covers::before {
   content: '';
   position: absolute;
   inset-block-start: calc(50% - var(--space-hair) / 2);
-  inset-inline: var(--space-6);
+  inset-inline: var(--space-3);
   block-size: var(--space-hair);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--motif) 60%, transparent);

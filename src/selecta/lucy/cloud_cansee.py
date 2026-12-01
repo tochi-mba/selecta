@@ -36,7 +36,7 @@ MEASURED_FLAG = "lucy.cloud_measured"
 PLANS_FLAG = "lucy.cloud_plans"
 """The plan path (ADR-0490). Tempo and key travel only on it, so both flags must be on."""
 
-TRACKS, MIX_SONGS, MIXES = "tracks", "mixSongs", "mixes"
+TRACKS, MIX_SONGS, MIXES, REQUESTS = "tracks", "mixSongs", "mixes", "requests"
 WORDS: Mapping[str, Mapping[str, str]] = {
     TRACKS: {
         "title": "title", "artist": "artist", "album": "album", "minutes": "length",
@@ -47,6 +47,10 @@ WORDS: Mapping[str, Mapping[str, str]] = {
     MIX_SONGS: {"position": "position", "title": "title", "artist": "artist",
                 "minutes": "length"},
     MIXES: {"name": "name", "songs": "number of songs", "current": "which one is current"},
+    # the open room's waiting requests, offered only on a turn from the Rooms page; the "Right
+    # now" block's room part already says these songs and their votes are sent
+    REQUESTS: {"title": "title", "artist": "artist", "votes": "votes",
+               "status": "whether it is waiting, accepted or does not fit"},
 }
 """Each personal collection's fields, in the words the prompt and the settings page use."""
 NOT_PERSONAL = ("plans",)

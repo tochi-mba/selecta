@@ -390,6 +390,12 @@ class RealQuota:
     def commit(self, conn, reservation_id):
         real_quota.commit(conn, reservation_id)
 
+    def renew(self, conn, reservation_id, until):
+        real_quota.renew(conn, reservation_id, until)
+
+    def revive(self, conn, reservation_id):
+        real_quota.revive(conn, reservation_id)
+
     def release(self, conn, reservation_id):
         real_quota.release(conn, reservation_id)
 

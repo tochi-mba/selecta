@@ -33,6 +33,7 @@ import { CloudSeams, cloudPairsOf, cloudSeamsOn, withCloudSeams, type CloudPair 
 import { browserConnection } from './studioPlan';
 import { askForMusicSession, backgroundPlayOn, presenceTrack, type PresenceTrack } from '../devices/backgroundPlay';
 import { keepSoundWhenHidden } from '../engine/state';
+import { ListeningTracker } from './listeningTracker';
 
 /** The shell player for local-first Cloud (ADR-0462 BF-0462-06): the browser engine's speaker
  * (ADR-0457 BrowserSpeaker) driven through the ADR-0415 playback session (usePlaybackDevice),
@@ -240,10 +241,13 @@ export class LocalFirstPlayer implements PlayerLike {
     this.state = next;
     // read only: says a hand-over played to its end here, on screen, once it has (T-20261125-ebda)
     this.heard({ phase: this.facts.speaking ? next.phase : 'idle', position: next.position, inSeam: next.inSeam }, pageOnScreen());
+    // learning.listening_events: songs heard to the end, or skipped early, while this device plays them
+    this.listening.observe(this.facts.speaking, next, this.facts.mix);
     this.onChange(next);
   }
 
   private heard = handoffWatcher(noteHandoffHeard);
+  private listening = new ListeningTracker();
 
   /** The facts with the level chosen here in place of the session's, until the session says it. */
   private shownFacts(): PlayerFacts {

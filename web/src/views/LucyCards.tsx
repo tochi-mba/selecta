@@ -1,10 +1,12 @@
 import { CSSProperties, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { feelOn, onFeelChange } from '../feel/root';
 import { isSettled, PlanGroup } from '../lucy/reducer';
+import { useRerunCard } from '../lucy/reruns';
 import type { Card, Permission, Progress } from '../lucy/types';
 import { CARD_WORDS, durationWords, humanize, plural, valueWords } from '../lucy/words';
 import { Action, Status } from '../ui/controls';
 import { Icon } from '../ui/Icon';
+import { CardRerun } from './LucyCardRerun';
 import { CardVisual } from './LucyVisuals';
 
 /** What Lucy did on the way to an answer, one card per step. A card says its state in words as well
@@ -74,12 +76,14 @@ function hasVisualBody(card: Card): boolean {
   return true;
 }
 
-export function ActivityCard({ card, still, index = 0, defaultExpanded = true }: {
+export function ActivityCard({ card: given, still, index = 0, defaultExpanded = true }: {
   card: Card;
   still: boolean;
   index?: number;
   defaultExpanded?: boolean;
 }) {
+  // a card's filter edit (lucy.reruns) shows its new result over the one Lucy's turn left
+  const card = useRerunCard(given);
   const [expanded, setExpanded] = useState(defaultExpanded);
   const bodyId = useId();
   const kind = CARD_WORDS[card.status]?.kind ?? 'planned';
@@ -135,6 +139,7 @@ export function ActivityCard({ card, still, index = 0, defaultExpanded = true }:
           {card.status === 'failed' && card.error && <p className="warn">{card.error}</p>}
           {card.status === 'skipped' && skipped && <p className="hint">Skipped because {skipped}</p>}
           <CardVisual card={card} drawn={justDone} />
+          <CardRerun card={card} />
           {hasDetails && (
             <details className="lucy-card-details">
               <summary>Details</summary>

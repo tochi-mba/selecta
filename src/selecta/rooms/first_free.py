@@ -107,16 +107,16 @@ def includes_rooms(plan: plans.Plan) -> bool:
     return plan.rooms is not None and "rooms" in plan.flags and plan.rooms.open_rooms >= 1
 
 
-def rooms_plan() -> plans.Plan | None:
-    """The cheapest current plan with Rooms: the free room runs on its terms."""
-    plan_id = plans.unlocking_plan("rooms")
-    plan = None if plan_id is None else plans.plan_for(plan_id)
+def rooms_plan(version: int | None = None) -> plans.Plan | None:
+    """The cheapest plan with Rooms, of the current catalogue or of one version: the free room
+    has its features (and, before v3, its terms)."""
+    plan = plans.rooms_plan(version)
     return plan if plan is not None and includes_rooms(plan) else None
 
 
-def room_flags() -> frozenset[str]:
-    """The Rooms flags of the plan that has Rooms."""
-    plan = rooms_plan()
+def room_flags(version: int | None = None) -> frozenset[str]:
+    """The Rooms flags of the plan that has Rooms (of that catalogue version)."""
+    plan = rooms_plan(version)
     return frozenset() if plan is None else frozenset(f for f in plan.flags if concerns(f))
 
 
@@ -157,46 +157,68 @@ def extra_flags(
 ) -> tuple[frozenset[str], FirstRoom | None]:
     """The flags the free room adds to the plan's own, and where the free room stands.
 
+    Two more come with them, whatever the free room says: flags an older plan version never
+    gated (`plans.grandfathered_flags`, so v2 Premium keeps what v3 gives only to Pro), and
+    Pro's room flags while a Party Night Pass is live (`tiers.pass_flags`).
+
     `flag_on` says whether `rooms.first_free` is on for this account; it is only asked when the
     plan has no Rooms, and the ledger is only read when it says yes."""
+    from selecta.rooms import tiers
+
+    kept = plans.grandfathered_flags(plan) | tiers.pass_flags(conn, workspace_id, plan, now)
     if includes_rooms(plan) or not flag_on():
-        return frozenset(), None
+        return kept, None
     found = look(conn, workspace_id)
     if found is None:
-        return frozenset(), None
+        return kept, None
     granted = found.state in (AVAILABLE, IN_USE) or found.glowing(now)
-    return (room_flags() if granted else frozenset()), found
+    return (kept | room_flags(plan.version) if granted else kept), found
 
 
-def entitlement(conn: Connection, workspace_id: str) -> RoomEntitlement:
-    """What `lifecycle.open_room` is told for a workspace whose plan has no Rooms."""
-    plan = rooms_plan()
-    found = look(conn, workspace_id) if plan is not None and flags.on(FLAG) else None
-    if plan is None or plan.rooms is None or found is None:
+def free_terms(own: plans.Plan | None = None) -> plans.RoomsAllowance | None:
+    """The terms the free room runs on: the host plan's own free-room terms (v3), else those
+    of the cheapest plan with Rooms of the same version (v1, v2)."""
+    if own is not None and own.rooms is None and own.first_free_room is not None:
+        return own.first_free_room
+    plan = rooms_plan(None if own is None else own.version)
+    return None if plan is None else plan.rooms
+
+
+def entitlement(
+    conn: Connection, workspace_id: str, own: plans.Plan | None = None
+) -> RoomEntitlement:
+    """What `lifecycle.open_room` is told for a workspace whose plan has no Rooms. `own` is that
+    plan; without it the current catalogue's terms are used."""
+    with_rooms = rooms_plan(None if own is None else own.version)
+    allowance = free_terms(own)
+    found = look(conn, workspace_id) if with_rooms is not None and flags.on(FLAG) else None
+    if with_rooms is None or allowance is None or found is None:
         return RoomEntitlement(allowed=False)
     if found.state != AVAILABLE:
         return RoomEntitlement(allowed=False, first_free_state=found.state)
     return RoomEntitlement(
         allowed=True,
-        max_guests=plan.rooms.max_guests,
-        max_hours=float(plan.rooms.max_hours),
-        renders_per_hour=plan.rooms.request_renders_per_hour,
+        max_guests=allowance.max_guests,
+        max_hours=float(allowance.max_hours),
+        renders_per_hour=allowance.request_renders_per_hour,
         first_free=True,
         first_free_state=AVAILABLE,
     )
 
 
-def terms(found: FirstRoom | None) -> dict[str, Any] | None:
-    """The free room as the host's pages are told it: its state, and the terms it runs on."""
-    plan = rooms_plan()
-    if found is None or plan is None or plan.rooms is None:
+def terms(found: FirstRoom | None, own: plans.Plan | None = None) -> dict[str, Any] | None:
+    """The free room as the host's pages are told it: its state, the terms it runs on, and the
+    plan that has Rooms after it."""
+    plan = rooms_plan(None if own is None else own.version)
+    allowance = free_terms(own)
+    if found is None or plan is None or allowance is None:
         return None
     return {
         "state": found.state,
         "plan": plan.id,
         "plan_label": plan.label,
-        "max_guests": plan.rooms.max_guests,
-        "max_hours": plan.rooms.max_hours,
+        "max_guests": allowance.max_guests,
+        "max_hours": allowance.max_hours,
     }
 
 
@@ -344,6 +366,7 @@ __all__ = [
     "concerns",
     "entitlement",
     "extra_flags",
+    "free_terms",
     "includes_rooms",
     "is_free_room",
     "look",

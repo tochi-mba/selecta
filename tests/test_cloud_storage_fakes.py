@@ -371,6 +371,12 @@ class Quota:
         self.commits.append(reservation_id)
         self.committed += self.reserved.pop(reservation_id, 0)
 
+    def renew(self, conn, reservation_id: str, until: float) -> None:
+        pass
+
+    def revive(self, conn, reservation_id: str) -> None:
+        pass
+
     def release(self, conn, reservation_id: str) -> None:
         self.released.append(reservation_id)
         self.reserved.pop(reservation_id, None)

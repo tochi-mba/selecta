@@ -171,6 +171,97 @@
       "owner": "lucy",
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "How Lucy does her work behind a message. It adds no page or control of its own: her steps show on the same activity cards, and proposals in the same Your mix pane"
+    },
+    "lucy.character": {
+      "label": "Lucy's expressive character face",
+      "about": "Shows Lucy's robot face (asleep static SVG at rest, awake mood-driven avatar when active) across Lucy surfaces.",
+      "requires": ["lucy"],
+      "surfaces": ["lucy"]
+    },
+    "lucy.everywhere": {
+      "label": "Lucy on every page",
+      "about": "Adds Lucy's header presence pill, Background Runner chip, Spotlight Quick-Ask, Slide-Over Co-Pilot Drawer, and inline page hooks across every page.",
+      "requires": ["lucy"],
+      "surfaces": ["lucy", "overlay.lucy_drawer", "overlay.lucy_spotlight"]
+    },
+    "lucy.booth": {
+      "label": "Lucy DJ Booth voice mode",
+      "about": "Hands-free dark full-viewport voice and thumb-steer companion for hosting parties or listening away from a keyboard.",
+      "requires": ["lucy.everywhere"],
+      "surfaces": ["overlay.lucy_booth"]
+    },
+    "lucy.dj_tools": {
+      "label": "Lucy's live DJ, harmonic, room, and storage tools",
+      "about": "Seeds each plan-path message with what the page shows, every id checked against the account first: $playing and $nextSeam (the account's playback session first, the page's word only when there is none), $selected and $selectedSeam, and $taste (favourites and songs the person's rooms loved). A message sent from the Rooms page is also offered the open room's requests as data ($requests, room.requests, requests.songs): catalogue songs, votes and status, never who asked (ADR-0490 LR-0490-11). Off, Lucy has $mix only and every message is offered the same operations.",
+      "requires": ["lucy.cloud_plans"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "New read and proposal operations inside Lucy's WeftAI bundle; surfaces through the existing cards and Your mix pane"
+    },
+    "lucy.hybrid_routing": {
+      "label": "Lucy's model chosen by the kind of message",
+      "about": "Routes Standard's Cloud Lucy messages by what they ask (ADR-0490 phase 4): a quick lookup on Haiku at low effort, and mixing, steering and planning on Sonnet. Premium already routes this way in every build since 2026-11-30 (Haiku, Sonnet, and Opus for deep plans; docs/verification/2026-11-30-lucy-premium-routing.md), and Free is unchanged. Off by default for Standard: on the paid evaluation of 2026-11-30 it saved 9% a turn and missed the pass gate by one case, so it waits for that case and a fresh price measurement (ADR-0487 rule 10). The routing map is one for every account, so this is the build's switch (SELECTA_FLAGS=lucy.hybrid_routing); turned off again, an untouched routed map goes back to one model per plan at the next start, and a map an admin changed is never touched.",
+      "requires": ["lucy.cloud_conversation"],
+      "modes": ["cloud"],
+      "default": false,
+      "kind": "ops",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Which model answers a message; no page or control changes"
+    },
+    "lucy.reruns": {
+      "label": "Lucy's step cards run again with new filters",
+      "about": "Each plan Cloud Lucy runs is kept for 14 days, newest 50 per conversation, beside the person's conversation (lucy_cloud_plans). On a search or filter step card the person can change a filter and press Run again: the plan's read steps run again with no AI model, nothing is proposed or saved, and the cards show the new results. Off: plans are not kept, the card has no filter edit and its route is gone.",
+      "requires": ["lucy.cloud_plans"],
+      "routes": ["POST /api/lucy-cloud/plans/{plan}/rerun"],
+      "surfaces": ["lucy"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A filter edit and a Run again button on Lucy's existing step cards; no page of its own"
+    },
+    "lucy.page_jobs": {
+      "label": "Lucy's jobs on each page",
+      "about": "A Cloud Lucy message sent from a page is offered that page's own operations beside the common ones (ADR-0490 phase 5): on Listen, steer the next songs from the one playing (proposals.liveSteer), find bridge songs and check transitions; in Studio, check every transition (seams.audit, never suggesting a pair the person rated no), find bridges and split the mix into chapters; in the Library, check what needs attention (library.hygiene) and propose the mix without songs that won't play well (proposals.cleanup); in Rooms, weave the waiting requests in (proposals.weaveRequests, songs and votes only, never who asked); on Devices, where songs play from. With What Lucy remembers on (learning.lucy_memory), every message may also read the house rules (memory.facts) and keep one the person asked her to remember (memory.remember). Off: no message is offered any of them and the tool is exactly the one before.",
+      "requires": ["lucy.dj_tools"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "New operations inside Lucy's WeftAI bundle, offered on the page they belong to; they show through the existing step cards and Your mix pane"
+    },
+    "lucy.page_hooks": {
+      "label": "Ask Lucy here, on the page",
+      "about": "Listen, Studio, the Library and Rooms send Lucy what they show (the playing song, the selected songs, the transition pointed at, the open room) and show up to two Ask Lucy buttons that fit what is on the page, each decided by a closed question that shows nothing when unsure. A button opens Lucy's drawer with the words filled in and the page's context attached; nothing is sent until the person sends it. Off: the buttons are gone, the pages send no context and reflow.",
+      "requires": ["lucy.everywhere"],
+      "routes": ["POST /api/lucy-cloud/hooks", "POST /api/lucy/hooks"],
+      "surfaces": ["lucy"],
+      "kind": "release",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Small buttons inside Listen, Studio, the Library and Rooms that open Lucy's existing drawer"
+    },
+    "lucy.local_seeds": {
+      "label": "The page's songs for local Lucy",
+      "about": "A desktop Lucy message is seeded with what the page shows, each id checked against the library first: $playing, $selected and $selectedSeam (two songs of the mix the conversation reads). Off: local Lucy reads only what she always did.",
+      "requires": ["lucy"],
+      "modes": ["local"],
+      "kind": "release",
+      "owner": "lucy"
+    },
+    "lucy.staff_trace": {
+      "label": "Staff traces of Lucy's plans",
+      "about": "Each Cloud Lucy plan leaves a trace for staff (ADR-0490 LR-0490-09): the operations in order, how each ended, the shape of each step's input, counts, timings, the model and what its calls cost. No words a person wrote and no song title are kept: step names, search words, mix names and notes become placeholders. Kept 30 days. The staff console's AI page looks one turn up by its id, for roles with support.diagnostics.read, and each look is audited. Off: no trace is written and the lookup and its route are gone.",
+      "requires": ["lucy.cloud_plans", "admin.console"],
+      "routes": ["GET /api/admin/lucy/traces/{turn}"],
+      "modes": ["cloud"],
+      "kind": "ops",
+      "owner": "lucy",
+      "cloud_surface_kind": "operations",
+      "cloud_surface_reason": "A lookup in the staff console's AI page; members see nothing"
     }
   }
 }

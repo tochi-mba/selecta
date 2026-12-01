@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import type { MixItem } from '../api';
 import { feelCalm, feelOn } from '../feel/root';
 import { motionMs } from '../ui/exitMotion';
+import { FavouriteHeart } from '../cloud/FavouriteHeart';
 import { BuildMoment } from './BuildMoment';
 import { CoverArt } from './CoverArt';
 import { BeatSpot, spaceOf, springOf, useFeelPart } from './feelBits';
@@ -123,6 +124,8 @@ export function ListenHero({ item, stage, children }: { item?: MixItem; stage: b
       {item && !stage && ambient && <span className="listen-bloom" aria-hidden="true"><BeatSpot kind="glow" /></span>}
       {item && !stage && <BeatSpot kind="edge" />}
       {children}
+      {/* learning.favourites: the playing song's heart, in Cloud once the account's favourites are known */}
+      {item && !stage && <FavouriteHeart songId={item.song_id} name={`${item.title} by ${item.artist}`} size="standard" />}
       {!stage && <BuildMoment />}
     </header>
   );

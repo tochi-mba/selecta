@@ -90,4 +90,4 @@ Newest first. No real-data run has happened yet.
 
 | Date | Window | Report | Reconciled against | Difference | Result |
 |------|--------|--------|--------------------|------------|--------|
-| | | | | | |
+| 2026-11-30 | Evaluation set, 72 cases, one repeat a plan and routing (no real-data window yet) | [Premium routing](2026-11-30-lucy-premium-routing.md) | Not reconciled: no invoice for an evaluation run | Not applicable | Premium routes by turn class; rule 3 conditions hold; Standard stays on one model |

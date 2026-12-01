@@ -1,0 +1,205 @@
+/* The landing page's newer parts (cloud/Welcome.tsx), each behind its own flag: the dot matrix
+   behind the hero (welcome/DotMatrixStage.tsx, cloud.welcome_stage), Meet Lucy
+   (welcome/LucySandbox.tsx, cloud.welcome_lucy) and the dual-track plans (welcome/sections.tsx,
+   cloud.welcome_plans_dual). With a flag off its part is not in the page, so nothing here changes
+   the page it was. Tokens only. Widths: 769px and 901px, the canonical tablet and narrow lines. */
+
+/* ---------- The dot matrix behind the hero ---------- */
+.welcome-hero[data-stage] { position: relative; isolation: isolate; }
+/* the dots fill the hero and reach a little above and below it; they fade out toward the words so
+   the headline always reads against the plain page */
+.welcome-stage-dots {
+  position: absolute;
+  inset-block: calc(-1 * var(--space-5));
+  inset-inline: 0;
+  z-index: -1;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 30%, black 75%);
+  mask-image: linear-gradient(to bottom, transparent 30%, black 75%);
+}
+.welcome-stage-dots > .dot-matrix { inline-size: 100%; block-size: 100%; }
+.welcome-stage-art { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.welcome-stage-note {
+  justify-self: end;
+  max-inline-size: 46ch;
+  margin: 0;
+  color: var(--text-soft);
+  font: var(--type-meta);
+  text-align: end;
+  text-wrap: pretty;
+}
+.welcome-stage-note[data-live] { color: var(--text); }
+@media (min-width: 901px) {
+  .welcome-stage-dots {
+    -webkit-mask-image: linear-gradient(to right, transparent 35%, black 65%);
+    mask-image: linear-gradient(to right, transparent 35%, black 65%);
+  }
+}
+
+/* ---------- Meet Lucy: her face and three jobs to step through ---------- */
+.welcome-lucy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+}
+.welcome-lucy h2 { margin: 0; font: var(--type-section); text-wrap: balance; }
+.welcome-lucy-head { display: grid; align-content: start; gap: var(--space-3); min-inline-size: 0; }
+.welcome-lucy-face { justify-self: start; }
+.welcome-lucy-body { display: grid; align-content: start; gap: var(--space-4); min-inline-size: 0; }
+.welcome-lucy-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* the chosen job: an inner edge as well as the fill, so it reads without colour */
+.welcome-lucy-choices .gate-button[aria-pressed='true'] { background: var(--surface-selected); box-shadow: inset 0 0 0 var(--marker) var(--primary-edge); color: var(--text); }
+.welcome-lucy-visual {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius-sm);
+  background: var(--surface-base);
+}
+.welcome-lucy-dots { block-size: 88px; min-inline-size: 0; }
+.welcome-lucy-dots > .dot-matrix { inline-size: 100%; block-size: 100%; }
+.welcome-lucy-ask { margin: 0; color: var(--text-soft); font: var(--type-meta); text-wrap: pretty; }
+.welcome-lucy-chain,
+.welcome-lucy-arc,
+.welcome-lucy-queue { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); min-inline-size: 0; }
+.welcome-lucy-song { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); row-gap: var(--space-hair); min-inline-size: 0; }
+.welcome-lucy-song b { color: var(--text); font: var(--weight-strong) var(--text-sm) / 1.3 var(--body); overflow-wrap: anywhere; }
+.welcome-lucy-song span { color: var(--text-soft); font: var(--type-meta); font-variant-numeric: tabular-nums; }
+.welcome-lucy-song em {
+  padding: var(--space-hair) var(--space-snug);
+  border: var(--separator) solid var(--edge-interactive);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font: var(--type-eyebrow);
+  font-style: normal;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+}
+/* a transition: a solid edge for a beatmatched blend, a dashed one for a fade, and its words */
+.welcome-lucy-seam,
+.welcome-lucy-climb {
+  display: block;
+  margin-block-end: var(--space-1);
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--marker) solid var(--primary-edge);
+  color: var(--text-soft);
+  font: var(--type-meta);
+}
+.welcome-lucy-seam[data-fade],
+.welcome-lucy-climb { border-inline-start-style: dashed; border-inline-start-color: var(--edge-interactive); }
+.welcome-lucy-arc li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  font: var(--type-meta);
+  font-variant-numeric: tabular-nums;
+}
+.welcome-lucy-arc b { color: var(--text); }
+.welcome-lucy-arc span { color: var(--text-soft); }
+.welcome-lucy-energy {
+  grid-column: 1 / -1;
+  display: block;
+  block-size: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--surface-control);
+  overflow: hidden;
+}
+.welcome-lucy-energy > i { display: block; block-size: 100%; border-radius: inherit; background: var(--motif); }
+.welcome-lucy-queue li[data-request] { padding-inline-start: var(--space-3); border-inline-start: var(--marker) solid var(--motif); }
+.welcome-lucy-queue li[data-waiting] { border-inline-start-style: dashed; }
+.welcome-lucy-steps { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: var(--space-5); color: var(--text-soft); font: var(--type-meta); text-wrap: pretty; }
+.welcome-lucy-steps li[aria-current='step'] { color: var(--text); }
+.welcome-lucy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.welcome-lucy-count { color: var(--text-soft); font: var(--type-meta); font-variant-numeric: tabular-nums; }
+@media (min-width: 769px) {
+  .welcome-lucy { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); padding: var(--space-6); }
+}
+@media (forced-colors: active) {
+  .welcome-lucy-choices .gate-button[aria-pressed='true'] { outline: var(--marker) solid Highlight; }
+  .welcome-lucy-energy { border: var(--separator) solid CanvasText; }
+  .welcome-lucy-energy > i { forced-color-adjust: none; background: CanvasText; }
+}
+
+/* ---------- The dual-track plans: Monthly or Yearly, Free, Plus and Pro, then Cloud storage and
+   the Party Night Pass (welcome/sections.tsx PlansDual). The cards themselves are boot.css's. ---------- */
+.welcome-plans-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.welcome-period {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-hair);
+  padding: var(--space-hair);
+  border: var(--separator) solid var(--edge-interactive);
+  border-radius: var(--radius-pill);
+  background: var(--surface-control);
+}
+.welcome-period button {
+  min-block-size: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-soft);
+  font: var(--type-meta);
+}
+.welcome-period button small { font: inherit; }
+/* the period shown: filled, and its words in the text colour, so it reads without colour too */
+.welcome-period button[aria-pressed='true'] { background: var(--surface-selected); box-shadow: inset 0 0 0 var(--separator) var(--primary-edge); color: var(--text); font-weight: var(--weight-strong); }
+.welcome-addon {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius);
+}
+.welcome-addon legend { padding-inline: var(--space-1); font: var(--weight-strong) var(--text-md) / 1.3 var(--body); }
+.welcome-addon-sizes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.welcome-addon-sizes label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: var(--separator) solid var(--edge-interactive);
+  border-radius: var(--radius-sm);
+  background: var(--surface-control);
+}
+.welcome-addon-sizes label[data-chosen] { background: var(--surface-selected); border-color: var(--primary-edge); }
+.welcome-addon-sizes span { color: var(--text-soft); font: var(--type-meta); font-variant-numeric: tabular-nums; }
+.welcome-addon-total { margin: 0; color: var(--text); font: var(--type-meta); font-variant-numeric: tabular-nums; }
+.welcome-pass {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-4);
+  border: var(--separator) dashed var(--edge-interactive);
+  border-radius: var(--radius);
+}
+.welcome-pass-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border: var(--separator) solid var(--edge-decorative);
+  border-radius: var(--radius-sm);
+  background: var(--surface-control);
+}
+.welcome-pass p { grid-column: 1 / -1; margin: 0; color: var(--text-soft); font: var(--type-meta); text-wrap: pretty; }
+@media (min-width: 769px) {
+  .welcome-addon-sizes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (forced-colors: active) {
+  .welcome-period button[aria-pressed='true'] { outline: var(--marker) solid Highlight; }
+  .welcome-addon-sizes label[data-chosen] { outline: var(--marker) solid Highlight; }
+}

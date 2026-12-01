@@ -224,3 +224,10 @@
    label above it, so the page never opens with two headings stacked. */
 .shell[data-mode='cloud'] main[data-place='rooms']:has(.room-head) > h1 { margin: 0 0 var(--space-1); font: var(--type-label); letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; color: var(--text-soft); }
 .shell[data-mode='cloud'] main[data-place='rooms'] .room-head h2 { font: var(--type-page); }
+
+/* rooms.presets: "Start from" on the open-a-room form, and "Save as preset" with its name field */
+.room-preset { display: grid; gap: var(--space-1); min-width: 0; }
+.room-preset select { max-width: 100%; }
+.room-preset-save { justify-self: start; }
+/* rooms.vibe_pulse: the room's lean, quiet beside the guest count */
+.room-vibe { color: var(--text); }

@@ -24,6 +24,10 @@ import { Announcer, Pending, Transcript, useAnnouncer, useStickToBottom } from '
 import type { ViewProps } from './shared';
 import '../styles/lucy.css';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { useFlags } from '../flags';
+import { LucyFace } from '../lucy/face/LucyFace';
+import { moodFromView } from '../lucy/face/moods';
+import '../styles/lucy-surfaces.css';
 
 /** Lucy: describe a mix in your own words, and Lucy plans it. Nothing is built, saved or played until
  * it's approved, and Lucy never starts, pauses or replaces the music by itself. Lucy being off,
@@ -106,6 +110,8 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
   // ADR-0462: this page's own mix read goes through the injected request; standalone local mounts
   // (and the existing tests) keep the local client by default.
   const { get } = useApi(request);
+  const on = useFlags();
+  const [composerFocused, setComposerFocused] = useState(false);
   const page = useRef<HTMLElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const tabsId = useId();
@@ -338,11 +344,23 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
   const shownScope = scopeOf(view.conversation?.scope) ?? (conversation ? null : askedScope);
   const voice = !!status?.phases.voice && !!speechRecognition();
   const threadTitle = view.conversation?.title || (conversation ? 'Conversation' : 'New conversation');
+  const hasCommit = Object.values(view.commits).some((c) => c.status === 'committed');
+  const faceMood = moodFromView(view, {
+    enabled: status?.enabled ?? true,
+    awake: running || composerFocused || pending?.state === 'sending' || (!!view.proposal && !hasCommit),
+    stream: convo.stream ?? 'idle',
+    composing: composerFocused,
+    sending: pending?.state === 'sending',
+  });
 
   const header = (
     <header className="lucy-head">
       <div className="lucy-title">
-        <Icon name="thread" size="hero" className="lucy-mark" />
+        {on('lucy.character') ? (
+          <LucyFace size="compact" mood={faceMood} interactive beatHalo />
+        ) : (
+          <Icon name="thread" size="hero" className="lucy-mark" />
+        )}
         <div>
           <h1 className="display small">Lucy</h1>
           <p className="lede">{lucyTransport() ? 'Ask about your music and mixes. Lucy proposes; nothing changes until you press Save.' : 'Plan a mix together. Review its songs and transitions before approving a draft or choosing to play.'}</p>
@@ -429,6 +447,11 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
           onRate={lucyTransport() ? async (id, rating) => { await lucy.rate(id, rating); } : undefined}
           empty={(
             <div className="lucy-empty">
+              {on('lucy.character') && (
+                <div className="lucy-empty-hero">
+                  <LucyFace size="peek" mood={faceMood} interactive beatHalo />
+                </div>
+              )}
               <p><b>{shownScope ? `Ask Lucy about this mix (${scopeWords(shownScope)}).` : 'Tell Lucy what kind of mix you want.'}</b> Lucy shows you every song and transition it plans, and builds nothing until you approve it.</p>
               <ExamplePrompts onPick={fill} prompts={status?.suggestions} />
             </div>
@@ -440,7 +463,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
           {RUN_WORDS[view.run.state] ?? view.run.state}{running ? '…' : ''}{view.run.error ? ` ${view.run.error}` : ''}
         </p>
       )}
-      <div className="lucy-dock">
+      <div className="lucy-dock" onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)}>
         {sticky.fresh > 0 && <button type="button" className="lucy-new feel-pop" onClick={sticky.jump}>New messages ({sticky.fresh})</button>}
         <Composer
           value={unsent.text}

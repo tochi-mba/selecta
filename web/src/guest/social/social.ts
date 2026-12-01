@@ -13,9 +13,10 @@
 
 import { ApiError, call, h, Song, songLine } from '../../rooms/dom';
 import { icon } from '../parts';
+import { VIBE_ORDER, VIBE_WORDS, type VibeDirection, type VibePulse } from '../../rooms/vibeWords';
 import * as keeps from './keeps';
 
-export type Features = { keeps?: boolean; reactions?: boolean; rounds?: boolean; dedications?: boolean; recap?: boolean };
+export type Features = { keeps?: boolean; reactions?: boolean; rounds?: boolean; dedications?: boolean; recap?: boolean; vibe?: boolean };
 export type Play = { play_id: string; song_id: number; started_at: number; loves: number; blends: number; blend: { from: Song | null; until: number } | null };
 export type Pulse = {
   now: number; live: boolean; screen: boolean; features: Features; shows: Features;
@@ -26,6 +27,8 @@ export type Pulse = {
   round?: Round | null;
   /** The listed line a guest put on the song that is on, and their nickname when names show. */
   dedication?: { request_id: string; line: string; words: string; from: string | null } | null;
+  /** rooms.vibe_pulse: which way the room leans over the last ten minutes */
+  vibe_pulse?: VibePulse | null;
 };
 export type Line = { id: string; words: string };
 /** One of this guest's requests, as far as a dedication needs to know it. */
@@ -110,6 +113,7 @@ export function stop(): void {
   timer = 0;
   pulse = null;
   failures = 0;
+  myVibe = null;
 }
 
 function schedule(): void {
@@ -247,6 +251,44 @@ function blend(view: RoomView, song: Song): HTMLElement | null {
   }, loved ? 'Loved the blend' : 'Love that blend');
 }
 
+// --- Room vibe (rooms.vibe_pulse) ------------------------------------------------------------
+
+type Direction = VibeDirection;
+const VIBES = VIBE_ORDER.map((direction) => ({ direction, words: VIBE_WORDS[direction] }));
+// The room counts a choice for ten minutes; this phone shows its own for as long.
+const VIBE_COUNTS_MS = 10 * 60_000;
+let myVibe: { direction: Direction; at: number } | null = null;
+let sendingVibe = false;
+
+async function sendVibe(direction: Direction, words: string): Promise<void> {
+  if (!host || sendingVibe) return;
+  sendingVibe = true;
+  const before = myVibe;
+  myVibe = { direction, at: Date.now() };
+  host.buzz(8);
+  host.redraw();
+  try {
+    await call(`${host.base()}/vibe`, { method: 'POST', body: JSON.stringify({ direction }) });
+    host.say(`${words}: sent. The DJ sees which way the room leans, never who said it.`);
+  } catch (error) {
+    myVibe = before;
+    host.say((error as Error).message);
+  }
+  sendingVibe = false;
+  host.redraw();
+}
+
+/** Lift energy, Keep pace, Chill down: one standing choice per guest, and only kind ones. */
+function vibeRow(view: RoomView): HTMLElement | null {
+  if (!features(view).vibe || !view.now_playing) return null;
+  const mine = myVibe && Date.now() - myVibe.at < VIBE_COUNTS_MS ? myVibe.direction : null;
+  return h('div', { className: 'g-vibe', 'data-key': 'vibe', role: 'group', 'aria-label': 'Tell the DJ the vibe' },
+    ...VIBES.map((one) => h('button', {
+      type: 'button', className: 'g-vibe-pill', 'data-key': `vibe-${one.direction}`, 'aria-pressed': String(mine === one.direction),
+      disabled: sendingVibe, onclick: () => void sendVibe(one.direction, one.words),
+    }, one.words)));
+}
+
 /** What the room adds to the Now playing card, under the song: nothing when nothing is on. */
 export function hero(view: RoomView): HTMLElement | null {
   const on = features(view);
@@ -254,14 +296,16 @@ export function hero(view: RoomView): HTMLElement | null {
   // with only reactions on, the heart needs a play to belong to; until the pulse has one, wait
   const hearts = Boolean(song) && Boolean(on.keeps || (on.reactions && song && playFor(song)));
   const said = song ? dedicationLine(view) : null;
-  if (!song || !(hearts || said)) return null;
+  const vibe = vibeRow(view);
+  if (!song || !(hearts || said || vibe)) return null;
   const play = playFor(song);
   return h('div', { className: 'g-hero-acts', 'data-key': 'hero-acts' },
     said,
     hearts ? heart(view, song) : null,
     blend(view, song),
     // said on every phone, so a room with no big screen hears it too
-    on.reactions && play && pulse?.blend_loved ? h('span', { className: 'g-loved', 'data-key': 'loved', role: 'status' }, 'The room loved that blend') : null);
+    on.reactions && play && pulse?.blend_loved ? h('span', { className: 'g-loved', 'data-key': 'loved', role: 'status' }, 'The room loved that blend') : null,
+    vibe);
 }
 
 // --- Pick the next song -------------------------------------------------------------------

@@ -22,7 +22,7 @@ from selecta.arrange import (
     what_changed,
 )
 from selecta.discovery.hearing import STEPS, audition_folder, make_audition
-from selecta.discovery.search import spread_out, store_of
+from selecta.discovery.search import library_facts, listed_rows, store_of
 from selecta.engine_store import library_rows
 from selecta.eta import combine, still_to_go
 from selecta.routes.files import audio_file
@@ -61,11 +61,10 @@ def add_routes(app, ctx) -> None:
                     "AND a.duplicate_of IS NULL AND b.duplicate_of IS NULL "
                     "ORDER BY d.score DESC,d.id"
                 ).fetchall()
-        found = [{**dict(row), "payload": json.loads(row["payload"])} for row in rows]
-        wanted = max(0, min(limit, 200))
-        waiting = [row for row in found if row["status"] == "new"]
-        answered = [row for row in found if row["status"] != "new"]
-        return [*spread_out(waiting, wanted), *answered]
+            found = [{**dict(row), "payload": json.loads(row["payload"])} for row in rows]
+            songs = {int(row["song_a"]) for row in found} | {int(row["song_b"]) for row in found}
+            facts = library_facts(conn, songs)
+        return listed_rows(found, limit, facts)
 
     def discovery_at(discovery_id: int):
         with connect() as conn:

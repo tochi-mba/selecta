@@ -45,6 +45,7 @@ GUEST: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/guest/rooms/{room_id}/recap"): None,
     ("POST", "/api/guest/rooms/{room_id}/reactions"): {"kind": "love", "play_id": "p1"},
     ("DELETE", "/api/guest/rooms/{room_id}/reactions"): {"kind": "love", "play_id": "p1"},
+    ("POST", "/api/guest/rooms/{room_id}/vibe"): {"direction": "higher"},
     ("POST", "/api/guest/rooms/{room_id}/rounds/{round_id}/vote"): {"position": 0},
     ("PUT", "/api/guest/rooms/{room_id}/requests/{request_id}/dedication"): {"line": "cheers"},
     ("DELETE", "/api/guest/rooms/{room_id}/requests/{request_id}/dedication"): None,
