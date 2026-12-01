@@ -322,6 +322,16 @@ def register(b: Any) -> None:
                  preview=_previewer(kind))
 
 
+def on_for(conn: Any, workspace_id: str, rules: Any) -> bool:
+    """Whether this account's turns are offered the actions: `lucy.actions` on, with the
+    account mix in use (`ACCOUNT_FLAGS`), since the mix actions change the mix that plays. An
+    account without it keeps the recipe path exactly as it was, with no action cards."""
+    from selecta.lucy.cloud_weft import flag_on
+
+    return all(flag_on(conn, workspace_id, rules, flag_id)
+               for flag_id in (FLAG, *ACCOUNT_FLAGS))
+
+
 def include_for(allowed: Callable[[Any], bool], *, actions: bool) -> Callable[[Any], bool]:
     """Which operations a turn is offered: an action only with `lucy.actions` on for the
     account (and never one the host writes); everything else as `allowed` says."""
@@ -616,5 +626,5 @@ async def _follow_proposal(turn: Any, before: int) -> str:
 
 __all__ = ["ACCOUNT_FLAGS", "AUTO_KINDS", "ActionCtx", "DEFINITIONS", "FLAG", "HOST_KINDS",
            "KINDS", "KIND_OF", "OP_OF", "PAGE_KINDS", "PERMISSIONS", "Resumed", "SESSION",
-           "TTL_MS", "after_plan", "include_for", "keep_step", "kind_of", "normalise",
+           "TTL_MS", "after_plan", "include_for", "keep_step", "kind_of", "normalise", "on_for",
            "register", "resume", "resume_record", "undo_of"]
