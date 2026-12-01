@@ -29,15 +29,35 @@ def every_operation() -> list[tuple[str, str]]:
 
 
 def every_reference() -> list[tuple[str, str, str, str]]:
-    """(profile, operation, field, the collection the field expects) for each top-level ref."""
+    """(profile, operation, field, the collection the field expects) for each top-level ref that
+    names one. An untyped ref takes any collection, so it has no wrong kind to refuse."""
     found = []
     for profile, make in BUNDLES.items():
         for op in make().operations:
             for field, spec in op.input.shape.items():
                 meta = getattr(spec, "ref_meta", None)
-                if meta:
+                if meta and meta.get("target") is not None:
                     found.append((profile, op.name, field, meta["target"].name))
     return found
+
+
+def untyped_references() -> list[tuple[str, str, str]]:
+    """(profile, operation, field) for each top-level ref that takes any collection."""
+    return [(profile, op.name, field)
+            for profile, make in BUNDLES.items() for op in make().operations
+            for field, spec in op.input.shape.items()
+            if getattr(spec, "ref_meta", None) and spec.ref_meta.get("target") is None]
+
+
+def test_only_actions_that_wait_for_the_person_take_any_collection():
+    """Lucy's actions take songs from the library or the mix alike (`$found[1]`, `$mix[5]`), so
+    their refs are untyped. Every other operation names the collection it reads, and a step that
+    passes the wrong kind is refused before anything runs (the test below)."""
+    loose = untyped_references()
+    assert loose, "the action operations take untyped refs"
+    for profile, name, _field in loose:
+        op = BUNDLES[profile]().registry().require(name)
+        assert op.effects == "write" and op.approval is not None, name
 
 
 class Ctx:
@@ -87,7 +107,8 @@ def test_each_profile_has_its_own_tiers_and_shares_nothing():
     assert not set(venue.tiers) & set(cloud.tiers)
     collections = {
         name: {spec.ref_meta["target"].name for op in BUNDLES[name]().operations
-               for spec in op.input.shape.values() if getattr(spec, "ref_meta", None)}
+               for spec in op.input.shape.values()
+               if getattr(spec, "ref_meta", None) and spec.ref_meta.get("target") is not None}
         for name in BUNDLES}
     assert collections["venue"] == {"venueSongs"}
     assert not collections["venue"] & (collections["cloud"] | collections["local"])
@@ -271,4 +292,5 @@ def test_venue_rule_suggestions_are_propose_tier_and_need_writes(monkeypatch):
 
 
 def test_the_cloud_port_names_its_measured_fields_only():
-    assert cloud_port.MEASURED_FIELDS == ("bpm", "key")
+    assert cloud_port.MEASURED_FIELDS == ("bpm", "key", "energy")
+    assert cloud_port.TAG_FIELDS == ("genre", "family", "year")

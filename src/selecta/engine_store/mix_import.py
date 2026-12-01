@@ -153,7 +153,9 @@ def sync_committed_mix(
             if not mixes.any_draft_with(same):
                 mix_ops.create_draft(mixes, before_name, before)
         mix_ops.remember(mixes, f"playing {clean_name}")
-        mixes.write_queue(kept)
+        # each seam kept where it still joins the same two songs, as a new order from the page
+        # keeps it (`PUT /api/mix/order`): Save and play no longer drops every transition
+        mixes.write_queue(mixes_routes.reordered(before, [item[0] for item in kept]))
         mixes.set_preference("mix_name", clean_name)
         if existing is None:
             _record(connection, store, RECIPE, recipe_mix_id, None)

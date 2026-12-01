@@ -15,9 +15,11 @@ the structured list the settings routes return. Every field needs words in `WORD
 added to a collection with none makes `see` raise, and one with words changes the text, so the
 words cannot fall behind the data (tests/test_lucy_cloud_cansee.py).
 
-Tempo and key are switched on by the flag `lucy.cloud_measured`, off by default.
+Tempo, key and energy are switched on by the flag `lucy.cloud_measured`; a song's genre, style
+family and year by `lucy.cloud_tags`. Both are on by default.
 `measured_for(engine, workspace_id, features)` is what a turn calls: None when the flag is off
-for the account, else the account's measurements to pass to `CloudData`.
+for the account, else the account's measurements to pass to `CloudData`; `tags_for(features)`
+says whether to pass `tags=True`.
 """
 
 from __future__ import annotations
@@ -32,7 +34,9 @@ from selecta import flags
 from selecta.lucy import cloud_port
 
 MEASURED_FLAG = "lucy.cloud_measured"
-"""On for an account: its turns read measured tempo and key (`measured_for`)."""
+"""On for an account: its turns read measured tempo, key and energy (`measured_for`)."""
+TAGS_FLAG = "lucy.cloud_tags"
+"""On for an account: its songs carry their genre, style family and year from the tags."""
 PLANS_FLAG = "lucy.cloud_plans"
 """The plan path (ADR-0490). Tempo and key travel only on it, so both flags must be on."""
 
@@ -43,9 +47,14 @@ WORDS: Mapping[str, Mapping[str, str]] = {
         "never_play": "never play mark",
         "where": "where it is kept (an open device or the cloud library)",
         "bpm": "tempo (BPM)", "key": "musical key",
+        "energy": "energy (1 calmest to 10 most intense, within the library)",
+        "genre": "genre (as tagged)",
+        "family": "style family (afro, hiphop, latin, rnb, dance, rock or pop)",
+        "year": "release year",
     },
     MIX_SONGS: {"position": "position", "title": "title", "artist": "artist",
-                "minutes": "length"},
+                "minutes": "length", "bpm": "tempo (BPM)", "key": "musical key",
+                "energy": "energy (1 calmest to 10 most intense, within the library)"},
     MIXES: {"name": "name", "songs": "number of songs", "current": "which one is current"},
     # the open room's waiting requests, offered only on a turn from the Rooms page; the "Right
     # now" block's room part already says these songs and their votes are sent
@@ -101,7 +110,7 @@ _CONVERSATION = "What you write to Lucy"
 _SEE = ('You can see this conversation; each song\'s {songs}{measured}; the current '
         "mix's songs in order ({mix_songs}); the person's saved mixes ({mixes}); and the "
         '"Right now" block ({now}).')
-_MEASURED = " (tempo and key only where SelectaDJ measured them; blank means not measured)"
+_MEASURED = " ({named} only where SelectaDJ measured them; blank means not measured)"
 _CANNOT = " You cannot see {missing}."
 _SONGS = "Your songs: {words}"
 _SONGS_MEASURED = "Your songs' {words}, where SelectaDJ measured them"
@@ -170,7 +179,8 @@ class CanSee:
         seen = self._words(TRACKS, self.tracks)
         text = _SEE.format(
             songs=listed(seen),
-            measured=_MEASURED if asked & set(self.tracks) else "",
+            measured=_MEASURED.format(named=listed(self.measured())) if asked & set(self.tracks)
+            else "",
             mix_songs=", ".join(self._words(MIX_SONGS, self.mix_songs)),
             mixes=", ".join(self._words(MIXES, self.mixes)),
             now="; ".join(part.words.format(whose="their") for part in self._now()),
@@ -272,11 +282,13 @@ def for_turn(data: Any, facts: Any = None) -> CanSee:
                rooms=getattr(facts, "rooms_on", True))
 
 
-def for_account(facts: Any = None, *, measured: bool = False, devices: bool | None = None,
-                rooms: bool | None = None) -> CanSee:
+def for_account(facts: Any = None, *, measured: bool = False, tags: bool = False,
+                devices: bool | None = None, rooms: bool | None = None) -> CanSee:
     """With no turn at hand: the plain tool path, and the settings routes. `measured` true
-    means tempo and key may be sent for this account, whether or not a song has one yet."""
-    names = cloud_port.BASE_FIELDS + (cloud_port.MEASURED_FIELDS if measured else ())
+    means tempo, key and energy may be sent for this account, whether or not a song has one
+    yet; `tags` the same for genre, style family and year."""
+    names = (cloud_port.BASE_FIELDS + (cloud_port.TAG_FIELDS if tags else ())
+             + (cloud_port.MEASURED_FIELDS if measured else ()))
     return see(
         _Ctx(_Fields(names)),
         devices=getattr(facts, "devices_on", True) if devices is None else devices,
@@ -313,11 +325,17 @@ def measured_for(engine: Engine, workspace_id: str,
     return cloud_port.read_measured(engine, workspace_id)
 
 
+def tags_for(features: Features = None) -> bool:
+    """Whether a plan-path turn gives songs their genre, style family and year."""
+    return flag_on(features, TAGS_FLAG)
+
+
 def account_view(conn: Any, principal: Any, rules: Any = None) -> CanSee:
     """What this person's Lucy may be given, for the settings routes, inside the caller's
     transaction. Devices and Rooms are decided as a turn decides them (`cloud_facts.read`).
-    Tempo and key count as sent when both the plan path and `lucy.cloud_measured` are on for
-    the account, whether or not one of its songs has been measured yet."""
+    Tempo, key and energy count as sent when both the plan path and `lucy.cloud_measured` are
+    on for the account, whether or not one of its songs has been measured yet; genre, style
+    family and year likewise with `lucy.cloud_tags`."""
     from selecta.billing import live_prices
     from selecta.flags import cloud_gate
     from selecta.flags.rules import RulesCache
@@ -328,15 +346,19 @@ def account_view(conn: Any, principal: Any, rules: Any = None) -> CanSee:
         conn, principal.workspace.id, db_now(conn), user_id=principal.user.id, rules=rules,
         prices=live_prices.catalogue(),  # no price is said here, so none is fetched
     )
-    wanted = [flag_id for flag_id in (MEASURED_FLAG, PLANS_FLAG) if flag_id in flags.registry()]
+    wanted = [flag_id for flag_id in (MEASURED_FLAG, TAGS_FLAG, PLANS_FLAG)
+              if flag_id in flags.registry()]
     if isinstance(rules, RulesCache):
         answers = cloud_gate.decide_many(conn, principal, wanted, rules)
     else:
         answers = {flag_id: flag_on(None, flag_id) for flag_id in wanted}
-    return for_account(
-        facts, measured=bool(answers.get(MEASURED_FLAG) and answers.get(PLANS_FLAG)))
+    plans = bool(answers.get(PLANS_FLAG))
+    return for_account(facts, measured=bool(answers.get(MEASURED_FLAG)) and plans,
+                       tags=bool(answers.get(TAGS_FLAG)) and plans)
 
 
 __all__ = ["ASKED", "LABELS", "MEASURED_FLAG", "NEVER", "NEVER_SENT", "NOT_PERSONAL", "NOW",
-           "PLANS_FLAG", "STATIC_TEXT", "WORDS", "CanSee", "account_view", "collections",
-           "fields_of", "flag_on", "for_account", "for_turn", "listed", "measured_for", "see"]
+           "PLANS_FLAG", "STATIC_TEXT", "TAGS_FLAG", "WORDS", "CanSee", "account_view",
+           "collections",
+           "fields_of", "flag_on", "for_account", "for_turn", "listed", "measured_for", "see",
+           "tags_for"]

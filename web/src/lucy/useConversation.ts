@@ -3,7 +3,7 @@ import { ApiError, problemKind } from '../api';
 import { lucy } from './client';
 import { EMPTY_VIEW, LucyView, reduce, summarize } from './reducer';
 import { EVENT_VERSION, openStream, StreamState } from './stream';
-import type { LucyEvent, Revision } from './types';
+import type { ChatAction, LucyEvent, Revision } from './types';
 
 /** One open conversation: its snapshot, the live events after it, and the current revision. Events
  * are held for at most one animation frame and then applied together, in order, so a fast reply is
@@ -22,6 +22,8 @@ export type Conversation = {
   adopt: (revision: Revision) => void;
   /** Read the page of messages before the first one shown (a long Cloud conversation). */
   older: () => Promise<void>;
+  /** An action as a reply on this page just gave it (lucy.actions); its event says the same later. */
+  adoptAction: (action: ChatAction) => void;
 };
 
 const RETRY_AFTER_MS = 4000;
@@ -178,5 +180,7 @@ export function useConversation(id: string | null, onSummary: (words: string[]) 
     dispatch({ type: 'older', messages: page.messages, more: page.more });
   }, [id]);
 
-  return { view, revision, load, stream, reload, adopt, older };
+  const adoptAction = useCallback((action: ChatAction) => dispatch({ type: 'action', action }), []);
+
+  return { view, revision, load, stream, reload, adopt, older, adoptAction };
 }

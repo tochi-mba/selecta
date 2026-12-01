@@ -27,7 +27,9 @@ test('the selection rail appears only for a real selection, and Clear keeps focu
   await page.setViewportSize({ width: 1280, height: 900 });
   const report: Record<string, unknown>[] = [];
   const writes: string[] = [];
-  page.on('request', (request) => { if (request.method() !== 'GET') writes.push(`${request.method()} ${request.url()}`); });
+  // POST /api/lucy/hooks only asks which Ask Lucy buttons the new selection shows; it reads and keeps nothing (lucy/hooks.py)
+  const asksOnly = (url: string) => new URL(url).pathname === '/api/lucy/hooks';
+  page.on('request', (request) => { if (request.method() !== 'GET' && !asksOnly(request.url())) writes.push(`${request.method()} ${request.url()}`); });
   for (const theme of ['light', 'dark'] as const) {
     for (const layout of ['list', 'cards'] as const) {
       await page.goto('/mixes');

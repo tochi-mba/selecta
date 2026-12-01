@@ -11,7 +11,16 @@ import { ApiError, type Request } from '../api';
 export type AccountCurrent = { mix_id: string | null; revision: number; updated_at: number | null; updated_by_device_name: string | null };
 /** cloud.account_mixes: the account's own current mix changed (cloud_brain/mix_current.py). Not
  * a recipe: `order` is its song ids in order, and the mix itself is read from `GET /mix`. */
-export type AccountTurn = { account: true; order: string; songs: number; name: string; updated_at: number; updated_by_device_name: string | null };
+export type AccountTurn = {
+  account: true; order: string; songs: number; name: string; updated_at: number; updated_by_device_name: string | null;
+  /** What made the change: a device, Lucy, or Undo. Absent from a server built before it. */
+  origin?: 'device' | 'lucy' | 'undo';
+  /** The change edits the mix that plays (cloud.live_merge): a speaker merges it into the music
+   * and keeps playing, rather than offering a new mix. */
+  keep_playing?: boolean;
+  /** The device that made it, when it is a device of this workspace. */
+  updated_by_device_id?: string | null;
+};
 
 /** Whether a `mix.current` event is about the account's own mix rather than a recipe. */
 export const isAccountTurn = (value: unknown): value is AccountTurn => !!value && typeof value === 'object' && (value as { account?: unknown }).account === true;

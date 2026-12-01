@@ -54,7 +54,8 @@ _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 _DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
 # Leading track numbers from ripped filenames ("031. Asake", "01 - Wizkid", "04_Burna Boy")
 _LEADING_TRACK = re.compile(r"^(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-–]\s+))+")
-# Non-recording noise tags common in DJ / cloud libraries ("(Mixed)", "(Explicit)", "(320kbps)", "[Prod. ...]")
+# Non-recording noise tags common in DJ / cloud libraries
+# ("(Mixed)", "(Explicit)", "(320kbps)", "[Prod. ...]")
 _EXTRA_TITLE_NOISE = re.compile(
     r"[\(\[][^\)\]]*(?:\bmixed\b|\bexplicit\b|\bclean\b|\bdirty\b|\bradio\s+edit\b|"
     r"\blyrics?\b|\bprod\.?\b|\b320\s*kbps\b|\bvisualizer\b)[^\)\]]*[\)\]]",

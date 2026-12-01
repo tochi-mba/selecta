@@ -1,8 +1,21 @@
 import '@testing-library/jest-dom/vitest';
+import { webcrypto } from 'node:crypto';
+import { ReadableStream, TransformStream, WritableStream } from 'node:stream/web';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { setMutationRetryDelays } from '../api';
 import { setFlags } from '../flags';
+
+// The vmThreads pool gives each file a fresh jsdom context without Node's Web Crypto or web
+// streams, which browsers always have: hand them Node's own, so signing, hashing and streamed
+// downloads are tested as they run in a browser.
+const browserGlobals = globalThis as unknown as Record<string, unknown>;
+if (!(globalThis.crypto as Crypto | undefined)?.subtle) {
+  Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true, writable: true });
+}
+for (const [name, value] of Object.entries({ ReadableStream, TransformStream, WritableStream })) {
+  if (browserGlobals[name] === undefined) browserGlobals[name] = value;
+}
 
 // Every test starts as the real app does once `/api/status` has answered with no flags turned
 // off: every feature on, and known to be. Work gated on `useFlagHeard` waits until the server

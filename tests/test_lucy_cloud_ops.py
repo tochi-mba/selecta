@@ -68,12 +68,13 @@ def a_mix(party, token: str, ids: list[int]) -> dict:
     return made.json()["mix"]
 
 
-def turn(party, token: str, *, measured: dict | None = None, session: str = "s") -> Turn:
+def turn(party, token: str, *, measured: dict | None = None, session: str = "s",
+         tags: bool = False) -> Turn:
     """A new turn: its own conversation, context, data port, runtime and store."""
     made = party.client.post("/api/lucy-cloud/conversations", headers=auth(token), json={})
     assert made.status_code == 200, made.text
     ctx = CloudCtx(party.engine, party.workspaces[token], "u", made.json()["id"], None)
-    data = cloud_port.CloudData(ctx, measured={} if measured is None else measured)
+    data = cloud_port.CloudData(ctx, measured={} if measured is None else measured, tags=tags)
     bundle = cloud_ops.bundle()
     runtime = bundle.runtime(limits={"maxParallel": 1})
     cloud_ops.seed(runtime.store, session, data)

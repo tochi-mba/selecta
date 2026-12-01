@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFlags } from '../flags';
+import { lucyTransport } from '../lucy/client';
 import { useLucyHost } from '../lucy/LucyHost';
 import { LucyFace } from '../lucy/face/LucyFace';
 import { MOOD_TEXT } from '../lucy/face/moods';
 import { Workspace } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { Meter } from '../ui/Meter';
+import { ActionCard, type ActionHandlers } from './LucyActionCard';
 import { speechRecognition } from './LucyComposer';
 import '../styles/lucy.css';
 import '../styles/lucy-surfaces.css';
@@ -94,6 +96,14 @@ export function LucyBooth() {
   // one lime button at a time: a proposal waiting for review outranks talking again
   const awaitingReview = Boolean(host.view.proposal)
     && !Object.values(host.view.commits).some((c) => c.status === 'committed');
+  // lucy.actions: what Lucy asks to do waits here too, and the latest answer's cards stay for Undo
+  const latestTurn = latestAssistant?.turn ?? null;
+  const boothActions = on('lucy.actions') && lucyTransport()
+    ? host.view.actions.filter((action) => action.status === 'pending' || action.status === 'applying' || (!!latestTurn && action.turn_id === latestTurn))
+    : [];
+  // a card waiting for its press holds the one lime button
+  const actionWaiting = boothActions.some((action) => action.status === 'pending');
+  const handlers: ActionHandlers = { player: host.player, onUpdate: host.adoptAction, onAsk: (text) => host.send(text) };
 
   return (
     <Workspace title="Lucy DJ Booth" onClose={host.close}>
@@ -127,7 +137,7 @@ export function LucyBooth() {
           {canSpeak && (
             <button
               type="button"
-              className={`lucy-booth-mic${listening ? ' is-listening' : awaitingReview ? '' : ' primary'}`}
+              className={`lucy-booth-mic${listening ? ' is-listening' : awaitingReview || actionWaiting ? '' : ' primary'}`}
               aria-pressed={listening}
               onClick={toggleVoice}
             >
@@ -136,9 +146,15 @@ export function LucyBooth() {
             </button>
           )}
 
+          {boothActions.length > 0 && (
+            <div className="lucy-booth-actions" role="group" aria-label="What Lucy asks to do">
+              {boothActions.map((action) => <ActionCard key={action.id} action={action} handlers={handlers} inBooth />)}
+            </div>
+          )}
+
           {awaitingReview && (
             <div className="lucy-booth-confirm">
-              <button type="button" className="primary lucy-booth-review" onClick={() => host.openDrawer()}>
+              <button type="button" className={`${actionWaiting ? '' : 'primary '}lucy-booth-review`} onClick={() => host.openDrawer()}>
                 Review &amp; apply proposal ({host.revision?.snapshot.songs.length ?? 0} songs)
               </button>
             </div>

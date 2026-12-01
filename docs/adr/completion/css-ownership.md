@@ -40,6 +40,7 @@ overlap or a new breakpoint fails the test until it is given an owner here.
 | `styles/lucy.css` | Lucy conversation, proposals, approval and history | `views/Lucy.tsx` (loaded with the Lucy page) |
 | `styles/match-deck.css` | the Match Deck card on Harmonic matches: covers, titles, keys and tempos, the shared bars, chord pills, Hear blend and the Yes, Skip and No bar | `views/MatchDeck.tsx` |
 | `styles/lucy-surfaces.css` | Lucy on every page: the header entry and its running note, the drawer, the quick ask, the inline "Ask Lucy" buttons and the DJ Booth (lucy.everywhere) | `views/LucyHeaderPill.tsx`, `views/LucyDrawer.tsx`, `views/LucySpotlight.tsx`, `views/LucyBooth.tsx`, `views/LucyHookButton.tsx`, `views/Lucy.tsx` |
+| `styles/lucy-actions.css` | Lucy's one-click action cards in her chat, the drawer and the Booth: the waiting edge, the change in one line, the option buttons and the settled, quiet and out-of-date states (lucy.actions) | `views/LucyActionCard.tsx` |
 
 Feature-local sheets live beside the one component that imports them and style nothing else:
 
@@ -163,6 +164,7 @@ wins, and the row says which.
 | `max-width: 560px` | `styles/shell.css` | job list one column, phone seam indent |
 | `max-width: 560px` | `styles/feel-local.css` | a Workspace job's meter moves under the job with the one-column job list (same number as `styles/shell.css`) |
 | `max-width: 560px` | `styles/feel-listen.css` | Cloud Make a Mix quick steps: the connecting line follows the stacked step on a phone |
+| `max-width: 560px` | `styles/listening.css` | Listen hero's visualizer and favourite tools tuck closer to the card corner on a phone |
 | `max-width: 480px` | `styles/boot.css` | runtime, welcome and onboarding actions stack full width on a phone |
 | `max-width: 480px` | `styles/lucy.css` | a compact Lucy song list puts the actions under the title on a small phone |
 | `max-width: 520px` | `style.css` | steering, destination and energy-arc stops one column; request rows |

@@ -54,7 +54,30 @@ _TRACK_FIELDS = {
     "where": FieldSpec("where", lambda t: t.where),
     "bpm": FieldSpec("bpm", lambda t: t.bpm, aliases=("tempo",)),
     "key": FieldSpec("key", lambda t: t.key),
+    "energy": FieldSpec("energy", lambda t: t.energy, aliases=("intensity",)),
+    "genre": FieldSpec("genre", lambda t: t.genre, aliases=("style",)),
+    "family": FieldSpec("family", lambda t: t.family, aliases=("genre_family",)),
+    "year": FieldSpec("year", lambda t: t.year, aliases=("release_year",)),
 }
+_MIX_MEASURED = ("bpm", "key", "energy")
+"""A mix song's measured fields: present exactly when the catalogue's songs have them."""
+
+
+def _mix_song_fields(ctx: Any) -> list[FieldSpec]:
+    """The fields of the current mix's songs: tempo, key and energy as the catalogue has them."""
+    asked = getattr(getattr(ctx, "data", None), "track_fields", None)
+    names = asked() if callable(asked) else cloud_port.BASE_FIELDS
+    fields = [
+        FieldSpec("position", lambda s: s.position, aliases=("pos",)),
+        FieldSpec("title", lambda s: s.title, aliases=("name", "song")),
+        FieldSpec("artist", lambda s: s.artist),
+        FieldSpec("minutes", lambda s: s.minutes, aliases=("length", "duration", "min")),
+    ]
+    getters = {"bpm": lambda s: s.bpm, "key": lambda s: s.key, "energy": lambda s: s.energy}
+    aliases = {"bpm": ("tempo",), "energy": ("intensity",)}
+    fields += [FieldSpec(name, getters[name], aliases=aliases.get(name, ()))
+               for name in _MIX_MEASURED if name in names]
+    return fields
 
 
 def _track_fields(ctx: Any) -> list[FieldSpec]:
@@ -78,12 +101,7 @@ MixSongs = collection(
     label=lambda s: f"{cloud_port.label(s.artist, s.title)} (position {s.position})",
     key=lambda s: f"{s.position}:{s.song_id}",
     description="The songs of the current mix, in play order.",
-    fields=lambda _ctx: [
-        FieldSpec("position", lambda s: s.position, aliases=("pos",)),
-        FieldSpec("title", lambda s: s.title, aliases=("name", "song")),
-        FieldSpec("artist", lambda s: s.artist),
-        FieldSpec("minutes", lambda s: s.minutes, aliases=("length", "duration", "min")),
-    ],
+    fields=_mix_song_fields,
 )
 Mixes = collection(
     "mixes",
@@ -474,6 +492,9 @@ def _build() -> Bundle:
         elif operation.name == "requests.filter":
             _example(operation, {"from": "$requests", "filters": [
                 {"field": "status", "op": "eq", "value": "waiting"}]})
+    from selecta.lucy import cloud_actions  # the one-click actions, offered by flag
+
+    cloud_actions.register(b)
     return b.build()
 
 

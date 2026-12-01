@@ -37,14 +37,24 @@ from selecta.persistence import transaction
 from selecta.usage import meters
 
 PREFIX = "lucy:"
-PHASES = ("chat", "proposals", "commit", "memory", "voice")
+PHASES = ("chat", "proposals", "commit", "memory", "voice", "auto_apply")
 PRIVACY = ("share_lyrics", "share_history")
 # The same starting point as local Lucy (selecta.lucy.settings.DEFAULTS), minus what Cloud hides.
+# `auto_apply` is Cloud's own: "Apply my mix changes without asking" (`cloud_actions`, flag
+# `lucy.actions`). Off, every action Lucy asks for waits for the person's click; on, the mix
+# changes she asks for apply at the end of her turn and their card offers Undo. Playback, rooms
+# and song marks always ask, whatever it says.
 DEFAULTS: dict[str, Any] = {
     "enabled": True,
-    "phases": {"chat": True, "proposals": True, "commit": True, "memory": True, "voice": False},
+    "phases": {"chat": True, "proposals": True, "commit": True, "memory": True, "voice": False,
+               "auto_apply": False},
     "privacy": {"share_lyrics": False, "share_history": False},
 }
+AUTO_APPLY_WORDS = ("Apply my mix changes without asking: Lucy's changes to your mix, a song "
+                    "played next, a draft, steering, a transition's move and a lock apply at "
+                    "the end of her answer, with Undo on the card. Skipping, moving the music, "
+                    "rooms and marking songs always ask first.")
+"""What Lucy's settings list says about the auto-apply choice."""
 
 
 class LucyChoices(BaseModel):

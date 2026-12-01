@@ -80,6 +80,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
                 [one.model_dump() for one in body.filters],
                 measured=cloud_cansee.measured_for(
                     engine, ws, lambda flag_id: decided(principal, flag_id)),
+                tags=cloud_cansee.tags_for(lambda flag_id: decided(principal, flag_id)),
                 trace=decided(principal, cloud_trace.FLAG))
         except cloud_plans.RerunRefused as refused:
             raise HTTPException(status_code=refused.status, detail={

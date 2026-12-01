@@ -35,6 +35,9 @@ from selecta.lucy.cloud_facts import Facts
 PROMPT_VERSION = "cloud-lucy-11"
 PLAN_PROMPT_VERSION = "cloud-lucy-plan-2"
 """The plan path's own version: its words change without the plain path's changing."""
+PLAN_PROMPT_VERSION_ACTIONS = "cloud-lucy-plan-2-actions-1"
+"""The plan path's version while Lucy's one-click actions are offered (`lucy.actions`): the
+same words but for how she asks for a change. Off, the plan path's words are exactly as before."""
 
 _INTRO = """You are Lucy, the assistant inside SelectaDJ, an auto DJ app. You help one \
 person with the music in their own library and with their mixes. SelectaDJ plays mixes in the \
@@ -128,6 +131,33 @@ _CANNOT_DO = """- You can't play, pause or skip music, download music, buy songs
 prices, plans or billing, open other apps such as Spotify, or reach the internet. Mention one \
 of these only when the person asks for it, and then say what you can do instead. Asked what you \
 can do, say only what you can do; never read this list out."""
+
+# Lucy's one-click actions (`lucy.actions`, `cloud_actions`): used only while they are offered.
+_PLAN_PROPOSE_ACTIONS = """- To change the current mix, use proposals.change. To make a new \
+mix, use proposals.new. The person sees the proposal in the "Your mix" pane and gets a card in \
+this chat to apply it to the mix that plays (or to play the new mix); nothing changes until \
+they press it. Never say you saved, played, skipped or changed anything yourself."""
+_PLAN_ACTIONS = """- When the person wants something done (play a song next, skip to a song, \
+steer the rest of the mix, change a transition's move, keep a song in place, save a draft, mark \
+songs never play or favourite, rate a transition, open or end a room, answer room requests, \
+move the music to another device), ask with an action: a step whose op does it. It shows them \
+a card in this chat and waits for their click, so put action steps last in a plan. Unless a \
+step's result says it was applied, nothing has happened yet: never say it is done; say what you \
+asked for and that it waits for their click."""
+_PLAN_AUTO_APPLY = """- The person chose to apply mix changes without asking: a change to the \
+mix, a song played next, a draft, steering, a transition's move or a lock may apply at once. \
+Its result then says so, and that the card offers Undo. Skipping, moving the music, rooms and \
+song marks still wait for their click."""
+_CANNOT_DO_ACTIONS = """- You can't play or pause music, download music, buy songs, change \
+prices, plans or billing, open other apps such as Spotify, or reach the internet. Skipping to a \
+song and moving the music happen only through an action the person clicks. Mention one of these \
+only when the person asks for it, and then say what you can do instead. Asked what you can do, \
+say only what you can do; never read this list out."""
+_ROOMS_ACTIONS = """- Rooms: guests scan a code and request songs.{whose} You can ask to open or \
+end a room, or to take or turn down requests, with an action the person clicks; the Rooms page \
+says what their own plan lets them open. While a room is open, the "Right now" block lists the \
+songs its guests are waiting for."""
+_BUTTON_NAMES_ACTIONS = "Apply, Play after this song, Play now, Not now, Undo, Save, Play"
 
 _FACTS = """SelectaDJ facts (answer product questions only from these; for anything else say \
 you aren't sure and point to the Account page):"""
@@ -226,15 +256,19 @@ def _styles(cansee: CanSee) -> str:
     return f"{head}: {_capital(rest)}"
 
 
-def _how_you_work(facts: Facts, cansee: CanSee, plan: bool) -> str:
+def _how_you_work(facts: Facts, cansee: CanSee, plan: bool, actions: bool = False,
+                  auto_apply: bool = False) -> str:
     propose = facts.proposals_on
+    acting = plan and propose and actions
     if plan:
         tools = [
             _PLAN_STEPS,
             _PLAN_NO_IDS,
             _PLAN_ONE.format(act=_PLAN_ONE_PROPOSE if propose else _PLAN_ONE_ANSWER),
             _PLAN_NAMES,
-            _PLAN_PROPOSE if propose else _NO_PROPOSALS,
+            (_PLAN_PROPOSE_ACTIONS if acting else _PLAN_PROPOSE) if propose else _NO_PROPOSALS,
+            _PLAN_ACTIONS if acting else "",
+            _PLAN_AUTO_APPLY if acting and auto_apply else "",
             _MIX_LENGTH if propose else "",
             _PLAN_CURRENT_MIX,
         ]
@@ -257,7 +291,7 @@ def _how_you_work(facts: Facts, cansee: CanSee, plan: bool) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def _cannot_know(cansee: CanSee, plan: bool) -> str:
+def _cannot_know(cansee: CanSee, plan: bool, actions: bool = False) -> str:
     lines = [_CANNOT_KNOW]
     measured = cansee.measured()
     if measured:
@@ -281,7 +315,8 @@ def _cannot_know(cansee: CanSee, plan: bool) -> str:
                 short=_listed(unmeasured, "or"),
             )
         )
-    lines += [_PLAYER.format(how=_PLAYER_PLAN if plan else _PLAYER_TOOL), _CANNOT_DO]
+    lines += [_PLAYER.format(how=_PLAYER_PLAN if plan else _PLAYER_TOOL),
+              _CANNOT_DO_ACTIONS if actions else _CANNOT_DO]
     return "\n".join(lines)
 
 
@@ -329,7 +364,7 @@ def _music_line(facts: Facts, plan: bool = False) -> str:
     )
 
 
-def _rooms_line(facts: Facts) -> str:
+def _rooms_line(facts: Facts, actions: bool = False) -> str:
     """Rooms, for an account that has them switched on; "" when the feature is off for it."""
     if not facts.rooms_on:
         return ""
@@ -342,36 +377,40 @@ def _rooms_line(facts: Facts) -> str:
         whose += _ROOM_FREE[facts.first_room].format(plan=with_rooms.label)
     else:
         whose += _ROOMS_NOT_INCLUDED
-    return _ROOMS.format(whose=whose)
+    return (_ROOMS_ACTIONS if actions else _ROOMS).format(whose=whose)
 
 
-def _product_facts(facts: Facts, plan: bool) -> str:
+def _product_facts(facts: Facts, plan: bool, actions: bool = False) -> str:
     lines = [
         _FACTS,
         _plan_plans_line(facts) if plan else _plans_line(facts),
         _music_line(facts, plan),
-        _rooms_line(facts),
+        _rooms_line(facts, actions),
         _PLAY.format(press=_PRESS_PROPOSAL if facts.proposals_on else _PRESS_PLAY),
     ]
     return "\n".join(line for line in lines if line)
 
 
-def _blocks(facts: Facts, cansee: CanSee | None, plan: bool) -> str:
+def _blocks(facts: Facts, cansee: CanSee | None, plan: bool, actions: bool = False,
+            auto_apply: bool = False) -> str:
     cansee = cloud_cansee.for_account(facts) if cansee is None else cansee
     propose = facts.proposals_on
+    actions = actions and plan and propose
     if plan:
         never = _PLAN_NEVER_PLAY if propose else _PLAN_NEVER_PLAY_NO_PROPOSALS
     else:
         never = _NEVER_PLAY if propose else _NEVER_PLAY_NO_PROPOSALS
+    names = _BUTTON_NAMES_ACTIONS if actions else (
+        _BUTTON_NAMES if propose else _BUTTON_NAMES_NO_PROPOSALS)
     blocks = [
         _INTRO,
-        _how_you_work(facts, cansee, plan),
+        _how_you_work(facts, cansee, plan, actions, auto_apply),
         never,
         _BIG_CHANGES if propose else "",
-        _cannot_know(cansee, plan),
-        _product_facts(facts, plan),
+        _cannot_know(cansee, plan, actions),
+        _product_facts(facts, plan, actions),
         _PRESENT if facts.devices_on else _PRESENT_NO_DEVICES,
-        _BUTTONS.format(names=_BUTTON_NAMES if propose else _BUTTON_NAMES_NO_PROPOSALS),
+        _BUTTONS.format(names=names),
         _PRIVACY.format(see=cansee.paragraph()),
         _SAFETY,
         _STYLE,
@@ -386,12 +425,15 @@ def instructions(facts: Facts, cansee: CanSee | None = None) -> str:
     return _blocks(facts, cansee, plan=False)
 
 
-def plan_instructions(facts: Facts, cansee: CanSee | None = None) -> str:
+def plan_instructions(facts: Facts, cansee: CanSee | None = None, *, actions: bool = False,
+                      auto_apply: bool = False) -> str:
     """Her instructions on the plan path (`lucy.cloud_plans`): how to write a plan, and every
     block that is not about tools exactly as `instructions` has it. Pass the turn's own
     `cloud_cansee.for_turn(data, facts)`, so tempo and key are named only when this turn's
-    songs have them."""
-    return _blocks(facts, cansee, plan=True)
+    songs have them. `actions` (her one-click actions offered, `lucy.actions`) says how she
+    asks for a change, which waits for the person's click unless `auto_apply` lets a mix change
+    apply at once; off, the words are exactly as before."""
+    return _blocks(facts, cansee, plan=True, actions=actions, auto_apply=auto_apply)
 
 
 def dynamic(library: dict[str, Any], today: str, proposals_on: bool) -> str:
@@ -510,6 +552,7 @@ allowance and every feature on. A turn is told `instructions(facts)` for its own
 INSTRUCTIONS_WINDOWS = instructions(replace(cloud_facts.defaults(), allowance=cloud_facts.WINDOWS))
 """The same for an account on the session and week allowance (ADR-0484 rule 9)."""
 
-__all__ = ["INSTRUCTIONS", "INSTRUCTIONS_WINDOWS", "PLAN_PROMPT_VERSION", "PROMPT_VERSION",
+__all__ = ["INSTRUCTIONS", "INSTRUCTIONS_WINDOWS", "PLAN_PROMPT_VERSION",
+           "PLAN_PROMPT_VERSION_ACTIONS", "PROMPT_VERSION",
            "STATIC_TEXT", "TOOL_SPECS", "dynamic", "instructions", "plan_instructions",
            "tool_specs"]

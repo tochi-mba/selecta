@@ -4,7 +4,8 @@ import { buildGraph, EngineGraph } from './graph';
 import { installLimiter, InstallLimiterOptions, LimiterInstall } from './limiter';
 import { createLoader, Loader } from './loader';
 import type { ProbeResult } from './probe';
-import { createScheduler, LoadedTrack, Scheduler, SchedulerClock, SchedulerTimers, SeamProvider, Transition } from './scheduler';
+import type { SongKey } from './programmeMerge';
+import { createScheduler, LoadedTrack, MergeOutcome, Scheduler, SchedulerClock, SchedulerTimers, SeamProvider, Transition } from './scheduler';
 import { BACKGROUND_TAB_NOTICE, createEngineStore, downgradeDeviceOutput, EngineState, EngineStore, hidingCostsSound, noticeWhilePlaying, OUTPUT_CHANGED_NOTICE, UnsupportedHere } from './state';
 
 /** The browser engine as an ADR-0415 playback device (ADR-0457, BF-0457-05).
@@ -264,6 +265,19 @@ export class BrowserSpeaker implements Speaker {
 
   stop(fadeMs: number): void {
     if (!this.disposed) this.scheduler.stop(fadeMs);
+  }
+
+  /** cloud.live_merge: the programme (catalogue song ids by position) changed under the playing
+   * song, which was playing from `before` when that is known (scheduler.ts Scheduler.merge). The
+   * music never stops or restarts; null when nothing plays here or its song is not known. */
+  merge(order: readonly SongKey[], before?: readonly SongKey[]): MergeOutcome | null {
+    if (this.disposed) return null;
+    return this.scheduler.merge?.(order, before) ?? null;
+  }
+
+  /** The playing song was removed from the programme: it plays out, and the song now at its place comes next. */
+  detached(): boolean {
+    return !this.disposed && this.scheduler.position()?.detached === true;
   }
 
   /** Set the device's master output level (normalized to [0, 1]). */

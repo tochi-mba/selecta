@@ -1,0 +1,33 @@
+/* Lucy's one-click action cards (lucy.actions): in the conversation, the drawer and the Booth.
+   A card that waits for the person carries the action edge, as Lucy's permission card does; once it
+   is answered it settles to a plain edge, and a declined, replaced or undone one goes quiet. */
+.lucy-action {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--status-action);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.lucy-action :is(h4, p) { margin: 0; }
+/* in the conversation the log's own gap spaces it */
+.lucy-log-action > .lucy-action { margin-top: 0; }
+.lucy-action-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.lucy-action-title { min-width: 0; overflow-wrap: anywhere; }
+.lucy-action-summary { overflow-wrap: anywhere; }
+.lucy-action-preview { color: var(--text-soft); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lucy-action-next b { overflow-wrap: anywhere; }
+.lucy-action-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.lucy-action-offline { color: var(--text-soft); }
+.lucy-action-lost { display: grid; gap: var(--space-2); }
+.lucy-action:is(.is-applying, .is-applied) { border-width: 1px; border-color: var(--border); }
+.lucy-action.is-stale { border-width: 1px; border-color: var(--status-warning); }
+.lucy-action.is-failed { border-width: 1px; border-color: var(--status-failed); }
+.lucy-action.is-muted { border-width: 1px; border-color: var(--border); background: transparent; color: var(--text-soft); }
+/* the Booth is read across a dark room: the cards span the controls and their buttons fill a row */
+.lucy-booth-actions { display: grid; gap: var(--space-3); }
+/* inside the Booth's own panel the card is its edge alone, never a second filled box */
+.lucy-booth .lucy-action { background: none; }
+.lucy-action.is-booth { margin-top: 0; justify-self: stretch; }
+.lucy-action.is-booth .lucy-action-buttons > button { flex: 1 1 auto; min-height: var(--control-height); }

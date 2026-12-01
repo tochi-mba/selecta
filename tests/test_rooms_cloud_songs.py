@@ -38,7 +38,7 @@ def cloud_on():
 
 @pytest.fixture
 def cloud_off():
-    flags.use(BASE)
+    flags.use(f"{BASE},-rooms.cloud_songs")
     yield
     flags.use(None)
 
@@ -112,7 +112,7 @@ def test_with_the_flag_and_the_grant_a_song_in_the_cloud_library_is_offered(part
     assert catalog.count_requestable(workspace, frozenset({in_cloud})) == 1
 
 
-def test_off_by_default_only_the_speakers_songs_are_offered(party, cloud_off):
+def test_with_the_flag_off_only_the_speakers_songs_are_offered(party, cloud_off):
     grant_hosted_media(party.engine, party.app)
     on_laptop, in_cloud = _a_laptop_with_one_song_and_one_song_in_the_cloud(party)
     assert _offered(party) == [on_laptop]
@@ -136,7 +136,7 @@ def test_a_phone_with_no_music_of_its_own_can_play_the_room(party, cloud_on):
     assert _offered(party) == [in_cloud]
     assert catalog.songs_waiting_for_a_speaker(workspace, None) == 0
     # off: a phone with no music of its own is no speaker, as before
-    flags.use(f"{BASE}")
+    flags.use(f"{BASE},-rooms.cloud_songs")
     assert catalog.music_state(workspace) == "none"
     assert _offered(party) == []
 

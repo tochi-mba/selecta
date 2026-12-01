@@ -30,9 +30,14 @@ PREVIEW = 30
 
 
 def status_of(result: dict) -> str:
-    """A WeftAI step result as a card status: completed, failed, skipped or cancelled."""
+    """A WeftAI step result as a card status: completed, waiting, failed, skipped or cancelled.
+
+    A write waiting for the person's approval (ADR-0016) has not happened and has not failed:
+    its card says it is waiting for them."""
     if result["status"] == "ok":
         return "completed"
+    if result["status"] == "waiting":
+        return "waiting"
     if result["status"] == "skipped":
         reason = (result.get("skippedBecause") or "").casefold()
         return "cancelled" if "cancel" in reason or "abort" in reason else "skipped"
@@ -69,7 +74,10 @@ def card_payload(bundle: Bundle, step: Any, result: dict, attempt: int = 1) -> d
     operation = result["operation"]
     count = result.get("count")
     shown = count if result.get("present") == "full" or count is None else min(count, PREVIEW)
+    asked = result.get("approval")
+    extra = {"approval": asked["id"]} if isinstance(asked, dict) and asked.get("id") else {}
     return {
+        **extra,
         "op": operation,
         "family": bundle.family_of(operation),
         "title": bundle.title_of(operation),
@@ -89,10 +97,12 @@ def card_payload(bundle: Bundle, step: Any, result: dict, attempt: int = 1) -> d
 
 
 def hooks(bundle: Bundle) -> dict:
-    """The `beforeStep` and `afterStep` hooks for a runtime of this bundle.
+    """The `beforeStep`, `afterStep` and `onStepWaiting` hooks for a runtime of this bundle.
 
     Before: count the step and emit `step.started`. After: emit `step.<status>` with the card,
-    then mark the step finished. Neither ever raises (see the module note)."""
+    then mark the step finished. Waiting: emit `step.waiting` for a write that waits for the
+    person (its card carries the approval id), then mark it finished. None ever raises (see the
+    module note)."""
 
     async def before(args: dict) -> None:
         try:
@@ -118,4 +128,17 @@ def hooks(bundle: Bundle) -> dict:
         except Exception:
             log.exception("Lucy %s: could not report a step ending", bundle.name)
 
-    return {"beforeStep": before, "afterStep": after}
+    async def waiting(args: dict) -> None:
+        try:
+            result = args.get("result")
+            if result is None:
+                return
+            ctx = args["ctx"]
+            step = args["step"]
+            payload = card_payload(bundle, step, result, ctx.attempt)
+            ctx.emit("step.waiting", payload, step=step.id)
+            ctx.finished_steps.add(step.id)
+        except Exception:
+            log.exception("Lucy %s: could not report a step waiting", bundle.name)
+
+    return {"beforeStep": before, "afterStep": after, "onStepWaiting": waiting}

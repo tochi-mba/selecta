@@ -39,6 +39,7 @@ import { useHoldings } from '../devices/useHoldings';
 import { DEVICE_REGISTERED } from '../devices/playbackWire';
 import { tabLog } from '../devices/audioTab';
 import { movedFrom, soundAllowedHere, usePlayOn, type StartAsk, type StartResult } from '../devices/playOn';
+import { useLucyMoves } from './lucyMoves';
 import { ROOM_REQUEST_EVENT } from './deviceMusicRequests';
 import { useRoomRounds, addable, askWords, useRoomLive, useRoomSession, waitingCount, ROOM_EVENT, type AskKind, type RoomAsk } from '../rooms/useRoomSession';
 import { recipeStore } from './recipeStore';
@@ -59,6 +60,7 @@ import { footerWords } from './hosted/hostedWords';
 import { browserFlags } from './browserFlags';
 import { sendingOn } from './accountFacts';
 import { accountMixesOn } from './accountMixes';
+import { liveMergeOn } from './liveMerge';
 import { inspectorOn } from './seamInspection';
 import { DeviceActivityDrawer } from './DeviceActivity';
 import { localExportOn } from './localExport';
@@ -471,8 +473,9 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     const turn = programmeTurn(songOrder, theirs, agreed.current);
     if (turn === 'agree') { agreed.current = songOrder.join(','); return; }
     if (turn === 'adopt') {
-      // the song that is playing must stay where it is; anything else is not an add
-      if (theirs[playingAt] !== songOrder[playingAt]) { agreed.current = null; return; }
+      // the song that is playing must stay where it is; anything else is not an add. With
+      // cloud.live_merge any change is merged into what plays (useLocalFirstPlayer), so it is taken
+      if (!liveMergeOn() && theirs[playingAt] !== songOrder[playingAt]) { agreed.current = null; return; }
       if (adopting.current) return;
       adopting.current = true;
       void request<MixData>('/mix/order', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-mix-order': songOrder.join(',') }, body: JSON.stringify({ song_ids: theirs }) })
@@ -581,6 +584,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     cloud, deviceId: playback.device?.id ?? null, enabled: on('devices.remote_control'), serverNow: playback.serverNow,
     onAsk: (ask) => startAskedMix(ask, false),
   });
+  // lucy.actions: Lucy's "move the music to {device}", once its card is accepted, moves it as Move does
+  useLucyMoves({ enabled: on('lucy.actions') && on('devices.remote_control'), devices: () => holdings.devices ?? [], ask: playOn.ask });
   // the other device is the speaker now: what was said while asking has done its job
   const resetAsk = playOn.reset;
   const speakerHereNow = remote?.view.speaker === 'elsewhere';
@@ -634,6 +639,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     askToPlay: (device, mixId, move) => void playOn.ask(device, mixId, move),
     devices: () => holdings.devices ?? [],
     heldOrder: () => programme.current.map((item) => item.song_id).join(','),
+    ownDevice: () => playback.device?.id ?? null,
+    playing: () => player.playingSong(),
   });
   // ADR-0475: with nobody playing elsewhere, the one rule decides where Play makes the sound
   const where = useWhereToPlay({

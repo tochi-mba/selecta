@@ -197,7 +197,7 @@
   z-index: 2;
 }
 .now:not(.stage) .listen-identity > .cover-art { z-index: 2; }
-.now:not(.stage) .listen-identity:has(> .listen-hero-tools) .eyebrow { padding-inline-end: var(--space-8); }
+.now:not(.stage) .listen-identity:has(> .listen-hero-tools) .eyebrow { padding-inline-end: calc(var(--space-7) * 2); }
 .listen-hero-tools {
   position: absolute;
   inset-block-start: var(--space-3);
@@ -209,8 +209,10 @@
   opacity: 0.58;
   transition: opacity var(--motion-fast) var(--motion-ease);
 }
-.listen-identity:hover .listen-hero-tools,
-.listen-hero-tools:focus-within { opacity: 1; }
+.listen-identity:focus-within .listen-hero-tools { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .listen-identity:hover .listen-hero-tools { opacity: 1; }
+}
 @media (hover: none), (pointer: coarse) {
   .listen-hero-tools { opacity: 0.85; }
 }

@@ -1,7 +1,8 @@
 """What Lucy can see is worked out from the data she is given (`cloud_cansee`, ADR-0490 task 6):
 the prompt's paragraph and the settings page's list follow the bundle's collections, their
 fields for the account, and the "Right now" block. Tempo and key are named only in a request
-where the songs have them (flag `lucy.cloud_measured`).
+where the songs have them (flag `lucy.cloud_measured`), and energy with them; genre, style
+family and year only where the tags have them (flag `lucy.cloud_tags`). Both are on by default.
 
 Carol is on Free (`cloud_party`).
 """
@@ -29,33 +30,38 @@ def test_every_field_of_every_collection_has_words():
     found = cloud_cansee.collections()
     assert set(found) == set(cloud_cansee.WORDS) | set(cloud_cansee.NOT_PERSONAL)
     assert set(cloud_cansee.WORDS[cloud_cansee.TRACKS]) == set(cloud_ops._TRACK_FIELDS)
-    assert set(cloud_port.BASE_FIELDS + cloud_port.MEASURED_FIELDS) == set(cloud_ops._TRACK_FIELDS)
+    every = cloud_port.BASE_FIELDS + cloud_port.TAG_FIELDS + cloud_port.MEASURED_FIELDS
+    assert set(every) == set(cloud_ops._TRACK_FIELDS)
+    full = SimpleNamespace(data=SimpleNamespace(track_fields=lambda: every))
     for name in (cloud_cansee.MIX_SONGS, cloud_cansee.MIXES):
-        assert {spec.name for spec in found[name].fields(None)} == set(cloud_cansee.WORDS[name])
+        assert {spec.name for spec in found[name].fields(full)} == set(cloud_cansee.WORDS[name])
+    # a mix song has tempo, key and energy exactly when the catalogue's songs do
+    assert {spec.name for spec in found[cloud_cansee.MIX_SONGS].fields(None)} == {
+        "position", "title", "artist", "minutes"}
 
 
 def test_a_new_field_cannot_be_sent_without_the_words_changing(monkeypatch):
     before = cloud_cansee.for_account()
     real = cloud_cansee.collections()
 
-    def with_genre() -> dict:
+    def with_mood() -> dict:
         tracks = real[cloud_cansee.TRACKS]
         more = SimpleNamespace(
             name=tracks.name,
-            fields=lambda ctx: [*tracks.fields(ctx), SimpleNamespace(name="genre")])
+            fields=lambda ctx: [*tracks.fields(ctx), SimpleNamespace(name="mood")])
         return {**real, cloud_cansee.TRACKS: more}
 
-    monkeypatch.setattr(cloud_cansee, "collections", with_genre)
-    with pytest.raises(LookupError, match="genre"):
+    monkeypatch.setattr(cloud_cansee, "collections", with_mood)
+    with pytest.raises(LookupError, match="mood"):
         cloud_cansee.for_account()
     worded = {**cloud_cansee.WORDS,
-              cloud_cansee.TRACKS: {**cloud_cansee.WORDS[cloud_cansee.TRACKS], "genre": "genre"}}
+              cloud_cansee.TRACKS: {**cloud_cansee.WORDS[cloud_cansee.TRACKS], "mood": "mood"}}
     monkeypatch.setattr(cloud_cansee, "WORDS", worded)
     after = cloud_cansee.for_account()
     assert after.paragraph() != before.paragraph()
     assert after.data_classes() != before.data_classes()
-    assert "genre" in after.paragraph().split(" You cannot see ")[0]
-    assert "genre" not in after.unlabelled() and "genre" in before.unlabelled()
+    assert "mood" in after.paragraph().split(" You cannot see ")[0]
+    assert "mood" not in after.unlabelled() and "mood" in before.unlabelled()
 
     def with_crates() -> dict:
         return {**real, "crates": SimpleNamespace(name="crates", fields=lambda ctx: [])}
@@ -75,19 +81,30 @@ def test_the_words_say_tempo_and_key_only_when_the_fields_are_there():
     kept = {item["id"]: item["label"] for item in plain.data_classes() if not item["sent"]}
     assert kept["unmeasured"] == "Your songs' tempo, key, energy, genre, year and mood"
 
+    energy = cloud_cansee.WORDS[cloud_cansee.TRACKS]["energy"]
     measured = cloud_cansee.for_account(measured=True)
     can, cannot = measured.paragraph().split(" You cannot see ")
-    assert "tempo (BPM) and musical key (tempo and key only where SelectaDJ measured" in can
-    assert cannot.startswith("energy, genre, year, mood, lyrics")
+    assert (f"tempo (BPM), musical key and {energy} (tempo, key and energy only where "
+            "SelectaDJ measured") in can
+    assert cannot.startswith("genre, year, mood, lyrics")
     sent = {item["id"]: item["label"] for item in measured.data_classes() if item["sent"]}
     assert sent["measured"] == (
-        "Your songs' tempo (BPM) and musical key, where SelectaDJ measured them")
+        f"Your songs' tempo (BPM), musical key and {energy}, where SelectaDJ measured them")
     kept = {item["id"]: item["label"] for item in measured.data_classes() if not item["sent"]}
-    assert kept["unmeasured"] == "Your songs' energy, genre, year and mood"
+    assert kept["unmeasured"] == "Your songs' genre, year and mood"
+
+    tagged = cloud_cansee.for_account(measured=True, tags=True)
+    can, cannot = tagged.paragraph().split(" You cannot see ")
+    assert "genre (as tagged)" in can and "release year" in can and "style family" in can
+    assert cannot.startswith("mood, lyrics")
+    sent = {item["id"]: item["label"] for item in tagged.data_classes() if item["sent"]}
+    assert "genre (as tagged)" in sent["catalogue"] and "release year" in sent["catalogue"]
+    kept = {item["id"]: item["label"] for item in tagged.data_classes() if not item["sent"]}
+    assert kept["unmeasured"] == "Your songs' mood"
     assert measured.provider_receives() == [
         item["label"] for item in measured.data_classes() if item["sent"]]
     # what is never sent in Cloud is on every list, as not sent
-    for view in (plain, measured):
+    for view in (plain, measured, tagged):
         never = {item["label"] for item in view.data_classes() if not item["sent"]}
         assert {"Lyrics", "File names and folders", "Audio", "Listening history"} <= never
         for word in cloud_cansee.NEVER:
@@ -148,6 +165,58 @@ def test_a_turns_own_data_decides_what_the_prompt_says(cloud):  # noqa: F811
     assert cloud_cansee.for_turn(stray.data, facts) == cloud_cansee.for_turn(bare.data, facts)
 
 
+def test_energy_is_a_rank_in_the_library_and_reaches_the_mix(cloud):  # noqa: F811
+    """Energy has no fixed scale, so Lucy reads it as 1 (calmest) to 10 (most intense) within
+    the person's own library; the current mix's songs carry it too."""
+    ranks = cloud_port.energy_ranks({1: {"energy": 0.9}, 2: {"energy": 0.1}, 3: {"energy": 0.5},
+                                     4: {"energy": None}, 5: {}})
+    assert ranks == {2: 1, 3: 6, 1: cloud_port.ENERGY_STEPS}
+    assert cloud_port.energy_ranks({7: {"energy": 0.3}}) == {7: 1}
+    assert cloud_port.energy_ranks({}) == {}
+
+    ids = songs(cloud, CAROL, LIBRARY)
+    measured = {ids[0]: {"bpm": 98.0, "key": "8A", "energy": 0.2},
+                ids[1]: {"bpm": 124.0, "key": "9A", "energy": 0.8}}
+    facts = cloud_facts.defaults()
+    one = turn(cloud, CAROL, measured=measured)
+    seen = cloud_cansee.for_turn(one.data, facts)
+    assert seen.tracks == (*cloud_port.BASE_FIELDS, "bpm", "key", "energy")
+    by_id = {track.id: track for track in one.data.songs()}
+    assert (by_id[ids[0]].energy, by_id[ids[1]].energy) == (1, cloud_port.ENERGY_STEPS)
+    told = cloud_prompt.plan_instructions(facts, seen)
+    assert "you can't see tempo, key or energy from here" not in told
+    assert "you can't see energy from here" not in told
+    assert "You cannot see genre" in told
+
+
+def test_tags_give_genre_family_and_year_only_with_the_flag(cloud):  # noqa: F811
+    from selecta.local_media.schema import local_songs
+
+    ids = songs(cloud, CAROL, LIBRARY)
+    workspace = cloud.workspaces[CAROL]
+    with transaction(cloud.engine, workspace) as conn:
+        conn.execute(local_songs.update().where(local_songs.c.id == ids[0])
+                     .values(genre="Afrobeats", release_year=2019))
+        conn.execute(local_songs.update().where(local_songs.c.id == ids[1])
+                     .values(genre="Ambient"))
+    facts = cloud_facts.defaults()
+    plain = turn(cloud, CAROL)
+    assert cloud_cansee.for_turn(plain.data, facts).tracks == cloud_port.BASE_FIELDS
+    assert all(track.genre is None for track in plain.data.songs())
+
+    tagged = turn(cloud, CAROL, tags=True)
+    seen = cloud_cansee.for_turn(tagged.data, facts)
+    assert seen.tracks == (*cloud_port.BASE_FIELDS, "genre", "family", "year")
+    by_id = {track.id: track for track in tagged.data.songs()}
+    assert (by_id[ids[0]].genre, by_id[ids[0]].family, by_id[ids[0]].year) == (
+        "Afrobeats", "afro", 2019)
+    # a genre outside every family keeps its tag and no family; no year tag, no year
+    assert (by_id[ids[1]].genre, by_id[ids[1]].family, by_id[ids[1]].year) == (
+        "Ambient", None, None)
+    told = cloud_prompt.plan_instructions(facts, seen)
+    assert "You cannot see tempo, key, energy, mood" in told
+
+
 def test_measured_for_reads_nothing_while_the_flag_is_off(monkeypatch):
     def never(*_):
         raise AssertionError("nothing measured is read with the flag off")
@@ -155,10 +224,17 @@ def test_measured_for_reads_nothing_while_the_flag_is_off(monkeypatch):
     monkeypatch.setattr(cloud_port, "read_measured", never)
     flag = cloud_cansee.MEASURED_FLAG
     registered = flags.registry()[flag]
-    assert registered.default is False and registered.cloud_surface_kind == "headless"
+    assert registered.default is True and registered.cloud_surface_kind == "headless"
     assert cloud_cansee.PLANS_FLAG in registered.requires
-    for off in (None, {}, {flag: False}, set(), lambda _id: False):
+    tags = flags.registry()[cloud_cansee.TAGS_FLAG]
+    assert tags.default is True and cloud_cansee.PLANS_FLAG in tags.requires
+    for off in ({}, {flag: False}, set(), lambda _id: False):
         assert cloud_cansee.measured_for(None, "ws", off) is None
+    flags.use(f"-{flag}")
+    try:
+        assert cloud_cansee.measured_for(None, "ws") is None
+    finally:
+        flags.use(None)
     assert cloud_cansee.flag_on(lambda _id: {}["missing"], flag) is False
 
     asked = []
@@ -176,7 +252,8 @@ def test_measured_for_reads_nothing_while_the_flag_is_off(monkeypatch):
         assert cloud_cansee.measured_for("engine", "ws") == {7: {"bpm": 120.0, "key": "8A"}}
     finally:
         flags.use(None)
-    assert cloud_cansee.measured_for("engine", "ws") is None
+    # on by default (owner, 2026-12-01)
+    assert cloud_cansee.measured_for("engine", "ws") == {7: {"bpm": 120.0, "key": "8A"}}
 
 
 def lists(party, token: str) -> tuple[list, list, list]:
@@ -189,7 +266,12 @@ def lists(party, token: str) -> tuple[list, list, list]:
 
 
 def test_the_settings_routes_return_the_generated_list_and_switch_with_the_flag(cloud):  # noqa: F811
-    status, account, memory = lists(cloud, CAROL)
+    off = f"-{cloud_cansee.MEASURED_FLAG} -{cloud_cansee.TAGS_FLAG}"
+    flags.use(off)
+    try:
+        status, account, memory = lists(cloud, CAROL)
+    finally:
+        flags.use(None)
     assert status == account
     by_id = {item["id"]: item for item in status}
     assert "measured" not in by_id and by_id["unmeasured"]["sent"] is False
@@ -198,7 +280,13 @@ def test_the_settings_routes_return_the_generated_list_and_switch_with_the_flag(
     assert set(by_id["catalogue"]) == {"id", "label", "sent"}
 
     # the flag alone is not enough: tempo and key travel only on the plan path
-    flags.use(f"{PLAN_PATH} +{cloud_cansee.MEASURED_FLAG}")
+    flags.use(f"-lucy.cloud_plans +{cloud_cansee.MEASURED_FLAG} +{cloud_cansee.TAGS_FLAG}")
+    try:
+        status, _account, _memory = lists(cloud, CAROL)
+    finally:
+        flags.use(None)
+    assert "measured" not in {item["id"] for item in status}
+    flags.use(f"{PLAN_PATH} +{cloud_cansee.MEASURED_FLAG} +{cloud_cansee.TAGS_FLAG}")
     try:
         status, account, memory = lists(cloud, CAROL)
         saved = cloud.client.put("/api/lucy-cloud/settings", headers=auth(CAROL), json={})
@@ -209,3 +297,5 @@ def test_the_settings_routes_return_the_generated_list_and_switch_with_the_flag(
     assert by_id["measured"]["sent"] is True
     assert by_id["measured"]["label"] in memory
     assert "tempo" not in by_id["unmeasured"]["label"]
+    assert "genre (as tagged)" in by_id["catalogue"]["label"]
+    assert "genre" not in by_id["unmeasured"]["label"]

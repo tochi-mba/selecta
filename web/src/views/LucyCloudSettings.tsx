@@ -1,4 +1,4 @@
-import { accountFlagOn, type FlagId } from '../flags';
+import { accountFlagOn, flagOn, type FlagId } from '../flags';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { DataClass, PhaseName, Phases } from '../lucy/types';
 import { PHASES } from './LucySettings';
@@ -18,9 +18,13 @@ import { LucyMonthMeter, LucyUsageMeter } from './LucyUsageMeter';
  * aren't shown at all; the plan's Lucy level and the share of Lucy left are shown instead, never a
  * count of turns (ADR-0484 rule 4). Local mode keeps using `LucySettings`, unchanged. */
 
+/** Cloud's phases: the shared ones, and `auto_apply` (lucy.actions), which the server sends when
+ * Lucy's actions are on: "Apply my mix changes without asking", off unless chosen. */
+export type CloudPhases = Phases & { auto_apply?: boolean };
+
 export type CloudLucy = {
   enabled: boolean;
-  phases: Phases;
+  phases: CloudPhases;
   privacy: { share_lyrics: boolean; share_history: boolean };
   /** What SelectaDJ's AI provider is sent for this account and what it is not: the server works it
    * out from the data Lucy is really given (`lucy/cloud_cansee.py`), so this page keeps no copy. */
@@ -60,7 +64,7 @@ export { LUCY_TURNS_EVENT };
 export function LucyCloudSettings({ request, features = {} }: { request: Request; features?: Record<string, boolean> }) {
   const [status, setStatus] = useState<CloudLucy | null>(null);
   const [enabled, setEnabled] = useState(true);
-  const [phases, setPhases] = useState<Phases | null>(null);
+  const [phases, setPhases] = useState<CloudPhases | null>(null);
   const [privacy, setPrivacy] = useState({ share_lyrics: false, share_history: false });
   const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState(false);
@@ -127,6 +131,8 @@ export function LucyCloudSettings({ request, features = {} }: { request: Request
   const estimate = status.usage_windows?.estimated_messages;
   const showEstimate = windows && typeof estimate === 'number' && Number.isSafeInteger(estimate) && estimate >= 0;
   const shown = PHASES.filter((phase) => !NOT_IN_CLOUD.includes(phase.name) && ([] as FlagId[]).concat(phase.flag ?? []).every((flag) => accountFlagOn(flag, features)));
+  // lucy.actions: the account's own features first, then the one read of the shell's flags
+  const actionsOn = accountFlagOn('lucy.actions', features) && flagOn('lucy.actions');
   const sent = (status.data_classes ?? []).filter((item) => item.sent);
   const kept = (status.data_classes ?? []).filter((item) => !item.sent);
   const changed = enabled !== status.enabled || JSON.stringify(phases) !== JSON.stringify(status.phases)
@@ -177,6 +183,15 @@ export function LucyCloudSettings({ request, features = {} }: { request: Request
               <span><b>{phase.label}</b> <span className="soft">{phase.about}</span></span>
             </label>
           ))}
+          {actionsOn && (
+            <>
+              <label className="choice lucy-setting-line">
+                <input type="checkbox" checked={phases.auto_apply === true} disabled={!enabled} aria-describedby="lucy-cloud-auto-apply" onChange={(event) => setPhases({ ...phases, auto_apply: event.target.checked })} />
+                <span><b>Apply my mix changes without asking</b> <span className="soft">Lucy’s changes to your mix apply as soon as she makes them, with Undo on her card.</span></span>
+              </label>
+              <p className="hint" id="lucy-cloud-auto-apply">Playback, rooms and song marks always ask you first.</p>
+            </>
+          )}
         </fieldset>
         {/* the two sharing choices change nothing in Cloud (ADR-0476), so they are not offered;
             what was saved for them is kept and sent back as it was */}

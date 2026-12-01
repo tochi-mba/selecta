@@ -1,6 +1,6 @@
 import type {
-  Card, CardStatus, Conversation, Family, LimitCause, LimitNext, LimitNotice, LucyEvent, Message, MessageRole, MessageStatus, Permission, Revision,
-  RevisionSummary, Run, RunState, Snapshot,
+  Card, CardStatus, ChatAction, Conversation, Family, LimitCause, LimitNext, LimitNotice, LucyEvent, Message, MessageRole, MessageStatus, Permission,
+  Revision, RevisionSummary, Run, RunState, Snapshot,
 } from './types';
 
 /** One conversation as the page shows it, built from a snapshot and then the events after it. Pure:
@@ -50,6 +50,8 @@ export type LucyView = {
   loaded: boolean;
   /** Older messages wait on the server (a long Cloud conversation). */
   more: boolean;
+  /** Cloud (lucy.actions): what Lucy asked to do, oldest first, one entry per action id. */
+  actions: ChatAction[];
 };
 
 export type LucyAction =
@@ -57,7 +59,9 @@ export type LucyAction =
   | { type: 'reset' }
   | { type: 'snapshot'; snapshot: Snapshot }
   | { type: 'events'; events: LucyEvent[] }
-  | { type: 'current'; revision: Revision };
+  | { type: 'current'; revision: Revision }
+  /** An action as a reply on this page just gave it, before its event arrives. */
+  | { type: 'action'; action: ChatAction };
 
 export const EMPTY_VIEW: LucyView = {
   conversation: null,
@@ -77,6 +81,7 @@ export const EMPTY_VIEW: LucyView = {
   cursor: 0,
   loaded: false,
   more: false,
+  actions: [],
 };
 
 export const ACTIVE_RUN: ReadonlySet<RunState> = new Set(['interpreting', 'running_tools', 'evaluating', 'preparing', 'streaming', 'awaiting_permission']);
@@ -164,12 +169,57 @@ function planFromCards(cards: Card[]): { plans: Record<string, PlanGroup>; planO
   return { plans, planOrder };
 }
 
+const actionOrder = (a: ChatAction, b: ChatAction) => a.created_at - b.created_at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** An action in the shape the card reads, or null when it isn't one (an older or newer server). */
+export function actionOf(raw: unknown): ChatAction | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const found = raw as Partial<ChatAction>;
+  if (typeof found.id !== 'string' || !found.id || typeof found.status !== 'string') return null;
+  return {
+    ...found,
+    id: found.id,
+    kind: found.kind ?? 'mix.apply',
+    status: found.status,
+    title: text(found.title),
+    summary: text(found.summary),
+    preview: found.preview && typeof found.preview === 'object' ? found.preview : null,
+    options: Array.isArray(found.options) ? found.options.filter((option) => option && typeof option.id === 'string') : [],
+    result: found.result && typeof found.result === 'object' ? found.result : null,
+    undo: found.undo && typeof found.undo === 'object' ? { available: found.undo.available === true, reason: found.undo.reason } : { available: false },
+    error: typeof found.error === 'string' && found.error ? found.error : null,
+    run_on_page: found.run_on_page && typeof found.run_on_page === 'object' && typeof found.run_on_page.kind === 'string'
+      ? { kind: found.run_on_page.kind, args: found.run_on_page.args && typeof found.run_on_page.args === 'object' ? found.run_on_page.args : {} }
+      : null,
+    conversation_id: text(found.conversation_id),
+    turn_id: typeof found.turn_id === 'string' && found.turn_id ? found.turn_id : null,
+    created_at: num(found.created_at),
+    updated_at: num(found.updated_at),
+  };
+}
+
+/** Puts one action in by its id. A copy older than the one already held (a late or repeated event,
+ * or a reply that crossed one) never takes the card back to an earlier state. */
+export function upsertAction(actions: ChatAction[], next: ChatAction): ChatAction[] {
+  const at = actions.findIndex((action) => action.id === next.id);
+  if (at < 0) return [...actions, next].sort(actionOrder);
+  if (actions[at].updated_at > next.updated_at) return actions;
+  const copy = [...actions];
+  copy[at] = next;
+  return copy;
+}
+
 function fromSnapshot(snapshot: Snapshot, before: LucyView): LucyView {
   const cards: Record<string, Card> = {};
   for (const card of snapshot.cards ?? []) cards[cardKey(card.plan, card.step)] = card;
   const proposal = snapshot.proposal
     ? { id: snapshot.proposal.id, currentId: snapshot.proposal.current?.id ?? snapshot.proposal.history.find((item) => item.current)?.id ?? null, history: [...snapshot.proposal.history].sort((a, b) => a.number - b.number) }
     : null;
+  // the snapshot seeds the cards; a newer copy this page already holds (a reply that came back
+  // while the snapshot was on its way) is kept
+  const same = before.conversation?.id === snapshot.conversation.id;
+  let actions = (snapshot.actions ?? []).map(actionOf).filter((action): action is ChatAction => !!action).sort(actionOrder);
+  if (same) for (const held of before.actions) if (actions.some((action) => action.id === held.id)) actions = upsertAction(actions, held);
   return {
     ...EMPTY_VIEW,
     conversation: snapshot.conversation,
@@ -182,10 +232,11 @@ function fromSnapshot(snapshot: Snapshot, before: LucyView): LucyView {
     // the snapshot carries the current revision itself, so it doesn't need reading again
     revisionTick: before.revisionTick,
     readinessTick: before.readinessTick,
-    commits: before.conversation?.id === snapshot.conversation.id ? before.commits : {},
+    commits: same ? before.commits : {},
     cursor: num(snapshot.cursor),
     loaded: true,
     more: snapshot.more === true,
+    actions,
   };
 }
 
@@ -400,6 +451,12 @@ function applyEvent(view: LucyView, event: LucyEvent, payload: Record<string, un
     }
     case 'job.update':
       return { ...view, readinessTick: view.readinessTick + 1 };
+    case 'action.proposed':
+    case 'action.updated': {
+      // the action rides as `payload.action`; an action given as the payload itself is read too
+      const action = actionOf(payload.action ?? payload);
+      return action ? { ...view, actions: upsertAction(view.actions, action) } : view;
+    }
     case 'error':
       return { ...view, notes: note(view, event, text(payload.message) || 'Something went wrong while Lucy was working.', 'problem') };
     default:
@@ -424,6 +481,10 @@ export function reduce(view: LucyView, action: LucyAction): LucyView {
     case 'reset': return { ...EMPTY_VIEW, revisionTick: view.revisionTick, readinessTick: view.readinessTick };
     case 'snapshot': return fromSnapshot(action.snapshot, view);
     case 'current': return adoptRevision(view, action.revision);
+    case 'action': {
+      const given = actionOf(action.action);
+      return given ? { ...view, actions: upsertAction(view.actions, given) } : view;
+    }
     case 'older': {
       const known = new Set(view.messages.map((message) => message.id));
       const earlier = action.messages.filter((message) => !known.has(message.id));
@@ -465,6 +526,10 @@ export function summarize(events: LucyEvent[], view?: LucyView): string[] {
   for (const event of events) {
     if (event.type === 'proposal.revision' && event.payload?.current) said.push(`New proposal: revision ${num(event.payload?.number)}`);
     if (event.type === 'permission.requested') said.push('Lucy is asking before it does something');
+    if (event.type === 'action.proposed') {
+      const title = text((event.payload?.action ?? event.payload)?.title);
+      said.push(title ? `Lucy asks: ${title}` : 'Lucy is asking you to choose');
+    }
     if (event.type === 'message.completed' && event.payload?.status === 'complete') {
       const reply = view?.messages.find((message) => message.id === event.payload?.message && message.role === 'assistant');
       const words = reply ? replyWords(reply.content) : '';

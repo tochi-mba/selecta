@@ -19,8 +19,10 @@ def test_the_defaults_match_local_lucy_without_the_server_owned_parts(tmp_path, 
         assert answer.status_code == 200, answer.text
         body = answer.json()
         assert body["enabled"] is True
+        # `auto_apply` is Cloud's own ("Apply my mix changes without asking", off by default)
         assert body["phases"] == {
             "chat": True, "proposals": True, "commit": True, "memory": True, "voice": False,
+            "auto_apply": False,
         }
         assert body["privacy"] == {"share_lyrics": False, "share_history": False}
         assert body["tier"] == "Lucy Basic"

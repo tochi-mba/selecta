@@ -128,7 +128,7 @@ jobs:
           enable-cache: true
       - run: uvx ruff check .
       - name: No file over 1,000 lines, and no live secret committed
-        run: uvx pytest tests/test_file_length.py tests/test_no_committed_secrets.py -q
+        run: uvx pytest --noconftest tests/test_file_length.py tests/test_no_committed_secrets.py -q
       - name: No user-agent capability gates in frontend code
         run: python3 tools/check_no_user_agent_gates.py
 
@@ -201,7 +201,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --tmpfs /var/lib/postgresql/data:rw,size=4g
           --health-cmd "pg_isready -U selecta -d selecta_test"
           --health-interval 5s
           --health-timeout 5s
@@ -285,7 +285,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --tmpfs /var/lib/postgresql/data:rw,size=4g
           --health-cmd "pg_isready -U selecta -d selecta_test"
           --health-interval 5s
           --health-timeout 5s
@@ -535,7 +535,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --tmpfs /var/lib/postgresql/data:rw,size=4g
           --health-cmd "pg_isready -U selecta -d selecta_test"
           --health-interval 5s
           --health-timeout 5s

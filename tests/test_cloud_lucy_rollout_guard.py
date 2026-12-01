@@ -15,7 +15,7 @@ from cloud_admin_kit import audit_actions, make_due, make_world
 from selecta import flags
 from selecta.flags import lucy_rollout_guard as guard
 from selecta.flags import rules as flag_rules
-from selecta.flags.matching import Rule, RuleKind
+from selecta.flags.matching import Rule, RuleKind, bucket
 from selecta.persistence import transaction
 
 NOW = 1_800_000_000.0
@@ -280,20 +280,33 @@ def carry_out(world, action_id: str) -> dict:
     return answer.json()
 
 
+def reaching_someone(world) -> int:
+    """The smallest whole percentage that switches on an account outside the staff rule, so the
+    raise moves more than a tenth of the accounts and waits. Workspace ids are random: a fixed
+    50% reached none of the three, and went through at once, about one run in eight."""
+    staff = world.workspaces["owner"]
+    lowest = min(bucket(guard.FLAG, guard.SALT, workspace)
+                 for workspace in world.workspaces.values() if workspace != staff)
+    percent = lowest // 100 + 1
+    assert percent < 100, "every account sits in the top 1%; a raise past it is impossible"
+    return percent
+
+
 def test_a_waiting_raise_is_checked_again_when_it_is_carried_out(world):
     staff = staff_rule(world)
     save(world.engine, [staff], "LM step 1: staff accounts")
-    first = queue(world, GREEN, [staff, pct(50)])
+    step = reaching_someone(world)
+    first = queue(world, GREEN, [staff, pct(step)])
     # proposed back to back: nothing was saved yet, so this one passed the first check too
     second = queue(world, GREEN, [staff, pct(100)])
 
     assert carry_out(world, first)["ok"] is True
-    assert stored(world) == (staff, pct(50))
+    assert stored(world) == (staff, pct(step))
     refused = carry_out(world, second)
 
     assert refused["ok"] is False
     assert "held for at least 7 days" in refused["action"]["note"]
-    assert stored(world) == (staff, pct(50))
+    assert stored(world) == (staff, pct(step))
     assert not audit_actions(world.engine, action="flags.rules.change", approval_id=second)
 
 

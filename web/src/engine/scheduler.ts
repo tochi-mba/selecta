@@ -3,17 +3,18 @@ import {
   FALLBACK_FADE_SECONDS,
   fadeInPoints,
   fadeOutPoints,
-  GainPoint,
   SEAM_FADE_SECONDS,
 } from '../dsp/crossfade';
 import { applySends, canMakeEffects, makeReturns, type EffectReturn } from '../dsp/seamEffects';
 import { applyMoves, canMakeMoves, makeMovesChain, type MovesChain } from '../dsp/seamMoves';
-import type { RenderedClip, SeamEvent, SeamSchedule, SeamStems, SeamStretch, StretchedClip } from '../dsp/seams';
+import type { RenderedClip, SeamEvent, SeamSchedule, SeamStretch, StretchedClip } from '../dsp/seams';
 import { warpAt, type StemLayer } from '../dsp/stemMoves/types';
 import { rampSourceSeconds } from '../dsp/stretchLimits';
 import type { EngineGraph } from './graph';
+import { mergePlace, type MergedPlace, type SongKey } from './programmeMerge';
 import { bSecondAt, renderedJoins, renderedProblem } from './renderedSeam';
 import { entryRamp, START_LEAD, unusable } from './schedulerChecks';
+import { addClipTo, applyPoints, dropClip, dropRendered, playStems, stemAudio, stopSource, type Clip, type Rendered, type StemVoice } from './schedulerParts';
 import type { EngineStore } from './state';
 
 /** The playback core, modelled on player.ts's SetPlayer tick (ADR-0457, ADR-0459 Tier 1).
@@ -43,6 +44,9 @@ import type { EngineStore } from './state';
  * through a pause. A generation counter makes every await re-check whether it still speaks for
  * the newest start; a stale continuation schedules nothing, so there are never two overlapping
  * schedules.
+ * A live merge (cloud.live_merge, `merge`) changes the mix under the playing song without a new
+ * start: the song plays on, a planned next that is no longer next is taken back before it is heard
+ * and the right one planned, and a transition already sounding plays out first.
  */
 
 export const SEAM_FADE = SEAM_FADE_SECONDS;
@@ -121,10 +125,26 @@ export type SchedulerDeps = {
   level?: (buffer: AudioBuffer) => Promise<number>;
 };
 
-export type SchedulerPosition = { index: number; offsetMs: number; paused: boolean; songId?: number | string };
+/** `detached`: the playing song is no longer in the mix; it plays out, and the song at `index` comes next. */
+export type SchedulerPosition = { index: number; offsetMs: number; paused: boolean; songId?: number | string; detached?: true };
+
+/** What a live merge came to (programmeMerge.ts MergedPlace): `kept`, the planned next song was
+ * already the right one; `held`, a transition already sounding plays out first, and the mix is
+ * merged again from the song coming in. */
+export type MergeOutcome = MergedPlace & { kept: boolean; held: boolean };
+
+/** Said as the reason a removed song's transition is a plain fade (as local mode's player.ts):
+ * a seam listed in the mix leads from another song. */
+export const LEFT_THE_MIX = 'the playing song left the mix, so it ends on a plain fade';
 
 export type Scheduler = {
   start(index: number, offsetMs: number, playing: boolean): Promise<void>;
+  /** cloud.live_merge: the mix (`order`, song ids by position) changed under the playing song,
+   * which was playing from `before` when that is known. The playing song keeps playing and is
+   * found again by its id; a planned next that is no longer next is taken back before it sounds
+   * and the right one planned (a seam if one is ready in time, else the fallback fade). Null when
+   * nothing plays, or the song that plays is not known by id. */
+  merge?(order: readonly SongKey[], before?: readonly SongKey[]): MergeOutcome | null;
   stop(fadeMs: number): void;
   pause(): Promise<void>;
   resume(): Promise<void>;
@@ -149,36 +169,22 @@ export type SchedulerClock = {
   entered: { fromIndex: number; fromAt: number; fromLength: number; heard: number } | null;
 };
 
-/** B's stretched entry clip, its fader, and `hand`, which brings native B in at the handover. */
-type Clip = { source: AudioBufferSourceNode; gain: GainNode; hand: GainNode };
 /** `moves` is the seam move chain (dsp/seamMoves.ts), present when a seam provider may ask for
- * EQ or filter moves and the context can build it; neutral until a schedule moves it. */
-/** One stem of a stem move: its source, move chain, fader and echo returns. */
-type StemVoice = { source: AudioBufferSourceNode; gain: GainNode; moves?: MovesChain };
-/** A rendered seam's clip (renderedSeam.ts): it carries its songs' levels already, so it goes
- * straight to the deck, past the layer's fader and level. */
-type Rendered = { source: AudioBufferSourceNode; gain: GainNode };
-/** `level` is the gain the song really plays at (1 when unmeasured), for a rendered seam's check. */
+ * EQ or filter moves and the context can build it; neutral until a schedule moves it.
+ * `level` is the gain the song really plays at (1 when unmeasured), for a rendered seam's check. */
 type Layer = { source: AudioBufferSourceNode; gain: GainNode; level: number; moves?: MovesChain; clip?: Clip; stems?: StemVoice[]; rendered?: Rendered };
 /** While a stretched clip plays, where in the song the listener is; native B's own clock
  * (`startedAt`, `offset`) is exact from `until` on. */
 type Entering = { until: number; position(now: number): number };
 /** `came` is noted when the song entered over a transition, only so clock() can report it. */
-type Came = { fromIndex: number; fromAt: number; fromLength: number; heardAt: number };
-type Current = Layer & { index: number; songId?: number | string; startedAt: number; offset: number; duration: number; entering?: Entering; came?: Came };
-/** `at` is when the song becomes audible; `startedAt`/`offset` are native B's own clock. */
-type Planned = Layer & { index: number; songId?: number | string; at: number; startedAt: number; offset: number; duration: number; entering?: Entering };
+type Came = { fromIndex: number; fromSongId?: number | string; fromAt: number; fromLength: number; heardAt: number };
+/** `detached` (cloud.live_merge): removed from the mix while it played; the song at `index` comes next. */
+type Current = Layer & { index: number; songId?: number | string; startedAt: number; offset: number; duration: number; entering?: Entering; came?: Came; detached?: boolean };
+/** `at` is when the song becomes audible; `startedAt`/`offset` are native B's own clock. For a
+ * live merge (cloud.live_merge): `layer` is B's own layer, `begins` the first moment the
+ * transition changes anything the listener hears, and `tails` the echo returns it hung on A. */
+type Planned = Layer & { index: number; songId?: number | string; at: number; startedAt: number; offset: number; duration: number; entering?: Entering; layer: Layer; begins: number; tails: EffectReturn[] };
 type Entered = { at: number; startedAt: number; offset: number; entering?: Entering };
-
-/** Write a gain point list onto a param: the first point is set, the rest ramp linearly. */
-function applyPoints(param: AudioParam, points: readonly GainPoint[], base = 0): void {
-  points.forEach(([at, value], index) => {
-    const time = Math.max(0, base + at);
-    if (index === 0) param.setValueAtTime(value, time);
-    else param.linearRampToValueAtTime(value, time);
-  });
-}
-
 
 export function createScheduler(deps: SchedulerDeps): Scheduler {
   const context = deps.graph.context;
@@ -191,6 +197,10 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   let current: Current | null = null;
   let planned: Planned | null = null;
   let planning = false;
+  // cloud.live_merge: a merge drops any plan still loading for the old next song
+  let planEpoch = 0;
+  // cloud.live_merge: an order heard while a transition already sounded, merged from the song coming in
+  let pendingOrder: { order: readonly SongKey[]; before?: readonly SongKey[] } | null = null;
   let atEnd = false;
   let holdWanted = false;
   let timer: number | null = null;
@@ -259,44 +269,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     return made;
   };
 
-  const stopSource = (source: AudioBufferSourceNode, when?: number) => {
-    try {
-      source.stop(when);
-    } catch {
-      // a source that has not started cannot be stopped, and that is fine
-    }
-  };
-
-  /** Give B's layer its stretched entry: the clip and native B both feed the move chain. */
-  const addClip = (made: Layer, clip: StretchedClip): Clip => {
-    const buffer = context.createBuffer(clip.channels.length, clip.channels[0].length, clip.sampleRate);
-    clip.channels.forEach((channel, index) => buffer.copyToChannel(channel as Float32Array<ArrayBuffer>, index));
-    const into = made.moves?.input ?? made.gain;
-    const hand = context.createGain();
-    made.source.disconnect();
-    made.source.connect(hand);
-    hand.connect(into);
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    const gain = context.createGain();
-    source.connect(gain);
-    gain.connect(into);
-    source.onended = () => {
-      source.disconnect();
-      gain.disconnect();
-    };
-    made.clip = { source, gain, hand };
-    return made.clip;
-  };
-
-  const dropClip = (made: Layer) => {
-    if (!made.clip) return;
-    stopSource(made.clip.source);
-    made.clip.source.disconnect();
-    made.clip.gain.disconnect();
-    made.clip.hand.disconnect();
-    made.clip = undefined;
-  };
+  const addClip = (made: Layer, clip: StretchedClip): Clip => addClipTo(context, made, clip);
 
   const dropStems = (made: Layer) => {
     for (const voice of made.stems ?? []) {
@@ -309,74 +282,8 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     made.stems = undefined;
   };
 
-  /** Build every stem's audio up front, so a failure falls back before anything is scheduled. */
-  const stemAudio = (stems: SeamStems): Map<StemLayer, AudioBuffer> => {
-    const made = new Map<StemLayer, AudioBuffer>();
-    const buffers = stems.buffers!;
-    for (const layer of stems.plan.layers) {
-      const channels = (layer.side === 'a' ? buffers.a : buffers.b).stems[layer.stem]!;
-      const audio = context.createBuffer(channels.length, channels[0].length, buffers.sampleRate);
-      channels.forEach((channel, index) => audio.copyToChannel(channel as Float32Array<ArrayBuffer>, index));
-      made.set(layer, audio);
-    }
-    return made;
-  };
-
-  /** Start every stem of a stem move on its own chain, A's into A's deck, B's into B's. */
-  const playStems = (made: Layer, stems: SeamStems, audio: Map<StemLayer, AudioBuffer>, base: number, outs: { a: AudioNode; b: AudioNode }) => {
-    const { plan, buffers } = stems;
-    const nyquist = context.sampleRate / 2;
-    made.stems = plan.layers.map((layer) => {
-      const source = context.createBufferSource();
-      source.buffer = audio.get(layer) as AudioBuffer;
-      const shaped = layer.eq?.length || layer.filter?.length || layer.sends?.length;
-      const moves = shaped && canMakeMoves(context) ? makeMovesChain(context) : undefined;
-      const gain = context.createGain();
-      if (moves) {
-        source.connect(moves.input);
-        moves.output.connect(gain);
-      } else {
-        source.connect(gain);
-      }
-      const out = outs[layer.side];
-      gain.connect(out);
-      const deck = layer.side;
-      if (moves) {
-        const events: SeamEvent[] = [
-          ...(layer.eq ?? []).flatMap((eq) => eq.points.map(([at, value]) => ({ deck, kind: 'eq' as const, band: eq.band, at, value }))),
-          ...(layer.filter ?? []).flatMap((sweep) => sweep.points.map(([at, hz]) => ({ deck, kind: 'filter' as const, filter: sweep.filter, at, hz }))),
-        ];
-        applyMoves(moves, events, base, nyquist);
-        if (layer.sends?.length && plan.echo && canMakeEffects(context)) {
-          const returns = makeReturns(context, moves.output, out, { echo: plan.echo });
-          tails.set(source, returns);
-          const sends = layer.sends.flatMap((send) => send.points.map(([at, value]) => ({ deck, kind: 'send' as const, effect: 'echo' as const, at, value })));
-          for (const made of returns) applySends(made, sends, base);
-        }
-      }
-      // silent until its first point, whatever lies between the source's start and that point
-      gain.gain.setValueAtTime(layer.gain[0][1], Math.max(0, base + Math.min(layer.from, layer.gain[0][0])));
-      applyPoints(gain.gain, layer.gain, base);
-      const offset = layer.side === 'a' ? layer.sourceFrom - buffers!.a.origin : layer.from - buffers!.b.at;
-      source.start(Math.max(0, base + layer.from), Math.max(0, offset));
-      stopSource(source, base + layer.until);
-      source.onended = () => {
-        letRing(source);
-        source.disconnect();
-        moves?.dispose();
-        gain.disconnect();
-      };
-      return { source, gain, moves };
-    });
-  };
-
-  const dropRendered = (made: Layer) => {
-    if (!made.rendered) return;
-    stopSource(made.rendered.source);
-    made.rendered.source.disconnect();
-    made.rendered.gain.disconnect();
-    made.rendered = undefined;
-  };
+  /** The stem move's sources (schedulerParts.ts), with this scheduler's echo tails. */
+  const ring = { tails, letRing };
 
   const stopAt = (made: Layer, when: number) => {
     if (made.rendered) stopSource(made.rendered.source, when);
@@ -404,6 +311,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     ringing.clear();
     current = null;
     planned = null;
+    pendingOrder = null;
     atEnd = false;
   };
 
@@ -519,7 +427,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     if (schedule.stems && audio) {
       const { plan } = schedule.stems;
       const aOut = from.index % 2 === 0 ? deps.graph.deckA : deps.graph.deckB;
-      playStems(made, schedule.stems, audio, base, { a: aOut, b: bOut });
+      playStems(context, made, schedule.stems, audio, base, { a: aOut, b: bOut }, ring);
       // the next song is audible from its first stem; its own clock runs from the handover
       const heard = Math.min(...plan.layers.filter((layer) => layer.side === 'b').map((layer) => layer.from));
       return {
@@ -544,7 +452,8 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     clip.hand.gain.setValueAtTime(0, at);
     clip.hand.gain.setValueAtTime(0, crossAt);
     clip.hand.gain.linearRampToValueAtTime(1, handAt);
-    stopSource(clip.source, handAt + 0.02);
+    clip.until = handAt + 0.02;
+    stopSource(clip.source, clip.until);
     made.source.start(crossAt, stretch.handoverSourceAt - SEAM_FADE);
     const ramp = entryRamp(stretch, entryAt);
     return {
@@ -584,7 +493,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       source.disconnect();
       gain.disconnect();
     };
-    made.rendered = { source, gain };
+    made.rendered = { source, gain, until: joins.clipEndAt + 0.02 };
     // A at 1 on the join's first sample and 0 on its last; the clip the other way round
     from.gain.gain.setValueAtTime(1, joins.clipAt);
     from.gain.gain.linearRampToValueAtTime(0, joins.clipAt + joins.ramp);
@@ -594,7 +503,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     gain.gain.setValueAtTime(1, joins.tailAt);
     gain.gain.linearRampToValueAtTime(0, joins.tailAt + joins.ramp);
     source.start(joins.clipAt);
-    stopSource(source, joins.clipEndAt + 0.02);
+    stopSource(source, made.rendered.until);
     // native B under the clip's last join, from the sample the join stands for
     made.gain.gain.setValueAtTime(0, joins.tailAt);
     made.gain.gain.linearRampToValueAtTime(1, joins.tailAt + joins.ramp);
@@ -633,38 +542,46 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   };
 
   /** Prepare the next song and schedule its entrance; a stale generation does nothing. */
-  async function plan(nextIndex: number, mine: number): Promise<void> {
+  async function plan(nextIndex: number, mine: number, epoch = planEpoch): Promise<void> {
     planning = true;
+    // a newer start, or a live merge that changed which song comes next, speaks instead
+    const stale = () => mine !== generation || epoch !== planEpoch || disposed || !current || !!planned;
     try {
       const loaded = await deps.load(nextIndex);
-      if (mine !== generation || disposed || !current || planned) return;
+      if (stale()) return;
       if (loaded.kind === 'missing') {
         atEnd = true;
         return;
       }
       if (loaded.kind === 'failed') {
         deps.store.set({ notice: 'The next song could not be read or is not on this device, so SelectaDJ will skip it.' });
-        return plan(nextIndex + 1, mine);
+        return plan(nextIndex + 1, mine, epoch);
       }
       const buffer = loaded.buffer;
       const level = await levelOf(buffer, undefined, loaded.level);
-      if (mine !== generation || disposed || !current || planned) return;
+      if (stale() || !current) return;
       let schedule: SeamSchedule | null = null;
       let providerReason: string | undefined;
-      if (deps.seam) {
+      // a song removed while it played has no seam of its own in the mix: it ends on the plain fade
+      const leftTheMix = current.detached === true;
+      if (deps.seam && !leftTheMix) {
         try {
           schedule = await deps.seam({ fromIndex: current.index, from: current.source.buffer as AudioBuffer, toIndex: nextIndex, to: buffer, fromLevel: current.level, toLevel: level });
         } catch (error) {
           providerReason = `the seam could not be prepared: ${(error as Error | null)?.message || 'unknown reason'}`;
         }
-        if (mine !== generation || disposed || !current || planned) return;
+        if (stale() || !current) return;
       }
       const from = current;
       const now = context.currentTime;
+      const base = from.startedAt - from.offset;
       const endAt = from.startedAt + (from.duration - from.offset);
       const seamAt = endAt - SEAM_FADE;
       const made = layer(buffer, nextIndex, level);
+      // what A already carried, so a transition taken back by a live merge removes only its own
+      const tailsBefore = tails.get(from.source) ?? [];
       let entered: Entered;
+      let begins: number | null = null;
       // a clip rendered ahead that cannot play here as made gives way to the live schedule it carries
       if (schedule?.rendered) {
         const refused = renderedRefusal(schedule.rendered, from, made, buffer, now);
@@ -677,7 +594,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       let audio: Map<StemLayer, AudioBuffer> | undefined;
       if (schedule?.stems && !problem && seamAt > now + START_LEAD) {
         try {
-          audio = stemAudio(schedule.stems);
+          audio = stemAudio(context, schedule.stems);
         } catch (error) {
           problem = `the stems could not be loaded into audio: ${(error as Error | null)?.message || 'unknown reason'}`;
         }
@@ -698,16 +615,19 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         transition = { kind: 'late_fade', implementation: CROSSFADE_IMPLEMENTATION, reason: 'the next song was ready too late for a seam' };
       } else if (schedule?.rendered) {
         entered = playRendered(from, made, schedule.rendered, nextIndex % 2 === 0 ? deps.graph.deckA : deps.graph.deckB);
+        begins = renderedJoins(base, schedule.rendered).clipAt;
         transition = { kind: 'seam_schedule', implementation: schedule.rendered.implementation, seamKind: schedule.kind, reason: schedule.reason };
       } else if (schedule && !problem) {
         entered = applySchedule(schedule, from, made, nextIndex % 2 === 0 ? deps.graph.deckA : deps.graph.deckB, audio);
+        // A's own moves may begin before B is heard
+        begins = base + Math.min(...schedule.events.map((event) => event.at), ...(schedule.stems?.plan.layers.map((part) => part.from) ?? []));
         transition = { kind: 'seam_schedule', implementation: schedule.implementation, seamKind: schedule.kind, reason: schedule.reason };
       } else if (deps.seam) {
         entered = fadeInto(from, made, buffer, now);
         transition = {
           kind: 'fallback_fade',
           implementation: CROSSFADE_IMPLEMENTATION,
-          reason: problem ?? providerReason ?? 'no seam was prepared for this transition',
+          reason: problem ?? providerReason ?? (leftTheMix ? LEFT_THE_MIX : 'no seam was prepared for this transition'),
         };
       } else {
         // Gapless: the 30 ms equal-power crossfade on the exact boundary sample.
@@ -718,12 +638,82 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         entered = { at: seamAt, startedAt: seamAt, offset: 0 };
         transition = { kind: 'boundary', implementation: CROSSFADE_IMPLEMENTATION };
       }
-      planned = { ...made, index: nextIndex, songId: loaded.songId, ...entered, duration: buffer.duration };
+      const added = (tails.get(from.source) ?? []).filter((one) => !tailsBefore.includes(one));
+      planned = {
+        ...made, layer: made, begins: Math.min(entered.at, begins ?? entered.at), tails: added,
+        index: nextIndex, songId: loaded.songId, ...entered, duration: buffer.duration,
+      };
     } finally {
-      planning = false;
+      // a plan a live merge dropped leaves `planning` to the one that replaced it
+      if (epoch === planEpoch) planning = false;
       // planned (or found the end) on a page whose timers may be asleep: set the next alarm
-      if (mine === generation && !disposed && deps.store.get().phase === 'playing') wakeNext(context.currentTime);
+      if (mine === generation && epoch === planEpoch && !disposed && deps.store.get().phase === 'playing') wakeNext(context.currentTime);
     }
+  }
+
+  /** cloud.live_merge: take a planned transition back before any of it is heard. Its song goes,
+   * and the playing song is left as the plan found it: the plan's own fader and move points are
+   * cancelled from where they began, its echo returns go, and the song's own stops are put back
+   * (its end, and those of its own entry's clip, rendered seam or stems). */
+  const unplan = () => {
+    const was = planned;
+    const from = current;
+    planned = null;
+    if (!was) return;
+    silence(was.layer);
+    if (!from) return;
+    from.gain.gain.cancelScheduledValues(was.begins);
+    const moves = from.moves;
+    if (moves) {
+      for (const param of [moves.low.gain, moves.mid.gain, moves.high.gain, moves.highpass.frequency, moves.lowpass.frequency]) param.cancelScheduledValues(was.begins);
+    }
+    for (const made of was.tails) made.dispose();
+    const kept = (tails.get(from.source) ?? []).filter((made) => !was.tails.includes(made));
+    if (kept.length) tails.set(from.source, kept);
+    else tails.delete(from.source);
+    stopSource(from.source, from.startedAt + (from.duration - from.offset) + 0.05);
+    const now = context.currentTime;
+    for (const part of [from.clip, from.rendered, ...(from.stems ?? [])]) {
+      if (part?.until !== undefined && part.until > now) stopSource(part.source, part.until);
+    }
+  };
+
+  /** cloud.live_merge (Scheduler.merge). `andTick`: run the tick at once, so the right next song
+   * is planned now rather than at the next timer. */
+  function mergeOrder(order: readonly SongKey[], before: readonly SongKey[] | undefined, andTick: boolean): MergeOutcome | null {
+    if (disposed || !current) return null;
+    const place = mergePlace(order, { songId: current.songId, index: current.index, detached: current.detached }, before);
+    if (!place) return null;
+    current.index = place.index;
+    current.detached = place.detached || undefined;
+    const came = current.came;
+    if (came?.fromSongId !== undefined) {
+      const from = mergePlace(order, { songId: came.fromSongId, index: came.fromIndex }, before);
+      if (from && !from.detached) came.fromIndex = from.index;
+    }
+    if (planned && planned.begins <= context.currentTime + START_LEAD) {
+      // the transition already sounds: it plays out, then the mix is merged from the song coming in
+      pendingOrder = { order, before: pendingOrder ? pendingOrder.before : before };
+      return { ...place, kept: true, held: true };
+    }
+    const nextId = order[place.next];
+    let kept = false;
+    if (planned) {
+      if (planned.songId !== undefined && planned.songId === nextId) {
+        planned.index = place.next;
+        kept = true;
+      } else {
+        unplan();
+      }
+    }
+    if (planning) {
+      // still loading what was next: dropped, and the right song planned in its place
+      planEpoch += 1;
+      planning = false;
+    }
+    if (!kept) atEnd = false;
+    if (andTick) tick();
+    return { ...place, kept, held: false };
   }
 
   function tick() {
@@ -731,7 +721,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const now = context.currentTime;
     if (planned && now >= planned.at) {
       // noted for clock() only: where in the outgoing song the next one came in
-      const came: Came = { fromIndex: current.index, fromAt: planned.at - (current.startedAt - current.offset), fromLength: current.duration, heardAt: planned.at };
+      const came: Came = { fromIndex: current.index, fromSongId: current.songId, fromAt: planned.at - (current.startedAt - current.offset), fromLength: current.duration, heardAt: planned.at };
       current = {
         came,
         source: planned.source,
@@ -748,13 +738,18 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         entering: planned.entering,
       };
       planned = null;
+      // the mix changed while the transition sounded: merged now, from the song that came in
+      const waiting = pendingOrder;
+      pendingOrder = null;
+      if (waiting) mergeOrder(waiting.order, waiting.before, false);
       // the page reads the new song from here; say so now, not at its next timer
       if (backgroundOn()) deps.store.set({});
     }
     const left = current.duration - songTime();
     const ahead = deps.planAhead?.() === true && songTime() >= PLAN_AHEAD_AFTER;
     if (!planned && !planning && !atEnd && (left < LOAD_NEXT_WITHIN || ahead)) {
-      void plan(current.index + 1, generation);
+      // a song removed while it played is followed by the one that slid into its place
+      void plan(current.detached ? current.index : current.index + 1, generation);
     }
     if (!planned && atEnd && now > current.startedAt + (current.duration - current.offset)) {
       silenceAll();
@@ -841,6 +836,9 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       silenceAll();
       await begin(index, offsetMs, playing, generation);
     },
+    merge(order, before) {
+      return mergeOrder(order, before, true);
+    },
     stop(fadeMs) {
       generation += 1;
       holdWanted = false;
@@ -870,6 +868,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         }
         current = null;
         planned = null;
+        pendingOrder = null;
         atEnd = false;
       } else {
         silenceAll();
@@ -940,6 +939,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         offsetMs: Math.round(songTime() * 1000),
         paused: phase === 'paused',
         ...(current.songId !== undefined ? { songId: current.songId } : {}),
+        ...(current.detached ? { detached: true as const } : {}),
       };
     },
     playing() {

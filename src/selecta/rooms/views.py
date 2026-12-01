@@ -46,6 +46,7 @@ MY_REQUESTS_SHOWN = 20
 # the server restarted under them).
 GUEST_ONLINE_SECONDS = 60.0
 DISPLAY_ONLINE_SECONDS = 30.0
+GUEST_SEEN_EVERY_SECONDS = 15.0  # how often a guest page's read is written down
 
 STATUS_TEXT = {
     RequestStatus.SENT: "Waiting for the host to approve it",
@@ -257,7 +258,9 @@ def guest_view(ctx: RoomContext, guest_token: str, *, now: float | None = None) 
             raise RoomError(Refusal.BANNED)
         if guest.status is GuestStatus.REMOVED:
             raise RoomError(Refusal.NOT_A_GUEST)
-        if guest.last_seen_at is None or (now - guest.last_seen_at) >= 15.0:
+        stale = guest.last_seen_at is None or now - guest.last_seen_at >= GUEST_SEEN_EVERY_SECONDS
+        # The first look after a restart always counts, so the panel flips back at once.
+        if stale or (ctx.started_at is not None and guest.last_seen_at < ctx.started_at):
             conn.execute(
                 sa.update(room_guests).where(room_guests.c.id == guest.id).values(last_seen_at=now)
             )

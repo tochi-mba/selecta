@@ -42,7 +42,13 @@ PLACE_BATCH = 500
 WRITE_TIMEOUT_MS = 5_000
 """The longest one statement of the proposal write may take on PostgreSQL."""
 BASE_FIELDS = ("title", "artist", "album", "minutes", "never_play", "where")
-MEASURED_FIELDS = ("bpm", "key")
+MEASURED_FIELDS = ("bpm", "key", "energy")
+TAG_FIELDS = ("genre", "family", "year")
+"""What a song's own file tags say (`lucy.cloud_tags`): its genre, the broad style family that
+genre belongs to (`analysis.song.genre_family`) and its release year."""
+ENERGY_STEPS = 10
+"""Energy is given as a rank within the person's own library, 1 (calmest) to this (most
+intense): the measurement has no fixed scale, and a rank is what ordering by energy needs."""
 NEW_MIX, CHANGED_MIX = "new mix", "change to the current mix"
 
 
@@ -97,6 +103,11 @@ class Track(BaseModel):
     now. None: neither is known, so it plays once a device that has it is open."""
     bpm: float | None = None
     key: str | None = None
+    energy: int | None = None
+    """1 (calmest) to `ENERGY_STEPS` (most intense), ranked within this library."""
+    genre: str | None = None
+    family: str | None = None
+    year: int | None = None
 
 
 class MixSong(BaseModel):
@@ -109,6 +120,9 @@ class MixSong(BaseModel):
     title: str
     artist: str
     minutes: float | None = None
+    bpm: float | None = None
+    key: str | None = None
+    energy: int | None = None
 
 
 class Mix(BaseModel):
@@ -153,12 +167,24 @@ def bound_statement(conn: Connection, ms: int = WRITE_TIMEOUT_MS) -> None:
 def read_measured(engine: Engine, workspace_id: str) -> dict[int, dict[str, Any]]:
     """The account's measured facts by song id, the member's own corrections first: tempo,
     key, energy, loudness (LUFS), whether the tempo holds steady, and the sections analysis
-    found (`cloud_measured.fact_of`). Only tempo and key become fields a model reads
-    (`MEASURED_FIELDS`). An account with no measurements, or a database with no engine store
+    found (`cloud_measured.fact_of`). Tempo, key and energy (as a rank) become fields a model
+    reads (`MEASURED_FIELDS`). An account with no measurements, or a database with no engine store
     yet, has none."""
     from selecta.lucy import cloud_measured
 
     return cloud_measured.read_all(engine, workspace_id)
+
+
+def energy_ranks(measured: Mapping[int, Mapping[str, Any]]) -> dict[int, int]:
+    """Each measured song's energy as a rank in its library: 1 (calmest) to `ENERGY_STEPS`."""
+    values = sorted((float(fact["energy"]), song_id) for song_id, fact in measured.items()
+                    if isinstance(fact.get("energy"), int | float))
+    if not values:
+        return {}
+    last = max(1, len(values) - 1)
+    # halves round up, so the middle of three songs is 6, never the 5 of round-half-even
+    return {song_id: 1 + int((ENERGY_STEPS - 1) * at / last + 0.5)
+            for at, (_energy, song_id) in enumerate(values)}
 
 
 def changed_order(
@@ -197,8 +223,10 @@ class CloudData:
 
     def __init__(self, ctx: CloudCtx, *,
                  measured: Mapping[int, Mapping[str, Any]] | None = None,
-                 facts: Any = None) -> None:
+                 facts: Any = None, tags: bool = False) -> None:
         self.ctx = ctx
+        self.tags = tags
+        """Whether songs carry their genre, style family and year (`lucy.cloud_tags`)."""
         self.facts = facts
         """The turn's `cloud_facts.Facts`, which `plans.list` and `account.me` answer from.
         Left out, those two say they could not read the account; nothing is made up."""
@@ -209,6 +237,7 @@ class CloudData:
         example `read_measured(engine, workspace_id)`). Left out, nothing measured is read,
         no song has a tempo or key, and neither is a field: what the AI provider is sent does
         not change until the caller chooses."""
+        self._energy: dict[int, int] | None = None
         self._fields: tuple[str, ...] | None = None
         self._tracks: dict[int, Track] = {}
         self._where: dict[int, str | None] = {}
@@ -241,14 +270,24 @@ class CloudData:
     def measured(self) -> Mapping[int, Mapping[str, Any]]:
         return self._measured
 
+    def energy(self) -> dict[int, int]:
+        """Each measured song's energy rank in this library (`energy_ranks`)."""
+        if self._energy is None:
+            self._energy = energy_ranks(self.measured())
+        return self._energy
+
     def track_fields(self) -> tuple[str, ...]:
-        """The fields this account's songs have: tempo and key only when some are measured."""
+        """The fields this account's songs have: a tag only when some song has it (and
+        `tags` is on), a measurement only when some song is measured."""
         if self._fields is None:
-            known = {song["id"] for song in self.ctx.songs()}
+            songs = self.ctx.songs()
+            known = {song["id"] for song in songs}
             facts = [fact for song_id, fact in self.measured().items() if song_id in known]
+            tagged = tuple(name for name in TAG_FIELDS
+                           if self.tags and any(self._tag(song, name) for song in songs))
             extra = tuple(name for name in MEASURED_FIELDS
                           if any(fact.get(name) is not None for fact in facts))
-            self._fields = BASE_FIELDS + extra
+            self._fields = BASE_FIELDS + tagged + extra
         return self._fields
 
     def library(self) -> dict[str, Any]:
@@ -330,11 +369,27 @@ class CloudData:
         return Said(f"Nothing in this library matches '{shown}'.",
                     f"Nothing in your library matches '{shown}'.")
 
+    @staticmethod
+    def _tag(row: Mapping[str, Any], name: str) -> Any:
+        """A song's genre, style family or year from its tags; None when it has none."""
+        genre = policy.clean_text(row.get("genre"), 60) or None
+        if name == "genre":
+            return genre
+        if name == "family":
+            from selecta.analysis.song import genre_family
+
+            family = genre_family(genre) if genre else None
+            return family if family and family != "other" else None
+        year = row.get("year")
+        return int(year) if isinstance(year, int) and 1900 <= year <= 2100 else None
+
     def _typed(self, rows: list[dict[str, Any]]) -> list[Track]:
         new = [row for row in rows if row["id"] not in self._tracks]
         if new:
             self._place([row["id"] for row in new])
             facts = self.measured()
+            energy = self.energy()
+            tagged = [name for name in TAG_FIELDS if name in self.track_fields()]
             for row in new:
                 fact = facts.get(row["id"]) or {}
                 bpm = fact.get("bpm")
@@ -348,6 +403,8 @@ class CloudData:
                     where=self._where.get(row["id"]),
                     bpm=round(float(bpm), 1) if bpm else None,
                     key=policy.clean_text(fact.get("key"), 8) or None,
+                    energy=energy.get(row["id"]),
+                    **{name: self._tag(row, name) for name in tagged},
                 )
         self.ctx.seen_ids.update(row["id"] for row in rows)
         return [self._tracks[row["id"]] for row in rows]
@@ -374,6 +431,7 @@ class CloudData:
         """The current mix in play order, read once per turn; None when there is no mix."""
         if self._mix is _UNREAD:
             mix = cloud_tools.current_recipe(self.ctx)
+            facts, energy = self.measured(), self.energy()
             self._mix = None if mix is None else CurrentMix(
                 mix_id=mix["mix_id"], revision=mix["revision"],
                 name=policy.clean_text(mix["name"]),
@@ -382,12 +440,23 @@ class CloudData:
                             title=policy.clean_text(song["title"]) or "Untitled",
                             artist=policy.clean_text(song["artist"]) or "Unknown artist",
                             minutes=cloud_tools.minutes(song.get("duration"))
-                            if song.get("duration") else None)
+                            if song.get("duration") else None,
+                            **self._measured_of(int(song["song_id"]), facts, energy))
                     for at, song in enumerate(mix["songs"], 1)),
             )
             if self._mix is not None:
                 self.ctx.seen_ids.update(song.song_id for song in self._mix.songs)
         return self._mix
+
+    @staticmethod
+    def _measured_of(song_id: int, facts: Mapping[int, Mapping[str, Any]],
+                     energy: Mapping[int, int]) -> dict[str, Any]:
+        """A mix song's tempo, key and energy rank, as its catalogue row has them."""
+        fact = facts.get(song_id) or {}
+        bpm = fact.get("bpm")
+        return {"bpm": round(float(bpm), 1) if bpm else None,
+                "key": policy.clean_text(fact.get("key"), 8) or None,
+                "energy": energy.get(song_id)}
 
     def room(self) -> Any:
         """The open room's waiting requests and vibe (`cloud_requests.RoomView`), read once per
@@ -537,6 +606,6 @@ class CloudData:
         return dict(answer)
 
 
-__all__ = ["BASE_FIELDS", "CloudData", "CurrentMix", "MEASURED_FIELDS", "Mix", "MixSong",
-           "Refused", "Said", "Track", "bound_statement", "changed_order", "for_person", "label",
-           "read_measured"]
+__all__ = ["BASE_FIELDS", "ENERGY_STEPS", "MEASURED_FIELDS", "TAG_FIELDS", "CloudData",
+           "CurrentMix", "Mix", "MixSong", "Refused", "Said", "Track", "bound_statement",
+           "changed_order", "energy_ranks", "for_person", "label", "read_measured"]

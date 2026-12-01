@@ -29,7 +29,7 @@ dependencies = [
     "torchaudio>=2.7",
     "typer>=0.29.3",
     "uvicorn>=0.30",
-    "weftai==0.7.0",
+    "weftai==0.8.0",
 ]
 
 [project.optional-dependencies]

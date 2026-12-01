@@ -59,6 +59,10 @@ class CloudCtx:
     _songs: list[dict[str, Any]] | None = None
     proposed: list[str] = field(default_factory=list)
     seen_ids: set[int] = field(default_factory=set)
+    account: bool = False
+    """Read and change the account's own mix (the engine store `queue` that plays) rather than
+    the browser's recipes: with `lucy.actions` and `cloud.account_mixes` on (`cloud_weft.start`,
+    `cloud_actions.ACCOUNT_FLAGS`)."""
 
     def songs(self) -> list[dict[str, Any]]:
         """The whole catalogue, read once per turn, including explicit `set_aside` overrides."""
@@ -71,7 +75,7 @@ class CloudCtx:
                     versions.listed_songs(
                         self.workspace_id, local_songs.c.id, local_songs.c.title,
                         local_songs.c.artist, local_songs.c.album, local_songs.c.duration_s,
-                        local_songs.c.never_play,
+                        local_songs.c.never_play, local_songs.c.genre, local_songs.c.release_year,
                     ).order_by(local_songs.c.id)
                 ).all()
                 aside_ids = set(
@@ -86,7 +90,8 @@ class CloudCtx:
             self._songs = [
                 {"id": int(r.id), "title": r.title, "artist": r.artist, "album": r.album,
                  "duration_s": r.duration_s, "never": bool(r.never_play),
-                 "set_aside": int(r.id) in aside_ids}
+                 "set_aside": int(r.id) in aside_ids, "genre": r.genre,
+                 "year": r.release_year}
                 for r in rows
             ]
         return self._songs
@@ -242,6 +247,12 @@ def _current_mix_id(conn: Connection, workspace_id: str) -> str | None:
 
 
 def current_recipe(ctx: CloudCtx) -> dict[str, Any] | None:
+    """The mix Lucy reads as the current one: the account mix that plays when `ctx.account`
+    (`cloud_actions_run.account_recipe`, the same shape), else the browser's current recipe."""
+    if ctx.account:
+        from selecta.lucy import cloud_actions_run
+
+        return cloud_actions_run.account_recipe(ctx.engine, ctx.workspace_id)
     with transaction(ctx.engine, ctx.workspace_id) as conn:
         mix_id = _current_mix_id(conn, ctx.workspace_id)
         if mix_id is None:
