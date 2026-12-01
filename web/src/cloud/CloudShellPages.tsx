@@ -154,16 +154,34 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
   const drafts = accountMixesOn() ? accountDraftActions({ request, setMixData, refreshStatus, player: shellPlayer, notify }) : null;
   // ADR-0476: Lucy reads the account's API herself, so she opens at once, never behind the
   // catalogue's first load (2,919 songs took about 30 s on staging)
-  if (route.page === 'lucy' && lucyHere) return <Suspense fallback={<Skeleton lines={4} label="Opening Lucy" />}><Lucy conversation={route.conversation} setMixData={setMixData} player={shellPlayer} request={request} usageRequest={cloud} settingsPanel={<LucyCloudSettings request={cloud} />} /></Suspense>;
+  if (route.page === 'lucy' && lucyHere) {
+    return (
+      <Suspense fallback={<main className="page" id="main" aria-busy="true"><h1 className="display small">Lucy</h1><Skeleton variant="rows" lines={4} label="Opening Lucy" /></main>}>
+        <Lucy conversation={route.conversation} setMixData={setMixData} player={shellPlayer} request={request} usageRequest={cloud} settingsPanel={<LucyCloudSettings request={cloud} />} />
+      </Suspense>
+    );
+  }
   if (route.page === 'more') {
     const item = moreItems.find((place) => place.id === route.id);
     if (!item) return <NotOnThisAccount />;
     if (item.id === 'workspace') return <ThisDevice openStore={openStore}>{connect}<StemsCard enabled={stems.enabled} store={stems.store} /></ThisDevice>;
-    if (item.id === 'listening_room') return <Suspense fallback={<Skeleton lines={4} label="Opening the Listening Room" />}><ListeningRoom workspaceId={workspaceId} mix={data.mix} mixName={data.name} mixId={recipes.current() ?? null} loading={data === EMPTY_MIX && !mixProblem} resolve={deviceTrack} shellPlaying={now.phase === 'playing' && (playback.view?.speaker === 'here' || !on('devices.remote_control'))} pauseShell={() => shellPlayer.togglePause()} /></Suspense>;
+    if (item.id === 'listening_room') {
+      return (
+        <Suspense fallback={<main className="page" id="main" aria-busy="true"><h1 className="display small">Listening Room</h1><Skeleton variant="pairs" lines={2} label="Opening the Listening Room" /></main>}>
+          <ListeningRoom workspaceId={workspaceId} mix={data.mix} mixName={data.name} mixId={recipes.current() ?? null} loading={data === EMPTY_MIX && !mixProblem} resolve={deviceTrack} shellPlaying={now.phase === 'playing' && (playback.view?.speaker === 'here' || !on('devices.remote_control'))} pauseShell={() => shellPlayer.togglePause()} />
+        </Suspense>
+      );
+    }
     return <main className="page" id="main" data-place={item.id}><h1 className="display small">{item.label}</h1><div className="stack">{more(item.id)}</div></main>;
   }
   if (!shared) {
-    return <main className="page" id="main" aria-busy={!statusProblem}><h1 className="display small">{describeRoute(route).title}</h1>{statusProblem ? (offlineShell ? <StatusProblem words={statusProblem} onRetry={() => { setStatusProblem(''); refreshStatus(); refreshMix(); }} /> : <p role="alert">{statusProblem}</p>) : <Skeleton variant="rows" lines={4} label="Opening your library" />}</main>;
+    const bootVariant = route.page === 'edit' ? 'timeline'
+      : route.page === 'mixes' ? (route.tab === 'browse' ? 'vibes' : 'cards')
+        : route.page === 'library' ? 'library'
+          : route.page === 'listen' ? 'listen'
+            : route.page === 'discover' ? 'pairs'
+              : 'rows';
+    return <main className="page" id="main" aria-busy={!statusProblem}><h1 className="display small">{describeRoute(route).title}</h1>{statusProblem ? (offlineShell ? <StatusProblem words={statusProblem} onRetry={() => { setStatusProblem(''); refreshStatus(); refreshMix(); }} /> : <p role="alert">{statusProblem}</p>) : <Skeleton variant={bootVariant} lines={4} label="Opening your library" />}</main>;
   }
   if (newMember) {
     return (

@@ -397,7 +397,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
     setSearching(true);
     const typedNow = typedSearch.current === query;
     typedSearch.current = null;
-    const wait = window.setTimeout(() => void load(), hasEarlyLibrary(url()) || typedNow ? 0 : 120);
+    const wait = window.setTimeout(() => void load(), hasEarlyLibrary(url()) || typedNow ? 0 : 0);
     return () => { asked.current += 1; window.clearTimeout(wait); };
   }, [load, pagesAsked]);
 
@@ -435,9 +435,17 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
     notify(chosen.length === 1 ? `${chosen[0].title} plays next.` : `${chosen.length} songs play next.`, true);
   };
   const never = async (song: LibrarySong) => {
-    await post(`/songs/${song.id}/never`);
-    notify(song.never ? `${song.title} can play again.` : `${song.title} won’t be picked for mixes.`);
-    await load();
+    const nextNever = !song.never;
+    // Optimistically update the row in place (0ms), rolling back on error.
+    setRows((current) => current?.map((item) => (item.id === song.id ? { ...item, never: nextNever } : item)) ?? null);
+    try {
+      await post(`/songs/${song.id}/never`);
+      notify(song.never ? `${song.title} can play again.` : `${song.title} won’t be picked for mixes.`);
+      void load();
+    } catch (error) {
+      setRows((current) => current?.map((item) => (item.id === song.id ? { ...item, never: song.never } : item)) ?? null);
+      throw error;
+    }
   };
   const [building, setBuilding] = useState(false);
   const buildingNow = useRef(false);

@@ -552,25 +552,25 @@ export function CloudApp() {
 
   if ((exact ? route.kind === 'admin' : inAdmin) && showsAdmin(account)) {
     const leave = () => { setInAdmin(false); window.history.pushState({}, '', '/'); setPath('/'); };
-    return <Suspense fallback={<main className="cloud-runtime-message"><p>Opening the staff console…</p></main>}><AdminArea token={getAccessToken} onLeave={leave} origin={apiOrigin} email={user.email} features={account?.features ?? null} onSignInAgain={() => void signIn({ state: { returnTo: `${window.location.pathname}${window.location.search}` } })} /></Suspense>;
+    return <Suspense fallback={<GateLoading label="Opening the staff console…" />}><AdminArea token={getAccessToken} onLeave={leave} origin={apiOrigin} email={user.email} features={account?.features ?? null} onSignInAgain={() => void signIn({ state: { returnTo: `${window.location.pathname}${window.location.search}` } })} /></Suspense>;
   }
 
   // The business workspace (`/b/{org}`) and its invitation page, only with the flag on; off, the
   // address is not found like any other and nothing business is fetched.
   const openPath = (next: string) => { window.history.pushState({}, '', next); setPath(next); };
   if (account && account.features?.['business.signups'] === true && path.replace(/\/+$/, '') === '/business/pricing') {
-    return <Suspense fallback={<main className="cloud-runtime-message"><p>Loading prices…</p></main>}><BusinessPricing api={api} onLeave={() => openPath('/')} /></Suspense>;
+    return <Suspense fallback={<GateLoading label="Loading prices…" />}><BusinessPricing api={api} onLeave={() => openPath('/')} /></Suspense>;
   }
   // `/business/start` (ADR-0453 S1): the pilot contact form, or naming an organisation once
   // sign-up is on; only with `business.start` on.
   if (account && account.features['business.start'] === true && path.replace(/\/+$/, '') === '/business/start') {
-    return <Suspense fallback={null}><StartPage api={api} signups={account.features['business.signups'] === true} onOpen={openPath} /></Suspense>;
+    return <Suspense fallback={<GateLoading label="Opening business setup…" />}><StartPage api={api} signups={account.features['business.signups'] === true} onOpen={openPath} /></Suspense>;
   }
   if (account && businessShown(account) && isBusinessPath(path)) {
     const leaveBusiness = () => openPath('/');
     const businessRoute = parseBusinessPath(path);
     return (
-      <Suspense fallback={<main className="cloud-runtime-message"><p>Opening your organisation…</p></main>}>
+      <Suspense fallback={<GateLoading label="Opening your organisation…" />}>
         {normalizedJoin(path)
           ? <JoinOrganisation api={api} onOpen={openPath} />
           : businessRoute && businessRoute.page !== 'start' && <BusinessApp api={api} route={businessRoute} account={account} onLeaveToPersonal={leaveBusiness} token={stableToken} />}

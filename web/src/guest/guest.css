@@ -278,7 +278,7 @@ input:focus-visible { border-color: var(--focus); outline: none; box-shadow: 0 0
 
 /* Skeleton rows: the shape of a result while the answer is on its way */
 .g-skel { pointer-events: none; }
-.g-skel i { display: block; height: 0.8em; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ink) 14%, transparent); animation: g-breathe var(--motion-loop-breathe) ease-in-out infinite; }
+.g-skel i { display: block; height: 0.8em; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ink) 14%, transparent); animation: g-breathe var(--motion-loop-breathe) ease-in-out 3; }
 .g-skel-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 64px; }
 .g-skel .g-song { gap: var(--space-2); }
 .g-skel .g-song i:first-child { width: 62%; }
