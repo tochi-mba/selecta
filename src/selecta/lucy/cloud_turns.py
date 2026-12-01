@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+import logging
 import time
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
@@ -49,8 +50,43 @@ HISTORY_CHARS = {"free": 12_000, "standard": 40_000, "premium": 80_000}
 """How much earlier conversation is sent verbatim, per plan (about 3k, 10k and 20k tokens)."""
 
 
+log = logging.getLogger("selecta.lucy.cloud")
+
+
 class Stopped(Exception):
     pass
+
+
+class Round:
+    """One model round's text, held until the round ends. A round that also calls a tool or
+    writes a plan is the model working, not answering: its words ("Try the family field.")
+    never reach the person and are only logged. A round with no calls is the answer, and goes
+    to the reply in one piece (`answer`), after a blank line when the reply already has text."""
+
+    def __init__(self, writer: Any) -> None:
+        self.writer, self.text = writer, ""
+
+    async def write(self, text: str) -> None:
+        if self.writer.stopped():
+            raise Stopped()
+        self.text += text or ""
+        await asyncio.sleep(0)
+
+    async def answer(self) -> None:
+        if not self.text:
+            return
+        written = self.writer.text()
+        if written and not written.endswith("\n"):
+            await self.writer.write("\n\n")
+        await self.writer.write(self.text)
+        self.text = ""
+
+    def dropped(self) -> None:
+        """The round called a tool: its words were working notes, not part of the reply."""
+        if self.text.strip():
+            log.info("Cloud Lucy: words written beside a tool call were left out of the reply "
+                     "(%d characters)", len(self.text))
+        self.text = ""
 
 
 def _model_history(job: Job, before_seq: int) -> list[dict[str, Any]]:
@@ -300,12 +336,14 @@ async def _model_turns(
             raise TimeoutError()
         cycles += 1
         events.state("streaming", cycles, steps)
-        written = writer.text()
-        if written and not written.endswith("\n"):
-            await writer.write("\n\n")
+        held = Round(writer)
         result: TurnResult = await asyncio.wait_for(
-            provider.turn(system, messages, tools, writer.write), remaining
+            provider.turn(system, messages, tools, held.write), remaining
         )
+        if result.calls:
+            held.dropped()  # working notes beside a tool call are not the answer
+        else:
+            await held.answer()
         usage["tokens_in"] += result.tokens_in
         usage["tokens_out"] += result.tokens_out
         usage["cache_read"] += getattr(result, "cache_read", 0)

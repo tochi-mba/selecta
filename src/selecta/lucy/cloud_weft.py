@@ -69,7 +69,7 @@ from selecta.lucy import (
     policy,
 )
 from selecta.lucy.cloud_schema import lucy_cloud_conversations
-from selecta.lucy.cloud_turns import Stopped, _model_history
+from selecta.lucy.cloud_turns import Round, Stopped, _model_history
 from selecta.lucy.cloud_words import (
     CUT_OFF,
     LAST_ROUND,
@@ -651,11 +651,13 @@ class PlanTurn:
                 break
             cycles += 1
             events.state("streaming", cycles, self.steps_run)
-            written = writer.text()
-            if written and not written.endswith("\n"):
-                await writer.write("\n\n")
+            held = Round(writer)
             result = await asyncio.wait_for(
-                provider.turn(system, messages, tools, writer.write), remaining)
+                provider.turn(system, messages, tools, held.write), remaining)
+            if result.calls:
+                held.dropped()  # working notes beside a plan are not the answer
+            else:
+                await held.answer()
             cache_read = getattr(result, "cache_read", 0)
             cache_write = getattr(result, "cache_write", 0)
             usage["tokens_in"] += result.tokens_in
