@@ -11,14 +11,22 @@ RUN apt-get update \
 RUN pip install --no-cache-dir uv==0.12.15
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-# The lock pins torch and torchaudio to PyTorch's CPU builds (pyproject's pytorch-cpu index), which
-# PyPI doesn't serve, and an exported requirements file doesn't carry that index. The exported
-# hashes still pin every file exactly, so looking at both indexes can't pick anything unlocked.
+# The services in this image never run the analysis models: the workers do, on Modal, from their
+# own images (infra/modal/selecta_workers.py). So torch and every package built on it stay out.
+# torch's wheel alone was 210 MB of a 404 MB dependency layer that a fresh Render machine pulls
+# before a pre-deploy or a new instance can start (7 to 10 minutes on staging, 2026-12-01,
+# T-20261201-dc25). tests/test_cloud_api_import_weight.py checks no service here can load them,
+# and tests/test_cloud_infra.py that this list is every package in the lock built on torch.
+# With torch and torchaudio out, nothing comes from PyTorch's own index, so PyPI alone serves the
+# exported closure, every file pinned by its hash.
 RUN uv export --frozen --no-dev --extra observability --extra autoscale \
-        --no-emit-project -o /tmp/requirements.txt \
-    && uv pip install --system --no-cache \
-        --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
-        -r /tmp/requirements.txt \
+        --no-emit-project \
+        --no-emit-package torch --no-emit-package torchaudio --no-emit-package beat-this \
+        --no-emit-package demucs --no-emit-package julius --no-emit-package nnaudio \
+        --no-emit-package rotary-embedding-torch --no-emit-package openunmix \
+        --no-emit-package dora-search \
+        -o /tmp/requirements.txt \
+    && uv pip install --system --no-cache -r /tmp/requirements.txt \
     && python -c "import pedalboard"
 COPY src ./src
 # the build backend reads pyproject's readme, so the package can't build without it
@@ -28,7 +36,10 @@ COPY README.md ./
 # without the copy and the setting below, maintenance leaves autoscaling out and no
 # worker is ever started.
 COPY infra/workers/pools.json ./infra/workers/pools.json
+# The three services start without torch: a build that can't import them fails here, not on Render.
 RUN uv pip install --system --no-cache --no-deps . \
+    && SELECTA_MODE=cloud python -c "import selecta.api_cloud, selecta.gateway_cloud, selecta.maintain" \
+    && python -c "import importlib.util as u; assert u.find_spec('torch') is None, 'torch is in the image'" \
     && useradd --create-home --uid 10001 selecta
 USER selecta
 ENV SELECTA_MODE=cloud PYTHONUNBUFFERED=1 SELECTA_WORKER_POOLS=/app/infra/workers/pools.json

@@ -11,6 +11,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 HEAVY = ("torch", "librosa", "numba", "sklearn", "demucs", "scipy")
 
 
@@ -92,11 +94,13 @@ WORKER_ONLY = (
 
 LAZY_SCAN = r'''
 import ast, importlib, sys
-import selecta.api_cloud
 
 HEAVY = set(sys.argv[1].split(","))
 ALLOWED = {tuple(item.split(":")) for item in sys.argv[2].split(",")}
-scanned, found = set(), []
+SERVICE = sys.argv[3] if len(sys.argv) > 3 else "selecta.api_cloud"
+importlib.import_module(SERVICE)
+scanned = set()
+found = [f"{SERVICE} loads {name} as it starts" for name in sorted(HEAVY & set(sys.modules))]
 
 
 def lazy_imports(name, module):
@@ -159,6 +163,34 @@ def test_no_function_the_api_can_reach_imports_an_analysis_library_when_it_runs(
     allowed = ",".join(f"{module}:{function}" for module, function in WORKER_ONLY)
     done = subprocess.run(
         [sys.executable, "-c", LAZY_SCAN, ",".join(HEAVY), allowed],
+        capture_output=True, text=True, timeout=240,
+        env={**os.environ, "SELECTA_MODE": "cloud"}, check=False,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip() == ""
+
+
+LEFT_OUT_OF_THE_IMAGE = (
+    "torch", "torchaudio", "beat_this", "demucs", "julius", "nnAudio", "rotary_embedding_torch",
+    "openunmix", "dora",
+)
+"""Import names of the packages infra/docker/service.Dockerfile leaves out (--no-emit-package)."""
+
+
+SERVICES = ("selecta.api_cloud", "selecta.gateway_cloud", "selecta.maintain")
+"""What the service image runs: `selecta web`, `selecta gateway` and `selecta maintain`."""
+
+
+@pytest.mark.parametrize("service", SERVICES)
+def test_no_service_in_the_image_can_load_what_the_image_leaves_out(service):
+    """The service image carries no torch, nor anything built on it (2026-12-01,
+    T-20261201-dc25): torch was half of its dependency layer, and a fresh Render machine pulled
+    all of it before starting. So neither as it starts nor in any function it can reach may the
+    API, the gateway or the maintenance service import them, except the worker-only functions in
+    `WORKER_ONLY`; on Render that import would fail where it ran."""
+    allowed = ",".join(f"{module}:{function}" for module, function in WORKER_ONLY)
+    done = subprocess.run(
+        [sys.executable, "-c", LAZY_SCAN, ",".join(LEFT_OUT_OF_THE_IMAGE), allowed, service],
         capture_output=True, text=True, timeout=240,
         env={**os.environ, "SELECTA_MODE": "cloud"}, check=False,
     )
