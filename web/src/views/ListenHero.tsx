@@ -18,13 +18,24 @@ const LEAVE_MS = 120;
 
 type Ghost = { copy: HTMLElement; left: number; top: number; width: number; height: number };
 
+/** A copy of one part, only a picture of it. The title's copy is a plain block, not a second h1, so
+ * the page keeps one title for screen readers, the heading outline and anything that finds it. */
+export function pictureOf(element: HTMLElement): HTMLElement {
+  const copy = element.cloneNode(true) as HTMLElement;
+  if (!/^H[1-6]$/.test(copy.tagName)) return copy;
+  const plain = document.createElement('div');
+  for (const { name, value } of Array.from(copy.attributes)) plain.setAttribute(name, value);
+  plain.append(...Array.from(copy.childNodes));
+  return plain;
+}
+
 /** Copies of the cover, title and artist on show now, with where they are, for their leaving. */
 function copyLeaving(header: HTMLElement): Ghost[] {
   const ghosts: Ghost[] = [];
   for (const element of Array.from(header.querySelectorAll<HTMLElement>(':scope > .cover-art, :scope > .track-title, :scope > .artist'))) {
     const box = element.getBoundingClientRect();
     if (!box.width || !box.height) continue;
-    const copy = element.cloneNode(true) as HTMLElement;
+    const copy = pictureOf(element);
     copy.removeAttribute('data-vt');
     copy.removeAttribute('id');
     copy.setAttribute('aria-hidden', 'true');
