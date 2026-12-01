@@ -209,7 +209,7 @@
   opacity: 0.58;
   transition: opacity var(--motion-fast) var(--motion-ease);
 }
-.listen-hero-tools:focus-within { opacity: 1; }
+.listen-identity:focus-within .listen-hero-tools { opacity: 1; }
 @media (hover: hover) and (pointer: fine) {
   .listen-identity:hover .listen-hero-tools { opacity: 1; }
 }
