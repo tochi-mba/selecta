@@ -202,7 +202,7 @@
     },
     "lucy.hybrid_routing": {
       "label": "Lucy's model chosen by the kind of message",
-      "about": "Routes each Cloud Lucy message by what it asks (ADR-0490 phase 4): a quick lookup on Haiku at low effort, mixing, steering and planning on Sonnet, and Premium's deep plans on Opus, in place of one model per plan. Off by default: the build routes by kind of message only once the paid evaluation has passed its gates and the price baseline has been measured again (ADR-0487 rule 10). The routing map is one for every account, so this is the build's switch (SELECTA_FLAGS=lucy.hybrid_routing); turned off again, an untouched routed map goes back to one model per plan at the next start, and a map an admin changed is never touched.",
+      "about": "Routes Standard's Cloud Lucy messages by what they ask (ADR-0490 phase 4): a quick lookup on Haiku at low effort, and mixing, steering and planning on Sonnet. Premium already routes this way in every build since 2026-11-30 (Haiku, Sonnet, and Opus for deep plans; docs/verification/2026-11-30-lucy-premium-routing.md), and Free is unchanged. Off by default for Standard: on the paid evaluation of 2026-11-30 it saved 9% a turn and missed the pass gate by one case, so it waits for that case and a fresh price measurement (ADR-0487 rule 10). The routing map is one for every account, so this is the build's switch (SELECTA_FLAGS=lucy.hybrid_routing); turned off again, an untouched routed map goes back to one model per plan at the next start, and a map an admin changed is never touched.",
       "requires": ["lucy.cloud_conversation"],
       "modes": ["cloud"],
       "default": false,

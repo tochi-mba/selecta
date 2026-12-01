@@ -43,7 +43,7 @@ def test_the_new_wording_is_part_of_the_typed_text_that_is_checked():
                  "_PLAN_PLANS", "_PLAN_NEVER_PLAY", "_MEASURED", "_PRIVACY"):
         assert getattr(cloud_prompt, name) in cloud_prompt.STATIC_TEXT, name
     assert cloud_cansee._SEE in cloud_cansee.STATIC_TEXT
-    assert cloud_prompt.PROMPT_VERSION == "cloud-lucy-10"
+    assert cloud_prompt.PROMPT_VERSION == "cloud-lucy-11"
     assert cloud_prompt.PLAN_PROMPT_VERSION not in ("", cloud_prompt.PROMPT_VERSION)
 
 

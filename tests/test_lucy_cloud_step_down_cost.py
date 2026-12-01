@@ -5,7 +5,10 @@ down (Opus, Sonnet, Haiku). The account is charged once, for the attempt that an
 model's prices; the platform's day still books every attempt at its own prices. A turn that
 never steps down costs exactly what the pinned model's prices give.
 
-Alice is on Premium, so her turns start on Opus (`cloud_party`).
+Alice is on Premium. Premium routes by turn class since 2026-11-30 (Opus only for a deep plan),
+so this file pins the one-model Premium map it was written for: every turn starts on Opus and
+the whole three-model chain is there to step down (`one_model_premium`). What is tested is who
+pays for a step down, which does not depend on the map.
 """
 
 from __future__ import annotations
@@ -32,6 +35,17 @@ FAIL = {"error": "The provider took too long.", "code": "timeout"}
 # every test here that sends a turn runs on both (`lucy_cloud_paths`): the round of work is a
 # search written for the path the test is on.
 pytest_generate_tests = lucy_cloud_paths.both_paths_except()
+
+
+@pytest.fixture(autouse=True)
+def one_model_premium(monkeypatch):
+    """Every Premium turn starts on Opus, as the map did before 2026-11-30."""
+    from selecta.ai import registry
+
+    routing = {tier: {kind: list(chain) for kind, chain in classes.items()}
+               for tier, classes in registry.DEFAULT_ROUTING.items()}
+    routing["premium"] = {kind: [OPUS] for kind in routing["premium"]}
+    monkeypatch.setattr(registry, "DEFAULT_ROUTING", routing)
 
 
 def worked_then_failed(tokens_in: int, tokens_out: int) -> list[dict]:

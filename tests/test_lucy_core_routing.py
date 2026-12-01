@@ -132,12 +132,13 @@ def hybrid():
     flags.use(None)
 
 
-def test_routing_by_kind_is_off_by_default_and_one_model_serves_each_plan():
+def test_by_default_free_and_standard_have_one_model_and_premium_routes_by_kind():
     assert not registry.hybrid_routing_on()
     assert registry.default_routing() is DEFAULT_ROUTING
-    for tier, chain in {"free": "haiku-low", "standard": "sonnet-medium",
-                        "premium": "opus-high"}.items():
+    for tier, chain in {"free": "haiku-low", "standard": "sonnet-medium"}.items():
         assert {ids[0] for ids in DEFAULT_ROUTING[tier].values()} == {chain}
+    # Premium by turn class in every build since 2026-11-30, the same map the flag gives it
+    assert DEFAULT_ROUTING["premium"] == HYBRID_ROUTING["premium"]
 
 
 def test_the_hybrid_map_routes_each_kind_down_never_up(hybrid):

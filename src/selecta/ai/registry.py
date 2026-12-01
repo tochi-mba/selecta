@@ -275,8 +275,12 @@ DEFAULT_DEPLOYMENTS: tuple[Deployment, ...] = (
 
 _Q, _E, _P, _D = (c.value for c in RequestClass)
 DEFAULT_ROUTING: dict[str, dict[str, list[str]]] = {
-    # One model per plan (owner, 2026-11-24): Free on the cheapest, Standard on Sonnet, Premium
-    # on Opus. Each falls back down its own chain (Opus, Sonnet, Haiku, built-in), never up.
+    # Free on the cheapest and Standard on Sonnet, one model each (owner, 2026-11-24). Premium
+    # by turn class since 2026-11-30 (owner: "do what u think is best" after the paid
+    # evaluation, docs/verification/2026-11-30-lucy-premium-routing.md): a quick lookup on Haiku
+    # at low effort, mixing and steering on Sonnet, a deep plan on Opus. On the evaluation set
+    # that passed 70 of 72 against 66 for Opus alone, at 61% less a turn. Each falls back down
+    # its own chain (Opus, Sonnet, Haiku, built-in), never up.
     "free": {_Q: ["haiku-low"], _E: ["haiku-low"], _P: ["haiku-low"], _D: ["haiku-low"]},
     "standard": {
         _Q: ["sonnet-medium"],
@@ -284,11 +288,13 @@ DEFAULT_ROUTING: dict[str, dict[str, list[str]]] = {
         _P: ["sonnet-medium"],
         _D: ["sonnet-medium"],
     },
-    "premium": {_Q: ["opus-high"], _E: ["opus-high"], _P: ["opus-high"], _D: ["opus-high"]},
+    "premium": {_Q: ["haiku-low"], _E: ["sonnet-medium"], _P: ["sonnet-medium"],
+                _D: ["opus-high"]},
 }
 """The starting map of a build with `lucy.hybrid_routing` in its default state (off). The
-price baseline (`audit/lucy_price_baseline`, ADR-0487 rule 10) records this map, so routing
-the default build by turn class needs the paid evaluation and a fresh measurement first."""
+price baseline (`audit/lucy_price_baseline`, ADR-0487 rule 10) records this map, so any change
+to it needs the paid evaluation and a fresh measurement first: Premium's move to routing by turn
+class had both on 2026-11-30. With the flag on, Standard routes by turn class too."""
 
 HYBRID_ROUTING: dict[str, dict[str, list[str]]] = {
     # By turn class (ADR-0490 phase 4, `selecta.lucy.core.routing`): a quick lookup on Haiku at
@@ -343,6 +349,17 @@ PREVIOUS_DEFAULT_ROUTINGS: tuple[dict[str, dict[str, list[str]]], ...] = (
             _P: ["sonnet-medium"],
             _D: ["opus-high"],
         },
+    },
+    # one model per plan, Premium on Opus (2026-11-24 to 2026-11-30)
+    {
+        "free": {_Q: ["haiku-low"], _E: ["haiku-low"], _P: ["haiku-low"], _D: ["haiku-low"]},
+        "standard": {
+            _Q: ["sonnet-medium"],
+            _E: ["sonnet-medium"],
+            _P: ["sonnet-medium"],
+            _D: ["sonnet-medium"],
+        },
+        "premium": {_Q: ["opus-high"], _E: ["opus-high"], _P: ["opus-high"], _D: ["opus-high"]},
     },
 )
 """Starting maps shipped before. A database still on one of these, untouched by an admin, is

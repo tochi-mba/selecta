@@ -429,7 +429,8 @@ def test_a_step_down_mid_turn_makes_one_proposal_and_keeps_the_same_tool(lucy):
     conversation = converse(lucy, ALICE)
     send(lucy, ALICE, conversation, "Make a mix with Burna Boy")
 
-    assert models == ["opus-high", "sonnet-medium"]
+    # Premium plans on Sonnet since 2026-11-30, stepping down to Haiku
+    assert models == ["sonnet-medium", "haiku-medium"]
     assert reply(lucy, ALICE, conversation)["content"] == "I proposed two by Burna Boy."
     assert len(revisions(lucy, ALICE)) == 1
     # the second model is told what already ran, in its first message

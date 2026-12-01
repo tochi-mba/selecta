@@ -69,3 +69,7 @@ The row says what reopened it and when, in the "Reopened gates" section below.
 
 None recorded. When the staleness rule fires, list here: the gate, what changed, the date, and
 what has to be done again.
+
+| Gate | What changed | Date | To do again |
+|---|---|---|---|
+| 4, 5, 6 | Premium's routing moved from Opus alone to routing by turn class ([report](2026-11-30-lucy-premium-routing.md)) | 2026-11-30 | Gate 4: the evaluation on each plan's lighter model with this map. Gates 5 and 6: the four-week shadow measurement and the owner's sizing, both still NO-GO, now taken under this map |
