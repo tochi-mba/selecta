@@ -202,6 +202,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g
           --health-cmd "pg_isready -U selecta -d selecta_test"
           --health-interval 5s
           --health-timeout 5s
@@ -285,6 +286,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g
           --health-cmd "pg_isready -U selecta -d selecta_test"
           --health-interval 5s
           --health-timeout 5s
@@ -382,8 +384,8 @@ jobs:
           retention-days: 1
 
   browser:
-    # One worker per isolated Windows server; two shards split all real Edge tests.
-    name: Edge E2E (shard ${{ matrix.shard }}/2)
+    # One worker per isolated Windows server; four shards split all real Edge tests cleanly under timeout.
+    name: Edge E2E (shard ${{ matrix.shard }}/4)
     needs: [changes, lint, web]
     if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: windows-latest
@@ -391,7 +393,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -428,7 +430,7 @@ jobs:
           name: web-dist-gallery
           path: web/dist
       - name: Browser tests, in Edge, muted
-        run: pnpm e2e --shard=${{ matrix.shard }}/2
+        run: pnpm e2e --shard=${{ matrix.shard }}/4
         working-directory: web
       - name: Keep failed browser artifacts
         if: failure()
@@ -534,6 +536,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g
           --health-cmd "pg_isready -U selecta -d selecta_test"
           --health-interval 5s
           --health-timeout 5s

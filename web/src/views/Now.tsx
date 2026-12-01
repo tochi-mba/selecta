@@ -532,8 +532,9 @@ export function Now(props: ViewProps) {
     }
   };
 
+  const cloudPreparedMap = useContext(CloudPreparedTransitions);
+  const nextPrepared = item && next ? cloudPreparedMap[playedKey(item.song_id, next.song_id)] : undefined;
   useEffect(() => {
-    // Browser-first Cloud has catalogue metadata and playback, but no server-side song analysis
     // endpoint. Don't request `/songs/{id}` there: the adapter correctly refuses that route, and
     // treating this expected capability gap as a load error produces a permanent warning on Listen.
     if (!item || analysisAvailable === false) {
@@ -563,7 +564,7 @@ export function Now(props: ViewProps) {
     return () => {
       live = false;
     };
-  }, [item?.song_id, detailAttempt, analysisAvailable, waveformOf, cloudGridOf, cloudState?.status]);
+  }, [item?.song_id, detailAttempt, analysisAvailable, waveformOf, cloudGridOf, nextPrepared]);
 
   useEffect(() => setRated(''), [now.lastSeamKey]);
 
