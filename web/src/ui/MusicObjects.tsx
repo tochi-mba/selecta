@@ -1,5 +1,6 @@
 import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { MixItem } from '../api';
+import { cleanMoveName } from '../lib';
 
 /** A stable, decorative identity from the real library ID. This is neither album art nor audio analysis. */
 export function SongMotif({ songId, large = false }: { songId: number; large?: boolean }) {
@@ -110,9 +111,13 @@ export function SeamDiagram({ seam, from, into, names = {}, compact = false, liv
   const made = state.status === 'ready';
   const move = made ? state.style : seam.settings.move;
   const family = seamFamily(move);
-  const chosenName = names[seam.settings.move ?? 'auto'] ?? (seam.settings.move === 'auto' || !seam.settings.move ? 'SelectaDJ’s choice' : seam.settings.move.replaceAll('_', ' '));
+  const chosenName = seam.settings.move === 'auto' || !seam.settings.move
+    ? (names['auto'] ?? 'SelectaDJ’s choice')
+    : cleanMoveName(seam.settings.move, names);
   const live = workedOutLive && state.status === 'none';
-  const displayName = made || live ? state.label ?? (move ? names[move] ?? move.replaceAll('_', ' ') : 'Transition') : chosenName;
+  const displayName = made || live
+    ? (state.label ? cleanMoveName(state.label, names) : (move ? cleanMoveName(move, names) : 'Transition'))
+    : chosenName;
   const status = made ? (seam.too_soon ? 'Rendered; would be missed' : 'Rendered transition') : live ? 'Live' : state.status === 'failed' ? 'Render failed' : state.status === 'rendering' ? 'Rendering' : state.status === 'queued' ? 'Queued to render' : 'Planned, not rendered';
   const fallback = made && (state.fell_back || (seam.settings.move && seam.settings.move !== 'auto' && state.style && state.style !== seam.settings.move));
   const meaning = [status, displayName, 'from ' + from + ' into ' + into, fallback ? 'Different from the requested move' : ''].filter(Boolean).join('. ');

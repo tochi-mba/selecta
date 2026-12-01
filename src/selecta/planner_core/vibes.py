@@ -195,8 +195,8 @@ VIBES: tuple[Vibe, ...] = (
         "House party",
         "Songs people know at dance floor tempos, with long blends, and nothing lets up.",
         lambda s, t: (
-            s.family in {"dance", "pop", "afro", "latin", "rnb"}
-            and 112 <= t.felt <= 135
+            s.family in {"dance", "pop", "afro", "latin", "rnb", "hiphop", "other"}
+            and 104 <= t.felt <= 136
             and t.energy >= 0.3
         ),
         group=MOMENT,
@@ -242,9 +242,9 @@ VIBES: tuple[Vibe, ...] = (
         "Dinner with friends",
         "Warm, familiar songs that leave room for conversation and still move.",
         lambda s, t: (
-            s.family in {"rnb", "pop", "afro", "latin", "rock", "other"}
+            s.family in {"rnb", "pop", "afro", "latin", "rock", "hiphop", "other"}
             and 78 <= t.felt <= 126
-            and 0.18 <= t.energy <= 0.7
+            and 0.18 <= t.energy <= 0.72
         ),
         group=MOMENT,
         belongs=lambda _, t: 0.6 * t.hook + 0.4 * (1.0 - abs(t.energy - 0.45)),
@@ -300,7 +300,7 @@ VIBES: tuple[Vibe, ...] = (
         "Low lights, slower tempos, voices up close.",
         lambda s, t: (
             s.family in {"rnb", "hiphop", "pop", "other", "afro"}
-            and t.felt <= 108
+            and t.felt <= 112
             and t.energy <= 0.65
         ),
         group=MOOD,
@@ -313,13 +313,12 @@ VIBES: tuple[Vibe, ...] = (
         "Sunday morning",
         "Easy and warm, leaning to major keys, with nothing in a hurry.",
         lambda s, t: (
-            t.energy <= 0.45
+            t.energy <= 0.48
             and t.felt <= 125
-            and t.about("flex") < 0.7
-            and s.family not in {"hiphop", "dance"}
+            and s.family not in {"dance"}
         ),
         group=MOOD,
-        belongs=lambda _, t: (1.0 - t.energy) + (0.5 if not t.minor else 0.0),
+        belongs=lambda _, t: (1.0 - t.energy) + (0.5 if not t.minor else 0.0) - 0.3 * t.about("flex"),
         language="seamless",
         arc="wind_down",
         steady=0.5,
@@ -338,9 +337,9 @@ VIBES: tuple[Vibe, ...] = (
         "quiet_focus",
         "Quiet focus",
         "Low-distraction songs that settle in and keep the energy even.",
-        lambda _, t: t.energy <= 0.48 and 68 <= t.felt <= 122 and t.about("party") < 0.7,
+        lambda _, t: t.energy <= 0.50 and 68 <= t.felt <= 122,
         group=MOOD,
-        belongs=lambda _, t: (1.0 - t.energy) + 0.2 * (1.0 - t.wordy),
+        belongs=lambda _, t: (1.0 - t.energy) + 0.2 * (1.0 - t.wordy) - 0.3 * t.about("party"),
         language="seamless",
         arc="steady",
         steady=0.65,
@@ -522,10 +521,21 @@ def candidate_vibes(songs: list[SongInfo], traits: dict[int, Traits]) -> tuple[V
         if vibe.key not in COHESIVE_JOURNEYS or not flags.on("mixes.genre_variants"):
             cards.append(vibe)
             continue
+        family_cards: list[Vibe] = []
+        max_family_songs = 0
         for family in supported:
             candidate = family_vibe(vibe, family)
-            if len(eligible(candidate, songs, traits)) >= MIN_SONGS:
-                cards.append(candidate)
+            count = len(eligible(candidate, songs, traits))
+            if count >= MIN_SONGS:
+                family_cards.append(candidate)
+                if count > max_family_songs:
+                    max_family_songs = count
+        whole_count = len(eligible(vibe, songs, traits))
+        # Always include the cross-library journey when the library spans beyond a single named
+        # genre (e.g. untagged songs or multiple genres), so non-Afrobeats songs are never shut out.
+        if whole_count >= MIN_SONGS and whole_count > max_family_songs:
+            cards.append(vibe)
+        cards.extend(family_cards)
     return tuple(cards)
 
 

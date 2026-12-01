@@ -10,7 +10,7 @@ import { Meter } from '../ui/Meter';
 import { Tabs } from '../ui/primitives';
 import { seamFacts, seamLayers } from '../ui/seam';
 import { SeamDiagram, SongMotif } from '../ui/MusicObjects';
-import { CloudPreparedTransitions, playedKey, PlayedTransitions } from './liveTransitions';
+import { CloudPreparedTransitions, playedKey, PlayedTransitions, StemSurfacesContext } from './liveTransitions';
 import { MixScope, useMixPath } from './mixScope';
 import { useStickyClearance } from '../ui/useStickyClearance';
 import { Undo } from './shared';
@@ -329,10 +329,12 @@ export function SeamInspector(props: {
   const [capabilityError, setCapabilityError] = useState(false);
   const [capabilityAttempt, setCapabilityAttempt] = useState(0);
   const pair = pairKey(scope, previous.song_id, item.song_id, item.position);
+  const cleanLabel = state.label ? cleanMoveName(state.label, names) : undefined;
+  const stems = useContext(StemSurfacesContext);
   // SF-0221-06: every finished render seen here, so a later one can be compared with it
   useEffect(() => {
-    if (state.status === 'ready' && state.key) rememberRender(pair, { key: state.key, label: state.label ?? layers.heard });
-  }, [pair, state.status, state.key]);
+    if (state.status === 'ready' && state.key) rememberRender(pair, { key: state.key, label: cleanLabel ?? layers.heard });
+  }, [pair, state.status, state.key, cleanLabel, layers.heard]);
   useEffect(() => {
     let live = true;
     setCanStudio(null);
@@ -389,7 +391,7 @@ export function SeamInspector(props: {
                     <Action aria-pressed={state.rating === 'bad'} run={() => rate('bad')}>Bad</Action>
                   </div>
                 )}
-                {on('seam_inspector.compare') && <SeamCompare pair={pair} now={{ key: state.key, label: state.label ?? layers.heard }} title={`${previous.title} into ${item.title}`} />}
+                {on('seam_inspector.compare') && <SeamCompare pair={pair} now={{ key: state.key, label: cleanLabel ?? layers.heard }} title={`${previous.title} into ${item.title}`} />}
               </>
             ) : cloudStatus === 'ready' ? (
               <div className="stack">
@@ -426,7 +428,30 @@ export function SeamInspector(props: {
           <>
             <p className="hint">Both songs’ voice, drums, bass and melody on a grid you can hear straight away. Choose exactly what plays when, or let SelectaDJ arrange it.</p>
             {capabilityError ? <Problem retry={() => setCapabilityAttempt((value) => value + 1)}>Couldn’t check Studio availability.</Problem> : !canStudio ? <Skeleton variant="inspector" label="Checking Studio availability" /> : !canStudio.available ? (
-              <p className="warn">{canStudio.reason}</p>
+              <div className="stack">
+                {stems?.stemMoves && stems.stemMoves.length > 0 && (
+                  <div className="stack">
+                    <p className="hint">Pick a browser stem transition right here:</p>
+                    <div className="row wrap">
+                      {stems.stemMoves.map((offered) => (
+                        <Action
+                          key={offered.move}
+                          disabled={!!offered.disabledReason}
+                          title={offered.disabledReason}
+                          working="Saving…"
+                          run={async () => {
+                            await post(at(`/mix/${position}/seam`), { move: offered.move }, guard);
+                            refreshMix();
+                          }}
+                        >
+                          {offered.label}
+                        </Action>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <p className="hint">{canStudio.reason}</p>
+              </div>
             ) : (
               <button className="primary" onClick={() => setStudio(true)}>Open the Studio</button>
             )}
@@ -435,9 +460,9 @@ export function SeamInspector(props: {
         {shownTab === 'details' && (
           <div className="report">
             {state.status === 'ready' && <h3 className="report-head">What will play</h3>}
-            {state.status === 'ready' && state.label && <p>{state.label}</p>}
+            {state.status === 'ready' && cleanLabel && <p>{cleanLabel}</p>}
             {state.why && <p>{state.why}.</p>}
-            {facts.asked && state.label && facts.asked !== state.label && <p className="hint">You chose {facts.asked}. What will play is {state.label}.</p>}
+            {facts.asked && cleanLabel && facts.asked !== cleanLabel && <p className="hint">You chose {facts.asked}. What will play is {cleanLabel}.</p>}
             {(leaveAfter !== undefined || state.a_source_start !== undefined || tempo || keys) && <h3 className="report-head">The music</h3>}
             {leaveAfter !== undefined && <p className="hint">Held back to leave {previous.title} after {clock(leaveAfter)}, so it gets played before moving on.</p>}
             {state.a_source_start !== undefined && <p className="hint">Leaves {previous.title} at {clock(state.a_source_start)}. {item.title} carries on from {clock(state.b_source_end ?? 0)}.</p>}
