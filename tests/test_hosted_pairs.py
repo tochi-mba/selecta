@@ -187,13 +187,15 @@ def _state_of(engine) -> dict:
             "analyses_paid": used(engine, hosted_caps.ANALYSIS)}
 
 
-def record(module, folder: Path, core: bool) -> dict:
+def record(module, folder: Path, core: bool, stems: bool = False) -> dict:
     """The scenario: three uploads mixed before, during and after their work is done, then a
-    fourth hand-off the day's allowance can't pay for. Run with `module.mix_state`."""
+    fourth hand-off the day's allowance can't pay for. Run with `module.mix_state`. The golden
+    was made before hosted seams could split stems, so it is recorded with `cloud.hosted_stems`
+    off; `stems` turns it on."""
     engine, work = make_world(folder, module)
     out: dict = {}
     try:
-        with flags.bound({"cloud.hosted_brain": core}):
+        with flags.bound({"cloud.hosted_brain": core, "cloud.hosted_stems": stems}):
             for name, number in (("a", 1), ("b", 2), ("c", 3)):
                 add_song(engine, name, number=number)
             order = [{"asset_id": asset("a"), "move": None},
@@ -245,6 +247,26 @@ def test_mix_state_makes_the_jobs_hashes_and_timeline_it_made_before_the_split(t
     assert plain["4 allowance used"]["seams"][2]["state"] == "refused"
     assert any(part["kind"] == "seam" for part in plain["3 one seam ready"]["parts"])
     assert any(job["input_ref"].get("brain") == "core" for job in before["core"]["state"]["jobs"])
+
+
+def test_with_hosted_stems_every_core_seam_job_is_marked_and_plain_jobs_stay_as_they_were(
+        tmp_path):
+    """`cloud.hosted_stems` (hosted_stems.with_stems): a planner-core seam's context carries the
+    mark, so its hash is new; a seam without the core is the recorded one exactly."""
+    from selecta import hosted_stems
+
+    before = json.loads(GOLDEN.read_text("utf-8"))
+    plain_folder, core_folder = tmp_path / "plain", tmp_path / "core"
+    plain_folder.mkdir()
+    core_folder.mkdir()
+    assert record(hosted_render, plain_folder, False, stems=True) == before["plain"]
+    core = record(hosted_render, core_folder, True, stems=True)
+    seams = [job for job in core["state"]["jobs"] if job["type"] == "seam.render"]
+    assert seams and all(job["input_ref"]["brain"] == "core" for job in seams)
+    assert all(hosted_stems.stems_marked(job["input_ref"].get("mix_context")) for job in seams)
+    recorded = {job["key"] for job in before["core"]["state"]["jobs"]
+                if job["type"] == "seam.render"}
+    assert recorded and not recorded & {job["key"] for job in seams}
 
 
 # --- pair_state -------------------------------------------------------------------------------
