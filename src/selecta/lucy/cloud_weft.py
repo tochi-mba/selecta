@@ -797,6 +797,7 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
 
     # None unless `lucy.cloud_measured` is on for the account: then nothing measured is read
     measured = cloud_cansee.measured_for(job.engine, job.workspace_id, decided)
+    tags = cloud_cansee.tags_for(decided)  # genre, style family and year from the tags
     bundle = cloud_ops.bundle()
     kept = cloud_plans.TurnPlans(job.engine, job.workspace_id, job.conversation_id, job.turn_id,
                                  keep=decided(cloud_plans.FLAG))
@@ -809,7 +810,7 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
     kept.results = runtime.store
     turn = PlanTurn(
         job=job, events=events, stopped=stopped,
-        data=cloud_port.CloudData(ctx, measured=measured, facts=facts), bundle=bundle,
+        data=cloud_port.CloudData(ctx, measured=measured, facts=facts, tags=tags), bundle=bundle,
         runtime=runtime, binding=binding_for(plan.tool_schema_version, job.proposals_on),
         notes=notes, session=job.turn_id, facts=facts, allowance=allowance,
         plan_steps=PLAN_STEPS[tier], turn_steps=TURN_STEPS[tier], plans=kept,

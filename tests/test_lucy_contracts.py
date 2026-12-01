@@ -271,4 +271,5 @@ def test_venue_rule_suggestions_are_propose_tier_and_need_writes(monkeypatch):
 
 
 def test_the_cloud_port_names_its_measured_fields_only():
-    assert cloud_port.MEASURED_FIELDS == ("bpm", "key")
+    assert cloud_port.MEASURED_FIELDS == ("bpm", "key", "energy")
+    assert cloud_port.TAG_FIELDS == ("genre", "family", "year")

@@ -211,7 +211,7 @@ def _reseed(store: Any, data: cloud_port.CloudData, seeds: Mapping[str, Any]) ->
 
 
 def rerun(engine: Any, workspace_id: str, user_id: str, plan_id: str, step_id: str,
-          filters: list[Mapping[str, Any]], *, measured: Any = None,
+          filters: list[Mapping[str, Any]], *, measured: Any = None, tags: bool = False,
           trace: bool = False) -> dict[str, Any]:
     """Run a kept plan's read steps again with one step's filters changed (module notes)."""
     started = time.perf_counter()
@@ -236,7 +236,7 @@ def rerun(engine: Any, workspace_id: str, user_id: str, plan_id: str, step_id: s
     data = cloud_port.CloudData(
         CloudCtx(engine=engine, workspace_id=workspace_id, user_id=user_id,
                  conversation_id=row.conversation_id, turn_id=row.turn_id,
-                 proposals_on=False), measured=measured)
+                 proposals_on=False), measured=measured, tags=tags)
     store = create_memory_store()
     cloud_ops.seed(store, RERUN_SESSION, data)
     available = {cloud_ops.SEEDED_MIX} | _reseed(store, data, row.seeds or {})

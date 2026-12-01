@@ -119,6 +119,6 @@ def test_both_paths_say_what_can_be_seen_from_the_same_generated_words(build):
     assert plain.paragraph() in build(FACTS)
     told = build(FACTS, measured)
     assert measured.paragraph() in told and plain.paragraph() not in told
-    assert "Tempo (BPM) and musical key are measured for some songs" in told
-    assert "Energy is not among what you can read here" in told
+    assert "Tempo (BPM), musical key and energy are measured for some songs" in told
+    assert "Energy is not among what you can read here" not in told
     assert "Tempo (BPM), musical key and energy are not among what you can read" in build(FACTS)
