@@ -163,6 +163,7 @@ wins, and the row says which.
 | `max-width: 560px` | `styles/shell.css` | job list one column, phone seam indent |
 | `max-width: 560px` | `styles/feel-local.css` | a Workspace job's meter moves under the job with the one-column job list (same number as `styles/shell.css`) |
 | `max-width: 560px` | `styles/feel-listen.css` | Cloud Make a Mix quick steps: the connecting line follows the stacked step on a phone |
+| `max-width: 560px` | `styles/listening.css` | Listen hero's visualizer and favourite tools tuck closer to the card corner on a phone |
 | `max-width: 480px` | `styles/boot.css` | runtime, welcome and onboarding actions stack full width on a phone |
 | `max-width: 480px` | `styles/lucy.css` | a compact Lucy song list puts the actions under the title on a small phone |
 | `max-width: 520px` | `style.css` | steering, destination and energy-arc stops one column; request rows |

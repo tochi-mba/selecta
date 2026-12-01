@@ -54,24 +54,24 @@ describe('Make a Mix for an account with songs in both places', () => {
     }
   });
 
-  it('offers the cloud file in the editor’s Export panel only with the flag, the cloud studio and both places', () => {
+  it('offers the cloud file in the editor’s Export panel only with the flag, the cloud studio and both places', async () => {
     setFlags({ 'cloud.one_mixer': true, 'cloud.hosted_render': true });
     page({ page: 'edit', draft: null });
-    expect(screen.getByText('Export offers the cloud file')).toBeInTheDocument();
+    expect(await screen.findByText('Export offers the cloud file')).toBeInTheDocument();
     cleanup();
     page({ page: 'edit', draft: null }, { coexisting: false });
-    expect(screen.getByText('Export as before')).toBeInTheDocument();
+    expect(await screen.findByText('Export as before')).toBeInTheDocument();
     cleanup();
     setFlags({ 'cloud.one_mixer': false, 'cloud.hosted_render': true });
     page({ page: 'edit', draft: null });
-    expect(screen.getByText('Export as before')).toBeInTheDocument();
+    expect(await screen.findByText('Export as before')).toBeInTheDocument();
   });
 });
 
 describe('Make a Mix in the one shell (cloud.one_shell)', () => {
   afterEach(() => setShellHomes(null));
 
-  it('draws the shared mixer for an account with songs in both places, whatever cloud.one_mixer says', () => {
+  it('draws the shared mixer for an account with songs in both places, whatever cloud.one_mixer says', async () => {
     setFlags({ 'cloud.one_shell': true, 'cloud.one_mixer': false, 'cloud.hosted_render': true });
     setShellHomes({ device: true, cloud: true });
     page({ page: 'mixes', tab: 'browse' });
@@ -80,7 +80,7 @@ describe('Make a Mix in the one shell (cloud.one_shell)', () => {
     cleanup();
     // and the editor's Export panel can make the file in the cloud library
     page({ page: 'edit', draft: null });
-    expect(screen.getByText('Export offers the cloud file')).toBeInTheDocument();
+    expect(await screen.findByText('Export offers the cloud file')).toBeInTheDocument();
   });
 
   it('says where the cloud studio is with the uploaded songs, under the mixer, and that a mix does not wait', async () => {
