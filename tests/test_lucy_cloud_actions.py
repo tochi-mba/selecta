@@ -514,3 +514,45 @@ def test_steering_and_rating_refuse_in_words_when_they_cannot_be_done(lucy):
         run.DO["mix.steer"](_env(lucy), {"direction": "lift", "songs": 2})
     with pytest.raises(run.Refusal, match="hasn't been prepared yet"):
         run.DO["transitions.rate"](_env(lucy), {"from": a, "into": b, "rating": "good"})
+
+
+# Save and play keeps the transitions -------------------------------------------------------------
+
+
+def test_save_and_play_keeps_each_seam_whose_two_songs_still_meet(lucy):
+    from selecta.engine_store import mix_import
+
+    a, b, c, d, *_rest = lucy["ids"]
+    _order(lucy, [a, b, c])
+    seam = lucy["client"].post("/api/mix/1/seam", headers=_auth(ALICE),
+                               json={"move": "auto", "bars": 4})
+    assert seam.status_code == 200, seam.text
+    ws, _user = _who(lucy, ALICE)
+    with transaction(lucy["engine"], ws) as conn:
+        mix_import.sync_committed_mix(conn, ws, new_id(), "Saved", [a, b, d], played=True)
+    seams = {song: one for song, one, _lock in _items(lucy)}
+    assert _mix(lucy) == [a, b, d]
+    assert '"bars": 4' in (seams[b] or "") and seams[d] is None
+
+
+def test_the_panes_save_and_play_of_an_account_proposal_changes_the_mix_that_plays(lucy):
+    a, b, c, d, *_rest = lucy["ids"]
+    _order(lucy, [a, b, c, d])
+    talk = _talk(lucy)
+    _plan(_turn(lucy, talk), [{"id": "cut", "op": "proposals.change",
+                               "input": {"remove": "$mix[4]"}}])
+    got = lucy["client"].get(f"/api/lucy-cloud/conversations/{talk}", headers=_auth(ALICE))
+    current = got.json()["proposal"]["current"]
+    assert current["snapshot"]["diff"]["counts"]["removed"] == 1
+    approved = lucy["client"].post("/api/lucy-cloud/approvals", headers=_auth(ALICE), json={
+        "revision": current["id"], "hash": current["hash"], "action": "draft_and_play"})
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["preflight"]["ok"] is True
+    saved = lucy["client"].post("/api/lucy-cloud/commits", headers=_auth(ALICE), json={
+        "token": approved.json()["token"], "idempotency_key": "save-1", "confirm_play": True})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["played"] is True and _mix(lucy) == [a, b, c]
+    # the card for the same proposal is stale now: the mix it was made against moved on
+    (card,) = _actions(lucy, talk)
+    refused = _press(lucy, card["id"], "accept", idempotency_key="k1")
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "stale"
