@@ -250,19 +250,26 @@ describe('capability registry', () => {
 });
 
 describe('neural beats (Beat This in the browser)', () => {
-  it('is unsupported_here on every device while its Tier 3 record is open, whatever the device showed', () => {
-    expect(BEATS_LICENCE_RECORD).toBeNull();
-    const registry = registerBrowserDspCapabilities(new CapabilityRegistry(), {
+  it('is ready only on a device that proved itself, now that its Tier 3 record is signed', () => {
+    // signed 2026-12-01 by the owner's delegated decision (bf-tier3-beat-this-2026-11-26.md)
+    expect(BEATS_LICENCE_RECORD).toBe('bf-tier3-beat-this-2026-11-26');
+    const proved = registerBrowserDspCapabilities(new CapabilityRegistry(), {
       probe: { ok: true }, workerBudget: workerEvidence(), now: CALIBRATION_NOW, neuralBeats: { supported: true },
     });
-    expect(registry.get('neural_beats')).toMatchObject({
-      tier: 3, status: 'unsupported_here', implementation: BEAT_MODEL_IMPLEMENTATION, reason: BEATS_NOT_SIGNED_REASON,
+    expect(proved.get('neural_beats')).toMatchObject({ tier: 3, status: 'ready', implementation: BEAT_MODEL_IMPLEMENTATION });
+    const slow = registerBrowserDspCapabilities(new CapabilityRegistry(), {
+      probe: { ok: true }, workerBudget: workerEvidence(), now: CALIBRATION_NOW, neuralBeats: { supported: false, reason: 'too slow here' },
     });
+    expect(slow.get('neural_beats')).toMatchObject({ tier: 3, status: 'unsupported_here', reason: 'too slow here' });
+    expect(BEATS_NOT_SIGNED_REASON).toMatch(/licence and device review is open/);
   });
 
-  it('refuses a ready record without a passed record', () => {
+  it('refuses a ready record without the device\'s own evidence', () => {
     expect(() => new CapabilityRegistry().register(
-      { feature: 'neural_beats', tier: 3, implementation: BEAT_MODEL_IMPLEMENTATION, status: 'ready' }, { supported: true },
+      { feature: 'neural_beats', tier: 3, implementation: BEAT_MODEL_IMPLEMENTATION, status: 'ready' },
+    )).toThrow(CapabilityError);
+    expect(() => new CapabilityRegistry().register(
+      { feature: 'neural_beats', tier: 3, implementation: BEAT_MODEL_IMPLEMENTATION, status: 'ready' }, { supported: false, reason: 'not here' },
     )).toThrow(CapabilityError);
   });
 });

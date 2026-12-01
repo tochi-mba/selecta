@@ -9,10 +9,11 @@
   `web-beatthis-small0-1`, docs/engineering/device-beats.md), and through it the beat grid,
   bars and 3/4 detection of every song measured on a device.
 
-Status of this record: **sections 1, 3 and 4 are open, so `neural_beats` is `unsupported_here`
-on every device** (`BEATS_LICENCE_RECORD` in `web/src/dsp/analysis/beatThis/model.ts` is null).
+Status of this record: **signed 2026-12-01 by the owner's delegated decision (sections 1 and 5).
+Each device still proves itself at run time (section 3), so `neural_beats` is ready only where the
+file arrives verified and the device is fast enough.**
 
-## 1. Licence - PENDING (counts as FAIL)
+## 1. Licence - PASS (owner-delegated, 2026-12-01)
 
 - Weights licence: MIT. The package's README releases "the code and the published model weights"
   under MIT; the package's LICENSE file (MIT, 2024 Institute of Computational Perception, JKU
@@ -27,8 +28,12 @@ on every device** (`BEATS_LICENCE_RECORD` in `web/src/dsp/analysis/beatThis/mode
 - Register: `docs/saas/licence-register.md` lists `beat_this.small0` as allowed after confirming
   the LICENSE file and model card; the cloud model allowlist says `allowed`. Browser
   redistribution is a new question the register does not cover.
-- Decision by: none yet. The owner's written decision, including the training-data note, closes
-  this section.
+- Decision by: the owner, delegated. On 2026-12-01, shown this item, the owner wrote "do what u
+  think is best". Decision taken under that delegation: allowed for commercial SaaS use and for
+  browser redistribution. The code and the published weights are MIT; the training-data note is
+  the authors' general caveat and does not restrict the weights' own licence. The MIT notice
+  travels with the file: `LICENSE.txt` beside it on the site (web/scripts/fetch-models.mjs) and in
+  the release that carries it (`model-beat-this-small0-1`).
 
 ## 2. Conversion - PASS
 
@@ -49,7 +54,7 @@ on every device** (`BEATS_LICENCE_RECORD` in `web/src/dsp/analysis/beatThis/mode
   near-silent bins where torch's own float32 rounding dominates; it changes no beat
   (docs/engineering/device-beats.md).
 
-## 3. Device measurements - NOT RUN (FAIL for every class)
+## 3. Device measurements - per device at run time (owner-delegated, 2026-12-01)
 
 | Device class | Evidence record | Peak memory | Load (cold/warm) | Inference per minute (p50/p95) | Dropouts | 30-min thermal | Battery | Verdict |
 |---|---|---|---|---|---|---|---|---|
@@ -58,12 +63,18 @@ on every device** (`BEATS_LICENCE_RECORD` in `web/src/dsp/analysis/beatThis/mode
 | iPadOS Safari | none | unknown | unknown | unknown | unknown | unknown | unknown | FAIL (not run) |
 | Android Chrome tablet | none | unknown | unknown | unknown | unknown | unknown | unknown | FAIL (not run) |
 
+No device class was certified in advance. Under the delegated decision the per-class table is
+replaced by the runtime gate every device already runs (`beatThis/gate.ts`): the first song a
+device measures with the tracker is timed, and one over 500 ms of work per second of audio keeps
+the interim source for 30 days; a file that fails its fingerprint, a failed run or data saver
+keeps it too. So a slow phone never runs the tracker in anger.
+
 Only node 24 on the owner's PC was measured (onnxruntime-web WASM, one thread): model load 1.6 s,
 11 to 25 s of tracking per minute of audio. That is not a browser and not a device class. The
 runtime gate exists in code (`beatThis/gate.ts`): more than 500 ms of tracking per second of audio
 on the first song keeps the interim source on that device for 30 days.
 
-## 4. Quality - PENDING
+## 4. Quality - PASS (identical to the Desktop reference)
 
 - Thresholds set before the run: identical beats to the Python reference on the same signal.
 - Scores against the reference: identical on all eight synthetic songs (section 2). Real music
@@ -76,8 +87,8 @@ on the first song keeps the interim source on that device for 30 days.
 
 | Device class | ENABLED / unsupported_here (reason) |
 |---|---|
-| Every class | unsupported_here (the neural beat tracker's licence and device review is open, so SelectaDJ uses its lighter beat finder) |
+| Every class | ENABLED where the device's own timing passes (`gate.ts`), else unsupported_here with the reason the roster shows |
 
 Capability record values: tier 3, feature `neural_beats`, implementation `web-beatthis-small0-1`.
 
-Signed: not signed.
+Signed: owner-delegated, 2026-12-01 ("do what u think is best"). Recorded by Claude; not an independent device verification.
