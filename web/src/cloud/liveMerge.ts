@@ -55,9 +55,11 @@ type Merging = { merge(order: readonly SongKey[], before?: readonly SongKey[]): 
 
 /** Each change of the mix's order is merged into what plays here (cloud.live_merge). Declared
  * before the studio and cloud seam effects, so they follow the merged position. */
-export function useLiveMerge<R extends Placed>({ mix, speaker, held, sources, setSeams }: {
+export function useLiveMerge<R extends Placed>({ mix, speaker, held, sources, setSeams, cloud }: {
   mix: readonly { song_id: number }[];
   speaker: Merging;
+  /** The cloud studio (cloudSeams.ts), told its seams by position are stale until it follows again. */
+  cloud?: { mixChanged(): void };
   /** Kept by position: the file each position plays from, and its music path. */
   held: MutableRefObject<Map<number, unknown>>;
   sources: MutableRefObject<Map<number, unknown>>;
@@ -75,6 +77,7 @@ export function useLiveMerge<R extends Placed>({ mix, speaker, held, sources, se
       moved.forEach((value, index) => kept.set(index, value));
     }
     setSeams((kept) => kept.map((record) => remapRecord(record, order)));
+    cloud?.mixChanged();
     speaker?.merge(order, before);
-  }, [mix, speaker, held, sources, setSeams]);
+  }, [mix, speaker, held, sources, setSeams, cloud]);
 }

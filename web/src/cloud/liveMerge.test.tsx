@@ -41,19 +41,23 @@ describe('what follows each song to its new place', () => {
 
 describe('the player merges each changed order into the speaker', () => {
   const mount = (first: number[]) => {
-    const speaker = { merge: vi.fn() };
+    const told: string[] = [];
+    const speaker = { merge: vi.fn(() => { told.push('speaker'); }) };
+    const cloud = { mixChanged: vi.fn(() => { told.push('cloud'); }) };
     const held = { current: new Map<number, unknown>([[0, 'one'], [1, 'two']]) };
     const sources = { current: new Map<number, unknown>([[1, 'device']]) };
     const setSeams = vi.fn();
-    const hook = renderHook(({ mix }) => useLiveMerge({ mix, speaker, held, sources, setSeams }), { initialProps: { mix: items(first) } });
-    return { hook, speaker, held, sources, setSeams };
+    const hook = renderHook(({ mix }) => useLiveMerge({ mix, speaker, held, sources, setSeams, cloud }), { initialProps: { mix: items(first) } });
+    return { hook, speaker, cloud, told, held, sources, setSeams };
   };
 
   it('tells the speaker the new order and the one it played from', () => {
-    const { hook, speaker, held, sources, setSeams } = mount([1, 2, 3]);
+    const { hook, speaker, told, held, sources, setSeams } = mount([1, 2, 3]);
     expect(speaker.merge).not.toHaveBeenCalled();
     hook.rerender({ mix: items([2, 3]) });
     expect(speaker.merge).toHaveBeenCalledWith([2, 3], [1, 2, 3]);
+    // the cloud studio hears first, so the plan the merge makes waits for the new mix's seams
+    expect(told).toEqual(['cloud', 'speaker']);
     expect([...held.current]).toEqual([[0, 'two']]);
     expect([...sources.current]).toEqual([[0, 'device']]);
     expect(setSeams).toHaveBeenCalledTimes(1);
@@ -64,9 +68,10 @@ describe('the player merges each changed order into the speaker', () => {
 
   it('with the flag off, nothing is merged and nothing moves', () => {
     setFlags({ 'cloud.live_merge': false });
-    const { hook, speaker, held } = mount([1, 2, 3]);
+    const { hook, speaker, cloud, held } = mount([1, 2, 3]);
     hook.rerender({ mix: items([2, 3]) });
     expect(speaker.merge).not.toHaveBeenCalled();
+    expect(cloud.mixChanged).not.toHaveBeenCalled();
     expect([...held.current]).toEqual([[0, 'one'], [1, 'two']]);
   });
 });

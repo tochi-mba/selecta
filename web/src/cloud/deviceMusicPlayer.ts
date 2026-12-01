@@ -776,7 +776,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
 
   useEffect(() => speaker?.onState(setEngine), [speaker]);
   // cloud.live_merge: a changed order is merged into what plays, before the effects below follow it
-  useLiveMerge({ mix, speaker, held, sources, setSeams });
+  useLiveMerge({ mix, speaker, held, sources, setSeams, cloud });
   // the clock moves while playing: redraw the position twice a second, never faster.
   // `cloud.idle_rest`: only while there is a clock to follow, which is audio open in this browser
   // or a session playing or paused on some device. With neither, every fact below arrives as
