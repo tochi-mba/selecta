@@ -713,7 +713,12 @@ export function Now(props: ViewProps) {
               {/* SF-0209-02: Previous, Play/Pause and Next are one named group; Play/Pause is its one primary */}
               <div className="transport" role="group" aria-label="Song controls">
                 {withKey('Previous song (P)', <button aria-label="Previous song" title={keys ? undefined : 'Previous song'} disabled={idle} data-nudge="back" onClick={() => void player.previous()}><Icon name="previous" /></button>)}
-                <button className="primary big" disabled={now.phase === 'loading'} onClick={() => void player.togglePause()}>
+                <button
+                  className="primary big"
+                  aria-busy={now.phase === 'loading' || undefined}
+                  data-working={now.phase === 'loading' || undefined}
+                  onClick={() => void player.togglePause()}
+                >
                   <PlayMorph playing={now.phase === 'playing'} />
                   {resumable ? `Resume from ${transportClock(now.songTime)}` : playLabel(now.phase)}
                   <BeatSpot kind="ring" />

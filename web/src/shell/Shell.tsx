@@ -122,7 +122,14 @@ function MiniPlayer({ player, now, song, hasNext, onRequests, waiting, cloud, cl
       <span ref={edge} data-beat="edge" aria-hidden="true" />
       <span className="mini-play">
         <span ref={ring} data-beat="ring" aria-hidden="true" />
-        <button className="round" disabled={now.phase === 'loading'} aria-busy={now.phase === 'loading'} onClick={() => void player.togglePause()} title={playLabel(now.phase)} aria-label={playLabel(now.phase)}>
+        <button
+          className="round"
+          aria-busy={now.phase === 'loading' || undefined}
+          data-working={now.phase === 'loading' || undefined}
+          onClick={() => void player.togglePause()}
+          title={playLabel(now.phase)}
+          aria-label={playLabel(now.phase)}
+        >
           {/* keyed, so the new glyph turns in where the old one was (feel-glyph-swap) */}
           <Icon key={now.phase === 'playing' ? 'pause' : 'play'} name={now.phase === 'playing' ? 'pause' : 'play'} />
         </button>

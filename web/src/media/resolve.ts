@@ -33,6 +33,9 @@ export type MediaResolver = (songId: number) => Promise<ResolvedTrack | null>;
  * shell can keep the catalogue's device availability honest without a separate sweep. */
 export type AvailabilityObserver = (songId: number, present: boolean, why?: 'changed' | 'permission' | 'missing') => void;
 
+const VERIFIED_HANDLES = new Set<string>();
+const MAX_VERIFIED_HANDLES = 2000;
+
 export function makeResolver(
   store: MediaStore,
   cache: (key: string) => Promise<ArrayBuffer | null> = cacheRead,
@@ -79,12 +82,18 @@ export function makeResolver(
           data: async () => {
             // The bytes are read for decoding anyway; hashing them proves they are still the
             // song the catalogue registered, so a file edited in place never plays as it.
+            // Cache verified (name, size, lastModified, sha) per session so replays don't re-hash.
             const bytes = await file.arrayBuffer();
-            const digest = await bytesSha256(bytes);
-            if (digest !== expected) {
-              await store.markChanged(songId);
-              onAvailability?.(songId, false, 'changed');
-              throw new Error('This song’s file has changed since it was connected, so SelectaDJ will not play it as this song.');
+            const memoKey = `${file.name}:${file.size}:${file.lastModified}:${expected}`;
+            if (!VERIFIED_HANDLES.has(memoKey)) {
+              const digest = await bytesSha256(bytes);
+              if (digest !== expected) {
+                await store.markChanged(songId);
+                onAvailability?.(songId, false, 'changed');
+                throw new Error('This song’s file has changed since it was connected, so SelectaDJ will not play it as this song.');
+              }
+              if (VERIFIED_HANDLES.size >= MAX_VERIFIED_HANDLES) VERIFIED_HANDLES.clear();
+              VERIFIED_HANDLES.add(memoKey);
             }
             if (song.availabilityIssue === 'changed') await store.clearChanged(songId);
             if (song.fingerprint) await store.confirmFingerprint(songId);

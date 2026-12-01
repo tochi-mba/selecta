@@ -801,14 +801,27 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       if (mine !== generation || disposed) return;
     }
     const buffer = loaded.buffer;
-    const level = await levelOf(buffer, FIRST_LEVEL_WAIT_MS, loaded.level);
+    // Fast-path level lookup (120ms budget) so BS.1770 loudness never stalls note 0 by 2.5s.
+    // If measurement finishes after audio starts, ramp the layer gain smoothly in the background.
+    const fastLevel = await levelOf(buffer, 120, loaded.level);
     if (mine !== generation || disposed) return;
     const offset = Math.min(Math.max(offsetMs / 1000, 0), Math.max(buffer.duration - 0.05, 0));
-    const made = layer(buffer, index, level);
+    const made = layer(buffer, index, fastLevel);
     const startedAt = context.currentTime + START_LEAD;
     made.gain.gain.setValueAtTime(1, startedAt);
     made.source.start(startedAt, offset);
     current = { ...made, index, songId: loaded.songId, startedAt, offset, duration: buffer.duration };
+    if (loaded.level === undefined && fastLevel === 1 && deps.level) {
+      void levelOf(buffer, FIRST_LEVEL_WAIT_MS, loaded.level).then((measured) => {
+        if (mine !== generation || disposed || !current || current.index !== index) return;
+        if (Math.abs(measured - 1) > 0.01 && context.state === 'running') {
+          const now = context.currentTime;
+          made.gain.gain.cancelScheduledValues(now);
+          made.gain.gain.setValueAtTime(made.gain.gain.value, now);
+          made.gain.gain.linearRampToValueAtTime(measured, now + 0.12);
+        }
+      });
+    }
     atEnd = false;
     holdWanted = false;
     if (sounding) {
@@ -868,14 +881,23 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       const phase = deps.store.get().phase;
       if (phase === 'loading') {
         holdWanted = true;
+        deps.store.set({ phase: 'paused' });
         return;
       }
       if (phase !== 'playing') return;
       const mine = generation;
-      await hold();
-      // A start or stop that landed during the suspend owns the state now.
-      if (mine !== generation || disposed) return;
+      // Flip store immediately (0ms visual) and ramp active layers down in 8ms before suspend.
       deps.store.set({ phase: 'paused' });
+      if (context.state === 'running') {
+        const now = context.currentTime;
+        for (const made of layers) {
+          made.gain.gain.cancelScheduledValues(now);
+          made.gain.gain.setValueAtTime(made.gain.gain.value, now);
+          made.gain.gain.linearRampToValueAtTime(0, now + 0.008);
+        }
+      }
+      await hold();
+      if (mine !== generation || disposed) return;
     },
     async resume() {
       if (disposed) return;
@@ -886,17 +908,26 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       }
       if (phase !== 'paused' || !current) return;
       const mine = generation;
+      // Optimistically flip to playing immediately; roll back if wake() fails.
+      deps.store.set({ phase: 'playing', notice: '' });
       await holding;
       if (mine !== generation || disposed) return;
       const woken = await deps.wake();
       if (mine !== generation || disposed) return;
       if (woken) {
+        if (context.state === 'running') {
+          const now = context.currentTime;
+          for (const made of layers) {
+            made.gain.gain.cancelScheduledValues(now);
+            made.gain.gain.setValueAtTime(0, now);
+            made.gain.gain.linearRampToValueAtTime(1, now + 0.008);
+          }
+        }
         if (backgroundOn()) deps.store.interruptionOver?.();
-        deps.store.set({ phase: 'playing', notice: '' });
         startTimer();
         tick();
       } else {
-        deps.store.set({ notice: 'Your browser is holding the sound back. Press play to carry on.' });
+        deps.store.set({ phase: 'paused', notice: 'Your browser is holding the sound back. Press play to carry on.' });
         if (backgroundOn()) deps.store.downgradeOutput({ status: 'interrupted' });
       }
     },
