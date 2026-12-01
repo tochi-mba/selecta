@@ -3,7 +3,11 @@
 // VORBIS_COMMENT (flac), and ilst atoms (m4a/mp4/aac). Anything unreadable is simply absent,
 // and the importer falls back to its filename heuristic. Nothing here leaves the browser.
 
-export type FileTags = { title?: string; artist?: string; album?: string };
+export type FileTags = { title?: string; artist?: string; album?: string; genre?: string; year?: number };
+
+/** The text fields read straight from a tag, before genre and year are tidied (`finish`). */
+type RawTags = { title?: string; artist?: string; album?: string; genre?: string[]; year?: string };
+type TextField = 'title' | 'artist' | 'album';
 
 const read = async (file: File, start: number, end: number): Promise<Uint8Array> =>
   new Uint8Array(await file.slice(start, Math.min(end, file.size)).arrayBuffer());
@@ -37,12 +41,86 @@ function syncsafe(bytes: Uint8Array, at: number): number {
   return ((bytes[at] & 0x7f) << 21) | ((bytes[at + 1] & 0x7f) << 14) | ((bytes[at + 2] & 0x7f) << 7) | (bytes[at + 3] & 0x7f);
 }
 
+// ---------- genre and year ----------
+
+/** The ID3v1 genre list (0-79) with Winamp's additions (80-147), which ID3v2 TCON "(n)" and the
+ * MP4 `gnre` atom (n + 1) refer to by number. */
+export const ID3_GENRES: readonly string[] = [
+  'Blues', 'Classic Rock', 'Country', 'Dance', 'Disco', 'Funk', 'Grunge', 'Hip-Hop', 'Jazz', 'Metal',
+  'New Age', 'Oldies', 'Other', 'Pop', 'R&B', 'Rap', 'Reggae', 'Rock', 'Techno', 'Industrial',
+  'Alternative', 'Ska', 'Death Metal', 'Pranks', 'Soundtrack', 'Euro-Techno', 'Ambient', 'Trip-Hop', 'Vocal', 'Jazz+Funk',
+  'Fusion', 'Trance', 'Classical', 'Instrumental', 'Acid', 'House', 'Game', 'Sound Clip', 'Gospel', 'Noise',
+  'Alternative Rock', 'Bass', 'Soul', 'Punk', 'Space', 'Meditative', 'Instrumental Pop', 'Instrumental Rock', 'Ethnic', 'Gothic',
+  'Darkwave', 'Techno-Industrial', 'Electronic', 'Pop-Folk', 'Eurodance', 'Dream', 'Southern Rock', 'Comedy', 'Cult', 'Gangsta',
+  'Top 40', 'Christian Rap', 'Pop/Funk', 'Jungle', 'Native American', 'Cabaret', 'New Wave', 'Psychedelic', 'Rave', 'Showtunes',
+  'Trailer', 'Lo-Fi', 'Tribal', 'Acid Punk', 'Acid Jazz', 'Polka', 'Retro', 'Musical', 'Rock & Roll', 'Hard Rock',
+  'Folk', 'Folk-Rock', 'National Folk', 'Swing', 'Fast Fusion', 'Bebop', 'Latin', 'Revival', 'Celtic', 'Bluegrass',
+  'Avantgarde', 'Gothic Rock', 'Progressive Rock', 'Psychedelic Rock', 'Symphonic Rock', 'Slow Rock', 'Big Band', 'Chorus', 'Easy Listening', 'Acoustic',
+  'Humour', 'Speech', 'Chanson', 'Opera', 'Chamber Music', 'Sonata', 'Symphony', 'Booty Bass', 'Primus', 'Porn Groove',
+  'Satire', 'Slow Jam', 'Club', 'Tango', 'Samba', 'Folklore', 'Ballad', 'Power Ballad', 'Rhythmic Soul', 'Freestyle',
+  'Duet', 'Punk Rock', 'Drum Solo', 'A Cappella', 'Euro-House', 'Dancehall', 'Goa', 'Drum & Bass', 'Club-House', 'Hardcore',
+  'Terror', 'Indie', 'Britpop', 'Afro-Punk', 'Polsk Punk', 'Beat', 'Christian Gangsta Rap', 'Heavy Metal', 'Black Metal', 'Crossover',
+  'Contemporary Christian', 'Christian Rock', 'Merengue', 'Salsa', 'Thrash Metal', 'Anime', 'J-Pop', 'Synthpop',
+];
+
+const GENRE_REF = /^\((\d{1,3}|RX|CR)\)/;
+
+/** One genre value as people read it: ID3's "(17)", "(17)Rock", "17", "(RX)" and "((text"
+ * forms become names; anything else is kept as written. */
+function genreNames(value: string): string[] {
+  const text = value.replace(/^﻿/, '').trim();
+  if (!text) return [];
+  if (/^\d{1,3}$/.test(text)) return ID3_GENRES[Number(text)] ? [ID3_GENRES[Number(text)]] : [];
+  if (text.startsWith('((')) return [text.slice(1)];
+  const refs: string[] = [];
+  let rest = text;
+  for (let match = GENRE_REF.exec(rest); match; match = GENRE_REF.exec(rest)) {
+    const ref = match[1];
+    const named = ref === 'RX' ? 'Remix' : ref === 'CR' ? 'Cover' : ID3_GENRES[Number(ref)];
+    if (named) refs.push(named);
+    rest = rest.slice(match[0].length);
+  }
+  // "(17)Rock": the words refine the number, so the words are the genre
+  return rest.trim() ? [rest.trim()] : refs;
+}
+
+/** The genre values as one tag: names, each once, at most 128 characters (the library's limit). */
+export function genreOf(values: string[] | undefined): string | undefined {
+  const names = [...new Set((values ?? []).flatMap(genreNames))];
+  const joined = names.join('; ');
+  return joined ? joined.slice(0, 128).trim() : undefined;
+}
+
+/** A release year from "2014", "2014-05-01" or "2014-05-01T07:00:00Z"; none outside 1900-2100. */
+export function yearOf(text: string | undefined): number | undefined {
+  const found = /(?:^|\D)(\d{4})(?:\D|$)/.exec(text ?? '');
+  const year = found ? Number(found[1]) : NaN;
+  return year >= 1900 && year <= 2100 ? year : undefined;
+}
+
+/** Raw fields as `FileTags`, or null when the tag said nothing useful. */
+function finish(raw: RawTags): FileTags | null {
+  const tags: FileTags = {
+    ...(raw.title ? { title: raw.title } : {}),
+    ...(raw.artist ? { artist: raw.artist } : {}),
+    ...(raw.album ? { album: raw.album } : {}),
+  };
+  const genre = genreOf(raw.genre);
+  const year = yearOf(raw.year);
+  if (genre) tags.genre = genre;
+  if (year) tags.year = year;
+  return Object.keys(tags).length ? tags : null;
+}
+
 // ---------- ID3v2 ----------
 
-const ID3_FRAMES: Record<string, keyof FileTags> = {
+const ID3_FRAMES: Record<string, TextField> = {
   TIT2: 'title', TPE1: 'artist', TALB: 'album', // v2.3 / v2.4
   TT2: 'title', TP1: 'artist', TAL: 'album', // v2.2
 };
+const ID3_GENRE = new Set(['TCON', 'TCO']);
+/** The recording year (v2.4 TDRC, v2.3 TYER, v2.2 TYE) wins over the original release's. */
+const ID3_YEAR: Record<string, number> = { TDRC: 2, TYER: 2, TYE: 2, TDOR: 1, TORY: 1 };
 
 /** ID3v2 text-frame payload: an encoding byte, then the text in that encoding. */
 function id3Text(payload: Uint8Array): string | undefined {
@@ -55,6 +133,14 @@ function id3Text(payload: Uint8Array): string | undefined {
     case 3: return clean(decode(body, 'utf-8'));
     default: return undefined;
   }
+}
+
+/** ID3v2 text-frame values: v2.4 keeps several in one frame, separated by nulls. */
+function id3Values(payload: Uint8Array): string[] {
+  if (!payload.length) return [];
+  const label = ['windows-1252', 'utf-16', 'utf-16be', 'utf-8'][payload[0]];
+  if (!label) return [];
+  return decode(payload.subarray(1), label).split('\0').map((one) => clean(one)).filter((one): one is string => !!one);
 }
 
 /** Undo tag-wide unsynchronisation (FF 00 -> FF) where the header says it was applied. */
@@ -84,7 +170,8 @@ async function readId3v2(file: File, header: Uint8Array): Promise<FileTags | nul
   }
   const idLength = major === 2 ? 3 : 4;
   const headLength = major === 2 ? 6 : 10;
-  const tags: FileTags = {};
+  const tags: RawTags = {};
+  let yearRank = 0;
   while (at + headLength <= tag.length) {
     const id = ascii(tag, at, idLength);
     if (!/^[A-Z0-9]+$/.test(id)) break; // padding or corruption: nothing further to read
@@ -93,37 +180,43 @@ async function readId3v2(file: File, header: Uint8Array): Promise<FileTags | nul
       : major === 3 ? u32be(tag, at + 4) : syncsafe(tag, at + 4);
     if (frameSize <= 0 || at + headLength + frameSize > tag.length) break;
     const want = ID3_FRAMES[id];
-    if (want && !tags[want]) {
+    const genre = ID3_GENRE.has(id) && !tags.genre;
+    const year = (ID3_YEAR[id] ?? 0) > yearRank;
+    if ((want && !tags[want]) || genre || year) {
       let payload = tag.subarray(at + headLength, at + headLength + frameSize);
       // A v2.4 frame can be unsynchronised on its own.
       if (major === 4 && tag[at + 9] & 0x02) payload = resync(payload);
-      tags[want] = id3Text(payload);
+      if (want) tags[want] = id3Text(payload);
+      else if (genre) tags.genre = id3Values(payload);
+      else {
+        const said = id3Text(payload);
+        if (said) { tags.year = said; yearRank = ID3_YEAR[id]; }
+      }
     }
     at += headLength + frameSize;
-    if (tags.title && tags.artist && tags.album) break;
   }
-  return tags.title || tags.artist || tags.album ? tags : null;
+  return finish(tags);
 }
 
 async function readId3v1(file: File): Promise<FileTags | null> {
   if (file.size < 128) return null;
   const tail = await read(file, file.size - 128, file.size);
   if (ascii(tail, 0, 3) !== 'TAG') return null;
-  const field = (start: number) => clean(decode(tail.subarray(start, start + 30), 'windows-1252'));
-  const tags: FileTags = { title: field(3), artist: field(33), album: field(63) };
-  return tags.title || tags.artist || tags.album ? tags : null;
+  const field = (start: number, length = 30) => clean(decode(tail.subarray(start, start + length), 'windows-1252'));
+  const genre = ID3_GENRES[tail[127]];
+  return finish({ title: field(3), artist: field(33), album: field(63), year: field(93, 4), ...(genre ? { genre: [genre] } : {}) });
 }
 
 // ---------- FLAC ----------
 
-const VORBIS_FIELDS: Record<string, keyof FileTags> = { TITLE: 'title', ARTIST: 'artist', ALBUM: 'album' };
+const VORBIS_FIELDS: Record<string, TextField> = { TITLE: 'title', ARTIST: 'artist', ALBUM: 'album' };
 
 function vorbisComment(block: Uint8Array): FileTags | null {
   let at = 4 + u32le(block, 0); // vendor string
   if (at + 4 > block.length) return null;
   const count = u32le(block, at);
   at += 4;
-  const tags: FileTags = {};
+  const tags: RawTags = {};
   for (let i = 0; i < count && at + 4 <= block.length; i++) {
     const length = u32le(block, at);
     at += 4;
@@ -132,10 +225,14 @@ function vorbisComment(block: Uint8Array): FileTags | null {
     at += length;
     const split = entry.indexOf('=');
     if (split < 1) continue;
-    const want = VORBIS_FIELDS[entry.slice(0, split).toUpperCase()];
-    if (want && !tags[want]) tags[want] = clean(entry.slice(split + 1));
+    const key = entry.slice(0, split).toUpperCase();
+    const value = clean(entry.slice(split + 1));
+    const want = VORBIS_FIELDS[key];
+    if (want && !tags[want]) tags[want] = value;
+    else if (key === 'GENRE' && value) tags.genre = [...(tags.genre ?? []), value];
+    else if ((key === 'DATE' || (key === 'YEAR' && !tags.year)) && value) tags.year = value;
   }
-  return tags.title || tags.artist || tags.album ? tags : null;
+  return finish(tags);
 }
 
 async function readFlac(file: File): Promise<FileTags | null> {
@@ -154,7 +251,7 @@ async function readFlac(file: File): Promise<FileTags | null> {
 
 // ---------- MP4 / M4A ----------
 
-const ILST_ITEMS: Record<string, keyof FileTags> = { '©nam': 'title', '©ART': 'artist', '©alb': 'album' };
+const ILST_ITEMS: Record<string, TextField> = { '©nam': 'title', '©ART': 'artist', '©alb': 'album' };
 
 /** Walk one level of boxes inside `bytes`, calling `found` for each. */
 function boxes(bytes: Uint8Array, from: number, to: number, found: (type: string, start: number, end: number) => void): void {
@@ -168,14 +265,25 @@ function boxes(bytes: Uint8Array, from: number, to: number, found: (type: string
   }
 }
 
-function ilstTags(bytes: Uint8Array, from: number, to: number): FileTags {
-  const tags: FileTags = {};
+function ilstTags(bytes: Uint8Array, from: number, to: number): RawTags {
+  const tags: RawTags = {};
   boxes(bytes, from, to, (item, start, end) => {
     const want = ILST_ITEMS[item];
-    if (!want || tags[want]) return;
     boxes(bytes, start, end, (type, dataStart, dataEnd) => {
-      // The data box: 4 bytes version+flags, 4 bytes locale, then UTF-8 text.
-      if (type === 'data' && !tags[want]) tags[want] = clean(decode(bytes.subarray(dataStart + 8, dataEnd), 'utf-8'));
+      // The data box: 4 bytes version+flags, 4 bytes locale, then the value.
+      if (type !== 'data') return;
+      const value = bytes.subarray(dataStart + 8, dataEnd);
+      if (want) {
+        if (!tags[want]) tags[want] = clean(decode(value, 'utf-8'));
+      } else if (item === '©gen' && !tags.genre) {
+        tags.genre = [decode(value, 'utf-8')];
+      } else if (item === 'gnre' && !tags.genre && value.length >= 2) {
+        // a 16-bit number: the ID3v1 genre plus one
+        const named = ID3_GENRES[((value[0] << 8) | value[1]) - 1];
+        if (named) tags.genre = [named];
+      } else if (item === '©day' && !tags.year) {
+        tags.year = clean(decode(value, 'utf-8'));
+      }
     });
   });
   return tags;
@@ -228,8 +336,7 @@ async function readM4a(file: File): Promise<FileTags | null> {
   if (!moov) return null;
   let tags: FileTags | null = null;
   eachIlst(moov, (start, end) => {
-    const found = ilstTags(moov, start, end);
-    if (found.title || found.artist || found.album) tags = found;
+    tags = finish(ilstTags(moov, start, end));
     return tags !== null;
   });
   return tags;
@@ -398,7 +505,8 @@ export async function readFilePicture(file: File): Promise<FilePicture | null> {
 
 // ---------- entry ----------
 
-/** Read title, artist and album from the file's own tags, or null where none are readable.
+/** Read title, artist, album, genre and release year from the file's own tags, or null where none
+ * are readable.
  * The read touches only the metadata regions, never the audio. */
 export async function readFileTags(file: File): Promise<FileTags | null> {
   try {
