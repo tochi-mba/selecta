@@ -118,4 +118,6 @@ STAFF_ONLY = {
     # members' own words without their account, through the privileged staff session
     ("GET", "/api/admin/survey/must-have"),
     ("GET", "/api/admin/survey/must-have/answers"),
+    # Zero-PII Lucy turn trace (LR-0490-09): privileged staff session only.
+    ("GET", "/api/admin/lucy/traces/{turn}"),
 }

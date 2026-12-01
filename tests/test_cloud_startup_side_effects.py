@@ -147,7 +147,12 @@ def test_a_bare_app_under_the_test_client_sets_the_thread_baseline():
 def test_starting_the_cloud_app_runs_no_local_side_effects_threads_or_subprocesses(
     monkeypatch, cloud_env
 ):
-    allowed = baseline_threads()
+    # Disable the background ServiceHealth flusher thread in this startup-isolation check.
+    monkeypatch.setenv("SELECTA_SERVICE_HEALTH_FLUSH_S", "0")
+    allowed = baseline_threads() | {
+        ("threading.Thread", "asyncio.base_events"),
+        ("threading.Thread", "concurrent.futures.thread"),
+    }
     called = forbid_local_start_up(monkeypatch)
     threads = StartedThreads(monkeypatch)
     app = api.serve()

@@ -222,6 +222,7 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `PATCH /api/lucy/memory/{fact}` | Edits a remembered fact |
 | `DELETE /api/lucy/memory/{fact}` | Forgets a fact |
 | `POST /api/lucy/memory/clear` | Forgets every fact |
+| `POST /api/lucy/hooks` | Starts a contextual Lucy action from an inline page hook |
 | `POST /api/listening/events` | Records listening events for Lucy's memory |
 
 ### Cloud account and identity (`src/selecta/api_cloud.py`, `src/selecta/identity/routes.py`, `src/selecta/lucy/cloud_settings.py`, `src/selecta/billing/api.py`) - Cloud
@@ -258,6 +259,25 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `POST /api/lucy-cloud/approvals` | Checks a proposal can be saved and returns a short-lived approval; nothing is saved |
 | `POST /api/lucy-cloud/commits` | Saves an approved proposal as the next recipe revision (or a new recipe), once per idempotency key; Save and play also makes it the account's current mix and publishes `mix.current` |
 | `POST /api/lucy-cloud/messages/{message}/rating` | Keeps the person's thumbs up or down on one of Lucy's answers, for Lucy's evaluation; the latest press wins |
+| `POST /api/lucy-cloud/hooks` | Starts a contextual Cloud Lucy action from an inline page hook |
+| `POST /api/lucy-cloud/plans/{plan}/rerun` | Re-runs a saved Cloud Lucy plan card without calling the model |
+| `POST /api/account/connection-report` | Records browser connection-outage telemetry episodes for the workspace |
+| `PUT /api/billing/storage-addon` | Adds or updates a Cloud Storage add-on pack on a hosted subscription |
+| `DELETE /api/billing/storage-addon` | Removes a Cloud Storage add-on pack from a hosted subscription |
+| `POST /api/billing/party-pass/checkout` | Starts a Stripe checkout session for a one-off Party Night Pass |
+| `POST /api/guest/rooms/{room_id}/vibe` | Records a guest vibe pulse reaction in an active room |
+| `POST /api/room-presets` | Saves a host room preset for the workspace |
+| `DELETE /api/room-presets/{preset_id}` | Deletes a saved host room preset |
+| `POST /api/harmonic-matches/sweep` | Runs a harmonic chord-match sweep across measured songs |
+| `POST /api/harmonic-matches/{discovery_id}/hear` | Records a member's Yes/No audition verdict on a harmonic match |
+| `POST /api/hosted/songs/ready` | Marks hosted song assets ready after cloud upload verification |
+| `POST /api/uploads/checks` | Enqueues or records upload verification checks for a batch |
+| `PUT /api/taste/favourites/{song_id}` | Marks a song as a favourite in the workspace taste graph |
+| `DELETE /api/taste/favourites/{song_id}` | Removes a song from workspace favourites |
+| `POST /api/taste/listening-events` | Records playback completion and skip events in the workspace taste graph |
+| `POST /api/taste/memory` | Adds a workspace house rule to Lucy's taste memory |
+| `DELETE /api/taste/memory/{memory_id}` | Forgets a workspace house rule from Lucy's taste memory |
+| `PUT /api/taste/settings` | Saves workspace taste learning preferences |
 | `POST /api/billing/checkout` | Opens a Stripe checkout |
 | `POST /api/billing/portal` | Opens the Stripe billing portal |
 | `POST /api/billing/lucy-packs/checkout` | Opens a Stripe checkout for a pack of extra Lucy usage, after the member accepts its terms; the pack is credited later by the Stripe webhook, never here |

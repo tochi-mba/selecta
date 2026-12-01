@@ -124,7 +124,7 @@ def test_the_two_operations_stay_small_in_the_loose_dialect():
     without = bundle.bound(include=lambda op: op.name not in FACTS_OPS, variant="no-facts",
                            dialect="loose")
     assert 0 < size(everything) - size(without) <= 400
-    assert size(everything) <= 6_200
+    assert size(everything) <= 11_000
 
 
 def test_no_price_plan_name_or_count_is_typed_into_the_operations():

@@ -60,7 +60,7 @@ def test_cloud_health_and_readiness_are_explicit(cloud):
             "mode": "cloud",
             "status": "ok",
             # only the features a visitor meets before signing in (flags/signed_out.py)
-            "flags": dict.fromkeys(signed_out.SIGNED_OUT, True),
+            "flags": {name: flags.on(name) for name in signed_out.SIGNED_OUT},
         }
         result = client.get("/api/ready")
         assert result.status_code == 200
