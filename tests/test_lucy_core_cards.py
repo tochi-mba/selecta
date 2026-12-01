@@ -218,7 +218,8 @@ def test_card_text_from_a_result_is_cleaned():
 
 def test_the_hooks_are_a_before_and_an_after_and_a_fake_turn_fits_the_port():
     made = build()
-    assert set(hooks(made)) == {"beforeStep", "afterStep"}
+    # and a waiting step's card, for a write that waits for the person (ADR-0016)
+    assert set(hooks(made)) == {"beforeStep", "afterStep", "onStepWaiting"}
     assert isinstance(Ctx(made), TurnCtx) and not isinstance(object(), TurnCtx)
 
 

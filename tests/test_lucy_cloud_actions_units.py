@@ -179,7 +179,8 @@ def test_a_kept_seed_resolves_to_the_approved_input_exactly(monkeypatch):
     cloud_actions._seed(store, kept["seeds"])
     plans = create_memory_plan_store()
     plans.set(cloud_actions.SESSION, {"steps": [kept["step"]], "outcome": {"next": "waiting"},
-                                      "approvals": {"next": request}, "storedAt": 1})
+                                      "approvals": {"next": request},
+                                      "storedAt": time.time() * 1000})
     ran = []
     monkeypatch.setitem(cloud_actions.run.DO, "mix.playNext",
                         lambda env, args: ran.append(args) or {"message": "ok", "undo": None})

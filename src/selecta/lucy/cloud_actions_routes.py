@@ -144,6 +144,14 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
             raise _refused(409, "stale", row.error or cloud_cards.STALE_WORDS)
         if row.status not in ("pending", "failed"):
             raise _refused(409, "not_waiting", ANSWERED)
+        if row.kind.startswith("mix.") and not all(
+                decided(ws, flag_id) for flag_id in cloud_actions.ACCOUNT_FLAGS):
+            # the mix that plays is the browser's recipe again: this change was for another mix
+            with transaction(engine, ws) as conn:
+                kept.update(conn, ws, row.id, when_status=("pending", "failed"),
+                            status="stale", error=cloud_cards.STALE_WORDS)
+                kept.tell(conn, ws, kept.load(conn, ws, row.id))
+            raise _refused(409, "stale", cloud_cards.STALE_WORDS)
         option = option_of(row, body.option)
         with transaction(engine, ws) as conn:
             claimed = kept.update(conn, ws, row.id, when_status=("pending", "failed"),
