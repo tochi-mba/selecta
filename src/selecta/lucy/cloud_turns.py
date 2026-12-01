@@ -22,6 +22,7 @@ from selecta.lucy import (
     cloud_facts,
     cloud_health,
     cloud_limits,
+    cloud_port,
     cloud_prompt,
     cloud_store,
     cloud_tools,
@@ -277,7 +278,9 @@ async def _model_turns(
         cloud_prompt.instructions(facts),
         cloud_prompt.dynamic(cloud_tools.library_summary(ctx),
                              dt.datetime.now(dt.UTC).strftime("%A %d %B %Y"), job.proposals_on),
-        _right_now(job, facts.rooms_on) + (f"\n{allowance}" if allowance else ""),
+        # the song playing is named by itself, as the plan path names it (`cloud_seeds`)
+        _right_now(job, facts.rooms_on, cloud_port.CloudData(ctx))
+        + (f"\n{allowance}" if allowance else ""),
     ]
     limits = plan.limits
     deadline = time.monotonic() + limits.max_seconds

@@ -28,7 +28,13 @@ from typing import Any
 import sqlalchemy as sa
 from weftai import FieldSpec, StepExecutionError, collection, ref, value
 from weftai.operation import OperationExample
-from weftai.schema.spec import array_schema, integer_schema, object_schema, string_schema
+from weftai.schema.spec import (
+    array_schema,
+    boolean_schema,
+    integer_schema,
+    object_schema,
+    string_schema,
+)
 
 from selecta.lucy import cloud_facts_ops, cloud_port, cloud_requests
 from selecta.lucy.cloud_port import Mix, MixSong, Said, Track
@@ -251,6 +257,7 @@ def _change(run: Any) -> dict[str, Any]:
     move = run.input.get("move") or {}
     made, notices = run.ctx.data.propose_change(
         add=_items(run.input.get("add")), position=run.input.get("position"),
+        after_playing=bool(run.input.get("after_playing")),
         remove=_items(run.input.get("remove")), move=_items(move.get("from")),
         to=move.get("to"), summary=run.input.get("summary") or "")
     for notice in notices:
@@ -265,6 +272,10 @@ def _change_shape(given: dict[str, Any]) -> tuple[tuple[str | int, ...], str] | 
         return (), "Say what to change: give add, remove or move"
     if given.get("position") is not None and not given.get("add"):
         return ("position",), "position says where added songs go; use move to reorder"
+    if given.get("after_playing") and not given.get("add"):
+        return ("after_playing",), "after_playing says where added songs go; give add"
+    if given.get("after_playing") and given.get("position") is not None:
+        return ("position",), "Give after_playing or position, not both"
     return None
 
 
@@ -443,11 +454,14 @@ def _build() -> Bundle:
     )
     b.define(
         "proposals.change",
-        "Propose a change to the current mix: `add` songs (at 1-based `position`, else at "
-        "the end), `remove` mix songs, `move` mix songs to position `to`. Removes happen "
-        "first, then adds, then moves. The person sees it and decides; nothing is saved.",
+        "Propose a change to the current mix: `add` songs (with `after_playing: true` right "
+        "after the song playing now; else the first added song lands at 1-based `position`, "
+        "in front of the song there now; else at the end), `remove` mix songs, `move` mix "
+        "songs to position `to`. Removes happen first, then adds, then moves. The person sees "
+        "it and decides; nothing is saved.",
         object_schema({
             "add": ref(Tracks).optional(),
+            "after_playing": boolean_schema().optional(),
             "position": integer_schema().min(1).optional(),
             "remove": ref(MixSongs).optional(),
             "move": object_schema({"from": ref(MixSongs),
@@ -456,7 +470,9 @@ def _build() -> Bundle:
         }).super_refine(_change_shape),
         PROPOSED, _change, tier="propose", title="Proposing a change to your mix",
         family="planning",
-        examples=[{"input": {"remove": "$mix[2]", "add": "$found[1]", "position": 2,
+        examples=[{"input": {"add": "$picked", "after_playing": True,
+                             "summary": "Six house songs after the one playing now."}},
+                  {"input": {"remove": "$mix[2]", "add": "$found[1]", "position": 2,
                              "summary": "Swaps the second song."}},
                   {"input": {"move": {"from": "$mix[5]", "to": 1}}}],
     )

@@ -96,10 +96,11 @@ NOW: tuple[NowPart, ...] = (
     NowPart(DEVICES, ("sender", "devices", "default_speaker"),
             "the names and kinds of {whose} devices, which are open, how many songs each "
             "holds, which one the message came from and the default speaker"),
-    NowPart(PLAYING, ("speaker", "speaker_state", "speaker_is_someone_elses", "position",
-                      "mix"),
-            "which device is playing, whether it is another member's, how far into the mix "
-            "it is (a song number and a time) and the current mix's name"),
+    NowPart(PLAYING, ("speaker", "speaker_state", "speaker_is_someone_elses", "playing",
+                      "position", "mix"),
+            "which device is playing, whether it is another member's, which song is playing "
+            "(its title, artist and place in the current mix), how far into it, and the "
+            "current mix's name"),
     NowPart(ROOM, ("room",),
             "the songs waiting in {whose} open room, with their votes"),
 )

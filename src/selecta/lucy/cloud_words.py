@@ -249,10 +249,16 @@ def _tell(messages: list[dict], note: str) -> None:
         last["content"] = f"{last.get('content') or ''}\n\n{note}"
 
 
-def _right_now(job: Job, rooms: bool = True) -> str:
-    """Fresh state for this message (items 22-25): read now, never remembered."""
+def _right_now(job: Job, rooms: bool = True, data: Any = None) -> str:
+    """Fresh state for this message (items 22-25): read now, never remembered. With the turn's
+    `cloud_port.CloudData`, the song playing is named by itself and its place in the current
+    mix (`cloud_seeds.playing_words`); without it, the block says only how far in it is."""
     with transaction(job.engine, job.workspace_id) as conn:
         state = cloud_world.snapshot(conn, job.workspace_id, job.user_id, job.device_id)
+    if data is not None and state.get("speaker"):
+        from selecta.lucy import cloud_seeds
+
+        state["playing"] = cloud_seeds.playing_words(data, getattr(job, "page", None))
     return cloud_world.words(state, rooms)
 
 

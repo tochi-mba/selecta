@@ -87,6 +87,9 @@ each is a result you can use the same way."""
 _PLAN_PROPOSE = """- To change the current mix, use proposals.change. To make a new mix, use \
 proposals.new. A proposal is only shown to the person; nothing is saved until they press Save \
 in the "Your mix" pane. Never say you saved, played, skipped or changed anything yourself."""
+_PLAN_AFTER_PLAYING = """- For songs "after this song", "next" or "after the one playing", give \
+proposals.change after_playing: true and no position; never work out a position for it. A \
+position puts the first added song at that place, in front of the song there now."""
 _PLAN_CURRENT_MIX = """- Anything about the current mix (what is in it, what comes after a song, \
 its order or length, sorting or reordering it): answer from "$mix"."""
 _PLAN_LOOK_UP = """- Product questions: the SelectaDJ facts below are short. When they do not \
@@ -121,10 +124,9 @@ _SLOW_GUESS = ' "Slow" or "upbeat" can only be your guess from artists and title
 _MEASURED = """- {named} {are} measured for some songs ({fields} in a result; blank means not \
 measured). Use {them} when the ask depends on {them}, never guess one for a song that has none, \
 and say when a song you chose has none."""
-_PLAYER = """- You can't see the listening history, or song titles from the player. The "Right \
-now" block says which device is playing and how far into the mix it is (a song number and a \
-time), and that is all you know about the player. You can read the current mix, in order, \
-{how}."""
+_PLAYER = """- You can't see the listening history. The "Right now" block says which device is \
+playing, which song is playing (its place in the current mix and its name) and how far into it, \
+and that is all you know about the player. You can read the current mix, in order, {how}."""
 _PLAYER_TOOL = "with get_current_mix"
 _PLAYER_PLAN = 'as "$mix"'
 _CANNOT_DO = """- You can't play, pause or skip music, download music, buy songs, change \
@@ -269,6 +271,7 @@ def _how_you_work(facts: Facts, cansee: CanSee, plan: bool, actions: bool = Fals
             (_PLAN_PROPOSE_ACTIONS if acting else _PLAN_PROPOSE) if propose else _NO_PROPOSALS,
             _PLAN_ACTIONS if acting else "",
             _PLAN_AUTO_APPLY if acting and auto_apply else "",
+            _PLAN_AFTER_PLAYING if propose else "",
             _MIX_LENGTH if propose else "",
             _PLAN_CURRENT_MIX,
         ]
@@ -497,7 +500,8 @@ TOOL_SPECS: list[dict[str, Any]] = [
     {
         "name": "propose_mix_change",
         "description": "Propose a change to the current mix: songs to add (with an optional "
-        "1-based position), songs to remove and songs to move, all by id. Read the mix with "
+        "1-based position, the place the song takes, in front of the song there now: to add "
+        "after song 5, use 6), songs to remove and songs to move, all by id. Read the mix with "
         "get_current_mix first. The person sees it and decides; nothing is saved by this.",
         "schema": {
             "type": "object",

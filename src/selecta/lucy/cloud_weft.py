@@ -591,7 +591,7 @@ class PlanTurn:
             cloud_prompt.dynamic(self.data.library(),
                                  dt.datetime.now(dt.UTC).strftime("%A %d %B %Y"),
                                  job.proposals_on),
-            _right_now(job, facts.rooms_on)
+            _right_now(job, facts.rooms_on, self.data)
             + (f"\n{self.allowance}" if self.allowance else "")
             + (f"\n{page}" if page else "")
             + (f"\n{self.house_rules}" if self.house_rules else "")
@@ -855,6 +855,7 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
     if pinned_tool.actions:
         turn.auto_apply = cloud_seeds.auto_apply(turn)
         turn.action_words = cloud_seeds.action_words(turn)
+    turn.data.page = getattr(job, "page", None)  # what plays, when the session says nothing
     cloud_ops.seed(runtime.store, turn.session, turn.data)
     try:
         _reseed(turn, _kept_before(job))
