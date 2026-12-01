@@ -93,7 +93,8 @@ export function stemSeparationEvidenceState(
   if (!evidence) return { supported: false, reason: STEMS_NOT_HERE_REASON };
   if (!evidence.licenceRecord || !passed.includes(evidence.licenceRecord)) return { supported: false, reason: STEMS_LICENCE_REASON };
   if (!expectedSha) return { supported: false, reason: 'the stem splitter is not published, so songs play whole' };
-  if (evidence.modelSha256 !== expectedSha) return { supported: false, reason: 'the stem splitter on this device is missing or not the published one' };
+  if (!evidence.modelSha256) return { supported: false, reason: 'the stem splitter isn’t downloaded on this device' };
+  if (evidence.modelSha256 !== expectedSha) return { supported: false, reason: 'the stem splitter on this device is an older one, so it needs downloading again' };
   if (!evidence.crashGuard.clear) return { supported: false, reason: evidence.crashGuard.reason };
   const benchmark = stemCalibrationState(evidence.benchmark, evidence.deviceId, expectedSha, options.now ?? Date.now());
   if (!benchmark.supported) return benchmark;

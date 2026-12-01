@@ -48,7 +48,7 @@ describe("this device's own stem evidence (deviceGate.ts)", () => {
   it('without the verified file, stems may not run and nothing measured says why', async () => {
     const store = memoryStore();
     expect(stemEvidenceHere({ store })).toMatchObject({ licenceRecord: STEMS_LICENCE_RECORD, modelSha256: null, benchmark: null, crashGuard: { clear: true } });
-    expect(stemsRunHere({ store })).toMatchObject({ supported: false, reason: expect.stringMatching(/missing or not the published one/) });
+    expect(stemsRunHere({ store })).toMatchObject({ supported: false, reason: expect.stringMatching(/isn’t downloaded on this device/) });
     expect(stemDeviceReason(store)).toBeNull();
     await expect(measureStemsHere(quickSeparator(), store)).resolves.toMatchObject({ supported: false, reason: expect.stringMatching(/not on this device/) });
   });
