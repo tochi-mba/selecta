@@ -42,7 +42,7 @@ CLOUD_SONGS = "rooms.cloud_songs"
 
 def cloud_songs_on(conn: Connection, workspace_id: str) -> bool:
     """`rooms.cloud_songs` as the workspace's owner gets it, and only with the cloud library
-    grant. Off in the build (the default), nothing more is read."""
+    grant. Off in the build, nothing more is read; on by default since 2026-12-01."""
     if not flags.effective()[CLOUD_SONGS].on:
         return False
     snapshot = load_snapshot(conn)

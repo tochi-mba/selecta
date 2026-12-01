@@ -151,11 +151,11 @@
     },
     "rooms.cloud_songs": {
       "label": "Rooms offer songs in your cloud library",
-      "about": "For an account with a cloud library, a room also offers the songs in it, because the device playing the room can play them from there; any signed-in device can then play the room. Songs kept only on another device stay out, as before. Off, a room offers only the songs on the device playing it.",
+      "about": "For an account with a cloud library, a room also offers the songs in it, because the device playing the room can play them from there; any signed-in device can then play the room. Songs kept only on another device stay out, as before. On by default since 2026-12-01: an account whose music is all in its cloud library, playing a mix from it, was told it had no songs for guests to request. Off, a room offers only the songs on the device playing it.",
       "requires": ["rooms", "cloud.stored_media"],
       "surfaces": ["cloud.listen"],
       "modes": ["cloud"],
-      "default": false,
+      "default": true,
       "kind": "release",
       "owner": "rooms"
     },
