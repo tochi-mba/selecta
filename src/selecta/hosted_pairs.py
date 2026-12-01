@@ -163,7 +163,10 @@ def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move
         wanted = (index, a, b, move, job, pair, mix_context)
         state = {"state": "queued"}
     result = (job["result"] if job is not None else None) or {}
+    from selecta.engine_store.hosted_seams import worker_seam_key
+
     seam = {"index": index, "planned_move": move, **state, "row": row,
+            "seam_key": worker_seam_key(digest),
             "move": result.get("move"), "passed": result.get("audit_passed"),
             "fell_back": result.get("fell_back"), "checks": result.get("checks")}
     moved = _key_move(((row["provenance"] or {}).get("settings") or {}).get("key_move")
@@ -246,6 +249,12 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
         # every pair with the flag off, asks exactly as before
         context = (hosted_brain.studio_context(engine, workspace_id, songs[0]["sha256"],
                                                songs[1]["sha256"]) if brain is not None else None)
+        if brain is not None:
+            prefs = hosted_brain.pair_preferences(
+                engine, workspace_id, songs[0]["sha256"], songs[1]["sha256"]
+            )
+            if prefs:
+                context = {**(context or {}), **prefs}
         seam, wanted, rendered = look(conn, workspace_id, 0, songs[0], songs[1], move, brain,
                                       retry, mix_context=context)
         durations = hosted_estimate.Durations(conn, workspace_id, hosted_render.FIRST_GUESS_S)

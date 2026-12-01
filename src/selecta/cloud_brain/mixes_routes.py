@@ -117,12 +117,71 @@ def _states(mixes: StoreMixes):
     return state
 
 
+def _enrich_worker_seams(mixes: StoreMixes, items: list[dict[str, Any]]) -> None:
+    """Match Cloud worker-rendered seams (`w<digest>` keys) to mix pairs so GET /api/mix
+    returns real ready status, move label, why, and Good/Bad rating for Cloud Storage mixes."""
+    if len(items) < 2:
+        return
+    from selecta.engine_store import seams as stored
+    from selecta.engine_store.schema import seam_attestations as made
+    from selecta.engine_store.schema import seams as seams_table
+
+    pairs = {(int(items[i - 1]["song_id"]), int(items[i]["song_id"])) for i in range(1, len(items))}
+    song_a_ids = {a for a, _ in pairs}
+    song_b_ids = {b for _, b in pairs}
+    rows = mixes.connection.execute(
+        sa.select(
+            seams_table.c.song_a,
+            seams_table.c.song_b,
+            seams_table.c.key,
+            seams_table.c.move,
+            seams_table.c.why,
+            seams_table.c.rating,
+        )
+        .join(
+            made,
+            sa.and_(
+                made.c.workspace_id == seams_table.c.workspace_id,
+                made.c.key == seams_table.c.key,
+                made.c.studio == stored.WORKER,
+            ),
+        )
+        .where(
+            mixes.store.mine(seams_table),
+            seams_table.c.song_a.in_(song_a_ids),
+            seams_table.c.song_b.in_(song_b_ids),
+        )
+    ).mappings().all()
+    by_pair: dict[tuple[int, int], dict[str, Any]] = {}
+    for row in rows:
+        by_pair[(int(row["song_a"]), int(row["song_b"]))] = dict(row)
+    for i in range(1, len(items)):
+        seam = items[i].get("seam")
+        if not isinstance(seam, dict):
+            continue
+        state = seam.get("state")
+        if not isinstance(state, dict) or state.get("status") != "none":
+            continue
+        found = by_pair.get((int(items[i - 1]["song_id"]), int(items[i]["song_id"])))
+        if found is None:
+            continue
+        seam["state"] = {
+            "status": "ready",
+            "key": found["key"],
+            "style": found["move"],
+            "label": found["move"],
+            "why": found["why"] or PREPARED_IN_CLOUD,
+            **({"rating": found["rating"]} if found.get("rating") else {}),
+        }
+
+
 def payload(mixes: StoreMixes, draft: int | None = None) -> dict:
     """`GET /api/mix` as Desktop answers it, without what only Desktop has (an estimate, a place
     in the render line, request marks)."""
     from selecta.engine_store import mix_render_reviews
 
     items = mix.read_mix(mixes, None, draft, status=_states(mixes))
+    _enrich_worker_seams(mixes, items)
     answer: dict[str, Any] = {
         "mix": items,
         "name": mix.mix_name(mixes, draft),
