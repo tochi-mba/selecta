@@ -4,8 +4,10 @@ import { MOVE_NOW_EVENT, MOVE_OFFER_EVENT, moveWords, type MoveOffer } from '../
 import { showToast } from '../ui/toasts';
 import { accountMixesOn, recipeAsCurrent } from './accountMixes';
 import { onReconnect } from './connection';
-import { conflictWords, CURRENT_MIX_CONFLICT, CURRENT_MIX_EVENT, isAccountTurn, type AccountCurrent } from './currentMix';
+import { conflictWords, CURRENT_MIX_CONFLICT, CURRENT_MIX_EVENT, isAccountTurn, type AccountCurrent, type AccountTurn } from './currentMix';
 import type { RecipeStore } from './recipeStore';
+import type { PlayingPlace } from '../engine/programmeMerge';
+import { liveMergeOn, mergedNext, mixUpdatedWords } from './liveMerge';
 
 // ADR-0475 R8 in the local-first shell: the account's current mix, followed on every open device.
 //
@@ -24,12 +26,17 @@ import type { RecipeStore } from './recipeStore';
 //   say what it now is (cloud_brain/mix_current.py). A device already showing that order does
 //   nothing; another reads it again; the speaker is offered it, as above. The last change on any
 //   device stands, and Undo there brings the one before back here the same way.
+// - cloud.live_merge: a change marked `keep_playing` (an edit of the mix that plays, a change
+//   Lucy makes, Undo) reaches the speaker without asking: the mix is read again and merged into
+//   the music (the song playing carries on, the next song is the new next one), and a short note
+//   names that next song, with Undo. The speaker still asks only when another device made a whole
+//   new mix, and while it plays a mix it chose to keep over the account's, it keeps asking.
 
 type Device = { device_id: string; name: string };
 /** A new mix another device made: a recipe by id, or the account's own (`order`, its song ids). */
 type Arrived = { mixId: string; by: string | null; order?: string };
 
-export function useAccountMix({ recipes, request, refreshMix, setMixData, audibleHere, playHere, askToPlay, devices, heldOrder }: {
+export function useAccountMix({ recipes, request, refreshMix, setMixData, audibleHere, playHere, askToPlay, devices, heldOrder, ownDevice, playing }: {
   recipes: RecipeStore;
   request: Request;
   refreshMix: () => void;
@@ -44,6 +51,10 @@ export function useAccountMix({ recipes, request, refreshMix, setMixData, audibl
   devices?: () => readonly Device[];
   /** The song ids this device shows as the current mix, in order ("3,1,2"). */
   heldOrder?: () => string;
+  /** This browser's playback device id, so a change it made itself is not announced to it. */
+  ownDevice?: () => string | null;
+  /** The song this device's engine plays (cloud.live_merge), to name what comes next. */
+  playing?: () => PlayingPlace | null;
 }): { banner: ReactNode; offerLater: (device: Device) => void; clearOffers: () => void } {
   const [arrived, setArrived] = useState<Arrived | null>(null);
   const [later, setLater] = useState<{ device: Device; mixId: string | null } | null>(null);
@@ -90,6 +101,30 @@ export function useAccountMix({ recipes, request, refreshMix, setMixData, audibl
   refresh.current = refreshMix;
   const held = useRef(heldOrder);
   held.current = heldOrder;
+  const own = useRef(ownDevice);
+  own.current = ownDevice;
+  const playingNow = useRef(playing);
+  playingNow.current = playing;
+  // the speaker plays a mix other than the account's (it kept playing over a new one)
+  const diverged = useRef(false);
+  // cloud.live_merge: the account's mix read again and merged into the music here, said briefly
+  const mergeHere = useCallback(async (value: AccountTurn) => {
+    const before = (held.current?.() ?? '').split(',').filter(Boolean).map(Number);
+    const mix = await request<MixData>('/mix').catch(() => null);
+    if (!mix) { refresh.current(); return; }
+    const next = mergedNext(mix.mix, playingNow.current?.() ?? null, before);
+    setMixData(mix);
+    const undo = async () => {
+      try {
+        setMixData(await request<MixData>('/mix/undo', { method: 'POST' }));
+      } catch {
+        showToast('That change couldn’t be undone. Try again.', { tone: 'problem' });
+      }
+    };
+    showToast(mixUpdatedWords(next), value.origin === 'undo' ? {} : { undo });
+  }, [request, setMixData]);
+  const merging = useRef(mergeHere);
+  merging.current = mergeHere;
 
   // cloud.account_mixes: the account's own current mix changed on some device
   useEffect(() => {
@@ -103,14 +138,24 @@ export function useAccountMix({ recipes, request, refreshMix, setMixData, audibl
       newest = value.updated_at;
       if (value.order === held.current?.()) {
         // this device made it, or already shows it
+        diverged.current = false;
         setArrived((was) => (was?.order !== undefined ? null : was));
         return;
       }
       if (audible.current) {
+        // cloud.live_merge: an edit of the mix that plays goes into the music; one this device
+        // made itself is already here by its own answer
+        if (liveMergeOn() && value.keep_playing === true && value.songs > 0 && !diverged.current) {
+          const mine = !!value.updated_by_device_id && value.updated_by_device_id === own.current?.() && value.origin !== 'lucy';
+          if (!mine) void merging.current(value);
+          return;
+        }
+        if (value.songs) diverged.current = true;
         // the speaker keeps playing what it plays; a cleared mix is simply not offered
         setArrived(value.songs ? { mixId: 'account', by: value.updated_by_device_name, order: value.order } : (was) => (was?.order !== undefined ? null : was));
         return;
       }
+      diverged.current = false;
       refresh.current();
     };
     window.addEventListener(CURRENT_MIX_EVENT, follow);
@@ -170,6 +215,7 @@ export function useAccountMix({ recipes, request, refreshMix, setMixData, audibl
     // the account's own mix is already current there; a recipe is made current first
     const mix = await (offer.order !== undefined ? request<MixData>('/mix') : recipeAsCurrent(recipes, request, offer.mixId)).catch(() => null);
     if (!mix?.mix.length) { showToast('That mix couldn’t be opened here. Try again from My Mixes.', { tone: 'problem' }); return; }
+    diverged.current = false;
     setMixData(mix);
     playHere();
   }, [arrived, playHere, recipes, request, setMixData]);

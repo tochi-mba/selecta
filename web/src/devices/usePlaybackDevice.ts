@@ -7,6 +7,8 @@ import { audioTab, tabLog } from './audioTab';
 import { soundAllowedHere } from './playOn';
 import { backgroundPlayOn } from './backgroundPlay';
 import { pageHidden, useBackgroundPresence } from './backgroundPresence';
+import { mergePlace } from '../engine/programmeMerge';
+import { liveMergeOn } from './liveMergeFlag';
 
 // This browser as a playback device, and the account's one playback session (ADR-0415).
 //
@@ -248,7 +250,13 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     const expectedSong = session.programme?.[session.song_index]?.song_id ?? session.track?.song_id ?? null;
     const actualSong = speaker.currentSongId?.() ?? null;
     const songChanged = expectedSong !== null && actualSong !== null && actualSong !== expectedSong;
-    const moved = !here || songChanged || here.song_index !== session.song_index || Math.abs(here.offset_ms - target) > 600;
+    // cloud.live_merge: another device changed the programme around the playing song. Where the
+    // merge puts that song is where the session says it is, so it plays on and is never restarted
+    // (the engine itself is merged once this device's mix takes the change, CloudShell.tsx)
+    const ids = session.programme?.map((entry) => entry.song_id);
+    const merged = liveMergeOn() && here && ids?.length ? mergePlace(ids, { songId: actualSong, index: here.song_index, detached: speaker.detached?.() }) : null;
+    const kept = merged !== null && merged.index === session.song_index;
+    const moved = !here || (!kept && (songChanged || here.song_index !== session.song_index)) || Math.abs(here.offset_ms - target) > 600;
     if (moved) {
       try {
         await speaker.start(session.song_index, target, session.state === 'playing');

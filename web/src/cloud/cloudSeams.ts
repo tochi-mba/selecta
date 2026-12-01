@@ -214,6 +214,8 @@ export type CloudSeamsDeps = AskDeps & {
 export class CloudSeams {
   private seams: readonly (CloudPair | null)[] = [];
   private followed = false;
+  /** cloud.live_merge: the order changed and the new mix's seams have not been followed yet. */
+  private remixing = false;
   private wake: () => void = () => undefined;
   private firstFollow = new Promise<void>((done) => { this.wake = done; });
   private readonly jobs = new Map<string, Job>();
@@ -263,12 +265,24 @@ export class CloudSeams {
     for (const listen of this.listeners) listen();
   }
 
+  /** cloud.live_merge: the mix's order changed while it plays, so the seams held by position no
+   * longer name the right songs. Until the new mix's seams are followed, a song or a seam asked
+   * for waits for them (as for the first follow, at most LOSSLESS_WAIT_MS), and no seam is
+   * looked up at a position that now holds other songs. */
+  mixChanged(): void {
+    if (this.disposed || !this.followed) return;
+    this.followed = false;
+    this.remixing = true;
+    this.firstFollow = new Promise<void>((done) => { this.wake = done; });
+  }
+
   /** The mix's cloud seams, by the position of the song each leaves (null where a seam is not the
    * cloud's), and the position playing: the next two are asked for, any other is dropped. */
   follow(seams: readonly (CloudPair | null)[], position: number): void {
     if (this.disposed) return;
     this.seams = [...seams];
     this.followed = true;
+    this.remixing = false;
     this.wake();
     const wanted = new Set<string>();
     for (let step = 0; step < SEAMS_AHEAD && this.on(); step += 1) {
@@ -412,6 +426,8 @@ export class CloudSeams {
    * rendered seam, why there is none, or null when the seam is not the cloud's. */
   async planned(ask: AccountSeamAsk): Promise<AccountSeamAnswer> {
     if (!this.on() || ask.toIndex !== ask.fromIndex + 1) return null;
+    // the mix changed under the music (cloud.live_merge): its seams first, then this one
+    if (this.remixing && !(await within(this.firstFollow, LOSSLESS_WAIT_MS).then(() => !this.remixing))) return null;
     const job = this.ensure(ask.fromIndex);
     if (!job) return null;
     const made = job.done ?? await within(job.outcome, cloudWaitMs(ask, this.deps.heard?.() ?? null));

@@ -805,6 +805,16 @@
       "kind": "release",
       "owner": "playback"
     },
+    "cloud.live_merge": {
+      "label": "Mix changes merge into the music playing",
+      "about": "When the current mix changes while a song plays in the browser player (an edit on the speaker, a change from another device, a change Lucy makes, or Undo), the change is merged into what plays: the song playing carries on, a transition already sounding finishes, and the next song is the new next one. A playing song that was removed plays out and the song that took its place comes next. The speaker says so in a short note with Undo, and asks only when another device made a whole new mix. Off: the next song is planned once per song as before, and another device's change is offered as a new mix that starts from the top.",
+      "requires": ["devices.browser_player"],
+      "surfaces": ["cloud.listen"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
     "cloud.browser_moves": {
       "label": "Browser transition moves",
       "about": "The Desktop app's moves in a browser mix: SelectaDJ picks a bass swap, filter sweep, cut, echo out or reverb wash for each transition from the audio as it plays, the member can choose one, and each transition says what really played (ADR-0459).",

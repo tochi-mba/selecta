@@ -34,6 +34,8 @@ import { browserConnection } from './studioPlan';
 import { askForMusicSession, backgroundPlayOn, presenceTrack, type PresenceTrack } from '../devices/backgroundPlay';
 import { keepSoundWhenHidden } from '../engine/state';
 import { ListeningTracker } from './listeningTracker';
+import { liveMergeOn, useLiveMerge } from './liveMerge';
+import type { PlayingPlace } from '../engine/programmeMerge';
 
 /** The shell player for local-first Cloud (ADR-0462 BF-0462-06): the browser engine's speaker
  * (ADR-0457 BrowserSpeaker) driven through the ADR-0415 playback session (usePlaybackDevice),
@@ -288,6 +290,15 @@ export class LocalFirstPlayer implements PlayerLike {
   }
 
   private get speaking() { return this.facts.speaking; }
+
+  /** The song this device's engine plays, by id and place, so a change merged into the mix can
+   * name what now comes next (cloud.live_merge); null when nothing plays here. */
+  playingSong(): PlayingPlace | null {
+    const speaker = this.speaking ? this.actions.speaker : null;
+    const at = speaker?.position();
+    const songId = speaker?.currentSongId() ?? null;
+    return at && songId !== null ? { songId, index: at.song_index, detached: speaker?.detached() } : null;
+  }
 
   /** ADR-0475: "Play here instead": the music moves here from wherever it is starting or playing. */
   /** Asked by another device to play: the next start happens only while no other device is
@@ -764,6 +775,8 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   }), [stemReading, workspaceId, studio, cloud]);
 
   useEffect(() => speaker?.onState(setEngine), [speaker]);
+  // cloud.live_merge: a changed order is merged into what plays, before the effects below follow it
+  useLiveMerge({ mix, speaker, held, sources, setSeams, cloud });
   // the clock moves while playing: redraw the position twice a second, never faster.
   // `cloud.idle_rest`: only while there is a clock to follow, which is audio open in this browser
   // or a session playing or paused on some device. With neither, every fact below arrives as
@@ -927,30 +940,38 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     prefetcher?.plan(mix.map((item) => ({ songId: item.song_id, durationS: item.duration })), position);
   }, [prefetcher, position, mix]);
   // the next two transitions rendered ahead, from the songs this device holds (deviceStudio.ts)
+  // cloud.live_merge: the engine's own place, merged already, rather than the last one drawn
+  const placeNow = () => (liveMergeOn() ? speaker?.position()?.song_index : undefined) ?? position;
   useEffect(() => {
     if (!speaker || !deviceRenderOn()) return studio.follow([], position);
     let live = true;
-    const ahead = [position, position + 1, position + 2].filter((index) => index < mix.length);
+    const playing = placeNow();
+    const ahead = [playing, playing + 1, playing + 2].filter((index) => index < mix.length);
     void Promise.all(ahead.map((index) => resolve(index).then(() => held.current.get(index) ?? null, () => null))).then((songs) => {
       const order: (StudioSong | null)[] = [];
       ahead.forEach((index, at) => { order[index] = songs[at]; });
-      if (live) studio.follow(order, position);
+      if (live) studio.follow(order, playing);
     });
     return () => { live = false; };
   }, [studio, speaker, position, mix, resolve]);
   // cloud.studio_seams: which seams the cloud studio makes (studioPlan.ts), worked out per mix
   // null until worked out, so a song starting meanwhile waits a moment for it (cloudSeams.ts songAt)
   const [cloudPairs, setCloudPairs] = useState<readonly (CloudPair | null)[] | null>(null);
+  // cloud.live_merge: which mix the pairs were worked out for, so an older mix's are never followed
+  const pairsMix = useRef<unknown>(null);
   const ownCopies = request?.cloudOwnCopies;
   useEffect(() => {
-    if (!ownCopies || !cloudSeamsOn() || !seamLeadOn()) { setCloudPairs([]); return undefined; }
+    if (!ownCopies || !cloudSeamsOn() || !seamLeadOn()) { pairsMix.current = mix; setCloudPairs([]); return undefined; }
     let live = true;
     void cloudPairsOf(mix, ownCopies, { device: deviceRenderOn(), here: (index) => held.current.has(index), connection: browserConnection() })
-      .then((pairs) => { if (live) setCloudPairs(pairs); }, () => undefined);
+      .then((pairs) => { if (live) { pairsMix.current = mix; setCloudPairs(pairs); } }, () => undefined);
     return () => { live = false; };
   }, [mix, ownCopies]);
   // ...and the next two of them asked for, from the playing song
-  useEffect(() => { if (speaker && cloudPairs) cloud.follow(cloudPairs, position); }, [cloud, speaker, cloudPairs, position]);
+  useEffect(() => {
+    if (!speaker || !cloudPairs || (liveMergeOn() && pairsMix.current !== mix)) return;
+    cloud.follow(cloudPairs, placeNow());
+  }, [cloud, speaker, cloudPairs, position, mix]);
   const prefetch: Observable<PrefetchState> | null = prefetcher?.state ?? null;
   // T-20261125-8ab8: the song the engine decoded has a length the catalogue lacks; keep it there
   const playingSong = here ? mix[here.song_index] : undefined;
