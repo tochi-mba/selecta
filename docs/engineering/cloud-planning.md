@@ -151,6 +151,13 @@ server's thread pool, off the event loop. Rate limits on top of the account's: `
 minute (burst 20) for `POST /api/planning/*`, `song_facts` 300 a minute (burst 100) for the facts
 upload (`ratelimit.STRICT`).
 
+**One plan at a time** (`cloud.one_plan_at_a_time`, `cloud_brain.plan_runs`). An order is tens of
+seconds of CPU on the API's half CPU, so each account plans one at a time: a new order asks the
+account's running one to stop (409 `plan_replaced`), and an order stops 45 s after it started,
+when the browser has stopped waiting (`ORDER_WITHIN_MS`; 503 `planning_too_long`). The planner
+stops between songs (`planner_core.stop`). It cannot stop the moment a browser closes:
+`request.is_disconnected()` never sees a client leave behind the API's HTTP middleware.
+
 ## What a studio does with the answers
 
 1. Ask for candidates. Render option 0's script; audit it; turn the report into `AuditFacts`.
