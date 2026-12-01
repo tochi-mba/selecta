@@ -20,6 +20,7 @@ open device as `mix.current` (`cloud_brain.mix_current`).
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -117,6 +118,16 @@ def _states(mixes: StoreMixes):
     return state
 
 
+def _record_why(record: str | None) -> str | None:
+    """The reason a worker seam record gives for its move, or None when it has none."""
+    try:
+        state = json.loads(record or "{}")
+    except ValueError:
+        return None
+    why = state.get("why") if isinstance(state, dict) else None
+    return why.strip() or None if isinstance(why, str) else None
+
+
 def _enrich_worker_seams(mixes: StoreMixes, items: list[dict[str, Any]]) -> None:
     """Match Cloud worker-rendered seams (`w<digest>` keys) to mix pairs so GET /api/mix
     returns real ready status, move label, why, and Good/Bad rating for Cloud Storage mixes."""
@@ -129,13 +140,14 @@ def _enrich_worker_seams(mixes: StoreMixes, items: list[dict[str, Any]]) -> None
     pairs = {(int(items[i - 1]["song_id"]), int(items[i]["song_id"])) for i in range(1, len(items))}
     song_a_ids = {a for a, _ in pairs}
     song_b_ids = {b for _, b in pairs}
+    # the move rendered is the `style` column; the reason lives only in the record's JSON
     rows = mixes.connection.execute(
         sa.select(
             seams_table.c.song_a,
             seams_table.c.song_b,
             seams_table.c.key,
-            seams_table.c.move,
-            seams_table.c.why,
+            seams_table.c.style,
+            seams_table.c.record,
             seams_table.c.rating,
         )
         .join(
@@ -168,9 +180,9 @@ def _enrich_worker_seams(mixes: StoreMixes, items: list[dict[str, Any]]) -> None
         seam["state"] = {
             "status": "ready",
             "key": found["key"],
-            "style": found["move"],
-            "label": found["move"],
-            "why": found["why"] or PREPARED_IN_CLOUD,
+            "style": found["style"],
+            "label": found["style"],
+            "why": _record_why(found["record"]) or PREPARED_IN_CLOUD,
             **({"rating": found["rating"]} if found.get("rating") else {}),
         }
 

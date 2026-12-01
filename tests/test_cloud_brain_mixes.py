@@ -66,6 +66,39 @@ def test_the_current_mix_is_made_edited_and_undone_in_desktop_shapes(cloud):
     assert cleared.json()["mix"] == [] and cleared.json()["name"] == "Your mix"
 
 
+def test_a_seam_the_cloud_studio_made_shows_ready_in_the_mix(cloud):
+    # staging 2026-12-01: GET /api/mix asked the seams table for `move` and `why` columns it
+    # does not have, so every mix with a worker seam failed to load
+    from brain_helpers import sha_for
+
+    from selecta.engine_store.hosted_seams import record_worker_seam
+
+    client, (a, b, c, *_rest) = cloud["client"], cloud["ids"]
+    client.put("/api/mix/order", headers=_auth(ALICE), json={"song_ids": [a, b, c]})
+    store = EngineStore(cloud["engine"], _workspace(cloud))
+    kept = record_worker_seam(
+        store,
+        a_sha256=sha_for(1),
+        b_sha256=sha_for(2),
+        digest="e" * 64,
+        move="echo_out",
+        cues={"a_source_start": 90.0, "b_source_end": 10.0, "seconds": 20.0},
+        clip_sha256="f" * 64,
+        worker_id="worker-1",
+        implementation="python-render-2",
+        passed=True,
+        why="Both songs sit in 8A.",
+    )
+    answer = client.get("/api/mix", headers=_auth(ALICE))
+    assert answer.status_code == 200, answer.text
+    state = answer.json()["mix"][1]["seam"]["state"]
+    assert state == {
+        "status": "ready", "key": kept, "style": "echo_out", "label": "echo_out",
+        "why": "Both songs sit in 8A.",
+    }
+    assert answer.json()["mix"][2]["seam"]["state"]["status"] == "none"
+
+
 def test_drafts_are_made_listed_renamed_played_deleted_and_restored(cloud):
     client, (a, b, c, *_rest) = cloud["client"], cloud["ids"]
     made = client.post("/api/drafts", headers=_auth(ALICE), json={"name": "Warm up"})
