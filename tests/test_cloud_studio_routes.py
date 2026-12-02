@@ -163,10 +163,10 @@ def test_cloud_studio_queues_then_serves_cached_stems_and_enforces_tenant_isolat
     )
     setup = _setup_mix(world)
     client = world["client"]
-    headers = setup["headers"]
+    # each request carries its own Idempotency-Key, or the second open replays the first answer
 
     # 1. Opening Studio before stems exist queues a studio.session job
-    queued = client.post("/api/mix/1/studio", headers=headers)
+    queued = client.post("/api/mix/1/studio", headers=_auth(ALICE))
     assert queued.status_code == 200, queued.text
     qdata = queued.json()
     assert qdata["status"] == "queued"
@@ -183,7 +183,7 @@ def test_cloud_studio_queues_then_serves_cached_stems_and_enforces_tenant_isolat
     # 2. Once cached in R2, POST /api/mix/1/studio returns ready + 8 signed URLs
     digest = _seed_ready_studio(world, setup["a_sha"], setup["b_sha"])
     assert qdata["key"] == digest
-    ready = client.post("/api/mix/1/studio", headers=headers)
+    ready = client.post("/api/mix/1/studio", headers=_auth(ALICE))
     assert ready.status_code == 200, ready.text
     rdata = ready.json()
     assert rdata["status"] == "ready", rdata
@@ -192,13 +192,12 @@ def test_cloud_studio_queues_then_serves_cached_stems_and_enforces_tenant_isolat
     assert len(rdata["urls"]) == 8
 
     # 3. GET /api/studio/{key}/{side}/{lane} streams FLAC to Alice and 404 to Bob
-    stem_resp = client.get(f"/api/studio/{digest}/a/vocals", headers=headers)
+    stem_resp = client.get(f"/api/studio/{digest}/a/vocals", headers=_auth(ALICE))
     assert stem_resp.status_code == 200
     assert stem_resp.headers["content-type"].startswith("audio/flac")
     assert len(stem_resp.content) > 100
 
-    bob_headers = _auth(BOB)
-    bob_resp = client.get(f"/api/studio/{digest}/a/vocals", headers=bob_headers)
+    bob_resp = client.get(f"/api/studio/{digest}/a/vocals", headers=_auth(BOB))
     assert bob_resp.status_code == 404
 
     # 4. POST /api/mix/1/studio/use saves stem_studio + shape and enqueues seam.render
@@ -216,7 +215,7 @@ def test_cloud_studio_queues_then_serves_cached_stems_and_enforces_tenant_isolat
             "other": [0, 0, 1, 1, 1, 1, 1, 1],
         },
     }
-    used = client.post("/api/mix/1/studio/use", headers=headers, json={"shape": custom_shape})
+    used = client.post("/api/mix/1/studio/use", headers=_auth(ALICE), json={"shape": custom_shape})
     assert used.status_code == 200, used.text
     mix_data = used.json()
     assert mix_data["mix"][1]["seam"]["settings"]["move"] == "stem_studio"
