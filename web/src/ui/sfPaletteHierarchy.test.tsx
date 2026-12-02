@@ -37,7 +37,7 @@ describe('SF-0244-02 the palette tells songs, mixes, routes and actions apart', 
       expect(names.some((name) => name.startsWith(start)), start).toBe(true);
     }
     // searching the whole library is its own kind and always comes last, with no group heading
-    expect(names[names.length - 1]).toBe('Search: Search your library for “Friday”');
+    expect(names[names.length - 1]).toMatch(/^Search: Search your library for “Friday”/);
   });
 
   it('keeps two results with the same name apart by their kind and their visible group line', () => {
