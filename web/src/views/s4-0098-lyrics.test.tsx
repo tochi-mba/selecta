@@ -73,7 +73,7 @@ describe('S4-0098-04 lyric typography, active line and steady rows', () => {
   it('untimed right-to-left lyrics are labelled untimed and invent no active line', async () => {
     fakeBackend({ 'GET /songs/1': detail({ lyric_status: 'plain', lines: [{ start: 0, end: 0, text: 'كلمات بلا توقيت' }] }) });
     render(view(10));
-    expect(await screen.findByText('Untimed lyrics - word timing unavailable.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'About lyric timing' })).toHaveAttribute('title', 'Untimed lyrics - word timing unavailable.');
     expect(block().querySelector('p.sung')).toBeNull();
   });
 

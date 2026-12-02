@@ -27,9 +27,9 @@ export function travelFrom(was: Box, now: Box): string {
   const dy = was.top - now.top;
   const sy = now.height ? was.height / now.height : 1;
   const sx = now.width ? was.width / now.width : sy;
-  // Use the tighter axis clamped cleanly so a 2-line wrapped title morphing into a 1-line Stage
-  // headline never explodes horizontally off-screen.
-  const scale = Math.min(Math.max(0.35, Math.min(sx, sy)), 2.2);
+  // The tighter axis, capped, so a 2-line wrapped title morphing into a 1-line Stage headline never
+  // explodes horizontally off-screen; a smaller box still starts at its real old size.
+  const scale = Math.min(sx, sy, 2.2);
   return `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${scale.toFixed(3)})`;
 }
 

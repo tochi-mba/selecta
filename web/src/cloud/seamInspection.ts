@@ -150,7 +150,8 @@ export async function askToMake(workspaceId: string, mix: MixData, position: num
 }
 
 /** The inspector's Change tab: the moves a browser mix can ask for, with nothing the app's own
- * transition maker offers on top (exits, entries and lengths are its, and Stem Studio is absent). */
+ * transition maker offers on top (exits, entries and lengths are its). Stem Studio is offered only
+ * with the `stem_studio` flag on. */
 export function seamOptions(): SeamOptions {
   const names = browserMoveNames();
   return {

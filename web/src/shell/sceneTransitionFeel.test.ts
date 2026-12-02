@@ -7,19 +7,22 @@ import { changeScene, navDirection, READY_WAIT_MS, sceneTransitionsWanted, type 
  * navigation ends the running one, low power and every calm setting refuse it, a page's code is
  * waited for at most 150ms, and shared elements are named for the travel and unnamed after. */
 
-type Started = { argument: unknown; nav: string | undefined; finish: () => void; skip: ReturnType<typeof vi.fn> };
+type Started = { argument: unknown; nav: string | undefined; finish: () => void; skip: ReturnType<typeof vi.fn>; old: Map<Element, string> };
 let started: Started[] = [];
 const html = document.documentElement;
 const quietWindow = { matchMedia: () => ({ matches: false }) } as unknown as Window;
 type Doc = { startViewTransition?: unknown };
 
-/** A browser's startViewTransition: runs the update at once (as the real one does, a frame later)
- * and finishes only when the test says. */
+const vtName = (made: Element) => ((made as HTMLElement).style as unknown as { viewTransitionName?: string }).viewTransitionName ?? '';
+
+/** A browser's startViewTransition: captures the old page's shared names (`old`), runs the update at
+ * once (as the real one does, a frame later) and finishes only when the test says. */
 function installTransitions() {
   (document as unknown as Doc).startViewTransition = (argument: unknown) => {
     let finish: () => void = () => undefined;
     const finished = new Promise<void>((resolve) => { finish = resolve; });
-    const entry: Started = { argument, nav: html.dataset.nav, finish, skip: vi.fn() };
+    const old = new Map([...document.body.querySelectorAll('*')].map((made) => [made, vtName(made)] as const));
+    const entry: Started = { argument, nav: html.dataset.nav, finish, skip: vi.fn(), old };
     started.push(entry);
     const update = typeof argument === 'function' ? argument : (argument as { update: () => unknown }).update;
     void update();
@@ -162,14 +165,16 @@ describe('FL-0477-03 shared elements', () => {
     document.body.append(made);
     return made;
   }
-  const nameOf = (made: HTMLElement) => (made.style as unknown as { viewTransitionName?: string }).viewTransitionName ?? '';
+  const nameOf = vtName;
 
   it('names each shared element for the travel and clears the name after', async () => {
     const cover = element();
     const title = element();
     changeScene(vi.fn(), document, quietWindow, { share: [[cover, 'mix-art'], [title, 'page-title']] });
-    expect(nameOf(cover)).toBe('mix-art');
-    expect(nameOf(title)).toBe('page-title');
+    // named when the old page is captured, and cleared before the new page mounts
+    expect(started[0].old.get(cover)).toBe('mix-art');
+    expect(started[0].old.get(title)).toBe('page-title');
+    expect(nameOf(cover)).toBe('');
     started[0].finish();
     await settle();
     expect(nameOf(cover)).toBe('');
@@ -181,9 +186,9 @@ describe('FL-0477-03 shared elements', () => {
     const second = element();
     const wearing = element('mix-art');
     changeScene(vi.fn(), document, quietWindow, { share: [[first, 'mix-art'], [second, 'mix-art']] });
-    expect(nameOf(first)).toBe('mix-art');
-    expect(nameOf(second)).toBe('');
-    expect(nameOf(wearing)).toBe('none');
+    expect(started[0].old.get(first)).toBe('mix-art');
+    expect(started[0].old.get(second)).toBe('');
+    expect(started[0].old.get(wearing)).toBe('none');
     started[0].finish();
     await settle();
     expect(nameOf(first)).toBe('');

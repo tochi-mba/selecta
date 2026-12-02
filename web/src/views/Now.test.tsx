@@ -491,7 +491,7 @@ describe('when there are no timed lyrics to follow', () => {
   it('labels untimed lyrics as untimed', async () => {
     fakeBackend({ 'GET /songs/1': { ...detail, lyric_status: 'plain', lines: [{ start: 0, end: 0, text: 'Plain words only' }] } });
     render(listen(mix));
-    expect(await screen.findByText('Untimed lyrics - word timing unavailable.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'About lyric timing' })).toHaveAttribute('title', 'Untimed lyrics - word timing unavailable.');
   });
 });
 

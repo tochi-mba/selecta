@@ -120,7 +120,7 @@ describe('SF-0213-08 reduced motion keeps what the moving lyrics mean', () => {
     fakeBackend({ 'GET /songs/1': { ...detail, lines, lyric_status: 'synced' } });
     const { container } = show([song(1)], { songTime: 4 });
     await waitFor(() => expect(container.querySelector('.lyrics p.sung')).toHaveTextContent('Second line here'));
-    expect(screen.getByText(/Line-timed lyrics|Word highlights follow/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'About lyric timing' }).getAttribute('title')).toMatch(/Line-timed lyrics|Word highlights follow/);
     fireEvent.click(screen.getByRole('button', { name: 'Read all lyrics' }));
     const sheet = screen.getByRole('region', { name: 'All timed lyrics, scroll manually' });
     expect(within(sheet).getByText('First line here')).toBeInTheDocument();

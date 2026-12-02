@@ -6,15 +6,6 @@
      parts     buttons, rows and the shell, built from the meanings
 
    A status is never colour alone: every one also has a mark and words (see Status in ui/controls). */
-/* Offline-bundled geometric display face (SIL OFL Space Grotesk variable, weights 300–700). */
-@font-face {
-  font-family: 'Space Grotesk';
-  src: url('/fonts/space-grotesk-latin.woff2') format('woff2');
-  font-weight: 300 700;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
   color-scheme: dark;
 
@@ -51,7 +42,7 @@
   --light-request: #086a93;
   --light-primary-fill: #e8ff3a;
   --light-primary-ink: #14140a;
-  --light-primary-edge: color-mix(in srgb, #16140e 28%, transparent);
+  --light-primary-edge: #16140e;
   --light-shadow-raised: 0 6px 24px rgb(40 34 20 / 18%);
   --light-shadow-overlay: 0 1px 2px rgb(40 34 20 / 10%), 0 12px 32px rgb(40 34 20 / 16%);
   /* Light's depth and light (ADR-0477): cream shows a shadow, so the lift is a shadow and the lit
@@ -570,4 +561,14 @@ html {
 @media (pointer: coarse) {
   :root[data-density='compact'] .density,
   .density[data-density='compact'] { --control-height: 44px; }
+}
+
+/* Offline-bundled geometric display face, served from this site
+   (SIL OFL Space Grotesk variable, weights 300 to 700). */
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/fonts/space-grotesk-latin.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
 }

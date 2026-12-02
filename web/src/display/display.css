@@ -18,9 +18,9 @@
   --scan-white: #fff;       /* tokens.css --scan-white: the QR quiet zone */
   --body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; /* tokens.css --body */
   --weight-strong: 700;     /* tokens.css --weight-strong */
-  --weight-heading: 800;    /* tokens.css --weight-heading */
-  --weight-display: 900;    /* tokens.css --weight-display */
-  --display: 'Arial Black', 'Helvetica Neue', Impact, system-ui, sans-serif; /* tokens.css --display */
+  --weight-heading: 700;    /* tokens.css --weight-heading */
+  --weight-display: 700;    /* tokens.css --weight-display */
+  --display: 'Space Grotesk', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; /* tokens.css --display */
   --radius-pill: 99px;      /* tokens.css --radius-pill */
   --motion-loop-working: 0.9s; /* tokens.css --motion-loop-working */
   --radius: 10px;           /* tokens.css --radius */
