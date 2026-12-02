@@ -157,7 +157,10 @@ def test_studio_session_registered_in_worker_and_catalogue():
 
 
 def test_cloud_studio_queues_then_serves_cached_stems_and_enforces_tenant_isolation(world):  # noqa: F811
-    flags.use("+cloud.brain +cloud.account_mixes +cloud.hosted_media +stem_studio +stem_studio.auto_arrange")
+    flags.use(
+        "+cloud.brain +cloud.account_mixes +cloud.hosted_media "
+        "+stem_studio +stem_studio.auto_arrange"
+    )
     setup = _setup_mix(world)
     client = world["client"]
     headers = setup["headers"]
@@ -226,6 +229,8 @@ def test_cloud_studio_queues_then_serves_cached_stems_and_enforces_tenant_isolat
             )
         ).scalars().all()
     assert any(
-        isinstance(ref, dict) and ref.get("style") == "stem_studio" and ref.get("shape") == custom_shape
+        isinstance(ref, dict)
+        and ref.get("style") == "stem_studio"
+        and ref.get("shape") == custom_shape
         for ref in seam_jobs
     )

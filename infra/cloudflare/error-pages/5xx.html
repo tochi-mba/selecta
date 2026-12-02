@@ -9,7 +9,8 @@ color:var(--ink);font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-se
 main{max-width:520px;width:100%;padding:28px;border:1px solid var(--line);border-radius:10px;
 background:var(--card)}
 .brand{display:flex;align-items:center;gap:10px;margin:0 0 20px;font-weight:700;font-size:20px;
-line-height:1;letter-spacing:-.025em;font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif}
+line-height:1;letter-spacing:-.025em;
+font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif}
 h1{margin:0 0 12px;font-weight:700;font-size:clamp(1.5rem,5vw,2rem);line-height:1.12;
 letter-spacing:-.025em;font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif}
 p{margin:0 0 16px}
@@ -32,7 +33,8 @@ code{user-select:all}
 </style></head><body><main><p class="brand"><svg class="mark" width="40" height="40" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#100f0c"/><circle class="disc" cx="256" cy="256" r="192" fill="#e8ff3a"/><circle class="hole" cx="256" cy="256" r="51" fill="#100f0c"/></svg>SelectaDJ</p><h1>SelectaDJ isn&#x27;t answering</h1><p>SelectaDJ&#x27;s service didn&#x27;t answer just now. Your music, mixes and account are safe. Try again in a moment.</p><p><button type="button" onclick="this.setAttribute('aria-busy','true');this.textContent='Trying again…';location.reload()">Try again</button></p><p class="soft">Reference to quote: <code id="ref"></code></p><p class="soft"><a id="mail" href="mailto:support@selectadj.app">Contact support</a> at support@selectadj.app</p></main><script>
 (function(){var ray='::RAY_ID::';var l='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint8Array(8),c='';
 if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(r);
-for(var i=0;i<8;i++)c+=l[r[i]%l.length];var ref=(ray&&ray.indexOf('::')===-1)?ray:'R-'+c.slice(0,4)+'-'+c.slice(4),
+for(var i=0;i<8;i++)c+=l[r[i]%l.length];
+var ref=(ray&&ray.indexOf('::')===-1)?ray:'R-'+c.slice(0,4)+'-'+c.slice(4),
 t=new Date().toISOString();document.getElementById('ref').textContent=ref+' at '+t;
 var a=document.getElementById('mail');a.href='mailto:support@selectadj.app?subject='+
 encodeURIComponent(document.title)+'&body='+encodeURIComponent('Reference: '+ref+' at '+t+
