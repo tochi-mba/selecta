@@ -9,7 +9,14 @@ from zoneinfo import ZoneInfo
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_lucy_usage_mode import NO_RULES, NOW, WORKSPACE, engine, grant, shadow_build  # noqa: F401
+from test_cloud_lucy_usage_mode import (  # noqa: F401
+    NO_RULES,
+    NOW,
+    WORKSPACE,
+    engine,
+    grant,
+    shadow_build,
+)
 
 from selecta.ai import usage_mode, usage_rollout, usage_units
 from selecta.ai.usage_mode import ENFORCED, SHADOW

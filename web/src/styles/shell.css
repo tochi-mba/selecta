@@ -397,8 +397,8 @@ button.icon { padding: var(--space-dense) var(--space-2); min-width: 40px; }
 /* notifications sit above whatever else is along the bottom */
 .toasts {
   position: fixed;
-  /* Non-inert toasts live outside #root so Undo stays clickable even while a dialog is open. */
-  z-index: var(--layer-toast);
+  /* A consent dialog/drawer is the active task; notifications must stay behind it. */
+  z-index: var(--layer-sheet);
   right: max(var(--space-4), var(--safe-right));
   bottom: calc(var(--bottom-chrome) + var(--keyboard-inset) + var(--space-3));
   display: grid;

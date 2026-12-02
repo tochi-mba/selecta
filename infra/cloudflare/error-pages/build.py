@@ -71,7 +71,8 @@ color:var(--ink);font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-se
 main{max-width:520px;width:100%;padding:28px;border:1px solid var(--line);border-radius:10px;
 background:var(--card)}
 .brand{display:flex;align-items:center;gap:10px;margin:0 0 20px;font-weight:700;font-size:20px;
-line-height:1;letter-spacing:-.025em;font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif}
+line-height:1;letter-spacing:-.025em;
+font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif}
 h1{margin:0 0 12px;font-weight:700;font-size:clamp(1.5rem,5vw,2rem);line-height:1.12;
 letter-spacing:-.025em;font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif}
 p{margin:0 0 16px}
@@ -96,7 +97,8 @@ code{user-select:all}
 SCRIPT = """
 (function(){var ray='::RAY_ID::';var l='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint8Array(8),c='';
 if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(r);
-for(var i=0;i<8;i++)c+=l[r[i]%l.length];var ref=(ray&&ray.indexOf('::')===-1)?ray:'R-'+c.slice(0,4)+'-'+c.slice(4),
+for(var i=0;i<8;i++)c+=l[r[i]%l.length];
+var ref=(ray&&ray.indexOf('::')===-1)?ray:'R-'+c.slice(0,4)+'-'+c.slice(4),
 t=new Date().toISOString();document.getElementById('ref').textContent=ref+' at '+t;
 var a=document.getElementById('mail');a.href='mailto:SUPPORT?subject='+
 encodeURIComponent(document.title)+'&body='+encodeURIComponent('Reference: '+ref+' at '+t+

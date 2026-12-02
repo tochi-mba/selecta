@@ -15,7 +15,7 @@ import { CoverArt } from './CoverArt';
 /** Max songs shown on wide screens; compact phones cap at 5 so titles stay crisp. */
 const MOST_WIDE = 8;
 const MOST_NARROW = 5;
-/** Auto-reveal timing budgets (ms) — enough time for every arc to finish drawing + admire + FLIP out. */
+/** Auto-reveal timing budgets (ms): enough time for every arc to finish drawing + admire + FLIP out. */
 export const MAX_MS = 3200;
 const FRESH_MS = 4500;
 const GRACE_MS = 400;

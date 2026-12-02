@@ -19,7 +19,7 @@
   --primary-ink: #14140a;   /* tokens.css --primary-ink (Dark: var(--accent-ink)) */
   --primary-edge: #e8ff3a;  /* tokens.css --primary-edge (Dark: var(--accent)) */
   --body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; /* tokens.css --body */
-  --display: 'Arial Black', 'Helvetica Neue', Impact, system-ui, sans-serif; /* tokens.css --display */
+  --display: 'Space Grotesk', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; /* tokens.css --display */
   --text-xs: 0.75rem;       /* tokens.css --text-xs */
   --text-sm: 0.875rem;      /* tokens.css --text-sm */
   --text-md: 1rem;          /* tokens.css --text-md */
@@ -28,8 +28,8 @@
   --text-2xl: 2rem;         /* tokens.css --text-2xl */
   --weight-label: 600;      /* tokens.css --weight-label */
   --weight-strong: 700;     /* tokens.css --weight-strong */
-  --weight-heading: 800;    /* tokens.css --weight-heading */
-  --weight-display: 900;    /* tokens.css --weight-display */
+  --weight-heading: 700;    /* tokens.css --weight-heading */
+  --weight-display: 700;    /* tokens.css --weight-display */
   --tracking-eyebrow: 0.075em; /* tokens.css --tracking-eyebrow */
   --radius: 10px;           /* tokens.css --radius */
   --radius-sm: 8px;         /* tokens.css --radius-sm */
@@ -77,8 +77,8 @@
     --panel-2: #ece8db;       /* tokens.css --light-panel-2 */
     --line: #d5cfbd;          /* tokens.css --light-line */
     --ink: #16140e;           /* tokens.css --light-ink */
-    --soft: #6a6555;          /* tokens.css --light-soft */
-    --accent: #2b2a14;        /* tokens.css --light-accent */
+    --soft: #5c5749;          /* tokens.css --light-soft */
+    --accent: #252c12;        /* tokens.css --light-accent */
     --warn: #b93d10;          /* tokens.css --light-warn */
     --ok: #3f7a1a;            /* tokens.css --light-ok */
     --primary-fill: #e8ff3a;  /* tokens.css --light-primary-fill */

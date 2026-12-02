@@ -4,7 +4,7 @@ import { Menu, Section } from '../controls';
 import { DataTable } from '../DataTable';
 import { countOf, ellipsize, relativeTime, Truncate } from '../format';
 import { Combobox, Select, TextField } from '../formControls';
-import { GlossaryDialog, TermHint } from '../Glossary';
+import { GlossaryDialog, InfoTip, TermHint } from '../Glossary';
 import { IconButton, LinkTabs, MenuItem, Popover, SearchField, Slider, VisuallyHidden } from '../primitives';
 import { ThemeChoices, ThemeMenu } from '../ThemeChoice';
 
@@ -34,6 +34,7 @@ export function GalleryParts() {
           <span className="row"><BrandMark /><span>SelectaDJ, with the brand mark beside it</span></span>
           <span>Hidden words follow<VisuallyHidden>, read only by a screen reader</VisuallyHidden>.</span>
           <TermHint term="harmonic-match" />
+          <InfoTip label="About this specimen" text="A quiet disclosure for a caveat that should not crowd the page." />
           <button onClick={() => setGlossary(true)}>Open the glossary</button>
         </div>
         <LinkTabs label="Specimen page links" current="/workshop/diagnostics" items={[{ path: '/workshop', label: 'Overview' }, { path: '/workshop/diagnostics', label: 'Diagnostics' }]} />

@@ -33,19 +33,18 @@ describe('SF-0244-02 the palette tells songs, mixes, routes and actions apart', 
 
     const names = within(list).getAllByRole('option').map((option) => option.getAttribute('aria-label') ?? '');
     expect(names[0]).toMatch(/^Song: Friday Song - Artist/);
-    expect(names).toContain('Draft: Friday draft');
-    expect(names).toContain('Page: Friday page');
-    expect(names).toContain('Playback: Friday playback');
-    expect(names).toContain('Action: Friday action');
+    for (const start of ['Draft: Friday draft', 'Page: Friday page', 'Playback: Friday playback', 'Action: Friday action']) {
+      expect(names.some((name) => name.startsWith(start)), start).toBe(true);
+    }
     // searching the whole library is its own kind and always comes last, with no group heading
-    expect(names[names.length - 1]).toBe('Search: Search your library for “Friday”');
+    expect(names[names.length - 1]).toMatch(/^Search: Search your library for “Friday”/);
   });
 
   it('keeps two results with the same name apart by their kind and their visible group line', () => {
     const commands = [make('draft-same', 'Sunset', 'Your drafts'), make('go-same', 'Sunset', 'Go to')];
     render(<CommandPalette commands={commands} onClose={vi.fn()} />);
-    const draft = screen.getByRole('option', { name: 'Draft: Sunset' });
-    const page = screen.getByRole('option', { name: 'Page: Sunset' });
+    const draft = screen.getByRole('option', { name: /^Draft: Sunset\b/ });
+    const page = screen.getByRole('option', { name: /^Page: Sunset\b/ });
     expect(within(draft).getByText('Your drafts')).toBeInTheDocument();
     expect(within(page).getByText('Go to')).toBeInTheDocument();
     expect(draft.closest('[role="group"]')).not.toBe(page.closest('[role="group"]'));

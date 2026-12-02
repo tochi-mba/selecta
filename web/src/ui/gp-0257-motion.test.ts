@@ -128,7 +128,12 @@ const INVENTORY: Record<string, Severity> = {
   // Make a Mix and Listen (styles/feel-listen.css)
   'feel-listen-skip': 'answers-you', // the ring where a skip was pressed
   'feel-listen-rise': 'arrives', // the next song's card as a real hand-over nears
-  'feel-listen-build-out': 'answers-you', // the build moment leaving once the mix is made
+  // the build moment's arc (feel-listen.css, BuildMoment.tsx): drawn once when the mix is made, never looping
+  'bm-arc-draw': 'arrives', // each transition's arc drawing between two songs
+  'bm-spark-fade': 'arrives', // the spark travelling along an arc as it draws
+  'bm-node-in': 'arrives', // each song's node settling into place
+  'bm-node-ignite': 'arrives', // a node's cover lighting once as its arc reaches it
+  'bm-pill-in': 'arrives', // the move's name over an arc
   // Rooms and devices (styles/feel-rooms.css)
   'feel-qr-wave': 'arrives', // the room's QR code, opacity only, so it scans as drawn
   'feel-beacon': 'arrives', // this device's edge lights once

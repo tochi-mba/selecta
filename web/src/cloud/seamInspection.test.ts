@@ -114,10 +114,13 @@ describe('the mix with this device\'s transitions', () => {
     expect(await askToMake('ws-1', MIX, 0)).toEqual({ queued: false });
   });
 
-  it('offers the browser\'s own moves to change to, and no Stem Studio', () => {
+  it('offers the browser\'s own moves to change to, and Stem Studio only with its flag on', () => {
+    setFlags({ ...ON, stem_studio: false });
     const options = seamOptions();
     expect(options.moves[0]).toMatchObject({ name: 'auto', available: true });
-    expect(options.studio?.available).toBe(false);
+    expect(options.studio).toEqual({ available: false, reason: 'Stem Studio works in the SelectaDJ app on a computer.' });
+    setFlags({ ...ON, stem_studio: true });
+    expect(seamOptions().studio).toEqual({ available: true, reason: null });
   });
 
   it('is switched on in the browser shell only where this device makes transitions', () => {

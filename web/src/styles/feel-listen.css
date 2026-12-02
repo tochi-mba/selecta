@@ -245,6 +245,10 @@
    glow spark, and Song 1 FLIP-morphing into Listen's hero cover. Also opens interactively on demand
    from Listen's hero tools ("Mix arc"). */
 .build-moment {
+  /* each arc, node and cover sets its own start in BuildMoment.tsx; these are the starts without one */
+  --arc-delay: 0ms;
+  --node-delay: 0ms;
+  --ignite-delay: 0ms;
   position: absolute;
   inset: 0;
   z-index: 6;
@@ -318,14 +322,14 @@
   opacity: 0.14;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: bm-arc-draw var(--arc-dur, var(--motion-spring-release)) var(--spring-gentle) var(--arc-delay, 0ms) forwards;
+  animation: bm-arc-draw var(--arc-dur, var(--motion-spring-release)) var(--spring-gentle) var(--arc-delay) forwards;
 }
 .bm-arc-stroke {
   stroke: url(#bm-arc-blend);
   stroke-width: 2;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: bm-arc-draw var(--arc-dur, var(--motion-spring-release)) var(--spring-gentle) var(--arc-delay, 0ms) forwards;
+  animation: bm-arc-draw var(--arc-dur, var(--motion-spring-release)) var(--spring-gentle) var(--arc-delay) forwards;
 }
 .bm-arc-braid {
   stroke: var(--request);
@@ -333,7 +337,7 @@
   opacity: 0.85;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: bm-arc-draw var(--arc-dur, var(--motion-spring-release)) var(--spring-gentle) calc(var(--arc-delay, 0ms) + 70ms) forwards;
+  animation: bm-arc-draw var(--arc-dur, var(--motion-spring-release)) var(--spring-gentle) calc(var(--arc-delay) + 2 * var(--motion-stagger)) forwards;
 }
 .bm-arc-wordplay .bm-arc-stroke,
 .bm-arc-wordplay .bm-arc-glow { stroke: var(--warn); }
@@ -358,7 +362,7 @@
 .bm-spark {
   fill: var(--playing);
   opacity: 0;
-  animation: bm-spark-fade var(--arc-dur, var(--motion-spring-release)) var(--motion-ease) var(--arc-delay, 0ms) forwards;
+  animation: bm-spark-fade var(--arc-dur, var(--motion-spring-release)) var(--motion-ease) var(--arc-delay) forwards;
 }
 .bm-arc-wordplay .bm-spark { fill: var(--warn); }
 .bm-arc-pill {
@@ -376,7 +380,7 @@
   text-overflow: ellipsis;
   pointer-events: none;
   opacity: 0;
-  animation: bm-pill-in var(--motion-reveal) var(--motion-ease) var(--arc-delay, 0ms) forwards;
+  animation: bm-pill-in var(--motion-reveal) var(--motion-ease) var(--arc-delay) forwards;
 }
 .bm-arc-pill-wordplay {
   border-color: color-mix(in srgb, var(--warn) 60%, var(--border));
@@ -395,7 +399,7 @@
   color: var(--text);
   text-align: center;
   opacity: 0;
-  animation: bm-node-in var(--motion-spring-snappy) var(--spring-snappy) var(--node-delay, 0ms) forwards;
+  animation: bm-node-in var(--motion-spring-snappy) var(--spring-snappy) var(--node-delay) forwards;
 }
 button.build-moment-node { cursor: pointer; }
 .build-moment-cover {
@@ -408,13 +412,18 @@ button.build-moment-node { cursor: pointer; }
   background: var(--surface-control);
   overflow: hidden;
   box-shadow: var(--shadow-rest);
-  animation: bm-node-ignite var(--motion-spring-snappy) var(--spring-snappy) var(--ignite-delay, 0ms) 1;
+  animation: bm-node-ignite var(--motion-spring-snappy) var(--spring-snappy) var(--ignite-delay) 1;
 }
 .build-moment-node.is-current .build-moment-cover,
-button.build-moment-node:hover .build-moment-cover,
 button.build-moment-node:focus-visible .build-moment-cover {
   border-color: var(--playing);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--playing) 35%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  button.build-moment-node:hover .build-moment-cover {
+    border-color: var(--playing);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--playing) 35%, transparent);
+  }
 }
 .build-moment-cover .cover-art {
   display: grid;
@@ -439,8 +448,10 @@ button.build-moment-node:focus-visible .build-moment-cover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.build-moment-node.is-current .build-moment-title,
-button.build-moment-node:hover .build-moment-title { color: var(--text); }
+.build-moment-node.is-current .build-moment-title { color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  button.build-moment-node:hover .build-moment-title { color: var(--text); }
+}
 
 @keyframes bm-arc-draw {
   from { stroke-dashoffset: 1; }

@@ -79,6 +79,8 @@ from selecta.seam_making import (
     windows_for,
 )
 from selecta.seam_records import read_seam_record
+from selecta.seam_staleness import ENGINE_REV
+from selecta.seam_staleness import swapped_by_old_fallback as _swapped_by_old_fallback
 from selecta.stems import prune_cache, seconds_separating, window_is_ready
 from selecta.studio import LANES, SIDES, windows_to_separate
 
@@ -160,30 +162,6 @@ def _unlink_after_readers(path: Path) -> None:
         except PermissionError:
             time.sleep(0.02)
     path.unlink(missing_ok=True)
-
-
-ENGINE_REV = 2
-"""Bumped when transition routing/shaping improves so stale auto `cut_on_one` fallbacks refresh
-once without re-rendering existing good blends."""
-
-
-def _swapped_by_old_fallback(state: dict) -> bool:
-    """Seams from before cuts became the last resort, or stale auto `cut_on_one` fallbacks/warnings
-    saved before the upgraded transition engine (`ENGINE_REV`)."""
-    if state.get("status") != "ready":
-        return False
-    req_move = (state.get("request") or {}).get("move")
-    if "tried" not in state:
-        return state.get("style") != req_move
-    if (
-        flags.on("planner.smart_routing")
-        and req_move in (None, "auto")
-        and state.get("style") == "cut_on_one"
-        and (state.get("fell_back") or state.get("passed") is False)
-        and int(state.get("engine_rev") or 0) < ENGINE_REV
-    ):
-        return True
-    return False
 
 
 class SeamStore:

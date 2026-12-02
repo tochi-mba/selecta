@@ -424,11 +424,16 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
             )
         else:
             studio_wanted = False
-            # cloud.key_moved_blend: two songs the member said line up carry their shared bars, as an
-            # uploaded-music mix's seams do (`hosted_brain.pair_preferences`); every other pair, and
-            # every pair with the flag off, asks exactly as before
-            context = (hosted_brain.studio_context(engine, workspace_id, songs[0]["sha256"],
-                                                   songs[1]["sha256"]) if brain is not None else None)
+            # cloud.key_moved_blend: two songs the member said line up carry their shared bars, as
+            # an uploaded-music mix's seams do (`hosted_brain.pair_preferences`); every other pair,
+            # and every pair with the flag off, asks exactly as before
+            context = (
+                hosted_brain.studio_context(
+                    engine, workspace_id, songs[0]["sha256"], songs[1]["sha256"]
+                )
+                if brain is not None
+                else None
+            )
             if brain is not None:
                 pair_key = (songs[0]["sha256"].lower(), songs[1]["sha256"].lower())
                 prefs = hosted_brain.pair_preferences(

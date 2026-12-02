@@ -1,7 +1,7 @@
 import { KeyboardEvent, PointerEvent, ReactNode, RefObject, useEffect, useState } from 'react';
 import { FlagId } from '../flags';
-import { navigate } from '../router';
-import { Action, Menu } from '../ui/controls';
+import { PageLink } from '../shell/PageLink';
+import { Action } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { View } from './shared';
 
@@ -136,47 +136,22 @@ export function MixActions({
       )}
       {layout === 'classic' && undoAction}
       {firstProblem !== null && on('seam_inspector') && <button onClick={jumpToProblem}><Icon name="warning" /> Jump to first problem</button>}
-      {layout === 'classic' ? (
-        <Menu title="More mix actions" label={<><Icon name="more" /> More</>}>
-          {!inDraft && ready < seams && analysisAvailable && (
-            <Action role="menuitem" run={renderAll} disabled={!waiting}>
-              {waiting ? 'Render every transition' : rendering ? `Rendering ${ready} of ${seams}…` : blocked ? 'Fix transition timing to continue' : 'Change failed transitions to continue'}
-            </Action>
-          )}
-          {mixLength > 1 && on('export') && <button type="button" role="menuitem" onClick={() => setExporting(true)}>Download audio</button>}
-          {on('lucy') && <button type="button" role="menuitem" onClick={() => navigate(`/mixes/lucy?${askLucy.toString()}`)}>Ask Lucy about this mix</button>}
-          {inDraft ? (
-            <>
-              <button type="button" role="menuitem" onClick={backToCurrent}>Back to current mix</button>
-              <button type="button" role="menuitem" className="destructive" onClick={() => setConfirmDelete(true)}><Icon name="trash" /> Delete</button>
-            </>
-          ) : (
-            <>
-              <button type="button" role="menuitem" onClick={() => setView('Mixes')}>New mix</button>
-              <button type="button" role="menuitem" className="destructive" onClick={() => setConfirmClear(order)}>Clear</button>
-            </>
-          )}
-        </Menu>
+      {!inDraft && ready < seams && analysisAvailable && (
+        <Action run={renderAll} disabled={!waiting}>
+          {waiting ? 'Render every transition' : rendering ? `Rendering ${ready} of ${seams}…` : blocked ? 'Fix transition timing to continue' : 'Change failed transitions to continue'}
+        </Action>
+      )}
+      {mixLength > 1 && on('export') && <button onClick={() => setExporting(true)}>Download audio</button>}
+      {on('lucy') && <PageLink className="button" to={`/mixes/lucy?${askLucy.toString()}`}>Ask Lucy about this mix</PageLink>}
+      {inDraft ? (
+        <>
+          <button className="destructive" onClick={() => setConfirmDelete(true)}><Icon name="trash" /> Delete</button>
+          <button onClick={backToCurrent}>Back to current mix</button>
+        </>
       ) : (
         <>
-          {!inDraft && ready < seams && analysisAvailable && (
-            <Action run={renderAll} disabled={!waiting}>
-              {waiting ? 'Render every transition' : rendering ? `Rendering ${ready} of ${seams}…` : blocked ? 'Fix transition timing to continue' : 'Change failed transitions to continue'}
-            </Action>
-          )}
-          {mixLength > 1 && on('export') && <button onClick={() => setExporting(true)}>Download audio</button>}
-          {on('lucy') && <button type="button" onClick={() => navigate(`/mixes/lucy?${askLucy.toString()}`)}>Ask Lucy about this mix</button>}
-          {inDraft ? (
-            <>
-              <button className="destructive" onClick={() => setConfirmDelete(true)}><Icon name="trash" /> Delete</button>
-              <button onClick={backToCurrent}>Back to current mix</button>
-            </>
-          ) : (
-            <>
-              <button onClick={() => setView('Mixes')}>New mix</button>
-              <button className="destructive" onClick={() => setConfirmClear(order)}>Clear</button>
-            </>
-          )}
+          <button onClick={() => setView('Mixes')}>New mix</button>
+          <button className="destructive" onClick={() => setConfirmClear(order)}>Clear</button>
         </>
       )}
     </>
