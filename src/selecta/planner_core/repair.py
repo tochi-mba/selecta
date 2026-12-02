@@ -17,6 +17,10 @@ from typing import Any
 MAX_REPAIRS = 4
 """Renders after the first before giving up to the fallback cut."""
 
+MAX_PER_MOVE = 2
+"""Max rendered takes of one move before pivoting to a different move family, so repair slots are
+never exhausted retrying five cue pairs of one failing recipe."""
+
 NEAR_MISS = {"beat alignment": 20.0, "level fall": 3.0, "entry level": 1.5}
 """How far past its limit a check may land and still count as a near miss."""
 
@@ -226,24 +230,31 @@ def good_enough(facts: AuditFacts) -> bool:
 
 
 def _following(
-    failed: Option, facts: AuditFacts, options: Sequence[Option], tried: set
+    failed: Option,
+    facts: AuditFacts,
+    options: Sequence[Option],
+    tried: set,
+    move_renders: int = 1,
 ) -> int | None:
-    """The untried option most likely to fix what just failed, by its place in the list."""
+    """The untried option most likely to fix what just failed, by its place in the list.
+    After `MAX_PER_MOVE` failed renders of the same move, pivots to a different move so the
+    repair budget explores alternative move families instead of falling straight to fallback."""
     fixes = {check.fix for check in facts.failures}
     remaining = [(i, o) for i, o in enumerate(options) if o.key not in tried]
-    if "shorten" in fixes:
-        shorter = [i for i, o in remaining if o.move == failed.move and o.bars < failed.bars]
-        if shorter:
-            return shorter[0]
-    if "move_cue" in fixes or "close_gap" in fixes:
-        moved = [
-            i
-            for i, o in remaining
-            if o.move == failed.move
-            and (o.exit_cue != failed.exit_cue or o.entry_cue != failed.entry_cue)
-        ]
-        if moved:
-            return moved[0]
+    if move_renders < MAX_PER_MOVE:
+        if "shorten" in fixes:
+            shorter = [i for i, o in remaining if o.move == failed.move and o.bars < failed.bars]
+            if shorter:
+                return shorter[0]
+        if "move_cue" in fixes or "close_gap" in fixes:
+            moved = [
+                i
+                for i, o in remaining
+                if o.move == failed.move
+                and (o.exit_cue != failed.exit_cue or o.entry_cue != failed.entry_cue)
+            ]
+            if moved:
+                return moved[0]
     other = [i for i, o in remaining if o.move != failed.move]
     return other[0] if other else (remaining[0][0] if remaining else None)
 
@@ -257,9 +268,10 @@ def next_step(
 
     ACCEPT the last take if it passed. Otherwise TRY the option most likely to fix what failed: a
     shorter overlap of the same move for `shorten`, other cues for the same move for `move_cue` or
-    `close_gap`, else another move, else anything untried. A recipe that built no script just
-    moves on to the next untried option in rank order. FALLBACK once nothing is left, or once more
-    than `max_repairs` renders after the first have failed.
+    `close_gap` (up to `MAX_PER_MOVE` rendered takes of one move), else another move, else anything
+    untried. A recipe that built no script just moves on to the next untried option in rank order.
+    FALLBACK once nothing is left, or once more than `max_repairs` renders after the first have
+    failed.
     """
     renders = sum(attempt.audit is not None for attempt in attempts)
     if not attempts:
@@ -272,7 +284,13 @@ def next_step(
         if last.audit is None:
             following = next((i for i, o in enumerate(options) if o.key not in tried), None)
         else:
-            following = _following(options[last.option], last.audit, options, tried)
+            failed = options[last.option]
+            move_renders = sum(
+                1
+                for attempt in attempts
+                if attempt.audit is not None and options[attempt.option].move == failed.move
+            )
+            following = _following(failed, last.audit, options, tried, move_renders)
     if following is None or renders > max_repairs:
         return RepairStep(FALLBACK)
     return RepairStep(TRY, following)

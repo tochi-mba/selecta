@@ -35,6 +35,11 @@ PLANNER_AS_BEFORE = {
     "planner.phrase_offsets": False,
     "planner.style_trajectory": False,
     "planner.moments": False,
+    "planner.smart_routing": False,
+    "planner.move_shaping": False,
+    "analysis.drops": False,
+    "planner.breakdown_swap": False,
+    "move.double_drop": False,
 }
 """Planner rules on by default since the baseline (the owner's approval, 2026-12-01)."""
 BRIDGE_ON = {"move.tempo_bridge": True}

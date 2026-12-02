@@ -18,6 +18,15 @@ export const PLANNER_MOVES: Readonly<Record<string, { live: SeamMove; beatmatche
   echo_out: { live: 'echo_out', beatmatched: false },
   // exits.py: A's last two beats into a room as A fades over a beat; the live wash is the same
   reverb_wash: { live: 'reverb_wash', beatmatched: false },
+  // exits.py: 1-beat resonant high-pass breath into B's drop/chorus; live seamScript plays it
+  drop_swap: { live: 'drop_swap', beatmatched: false },
+  // exits.py: 2-bar high-pass low-end sweep building tension, then B snaps in full on beat 1
+  hp_tension_cut: { live: 'hp_tension_cut', beatmatched: false },
+  // exits.py: turntable brake / tension loop roll mapped cleanly onto live FX moves
+  vinyl_brake: { live: 'vinyl_brake', beatmatched: false },
+  loop_roll_build: { live: 'loop_roll_build', beatmatched: false },
+  // double_drop plays as a beatmatched bass-swap blend live when not pre-rendered
+  double_drop: { live: 'bass_swap_blend', beatmatched: true },
   // blend.py rides both songs to a shared tempo; the live engine never changes the playing song's speed
   tempo_ramp: null,
   // exits.py throws A's last sung word into a delay; the browser knows no word timing

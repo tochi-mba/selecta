@@ -19,8 +19,10 @@
  */
 
 import type { RenderedClip } from '../seams';
+import { resample } from '../analysis/resample';
 import { STRETCH_MAX_WINDOW_SECONDS } from '../stretchLimits';
 import type { RenderSeamResponse, RenderSeamSource } from '../workers/renderWorker';
+import type { VocalSpans } from './audit';
 import { RENDER_IMPLEMENTATION } from './ids';
 import { roundHalfEven } from './npy';
 import { ACCEPT, type Attempted, type AuditFacts, goodEnough, MAX_REPAIRS, nextStep, type Option, takeStep, TIGHTEN, TRY } from './repair';
@@ -50,7 +52,11 @@ export type SongAudio = {
  * is fetched by index), null when the recipe built none there. */
 export type RankedOption = { index: number; option: Option; script?: string | null };
 
-export type MakerRender = (script: string, sources: RenderSeamSource[], options: { signal?: AbortSignal; timeoutMs: number }) => Promise<RenderSeamResponse>;
+export type MakerRender = (
+  script: string,
+  sources: RenderSeamSource[],
+  options: { signal?: AbortSignal; timeoutMs: number; vocalSpans?: VocalSpans },
+) => Promise<RenderSeamResponse>;
 
 export type MakerInput = {
   options: readonly RankedOption[];
@@ -60,6 +66,8 @@ export type MakerInput = {
   b: SongAudio;
   render: MakerRender;
   fetchScript(index: number): Promise<string | null>;
+  /** Optional sensed singing spans (in song seconds) for audit vocal-overlap checks. */
+  vocalSpans?: VocalSpans;
   /** Epoch milliseconds by which a clip must be made. */
   deadline: number;
   now?: () => number;
@@ -124,15 +132,39 @@ export function tightened(script: TransitionScript, offset: number): TransitionS
   return { ...script, b: later(script.b), extras: script.extras.map(later) };
 }
 
-/** The windows of the two decoded songs this script reads, stereo, made for this call alone. */
+/** The windows of the two decoded songs this script reads, stereo at 44,100 Hz, made for this
+ * call alone. Decoded songs at another device rate (e.g. 48,000 Hz) have only the needed windows
+ * cleanly resampled into 44,100 Hz so rendering works on every sound card. */
 export function sourcesFor(script: TransitionScript, a: SongAudio, b: SongAudio): RenderSeamSource[] {
   return neededWindows(script).map(({ ref, from, to }) => {
     const song = ref.song === a.songId ? a.audio : b.audio;
-    const end = Math.min(Math.max(to, from), song.length);
-    const left = song.getChannelData(0).slice(from, end);
-    const right = song.numberOfChannels > 1 ? song.getChannelData(1).slice(from, end) : left.slice();
-    return { ref: writeSourceRef(ref), channels: [left, right], offset: from, length: song.length };
+    if (song.sampleRate === SAMPLE_RATE) {
+      const end = Math.min(Math.max(to, from), song.length);
+      const left = song.getChannelData(0).slice(from, end);
+      const right = song.numberOfChannels > 1 ? song.getChannelData(1).slice(from, end) : left.slice();
+      return { ref: writeSourceRef(ref), channels: [left, right], offset: from, length: song.length };
+    }
+    const rate = song.sampleRate;
+    const padSamples = Math.ceil(0.01 * rate);
+    const srcFrom = Math.max(0, Math.floor((from / SAMPLE_RATE) * rate) - padSamples);
+    const srcTo = Math.min(song.length, Math.ceil((Math.max(to, from) / SAMPLE_RATE) * rate) + padSamples);
+    const rawLeft = song.getChannelData(0).slice(srcFrom, srcTo);
+    const rawRight = song.numberOfChannels > 1 ? song.getChannelData(1).slice(srcFrom, srcTo) : rawLeft;
+    const left = resample(rawLeft, rate, SAMPLE_RATE);
+    const right = song.numberOfChannels > 1 ? resample(rawRight, rate, SAMPLE_RATE) : left.slice();
+    const offset = Math.round((srcFrom * SAMPLE_RATE) / rate);
+    const length = Math.round((song.length * SAMPLE_RATE) / rate);
+    return { ref: writeSourceRef(ref), channels: [left, right], offset, length };
   });
+}
+
+function clampUnit(signal: Float32Array): Float32Array {
+  for (let index = 0; index < signal.length; index += 1) {
+    const value = signal[index];
+    if (value > 1) signal[index] = 1;
+    else if (value < -1) signal[index] = -1;
+  }
+  return signal;
 }
 
 function rms(channels: readonly Float32Array[], from: number, to: number, scale = 1): number {
@@ -153,7 +185,8 @@ const decibels = (value: number): number => 20 * Math.log10(Math.max(value, 1e-9
 
 /** Whether the clip is much louder or quieter than the native songs it joins, at their levels. */
 export function loudnessProblem(clip: readonly Float32Array[], a: SongAudio, aStart: number, b: SongAudio, bEnd: number): string | null {
-  const span = Math.round(NEIGHBOUR_SECONDS * SAMPLE_RATE);
+  const rate = a.audio.sampleRate || SAMPLE_RATE;
+  const span = Math.round(NEIGHBOUR_SECONDS * rate);
   const before = decibels(rms(songChannels(a.audio), aStart - span, aStart, a.level));
   const after = decibels(rms(songChannels(b.audio), bEnd, bEnd + span, b.level));
   const level = decibels(rms(clip, 0, clip[0].length));
@@ -171,16 +204,25 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
   const implementation = RENDER_IMPLEMENTATION;
   const none = (reason: string): NoSeam => ({ status: 'none', reason, attempts, tookMs: now() - started, implementation });
   const { a, b } = input;
-  if (a.audio.sampleRate !== SAMPLE_RATE || b.audio.sampleRate !== SAMPLE_RATE) {
-    return none(`the songs play at ${a.audio.sampleRate} Hz here, and transitions are made at ${SAMPLE_RATE} Hz`);
+  const targetRate = a.audio.sampleRate;
+  if (!(Number.isInteger(targetRate) && targetRate > 0) || b.audio.sampleRate !== targetRate) {
+    return none(`the songs play at ${a.audio.sampleRate} Hz and ${b.audio.sampleRate} Hz, which do not match`);
   }
+  const aDuration = a.audio.length / targetRate;
 
   const renderOnce = async (script: TransitionScript): Promise<RenderSeamResponse | { status: 'stopped'; reason: string }> => {
     const left = input.deadline - now();
     if (input.signal?.aborted) return { status: 'stopped', reason: 'it was no longer wanted' };
     if (left <= 0) return { status: 'stopped', reason: 'it ran out of time' };
+    const withDuration = typeof script.meta.a_duration === 'number'
+      ? script
+      : { ...script, meta: { ...script.meta, a_duration: aDuration } };
     try {
-      return await input.render(scriptToJson(script), sourcesFor(script, a, b), { signal: input.signal, timeoutMs: left });
+      return await input.render(scriptToJson(withDuration), sourcesFor(withDuration, a, b), {
+        signal: input.signal,
+        timeoutMs: left,
+        ...(input.vocalSpans ? { vocalSpans: input.vocalSpans } : {}),
+      });
     } catch (problem) {
       return { status: 'stopped', reason: input.signal?.aborted ? 'it was no longer wanted' : `it ran out of time (${problem instanceof Error ? problem.message : String(problem)})` };
     }
@@ -217,13 +259,16 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
     if (clip.length !== 2 || clip[0].length !== roundHalfEven(script.duration * SAMPLE_RATE) || clip[1].length !== clip[0].length) {
       return none('the transition came back the wrong length');
     }
-    const aStartSample = roundHalfEven(aSourceStart(script) * SAMPLE_RATE);
-    const bEndSample = roundHalfEven(bSourceEnd(script) * SAMPLE_RATE);
-    const loud = loudnessProblem(clip, a, aStartSample, b, bEndSample);
+    const outClip = targetRate === SAMPLE_RATE
+      ? clip
+      : clip.map((channel) => clampUnit(resample(channel, SAMPLE_RATE, targetRate)));
+    const aStartSample = roundHalfEven(aSourceStart(script) * targetRate);
+    const bEndSample = roundHalfEven(bSourceEnd(script) * targetRate);
+    const loud = loudnessProblem(outClip, a, aStartSample, b, bEndSample);
     if (loud) return none(loud);
     const rendered: RenderedClip = {
-      channels: clip,
-      sampleRate: SAMPLE_RATE,
+      channels: outClip,
+      sampleRate: targetRate,
       aStartSample,
       bEndSample,
       levels: { a: a.level, b: b.level },
@@ -267,12 +312,14 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
     if (step.action === ACCEPT && made.kind === 'ready') return finish(made, index, move, false);
   }
 
-  // the cut: a clean one beats a near miss, which plays only when not even the cut is clean
+  // fallback: a clean musical fallback beats a near miss, but a clean-enough musical near miss
+  // beats falling all the way back to a bare dry cut_on_one (which skips 5 overlap checks).
   const began = now();
   const cutMove = input.fallback?.option.move ?? 'cut_on_one';
   const cut = input.fallback ? await take(input.fallback.script, cutMove) : { kind: 'skipped' as const, reason: 'the planner sent no fallback' };
   if (cut.kind === 'stopped') return held ? finish(held.made, held.option, held.move, false) : none(cut.reason);
   attempts.push({ option: 'fallback', move: cutMove, facts: cut.kind === 'ready' ? cut.facts : null, skipped: cut.kind === 'skipped' ? cut.reason : undefined, tightened: cut.kind === 'ready' ? cut.tightened : undefined, ms: now() - began });
+  if (held && cutMove === 'cut_on_one' && held.move !== 'cut_on_one') return finish(held.made, held.option, held.move, false);
   if (cut.kind === 'ready' && (cut.facts.passed || held === null)) return finish(cut, 'fallback', cutMove, true);
   if (held) return finish(held.made, held.option, held.move, false);
   return none(cut.kind === 'skipped' ? `no transition could be made: ${cut.reason}` : 'no transition could be made');

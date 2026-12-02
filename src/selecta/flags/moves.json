@@ -71,6 +71,12 @@
       "label": "Loop roll",
       "about": "Tightens the last bar into faster 1/2, 1/4, and 1/8 beat rolls with a rising filter sweep, then releases straight into the next song's drop."
     },
+    "move.double_drop": {
+      "label": "Double drop",
+      "about": "Aligns both songs' builds bar for bar so both drops hit together on beat one, trading bass cleanly on the phrase line.",
+      "requires": ["analysis.drops"],
+      "default": true
+    },
     "move.word_cut": {
       "label": "Word cut",
       "about": "One song sets a phrase up, and the next one sings it.",
@@ -178,8 +184,8 @@
     },
     "analysis.drops": {
       "label": "Drops",
-      "about": "A section that comes in loud after quieter bars, with its kick and bass back, counts as a drop: the next song can come in on it, and a song with one is left only once its first drop has played. Read from what every song already has measured. Off until it has been listened to.",
-      "default": false
+      "about": "A section that comes in loud after quieter bars, with its kick and bass back, counts as a drop: the next song can come in on it, and a song with one is left only once its first drop has played. Read from what every song already has measured.",
+      "default": true
     },
     "planner.phrase_offsets": {
       "label": "Phrases that line up",
@@ -188,9 +194,25 @@
     },
     "planner.breakdown_swap": {
       "label": "Breakdown swap",
-      "about": "A blend whose next song's drop lands just as the first song leaves is preferred: the next song builds under the first, and its drop is the one that hits. Off until it has been listened to.",
+      "about": "A blend whose next song's drop lands just as the first song leaves is preferred: the next song builds under the first, and its drop is the one that hits.",
       "requires": ["analysis.drops"],
-      "default": false
+      "default": true
+    },
+    "planner.smart_routing": {
+      "label": "Smart move routing",
+      "about": "Uses genre playbooks, relevance-scaled harmony, Ishizaki tempo comfort, and tiered fallbacks so pairs pick fitting blends or musical effect exits instead of falling back to dry cuts.",
+      "default": true
+    },
+    "planner.move_shaping": {
+      "label": "Adaptive move shaping",
+      "about": "Shapes every transition's bass-swap curve, mid-clash carve, filter trajectory, and effect tail to the exact two tracks playing.",
+      "default": true
+    },
+    "planner.auto_stems": {
+      "label": "Automatic stem moves",
+      "about": "Automatically upgrades vocal-overlap blends with vocal-stem muting and selects signature stem moves in auto mode when stems are available.",
+      "requires": ["stems"],
+      "default": true
     },
     "planner.style_trajectory": {
       "label": "A set that moves without wandering",

@@ -69,13 +69,36 @@ def fact_of(row: Mapping[str, Any]) -> dict[str, Any]:
     """One song's measured facts, the member's corrections first."""
     bpm = row["override_bpm"] or row["bpm"]
     steady = row["constant_tempo"]
+    grid_conf = _number(row.get("grid_confidence"), 3)
+    key_conf = _number(row.get("key_confidence"), 3)
+    sections = _sections(row["sections"])
+    intro_bars = 0
+    outro_bars = 0
+    if sections:
+        if sections[0]["label"] == "intro":
+            intro_bars = max(0, sections[0]["end_bar"] - sections[0]["start_bar"])
+        if sections[-1]["label"] in ("outro", "break"):
+            outro_bars = max(0, sections[-1]["end_bar"] - sections[-1]["start_bar"])
+    blendable = (
+        None
+        if steady is None and grid_conf is None
+        else (
+            (grid_conf is None or grid_conf >= 0.62)
+            and (steady is not False or (grid_conf or 0.0) >= 0.75)
+        )
+    )
     return {
         "bpm": _number(bpm, 2) if bpm else None,
         "key": policy.clean_text(row["override_camelot"] or row["camelot"], 8) or None,
         "energy": _number(row["energy"], 3),
         "lufs": _number(row["lufs"], 1),
         "constant_tempo": None if steady is None else bool(steady),
-        "sections": _sections(row["sections"]),
+        "grid_confidence": grid_conf,
+        "key_confidence": key_conf,
+        "blendable": blendable,
+        "intro_bars": intro_bars,
+        "outro_bars": outro_bars,
+        "sections": sections,
     }
 
 
@@ -86,7 +109,8 @@ def _select(workspace_id: str) -> Any:
                         song_overrides.c.workspace_id == workspace_id)
     return (
         sa.select(analysis.c.song_id, analysis.c.bpm, analysis.c.camelot, analysis.c.energy,
-                  analysis.c.lufs, analysis.c.constant_tempo, analysis.c.sections,
+                  analysis.c.lufs, analysis.c.constant_tempo, analysis.c.grid_confidence,
+                  analysis.c.key_confidence, analysis.c.sections,
                   song_overrides.c.bpm.label("override_bpm"),
                   song_overrides.c.camelot.label("override_camelot"))
         .select_from(analysis.outerjoin(song_overrides, corrected))

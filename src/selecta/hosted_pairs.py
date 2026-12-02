@@ -176,6 +176,7 @@ def _reusable_seam(
                 seams_table.c.style,
                 seams_table.c.rating,
                 seams_table.c.passed,
+                seams_table.c.fell_back,
             )
             .join(
                 made,
@@ -202,6 +203,7 @@ def _reusable_seam(
         eligible = [
             r for r in rows
             if r["passed"] is not False
+            and r["fell_back"] is not True
             and r["rating"] != "bad"
             and r["style"] not in avoid
             and (last_move is None or r["style"] != last_move)
@@ -212,6 +214,7 @@ def _reusable_seam(
         eligible.sort(
             key=lambda r: (
                 0 if r["rating"] == "good" else 1,
+                1 if r["style"] == "cut_on_one" else 0,
                 int(used.get(r["style"], 0)),
             )
         )
