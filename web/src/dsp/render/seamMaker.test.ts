@@ -137,13 +137,18 @@ describe('the seam maker', () => {
     expect(made).toMatchObject({ status: 'clip', option: 'fallback', fellBack: true, passed: true });
   });
 
-  it('plays a near miss only when not even the cut comes out clean', async () => {
+  it('prefers a musical near-miss blend over a bare cut_on_one fallback, while a clean non-cut fallback still wins', async () => {
     const near = failed('level fall', 4.5, 3.5, 'move_cue');
     const options = [ranked(0, 'bass_swap_blend', 16, 40, scriptText({ aStart: 10 }))];
     const cutFails = rig([(script) => ready(script, near), (script) => ready(script, failed('quiet time', 4, 1.2, 'close_gap'))], { options });
     expect(await makeSeam(cutFails.input)).toMatchObject({ status: 'clip', option: 0, nearMiss: true, fellBack: false });
     const cutClean = rig([(script) => ready(script, near), (script) => ready(script, PASSED)], { options });
-    expect(await makeSeam(cutClean.input)).toMatchObject({ status: 'clip', option: 'fallback', passed: true });
+    expect(await makeSeam(cutClean.input)).toMatchObject({ status: 'clip', option: 0, nearMiss: true, fellBack: false });
+    const echoClean = rig([(script) => ready(script, near), (script) => ready(script, PASSED)], {
+      options,
+      fallback: { option: option('echo_out', 0, 30), script: scriptText({ aStart: 50, style: 'echo_out' }) },
+    });
+    expect(await makeSeam(echoClean.input)).toMatchObject({ status: 'clip', option: 'fallback', move: 'echo_out', passed: true });
   });
 
   it('has no clip once the deadline has passed, and renders nothing', async () => {
@@ -169,9 +174,26 @@ describe('the seam maker', () => {
     expect(await makeSeam(loud.input)).toMatchObject({ status: 'none', reason: 'it came out louder than the songs around it' });
   });
 
-  it('makes nothing where the songs play at a rate the renderer does not work at', async () => {
-    const { render, input } = rig([], { options: [ranked(0, 'bass_swap_blend', 16, 40, scriptText())], a: song(1, 60, 0.1, 1, 48_000), b: song(2, 60, 0.1, 1, 48_000) });
-    expect(await makeSeam(input)).toMatchObject({ status: 'none' });
-    expect(render).not.toHaveBeenCalled();
+  it('resamples matching 48 kHz songs cleanly and returns a 48 kHz clip, while refusing mismatched song rates', async () => {
+    const { render, input } = rig([(script) => ready(script, PASSED)], {
+      options: [ranked(0, 'bass_swap_blend', 16, 40, scriptText({ aStart: 10 }))],
+      a: song(1, 60, 0.1, 1, 48_000),
+      b: song(2, 60, 0.1, 1, 48_000),
+    });
+    const made = await makeSeam(input);
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(made).toMatchObject({ status: 'clip', passed: true });
+    if (made.status === 'clip') {
+      expect(made.rendered.sampleRate).toBe(48_000);
+      expect(made.rendered.aStartSample).toBe(10 * 48_000);
+      expect(made.rendered.bEndSample).toBe(4 * 48_000);
+    }
+    const mismatch = rig([], {
+      options: [ranked(0, 'bass_swap_blend', 16, 40, scriptText())],
+      a: song(1, 60, 0.1, 1, 44_100),
+      b: song(2, 60, 0.1, 1, 48_000),
+    });
+    expect(await makeSeam(mismatch.input)).toMatchObject({ status: 'none' });
+    expect(mismatch.render).not.toHaveBeenCalled();
   });
 });

@@ -252,9 +252,28 @@ def analyse(
          "swing_bars": features.swing_bars.astype(np.float16)}
         if features.pattern_bars is not None and features.swing_bars is not None else {}
     )
+    extra_bars = {
+        **(
+            {"vocal_bars": features.vocal_bars.astype(np.float16)}
+            if features.vocal_bars is not None else {}
+        ),
+        **(
+            {"keyness_bars": features.keyness_bars.astype(np.float16)}
+            if features.keyness_bars is not None else {}
+        ),
+        **(
+            {"centroid_bars": features.centroid_bars.astype(np.float32)}
+            if features.centroid_bars is not None else {}
+        ),
+        **(
+            {"sub_bass_bars": features.sub_bass_bars.astype(np.float16)}
+            if features.sub_bass_bars is not None else {}
+        ),
+    }
     np.savez_compressed(
         output,
         **rhythm,
+        **extra_bars,
         beats=grid.beats,
         bar_starts=grid.bar_starts.astype(np.int32),
         raw_beats=grid.raw_beats.astype(np.float32),

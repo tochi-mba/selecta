@@ -56,10 +56,18 @@ RHYTHM_ARRAYS = ("pattern_bars", "swing_bars")
 existed don't have them, and nothing re-analyses a library for them: an absent pattern is no
 opinion on rhythm. Read only with `planner.rhythm_fit` on, so with it off nothing more is read."""
 
+EXTRA_BAR_ARRAYS = ("vocal_bars", "keyness_bars", "centroid_bars", "sub_bass_bars")
+"""Optional per-bar vocal activity, tonal clarity, brightness, and sub-bass share arrays."""
+
 
 def song_arrays() -> tuple[str, ...]:
     """The arrays a `SongInfo` is built from in this build."""
-    return SONG_ARRAYS + RHYTHM_ARRAYS if flags.on("planner.rhythm_fit") else SONG_ARRAYS
+    arrays = SONG_ARRAYS
+    if flags.on("planner.rhythm_fit"):
+        arrays = arrays + RHYTHM_ARRAYS
+    if flags.on("planner.smart_routing") or flags.on("planner.move_shaping"):
+        arrays = arrays + EXTRA_BAR_ARRAYS
+    return arrays
 
 Family = Literal["hiphop", "rnb", "dance", "afro", "latin", "rock", "pop", "other"]
 
@@ -122,6 +130,10 @@ class SongInfo:
     mfcc_bars: np.ndarray | None = None
     pattern_bars: np.ndarray | None = None
     swing_bars: np.ndarray | None = None
+    vocal_bars: np.ndarray | None = None
+    keyness_bars: np.ndarray | None = None
+    centroid_bars: np.ndarray | None = None
+    sub_bass_bars: np.ndarray | None = None
     _line_index: tuple | None = field(default=None, repr=False, compare=False)
     _phrases: dict[int, float] | None = field(default=None, repr=False, compare=False)
     _drops: list[int] | None = field(default=None, repr=False, compare=False)
@@ -190,6 +202,111 @@ class SongInfo:
             return 0.0
         earlier = [line.end for line in self.lines if line.start < time]
         return (time - max(earlier)) if earlier else time
+
+    def has_vocal_signal(self) -> bool:
+        """True when vocals are known via synced lyrics, instrumental flag, or bar vocal_bars."""
+        return bool(
+            self.vocals_known
+            or self.instrumental
+            or (self.vocal_bars is not None and self.vocal_bars.size > 0)
+        )
+
+    def vocal_activity_at(self, bar: int) -> float | None:
+        """Estimated vocal presence [0, 1] for `bar`, from lyrics if known else `vocal_bars`."""
+        if self.instrumental:
+            return 0.0
+        if self.vocals_known:
+            start = self.bar_time(bar)
+            end = (
+                self.bar_time(bar + 1)
+                if bar + 1 < self.bar_starts.size
+                else start + self.period * self.beats_per_bar
+            )
+            span = max(end - start, 1e-6)
+            return float(np.clip(self.vocal_seconds(start, end) / span, 0.0, 1.0))
+        if self.vocal_bars is not None and 0 <= bar < self.vocal_bars.size:
+            return float(self.vocal_bars[bar])
+        return None
+
+    def bar_vocal_free(self, bar: int, threshold: float = 0.32) -> bool | None:
+        """Whether `bar` is free of singing, or None when no vocal signal exists."""
+        level = self.vocal_activity_at(bar)
+        return None if level is None else level < threshold
+
+    def estimated_vocal_seconds(self, start: float, end: float) -> float:
+        """Seconds of singing in `[start, end]`, using exact lyrics when known else `vocal_bars`."""
+        if self.instrumental or end <= start:
+            return 0.0
+        if self.vocals_known:
+            return self.vocal_seconds(start, end)
+        if self.vocal_bars is None or self.vocal_bars.size == 0:
+            return 0.0
+        first_bar = self.bar_at(start)
+        last_bar = min(self.bar_at(end), self.vocal_bars.size - 1)
+        bar_len = self.period * self.beats_per_bar
+        total = 0.0
+        for bar in range(first_bar, last_bar + 1):
+            b0 = self.bar_time(bar)
+            b1 = self.bar_time(bar + 1) if bar + 1 < self.bar_starts.size else b0 + bar_len
+            overlap = max(0.0, min(end, b1) - max(start, b0))
+            if overlap > 0 and float(self.vocal_bars[bar]) >= 0.35:
+                total += overlap * float(np.clip(self.vocal_bars[bar], 0.0, 1.0))
+        return total
+
+    def keyness_mean(self, start_bar: int, end_bar: int) -> float:
+        """Mean tonal clarity [0, 1] across `[start_bar, end_bar)`. Computed from stored
+        `keyness_bars` or on the fly from `chroma_bars`, defaulting to 0.55."""
+        lo = max(0, start_bar)
+        hi = max(lo + 1, end_bar)
+        if self.keyness_bars is not None and self.keyness_bars.size:
+            sl = self.keyness_bars[lo : min(hi, self.keyness_bars.size)]
+            if sl.size:
+                return float(np.mean(sl))
+        if self.chroma_bars is not None and self.chroma_bars.size:
+            from selecta.analysis.key import keyness_from_chroma
+
+            sl = self.chroma_bars[lo : min(hi, self.chroma_bars.shape[0])]
+            if sl.size:
+                return float(np.mean(keyness_from_chroma(sl)))
+        return 0.55
+
+    def sub_bass_mean(self, start_bar: int, end_bar: int) -> float:
+        """Mean sub-bass share (<90 Hz vs <200 Hz) in [0, 1], defaulting to 0.45."""
+        if self.sub_bass_bars is None or self.sub_bass_bars.size == 0:
+            return 0.45
+        lo = max(0, start_bar)
+        hi = min(max(lo + 1, end_bar), self.sub_bass_bars.size)
+        return float(np.mean(self.sub_bass_bars[lo:hi])) if hi > lo else 0.45
+
+    def centroid_mean(self, start_bar: int, end_bar: int) -> float:
+        """Mean spectral centroid in Hz across `[start_bar, end_bar)`, defaulting to 1800 Hz."""
+        if self.centroid_bars is None or self.centroid_bars.size == 0:
+            return 1800.0
+        lo = max(0, start_bar)
+        hi = min(max(lo + 1, end_bar), self.centroid_bars.size)
+        return float(np.mean(self.centroid_bars[lo:hi])) if hi > lo else 1800.0
+
+    def breakdown_spans(self) -> list[tuple[int, int]]:
+        """Contiguous low-energy/low-bass breakdown spans (>= 4 bars) useful for breakdown swaps."""
+        if self.energy_bars is None or self.energy_bars.size < 8:
+            return []
+        usual_e = float(np.median(self.energy_bars))
+        usual_low = float(np.median(self.low_share_bars)) if self.low_share_bars.size else 0.3
+        low_mask = (self.energy_bars < usual_e * 0.78) & (
+            self.low_share_bars < max(usual_low * 0.8, 0.25)
+        )
+        spans: list[tuple[int, int]] = []
+        start = None
+        for idx, flag in enumerate(low_mask):
+            if flag and start is None:
+                start = idx
+            elif not flag and start is not None:
+                if idx - start >= 4:
+                    spans.append((start, idx))
+                start = None
+        if start is not None and low_mask.size - start >= 4:
+            spans.append((start, int(low_mask.size)))
+        return spans
 
     def bars_in(self, seconds: float) -> int:
         bar_length = self.period * self.beats_per_bar
@@ -560,6 +677,7 @@ def build_song(row, features: dict, lyric, corrected) -> SongInfo:
         rms_db_bars=features["rms_db_bars"].astype(np.float32),
         mfcc_bars=features["mfcc_bars"].astype(np.float32),
         **_rhythm(features, bar_starts.size),
+        **_extra_bars(features, bar_starts.size),
     )
 
 
@@ -572,3 +690,14 @@ def _rhythm(features: dict, bars: int) -> dict:
     if pattern.ndim != 2 or pattern.shape != (bars, 32) or swing.shape != (bars,):
         return {}
     return {"pattern_bars": pattern.astype(np.float32), "swing_bars": swing.astype(np.float32)}
+
+
+def _extra_bars(features: dict, bars: int) -> dict:
+    """Optional 1-D per-bar arrays (`vocal_bars`, `keyness_bars`, `centroid_bars`, `sub_bass_bars`)
+    when present and matching the song's bar count."""
+    out: dict[str, np.ndarray] = {}
+    for name in EXTRA_BAR_ARRAYS:
+        arr = features.get(name)
+        if arr is not None and getattr(arr, "shape", None) == (bars,):
+            out[name] = arr.astype(np.float32)
+    return out

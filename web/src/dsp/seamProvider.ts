@@ -476,8 +476,9 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
       // the planner's choice keeps its move and length; only where B lands and how fast it runs are
       // corrected to what the audio says (phaseLock.ts)
       if (lock && !(unsafe && !unsafe.ok)) ({ schedule, request: scripted } = lockPhase(scripted, schedule, request.from, request.to));
-      // the planner's choice is played as planned; stems are weighed only when this device chooses
-      if (options.stems && !plan && !(unsafe && !unsafe.ok)) {
+      // the planner's choice is played as planned; stems are weighed when this device chooses,
+      // OR when the account's live plan fell all the way back to a bare cut_on_one
+      if (options.stems && (!plan || schedule.style === 'cut_on_one') && !(unsafe && !unsafe.ok)) {
         const stretchStem: StemStretcher = async (channels, sampleRate, ramp) => {
           try {
             if (!stretcher) stretcher = makeStretcher();

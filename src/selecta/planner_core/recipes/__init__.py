@@ -57,7 +57,12 @@ class Recipe:
 def all_recipes() -> dict[str, Recipe]:
     """Recipes the planner can pick from bar cues. Word cuts need word timing from a lyric link,
     so `selecta.styles.wordplay` is reached through the word-link search instead."""
-    from selecta.planner_core.recipes.blend import bass_swap_blend, filter_sweep, tempo_ramp
+    from selecta.planner_core.recipes.blend import (
+        bass_swap_blend,
+        double_drop,
+        filter_sweep,
+        tempo_ramp,
+    )
     from selecta.planner_core.recipes.exits import (
         cut_on_one,
         delay_throw,
@@ -98,11 +103,9 @@ def all_recipes() -> dict[str, Recipe]:
             "tempo_ramp",
             tempo_ramp,
             True,
-            lengths=(4,),
+            lengths=(8, 4) if flags.on("planner.smart_routing") else (4,),
             max_gap=0.16,
-            description="Ride both songs to a shared tempo for a short overlap",
-            # every rated ramp was disliked, and its design forces the 4-bar overlap the
-            # ratings also ruled out, so it only renders when a person asks for it by name
+            description="Ride both songs to a shared tempo for an overlap",
             on_request=True,
         ),
     ]
@@ -171,6 +174,19 @@ def all_recipes() -> dict[str, Recipe]:
                 loop_roll_build,
                 False,
                 description="Tighten A's final bar into accelerating beat rolls into B's drop",
+            )
+        )
+    if flags.on("move.double_drop"):
+        recipes.append(
+            Recipe(
+                "double_drop",
+                double_drop,
+                True,
+                lengths=(8, 16),
+                description=(
+                    "Align both builds so both drops land together on beat one "
+                    "with clean bass handover"
+                ),
             )
         )
     return {recipe.name: recipe for recipe in recipes}

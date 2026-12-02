@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
 from selecta.analysis.song import Cue, SongInfo
-from selecta.audit.checks import AuditReport, audit, audit_facts
+from selecta.audit.checks import AuditReport, audit, audit_facts, beat_offset
 from selecta.planner_core.choose import (
     _BLEND_BARS_BY_FAMILY,
     BLEND_MAX_GAP,
@@ -39,8 +39,19 @@ from selecta.planner_core.choose import (
     tempo_gap,
 )
 from selecta.planner_core.chord_answers import Lined
-from selecta.planner_core.repair import ACCEPT, MAX_REPAIRS, TRY, Attempted, Option, next_step
+from selecta.planner_core.repair import (
+    ACCEPT,
+    MAX_REPAIRS,
+    TIGHTEN,
+    TRY,
+    Attempted,
+    Option,
+    good_enough,
+    next_step,
+    take_step,
+)
 from selecta.render.engine import Rendered, SongCache, render
+from selecta.render.script import Warp
 
 __all__ = [
     "BLEND_MAX_GAP",
@@ -89,7 +100,88 @@ class Choice:
     fell_back: bool = False
 
 
-_HARD_FAILURES = frozenset({"beat_alignment", "clipping", "silence", "vocal_clash"})
+_HARD_FAILURES = frozenset({
+    "beat alignment",
+    "beat_alignment",
+    "true peak",
+    "true_peak",
+    "quiet time",
+    "quiet_time",
+    "vocal overlap",
+    "vocal_overlap",
+})
+
+
+def _tighten_rendered(
+    rendered: Rendered,
+    report: AuditReport,
+    do_render,
+    cache: SongCache,
+) -> tuple[Rendered, AuditReport]:
+    """Mirror Desktop `seam_making.tighten_beats` & Browser `seamMaker.ts`: when beats miss by a
+    steady measurable offset, shift B (and any part following B) by `-offset`, re-render once, and
+    keep whichever take is closer to passing."""
+    first_facts = audit_facts(report)
+    if take_step(first_facts).action != TIGHTEN:
+        return rendered, report
+    offset = beat_offset(rendered)
+    if offset is None:
+        return rendered, report
+    script = rendered.script
+    b_shifted = replace(script.b, warp=Warp(script.b.warp.output, script.b.warp.source - offset))
+    extras_shifted = [
+        replace(part, warp=Warp(part.warp.output, part.warp.source - offset))
+        if part.follows_b
+        else part
+        for part in script.extras
+    ]
+    nudged = replace(script, b=b_shifted, extras=extras_shifted)
+    second_rendered = do_render(nudged, cache)
+    second_report = audit(second_rendered)
+    if take_step(first_facts, audit_facts(second_report)).take == 1:
+        return second_rendered, second_report
+    return rendered, report
+
+
+def _shape_rescue(
+    rendered: Rendered,
+    report: AuditReport,
+    do_render,
+    cache: SongCache,
+) -> tuple[Rendered, AuditReport]:
+    """Active shaping feedback: when a beatmatched blend fails only `low end clash` or `harmony`
+    (with no hard beat/vocal/peak failure), tighten the bass crossover dip and add a deeper
+    outgoing mid-band carve and re-render once before giving up on the blend."""
+    from selecta import flags
+    from selecta.render.script import Curve
+
+    if report.passed or not flags.on("planner.move_shaping"):
+        return rendered, report
+    fail_names = {getattr(c, "name", "") for c in report.failures}
+    if not (fail_names <= {"low end clash", "harmony"}) or not fail_names:
+        return rendered, report
+    script = rendered.script
+    if not script.expects_beats_aligned or "swap" not in script.meta:
+        return rendered, report
+    start, end = script.overlap
+    swap = float(script.meta["swap"])
+    beat = float(script.meta.get("period") or 0.5)
+    half = beat * 0.45
+    a_part = script.a
+    b_part = script.b
+    if "low end clash" in fail_names:
+        a_part = replace(a_part, low=Curve([(swap - half, 1.0), (swap, 0.45), (swap + half, 0.0)]))
+        b_part = replace(b_part, low=Curve([(swap - half, 0.0), (swap, 0.45), (swap + half, 1.0)]))
+    if "harmony" in fail_names:
+        ramp = max((swap - start) * 0.3, 0.25)
+        a_part = replace(a_part, mid=Curve([(start, 1.0), (start + ramp, 0.68), (end, 0.68)]))
+    rescued_script = replace(script, a=a_part, b=b_part)
+    second_rendered = do_render(rescued_script, cache)
+    second_report = audit(second_rendered)
+    first_facts = audit_facts(report)
+    if take_step(first_facts, audit_facts(second_report)).take == 1:
+        return second_rendered, second_report
+    return rendered, report
 
 
 def choose_transition(
@@ -138,26 +230,36 @@ def choose_transition(
         else:
             rendered = do_render(script, cache)
             report = audit(rendered)
+            rendered, report = _tighten_rendered(rendered, report, do_render, cache)
+            rendered, report = _shape_rescue(rendered, report, do_render, cache)
+            facts = audit_facts(report)
             attempts.append(Attempt(candidate, report))
-            heard.append(Attempted(step.option, audit_facts(report)))
+            heard.append(Attempted(step.option, facts))
             fail_names = {getattr(c, "name", "") for c in report.failures}
             fail_count = len(report.failures)
             if (
                 not report.passed
-                and fail_count == 1
+                and candidate.recipe.name != "cut_on_one"
                 and not (fail_names & _HARD_FAILURES)
-                and best_near_miss is None
+                and (good_enough(facts) or fail_count == 1)
+                and (best_near_miss is None or fail_count < best_near_miss[0])
             ):
                 best_near_miss = (fail_count, rendered, report, candidate)
         step = next_step(options, heard, max_repairs)
         if step.action == ACCEPT:
             return Choice(rendered, report, candidate, attempts)
 
-    safe = fallback_candidate(a, b)
+    failed_moves = frozenset(
+        att.candidate.recipe.name
+        for att in attempts
+        if att.report is not None and not att.report.passed
+    )
+    safe = fallback_candidate(a, b, exclude=failed_moves)
     script = safe.recipe.make(a, b, safe.exit_cue, safe.entry_cue, safe.bars)
     rendered = do_render(script, cache)
     report = audit(rendered)
-    if not report.passed and best_near_miss is not None:
+    # A clean-enough musical near miss (no hard safety failure) beats falling back to a bare dry cut
+    if best_near_miss is not None and (not report.passed or safe.recipe.name == "cut_on_one"):
         _, held_rendered, held_report, held_candidate = best_near_miss
         return Choice(held_rendered, held_report, held_candidate, attempts, fell_back=True)
     return Choice(rendered, report, replace(safe), attempts, fell_back=True)

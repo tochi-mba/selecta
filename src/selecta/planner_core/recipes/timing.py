@@ -117,7 +117,19 @@ def beat_lock(
         shared_times = a.beats[a_start : a_end + 1] - a.beats[a_start] + lead_times[-1]
         master_tempo = a.bpm
     else:
-        master_tempo = float(np.sqrt(a.bpm * folded_bpm))
+        from selecta import flags
+
+        if flags.on("planner.smart_routing"):
+            # Ishizaki (2009) asymmetric split: speeding up hurts less than slowing down,
+            # so bias the meeting tempo slightly toward the faster song.
+            faster_weight = 0.58
+            master_tempo = float(
+                (a.bpm ** (1.0 - faster_weight)) * (folded_bpm**faster_weight)
+                if folded_bpm > a.bpm
+                else (a.bpm**faster_weight) * (folded_bpm ** (1.0 - faster_weight))
+            )
+        else:
+            master_tempo = float(np.sqrt(a.bpm * folded_bpm))
         lead = np.diff(a.beats[a_start - pre_beats : a_start + 1])
         lead_times = _ramped_times(lead, 1.0, master_tempo / a.bpm)
         period = 60.0 / master_tempo

@@ -67,6 +67,11 @@ describe('the planner move table', () => {
     expect(liveMoveFor('cut_on_one')).toEqual({ live: 'cut_on_one', beatmatched: false });
     expect(liveMoveFor('echo_out')).toEqual({ live: 'echo_out', beatmatched: false });
     expect(liveMoveFor('reverb_wash')).toEqual({ live: 'reverb_wash', beatmatched: false });
+    expect(liveMoveFor('drop_swap')).toEqual({ live: 'drop_swap', beatmatched: false });
+    expect(liveMoveFor('hp_tension_cut')).toEqual({ live: 'hp_tension_cut', beatmatched: false });
+    expect(liveMoveFor('vinyl_brake')).toEqual({ live: 'vinyl_brake', beatmatched: false });
+    expect(liveMoveFor('loop_roll_build')).toEqual({ live: 'loop_roll_build', beatmatched: false });
+    expect(liveMoveFor('double_drop')).toEqual({ live: 'bass_swap_blend', beatmatched: true });
     expect(liveMoveFor('tempo_ramp')).toBeNull();
     expect(liveMoveFor('delay_throw')).toBeNull();
     // loops and tempo walks only play from the planner's rendered script
@@ -75,7 +80,22 @@ describe('the planner move table', () => {
     expect(liveMoveFor('word_cut')).toBeNull();
     expect(liveMoveFor('toString')).toBeNull();
     // every recipe in planner_core/recipes/__init__.py all_recipes has a row, the flagged ones too
-    expect(Object.keys(PLANNER_MOVES).sort()).toEqual(['bass_swap_blend', 'cut_on_one', 'delay_throw', 'echo_out', 'filter_sweep', 'loop_room', 'reverb_wash', 'tempo_bridge', 'tempo_ramp']);
+    expect(Object.keys(PLANNER_MOVES).sort()).toEqual([
+      'bass_swap_blend',
+      'cut_on_one',
+      'delay_throw',
+      'double_drop',
+      'drop_swap',
+      'echo_out',
+      'filter_sweep',
+      'hp_tension_cut',
+      'loop_roll_build',
+      'loop_room',
+      'reverb_wash',
+      'tempo_bridge',
+      'tempo_ramp',
+      'vinyl_brake',
+    ]);
   });
 });
 

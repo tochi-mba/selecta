@@ -299,7 +299,14 @@ def test_lyrics_from_the_store_open_the_long_blends_and_the_core_takes_its_best(
 def test_a_core_seam_renders_at_most_six_times_however_often_takes_fail(fake_studio):
     a, b = _pair()
     take = engine_core.core_seam(a, b)
-    assert take.fell_back and take.move == "cut_on_one"
+    assert take.fell_back and take.move in {
+        "echo_out", "hp_tension_cut", "reverb_wash", "vinyl_brake", "drop_swap", "cut_on_one",
+    }
+    assert len(fake_studio.taken) <= engine_core.renders_at_most() == 6
+    fake_studio.taken.clear()
+    with flags.bound({"planner.smart_routing": False}):
+        legacy_take = engine_core.core_seam(a, b)
+    assert legacy_take.fell_back and legacy_take.move == "cut_on_one"
     assert len(fake_studio.taken) <= engine_core.renders_at_most() == 6
 
 

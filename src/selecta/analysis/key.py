@@ -30,6 +30,11 @@ _CAMELOT_MINOR = {9: 8, 4: 9, 11: 10, 6: 11, 1: 12, 8: 1, 3: 2, 10: 3, 5: 4, 0: 
 _KS_MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
 _KS_MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
 
+# Faraldo EDMA / electronic-pop pitch-class profiles (stronger tonic/fifth/flat-7 weight for
+# club, hip-hop, afro, and modern pop where classical Krumhansl-Schmuckler underperforms).
+_EDMA_MAJOR = np.array([1.00, 0.29, 0.50, 0.40, 0.60, 0.56, 0.32, 0.80, 0.31, 0.48, 0.42, 0.39])
+_EDMA_MINOR = np.array([1.00, 0.31, 0.44, 0.58, 0.33, 0.49, 0.29, 0.78, 0.43, 0.34, 0.53, 0.32])
+
 
 @dataclass
 class KeyResult:
@@ -120,6 +125,51 @@ def chroma_key(chroma_profile: np.ndarray) -> str:
             if score > best_score:
                 best_score, best_name = score, f"{_NAMES[tonic]} {label}"
     return best_name
+
+
+def chroma_key_edma(chroma_profile: np.ndarray) -> tuple[str, float]:
+    """EDM/pop-tuned key detection blending Faraldo EDMA and Krumhansl-Schmuckler profiles via
+    normalized Pearson correlation, returning `(key_name, confidence in [0.15, 0.85])`. Used in
+    Cloud workers (where S-KEY is blocked by licence) for higher accuracy on electronic, afro,
+    hip-hop, and pop tracks."""
+    vec = np.asarray(chroma_profile, dtype=np.float64)
+    if vec.ndim == 2:
+        vec = vec.mean(axis=0)
+    profile = vec - vec.mean()
+    norm = float(np.linalg.norm(profile))
+    if norm < 1e-9:
+        return "C major", 0.15
+    profile = profile / norm
+    blended_maj = 0.65 * (_EDMA_MAJOR / _EDMA_MAJOR.max()) + 0.35 * (_KS_MAJOR / _KS_MAJOR.max())
+    blended_min = 0.65 * (_EDMA_MINOR / _EDMA_MINOR.max()) + 0.35 * (_KS_MINOR / _KS_MINOR.max())
+    scores: list[tuple[float, str]] = []
+    for tonic in range(12):
+        for template, label in ((blended_maj, "major"), (blended_min, "minor")):
+            shifted = np.roll(template - template.mean(), tonic)
+            t_norm = float(np.linalg.norm(shifted)) or 1.0
+            scores.append((float(np.dot(profile, shifted / t_norm)), f"{_NAMES[tonic]} {label}"))
+    scores.sort(key=lambda pair: -pair[0])
+    best_score, best_name = scores[0]
+    runner_up = scores[1][0] if len(scores) > 1 else 0.0
+    margin = max(best_score - runner_up, 0.0)
+    # Calibrated confidence capped below neural S-KEY (reflecting chroma reliability ~0.70)
+    confidence = float(np.clip(0.20 + 0.50 * max(best_score, 0.0) + 1.2 * margin, 0.15, 0.82))
+    return best_name, round(confidence, 3)
+
+
+def keyness_from_chroma(chroma_bars: np.ndarray) -> np.ndarray:
+    """Per-bar tonal clarity in [0, 1] (`1 - normalized entropy` of 12-bin chroma). Percussive
+    intros/outros score near 0.1-0.25 (key barely matters); lush synths/chords score 0.6-0.95."""
+    bars = np.asarray(chroma_bars, dtype=np.float64)
+    if bars.ndim != 2 or bars.shape[0] == 0 or bars.shape[1] != 12:
+        return np.zeros(0, dtype=np.float32)
+    clipped = np.maximum(bars, 0.0)
+    totals = clipped.sum(axis=1, keepdims=True)
+    probs = np.where(totals > 1e-9, clipped / np.maximum(totals, 1e-9), 1.0 / 12.0)
+    entropy = -np.sum(probs * np.log(np.maximum(probs, 1e-12)), axis=1) / np.log(12.0)
+    # Scale contrast so flat noise -> ~0.0 and clear triad (3 active bins) -> ~0.8+
+    raw = np.clip(1.0 - entropy, 0.0, 1.0)
+    return np.clip(raw * 1.65, 0.0, 1.0).astype(np.float32)
 
 
 def keys_compatible(a: str, b: str) -> bool:

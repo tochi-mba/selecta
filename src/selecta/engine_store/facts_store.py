@@ -387,6 +387,9 @@ def _hosted(path: Path) -> tuple[SongFacts, float]:
                 pattern_bars=data["pattern_bars"].astype(np.float32),
                 swing_bars=data["swing_bars"].astype(np.float32),
             )
+        for name in ("vocal_bars", "keyness_bars", "centroid_bars", "sub_bass_bars"):
+            if name in data.files:
+                arrays[name] = data[name].astype(np.float32)
     facts = SongFacts(
         bpm=summary["bpm"],
         constant_tempo=bool(summary["constant_tempo"]),

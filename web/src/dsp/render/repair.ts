@@ -3,6 +3,7 @@
  * and this browser decide the same way from the same ranked options and audit facts. */
 
 export const MAX_REPAIRS = 4;
+export const MAX_PER_MOVE = 2;
 
 /** How far past its limit a check may land and still count as a near miss. */
 export const NEAR_MISS: Readonly<Record<string, number>> = { 'beat alignment': 20.0, 'level fall': 3.0, 'entry level': 1.5 };
@@ -65,6 +66,7 @@ export interface Option {
   bars: number;
   exitCue: CueFields;
   entryCue: CueFields;
+  keyMove?: number;
 }
 
 export interface Attempted {
@@ -113,18 +115,20 @@ export function goodEnough(facts: AuditFacts): boolean {
   return true;
 }
 
-function following(failed: Option, facts: AuditFacts, options: readonly Option[], tried: Set<string>): number | null {
+function following(failed: Option, facts: AuditFacts, options: readonly Option[], tried: Set<string>, moveRenders = 1): number | null {
   const fixes = new Set(facts.failures.map((check) => check.fix));
   const remaining = options.map((option, index) => ({ option, index })).filter(({ option }) => !tried.has(optionKey(option)));
-  if (fixes.has('shorten')) {
-    const shorter = remaining.filter(({ option }) => option.move === failed.move && option.bars < failed.bars);
-    if (shorter.length) return shorter[0].index;
-  }
-  if (fixes.has('move_cue') || fixes.has('close_gap')) {
-    const moved = remaining.filter(
-      ({ option }) => option.move === failed.move && (!sameCue(option.exitCue, failed.exitCue) || !sameCue(option.entryCue, failed.entryCue)),
-    );
-    if (moved.length) return moved[0].index;
+  if (moveRenders < MAX_PER_MOVE) {
+    if (fixes.has('shorten')) {
+      const shorter = remaining.filter(({ option }) => option.move === failed.move && option.bars < failed.bars);
+      if (shorter.length) return shorter[0].index;
+    }
+    if (fixes.has('move_cue') || fixes.has('close_gap')) {
+      const moved = remaining.filter(
+        ({ option }) => option.move === failed.move && (!sameCue(option.exitCue, failed.exitCue) || !sameCue(option.entryCue, failed.entryCue)),
+      );
+      if (moved.length) return moved[0].index;
+    }
   }
   const other = remaining.filter(({ option }) => option.move !== failed.move);
   if (other.length) return other[0].index;
@@ -145,7 +149,9 @@ export function nextStep(options: readonly Option[], attempts: readonly Attempte
       const found = options.findIndex((option) => !tried.has(optionKey(option)));
       next = found < 0 ? null : found;
     } else {
-      next = following(optionAt(options, last.option), last.audit, options, tried);
+      const failed = optionAt(options, last.option);
+      const moveRenders = attempts.filter((attempt) => attempt.audit !== null && optionAt(options, attempt.option).move === failed.move).length;
+      next = following(failed, last.audit, options, tried, moveRenders);
     }
   }
   if (next === null || renders > maxRepairs) return step(FALLBACK);
@@ -197,11 +203,20 @@ function cueFromJson(data: unknown[]): CueFields {
 }
 
 export function optionToJson(option: Option): object {
-  return { move: option.move, bars: Math.trunc(option.bars), exit_cue: cueToJson(option.exitCue), entry_cue: cueToJson(option.entryCue) };
+  const out: Record<string, unknown> = { move: option.move, bars: Math.trunc(option.bars), exit_cue: cueToJson(option.exitCue), entry_cue: cueToJson(option.entryCue) };
+  if (option.keyMove) out.key_move = Math.trunc(option.keyMove);
+  return out;
 }
 
 export function optionFromJson(data: Record<string, unknown>): Option {
-  return { move: String(data.move), bars: readInt(data.bars), exitCue: cueFromJson(data.exit_cue as unknown[]), entryCue: cueFromJson(data.entry_cue as unknown[]) };
+  const keyMove = data.key_move !== undefined && data.key_move !== null ? readInt(data.key_move) : 0;
+  return {
+    move: String(data.move),
+    bars: readInt(data.bars),
+    exitCue: cueFromJson(data.exit_cue as unknown[]),
+    entryCue: cueFromJson(data.entry_cue as unknown[]),
+    ...(keyMove ? { keyMove } : {}),
+  };
 }
 
 export function attemptedToJson(attempt: Attempted): object {

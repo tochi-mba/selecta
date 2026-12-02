@@ -47,8 +47,8 @@ from selecta.workers.engine_seams import Take
 
 ENGINE = "planner-core"
 MARK = "core"
-HOSTED_STEM_MOVES = frozenset({"vocal_ride", "stem_intertwine"})
-"""Stem moves a hosted seam with stems can make (module notes)."""
+HOSTED_STEM_MOVES = frozenset({"vocal_ride", "stem_intertwine", "stem_arrange"})
+"""Stem moves a hosted seam with stems can make (explicitly or via `planner.auto_stems`)."""
 BAR_NAMES = ("energy_bars", "low_share_bars", "rms_db_bars", "chroma_bars", "mfcc_bars")
 
 
@@ -93,7 +93,14 @@ def song_from_facts(
                 "bar_starts": data["bar_starts"].astype(np.int32),
                 **{name: data[name].astype(np.float32) for name in BAR_NAMES},
                 **{name: data[name].astype(np.float32)
-                   for name in ("pattern_bars", "swing_bars")
+                   for name in (
+                       "pattern_bars",
+                       "swing_bars",
+                       "vocal_bars",
+                       "keyness_bars",
+                       "centroid_bars",
+                       "sub_bass_bars",
+                   )
                    if name in data.files and name in wanted},
             }
     except (OSError, ValueError, KeyError) as error:
@@ -161,7 +168,20 @@ def core_seam(
     chords = leaving_after(chords, a, leave_after)
     used_dict = dict(used_moves) if used_moves else None
     with flags.bound(_all_flags_with({"analysis.vocal_sense": stems, KEY_FLAG: key_move})):
-        made = _stem_take(a, b, style, cache, leave_after) if stems else None
+        made: Take | list[dict] | None = None
+        if stems and style in HOSTED_STEM_MOVES:
+            made = _stem_take(a, b, style, cache, leave_after)
+        elif (
+            stems
+            and style is None
+            and flags.on("planner.auto_stems")
+            and render_fn is None
+        ):
+            auto_stem = _pick_auto_stem_move(
+                a, b, used_dict, recent_moves, avoid_moves, preferred_moves
+            )
+            if auto_stem is not None:
+                made = _stem_take(a, b, auto_stem, cache, leave_after)
         if isinstance(made, Take):
             return made
         asked = style if style in all_recipes() else None
@@ -182,6 +202,25 @@ def core_seam(
             chords=chords,
             render_fn=render_fn,
         )
+        # Vocal-overlap / fallback rescue: if auto planning fell back to cut_on_one and stems are
+        # available, try a stem transition before settling for a dry cut.
+        if (
+            stems
+            and style is None
+            and render_fn is None
+            and flags.on("planner.auto_stems")
+            and (choice.fell_back or choice.candidate.recipe.name == "cut_on_one")
+            and made is None
+        ):
+            rescue_move = _pick_auto_stem_move(
+                a, b, used_dict, recent_moves, avoid_moves, preferred_moves, rescue=True
+            )
+            if rescue_move is not None:
+                rescued = _stem_take(a, b, rescue_move, cache, leave_after)
+                if isinstance(rescued, Take):
+                    return rescued
+                if rescued:
+                    made = rescued
     tried = [*(made or []), *(
         {"move": attempt.candidate.recipe.name,
          "why": "no script there" if attempt.report is None
@@ -193,6 +232,73 @@ def core_seam(
     why = "; ".join(choice.candidate.reasons)
     return Take(choice.rendered, choice.report, choice.candidate.recipe.name, why,
                 choice.fell_back, tried, skipped)
+
+
+def _pick_auto_stem_move(
+    a: SongInfo,
+    b: SongInfo,
+    used_moves: Mapping[str, int] | None,
+    recent_moves: Sequence[str] | None,
+    avoid_moves: set[str] | frozenset[str] | None,
+    preferred_moves: set[str] | frozenset[str] | None,
+    *,
+    rescue: bool = False,
+) -> str | None:
+    """Selectively pick a hosted Spleeter stem move in auto mode when it genuinely elevates the
+    seam (requested by Lucy's `preferred_moves`, vocal-overlap rescue, or up to ~35% creative
+    stem moments per mix without repeating back-to-back)."""
+    from selecta.analysis.key import camelot_distance
+    from selecta.planner_core.fit import folded_gap
+    from selecta.planner_core.moves import move_on
+
+    avoid = avoid_moves or frozenset()
+    preferred = preferred_moves or frozenset()
+    recent = tuple(recent_moves or ())
+    used = used_moves or {}
+
+    if a.beats_per_bar != b.beats_per_bar or min(a.grid_confidence, b.grid_confidence) < 0.72:
+        return None
+    gap = folded_gap(a, b)
+    if gap > 0.045:
+        return None
+    if camelot_distance(a.camelot, b.camelot) > 3:
+        return None
+
+    # Honor explicit creative stem hints from Lucy or steering first
+    for name in ("vocal_ride", "stem_intertwine", "stem_arrange"):
+        if name in preferred and name not in avoid and move_on(name):
+            return name
+
+    # Enforce selective budget (max ~35% of mix seams, never two stem moves back-to-back)
+    if not rescue:
+        if recent and recent[-1] in HOSTED_STEM_MOVES:
+            return None
+        total = sum(int(v) for v in used.values()) or len(recent)
+        stem_used = sum(int(used.get(m, 0)) for m in HOSTED_STEM_MOVES)
+        if not used and recent:
+            stem_used = sum(1 for m in recent if m in HOSTED_STEM_MOVES)
+        # Wait until at least 1 normal seam has played unless rescuing, and cap share at 35%
+        if total == 0 or (stem_used + 1) / (total + 1) > 0.35:
+            return None
+
+    # Rank candidate stem moves by the pair's acoustic anatomy
+    order: list[str] = []
+    if a.has_vocal_signal() or b.has_vocal_signal():
+        order.append("vocal_ride")
+    if gap <= 0.03 and camelot_distance(a.camelot, b.camelot) <= 2:
+        order.append("stem_intertwine")
+    order.append("stem_arrange")
+    for name in ("vocal_ride", "stem_intertwine", "stem_arrange"):
+        if name not in order:
+            order.append(name)
+
+    for name in order:
+        if name in avoid or not move_on(name):
+            continue
+        if recent and recent[-1] == name and not rescue:
+            continue
+        return name
+    return None
 
 
 def _stem_take(a: SongInfo, b: SongInfo, style: str | None, cache: SongCache,

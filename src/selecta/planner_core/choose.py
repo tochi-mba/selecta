@@ -20,6 +20,7 @@ from selecta.analysis.key import (
     camelot_distance,
     camelot_energy_boost,
     camelot_moved,
+    camelot_power_leap,
 )
 from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core.chord_answers import (
@@ -40,11 +41,14 @@ from selecta.planner_core.fit import (
     Gates,
     fold_ratio,
     folded_gap,
+    ishizaki_tempo_comfort,
     level_step,
     relative_level,
+    timbre_window_similarity,
 )
 from selecta.planner_core.harmony import HARMONY_LIMIT, excess_roughness
 from selecta.planner_core.moves import move_on, sense_on
+from selecta.planner_core.playbooks import Playbook, pair_playbook
 from selecta.planner_core.recipes import Recipe, all_recipes
 from selecta.planner_core.repair import MAX_REPAIRS  # noqa: F401  the loop's default, kept here
 from selecta.planner_core.rhythm import (
@@ -90,11 +94,21 @@ def tempo_gap(a: SongInfo, b: SongInfo) -> float:
     return abs(a.bpm / b.bpm - 1.0)
 
 
-def _key_penalty(a: SongInfo, b: SongInfo, bars: int, b_camelot: str | None = None) -> float:
+def _key_penalty(
+    a: SongInfo,
+    b: SongInfo,
+    bars: int,
+    b_camelot: str | None = None,
+    *,
+    exit_bar: int | None = None,
+    entry_bar: int | None = None,
+    playbook: Playbook | None = None,
+    smart: bool = False,
+) -> float:
     """Key barely matters for a cut, and matters a lot for a long overlap with tonal content.
-    A +2 clockwise Camelot jump or +1 Minor->Major brightening diagonal on a short swap (<= 8 bars)
-    is a deliberate energy lift rather than a clash. `b_camelot`: B's key as it will sound, when
-    a key-moved blend moves it."""
+    Under `planner.smart_routing`, scales key impact by harmonic relevance
+    `rho = min(1, beats/64) * min(keyness_A, keyness_B) * trust * 0.75 * playbook.key_relevance`,
+    crediting +2 clockwise energy lifts, +1 minor->major diagonals, and +7 power leaps on drops."""
     if bars <= 2:
         return 0.0
     b_key = b.camelot if b_camelot is None else b_camelot
@@ -103,17 +117,35 @@ def _key_penalty(a: SongInfo, b: SongInfo, bars: int, b_camelot: str | None = No
         harm = 0.12
     elif bars <= 8 and camelot_energy_boost(a.camelot, b_key):
         harm = 0.15
+    elif smart and bars <= 8 and camelot_power_leap(a.camelot, b_key):
+        harm = 0.25
     else:
         harm = {0: 0.0, 1: 0.0, 2: 0.4, 3: 0.75}.get(distance, 1.0)
-    scale = 0.5 if bars <= 8 else 1.0
     trust = 0.4 + 0.6 * min(a.key_confidence, b.key_confidence)
-    return harm * scale * trust
+    if not smart:
+        scale = 0.5 if bars <= 8 else 1.0
+        return harm * scale * trust
+    overlap_beats = bars * max(a.beats_per_bar, 4)
+    duration_scale = min(1.0, overlap_beats / 64.0)
+    if exit_bar is not None and entry_bar is not None:
+        keyness = min(
+            a.keyness_mean(max(exit_bar - bars, 0), exit_bar),
+            b.keyness_mean(entry_bar, entry_bar + bars),
+        )
+        tonal_scale = 0.35 + 0.65 * keyness
+    else:
+        tonal_scale = 0.85
+    pb_scale = playbook.key_relevance if playbook is not None else 0.75
+    # Reflect ~0.75 real-world detector reliability so key labels never override clean audio
+    weight = harm * duration_scale * tonal_scale * trust * (0.45 + 0.55 * pb_scale)
+    return float(np.clip(weight, 0.0, 1.0))
 
 
 def _vocal_clash_seconds(
     a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int
 ) -> float:
-    """Roughly how long both would be singing, to rule out bad blends before rendering."""
+    """Roughly how long both would be singing, using synced lyrics when known or bar-level
+    `vocal_bars` when available."""
     bar_seconds = a.period * a.beats_per_bar
     total = 0.0
     start_a = exit_cue.time - bars * bar_seconds
@@ -121,10 +153,9 @@ def _vocal_clash_seconds(
         slice_a = start_a + i * bar_seconds / 2
         slice_b = entry_cue.time + i * bar_seconds / 2
         step = bar_seconds / 2
-        if (
-            a.vocal_seconds(slice_a, slice_a + step) > 0.1
-            and b.vocal_seconds(slice_b, slice_b + step) > 0.1
-        ):
+        a_sing = a.estimated_vocal_seconds(slice_a, slice_a + step)
+        b_sing = b.estimated_vocal_seconds(slice_b, slice_b + step)
+        if a_sing > 0.1 and b_sing > 0.1:
             total += step
     return total
 
@@ -149,6 +180,7 @@ _MOVE_FAMILY: dict[str, str] = {
     "loop_room": "blend",
     "tempo_bridge": "blend",
     "tempo_ramp": "blend",
+    "double_drop": "energy",
     "drop_swap": "energy",
     "hp_tension_cut": "energy",
     "loop_roll_build": "energy",
@@ -166,18 +198,20 @@ def _variety_delta(
     recent: Sequence[str],
 ) -> float:
     """Keep a mix sounding like a creative DJ: penalize exact repeats, cool down the move just
-    played, and balance across move families (blend, energy, tail) once two seams are in."""
+    played, discourage repeat dry cuts, and balance across move families (blend, energy, tail)
+    once two seams are in."""
     if not used and not recent:
         return 0.0
     delta = 0.0
     prior = int(used.get(name, 0))
     if prior > 0:
-        delta -= min(prior, 4) * 0.11
+        decay = 0.22 if name == "cut_on_one" else 0.11
+        delta -= min(prior, 4) * decay
     if recent:
         if recent[-1] == name:
-            delta -= 0.12
+            delta -= 0.24 if name == "cut_on_one" else 0.12
         elif name in recent[-3:-1]:
-            delta -= 0.05
+            delta -= 0.10 if name == "cut_on_one" else 0.05
     total_used = sum(int(v) for v in used.values()) if used else len(recent)
     family = _MOVE_FAMILY.get(name)
     if family and total_used >= 2:
@@ -234,6 +268,9 @@ def _style_fit(recipe: Recipe, a: SongInfo, b: SongInfo, bars: int, gap: float) 
     if recipe.name == "loop_roll_build":
         # Peak club tension builder for dance/afro/pop energy lifts
         return 0.78 if (b.energy > a.energy and b.family in {"dance", "afro", "pop"}) else 0.56
+    if recipe.name == "double_drop":
+        # High-impact bass/DnB/dance synchronized drop when both songs carry drops
+        return 0.90 if (b.family in {"dance", "afro"} and gap <= 0.045) else 0.72
     return 0.5
 
 
@@ -278,18 +315,25 @@ def _tempo_free_landing(
     entry_cue: Cue,
     gap: float,
     gates: Gates = DEFAULT_GATES,
+    *,
+    smart: bool = False,
 ) -> tuple[float, float] | None:
     """Rules for moves with no overlap to hide in, or None if the landing can't work.
 
-    Returns how good the entry is and how well the vocals hand over. With no blend, B has to arrive
-    on something: the first reel's cuts into quiet song intros, with 7 to 10 seconds to wait for a
-    voice, all rated badly. Quiet into quiet is fine, since nothing falls.
+    Returns how good the entry is and how well the vocals hand over. Under `planner.smart_routing`,
+    wide tempo gaps, level steps, or cold intros penalize quality smoothly rather than hard-dropping
+    every musical FX move (which previously emptied the pool and forced a raw `cut_on_one`).
     """
+    penalty = 1.0
     if gap > gates.tempo and folded_gap(a, b) > gates.tempo_free_gap:
-        return None
+        if not smart:
+            return None
+        penalty *= 0.65
     step = level_step(a, b, exit_cue.bar, entry_cue.bar)
     if step is not None and abs(step) > gates.level_step:
-        return None
+        if not smart:
+            return None
+        penalty *= max(0.45, 1.0 - (abs(step) - gates.level_step) / 8.0)
     entry_level = relative_level(b, entry_cue.bar, entry_cue.bar + 4)
     exit_level = relative_level(a, exit_cue.bar - 4, exit_cue.bar)
     if (
@@ -298,23 +342,37 @@ def _tempo_free_landing(
         and entry_level < COLD_ENTRY_DB
         and exit_level >= COLD_ENTRY_DB
     ):
-        return None
+        if not smart:
+            return None
+        penalty *= 0.60
     if flags.on("planner.energy_intent") and entry_cue.kind != "chorus":
         # a hot exit into a much colder landing is an unintended drop, not a transition
         before = a.energy_bars[max(exit_cue.bar - 4, 0) : exit_cue.bar]
         after = b.energy_bars[entry_cue.bar : entry_cue.bar + 4]
         if before.size and after.size and float(before.mean()) - float(after.mean()) > 0.25:
-            return None
+            if not smart:
+                return None
+            penalty *= 0.65
     wait = b.vocal_free_after(entry_cue.time) if b.vocals_known and not b.instrumental else 0.0
     beat = b.period
-    quality = {"chorus": 0.85, "verse": 0.7, "before chorus": 0.5, "song start": 0.4}.get(
-        entry_cue.kind, 0.45
-    )
+    if smart:
+        quality = {
+            "chorus": 0.85,
+            "drop": 0.88,
+            "verse": 0.7,
+            "before chorus": 0.55,
+            "intro": 0.5,
+            "song start": 0.45,
+        }.get(entry_cue.kind, 0.45)
+    else:
+        quality = {"chorus": 0.85, "verse": 0.7, "before chorus": 0.5, "song start": 0.4}.get(
+            entry_cue.kind, 0.45
+        )
     if wait > 2 * b.period * b.beats_per_bar:
         quality *= 0.5
     before = a.vocal_free_before(exit_cue.time) if a.vocals_known and not a.instrumental else 9.0
     hand_off = before <= 2 * a.period and wait <= 2 * beat
-    return quality, 1.0 if hand_off else 0.6
+    return quality * penalty, 1.0 if hand_off else 0.6
 
 
 def _lengths_for(recipe: Recipe, a: SongInfo, b: SongInfo) -> tuple[int, ...]:
@@ -322,6 +380,17 @@ def _lengths_for(recipe: Recipe, a: SongInfo, b: SongInfo) -> tuple[int, ...]:
         return recipe.lengths
     if recipe.max_gap is not None:
         return recipe.lengths
+    if flags.on("planner.smart_routing"):
+        pb = pair_playbook(a, b)
+        if pb.avoid_overlap:
+            return ()
+        preferred = set(pb.blend_bars) | set(_BLEND_BARS_BY_FAMILY[a.family]) | set(
+            _BLEND_BARS_BY_FAMILY[b.family]
+        )
+        # Never force 4-bar blends for non-hiphop playbooks
+        if pb.name != "hiphop_rnb":
+            preferred.discard(4)
+        return tuple(length for length in recipe.lengths if length in preferred)
     preferred = set(_BLEND_BARS_BY_FAMILY[a.family]) | set(_BLEND_BARS_BY_FAMILY[b.family])
     return tuple(length for length in recipe.lengths if length in preferred)
 
@@ -331,15 +400,18 @@ SHORT_OVERLAP_COST = 0.5
 LEVEL_FALL_FREE_DB = 2.5
 LEVEL_RISE_FREE_DB = 1.5
 OUTRO_INTRO_MAX_ENERGY = 0.82
+SMART_OUTRO_INTRO_MAX_ENERGY = 0.92
+MODERATE_GRID = 0.62
 
 
 def _safe_outro_intro_blend(
-    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int, *, smart: bool = False
 ) -> bool:
-    """When vocals are unknown and no vocal separator is active (e.g., hosted Cloud without
-    lyrics), allow beatmatched blends into B's low-energy intro from A's outro/break or late
+    """When vocals are unknown and no vocal separator is active (e.g., hosted Cloud or Device
+    without lyrics), allow beatmatched blends into B's intro from A's outro/break or late
     structural exits, while still blocking mid-song overlaps into verses/choruses."""
-    if bars > 16:
+    max_bars = 32 if smart else 16
+    if bars > max_bars:
         return False
     in_intro = (
         entry_cue.kind in ("song start", "intro")
@@ -347,18 +419,22 @@ def _safe_outro_intro_blend(
     )
     if not in_intro:
         return False
+    energy_cap = SMART_OUTRO_INTRO_MAX_ENERGY if smart else OUTRO_INTRO_MAX_ENERGY
     entry_slice = b.energy_bars[entry_cue.bar : entry_cue.bar + bars]
-    if entry_slice.size and float(entry_slice.mean()) > OUTRO_INTRO_MAX_ENERGY:
+    if entry_slice.size and float(entry_slice.mean()) > energy_cap:
         return False
     exit_label = a.section_label_at(max(exit_cue.bar - 1, 0))
     if exit_cue.kind == "outro" or exit_label in ("outro", "break"):
         exit_slice = a.energy_bars[max(exit_cue.bar - bars, 0) : exit_cue.bar]
-        return not (exit_slice.size and float(exit_slice.mean()) > OUTRO_INTRO_MAX_ENERGY)
+        return not (exit_slice.size and float(exit_slice.mean()) > energy_cap)
+    # In dance/afro/pop tracks, allow up to 16-bar late structural exits into B's intro when smart
+    # routing is on (dance family defaults to 16/32 bars, so bars <= 8 previously blocked them all).
+    late_bar_cap = 16 if smart else 8
     return (
-        bars <= 8
-        and exit_cue.kind in ("after chorus", "after section")
+        bars <= late_bar_cap
+        and exit_cue.kind in ("after chorus", "after section", "phrase")
         and a.duration > 0
-        and exit_cue.time >= a.duration * 0.65
+        and exit_cue.time >= a.duration * (0.60 if smart else 0.65)
     )
 
 
@@ -399,11 +475,14 @@ def enumerate_candidates(
     extra_entries = [cue for cue in extra_entries if cue.bar not in {one.bar for one in entries}]
     added = set(extra_exits) | set(extra_entries)
     exits, entries = [*exits, *extra_exits], [*entries, *extra_entries]
+    smart = flags.on("planner.smart_routing")
+    min_grid = min(gates.grid, MODERATE_GRID) if smart else gates.grid
     can_beatmatch = (
-        a.grid_confidence >= gates.grid
-        and b.grid_confidence >= gates.grid
+        a.grid_confidence >= min_grid
+        and b.grid_confidence >= min_grid
         and a.beats_per_bar == b.beats_per_bar
     )
+    full_grid = a.grid_confidence >= gates.grid and b.grid_confidence >= gates.grid
 
     candidates: list[Candidate] = []
     avoid = avoid_moves or frozenset()
@@ -420,14 +499,27 @@ def enumerate_candidates(
             continue
         if style is None and recipe.name in avoid:
             continue
-        if recipe.on_request and recipe.name != style:
+        # Under smart routing, unlock tempo_ramp automatically in the 4.5%..8.5% tempo dead zone
+        # when tempo_bridge can't carry it (e.g. vocals unknown without vocal_bars).
+        ramp_unlocked = (
+            smart
+            and recipe.name == "tempo_ramp"
+            and gates.tempo < blend_gap <= 0.085
+            and full_grid
+        )
+        if recipe.on_request and recipe.name != style and not ramp_unlocked:
             continue
         if recipe.needs_vocal_info and not a.vocals_known:
             continue
         for bars in _lengths_for(recipe, a, b):
             if recipe.beatmatched:
                 effective = gap if recipe.max_gap is not None else blend_gap
-                if not can_beatmatch or effective > (recipe.max_gap or gates.tempo):
+                max_allowed_gap = recipe.max_gap or (0.055 if smart else gates.tempo)
+                if not can_beatmatch or effective > max_allowed_gap:
+                    continue
+                # Moderate-confidence syncopated grids (0.62..0.80) cap at 8 bars so kick tightening
+                # can lock cleanly without long-horizon drift.
+                if smart and not full_grid and bars > 8:
                     continue
             for exit_cue in exits:
                 if recipe.beatmatched and exit_cue.bar < bars + 4:
@@ -442,10 +534,13 @@ def enumerate_candidates(
                     if (
                         recipe.beatmatched
                         and not (a.vocals_known and b.vocals_known)
+                        and not (smart and a.has_vocal_signal() and b.has_vocal_signal())
                         and bars > 4
                         and not sense_on()
                         and not lined_up
-                        and not _safe_outro_intro_blend(a, b, exit_cue, entry_cue, bars)
+                        and not _safe_outro_intro_blend(
+                            a, b, exit_cue, entry_cue, bars, smart=smart
+                        )
                     ):
                         # without lyrics or ears, restrict long overlaps to outro->intro zones;
                         # except the shared-chords overlap, which the audition offered the member
@@ -578,10 +673,13 @@ def _score(
 ) -> Candidate | None:
     """`moved`: the semitones a key-moved blend moves B while it plays under A, so its key is
     weighed as it will sound, never as recorded."""
+    smart = flags.on("planner.smart_routing")
     b_key = camelot_moved(b.camelot, moved) if moved else b.camelot
     if camelot_distance(a.camelot, b_key) >= gates.keys:
-        # five or more steps apart was liked twice in 11, even on cuts and echoes
-        return None
+        # Under smart routing, key distance never kills 0-2 bar tempo-free FX exits (echo_out,
+        # reverb_wash, drop_swap, hp_tension_cut, vinyl_brake) where harmonic overlap is near zero.
+        if not smart or (recipe.beatmatched and bars > 2):
+            return None
     blend_gap = gap if blend_gap is None else blend_gap
     room = None
     if recipe.room is not None:
@@ -600,7 +698,10 @@ def _score(
         if a.phrase_starts().get(b_enters, 0.0) >= 0.6:
             exit_quality = min(1.0, exit_quality + 0.1)
             reasons.append("B enters on A's phrase line")
-    if recipe.beatmatched and a.vocals_known and b.vocals_known:
+    vocal_checked = (a.vocals_known and b.vocals_known) or (
+        smart and a.has_vocal_signal() and b.has_vocal_signal()
+    )
+    if recipe.beatmatched and vocal_checked:
         # a made room is clean bars of A by design, so only B can sing in it
         clash = 0.0 if room else _vocal_clash_seconds(a, b, exit_cue, entry_cue, bars)
         limit = 1.5 if (a.family == "hiphop" or b.family == "hiphop") else 2.5
@@ -638,10 +739,14 @@ def _score(
         and recipe.name != "cut_on_one"
         and _peak_into_intro(a, b, exit_cue.bar, entry_cue.bar)
     ):
-        return None
+        if not smart:
+            return None
+        # Penalize peak-into-intro FX exits smoothly rather than deleting every FX move and
+        # leaving cut_on_one as the sole survivor.
+        phrase_term *= 0.72
     motivation = 1.0
     if not recipe.beatmatched:
-        landing = _tempo_free_landing(a, b, exit_cue, entry_cue, gap, gates)
+        landing = _tempo_free_landing(a, b, exit_cue, entry_cue, gap, gates, smart=smart)
         if landing is None:
             return None
         entry_quality, vocal_term = landing
@@ -673,7 +778,17 @@ def _score(
             if brake_vocals > 0.35:
                 motivation *= 0.55
 
-    key_penalty = _key_penalty(a, b, together, b_key)
+    pb = pair_playbook(a, b) if smart else None
+    key_penalty = _key_penalty(
+        a,
+        b,
+        together,
+        b_key,
+        exit_bar=exit_cue.bar,
+        entry_bar=entry_cue.bar,
+        playbook=pb,
+        smart=smart,
+    )
     if key_penalty >= 0.75:
         return None
     if recipe.beatmatched and bars >= 4 and flags.on("planner.true_key"):
@@ -687,14 +802,56 @@ def _score(
     energy_step = _energy_step(a, b, exit_cue, entry_cue)
     energy_term = max(0.0, 1.0 - energy_step / 0.35)
     fit = _style_fit(recipe, a, b, bars, blend_gap if recipe.beatmatched else gap)
-    score = (
-        0.25 * exit_quality
-        + 0.20 * entry_quality
-        + 0.20 * fit
-        + 0.15 * energy_term
-        + 0.10 * (1.0 - key_penalty)
-        + 0.10 * vocal_term
-    ) * (0.7 + 0.3 * _level_term(a, b, exit_cue, entry_cue, together)) * motivation * phrase_term
+    rhythm_severity = 0.0
+    if recipe.beatmatched and room is None and flags.on("planner.rhythm_fit"):
+        rhythm_severity = clash_severity(rhythm_fit(a, b, exit_cue.bar, entry_cue.bar, bars))
+    if smart:
+        # Gated 9-term psychoacoustic composite (Smooth Mixes Lock Beat, Phrase and Bass)
+        s_struct = 0.55 * exit_quality + 0.45 * entry_quality
+        s_timbre = timbre_window_similarity(a, b, exit_cue.bar, entry_cue.bar, together)
+        s_tempo = (
+            ishizaki_tempo_comfort(a, b)
+            if recipe.beatmatched
+            else max(0.35, 1.0 - min(gap, 0.25) * 2.0)
+        )
+        s_rhythm = max(0.0, 1.0 - rhythm_severity)
+        s_harm = 1.0 - key_penalty
+        s_loud = _level_term(a, b, exit_cue, entry_cue, together)
+        a_cent = a.centroid_mean(max(exit_cue.bar - 4, 0), exit_cue.bar)
+        b_cent = b.centroid_mean(entry_cue.bar, entry_cue.bar + 4)
+        s_spec = max(0.0, 1.0 - abs(a_cent - b_cent) / 3000.0)
+        pb_bonus = 0.06 if (pb is not None and recipe.name in pb.preferred_moves) else 0.0
+        # Context-driven move boost: reward signature moves for the exact musical moment
+        context_bonus = _context_move_bonus(
+            recipe, a, b, exit_cue, entry_cue, together, gap, blend_gap, pb
+        )
+        base = (
+            0.22 * s_struct
+            + 0.20 * s_timbre
+            + 0.12 * vocal_term
+            + 0.12 * s_tempo
+            + 0.10 * s_rhythm
+            + 0.10 * s_harm
+            + 0.07 * energy_term
+            + 0.04 * s_loud
+            + 0.03 * s_spec
+        )
+        score = (0.72 * base + 0.28 * fit + pb_bonus + context_bonus) * motivation * phrase_term
+    else:
+        level_scale = 0.7 + 0.3 * _level_term(a, b, exit_cue, entry_cue, together)
+        score = (
+            (
+                0.25 * exit_quality
+                + 0.20 * entry_quality
+                + 0.20 * fit
+                + 0.15 * energy_term
+                + 0.10 * (1.0 - key_penalty)
+                + 0.10 * vocal_term
+            )
+            * level_scale
+            * motivation
+            * phrase_term
+        )
     # with the hand-set gate, 4 bars or fewer; a calibrated one counts from its own length
     hand_set = gates.overlap == MIN_OVERLAP_BARS
     short = bars <= SHORT_OVERLAP_BARS if hand_set else bars < gates.overlap
@@ -702,14 +859,58 @@ def _score(
         # all six rated overlaps this short were disliked, against 13 of 16 liked at 8 bars or more
         score *= SHORT_OVERLAP_COST
     if recipe.beatmatched and room is None and flags.on("planner.rhythm_fit"):
-        # two drum patterns that fight: a bass-swap blend lets one song's drums sound at a time
-        # (`recipes.blend`), which hides most of it; any other overlap can't
-        severity = clash_severity(rhythm_fit(a, b, exit_cue.bar, entry_cue.bar, bars))
-        if severity > 0.0:
-            hidden = recipe.name == "bass_swap_blend"
-            score *= 1.0 - (ONE_DRUMMER_COST if hidden else DRUM_CLASH_COST) * severity
+        # two drum patterns that fight: a bass-swap blend or filter sweep lets one song's drums
+        # sound at a time (`recipes.blend`), which hides most of it; any other overlap can't
+        if rhythm_severity > 0.0:
+            hidden = (
+                recipe.name in {"bass_swap_blend", "filter_sweep"}
+                if smart
+                else recipe.name == "bass_swap_blend"
+            )
+            score *= 1.0 - (ONE_DRUMMER_COST if hidden else DRUM_CLASH_COST) * rhythm_severity
             reasons.append("one song's drums at a time" if hidden else "the drum patterns fight")
     return Candidate(recipe, exit_cue, entry_cue, bars, round(score, 4), tuple(reasons))
+
+
+def _context_move_bonus(
+    recipe: Recipe,
+    a: SongInfo,
+    b: SongInfo,
+    exit_cue: Cue,
+    entry_cue: Cue,
+    bars: int,
+    gap: float,
+    blend_gap: float,
+    pb: Playbook | None,
+) -> float:
+    """Score how specifically well THIS move fits THIS track pair's musical anatomy."""
+    name = recipe.name
+    energy_delta = b.energy - a.energy
+    if name == "double_drop":
+        if pb and pb.allow_double_drop and entry_cue.kind == "drop":
+            return 0.10
+        return -0.06
+    if name == "drop_swap" and (entry_cue.kind in {"drop", "chorus"} and energy_delta >= 0.08):
+        return 0.09
+    if name == "hp_tension_cut" and (energy_delta >= 0.06 or blend_gap > 0.045):
+        return 0.07
+    if name == "loop_roll_build" and entry_cue.kind in {"drop", "chorus"} and energy_delta >= 0.10:
+        return 0.08
+    if name == "vinyl_brake" and b.bpm < a.bpm * 0.90:
+        return 0.07
+    if name == "reverb_wash" and energy_delta <= -0.06:
+        return 0.07
+    if name == "filter_sweep":
+        a_cent = a.centroid_mean(max(exit_cue.bar - 4, 0), exit_cue.bar)
+        b_cent = b.centroid_mean(entry_cue.bar, entry_cue.bar + 4)
+        if abs(a_cent - b_cent) > 600.0:
+            # Contrasting brightness shines with opposing HPF/LPF filter sculpting
+            return 0.05
+    if name == "bass_swap_blend" and blend_gap <= 0.03 and bars >= 8:
+        return 0.05
+    if name == "cut_on_one":
+        return 0.02 if (pb and pb.avoid_overlap) else -0.08
+    return 0.0
 
 
 def _level_term(a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int) -> float:
@@ -730,15 +931,49 @@ def _key(candidate: Candidate) -> tuple:
     )
 
 
-def fallback_candidate(a: SongInfo, b: SongInfo) -> Candidate:
-    """A deliberate cut on the downbeat. It needs no beatmatch and no key match, so it always
-    works, and the listener rated every clean cut well while a reasonless echo rated badly. One
-    last resort for the whole engine, so the fallback heard is the same everywhere."""
+def fallback_candidate(
+    a: SongInfo, b: SongInfo, *, exclude: set[str] | frozenset[str] = frozenset()
+) -> Candidate:
+    """Context-aware musical fallback when no higher-ranked blend clears audit. Under
+    `planner.smart_routing`, chooses the best-fitting untried tempo-free musical move
+    (`hp_tension_cut`, `drop_swap`, `reverb_wash`, `vinyl_brake`, `echo_out`) before resorting to
+    a dry `cut_on_one`. With `planner.smart_routing` off, returns `cut_on_one` directly."""
     recipes = all_recipes()
     exits = a.exit_cues() or [
         Cue(a.bar_at(a.duration * 0.7), a.bar_time(a.bar_at(a.duration * 0.7)), "fallback", 0.2, 0)
     ]
     entries = b.entry_cues() or [Cue(0, b.bar_time(0), "song start", 0.5, 0)]
+    exit_cue, entry_cue = exits[0], entries[0]
+    if flags.on("planner.smart_routing"):
+        gap = tempo_gap(a, b)
+        energy_lift = b.energy - a.energy
+        preferred_order: list[str]
+        if entry_cue.kind in {"drop", "chorus"} or energy_lift >= 0.12:
+            preferred_order = [
+                "hp_tension_cut", "drop_swap", "echo_out", "reverb_wash", "cut_on_one",
+            ]
+        elif b.bpm < a.bpm * 0.90 and gap > 0.08:
+            preferred_order = ["vinyl_brake", "echo_out", "reverb_wash", "cut_on_one"]
+        elif energy_lift <= -0.12:
+            preferred_order = ["reverb_wash", "echo_out", "hp_tension_cut", "cut_on_one"]
+        else:
+            preferred_order = ["echo_out", "hp_tension_cut", "reverb_wash", "cut_on_one"]
+        for name in preferred_order:
+            if name != "cut_on_one" and name in exclude:
+                continue
+            recipe = recipes.get(name)
+            if recipe is None:
+                continue
+            bars = recipe.lengths[0] if recipe.lengths else 0
+            if recipe.make(a, b, exit_cue, entry_cue, bars) is not None:
+                return Candidate(
+                    recipe,
+                    exit_cue,
+                    entry_cue,
+                    bars,
+                    0.0,
+                    ("smooth fallback when blends didn't clear audit",),
+                )
     return Candidate(
-        recipes["cut_on_one"], exits[0], entries[0], 0, 0.0, ("nothing else cleared the bar",)
+        recipes["cut_on_one"], exit_cue, entry_cue, 0, 0.0, ("nothing else cleared the bar",)
     )
