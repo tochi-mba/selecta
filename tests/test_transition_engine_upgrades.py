@@ -636,3 +636,65 @@ def test_lucy_rank_mixable_sequence_and_preview_with_bridges():
     # Inserting bridge song 14 (114 BPM / 10A) raises flow score cleanly
     bridged_preview = preview_mix_seams([10, 14, 11], facts)
     assert bridged_preview["flow_score"] > rough_preview["flow_score"]
+
+
+def test_afrobeats_short_chorus_ending_and_long_intro_never_collapse_to_cut(monkeypatch):
+    """Real-world Afrobeats -> Afrobeats -> Stevie Wonder (120/1A -> 125/1A -> 124/12B -> 122/12A):
+    chorus endings into long intros, syncopated 28 ms beat readings, and 7.5 dB intro level falls
+    must keep blends/FX moves instead of collapsing into consecutive `cut_on_one` warnings."""
+    from collections import Counter
+
+    import selecta.planner.choose as choose_mod
+    from selecta.seam_kinds import fallback_order
+    from selecta.seams import ENGINE_REV, _swapped_by_old_fallback
+
+    # Short 2:13 Afrobeats track ending directly on a chorus (no outro section)
+    s_a = _make_song(4, bpm=120.0, camelot="1A", family="afro", genre="Afrobeats", bars=64)
+    s_a.sections[-1]["label"] = "chorus"
+    # Next track at 125 BPM / 1A with a long 24-bar intro
+    s_b = _make_song(5, bpm=125.0, camelot="1A", family="afro", genre="Afrobeats", bars=68)
+    s_b.sections[0]["end_bar"] = 24
+    s_b.sections[1]["start_bar"] = 24
+
+    pool = enumerate_candidates(s_a, s_b)
+    blend_names = {c.recipe.name for c in pool if c.recipe.beatmatched}
+    assert blend_names & {"bass_swap_blend", "filter_sweep"}
+
+    # Even if syncopated percussion reads 28 ms beat alignment and intro drops 7.5 dB,
+    # choose_transition must keep a musical move ahead of a warning cut_on_one
+    def fake_render(script, _cache):
+        return SimpleNamespace(script=script, seconds=12.0, audio=None)
+
+    def fake_audit(rendered):
+        if rendered.script.style == "cut_on_one":
+            fail = SimpleNamespace(name="level fall", value=7.5, limit=3.5, passed=False)
+            return SimpleNamespace(passed=False, failures=[fail], checks=[fail])
+        if rendered.script.expects_beats_aligned:
+            f1 = SimpleNamespace(name="beat alignment", value=28.0, limit=20.0, passed=False)
+            f2 = SimpleNamespace(name="level fall", value=7.5, limit=3.5, passed=False)
+            return SimpleNamespace(passed=False, failures=[f1, f2], checks=[f1, f2])
+        fail = SimpleNamespace(name="level fall", value=7.5, limit=3.5, passed=False)
+        return SimpleNamespace(passed=False, failures=[fail], checks=[fail])
+
+    monkeypatch.setattr(choose_mod, "audit", fake_audit)
+    choice = choose_transition(s_a, s_b, render_fn=fake_render)
+    assert choice.candidate.recipe.name != "cut_on_one"
+
+    # Desktop & legacy worker fallback_order exposes the expanded creative move palette
+    order = fallback_order(4, 5, False, Counter())
+    assert {"drop_swap", "hp_tension_cut", "vinyl_brake", "loop_roll_build"} <= set(order)
+    assert order[-1] == "reverb_wash"
+
+    # Legacy cached auto `cut_on_one` warnings self-heal once, while rev-2 / blends stay cached
+    stale_cut = {
+        "status": "ready",
+        "style": "cut_on_one",
+        "fell_back": True,
+        "passed": False,
+        "tried": [],
+        "request": {"move": "auto"},
+    }
+    assert _swapped_by_old_fallback(stale_cut) is True
+    assert _swapped_by_old_fallback({**stale_cut, "engine_rev": ENGINE_REV}) is False
+    assert _swapped_by_old_fallback({**stale_cut, "style": "bass_swap_blend"}) is False
+

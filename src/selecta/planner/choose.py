@@ -100,8 +100,7 @@ class Choice:
     fell_back: bool = False
 
 
-_HARD_FAILURES = frozenset({
-    "beat alignment",
+_ALWAYS_HARD_FAILURES = frozenset({
     "beat_alignment",
     "true peak",
     "true_peak",
@@ -110,6 +109,22 @@ _HARD_FAILURES = frozenset({
     "vocal overlap",
     "vocal_overlap",
 })
+
+
+def _has_hard_failure(report: AuditReport) -> bool:
+    """True if any failure is a genuine safety/trainwreck defect (clipping, vocal clash, dead air,
+    or severe off-beat drift > 40 ms). Syncopated Afrobeats/live percussion in 20..40 ms stays
+    eligible as a near miss, matching `planner_core.repair.NEAR_MISS`."""
+    for check in report.failures:
+        name = getattr(check, "name", "")
+        if name in _ALWAYS_HARD_FAILURES:
+            return True
+        if name == "beat alignment":
+            val = float(getattr(check, "value", 0.0) or 0.0)
+            lim = float(getattr(check, "limit", 20.0) or 20.0)
+            if val > lim + 20.0:
+                return True
+    return False
 
 
 def _tighten_rendered(
@@ -122,7 +137,7 @@ def _tighten_rendered(
     steady measurable offset, shift B (and any part following B) by `-offset`, re-render once, and
     keep whichever take is closer to passing."""
     first_facts = audit_facts(report)
-    if take_step(first_facts).action != TIGHTEN:
+    if take_step(first_facts).action != TIGHTEN or getattr(rendered, "audio", None) is None:
         return rendered, report
     offset = beat_offset(rendered)
     if offset is None:
@@ -217,7 +232,7 @@ def choose_transition(
     options = [Option.of(candidate) for candidate in pool]
     attempts: list[Attempt] = []
     heard: list[Attempted] = []
-    best_near_miss: tuple[int, Rendered, AuditReport, Candidate] | None = None
+    best_near_miss: tuple[tuple[int, int, float], Rendered, AuditReport, Candidate] | None = None
     step = next_step(options, heard, max_repairs)
     while step.action == TRY:
         candidate = pool[step.option]
@@ -235,16 +250,20 @@ def choose_transition(
             facts = audit_facts(report)
             attempts.append(Attempt(candidate, report))
             heard.append(Attempted(step.option, facts))
-            fail_names = {getattr(c, "name", "") for c in report.failures}
-            fail_count = len(report.failures)
             if (
                 not report.passed
                 and candidate.recipe.name != "cut_on_one"
-                and not (fail_names & _HARD_FAILURES)
-                and (good_enough(facts) or fail_count == 1)
-                and (best_near_miss is None or fail_count < best_near_miss[0])
+                and not _has_hard_failure(report)
             ):
-                best_near_miss = (fail_count, rendered, report, candidate)
+                near = good_enough(facts)
+                fail_count = len(report.failures)
+                overshoot = sum(
+                    max(0.0, float(getattr(c, "value", 0.0)) - float(getattr(c, "limit", 0.0)))
+                    for c in report.failures
+                )
+                rank = (0 if near else 1, fail_count, overshoot)
+                if best_near_miss is None or rank < best_near_miss[0]:
+                    best_near_miss = (rank, rendered, report, candidate)
         step = next_step(options, heard, max_repairs)
         if step.action == ACCEPT:
             return Choice(rendered, report, candidate, attempts)
@@ -258,7 +277,8 @@ def choose_transition(
     script = safe.recipe.make(a, b, safe.exit_cue, safe.entry_cue, safe.bars)
     rendered = do_render(script, cache)
     report = audit(rendered)
-    # A clean-enough musical near miss (no hard safety failure) beats falling back to a bare dry cut
+    # A clean-enough musical near miss (no hard safety failure) beats falling back to a bare dry
+    # cut or a fallback that itself warns (e.g. inherent intro/outro level steps).
     if best_near_miss is not None and (not report.passed or safe.recipe.name == "cut_on_one"):
         _, held_rendered, held_report, held_candidate = best_near_miss
         return Choice(held_rendered, held_report, held_candidate, attempts, fell_back=True)

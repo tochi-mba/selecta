@@ -461,6 +461,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         versions=_versions(),
         settings={
             "style": style or "auto", "cues": cues, "engine": engine_name, "move": take.move,
+            "engine_rev": 2,
             "passed": bool(take.report.passed), "fell_back": take.fell_back,
             "why": take.why[:300], "tried": take.tried[:8], "checks": checks_payload,
             **_played(take.rendered.script),
@@ -474,6 +475,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         "style": take.rendered.script.style,
         "move": take.move,
         "engine": engine_name,
+        "engine_rev": 2,
         "why": take.why[:300],
         "audit_passed": bool(take.report.passed),
         "fell_back": take.fell_back,

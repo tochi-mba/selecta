@@ -162,11 +162,28 @@ def _unlink_after_readers(path: Path) -> None:
     path.unlink(missing_ok=True)
 
 
+ENGINE_REV = 2
+"""Bumped when transition routing/shaping improves so stale auto `cut_on_one` fallbacks refresh
+once without re-rendering existing good blends."""
+
+
 def _swapped_by_old_fallback(state: dict) -> bool:
-    """Seams from before cuts became the last resort, where something else stood in for the move."""
-    if state.get("status") != "ready" or "tried" in state:
+    """Seams from before cuts became the last resort, or stale auto `cut_on_one` fallbacks/warnings
+    saved before the upgraded transition engine (`ENGINE_REV`)."""
+    if state.get("status") != "ready":
         return False
-    return state.get("style") != (state.get("request") or {}).get("move")
+    req_move = (state.get("request") or {}).get("move")
+    if "tried" not in state:
+        return state.get("style") != req_move
+    if (
+        flags.on("planner.smart_routing")
+        and req_move in (None, "auto")
+        and state.get("style") == "cut_on_one"
+        and (state.get("fell_back") or state.get("passed") is False)
+        and int(state.get("engine_rev") or 0) < ENGINE_REV
+    ):
+        return True
+    return False
 
 
 class SeamStore:
@@ -912,6 +929,7 @@ class SeamStore:
             key=lambda move: not self.memory.proven(a.id, b.id, move),
         )
         held = near
+        best_musical: tuple | None = None
         for move in moves:
             if move == asked or (move in {"vocal_ride", "stem_arrange"} and held is not None):
                 continue  # stems take minutes, which isn't worth it to improve on a near miss
@@ -923,14 +941,22 @@ class SeamStore:
                 return rendered, report, why, asked not in {"auto", move}
             if held is None and good_enough(report):
                 held = (rendered, report, why, move)
+            if not any(
+                c.name in {"true peak", "vocal overlap", "quiet time"}
+                or (c.name == "beat alignment" and c.value > c.limit + 20.0)
+                for c in report.failures
+            ):
+                if best_musical is None or _closer(report, best_musical[1]):
+                    best_musical = (rendered, report, why, move)
             tried.append({"move": move, "why": _what_failed(report)})
         choice = choose_transition(
             a, b, "cut_on_one", cache=self._cache, exits=_exits_after(a, leave_after) or None
         )
-        if choice.report.passed or held is None:
+        keep = held or best_musical
+        if choice.report.passed or keep is None:
             why = "; ".join(choice.candidate.reasons)
             return choice.rendered, choice.report, why, True
-        rendered, report, why, move = held
+        rendered, report, why, move = keep
         tried[:] = [attempt for attempt in tried if attempt["move"] != move]
         return rendered, report, why, asked not in {"auto", move}
 
@@ -959,6 +985,7 @@ class SeamStore:
             "fell_back": fell_back,
             "tried": tried or [],
             "rules": RULES_VERSION,
+            "engine_rev": ENGINE_REV,
             "exit_bar": script.meta.get("exit_bar"),
             "entry_bar": script.meta.get("entry_bar"),
             "placed_bars": script.meta.get("placed_bars"),
