@@ -282,8 +282,16 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
     };
   };
 
+  const hasHardFailure = (facts: AuditFacts): boolean => facts.failures.some(
+    (item) => item.name === 'true peak'
+      || item.name === 'vocal overlap'
+      || item.name === 'quiet time'
+      || (item.name === 'beat alignment' && item.value > item.limit + 20.0),
+  );
+
   const options = input.options.map((ranked) => ranked.option);
   let held: { made: Ready; option: number; move: string } | null = null;
+  let bestMusical: { made: Ready; option: number; move: string; fails: number; over: number } | null = null;
   let step = nextStep(options, heard, input.maxRepairs ?? MAX_REPAIRS);
   while (step.action === TRY && step.option !== null) {
     const index = step.option;
@@ -307,20 +315,29 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
       attempts.push({ option: index, move, facts: made.facts, tightened: made.tightened, ms: now() - began });
       heard.push({ option: index, audit: made.facts });
       if (!made.facts.passed && held === null && goodEnough(made.facts)) held = { made, option: index, move };
+      if (!made.facts.passed && move !== 'cut_on_one' && !hasHardFailure(made.facts)) {
+        const fails = made.facts.failures.length;
+        const over = made.facts.failures.reduce((sum, item) => sum + Math.max(0, item.value - item.limit), 0);
+        if (!bestMusical || fails < bestMusical.fails || (fails === bestMusical.fails && over < bestMusical.over)) {
+          bestMusical = { made, option: index, move, fails, over };
+        }
+      }
     }
     step = nextStep(options, heard, input.maxRepairs ?? MAX_REPAIRS);
     if (step.action === ACCEPT && made.kind === 'ready') return finish(made, index, move, false);
   }
 
   // fallback: a clean musical fallback beats a near miss, but a clean-enough musical near miss
-  // beats falling all the way back to a bare dry cut_on_one (which skips 5 overlap checks).
+  // (or soft-warning musical take when the fallback also warns) beats a bare dry cut_on_one.
   const began = now();
   const cutMove = input.fallback?.option.move ?? 'cut_on_one';
   const cut = input.fallback ? await take(input.fallback.script, cutMove) : { kind: 'skipped' as const, reason: 'the planner sent no fallback' };
-  if (cut.kind === 'stopped') return held ? finish(held.made, held.option, held.move, false) : none(cut.reason);
+  const keep = held ?? bestMusical;
+  if (cut.kind === 'stopped') return keep ? finish(keep.made, keep.option, keep.move, false) : none(cut.reason);
   attempts.push({ option: 'fallback', move: cutMove, facts: cut.kind === 'ready' ? cut.facts : null, skipped: cut.kind === 'skipped' ? cut.reason : undefined, tightened: cut.kind === 'ready' ? cut.tightened : undefined, ms: now() - began });
   if (held && cutMove === 'cut_on_one' && held.move !== 'cut_on_one') return finish(held.made, held.option, held.move, false);
-  if (cut.kind === 'ready' && (cut.facts.passed || held === null)) return finish(cut, 'fallback', cutMove, true);
-  if (held) return finish(held.made, held.option, held.move, false);
+  if (cut.kind === 'ready' && cut.facts.passed) return finish(cut, 'fallback', cutMove, true);
+  if (keep) return finish(keep.made, keep.option, keep.move, false);
+  if (cut.kind === 'ready') return finish(cut, 'fallback', cutMove, true);
   return none(cut.kind === 'skipped' ? `no transition could be made: ${cut.reason}` : 'no transition could be made');
 }

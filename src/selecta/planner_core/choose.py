@@ -726,7 +726,11 @@ def _score(
             reasons.append("B's drop lands as A leaves")
         if placing:
             if _peak_into_intro(a, b, exit_cue.bar, landing):
-                return None
+                if not smart:
+                    return None
+                # Short tracks ending on a chorus or songs with long intros (e.g. 24-32 bars)
+                # should rank below chorus-landing blends rather than emptying the blend pool.
+                phrase_term *= 0.65
             b_enters = exit_cue.bar - bars if room is None else room.b_enters_bar
             same_pulse = fold_ratio(a, b) == 1
             fit = phrase_offset_fit(a, b, b_enters, entry_cue.bar) if same_pulse else None
@@ -797,7 +801,8 @@ def _score(
         excess = _predicted_clash(a, b, exit_cue.bar, entry_cue.bar, heard, moved)
         if excess is not None:
             key_penalty = max(key_penalty, min(max(excess, 0.0) / HARMONY_LIMIT, 1.0))
-            if key_penalty >= 0.75:
+            clash_drop = HARMONY_LIMIT * 1.15 if smart else HARMONY_LIMIT * 0.75
+            if excess >= clash_drop:
                 return None
     energy_step = _energy_step(a, b, exit_cue, entry_cue)
     energy_term = max(0.0, 1.0 - energy_step / 0.35)

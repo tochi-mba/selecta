@@ -78,6 +78,10 @@ MOVES: dict[str, tuple[str, str]] = {
         "Loop roll",
         "Tightens A's final bar into accelerating beat rolls with a filter sweep into B's drop.",
     ),
+    "double_drop": (
+        "Double drop",
+        "Aligns both builds so both drops land together on beat one with a clean bass handover.",
+    ),
 }
 
 WORD_MOVES = {"word_blend", "word_exchange", "phrase_roll", "word_cut"}
@@ -187,12 +191,24 @@ def fallback_order(
     """What to try when a planned move can't work, with the rest of the mix in mind. Whatever the
     mix has used least comes first, so a fallback doesn't add to what it already has plenty of.
     Reverb stays last of the effects, because the listener doesn't care for it."""
+    from selecta import flags
+
     total = sum(used.values())
     rides_full = used["vocal_ride"] >= max(1.0, RIDES_BEFORE_OTHERS * total)
     # tempo_ramp is not a fallback: every rated one was disliked
-    blends = sorted(("filter_sweep", "bass_swap_blend"), key=lambda move: used[move])
+    blend_pool = (
+        ("filter_sweep", "bass_swap_blend", "double_drop", "loop_room", "tempo_bridge")
+        if flags.on("planner.smart_routing")
+        else ("filter_sweep", "bass_swap_blend")
+    )
+    blends = sorted(blend_pool, key=lambda move: used[move])
+    effect_pool = (
+        ("drop_swap", "hp_tension_cut", "echo_out", "delay_throw", "loop_roll_build", "vinyl_brake")
+        if flags.on("planner.smart_routing")
+        else ("delay_throw", "echo_out")
+    )
     effects = sorted(
-        ("delay_throw", "echo_out"),
+        effect_pool,
         key=lambda move: (used[move], hashlib.sha1(f"{a}{b}{move}".encode()).digest()),
     )
     ride = ["vocal_ride"] if can_ride else []
