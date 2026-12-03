@@ -11,6 +11,7 @@ import type { RenderedClip, SeamEvent, SeamSchedule, SeamStretch, StretchedClip 
 import { warpAt, type StemLayer } from '../dsp/stemMoves/types';
 import { rampSourceSeconds } from '../dsp/stretchLimits';
 import type { EngineGraph } from './graph';
+import { endsAt, heardAt, heardLength, sourceAt } from './layerClock';
 import { mergePlace, type MergedPlace, type SongKey } from './programmeMerge';
 import { bSecondAt, renderedJoins, renderedProblem } from './renderedSeam';
 import { entryRamp, START_LEAD, unusable } from './schedulerChecks';
@@ -364,12 +365,11 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   function wakeNext(now: number) {
     if (!backgroundOn() || !current) return;
     if (planned) { wakeAt(planned.at); return; }
-    const endAt = current.startedAt + (current.duration - current.offset);
+    const endAt = endsAt(current);
     if (atEnd) { wakeAt(endAt + 0.05); return; }
     if (planning) return;
-    const base = current.startedAt - current.offset;
-    let planAt = base + current.duration - LOAD_NEXT_WITHIN;
-    if (deps.planAhead?.() === true) planAt = Math.min(planAt, base + PLAN_AHEAD_AFTER);
+    let planAt = heardAt(current, current.duration) - LOAD_NEXT_WITHIN;
+    if (deps.planAhead?.() === true) planAt = Math.min(planAt, heardAt(current, PLAN_AHEAD_AFTER));
     if (planAt > now) wakeAt(planAt + 0.05);
   }
 
@@ -382,13 +382,13 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const now = context.currentTime;
     const played = current.entering && now < current.entering.until
       ? current.entering.position(now)
-      : current.offset + Math.max(0, now - current.startedAt);
+      : sourceAt(current, now);
     return Math.min(played, current.duration);
   };
 
   /** Apply a validated schedule: 'a' is the current song, 'b' the entering one. */
   const applySchedule = (schedule: SeamSchedule, from: Current, made: Layer, bOut: AudioNode, audio?: Map<StemLayer, AudioBuffer>): Entered => {
-    const base = from.startedAt - from.offset;
+    const base = heardAt(from, 0);
     const byDeck = (deck: SeamEvent['deck']) => schedule.events
       .filter((event) => event.deck === deck && event.kind === 'gain' && event.value !== undefined)
       .sort((left, right) => left.at - right.at)
@@ -469,10 +469,10 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   const renderedRefusal = (rendered: RenderedClip, from: Current, made: Layer, to: AudioBuffer, now: number): string | null => {
     const problem = renderedProblem(rendered, from.source.buffer as AudioBuffer, to, { a: from.level, b: made.level }, context.sampleRate);
     if (problem) return problem;
-    const joins = renderedJoins(from.startedAt - from.offset, rendered);
+    const joins = renderedJoins(heardAt(from, 0), rendered);
     if (!(joins.clipAt > now + START_LEAD)) return 'it was ready too late to start on time';
     if (from.entering && joins.clipAt < from.entering.until) return 'it starts before the current song has handed over from its own entry';
-    if (!(joins.clipAt < from.startedAt + (from.duration - from.offset))) return 'it starts after the current song has ended';
+    if (!(joins.clipAt < endsAt(from))) return 'it starts after the current song has ended';
     return null;
   };
 
@@ -481,7 +481,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
    * fader and level; native A and native B keep theirs, which the clip was rendered at. */
   const playRendered = (from: Current, made: Layer, rendered: RenderedClip, out: AudioNode): Entered => {
     const rate = rendered.sampleRate;
-    const joins = renderedJoins(from.startedAt - from.offset, rendered);
+    const joins = renderedJoins(heardAt(from, 0), rendered);
     const audio = context.createBuffer(rendered.channels.length, rendered.channels[0].length, rate);
     rendered.channels.forEach((channel, index) => audio.copyToChannel(channel as Float32Array<ArrayBuffer>, index));
     const source = context.createBufferSource();
@@ -519,7 +519,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   /** A 3 s equal-power crossfade that ends with the current song, or starts now if that is
    * already too close. */
   const fadeInto = (from: Current, made: Layer, buffer: AudioBuffer, now: number): Entered => {
-    const endAt = from.startedAt + (from.duration - from.offset);
+    const endAt = endsAt(from);
     const at = Math.max(now + START_LEAD, endAt - END_FADE);
     const fadeEnd = at + Math.min(END_FADE, buffer.duration / 2);
     applyPoints(made.gain.gain, fadeInPoints(at, fadeEnd));
@@ -574,8 +574,8 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       }
       const from = current;
       const now = context.currentTime;
-      const base = from.startedAt - from.offset;
-      const endAt = from.startedAt + (from.duration - from.offset);
+      const base = heardAt(from, 0);
+      const endAt = endsAt(from);
       const seamAt = endAt - SEAM_FADE;
       const made = layer(buffer, nextIndex, level);
       // what A already carried, so a transition taken back by a live merge removes only its own
@@ -671,7 +671,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const kept = (tails.get(from.source) ?? []).filter((made) => !was.tails.includes(made));
     if (kept.length) tails.set(from.source, kept);
     else tails.delete(from.source);
-    stopSource(from.source, from.startedAt + (from.duration - from.offset) + 0.05);
+    stopSource(from.source, endsAt(from) + 0.05);
     const now = context.currentTime;
     for (const part of [from.clip, from.rendered, ...(from.stems ?? [])]) {
       if (part?.until !== undefined && part.until > now) stopSource(part.source, part.until);
@@ -721,7 +721,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const now = context.currentTime;
     if (planned && now >= planned.at) {
       // noted for clock() only: where in the outgoing song the next one came in
-      const came: Came = { fromIndex: current.index, fromSongId: current.songId, fromAt: planned.at - (current.startedAt - current.offset), fromLength: current.duration, heardAt: planned.at };
+      const came: Came = { fromIndex: current.index, fromSongId: current.songId, fromAt: planned.at - heardAt(current, 0), fromLength: current.duration, heardAt: planned.at };
       current = {
         came,
         source: planned.source,
@@ -751,7 +751,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       // a song removed while it played is followed by the one that slid into its place
       void plan(current.detached ? current.index : current.index + 1, generation);
     }
-    if (!planned && atEnd && now > current.startedAt + (current.duration - current.offset)) {
+    if (!planned && atEnd && now > endsAt(current)) {
       silenceAll();
       stopTimer();
       deps.store.set({ phase: 'idle', notice: '' });
@@ -950,11 +950,11 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     },
     clock() {
       if (disposed || !current) return null;
-      const base = current.startedAt - current.offset;
+      const base = heardAt(current, 0);
       const came = current.came;
       return {
-        length: current.duration,
-        next: planned ? { index: planned.index, at: planned.at - base, length: planned.duration } : null,
+        length: heardLength(current),
+        next: planned ? { index: planned.index, at: planned.at - base, length: heardLength(planned) } : null,
         entered: came ? { fromIndex: came.fromIndex, fromAt: came.fromAt, fromLength: came.fromLength, heard: Math.max(0, context.currentTime - came.heardAt) } : null,
       };
     },
