@@ -63,6 +63,16 @@ describe('FL-0477-04 publishAmbientHue', () => {
     expect(document.querySelectorAll('.ambient-layer')).toHaveLength(1);
   });
 
+  it('holds the aurora\'s three pools, each a drifting wrapper around a disc, in the coming layer too', () => {
+    publishAmbientHue(40);
+    const pools = (of: Element) => Array.from(of.querySelectorAll<HTMLElement>(':scope > .ambient-pool'));
+    expect(pools(layer()!).map((pool) => pool.dataset.pool)).toEqual(['low', 'mid', 'high']);
+    for (const pool of pools(layer()!)) expect(pool.querySelectorAll(':scope > b')).toHaveLength(1);
+    travelAmbient(40, 90, 0.5, 1000);
+    const coming = document.querySelector('.ambient-layer[data-ambient="travel"] + .ambient-layer')!;
+    expect(pools(coming).map((pool) => pool.dataset.pool)).toEqual(['low', 'mid', 'high']);
+  });
+
   it('clears the hue and removes the layer when nothing plays', () => {
     publishAmbientHue(120);
     publishAmbientHue(null);

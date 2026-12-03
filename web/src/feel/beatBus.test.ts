@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setFlags } from '../flags';
 import type { PlayerLike } from '../playerContract';
 import { reloadPrefs, setPrefs } from '../state/prefs';
-import { BAR_REST, MUSIC_MOTIONS, registerBeatTarget, resetBeatBus, startBeatBus, type BeatKind } from './beatBus';
+import { auroraPools, BAR_REST, MUSIC_MOTIONS, registerBeatTarget, resetBeatBus, startBeatBus, type BeatKind } from './beatBus';
 import type { Features } from './musicFeatures';
 import { readOutputDelay, resetOutputDelay } from './outputDelay';
 import { resetFeel, startFeel } from './root';
@@ -123,6 +124,8 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
   });
 
   it('the ambient layer drifts sideways with the bass bands and up and down with the mids', () => {
+    // the one wash, with the aurora off
+    setFlags({ 'app.feel_ambient_aurora': false });
     const layer = document.createElement('div');
     layer.className = 'ambient-layer';
     document.body.append(layer);
@@ -136,6 +139,7 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
   });
 
   it('a layer added for a hand-over drifts on the next write, with the one under it', () => {
+    setFlags({ 'app.feel_ambient_aurora': false });
     const base = document.createElement('div');
     base.className = 'ambient-layer';
     document.body.append(base);
@@ -229,6 +233,107 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
     expect(pending).toBeNull();
     vi.advanceTimersByTime(1);
     expect(pending).not.toBeNull();
+  });
+});
+
+/** A layer as feel/hue.ts builds it: three pools, each a wrapper around a disc. */
+function auroraLayer(): HTMLElement {
+  const layer = document.createElement('div');
+  layer.className = 'ambient-layer';
+  for (const name of ['low', 'mid', 'high']) {
+    const pool = document.createElement('i');
+    pool.className = 'ambient-pool';
+    pool.dataset.pool = name;
+    pool.append(document.createElement('b'));
+    layer.append(pool);
+  }
+  document.body.append(layer);
+  return layer;
+}
+const number = (value: string) => Number.parseFloat(value);
+
+describe('app.feel_ambient_aurora the background pools answer the measured music', () => {
+  const quiet = { loudness: 0.5, bands: [0, 0, 0, 0, 0, 0], centroid: 0, sectionPulse: 0, lift: 0 };
+
+  it('the low pool swells and brightens with the bass, the mid pool with the mids, the high pool with the highs', () => {
+    const rest = auroraPools(quiet, 0, 1);
+    const bass = auroraPools({ ...quiet, bands: [0, 1, 0, 0, 0, 0] }, 0, 1);
+    const mids = auroraPools({ ...quiet, bands: [0, 0, 1, 1, 0, 0] }, 0, 1);
+    const highs = auroraPools({ ...quiet, bands: [0, 0, 0, 0, 1, 1], centroid: 1 }, 0, 1);
+    expect(number(bass['--low-s'])).toBeGreaterThan(number(rest['--low-s']));
+    expect(number(bass['--low-o'])).toBeGreaterThan(number(rest['--low-o']));
+    expect(bass['--mid-o']).toBe(rest['--mid-o']);
+    expect(number(mids['--mid-o'])).toBeGreaterThan(number(rest['--mid-o']));
+    expect(number(mids['--mid-s'])).toBeGreaterThan(number(rest['--mid-s']));
+    expect(mids['--low-o']).toBe(rest['--low-o']);
+    expect(number(highs['--high-o'])).toBeGreaterThan(number(rest['--high-o']));
+    expect(highs['--low-o']).toBe(rest['--low-o']);
+  });
+
+  it('every pool blooms when a section starts, and reaches further in a build', () => {
+    const rest = auroraPools(quiet, 1, 1);
+    const section = auroraPools({ ...quiet, sectionPulse: 1 }, 1, 1);
+    for (const pool of ['low', 'mid', 'high']) {
+      expect(number(section[`--${pool}-o`])).toBeGreaterThan(number(rest[`--${pool}-o`]));
+      expect(number(section[`--${pool}-s`])).toBeGreaterThan(number(rest[`--${pool}-s`]));
+    }
+    const build = auroraPools({ ...quiet, lift: 1 }, 1, 1);
+    expect(Math.abs(number(build['--mid-x']))).toBeGreaterThan(Math.abs(number(rest['--mid-x'])));
+  });
+
+  it('Subtle keeps every pool nearer its rest, and every strength stays between 0 and 1', () => {
+    const loud = { loudness: 1, bands: [1, 1, 1, 1, 1, 1], centroid: 1, sectionPulse: 1, lift: 1 };
+    const full = auroraPools(loud, 2, 1);
+    const subtle = auroraPools(loud, 2, 0.45);
+    expect(Math.abs(number(subtle['--mid-x']))).toBeLessThan(Math.abs(number(full['--mid-x'])));
+    expect(number(subtle['--low-s'])).toBeLessThan(number(full['--low-s']));
+    for (const values of [full, subtle, auroraPools(quiet, 0, 1)]) {
+      for (const pool of ['low', 'mid', 'high']) {
+        expect(number(values[`--${pool}-o`])).toBeGreaterThanOrEqual(0);
+        expect(number(values[`--${pool}-o`])).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('writes the pools on the layer, never the wash, and clears them on a pause', () => {
+    const layer = auroraLayer();
+    start();
+    frame(1000, measured({ bands: [0, 1, 1, 1, 0, 0], loudness: 0.5 }));
+    expect(layer.style.getPropertyValue('--low-o')).not.toBe('');
+    expect(layer.style.getPropertyValue('--high-x')).toMatch(/vw$/);
+    expect(layer.style.getPropertyValue('--ambient-x')).toBe('');
+    player.state.phase = 'paused';
+    frame(1100, measured());
+    expect(layer.style.getPropertyValue('--low-o')).toBe('');
+  });
+
+  it('the low pool\'s disc punches on a measured kick, once at a time, and not in Subtle', () => {
+    const layer = auroraLayer();
+    const disc = layer.querySelector('[data-pool="low"] > b')!;
+    lasting = true;
+    start();
+    frame(1000, kick(1));
+    expect(on(disc)).toHaveLength(1);
+    expect(on(disc)[0].keyframes[0]).toMatchObject({ transform: 'scale(1.16)' });
+    expect(on(disc)[0].options.duration).toBeLessThanOrEqual(300);
+    // the other pools only drift
+    expect(on(layer.querySelector('[data-pool="mid"] > b')!)).toHaveLength(0);
+    // a kick while the punch still runs adds nothing
+    frame(1400, kick(1));
+    expect(on(disc)).toHaveLength(1);
+    // a pause settles it at once
+    player.state.phase = 'paused';
+    frame(1500, measured());
+    expect(on(disc)[0].playState).toBe('idle');
+  });
+
+  it('Subtle leaves the pools to drift without a punch', () => {
+    setPrefs({ motion: 'subtle' });
+    const layer = auroraLayer();
+    start();
+    frame(1000, kick(1));
+    expect(on(layer.querySelector('[data-pool="low"] > b')!)).toHaveLength(0);
+    expect(layer.style.getPropertyValue('--low-o')).not.toBe('');
   });
 });
 

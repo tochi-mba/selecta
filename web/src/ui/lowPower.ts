@@ -125,7 +125,7 @@ const browserClock = (): Clock => ({
 
 /** The first step only drops feel effects, so with every feel flag off there is nothing for it to
  * drop and the device goes straight to the second step, exactly as before ADR-0477. */
-const FEEL_FLAGS = ['app.feel_motion', 'app.feel_depth', 'app.feel_pointer_light', 'app.feel_music', 'app.feel_ambient', 'app.feel_moments'] as const;
+const FEEL_FLAGS = ['app.feel_motion', 'app.feel_depth', 'app.feel_pointer_light', 'app.feel_music', 'app.feel_ambient', 'app.feel_ambient_aurora', 'app.feel_moments'] as const;
 const liteHelps = () => FEEL_FLAGS.some(flagOn);
 
 /** Starts watching frames. Returns a stop function. Does nothing when the flag is off, the person

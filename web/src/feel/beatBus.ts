@@ -143,14 +143,90 @@ function ambientLayers(): HTMLElement[] {
   return Array.from(ambientList) as HTMLElement[];
 }
 
+const WASH_VARS = ['--ambient-x', '--ambient-y', '--ambient-scale', '--ambient-bright'] as const;
+const AURORA_VARS = ['low', 'mid', 'high'].flatMap((pool) => ['x', 'y', 's', 'o'].map((part) => `--${pool}-${part}`));
+
+/** Kick pulses running on the aurora's low pool, so a pause can settle them at once. */
+let poolPulses: Animation[] = [];
+/** When the last of them ends, on the performance clock, the speakers' lag included. */
+let poolEndsAt = 0;
+
 function clearAmbientMotion() {
+  for (const animation of poolPulses) animation.cancel();
+  poolPulses = [];
   for (const layer of ambientLayers()) {
-    layer.style.removeProperty('--ambient-x');
-    layer.style.removeProperty('--ambient-y');
-    layer.style.removeProperty('--ambient-scale');
-    layer.style.removeProperty('--ambient-bright');
+    for (const name of WASH_VARS) layer.style.removeProperty(name);
+    for (const name of AURORA_VARS) layer.style.removeProperty(name);
   }
 }
+
+const vw = (value: number) => `${value.toFixed(2)}vw`;
+const vh = (value: number) => `${value.toFixed(2)}vh`;
+const share = (value: number) => clamp01(value).toFixed(3);
+
+type PoolInput = Pick<Features, 'loudness' | 'bands'> & Partial<Pick<Features, 'centroid' | 'sectionPulse' | 'lift'>>;
+
+/** The aurora's three pools for one measured frame (app.feel_ambient_aurora, styles/feel-music.css):
+ * each pool's drift (x, y), size (s) and strength (o), as the variables the sheet reads.
+ *
+ *   low   swells, brightens and rises with the bass (sub and bass bands)
+ *   mid   circles wider and brightens with the mids (low and high mid bands)
+ *   high  brightens with the highs (presence and air) and the spectrum's brightness
+ *   all   bloom when a section starts (sectionPulse) and reach further in a build (lift above 0)
+ *
+ * `phase` is the drift's angle, which the bus advances only with measured loudness, so silence
+ * holds still; `gain` is 1, or less in Subtle. Every value traces to the measured frame. */
+export function auroraPools(features: PoolInput, phase: number, gain: number): Record<string, string> {
+  const level = (low: number, high: number) => clamp01(Math.max(features.bands[low] ?? features.loudness, features.bands[high] ?? features.loudness));
+  const bass = level(0, 1);
+  const mid = level(2, 3);
+  const high = level(4, 5);
+  const bright = clamp01(features.centroid ?? high);
+  const section = clamp01(features.sectionPulse ?? 0) * gain;
+  const reach = (1 + clamp01(features.lift ?? 0) * 0.5) * gain;
+  return {
+    '--low-x': vw(Math.sin(phase * 0.6) * (3 + bass * 5) * reach),
+    '--low-y': vh((Math.cos(phase * 0.45) * 2.5 - bass * 4) * reach),
+    '--low-s': fixed(0.9 + bass * 0.3 * gain + section * 0.15),
+    '--low-o': share(0.72 + (bass - 0.4) * 0.5 * gain + section * 0.25),
+    '--mid-x': vw(Math.cos(phase * 0.9) * (5 + mid * 7) * reach),
+    '--mid-y': vh(Math.sin(phase * 0.75) * (5 + mid * 6) * reach),
+    '--mid-s': fixed(0.95 + mid * 0.18 * gain + section * 0.12),
+    '--mid-o': share(0.7 + (mid - 0.4) * 0.45 * gain + section * 0.25),
+    '--high-x': vw(Math.sin(phase * 0.4 + 2) * (7 + high * 5) * reach),
+    '--high-y': vh(Math.cos(phase * 0.55) * (2 + high * 3) * reach),
+    '--high-s': fixed(0.92 + high * 0.16 * gain + clamp01(features.lift ?? 0) * 0.15 * gain + section * 0.1),
+    '--high-o': share(0.62 + (high * 0.6 + bright * 0.4 - 0.4) * 0.5 * gain + section * 0.25),
+  };
+}
+
+/** The aurora is drawn: the tint, its pools, and the layer to draw them on. */
+function auroraOn(): boolean {
+  return feelOn('ambient') && feelOn('aurora');
+}
+
+/** The disc in each layer's low pool punches on a beat: bigger and brighter, back to rest in under
+ * a beat, one pulse per disc at a time and after the speakers' lag, like every other target. */
+function pulsePools(level: number, duration: number, now: number) {
+  const delay = outputDelayMs();
+  poolPulses = poolPulses.filter((animation) => animation.playState === 'running');
+  if (poolPulses.length > 0 && (delay === 0 || poolEndsAt > now + delay)) return;
+  poolEndsAt = now + delay + duration;
+  const discs = ambientLayers().flatMap((layer) => Array.from(layer.querySelectorAll<HTMLElement>('.ambient-pool[data-pool="low"] > b')));
+  const options: KeyframeAnimationOptions = delay > 0 ? { duration, delay, easing: EASE } : { duration, easing: EASE };
+  for (const disc of discs) {
+    if (typeof disc.animate !== 'function') continue;
+    const rest = Number.parseFloat(getComputedStyle(disc).opacity) || 0.8;
+    const strength = clamp01(level);
+    poolPulses.push(disc.animate([
+      { transform: `scale(${fixed(1 + 0.16 * strength)})`, opacity: fixed(Math.min(1, rest + 0.05 + 0.2 * strength)) },
+      { transform: 'scale(1)', opacity: fixed(rest) },
+    ], options));
+  }
+}
+
+/** How long the low pool's punch lasts at most. */
+const POOL_PULSE_MS = 300;
 
 function running(): boolean {
   const hasAmbient = typeof document !== 'undefined'
@@ -262,6 +338,11 @@ function pulse(features: Features, now: number) {
     const duration = Math.round(beatMs !== null ? Math.min(longest, beatMs * BEAT_SHARE) : longest);
     play(target, level, duration, features.bands, now);
   }
+  // the aurora's low pool answers the same beat, under the same three-a-second cap; Subtle keeps
+  // only the player's own targets, so it leaves the pool to drift
+  if (!subtle && auroraOn()) {
+    pulsePools(level, Math.round(beatMs !== null ? Math.min(POOL_PULSE_MS, beatMs * BEAT_SHARE) : POOL_PULSE_MS), now);
+  }
 }
 
 function energy(features: Features, now: number) {
@@ -283,6 +364,13 @@ function energy(features: Features, now: number) {
     const gain = subtle ? 0.45 : 1;
     // Phase advances only with real measured audio loudness, so silence holds completely still.
     if (loudness > 0.01) ambientPhase += (0.045 + loudness * 0.14 + bass * 0.08) * gain;
+    if (auroraOn()) {
+      const pools = auroraPools(features, ambientPhase, gain);
+      for (const layer of layers) {
+        for (const name of AURORA_VARS) layer.style.setProperty(name, pools[name]);
+      }
+      return;
+    }
     const x = `${(Math.sin(ambientPhase) * (3.5 + bass * 4.5) * gain).toFixed(2)}vw`;
     const y = `${(Math.cos(ambientPhase * 0.72) * (1.5 + mid * 2.5) * gain).toFixed(2)}vh`;
     const scale = (1.06 + (loudness * 0.16 + bass * 0.09) * gain).toFixed(3);
