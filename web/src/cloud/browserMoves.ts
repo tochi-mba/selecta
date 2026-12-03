@@ -84,6 +84,10 @@ const SCHEDULED_ONLY_WORDS: Record<string, { label: string; about: string }> = {
   tempo_bridge: { label: 'Tempo bridge', about: 'A, stripped to its beat, walks to B’s speed over sixteen bars, then B comes in untouched.' },
   vinyl_brake: { label: 'Vinyl brake', about: 'Powers A down like a turntable over two beats into B’s downbeat.' },
   loop_roll_build: { label: 'Loop roll', about: 'Tightens A’s final bar into accelerating beat rolls with a filter sweep into B’s drop.' },
+  mashup: { label: 'Mashup', about: 'A’s vocals ride B’s beat for a whole verse or chorus, then B’s own voice takes over.' },
+  acapella_out: { label: 'Vocals out', about: 'A drops to its voice alone for a bar or two, then B slams in on the one.' },
+  backspin: { label: 'Backspin', about: 'A spins backwards like a record, and B lands on the next downbeat.' },
+  reverse_reverb: { label: 'Reverse swell', about: 'B’s first beat swells in backwards out of a room, landing on its downbeat.' },
 };
 
 /** The stem moves this account has on: the stems flag (registered and on), local's `stems`, and

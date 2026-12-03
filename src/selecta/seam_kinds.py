@@ -82,11 +82,34 @@ MOVES: dict[str, tuple[str, str]] = {
         "Double drop",
         "Aligns both builds so both drops land together on beat one with a clean bass handover.",
     ),
+    "mashup": (
+        "Mashup",
+        "A's vocals ride B's beat for a whole verse or chorus, then B's own voice takes over.",
+    ),
+    "acapella_out": (
+        "Vocals out",
+        "A drops to its voice alone for a bar or two, then B slams in on the one.",
+    ),
+    "backspin": (
+        "Backspin",
+        "A spins backwards like a record, and B lands on the next downbeat.",
+    ),
+    "reverse_reverb": (
+        "Reverse swell",
+        "B's first beat swells in backwards out of a room, landing on its downbeat.",
+    ),
 }
 
 WORD_MOVES = {"word_blend", "word_exchange", "phrase_roll", "word_cut"}
 
-STEM_MOVES = WORD_MOVES | {"vocal_ride", "stem_intertwine", "stem_studio", "stem_arrange"}
+STEM_MOVES = WORD_MOVES | {
+    "vocal_ride",
+    "stem_intertwine",
+    "stem_studio",
+    "stem_arrange",
+    "mashup",
+    "acapella_out",
+}
 
 
 def moves_on() -> dict[str, tuple[str, str]]:

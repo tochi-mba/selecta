@@ -37,6 +37,15 @@ export const PLANNER_MOVES: Readonly<Record<string, { live: SeamMove; beatmatche
   // bridge.py walks A's tempo to B's over sixteen bars (move.tempo_bridge); the live engine never
   // changes the playing song's speed, so only the rendered path plays it, from the script
   tempo_bridge: null,
+  // mashup.py lays A's separated voice over B's beat for a whole section (move.mashup), and
+  // acapella.py leaves A's voice alone before B slams in (move.acapella_out): both play from A's
+  // vocal stem, which the live engine has no way to split while it plays, so only the rendered path
+  mashup: null,
+  acapella_out: null,
+  // spins.py plays A backwards (move.backspin) or B's first beat reversed through a room
+  // (move.reverse_reverb); the live engine cannot read a song backwards, so only the rendered path
+  backspin: null,
+  reverse_reverb: null,
 };
 
 /** The live move for a planner move, or null when it has none. */

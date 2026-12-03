@@ -89,6 +89,8 @@ WINDOWED_MOVES = {
     "word_cut",
     "stem_intertwine",
     "stem_arrange",
+    "mashup",
+    "acapella_out",
 }
 """Moves that split stems. Their times here leave out the splitting, which is timed on its own."""
 GUESSES = {
@@ -109,6 +111,10 @@ GUESSES = {
     "stem_intertwine": 40.0,
     "auto": 40.0,
     "stem_arrange": 35.0,
+    "mashup": 45.0,
+    "acapella_out": 25.0,
+    "backspin": 10.0,
+    "reverse_reverb": 10.0,
     "stem_studio": 15.0,
     "studio_session": 60.0,
     "stem_window": 120.0,

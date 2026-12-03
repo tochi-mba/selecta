@@ -47,7 +47,9 @@ from selecta.workers.engine_seams import Take
 
 ENGINE = "planner-core"
 MARK = "core"
-HOSTED_STEM_MOVES = frozenset({"vocal_ride", "stem_intertwine", "stem_arrange"})
+HOSTED_STEM_MOVES = frozenset(
+    {"vocal_ride", "stem_intertwine", "stem_arrange", "mashup", "acapella_out"}
+)
 """Stem moves a hosted seam with stems can make (explicitly or via `planner.auto_stems`)."""
 BAR_NAMES = ("energy_bars", "low_share_bars", "rms_db_bars", "chroma_bars", "mfcc_bars")
 

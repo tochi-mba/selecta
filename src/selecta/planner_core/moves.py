@@ -30,6 +30,10 @@ MOVE_FLAGS = {
     "word_exchange": "move.call_and_response",
     "stem_arrange": "move.strip_and_land",
     "stem_intertwine": "move.intertwined_stems",
+    "mashup": "move.mashup",
+    "acapella_out": "move.acapella_out",
+    "backspin": "move.backspin",
+    "reverse_reverb": "move.reverse_reverb",
     "stem_studio": "stem_studio",
     STUDIO_SESSION: "stem_studio",
 }

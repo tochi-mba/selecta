@@ -148,6 +148,10 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `move.call_and_response` | **Call and response.** The voices trade a phrase over the next song's band until it keeps it. | `stems`, `lyrics.word_timing` |
 | `move.strip_and_land` | **Strip and land.** One song strips down to its melody, the next is teased, then its bass and drums land. | `stems` |
 | `move.intertwined_stems` | **Intertwined stems.** Drums, bass and harmony trade over sixteen bars, with the vocals taking turns. | `stems` |
+| `move.mashup` | **Mashup.** One song's vocals ride the next song's beat for a whole verse or chorus, then the next song's own voice takes over. | `stems` |
+| `move.acapella_out` | **Vocals out.** The song drops to its voice alone for a bar or two, then the next song slams in on the one. | `stems` |
+| `move.backspin` | **Backspin.** The song spins backwards like a record for a beat or so, and the next song lands on the next downbeat. |  |
+| `move.reverse_reverb` | **Reverse swell.** The next song's first beat swells in backwards out of a room, landing exactly on its downbeat. |  |
 | `render.repair` | **Second takes.** A transition that fails a check is tried again, or with another move, before you hear it. |  |
 | `render.spare_time` | **Spare-time transitions.** With nothing else to do, the best transitions across the library are tried out ahead of time. |  |
 | `render.one_engine` | **One engine for stem seams.** On: Studio shapes, strip and land and intertwined stems play through the same engine as every other transition, so the next song is nudged into the pocket, the beats are lined up on a second take, and the vocal check hears the separated voices; word and ride moves also lock half- and double-time songs to one pulse. Off: those seams mix their own stems as before, with none of that. |  |
@@ -169,6 +173,10 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `planner.energy_intent` | **No unintended drops.** A punchy move from a hot exit into a much colder landing is refused unless the landing is a chorus. |  |
 | `planner.rhythm_fit` | **One drummer.** When two songs' drum patterns fight (four on the floor over a broken beat, straight over swung), a blend keeps only one song's kick and hats at a time and hands them over on a phrase line. On by the owner's approval (2026-12-01): it acts only when the two patterns measurably fight (synthetic grooves: 1.00 four on the floor against itself, -0.20 against a swung two-step), and one song's highs at a time is the DJ fix for mismatched swing. |  |
 | `planner.calibrated_gates` | **Gates from your ratings.** The planner's limits on tempo gap, key distance, beat grid and overlap length use the values `selecta calibrate --apply` fitted to your Good and Bad clicks, within safe bounds. Off: the hand-set limits. Off until the owner chooses to apply a fit. |  |
+| `planner.song_edits` | **Song edits.** A song can skip a cold intro or a weak verse, loop a groove, or leave on its chorus, always cut on a downbeat where the music matches on both sides. |  |
+| `render.low_duck` | **Kick ducking.** While two songs overlap, the first song's bass dips a little on each of the next song's kicks, so the low end stays clean. |  |
+| `planner.drop_lift` | **Drop lift.** Before the next song's drop, the playing song's bass is pulled out for a beat or two and comes back on the one, so the drop lands harder. |  |
+| `render.tone_match` | **Tone match.** Over the overlap, the next song's bass and treble are eased toward the first song's, then back to its own sound, so the change in tone is gentle. |  |
 
 ## Requests
 
