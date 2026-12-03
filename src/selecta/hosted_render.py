@@ -781,6 +781,9 @@ def _seam_spec(workspace_id: str, a: dict, b: dict, move: str | None, lane, crea
         input_ref["brain"] = MARK
         if ctx is not None:
             input_ref["mix_context"] = ctx
+        if core.get("craft"):
+            # the worker hashes with the server's word on the craft flags (`hash_part`)
+            input_ref["craft"] = core["craft"]
     return JobSpec(
         workspace_id=workspace_id, type=SEAM, lane=lane, created_by=created_by,
         idempotency_key=f"hosted-seam:{digest}", input_ref=input_ref,

@@ -437,7 +437,8 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
     sf.write(output, take.rendered.audio, SAMPLE_RATE, subtype="PCM_24")
     hashes = {"a": ref["a"]["source_sha256"], "b": ref["b"]["source_sha256"]}
     mix_ctx = ref.get("mix_context") if isinstance(ref.get("mix_context"), Mapping) else None
-    extra = engine_core.hash_part(ref["a"], ref["b"], mix_ctx) if core else {}
+    craft = ref.get("craft") if isinstance(ref.get("craft"), str) else ""
+    extra = engine_core.hash_part(ref["a"], ref["b"], mix_ctx, craft) if core else {}
     input_hash = _hash({**hashes, "style": style, **_versions(), **extra})
     # Where native playback of A hands over to the clip and of B takes over after it, so a
     # player that plays the songs and the clip as separate files can join them (ADR-0446).

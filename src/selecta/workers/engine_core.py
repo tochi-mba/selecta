@@ -68,14 +68,26 @@ def hash_part(
     a_side: Mapping[str, Any],
     b_side: Mapping[str, Any],
     mix_context: Mapping[str, Any] | None = None,
+    craft: str | None = None,
 ) -> dict[str, str]:
     """What a core seam adds to its input hash: the mark, a digest of both sides' extra facts,
-    and (only when present) a digest of surrounding mix context so older seams stay found."""
+    and (only when present) a digest of surrounding mix context so older seams stay found.
+
+    `craft`: the flags that change what a seam sounds like, where they differ from the build's
+    (`planner_core.moves.craft_salt`, C7); the server's own when None. Added only when not empty,
+    so a seam made with the shipped flags keeps its hash. The server puts it in the job
+    (`input_ref["craft"]`) and the worker hashes with that, so the two always agree."""
     text = json.dumps([facts_of(a_side), facts_of(b_side)], sort_keys=True)
     part = {"brain": MARK, "facts": hashlib.sha256(text.encode()).hexdigest()}
     if mix_context:
         ctx_text = json.dumps(dict(mix_context), sort_keys=True)
         part["context"] = hashlib.sha256(ctx_text.encode()).hexdigest()
+    if craft is None:
+        from selecta.planner_core.moves import craft_salt
+
+        craft = craft_salt()
+    if craft:
+        part["craft"] = craft
     return part
 
 
