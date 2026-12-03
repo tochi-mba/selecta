@@ -152,6 +152,54 @@ export interface Part {
    * key-moved blend, cloud.key_moved_blend). Only Rubber Band makes it, so this renderer refuses a
    * script that has one (engine.ts) and the device studio passes it over (seamMaker.ts). */
   keyMove?: KeyMove | null;
+  /** The part's low end dipped under the other song's kicks (`render.script.LowDuck`,
+   * render.low_duck). A renderer that does not play it refuses the script (engine.ts PLAYS). */
+  lowDuck?: LowDuck | null;
+}
+
+/** `render.script.LowDuck`: every time an output second of the clip. The depth eases in over
+ * `ramp` from `start` and out over `ramp` to `end`; around each of `hits` the band below 200 Hz
+ * dips `lead` early, stays `depthDb` down for `hold`, and comes back over `release`. */
+export interface LowDuck {
+  start: number;
+  end: number;
+  hits: number[];
+  ramp: number;
+  release: number;
+  depthDb: number;
+  hold: number;
+  lead: number;
+}
+
+/** Every effect a script can need by name (`render.script.EFFECTS`): listed in `meta.requires`,
+ * with an effect's own settings in `meta.fx[name]`. A reader refuses a script needing one it does
+ * not know (scriptJson.ts), and the renderer one it does not play (engine.ts), so an older bundle
+ * never drops an effect unheard. */
+export const EFFECTS: ReadonlySet<string> = new Set(['key_move', 'low_duck', 'vinyl_brake', 'backspin', 'reverse_reverb']);
+
+/** Each effect in plain words, for saying why a script was turned down (`render.script.EFFECT_WORDS`). */
+export const EFFECT_WORDS: Readonly<Record<string, string>> = {
+  key_move: 'a song moved to another key',
+  low_duck: 'the bass ducking under the kicks',
+  vinyl_brake: 'a vinyl brake',
+  backspin: 'a backspin',
+  reverse_reverb: 'a reverse swell',
+};
+
+/** Every effect the script can't be played without (`render.script.needs`): those `meta.requires`
+ * names, those in `meta.fx`, the brake `meta.vinyl_brake` asks for, and a part's key move or duck. */
+export function needs(script: TransitionScript): Set<string> {
+  const found = new Set<string>();
+  const listed = script.meta.requires;
+  if (Array.isArray(listed)) for (const name of listed) found.add(String(name));
+  const fx = script.meta.fx;
+  if (fx && typeof fx === 'object' && !Array.isArray(fx) && !(fx instanceof Curve)) for (const name of Object.keys(fx)) found.add(name);
+  if (script.meta.vinyl_brake !== undefined && script.meta.vinyl_brake !== null) found.add('vinyl_brake');
+  for (const part of [script.a, script.b, ...script.extras]) {
+    if (part.keyMove) found.add('key_move');
+    if (part.lowDuck) found.add('low_duck');
+  }
+  return found;
 }
 
 /** `render.script.KeyMove`: semitones from the part's first sample until clip second `back`, then

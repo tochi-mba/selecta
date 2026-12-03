@@ -12,7 +12,7 @@ import { type Channels, splitBands, sweepFilter } from './filters';
 import { RENDER_IMPLEMENTATION } from './ids';
 import { f32, interp, pyRound, roundHalfEven } from './npy';
 import { limit } from './peakLimit';
-import { aSourceStart, bSourceEnd, heardWarp, linearGain, type Part, SAMPLE_RATE, type SourceRef, type TransitionScript } from './script';
+import { aSourceStart, bSourceEnd, EFFECT_WORDS, heardWarp, linearGain, needs, type Part, SAMPLE_RATE, type SourceRef, type TransitionScript } from './script';
 import { stretchToWarp, type Stretcher } from './warpStretch';
 
 /** Decoded audio for one source reference, at 44,100 Hz. `offset` is the source sample where
@@ -52,6 +52,15 @@ export interface RenderOptions {
 
 const SEAM_SECONDS = 0.03;
 const intRound = roundHalfEven;
+
+/** The effects this renderer plays (script.ts EFFECTS). A script needing any other is refused as
+ * unsupported here, never played without it (render/engine.py PLAYS). */
+export const PLAYS: ReadonlySet<string> = new Set(['vinyl_brake']);
+
+/** The effects `script` needs that this renderer does not play, in name order; empty when it can. */
+export function lacking(script: TransitionScript): string[] {
+  return [...needs(script)].filter((name) => !PLAYS.has(name)).sort();
+}
 
 function checked(source: SourceAudio): { channels: Channels; offset: number; length: number } {
   if (source.sampleRate !== SAMPLE_RATE) throw new Error(`the renderer works at ${SAMPLE_RATE} Hz, not ${source.sampleRate}`);
@@ -192,6 +201,10 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
   // doesn't have: it is refused, never played in the recorded key over the other song's bars
   if ([script.a, script.b, ...script.extras].some((part) => part.keyMove)) {
     return { status: 'unsupported_here', reason: 'a song moved to another key', implementation };
+  }
+  const missing = lacking(script);
+  if (missing.length) {
+    return { status: 'unsupported_here', reason: missing.map((name) => EFFECT_WORDS[name] ?? name).join(' and '), implementation };
   }
   const placedA = partAudio(script.a, sources.samples(script.a.source), count, stretcher);
   if (placedA.status !== 'ready') return placedA;

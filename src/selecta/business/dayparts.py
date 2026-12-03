@@ -510,11 +510,12 @@ def boundary_seam(
         if allowed is None or name in allowed:
             return candidate
     # The engine's own last resort is a cut, which a block boundary never allows; keep its cues
-    # and play the echo out instead.
+    # and play the echo out instead (with the echo out turned off, the cut is all there is)
     last = fallback_candidate(a, b)
-    return replace(
-        last, recipe=all_recipes()[ECHO_OUT], reasons=("a new block never starts on a cut",)
-    )
+    echo = all_recipes().get(ECHO_OUT)
+    if echo is None:
+        return last
+    return replace(last, recipe=echo, reasons=("a new block never starts on a cut",))
 
 
 STAFF_ACTIONS = frozenset({"bigger", "calmer", "something_else"})

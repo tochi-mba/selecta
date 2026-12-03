@@ -4,6 +4,10 @@ The JSON never carries audio or file paths. Each part names its audio with a sou
 (`render.sources.SourceRef`) and carries only the song facts the renderer reads, today the loudness
 gain. Floats are written with Python's shortest exact repr, so a script read back renders the
 same samples. See docs/engineering/transition-script-json.md.
+
+A reader refuses what it doesn't know rather than guess or drop it: a part field, an effect field,
+a meta tag, or an effect the script needs (`meta["requires"]`, `meta["fx"]`; `script.EFFECTS`). A
+stale reader then turns a script down instead of playing it without its effect.
 """
 
 from __future__ import annotations
@@ -15,13 +19,44 @@ from typing import Any
 import numpy as np
 
 from selecta.config import ANALYSIS_VERSION
-from selecta.render.script import Curve, Echo, KeyMove, Part, TransitionScript, Warp, Wash
+from selecta.render.script import (
+    EFFECTS,
+    FX_KEY,
+    REQUIRES_KEY,
+    Curve,
+    Echo,
+    KeyMove,
+    LowDuck,
+    Part,
+    TransitionScript,
+    Warp,
+    Wash,
+)
 from selecta.render.sources import SongFacts, SourceRef
 
 SCHEMA_VERSION = 1
 _CURVES = ("gain", "low", "mid", "high")
 _OPTIONAL_CURVES = ("highpass", "lowpass", "echo_send", "wash_send")
 _TAG = "$type"
+PART_KEYS = frozenset(
+    {
+        "source",
+        "window_origin",
+        "facts",
+        "warp",
+        *_CURVES,
+        *_OPTIONAL_CURVES,
+        "echo",
+        "wash",
+        "render_from",
+        "render_until",
+        "follows_b",
+        "key_move",
+        "low_duck",
+    }
+)
+"""Every field a part may have. Anything else is refused, never ignored."""
+_LOW_DUCK_KEYS = ("start", "end", "hits", "ramp", "release", "depth_db", "hold", "lead")
 
 
 class ScriptJsonError(ValueError):
@@ -97,10 +132,41 @@ def _part(part: Part) -> dict:
     if part.key_move is not None:
         # only a key-moved part says so, so every other script's JSON is exactly as before
         data["key_move"] = {key: _number(value) for key, value in vars(part.key_move).items()}
+    if part.low_duck is not None:
+        # only a ducked part says so, likewise
+        data["low_duck"] = _low_duck(part.low_duck)
     return data
 
 
+def _low_duck(duck: LowDuck) -> dict:
+    return {
+        key: [_number(hit) for hit in duck.hits] if key == "hits" else _number(getattr(duck, key))
+        for key in _LOW_DUCK_KEYS
+    }
+
+
+def _read_low_duck(data: Any) -> LowDuck:
+    if not isinstance(data, dict):
+        raise ScriptJsonError("a part's low_duck isn't an object")
+    unknown = sorted(set(data) - set(_LOW_DUCK_KEYS))
+    if unknown:
+        raise ScriptJsonError(f"a part's low_duck has fields this reader doesn't know: {unknown}")
+    values: dict[str, Any] = {}
+    for key, value in data.items():
+        if key == "hits":
+            values[key] = tuple(_read_number(hit) for hit in value)
+        else:
+            values[key] = _read_number(value)
+    try:
+        return LowDuck(**values)
+    except TypeError as problem:
+        raise ScriptJsonError(f"a part's low_duck is missing a field: {problem}") from None
+
+
 def _read_part(data: dict, facts_version: int) -> Part:
+    unknown = sorted(set(data) - PART_KEYS)
+    if unknown:
+        raise ScriptJsonError(f"a part has fields this reader doesn't know: {unknown}")
     ref = SourceRef.from_json(data["source"])
     facts = SongFacts(ref.song, _read_number(data["facts"]["gain_db"]), facts_version)
     moves: dict[str, Any] = {name: _read_curve(data[name]) for name in _CURVES}
@@ -116,7 +182,24 @@ def _read_part(data: dict, facts_version: int) -> Part:
     moves["follows_b"] = bool(data.get("follows_b", False))
     if data.get("key_move") is not None:
         moves["key_move"] = KeyMove(**{k: _read_number(v) for k, v in data["key_move"].items()})
+    if data.get("low_duck") is not None:
+        moves["low_duck"] = _read_low_duck(data["low_duck"])
     return Part.from_source(ref, facts, _read_warp(data["warp"]), **moves)
+
+
+def _check_effects(meta: dict) -> None:
+    """Refuse a script that needs an effect this reader doesn't know (module notes)."""
+    listed = meta.get(REQUIRES_KEY)
+    if listed is not None and not (
+        isinstance(listed, list) and all(isinstance(name, str) for name in listed)
+    ):
+        raise ScriptJsonError("meta requires isn't a list of effect names")
+    fx = meta.get(FX_KEY)
+    if fx is not None and not isinstance(fx, dict):
+        raise ScriptJsonError("meta fx isn't an object of effects")
+    unknown = sorted({*(listed or ()), *(fx or {})} - EFFECTS)
+    if unknown:
+        raise ScriptJsonError(f"the script needs effects this reader doesn't know: {unknown}")
 
 
 def _meta(value: Any, where: str) -> Any:
@@ -182,6 +265,7 @@ def from_dict(data: dict) -> TransitionScript:
         raise ScriptJsonError(f"script schema {data.get('schema')!r} isn't {SCHEMA_VERSION}")
     version = int(data["facts_version"])
     meta = _read_meta(data.get("meta") or {})
+    _check_effects(meta)
     return TransitionScript(
         style=str(data["style"]),
         duration=_read_number(data["duration"]),

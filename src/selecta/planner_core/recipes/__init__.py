@@ -1,10 +1,14 @@
 """Transition recipes. Each one is a small function that builds a TransitionScript from song facts
 alone, so any studio can render what the planner core chose. Word moves need word timing from the
-separated voice, so they live in `selecta.styles.wordplay`, outside the core."""
+separated voice, so they live in `selecta.styles.wordplay`, outside the core.
+
+Every script a recipe from `all_recipes` makes goes through the finishing pass
+(`planner_core.finish`), and only the moves this build has on are listed (`moves.move_on`); a cut is
+core, so it is always there."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 from selecta import flags
@@ -37,6 +41,30 @@ class FindRoom(Protocol):
     ) -> Room | None: ...
 
 
+class StyleFit(Protocol):
+    """How much the planner wants the move for this pair, 0 to 1 (`move_fit._style_fit`).
+    `gap`: the tempo gap the move is judged on (folded for a beatmatched move)."""
+
+    def __call__(self, a: SongInfo, b: SongInfo, bars: int, gap: float) -> float: ...
+
+
+class ContextBonus(Protocol):
+    """What the move adds for this exact musical moment (`move_fit._context_move_bonus`).
+    `playbook`: the pair's genre playbook (`playbooks.Playbook`), or None."""
+
+    def __call__(
+        self,
+        a: SongInfo,
+        b: SongInfo,
+        exit_cue: Cue,
+        entry_cue: Cue,
+        bars: int,
+        gap: float,
+        blend_gap: float,
+        playbook: object | None,
+    ) -> float: ...
+
+
 @dataclass(frozen=True)
 class Recipe:
     name: str
@@ -52,11 +80,19 @@ class Recipe:
     room: FindRoom | None = None
     """For a move that makes its own overlap from clean bars of A: where that room is for a cue
     pair, or None where the move doesn't belong. A's side is then free of singing by design."""
+    fit: StyleFit | None = None
+    """The move's own fit, for a move that knows it; None reads the table in `move_fit`."""
+    bonus: ContextBonus | None = None
+    """The move's own bonus for the moment, for a move that knows it; None reads `move_fit`."""
 
 
 def all_recipes() -> dict[str, Recipe]:
     """Recipes the planner can pick from bar cues. Word cuts need word timing from a lyric link,
-    so `selecta.styles.wordplay` is reached through the word-link search instead."""
+    so `selecta.styles.wordplay` is reached through the word-link search instead. Each move's own
+    flag decides whether it is listed (a cut always is), and each recipe's scripts are finished
+    (`planner_core.finish`)."""
+    from selecta.planner_core.finish import finished
+    from selecta.planner_core.moves import move_on
     from selecta.planner_core.recipes.blend import (
         bass_swap_blend,
         double_drop,
@@ -189,7 +225,66 @@ def all_recipes() -> dict[str, Recipe]:
                 ),
             )
         )
-    return {recipe.name: recipe for recipe in recipes}
+    recipes += _craft_recipes()
+    # every move answers to its own flag, the core ones too; a cut can't be turned off
+    return {
+        recipe.name: replace(recipe, make=finished(recipe.make))
+        for recipe in recipes
+        if recipe.name == "cut_on_one" or move_on(recipe.name)
+    }
+
+
+def _craft_recipes() -> list[Recipe]:
+    """The DJ craft moves (docs/research/dj-craft-2.md), each listed only with its flag on. Each
+    module's lane decides its lengths, fit and bonus; a recipe that makes no script for a pair is
+    stepped over as any other is."""
+    recipes: list[Recipe] = []
+    if flags.on("move.mashup"):
+        from selecta.planner_core.recipes.mashup import mashup
+
+        recipes.append(
+            Recipe(
+                "mashup",
+                mashup,
+                True,
+                lengths=(16, 32),
+                description="A's vocals ride B's beat for a section, then B's voice takes over",
+            )
+        )
+    if flags.on("move.acapella_out"):
+        from selecta.planner_core.recipes.acapella import acapella_out
+
+        recipes.append(
+            Recipe(
+                "acapella_out",
+                acapella_out,
+                False,
+                description="A drops to its voice alone for a bar or two, then B slams in",
+            )
+        )
+    if flags.on("move.backspin"):
+        from selecta.planner_core.recipes.spins import backspin
+
+        recipes.append(
+            Recipe(
+                "backspin",
+                backspin,
+                False,
+                description="Spin A backwards like a record, B on the next downbeat",
+            )
+        )
+    if flags.on("move.reverse_reverb"):
+        from selecta.planner_core.recipes.spins import reverse_reverb
+
+        recipes.append(
+            Recipe(
+                "reverse_reverb",
+                reverse_reverb,
+                False,
+                description="B's first beat swells in backwards out of a room onto its downbeat",
+            )
+        )
+    return recipes
 
 
 BRIDGE_GATE_GAP = 0.085

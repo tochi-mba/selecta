@@ -50,7 +50,7 @@ from selecta.planner_core.repair import (
     next_step,
     take_step,
 )
-from selecta.render.engine import Rendered, SongCache, render
+from selecta.render.engine import Rendered, SongCache, lacking, render
 from selecta.render.script import Warp
 
 __all__ = [
@@ -239,7 +239,8 @@ def choose_transition(
         script = candidate.recipe.make(
             a, b, candidate.exit_cue, candidate.entry_cue, candidate.bars
         )
-        if script is None:
+        if script is None or (render_fn is None and lacking(script)):
+            # a script needing an effect this engine doesn't play is stepped over as no script
             attempts.append(Attempt(candidate, None))
             heard.append(Attempted(step.option))
         else:

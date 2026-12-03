@@ -11,10 +11,19 @@ from selecta import audio as audio_io
 from selecta import jobs
 from selecta.config import SAMPLE_RATE
 from selecta.render import dsp
-from selecta.render.script import KeyMove, Part, TransitionScript, Warp
+from selecta.render.script import EFFECT_WORDS, KeyMove, Part, TransitionScript, Warp, needs
 from selecta.render.sources import LocalFiles, SourceRef, SourceResolver
 
 _SEAM_SECONDS = 0.03
+
+PLAYS = frozenset({"key_move", "vinyl_brake"})
+"""The effects this engine plays (`script.EFFECTS`). A script that needs any other is turned down
+(`lacking`) rather than played without it."""
+
+
+def lacking(script: TransitionScript) -> frozenset[str]:
+    """The effects `script` needs that this engine doesn't play; empty when it can play it."""
+    return needs(script) - PLAYS
 
 
 class SongCache:
@@ -217,6 +226,13 @@ def render(
     resolver: SourceResolver | None = None,
 ) -> Rendered:
     jobs.check_in()
+    missing = lacking(script)
+    if missing:
+        # the seam's own refusal, so every caller steps over it as a move that can't be made here
+        from selecta.seam_kinds import CannotRender
+
+        words = " and ".join(EFFECT_WORDS.get(name, name) for name in sorted(missing))
+        raise CannotRender(f"This transition needs {words}, which can't be made here.")
     cache = cache or SongCache()
     resolver = resolver or LocalFiles()
     count = int(round(script.duration * SAMPLE_RATE))

@@ -2,13 +2,15 @@
  * (docs/engineering/transition-script-json.md, schema 1).
  *
  * Numbers are plain JSON numbers, read back as the same doubles (Python writes the shortest exact
- * repr); a value that is not finite is `{"$type": "float", "value": "inf"}`. A schema, a meta tag
- * or an effect field this reader does not know is refused, never guessed. One difference in
- * writing: JavaScript has one number type, so a meta value Python held as the float 16.0 comes
- * back from this writer as 16, which Python reads as an int of the same value.
+ * repr); a value that is not finite is `{"$type": "float", "value": "inf"}`. A schema, a meta tag,
+ * a part field, an effect field or an effect the script needs (`meta.requires`, `meta.fx`) that
+ * this reader does not know is refused, never guessed or dropped, so an older bundle turns a new
+ * script down instead of playing it without its effect. One difference in writing: JavaScript has
+ * one number type, so a meta value Python held as the float 16.0 comes back from this writer as
+ * 16, which Python reads as an int of the same value.
  */
 
-import { Curve, type Echo, type KeyMove, type MetaValue, type Part, type SourceRef, STEM_NAMES, type StemName, type TransitionScript, type Wash, Warp } from './script';
+import { Curve, EFFECTS, type Echo, type KeyMove, type LowDuck, type MetaValue, type Part, type SourceRef, STEM_NAMES, type StemName, type TransitionScript, type Wash, Warp } from './script';
 
 export const SCHEMA_VERSION = 1;
 const TAG = '$type';
@@ -19,6 +21,11 @@ const OPTIONAL_CURVES = [
   ['echo_send', 'echoSend'],
   ['wash_send', 'washSend'],
 ] as const;
+/** Every field a part may have (`script_json.PART_KEYS`); anything else is refused. */
+export const PART_KEYS: ReadonlySet<string> = new Set([
+  'source', 'window_origin', 'facts', 'warp', ...CURVES, ...OPTIONAL_CURVES.map(([key]) => key),
+  'echo', 'wash', 'render_from', 'render_until', 'follows_b', 'key_move', 'low_duck',
+]);
 
 export class ScriptJsonError extends Error {
   constructor(message: string) {
@@ -127,6 +134,34 @@ const WASH_FIELDS: Record<string, keyof Wash> = {
   return_highpass_hz: 'returnHighpassHz',
 };
 const KEY_MOVE_FIELDS: Record<string, keyof KeyMove> = { semitones: 'semitones', back: 'back', fade: 'fade' };
+/** `LowDuck`'s fields in Python's order; `hits` is a list, the rest numbers. */
+const LOW_DUCK_FIELDS: Record<string, keyof LowDuck> = {
+  start: 'start', end: 'end', hits: 'hits', ramp: 'ramp', release: 'release', depth_db: 'depthDb', hold: 'hold', lead: 'lead',
+};
+const LOW_DUCK_DEFAULTS: Partial<LowDuck> = { depthDb: 3.5, hold: 0.045, lead: 0.002 };
+
+function readLowDuck(data: unknown, where: string): LowDuck {
+  if (!isObject(data)) throw new ScriptJsonError(`${where} is not an object`);
+  const out: Partial<LowDuck> = { ...LOW_DUCK_DEFAULTS };
+  for (const [key, value] of Object.entries(data)) {
+    const name = LOW_DUCK_FIELDS[key];
+    if (name === undefined) throw new ScriptJsonError(`${where} has an unknown field ${key}`);
+    if (name === 'hits') {
+      if (!Array.isArray(value)) throw new ScriptJsonError(`${where}.hits is not a list`);
+      out.hits = value.map((hit, index) => readNumber(hit, `${where}.hits[${index}]`));
+    } else {
+      out[name] = readNumber(value, `${where}.${key}`);
+    }
+  }
+  for (const name of Object.values(LOW_DUCK_FIELDS)) if (out[name] === undefined) throw new ScriptJsonError(`${where} has no ${name}`);
+  return out as LowDuck;
+}
+
+function writeLowDuck(duck: LowDuck): Json {
+  const out: JsonObject = {};
+  for (const [key, name] of Object.entries(LOW_DUCK_FIELDS)) out[key] = name === 'hits' ? duck.hits.map(writeNumber) : writeNumber(duck[name] as number);
+  return out;
+}
 
 function readEffect<T>(data: unknown, fields: Record<string, keyof T>, defaults: Partial<T>, where: string): T {
   if (!isObject(data)) throw new ScriptJsonError(`${where} is not an object`);
@@ -149,6 +184,7 @@ function writeEffect<T>(effect: T, fields: Record<string, keyof T>): Json {
 
 function readPart(data: unknown, version: number, where: string): Part {
   if (!isObject(data)) throw new ScriptJsonError(`${where} is not a part`);
+  for (const key of Object.keys(data)) if (!PART_KEYS.has(key)) throw new ScriptJsonError(`${where} has an unknown field ${key}`);
   const source = readSourceRef(field(data, 'source', where), `${where}.source`);
   const facts = field(data, 'facts', where);
   if (!isObject(facts)) throw new ScriptJsonError(`${where}.facts is not an object`);
@@ -173,6 +209,7 @@ function readPart(data: unknown, version: number, where: string): Part {
     renderUntil: number('render_until'),
     followsB: pyBool(data.follows_b ?? false),
     ...(data.key_move === undefined || data.key_move === null ? {} : { keyMove: readEffect<KeyMove>(data.key_move, KEY_MOVE_FIELDS, { fade: 0.04 }, `${where}.key_move`) }),
+    ...(data.low_duck === undefined || data.low_duck === null ? {} : { lowDuck: readLowDuck(data.low_duck, `${where}.low_duck`) }),
   };
 }
 
@@ -192,7 +229,24 @@ function writePart(part: Part): Json {
   out.follows_b = part.followsB;
   // only a key-moved part says so, as script_json.py writes it
   if (part.keyMove) out.key_move = writeEffect(part.keyMove, KEY_MOVE_FIELDS);
+  // only a ducked part says so, likewise
+  if (part.lowDuck) out.low_duck = writeLowDuck(part.lowDuck);
   return out;
+}
+
+/** `script_json._check_effects`: refuse a script needing an effect this reader does not know. */
+function checkEffects(meta: { [key: string]: MetaValue }): void {
+  const listed = meta.requires;
+  if (listed !== undefined && listed !== null && !(Array.isArray(listed) && listed.every((name) => typeof name === 'string'))) {
+    throw new ScriptJsonError('meta requires is not a list of effect names');
+  }
+  const fx = meta.fx;
+  if (fx !== undefined && fx !== null && (typeof fx !== 'object' || Array.isArray(fx) || fx instanceof Curve)) {
+    throw new ScriptJsonError('meta fx is not an object of effects');
+  }
+  const named = [...((listed as string[] | null | undefined) ?? []), ...Object.keys((fx as object | null | undefined) ?? {})];
+  const unknown = [...new Set(named.filter((name) => !EFFECTS.has(name)))].sort();
+  if (unknown.length) throw new ScriptJsonError(`the script needs effects this reader does not know: ${unknown.join(', ')}`);
 }
 
 function readMeta(value: Json): MetaValue {
@@ -231,6 +285,7 @@ export function scriptFromDict(data: unknown): TransitionScript {
   const extras = data.extras;
   const meta = readMeta(data.meta ?? {});
   if (!isObject(meta)) throw new ScriptJsonError('meta is not an object');
+  checkEffects(meta as { [key: string]: MetaValue });
   return {
     style: String(field(data, 'style', 'script')),
     duration: readNumber(field(data, 'duration', 'script'), 'duration'),
