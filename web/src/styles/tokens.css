@@ -463,6 +463,22 @@ html {
   :root:not([data-theme='dark']) .ambient-layer { --ambient-tint: oklch(0.95 0.035 var(--ambient-hue) / 0.6); }
 }
 :root[data-theme='light'] .ambient-layer { --ambient-tint: oklch(0.95 0.035 var(--ambient-hue) / 0.6); }
+/* The aurora's pools (app.feel_ambient_aurora) in the song's hue and two neighbours, the way the
+   cover tile mixes its two (cloud/cloudMusic.css). Much stronger than the wash, because most of a
+   music page is opaque card and frame and only the gaps show them: in dark about a quarter lighter
+   than the page at a pool's heart, in light a clear pastel under a page that is nearly white. Each
+   pool works its tint out itself, so it follows its own layer's hue in a blend. */
+.ambient-pool[data-pool='low'] { --pool-tint: oklch(0.52 0.17 calc(var(--ambient-hue) - 35) / 0.62); }
+.ambient-pool[data-pool='mid'] { --pool-tint: oklch(0.5 0.16 var(--ambient-hue) / 0.55); }
+.ambient-pool[data-pool='high'] { --pool-tint: oklch(0.6 0.13 calc(var(--ambient-hue) + 50) / 0.45); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .ambient-pool[data-pool='low'] { --pool-tint: oklch(0.8 0.13 calc(var(--ambient-hue) - 35) / 0.55); }
+  :root:not([data-theme='dark']) .ambient-pool[data-pool='mid'] { --pool-tint: oklch(0.82 0.12 var(--ambient-hue) / 0.5); }
+  :root:not([data-theme='dark']) .ambient-pool[data-pool='high'] { --pool-tint: oklch(0.86 0.1 calc(var(--ambient-hue) + 50) / 0.45); }
+}
+:root[data-theme='light'] .ambient-pool[data-pool='low'] { --pool-tint: oklch(0.8 0.13 calc(var(--ambient-hue) - 35) / 0.55); }
+:root[data-theme='light'] .ambient-pool[data-pool='mid'] { --pool-tint: oklch(0.82 0.12 var(--ambient-hue) / 0.5); }
+:root[data-theme='light'] .ambient-pool[data-pool='high'] { --pool-tint: oklch(0.86 0.1 calc(var(--ambient-hue) + 50) / 0.45); }
 
 /* The gallery's Expressive column, on a page set to another level: the base values again. */
 [data-motion-preview='expressive'] {

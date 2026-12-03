@@ -50,15 +50,35 @@ function root(): HTMLElement | null {
   return typeof document === 'undefined' ? null : document.documentElement;
 }
 
-/** The one ambient layer: a decorative, fixed, empty element at the start of <body>, behind all
- * content (styles/feel-music.css). Made here rather than in a component so no screen has to carry
- * it, and so travelling it never re-renders React. */
+/** The aurora's three pools (app.feel_ambient_aurora), low to high. Each is a wrapper the beat bus
+ * drifts through CSS variables, holding a disc the bus pulses on a kick, so the two motions never
+ * fight over one transform. With the aurora off the sheet hides them and the layer draws its one
+ * wash, exactly as before. */
+export const AMBIENT_POOLS = ['low', 'mid', 'high'] as const;
+export type AmbientPool = (typeof AMBIENT_POOLS)[number];
+
+/** A decorative, fixed layer, with its three pools inside. */
+function makeLayer(): HTMLElement {
+  const made = document.createElement('div');
+  made.className = 'ambient-layer';
+  made.setAttribute('aria-hidden', 'true');
+  for (const name of AMBIENT_POOLS) {
+    const pool = document.createElement('i');
+    pool.className = 'ambient-pool';
+    pool.dataset.pool = name;
+    pool.append(document.createElement('b'));
+    made.append(pool);
+  }
+  return made;
+}
+
+/** The one ambient layer, at the start of <body>, behind all content (styles/feel-music.css). Made
+ * here rather than in a component so no screen has to carry it, and so travelling it never
+ * re-renders React. */
 function ensureLayer(): HTMLElement | null {
   if (typeof document === 'undefined' || !document.body) return null;
   if (layer && layer.isConnected) return layer;
-  layer = document.createElement('div');
-  layer.className = 'ambient-layer';
-  layer.setAttribute('aria-hidden', 'true');
+  layer = makeLayer();
   document.body.prepend(layer);
   return layer;
 }
@@ -111,11 +131,9 @@ export function travelAmbient(fromHue: number, toHue: number, progress: number, 
   lastTravel = now;
   travelling = true;
   if (!incoming || !incoming.isConnected) {
-    incoming = document.createElement('div');
-    incoming.className = 'ambient-layer';
+    incoming = makeLayer();
     incoming.dataset.ambient = 'travel';
-    incoming.setAttribute('aria-hidden', 'true');
-    incoming.style.opacity = '0';
+    incoming.style.setProperty('--ambient-share', '0');
     base.after(incoming);
   }
   base.dataset.ambient = 'travel';
@@ -125,8 +143,9 @@ export function travelAmbient(fromHue: number, toHue: number, progress: number, 
   if (base.style.getPropertyValue('--ambient-hue') !== from) base.style.setProperty('--ambient-hue', from);
   if (incoming.style.getPropertyValue('--ambient-hue') !== to) incoming.style.setProperty('--ambient-hue', to);
   const share = Math.max(0, Math.min(1, progress));
-  base.style.opacity = String(Math.round((1 - share) * 1000) / 1000);
-  incoming.style.opacity = String(Math.round(share * 1000) / 1000);
+  // a share, not the opacity itself, so the music's brightness (feel/beatBus.ts) still applies
+  base.style.setProperty('--ambient-share', String(Math.round((1 - share) * 1000) / 1000));
+  incoming.style.setProperty('--ambient-share', String(Math.round(share * 1000) / 1000));
 }
 
 /** Hand the room back to the published hue (a hand-over finished, stopped or was skipped). The
@@ -140,7 +159,7 @@ export function endTravel() {
   if (!layer) return;
   const base = layer;
   base.style.removeProperty('--ambient-hue');
-  base.style.removeProperty('opacity');
+  base.style.removeProperty('--ambient-share');
   if (base.dataset.ambient !== 'travel') return;
   base.dataset.ambient = 'settle';
   // two frames on, the settled values are drawn and the ease for the next song change can return

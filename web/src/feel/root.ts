@@ -13,13 +13,14 @@ import { onPrefsChange, prefs } from '../state/prefs';
  *   pointer  the soft light under the mouse (Expressive only)
  *   music    chrome that answers the measured beat (not in Still)
  *   ambient  the tint in the playing song's hue
+ *   aurora   that tint as three pools that answer the bass, mids, highs, kicks and sections
  *   moments  celebrations at rare moments (Expressive only)
  *
  * The computer's reduced-motion setting and low power are honoured twice over: tokens.css takes
  * every duration to 0, and each engine checks `feelCalm()` itself, because a script animation is
  * not stopped by a stylesheet. */
 
-export type FeelPart = 'motion' | 'depth' | 'pointer' | 'music' | 'ambient' | 'moments';
+export type FeelPart = 'motion' | 'depth' | 'pointer' | 'music' | 'ambient' | 'aurora' | 'moments';
 
 const FLAG: Record<FeelPart, FlagId> = {
   motion: 'app.feel_motion',
@@ -27,15 +28,17 @@ const FLAG: Record<FeelPart, FlagId> = {
   pointer: 'app.feel_pointer_light',
   music: 'app.feel_music',
   ambient: 'app.feel_ambient',
+  aurora: 'app.feel_ambient_aurora',
   moments: 'app.feel_moments',
 };
 
 /** Parts that only make sense with full motion. */
 const EXPRESSIVE_ONLY: readonly FeelPart[] = ['pointer', 'moments'];
-/** Parts that are movement, so Still turns them off. Depth and the ambient tint are not. */
+/** Parts that are movement, so Still turns them off. Depth, the ambient tint and its pools are not
+ * (the pools stay in colour, still: their motion comes from the music part). */
 const MOVING: readonly FeelPart[] = ['motion', 'pointer', 'music', 'moments'];
 /** Parts the first low-power step drops (styles/tokens.css data-low-power='lite'). */
-const COSTLY: readonly FeelPart[] = ['pointer', 'music', 'ambient'];
+const COSTLY: readonly FeelPart[] = ['pointer', 'music', 'ambient', 'aurora'];
 
 const PARTS = Object.keys(FLAG) as FeelPart[];
 
@@ -58,7 +61,7 @@ export function feelCalm(): boolean {
 /** Parts a neutral page (the blind listening study, ADR-0477 rule 11) turns off while it is open:
  * a listener judging two clips must not see the paused mix's colour or chrome reacting to music,
  * and must not be interrupted by a celebration. Component feedback stays. */
-const NOT_NEUTRAL: readonly FeelPart[] = ['music', 'ambient', 'moments'];
+const NOT_NEUTRAL: readonly FeelPart[] = ['music', 'ambient', 'aurora', 'moments'];
 let neutralHolds = 0;
 
 /** True while a neutral page is open. Other offers (installing) ask this too, so nothing pops up
@@ -82,9 +85,14 @@ export function holdNeutral(): () => void {
   };
 }
 
+/** Parts drawn only on another: the aurora's pools are the ambient tint, shaped. */
+const NEEDS: Partial<Record<FeelPart, FeelPart>> = { aurora: 'ambient' };
+
 /** Whether one part of the feel is on right now. */
 export function feelOn(part: FeelPart): boolean {
   if (!flagOn(FLAG[part])) return false;
+  const needs = NEEDS[part];
+  if (needs && !feelOn(needs)) return false;
   if (neutralHolds > 0 && NOT_NEUTRAL.includes(part)) return false;
   const { motion } = prefs();
   if (MOVING.includes(part) && feelCalm()) return false;

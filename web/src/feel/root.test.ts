@@ -36,7 +36,7 @@ describe('FL-0477-01 data-feel follows the flags and the motion choice', () => {
   it('writes every part on Expressive with every flag on, in a fixed order', () => {
     setPrefs({ motion: 'expressive' });
     const stop = startFeel();
-    expect(words()).toEqual(['motion', 'depth', 'pointer', 'music', 'ambient', 'moments']);
+    expect(words()).toEqual(['motion', 'depth', 'pointer', 'music', 'ambient', 'aurora', 'moments']);
     expect(feelParts()).toEqual(words());
     stop();
   });
@@ -61,19 +61,32 @@ describe('FL-0477-01 data-feel follows the flags and the motion choice', () => {
     stop();
   });
 
+  it('draws the aurora only with the ambient tint, and drops it alone when its own flag is off', () => {
+    setPrefs({ motion: 'expressive' });
+    const stop = startFeel();
+    setFlags({ 'app.feel_ambient_aurora': false });
+    expect(words()).toContain('ambient');
+    expect(words()).not.toContain('aurora');
+    setFlags({ 'app.feel_ambient_aurora': true, 'app.feel_ambient': false });
+    expect(words()).not.toContain('ambient');
+    expect(feelOn('aurora')).toBe(false);
+    expect(words()).not.toContain('aurora');
+    stop();
+  });
+
   it('keeps pointer and moments for Expressive only', () => {
     setPrefs({ motion: 'subtle' });
     const stop = startFeel();
-    expect(words()).toEqual(['motion', 'depth', 'music', 'ambient']);
+    expect(words()).toEqual(['motion', 'depth', 'music', 'ambient', 'aurora']);
     expect(feelOn('pointer')).toBe(false);
     expect(feelOn('moments')).toBe(false);
     stop();
   });
 
-  it('Still takes every moving part away and keeps depth and the ambient tint', () => {
+  it('Still takes every moving part away and keeps depth, the ambient tint and its pools', () => {
     setPrefs({ motion: 'still' });
     const stop = startFeel();
-    expect(words()).toEqual(['depth', 'ambient']);
+    expect(words()).toEqual(['depth', 'ambient', 'aurora']);
     expect(feelCalm()).toBe(true);
     stop();
   });
@@ -83,7 +96,7 @@ describe('FL-0477-01 data-feel follows the flags and the motion choice', () => {
     setPrefs({ motion: 'expressive' });
     const stop = startFeel();
     expect(feelCalm()).toBe(true);
-    expect(words()).toEqual(['depth', 'ambient']);
+    expect(words()).toEqual(['depth', 'ambient', 'aurora']);
     stop();
   });
 
@@ -111,7 +124,7 @@ describe('FL-0477-01 startFeel and onFeelChange', () => {
     setPrefs({ motion: 'expressive' });
     const stop = startFeel();
     setPrefs({ motion: 'still' });
-    expect(words()).toEqual(['depth', 'ambient']);
+    expect(words()).toEqual(['depth', 'ambient', 'aurora']);
     setPrefs({ motion: 'expressive' });
     setFlags({ 'app.feel_music': false });
     expect(words()).not.toContain('music');
@@ -128,11 +141,11 @@ describe('FL-0477-01 startFeel and onFeelChange', () => {
     first();
     first(); // a second call of the same stop changes nothing
     setPrefs({ motion: 'still' });
-    expect(words()).toEqual(['depth', 'ambient']);
+    expect(words()).toEqual(['depth', 'ambient', 'aurora']);
     second();
     setPrefs({ motion: 'expressive' });
     // nobody is watching now, so the attribute keeps what it last said
-    expect(words()).toEqual(['depth', 'ambient']);
+    expect(words()).toEqual(['depth', 'ambient', 'aurora']);
   });
 
   it('tells listeners when the parts change, and stops telling one that let go', () => {
@@ -161,7 +174,7 @@ describe('ADR-0477 rule 11: a neutral page', () => {
     const release = holdNeutral();
     expect(feelNeutral()).toBe(true);
     expect(words()).toEqual(['motion', 'depth', 'pointer']);
-    for (const part of ['music', 'ambient', 'moments'] as const) expect(feelOn(part)).toBe(false);
+    for (const part of ['music', 'ambient', 'aurora', 'moments'] as const) expect(feelOn(part)).toBe(false);
     expect(heard).toHaveBeenCalledTimes(1);
     // a second holder keeps it neutral until both let go
     const again = holdNeutral();
@@ -170,7 +183,7 @@ describe('ADR-0477 rule 11: a neutral page', () => {
     expect(words()).toEqual(['motion', 'depth', 'pointer']);
     again();
     expect(feelNeutral()).toBe(false);
-    expect(words()).toEqual(['motion', 'depth', 'pointer', 'music', 'ambient', 'moments']);
+    expect(words()).toEqual(['motion', 'depth', 'pointer', 'music', 'ambient', 'aurora', 'moments']);
     expect(heard).toHaveBeenCalledTimes(2);
     off();
     stop();

@@ -63,6 +63,16 @@ describe('FL-0477-04 publishAmbientHue', () => {
     expect(document.querySelectorAll('.ambient-layer')).toHaveLength(1);
   });
 
+  it('holds the aurora\'s three pools, each a drifting wrapper around a disc, in the coming layer too', () => {
+    publishAmbientHue(40);
+    const pools = (of: Element) => Array.from(of.querySelectorAll<HTMLElement>(':scope > .ambient-pool'));
+    expect(pools(layer()!).map((pool) => pool.dataset.pool)).toEqual(['low', 'mid', 'high']);
+    for (const pool of pools(layer()!)) expect(pool.querySelectorAll(':scope > b')).toHaveLength(1);
+    travelAmbient(40, 90, 0.5, 1000);
+    const coming = document.querySelector('.ambient-layer[data-ambient="travel"] + .ambient-layer')!;
+    expect(pools(coming).map((pool) => pool.dataset.pool)).toEqual(['low', 'mid', 'high']);
+  });
+
   it('clears the hue and removes the layer when nothing plays', () => {
     publishAmbientHue(120);
     publishAmbientHue(null);
@@ -105,11 +115,11 @@ describe('FL-0477-04 travelAmbient', () => {
     const next = incoming()!;
     expect(base.style.getPropertyValue('--ambient-hue')).toBe('0');
     expect(next.style.getPropertyValue('--ambient-hue')).toBe('100');
-    expect([base.style.opacity, next.style.opacity]).toEqual(['0.75', '0.25']);
+    expect([base.style.getPropertyValue('--ambient-share'), next.style.getPropertyValue('--ambient-share')]).toEqual(['0.75', '0.25']);
     const baseWrites = vi.spyOn(base.style, 'setProperty');
     const nextWrites = vi.spyOn(next.style, 'setProperty');
     travelAmbient(0, 100, 0.75, 1000 + TRAVEL_STEP_MS);
-    expect([base.style.opacity, next.style.opacity]).toEqual(['0.25', '0.75']);
+    expect([base.style.getPropertyValue('--ambient-share'), next.style.getPropertyValue('--ambient-share')]).toEqual(['0.25', '0.75']);
     // no colour is written again during the hand-over
     expect(baseWrites).not.toHaveBeenCalledWith('--ambient-hue', expect.anything());
     expect(nextWrites).not.toHaveBeenCalledWith('--ambient-hue', expect.anything());
@@ -119,9 +129,9 @@ describe('FL-0477-04 travelAmbient', () => {
     publishAmbientHue(0);
     travelAmbient(0, 100, 0.1, 1000);
     travelAmbient(0, 100, 0.5, 1000 + TRAVEL_STEP_MS - 1);
-    expect(incoming()!.style.opacity).toBe('0.1');
+    expect(incoming()!.style.getPropertyValue('--ambient-share')).toBe('0.1');
     travelAmbient(0, 100, 0.5, 1000 + TRAVEL_STEP_MS);
-    expect(incoming()!.style.opacity).toBe('0.5');
+    expect(incoming()!.style.getPropertyValue('--ambient-share')).toBe('0.5');
   });
 
   it('hands the room back to the published hue when the hand-over ends', () => {
@@ -130,12 +140,12 @@ describe('FL-0477-04 travelAmbient', () => {
     endTravel();
     expect(document.querySelectorAll('.ambient-layer')).toHaveLength(1);
     expect(layer()!.style.getPropertyValue('--ambient-hue')).toBe('');
-    expect(layer()!.style.opacity).toBe('');
+    expect(layer()!.style.getPropertyValue('--ambient-share')).toBe('');
     // the new hue is taken at once, not eased again after the fade showed it
     expect(layer()!.dataset.ambient).toBe('settle');
     travelAmbient(0, 100, 0.8, 5001);
     // the throttle starts over after a hand-over ends
-    expect(incoming()!.style.opacity).toBe('0.8');
+    expect(incoming()!.style.getPropertyValue('--ambient-share')).toBe('0.8');
   });
 
   it('does nothing with ambient off', () => {

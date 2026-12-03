@@ -105,19 +105,111 @@
 :where(:root[data-feel~='ambient'][data-feel~='music']) :where(.ambient-layer) {
   transform: translate3d(var(--ambient-x, 0vw), var(--ambient-y, 0vh), 0) scale(var(--ambient-scale, 1.06));
   opacity: var(--ambient-bright, 0.85);
+  /* the bus writes a new place about every 100ms (133ms on a slow device); a linear glide
+     (--motion-reveal) a little longer than that joins the writes into one movement, where an eased
+     one restarted fast at every write and stepped */
   transition:
     --ambient-hue var(--motion-slow) var(--motion-ease),
-    transform var(--motion-spring-snappy) var(--spring-gentle),
+    transform var(--motion-reveal) linear,
     opacity var(--motion-slow) var(--motion-ease);
 }
 /* During a hand-over (feel/hue.ts travelAmbient) the song coming in has a second layer over this
    one, each tinted once, and the two cross-fade by opacity. Easing the hue itself repainted the
    whole screen every frame for the whole hand-over; opacity on a layer of its own is compositor
-   work. Each step eases over the step's own length, so the fade follows the music smoothly. */
+   work. Each step eases over the step's own length, so the fade follows the music smoothly. The
+   script writes each layer's share (--ambient-share), so with the music on the share multiplies
+   the measured brightness instead of replacing it, and the drift keeps gliding through the blend. */
 :where(:root[data-feel~='ambient']) :where(.ambient-layer[data-ambient='travel']) {
+  opacity: var(--ambient-share, 1);
   transition: opacity var(--motion-clock) var(--motion-ease);
   will-change: opacity;
 }
+:where(:root[data-feel~='ambient'][data-feel~='music']) :where(.ambient-layer[data-ambient='travel']) {
+  opacity: calc(var(--ambient-share, 1) * var(--ambient-bright, 0.85));
+  transition:
+    transform var(--motion-reveal) linear,
+    opacity var(--motion-clock) var(--motion-ease);
+  will-change: transform, opacity;
+}
+/* ---- aurora: the wash as three pools (app.feel_ambient_aurora) ------------------------------- */
+
+/* Off, the pools are not drawn and the layer keeps its one wash. On, the layer itself stands still
+   and fills the window, and three pools in the song's hues (tokens.css --pool-tint) sit where a
+   music page leaves gaps between its cards: the low pool under the middle of the page above the
+   player, the mid pool on the right, the high pool across the top under the bar. The beat bus
+   (feel/beatBus.ts) writes each pool's place, size and strength as variables on the layer; the
+   disc inside the low pool takes a short pulse on each measured kick. With the music part off
+   (Still, reduced motion) no variable is written and the pools rest where these rules put them,
+   in colour. */
+:where(.ambient-pool) {
+  display: none;
+}
+:where(:root[data-feel~='ambient'][data-feel~='aurora']) :where(.ambient-layer) {
+  inset: 0;
+  background: none;
+  transform: none;
+  opacity: 1;
+}
+:where(:root[data-feel~='ambient'][data-feel~='aurora']) :where(.ambient-pool) {
+  display: block;
+  position: absolute;
+  inline-size: var(--pool-size);
+  aspect-ratio: 1;
+  inset-inline-start: calc(var(--pool-at-x) - var(--pool-size) / 2);
+  inset-block-start: calc(var(--pool-at-y) - var(--pool-size) / 2);
+  transform: translate3d(var(--pool-x, 0vw), var(--pool-y, 0vh), 0) scale(var(--pool-s, 1));
+  opacity: var(--pool-o, 0.8);
+}
+:where(:root[data-feel~='ambient'][data-feel~='aurora']) :where(.ambient-pool > b) {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--pool-tint), color-mix(in oklch, var(--pool-tint) 45%, transparent) 50%, transparent);
+  opacity: 0.8;
+}
+/* each pool reads its own four variables from the layer */
+:where(.ambient-pool[data-pool='low']) {
+  --pool-size: 78vmax;
+  --pool-at-x: 40vw;
+  --pool-at-y: 86vh;
+  --pool-x: var(--low-x);
+  --pool-y: var(--low-y);
+  --pool-s: var(--low-s);
+  --pool-o: var(--low-o);
+}
+:where(.ambient-pool[data-pool='mid']) {
+  --pool-size: 66vmax;
+  --pool-at-x: 92vw;
+  --pool-at-y: 48vh;
+  --pool-x: var(--mid-x);
+  --pool-y: var(--mid-y);
+  --pool-s: var(--mid-s);
+  --pool-o: var(--mid-o);
+}
+:where(.ambient-pool[data-pool='high']) {
+  --pool-size: 70vmax;
+  --pool-at-x: 52vw;
+  --pool-at-y: 10vh;
+  --pool-x: var(--high-x);
+  --pool-y: var(--high-y);
+  --pool-s: var(--high-s);
+  --pool-o: var(--high-o);
+}
+/* the bus writes a new place about every 100ms; the same linear glide as the wash joins them */
+:where(:root[data-feel~='ambient'][data-feel~='aurora'][data-feel~='music']) :where(.ambient-pool) {
+  transition:
+    transform var(--motion-reveal) linear,
+    opacity var(--motion-reveal) linear;
+  will-change: transform, opacity;
+}
+/* in a hand-over the two layers cross-fade by their share alone; the pools keep their own motion */
+:where(:root[data-feel~='ambient'][data-feel~='aurora']) :where(.ambient-layer[data-ambient='travel']) {
+  transform: none;
+  opacity: var(--ambient-share, 1);
+  transition: opacity var(--motion-clock) var(--motion-ease);
+  will-change: opacity;
+}
+
 /* The hand-over is over: the layer takes the new song's hue at once, since the fade already
    showed the change (feel/hue.ts endTravel). */
 :where(:root[data-feel~='ambient']) :where(.ambient-layer[data-ambient='settle']) {
