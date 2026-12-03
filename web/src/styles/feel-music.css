@@ -105,18 +105,31 @@
 :where(:root[data-feel~='ambient'][data-feel~='music']) :where(.ambient-layer) {
   transform: translate3d(var(--ambient-x, 0vw), var(--ambient-y, 0vh), 0) scale(var(--ambient-scale, 1.06));
   opacity: var(--ambient-bright, 0.85);
+  /* the bus writes a new place about every 100ms (133ms on a slow device); a linear glide
+     (--motion-reveal) a little longer than that joins the writes into one movement, where an eased
+     one restarted fast at every write and stepped */
   transition:
     --ambient-hue var(--motion-slow) var(--motion-ease),
-    transform var(--motion-spring-snappy) var(--spring-gentle),
+    transform var(--motion-reveal) linear,
     opacity var(--motion-slow) var(--motion-ease);
 }
 /* During a hand-over (feel/hue.ts travelAmbient) the song coming in has a second layer over this
    one, each tinted once, and the two cross-fade by opacity. Easing the hue itself repainted the
    whole screen every frame for the whole hand-over; opacity on a layer of its own is compositor
-   work. Each step eases over the step's own length, so the fade follows the music smoothly. */
+   work. Each step eases over the step's own length, so the fade follows the music smoothly. The
+   script writes each layer's share (--ambient-share), so with the music on the share multiplies
+   the measured brightness instead of replacing it, and the drift keeps gliding through the blend. */
 :where(:root[data-feel~='ambient']) :where(.ambient-layer[data-ambient='travel']) {
+  opacity: var(--ambient-share, 1);
   transition: opacity var(--motion-clock) var(--motion-ease);
   will-change: opacity;
+}
+:where(:root[data-feel~='ambient'][data-feel~='music']) :where(.ambient-layer[data-ambient='travel']) {
+  opacity: calc(var(--ambient-share, 1) * var(--ambient-bright, 0.85));
+  transition:
+    transform var(--motion-reveal) linear,
+    opacity var(--motion-clock) var(--motion-ease);
+  will-change: transform, opacity;
 }
 /* The hand-over is over: the layer takes the new song's hue at once, since the fade already
    showed the change (feel/hue.ts endTravel). */

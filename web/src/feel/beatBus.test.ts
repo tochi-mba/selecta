@@ -122,6 +122,33 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
     expect(animations).toHaveLength(2);
   });
 
+  it('the ambient layer drifts sideways with the bass bands and up and down with the mids', () => {
+    const layer = document.createElement('div');
+    layer.className = 'ambient-layer';
+    document.body.append(layer);
+    start();
+    // sub silent, bass full, both mids full: bass is the louder of sub and bass (bands 0 and 1),
+    // mid the louder of the two mids (bands 2 and 3), as the playing bars read them
+    frame(1000, measured({ bands: [0, 1, 1, 1, 0, 0], loudness: 0.5 }));
+    const phase = 0.045 + 0.5 * 0.14 + 1 * 0.08;
+    expect(layer.style.getPropertyValue('--ambient-x')).toBe(`${(Math.sin(phase) * 8).toFixed(2)}vw`);
+    expect(layer.style.getPropertyValue('--ambient-y')).toBe(`${(Math.cos(phase * 0.72) * 4).toFixed(2)}vh`);
+  });
+
+  it('a layer added for a hand-over drifts on the next write, with the one under it', () => {
+    const base = document.createElement('div');
+    base.className = 'ambient-layer';
+    document.body.append(base);
+    start();
+    frame(1000, measured());
+    const incoming = document.createElement('div');
+    incoming.className = 'ambient-layer';
+    document.body.append(incoming);
+    frame(1100, measured());
+    expect(incoming.style.getPropertyValue('--ambient-x')).not.toBe('');
+    expect(incoming.style.getPropertyValue('--ambient-x')).toBe(base.style.getPropertyValue('--ambient-x'));
+  });
+
   it('plays nothing while paused, and asks for no frames', () => {
     player.state.phase = 'paused';
     stops.push(registerBeatTarget(target('ring'), 'ring'));

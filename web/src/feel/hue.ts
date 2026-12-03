@@ -115,7 +115,7 @@ export function travelAmbient(fromHue: number, toHue: number, progress: number, 
     incoming.className = 'ambient-layer';
     incoming.dataset.ambient = 'travel';
     incoming.setAttribute('aria-hidden', 'true');
-    incoming.style.opacity = '0';
+    incoming.style.setProperty('--ambient-share', '0');
     base.after(incoming);
   }
   base.dataset.ambient = 'travel';
@@ -125,8 +125,9 @@ export function travelAmbient(fromHue: number, toHue: number, progress: number, 
   if (base.style.getPropertyValue('--ambient-hue') !== from) base.style.setProperty('--ambient-hue', from);
   if (incoming.style.getPropertyValue('--ambient-hue') !== to) incoming.style.setProperty('--ambient-hue', to);
   const share = Math.max(0, Math.min(1, progress));
-  base.style.opacity = String(Math.round((1 - share) * 1000) / 1000);
-  incoming.style.opacity = String(Math.round(share * 1000) / 1000);
+  // a share, not the opacity itself, so the music's brightness (feel/beatBus.ts) still applies
+  base.style.setProperty('--ambient-share', String(Math.round((1 - share) * 1000) / 1000));
+  incoming.style.setProperty('--ambient-share', String(Math.round(share * 1000) / 1000));
 }
 
 /** Hand the room back to the published hue (a hand-over finished, stopped or was skipped). The
@@ -140,7 +141,7 @@ export function endTravel() {
   if (!layer) return;
   const base = layer;
   base.style.removeProperty('--ambient-hue');
-  base.style.removeProperty('opacity');
+  base.style.removeProperty('--ambient-share');
   if (base.dataset.ambient !== 'travel') return;
   base.dataset.ambient = 'settle';
   // two frames on, the settled values are drawn and the ease for the next song change can return

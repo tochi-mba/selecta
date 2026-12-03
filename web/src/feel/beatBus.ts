@@ -133,17 +133,14 @@ let offFeel: (() => void) | null = null;
 
 let ambientPhase = 0;
 
-let cachedAmbient: HTMLElement[] | null = null;
-let cachedAmbientAt = 0;
+/** The ambient layers, as a live list: a layer feel/hue.ts adds for a hand-over is in it at once,
+ * so it drifts in step with the one under it instead of sitting still until a cache expires. */
+let ambientList: HTMLCollectionOf<Element> | null = null;
 
 function ambientLayers(): HTMLElement[] {
   if (typeof document === 'undefined') return [];
-  const now = performance.now();
-  if (!cachedAmbient || now - cachedAmbientAt > 2000 || cachedAmbient.some((el) => !el.isConnected)) {
-    cachedAmbient = Array.from(document.querySelectorAll<HTMLElement>('.ambient-layer'));
-    cachedAmbientAt = now;
-  }
-  return cachedAmbient;
+  ambientList ??= document.getElementsByClassName('ambient-layer');
+  return Array.from(ambientList) as HTMLElement[];
 }
 
 function clearAmbientMotion() {
@@ -279,8 +276,9 @@ function energy(features: Features, now: number) {
   const layers = feelOn('ambient') && prefs().motion !== 'still' ? ambientLayers() : [];
   if (layers.length > 0) {
     const loudness = Math.max(0, Math.min(1, features.loudness));
-    const bass = Math.max(0, Math.min(1, features.bands[0] ?? loudness));
-    const mid = Math.max(0, Math.min(1, features.bands[1] ?? loudness));
+    // bands are sub, bass, low mids, high mids, presence, air (feel/musicFeatures.ts)
+    const bass = clamp01(Math.max(features.bands[0] ?? loudness, features.bands[1] ?? loudness));
+    const mid = clamp01(Math.max(features.bands[2] ?? loudness, features.bands[3] ?? loudness));
     const subtle = prefs().motion === 'subtle';
     const gain = subtle ? 0.45 : 1;
     // Phase advances only with real measured audio loudness, so silence holds completely still.
