@@ -78,9 +78,13 @@ describe('the planner move table', () => {
     expect(liveMoveFor('loop_room')).toBeNull();
     expect(liveMoveFor('tempo_bridge')).toBeNull();
     expect(liveMoveFor('word_cut')).toBeNull();
+    // the DJ craft moves only play from the planner's rendered script
+    for (const move of ['mashup', 'acapella_out', 'backspin', 'reverse_reverb']) expect(liveMoveFor(move)).toBeNull();
     expect(liveMoveFor('toString')).toBeNull();
     // every recipe in planner_core/recipes/__init__.py all_recipes has a row, the flagged ones too
     expect(Object.keys(PLANNER_MOVES).sort()).toEqual([
+      'acapella_out',
+      'backspin',
       'bass_swap_blend',
       'cut_on_one',
       'delay_throw',
@@ -91,7 +95,9 @@ describe('the planner move table', () => {
       'hp_tension_cut',
       'loop_roll_build',
       'loop_room',
+      'mashup',
       'reverb_wash',
+      'reverse_reverb',
       'tempo_bridge',
       'tempo_ramp',
       'vinyl_brake',

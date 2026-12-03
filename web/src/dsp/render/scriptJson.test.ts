@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { renderScript } from './engine';
-import { Curve } from './script';
+import { lacking, renderScript } from './engine';
+import { Curve, needs } from './script';
 import type { Stretcher } from './warpStretch';
 import { ScriptJsonError, scriptFromDict, scriptFromJson, scriptToDict, scriptToJson } from './scriptJson';
 
@@ -65,6 +65,41 @@ describe('script JSON', () => {
     const odd = structuredClone(data);
     odd.b.key_move = { semitones: 5, back: 8, glide: 1 };
     expect(() => scriptFromDict(odd)).toThrow(/unknown field/);
+  });
+
+  it('reads and writes back a low duck, written only when set, which this renderer refuses', () => {
+    const data = structuredClone(scripts[0].data) as Record<string, Record<string, unknown>>;
+    expect('low_duck' in data.a || 'low_duck' in data.b).toBe(false);
+    data.a.low_duck = { start: 1.0, end: 9.0, hits: [1.0, 1.5, 2.0], ramp: 0.5, release: 0.12, depth_db: 3.5, hold: 0.045, lead: 0.002 };
+    const script = scriptFromDict(data);
+    expect(script.a.lowDuck).toEqual({ start: 1, end: 9, hits: [1, 1.5, 2], ramp: 0.5, release: 0.12, depthDb: 3.5, hold: 0.045, lead: 0.002 });
+    expect(script.b.lowDuck).toBeUndefined();
+    expect(sameNumbers(scriptToDict(script), data)).toBe(true);
+    const never = { samples: () => { throw new Error('read audio'); } };
+    expect(renderScript(script, never, { id: 'none' } as unknown as Stretcher)).toMatchObject({ status: 'unsupported_here', reason: 'the bass ducking under the kicks' });
+    const odd = structuredClone(data);
+    (odd.a.low_duck as Record<string, unknown>).sparkle = 1;
+    expect(() => scriptFromDict(odd)).toThrow(/unknown field/);
+    const short = structuredClone(data);
+    delete (short.a.low_duck as Record<string, unknown>).hits;
+    expect(() => scriptFromDict(short)).toThrow(/has no hits/);
+  });
+
+  it('refuses a part field or a needed effect it does not know, and an effect this renderer cannot play', () => {
+    const base = scripts[0].data;
+    const oddPart = structuredClone(base) as Record<string, Record<string, unknown>>;
+    oddPart.b.sparkle = 1;
+    expect(() => scriptFromDict(oddPart)).toThrow(/unknown field sparkle/);
+    const meta = (base.meta ?? {}) as Record<string, unknown>;
+    expect(() => scriptFromDict({ ...base, meta: { ...meta, requires: ['time_travel'] } })).toThrow(/does not know: time_travel/);
+    expect(() => scriptFromDict({ ...base, meta: { ...meta, fx: { time_travel: {} } } })).toThrow(/does not know: time_travel/);
+    expect(() => scriptFromDict({ ...base, meta: { ...meta, requires: 'backspin' } })).toThrow(/not a list/);
+    const spun = scriptFromDict({ ...base, meta: { ...meta, requires: ['backspin'], fx: { reverse_reverb: { seconds: 1.5 } } } });
+    expect([...needs(spun)].sort()).toEqual(['backspin', 'reverse_reverb']);
+    expect(lacking(spun)).toEqual(['backspin', 'reverse_reverb']);
+    const never = { samples: () => { throw new Error('read audio'); } };
+    expect(renderScript(spun, never, { id: 'none' } as unknown as Stretcher)).toMatchObject({ status: 'unsupported_here', reason: 'a backspin and a reverse swell' });
+    expect(lacking(scriptFromDict(base))).toEqual([]);
   });
 
   it('writes a value that is not finite in its tagged form and reads it back', () => {
