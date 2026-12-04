@@ -562,7 +562,20 @@ def _clip(workspace_id, row, client, buckets) -> dict[str, Any] | None:
         # cloud.key_moved_blend: B moved to meet A while they overlap, said plainly; every other
         # clip's answer is exactly as before
         clip["key_move"] = moved
+    used = _techniques(settings.get("techniques"))
+    if used:
+        # what the seam used as the worker's ledger counts it (`engine_handlers._techniques`), so
+        # the player's mix so far names the same techniques the hosted mix does (C3); older seams'
+        # records have none and their answers are exactly as before
+        clip["techniques"] = used
     return clip
+
+
+def _techniques(value: Any) -> list[str]:
+    """The worker's list of techniques, plain strings only, at most 16; [] for anything else."""
+    if not isinstance(value, list):
+        return []
+    return [name for name in value if isinstance(name, str) and name][:16]
 
 
 def _key_move(value: Any) -> dict[str, Any] | None:

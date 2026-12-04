@@ -491,3 +491,13 @@ def test_an_export_of_the_same_ask_is_not_charged_again(tmp_path):
         assert count == 2
     finally:
         engine.dispose()
+
+
+def test_a_seam_answer_names_the_techniques_its_worker_recorded():
+    # the player's mix so far (planner.mix_variety) reads `clip.techniques`, so it names what the
+    # hosted mix's ledger names; older records have none and their answers carry no such field
+    from selecta import hosted_pairs
+
+    assert hosted_pairs._techniques(["mashup", "kill_slam", 3, "", None]) == ["mashup", "kill_slam"]
+    assert hosted_pairs._techniques(["x"] * 20) == ["x"] * 16
+    assert hosted_pairs._techniques(None) == [] and hosted_pairs._techniques("mashup") == []
