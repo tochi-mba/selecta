@@ -23,6 +23,9 @@ RECORD = ROOT / "web" / "src" / "dsp" / "analysis" / "beatThis" / "artefact.json
 BUILT = ROOT / "build" / "beat-this" / "beat-this-small0.onnx"
 INTERIM = "web-dsp-1+web-onset-comb-beats-1"
 NEURAL = "web-dsp-1+web-beatthis-small0-1"
+# the second port (the tone bars and the EDMA key), with each beat source
+INTERIM_2 = "web-dsp-2+web-onset-comb-beats-1"
+NEURAL_2 = "web-dsp-2+web-beatthis-small0-1"
 
 
 def _prov(implementation: str, source: str = song_facts.DEVICE, at: str = "2026-11-26T00:00:00Z"):
@@ -33,9 +36,11 @@ def test_the_allowlist_takes_both_browser_beat_sources_and_the_plain_id():
     assert song_facts.DEVICE_IMPLEMENTATIONS["web-dsp-1"] == 1001
     assert song_facts.DEVICE_IMPLEMENTATIONS[INTERIM] == 1002
     assert song_facts.DEVICE_IMPLEMENTATIONS[NEURAL] == 1003
+    assert song_facts.DEVICE_IMPLEMENTATIONS[INTERIM_2] == 1004
+    assert song_facts.DEVICE_IMPLEMENTATIONS[NEURAL_2] == 1005
     # every device version stays clear of the Python analysis's single digits
     assert all(v > 1000 for v in song_facts.DEVICE_IMPLEMENTATIONS.values())
-    assert len(set(song_facts.DEVICE_IMPLEMENTATIONS.values())) == 3
+    assert len(set(song_facts.DEVICE_IMPLEMENTATIONS.values())) == 5
     for name, version in song_facts.DEVICE_IMPLEMENTATIONS.items():
         assert len(name) <= 64  # facts_routes.FactsRequest.implementation
         assert song_facts.version_of(name, song_facts.DEVICE) == version
@@ -43,8 +48,41 @@ def test_the_allowlist_takes_both_browser_beat_sources_and_the_plain_id():
 
 def test_the_rank_puts_beat_this_above_the_interim_beats_and_below_python():
     python = song_facts.python_implementation()
-    order = ["web-dsp-1", INTERIM, NEURAL, python]
+    devices = ["web-dsp-1", INTERIM, INTERIM_2, NEURAL, NEURAL_2]
+    older_python = ["python-beatthis-1", "python-beatthis-2", "python-beatthis-3"]
+    order = [*devices, *older_python, python]
+    assert python == "python-beatthis-3.2"
     assert list(song_facts.RANK) == order
+    ranks = [song_facts.rank(name) for name in order]
+    assert ranks == sorted(ranks)
+    # a newer port with the same beats replaces an older one; an older port's neural beats still
+    # stand over a newer port's interim ones (the beat source first, then the port)
+    late, early = "2026-11-26T10:00:00Z", "2026-11-26T09:00:00Z"
+    assert song_facts.wins(_prov(INTERIM_2, at=early), _prov(INTERIM, at=late))
+    assert song_facts.wins(_prov(NEURAL_2, at=early), _prov(NEURAL, at=late))
+    assert not song_facts.wins(_prov(INTERIM_2, at=late), _prov(NEURAL, at=early))
+    # a refreshed Python analysis replaces the one made before the tone bars
+    assert song_facts.wins(
+        _prov(python, song_facts.WORKER, early), _prov("python-beatthis-3", song_facts.WORKER, late)
+    )
+    assert not song_facts.wins(
+        _prov("python-beatthis-3", song_facts.WORKER, late), _prov(python, song_facts.WORKER, early)
+    )
+
+
+def test_a_python_implementation_names_its_features_revision_and_keeps_its_version():
+    assert song_facts.python_implementation(3, 1) == "python-beatthis-3"
+    assert song_facts.python_implementation(3, 2) == "python-beatthis-3.2"
+    assert song_facts.version_of("python-beatthis-3", song_facts.WORKER) == 3
+    assert song_facts.version_of("python-beatthis-3.2", song_facts.WORKER) == 3
+    for bad in ("python-beatthis-3.", "python-beatthis-.2", "python-beatthis-3.2.1"):
+        with pytest.raises(song_facts.FactsRefused):
+            song_facts.version_of(bad, song_facts.WORKER)
+
+
+def test_beat_this_replaces_the_interim_beats_and_python_outranks_both():
+    python = song_facts.python_implementation()
+    order = ["web-dsp-1", INTERIM, NEURAL, python]
     ranks = [song_facts.rank(name) for name in order]
     assert ranks == sorted(ranks)
     late, early = "2026-11-26T10:00:00Z", "2026-11-26T09:00:00Z"
