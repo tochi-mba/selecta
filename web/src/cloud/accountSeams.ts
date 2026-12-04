@@ -50,8 +50,13 @@ type OptionJson = { move: string; bars: number; exit_cue: CueJson; entry_cue: Cu
 type CandidatesAnswer = { options: { index: number; option: OptionJson }[]; fallback?: { option: OptionJson } };
 
 export type PlannedSeam = { scripted: ScriptRequest; schedule: SeamSchedule };
-/** The account's plan, or why it wasn't used (said on the seam's record), or null: not asked. */
-export type AccountSeamAnswer = PlannedSeam | { declined: string } | null;
+/** Both songs' timing from this device's own measurements (their whole beat grids), for this
+ * device's own choice when the planner's is not used: no slice of either song is analysed again
+ * (engine audit D8). */
+export type MeasuredPair = { a: TrackTiming; b: TrackTiming };
+/** The account's plan, or why it wasn't used (said on the seam's record), or null: not asked.
+ * `measured`, when both songs are measured here in 4/4, whatever the planner said. */
+export type AccountSeamAnswer = PlannedSeam | { declined: string; measured?: MeasuredPair } | { measured: MeasuredPair } | null;
 
 export type AccountSeamAsk = {
   fromIndex: number;
@@ -168,19 +173,26 @@ export function accountSeamPlanner(sources: AccountSeamSources): (ask: AccountSe
     if (!planningOn()) return null;
     // the member chose this transition themselves: theirs, not the planner's
     const move = ask.settings.move;
-    if ((move && move !== 'auto') || ask.settings.exit_bar != null || ask.settings.entry_bar != null) return null;
+    const theirs = (move && move !== 'auto') || ask.settings.exit_bar != null || ask.settings.entry_bar != null;
     const songA = sources.fileOf(ask.fromIndex);
     const songB = sources.fileOf(ask.toIndex);
-    if (songA === null || songB === null || songA === songB) return { declined: 'a song is not playing from this device’s own files' };
+    if (songA === null || songB === null || songA === songB) return theirs ? null : { declined: 'a song is not playing from this device’s own files' };
     const started = Date.now();
+    let measured: MeasuredPair | undefined;
+    const decline = (why: string): AccountSeamAnswer => (measured ? { declined: why, measured } : { declined: why });
     try {
       const [shaA, shaB] = await Promise.all([sources.shaOf(songA), sources.shaOf(songB)]);
       const [a, b] = await Promise.all([shaA ? factsOf(shaA) : null, shaB ? factsOf(shaB) : null]);
-      if (!a?.row || !b?.row) return { declined: `a song is not measured on this device at ${factsVersion()}` };
+      // this device's own measurements, for its own choice if the planner's is not used (D8)
+      const ta = a?.row ? measuredTiming(a, ask.fromSeconds) : null;
+      const tb = b?.row ? measuredTiming(b, ask.toSeconds) : null;
+      if (ta && tb) measured = { a: ta, b: tb };
+      if (theirs) return measured ? { measured } : null;
+      if (!a?.row || !b?.row) return decline(`a song is not measured on this device at ${factsVersion()}`);
       const account = await answerWithin(accountMeasured(sources.request, sources.workspaceId), within);
-      if (!account.has(songA) || !account.has(songB)) return { declined: 'a song is not measured in the account yet' };
+      if (!account.has(songA) || !account.has(songB)) return decline('a song is not measured in the account yet');
       const left = within - (Date.now() - started);
-      if (left <= 0) return { declined: 'the account took too long to answer' };
+      if (left <= 0) return decline('the account took too long to answer');
       // with the studio on, one answer (with scripts) serves the clip and the live plan
       const studio = sources.studio && deviceRenderOn() && ask.from && ask.to && shaA && shaB ? sources.studio : null;
       const answer = studio
@@ -208,9 +220,9 @@ export function accountSeamPlanner(sources: AccountSeamSources): (ask: AccountSe
         if (live) return { ...live, schedule: { ...live.schedule, chosenBy: { by: 'account', note } } };
       }
       if (live) return live;
-      return { declined: late ? 'the planned exit was too close to prepare' : 'no planned move plays here as planned' };
+      return decline(late ? 'the planned exit was too close to prepare' : 'no planned move plays here as planned');
     } catch (problem) {
-      return { declined: `the account could not be asked: ${problem instanceof Error ? problem.message : String(problem)}` };
+      return decline(`the account could not be asked: ${problem instanceof Error ? problem.message : String(problem)}`);
     }
   };
 }

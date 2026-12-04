@@ -518,8 +518,9 @@ export function withCloudSeams(cloud: CloudSeams, other: Planner): Planner {
     const mine = await cloud.planned(ask).catch(() => null);
     if (mine && 'schedule' in mine) return mine;
     const theirs = await other(ask);
-    if (!mine) return theirs;
+    if (!mine || !('declined' in mine)) return theirs;
     if (theirs && 'schedule' in theirs) return { ...theirs, schedule: { ...theirs.schedule, chosenBy: { by: theirs.schedule.chosenBy?.by ?? 'account', note: mine.declined } } };
-    return mine;
+    // the songs' measured timing still serves this device's own choice (D8)
+    return theirs && 'measured' in theirs && theirs.measured ? { declined: mine.declined, measured: theirs.measured } : mine;
   };
 }

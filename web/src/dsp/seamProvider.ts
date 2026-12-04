@@ -443,9 +443,12 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
       const answer = fromCloud ? null : settled;
       const plan = answer && 'schedule' in answer ? answer : null;
       const chosenBy = plan ? plan.schedule.chosenBy : answer && 'declined' in answer ? { by: 'device' as const, note: answer.declined } : undefined;
-      // an injected analysis (tests, diagnostics) stands in for the worker's
-      const a = plan ? plan.scripted.a : options.timing ? options.timing(request.from, 'tail') : await analyse(request.from, 'tail');
-      const b = plan ? plan.scripted.b : options.timing ? options.timing(request.to, 'head') : await analyse(request.to, 'head');
+      // this device's own choice reads the songs' measured beat grids when it has them (engine
+      // audit D8), and analyses a slice of each only when it does not; an injected analysis
+      // (tests, diagnostics) stands in for the worker's
+      const measured = !plan && answer && 'measured' in answer ? answer.measured : undefined;
+      const a = plan ? plan.scripted.a : measured ? measured.a : options.timing ? options.timing(request.from, 'tail') : await analyse(request.from, 'tail');
+      const b = plan ? plan.scripted.b : measured ? measured.b : options.timing ? options.timing(request.to, 'head') : await analyse(request.to, 'head');
       const afterAnalysis = budgetState();
       if (!afterAnalysis.supported) throw new Error(afterAnalysis.reason ?? 'worker budget exhausted');
       if (disposed) return fadeSchedule(Math.max(30, a.durationSeconds - 5), 0, 'seam preparation stopped');
