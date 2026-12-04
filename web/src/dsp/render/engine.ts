@@ -6,12 +6,13 @@
  */
 
 import type { StretchUnsupported } from '../stretch';
+import { lowEnds } from './duck';
 import { echoTail, reverbTail } from './effects';
 import { fineWarp, monoOf, onsetOffset } from './envelope';
 import { type Channels, splitBands, sweepFilter } from './filters';
 import { RENDER_IMPLEMENTATION } from './ids';
 import { f32, interp, pyRound, roundHalfEven } from './npy';
-import { limit } from './peakLimit';
+import { limit, limitMeasured, peaksDb } from './peakLimit';
 import { aSourceStart, bSourceEnd, EFFECT_WORDS, heardWarp, linearGain, needs, type Part, SAMPLE_RATE, type SourceRef, type TransitionScript } from './script';
 import { stretchToWarp, type Stretcher } from './warpStretch';
 
@@ -39,6 +40,9 @@ export interface Rendered {
   driftMs: { a: number; b: number; nudge: number };
   nudgeSeconds: number;
   implementation: string;
+  /** The clip's true peak in dBTP, from the envelope the limiter already measured (peakLimit.ts
+   * `limitMeasured`), so the audit need not measure the whole clip again. */
+  truePeakDb?: number;
 }
 
 export type RenderResult = ({ status: 'ready' } & Rendered) | StretchUnsupported;
@@ -55,11 +59,14 @@ const intRound = roundHalfEven;
 
 /** The effects this renderer plays (script.ts EFFECTS). A script needing any other is refused as
  * unsupported here, never played without it (render/engine.py PLAYS). */
-export const PLAYS: ReadonlySet<string> = new Set(['vinyl_brake']);
+export const PLAYS: ReadonlySet<string> = new Set(['low_duck', 'vinyl_brake']);
 
 /** The effects `script` needs that this renderer does not play, in name order; empty when it can. */
 export function lacking(script: TransitionScript): string[] {
-  return [...needs(script)].filter((name) => !PLAYS.has(name)).sort();
+  const missing = new Set([...needs(script)].filter((name) => !PLAYS.has(name)));
+  // only A ducks, under B's kicks (`lowEnds`), as render/engine.py `lacking`
+  if ([script.b, ...script.extras].some((part) => part.lowDuck)) missing.add('low_duck');
+  return [...missing].sort();
 }
 
 function checked(source: SourceAudio): { channels: Channels; offset: number; length: number } {
@@ -109,8 +116,9 @@ function addInto(target: Channels, other: Channels): void {
   });
 }
 
-/** `_apply_moves`: loudness gain, EQ, filters, sends, then the fader. */
-export function applyMoves(part: Part, placed: Channels): { dry: Channels; tails: Channels } {
+/** `_apply_moves`: loudness gain, EQ, filters, sends, then the fader. `lowGain`, one float32 per
+ * sample, stands in for the low curve where the low end is ducked (duck.ts `lowEnds`). */
+export function applyMoves(part: Part, placed: Channels, lowGain: Float32Array | null = null): { dry: Channels; tails: Channels } {
   const count = placed[0].length;
   const scale = linearGain(part.facts.gainDb);
   let signal: Channels = placed.map((channel) => {
@@ -118,15 +126,15 @@ export function applyMoves(part: Part, placed: Channels): { dry: Channels; tails
     for (let index = 0; index < count; index += 1) out[index] = f32(channel[index] * scale);
     return out;
   });
-  if (!(part.low.isConstant(1) && part.mid.isConstant(1) && part.high.isConstant(1))) {
+  if (lowGain !== null || !(part.low.isConstant(1) && part.mid.isConstant(1) && part.high.isConstant(1))) {
     const [low, mid, high] = splitBands(signal);
-    const lowGain = part.low.sample(count);
+    const lows = lowGain ?? part.low.sample(count);
     const midGain = part.mid.sample(count);
     const highGain = part.high.sample(count);
     signal = low.map((channel, c) => {
       const out = new Float32Array(count);
       for (let index = 0; index < count; index += 1) {
-        out[index] = f32(f32(f32(channel[index] * lowGain[index]) + f32(mid[c][index] * midGain[index])) + f32(high[c][index] * highGain[index]));
+        out[index] = f32(f32(f32(channel[index] * lows[index]) + f32(mid[c][index] * midGain[index])) + f32(high[c][index] * highGain[index]));
       }
       return out;
     });
@@ -218,8 +226,9 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
   const nudgedB = slide(script, placedB.audio, nudge);
   stage('placed_a', audioA);
   stage('placed_b', nudgedB);
-  const a = applyMoves(script.a, audioA);
-  const b = applyMoves(script.b, nudgedB);
+  const lows = script.a.lowDuck ? lowEnds(script.a.lowDuck, audioA, nudgedB, script.a.low, script.b.low, script.b.warp, nudge) : { a: null, b: null };
+  const a = applyMoves(script.a, audioA, lows.a);
+  const b = applyMoves(script.b, nudgedB, lows.b);
   stage('dry_a', a.dry);
   stage('tails_a', a.tails);
   stage('dry_b', b.dry);
@@ -242,10 +251,12 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
     else if (lanes) sideA = sum(sideA, moved.dry);
   }
   stage('mixed', mixed);
+  const limited = limitMeasured(mixed);
   return {
     status: 'ready',
     script,
-    audio: limit(mixed),
+    audio: limited.audio,
+    truePeakDb: peaksDb(limited.peaks),
     aDry: sideA,
     bDry: sideB,
     driftMs: { a: pyRound(placedA.drift * 1000, 2), b: pyRound(placedB.drift * 1000, 2), nudge: pyRound(nudge * 1000, 2) },

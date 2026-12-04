@@ -5,6 +5,10 @@
  * which has no browser port; this uses the analysis resampler (analysis/resample.ts, the same
  * Kaiser-windowed sinc the device-analysis fixtures use), worked out one input sample at a time
  * so the upsampled signal is never held. The fixtures measure what that choice changes.
+ *
+ * The limiter and the audit share one true-peak envelope (engine audit D10): `limitMeasured`
+ * hands back the envelope of the clip it returns, measured again only around the samples its gain
+ * changed, and the renderer passes the clip's true peak on to the audit (`Rendered.truePeakDb`).
  */
 
 import { resamplePlan } from '../analysis/resample';
@@ -15,15 +19,16 @@ import { SAMPLE_RATE } from './script';
 const UPSAMPLE = 4;
 
 /** For each input sample, the largest of the four upsampled values in any channel (float32), as
- * `true_peaks` reshapes and takes the maximum. */
-export function truePeaks(audio: Channels): Float32Array {
+ * `true_peaks` reshapes and takes the maximum. Only samples `from` to `to` are measured into `out`;
+ * the rest of `out` is left as it was. */
+export function truePeaks(audio: Channels, from = 0, to = audio[0].length, out = new Float32Array(audio[0].length)): Float32Array {
   const plan = resamplePlan(SAMPLE_RATE, SAMPLE_RATE * UPSAMPLE);
   const { reach, taps } = plan;
   const width = 2 * reach + 1;
   const length = audio[0].length;
-  const out = new Float32Array(length);
+  out.fill(0, from, to);
   for (const channel of audio) {
-    for (let base = 0; base < length; base += 1) {
+    for (let base = from; base < to; base += 1) {
       let largest = out[base];
       const first = base - reach;
       for (let phase = 0; phase < UPSAMPLE; phase += 1) {
@@ -48,7 +53,11 @@ export function truePeaks(audio: Channels): Float32Array {
 
 /** The true peak in dBTP (`true_peak_db`). */
 export function truePeakDb(audio: Channels): number {
-  const peaks = truePeaks(audio);
+  return peaksDb(truePeaks(audio));
+}
+
+/** The true peak in dBTP of an envelope `truePeaks` made. */
+export function peaksDb(peaks: Float32Array): number {
   let largest = 0;
   for (const value of peaks) if (value > largest) largest = value;
   return 20 * Math.log10(Math.max(largest, 1e-9));
@@ -100,9 +109,44 @@ export function uniformFilter(values: Float32Array, size: number): Float32Array 
 /** `limit`: a look-ahead limiter that leaves anything under the ceiling sample-identical.
  * Returns the input itself when nothing needs to change. */
 export function limit(audio: Channels, ceilingDb = -1.1, releaseMs = 80): Channels {
+  const gain = limiterGain(audio, truePeaks(audio), ceilingDb, releaseMs);
+  return gain === null ? audio : gained(audio, gain);
+}
+
+/** `limit`, and the true-peak envelope of the clip it returns: the input's own where the gain left
+ * every sample a base reads untouched, measured again only around the samples it changed, so the
+ * envelope is exactly `truePeaks` of the returned clip without measuring the whole clip twice. */
+export function limitMeasured(audio: Channels, ceilingDb = -1.1, releaseMs = 80): { audio: Channels; peaks: Float32Array } {
+  const peaks = truePeaks(audio);
+  const gain = limiterGain(audio, peaks, ceilingDb, releaseMs);
+  if (gain === null) return { audio, peaks };
+  const out = gained(audio, gain);
+  const { reach } = resamplePlan(SAMPLE_RATE, SAMPLE_RATE * UPSAMPLE);
+  const n = audio[0].length;
+  const measured = Float32Array.from(peaks);
+  // a base reads the samples within `reach` of it: measure again every base near a changed sample
+  let runFrom = -1;
+  let runTo = -1;
+  for (let index = 0; index < n; index += 1) {
+    let changed = false;
+    for (let c = 0; c < out.length && !changed; c += 1) changed = out[c][index] !== audio[c][index];
+    if (!changed) continue;
+    const from = Math.max(0, index - reach);
+    const to = Math.min(n, index + reach + 1);
+    if (from > runTo) {
+      if (runTo > runFrom) truePeaks(out, runFrom, runTo, measured);
+      runFrom = from;
+    }
+    runTo = to;
+  }
+  if (runTo > runFrom) truePeaks(out, runFrom, runTo, measured);
+  return { audio: out, peaks: measured };
+}
+
+/** The limiter's gain for each sample, or null when every sample is under the ceiling already. */
+function limiterGain(audio: Channels, peak: Float32Array, ceilingDb: number, releaseMs: number): Float32Array | null {
   const ceiling = f32(10 ** (ceilingDb / 20));
   const n = audio[0].length;
-  const peak = truePeaks(audio);
   const floor = f32(1e-9);
   const needed = new Float32Array(n);
   let smallest = Infinity;
@@ -112,12 +156,16 @@ export function limit(audio: Channels, ceilingDb = -1.1, releaseMs = 80): Channe
     needed[index] = Math.min(1, f32(ceiling / Math.max(value, floor)));
     if (needed[index] < smallest) smallest = needed[index];
   }
-  if (smallest >= 1) return audio;
+  if (smallest >= 1) return null;
   const hold = Math.max(3, Math.trunc((releaseMs / 1000) * SAMPLE_RATE)) | 1;
   const smooth = uniformFilter(minimumFilter(needed, hold), hold);
+  return Float32Array.from(smooth, (value, index) => Math.min(value, needed[index]));
+}
+
+function gained(audio: Channels, gain: Float32Array): Channels {
   return audio.map((channel) => {
-    const out = new Float32Array(n);
-    for (let index = 0; index < n; index += 1) out[index] = f32(channel[index] * Math.min(smooth[index], needed[index]));
+    const out = new Float32Array(channel.length);
+    for (let index = 0; index < channel.length; index += 1) out[index] = f32(channel[index] * gain[index]);
     return out;
   });
 }
