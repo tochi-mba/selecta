@@ -13,6 +13,7 @@ value), never as a guess.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -117,15 +118,25 @@ def _sings_over(song: SongInfo, start: int, end: int) -> float:
     return float(np.mean([_sings(song, bar) for bar in range(start, end)]))
 
 
-def _last_line_start(a: SongInfo, exit_cue: Cue) -> float | None:
+def _last_line(a: SongInfo, exit_cue: Cue) -> Any:
+    """A's last lyric line, when it ends within `LINE_END_REACH_BEATS` of the exit, or None."""
     if not a.vocals_known or not a.lines:
         return None
     reach = LINE_END_REACH_BEATS * a.period
     ending = [line for line in a.lines if exit_cue.time - reach <= line.end <= exit_cue.time + 0.1]
-    if not ending:
-        return None
-    last = max(ending, key=lambda line: line.end)
-    return max(0.0, float(exit_cue.time - last.start))
+    return max(ending, key=lambda line: line.end) if ending else None
+
+
+def _last_line_start(a: SongInfo, exit_cue: Cue) -> float | None:
+    last = _last_line(a, exit_cue)
+    return None if last is None else max(0.0, float(exit_cue.time - last.start))
+
+
+def last_line_end(a: SongInfo, exit_cue: Cue) -> float | None:
+    """Where A's last line ends (seconds of A), when it ends within a beat of the exit (synced
+    lyrics only): the word an echo can catch."""
+    last = _last_line(a, exit_cue)
+    return None if last is None else float(last.end)
 
 
 def _pickup(b: SongInfo, entry_cue: Cue) -> float | None:
@@ -207,4 +218,4 @@ def moment_for(
     )
 
 
-__all__ = ["HITS", "Moment", "moment_for"]
+__all__ = ["HITS", "Moment", "last_line_end", "moment_for"]

@@ -100,10 +100,15 @@ def backspin(m: Moment) -> Variation:
             - (STRONG if hit else 0.0),
         ),
     ]
-    landing = [Choice("on-the-one", {"pickup": 0.0}, standard=True)]
+    landing = [Choice("on-the-one", {"pickup_beats": 0.0}, standard=True)]
     if m.b_pickup is not None:
         landing.append(
-            Choice("pickup", {"pickup": 1.0}, "landing on the next song's pickup", STRONG)
+            Choice(
+                "pickup",
+                {"pickup_beats": m.b_pickup},
+                "landing on the next song's pickup",
+                STRONG,
+            )
         )
     return compose("backspin", [length, throw, drag, landing], "backspin")
 

@@ -25,6 +25,7 @@ beats, or with fewer than two predicted kicks, keeps the script as the recipe ma
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -32,6 +33,9 @@ from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core.fit import fold_ratio
 from selecta.planner_core.techniques import META_KEY
 from selecta.render.script import LowDuck, Part, TransitionScript, require
+
+if TYPE_CHECKING:
+    from selecta.planner_core.variations import Variation
 
 DEPTH_DB = 3.5
 """How far A's low band dips under a kick (research: 2 to 4 dB)."""
@@ -157,8 +161,33 @@ def _swap_source(script: TransitionScript, b: SongInfo, start: float, end: float
     return float(bars[int(np.argmin(np.abs(bars - middle)))])
 
 
-def duck_for(script: TransitionScript, b: SongInfo) -> LowDuck | None:
-    """The duck for A under B's kicks in this script, or None where there is nothing to duck."""
+def _variation(
+    script: TransitionScript, a: SongInfo | None, b: SongInfo, start: float, end: float
+) -> Variation | None:
+    """The duck's variation (`vary.low_duck`, `variations.blends.low_duck`) from both songs' sub
+    bass over the stretch they share, or None with the flag off or without A's facts."""
+    from selecta.planner_core import variations
+    from selecta.planner_core.variations import blends
+
+    if a is None or not variations.vary_on("low_duck"):
+        return None
+    a_from = a.bar_at(float(script.a.warp.source_at(start)))
+    a_to = a.bar_at(float(script.a.warp.source_at(end))) + 1
+    b_from = b.bar_at(float(script.b.warp.source_at(start)))
+    b_to = b.bar_at(float(script.b.warp.source_at(end))) + 1
+    return blends.low_duck(a.sub_bass_mean(a_from, a_to), b.sub_bass_mean(b_from, b_to), b.bpm)
+
+
+def duck_for(script: TransitionScript, b: SongInfo, a: SongInfo | None = None) -> LowDuck | None:
+    """The duck for A under B's kicks in this script, or None where there is nothing to duck.
+    With `vary.low_duck` on and A's facts given, its depth and release are the pair's own."""
+    found = _duck_and_variation(script, b, a)
+    return None if found is None else found[0]
+
+
+def _duck_and_variation(
+    script: TransitionScript, b: SongInfo, a: SongInfo | None
+) -> tuple[LowDuck, Variation | None] | None:
     if not script.expects_beats_aligned or script.meta.get("stem_lanes"):
         return None
     if script.a.stem is not None or script.b.stem is not None or b.bar_times.size == 0:
@@ -179,15 +208,17 @@ def duck_for(script: TransitionScript, b: SongInfo) -> LowDuck | None:
     hits = kicks(b, float(warp.source_at(start)), float(warp.source_at(end)))
     if len(hits) < 2:
         return None
-    return LowDuck(
+    varied = _variation(script, a, b, start, end)
+    duck = LowDuck(
         start=start,
         end=end,
         hits=tuple(round(hit, 6) for hit in hits),
         ramp=min(bar, (end - start) / 2.0),
-        release=bar / PATTERN_STEPS,
-        depth_db=DEPTH_DB,
+        release=bar / (PATTERN_STEPS if varied is None else int(varied["release_steps"])),
+        depth_db=DEPTH_DB if varied is None else float(varied["depth_db"]),
         swap=round(_swap_source(script, b, start, end), 6),
     )
+    return duck, varied
 
 
 def apply(script: TransitionScript, a: SongInfo, b: SongInfo) -> TransitionScript:
@@ -195,12 +226,17 @@ def apply(script: TransitionScript, a: SongInfo, b: SongInfo) -> TransitionScrip
     was where they never share, or B has no kicks to duck under."""
     if script.a.low_duck is not None:
         return script
-    duck = duck_for(script, b)
-    if duck is None:
+    found = _duck_and_variation(script, b, a)
+    if found is None:
         return script
+    duck, varied = found
     listed = script.meta.get(META_KEY)
     techniques = [str(name) for name in listed] if isinstance(listed, (list, tuple)) else []
     meta = {**script.meta, META_KEY: list(dict.fromkeys([*techniques, "low_duck"]))}
+    if varied is not None:
+        from selecta.planner_core import variations
+
+        meta = variations.recorded(meta, varied)
     ducked = replace(script, a=replace(script.a, low_duck=duck), meta=meta)
     return require(ducked, "low_duck")
 
