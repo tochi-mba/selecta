@@ -299,8 +299,9 @@ def staged(script, resolver) -> dict:
     placed_b, _ = engine._part_audio(script.b, source_b, count)
     lag = engine._pocket_lag(script, placed_a, placed_b)
     nudged_b, nudge = engine._nudge_into_the_pocket(script, placed_a, placed_b)
-    dry_a, tails_a = engine._apply_moves(script.a, placed_a)
-    dry_b, tails_b = engine._apply_moves(script.b, nudged_b)
+    low_a, low_b = engine._low_ends(script, placed_a, nudged_b, nudge)
+    dry_a, tails_a = engine._apply_moves(script.a, placed_a, low_a)
+    dry_b, tails_b = engine._apply_moves(script.b, nudged_b, low_b)
     mixed = dry_a + dry_b + tails_a + tails_b
     for extra in script.extras:
         source = engine._part_source(extra, resolver, cache)

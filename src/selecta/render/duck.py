@@ -10,11 +10,13 @@ thresholds a rounding error could tip, so a device render ducks the same kicks b
 
 1. **Lined up or not.** Two kicks near 55 Hz only add when they land within a millisecond or two;
    9 ms apart they cancel. `dsp.onset_offset` measures how far B's onsets still sit from A's once
-   B is nudged, over the duck's window (at least 4 s of it, centred). Within `ALIGNED` (2 ms) the
-   duck plays. Further apart, or with no clear answer, sharing the low end would flam, so the low
-   end changes hands outright on the duck's `swap` downbeat: A's band whole until then and gone
-   after, B's gone until then and whole after, with an 8 ms declick (`SWAP_RAMP`). A duck with no
-   `swap` is then left out and the recipe's curves play as drawn.
+   B is nudged, over the duck's window (at least 4 s of it, centred), reaching 45 ms each way as
+   the audit's beat check does: the nudge's own 20 ms reach can lock onto a wrong peak near zero
+   when the grids are further apart than that. Within `ALIGNED` (2 ms) the duck plays. Further
+   apart, or with no clear answer, sharing the low end would flam, so the low end changes hands
+   outright on the duck's `swap` downbeat: A's band whole until then and gone after, B's gone
+   until then and whole after, with an 8 ms declick (`SWAP_RAMP`). A duck with no `swap` is then
+   left out and the recipe's curves play as drawn.
 2. **Snap each kick.** A predicted hit (seconds of song B) is placed on the clip through B's warp,
    moved by B's nudge, and snapped to the sample within `SNAP_REACH` (15 ms) where B's low band
    (zero-phase lowpass at 200 Hz of B's placed, nudged mono) rises most: the energy in the 5 ms
@@ -39,6 +41,8 @@ ALIGNED = 0.002
 """Seconds: beats this close after the nudge let both low ends sound together."""
 MEASURE_SECONDS = 4.0
 """The shortest stretch the alignment is measured over, as the pocket nudge's."""
+MEASURE_REACH = 0.045
+"""Seconds each way the alignment is searched over, as the audit's beat check reaches."""
 SNAP_REACH = 662
 """Samples each side of a predicted kick searched for its rise: 15 ms."""
 RISE_WINDOW = 220
@@ -58,7 +62,9 @@ def aligned(duck: LowDuck, placed_a: np.ndarray, placed_b: np.ndarray) -> bool:
     hi = min(count, int((centre + half) * SAMPLE_RATE))
     if hi <= lo:
         return False
-    lag = dsp.onset_offset(placed_a[lo:hi].mean(axis=1), placed_b[lo:hi].mean(axis=1))
+    lag = dsp.onset_offset(
+        placed_a[lo:hi].mean(axis=1), placed_b[lo:hi].mean(axis=1), reach=MEASURE_REACH
+    )
     return lag is not None and abs(lag) <= ALIGNED
 
 
@@ -190,6 +196,7 @@ def low_ends(
 __all__ = [
     "ALIGNED",
     "ATTACK",
+    "MEASURE_REACH",
     "RISE_WINDOW",
     "SNAP_REACH",
     "SWAP_RAMP",

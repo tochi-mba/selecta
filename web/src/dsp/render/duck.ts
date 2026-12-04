@@ -3,7 +3,7 @@
  * made on this device ducks the same kicks by the same amount as one made in the cloud.
  *
  * 1. Lined up or not: `onsetOffset` over the duck's window (at least 4 s of it, centred) on placed
- *    A and nudged B. Within 2 ms the duck plays; further apart, or with no clear answer, the low
+ *    A and nudged B, reaching 45 ms each way as the audit's beat check does. Within 2 ms the duck plays; further apart, or with no clear answer, the low
  *    end changes hands outright on the duck's `swap` downbeat (8 ms declick), or with no `swap`
  *    the recipe's curves play as drawn.
  * 2. Snap each kick: a predicted hit (seconds of song B) goes through B's warp, moves by B's nudge,
@@ -25,6 +25,8 @@ import { type Curve, type LowDuck, SAMPLE_RATE, type Warp } from './script';
 export const ALIGNED = 0.002;
 /** The shortest stretch the alignment is measured over, as the pocket nudge's. */
 export const MEASURE_SECONDS = 4.0;
+/** Seconds each way the alignment is searched over, as the audit's beat check reaches. */
+export const MEASURE_REACH = 0.045;
 /** Samples each side of a predicted kick searched for its rise: 15 ms. */
 export const SNAP_REACH = 662;
 /** Samples of low-band energy compared before and after a point: 5 ms. */
@@ -44,7 +46,7 @@ export function aligned(duck: LowDuck, placedA: Channels, placedB: Channels): bo
   const lo = Math.max(0, Math.trunc(Math.max(centre - half, 0) * SAMPLE_RATE));
   const hi = Math.min(count, Math.trunc((centre + half) * SAMPLE_RATE));
   if (hi <= lo) return false;
-  const lag = onsetOffset(monoOf(placedA, lo, hi), monoOf(placedB, lo, hi));
+  const lag = onsetOffset(monoOf(placedA, lo, hi), monoOf(placedB, lo, hi), MEASURE_REACH);
   return lag !== null && Math.abs(lag) <= ALIGNED;
 }
 
