@@ -18,7 +18,10 @@ import pytest
 import sqlalchemy as sa
 from brain_helpers import arrays_for, facts_body, scalars, sha_for, song_info
 
+from selecta import flags
+from selecta.analysis.song import EXTRA_BAR_FLAGS
 from selecta.cloud_brain.facts_routes import parse_facts
+from selecta.config import FEATURES_REVISION
 from selecta.engine_store import EngineStore, facts_store
 from selecta.engine_store import facts as song_facts
 from selecta.engine_store import songs as stored
@@ -312,12 +315,21 @@ def test_postgres_keeps_one_workspaces_facts_from_another(postgres_engine, tmp_p
 BAR_ARRAYS = ("chroma_bars", "mfcc_bars", "energy_bars", "rms_db_bars", "low_share_bars")
 
 
-def _hosted_analysis(path, seed: int) -> None:
-    """An analysis file as the hosted worker writes it (`engine_handlers.analyse`)."""
+def _hosted_analysis(path, seed: int, revision: int = FEATURES_REVISION) -> None:
+    """An analysis file as the hosted worker writes it (`engine_handlers.analyse`); revision 1
+    is one written before the tone bars (no features revision named, no tone arrays)."""
     arrays, sections = arrays_for(seed, 120.0, 200.0)
     summary = {**scalars(seed, 120.0), "sections": sections, "duration": 200.0}
     summary["constant_tempo"] = int(summary.pop("constant_tempo"))
     summary.pop("key_agrees_chroma")
+    bars = arrays["bar_starts"].size
+    tone = {}
+    if revision >= 2:
+        summary["features_revision"] = revision
+        tone = {
+            "tone_low_bars": np.full(bars, 6.0, dtype=np.float32),
+            "tone_high_bars": np.full(bars, -14.0, dtype=np.float32),
+        }
     np.savez_compressed(
         path,
         beats=arrays["beats"],
@@ -327,7 +339,41 @@ def _hosted_analysis(path, seed: int) -> None:
         peaks=np.zeros(64, dtype=np.uint8),
         summary=np.array(json.dumps(summary)),
         **{name: arrays[name].astype(np.float16) for name in BAR_ARRAYS},
+        **tone,
     )
+
+
+def test_a_refreshed_hosted_analysis_replaces_the_facts_kept_from_the_older_one(world, tmp_path):
+    """Audit C11: facts kept from an analysis made before the tone bars are replaced once the
+    analysis is refreshed, and the refreshed facts carry the tone bars to the planner."""
+    older, newer = tmp_path / "older.npz", tmp_path / "newer.npz"
+    _hosted_analysis(older, 1, revision=1)
+    _hosted_analysis(newer, 1)
+    sha = sha_for(1)
+    facts_store.record_worker_analysis(world["store"], world["artifacts"], sha, older)
+    page = facts_store.measured(world["store"])["songs"]
+    assert [s["implementation"] for s in page] == ["python-beatthis-3"]
+    with flags.bound({"render.tone_match": True}):
+        before = stored.load_song(world["store"], world["artifacts"], world["song_id"])
+    assert before.tone_low_bars is None and before.tone(0, 8) is None
+    facts_store.record_worker_analysis(world["store"], world["artifacts"], sha, newer)
+    page = facts_store.measured(world["store"])["songs"]
+    assert [s["implementation"] for s in page] == [song_facts.python_implementation()]
+    assert song_facts.python_implementation() == "python-beatthis-3.2"
+    with flags.bound({"render.tone_match": True}):
+        after = stored.load_song(world["store"], world["artifacts"], world["song_id"])
+    assert after.tone_low_bars is not None
+    assert after.tone_low_bars.dtype == np.float32
+    assert after.tone_low_bars.size == after.bar_starts.size
+    assert after.tone(0, 8) == pytest.approx((6.0, -14.0))
+    # with every flag that reads the extra bars off, the planner reads none of them
+    with flags.bound({name: False for name in EXTRA_BAR_FLAGS}):
+        plain = stored.load_song(world["store"], world["artifacts"], world["song_id"])
+    assert plain.tone_low_bars is None
+    # an older analysis never replaces the refreshed one
+    assert facts_store.record_worker_analysis(world["store"], world["artifacts"], sha, older) is None
+    page = facts_store.measured(world["store"])["songs"]
+    assert [s["implementation"] for s in page] == [song_facts.python_implementation()]
 
 
 def test_a_workers_hosted_analysis_becomes_the_same_songs_facts(world, tmp_path):
