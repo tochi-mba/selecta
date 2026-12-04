@@ -907,9 +907,13 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
         capped = capped or by_allowance
         if refused:
             seams[want[0]].update(state="refused", why=refused)
+    from selecta.hosted_timeline import edit_facts
     from selecta.hosted_timeline import timeline as made_timeline
 
-    timeline = made_timeline(workspace_id, songs, seams, playback, client, buckets, files=files)
+    # planner.song_edits: the export plays each song as it was heard (hosted_timeline)
+    facts = edit_facts(engine, workspace_id, songs, client, buckets) if files else None
+    timeline = made_timeline(workspace_id, songs, seams, playback, client, buckets, files=files,
+                             facts=facts)
     with transaction(engine, workspace_id) as conn:
         # after the jobs above are made, so they count; hand-offs still waiting for analysis
         # count as transitions to come

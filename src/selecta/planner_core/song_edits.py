@@ -455,11 +455,41 @@ def body_lengths(maps: Sequence[PlayMap | None], straight: Sequence[float]) -> l
     return [m.heard if m is not None else float(s) for m, s in zip(maps, straight, strict=True)]
 
 
+class Recent:
+    """How long the songs before played between their seams, newest last, as the browser keeps
+    them (`web/src/engine/schedulerEdits.ts editMemory` and `askEdit`), so an export asks the
+    planner exactly what playback asked: a song is asked about only when it plays at least
+    `MIN_PLAYED_S` between its seams, is noted with how long it then played (its edit, or
+    straight), and never hears about its own earlier plays."""
+
+    def __init__(self) -> None:
+        self._bodies: list[tuple[str, float]] = []
+
+    def before(self, key: str) -> list[float]:
+        """The lengths the planner hears for the song `key`: other songs', oldest first."""
+        return [seconds for kept, seconds in self._bodies if kept != key][-RECENT_MOST:]
+
+    def note(self, key: str, seconds: float) -> None:
+        if self._bodies and self._bodies[-1][0] == key:
+            self._bodies.pop()
+        self._bodies.append((key, float(seconds)))
+        del self._bodies[: max(0, len(self._bodies) - 2 * RECENT_MOST)]
+
+    def ask(self, song: SongInfo, key: str, entered: float, leave: float) -> PlayMap | None:
+        """The song's edit between its seams, as playback asks for it, noted for the next song."""
+        if not leave - entered >= MIN_PLAYED_S:
+            return None
+        found = plan_edits(song, entered, leave, self.before(key))
+        self.note(key, found.heard if found is not None else leave - entered)
+        return found
+
+
 __all__ = [
     "FLAG",
     "Join",
     "MATCH",
     "PlayMap",
+    "Recent",
     "body_lengths",
     "on",
     "plan_edits",
