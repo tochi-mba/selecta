@@ -1,9 +1,15 @@
-# Cloud power: staging sleeps outside working hours
+# Cloud power: staging sleeps outside working hours, production until launch
 
 Staging is awake on weekdays from 09:00 to 18:00 UK time and asleep the rest of the time,
 database included (owner decision 2026-12-04, ADR-0409 "Staging sleeps outside working hours").
 A sleeping Render service or database is not billed for compute, so staging costs roughly a
-quarter of what it did. Production never sleeps: the script refuses it.
+quarter of what it did (about $45 a month saved, from the December 2026 bill).
+
+**Production sleeps until launch** (owner decision 2026-12-04). It has no awake hours, so it is
+asleep unless woken by hand, which saves about $280 a month while nothing uses it. Wake it with
+the same button, choosing `production`. A production wake only resumes it: production is
+deployed by hand, never by this workflow. At launch, give production awake hours (or remove it
+from `schedule.json`) so it stays up.
 
 | Piece | What it does |
 |---|---|
@@ -15,9 +21,9 @@ quarter of what it did. Production never sleeps: the script refuses it.
 ## Wake staging by hand
 
 - **Phone:** GitHub app, `tochi-mba/selecta`, Actions, **cloud power**, Run workflow. Pick
-  `wake` and how many hours (1, 3, 6 or 12; 3 by default).
+  `wake`, the environment (staging by default) and how many hours (1, 3, 6 or 12; 3 by default).
 - **Web:** <https://github.com/tochi-mba/selecta/actions/workflows/cloud-power.yml>, Run workflow.
-- **This PC:** `.\scripts\cloud.ps1 wake` (or `.\scripts\cloud.ps1 wake 6`).
+- **This PC:** `.\scripts\cloud.ps1 wake` (or `.\scripts\cloud.ps1 wake 6`; for production `.\scripts\cloud.ps1 wake 3 production`).
 
 A wake takes 10 to 20 minutes. The database comes up first, then the maintenance service, the API
 and the gateway. Render pulls the image fresh each time (T-20261201-dc25). If staging is behind
@@ -80,10 +86,13 @@ Edit `infra/power/schedule.json` and merge to main. Scheduled workflows only run
 
 ## The key
 
-`RENDER_API_KEY` is a secret of the protected `staging` GitHub environment, which only main can
-use. A Render key reaches the whole workspace, production included. That is why the script
-refuses any environment missing from `schedule.json`, and any resource whose name does not end
-in `-<environment>`. Only `cloud-power.yml` and the `Staging awake` step of `deploy.yml` read the
+`RENDER_API_KEY` (Render key `github-cloud-power-staging`, scoped to services and Postgres
+instances read and write and deploy information read; no environment variables, credentials or
+backups) is a secret of the protected `staging` GitHub environment, which only main can use. It
+reaches the whole workspace, so the same job sleeps and wakes production too; production's own
+GitHub environment waits for an approval, which a 15-minute schedule can't. The script refuses
+any environment missing from `schedule.json`, and any resource whose name does not end in
+`-<environment>`. Only `cloud-power.yml` and the `Staging awake` step of `deploy.yml` read the
 key.
 
 To replace it: create a new key in Render (Account settings, API keys), then run

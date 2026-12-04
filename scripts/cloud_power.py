@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Put a Render environment to sleep outside its awake hours, and wake it by hand.
 
-Owner decision 2026-12-04 (ADR-0409, "Staging sleeps outside working hours"): staging is awake
-on weekdays from 09:00 to 18:00 UK time, its database included, and a button wakes it at any
-other time. The schedule lives in infra/power/schedule.json; .github/workflows/cloud-power.yml
-runs `apply` every 15 minutes and is the button. Runbook: docs/operations/cloud-power.md.
+Owner decisions 2026-12-04 (ADR-0409, "Staging sleeps outside working hours"): staging is awake
+on weekdays from 09:00 to 18:00 UK time, its database included; production sleeps until launch;
+a button wakes either for a few hours. The schedule lives in infra/power/schedule.json;
+.github/workflows/cloud-power.yml runs `apply` every 15 minutes and is the button.
+Runbook: docs/operations/cloud-power.md.
 
     cloud_power.py status --environment staging   each resource awake or asleep, and the build
     cloud_power.py decide --environment staging [--at 2026-12-07T08:35]
@@ -338,6 +339,9 @@ def wake(render: Render, github: GitHub | None, cfg: dict, say: Say,
             say(f"Resumed {name}")
         else:
             say(f"{name} was already awake")
+    if not cfg.get("deploys_on_wake"):
+        # deployed by hand (production): nothing here to deploy or wait for
+        return {"woke": "true"}
     current = render.last_image_tag(services[cfg["api_service"]]["id"])
     newest = github.newest_image() if github else None
     deploy = newest if newest and newest != current else ""

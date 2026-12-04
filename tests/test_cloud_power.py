@@ -93,9 +93,27 @@ def test_a_run_from_the_future_is_ignored():
 
 # --- guardrails -----------------------------------------------------------------------------
 
-def test_production_is_not_in_the_schedule_and_is_refused():
-    with pytest.raises(power.PowerError, match="production is not in"):
-        power.load("production")
+def test_an_environment_missing_from_the_schedule_is_refused():
+    with pytest.raises(power.PowerError, match="preview is not in"):
+        power.load("preview")
+
+
+def test_production_sleeps_until_woken_by_hand():
+    prod, tz = power.load("production")
+    monday = uk("2026-12-07T10:00")
+    assert not power.wanted(prod, tz, monday, []).awake
+    woke = [by_hand("2026-12-07T09:30", "wake", 3)]
+    assert power.wanted(prod, tz, monday, woke).awake
+    assert not power.wanted(prod, tz, uk("2026-12-07T12:31"), woke).awake
+
+
+def test_a_production_wake_resumes_but_never_deploys():
+    prod, _ = power.load("production")
+    render = FakeRender(asleep=True, names=prod["services"], database=prod["database"])
+    out = power.wake(render, FakeGitHub(newest=SHA_B), prod, quiet,
+                     pause=lambda _s: None, clock=lambda: 0.0)
+    assert out == {"woke": "true"}
+    assert render.calls[0] == "resume dpg-1" and len(render.calls) == 4
 
 
 def test_a_resource_not_named_for_its_environment_is_refused(tmp_path):
@@ -107,26 +125,30 @@ def test_a_resource_not_named_for_its_environment_is_refused(tmp_path):
         power.load("staging", path)
 
 
-def test_the_schedule_names_every_staging_service_and_the_database():
+@pytest.mark.parametrize("name", ["staging", "production"])
+def test_the_schedule_names_every_service_and_the_database(name):
     blueprint = yaml.safe_load((ROOT / "infra" / "render" / "render.yaml").read_text("utf-8"))
-    staging = next(environment for project in blueprint["projects"]
-                   for environment in project["environments"] if environment["name"] == "staging")
-    services = {service["name"] for service in staging["services"]}
-    databases = {db["name"] for db in staging["databases"]}
-    assert set(CFG["services"]) == services
-    assert {CFG["database"]} == databases
-    assert CFG["enabled"] is True and CFG["databases"] is True
+    found = next(environment for project in blueprint["projects"]
+                 for environment in project["environments"] if environment["name"] == name)
+    cfg, _ = power.load(name)
+    assert set(cfg["services"]) == {service["name"] for service in found["services"]}
+    assert {cfg["database"]} == {db["name"] for db in found["databases"]}
+    assert cfg["enabled"] is True and cfg["databases"] is True
+    # only staging has deploy hooks; production is deployed by hand
+    assert cfg["deploys_on_wake"] is (name == "staging")
 
 
 # --- the Render side ------------------------------------------------------------------------
 
 class FakeRender:
-    def __init__(self, asleep: bool, tag: str | None = SHA_A, db_polls: int = 1):
+    def __init__(self, asleep: bool, tag: str | None = SHA_A, db_polls: int = 1,
+                 names=None, database=None):
         self.calls: list[str] = []
         self.services = {name: {"id": f"srv-{name}", "name": name,
                                 "suspended": "suspended" if asleep else "not_suspended"}
-                         for name in CFG["services"]}
-        self.db = {"id": "dpg-1", "name": CFG["database"],
+                         for name in names or CFG["services"]}
+        self.database = database or CFG["database"]
+        self.db = {"id": "dpg-1", "name": self.database,
                    "status": "suspended" if asleep else "available"}
         self.tag, self.db_polls = tag, db_polls
 
@@ -134,7 +156,7 @@ class FakeRender:
         return self.services[name]
 
     def postgres(self, name):
-        assert name == CFG["database"]
+        assert name == self.database
         return self.db
 
     def postgres_by_id(self, postgres_id):
@@ -310,15 +332,20 @@ def test_the_deployed_tag_is_read_from_the_newest_deploy_that_did_not_fail():
 def test_the_workflow_titles_manual_runs_the_way_the_script_reads_them():
     text = (ROOT / ".github" / "workflows" / "cloud-power.yml").read_text("utf-8")
     flow = yaml.safe_load(text)
-    assert "format('{0} staging for {1}h', inputs.action, inputs.hours)" in flow["run-name"]
+    assert ("format('{0} {1} for {2}h', inputs.action, inputs.environment, inputs.hours)"
+            in flow["run-name"])
     assert power.TITLE.match("wake staging for 3h")
+    assert power.TITLE.match("sleep production for 3h")
     inputs = flow[True]["workflow_dispatch"]["inputs"]
     assert inputs["action"]["options"] == ["wake", "sleep", "status"]
+    assert inputs["environment"]["options"] == ["staging", "production"]
     assert all(re.fullmatch(r"\d+", hours) for hours in inputs["hours"]["options"])
     job = flow["jobs"]["power"]
     assert job["environment"]["name"] == "staging"
     assert job["permissions"] == {"actions": "read", "contents": "read"}
-    assert "--environment staging" in job["steps"][1]["run"]
+    run = job["steps"][1]["run"]
+    # the schedule applies production first so staging's outputs drive the deploy steps
+    assert run.index("apply --environment production") < run.index("apply --environment staging")
 
 
 def test_only_the_power_workflow_and_the_awake_check_read_the_render_key():

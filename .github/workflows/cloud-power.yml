@@ -1,16 +1,19 @@
 name: cloud power
 
-# Staging sleeps outside weekday working hours and wakes by hand (owner decision 2026-12-04;
+# Staging sleeps outside weekday working hours, production sleeps until launch, and either wakes
+# by hand (owner decisions 2026-12-04;
 # ADR-0409, "Staging sleeps outside working hours"; runbook docs/operations/cloud-power.md).
 # Every 15 minutes the schedule in infra/power/schedule.json is applied. Run workflow, here or in
-# the GitHub phone app, wakes staging for a few hours, puts it to sleep, or reports its state.
+# the GitHub phone app, wakes an environment for a few hours, puts it to sleep, or reports it.
 # RENDER_API_KEY is a secret of the protected `staging` environment. Only
 # scripts/cloud_power.py reads it, and that script refuses any environment not in the schedule
-# and any resource whose name does not end in -staging. A wake that finds staging behind main
+# and any resource whose name does not end in its environment's name. Production is reached
+# from this staging-environment job on purpose: a Render key covers the workspace anyway, and
+# production's GitHub environment waits for an approval. A wake that finds staging behind main
 # deploys the newest image with the same hooks and steps as deploy.yml's staging_hooks job.
 
 # The script reads manual wakes and sleeps back from these titles: keep the shape.
-run-name: ${{ github.event_name == 'workflow_dispatch' && format('{0} staging for {1}h', inputs.action, inputs.hours) || 'schedule' }}
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('{0} {1} for {2}h', inputs.action, inputs.environment, inputs.hours) || 'schedule' }}
 
 on:
   schedule:
@@ -22,6 +25,11 @@ on:
         type: choice
         options: [wake, sleep, status]
         default: wake
+      environment:
+        description: "Which environment"
+        type: choice
+        options: [staging, production]
+        default: staging
       hours:
         description: "How long a wake lasts outside the awake hours"
         type: choice
@@ -37,7 +45,7 @@ concurrency:
 
 jobs:
   power:
-    name: Sleep or wake staging
+    name: Sleep or wake
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:
@@ -55,8 +63,18 @@ jobs:
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'apply' }}
-        run: python3 scripts/cloud_power.py "$ACTION" --environment staging
+          ACTION: ${{ inputs.action }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        # The schedule applies production first, then staging, whose outputs drive the steps below.
+        run: |
+          if [[ -n "${ACTION}" ]]; then
+            python3 scripts/cloud_power.py "$ACTION" --environment "$ENVIRONMENT"
+          else
+            status=0
+            python3 scripts/cloud_power.py apply --environment production || status=$?
+            python3 scripts/cloud_power.py apply --environment staging || status=$?
+            exit "$status"
+          fi
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         if: steps.power.outputs.woke == 'true'
         with:
