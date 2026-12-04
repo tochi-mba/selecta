@@ -84,6 +84,8 @@ export function previewUrl(key: string, made: MadeSeam): string | null {
   if (kept) return kept;
   if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
   const channels = made.rendered.channels;
+  // a clip whose audio was let go for the memory bound (studioBook.ts) has its checks, no preview
+  if (!channels.length || !channels[0].length) return null;
   const wav = encodeWav([{ numberOfChannels: channels.length, length: channels[0].length, sampleRate: made.rendered.sampleRate, getChannelData: (channel) => channels[channel] }]);
   const url = URL.createObjectURL(new Blob([wav.bytes as BlobPart], { type: 'audio/wav' }));
   previews.set(key, url);

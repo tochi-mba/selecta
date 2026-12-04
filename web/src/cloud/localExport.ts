@@ -124,7 +124,10 @@ async function prepare(running: Running, songs: Song[], deps: ExportDeps): Promi
         if (fromAt !== index || !from) from = await read(await songs[index].data());
         const to = await read(await songs[index + 1].data());
         const levels = { a: await level(from).catch(() => 1), b: await level(to).catch(() => 1) };
-        const made = await Promise.race([studio.clipFor({ a, b, from, to, levels }, SEAM_BUDGET_MS).catch(() => null), stopped]);
+        // the clip before this one, when this file has one, says where native A takes over (C1)
+        const before = clips[index - 1];
+        const enteredUntil = before && fromAt === index ? before.bEndSample / before.sampleRate : null;
+        const made = await Promise.race([studio.clipFor({ a, b, from, to, levels, enteredUntil }, SEAM_BUDGET_MS).catch(() => null), stopped]);
         clips[index] = made?.status === 'clip' ? made.rendered : null;
         from = to;
         fromAt = index + 1;

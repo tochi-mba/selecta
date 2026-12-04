@@ -89,8 +89,10 @@ export function planningCalls(request: Request, workspaceId?: string) {
     return language ? { language } : {};
   };
   return {
-    candidates: (a: number, b: number, variety?: VarietyContext) => post<CandidatesAnswer>('/planning/candidates', { a, b, leave_after: LEAVE_AFTER_SECONDS, scripts: STUDIO_SCRIPTS, ...feel(a, b), ...(variety ?? {}) }),
-    script: async (a: number, b: number, index: number, fingerprint: string, variety?: VarietyContext) => (await post<{ script?: unknown }>('/planning/candidates/script', { a, b, leave_after: LEAVE_AFTER_SECONDS, option: index, fingerprint, ...feel(a, b), ...(variety ?? {}) }))?.script ?? null,
+    // leave_after: the settle rule, or the previous seam's end when the first answer started
+    // inside it (studioLeave.ts, the browser half of audit C1)
+    candidates: (a: number, b: number, variety?: VarietyContext, leaveAfter?: number) => post<CandidatesAnswer>('/planning/candidates', { a, b, leave_after: leaveAfter ?? LEAVE_AFTER_SECONDS, scripts: STUDIO_SCRIPTS, ...feel(a, b), ...(variety ?? {}) }),
+    script: async (a: number, b: number, index: number, fingerprint: string, variety?: VarietyContext, leaveAfter?: number) => (await post<{ script?: unknown }>('/planning/candidates/script', { a, b, leave_after: leaveAfter ?? LEAVE_AFTER_SECONDS, option: index, fingerprint, ...feel(a, b), ...(variety ?? {}) }))?.script ?? null,
   };
 }
 
