@@ -407,3 +407,38 @@ def test_a_mashup_never_drops_the_voice_onto_a_lighter_beat():
     # nothing measured: it holds
     bare = dataclasses.replace(b, sub_bass_bars=None, rms_db_bars=None)
     assert hold(dataclasses.replace(a, sub_bass_bars=None, rms_db_bars=None), bare, 24, 0, 16)
+
+
+# --- vocals out's variations (`vary.acapella_out`) -------------------------------------------
+
+
+def test_vocals_out_with_todays_choices_is_todays_and_every_variation_plays(monkeypatch):
+    from selecta.planner_core import variations
+    from selecta.render import engine
+
+    a, b = _pair()
+    cues = (_cue(a, 24), _cue(b, 16, "chorus"))
+    with flags.bound({"move.acapella_out": True}):
+        today = script_json.to_dict(acapella_out(a, b, *cues, 0))
+    on = {"move.acapella_out": True, "vary.acapella_out": True}
+    seen = set()
+    for pick_at in range(3):
+        variations._CACHE.clear()
+        monkeypatch.setattr(
+            variations, "pick", lambda choices, k=pick_at: choices[min(k, len(choices) - 1)]
+        )
+        with flags.bound(on):
+            made = acapella_out(a, b, *cues, 0)
+        assert made is not None and engine.lacking(made) == frozenset()
+        record = made.meta[variations.META_KEY]["acapella_out"]
+        seen.add(record["name"])
+        if pick_at == 0:
+            data = script_json.to_dict(made)
+            data["meta"].pop(variations.META_KEY)
+            assert data == today
+        if record["band_exit"] == "stop":
+            assert len(made.extras) == 1  # the band stops dead: only A in full, then the voice
+        if record["voice_out"] == "echo":
+            assert made.a.echo is not None and made.a.echo_send is not None
+    variations._CACHE.clear()
+    assert len(seen) == 3

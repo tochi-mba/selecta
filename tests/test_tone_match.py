@@ -249,3 +249,24 @@ def test_finish_runs_the_pass_only_with_its_flag_on():
     with flags.bound({"render.tone_match": True}):
         matched = finish(script, a, b)
     assert matched.meta[tone_match.META_KEY] == {"low_db": -3.0, "high_db": -2.5}
+
+
+# --- the match's variations (`vary.tone_match`) ------------------------------------------------
+
+
+def test_a_varied_tone_match_moves_b_more_or_less_of_the_way(monkeypatch):
+    from selecta.planner_core import variations
+
+    script, a, b = _pair()
+    today = tone_match.apply(script, a, b)
+    shares = {}
+    for pick_at in range(3):
+        monkeypatch.setattr(
+            variations, "pick", lambda choices, k=pick_at: choices[min(k, len(choices) - 1)]
+        )
+        with flags.bound({"render.tone_match": True, "vary.tone_match": True}):
+            made = tone_match.apply(script, a, b)
+        shares[pick_at] = made.meta[tone_match.META_KEY]
+        assert made.meta[variations.META_KEY]["tone_match"]["share"] in {0.35, 0.5, 0.65}
+    assert shares[0] == today.meta[tone_match.META_KEY]
+    assert abs(shares[1]["high_db"]) < abs(shares[0]["high_db"]) < abs(shares[2]["high_db"])

@@ -141,13 +141,15 @@ def vinyl_brake(m: Moment) -> Variation:
 
     def near(beats: float) -> float:
         seconds = beats * m.beat_a
-        return -CLEAR * min(abs(seconds - target) / target, 1.5)
+        return -STRONG * min(abs(seconds - target) / target, 1.5)
 
     standard = standard_brake_beats(m.bpm_a)
     lengths = [Choice("shaped", {"brake_beats": None}, standard=True, evidence=near(standard))]
     for beats, key, words in ((1.0, "one", "a one-beat brake"), (2.0, "two", "a two-beat brake")):
         if beats != standard:
-            lengths.append(Choice(key, {"brake_beats": beats}, words, near(beats)))
+            # into a drop a brake is short and sharp, a hand slapped on the platter
+            sharp = CLEAR if beats == 1.0 and hit else 0.0
+            lengths.append(Choice(key, {"brake_beats": beats}, words, near(beats) + sharp))
     lengths.append(
         Choice(
             "bar",

@@ -35,8 +35,10 @@ from selecta.planner_core.variations.moment import Moment, moment_for
 META_KEY = "variations"
 """Where a script records the variations it was made with: one entry per move or finishing pass,
 `{"name", "words", ...params}`."""
-HEAD_START = 0.05
-"""How far today's choice starts ahead of the others in each dimension."""
+HEAD_START = 0.12
+"""How far today's choice starts ahead of the others in each dimension: more than one nudge
+(`exits.SOME`), less than one clear reason (`exits.CLEAR`), so a single weak fact never changes
+how a move sounds."""
 BASE_FIT = 0.5
 VARIATION_WEIGHT = 0.1
 """How much a variation's fit moves its move's score (`scoring_bonus`): at most about 0.04

@@ -27,6 +27,12 @@ PICKUP_LEAST_BEATS = 0.2
 """B starts a line this many beats before its downbeat: a pickup the move can land on."""
 LINE_END_REACH_BEATS = 1.0
 """A's last line ends within this many beats of the exit to count as ending there."""
+UNKNOWN_VOICE = 0.4
+"""How much a song sings where nothing says (no lyrics, no heard voice): between quiet (0.3) and
+singing (0.5), so no chooser reads silence or a voice into it."""
+UNKNOWN_RUNWAY = 0.5
+"""B's runway where nothing says when it sings: neither soon (under 0.4) nor roomy (0.65 up).
+`shaping._vocal_room_ratio` reads it as 0.35, which sets the same standard echo time."""
 
 
 @dataclass(frozen=True)
@@ -58,17 +64,17 @@ class Moment:
     b_hits: bool
     """B lands on a drop, a chorus, a hook, or its energy stepping up."""
     a_sings_end: float
-    """How much A sings in its last bar, 0 to 1 (0 when unknown)."""
+    """How much A sings in its last bar, 0 to 1 (`UNKNOWN_VOICE` when nothing says)."""
     a_sings_overlap: float
     """How much A sings over its last `bars` bars (the overlap of a blend)."""
     a_line_start: float | None
     """Seconds before the exit where A's last line starts, when that line ends at the exit
     (synced lyrics only)."""
     b_sings_in: float
-    """How much B sings in its first bar, 0 to 1 (0 when unknown)."""
+    """How much B sings in its first bar, 0 to 1 (`UNKNOWN_VOICE` when nothing says)."""
     b_runway: float
     """0 when B sings at once, 1 with two beats or more before it does
-    (`shaping._vocal_room_ratio`)."""
+    (`shaping._vocal_room_ratio`; `UNKNOWN_RUNWAY` when nothing says)."""
     b_pickup: float | None
     """Beats before B's downbeat where its first line starts, when it starts a line on a pickup
     (synced lyrics only)."""
@@ -109,7 +115,15 @@ def _mean(values: np.ndarray | None, start: int, end: int, default: float) -> fl
 
 def _sings(song: SongInfo, bar: int) -> float:
     found = song.vocal_activity_at(bar)
-    return 0.0 if found is None else float(found)
+    return UNKNOWN_VOICE if found is None else float(found)
+
+
+def _voice_unknown(song: SongInfo) -> bool:
+    return (
+        not song.instrumental
+        and not song.vocals_known
+        and (song.vocal_bars is None or song.vocal_bars.size == 0)
+    )
 
 
 def _sings_over(song: SongInfo, start: int, end: int) -> float:
@@ -153,6 +167,8 @@ def _pickup(b: SongInfo, entry_cue: Cue) -> float | None:
 def _runway(b: SongInfo, entry_cue: Cue) -> float:
     from selecta.planner_core.shaping import _vocal_room_ratio
 
+    if _voice_unknown(b):
+        return UNKNOWN_RUNWAY
     return float(_vocal_room_ratio(b, entry_cue))
 
 
@@ -218,4 +234,4 @@ def moment_for(
     )
 
 
-__all__ = ["HITS", "Moment", "last_line_end", "moment_for"]
+__all__ = ["HITS", "UNKNOWN_RUNWAY", "UNKNOWN_VOICE", "Moment", "last_line_end", "moment_for"]
