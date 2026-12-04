@@ -15,7 +15,8 @@ from `schedule.json`) so it stays up.
 |---|---|
 | `infra/power/schedule.json` | the awake hours, the wake lead time, the wake length, the off switch |
 | `scripts/cloud_power.py` | talks to Render: status, sleep, wake, apply the schedule, dry run |
-| `.github/workflows/cloud-power.yml` | applies the schedule every 15 minutes; Run workflow is the button |
+| `.github/workflows/cloud-power.yml` | applies the schedule when the timer starts it; Run workflow is the button |
+| `infra/power/worker` | the timer: a Cloudflare Worker that starts the workflow every 15 minutes |
 | `scripts/cloud.ps1` | the same button from this PC, through the GitHub CLI |
 
 ## Wake staging by hand
@@ -40,6 +41,24 @@ puts staging back to sleep. Wake again to extend it.
   weekday 08:30, even inside the awake hours.
 - `status`: each resource awake or asleep, and the build deployed, in the run's summary.
 
+## The timer
+
+GitHub's own cron on this repo runs hours late or not at all (the first week: one scheduled run
+in 16 hours; the nightly job has started anywhere from 02:03 to 20:54 UTC). So a Cloudflare
+Worker, `selecta-cloud-power-timer` (code in `infra/power/worker`), starts the workflow with
+action `apply` at 7, 22, 37 and 52 minutes past every hour. GitHub starts a run it is asked for
+within seconds. The workflow's own `schedule` trigger stays as a backup.
+
+The Worker holds one secret, `GITHUB_TOKEN`: a fine-grained GitHub token named
+`cloud-power-timer`, limited to this repository with Actions read and write and nothing else. It
+cannot read code or secrets. To replace it, make a new one with the same scope, set it with
+`npx wrangler secret put GITHUB_TOKEN --config infra/power/worker/wrangler.toml` (or in the
+Cloudflare dashboard: Workers, `selecta-cloud-power-timer`, Settings, Variables and secrets), then
+delete the old token.
+
+If the timer stops (a run list with no `apply staging for 1h` runs for an hour), check the
+Worker's logs in Cloudflare; an expired or deleted token shows there as `GitHub answered 401`.
+
 ## How the schedule decides
 
 Every 15 minutes `apply` works out what staging should be and changes it only if it differs:
@@ -49,7 +68,7 @@ Every 15 minutes `apply` works out what staging should be and changes it only if
 - **Outside**: asleep, unless someone ran `wake` less than its hours ago.
 
 Manual runs are read back from the workflow's own run titles (`wake staging for 3h`), so there is
-no stored state. A run that failed or was cancelled does not count. The schedule never puts
+no stored state. The timer's `apply` runs are not manual and never count. A run that failed or was cancelled does not count. The schedule never puts
 staging to sleep while a `deploy` run is in progress; it tries again 15 minutes later.
 
 To try a time without touching anything (no key needed; on Windows use the repo's venv, which has

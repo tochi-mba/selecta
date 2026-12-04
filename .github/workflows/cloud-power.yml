@@ -3,7 +3,9 @@ name: cloud power
 # Staging sleeps outside weekday working hours, production sleeps until launch, and either wakes
 # by hand (owner decisions 2026-12-04;
 # ADR-0409, "Staging sleeps outside working hours"; runbook docs/operations/cloud-power.md).
-# Every 15 minutes the schedule in infra/power/schedule.json is applied. Run workflow, here or in
+# Every 15 minutes the schedule in infra/power/schedule.json is applied: a Cloudflare Worker
+# (infra/power/worker) starts this workflow with action `apply`, because GitHub's own cron on
+# this repo runs hours late or not at all; the `schedule` trigger below stays as a backup. Run workflow, here or in
 # the GitHub phone app, wakes an environment for a few hours, puts it to sleep, or reports it.
 # RENDER_API_KEY is a secret of the protected `staging` environment. Only
 # scripts/cloud_power.py reads it, and that script refuses any environment not in the schedule
@@ -21,9 +23,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "wake, sleep, or status"
+        description: "wake, sleep, status, or apply (the schedule; the timer uses this)"
         type: choice
-        options: [wake, sleep, status]
+        options: [wake, sleep, status, apply]
         default: wake
       environment:
         description: "Which environment"
@@ -40,7 +42,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: cloud-power-${{ github.event_name }}
+  # the timer's `apply` and the backup schedule queue together; manual runs queue on their own
+  group: cloud-power-${{ (github.event_name == 'schedule' || inputs.action == 'apply') && 'apply' || 'manual' }}
   cancel-in-progress: false
 
 jobs:
@@ -67,7 +70,7 @@ jobs:
           ENVIRONMENT: ${{ inputs.environment }}
         # The schedule applies production first, then staging, whose outputs drive the steps below.
         run: |
-          if [[ -n "${ACTION}" ]]; then
+          if [[ -n "${ACTION}" && "${ACTION}" != "apply" ]]; then
             python3 scripts/cloud_power.py "$ACTION" --environment "$ENVIRONMENT"
           else
             status=0

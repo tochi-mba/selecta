@@ -1,0 +1,13 @@
+# The cloud power timer (index.js; docs/operations/cloud-power.md). Deploy with
+#   npx wrangler deploy --config infra/power/worker/wrangler.toml
+# and set its one secret with
+#   npx wrangler secret put GITHUB_TOKEN --config infra/power/worker/wrangler.toml
+# It was first made in the Cloudflare dashboard (2026-12-04) with this same code and trigger.
+name = "selecta-cloud-power-timer"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[triggers]
+# every 15 minutes, off the busy top of the hour (UTC; the schedule itself handles UK time)
+crons = ["7,22,37,52 * * * *"]
