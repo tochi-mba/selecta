@@ -102,5 +102,8 @@ def test_the_repair_table_reaches_every_answer():
 
 
 def test_the_fixtures_stay_small():
+    # About 300 KB a case with its stages kept for exact comparison. The DJ craft cases (duck,
+    # lift, tone, mashup, vocals out, spins, key move) took the set past the old 4 MB; 8 MB keeps
+    # room for the remaining gaps without thinning what each case checks.
     total = sum(path.stat().st_size for path in FIXTURES.glob("*.json"))
-    assert total < 4 * 1024 * 1024
+    assert total < 8 * 1024 * 1024
