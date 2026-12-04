@@ -81,14 +81,15 @@ DEVICE_IMPLEMENTATIONS: dict[str, int] = {
 
 # Lowest first. A measurement from a higher implementation replaces a lower one from the same
 # source; an implementation not listed ranks below all of these. The browser's Beat This ranks
-# above its interim beats and below SelectaDJ's own Python analysis; a newer port ranks above an
-# older one with the same beats, so a device's measuring again (`web-dsp-2`) is taken. Every
-# Python analysis version so far is listed, oldest first, so a newer one replaces an older one.
+# above its interim beats (whatever the port) and below SelectaDJ's own Python analysis; with the
+# same beats a newer port ranks above an older one, so a device's measuring again (`web-dsp-2`)
+# is taken. Every Python analysis so far is listed, oldest first, so a newer one replaces an
+# older one (web/src/dsp/analysis/deviceAnalysisIds.ts `DEVICE_RANK` is the device half).
 RANK: tuple[str, ...] = (
     "web-dsp-1",
     "web-dsp-1+web-onset-comb-beats-1",
-    "web-dsp-1+web-beatthis-small0-1",
     "web-dsp-2+web-onset-comb-beats-1",
+    "web-dsp-1+web-beatthis-small0-1",
     "web-dsp-2+web-beatthis-small0-1",
     *(python_implementation(version, 1) for version in range(1, ANALYSIS_VERSION)),
     *(python_implementation(ANALYSIS_VERSION, rev) for rev in range(1, FEATURES_REVISION + 1)),
