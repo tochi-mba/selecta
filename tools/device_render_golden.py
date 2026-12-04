@@ -36,6 +36,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import os
 import sys
 import types
 from pathlib import Path
@@ -44,6 +45,7 @@ import numpy as np
 import pyloudnorm
 import soxr
 
+from selecta import flags
 from selecta.analysis.song import Cue, SongInfo
 from selecta.audit.checks import audit, audit_facts, true_peak_db
 from selecta.config import SAMPLE_RATE
@@ -573,7 +575,22 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, "utf-8", newline="\n")
 
 
+STANDARD_SHAPES = "-vary.*"
+"""The cases hold the engines to each other, not the planner's choice of a move's variation: every
+recipe builds its standard shape here, so a variation flag turned on leaves the fixtures as they
+were. The variations the engines play are cases of their own (golden_cases/variations.py). Set
+for the whole process (`flags.use`), since a lane's own `flags.bound` replaces any around it."""
+
+
 def main(argv: list[str] | None = None) -> None:
+    flags.use(f"{os.environ.get(flags.ENV, '')} {STANDARD_SHAPES}")
+    try:
+        _main(argv)
+    finally:
+        flags.use(None)
+
+
+def _main(argv: list[str] | None) -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--out", type=Path, default=OUTPUT)
     parser.add_argument(

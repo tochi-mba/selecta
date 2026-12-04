@@ -26,6 +26,7 @@ from selecta.render import engine, script_json
 from selecta.render.script import FX_KEY, needs
 
 ALL_ON = {flag: True for flag in variations.FLAGS.values()}
+ALL_OFF = {flag: False for flag in variations.FLAGS.values()}
 MOVES_ON = {"move.backspin": True, "move.reverse_reverb": True}
 
 NEUTRAL = Moment(
@@ -77,11 +78,19 @@ def _fresh_cache():
 # --- flags ---------------------------------------------------------------------------------------
 
 
-def test_every_variation_flag_is_off_by_default_and_needs_its_move():
+HEARD = frozenset(
+    {"acapella_out", "backspin", "echo_out", "filter_sweep", "hp_tension_cut", "loop_roll_build"}
+    | {"low_duck", "reverse_reverb", "tone_match", "vinyl_brake"}
+)
+"""Moves whose variations played on reel move-variations-1, every clip rated good (2026-12-04).
+The bass swap there kept its standard trade, and the other three moves had no clip."""
+
+
+def test_the_variation_flags_ship_as_the_listening_left_them_and_need_their_moves():
     registry = flags.registry()
     for move, flag in variations.FLAGS.items():
         assert flag in registry, flag
-        assert not flags.on(flag), flag
+        assert flags.on(flag) is (move in HEARD), flag
         needed = {"low_duck": "render.low_duck", "tone_match": "render.tone_match"}.get(
             move, f"move.{move}"
         )
@@ -300,7 +309,7 @@ def _without_record(script) -> dict:
 @pytest.mark.parametrize("case", list(_cases()), ids=lambda case: case[0])
 def test_todays_choice_in_every_dimension_rebuilds_todays_script(case, monkeypatch):
     move = case[0]
-    with flags.bound(MOVES_ON):
+    with flags.bound({**MOVES_ON, **ALL_OFF}):
         today = script_json.to_dict(_make(*case))
     monkeypatch.setattr(variations, "pick", lambda choices: choices[0])
     with flags.bound({**MOVES_ON, **ALL_ON}):

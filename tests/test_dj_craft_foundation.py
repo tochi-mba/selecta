@@ -28,6 +28,23 @@ from selecta.workers import engine_core
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "web" / "src" / "dsp" / "golden" / "device-render"
+VARY_ON = tuple(
+    f"vary.{move}"
+    for move in (
+        "acapella_out",
+        "backspin",
+        "echo_out",
+        "filter_sweep",
+        "hp_tension_cut",
+        "loop_roll_build",
+        "low_duck",
+        "reverse_reverb",
+        "tone_match",
+        "vinyl_brake",
+    )
+)
+"""Turned on after the owner rated every clip of reel move-variations-1 good (2026-12-04)."""
+VARY = (*VARY_ON, "vary.bass_swap_blend", "vary.delay_throw", "vary.drop_swap", "vary.reverb_wash")
 CRAFT = (
     "move.mashup",
     "move.acapella_out",
@@ -37,6 +54,7 @@ CRAFT = (
     "render.low_duck",
     "planner.drop_lift",
     "render.tone_match",
+    *VARY,
 )
 NEW_MOVES = ("mashup", "acapella_out", "backspin", "reverse_reverb")
 SHIPPED_ON = (
@@ -45,6 +63,7 @@ SHIPPED_ON = (
     "move.reverse_reverb",
     "render.low_duck",
     "render.tone_match",
+    *VARY_ON,
 )
 """Turned on by default after the owner's listening reels (dj-craft-1 and -2, 2026-12-04): each was
 rated good every time it played (the backspin once its gap was closed)."""

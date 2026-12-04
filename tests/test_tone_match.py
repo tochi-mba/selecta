@@ -27,6 +27,16 @@ from selecta.planner_core.finish import finish
 from selecta.planner_core.recipes.blend import bass_swap_blend
 from selecta.render.script import Curve
 
+
+@pytest.fixture(autouse=True)
+def _the_standard_share():
+    """The pass is tested at its standard share, half the gap. `vary.tone_match` (on since the
+    owner's reel) picks another share for some pairs; its own test below turns it on."""
+    flags.use("-vary.tone_match")
+    yield
+    flags.use(None)
+
+
 # --- the tone bars ------------------------------------------------------------------------------
 
 
@@ -258,7 +268,8 @@ def test_a_varied_tone_match_moves_b_more_or_less_of_the_way(monkeypatch):
     from selecta.planner_core import variations
 
     script, a, b = _pair()
-    today = tone_match.apply(script, a, b)
+    with flags.bound({"render.tone_match": True, "vary.tone_match": False}):
+        today = tone_match.apply(script, a, b)
     shares = {}
     for pick_at in range(3):
         monkeypatch.setattr(

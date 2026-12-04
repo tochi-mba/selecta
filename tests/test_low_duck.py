@@ -306,7 +306,7 @@ def test_a_varied_duck_with_todays_choices_is_todays_and_others_change_depth_and
     from selecta.planner_core import variations
 
     a, b = _song(1), _song(2, start=0.3, kicks=BROKEN_KICKS)
-    with flags.bound({"render.low_duck": True}):
+    with flags.bound({"render.low_duck": True, "vary.low_duck": False}):
         today = finish(bass_swap_blend(a, b, _cue(a, 20), _cue(b, 4), bars=8), a, b)
     on = {"render.low_duck": True, "vary.low_duck": True}
     found = {}

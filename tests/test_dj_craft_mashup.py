@@ -418,7 +418,7 @@ def test_vocals_out_with_todays_choices_is_todays_and_every_variation_plays(monk
 
     a, b = _pair()
     cues = (_cue(a, 24), _cue(b, 16, "chorus"))
-    with flags.bound({"move.acapella_out": True}):
+    with flags.bound({"move.acapella_out": True, "vary.acapella_out": False}):
         today = script_json.to_dict(acapella_out(a, b, *cues, 0))
     on = {"move.acapella_out": True, "vary.acapella_out": True}
     seen = set()
