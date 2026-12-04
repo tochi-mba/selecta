@@ -240,7 +240,12 @@ def _craft_recipes() -> list[Recipe]:
     stepped over as any other is."""
     recipes: list[Recipe] = []
     if flags.on("move.mashup"):
-        from selecta.planner_core.recipes.mashup import mashup
+        from selecta.planner_core.recipes.mashup import (
+            mashup,
+            mashup_bonus,
+            mashup_fit_score,
+            mashup_room,
+        )
 
         recipes.append(
             Recipe(
@@ -249,10 +254,18 @@ def _craft_recipes() -> list[Recipe]:
                 True,
                 lengths=(16, 32),
                 description="A's vocals ride B's beat for a section, then B's voice takes over",
+                room=mashup_room,
+                fit=mashup_fit_score,
+                bonus=mashup_bonus,
             )
         )
     if flags.on("move.acapella_out"):
-        from selecta.planner_core.recipes.acapella import acapella_out
+        from selecta.planner_core.recipes.acapella import (
+            acapella_bonus,
+            acapella_fit,
+            acapella_out,
+            acapella_room,
+        )
 
         recipes.append(
             Recipe(
@@ -260,6 +273,9 @@ def _craft_recipes() -> list[Recipe]:
                 acapella_out,
                 False,
                 description="A drops to its voice alone for a bar or two, then B slams in",
+                room=acapella_room,
+                fit=acapella_fit,
+                bonus=acapella_bonus,
             )
         )
     if flags.on("move.backspin"):

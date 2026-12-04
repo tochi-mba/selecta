@@ -4,7 +4,8 @@ The Desktop splits with Demucs (`run_demucs`). In cloud mode Demucs's weights ar
 and Spleeter's are (docs/saas/licence-register.md), so a hosted worker splits the same windows
 with Spleeter in its own process (`selecta.separator`), into the same four files, and every
 caller (the vocal sense, the stem moves) works unchanged. A cache never mixes the two: a
-Spleeter window has a key of its own."""
+Spleeter window has a key of its own. A window is keyed by the song file's bytes and the stretch
+(`content_sha`), so the same song at another path finds the stems already split."""
 
 from __future__ import annotations
 
@@ -295,11 +296,50 @@ def separate_audio(audio: np.ndarray) -> dict[str, np.ndarray]:
         }
 
 
+_contents: dict[tuple[str, int, int], str] = {}
+
+
+def content_sha(source: Path) -> str:
+    """The SHA-256 of a song file's bytes, worked out once per file as it stands now. A stem
+    window is keyed by this, never by where the file happens to be: a cloud worker downloads each
+    song to a new scratch path for every job, and a key with that path in it never hit (C9)."""
+    found = source.stat()
+    memo = (str(source.resolve()), found.st_mtime_ns, found.st_size)
+    if memo not in _contents:
+        digest = hashlib.sha256()
+        with source.open("rb") as file:
+            for block in iter(lambda: file.read(1 << 20), b""):
+                digest.update(block)
+        if len(_contents) > 256:
+            _contents.clear()
+        _contents[memo] = digest.hexdigest()
+    return _contents[memo]
+
+
+def _complete(folder: Path) -> bool:
+    return all((folder / f"{name}.wav").exists() for name in ("vocals", "drums", "bass", "other"))
+
+
 def _window_folder(settings: Settings, source: Path, start: float, duration: float) -> Path:
-    key = hashlib.sha256(
-        f"{source.resolve()}:{source.stat().st_mtime}:{start:.3f}:{duration:.3f}".encode()
-    ).hexdigest()[:20]
-    return settings.home / "stems" / key
+    """Where this window's four stems live: keyed by the song's bytes, the stretch and the
+    separator (a Spleeter window has a key of its own). A window the Desktop split before
+    windows were keyed by content keeps its old place, so it isn't split again."""
+    root = settings.home / "stems"
+    spleeter = spleeter_here()
+    origin = f"{content_sha(source)}:{start:.3f}:{duration:.3f}"
+    current = (
+        root
+        / hashlib.sha256((origin + (":spleeter" if spleeter else "")).encode()).hexdigest()[:20]
+    )
+    if spleeter or _complete(current):
+        return current
+    older = (
+        root
+        / hashlib.sha256(
+            f"{source.resolve()}:{source.stat().st_mtime}:{start:.3f}:{duration:.3f}".encode()
+        ).hexdigest()[:20]
+    )
+    return older if _complete(older) else current
 
 
 _separating = [0.0]
@@ -316,7 +356,7 @@ def window_is_ready(settings: Settings, source: Path, start: float, duration: fl
         folder = _window_folder(settings, source, start, duration)
     except OSError:
         return False
-    return all((folder / f"{name}.wav").exists() for name in ("vocals", "drums", "bass", "other"))
+    return _complete(folder)
 
 
 def spleeter_here() -> bool:
@@ -347,11 +387,7 @@ def separate_window(
     meant to have checked."""
     flags.require("stems")
     spleeter = spleeter_here()
-    origin = f"{source.resolve()}:{source.stat().st_mtime}:{start:.3f}:{duration:.3f}"
-    key = hashlib.sha256(
-        (origin + (":spleeter" if spleeter else "")).encode()
-    ).hexdigest()[:20]
-    target = settings.home / "stems" / key
+    target = _window_folder(settings, source, start, duration)
     paths = StemWindow(*(target / f"{name}.wav" for name in ("vocals", "drums", "bass", "other")))
     _hold(target.name)
     if all(path.exists() for path in paths.__dict__.values()):
