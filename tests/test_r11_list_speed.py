@@ -14,9 +14,10 @@ from dataclasses import asdict, replace
 
 import pytest
 
-from selecta import seam_kinds, seam_records, stems
+from selecta import flags, seam_kinds, seam_records, stems
 from selecta.config import ANALYSIS_VERSION
 from selecta.eta import JobClock
+from selecta.planner_core.seam_baseline import SEAM_BASELINE
 from selecta.seam_kinds import RENDER_VERSION, SeamRequest
 
 
@@ -44,7 +45,16 @@ REQUESTS = [
 ]
 
 
-def test_keys_are_byte_for_byte_the_old_ones():
+@pytest.fixture
+def as_recorded():
+    """Every flag that changes a seam's sound as the cached seams were made, so no craft salt.
+
+    A craft flag shipped on later re-keys its seams by design; the pinned keys predate that."""
+    with flags.bound(dict(SEAM_BASELINE)):
+        yield
+
+
+def test_keys_are_byte_for_byte_the_old_ones(as_recorded):
     # pinned too, so a change to the old computation itself can't slip by
     assert SeamRequest(1, 2).key == "c9dbccae51a011224ec1"
     assert SeamRequest(5, 9, "cut_on_one", 8, 64, 1, "chorus", True).key == "87e3a6e4135bc8b65068"
@@ -73,7 +83,7 @@ def test_the_kept_key_is_invisible_to_equality_and_fields():
     assert "_key" not in asdict(request)
 
 
-def test_the_key_memo_stays_bounded(monkeypatch):
+def test_the_key_memo_stays_bounded(monkeypatch, as_recorded):
     monkeypatch.setattr(seam_kinds, "_KEYS_KEPT", 5)
     seam_kinds._KEYS.clear()
     for a in range(20):
