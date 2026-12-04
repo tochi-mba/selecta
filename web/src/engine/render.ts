@@ -1,9 +1,11 @@
-import { CURVE_STEPS, equalPowerIn, equalPowerOut } from '../dsp/crossfade';
+import { CURVE_STEPS, equalPowerIn, equalPowerOut, FALLBACK_FADE_SECONDS } from '../dsp/crossfade';
 import { LIMITER_IMPLEMENTATION, limiterCoefficients, process as limit } from '../dsp/limiter';
 import { interpolatorPhases } from '../dsp/loudness';
 import type { RenderedClip } from '../dsp/seams';
+import { editedChannels } from './playMap';
 import { renderedJoins, renderedProblem } from './renderedSeam';
 import { SEAM_FADE } from './scheduler';
+import { editBetween, editMemory, type EditsProvider } from './schedulerEdits';
 import type { PcmChunk } from './wav';
 
 /** Offline render for local export (ADR-0457, BF-0457-06; behind cloud.local_export at the
@@ -23,6 +25,13 @@ import type { PcmChunk } from './wav';
  * and native B, joined exactly as the scheduler joins them (renderedSeam.ts renderedJoins, checked
  * by renderedProblem first). A boundary without one, or whose clip does not fit, keeps the
  * crossfade.
+ *
+ * With `edits` (planner.song_edits), each song with a way out plays the edit playback plays: asked
+ * of the same provider through the same rule (schedulerEdits.ts `editBetween`), with where the way
+ * into the song stopped touching it and where the way out begins, before any of the song is
+ * written. The song is then its spans joined as the exports join them (playMap.ts
+ * `editedChannels`, the arithmetic of render/edited_native.py), and its way out, which the last
+ * span carries as recorded, moves with it.
  *
  * On completion the output is validated (duration within tolerance, no NaN or infinity, peak at
  * or below the ceiling) before anyone is told it succeeded. Every failure, including one thrown
@@ -86,6 +95,10 @@ export type RenderOptions = {
   joins?: (index: number, from: AudioBuffer, to: AudioBuffer, levels: { a: number; b: number }) => Promise<RenderedClip | null>;
   /** A clip's samples as an AudioBuffer; the real constructor by default, a fake in tests. */
   clipBuffer?: (clip: RenderedClip) => AudioBuffer;
+  /** planner.song_edits: a song's edit between its seams, as playback asks it (cloud/songEdits.ts). */
+  edits?: EditsProvider;
+  /** An edited song's samples as an AudioBuffer; the real constructor by default, a fake in tests. */
+  songBuffer?: (channels: Float32Array[], sampleRate: number) => AudioBuffer;
 };
 
 export const RENDER_CHUNK_SECONDS = 30;
@@ -124,8 +137,10 @@ const sideGain = (fade: Fade | null, time: number, rising: boolean): number => {
 };
 
 /** A song (or a clip) placed in the mix: it plays from `offset` of its buffer at `start`, until
- * `end`, at `level`, with its fades. `enteredUntil`: where its own way in ends. */
-type Placed = { index: number; buffer: AudioBuffer; start: number; end: number; offset: number; level: number; fadeIn: Fade | null; fadeOut: Fade | null; enteredUntil: number };
+ * `end`, at `level`, with its fades. `enteredUntil`: where its own way in ends. `settled`: the
+ * song's own second where the way in stopped touching it, as playback counts it (settledAt), for
+ * its edit. `shift`: with an edit, how much later than recorded its last span plays (seconds). */
+type Placed = { index: number; buffer: AudioBuffer; start: number; end: number; offset: number; level: number; fadeIn: Fade | null; fadeOut: Fade | null; enteredUntil: number; settled?: number; shift?: number };
 
 const gainAt = (placed: Placed, time: number): number => placed.level * sideGain(placed.fadeIn, time, true) * sideGain(placed.fadeOut, time, false);
 
@@ -137,10 +152,20 @@ const fadePoints = (fade: Fade | null): number[] => {
   return Array.from({ length: CURVE_STEPS + 1 }, (_, step) => fade.at + (fade.length * step) / CURVE_STEPS);
 };
 
-const defaultClipBuffer = (clip: RenderedClip): AudioBuffer => {
-  const made = new AudioBuffer({ numberOfChannels: clip.channels.length, length: clip.channels[0].length, sampleRate: clip.sampleRate });
-  clip.channels.forEach((channel, index) => made.copyToChannel(channel as Float32Array<ArrayBuffer>, index));
+const channelsBuffer = (channels: Float32Array[], sampleRate: number): AudioBuffer => {
+  const made = new AudioBuffer({ numberOfChannels: channels.length, length: Math.max(1, channels[0].length), sampleRate });
+  channels.forEach((channel, index) => made.copyToChannel(channel as Float32Array<ArrayBuffer>, index));
   return made;
+};
+const defaultClipBuffer = (clip: RenderedClip): AudioBuffer => channelsBuffer(clip.channels, clip.sampleRate);
+
+/** Where playback counts a song settled after a clip brought it in (schedulerEdits.ts
+ * `settledAt`): native B's own second at the clip's end, or later when the clip hands over less
+ * than the fallback fade before its end. */
+const settledAfter = (clip: RenderedClip): number => {
+  const length = clip.channels[0].length / clip.sampleRate;
+  const handover = Math.min(Math.max(clip.switchAt, 0), length);
+  return clip.bEndSample / clip.sampleRate + Math.max(0, handover + FALLBACK_FADE_SECONDS - length);
 };
 
 class Stop extends Error {
@@ -191,23 +216,58 @@ async function renderInside(options: RenderOptions): Promise<RenderResult> {
   let nextTrack = 0;
   let layoutEnd = 0;
   let last: Placed | null = null;
+  const tooLong = () => new Stop({
+    ok: false,
+    reason: 'too_long',
+    detail: `The mix runs past ${Math.round(maxSeconds / 60)} minutes, which is more than this device can export at once.`,
+  });
   const joining = !!options.joins;
+  const editing = !!options.edits;
+  const memory = editMemory();
   const lastStarts = (): number => (last as Placed | null)?.start ?? Infinity;
 
-  /** The clip from `from` into the next song, joined as the scheduler joins it, or null when it
-   * can't be played as made here (the crossfade then stands in). */
-  const joinWith = (from: Placed, buffer: AudioBuffer, level: number, clip: RenderedClip | null): { clip: Placed; next: Omit<Placed, 'end' | 'index' | 'buffer'> } | null => {
-    if (!clip) return null;
-    if (renderedProblem(clip, from.buffer, buffer, { a: from.level, b: level }, sampleRate)) return null;
+  /** Whether the clip from `from` into the next song can be played as made here: else the
+   * crossfade stands in. Read before `from`'s edit, on the song as recorded. */
+  const clipFits = (from: Placed, buffer: AudioBuffer, level: number, clip: RenderedClip | null): clip is RenderedClip => {
+    if (!clip) return false;
+    if (renderedProblem(clip, from.buffer, buffer, { a: from.level, b: level }, sampleRate)) return false;
     const joins = renderedJoins(from.start - from.offset, clip);
     const fromEnd = from.start + from.buffer.duration - from.offset;
-    if (joins.clipAt < from.enteredUntil || joins.clipAt >= fromEnd) return null;
+    return joins.clipAt >= from.enteredUntil && joins.clipAt < fromEnd;
+  };
+
+  /** planner.song_edits: `from` played as its edit between the way in and `clip` (or the fade at
+   * its end), asked as playback asks it. Nothing of `from` past its first span has been written. */
+  const editSong = async (from: Placed, clip: RenderedClip | null): Promise<void> => {
+    if (!options.edits || from.index < 0 || from.settled === undefined) return;
+    const recorded = from.buffer;
+    const duration = recorded.duration;
+    const leave = clip ? clip.aStartSample / clip.sampleRate : duration - FALLBACK_FADE_SECONDS;
+    const song = { index: from.index, songId: tracks[from.index]?.id, duration };
+    const map = await editBetween(options.edits, song, from.settled, leave, memory);
+    checkCancel();
+    if (!map || from.offset >= map.spans[0].to) return;
+    const channels = Array.from({ length: recorded.numberOfChannels }, (_, channel) => recorded.getChannelData(channel));
+    const edited = editedChannels(channels, recorded.sampleRate, map, 0, duration);
+    if (!edited.length || !edited[0].length) return;
+    from.buffer = (options.songBuffer ?? channelsBuffer)(edited, recorded.sampleRate);
+    // the last span runs to the song's end, so its way out plays this much later than recorded
+    from.shift = (edited[0].length - recorded.length) / recorded.sampleRate;
+    from.end = from.start + from.buffer.duration - from.offset;
+    layoutEnd = from.end;
+    if (from.end > maxSeconds) throw tooLong();
+  };
+
+  /** The clip from `from` into the next song, joined as the scheduler joins it (`clipFits` first). */
+  const joinWith = (from: Placed, buffer: AudioBuffer, level: number, clip: RenderedClip): { clip: Placed; next: Omit<Placed, 'end' | 'index' | 'buffer'> } => {
+    const joins = renderedJoins(from.start - from.offset + (from.shift ?? 0), clip);
+    const fromEnd = from.start + from.buffer.duration - from.offset;
     from.end = Math.min(fromEnd, joins.aStopAt);
     from.fadeOut = { kind: 'linear', at: joins.clipAt, length: joins.ramp };
     const made = (options.clipBuffer ?? defaultClipBuffer)(clip);
     return {
       clip: { index: -1, buffer: made, start: joins.clipAt, end: joins.clipEndAt, offset: 0, level: 1, fadeIn: { kind: 'linear', at: joins.clipAt, length: joins.ramp }, fadeOut: { kind: 'linear', at: joins.tailAt, length: joins.ramp }, enteredUntil: joins.clipAt },
-      next: { start: joins.tailAt, offset: joins.bOffset, level, fadeIn: { kind: 'linear', at: joins.tailAt, length: joins.ramp }, fadeOut: null, enteredUntil: joins.bStartedAt },
+      next: { start: joins.tailAt, offset: joins.bOffset, level, fadeIn: { kind: 'linear', at: joins.tailAt, length: joins.ramp }, fadeOut: null, enteredUntil: joins.bStartedAt, settled: settledAfter(clip) },
     };
   };
 
@@ -229,7 +289,9 @@ async function renderInside(options: RenderOptions): Promise<RenderResult> {
       try { clip = await options.joins(index - 1, from.buffer, buffer, { a: from.level, b: level }); } catch { clip = null; }
       checkCancel();
     }
-    const joined = from ? joinWith(from, buffer, level, clip) : null;
+    const fits = from && clipFits(from, buffer, level, clip) ? clip : null;
+    if (from) await editSong(from, fits);
+    const joined = from && fits ? joinWith(from, buffer, level, fits) : null;
     let placed: Placed;
     if (joined) {
       held.push(joined.clip);
@@ -238,16 +300,11 @@ async function renderInside(options: RenderOptions): Promise<RenderResult> {
       const start = from ? Math.max(0, layoutEnd - crossfade) : 0;
       const fade = from && crossfade > 0 ? crossfade : 0;
       if (from && fade) from.fadeOut = { kind: 'power', at: from.end - fade, length: fade };
-      placed = { index, buffer, start, end: start + buffer.duration, offset: 0, level, fadeIn: fade ? { kind: 'power', at: start, length: fade } : null, fadeOut: null, enteredUntil: start + fade };
+      // the first song settles where it starts; one faded in, after the fallback fade, as playback counts it
+      placed = { index, buffer, start, end: start + buffer.duration, offset: 0, level, fadeIn: fade ? { kind: 'power', at: start, length: fade } : null, fadeOut: null, enteredUntil: start + fade, settled: from ? FALLBACK_FADE_SECONDS : 0 };
     }
     const end = placed.end;
-    if (end > maxSeconds) {
-      throw new Stop({
-        ok: false,
-        reason: 'too_long',
-        detail: `The mix runs past ${Math.round(maxSeconds / 60)} minutes, which is more than this device can export at once.`,
-      });
-    }
+    if (end > maxSeconds) throw tooLong();
     held.push(placed);
     last = placed;
     layoutEnd = end;
@@ -319,7 +376,8 @@ async function renderInside(options: RenderOptions): Promise<RenderResult> {
     let t1 = t0 + chunkSeconds;
     // Decode until the layout covers this chunk or the set is fully placed.
     // with transitions made ahead, a song's way out is known before any of it is written
-    while (nextTrack < tracks.length && (layoutEnd - crossfade < t1 || (joining && lastStarts() < t1))) await decodeNext();
+    // and with edits, a song's edit is asked when its way out is known, the same moment
+    while (nextTrack < tracks.length && (layoutEnd - crossfade < t1 || ((joining || editing) && lastStarts() < t1))) await decodeNext();
     const allPlaced = nextTrack >= tracks.length;
     if (allPlaced) t1 = Math.min(t1, layoutEnd);
     if (t1 <= t0) break;
