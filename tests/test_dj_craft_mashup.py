@@ -183,6 +183,8 @@ def test_vocals_out_plays_a_s_voice_alone_for_a_bar_or_two_then_b_slams_on_the_o
     assert 0 < alone <= MOST_SECONDS
     assert script.meta["b_at"] == script.meta["cut"]
     assert float(script.b.warp.source_at(script.meta["cut"])) == pytest.approx(b.bar_time(16))
+    # the seam starts where A drops to its voice, so B's level is weighed against A in full
+    assert script.overlap[0] == script.meta["voice_at"] < script.meta["cut"] < script.overlap[1]
     # no voice alone where A isn't singing into the end of its phrase
     assert acapella_out(a, b, _cue(a, 30), _cue(b, 16), 0) is None
 
