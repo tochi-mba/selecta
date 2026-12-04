@@ -371,7 +371,8 @@ def test_a_refreshed_hosted_analysis_replaces_the_facts_kept_from_the_older_one(
         plain = stored.load_song(world["store"], world["artifacts"], world["song_id"])
     assert plain.tone_low_bars is None
     # an older analysis never replaces the refreshed one
-    assert facts_store.record_worker_analysis(world["store"], world["artifacts"], sha, older) is None
+    kept = facts_store.record_worker_analysis(world["store"], world["artifacts"], sha, older)
+    assert kept is None
     page = facts_store.measured(world["store"])["songs"]
     assert [s["implementation"] for s in page] == [song_facts.python_implementation()]
 
