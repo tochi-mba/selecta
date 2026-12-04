@@ -4,8 +4,10 @@ import { buildGraph, EngineGraph } from './graph';
 import { installLimiter, InstallLimiterOptions, LimiterInstall } from './limiter';
 import { createLoader, Loader } from './loader';
 import type { ProbeResult } from './probe';
+import type { HeardSpan } from './playMap';
 import type { SongKey } from './programmeMerge';
 import { createScheduler, LoadedTrack, MergeOutcome, Scheduler, SchedulerClock, SchedulerTimers, SeamProvider, Transition } from './scheduler';
+import type { EditsProvider } from './schedulerEdits';
 import { BACKGROUND_TAB_NOTICE, createEngineStore, downgradeDeviceOutput, EngineState, EngineStore, hidingCostsSound, noticeWhilePlaying, OUTPUT_CHANGED_NOTICE, UnsupportedHere } from './state';
 
 /** The browser engine as an ADR-0415 playback device (ADR-0457, BF-0457-05).
@@ -57,6 +59,8 @@ export type BrowserSpeakerOptions = {
   /** devices.background_play (scheduler.ts SchedulerDeps). */
   background?: () => boolean;
   level?: (buffer: AudioBuffer) => Promise<number>;
+  /** planner.song_edits: each song's edit between its seams (scheduler.ts SchedulerDeps). */
+  edits?: EditsProvider;
   /** Told each time a song's audio is ready to play, read only, so a surface can draw it without
    * decoding the file again. Called synchronously on the way to the scheduler: it must only start
    * its own work for later, and whatever it throws is ignored. */
@@ -124,6 +128,7 @@ export class BrowserSpeaker implements Speaker {
       planAhead: options.planAhead,
       background: options.background,
       level: options.level,
+      edits: options.edits,
       timers: options.timers,
     });
     this.watchedDocument = typeof document === 'undefined' ? null : document;
@@ -301,6 +306,17 @@ export class BrowserSpeaker implements Speaker {
     const latencyMs = Math.round((this.limiterInstalled?.latencySeconds ?? 0) * 1000);
     const offsetMs = Math.max(0, at.offsetMs - latencyMs);
     return { song_index: at.index, offset_ms: offsetMs, state: at.paused ? 'paused' : 'playing' };
+  }
+
+  /** planner.song_edits: with an edit playing, how far into the song as it plays and how long it
+   * plays (seconds, as it comes out, like position()) and its spans; null for a song played
+   * straight. position() stays the song's own time, for the waveform, lyrics and seeking. */
+  heard(): { seconds: number; length: number; spans: readonly HeardSpan[] } | null {
+    if (this.disposed) return null;
+    const at = this.scheduler.position()?.heard;
+    if (!at) return null;
+    const latency = this.limiterInstalled?.latencySeconds ?? 0;
+    return { seconds: Math.max(0, at.offsetMs / 1000 - latency), length: at.lengthMs / 1000, spans: at.spans };
   }
 
   currentSongId(): number | null {
