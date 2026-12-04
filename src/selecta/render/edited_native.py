@@ -110,7 +110,8 @@ def _crossfade(out: np.ndarray, part: np.ndarray, n: int, down: np.ndarray,
     return np.concatenate((out[:-n], merged.astype(np.float32), part[n:]))
 
 
-def overlap_join(parts: Sequence[np.ndarray], joins: Sequence[tuple[int, str] | None]) -> np.ndarray:
+def overlap_join(parts: Sequence[np.ndarray],
+                 joins: Sequence[tuple[int, str] | None]) -> np.ndarray:
     """The parts one after the other, `joins[i]` saying how part `i` meets part `i + 1`: `None`
     for straight after, or `(n, LINEAR | EQUAL_POWER)` for a crossfade of the last `n` samples of
     one with the first `n` of the next (each part already holds those samples)."""
