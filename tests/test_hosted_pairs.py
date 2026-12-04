@@ -5,6 +5,13 @@
 was before the split (`hosted_render.py` at commit 98faf0fa, loaded from git). Today's code over
 the same scenario must match it exactly: every job (type, key, lane, inputs), every allowance
 charge, every seam kept in the engine store and every answer, with the planner core off and on.
+
+Re-recorded once, on purpose (DJ craft programme, 2026-12-04), each changed value checked: each
+hand-off's answer names its seam's stored key (`seam_key`); the export's timeline says how each
+part meets the one before (`join`, C10); and a planner-core seam's context carries the hosted
+stems mark (`{"stems": 1}`, `cloud.hosted_stems`, on since Spleeter was signed), so its two seam
+digests changed, and the jobs list, sorted by key, swapped their order. The plain recording's
+jobs, hashes and charges are unchanged.
 """
 
 from __future__ import annotations
