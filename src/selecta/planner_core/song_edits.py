@@ -245,7 +245,8 @@ def _protected(facts: _Facts, start: int, end: int) -> bool:
     third verse: the parts a crowd sings along to."""
     song = facts.song
     leave_bar = song.bar_at(facts.leave)
-    choruses = [s for s in song.sections if s["label"] == "chorus" and s["end_bar"] <= leave_bar + 1]
+    choruses = [s for s in song.sections
+                if s["label"] == "chorus" and s["end_bar"] <= leave_bar + 1]
     last_chorus = max(choruses, key=lambda s: s["start_bar"]) if choruses else None
     seen: dict[int, int] = {}
     for section in song.sections:
@@ -303,7 +304,7 @@ def _skips(facts: _Facts, spans: list[tuple[int, int]], grid: list[int]) -> list
 
 
 def _loops(facts: _Facts, spans: list[tuple[int, int]], grid: list[int]) -> list[tuple]:
-    """Every groove loop inside one span: (span index, loop start bar, unit bars, repeats, match)."""
+    """Every groove loop inside one span: (span, loop start bar, unit bars, repeats, match)."""
     found = []
     like = facts.like
     for index, (lo, hi) in enumerate(spans):
@@ -330,7 +331,8 @@ def _loops(facts: _Facts, spans: list[tuple[int, int]], grid: list[int]) -> list
     return found
 
 
-def _score(heard: float, joins: Sequence[Join], aim: tuple[float, float], recent: Sequence[float]) -> float:
+def _score(heard: float, joins: Sequence[Join], aim: tuple[float, float],
+           recent: Sequence[float]) -> float:
     lo, hi = aim
     width = max(hi - lo, 30.0)
     fit = 0.0
