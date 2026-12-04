@@ -1,0 +1,201 @@
+"""The backspin and the reverse swell (`move.backspin`, `move.reverse_reverb`;
+planner_core/recipes/spins.py, render/dsp.py `backspin` and `reverse_swell`), and the vinyl brake's
+settings in the seam's cache key (audit C14).
+
+On synthetic songs and hand-made audio, so every test is quick. The browser's twins are checked
+sample for sample by the device-render goldens (tools/golden_cases/spins.py).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+import numpy as np
+import pytest
+from brain_helpers import song_info
+
+from selecta import flags
+from selecta.analysis.song import Cue
+from selecta.config import SAMPLE_RATE
+from selecta.planner_core.recipes import all_recipes
+from selecta.planner_core.recipes.exits import vinyl_brake
+from selecta.planner_core.recipes.spins import (
+    SPIN_BEATS_BACK,
+    SPIN_GAP,
+    SPIN_MOST_SECONDS_BACK,
+    SWELL_MOST_SECONDS,
+    backspin,
+    reverse_reverb,
+)
+from selecta.render import dsp, engine
+from selecta.render.cache_key import canonical_script
+from selecta.render.script import FX_KEY, REQUIRES_KEY, needs
+
+SPINS = {"move.backspin": True, "move.reverse_reverb": True}
+
+
+def _song(song_id: int, bpm: float = 120.0, family: str = "dance"):
+    song = song_info(song_id, song_id + 2, title=f"song {song_id}", artist="test", bpm=bpm)
+    return dataclasses.replace(song, family=family)
+
+
+def _cue(song, bar: int) -> Cue:
+    return Cue(bar, song.bar_time(bar), "phrase", 0.9, 4)
+
+
+def _at(seconds: float) -> int:
+    return int(round(seconds * SAMPLE_RATE))
+
+
+def _value(curve, time: float) -> float:
+    return float(np.interp(time, curve.times, curve.values))
+
+
+def _rms(signal: np.ndarray) -> float:
+    return float(np.sqrt(np.mean(np.square(signal, dtype=np.float64))))
+
+
+# --- the recipes ---------------------------------------------------------------------------------
+
+
+def test_each_spin_is_offered_only_with_its_flag():
+    with flags.bound({"move.backspin": False, "move.reverse_reverb": False}):
+        names = set(all_recipes())
+    assert not names & {"backspin", "reverse_reverb"}
+    with flags.bound(SPINS):
+        names = set(all_recipes())
+    assert {"backspin", "reverse_reverb"} <= names
+
+
+def test_a_backspin_is_for_a_jump_in_tempo_or_a_change_of_genre():
+    a = _song(1)
+    near = _song(2, bpm=120.0 * (1 + SPIN_GAP / 2))
+    assert backspin(a, near, _cue(a, 16), _cue(near, 4)) is None
+    crossed = dataclasses.replace(near, family="hiphop")
+    assert backspin(a, crossed, _cue(a, 16), _cue(crossed, 4)) is not None
+    far = _song(3, bpm=120.0 * (1 + SPIN_GAP * 1.5))
+    assert backspin(a, far, _cue(a, 16), _cue(far, 4)) is not None
+
+
+def test_a_backspin_spins_a_back_on_its_last_beat_and_lands_b_on_the_next_one():
+    a, b = _song(1), _song(2, bpm=140.0)
+    script = backspin(a, b, _cue(a, 16), _cue(b, 4))
+    spin = script.meta[FX_KEY]["backspin"]
+    beat = a.period
+    assert spin["end"] == pytest.approx(script.meta["cut"])
+    assert spin["end"] - spin["start"] == pytest.approx(beat)
+    assert 0 < spin["back"] <= min(SPIN_BEATS_BACK * beat, SPIN_MOST_SECONDS_BACK)
+    # A is gone by the landing; B plays from it
+    cut = script.meta["cut"]
+    assert _value(script.a.gain, cut + 0.05) == 0.0
+    assert _value(script.b.gain, cut) == pytest.approx(1.0, abs=0.05)
+    assert script.meta[REQUIRES_KEY] == ["backspin"]
+    assert needs(script) == frozenset({"backspin"}) and engine.lacking(script) == frozenset()
+
+
+def _strong(song):
+    """The song with every bar as full as its usual one (a synthetic song's intro is quiet)."""
+    return dataclasses.replace(song, energy_bars=np.ones_like(song.energy_bars))
+
+
+def test_a_reverse_swell_rises_into_b_landing_and_ends_on_it():
+    a, b = _song(1), _strong(_song(2))
+    script = reverse_reverb(a, b, _cue(a, 16), _cue(b, 4))
+    swell = script.meta[FX_KEY]["reverse_reverb"]
+    cut = script.meta["cut"]
+    assert swell["at"] == pytest.approx(cut)
+    rise = cut - script.meta["swell_from"]
+    assert 0.5 < rise < SWELL_MOST_SECONDS <= 2.0
+    room = dsp.room_response(swell["decay_seconds"], swell["damping"]).shape[0]
+    assert rise == pytest.approx(room / SAMPLE_RATE)
+    # A eases its mids and highs down under the swell; its lows stay
+    assert _value(script.a.mid, cut) < 1.0 and _value(script.a.high, cut) < 1.0
+    assert script.meta[REQUIRES_KEY] == ["reverse_reverb"]
+    assert needs(script) == frozenset({"reverse_reverb"}) and engine.lacking(script) == frozenset()
+
+
+def test_a_reverse_swell_needs_a_first_bar_with_something_in_it():
+    a, b = _song(1), _strong(_song(2))
+    entry = _cue(b, 4)
+    assert reverse_reverb(a, b, _cue(a, 16), entry) is not None
+    quiet = np.array(b.energy_bars, dtype=float)
+    quiet[entry.bar] = 0.5
+    assert reverse_reverb(a, dataclasses.replace(b, energy_bars=quiet), _cue(a, 16), entry) is None
+
+
+# --- the sound ----------------------------------------------------------------------------------
+
+
+def test_backspin_leaves_a_alone_before_and_silent_after():
+    audio = np.full((_at(8), 2), 0.5, dtype=np.float32)
+    audio[: _at(5)] = 0.0  # silence before 5 s, so only a read backwards goes quiet
+    start, end, back = 6.0, 6.5, 2.0
+    spun = dsp.backspin(audio, start, end, back)
+    assert spun.shape == audio.shape and spun.dtype == np.float32
+    np.testing.assert_array_equal(spun[: _at(start)], audio[: _at(start)])
+    assert not spun[_at(end) :].any()
+    assert np.isfinite(spun).all()
+    span = _at(end) - _at(start)
+    early = spun[_at(start) + int(0.04 * span) : _at(start) + int(0.12 * span), 0]
+    late = spun[_at(start) + int(0.4 * span) : _at(start) + int(0.7 * span), 0]
+    # early in the spin it is still over the music just before the spin; past half its distance
+    # it reads the silence before 5 s
+    assert _rms(early) > 0.1
+    assert _rms(late) < 0.02
+    # a spin with nowhere to go is no spin
+    assert dsp.backspin(audio, 0.0, 0.5, 2.0) is audio
+
+
+def test_reverse_swell_rises_out_of_silence_and_ends_exactly_on_the_landing():
+    landing, beat, decay = 4.0, 0.5, 1.0
+    audio = np.zeros((_at(8), 2), dtype=np.float32)
+    times = np.arange(_at(8) - _at(landing)) / SAMPLE_RATE
+    audio[_at(landing) :] = (0.4 * np.sin(2 * np.pi * 220 * times))[:, None]
+    swell = dsp.reverse_swell(audio, landing, beat, decay, 0.45, 0.5, 400.0)
+    room = dsp.room_response(decay, 0.45).shape[0]
+    assert swell.shape == audio.shape
+    assert not swell[: _at(landing) - room].any()
+    assert not swell[_at(landing) :].any()
+    tenth = room // 10
+    first = swell[_at(landing) - room : _at(landing) - room + tenth]
+    last = swell[_at(landing) - tenth : _at(landing)]
+    assert _rms(last) > 4 * _rms(first)
+    # its top, the last half beat, about 6 dB under the beat it was made from
+    top = _rms(swell[_at(landing) - _at(beat / 2) : _at(landing)])
+    hit = _rms(audio[_at(landing) : _at(landing + beat)])
+    assert 0.3 < top / hit < 0.7
+    silent = np.zeros_like(audio)
+    assert not dsp.reverse_swell(silent, landing, beat, decay, 0.45, 0.5, 400.0).any()
+
+
+# --- the vinyl brake in the cache key (audit C14) ------------------------------------------------
+
+
+def test_the_vinyl_brake_says_where_it_runs_in_its_fx_which_the_cache_key_holds():
+    a, b = _song(1), _song(2)
+    script = vinyl_brake(a, b, _cue(a, 16), _cue(b, 4))
+    brake = script.meta[FX_KEY]["vinyl_brake"]
+    assert brake["end"] == pytest.approx(script.meta["cut"]) and brake["start"] < brake["end"]
+    assert script.meta[REQUIRES_KEY] == ["vinyl_brake"]
+    assert engine._brake(script) == (brake["start"], brake["end"])
+    before = canonical_script(script)
+    longer = dataclasses.replace(
+        script,
+        meta={**script.meta, FX_KEY: {"vinyl_brake": {**brake, "start": brake["start"] - 0.2}}},
+    )
+    assert canonical_script(longer) != before
+
+
+def test_an_older_script_with_its_brake_outside_fx_still_brakes():
+    a, b = _song(1), _song(2)
+    script = vinyl_brake(a, b, _cue(a, 16), _cue(b, 4))
+    brake = script.meta[FX_KEY]["vinyl_brake"]
+    old = dataclasses.replace(
+        script, meta={"cut": script.meta["cut"], "vinyl_brake": [brake["start"], brake["end"]]}
+    )
+    assert engine._brake(old) == (brake["start"], brake["end"])
+    assert needs(old) == frozenset({"vinyl_brake"}) and engine.lacking(old) == frozenset()
+
+
+def test_both_engines_list_the_spins_as_played():
+    assert {"key_move", "vinyl_brake", "backspin", "reverse_reverb"} <= engine.PLAYS
