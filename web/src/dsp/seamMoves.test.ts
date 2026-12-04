@@ -5,7 +5,7 @@ import { createEngineStore } from '../engine/state';
 import { bufferOfSeconds, FakeAudioContext, FakeAudioParam, FakeNode, manualTimers, settle } from '../engine/testAudio';
 import { lowpassSection } from './render/filters';
 import {
-  applyMoves, biquadMagnitude, BUTTERWORTH_Q, BUTTERWORTH_Q_DB, canMakeMoves, HIGH_SPLIT_HZ, liveBandMagnitude, LOW_SPLIT_HZ, makeMovesChain,
+  applyMoves, applyRate, biquadMagnitude, brakeSpeed, MIN_RATE, BUTTERWORTH_Q, BUTTERWORTH_Q_DB, canMakeMoves, HIGH_SPLIT_HZ, liveBandMagnitude, LOW_SPLIT_HZ, makeMovesChain,
   makePhaseMatch, renderBandMagnitude,
 } from './seamMoves';
 import { scriptSeam } from './seamScript';
@@ -88,6 +88,32 @@ describe('the seam move chain', () => {
     expect(context.biquads.map((made) => [made.type, made.frequency.value])).toEqual([['allpass', LOW_SPLIT_HZ], ['allpass', HIGH_SPLIT_HZ]]);
     expect(match.input).toBe(context.biquads[0]);
     expect(match.output).toBe(context.biquads[1]);
+  });
+});
+
+describe('the speed of the live brake (engine audit D12)', () => {
+  it('ramps every source of A through the points of the brake, offset by base, within (0, 1]', () => {
+    const sources = [{ playbackRate: new Param() }, { playbackRate: new Param() }];
+    applyRate(sources as unknown as AudioBufferSourceNode[], [
+      { deck: 'a', kind: 'rate', at: 11, value: 0.5 },
+      { deck: 'a', kind: 'rate', at: 10, value: 1 },
+      { deck: 'a', kind: 'rate', at: 12, value: 0.01 },
+      { deck: 'a', kind: 'gain', at: 10, value: 1 },
+    ], 2);
+    for (const source of sources) {
+      expect(source.playbackRate.events).toEqual([
+        { type: 'set', value: 1, at: 12 },
+        { type: 'ramp', value: 0.5, at: 13 },
+        { type: 'ramp', value: MIN_RATE, at: 14 },
+      ]);
+    }
+  });
+
+  it('follows dsp.vinyl_brake: 1 - 0.92 u^2', () => {
+    expect(brakeSpeed(0)).toBe(1);
+    expect(brakeSpeed(0.5)).toBeCloseTo(0.77, 9);
+    expect(brakeSpeed(1)).toBeCloseTo(0.08, 9);
+    expect(brakeSpeed(2)).toBeCloseTo(0.08, 9);
   });
 });
 

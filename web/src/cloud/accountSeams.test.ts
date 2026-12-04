@@ -160,6 +160,16 @@ describe('a transition from the account', () => {
     expect((answer as { schedule: { style: string } }).schedule.style).toBe('cut_on_one');
   });
 
+  it('records a double drop played live as a blend, so the record says what was heard (D11)', async () => {
+    const account = fakeAccount({ candidates: () => ({ options: [{ index: 0, option: option('double_drop', 8, 48, 8) }] }) });
+    const answer = await plannerFor(account)(ask());
+    if (!answer || !('schedule' in answer)) throw new Error(`no plan: ${JSON.stringify(answer)}`);
+    expect(answer.schedule.style).toBe('bass_swap_blend');
+    expect(answer.schedule.degraded).toEqual(expect.arrayContaining([
+      { wanted: 'double_drop', instead: 'bass_swap_blend', reason: expect.stringMatching(/ plays here as a /) },
+    ]));
+  });
+
   it('leaves the choice to this device when nothing plays as planned', async () => {
     const account = fakeAccount({ candidates: () => ({ options: [{ index: 0, option: option('tempo_ramp', 4, 48, 8) }] }) });
     // the decline carries both songs' measured timing, for the device's own choice (engine audit D8)

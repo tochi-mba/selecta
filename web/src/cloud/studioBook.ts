@@ -3,8 +3,9 @@
  * Every clip the studio made in a visit was kept with its audio for the Seam Inspector, sixteen of
  * them: about 180 MB of float audio on a phone. Clips are on the device already (clipStore.ts), so
  * memory needs only the ones about to play. Now all clip audio in memory (the seams in hand and the
- * inspector's book) is bounded by bytes: CLIP_MEMORY_BYTES, or PHONE_CLIP_MEMORY_BYTES on a phone
- * or a device with little memory. Over the bound, audio goes in this order:
+ * inspector's book) is bounded by bytes: CLIP_MEMORY_BYTES, or PHONE_CLIP_MEMORY_BYTES on a device
+ * with little memory or one that does not say, judged only from the memory the browser measures,
+ * never from who the browser is. Over the bound, audio goes in this order:
  * 1. clips whose seam has played or is no longer coming (oldest first): the inspector keeps their
  *    checks and story, without a preview;
  * 2. clips made for a waiting request or the inspector, then the seam after next;
@@ -14,24 +15,37 @@
 
 import type { MadeSeam } from '../dsp/render/seamMaker';
 
-/** All clip audio in memory, on a computer: about six 30 s stereo clips. */
+/** All clip audio in memory, on a device known to have room: about six 30 s stereo clips. */
 export const CLIP_MEMORY_BYTES = 64 * 1024 * 1024;
-/** ...and on a phone or a device reporting 4 GB of memory or less: about three. */
+/** ...and on a device with little memory, or one that does not say: about three. */
 export const PHONE_CLIP_MEMORY_BYTES = 32 * 1024 * 1024;
+/** A device reporting this much memory or less is small (`navigator.deviceMemory`, in GB). */
+const SMALL_DEVICE_GB = 4;
+/** A page whose script heap may grow to this or less is on a small device (`performance.memory`). */
+const SMALL_HEAP_BYTES = 1.5 * 1024 * 1024 * 1024;
 
-type NavigatorLike = { deviceMemory?: number; userAgent?: string; userAgentData?: { mobile?: boolean } };
+/** What the browser measures of its own memory, where it says: `navigator.deviceMemory` and
+ * Chromium's `performance.memory.jsHeapSizeLimit`. Never who the browser is. */
+export type MemorySignals = { deviceMemory?: number; heapLimit?: number };
 
-/** Whether this looks like a phone or a small device, by what the browser says of itself. */
-export function phoneLike(nav: NavigatorLike | undefined = typeof navigator !== 'undefined' ? (navigator as unknown as NavigatorLike) : undefined): boolean {
-  if (!nav) return false;
-  if (nav.userAgentData?.mobile === true) return true;
-  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory > 0 && nav.deviceMemory <= 4) return true;
-  return /Mobi|Android|iPhone|iPod/i.test(nav.userAgent ?? '');
+function measuredSignals(): MemorySignals {
+  const nav = typeof navigator !== 'undefined' ? (navigator as unknown as { deviceMemory?: number }) : undefined;
+  const heap = typeof performance !== 'undefined' ? (performance as unknown as { memory?: { jsHeapSizeLimit?: number } }).memory : undefined;
+  return { deviceMemory: nav?.deviceMemory, heapLimit: heap?.jsHeapSizeLimit };
+}
+
+/** Whether this device has little memory for clips, by what it measures of itself: its reported
+ * memory where it says, else how far its script heap may grow, else (nothing known) small, so the
+ * bound errs on the side of keeping a phone's tab alive. */
+export function smallMemory(signals: MemorySignals = measuredSignals()): boolean {
+  if (typeof signals.deviceMemory === 'number' && signals.deviceMemory > 0) return signals.deviceMemory <= SMALL_DEVICE_GB;
+  if (typeof signals.heapLimit === 'number' && signals.heapLimit > 0) return signals.heapLimit <= SMALL_HEAP_BYTES;
+  return true;
 }
 
 /** The byte bound for clip audio on this device. */
-export function clipMemoryBudget(nav?: NavigatorLike): number {
-  return phoneLike(nav) ? PHONE_CLIP_MEMORY_BYTES : CLIP_MEMORY_BYTES;
+export function clipMemoryBudget(signals?: MemorySignals): number {
+  return smallMemory(signals) ? PHONE_CLIP_MEMORY_BYTES : CLIP_MEMORY_BYTES;
 }
 
 /** The bytes of one clip's audio in memory. */
