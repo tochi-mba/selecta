@@ -426,6 +426,24 @@ def fine_warp(audio: np.ndarray, positions: np.ndarray) -> np.ndarray:
     return output
 
 
+DRIFT_MOST_RATE = 0.006
+"""How fast the drift correction may change its lag, in seconds per second, so its resample stays
+within 0.6% of real speed (about 10 cents, at the edge of what is heard in a mix). Real drift asked
+for up to 0.47% (the stretch goldens; 0.37% on a real song). Unbounded, the correction followed the
+lag measured on a soft intro with few onsets, 72 ms within seconds, and resampled by up to 18%, a
+bend of almost three semitones while the songs overlapped: the owner heard it as "the pitch
+shift" (reel dj-craft-1, clip 12)."""
+
+
+def _rate_limited(centres: np.ndarray, lags: np.ndarray, most: float) -> np.ndarray:
+    """`lags` changed no faster than `most` seconds per second between neighbouring centres."""
+    out = np.asarray(lags, dtype=np.float64).copy()
+    for index in range(1, out.size):
+        reach = most * float(centres[index] - centres[index - 1])
+        out[index] = min(max(out[index], out[index - 1] - reach), out[index - 1] + reach)
+    return out
+
+
 def correct_drift(
     stretched: np.ndarray, expected_envelope: np.ndarray, count: int
 ) -> tuple[np.ndarray, float]:
@@ -433,7 +451,7 @@ def correct_drift(
 
     Rubber Band gets total length right, but beats wander by about 1.3 ms per second inside.
     The drift is measured against where onsets should be, and removed with a resample so small
-    (under 0.2%, about 3 cents) that nobody can hear the pitch move.
+    (`DRIFT_MOST_RATE`, under 0.6%, about 10 cents) that the pitch is not heard to move.
     """
     from scipy.ndimage import median_filter
 
@@ -445,6 +463,7 @@ def correct_drift(
         return stretched[:count], 0.0
     size = min(5, lags.size if lags.size % 2 else lags.size - 1)
     smooth = median_filter(lags, size=size, mode="nearest") if size >= 3 else lags
+    smooth = _rate_limited(centres, smooth, DRIFT_MOST_RATE)
     lag_curve = np.interp(times, centres, smooth)
     positions = times * SAMPLE_RATE + lag_curve * SAMPLE_RATE
     positions = np.clip(positions, 0, stretched.shape[0] - 1)
