@@ -15,15 +15,17 @@ import { SAMPLE_RATE } from './script';
 const UPSAMPLE = 4;
 
 /** For each input sample, the largest of the four upsampled values in any channel (float32), as
- * `true_peaks` reshapes and takes the maximum. */
-export function truePeaks(audio: Channels): Float32Array {
+ * `true_peaks` reshapes and takes the maximum. Only samples `from` to `to` are read (each from the
+ * whole signal around it, so the same values); the rest are left 0. */
+export function truePeaks(audio: Channels, from = 0, to = audio[0].length): Float32Array {
   const plan = resamplePlan(SAMPLE_RATE, SAMPLE_RATE * UPSAMPLE);
   const { reach, taps } = plan;
   const width = 2 * reach + 1;
   const length = audio[0].length;
   const out = new Float32Array(length);
+  const stop = Math.min(length, to);
   for (const channel of audio) {
-    for (let base = 0; base < length; base += 1) {
+    for (let base = Math.max(0, from); base < stop; base += 1) {
       let largest = out[base];
       const first = base - reach;
       for (let phase = 0; phase < UPSAMPLE; phase += 1) {
@@ -97,27 +99,54 @@ export function uniformFilter(values: Float32Array, size: number): Float32Array 
   return out;
 }
 
+/** Where `limit` may act (limitSpan.ts): `span` is [first sample, one past the last], and the
+ * gain is exactly 1 on the first and last `edge` samples. */
+export interface LimitOptions {
+  span?: readonly [number, number];
+  edge?: number;
+}
+
 /** `limit`: a look-ahead limiter that leaves anything under the ceiling sample-identical.
- * Returns the input itself when nothing needs to change. */
-export function limit(audio: Channels, ceilingDb = -1.1, releaseMs = 80): Channels {
+ * Returns the input itself when nothing needs to change. With a `span`, only peaks inside it are
+ * held down: the gain is exactly 1 from one window beyond it, and exactly 1 on the first and last
+ * `edge` samples, eased in over one window after them (`dsp.limit`). */
+export function limit(audio: Channels, ceilingDb = -1.1, releaseMs = 80, options: LimitOptions = {}): Channels {
   const ceiling = f32(10 ** (ceilingDb / 20));
   const n = audio[0].length;
-  const peak = truePeaks(audio);
+  const { span } = options;
+  const lo = span ? Math.max(0, Math.min(n, span[0])) : 0;
+  const hi = span ? Math.max(lo, Math.max(0, Math.min(n, span[1]))) : n;
+  const peak = truePeaks(audio, lo, hi);
   const floor = f32(1e-9);
   const needed = new Float32Array(n);
   let smallest = Infinity;
   for (let index = 0; index < n; index += 1) {
-    let value = peak[index];
-    for (const channel of audio) value = Math.max(value, Math.abs(channel[index]));
-    needed[index] = Math.min(1, f32(ceiling / Math.max(value, floor)));
+    if (index < lo || index >= hi) {
+      needed[index] = 1;
+    } else {
+      let value = peak[index];
+      for (const channel of audio) value = Math.max(value, Math.abs(channel[index]));
+      needed[index] = Math.min(1, f32(ceiling / Math.max(value, floor)));
+    }
     if (needed[index] < smallest) smallest = needed[index];
   }
-  if (smallest >= 1) return audio;
+  if (n === 0 || smallest >= 1) return audio;
   const hold = Math.max(3, Math.trunc((releaseMs / 1000) * SAMPLE_RATE)) | 1;
   const smooth = uniformFilter(minimumFilter(needed, hold), hold);
+  const edge = options.edge ?? 0;
+  const gain = new Float32Array(n);
+  for (let index = 0; index < n; index += 1) {
+    let value = Math.min(smooth[index], needed[index]);
+    if (span) {
+      if (index < lo - hold || index >= hi + hold) value = 1;
+      const ease = Math.min(1, Math.max(0, Math.min(index - edge, n - 1 - edge - index) / hold));
+      if (ease < 1) value = f32(1 - (1 - value) * ease);
+    }
+    gain[index] = value;
+  }
   return audio.map((channel) => {
     const out = new Float32Array(n);
-    for (let index = 0; index < n; index += 1) out[index] = f32(channel[index] * Math.min(smooth[index], needed[index]));
+    for (let index = 0; index < n; index += 1) out[index] = f32(channel[index] * gain[index]);
     return out;
   });
 }

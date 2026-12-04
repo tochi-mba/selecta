@@ -11,6 +11,7 @@ import { fineWarp, monoOf, onsetOffset } from './envelope';
 import { type Channels, splitBands, sweepFilter } from './filters';
 import { RENDER_IMPLEMENTATION } from './ids';
 import { f32, interp, pyRound, roundHalfEven } from './npy';
+import { limitMixed } from './limitSpan';
 import { limit } from './peakLimit';
 import { aSourceStart, bSourceEnd, EFFECT_WORDS, heardWarp, linearGain, needs, type Part, SAMPLE_RATE, type SourceRef, type TransitionScript } from './script';
 import { stretchToWarp, type Stretcher } from './warpStretch';
@@ -245,7 +246,8 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
   return {
     status: 'ready',
     script,
-    audio: limit(mixed),
+    // only where the clip mixes, so its ends are the songs as the player joins them (audit C12)
+    audio: limitMixed(script, mixed),
     aDry: sideA,
     bDry: sideB,
     driftMs: { a: pyRound(placedA.drift * 1000, 2), b: pyRound(placedB.drift * 1000, 2), nudge: pyRound(nudge * 1000, 2) },

@@ -11,8 +11,8 @@ import { excessRoughness, HARMONY_LIMIT } from './auditHarmony';
 import type { Rendered } from './engine';
 import { monoOf, transientEnvelope } from './envelope';
 import { type Channels, LOW_SPLIT_HZ, zeroPhaseLowpass } from './filters';
+import { mixedTruePeakDb } from './limitSpan';
 import { arange, argmax, f32, interp, meanF32, percentile, pyRound } from './npy';
-import { truePeakDb } from './peakLimit';
 import type { AuditFacts } from './repair';
 import { Curve, type Part, SAMPLE_RATE, type TransitionScript } from './script';
 
@@ -315,7 +315,7 @@ export function audit(rendered: Rendered, vocalSpans: VocalSpans = {}): AuditRep
   ]) {
     if (item !== null) report.checks.push(item);
   }
-  const peak = truePeakDb(rendered.audio);
+  const peak = mixedTruePeakDb(script, rendered.audio);
   report.checks.push(check('true peak', peak <= TRUE_PEAK_LIMIT_DB + 0.1, pyRound(peak, 2), TRUE_PEAK_LIMIT_DB, 'dBTP', 'change_recipe'));
   const stretch = Math.max(script.a.warp.maxStretch, script.b.warp.maxStretch);
   report.checks.push(check('stretch', stretch <= STRETCH_LIMIT, pyRound(stretch * 100, 2), STRETCH_LIMIT * 100, '%', 'change_recipe'));
