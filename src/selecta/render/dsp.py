@@ -457,13 +457,15 @@ def stretch_to_warp(
     warp_source: np.ndarray,
     source_start: float,
     semitones: float = 0.0,
+    preserve_formants: bool = True,
 ) -> tuple[np.ndarray, float]:
     """Stretch so each matched source point lands on its output time.
 
     `source` begins at `source_start` seconds of the song and must cover the warp plus context.
     Returns audio for the warp's output span, and the drift that had to be corrected, in seconds.
-    `semitones` moves the pitch in the same Rubber Band pass, with the voice's formants kept, and
-    leaves every beat where the warp puts it (a key move, `render.script.KeyMove`).
+    `semitones` moves the pitch in the same Rubber Band pass and leaves every beat where the warp
+    puts it (a key move, `render.script.KeyMove`; a mashup's voice); `preserve_formants` keeps the
+    voice's formants where they were, so a moved voice keeps its own timbre.
     """
     context = 0.5
     first_source = warp_source[0] - context
@@ -477,10 +479,10 @@ def stretch_to_warp(
     edges = np.searchsorted(warp_source, segment_times, side="right") - 1
     ratio = slopes[np.clip(edges, 0, slopes.size - 1)].astype(np.float64)
 
-    # a voice moved in key keeps its formants (said, not left to pedalboard's default), as the
-    # browser's pitch shifter keeps them (web/src/dsp/render/pitchShift.ts)
+    # the formants are said, never left to pedalboard's default; the browser's pitch shifter keeps
+    # them too (web/src/dsp/render/pitchShift.ts)
     moved = (
-        {"pitch_shift_in_semitones": float(semitones), "preserve_formants": True}
+        {"pitch_shift_in_semitones": float(semitones), "preserve_formants": bool(preserve_formants)}
         if semitones
         else {}
     )

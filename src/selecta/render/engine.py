@@ -116,6 +116,7 @@ def _key_moved(
         *_trimmed_points(warp, first, until),
         part.window_origin,
         semitones=move.semitones,
+        preserve_formants=True,
     )
     moved = np.zeros_like(placed)
     start_sample = int(round(first * SAMPLE_RATE))
