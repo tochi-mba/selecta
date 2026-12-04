@@ -43,7 +43,7 @@ def test_echo_out_never_leaves_a_hole_before_the_next_song(tmp_path):
 def test_echo_tail_shrinks_when_the_incoming_vocal_arrives_early(tmp_path):
     a = song_from_track(tmp_path, "a", make_track(bpm=120, bars=48, seed=1))
     b = song_from_track(tmp_path, "b", make_track(bpm=120, bars=48, seed=2))
-    b.vocals_known = True
+    b.vocals_known, b.instrumental = True, False  # the synthetic track reads as instrumental
     entry = b.bar_time(8)
     b.lines = [Line(entry + 0.01, entry + 1.0, "early vocal")]
     early = echo_out(a, b, _cue(a, 32), _cue(b, 8))
@@ -69,9 +69,9 @@ def test_delay_and_reverb_tails_leave_room_for_b_s_next_vocal(tmp_path):
     a = song_from_track(tmp_path, "a", make_track(bpm=120, bars=48, seed=1))
     b = song_from_track(tmp_path, "b", make_track(bpm=120, bars=48, seed=2))
     exit_cue, entry_cue = _cue(a, 32), _cue(b, 8)
-    a.vocals_known = True
+    a.vocals_known, a.instrumental = True, False
     a.lines = [Line(exit_cue.time - 0.7, exit_cue.time - 0.1, "outgoing word")]
-    b.vocals_known = True
+    b.vocals_known, b.instrumental = True, False  # the synthetic track reads as instrumental
     b.lines = [Line(entry_cue.time + 0.01, entry_cue.time + 1.0, "early vocal")]
     tight_delay = delay_throw(a, b, exit_cue, entry_cue)
     tight_reverb = reverb_wash(a, b, exit_cue, entry_cue)

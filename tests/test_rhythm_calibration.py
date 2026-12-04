@@ -30,6 +30,7 @@ from selecta.analysis.song import SongInfo
 from selecta.engine_store import facts as song_facts
 from selecta.lyrics.lrclib import Line
 from selecta.planner_core import calibrate as cal
+from selecta.planner_core import variations
 from selecta.planner_core.choose import enumerate_candidates
 from selecta.planner_core.fit import CLOSE_TEMPO, CLOSE_TEMPO_RANGE, DEFAULT_GATES, Gates
 from selecta.planner_core.recipes.blend import ONE_DRUMMER_HIGH_DOWN, bass_swap_blend
@@ -159,6 +160,10 @@ LATER_MOVES_OFF = {
     "move.hp_tension_cut": False,
     "move.vinyl_brake": False,
     "move.loop_roll_build": False,
+    "move.double_drop": False,
+    "move.acapella_out": False,
+    "move.backspin": False,
+    "move.reverse_reverb": False,
 }
 
 
@@ -167,6 +172,11 @@ PLANNER_AS_BEFORE = {
     "planner.phrase_offsets": False,
     "planner.style_trajectory": False,
     "planner.moments": False,
+    "planner.smart_routing": False,
+    "planner.move_shaping": False,
+    "analysis.drops": False,
+    "planner.breakdown_swap": False,
+    **{flag: False for flag in variations.FLAGS.values()},
 }
 """Planner rules on by default since the baseline (the owner's approval, 2026-12-01): off, the
 planner scores as the baseline did."""
@@ -226,9 +236,7 @@ def test_with_the_flag_off_no_one_drummer_and_no_pattern_read():
 
 def _blend_script(a, b):
     """The planner's best 16-bar bass-swap blend for the pair, built with the flags as bound."""
-    chosen = next(
-        c for c in enumerate_candidates(a, b, "bass_swap_blend") if c.bars == 16
-    )
+    chosen = next(c for c in enumerate_candidates(a, b, "bass_swap_blend") if c.bars == 16)
     return bass_swap_blend(a, b, chosen.exit_cue, chosen.entry_cue, chosen.bars)
 
 
@@ -305,8 +313,17 @@ def _measured(golden, kicks, snares, hats):
     from selecta.analysis.features import FEATURE_SR, extract
 
     data = golden.groove_song(
-        "groove", 44_100, 40.0, 124.0, 0.1, 4, [45, 41, 48, 43],
-        [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]], kicks, snares, hats,
+        "groove",
+        44_100,
+        40.0,
+        124.0,
+        0.1,
+        4,
+        [45, 41, 48, 43],
+        [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]],
+        kicks,
+        snares,
+        hats,
     )
     mono = golden.render(data).mean(axis=1).astype(np.float64)
     mono22 = soxr.resample(mono, 44_100, FEATURE_SR, quality="HQ").astype(np.float32)
