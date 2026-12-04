@@ -45,7 +45,8 @@ the engine store, and answers `403 flag_off` while `cloud.brain` is off. They do
 - `implementation` must be on the server's device allowlist,
   `engine_store.facts.DEVICE_IMPLEMENTATIONS`: `web-dsp-1` (clients that sent no beat source),
   `web-dsp-1+web-onset-comb-beats-1` and `web-dsp-1+web-beatthis-small0-1` (the port with its beat
-  source, docs/engineering/device-beats.md); add a new one there and to `RANK`.
+  source, docs/engineering/device-beats.md), and the same two for the second port, `web-dsp-2`
+  (the tone bars and the EDMA key); add a new one there and to `RANK`.
 - Answer: `{song_id, implementation, source: "device", measured_at, replaced}`. The time is the
   server's, never the device's.
 
@@ -84,7 +85,8 @@ Storage: the `analysis` row, and the arrays as an `.npz` under
 `engine_store.songs.features_key(workspace, catalogue hash, version)` in the private derived
 bucket, so `engine_store.songs.load_song` reads exactly what was saved. A device implementation's
 `version` is its own (1001 for `web-dsp-1`, 1002 with the interim beat source, 1003 with Beat
-This), so it never shares a key with the Python analysis.
+This, 1004 and 1005 for the same with `web-dsp-2`), so it never shares a key with the Python
+analysis.
 Facts stay in the account's workspace, never in `shared_derivations`.
 
 ## Which measurement wins
@@ -95,9 +97,12 @@ where null means the app's own Python analysis at the row's version). One functi
 
 1. A `worker` measurement beats a `device` one.
 2. From the same source, the higher-ranked implementation wins (`RANK`, lowest first:
-   `web-dsp-1`, `web-dsp-1+web-onset-comb-beats-1`, `web-dsp-1+web-beatthis-small0-1`, then
-   `python-beatthis-3`; anything unlisted ranks lowest). So a song the browser measures again with
-   Beat This replaces its interim measurement, and never a worker's or the Python analysis's.
+   `web-dsp-1`, then the interim source and then Beat This, each `web-dsp-1` then `web-dsp-2`,
+   then every Python analysis oldest first, ending `python-beatthis-3` and `python-beatthis-3.2`
+   (the same analysis with the tone bars, `config.FEATURES_REVISION`); anything unlisted ranks
+   lowest). So a song the browser measures again with Beat This, or with a newer port, replaces
+   its earlier measurement, and never a worker's or the Python analysis's; and a refreshed hosted
+   analysis (`hosted_refresh`) replaces the facts kept from the older one.
 3. At equal rank, the newer wins.
 
 A losing write is 409 `outranked` and changes nothing. Whether the fit gates (`planner_core.fit`)

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { factsVersion } from '../dsp/analysis/deviceAnalysisIds';
+import { DEVICE_ANALYSIS_IMPLEMENTATION, factsVersion } from '../dsp/analysis/deviceAnalysisIds';
 import type { SongFacts } from '../dsp/analysis/song';
 import { setAccountFeatures, setFlags } from '../flags';
 import { forgetAccountMeasured } from './accountFacts';
@@ -96,7 +96,7 @@ describe('sending song measurements to the account', () => {
     expect(Object.keys(body).sort()).toEqual([...FACTS_FIELDS].sort());
     expect(Object.keys(body.arrays as object).sort()).toEqual([...FACTS_ARRAYS].sort());
     // the analysis port and the beat source together, so the account can rank them
-    expect(body).toMatchObject({ content_sha256: shaOf(1), implementation: 'web-dsp-1+web-onset-comb-beats-1', bpm: 120, constant_tempo: true, key_agrees_chroma: true, beats_per_bar: 4 });
+    expect(body).toMatchObject({ content_sha256: shaOf(1), implementation: `${DEVICE_ANALYSIS_IMPLEMENTATION}+web-onset-comb-beats-1`, bpm: 120, constant_tempo: true, key_agrees_chroma: true, beats_per_bar: 4 });
     const arrays = body.arrays as Record<string, { dtype: string; shape: number[]; data: string }>;
     expect(arrays.beats).toMatchObject({ dtype: '<f8', shape: [256] });
     expect(arrays.bar_starts).toMatchObject({ dtype: '<i4', shape: [64] });
@@ -112,7 +112,7 @@ describe('sending song measurements to the account', () => {
   it('skips songs the account holds from a better or the same measurement, and sends over a lower one', async () => {
     const account = fakeAccount({ has: {
       1: { implementation: 'python-beatthis-3', source: 'worker' },
-      2: { implementation: 'web-dsp-1+web-onset-comb-beats-1', source: 'device' },
+      2: { implementation: factsVersion(), source: 'device' },
       3: { implementation: 'web-old-0', source: 'device' },
       // an older client's measurement, before the beat source was named: ranks below this one
       5: { implementation: 'web-dsp-1', source: 'device' },
@@ -148,14 +148,42 @@ describe('sending song measurements to the account', () => {
   });
 
   it('sends a song again once Beat This measured it, over this device\'s own interim measurement', async () => {
-    const account = fakeAccount({ has: { 8: { implementation: 'web-dsp-1+web-onset-comb-beats-1', source: 'device' } } });
+    const account = fakeAccount({ has: { 8: { implementation: factsVersion(), source: 'device' } } });
     const memory = memoryOf({ 8: `${factsVersion()}:${shaOf(8)}` });
     const { waits } = start(account, [heldSong(8, shaOf(8))], [[shaOf(8), measuredSong({ beatSource: 'web-beatthis-small0-1' })]], memory);
     await vi.waitFor(() => expect(waits.holding()).toBe(1));
     const puts = account.puts();
     expect(puts.map((call) => call.path)).toEqual(['/song-facts/8']);
-    expect((puts[0].body as { implementation: string }).implementation).toBe('web-dsp-1+web-beatthis-small0-1');
-    expect(memory.kept['8']).toBe(`web-dsp-1+web-beatthis-small0-1:${shaOf(8)}`);
+    expect((puts[0].body as { implementation: string }).implementation).toBe(factsVersion('web-beatthis-small0-1'));
+    expect(memory.kept['8']).toBe(`${factsVersion('web-beatthis-small0-1')}:${shaOf(8)}`);
+  });
+
+  it("names an older port's facts as that port's, and sends the song again once this port measured it (audit C11)", async () => {
+    const older = 'web-dsp-1+web-onset-comb-beats-1';
+    // still the older port's facts here: the account holds them, so nothing is sent
+    let account = fakeAccount({ has: { 9: { implementation: older, source: 'device' } } });
+    const memory = memoryOf();
+    let run = start(account, [heldSong(9, shaOf(9))], [[shaOf(9), measuredSong({ analysis: 'web-dsp-1' })]], memory);
+    await vi.waitFor(() => expect(run.waits.holding()).toBe(1));
+    expect(account.puts()).toHaveLength(0);
+    expect(memory.kept['9']).toBe(`${older}:${shaOf(9)}`);
+    stop?.();
+    forgetAccountMeasured();
+    // measured again by this port (with the tone bars): it ranks above the older port's, so it goes
+    account = fakeAccount({ has: { 9: { implementation: older, source: 'device' } } });
+    const facts = measuredSong();
+    const bars = facts.arrays!.bar_starts.length;
+    facts.arrays!.tone_low_bars = new Float32Array(bars).fill(6);
+    facts.arrays!.tone_high_bars = new Float32Array(bars).fill(-14);
+    run = start(account, [heldSong(9, shaOf(9))], [[shaOf(9), facts]], memory);
+    await vi.waitFor(() => expect(run.waits.holding()).toBe(1));
+    const puts = account.puts();
+    expect(puts.map((call) => call.path)).toEqual(['/song-facts/9']);
+    const body = puts[0].body as { implementation: string; arrays: Record<string, { dtype: string; shape: number[] }> };
+    expect(body.implementation).toBe(factsVersion());
+    expect(body.arrays.tone_low_bars).toMatchObject({ dtype: '<f4', shape: [bars] });
+    expect(body.arrays.tone_high_bars).toMatchObject({ dtype: '<f4', shape: [bars] });
+    expect(memory.kept['9']).toBe(`${factsVersion()}:${shaOf(9)}`);
   });
 
   it('backs off after an error that can heal, without marking the song sent', async () => {

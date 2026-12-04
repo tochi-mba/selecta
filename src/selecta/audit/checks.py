@@ -25,7 +25,7 @@ from selecta.planner_core.harmony import (  # noqa: F401
     excess_roughness,
 )
 from selecta.planner_core.repair import AuditFacts, FailedCheck
-from selecta.render import dsp
+from selecta.render import dsp, limit_span
 from selecta.render.engine import Rendered
 from selecta.render.script import Part, TransitionScript
 
@@ -329,11 +329,21 @@ def _seam_energy(rendered: Rendered) -> list[Check]:
     ]
 
 
+def _killed_from(script: TransitionScript) -> float:
+    """Where a drop lift's kill begins (`planner_core.drop_lift`, `meta["drop_lift"]["kill"]`), or
+    infinity. The bass goes there on purpose, so A's level is read before it."""
+    lift = script.meta.get("drop_lift")
+    kill = lift.get("kill") if isinstance(lift, dict) else None
+    if isinstance(kill, (int, float)) and not isinstance(kill, bool):
+        return float(kill)
+    return float("inf")
+
+
 def _entry_level(rendered: Rendered) -> Check:
     script = rendered.script
     start, end = script.overlap
     window = int(3.0 * SAMPLE_RATE)
-    a_end = int(start * SAMPLE_RATE)
+    a_end = int(min(start, _killed_from(script)) * SAMPLE_RATE)
     b_begin = int(end * SAMPLE_RATE)
     before = rendered.audio[max(0, a_end - window) : a_end]
     after = rendered.audio[b_begin : b_begin + window]
@@ -381,6 +391,16 @@ def _level_db(audio: np.ndarray) -> float:
 def true_peak_db(audio: np.ndarray) -> float:
     upsampled = soxr.resample(audio, SAMPLE_RATE, SAMPLE_RATE * 4, quality="HQ")
     return 20.0 * float(np.log10(max(float(np.max(np.abs(upsampled))), 1e-9)))
+
+
+def mixed_true_peak_db(rendered: Rendered) -> float:
+    """The clip's true peak where its limiter governs (`limit_span.governed`). Each end of a clip
+    is a song as it plays alone, whose own peaks the player plays anyway, so only the stretch the
+    clip mixes is the seam's to answer for."""
+    first, last = limit_span.governed(rendered.script, rendered.audio.shape[0])
+    peaks = dsp.true_peaks(rendered.audio)[first:last] if last > first else np.zeros(0)
+    loudest = float(np.max(peaks)) if peaks.size else 0.0
+    return 20.0 * float(np.log10(max(loudest, 1e-9)))
 
 
 def _low_clash(rendered: Rendered) -> Check | None:
@@ -526,7 +546,7 @@ def audit(
         if check is not None:
             report.checks.append(check)
 
-    peak = true_peak_db(rendered.audio)
+    peak = mixed_true_peak_db(rendered)
     report.checks.append(
         Check(
             "true peak",

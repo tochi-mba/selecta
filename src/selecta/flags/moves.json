@@ -123,6 +123,32 @@
         "stems"
       ]
     },
+    "move.mashup": {
+      "label": "Mashup",
+      "about": "One song's vocals ride the next song's beat for a whole verse or chorus, then the next song's own voice takes over.",
+      "requires": [
+        "stems"
+      ],
+      "default": false
+    },
+    "move.acapella_out": {
+      "label": "Vocals out",
+      "about": "The song drops to its voice alone for a bar or two, then the next song slams in on the one.",
+      "requires": [
+        "stems"
+      ],
+      "default": false
+    },
+    "move.backspin": {
+      "label": "Backspin",
+      "about": "The song spins backwards like a record for a beat or so, and the next song lands on the next downbeat.",
+      "default": false
+    },
+    "move.reverse_reverb": {
+      "label": "Reverse swell",
+      "about": "The next song's first beat swells in backwards out of a room, landing exactly on its downbeat.",
+      "default": false
+    },
     "render.repair": {
       "label": "Second takes",
       "about": "A transition that fails a check is tried again, or with another move, before you hear it."
@@ -245,6 +271,43 @@
       "label": "Gates from your ratings",
       "about": "The planner's limits on tempo gap, key distance, beat grid and overlap length use the values `selecta calibrate --apply` fitted to your Good and Bad clicks, within safe bounds. Off: the hand-set limits. Off until the owner chooses to apply a fit.",
       "default": false
+    },
+    "planner.song_edits": {
+      "label": "Song edits",
+      "about": "A song can skip a cold intro or a weak verse, loop a groove, or leave on its chorus, always cut on a downbeat where the music matches on both sides. Between the seam into a song and the seam out of it, the planner reads only the song's facts (POST /api/planning/edits) and answers the parts of the song to play, in order; the browser plays them whether the library is in the cloud or on this device, joined with short ramps on the downbeats, and a cloud library export and `selecta set-mix` join them the same way. The Desktop player plays every song straight.",
+      "modes": ["cloud"],
+      "routes": ["POST /api/planning/edits"],
+      "default": false
+    },
+    "render.low_duck": {
+      "label": "Kick ducking",
+      "about": "While two songs overlap, the first song's bass dips a little on each of the next song's kicks, so the low end stays clean.",
+      "default": false
+    },
+    "planner.drop_lift": {
+      "label": "Drop lift",
+      "about": "Before the next song's drop, the playing song's bass is pulled out for a beat to two bars and comes back on the one, a little louder where the song has room, so the drop lands harder. At most one drop in four. It needs the whole mix in view to space its lifts, so it needs Variety across the whole mix.",
+      "requires": ["planner.mix_variety"],
+      "default": false
+    },
+    "planner.mix_variety": {
+      "label": "Variety across the whole mix",
+      "about": "Each transition is planned knowing the twelve before it, the tricks they used and when they played, so a move or a trick is not repeated too soon, and the fallback when nothing else works avoids the move just played. In a cloud library mix each transition is then made once the one before it is ready, so the whole mix asks for the same transitions every time.",
+      "default": false
+    },
+    "render.tone_match": {
+      "label": "Tone match",
+      "about": "Over the overlap, the next song's bass and treble are eased toward the first song's, then back to its own sound, so the change in tone is gentle.",
+      "default": false
+    },
+    "render.device_stretch": {
+      "label": "Cleaner tempo changes on this device",
+      "about": "When this device makes a transition ahead and has to speed a song up or slow it down to match the other, it uses a higher quality time stretch (Signalsmith Stretch) instead of the browser's simple one, so held notes and voices sound smoother. Off: the simple stretch, as before. Nothing leaves the device either way.",
+      "requires": ["cloud.device_render"],
+      "modes": ["cloud"],
+      "default": false,
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Changes how transitions made on this device sound, in a background worker; no screen shows it"
     }
   }
 }

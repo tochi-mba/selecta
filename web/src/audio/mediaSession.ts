@@ -4,6 +4,7 @@ import { audioOwner } from './focus';
 import { flagOn } from '../flags';
 import { peekArtUrl } from '../media/artStore';
 import { coverForSong, type LadderCover } from '../media/coverLadder';
+import { heardClock, seekSecond } from '../engine/playMap';
 
 /** The playing song's cover for the system controls and the lock screen (ADR-0478 FL-0478-05),
  * through the same ladder as every cover on the page (media/coverLadder.ts): the file's own picture
@@ -76,7 +77,10 @@ export function bindMediaSession(session: MediaSession, player: Transport, getMi
       if (!playable() || state.inSeam || (state.phase !== 'playing' && state.phase !== 'paused')) return;
       if (!getMix()[state.position] || !Number.isFinite(state.duration) || state.duration <= 0) return;
       if (details.seekTime === undefined || !Number.isFinite(details.seekTime)) return;
-      void player.seek(Math.min(Math.max(details.seekTime, 0), Math.max(state.duration - 1, 0)));
+      // the lock screen counts heard seconds when the song plays an edit (planner.song_edits)
+      const heard = heardClock(state);
+      const to = seekSecond(state, Math.min(Math.max(details.seekTime, 0), Math.max(heard.length - 1, 0)));
+      void player.seek(Math.min(Math.max(to, 0), Math.max(state.duration - 1, 0)));
     }],
   ];
   const supported: MediaSessionAction[] = [];
@@ -114,9 +118,10 @@ export function syncMediaSession(session: MediaSession, now: NowState, song: Mix
   try {
     if (current && (now.phase === 'playing' || now.phase === 'paused')
       && Number.isFinite(now.duration) && now.duration > 0 && Number.isFinite(now.songTime)) {
+      const heard = heardClock(now);
       session.setPositionState?.({
-        duration: now.duration,
-        position: Math.min(Math.max(now.songTime, 0), now.duration),
+        duration: heard.length,
+        position: Math.min(Math.max(heard.time, 0), heard.length),
         playbackRate: 1,
       });
     } else {

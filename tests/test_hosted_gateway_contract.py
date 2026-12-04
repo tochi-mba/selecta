@@ -37,7 +37,7 @@ from fastapi.testclient import TestClient
 from selecta import hosted_export, hosted_render
 from selecta.admin.state import DbWorkControls
 from selecta.business.weight import business_policy
-from selecta.config import ANALYSIS_VERSION
+from selecta.config import ANALYSIS_KEY_VERSION, ANALYSIS_VERSION, FEATURES_REVISION
 from selecta.identity.schema import users, workspaces
 from selecta.persistence import db_now, make_engine, migrate, new_id, transaction
 from selecta.scheduling.policy import WorkerCaps
@@ -213,10 +213,11 @@ def _flac(ctx, name: str, payload: dict, seconds: float = 0.5):
 
 def analyse(job, ctx):
     sha = _checked(ctx, job.input_ref, "source")
-    input_hash = engine_handlers._hash({"source_sha256": sha, "analysis": ANALYSIS_VERSION})
+    input_hash = engine_handlers._hash({"source_sha256": sha, "analysis": ANALYSIS_KEY_VERSION})
     made = ctx.publish("analysis", input_hash, _write(ctx, "analysis.npz", {"sha": sha}),
                        "analysis.npz", provenance=build_provenance(
-                           inputs={"source": sha}, versions={"analysis": ANALYSIS_VERSION},
+                           inputs={"source": sha},
+                           versions={"analysis": ANALYSIS_VERSION, "features": FEATURES_REVISION},
                            models={"beats": "small0"}))
     return {"input_hash": input_hash, "keys": made.keys, "bpm": 120.0, "camelot": "8A",
             "lufs": -8.0, "peak_db": -1.0, "checksum": made.checksum}

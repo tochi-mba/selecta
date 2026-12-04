@@ -1,3 +1,4 @@
+import { DEVICE_ANALYSIS_IMPLEMENTATION } from '../dsp/analysis/deviceAnalysisIds';
 import type { SongFacts } from '../dsp/analysis/song';
 import type { StoredSong } from '../media';
 
@@ -6,15 +7,17 @@ import type { StoredSong } from '../media';
  * path), so a test can prove none of it is ever sent. */
 
 /** A steady 4/4 song: `bars` bars at `bpm` from `offset` seconds, every bar array filled, its
- * beats from `beatSource` (the interim source unless a test names Beat This). */
+ * beats from `beatSource` (the interim source unless a test names Beat This), measured by
+ * `analysis` (this port unless a test names an older one). */
 export function measuredSong(
-  { bpm = 120, bars = 64, offset = 0.25, beatSource = 'web-onset-comb-beats-1' }: { bpm?: number; bars?: number; offset?: number; beatSource?: string } = {},
+  { bpm = 120, bars = 64, offset = 0.25, beatSource = 'web-onset-comb-beats-1', analysis = DEVICE_ANALYSIS_IMPLEMENTATION }:
+    { bpm?: number; bars?: number; offset?: number; beatSource?: string; analysis?: string } = {},
 ): SongFacts {
   const period = 60 / bpm;
   const beats = Float64Array.from({ length: bars * 4 }, (_, index) => offset + index * period);
   const duration = offset + bars * 4 * period + 2;
   return {
-    implementation: 'web-dsp-1',
+    implementation: analysis,
     analysis_version: 3,
     beat_source: beatSource,
     beat_confidence: 0.8,

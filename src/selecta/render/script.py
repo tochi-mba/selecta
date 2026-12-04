@@ -33,6 +33,38 @@ class Curve:
     def is_constant(self, value: float) -> bool:
         return bool(np.all(np.abs(self.values - value) < 1e-9))
 
+    def _sides(self, time: float) -> tuple[float, float]:
+        """The value just before and just after `time`: equal except where the curve jumps, with
+        two points at one time."""
+        first = int(np.searchsorted(self.times, time, side="left"))
+        last = int(np.searchsorted(self.times, time, side="right"))
+        if last - first >= 2:
+            return float(self.values[first]), float(self.values[last - 1])
+        value = float(np.interp(time, self.times, self.values))
+        return value, value
+
+
+def product(*curves: Curve) -> Curve:
+    """The curves multiplied together, so a finishing pass (`planner_core.finish`) scales what a
+    recipe drew instead of replacing it. Exact at every point any of them names, a jump included;
+    between those points it is linear, as every curve is."""
+    if not curves:
+        return Curve.constant(1.0)
+    if len(curves) == 1:
+        return Curve(list(zip(curves[0].times.tolist(), curves[0].values.tolist(), strict=True)))
+    times = np.unique(np.concatenate([curve.times for curve in curves]))
+    points: list[tuple[float, float]] = []
+    for time in times.tolist():
+        before, after = 1.0, 1.0
+        for curve in curves:
+            left, right = curve._sides(time)
+            before *= left
+            after *= right
+        points.append((time, before))
+        if after != before:
+            points.append((time, after))
+    return Curve(points)
+
 
 def fade_in(start: float, end: float, steps: int = 48) -> Curve:
     """Equal power rise, for joining two different songs."""
@@ -139,6 +171,42 @@ class KeyMove:
 
 
 @dataclass
+class LowDuck:
+    """A's band below 200 Hz dipped on each of B's kicks while the two overlap (`render.low_duck`,
+    `planner_core.low_duck`, played by `render.duck`). `start`, `end` and the durations are output
+    seconds of the clip; `hits` and `swap` are seconds of song B, placed through B's warp, so a take
+    that moves B (a beat tightened, a nudge) moves its kicks with it.
+
+    The depth eases in over `ramp` seconds from `start` and out over `ramp` seconds to `end`.
+    Around each hit the band dips `lead` seconds early, stays down `depth_db` for `hold` seconds
+    and comes back over `release` seconds. An engine snaps each hit to the strongest low-band rise
+    in B within 15 ms of it, so both engines duck the same kicks. Where the two songs' beats still
+    sit more than 2 ms apart once B is nudged, two kicks would flam in the bass, so the engine
+    trades the low end outright on `swap` instead (`render.engine._low_ends`)."""
+
+    start: float
+    end: float
+    hits: tuple[float, ...]
+    """Where B's kicks are predicted to fall, in seconds of song B (its beats and drum pattern)."""
+    ramp: float
+    """Seconds the depth eases in and out over: one bar of B."""
+    release: float
+    """Seconds back to full level after the hold: a sixteenth note of B."""
+    depth_db: float = 3.5
+    """How far the band dips; at most `LOW_DUCK_MOST_DB`."""
+    hold: float = 0.045
+    lead: float = 0.002
+    swap: float | None = None
+    """B's downbeat (seconds of song B) the low end changes hands on when the kicks can't be lined
+    up: A's low band whole until it and gone after, B's the other way round. None leaves the low
+    end as the recipe drew it, undipped."""
+
+
+LOW_DUCK_MOST_DB = 6.0
+"""Past this, or with a release of a quarter note or more, a duck is heard as pumping."""
+
+
+@dataclass
 class Part:
     song: SongInfo | SongFacts
     """A `SongFacts` when the script came from JSON; the audio then comes from a resolver."""
@@ -167,6 +235,8 @@ class Part:
     """How long the separated window is, from `window_origin`."""
     key_move: KeyMove | None = None
     """Played moved to another key until a downbeat, then back in its own (`KeyMove`)."""
+    low_duck: LowDuck | None = None
+    """This part's low end dipped under the other song's kicks (`LowDuck`)."""
 
     @classmethod
     def from_source(cls, ref: SourceRef, facts: SongFacts, warp: Warp, **moves: object) -> Part:
@@ -181,7 +251,12 @@ class Part:
         """The part's audio, named without a path."""
         if self.stem is None:
             return SourceRef(self.song.id)
-        return SourceRef(self.song.id, "stem", self.stem, self.window_origin, self.stem_seconds)
+        # a stem with no file of its own was never split here: its song's file is the full mix,
+        # named only so the window can be split from it (`sources.SeparatingResolver`)
+        unsplit = None if self.source_path else self.song.path
+        return SourceRef(
+            self.song.id, "stem", self.stem, self.window_origin, self.stem_seconds, unsplit
+        )
 
     @property
     def local_path(self) -> str | None:
@@ -233,3 +308,52 @@ class TransitionScript:
     def b_source_end(self) -> float:
         """Where native playback of B takes over after this clip."""
         return float(self.b.warp.source_at(self.duration))
+
+
+EFFECTS = frozenset({"key_move", "low_duck", "vinyl_brake", "backspin", "reverse_reverb"})
+"""Every effect a script can need by name. A script lists what it needs in `meta["requires"]`
+(`require`), and an effect with settings of its own keeps them in `meta["fx"][name]`, which the
+seam cache key reads (`cache_key.canonical_script`). A reader refuses a script that needs an effect
+it doesn't know (`script_json`, scriptJson.ts), and an engine one it can't play, so an older
+reader or engine never drops an effect unheard."""
+FX_KEY = "fx"
+REQUIRES_KEY = "requires"
+EFFECT_WORDS = {
+    "key_move": "a song moved to another key",
+    "low_duck": "the bass ducking under the kicks",
+    "vinyl_brake": "a vinyl brake",
+    "backspin": "a backspin",
+    "reverse_reverb": "a reverse swell",
+}
+"""Each effect in plain words, for saying why a player turned a script down."""
+
+
+def require(script: TransitionScript, *effects: str) -> TransitionScript:
+    """`script`, listing `effects` among those it can't be played without."""
+    unknown = sorted(set(effects) - EFFECTS)
+    if unknown:
+        raise ValueError(f"no effect is called {', '.join(unknown)}")
+    listed = script.meta.get(REQUIRES_KEY) or []
+    script.meta[REQUIRES_KEY] = sorted({*map(str, listed), *effects})
+    return script
+
+
+def needs(script: TransitionScript) -> frozenset[str]:
+    """Every effect `script` can't be played without: those `meta["requires"]` names, those in
+    `meta["fx"]`, the vinyl brake `meta["vinyl_brake"]` asks for, and a part's key move or low
+    duck."""
+    found: set[str] = set()
+    listed = script.meta.get(REQUIRES_KEY)
+    if isinstance(listed, (list, tuple)):
+        found.update(str(name) for name in listed)
+    fx = script.meta.get(FX_KEY)
+    if isinstance(fx, dict):
+        found.update(str(name) for name in fx)
+    if script.meta.get("vinyl_brake") is not None:
+        found.add("vinyl_brake")
+    for part in (script.a, script.b, *script.extras):
+        if part.key_move is not None:
+            found.add("key_move")
+        if part.low_duck is not None:
+            found.add("low_duck")
+    return frozenset(found)

@@ -3,13 +3,12 @@ import {
   armCrashGuard,
   disarmCrashGuard,
   measureStemsHere,
-  spawnStemsWorker,
+  pageSeparator,
   STEM_MODEL_ARTEFACT,
   StemPrefetcher,
   stemSpeedHere,
   stemsRunHere,
   watchBattery,
-  workerSeparator,
   type StemSeparator,
 } from '../../dsp/stems';
 import { flagOn } from '../../flags';
@@ -30,13 +29,14 @@ export function usePlayerStems({ workspaceId, resolver, mix, position }: {
   position: number;
 }): StemPrefetcher | null {
   // the worker starts with the first split (the benchmark or a window), not with the page, so a
-  // device that never splits never runs one
+  // device that never splits never runs one; the device studio's named windows take turns in the
+  // same worker (dsp/stems/shared.ts)
   const separate = useMemo<StemSeparator | null>(() => {
     const artefact = STEM_MODEL_ARTEFACT;
     if (!stemsFlagOn(flagOn) || stemsLicenceHold() || !artefact) return null;
     let bound: StemSeparator | null = null;
     return (channels, options) => {
-      bound ??= workerSeparator(spawnStemsWorker(), { sha256: artefact.sha256 });
+      bound ??= pageSeparator(artefact.sha256);
       return bound(channels, options);
     };
   }, []);

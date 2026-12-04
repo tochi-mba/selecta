@@ -50,6 +50,10 @@ const MOVE_LABELS: Record<string, string> = {
   word_exchange: 'Call and response',
   phrase_roll: 'Phrase roll',
   word_cut: 'Word cut',
+  mashup: 'Mashup',
+  acapella_out: 'Vocals out',
+  backspin: 'Backspin',
+  reverse_reverb: 'Reverse swell',
 };
 
 /** What Selecta has measured from rendering, kept apart from what a person thinks of it. A clean check

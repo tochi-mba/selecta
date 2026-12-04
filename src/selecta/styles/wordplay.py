@@ -27,6 +27,7 @@ import numpy as np
 from selecta import flags
 from selecta.analysis.song import SongInfo
 from selecta.lyrics.align import Word
+from selecta.planner_core.finish import finished
 
 # pulse and felt_bpm are song facts the planner core plans with; they stay importable from here
 from selecta.planner_core.fit import _HALF_TIME_ABOVE_BPM, felt_bpm, fold_ratio, pulse  # noqa: F401
@@ -97,6 +98,7 @@ def _a_full_mix_until(a: SongInfo, song_time: float, lead: float) -> Part:
     )
 
 
+@finished
 def word_cut(
     a: SongInfo,
     b: SongInfo,
@@ -177,6 +179,7 @@ def _handoff_shift(
     return best, b_beat - best
 
 
+@finished
 def word_blend(
     a: SongInfo,
     b: SongInfo,
@@ -191,6 +194,7 @@ def word_blend(
     return _ride("word_blend", a, b, phrase_a[-1], phrase_b[0], voice_a, band_a, band_b, bars)
 
 
+@finished
 def vocal_ride(
     a: SongInfo,
     b: SongInfo,
@@ -509,6 +513,7 @@ def roll_shape(
     )
 
 
+@finished
 def phrase_roll(
     a: SongInfo,
     b: SongInfo,
@@ -688,6 +693,7 @@ def _answer_gaps(b: SongInfo, after: float, length: float) -> list[float]:
     return found
 
 
+@finished
 def word_exchange(
     a: SongInfo,
     b: SongInfo,

@@ -1,6 +1,7 @@
 import { SEAM_FADE_SECONDS } from '../dsp/crossfade';
 import type { SeamSchedule, SeamStems, SeamStretch } from '../dsp/seams';
 import { rampSourceSeconds, stretchRefusal, type StretchRamp } from '../dsp/stretchLimits';
+import { endsAt, origin, type LayerClock } from './layerClock';
 
 /** Whether a seam schedule can be played as given, against the songs it joins (moved out of
  * scheduler.ts unchanged, so the playback core stays one job per file). Each check answers with
@@ -9,8 +10,9 @@ import { rampSourceSeconds, stretchRefusal, type StretchRamp } from '../dsp/stre
 /** How far ahead of now anything new is started, so the sound card never gets a time in the past. */
 export const START_LEAD = 0.05;
 
-/** What the checks read of the playing song: its clock, and its stretched entry while that runs. */
-export type Playing = { startedAt: number; offset: number; duration: number; entering?: { until: number } };
+/** What the checks read of the playing song: its clock (with its edit, planner.song_edits), and
+ * its stretched entry while that runs. */
+export type Playing = LayerClock & { entering?: { until: number } };
 
 /** The clip's ramp in its own output seconds from B's entry. */
 export const entryRamp = (stretch: SeamStretch, entryAt: number): StretchRamp => ({
@@ -125,6 +127,8 @@ export function unusable(schedule: SeamSchedule, from: Playing, to: AudioBuffer,
         return 'the seam schedule has an invalid effect send';
       }
       if (!schedule.effects?.[event.effect]) return 'the seam schedule sends to an effect it does not describe';
+    } else if (event.kind === 'rate') {
+      if (event.deck !== 'a' || !Number.isFinite(event.value) || (event.value as number) <= 0 || (event.value as number) > 1) return 'the seam schedule has an invalid speed';
     } else if (event.kind !== 'start' && event.kind !== 'stop') {
       return 'the seam schedule has an unknown event';
     }
@@ -146,9 +150,8 @@ export function unusable(schedule: SeamSchedule, from: Playing, to: AudioBuffer,
     const problem = unusableStems(schedule.stems, entry.at, sourceAt, can);
     if (problem) return problem;
   }
-  const base = from.startedAt - from.offset;
-  const startAt = base + firstSound(schedule, entry.at);
-  const endAt = from.startedAt + (from.duration - from.offset);
+  const startAt = origin(from) + firstSound(schedule, entry.at);
+  const endAt = endsAt(from);
   if (!(startAt > now + START_LEAD)) return 'the seam was prepared too late to start on time';
   if (from.entering && startAt < from.entering.until) return 'the seam starts before the current song has handed over from its stretched entry';
   if (!(startAt < endAt)) return 'the seam starts after the current song has ended';

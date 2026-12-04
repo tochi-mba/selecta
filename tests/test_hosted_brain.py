@@ -25,7 +25,7 @@ import sqlalchemy as sa
 from brain_helpers import arrays_for, scalars, sha_for, song_info
 
 from selecta import flags, hosted_brain, hosted_facts, hosted_render
-from selecta.config import ANALYSIS_VERSION
+from selecta.config import ANALYSIS_KEY_VERSION
 from selecta.engine_store import EngineStore, facts_store
 from selecta.engine_store import seams as stored
 from selecta.engine_store import songs as stored_songs
@@ -180,7 +180,7 @@ def _worker_hash(payload: dict) -> str:
 
 
 def test_with_the_flag_off_a_seam_job_is_byte_for_byte_the_older_one():
-    older = {"a": "a" * 64, "b": "b" * 64, "style": "echo_out", "analysis": ANALYSIS_VERSION,
+    older = {"a": "a" * 64, "b": "b" * 64, "style": "echo_out", "analysis": ANALYSIS_KEY_VERSION,
              "render": RENDER_VERSION}
     assert hosted_render.seam_hash("a" * 64, "b" * 64, "echo_out") == _worker_hash(older)
     spec = hosted_render._seam_spec(WORKSPACE, A, B, "echo_out", Lane.STANDARD, None)
@@ -200,7 +200,7 @@ def test_with_the_flag_on_a_seam_job_is_marked_and_hashed_as_the_worker_hashes_i
     ref = spec.input_ref
     assert ref["brain"] == engine_core.MARK
     worker = _worker_hash({"a": "a" * 64, "b": "b" * 64, "style": None,
-                           "analysis": ANALYSIS_VERSION, "render": RENDER_VERSION,
+                           "analysis": ANALYSIS_KEY_VERSION, "render": RENDER_VERSION,
                            **engine_core.hash_part(ref["a"], ref["b"])})
     assert ref["output"]["input_hash"] == worker == hosted_render.seam_hash(
         "a" * 64, "b" * 64, None, core)

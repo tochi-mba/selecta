@@ -51,10 +51,13 @@ def test_unlyriced_hosted_pair_allows_safe_outro_intro_blend_but_blocks_midsong(
             or b.section_label_at(c.entry_cue.bar) == "intro"
         )
         exit_label = a.section_label_at(max(c.exit_cue.bar - 1, 0))
+        # the late structural exit's floor: 60% of A with planner.smart_routing (on by
+        # default), 65% without (planner_core.choose, the outro to intro rule)
+        late = 0.60 if flags.on("planner.smart_routing") else 0.65
         assert (
             c.exit_cue.kind == "outro"
             or exit_label in ("outro", "break")
-            or c.exit_cue.time >= a.duration * 0.65
+            or c.exit_cue.time >= a.duration * late
         )
 
 
@@ -248,7 +251,9 @@ def test_mix_state_forwards_genre_and_mix_context_to_core_seam_jobs(tmp_path: Pa
         {"asset_id": "asset-b", "move": None},
     ]
     order_abc = [*order_ab, {"asset_id": "asset-c", "move": None}]
-    with flags.bound({"cloud.hosted_brain": True}):
+    # planner.mix_variety: each hand-off hears the transitions before it (C3); the flag is part
+    # of every seam's key (its craft), so it is on from the first ask
+    with flags.bound({"cloud.hosted_brain": True, "planner.mix_variety": True}):
         # First pass queues a->b; genre is attached on both sides
         hosted_render.mix_state(
             engine, work, ws, order_ab, client=_Objects(), buckets=Buckets(), created_by=user
@@ -293,21 +298,66 @@ def test_mix_state_forwards_genre_and_mix_context_to_core_seam_jobs(tmp_path: Pa
                 .values(state="succeeded", result={"move": "bass_swap_blend", "audit_passed": True})
             )
 
-        # Extending the mix with c queues b->c with leave_after=64.0 and used_moves variety
-        hosted_render.mix_state(
-            engine, work, ws, order_abc, client=_Objects(), buckets=Buckets(), created_by=user
-        )
-        with engine.connect() as conn:
-            bc_jobs = [
-                row.input_ref
-                for row in conn.execute(
-                    sa.select(jobs.c.input_ref).where(jobs.c.type == "seam.render")
+        def bc_jobs():
+            with engine.connect() as conn:
+                return [
+                    row.input_ref
+                    for row in conn.execute(
+                        sa.select(jobs.c.input_ref).where(jobs.c.type == "seam.render")
+                    )
+                    if row.input_ref["a"]["source_sha256"] == shas["b"]
+                ]
+
+        def mix_abc():
+            hosted_render.mix_state(
+                engine, work, ws, order_abc, client=_Objects(), buckets=Buckets(),
+                created_by=user,
+            )
+
+        # Extending the mix with c asks for b->c as the player does (hosted_context.ask, C1):
+        # without leave_after, with the mix so far (a->b ready, its move, when it played)
+        mix_abc()
+        [asked] = bc_jobs()
+        context = asked["mix_context"]
+        assert "leave_after" not in context
+        assert context["used_moves"] == {"bass_swap_blend": 1}
+        assert context["recent_moves"] == ["bass_swap_blend"]
+        assert context["played"] == [
+            {"move": "bass_swap_blend", "techniques": ["bass_swap_blend"], "at": 180}
+        ]
+        assert context["at"] == 360
+
+        # b->c's answer leaves B at 30 s, inside a->b (which hands over at 64 s): it is asked
+        # again with leave_after=64.0, and the first answer is never played
+        bc_digest = asked["output"]["input_hash"]
+        with transaction(engine, ws) as conn:
+            conn.execute(
+                artifacts.insert().values(
+                    id="art-seam-1", workspace_id=ws, kind="seam", input_hash=bc_digest,
+                    keys=[derived_key(ws, "seam", bc_digest, "att-1", "seam.flac")],
+                    checksum="f" * 64, size_bytes=10,
+                    provenance={
+                        "settings": {
+                            "move": "echo_out",
+                            "passed": True,
+                            "cues": {
+                                "a_source_start": 30.0,
+                                "b_source_end": 8.0,
+                                "seconds": 8.0,
+                            },
+                        }
+                    },
+                    created_at=3.0, last_used_at=3.0,
                 )
-                if row.input_ref["a"]["source_sha256"] == shas["b"]
-            ]
-        assert any(
-            ref.get("mix_context", {}).get("leave_after") == 64.0
-            and ref.get("mix_context", {}).get("used_moves") == {"bass_swap_blend": 1}
-            for ref in bc_jobs
-        )
+            )
+            conn.execute(
+                jobs.update()
+                .where(jobs.c.idempotency_key == f"hosted-seam:{bc_digest}")
+                .values(state="succeeded", result={"move": "echo_out", "audit_passed": True})
+            )
+        mix_abc()
+        again = [ref for ref in bc_jobs() if ref["output"]["input_hash"] != bc_digest]
+        assert len(again) == 1
+        assert again[0]["mix_context"]["leave_after"] == 64.0
+        assert again[0]["mix_context"]["used_moves"] == {"bass_swap_blend": 1}
     engine.dispose()

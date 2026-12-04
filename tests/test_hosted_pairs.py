@@ -5,6 +5,13 @@
 was before the split (`hosted_render.py` at commit 98faf0fa, loaded from git). Today's code over
 the same scenario must match it exactly: every job (type, key, lane, inputs), every allowance
 charge, every seam kept in the engine store and every answer, with the planner core off and on.
+
+Re-recorded once, on purpose (DJ craft programme, 2026-12-04), each changed value checked: each
+hand-off's answer names its seam's stored key (`seam_key`); the export's timeline says how each
+part meets the one before (`join`, C10); and a planner-core seam's context carries the hosted
+stems mark (`{"stems": 1}`, `cloud.hosted_stems`, on since Spleeter was signed), so its two seam
+digests changed, and the jobs list, sorted by key, swapped their order. The plain recording's
+jobs, hashes and charges are unchanged.
 """
 
 from __future__ import annotations
@@ -18,7 +25,7 @@ import pytest
 import sqlalchemy as sa
 from cloud_helpers import grant_hosted_media
 
-from selecta import flags, hosted_caps, hosted_pairs, hosted_render
+from selecta import flags, hosted_caps, hosted_pairs, hosted_refresh, hosted_render
 from selecta.admin.state import DbWorkControls
 from selecta.business.weight import business_policy
 from selecta.engine_store.schema import seam_attestations, seams
@@ -86,12 +93,15 @@ def add_song(engine, name: str, *, upload: bool = True, number: int = 1) -> int:
         ).returning(local_songs.c.id)).scalar_one())
 
 
-def _artifact(conn, kind: str, input_hash: str, name: str, checksum: str, settings=None):
+def _artifact(conn, kind: str, input_hash: str, name: str, checksum: str, settings=None,
+              versions=None):
+    provenance = {"inputs": {"a": "x"}, "settings": settings or {}}
+    if versions is not None:
+        provenance["versions"] = versions
     conn.execute(artifacts.insert().values(
         id=f"art-{kind}-{input_hash[:12]}", workspace_id=WS, kind=kind, input_hash=input_hash,
         keys=[derived_key(WS, kind, input_hash, "att-1", name)], checksum=checksum,
-        size_bytes=10, provenance={"inputs": {"a": "x"}, "settings": settings or {}},
-        created_at=1.0, last_used_at=1.0))
+        size_bytes=10, provenance=provenance, created_at=1.0, last_used_at=1.0))
 
 
 def _finish(conn, kind: str, key: str, state: str, result=None, error_class=None):
@@ -106,7 +116,9 @@ def analysed(engine, *names: str) -> None:
     with transaction(engine, WS) as conn:
         for name in names:
             digest = hosted_render.analysis_hash(sha(name))
-            _artifact(conn, "analysis", digest, "analysis.npz", "a" * 64)
+            # made by this code's analysis, so nothing asks for a refresh (`hosted_refresh`)
+            _artifact(conn, "analysis", digest, "analysis.npz", "a" * 64,
+                      versions=dict(hosted_refresh.CURRENT))
             lufs, peak = LOUD[name]
             _finish(conn, "analyse.song", digest, "succeeded",
                     {"lufs": lufs, "peak_db": peak, "bpm": 120.0, "camelot": "8A"})

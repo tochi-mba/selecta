@@ -81,6 +81,34 @@ describe('Spleeter around one ONNX call per segment (spleeter.ts)', () => {
     expect(Math.max(...planes[drums * 2].map(Math.abs))).toBe(0);
   });
 
+  it('hands everything above the model’s 16.5 kHz to other, so the stems still add up to the mix there (engine audit D20)', async () => {
+    // an 18 kHz tone sits above bin 1535 (16.5 kHz): no mask reaches it
+    const samples = 20_000;
+    const left = new Float32Array(samples);
+    const right = new Float32Array(samples);
+    for (let n = 0; n < samples; n += 1) {
+      left[n] = 0.3 * Math.sin((2 * Math.PI * 18_000 * n) / 44100) + 0.3 * Math.sin((2 * Math.PI * 440 * n) / 44100);
+      right[n] = 0.3 * Math.sin((2 * Math.PI * 19_000 * n) / 44100);
+    }
+    expect(18_000).toBeGreaterThan((MODEL_BINS * 44100) / 4096);
+    const planes = await separateSpleeter(left, right, allTo(SPLEETER_STEMS.indexOf('vocals')), { order: STEM_MODEL.stems });
+    const vocals = STEM_MODEL.stems.indexOf('vocals');
+    const other = STEM_MODEL.stems.indexOf('other');
+    let worst = 0;
+    for (const [plane, signal] of [[0, left], [1, right]] as const) {
+      for (let n = 0; n < samples; n += 1) {
+        let sum = 0;
+        for (let stem = 0; stem < 4; stem += 1) sum += planes[stem * 2 + plane][n];
+        worst = Math.max(worst, Math.abs(sum - signal[n]));
+      }
+    }
+    expect(worst).toBeLessThan(1e-5);
+    // away from the edges, the right channel (19 kHz only) is all in other and none in vocals
+    const middle = (plane: Float32Array) => Math.max(...plane.subarray(5_000, 15_000).map(Math.abs));
+    expect(middle(planes[vocals * 2 + 1])).toBeLessThan(1e-3);
+    expect(middle(planes[other * 2 + 1])).toBeGreaterThan(0.29);
+  });
+
   it('runs a long window a segment at a time, reports progress and stops when cancelled', async () => {
     const samples = SEGMENT_FRAMES * FRAME_STEP * 2 + 10; // 1029 frames: three segments
     const left = new Float32Array(samples).fill(0.1);

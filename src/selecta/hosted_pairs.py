@@ -23,19 +23,23 @@ song at that level before its next transition is ready.
 
 from __future__ import annotations
 
+import logging
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
 
-from selecta import hosted_brain, hosted_caps, hosted_render, hosted_status
+from selecta import hosted_brain, hosted_caps, hosted_refresh, hosted_render, hosted_status
 from selecta.config import SAMPLE_RATE
+from selecta.hosted_context import ask, pair_context
 from selecta.persistence import transaction
 from selecta.scheduling.policy import Lane
 from selecta.storage.keys import original_key
+
+log = logging.getLogger(__name__)
 
 FLAG = "cloud.studio_seams"
 LANES = (Lane.INTERACTIVE, Lane.STANDARD)
@@ -126,8 +130,11 @@ def read_songs(conn: Connection, workspace_id: str, ids: Sequence[str], playback
             song["genre"] = genre
         row = art_by.get(digest)
         song["analysis_key"] = render._first_key(row["keys"]) if row is not None else None
+        # which bar features the analysis holds (2: the tone bars), for a tone-matched seam's key
+        song["features"] = hosted_refresh.made_with(row)[1] if row is not None else None
         job = job_by.get(digest)
-        result = (job["result"] if job is not None else None) or {}
+        # during a refresh (`hosted_refresh`), what the analysis it refreshes answered
+        result = hosted_refresh.result_of(job)
         song["loudness"] = render._loudness(result, song["analysis_key"], read_object)
         made = playback.get(song["id"])
         if made is not None and made.status == "ready":
@@ -146,19 +153,25 @@ def _reusable_seam(
     a_sha: str,
     b_sha: str,
     mix_context: dict[str, Any] | None,
+    core: Mapping[str, str] | None = None,
 ) -> tuple[Any, str, str | None] | None:
     """Reuse an already-rendered, audit-passed Cloud seam for (a, b) whose move is fresh for this
     mix context (not rated bad, not avoided, not repeating the immediately preceding move, and
-    respecting `leave_after`) so identical song pairs never burn worker CPU twice."""
+    respecting `leave_after`) so identical song pairs never burn worker CPU twice. A failed read
+    is logged and the seam is rendered (C4: a wrong import here once hid every reuse).
+
+    Only a seam that sounds as one asked for now would is reused: made by this render version,
+    with the craft flags and tone facts this seam's key names (`core`, `hosted_render._core_part`),
+    so a flag change or a song's new tone facts are never served from an older seam (C7)."""
     if not mix_context:
         return None
-    try:
-        from selecta.engine_store import seams as stored
-        from selecta.engine_store.schema import seam_attestations as made
-        from selecta.engine_store.schema import seams as seams_table
-        from selecta.local_media.schema import local_songs
-        from selecta.storage.schema import artifacts
+    from selecta.engine_store import seams as stored
+    from selecta.engine_store.schema import seam_attestations as made
+    from selecta.engine_store.schema import seams as seams_table
+    from selecta.local_media.schema import local_songs
+    from selecta.work.schema import artifacts
 
+    try:
         song_rows = conn.execute(
             sa.select(local_songs.c.id, local_songs.c.content_sha256).where(
                 local_songs.c.workspace_id == workspace_id,
@@ -227,16 +240,31 @@ def _reusable_seam(
                     artifacts.c.input_hash.like(f"{prefix}%"),
                 )
             ).mappings().first()
-            if art_row is None:
+            if art_row is None or not _sounds_as_now(conn, workspace_id, art_row, core):
                 continue
             if isinstance(leave_after, int | float):
                 cues = hosted_render._cues(art_row)
                 if cues is None or cues[0] <= float(leave_after):
                     continue
             return art_row, str(art_row["input_hash"]), cand["style"]
-    except Exception:  # noqa: BLE001 - cache reuse is best-effort and never blocks rendering
+    except sa.exc.SQLAlchemyError:
+        # reuse never blocks rendering, but a broken read is said, never hidden (C4)
+        log.warning("hosted seam reuse could not read the stored seams", exc_info=True)
         return None
     return None
+
+
+def _sounds_as_now(conn: Connection, workspace_id: str, art_row, core) -> bool:
+    """Whether a stored seam was made as one asked for now would be (`_reusable_seam`)."""
+    versions = (art_row["provenance"] or {}).get("versions") or {}
+    if versions.get("render") != hosted_render.RENDER_VERSION:
+        return False
+    job = hosted_render._latest_job(conn, workspace_id, hosted_render.SEAM,
+                                    f"hosted-seam:{art_row['input_hash']}")
+    made = (job["input_ref"] if job is not None else None) or {}
+    want = core or {}
+    return all(str(made.get(name) or "") == str(want.get(name) or "")
+               for name in ("craft", "tone"))
 
 
 def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move: str | None,
@@ -256,7 +284,7 @@ def look(conn: Connection, workspace_id: str, index: int, a: dict, b: dict, move
     row = render._artifact(conn, workspace_id, "seam", digest)
     reused_move: str | None = None
     if row is None and move is None and not retry and asked:
-        reused = _reusable_seam(conn, workspace_id, a["sha256"], b["sha256"], asked)
+        reused = _reusable_seam(conn, workspace_id, a["sha256"], b["sha256"], asked, core)
         if reused is not None:
             row, digest, reused_move = reused
     rendered = None if row is None else {
@@ -357,8 +385,16 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
                read_object: Callable[[str, Path], Path] | None = None,
                used_moves: dict[str, int] | None = None,
                recent_moves: Sequence[str] | None = None,
-               shape: dict[str, Any] | str | None = None) -> dict[str, Any]:
+               shape: dict[str, Any] | str | None = None,
+               leave_after: float | None = None,
+               played: Sequence[Mapping[str, Any]] | None = None,
+               at: float | None = None) -> dict[str, Any]:
     """Ask for the hand-off from song `a` to song `b` and say where it stands (module notes).
+
+    `leave_after` is where the seam into song `a` hands over (its `b_source_end`), as the
+    player knows it: the hand-off is asked for without it, and asked again with it only when
+    that answer starts inside the seam before (`hosted_context.ask`, C1), as a mix asks.
+    `played` and `at` are the mix so far, as `hosted_context.seam_context` reads them.
 
     Raises `NoCloudCopy` naming the sides (`a`, `b`) with no cloud copy. Answers `state`
     (`ready`, `queued`, `running`, `waiting_for_analysis`, `failed` or `refused`, with `why`
@@ -424,32 +460,22 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
             )
         else:
             studio_wanted = False
-            # cloud.key_moved_blend: two songs the member said line up carry their shared bars, as
-            # an uploaded-music mix's seams do (`hosted_brain.pair_preferences`); every other pair,
-            # and every pair with the flag off, asks exactly as before
-            context = (
-                hosted_brain.studio_context(
-                    engine, workspace_id, songs[0]["sha256"], songs[1]["sha256"]
-                )
-                if brain is not None
-                else None
-            )
+            # one context builder for this route and the mix (hosted_context, audit C10): two
+            # songs the member said line up carry their shared bars (cloud.key_moved_blend), then
+            # the member's verdicts, then the earlier moves for an automatic hand-off
+            def looked(context):
+                return look(conn, workspace_id, 0, songs[0], songs[1], move, brain, retry,
+                            mix_context=context)
+
             if brain is not None:
-                pair_key = (songs[0]["sha256"].lower(), songs[1]["sha256"].lower())
-                prefs = hosted_brain.pair_preferences(
-                    engine, workspace_id, [pair_key]
-                ).get(pair_key)
-                if prefs:
-                    context = {**(context or {}), **prefs}
-                if move is None and (used_moves or recent_moves):
-                    variety: dict[str, Any] = {}
-                    if used_moves:
-                        variety["used_moves"] = dict(used_moves)
-                    if recent_moves:
-                        variety["recent_moves"] = list(recent_moves[-4:])
-                    context = {**(context or {}), **variety}
-            seam, wanted, rendered = look(conn, workspace_id, 0, songs[0], songs[1], move, brain,
-                                          retry, mix_context=context)
+                found_pair = pair_context(engine, workspace_id, songs[0]["sha256"],
+                                          songs[1]["sha256"])
+                seam, wanted, made = ask(looked, found_pair, move=move, leave_after=leave_after,
+                                         used_moves=used_moves, recent_moves=recent_moves,
+                                         played=played, at=at)
+                rendered = made[-1] if made else None
+            else:
+                seam, wanted, rendered = looked(None)
         durations = hosted_estimate.Durations(conn, workspace_id, hosted_render.FIRST_GUESS_S)
     keep_in_store(engine, workspace_id, analysed, [rendered] if rendered else [], read_object,
                   client, buckets)
@@ -536,7 +562,20 @@ def _clip(workspace_id, row, client, buckets) -> dict[str, Any] | None:
         # cloud.key_moved_blend: B moved to meet A while they overlap, said plainly; every other
         # clip's answer is exactly as before
         clip["key_move"] = moved
+    used = _techniques(settings.get("techniques"))
+    if used:
+        # what the seam used as the worker's ledger counts it (`engine_handlers._techniques`), so
+        # the player's mix so far names the same techniques the hosted mix does (C3); older seams'
+        # records have none and their answers are exactly as before
+        clip["techniques"] = used
     return clip
+
+
+def _techniques(value: Any) -> list[str]:
+    """The worker's list of techniques, plain strings only, at most 16; [] for anything else."""
+    if not isinstance(value, list):
+        return []
+    return [name for name in value if isinstance(name, str) and name][:16]
 
 
 def _key_move(value: Any) -> dict[str, Any] | None:

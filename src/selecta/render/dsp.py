@@ -52,6 +52,117 @@ def vinyl_brake(audio: np.ndarray, start_s: float, end_s: float) -> np.ndarray:
     return out
 
 
+BACKSPIN_ATTACK = 0.06
+"""Share of the spin the hand takes to get the record going backwards (about 30 ms at 128 BPM)."""
+BACKSPIN_FADE_FROM = 0.75
+"""Share of the spin after which it fades out, as the fader comes down for the next record."""
+BACKSPIN_LEVEL = 0.8
+"""A spin's level against the record playing: read fast, its lows move up where ears are keener."""
+BACKSPIN_MOST_HZ = 16000.0
+BACKSPIN_ALIAS = 0.45
+"""Audio read faster than real speed is low-passed first, to this share of the sample rate over
+the speed, so nothing folds back down as it is sped up."""
+
+
+def _spin_path(span: int, back_samples: float) -> tuple[np.ndarray, np.ndarray]:
+    """For each of a spin's `span` output samples, how far back it reads (in samples) and how
+    fast (samples per sample). The hand stops the record dead and throws it backwards: the speed
+    rises from nothing over `BACKSPIN_ATTACK` and dies away as the platter slows, so the path is
+    (1 - (1 - u)^3)(1 - e^(-u/attack)), scaled to end exactly `back_samples` back."""
+    u = np.linspace(0.0, 1.0, span, dtype=np.float64)
+    rise = 1.0 - np.exp(-u / BACKSPIN_ATTACK)
+    turn = 1.0 - (1.0 - u) ** 3
+    shape = turn * rise
+    slope = 3.0 * (1.0 - u) ** 2 * rise + turn * np.exp(-u / BACKSPIN_ATTACK) / BACKSPIN_ATTACK
+    scale = back_samples / float(shape[-1])
+    return shape * scale, slope * (scale / (span - 1))
+
+
+def backspin(audio: np.ndarray, start_s: float, end_s: float, back_s: float) -> np.ndarray:
+    """The record spun backwards over `[start_s, end_s]`: from `start_s` the audio is read in
+    reverse, `back_s` seconds of it by `end_s`, fast then slowing, and silent after `end_s` (the
+    next record takes over there). Its level follows the platter as a cartridge's does, down
+    with the square root of the speed below real speed (so the hand stopping the record is a
+    dip, not a click), at `BACKSPIN_LEVEL`, fading out over its last quarter. What is read
+    faster than real speed is low-passed first by a bank of fixed zero-phase filters
+    (`_filter_bank`, as `sweep_filter`), each output sample crossfaded from the two members
+    around its own speed's cutoff, so the spin can't alias or click. Audio before `start_s` is
+    untouched."""
+    lo = max(0, int(round(start_s * SAMPLE_RATE)))
+    hi = min(audio.shape[0], int(round(end_s * SAMPLE_RATE)))
+    span = hi - lo
+    back = min(back_s * SAMPLE_RATE, lo - 2.0)
+    if span <= 4 or back <= 1.0:
+        return audio
+    distance, speed = _spin_path(span, back)
+    first = max(0, int(np.floor(lo - float(distance[-1]))) - 1)
+    region = audio[first : lo + 2]
+    cutoffs = np.minimum(BACKSPIN_MOST_HZ, BACKSPIN_ALIAS * SAMPLE_RATE / np.maximum(speed, 1.0))
+    centres, bank = _filter_bank(region, cutoffs, highpass=False)
+    where = np.interp(np.log(cutoffs), np.log(centres), np.arange(centres.size, dtype=np.float64))
+    lower = np.minimum(where.astype(int), centres.size - 2)
+    fraction = (where - lower).astype(np.float32)
+    reads = (lo - first) - distance
+    index = np.arange(region.shape[0], dtype=np.float64)
+    u = np.linspace(0.0, 1.0, span, dtype=np.float64)
+    fade = np.clip((u - BACKSPIN_FADE_FROM) / (1.0 - BACKSPIN_FADE_FROM), 0.0, 1.0)
+    level = BACKSPIN_LEVEL * np.sqrt(np.minimum(speed, 1.0)) * np.cos(fade * np.pi / 2)
+    gain = level.astype(np.float32)
+    picks = np.arange(span)
+    out = audio.copy()
+    out[hi:] = 0.0
+    for ch in range(audio.shape[1]):
+        read = np.stack([np.interp(reads, index, member[:, ch]) for member in bank])
+        read = read.astype(np.float32)
+        spun = read[lower, picks] * (1.0 - fraction) + read[lower + 1, picks] * fraction
+        out[lo:hi, ch] = spun * gain
+    return out
+
+
+def reverse_swell(
+    audio: np.ndarray,
+    at_s: float,
+    beat_s: float,
+    decay_seconds: float,
+    damping: float,
+    wet: float,
+    return_highpass_hz: float,
+    fade_s: float = 0.005,
+) -> np.ndarray:
+    """A reverse reverb: the beat landing at `at_s` reversed, through a room (`reverb_tail`),
+    reversed back, so its reverb swells up out of nothing and ends exactly at `at_s`, where the
+    beat itself lands. The swell alone, as long as `audio`, high-passed by the room's return,
+    with a `fade_s` fade ending on `at_s` so it stops without a click. `wet` is how loud its
+    last half beat is against the beat itself (both as root mean square), so a beat with
+    little above the return's high-pass still swells up to be heard."""
+    out = np.zeros_like(audio)
+    at = int(round(at_s * SAMPLE_RATE))
+    size = int(round(beat_s * SAMPLE_RATE))
+    if size <= 0 or at <= 0 or at >= audio.shape[0]:
+        return out
+    room = room_response(decay_seconds, damping).shape[0]
+    send = np.zeros((size + room, audio.shape[1]), dtype=np.float32)
+    hit = audio[at : at + size]
+    # reversed, the beat's first sample sits at size - 1; the tail after it, reversed back, is
+    # what rises into the landing
+    send[size - hit.shape[0] : size] = hit[::-1]
+    tail = reverb_tail(send, decay_seconds, damping, 1.0, return_highpass_hz)
+    rise = tail[::-1][:room]
+    top = min(room, max(1, size // 2))
+    rise_level = float(np.sqrt(np.mean(np.square(rise[-top:], dtype=np.float64))))
+    hit_level = float(np.sqrt(np.mean(np.square(hit, dtype=np.float64))))
+    if rise_level <= 0.0 or hit_level <= 0.0:
+        return out
+    rise = rise * np.float32(wet * hit_level / rise_level)
+    begin = at - room
+    out[max(begin, 0) : at] = rise[max(0, -begin) :]
+    ramp = min(at, int(round(fade_s * SAMPLE_RATE)))
+    if ramp > 1:
+        closing = np.cos(np.linspace(0.0, 1.0, ramp, dtype=np.float64) * np.pi / 2)
+        out[at - ramp : at] *= closing.astype(np.float32)[:, None]
+    return out
+
+
 def split_bands(audio: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Three bands that sum to the input exactly."""
     low = zero_phase_lowpass(audio, LOW_SPLIT_HZ)
@@ -153,15 +264,31 @@ def true_peaks(audio: np.ndarray) -> np.ndarray:
     return fine[: usable * 4].reshape(usable, 4, audio.shape[1]).max(axis=(1, 2))
 
 
-def limit(audio: np.ndarray, ceiling_db: float = -1.1, release_ms: float = 80.0) -> np.ndarray:
-    """A look-ahead limiter that leaves anything under the ceiling sample-identical."""
+def limit(
+    audio: np.ndarray,
+    ceiling_db: float = -1.1,
+    release_ms: float = 80.0,
+    span: tuple[int, int] | None = None,
+    edge: int = 0,
+) -> np.ndarray:
+    """A look-ahead limiter that leaves anything under the ceiling sample-identical.
+
+    With `span` (first sample, one past the last) only peaks inside it are held down: the gain is
+    exactly 1 from one window (`release_ms`) beyond it, and exactly 1 on the first and last `edge`
+    samples, eased in over one window after them, so a clip's ends stay the songs themselves
+    (`render.limit_span`)."""
     ceiling = 10.0 ** (ceiling_db / 20.0)
     peak = true_peaks(audio)
     if peak.size < audio.shape[0]:
         peak = np.pad(peak, (0, audio.shape[0] - peak.size), mode="edge")
     peak = np.maximum(peak, np.max(np.abs(audio), axis=1))
     needed = np.minimum(1.0, ceiling / np.maximum(peak, 1e-9))
-    if needed.min() >= 1.0:
+    count = needed.shape[0]
+    if span is not None:
+        lo, hi = max(0, min(count, span[0])), max(0, min(count, span[1]))
+        needed[:lo] = 1.0
+        needed[max(lo, hi) :] = 1.0
+    if count == 0 or needed.min() >= 1.0:
         return audio
     from scipy.ndimage import minimum_filter1d, uniform_filter1d
 
@@ -169,6 +296,13 @@ def limit(audio: np.ndarray, ceiling_db: float = -1.1, release_ms: float = 80.0)
     held = minimum_filter1d(needed, size=hold, mode="nearest")
     smooth = uniform_filter1d(held, size=hold, mode="nearest")
     gain = np.minimum(smooth, needed)
+    if span is not None:
+        gain[: max(0, lo - hold)] = 1.0
+        gain[min(count, hi + hold) :] = 1.0
+        index = np.arange(count, dtype=np.float64)
+        ease = np.clip(np.minimum(index - edge, count - 1 - edge - index) / hold, 0.0, 1.0)
+        eased = (1.0 - (1.0 - gain.astype(np.float64)) * ease).astype(np.float32)
+        gain = np.where(ease < 1.0, eased, gain)
     return audio * gain[:, None].astype(np.float32)
 
 
@@ -323,13 +457,15 @@ def stretch_to_warp(
     warp_source: np.ndarray,
     source_start: float,
     semitones: float = 0.0,
+    preserve_formants: bool = True,
 ) -> tuple[np.ndarray, float]:
     """Stretch so each matched source point lands on its output time.
 
     `source` begins at `source_start` seconds of the song and must cover the warp plus context.
     Returns audio for the warp's output span, and the drift that had to be corrected, in seconds.
-    `semitones` moves the pitch in the same Rubber Band pass, with the voice's formants kept, and
-    leaves every beat where the warp puts it (a key move, `render.script.KeyMove`).
+    `semitones` moves the pitch in the same Rubber Band pass and leaves every beat where the warp
+    puts it (a key move, `render.script.KeyMove`; a mashup's voice); `preserve_formants` keeps the
+    voice's formants where they were, so a moved voice keeps its own timbre.
     """
     context = 0.5
     first_source = warp_source[0] - context
@@ -343,7 +479,13 @@ def stretch_to_warp(
     edges = np.searchsorted(warp_source, segment_times, side="right") - 1
     ratio = slopes[np.clip(edges, 0, slopes.size - 1)].astype(np.float64)
 
-    moved = {"pitch_shift_in_semitones": float(semitones)} if semitones else {}
+    # the formants are said, never left to pedalboard's default; the browser's pitch shifter keeps
+    # them too (web/src/dsp/render/pitchShift.ts)
+    moved = (
+        {"pitch_shift_in_semitones": float(semitones), "preserve_formants": bool(preserve_formants)}
+        if semitones
+        else {}
+    )
     stretched = pedalboard.time_stretch(
         segment.T.astype(np.float32),
         SAMPLE_RATE,

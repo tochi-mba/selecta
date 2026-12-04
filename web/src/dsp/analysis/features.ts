@@ -51,6 +51,10 @@ export interface SongFeatures {
   centroidBars?: Float32Array;
   /** bars, sub-bass share (<90 Hz vs <200 Hz) in [0, 1]. */
   subBassBars?: Float32Array;
+  /** bars, bass against the middle in dB (Python `features.tone_bars`). */
+  toneLowBars?: Float32Array;
+  /** bars, treble against the middle in dB. */
+  toneHighBars?: Float32Array;
 }
 
 /** The frame-level values `extract` averages per bar, kept for the stage fixtures. */
@@ -72,6 +76,11 @@ export interface FrameFeatures {
   vocalRatio?: Float32Array;
   vocalTonality?: Float32Array;
   vocalEnvDb?: Float32Array;
+  /** Each frame's power below 200 Hz, from 200 Hz to 2.5 kHz and from 2.5 kHz up, summed in
+   * float64 as `tone_bars` sums them. */
+  lowPower?: Float64Array;
+  midPower?: Float64Array;
+  highPower?: Float64Array;
 }
 
 let melBank: SparseFilterbank | null = null;
@@ -95,6 +104,9 @@ export function frameFeatures(mono22k: Float32Array): FrameFeatures {
   const vocalRatio = new Float32Array(frames);
   const vocalTonality = new Float32Array(frames);
   const vocalEnvDb = new Float32Array(frames);
+  const lowPower = new Float64Array(frames);
+  const midPower = new Float64Array(frames);
+  const highPower = new Float64Array(frames);
   const subBins = Math.ceil((90 * N_FFT) / FEATURE_SR);
   const lowBins = Math.ceil((200 * N_FFT) / FEATURE_SR); // bins below 200 Hz
   const highBinStart = Math.ceil((2500 * N_FFT) / FEATURE_SR); // bins >= 2500 Hz
@@ -108,6 +120,7 @@ export function frameFeatures(mono22k: Float32Array): FrameFeatures {
     let low = 0;
     let sub = 0;
     let high = 0;
+    let middle = 0;
     let vocalSum = 0;
     let vocalLogSum = 0;
     let weighted = 0;
@@ -119,6 +132,7 @@ export function frameFeatures(mono22k: Float32Array): FrameFeatures {
         if (bin < subBins) sub += p;
       }
       if (bin >= highBinStart) high += p;
+      else if (bin >= lowBins) middle += p;
       if (bin >= vocalLoBin && bin <= vocalHiBin) {
         vocalSum += p;
         vocalLogSum += Math.log(Math.max(p, 1e-12));
@@ -137,6 +151,9 @@ export function frameFeatures(mono22k: Float32Array): FrameFeatures {
     const arithMean = Math.max(vocalSum / vocalBinCount, 1e-12);
     vocalTonality[frame] = Math.min(Math.max(1 - Math.exp(vocalLogSum / vocalBinCount) / arithMean, 0), 1);
     vocalEnvDb[frame] = 10 * Math.log10(Math.max(vocalSum, 1e-10));
+    lowPower[frame] = low;
+    midPower[frame] = middle;
+    highPower[frame] = high;
     peaks.add(power);
   }
   powerToDbInPlace(logMel, 80);
@@ -165,7 +182,7 @@ export function frameFeatures(mono22k: Float32Array): FrameFeatures {
   }
   return {
     frames, tuning, chroma, mfcc, logMel, powerSum, rmsDb, lowShare, flux, centroid,
-    lowBandDb, highBandDb, subShare, vocalRatio, vocalTonality, vocalEnvDb,
+    lowBandDb, highBandDb, subShare, vocalRatio, vocalTonality, vocalEnvDb, lowPower, midPower, highPower,
   };
 }
 
@@ -286,7 +303,38 @@ export function extractFeatures(mono22k: Float32Array, barTimes: Float64Array, d
     const subAgg = aggregate(frames.subShare, 1, count, edges, true);
     features.subBassBars = Float32Array.from(subAgg, (v) => Math.min(Math.max(v, 0), 1));
   }
+  if (frames.lowPower && frames.midPower && frames.highPower) {
+    const tone = toneBars(frames.lowPower, frames.midPower, frames.highPower, edges, count);
+    features.toneLowBars = tone.low;
+    features.toneHighBars = tone.high;
+  }
   return features;
+}
+
+/** Python `features.TONE_DB_RANGE`: every tone number is held within it. */
+export const TONE_DB_RANGE: readonly [number, number] = [-40, 40];
+const TONE_FLOOR = 1e-10;
+
+/** Port of Python `features.tone_bars`: each bar's bass (below 200 Hz) and treble (2.5 kHz up)
+ * against its middle (200 Hz to 2.5 kHz), in dB, from the bar's mean power in each band. A silent
+ * bar reads 0 dB. These are the renderer's own three bands (`render/filters.ts`). */
+export function toneBars(
+  lowPower: Float64Array,
+  midPower: Float64Array,
+  highPower: Float64Array,
+  edges: Int32Array,
+  frameCount: number,
+): { low: Float32Array; high: Float32Array } {
+  const low = aggregate(lowPower, 1, frameCount, edges, false);
+  const mid = aggregate(midPower, 1, frameCount, edges, false);
+  const high = aggregate(highPower, 1, frameCount, edges, false);
+  const [floor, ceiling] = TONE_DB_RANGE;
+  const ratio = (top: number, under: number) =>
+    Math.min(Math.max(10 * Math.log10(Math.max(top, TONE_FLOOR) / Math.max(under, TONE_FLOOR)), floor), ceiling);
+  return {
+    low: Float32Array.from(low, (value, bar) => ratio(value, mid[bar])),
+    high: Float32Array.from(high, (value, bar) => ratio(value, mid[bar])),
+  };
 }
 
 const PATTERN_STEPS = 16;

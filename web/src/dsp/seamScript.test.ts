@@ -9,7 +9,9 @@ import {
   phraseExit,
   PHRASE_BARS,
   washFor,
+  BRAKE_BEATS,
   CUT_DECLICK_SECONDS,
+  LOOP_ROLL_LIVE_REASON,
   scriptSeam,
   SEAM_SCRIPT_IMPLEMENTATION,
   type SeamAbilities,
@@ -350,5 +352,32 @@ describe('SelectaDJ picking a move in the browser (cloud.browser_moves)', () => 
     const short = track(120, 0.9, false, 40);
     expect(phraseExit(short, 8, LEAVE_AFTER_SECONDS)).toBe(LEAVE_AFTER_SECONDS);
     expect(phraseExit(track(120, 0.1), 8, LEAVE_AFTER_SECONDS)).toBe(170);
+  });
+});
+
+describe('the live brake and loop roll (engine audit D12)', () => {
+  it('plays vinyl_brake as a real brake: the speed of A falls over its last two beats under a closing low-pass', () => {
+    const schedule = scriptSeam({ a: track(120), b: track(120), move: 'vinyl_brake', abilities: ALL });
+    expect(schedule.style).toBe('vinyl_brake');
+    expect(schedule.degraded ?? []).toEqual([]);
+    const rate = of(schedule.events, 'a', 'rate');
+    expect(rate.length).toBeGreaterThan(8);
+    const cut = rate.at(-1)!.at;
+    expect(cut - rate[0].at).toBeCloseTo(BRAKE_BEATS * 0.5, 9);
+    expect(rate[0].value).toBe(1);
+    expect(rate.at(-1)!.value).toBeCloseTo(0.08, 9);
+    for (let index = 1; index < rate.length; index += 1) expect(rate[index].value!).toBeLessThan(rate[index - 1].value!);
+    expect(of(schedule.events, 'b', 'rate')).toEqual([]);
+    const lowpass = of(schedule.events, 'a', 'filter');
+    expect(lowpass.map((event) => [event.filter, event.at, event.hz])).toEqual([['lowpass', rate[0].at, 14000], ['lowpass', cut, 1200]]);
+    // B lands on the one
+    expect(of(schedule.events, 'b', 'start')[0].at).toBeCloseTo(cut - CUT_DECLICK_SECONDS * 1.5, 9);
+  });
+
+  it('plays loop_roll_build as the filter drop it can play here, and says so', () => {
+    const schedule = scriptSeam({ a: track(120), b: track(120), move: 'loop_roll_build', abilities: ALL });
+    expect(schedule.style).toBe('hp_tension_cut');
+    expect(schedule.degraded).toEqual(expect.arrayContaining([{ wanted: 'loop_roll_build', instead: 'hp_tension_cut', reason: LOOP_ROLL_LIVE_REASON }]));
+    expect(of(schedule.events, 'a', 'rate')).toEqual([]);
   });
 });

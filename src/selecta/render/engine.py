@@ -10,11 +10,33 @@ import numpy as np
 from selecta import audio as audio_io
 from selecta import jobs
 from selecta.config import SAMPLE_RATE
-from selecta.render import dsp
-from selecta.render.script import KeyMove, Part, TransitionScript, Warp
+from selecta.render import dsp, limit_span
+from selecta.render import duck as low_duck
+from selecta.render.script import (
+    EFFECT_WORDS,
+    FX_KEY,
+    KeyMove,
+    Part,
+    TransitionScript,
+    Warp,
+    needs,
+)
 from selecta.render.sources import LocalFiles, SourceRef, SourceResolver
 
 _SEAM_SECONDS = 0.03
+
+PLAYS = frozenset({"key_move", "low_duck", "vinyl_brake", "backspin", "reverse_reverb"})
+"""The effects this engine plays (`script.EFFECTS`). A script that needs any other is turned down
+(`lacking`) rather than played without it."""
+
+
+def lacking(script: TransitionScript) -> frozenset[str]:
+    """The effects `script` needs that this engine doesn't play; empty when it can play it."""
+    missing = needs(script) - PLAYS
+    if any(part.low_duck is not None for part in (script.b, *script.extras)):
+        # only A ducks, under B's kicks (`_low_ends`)
+        missing = missing | {"low_duck"}
+    return missing
 
 
 class SongCache:
@@ -94,6 +116,7 @@ def _key_moved(
         *_trimmed_points(warp, first, until),
         part.window_origin,
         semitones=move.semitones,
+        preserve_formants=True,
     )
     moved = np.zeros_like(placed)
     start_sample = int(round(first * SAMPLE_RATE))
@@ -136,15 +159,22 @@ def _placed(part: Part, source: np.ndarray, count: int, warp: Warp) -> tuple[np.
     return output, drift
 
 
-def _apply_moves(part: Part, placed: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Apply EQ, filters and fader. Returns the dry signal and any effect tails."""
+def _apply_moves(
+    part: Part, placed: np.ndarray, low_gain: np.ndarray | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Apply EQ, filters and fader. Returns the dry signal and any effect tails. `low_gain`, one
+    float32 per sample, stands in for the low curve where the low end is ducked (`_low_ends`)."""
     count = placed.shape[0]
     signal = placed * float(10.0 ** (part.song.gain_db / 20.0))
 
-    if not (part.low.is_constant(1.0) and part.mid.is_constant(1.0) and part.high.is_constant(1.0)):
+    if low_gain is not None or not (
+        part.low.is_constant(1.0) and part.mid.is_constant(1.0) and part.high.is_constant(1.0)
+    ):
         low, mid, high = dsp.split_bands(signal)
+        if low_gain is None:
+            low_gain = part.low.sample(count, SAMPLE_RATE)
         signal = (
-            low * part.low.sample(count, SAMPLE_RATE)[:, None]
+            low * low_gain[:, None]
             + mid * part.mid.sample(count, SAMPLE_RATE)[:, None]
             + high * part.high.sample(count, SAMPLE_RATE)[:, None]
         )
@@ -211,24 +241,95 @@ def _nudge_into_the_pocket(
     return _slide(script, placed_b, lag), lag
 
 
+def _fx(script: TransitionScript, name: str) -> dict | None:
+    """The settings of effect `name` in the script's `meta["fx"]` (`script.FX_KEY`), or None."""
+    fx = script.meta.get(FX_KEY)
+    settings = fx.get(name) if isinstance(fx, dict) else None
+    return settings if isinstance(settings, dict) else None
+
+
+def _brake(script: TransitionScript) -> tuple[float, float] | None:
+    """Where A's vinyl brake runs: `fx["vinyl_brake"]`, or the `[start, end]` pair older scripts
+    kept in `meta["vinyl_brake"]`, outside the cache key (audit C14)."""
+    settings = _fx(script, "vinyl_brake")
+    if settings is not None:
+        return float(settings["start"]), float(settings["end"])
+    old = script.meta.get("vinyl_brake")
+    if isinstance(old, (list, tuple)) and len(old) == 2:
+        return float(old[0]), float(old[1])
+    return None
+
+
+def _played_a(script: TransitionScript, placed_a: np.ndarray) -> np.ndarray:
+    """A as the turntable plays it out: braked (`dsp.vinyl_brake`) or spun backwards
+    (`dsp.backspin`), before any mixing move."""
+    brake = _brake(script)
+    if brake is not None:
+        placed_a = dsp.vinyl_brake(placed_a, *brake)
+    spin = _fx(script, "backspin")
+    if spin is not None:
+        placed_a = dsp.backspin(
+            placed_a, float(spin["start"]), float(spin["end"]), float(spin["back"])
+        )
+    return placed_a
+
+
+def _with_swell(script: TransitionScript, placed_b: np.ndarray, tails_b: np.ndarray) -> np.ndarray:
+    """B's tails with its reverse swell added (`dsp.reverse_swell`): made from B at its own level
+    and heard before B's fader opens, as a send's return is."""
+    swell = _fx(script, "reverse_reverb")
+    if swell is None:
+        return tails_b
+    signal = placed_b * float(10.0 ** (script.b.song.gain_db / 20.0))
+    return tails_b + dsp.reverse_swell(
+        signal,
+        float(swell["at"]),
+        float(swell["beat"]),
+        float(swell["decay_seconds"]),
+        float(swell["damping"]),
+        float(swell["wet"]),
+        float(swell["return_highpass_hz"]),
+    )
+
+
+def _low_ends(
+    script: TransitionScript, placed_a: np.ndarray, placed_b: np.ndarray, nudge: float
+) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """A's and B's low-band gains where A ducks under B's kicks (`render.duck`), or None for a side
+    that plays its low curve as drawn. `placed_b` is B after its nudge."""
+    duck = script.a.low_duck
+    if duck is None:
+        return None, None
+    return low_duck.low_ends(
+        duck, placed_a, placed_b, script.a.low, script.b.low, script.b.warp, nudge
+    )
+
+
 def render(
     script: TransitionScript,
     cache: SongCache | None = None,
     resolver: SourceResolver | None = None,
 ) -> Rendered:
     jobs.check_in()
+    missing = lacking(script)
+    if missing:
+        # the seam's own refusal, so every caller steps over it as a move that can't be made here
+        from selecta.seam_kinds import CannotRender
+
+        words = " and ".join(EFFECT_WORDS.get(name, name) for name in sorted(missing))
+        raise CannotRender(f"This transition needs {words}, which can't be made here.")
     cache = cache or SongCache()
     resolver = resolver or LocalFiles()
     count = int(round(script.duration * SAMPLE_RATE))
 
     placed_a, drift_a = _part_audio(script.a, _part_source(script.a, resolver, cache), count)
-    brake = script.meta.get("vinyl_brake")
-    if isinstance(brake, (list, tuple)) and len(brake) == 2:
-        placed_a = dsp.vinyl_brake(placed_a, float(brake[0]), float(brake[1]))
+    placed_a = _played_a(script, placed_a)
     placed_b, drift_b = _part_audio(script.b, _part_source(script.b, resolver, cache), count)
     placed_b, nudge = _nudge_into_the_pocket(script, placed_a, placed_b)
-    dry_a, tails_a = _apply_moves(script.a, placed_a)
-    dry_b, tails_b = _apply_moves(script.b, placed_b)
+    low_a, low_b = _low_ends(script, placed_a, placed_b, nudge)
+    dry_a, tails_a = _apply_moves(script.a, placed_a, low_a)
+    dry_b, tails_b = _apply_moves(script.b, placed_b, low_b)
+    tails_b = _with_swell(script, placed_b, tails_b)
 
     mixed = dry_a + dry_b + tails_a + tails_b
     # a stem seam's lanes are each a part, so the audit hears each side as all its lanes together
@@ -244,7 +345,8 @@ def render(
             side_b = side_b + dry
         elif lanes:
             side_a = side_a + dry
-    mixed = dsp.limit(mixed)
+    # only where the clip mixes, so its ends are the songs as the player joins them (audit C12)
+    mixed = limit_span.limit(script, mixed)
     return Rendered(
         script,
         mixed,

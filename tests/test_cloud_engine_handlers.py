@@ -183,7 +183,57 @@ def test_a_file_that_is_not_audio_fails_as_bad_input(tmp_path):
 def test_each_pool_registers_only_its_own_handlers():
     # upload checks run on the light pool too (workers/cloud.py, workers/upload_check.py)
     assert set(cloud.handlers_for("cpu-light", "ffmpeg")) == {"play.proxy", "upload.check"}
-    assert set(cloud.handlers_for("cpu-heavy", "ffmpeg")) == {"analyse.song", "seam.render"}
+    # the cloud stem studio's sessions are heavy work too (work.catalogue, cloud.hosted_media)
+    assert set(cloud.handlers_for("cpu-heavy", "ffmpeg")) == {
+        "analyse.song", "seam.render", "studio.session",
+    }
     assert set(cloud.handlers_for("export", "ffmpeg")) == {"export.render"}
     # Spleeter on one window of a stored song (workers.stems_window, cloud.hosted_stems)
     assert set(cloud.handlers_for("gpu", "ffmpeg")) == {"stems.window"}
+
+
+def test_a_refresh_keeps_the_older_analysis_beats_and_measures_the_tone_bars(library):
+    """Audit C11: a refresh (`hosted_refresh.spec`) names the older analysis; the worker keeps its
+    beats (no beat model is loaded), measures the bar features again, tone bars included, and
+    names the features revision in the file and its provenance."""
+    from selecta.config import ANALYSIS_VERSION, FEATURES_REVISION
+
+    store, tmp_path, sides, _ = library
+    side = sides[0]
+
+    def no_model():
+        raise AssertionError("a refresh loads no beat model")
+
+    run = engine_handlers.handlers(analysers=no_model)
+    ref = {"source_sha256": side["source_sha256"], "source_key": side["source_key"],
+           "earlier_analysis": {"key": side["analysis_key"], "beats": "known"}}
+    job = _job("analyse.song", ref)
+    ctx = _ctx(store, tmp_path, job, "attempt-refresh")
+    result = run["analyse.song"](job, ctx)
+    assert result["input_hash"] == side["result"]["input_hash"]
+    assert abs(result["bpm"] - side["result"]["bpm"]) < 0.01
+    [output] = ctx.artifacts.outputs
+    assert output.provenance["models"] == {"beats": "known"}
+    assert output.provenance["versions"] == {"analysis": ANALYSIS_VERSION,
+                                             "features": FEATURES_REVISION}
+    with store.open_input(side["analysis_key"]) as path, np.load(path) as data:
+        first_beats = data["beats"].copy()
+    with store.open_input(result["keys"][0]) as path, np.load(path) as data:
+        summary = json.loads(str(data["summary"]))
+        beats, bars = data["beats"].copy(), data["bar_starts"].size
+        low, high = data["tone_low_bars"].copy(), data["tone_high_bars"].copy()
+    assert summary["features_revision"] == FEATURES_REVISION
+    assert np.allclose(beats, first_beats, atol=1e-3)
+    assert low.dtype == np.float32 and low.shape == (bars,) and high.shape == (bars,)
+    assert np.all(np.abs(low) <= 40) and np.all(np.abs(high) <= 40)
+
+
+def test_a_refresh_must_name_a_readable_older_analysis(library):
+    store, tmp_path, sides, run = library
+    side = sides[1]
+    for number, earlier in enumerate(({}, {"key": ""}, {"key": side["source_key"]})):
+        ref = {"source_sha256": side["source_sha256"], "source_key": side["source_key"],
+               "earlier_analysis": earlier}
+        job = _job("analyse.song", ref)
+        with pytest.raises(InputInvalid):
+            run["analyse.song"](job, _ctx(store, tmp_path, job, f"attempt-bad-refresh-{number}"))

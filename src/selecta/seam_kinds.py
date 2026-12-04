@@ -14,7 +14,7 @@ from selecta.lyrics.lrclib import Line
 
 # STUDIO_SESSION, MOVE_FLAGS and move_on live in the planner core now, which plans with them, and
 # NEAR_MISS beside its repair rule. They stay importable from here.
-from selecta.planner_core.moves import MOVE_FLAGS, STUDIO_SESSION, move_on  # noqa: F401
+from selecta.planner_core.moves import MOVE_FLAGS, STUDIO_SESSION, craft_salt, move_on  # noqa: F401
 from selecta.planner_core.repair import NEAR_MISS  # noqa: F401
 from selecta.planner_core.repair import good_enough as _good_enough
 
@@ -82,11 +82,34 @@ MOVES: dict[str, tuple[str, str]] = {
         "Double drop",
         "Aligns both builds so both drops land together on beat one with a clean bass handover.",
     ),
+    "mashup": (
+        "Mashup",
+        "A's vocals ride B's beat for a whole verse or chorus, then B's own voice takes over.",
+    ),
+    "acapella_out": (
+        "Vocals out",
+        "A drops to its voice alone for a bar or two, then B slams in on the one.",
+    ),
+    "backspin": (
+        "Backspin",
+        "A spins backwards like a record, and B lands on the next downbeat.",
+    ),
+    "reverse_reverb": (
+        "Reverse swell",
+        "B's first beat swells in backwards out of a room, landing on its downbeat.",
+    ),
 }
 
 WORD_MOVES = {"word_blend", "word_exchange", "phrase_roll", "word_cut"}
 
-STEM_MOVES = WORD_MOVES | {"vocal_ride", "stem_intertwine", "stem_studio", "stem_arrange"}
+STEM_MOVES = WORD_MOVES | {
+    "vocal_ride",
+    "stem_intertwine",
+    "stem_studio",
+    "stem_arrange",
+    "mashup",
+    "acapella_out",
+}
 
 
 def moves_on() -> dict[str, tuple[str, str]]:
@@ -117,34 +140,41 @@ class SeamRequest:
 
     @property
     def key(self) -> str:
-        # r11: the request is frozen, so its key never changes. It is kept on the instance
-        # (outside the fields, so equality, hashing and asdict() don't see it), and requests
-        # rebuilt with the same fields share one worked out before. The text is unchanged.
+        # r11: the request is frozen, so its key changes only with the flags that change what a
+        # seam sounds like (`craft_salt`). It is kept on the instance with that salt (outside the
+        # fields, so equality, hashing and asdict() don't see it), and requests rebuilt with the
+        # same fields and salt share one worked out before. The text is unchanged.
+        salt = craft_salt()
         cached = self.__dict__.get("_key")
-        if cached is None:
+        if cached is None or cached[0] != salt:
             # each value with its type, and floats by their text, so 1 and 1.0, True and 1,
             # or 0.0 and -0.0 (which json writes differently) never share a key
             values = tuple(map(self.__dict__.__getitem__, _REQUEST_FIELDS))
             same = (
                 tuple(map(type, values)),
                 tuple(repr(value) if type(value) is float else value for value in values),
+                salt,
             )
-            cached = _KEYS.get(same)
-            if cached is None:
-                cached = self._compute_key()
+            found = _KEYS.get(same)
+            if found is None:
+                found = self._compute_key(salt)
                 if len(_KEYS) >= _KEYS_KEPT:
                     _KEYS.clear()
-                _KEYS[same] = cached
+                _KEYS[same] = found
+            cached = (salt, found)
             object.__setattr__(self, "_key", cached)
-        return cached
+        return cached[1]
 
-    def _compute_key(self) -> str:
+    def _compute_key(self, salt: str | None = None) -> str:
         fields = asdict(self)
         # seams from before these existed keep their keys, and their audio
         for name in ("shape", "leave_after"):
             if fields[name] is None:
                 del fields[name]
-        text = json.dumps([fields, ANALYSIS_VERSION, RENDER_VERSION], sort_keys=True)
+        salt = craft_salt() if salt is None else salt
+        # likewise every seam made with the flags as shipped: the salt is only there when not
+        parts: list = [fields, ANALYSIS_VERSION, RENDER_VERSION, *([salt] if salt else [])]
+        text = json.dumps(parts, sort_keys=True)
         return hashlib.sha256(text.encode()).hexdigest()[:20]
 
 

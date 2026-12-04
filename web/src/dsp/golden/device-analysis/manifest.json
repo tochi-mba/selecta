@@ -7,8 +7,8 @@
   "beta": 9.0
  },
  "versions": {
-  "librosa": "1.0.0",
-  "numpy": "2.5.4",
+  "librosa": "1.0.1",
+  "numpy": "2.5.5",
   "scipy": "1.18.1",
   "soxr": "1.1.0",
   "pyloudnorm": "0.2.0"

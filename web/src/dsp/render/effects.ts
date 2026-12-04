@@ -1,8 +1,11 @@
-/** The send effects of src/selecta/render/dsp.py: the darkening echo and the noise-hall wash. */
+/** The effects of src/selecta/render/dsp.py: the sends (the darkening echo and the noise-hall
+ * wash), the turntable's own moves on A (vinyl brake, backspin) and B's reverse swell. Each follows
+ * Python's arithmetic step for step, so a script that stretches nothing renders here as it does
+ * there, sample for sample (the family-a goldens). */
 
 import { convolveStereo } from './convolve';
-import { type Channels, zeroPhaseHighpass, zeroPhaseLowpass } from './filters';
-import { f32, roundHalfEven } from './npy';
+import { type Channels, filtfilt, geomspace, lowpassSection, zeroPhaseHighpass, zeroPhaseLowpass } from './filters';
+import { f32, interp, roundHalfEven } from './npy';
 import { standardNormalsF32 } from './rng';
 import { SAMPLE_RATE } from './script';
 
@@ -99,4 +102,186 @@ export function reverbTail(send: Channels, decaySeconds: number, damping: number
   const scale = f32(wet);
   for (const channel of tail) for (let index = 0; index < channel.length; index += 1) channel[index] = f32(channel[index] * scale);
   return zeroPhaseHighpass(tail, returnHighpassHz);
+}
+
+/** `np.interp(x, np.arange(n), channel)` for one x, by numpy's arithmetic, so a read between two
+ * samples rounds as Python's does. */
+function readAt(channel: Float32Array, x: number): number {
+  const last = channel.length - 1;
+  if (x >= last) return channel[last];
+  if (x <= 0) return channel[0];
+  const j = Math.floor(x);
+  if (j === x) return channel[j];
+  return (channel[j + 1] - channel[j]) * (x - j) + channel[j];
+}
+
+/** `np.linspace(0, 1, count)[index]`: index times the step, the last exactly 1. */
+function unitAt(index: number, count: number): number {
+  return index === count - 1 ? 1 : index * (1 / (count - 1));
+}
+
+/** `vinyl_brake`: the motor switched off over `[startS, endS]`, speed and pitch falling together
+ * from 1x to 0.08x; audio outside the window untouched. */
+export function vinylBrake(audio: Channels, startS: number, endS: number): Channels {
+  const total = audio[0].length;
+  const lo = Math.max(0, roundHalfEven(startS * SAMPLE_RATE));
+  const hi = Math.min(total, roundHalfEven(endS * SAMPLE_RATE));
+  const span = hi - lo;
+  if (span <= 4) return audio;
+  const out = audio.map((channel) => Float32Array.from(channel));
+  for (let index = 0; index < span; index += 1) {
+    const u = unitAt(index, span);
+    // the integral of the speed 1 - 0.92 u^2
+    const position = lo + span * (u - (0.92 / 3.0) * u ** 3);
+    audio.forEach((channel, c) => {
+      out[c][lo + index] = f32(readAt(channel, position));
+    });
+  }
+  return out;
+}
+
+export const BACKSPIN_ATTACK = 0.06;
+export const BACKSPIN_FADE_FROM = 0.75;
+export const BACKSPIN_LEVEL = 0.8;
+export const BACKSPIN_MOST_HZ = 16000;
+export const BACKSPIN_ALIAS = 0.45;
+
+/** `_spin_path`: for each of a spin's `span` output samples, how far back it reads (samples) and
+ * how fast (samples per sample): (1 - (1 - u)^3)(1 - e^(-u/attack)), ending `backSamples` back. */
+export function spinPath(span: number, backSamples: number): { distance: Float64Array; speed: Float64Array } {
+  const shape = new Float64Array(span);
+  const slope = new Float64Array(span);
+  for (let index = 0; index < span; index += 1) {
+    const u = unitAt(index, span);
+    const rise = 1 - Math.exp(-u / BACKSPIN_ATTACK);
+    const left = 1 - u;
+    const turn = 1 - left ** 3;
+    shape[index] = turn * rise;
+    slope[index] = 3 * (left * left) * rise + (turn * Math.exp(-u / BACKSPIN_ATTACK)) / BACKSPIN_ATTACK;
+  }
+  const scale = backSamples / shape[span - 1];
+  const perSample = scale / (span - 1);
+  return { distance: shape.map((value) => value * scale), speed: slope.map((value) => value * perSample) };
+}
+
+/** `backspin`: the record thrown backwards over `[startS, endS]`, reading `backS` seconds back,
+ * fast then slowing, its level falling with the square root of the speed below real speed, fading
+ * over its last quarter, and silent after `endS`. Read through a bank of fixed zero-phase
+ * lowpasses crossfaded by each sample's own speed, so nothing aliases. */
+export function backspin(audio: Channels, startS: number, endS: number, backS: number): Channels {
+  const total = audio[0].length;
+  const lo = Math.max(0, roundHalfEven(startS * SAMPLE_RATE));
+  const hi = Math.min(total, roundHalfEven(endS * SAMPLE_RATE));
+  const span = hi - lo;
+  const back = Math.min(backS * SAMPLE_RATE, lo - 2.0);
+  if (span <= 4 || back <= 1) return audio;
+  const { distance, speed } = spinPath(span, back);
+  const first = Math.max(0, Math.floor(lo - distance[span - 1]) - 1);
+  const region = audio.map((channel) => channel.slice(first, lo + 2));
+  const cutoffs = new Float64Array(span);
+  let low = Infinity;
+  let high = -Infinity;
+  for (let index = 0; index < span; index += 1) {
+    const cutoff = Math.min(BACKSPIN_MOST_HZ, (BACKSPIN_ALIAS * SAMPLE_RATE) / Math.max(speed[index], 1));
+    cutoffs[index] = cutoff;
+    if (cutoff < low) low = cutoff;
+    if (cutoff > high) high = cutoff;
+  }
+  // `_filter_bank`'s members, as sweep_filter makes them
+  const count = Math.max(2, Math.ceil(Math.log2(Math.max(high / Math.max(low, 1), 1.01)) * 3) + 1);
+  const centres = geomspace(Math.max(low, 10), Math.min(high, SAMPLE_RATE * 0.45), count);
+  const logCentres = Float64Array.from(centres, Math.log);
+  const steps = Float64Array.from({ length: count }, (_, index) => index);
+  const lower = new Int32Array(span);
+  const fraction = new Float32Array(span);
+  const gain = new Float32Array(span);
+  for (let index = 0; index < span; index += 1) {
+    const where = interp(Math.log(cutoffs[index]), logCentres, steps);
+    lower[index] = Math.min(Math.trunc(where), count - 2);
+    fraction[index] = where - lower[index];
+    const fade = Math.min(Math.max((unitAt(index, span) - BACKSPIN_FADE_FROM) / (1 - BACKSPIN_FADE_FROM), 0), 1);
+    gain[index] = BACKSPIN_LEVEL * Math.sqrt(Math.min(speed[index], 1)) * Math.cos((fade * Math.PI) / 2);
+  }
+  const offset = lo - first;
+  const out = audio.map((channel) => {
+    const copy = Float32Array.from(channel);
+    copy.fill(0, hi);
+    return copy;
+  });
+  region.forEach((channel, c) => {
+    const below = new Float32Array(span);
+    const above = new Float32Array(span);
+    const member = new Float32Array(channel.length);
+    for (let m = 0; m < count; m += 1) {
+      let used = false;
+      for (let index = 0; index < span && !used; index += 1) used = lower[index] === m || lower[index] + 1 === m;
+      if (!used) continue;
+      filtfilt(lowpassSection(centres[m]), channel, member);
+      for (let index = 0; index < span; index += 1) {
+        if (lower[index] === m) below[index] = f32(readAt(member, offset - distance[index]));
+        else if (lower[index] + 1 === m) above[index] = f32(readAt(member, offset - distance[index]));
+      }
+    }
+    const target = out[c];
+    for (let index = 0; index < span; index += 1) {
+      const spun = f32(f32(below[index] * f32(1 - fraction[index])) + f32(above[index] * fraction[index]));
+      target[lo + index] = f32(spun * gain[index]);
+    }
+  });
+  return out;
+}
+
+/** `reverse_swell`: the beat landing at `atS` reversed, through the room of `reverbTail`, reversed
+ * back, so its reverb rises out of nothing into `atS` and stops there with a `fadeS` fade; its
+ * last half beat `wet` times the beat's own level (root mean square). The swell alone. */
+export function reverseSwell(
+  audio: Channels,
+  atS: number,
+  beatS: number,
+  decaySeconds: number,
+  damping: number,
+  wet: number,
+  returnHighpassHz: number,
+  fadeS = 0.005,
+): Channels {
+  const total = audio[0].length;
+  const out = audio.map(() => new Float32Array(total));
+  const at = roundHalfEven(atS * SAMPLE_RATE);
+  const size = roundHalfEven(beatS * SAMPLE_RATE);
+  if (size <= 0 || at <= 0 || at >= total) return out;
+  // the room's length (`room_response`)
+  const room = Math.trunc(decaySeconds * 1.5 * SAMPLE_RATE) + Math.trunc(0.015 * SAMPLE_RATE);
+  const hitLength = Math.min(size, total - at);
+  const send = audio.map((channel) => {
+    const reversed = new Float32Array(size + room);
+    for (let index = 0; index < hitLength; index += 1) reversed[size - 1 - index] = channel[at + index];
+    return reversed;
+  });
+  const tail = reverbTail(send, decaySeconds, damping, 1.0, returnHighpassHz);
+  const top = Math.min(room, Math.max(1, Math.trunc(size / 2)));
+  let riseEnergy = 0;
+  let hitEnergy = 0;
+  audio.forEach((channel, c) => {
+    // the reversed tail's last `top` samples are tail[size .. size + top - 1]
+    for (let index = 0; index < top; index += 1) { const value = tail[c][size + index]; riseEnergy += value * value; }
+    for (let index = 0; index < hitLength; index += 1) { const value = channel[at + index]; hitEnergy += value * value; }
+  });
+  const riseLevel = Math.sqrt(riseEnergy / (top * audio.length));
+  const hitLevel = Math.sqrt(hitEnergy / (hitLength * audio.length));
+  if (!(riseLevel > 0) || !(hitLevel > 0)) return out;
+  const scale = f32((wet * hitLevel) / riseLevel);
+  const begin = at - room;
+  const ramp = Math.min(at, roundHalfEven(fadeS * SAMPLE_RATE));
+  out.forEach((target, c) => {
+    const source = tail[c];
+    // rise[k] = tail[size + room - 1 - k], for k from 0 to room
+    for (let k = Math.max(0, -begin); k < room; k += 1) target[begin + k] = f32(source[size + room - 1 - k] * scale);
+    if (ramp > 1) {
+      for (let index = 0; index < ramp; index += 1) {
+        const closing = f32(Math.cos((unitAt(index, ramp) * Math.PI) / 2));
+        target[at - ramp + index] = f32(target[at - ramp + index] * closing);
+      }
+    }
+  });
+  return out;
 }

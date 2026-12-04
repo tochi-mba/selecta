@@ -4,6 +4,7 @@ from helpers import song_from_track
 from synth import SR, make_track
 
 from selecta import audio as audio_io
+from selecta import flags
 from selecta.analysis.song import Cue
 from selecta.audit import checks
 from selecta.lyrics.lrclib import Line
@@ -299,10 +300,16 @@ def test_choice_always_returns_something_playable(pair):
 
 
 def test_a_failed_style_falls_back_to_a_cut_on_the_one(tmp_path):
-    # The one last resort is a clean cut: the listener rated every clean cut well and a
-    # reasonless echo badly (planner/choose.py fallback_candidate).
+    # With smart routing off the one last resort is a clean cut: the listener rated every
+    # clean cut well and a reasonless echo badly (planner_core/choose.py fallback_candidate).
+    # With it on, a big tempo drop (120 to 85) brakes A down into B instead.
     a = song_from_track(tmp_path, "a", make_track(bpm=120, bars=48, seed=1))
     b = song_from_track(tmp_path, "b", make_track(bpm=85, bars=48, seed=2))
-    choice = choose_transition(a, b, style="bass_swap_blend")
+    with flags.bound({"planner.smart_routing": False}):
+        choice = choose_transition(a, b, style="bass_swap_blend")
     assert choice.fell_back
     assert choice.candidate.recipe.name == "cut_on_one"
+    with flags.bound({"planner.smart_routing": True}):
+        choice = choose_transition(a, b, style="bass_swap_blend")
+    assert choice.fell_back
+    assert choice.candidate.recipe.name == "vinyl_brake"

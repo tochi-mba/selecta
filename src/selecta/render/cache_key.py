@@ -21,7 +21,7 @@ import re
 from typing import Any
 
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE
-from selecta.render.script import Curve, Echo, Part, TransitionScript, Warp, Wash
+from selecta.render.script import FX_KEY, Curve, Echo, Part, TransitionScript, Warp, Wash
 from selecta.seam_kinds import RENDER_VERSION
 
 CACHE_SPEC_VERSION = "seam-v1"
@@ -84,7 +84,36 @@ def _part(part: Part) -> dict[str, Any]:
             "back": _r(part.key_move.back),
             "fade": _r(part.key_move.fade),
         }
+    if part.low_duck is not None:
+        # only a ducked part adds this, likewise
+        duck = part.low_duck
+        found["low_duck"] = {
+            "start": _r(duck.start),
+            "end": _r(duck.end),
+            "hits": [_r(hit) for hit in duck.hits],
+            "ramp": _r(duck.ramp),
+            "release": _r(duck.release),
+            "depth_db": _r(duck.depth_db),
+            "hold": _r(duck.hold),
+            "lead": _r(duck.lead),
+        }
+        if duck.swap is not None:
+            # only a duck with a swap to fall back on says so, so older keys stay as they were
+            found["low_duck"]["swap"] = _r(duck.swap)
     return found
+
+
+def _settings(value: Any) -> Any:
+    """An effect's settings from `meta["fx"]`, every number rounded as the rest of the key is."""
+    if isinstance(value, Curve):
+        return _curve(value)
+    if isinstance(value, dict):
+        return {str(key): _settings(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_settings(item) for item in value]
+    if isinstance(value, bool) or value is None or isinstance(value, str):
+        return value
+    return _r(value)
 
 
 def _plain_part(part: Part) -> dict[str, Any]:
@@ -131,8 +160,10 @@ def canonical_script(
     render_version: int = RENDER_VERSION,
     analysis_version: int = ANALYSIS_VERSION,
 ) -> dict[str, Any]:
-    """Deterministic canonical representation of every parameter affecting rendered samples."""
-    return {
+    """Deterministic canonical representation of every parameter affecting rendered samples. An
+    effect with settings of its own (`meta["fx"]`, `render.script.EFFECTS`) adds `fx`, only when
+    there is one, so every other clip keeps its key."""
+    spec = {
         "spec_version": CACHE_SPEC_VERSION,
         "style": str(script.style),
         "duration": _r(script.duration),
@@ -148,6 +179,10 @@ def canonical_script(
         "b": _part(script.b),
         "extras": [_part(extra) for extra in script.extras],
     }
+    fx = script.meta.get(FX_KEY) if isinstance(script.meta, dict) else None
+    if fx:
+        spec["fx"] = _settings(fx)
+    return spec
 
 
 def seam_cache_key(

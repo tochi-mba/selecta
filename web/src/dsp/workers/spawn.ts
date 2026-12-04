@@ -13,6 +13,7 @@
  * `owned: true` only for an array made solely for this call.
  */
 
+import type { BeatEstimate } from '../analysis/beatSource';
 import type { AnalysisRequest, AnalysisResponse, AnalysisTask } from './analysisWorker';
 
 export function spawnAnalysisWorker(): Worker {
@@ -36,7 +37,7 @@ export function analyseInWorker(
   pcm: Float32Array,
   sampleRate: number,
   tasks?: AnalysisTask[],
-  options: { owned?: boolean; timeoutMs?: number; channels?: Float32Array[]; beatModel?: { sha256: string } } = {},
+  options: { owned?: boolean; timeoutMs?: number; channels?: Float32Array[]; beatModel?: { sha256: string }; keptBeats?: BeatEstimate } = {},
 ): Promise<AnalysisResponse> {
   const id = nextRequestId;
   nextRequestId += 1;
@@ -45,6 +46,7 @@ export function analyseInWorker(
   const channels = options.channels;
   const request: AnalysisRequest = {
     id, sampleRate, pcm: sending.pcm, tasks, ...(channels ? { channels } : {}), ...(options.beatModel ? { beatModel: options.beatModel } : {}),
+    ...(options.keptBeats ? { keptBeats: options.keptBeats } : {}),
   };
   const moved = [...sending.transfer, ...(channels ?? []).map((channel) => channel.buffer as ArrayBuffer)];
   return new Promise((resolve, reject) => {

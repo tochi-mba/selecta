@@ -13,21 +13,23 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_hosted_stuck_jobs import hosted, song  # noqa: F401 - the shared hosted fixture
 
-from selecta import flags, hosted_caps, hosted_limits, hosted_render
+from selecta import flags, hosted_caps, hosted_estimate, hosted_limits, hosted_render
 from selecta.admin import read_models
 from selecta.admin.schema import platform_alerts
+from selecta.config import ANALYSIS_VERSION
 from selecta.notify import operator_alerts
 from selecta.notify.mail import RecordingSender
 from selecta.persistence import db_now, new_id, transaction
 from selecta.scheduling.policy import Lane, WorkerCaps
-from selecta.storage.keys import original_key
+from selecta.storage.keys import derived_key, original_key
 from selecta.storage.schema import assets
 from selecta.usage import allowances
 from selecta.usage.schema import allowance_counters
 from selecta.work import gateway_api
 from selecta.work.engine_build import engine_build
 from selecta.work.enqueue import JobSpec
-from selecta.work.schema import jobs
+from selecta.work.provenance import build as build_provenance
+from selecta.work.schema import artifacts, jobs
 
 # --- per-account caps (T-20261125-ea6b) ---------------------------------------------------------
 
@@ -48,14 +50,38 @@ def used(engine, workspace: str, kind: str) -> float:
             allowance_counters.c.kind == kind)).scalar() or 0.0)
 
 
+def live_jobs(engine, workspace: str) -> list:
+    with engine.connect() as conn:
+        return conn.execute(sa.select(jobs.c.id, jobs.c.lane, jobs.c.input_ref).where(
+            jobs.c.workspace_id == workspace,
+            jobs.c.state.notin_(("succeeded", "failed", "cancelled", "quarantined")))).all()
+
+
 def analysis_jobs(engine, workspace: str) -> list:
     with engine.connect() as conn:
         return conn.execute(sa.select(jobs.c.id, jobs.c.idempotency_key).where(
             jobs.c.workspace_id == workspace, jobs.c.type == "analyse.song")).all()
 
 
-def test_each_song_pays_for_its_first_analysis_once_and_the_rest_wait(hosted, small_caps,  # noqa: F811
-                                                                      monkeypatch):
+def _analysed(engine, workspace: str, found: dict, versions: dict) -> None:
+    """The song's analysis job finished and its artifact filed, made by `versions`."""
+    digest = hosted_render.analysis_hash(found["sha256"])
+    key = derived_key(workspace, "analysis", digest, "attempt-1", "analysis.npz")
+    with transaction(engine, workspace) as conn:
+        job_id = conn.execute(sa.select(jobs.c.id).where(
+            jobs.c.workspace_id == workspace, jobs.c.idempotency_key == digest)).scalar_one()
+        conn.execute(jobs.update().where(jobs.c.id == job_id).values(
+            state="succeeded", finished_at=db_now(conn),
+            result={"bpm": 120.0, "camelot": "8A", "keys": [key]}))
+        conn.execute(artifacts.insert().values(
+            id=new_id(), workspace_id=workspace, kind="analysis", input_hash=digest,
+            keys=[key], checksum="0" * 64, size_bytes=1024, job_id=job_id,
+            provenance=build_provenance(inputs={"source": found["sha256"]}, versions=versions,
+                                        models={"beats": "small0"}),
+            created_at=db_now(conn), last_used_at=db_now(conn)))
+
+
+def test_each_song_pays_for_its_first_analysis_once_and_the_rest_wait(hosted, small_caps):  # noqa: F811
     engine, work, workspace = hosted
     first, second, third = (song(engine, workspace, bytes([n]) * 64) for n in (1, 2, 3))
     made = hosted_render.prepare_songs(engine, work, workspace)
@@ -70,10 +96,27 @@ def test_each_song_pays_for_its_first_analysis_once_and_the_rest_wait(hosted, sm
     # asking again (a second tab, a retry of the request) takes nothing more
     hosted_render.prepare_songs(engine, work, workspace)
     assert used(engine, workspace, hosted_caps.ANALYSIS) == 2
-    # our engine version bump re-analyses both songs and never charges for it
-    monkeypatch.setattr(hosted_render, "ANALYSIS_VERSION", hosted_render.ANALYSIS_VERSION + 1)
+    # our engine version bump (audit C11): both songs stay ready on their older analysis and are
+    # refreshed in place, on the speculative lane, never charged for it, and asked for once
+    for found in (first, second):
+        _analysed(engine, workspace, found, {"analysis": ANALYSIS_VERSION})
     again = hosted_render.prepare_songs(engine, work, workspace, [first["id"], second["id"]])
-    assert again["queued"] == 2 and used(engine, workspace, hosted_caps.ANALYSIS) == 2
+    assert (again["queued"], again["ready"]) == (0, 2)
+    assert used(engine, workspace, hosted_caps.ANALYSIS) == 2
+    refreshes = [job for job in live_jobs(engine, workspace) if job.input_ref.get("refresh")]
+    assert len(refreshes) == 2 and {job.lane for job in refreshes} == {"speculative"}
+    status = {s["asset_id"]: s for s in hosted_render.songs_status(engine, workspace)["songs"]}
+    assert status[first["id"]]["analysis"] == {"state": "ready", "bpm": 120.0, "camelot": "8A"}
+    # spare-time work never holds a mix up: nothing here for a mix to wait for, worker or not
+    with transaction(engine, workspace) as conn:
+        durations = hosted_estimate.Durations(conn, workspace, hosted_render.FIRST_GUESS_S)
+        left = hosted_estimate.mix_estimate(conn, workspace, durations, slots=0,
+                                            now=db_now(conn))
+    assert left == {"estimate_s": 0, "estimate_why": None,
+                    "work": {"queued": 0, "running": 0, "slots": 0}}
+    hosted_render.prepare_songs(engine, work, workspace, [first["id"], second["id"]])
+    assert len([job for job in live_jobs(engine, workspace) if job.input_ref.get("refresh")]) == 2
+    assert used(engine, workspace, hosted_caps.ANALYSIS) == 2
     # a copy of the same bytes uploaded later shares the paid analysis
     copy_id = new_id()
     with transaction(engine, workspace) as conn:

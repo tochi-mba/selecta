@@ -25,7 +25,7 @@ import type { AnalysisResponse } from './workers/analysisWorker';
 import { analyseInWorker, spawnAnalysisWorker } from './workers/spawn';
 import { seamWorkStarted } from './seamWork';
 import { fadeSchedule, type SeamSchedule, type StretchedClip, type TrackTiming } from './seams';
-import { scriptSeam, type Ability, type ScriptRequest, type SeamAbilities } from './seamScript';
+import { RECENT_MOVES, scriptSeam, type Ability, type ScriptRequest, type SeamAbilities } from './seamScript';
 import { isStemMove, withStemMove, type StemReading, type StemStretcher } from './stemSchedule';
 import { rampCurve, timeStretch } from './stretch';
 import type { StretchRamp } from './stretchLimits';
@@ -259,7 +259,7 @@ function mixHistory(planned: ReadonlyMap<number, string>, beforeIndex: number): 
     usedMoves[move] = (usedMoves[move] ?? 0) + 1;
     recentMoves.push(move);
   }
-  return { usedMoves, recentMoves: recentMoves.slice(-4) };
+  return { usedMoves, recentMoves: recentMoves.slice(-RECENT_MOVES) };
 }
 
 /** A SeamProvider (engine/scheduler.ts) over the analysis and the seam script. */
@@ -443,9 +443,12 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
       const answer = fromCloud ? null : settled;
       const plan = answer && 'schedule' in answer ? answer : null;
       const chosenBy = plan ? plan.schedule.chosenBy : answer && 'declined' in answer ? { by: 'device' as const, note: answer.declined } : undefined;
-      // an injected analysis (tests, diagnostics) stands in for the worker's
-      const a = plan ? plan.scripted.a : options.timing ? options.timing(request.from, 'tail') : await analyse(request.from, 'tail');
-      const b = plan ? plan.scripted.b : options.timing ? options.timing(request.to, 'head') : await analyse(request.to, 'head');
+      // this device's own choice reads the songs' measured beat grids when it has them (engine
+      // audit D8), and analyses a slice of each only when it does not; an injected analysis
+      // (tests, diagnostics) stands in for the worker's
+      const measured = !plan && answer && 'measured' in answer ? answer.measured : undefined;
+      const a = plan ? plan.scripted.a : measured ? measured.a : options.timing ? options.timing(request.from, 'tail') : await analyse(request.from, 'tail');
+      const b = plan ? plan.scripted.b : measured ? measured.b : options.timing ? options.timing(request.to, 'head') : await analyse(request.to, 'head');
       const afterAnalysis = budgetState();
       if (!afterAnalysis.supported) throw new Error(afterAnalysis.reason ?? 'worker budget exhausted');
       if (disposed) return fadeSchedule(Math.max(30, a.durationSeconds - 5), 0, 'seam preparation stopped');

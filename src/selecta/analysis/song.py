@@ -7,6 +7,7 @@ time, so a song has several valid ones, and the planner scores them jointly with
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 from bisect import bisect_right
@@ -33,6 +34,12 @@ def load_features(*args, **kwargs):
 
 TARGET_LUFS = -14.0
 PEAK_CEILING_DB = -1.0
+GAIN_RANGE_DB = (-60.0, 24.0)
+"""The levels a song may play at (`level_db`): what an export accepts
+(`workers.export_join.check_timeline`, `hosted_render.GAIN_RANGE_DB`). A near-silent file would
+otherwise ask for over 100 dB of gain (C16)."""
+CLIP_CEILING_DB = -1.1
+"""The true peak a rendered clip is held to where its songs mix (`render.dsp.limit`)."""
 VOCAL_MARGIN = 0.25
 HOOK_LEAD_BARS = (4, 8, 16)
 # analysis.drops: a drop is a section that comes in this much louder than the bars before it (the
@@ -56,8 +63,23 @@ RHYTHM_ARRAYS = ("pattern_bars", "swing_bars")
 existed don't have them, and nothing re-analyses a library for them: an absent pattern is no
 opinion on rhythm. Read only with `planner.rhythm_fit` on, so with it off nothing more is read."""
 
-EXTRA_BAR_ARRAYS = ("vocal_bars", "keyness_bars", "centroid_bars", "sub_bass_bars")
-"""Optional per-bar vocal activity, tonal clarity, brightness, and sub-bass share arrays."""
+EXTRA_BAR_ARRAYS = (
+    "vocal_bars",
+    "keyness_bars",
+    "centroid_bars",
+    "sub_bass_bars",
+    "tone_low_bars",
+    "tone_high_bars",
+)
+"""Optional per-bar vocal activity, tonal clarity, brightness, sub-bass share and tone (bass and
+treble against the middle, in dB: `features.tone_bars`) arrays. A song analysed before one of
+them existed simply lacks it, which its reader takes as no opinion."""
+
+EXTRA_BAR_FLAGS = ("planner.smart_routing", "planner.move_shaping", "render.tone_match")
+"""The flags that read `EXTRA_BAR_ARRAYS`; with all of them off, none is read."""
+
+TONE_QUIET_DB = 30.0
+"""A bar this far below the song's loudest bar (`rms_db_bars`) is too quiet to say its tone."""
 
 
 def song_arrays() -> tuple[str, ...]:
@@ -65,7 +87,7 @@ def song_arrays() -> tuple[str, ...]:
     arrays = SONG_ARRAYS
     if flags.on("planner.rhythm_fit"):
         arrays = arrays + RHYTHM_ARRAYS
-    if flags.on("planner.smart_routing") or flags.on("planner.move_shaping"):
+    if any(flags.on(name) for name in EXTRA_BAR_FLAGS):
         arrays = arrays + EXTRA_BAR_ARRAYS
     return arrays
 
@@ -88,6 +110,17 @@ def genre_family(genre: str | None) -> Family:
         if re.search(pattern, text):
             return family  # type: ignore[return-value]
     return "other"
+
+
+def level_db(lufs: float, peak_db: float) -> float:
+    """The level a song plays at in a mix: up or down to `TARGET_LUFS`, never lifting its loudest
+    sample over `PEAK_CEILING_DB`, held inside `GAIN_RANGE_DB` (C16). 0 for a song whose loudness
+    or peak isn't a number. `hosted_render.gain_db` is this, rounded."""
+    wanted = min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peak_db)
+    if not math.isfinite(wanted):
+        return 0.0
+    low, high = GAIN_RANGE_DB
+    return float(min(high, max(low, wanted)))
 
 
 @dataclass(frozen=True)
@@ -134,6 +167,8 @@ class SongInfo:
     keyness_bars: np.ndarray | None = None
     centroid_bars: np.ndarray | None = None
     sub_bass_bars: np.ndarray | None = None
+    tone_low_bars: np.ndarray | None = None
+    tone_high_bars: np.ndarray | None = None
     _line_index: tuple | None = field(default=None, repr=False, compare=False)
     _phrases: dict[int, float] | None = field(default=None, repr=False, compare=False)
     _drops: list[int] | None = field(default=None, repr=False, compare=False)
@@ -148,8 +183,15 @@ class SongInfo:
 
     @property
     def gain_db(self) -> float:
-        """Loudness match, held back so a quiet song isn't pushed into clipping."""
-        return float(min(TARGET_LUFS - self.lufs, PEAK_CEILING_DB - self.peak_db))
+        """Loudness match, held back so a quiet song isn't pushed into clipping (`level_db`)."""
+        return level_db(self.lufs, self.peak_db)
+
+    @property
+    def headroom_db(self) -> float:
+        """How far the song's loudest sample sits under the clip limiter's ceiling once it plays
+        at `gain_db`: `CLIP_CEILING_DB - (peak_db + gain_db)`. A song held back by its own peak
+        has none (-0.1 dB); a loud master turned down to the target has the most."""
+        return float(CLIP_CEILING_DB - (self.peak_db + self.gain_db))
 
     @property
     def period(self) -> float:
@@ -285,6 +327,26 @@ class SongInfo:
         lo = max(0, start_bar)
         hi = min(max(lo + 1, end_bar), self.centroid_bars.size)
         return float(np.mean(self.centroid_bars[lo:hi])) if hi > lo else 1800.0
+
+    def tone(self, start_bar: int, end_bar: int) -> tuple[float, float] | None:
+        """The song's bass and treble against its middle in dB (`tone_low_bars`,
+        `tone_high_bars`) across `[start_bar, end_bar)`: the median of the bars loud enough to
+        say (within `TONE_QUIET_DB` of the song's loudest bar). None when the song has no tone
+        facts or fewer than two such bars there: no opinion."""
+        low, high = self.tone_low_bars, self.tone_high_bars
+        if low is None or high is None or low.size == 0 or low.shape != high.shape:
+            return None
+        lo = max(0, int(start_bar))
+        hi = min(int(end_bar), low.size)
+        if hi - lo < 2:
+            return None
+        keep = np.ones(hi - lo, dtype=bool)
+        level = self.rms_db_bars
+        if level is not None and level.shape == low.shape:
+            keep = level[lo:hi] >= float(np.max(level)) - TONE_QUIET_DB
+        if int(np.count_nonzero(keep)) < 2:
+            return None
+        return float(np.median(low[lo:hi][keep])), float(np.median(high[lo:hi][keep]))
 
     def breakdown_spans(self) -> list[tuple[int, int]]:
         """Contiguous low-energy/low-bass breakdown spans (>= 4 bars) useful for breakdown swaps."""
@@ -693,8 +755,8 @@ def _rhythm(features: dict, bars: int) -> dict:
 
 
 def _extra_bars(features: dict, bars: int) -> dict:
-    """Optional 1-D per-bar arrays (`vocal_bars`, `keyness_bars`, `centroid_bars`, `sub_bass_bars`)
-    when present and matching the song's bar count."""
+    """Optional 1-D per-bar arrays (`EXTRA_BAR_ARRAYS`) when present and matching the song's bar
+    count."""
     out: dict[str, np.ndarray] = {}
     for name in EXTRA_BAR_ARRAYS:
         arr = features.get(name)

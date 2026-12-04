@@ -34,8 +34,17 @@ export class FakeNode {
     this.connections.push(target);
     return target;
   }
-  disconnect() {
-    this.connections.length = 0;
+  /** All connections, or (as Web Audio does) only those to `target`, throwing when there are
+   * none to it. */
+  disconnect(target?: unknown) {
+    if (target === undefined) {
+      this.connections.length = 0;
+      return;
+    }
+    if (!this.connections.includes(target)) throw new Error('not connected to that node');
+    for (let index = this.connections.length - 1; index >= 0; index -= 1) {
+      if (this.connections[index] === target) this.connections.splice(index, 1);
+    }
   }
 }
 

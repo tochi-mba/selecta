@@ -33,10 +33,11 @@ axis 0 is sequential. The port's `npy.ts` reproduces both.
 | Identity read | `is_identity`: every slope within 2e-4 of 1 | Copy `round((source[0] - window_origin) * 44100)` onwards to `round(output[0] * 44100)`, for `min(count - start, available, round(span * 44100))` samples |
 | Stretched read | `dsp.stretch_to_warp` | Below |
 | Pocket nudge | `_pocket_lag` on placed A and B (before any moves) | Below |
+| Low duck | `_low_ends` on placed A and nudged B, when A has a `low_duck` | Below |
 | Moves | `_apply_moves` per part | Below |
 | Sum | `dry_a + dry_b + tails_a + tails_b`, then each extra's `dry + tails` in order | float32, left to right |
 | Sides for the audit | A's and B's dry signals; with `meta.stem_lanes`, each extra's dry joins B if `follows_b`, else A | |
-| Limit | `dsp.limit(mixed)` | Below |
+| Limit | `limit_span.limit(script, mixed)`: `dsp.limit` with the script's span and a 1,323-sample edge | Below |
 
 **Stretch (`stretch_to_warp`).** The segment is the source from `round((source[0] - 0.5 -
 window_origin) * 44100)` (at least 0) to `round((source[-1] + 0.5 - window_origin) * 44100)`.
@@ -89,10 +90,44 @@ a non-positive peak, or a peak under 1.25 times the median score; parabolic refi
 1 ms are dropped. B (and every extra with `follows_b`) is then read at `n + lag * 44100 * taper`
 by `fine_warp`, the taper falling from 1 at the overlap's end to 0 at the clip's last sample.
 
+**Low duck (`render/duck.py`, `duck.ts`; flag `render.low_duck`).** Only A ducks, under B's
+kicks; a duck on B or an extra is refused. First, over the duck's window (at least 4 s of it,
+centred), `onset_offset` of placed A and nudged B with a 45 ms reach: within 2 ms the duck plays.
+Otherwise, when the duck names a `swap` (seconds of song B, through B's warp, minus the nudge), A's
+low gain is A's low curve at `start` until 8 ms before `swap - lead`, falling linearly to 0
+there, and B's the mirror, rising to B's low curve at `end`, for the samples from `ceil(start *
+44100)` to `floor(end * 44100)`; with no `swap` nothing changes. When it plays: each hit (seconds
+of song B, through B's warp, minus the nudge) snaps to the sample within 662 of
+`round(hit * 44100)` where the 200 Hz zero-phase lowpass of B's mono (`int(start * 44100) - 1102`
+to `int(end * 44100) + 1102`) rises most, `(E[n+220] - E[n]) - (E[n] - E[n-220])` over the float64
+running sum `E` of its squares (first maximum; none above 0 keeps the hit). A's low gain from
+`int(start * 44100)` to `int(end * 44100)` inclusive is its curve times `10 ** (-depth * w * d /
+20)` (float64, then float32), `depth` clipped to 0..6 dB, `w` the window
+`clip(min((t - start) / ramp, (end - t) / ramp), 0, 1)` with `ramp` at most half the window, `d`
+the largest over hits of 0 until `hit - lead - 0.003`, rising linearly to 1 at `hit - lead`, 1
+until `hit + hold`, falling linearly to 0 at `hit + hold + release`. The low gains stand in for
+the low curves in `_apply_moves`, which splits the bands whenever one is given.
+
 **Limit (`dsp.limit`).** True peak per sample from `soxr.resample(x, 44100, 176400, "HQ")`, the
 largest of each four, at least the sample peak; `needed = min(1, 10^(-1.1/20) / peak)`; nothing
 changes if every value is 1. Else a minimum over 3,529 samples (80 ms, odd), a moving average of
 the same width (scipy's running double sum, `mode="nearest"`), the smaller of that and `needed`.
+The port's renderer keeps the envelope (`limitMeasured`): where the gain left every sample a
+true-peak base reads untouched the clip's envelope is the input's, the rest is measured again, and
+the clip's true peak goes to the audit with the render (`Rendered.truePeakDb`), so the clip is not
+measured twice (engine audit D10).
+
+A clip is limited only where it mixes (audit C12; `render/limit_span.py`, `limitSpan.ts`). Songs
+play at a -1 dBFS sample peak, and their true peaks can sit over -1.1 dBTP, so limiting a whole
+clip turned the native song down at each end and the level stepped at the joins. The span is read
+from the script alone: the overlap; where two parts' heard warps meet; where a part is changed (a
+gain, low, mid or high curve away from 1, a filter, a key move, a duck, any extra layer, the vinyl
+brake); and from an echo or wash send's first point to where its tail dies (the echo's repeats
+above 1% times its delay; 1.5 times the wash's decay plus 15 ms); widened by 50 ms each side and
+rounded half to even into samples. `needed` is 1 outside the span; after the filters the gain is
+exactly 1 from one window (3,529 samples) beyond the span, and `1 - (1 - gain) * ease` near the
+ends, where `ease = clip(min(i - 1323, n - 1 - 1323 - i) / 3529, 0, 1)` in float64, rounded to
+float32 (kept as it is where `ease` is 1), so the first and last 1,323 samples are the songs.
 
 **in_context.** Native A from `a_source_start - before` to 30 ms past the clip's start, times A's
 gain; the clip; native B from 30 ms before `b_source_end` for `after` seconds, times B's gain.
@@ -108,11 +143,11 @@ Every value is rounded as Python rounds it (`round(x, n)`, half to even on the e
 | vocal overlap | Skipped for an overlap under 0.5 s or `meta.wordplay`. Every 50 ms of the overlap, both sides singing (given spans, or lyric lines) and at least 0.25 on `meta.vocal_gains` or the fader; seconds, 2 places. With no spans and no lyrics: value 0, passes only if the overlap is 8 s or less | at most 2 s | shorten |
 | phrase integrity | A cut mid-line (0.2 s margins) where A's voice is up, or B entering mid-line; 0 or 1 | 0 | move_cue |
 | quiet time | 50 ms frames of the mix's mono RMS under 0.22 of the mean, from 2 s before to 2 s after the overlap; seconds, 2 places | at most 1.2 s plus `quiet_allowed` | close_gap |
-| entry level | RMS of 3 s after the overlap over 3 s before it, dB, 2 places; under 1 s of either passes as 0 with no fix | at most 2.5 dB | move_cue |
+| entry level | RMS of 3 s after the overlap over 3 s before it (before `meta.drop_lift.kill` when that is earlier: a drop lift's kill is on purpose), dB, 2 places; under 1 s of either passes as 0 with no fix | at most 2.5 dB | move_cue |
 | level fall | 3 s before the overlap against 1 to 8 s after it, dB; skipped if too short | at most 3.5 dB | move_cue |
 | low end clash | Overlaps of 1 s or more: 100 ms frames of each dry side's 200 Hz lowpass, share where both exceed 0.3 of the loudest, 3 places | at most 0.15 | change_recipe |
 | harmony | Overlaps of 4 s and `meta.bars` 4 or more: chroma of each dry side (mono, resampled to 22,050 Hz, 4096-point frames every 2048, tuning estimated, no normalisation), roughness together over the mean of each alone, 3 places | at most 0.16, or 0.24 under 8 bars | shorten |
-| true peak | `soxr` 4 times over, dBTP, 2 places | at most -0.9 (limit -1.0 plus 0.1) | change_recipe |
+| true peak | `soxr` 4 times over, dBTP, 2 places, read only where the limiter governs: the span less 1,323 + 3,529 samples at each end of the clip (`limit_span.governed`) | at most -0.9 (limit -1.0 plus 0.1) | change_recipe |
 | stretch | Largest warp slope away from 1 of A and B, percent, 2 places | at most 8 | change_recipe |
 
 `audit_facts` keeps whether all passed and each failure's name, value, limit and fix.
@@ -144,7 +179,7 @@ one, echo out, delay throw, reverb wash, a stem seam with six lanes); family **b
 | Pocket nudge | 6.5e-7 samples | 1e-3 samples | port nudged 6.3 and -4.8 ms where Python did not | none |
 | Clip after the limiter; `in_context` | 1.2e-7; 0 | 1e-6 | 1.3 (different audio) | none |
 | Every audit check's value | 0 (identical) | 1% of the limit's scale | beat alignment 5.0 ms, entry level 0.32 dB, level fall 0.27 dB, quiet time 0.05 s, harmony 0.003, true peak 0.39 dB, stretch 0 | none |
-| Verdict and fix of each check | all equal | equal | all 30 equal | equal unless Python is within 10% of the limit (listed: ramp-132 beat alignment, 20.3 against 20) |
+| Verdict and fix of each check | all equal | equal | all 30 equal | equal unless Python is within 10% of the limit (listed: ramp-132 beat alignment, 20.3 against 20), or known apart (sweep-128 beat alignment: Rubber Band 37.7 ms, WSOLA 13.1 ms; T-20261204-8246) |
 | Loudness (playback meter); true peak | 0.0000 LU; 0.0000 dB | 0.05 LU; 0.05 dB | 0.194 LU; 0.39 dB | 0.5 LU; none |
 | Onsets | every one at 0 ms | every one at 0 ms | 77 to 94% within 10 ms, median 0 to 2.9 ms, worst 44 ms | at least 70% within 10 ms, median at most 5 ms |
 | Repair rule (38 cases); script JSON | exact | exact | | |
@@ -160,10 +195,27 @@ the same audit. A stretched script does not: its clip is WSOLA's, not Rubber Ban
 the id `web-render-1+wsola-stretch-v1`. On these three its verdicts matched; its numbers did not.
 It is never to be presented as the Desktop engine's render.
 
+**Signalsmith Stretch for warps (`render.device_stretch`, off by default; engine audit D16).**
+With the flag named on, the render worker stretches warps with Signalsmith Stretch 1.3.2, the
+phase vocoder already vendored for the key move (`render/warpSignalsmith.ts`): each block of input
+goes in with the output its warp piece's rate asks for, read where the stretcher is hearing
+(`inputLatency` behind the input), so the stretched part is exactly as long as the warp says, and
+`stretch_to_warp` removes what drift is left as for any stretcher. A module that cannot load falls
+back to WSOLA. Its clips carry `web-render-1+signalsmith-stretch-1.3.2-warp-v1` and are kept on the
+device under that id only. On the three family-b fixtures (`deviceStretch.golden.test.ts`), the
+share of Rubber Band's onsets with one of its own within 10 ms was 0.974, 1.000 and 0.987 (WSOLA:
+0.935, 0.769, 0.923), the median distance 0 ms on all three (WSOLA: 0, 2.9, 2.9 ms), loudness
+within 0.2 LU, and every audit verdict away from its limit matched. The check also runs on
+fixtures made fresh outside the repository:
+`python tools/device_render_golden.py --out <folder>`, then
+`SELECTA_STRETCH_GOLDEN_DIR=<folder> npx vitest run src/dsp/render/deviceStretch.golden.test.ts`.
+The owner's listening pass and a timing on a phone are listed under Still to do.
+
 ## Implementation ids, memory and time
 
 - `web-render-1` (`render/ids.ts`): render, in_context, audit and the repair rule; every result
-  names it with its stretcher: `web-render-1+wsola-stretch-v1`.
+  names it with its stretcher: `web-render-1+wsola-stretch-v1`, or
+  `web-render-1+signalsmith-stretch-1.3.2-warp-v1` with `render.device_stretch`.
 - The worker (`workers/renderWorker.ts`, a sibling of the analysis worker so a skipped song can
   end it without ending a whole-song measurement) receives only the windows the script reads
   (`engine.neededWindows`, one per source: two for a recipe's blend, seven for the stem seam
@@ -177,6 +229,8 @@ It is never to be presented as the Desktop engine's render.
 
 ## Still to do
 
-A better stretcher than WSOLA (to-do T-20261126-afe7), a faster sweep (T-20261126-1ed4), and
-timings on a tablet and a phone (T-20261126-d1a3). Playback, render-ahead and the repair loop are
+A better stretcher than WSOLA (to-do T-20261126-afe7: Signalsmith Stretch is built behind
+`render.device_stretch` and measured above; it waits for the owner's listening pass before its
+default changes), a faster sweep (T-20261126-1ed4), and timings on a tablet and a phone
+(T-20261126-d1a3). Playback, render-ahead and the repair loop are
 in docs/engineering/device-studio-playback.md.

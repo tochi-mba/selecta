@@ -86,6 +86,10 @@ export const CLEAN_MOVE_NAMES: Record<string, string> = {
   word_cut: 'Word cut',
   word_blend: 'Word blend',
   phrase_roll: 'Phrase roll',
+  mashup: 'Mashup',
+  acapella_out: 'Vocals out',
+  backspin: 'Backspin',
+  reverse_reverb: 'Reverse swell',
 };
 
 /** Turn any move id or server label into a clean human label with zero underscores. */

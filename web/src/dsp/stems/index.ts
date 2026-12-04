@@ -6,8 +6,10 @@ export * from './cache';
 export * from './deviceGate';
 export * from './gate';
 export * from './model';
+export * from './named';
 export * from './observable';
 export * from './prefetch';
+export * from './shared';
 export * from './windows';
 export { hasWebGpu, loadStemRuntime, type StemBackend, type StemRuntime } from './runtime';
 export {

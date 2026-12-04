@@ -22,10 +22,14 @@ export const PLANNER_MOVES: Readonly<Record<string, { live: SeamMove; beatmatche
   drop_swap: { live: 'drop_swap', beatmatched: false },
   // exits.py: 2-bar high-pass low-end sweep building tension, then B snaps in full on beat 1
   hp_tension_cut: { live: 'hp_tension_cut', beatmatched: false },
-  // exits.py: turntable brake / tension loop roll mapped cleanly onto live FX moves
+  // exits.py: the turntable brake, A's speed and pitch falling together into a cut; the live
+  // engine plays the same brake (seamScript.ts rate events)
   vinyl_brake: { live: 'vinyl_brake', beatmatched: false },
-  loop_roll_build: { live: 'loop_roll_build', beatmatched: false },
-  // double_drop plays as a beatmatched bass-swap blend live when not pre-rendered
+  // exits.py: A's last bar repeated in ever shorter slices; the live engine cannot repeat a
+  // playing song (it would play a filter drop under this name), so only the rendered path plays it
+  loop_roll_build: null,
+  // double_drop plays as a beatmatched bass-swap blend live when not made ahead, and the record
+  // says so (accountSeams.ts playAsPlanned writes the swap on the schedule's `degraded`)
   double_drop: { live: 'bass_swap_blend', beatmatched: true },
   // blend.py rides both songs to a shared tempo; the live engine never changes the playing song's speed
   tempo_ramp: null,
@@ -37,6 +41,15 @@ export const PLANNER_MOVES: Readonly<Record<string, { live: SeamMove; beatmatche
   // bridge.py walks A's tempo to B's over sixteen bars (move.tempo_bridge); the live engine never
   // changes the playing song's speed, so only the rendered path plays it, from the script
   tempo_bridge: null,
+  // mashup.py lays A's separated voice over B's beat for a whole section (move.mashup), and
+  // acapella.py leaves A's voice alone before B slams in (move.acapella_out): both play from A's
+  // vocal stem, which the live engine has no way to split while it plays, so only the rendered path
+  mashup: null,
+  acapella_out: null,
+  // spins.py plays A backwards (move.backspin) or B's first beat reversed through a room
+  // (move.reverse_reverb); the live engine cannot read a song backwards, so only the rendered path
+  backspin: null,
+  reverse_reverb: null,
 };
 
 /** The live move for a planner move, or null when it has none. */

@@ -142,8 +142,9 @@ export function startFactsUploader(options: UploaderOptions): () => void {
         if (later.has(song.songId) || !proven.has(sha)) continue;
         const facts = await read(sha);
         if (!facts) continue;
-        // the best measurement here: the neural tracker's once it has measured the song
-        const version = factsVersion(facts.beat_source);
+        // the best measurement here: the neural tracker's once it has measured the song, and this
+        // port's once it has (until then an older port's, named as such)
+        const version = factsVersion(facts.beat_source, facts.implementation);
         const mark = `${version}:${sha}`;
         if (before === mark) continue;
         const holds = accountHolds(account.get(song.songId), version);

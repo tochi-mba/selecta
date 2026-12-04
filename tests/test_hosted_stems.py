@@ -25,7 +25,7 @@ import soundfile as sf
 from brain_helpers import song_info
 
 from selecta import flags, hosted_render, hosted_stems
-from selecta.config import ANALYSIS_VERSION, Settings
+from selecta.config import ANALYSIS_KEY_VERSION, Settings
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION, CannotRender
 from selecta.workers import engine_core
@@ -56,7 +56,7 @@ def test_a_core_seam_is_marked_only_with_hosted_stems_on_and_both_sides_hash_it_
     ref = spec.input_ref
     assert ref["mix_context"] == ctx
     worker = _worker_hash({"a": "a" * 64, "b": "b" * 64, "style": None,
-                           "analysis": ANALYSIS_VERSION, "render": RENDER_VERSION,
+                           "analysis": ANALYSIS_KEY_VERSION, "render": RENDER_VERSION,
                            **engine_core.hash_part(ref["a"], ref["b"], ref["mix_context"])})
     assert ref["output"]["input_hash"] == worker == hosted_render.seam_hash(
         "a" * 64, "b" * 64, None, core)

@@ -1,12 +1,15 @@
 import type { SongFacts } from '../dsp/analysis/song';
+import type { StemSet } from '../dsp/stems';
 import { LEAVE_AFTER_SECONDS } from '../dsp/seams';
 import { SeamRenderer } from '../dsp/workers/renderSpawn';
 import { accountMeasured, askWithin, type Request } from './accountFacts';
 import { createClipStore } from './clipStore';
 import { feelFor } from './mixFeel';
+import { pairVerdicts } from './pairVerdicts';
 import { DeviceStudio, type Asker, type CandidatesAnswer, type StudioSong, type VarietyContext } from './deviceStudio';
 import { reportSeam } from './seamReports';
 import { songFacts } from './songFacts';
+import { studioStems } from './studioStems';
 
 /** The device studio as the shell's player wires it (cloud.device_render): the planner's answers
  * from the account, songs decoded by the playing speaker, one render worker, clips kept on the
@@ -29,6 +32,12 @@ export type StudioWiring = {
   /** A song by catalogue id when its file is on this device: the file's hash and its decode, the
    * speaker's own. For a request's transitions, whose song is not in the mix yet. */
   songHere?(songId: number): Promise<{ song: StudioSong; decoded(): Promise<AudioBuffer | null>; data(): Promise<ArrayBuffer> } | null>;
+  /** The stems the player split ahead for a song's last or first stretch, from the cache only,
+   * so every take's audit hears who sings (studioStems.ts). */
+  aheadStems?(songId: number, part: 'tail' | 'head'): Promise<StemSet | null>;
+  /** Where the song at a position would end in the mix if every song played whole, in seconds
+   * (planner.mix_variety's clock); null when not known. */
+  mixSecond?(index: number): number | null;
 };
 
 // the account's request for each workspace whose player made a studio, so the Listening Room can
@@ -72,8 +81,9 @@ export async function prepareRequestSeams(workspaceId: string, pairs: readonly {
   return asked.length;
 }
 
-/** The two planning requests the studio makes: song ids, the settle rule, an index and the feel
- * the pair's mix was made with (mixFeel.ts), no more. */
+/** The two planning requests the studio makes: song ids, the settle rule (or the previous seam's
+ * end), an index, the feel the pair's mix was made with (mixFeel.ts) and the moves the member rated
+ * for the pair (pairVerdicts.ts), no more. */
 export function planningCalls(request: Request, workspaceId?: string) {
   const post = <T,>(path: string, body: unknown) => askWithin<T>(request, path, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
@@ -84,8 +94,12 @@ export function planningCalls(request: Request, workspaceId?: string) {
     return language ? { language } : {};
   };
   return {
-    candidates: (a: number, b: number, variety?: VarietyContext) => post<CandidatesAnswer>('/planning/candidates', { a, b, leave_after: LEAVE_AFTER_SECONDS, scripts: STUDIO_SCRIPTS, ...feel(a, b), ...(variety ?? {}) }),
-    script: async (a: number, b: number, index: number, fingerprint: string, variety?: VarietyContext) => (await post<{ script?: unknown }>('/planning/candidates/script', { a, b, leave_after: LEAVE_AFTER_SECONDS, option: index, fingerprint, ...feel(a, b), ...(variety ?? {}) }))?.script ?? null,
+    // leave_after: the settle rule, or the previous seam's end when the first answer started
+    // inside it (studioLeave.ts, the browser half of audit C1)
+    // the member's Good and Bad for the pair's moves (pairVerdicts.ts, audit D13), the same for an
+    // answer and its scripts
+    candidates: async (a: number, b: number, variety?: VarietyContext, leaveAfter?: number) => post<CandidatesAnswer>('/planning/candidates', { a, b, leave_after: leaveAfter ?? LEAVE_AFTER_SECONDS, scripts: STUDIO_SCRIPTS, ...feel(a, b), ...(variety ?? {}), ...(await pairVerdicts(request, a, b)) }),
+    script: async (a: number, b: number, index: number, fingerprint: string, variety?: VarietyContext, leaveAfter?: number) => (await post<{ script?: unknown }>('/planning/candidates/script', { a, b, leave_after: leaveAfter ?? LEAVE_AFTER_SECONDS, option: index, fingerprint, ...feel(a, b), ...(variety ?? {}), ...(await pairVerdicts(request, a, b)) }))?.script ?? null,
   };
 }
 
@@ -104,6 +118,8 @@ export function makeDeviceStudio(wiring: StudioWiring): DeviceStudio {
   const renderer = new SeamRenderer();
   const factsOf = wiring.facts ?? ((sha: string) => songFacts(sha));
   const calls = planningCalls(wiring.request, wiring.workspaceId);
+  // a mashup's or vocals out's stems are split on this device, never sent anywhere
+  const stems = studioStems({ workspaceId: wiring.workspaceId, aheadStems: wiring.aheadStems });
   const studio = new DeviceStudio({
     candidates: calls.candidates,
     script: calls.script,
@@ -114,11 +130,13 @@ export function makeDeviceStudio(wiring: StudioWiring): DeviceStudio {
       return account.has(a.songId) && account.has(b.songId);
     },
     audio: (index) => wiring.decodedAt(index),
+    mixSecond: wiring.mixSecond,
     songAudio: wiring.songHere ? async (song) => (await decodes.get(song.sha)?.()) ?? null : undefined,
     level: (buffer) => wiring.level(buffer),
     // every window is cut for its call alone, so it is moved to the worker, never copied
     render: (script, sources, options) => renderer.render(script, sources, { signal: options.signal, timeoutMs: options.timeoutMs, vocalSpans: options.vocalSpans, owned: true }),
     store: createClipStore(),
+    stems,
     log: import.meta.env.DEV ? (line) => console.info(line) : undefined,
     stop: () => {
       renderer.end();

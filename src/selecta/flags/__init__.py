@@ -458,6 +458,12 @@ def bound(answers: Mapping[str, bool] | None) -> Iterator[None]:
         _bound.reset(token)
 
 
+def bound_answers() -> Mapping[str, bool] | None:
+    """The answers `bound` holds here, or None outside a `bound` block. The same object for as
+    long as the block lasts, so a caller can tell when the answers it worked from have changed."""
+    return _bound.get()
+
+
 def carry[T](function: Callable[..., T]) -> Callable[..., T]:
     """`function`, run with the flags bound where `carry` was called, for a thread to run."""
     context = contextvars.copy_context()

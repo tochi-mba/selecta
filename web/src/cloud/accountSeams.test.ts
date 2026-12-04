@@ -70,7 +70,8 @@ describe('the planner move table', () => {
     expect(liveMoveFor('drop_swap')).toEqual({ live: 'drop_swap', beatmatched: false });
     expect(liveMoveFor('hp_tension_cut')).toEqual({ live: 'hp_tension_cut', beatmatched: false });
     expect(liveMoveFor('vinyl_brake')).toEqual({ live: 'vinyl_brake', beatmatched: false });
-    expect(liveMoveFor('loop_roll_build')).toEqual({ live: 'loop_roll_build', beatmatched: false });
+    // this device cannot repeat a song while it plays: a planned loop roll is not played as planned (D12)
+    expect(liveMoveFor('loop_roll_build')).toBeNull();
     expect(liveMoveFor('double_drop')).toEqual({ live: 'bass_swap_blend', beatmatched: true });
     expect(liveMoveFor('tempo_ramp')).toBeNull();
     expect(liveMoveFor('delay_throw')).toBeNull();
@@ -78,9 +79,13 @@ describe('the planner move table', () => {
     expect(liveMoveFor('loop_room')).toBeNull();
     expect(liveMoveFor('tempo_bridge')).toBeNull();
     expect(liveMoveFor('word_cut')).toBeNull();
+    // the DJ craft moves only play from the planner's rendered script
+    for (const move of ['mashup', 'acapella_out', 'backspin', 'reverse_reverb']) expect(liveMoveFor(move)).toBeNull();
     expect(liveMoveFor('toString')).toBeNull();
     // every recipe in planner_core/recipes/__init__.py all_recipes has a row, the flagged ones too
     expect(Object.keys(PLANNER_MOVES).sort()).toEqual([
+      'acapella_out',
+      'backspin',
       'bass_swap_blend',
       'cut_on_one',
       'delay_throw',
@@ -91,7 +96,9 @@ describe('the planner move table', () => {
       'hp_tension_cut',
       'loop_roll_build',
       'loop_room',
+      'mashup',
       'reverb_wash',
+      'reverse_reverb',
       'tempo_bridge',
       'tempo_ramp',
       'vinyl_brake',
@@ -153,9 +160,21 @@ describe('a transition from the account', () => {
     expect((answer as { schedule: { style: string } }).schedule.style).toBe('cut_on_one');
   });
 
+  it('records a double drop played live as a blend, so the record says what was heard (D11)', async () => {
+    const account = fakeAccount({ candidates: () => ({ options: [{ index: 0, option: option('double_drop', 8, 48, 8) }] }) });
+    const answer = await plannerFor(account)(ask());
+    if (!answer || !('schedule' in answer)) throw new Error(`no plan: ${JSON.stringify(answer)}`);
+    expect(answer.schedule.style).toBe('bass_swap_blend');
+    expect(answer.schedule.degraded).toEqual(expect.arrayContaining([
+      { wanted: 'double_drop', instead: 'bass_swap_blend', reason: expect.stringMatching(/ plays here as a /) },
+    ]));
+  });
+
   it('leaves the choice to this device when nothing plays as planned', async () => {
     const account = fakeAccount({ candidates: () => ({ options: [{ index: 0, option: option('tempo_ramp', 4, 48, 8) }] }) });
-    expect(await plannerFor(account)(ask())).toEqual({ declined: 'no planned move plays here as planned' });
+    // the decline carries both songs' measured timing, for the device's own choice (engine audit D8)
+    const answer = await plannerFor(account)(ask());
+    expect(answer).toMatchObject({ declined: 'no planned move plays here as planned', measured: { a: { beats: expect.any(Array) }, b: { beats: expect.any(Array) } } });
   });
 
   it('leaves the choice to this device when a song isn\'t measured in the account, without asking to plan', async () => {
@@ -186,13 +205,15 @@ describe('a transition from the account', () => {
   it('leaves the choice to this device when the planned exit is already too close', async () => {
     const account = fakeAccount({ candidates: () => ({ options: [{ index: 0, option: option('cut_on_one', 0, 50, 4) }] }) });
     const heard = () => ({ index: 0, seconds: barAt(50) - LATE_GUARD_SECONDS / 2 });
-    expect(await plannerFor(account, { heard })(ask())).toEqual({ declined: 'the planned exit was too close to prepare' });
+    expect(await plannerFor(account, { heard })(ask())).toMatchObject({ declined: 'the planned exit was too close to prepare', measured: expect.any(Object) });
   });
 
   it('asks nothing when the member chose the transition, or a flag is off or not named', async () => {
     const account = fakeAccount();
-    expect(await plannerFor(account)(ask({ settings: { move: 'echo_out' } }))).toBeNull();
-    expect(await plannerFor(account)(ask({ settings: { exit_bar: 40 } }))).toBeNull();
+    // the member's own choice is planned here, on the songs' measured timing (engine audit D8)
+    const measured = { measured: { a: { beats: expect.any(Array) }, b: { beats: expect.any(Array) } } };
+    expect(await plannerFor(account)(ask({ settings: { move: 'echo_out' } }))).toMatchObject(measured);
+    expect(await plannerFor(account)(ask({ settings: { exit_bar: 40 } }))).toMatchObject(measured);
     for (const flags of [{ 'cloud.brain': false, 'cloud.device_analysis': true }, { 'cloud.device_analysis': true }, {}] as Record<string, boolean>[]) {
       setFlags(flags);
       expect(await plannerFor(account)(ask())).toBeNull();

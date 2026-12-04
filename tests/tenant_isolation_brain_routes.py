@@ -27,6 +27,8 @@ BRAIN_SCOPED: dict[tuple[str, str], dict | None] = {
     ("POST", "/api/planning/order"): {"songs": [1, 2]},
     ("POST", "/api/planning/ideas"): {"songs": [1]},
     ("POST", "/api/planning/suggest"): {"songs": [1, 2]},
+    # song edits (`planner.song_edits`): one of the caller's own songs between its two seams
+    ("POST", "/api/planning/edits"): {"song": 1, "entered": 10.0, "leave": 60.0},
     # seams in Cloud (engine_store.seams); the report reads its body after the workspace check
     ("PUT", "/api/seams/{key}"): None,
     ("GET", "/api/seams"): None,

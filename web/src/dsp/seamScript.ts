@@ -16,6 +16,11 @@
  *  - tempo_ramp: a short (4-bar) bass-trading overlap with B stretched to A's tempo, then eased
  *    back over 32 beats (styles/blend.py RAMP_LONG_BEATS). Local mode also drifts A toward the
  *    two songs' geometric mean; the browser keeps A native, as for every stretched seam below;
+ *  - drop_swap, hp_tension_cut: a breath or a low-end sweep into a declicked cut on the one;
+ *  - vinyl_brake: A's speed and pitch fall together over its last two beats (rate events, the
+ *    curve of `dsp.vinyl_brake`) under a closing low-pass, then a cut on the one;
+ *  - loop_roll_build: the live engine cannot repeat the playing song, so it plays hp_tension_cut and
+ *    records that on `degraded`; only a clip made ahead plays the real roll;
  *  - auto: SelectaDJ picks, in local mode's preference order (chooseMove), and says why.
  * Exits sit on an 8-bar phrase line of A's grid unless the seam names a bar, as local mode
  * leaves on a cue rather than wherever the song happens to end.
@@ -35,13 +40,14 @@
  *    beats drift by at most an eighth of a beat, or becomes a fade;
  *  - EQ and filter moves need the move chain (seamMoves.ts) -> the plain blend without them;
  *  - low or ambiguous tempo confidence, or no beatmatch capability -> a fade (seams.ts rule).
- * The 30 s `leave_after` settle rule and the 16 s window bound of seams.ts hold for every move.
+ * The 30 s `leave_after` settle rule and the 32 s window bound of seams.ts (MAX_WINDOW_SECONDS) hold
+ * for every move.
  */
 
 import { fadeInPoints, fadeOutPoints } from './crossfade';
 import { currentMoveTaste } from '../cloud/accountTaste';
 import { SEAM_EFFECTS_IMPLEMENTATION, type EchoSpec, type WashSpec } from './seamEffects';
-import { SEAM_MOVES_IMPLEMENTATION } from './seamMoves';
+import { brakeSpeed, SEAM_MOVES_IMPLEMENTATION } from './seamMoves';
 import { stretchRefusal } from './stretchLimits';
 import {
   confident,
@@ -91,6 +97,12 @@ export type SeamAbilities = {
   echo: Ability;
 };
 
+/** The earlier moves a seam is chosen with, newest last: the technique ledger's window
+ * (`RECENT_WINDOW` in src/selecta/planner_core/techniques.py, `hosted_context.RECENT_MOVES`), so
+ * the browser's own choice, the device studio and the cloud studio all look as far back as the
+ * server does. */
+export const RECENT_MOVES = 12;
+
 export interface ScriptRequest {
   a: TrackTiming;
   b: TrackTiming;
@@ -113,7 +125,8 @@ export interface ScriptRequest {
   taste?: Readonly<Record<string, number>>;
   /** Counts of moves already used earlier in this mix, for DJ variety. */
   usedMoves?: Readonly<Record<string, number>>;
-  /** Ordered list of the most recent moves used earlier in this mix, for back-to-back cooldown. */
+  /** Ordered list of the most recent moves used earlier in this mix, for back-to-back cooldown,
+   * at most `RECENT_MOVES` of them. */
   recentMoves?: readonly string[];
   /** cloud.phase_lock: an unstretched overlap may drift this many milliseconds, not an eighth of a
    * beat (about 59 ms at 128 BPM, well into a flam). */
@@ -192,6 +205,11 @@ export function barsThatFit(wanted: number, beatSeconds: number, tempoGap: numbe
 /** Local mode's universal fallback and its tempo-free moves need only A's beat: B lands on its
  * chosen entry, on its own beat when that is known. */
 const TEMPO_FREE: readonly SeamMove[] = ['cut_on_one', 'echo_out', 'reverb_wash', 'drop_swap', 'hp_tension_cut', 'vinyl_brake', 'loop_roll_build'];
+/** The vinyl brake's length in A's beats (exits.py, without move shaping) and how many straight
+ * pieces its speed curve is drawn with live. */
+export const BRAKE_BEATS = 2;
+const BRAKE_STEPS = 16;
+export const LOOP_ROLL_LIVE_REASON = 'this device cannot repeat a song while it plays, so the loop roll plays as a filter drop';
 /** No family in local mode gets an overlap shorter than this: every rated 4-bar one was disliked. */
 export const AUTO_MIN_BARS = 8;
 /** Below this tempo gap the grids barely drift, so nothing is stretched. */
@@ -420,6 +438,13 @@ export function scriptSeam(asked: ScriptRequest): SeamSchedule {
     degraded.push({ wanted: String(request.move), instead: 'blend', reason: 'SelectaDJ in the browser does not know this move' });
     move = 'blend';
   }
+  if (move === 'loop_roll_build') {
+    // the live engine cannot repeat the playing song's last bar (exits.py loop_roll_build); what it
+    // can play is the sweep and the cut, which is the filter drop, so it plays and says that
+    // (engine audit D12). A clip made ahead plays the real loop roll.
+    degraded.push({ wanted: 'loop_roll_build', instead: 'hp_tension_cut', reason: LOOP_ROLL_LIVE_REASON });
+    move = 'hp_tension_cut';
+  }
   if (move !== 'auto' && move !== 'blend' && request.allowed && !request.allowed.includes(move)) {
     degraded.push({ wanted: move, instead: 'auto', reason: 'that move is off for this account' });
     move = 'auto';
@@ -511,16 +536,16 @@ export function scriptSeam(asked: ScriptRequest): SeamSchedule {
       ];
       return done({ ...finish(events, cut - d, d * 1.25, move, degraded, abilities.eqFilters.ok, true), effects: { wash: { ...washFor(), decaySeconds: 0.85 } } });
     }
-    if (move === 'hp_tension_cut' || move === 'loop_roll_build') {
+    if (move === 'hp_tension_cut') {
       const d = CUT_DECLICK_SECONDS;
-      const sweepBars = move === 'loop_roll_build' ? 1 : 2;
+      const sweepBars = 2;
       const sweepStart = Math.max(0, cut - beat * BEATS_PER_BAR * sweepBars);
       const events: SeamEvent[] = [
         { deck: 'b', kind: 'start', at: cut - d, sourceAt: Math.max(0, entry - d) },
         { deck: 'a', kind: 'eq', band: 'low', at: sweepStart, value: 1 },
-        { deck: 'a', kind: 'eq', band: 'low', at: cut, value: move === 'loop_roll_build' ? 0.2 : 0.28 },
+        { deck: 'a', kind: 'eq', band: 'low', at: cut, value: 0.28 },
         { deck: 'a', kind: 'filter', filter: 'highpass', at: sweepStart, hz: 70 },
-        { deck: 'a', kind: 'filter', filter: 'highpass', at: cut, hz: move === 'loop_roll_build' ? 950 : 460 },
+        { deck: 'a', kind: 'filter', filter: 'highpass', at: cut, hz: 460 },
         { deck: 'a', kind: 'gain', at: cut - d * 0.25, value: 1 },
         { deck: 'a', kind: 'gain', at: cut + d, value: 0 },
         { deck: 'b', kind: 'gain', at: cut - d, value: 0 },
@@ -530,20 +555,26 @@ export function scriptSeam(asked: ScriptRequest): SeamSchedule {
       return done(finish(events, cut - d, d * 1.25, move, degraded, true, false));
     }
     if (move === 'vinyl_brake') {
+      // exits.py vinyl_brake as the live engine plays it, the real brake (engine audit D12): over
+      // A's last two beats its speed and pitch fall together (seamMoves.ts applyRate, the curve of
+      // dsp.vinyl_brake) under a low-pass closing from 14 kHz to 1.2 kHz, then B lands on the one
       const d = CUT_DECLICK_SECONDS;
-      const brakeStart = Math.max(0, cut - beat * 1.5);
+      const brakeStart = Math.max(0, cut - beat * BRAKE_BEATS);
+      const rate: SeamEvent[] = Array.from({ length: BRAKE_STEPS + 1 }, (_, step) => ({
+        deck: 'a' as const, kind: 'rate' as const, at: brakeStart + ((cut - brakeStart) * step) / BRAKE_STEPS, value: brakeSpeed(step / BRAKE_STEPS),
+      }));
       const events: SeamEvent[] = [
-        { deck: 'b', kind: 'start', at: cut - d, sourceAt: Math.max(0, entry - d) },
-        { deck: 'a', kind: 'filter', filter: 'lowpass', at: brakeStart, hz: 18000 },
-        { deck: 'a', kind: 'filter', filter: 'lowpass', at: cut, hz: 180 },
-        { deck: 'a', kind: 'gain', at: brakeStart, value: 1 },
-        { deck: 'a', kind: 'gain', at: cut, value: 0.25 },
+        { deck: 'b', kind: 'start', at: cut - d * 1.5, sourceAt: Math.max(0, entry - d * 1.5) },
+        { deck: 'a', kind: 'filter', filter: 'lowpass', at: brakeStart, hz: 14000 },
+        { deck: 'a', kind: 'filter', filter: 'lowpass', at: cut, hz: 1200 },
+        ...rate,
+        { deck: 'a', kind: 'gain', at: cut - d * 2, value: 1 },
         { deck: 'a', kind: 'gain', at: cut + d, value: 0 },
-        { deck: 'b', kind: 'gain', at: cut - d, value: 0 },
+        { deck: 'b', kind: 'gain', at: cut - d * 1.5, value: 0 },
         { deck: 'b', kind: 'gain', at: cut - d * 0.25, value: 1 },
         { deck: 'a', kind: 'stop', at: cut + d + 1e-6 },
       ];
-      return done(finish(events, cut - d, d * 1.25, move, degraded, true, false));
+      return done(finish(events, cut - d * 1.5, d * 1.25, move, degraded, true, false));
     }
     // reverb_wash: only A's last two beats go into the room, and A fades over one beat
     const events: SeamEvent[] = [

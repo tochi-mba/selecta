@@ -361,12 +361,15 @@ export function startTonalProfiler(options: ProfilerOptions): () => void {
     worker ??= (options.workerFactory ?? spawnAnalysisWorker)();
     const tasks: AnalysisTask[] = withProfile ? ['song', 'profile'] : ['song'];
     const seconds = channels[0].length / FACTS_RATE;
-    const neural = beats?.kind === 'neural' ? beats : null;
+    // measured before by an older port: its beats are kept, so only the rest is measured again
+    const earlier = (await facts.keptBeats?.(sha, beats?.implementation).catch(() => null)) ?? null;
+    const neural = beats?.kind === 'neural' && !earlier ? beats : null;
     const answer = await analyseInWorker(worker, new Float32Array(0), FACTS_RATE, tasks, {
       owned: true,
       timeoutMs: FACTS_TIMEOUT_MS + (neural ? Math.ceil(seconds * NEURAL_MS_PER_AUDIO_SECOND) : 0),
       channels,
       ...(neural ? { beatModel: { sha256: neural.sha256 } } : {}),
+      ...(earlier ? { keptBeats: earlier } : {}),
     });
     // the model would not load or run here: the lighter source measured, and stays for a day
     if (neural && answer.beatFallback) noteBeatModelFailure();

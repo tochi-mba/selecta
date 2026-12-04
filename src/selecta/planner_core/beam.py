@@ -74,6 +74,10 @@ MOVE_NAMES = {
     "hp_tension_cut": "filter drop",
     "vinyl_brake": "vinyl brake",
     "loop_roll_build": "loop roll",
+    "mashup": "mashup",
+    "acapella_out": "vocals out",
+    "backspin": "backspin",
+    "reverse_reverb": "reverse swell",
 }
 HANDOFF_WEIGHT = 0.45
 MIX_FIT_WEIGHT = 0.25

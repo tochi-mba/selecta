@@ -239,6 +239,28 @@ describe('the seam provider', () => {
     provider.dispose();
   });
 
+  it('plays its own choice on the measured grids the account declined with, analysing nothing (engine audit D8)', async () => {
+    const posted: unknown[] = [];
+    const workerFactory = () => ({
+      addEventListener: () => undefined, removeEventListener: () => undefined,
+      postMessage: (request: unknown) => { posted.push(request); },
+      terminate: () => undefined,
+    }) as unknown as Worker;
+    const period = 0.5;
+    const grid = (duration: number) => ({ beats: Array.from({ length: Math.floor(duration / period) }, (_, beat) => beat * period), tempo: { bpm: 120, confidence: 0.9, ambiguous: false }, durationSeconds: duration });
+    const provider = makeWorkerSeamProvider({
+      settingsFor: () => ({ move: 'blend' }), abilities: () => abilitiesFrom(status), calibration: workerEvidence().calibration,
+      deviceId: TEST_DEVICE, now: () => TEST_NOW, workerFactory,
+      planned: async () => ({ declined: 'no planned move plays here as planned', measured: { a: grid(90), b: grid(90) } }),
+    });
+    const song = clicks(120, 90);
+    const schedule = await provider({ fromIndex: 0, from: song, toIndex: 1, to: song });
+    expect(posted).toEqual([]);
+    expect(schedule.kind).toBe('beatmatch');
+    expect(schedule.chosenBy).toEqual({ by: 'device', note: 'no planned move plays here as planned' });
+    provider.dispose();
+  });
+
   it('never shrinks the analysis below the slice a beat grid needs', async () => {
     let now = TEST_NOW;
     const pcmLengths: number[] = [];

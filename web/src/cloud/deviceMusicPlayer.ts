@@ -27,6 +27,8 @@ import { seamShown } from './blendState';
 import { handoffWatcher, noteHandoffHeard, pageOnScreen } from '../audio/handoffHeard';
 import { saveSongLength } from './songLength';
 import { accountSeamPlanner, type AccountSeamAnswer, type AccountSeamAsk } from './accountSeams';
+import type { EditsProvider } from '../engine/schedulerEdits';
+import { songEditsProvider } from './songEdits';
 import { deviceRenderOn, type StudioSong } from './deviceStudio';
 import { makeDeviceStudio } from './studioWiring';
 import { CloudSeams, cloudPairsOf, cloudSeamsOn, withCloudSeams, type CloudPair } from './cloudSeams';
@@ -80,6 +82,8 @@ export type PlayerFacts = {
   /** cloud.offline_playback: a volume (0 to 100) set here while offline, which wins over the
    * session's last word until it has been sent. */
   heldVolume?: number | null;
+  /** planner.song_edits: the playing song's edit as it plays here (BrowserSpeaker.heard). */
+  heard?: ReturnType<BrowserSpeaker['heard']>;
 };
 
 /** The one-vocabulary status for these facts (copy.ts), or null when nothing is playing. */
@@ -156,6 +160,8 @@ export function nowStateFrom(facts: PlayerFacts, sound: { volume: number; muted:
     volume: level == null ? sound.volume : Math.max(0, Math.min(1, level / 100)),
     muted: level === 0 || sound.muted,
     ...(shown.blend ? { blend: shown.blend } : {}),
+    // an edit's own clock for the progress bar, only while that song is the one shown
+    ...(engineHere && facts.heard && shown.position === position ? { heard: { songTime: facts.heard.seconds, length: facts.heard.length, spans: facts.heard.spans } } : {}),
   };
 }
 
@@ -493,6 +499,8 @@ export type SeamWiring = {
   deviceId?: string | null;
   /** The account's planner for each transition (accountSeams.ts); without it this device chooses. */
   planned?: (ask: AccountSeamAsk) => Promise<AccountSeamAnswer>;
+  /** planner.song_edits: each song's edit between its seams (songEdits.ts). */
+  edits?: EditsProvider;
 };
 
 /** Opens the engine from a press and makes this device's speaker. Injectable for tests. */
@@ -556,6 +564,7 @@ export const startBrowserEngine: EngineStarter = async (resolve, queueLength, se
     const speaker = engine.createSpeaker({
       audio: opened, probe, resolve, queueLength, seam, decoded,
       planAhead: seamLeadOn,
+      edits: seams?.edits,
       // devices.background_play: keep time on the audio clock too, read as it runs
       background: backgroundPlayOn,
       level: (buffer) => (seamLeadOn() ? songLevels().of(buffer) : Promise.resolve(1)),
@@ -696,6 +705,9 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     keepSoundWhenHidden(() => backgroundPlayOn() && (speakerNow.current?.state().phase !== 'playing' || presence.current?.playing() === true));
     return () => keepSoundWhenHidden(null);
   }, []);
+  // the stem prefetcher (cloud.browser_stems, stems/usePlayerStems.ts), made below once the
+  // song playing is known; the seam path and the studio read it through this ref
+  const prefetchRef = useRef<StemPrefetcher | null>(null);
   // cloud.device_render: transitions rendered ahead in play order, from the speaker's own decodes
   const studio = useMemo(() => makeDeviceStudio({
     request: (path, init) => apiNow.current(path, init, workspaceId),
@@ -708,6 +720,13 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
       if (!found?.held || (found.source ?? 'device') !== 'device') return null;
       return { song: found.held, data: found.data, decoded: async () => (await speakerNow.current?.decodedSource({ id: found.id, data: found.data })) ?? null };
     },
+    // who sings in the stems split ahead for the next transitions (usePlayerStems), for the audit
+    aheadStems: async (songId, part) => {
+      const song = songs.current.find((item) => item.song_id === songId);
+      const window = song ? stemWindow(song.duration, part) : null;
+      return prefetchRef.current && window ? prefetchRef.current.readStems(songId, window) : null;
+    },
+    mixSecond: (index) => songs.current.slice(0, index + 1).reduce((total, song) => total + (song.duration > 0 ? song.duration : 0), 0),
   }), [workspaceId, resolver]);
   useEffect(() => () => studio.dispose(), [studio]);
   // cloud.studio_seams: transitions between cloud library songs made in the cloud, two ahead
@@ -726,9 +745,6 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   const cloudPrepared = useSyncExternalStore(useCallback((listen: () => void) => cloud.onChange(listen), [cloud]), () => cloud.prepared(), () => cloud.prepared());
   // the song each lossless file plays, for Listen's waveforms
   const cloudFiles = useRef(new Map<string, number>());
-  // the stem prefetcher (cloud.browser_stems, stems/usePlayerStems.ts), made below once the
-  // song playing is known; the seam path reads it through this ref
-  const prefetchRef = useRef<StemPrefetcher | null>(null);
   const seamsRef = useRef<PlayedRecord[]>([]);
   const stemReading = useMemo<StemReading>(() => ({
     read: async (songId, part) => {
@@ -749,6 +765,11 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     onPlanned: (record) => setSeams((kept) => [...kept, { ...record, pair: [songs.current[record.fromIndex]?.song_id ?? null, songs.current[record.toIndex]?.song_id ?? null] as const }].slice(-SEAMS_KEPT)),
     allowed: () => (browserMovesOn() ? browserMovesAllowed() : undefined),
     stems: stemReading,
+    // planner.song_edits: each song's edit between its seams, as numbers only (songEdits.ts)
+    edits: songEditsProvider({
+      request: (path, init) => apiNow.current(path, init, workspaceId),
+      songIdAt: (index) => songs.current[index]?.song_id ?? null,
+    }),
     // the cloud studio first for its own seams, then the account's planner (cloudSeams.ts)
     planned: withCloudSeams(cloud, accountSeamPlanner({
       request: (path, init) => apiNow.current(path, init, workspaceId),
@@ -897,6 +918,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   const facts: PlayerFacts = {
     mix, view: pb.view, speaking: pb.isSpeaker(), here, engine, refusal,
     serverNow: pb.serverNow(), said: '', seam: seams[seams.length - 1] ?? null, seams, clock,
+    heard: speaker?.heard() ?? null,
     heldVolume: offlinePlaybackOn() ? pb.heldVolume() : null,
   };
   const player = useMemo(() => new LocalFirstPlayer(facts, actions), []);

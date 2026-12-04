@@ -70,12 +70,18 @@ def test_a_large_library_is_sampled_for_each_plan_in_upload_order():
 
 
 # --- (4) a version bump names new work; nothing stored under the old version is reused ---------
+# (an analysis is the exception, audit C11: it is filed under a pinned key and refreshed in place,
+# `hosted_refresh`, so a bump never leaves every song unready; tests/test_hosted_refresh.py)
 
 
 def test_an_engine_version_bump_changes_every_hosted_hash(monkeypatch):
     before = (hosted_render.analysis_hash("a" * 64),
               hosted_render.seam_hash("a" * 64, "b" * 64, "blend"))
-    monkeypatch.setattr(hosted_render, "ANALYSIS_VERSION", hosted_render.ANALYSIS_VERSION + 1)
+    # an analysis refreshed in place (ANALYSIS_VERSION) keeps its beats and its key, so its seams
+    # keep theirs: both hashes name the pinned key version, the worker's rule too
+    assert not hasattr(hosted_render, "ANALYSIS_VERSION")
+    monkeypatch.setattr(hosted_render, "ANALYSIS_KEY_VERSION",
+                        hosted_render.ANALYSIS_KEY_VERSION + 1)
     assert hosted_render.analysis_hash("a" * 64) != before[0]
     assert hosted_render.seam_hash("a" * 64, "b" * 64, "blend") != before[1]
     monkeypatch.undo()

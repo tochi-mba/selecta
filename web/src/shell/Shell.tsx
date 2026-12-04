@@ -18,6 +18,7 @@ import { attentionWords, jobAttention, useJobsStatus } from '../state/jobs';
 import { announce, Drawer, LiveRegion } from '../ui/controls';
 import { Icon, type IconName } from '../ui/Icon';
 import { playLabel, SEAM_LABEL, songArtist, songTitle, timeLabel, transportClock } from '../audio/transportWords';
+import { heardClock } from '../engine/playMap';
 import { pageStart } from '../ui/focusReturn';
 import { ThemeMenu } from '../ui/ThemeChoice';
 import { Toaster } from '../ui/toasts';
@@ -63,7 +64,9 @@ export function VolumeControl({ player, now }: { player: PlayerLike; now: NowSta
  * player. The player itself lives above every page, so nothing here can start or stop the music by
  * appearing or going away. */
 function MiniPlayer({ player, now, song, hasNext, onRequests, waiting, cloud, closing, boxRef, note }: { player: PlayerLike; now: NowState; song: MixItem; hasNext: boolean; onRequests: () => void; waiting: number; cloud: boolean; closing: boolean; boxRef: RefObject<HTMLElement | null>; note?: ReactNode }) {
-  const progress = now.duration > 0 && Number.isFinite(now.songTime) ? Math.min(Math.max(now.songTime / now.duration, 0), 1) : 0;
+  // planner.song_edits: a song that plays an edit counts its heard seconds (engine/playMap.ts)
+  const heard = heardClock(now);
+  const progress = heard.length > 0 && Number.isFinite(heard.time) ? Math.min(Math.max(heard.time / heard.length, 0), 1) : 0;
   const on = useFlags();
   // ADR-0477: the cover, the glowing head and the beat targets exist only while their part of the
   // feel is on, so with the flags off the bar is exactly what it was
@@ -137,7 +140,7 @@ function MiniPlayer({ player, now, song, hasNext, onRequests, waiting, cloud, cl
       <PageLink to="/listen" className="mini-song" title={`${songTitle(song)} - ${songArtist(song)}`} share={share}>
         {showArt && <span ref={art} className="mini-art" data-vt={closing ? undefined : 'player-art'} style={unnamed}><CoverArt seed={song.song_id} songId={song.song_id} size="small" /></span>}
         <b key={song.song_id} ref={title} style={unnamed} title={song.title} dir="auto">{songTitle(song)}</b>
-        <span title={song.artist} dir="auto">{songArtist(song)} · {timeLabel(now.songTime, now.duration)}{now.inSeam ? ` · ${SEAM_LABEL}` : ''}</span>
+        <span title={song.artist} dir="auto">{songArtist(song)} · {timeLabel(heard.time, heard.length)}{now.inSeam ? ` · ${SEAM_LABEL}` : ''}</span>
         {/* UF-0373-08: an interrupted output, a lost device or a song that won't load is said here
             too, so the reason the music stopped is visible on every page, not only on Listen */}
         {now.notice && now.phase !== 'playing' && <span className="mini-notice" role="status">{now.notice}</span>}
