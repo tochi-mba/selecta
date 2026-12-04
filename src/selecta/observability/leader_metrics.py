@@ -8,11 +8,13 @@
   before counts once on `selecta_invariant_violations_total{invariant="accepted_job_lost"}`.
 - `backup_freshness` (10 min): when the nightly dump script last wrote `LATEST` in the backup
   bucket (`selecta_backup_last_success_timestamp_seconds`). It needs a read-only key for that
-  bucket; without one the task is off and `selecta maintain` names the settings.
+  bucket; without one the task is off and `selecta maintain` names the settings. A bucket with
+  no `LATEST` has never been backed up, so the gauge reads 0 and the staleness alert fires.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Mapping
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -23,6 +25,7 @@ from sqlalchemy.engine import Engine
 from selecta import persistence
 from selecta.observability import metrics
 from selecta.scheduling.policy import LANES
+from selecta.storage.objects import R2NotFound
 from selecta.work import queue_health
 from selecta.work.model import JobState
 from selecta.work.schema import jobs
@@ -32,6 +35,8 @@ BACKUP_ENV = (
     "SELECTA_BACKUP_ACCESS_KEY_ID", "SELECTA_BACKUP_SECRET_ACCESS_KEY",
 )
 LATEST = "LATEST"
+
+log = logging.getLogger(__name__)
 
 
 def oldest_queued(engine: Engine) -> dict[str, float]:
@@ -73,8 +78,16 @@ class LostJobs:
 
 
 def latest_backup(head: Callable[[str, str], Any], bucket: str) -> float:
-    """When the dump script last wrote `LATEST`, as epoch seconds, and set the gauge."""
-    stamp = parsedate_to_datetime(str(head(bucket, LATEST).last_modified)).timestamp()
+    """When the dump script last wrote `LATEST`, as epoch seconds, and set the gauge.
+
+    No `LATEST` means no dump has ever finished: the gauge reads 0 so the staleness alert
+    fires, and the log says so in one line rather than a traceback every run.
+    """
+    try:
+        stamp = parsedate_to_datetime(str(head(bucket, LATEST).last_modified)).timestamp()
+    except R2NotFound:
+        log.warning("No backup has been written to %s yet: %s is missing", bucket, LATEST)
+        stamp = 0.0
     metrics.set_gauge("selecta_backup_last_success_timestamp_seconds", stamp)
     return stamp
 

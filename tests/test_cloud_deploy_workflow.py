@@ -84,6 +84,8 @@ HOOK_SECRETS = {
     "RENDER_DEPLOY_HOOK_MAINTAIN",
     "MODAL_TOKEN_ID",
     "MODAL_TOKEN_SECRET",
+    # read only by the "Staging awake" step: a deploy waits while staging sleeps (cloud-power.yml)
+    "RENDER_API_KEY",
 }
 
 
@@ -134,8 +136,16 @@ def test_deploy_hooks_stand_in_for_staging_only_until_the_broker_exists():
     ]
     # API and gateway first, the workers once both run the new build (selecta.work.engine_build)
     assert order == sorted(order)
-    for step in hooks["steps"][order[0] + 1:]:
-        assert step["if"] == "steps.hooks.outputs.ready == 'true'", step.get("name")
+    awake = next(i for i, step in enumerate(hooks["steps"]) if step.get("id") == "awake")
+    assert order[0] < awake < order[1]
+    assert hooks["steps"][awake]["if"] == "steps.hooks.outputs.ready == 'true'"
+    assert "cloud_power.py status --environment staging" in hooks["steps"][awake]["run"]
+    assert set(_secrets_named({"steps": [hooks["steps"][awake]]})) == {"RENDER_API_KEY"}
+    # while staging sleeps nothing is deployed; the next wake deploys the newest image
+    for step in hooks["steps"][awake + 1:]:
+        assert step["if"] == (
+            "steps.hooks.outputs.ready == 'true' && steps.awake.outputs.awake == 'true'"
+        ), step.get("name")
     script = (ROOT / "infra" / "deploy" / "staging_hooks.sh").read_text("utf-8")
     assert "set -euo pipefail" in script
     assert "imgURL=" in script and ".build == $tag" in script

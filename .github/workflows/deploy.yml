@@ -152,8 +152,20 @@ jobs:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: bash infra/deploy/staging_hooks.sh check
-      - name: Render services to this commit
+      - name: Staging awake
+        # Outside its awake hours staging sleeps (cloud-power.yml, ADR-0409); a deploy then waits
+        # for the next wake, which deploys the newest image. Without the key it counts as awake.
+        id: awake
         if: steps.hooks.outputs.ready == 'true'
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        run: |
+          python3 scripts/cloud_power.py status --environment staging
+          if grep -q '^awake=false$' "$GITHUB_OUTPUT"; then
+            echo "Staging is asleep; the next wake deploys this commit." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Render services to this commit
+        if: steps.hooks.outputs.ready == 'true' && steps.awake.outputs.awake == 'true'
         env:
           TAG: ${{ needs.image.outputs.tag }}
           RENDER_DEPLOY_HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
@@ -161,14 +173,14 @@ jobs:
           RENDER_DEPLOY_HOOK_MAINTAIN: ${{ secrets.RENDER_DEPLOY_HOOK_MAINTAIN }}
         run: bash infra/deploy/staging_hooks.sh render
       - name: API and gateway on this commit
-        if: steps.hooks.outputs.ready == 'true'
+        if: steps.hooks.outputs.ready == 'true' && steps.awake.outputs.awake == 'true'
         env:
           TAG: ${{ needs.image.outputs.tag }}
           API: ${{ vars.SELECTA_STAGING_API_URL || 'https://api.staging.selectadj.app' }}
           GATEWAY: ${{ vars.SELECTA_STAGING_GATEWAY_URL || 'https://gateway.staging.selectadj.app' }}
         run: bash infra/deploy/staging_hooks.sh wait
       - name: Modal workers from the same commit
-        if: steps.hooks.outputs.ready == 'true'
+        if: steps.hooks.outputs.ready == 'true' && steps.awake.outputs.awake == 'true'
         env:
           SELECTA_ENVIRONMENT: staging
           PYTHONIOENCODING: utf-8
@@ -177,7 +189,7 @@ jobs:
         # the same Modal client uv.lock pins
         run: uv tool run --from 'modal==1.6.4' modal deploy infra/modal/selecta_workers.py --env staging
       - name: Smoke test
-        if: steps.hooks.outputs.ready == 'true'
+        if: steps.hooks.outputs.ready == 'true' && steps.awake.outputs.awake == 'true'
         env:
           API: ${{ vars.SELECTA_STAGING_API_URL || 'https://api.staging.selectadj.app' }}
           GATEWAY: ${{ vars.SELECTA_STAGING_GATEWAY_URL || 'https://gateway.staging.selectadj.app' }}

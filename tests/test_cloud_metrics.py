@@ -193,6 +193,17 @@ def test_the_backup_gauge_reads_when_latest_was_written(reader):
     assert point.value == stamp
 
 
+def test_the_backup_gauge_reads_zero_when_no_dump_was_ever_written(reader):
+    from selecta.storage.objects import R2NotFound
+
+    def head(bucket, key):
+        raise R2NotFound("no such key", status=404, code="NoSuchKey")
+
+    assert leader_metrics.latest_backup(head, "dumps") == 0.0
+    [point] = points(reader, "selecta_backup_last_success_timestamp_seconds")
+    assert point.value == 0.0
+
+
 def test_a_compute_spend_ceiling_counts(cloud_engine, reader):
     from selecta.work import autoscale_leader
     from selecta.work.autoscale import Launch, PoolConfig
