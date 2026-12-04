@@ -141,8 +141,18 @@ def render_set(
         edit = recent.ask(song, str(song.id), start, end) if leaving else None
         if index:
             joins.append((seam, LINEAR))
-        parts.append(_song_part(cache, song, start, end, resolver, before=seam if index else 0,
-                                after=seam if leaving else 0, edit=edit))
+        parts.append(
+            _song_part(
+                cache,
+                song,
+                start,
+                end,
+                resolver,
+                before=seam if index else 0,
+                after=seam if leaving else 0,
+                edit=edit,
+            )
+        )
         if leaving:
             joins.append((seam, LINEAR))
             parts.append(clips[index])

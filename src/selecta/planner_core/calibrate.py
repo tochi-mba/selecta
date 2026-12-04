@@ -103,9 +103,7 @@ class GateSpec:
 
 
 GATES: tuple[GateSpec, ...] = (
-    GateSpec(
-        "tempo", "Tempo gap for a blend", "%", BEAT_LOCKED, _tempo, lambda v, t: v <= t, 4
-    ),
+    GateSpec("tempo", "Tempo gap for a blend", "%", BEAT_LOCKED, _tempo, lambda v, t: v <= t, 4),
     GateSpec(
         "grid",
         "Beat grid confidence for a blend",
@@ -268,8 +266,8 @@ def fit_gate(spec: GateSpec, records: Iterable[Mapping], current: float) -> Gate
         intervals["best held"] = wilson(best.held_liked, best.held)
         gain = best.balanced_accuracy - now.balanced_accuracy
         passed, held = intervals["best passed"], intervals["best held"]
-        apart = passed is not None and held is not None and (
-            passed[0] > held[1] or held[0] > passed[1]
+        apart = (
+            passed is not None and held is not None and (passed[0] > held[1] or held[0] > passed[1])
         )
         if best.threshold == current or gain < MIN_GAIN:
             # today's limit is already as good, or a better one isn't better by enough

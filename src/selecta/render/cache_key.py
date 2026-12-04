@@ -40,8 +40,7 @@ def _curve(curve: Curve | None) -> list[list[float]] | None:
     if curve is None:
         return None
     return [
-        [_r(t), _r(v)]
-        for t, v in zip(curve.times.tolist(), curve.values.tolist(), strict=True)
+        [_r(t), _r(v)] for t, v in zip(curve.times.tolist(), curve.values.tolist(), strict=True)
     ]
 
 
@@ -139,9 +138,7 @@ def _plain_part(part: Part) -> dict[str, Any]:
     }
 
 
-def is_cacheable(
-    script: TransitionScript, a_sha256: str | None, b_sha256: str | None
-) -> bool:
+def is_cacheable(script: TransitionScript, a_sha256: str | None, b_sha256: str | None) -> bool:
     """Only deterministic Cloud transition renders over verified standard originals are eligible."""
     if not isinstance(a_sha256, str) or not isinstance(b_sha256, str):
         return False

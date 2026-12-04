@@ -287,7 +287,11 @@ def _is_moment(a: SongInfo, b: SongInfo) -> bool:
 
 
 def _moment_delta(
-    path: list[PlannedSong], current: SongInfo, song: SongInfo, progress: float, arc: str,
+    path: list[PlannedSong],
+    current: SongInfo,
+    song: SongInfo,
+    progress: float,
+    arc: str,
     energy_arc: Sequence[float] | None,
 ) -> float:
     """A moment's pull: due (MOMENT_MINUTES since the last) at a peak of the energy shape, it is
@@ -369,7 +373,15 @@ def plan_set(
         """How good it is for this song to follow that one, at this point in the mix."""
         return (
             _quick_score(
-                a, song, progress, energy_range, space, links, arc, energy_arc, link_bonus,
+                a,
+                song,
+                progress,
+                energy_range,
+                space,
+                links,
+                arc,
+                energy_arc,
+                link_bonus,
                 memory.keys_count(a.id, song.id),
             )
             + steady * handoff_quality(a, song, riders)
@@ -415,8 +427,8 @@ def plan_set(
                 before = path[-2].song if len(path) >= 2 else None
                 options = [
                     (
-                        score + TRAJECTORY_WEIGHT
-                        * (space.trajectory_fit(before, current, song) or 0.0),
+                        score
+                        + TRAJECTORY_WEIGHT * (space.trajectory_fit(before, current, song) or 0.0),
                         song,
                     )
                     for score, song in options
@@ -445,13 +457,23 @@ def plan_set(
                     break
                 chords = memory.chords_line_up(current.id, song.id)
                 move = _best_move(
-                    current, song, allowed, cues, prev_move=prev_move, move_streak=move_streak,
+                    current,
+                    song,
+                    allowed,
+                    cues,
+                    prev_move=prev_move,
+                    move_streak=move_streak,
                     chords=chords,
                 )
                 if move is None:
                     # this mix's favourite moves don't fit here, which beats stopping the mix short
                     move = _best_move(
-                        current, song, None, cues, prev_move=prev_move, move_streak=move_streak,
+                        current,
+                        song,
+                        None,
+                        cues,
+                        prev_move=prev_move,
+                        move_streak=move_streak,
                         chords=chords,
                     )
                     score -= OFF_MENU_PENALTY
@@ -564,7 +586,12 @@ def suggest_next(
         if direction and (song.energy - baseline) * direction <= 0:
             continue
         score = _quick_score(
-            current, song, 0.5, energy_range, space, set(),
+            current,
+            song,
+            0.5,
+            energy_range,
+            space,
+            set(),
             keys_count=memory.keys_count(current.id, song.id),
         )
         score += HANDOFF_WEIGHT * handoff_quality(current, song, riders)
@@ -682,7 +709,12 @@ def rank_candidates(
         if before is not None:
             scores.append(
                 _quick_score(
-                    before, song, 0.5, energy_range, space, links,
+                    before,
+                    song,
+                    0.5,
+                    energy_range,
+                    space,
+                    links,
                     keys_count=memory.keys_count(before.id, song.id),
                 )
                 + HANDOFF_WEIGHT * handoff_quality(before, song, riders)
@@ -692,7 +724,12 @@ def rank_candidates(
         if after is not None:
             scores.append(
                 _quick_score(
-                    song, after, 0.5, energy_range, space, links,
+                    song,
+                    after,
+                    0.5,
+                    energy_range,
+                    space,
+                    links,
                     keys_count=memory.keys_count(song.id, after.id),
                 )
                 + HANDOFF_WEIGHT * handoff_quality(song, after, riders)

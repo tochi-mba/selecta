@@ -135,9 +135,7 @@ def allowed(techniques: str | Iterable[str], recent: Recent, *, now: float | Non
     return not any(breaks(name, recent, now=now) for name in names)
 
 
-def penalty(
-    techniques: str | Iterable[str], recent: Recent, *, now: float | None = None
-) -> float:
+def penalty(techniques: str | Iterable[str], recent: Recent, *, now: float | None = None) -> float:
     """What the planner takes off a candidate's score for the rules it would break."""
     names = (techniques,) if isinstance(techniques, str) else tuple(techniques)
     return PENALTY * sum(len(breaks(name, recent, now=now)) for name in names)

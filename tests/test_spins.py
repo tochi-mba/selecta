@@ -273,8 +273,7 @@ def test_an_engine_reads_a_spins_drag_and_a_brakes_curve_and_defaults_without_th
     script = vinyl_brake(a, b, _cue(a, 16), _cue(b, 4))
     assert engine._brake_curve(script) == (dsp.BRAKE_POWER, dsp.BRAKE_FLOOR)
     brake = script.meta[FX_KEY]["vinyl_brake"]
-    curved = dataclasses.replace(
-        script, meta={**script.meta, FX_KEY: {"vinyl_brake": {**brake, "power": 1.0, "floor": 0.04}}}
-    )
+    hand = {**brake, "power": 1.0, "floor": 0.04}
+    curved = dataclasses.replace(script, meta={**script.meta, FX_KEY: {"vinyl_brake": hand}})
     assert engine._brake_curve(curved) == (1.0, 0.04)
     assert {"spin_drag", "brake_curve"} <= engine.PLAYS

@@ -1,4 +1,5 @@
-"""Move variations (`planner_core/variations`, the `vary.*` flags; docs/research/move-variations.md).
+"""Move variations (`planner_core/variations`, the `vary.*` flags; see
+docs/research/move-variations.md).
 
 The choosers are checked on hand-made facts (`Moment`), two moments per move that call for
 different variations. The recipes are checked on synthetic songs: today's choice in every
