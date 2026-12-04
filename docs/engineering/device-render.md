@@ -33,6 +33,7 @@ axis 0 is sequential. The port's `npy.ts` reproduces both.
 | Identity read | `is_identity`: every slope within 2e-4 of 1 | Copy `round((source[0] - window_origin) * 44100)` onwards to `round(output[0] * 44100)`, for `min(count - start, available, round(span * 44100))` samples |
 | Stretched read | `dsp.stretch_to_warp` | Below |
 | Pocket nudge | `_pocket_lag` on placed A and B (before any moves) | Below |
+| Low duck | `_low_ends` on placed A and nudged B, when A has a `low_duck` | Below |
 | Moves | `_apply_moves` per part | Below |
 | Sum | `dry_a + dry_b + tails_a + tails_b`, then each extra's `dry + tails` in order | float32, left to right |
 | Sides for the audit | A's and B's dry signals; with `meta.stem_lanes`, each extra's dry joins B if `follows_b`, else A | |
@@ -89,10 +90,32 @@ a non-positive peak, or a peak under 1.25 times the median score; parabolic refi
 1 ms are dropped. B (and every extra with `follows_b`) is then read at `n + lag * 44100 * taper`
 by `fine_warp`, the taper falling from 1 at the overlap's end to 0 at the clip's last sample.
 
+**Low duck (`render/duck.py`, `duck.ts`; flag `render.low_duck`).** Only A ducks, under B's
+kicks; a duck on B or an extra is refused. First, over the duck's window (at least 4 s of it,
+centred), `onset_offset` of placed A and nudged B with a 45 ms reach: within 2 ms the duck plays.
+Otherwise, when the duck names a `swap` (seconds of song B, through B's warp, minus the nudge), A's
+low gain is A's low curve at `start` until 8 ms before `swap - lead`, falling linearly to 0
+there, and B's the mirror, rising to B's low curve at `end`, for the samples from `ceil(start *
+44100)` to `floor(end * 44100)`; with no `swap` nothing changes. When it plays: each hit (seconds
+of song B, through B's warp, minus the nudge) snaps to the sample within 662 of
+`round(hit * 44100)` where the 200 Hz zero-phase lowpass of B's mono (`int(start * 44100) - 1102`
+to `int(end * 44100) + 1102`) rises most, `(E[n+220] - E[n]) - (E[n] - E[n-220])` over the float64
+running sum `E` of its squares (first maximum; none above 0 keeps the hit). A's low gain from
+`int(start * 44100)` to `int(end * 44100)` inclusive is its curve times `10 ** (-depth * w * d /
+20)` (float64, then float32), `depth` clipped to 0..6 dB, `w` the window
+`clip(min((t - start) / ramp, (end - t) / ramp), 0, 1)` with `ramp` at most half the window, `d`
+the largest over hits of 0 until `hit - lead - 0.003`, rising linearly to 1 at `hit - lead`, 1
+until `hit + hold`, falling linearly to 0 at `hit + hold + release`. The low gains stand in for
+the low curves in `_apply_moves`, which splits the bands whenever one is given.
+
 **Limit (`dsp.limit`).** True peak per sample from `soxr.resample(x, 44100, 176400, "HQ")`, the
 largest of each four, at least the sample peak; `needed = min(1, 10^(-1.1/20) / peak)`; nothing
 changes if every value is 1. Else a minimum over 3,529 samples (80 ms, odd), a moving average of
 the same width (scipy's running double sum, `mode="nearest"`), the smaller of that and `needed`.
+The port's renderer keeps the envelope (`limitMeasured`): where the gain left every sample a
+true-peak base reads untouched the clip's envelope is the input's, the rest is measured again, and
+the clip's true peak goes to the audit with the render (`Rendered.truePeakDb`), so the clip is not
+measured twice (engine audit D10).
 
 **in_context.** Native A from `a_source_start - before` to 30 ms past the clip's start, times A's
 gain; the clip; native B from 30 ms before `b_source_end` for `after` seconds, times B's gain.
