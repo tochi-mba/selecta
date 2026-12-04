@@ -11,6 +11,10 @@ out and its voice carries on alone from the stem for the last bar or two of its 
 phrase's end (`cut`), B comes in full on its entry downbeat, A's voice easing out over half a
 beat under it. Nothing is stretched: there is no beat to share.
 
+The seam (the script's overlap) runs from `voice_at` to the voice's last breath, so the audit
+weighs B's level against A as it was playing in full, not against the voice alone: a voice alone
+is always quieter than a song, and B landing over it is the move, not a jump to fix.
+
 Made from song facts alone, so the account's planner can offer it to songs on a device too.
 """
 
@@ -145,7 +149,7 @@ def acapella_out(
         duration=duration,
         a=voice,
         b=b_full,
-        overlap=(cut, fade_end),
+        overlap=(voice_at, fade_end),
         quiet_allowed=QUIET_SHARE * alone,
         extras=[a_full],
         meta={
