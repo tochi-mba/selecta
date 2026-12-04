@@ -33,18 +33,21 @@ VARY_ON = tuple(
     for move in (
         "acapella_out",
         "backspin",
+        "delay_throw",
+        "drop_swap",
         "echo_out",
         "filter_sweep",
         "hp_tension_cut",
         "loop_roll_build",
         "low_duck",
+        "reverb_wash",
         "reverse_reverb",
         "tone_match",
         "vinyl_brake",
     )
 )
-"""Turned on after the owner rated every clip of reel move-variations-1 good (2026-12-04)."""
-VARY = (*VARY_ON, "vary.bass_swap_blend", "vary.delay_throw", "vary.drop_swap", "vary.reverb_wash")
+"""Turned on after the owner's reels move-variations-1 (every clip good) and -2 (2026-12-04)."""
+VARY = (*VARY_ON, "vary.bass_swap_blend")
 CRAFT = (
     "move.mashup",
     "move.acapella_out",

@@ -81,9 +81,10 @@ def _fresh_cache():
 HEARD = frozenset(
     {"acapella_out", "backspin", "echo_out", "filter_sweep", "hp_tension_cut", "loop_roll_build"}
     | {"low_duck", "reverse_reverb", "tone_match", "vinyl_brake"}
+    | {"delay_throw", "drop_swap", "reverb_wash"}
 )
-"""Moves whose variations played on reel move-variations-1, every clip rated good (2026-12-04).
-The bass swap there kept its standard trade, and the other three moves had no clip."""
+"""Moves whose variations the owner rated on reels move-variations-1 and -2 (2026-12-04), with
+the choices rated bad taken out. The bass swap's two-beat gap waits for its rating."""
 
 
 def test_the_variation_flags_ship_as_the_listening_left_them_and_need_their_moves():
@@ -174,11 +175,12 @@ def test_a_throw_into_a_waiting_song_rings_on():
     assert few["repeats"] == "few" and many["repeats"] == "many"
 
 
-def test_a_wash_before_a_voice_is_a_small_room_and_one_across_a_jump_a_hall():
-    room = exits.reverb_wash(_at(b_runway=0.1))
-    assert room["decay"] == 1.0 and room["send_beats"] == 1.0
+def test_a_wash_across_a_jump_is_a_hall_and_before_a_voice_keeps_its_shape():
     hall = exits.reverb_wash(_at(gap=0.2, a_trend=-0.1, b_runway=0.9))
     assert hall["decay"] == 2.6
+    # a small room washing only the last beat, brighter, was rated bad (move-variations-2)
+    soon = exits.reverb_wash(_at(b_runway=0.1, a_bright=1000.0))
+    assert soon["decay"] is None and soon["send_beats"] == 2.0 and soon["damping"] == 0.45
 
 
 def test_a_filter_sweep_darkens_into_a_calmer_song_and_waits_for_a_voice():
@@ -220,8 +222,9 @@ def test_a_roll_slows_for_words_and_doubles_into_a_drop():
 def test_a_drop_swap_breathes_to_the_tempo_and_dry_out_of_a_loud_song():
     short = exits.drop_swap(_at(bpm_a=92.0, beat_a=60 / 92))
     assert short["breath_beats"] == 0.5
-    long = exits.drop_swap(_at(bpm_a=128.0, beat_a=60 / 128, b_kind="drop", lift=0.1))
-    assert long["breath_beats"] == 2.0
+    # a two-beat breath was rated bad (move-variations-2): into a strong drop it stays a beat
+    strong = exits.drop_swap(_at(bpm_a=128.0, beat_a=60 / 128, b_kind="drop", lift=0.1))
+    assert strong["breath_beats"] == 1.0
     dry = exits.drop_swap(_at(a_energy=0.8, a_sings_end=0.1))
     assert dry["breath"] == "dry"
 

@@ -179,7 +179,10 @@ No source gives a decay in seconds. The owner disliked reverb on reel 1, so the 
 modest.
 
 **What decides it.** A bigger jump or falling energy suits a hall and a longer send; B singing
-soon wants a small room; a bright A wants a darker room.
+soon wants a small room; a bright A wants a darker room. On reel move-variations-2 (2026-12-04)
+the owner rated a big hall good and a small room washing only the last beat, brighter, bad, so
+the small room, the one-beat send and the brighter room were taken out: a wash before a voice
+keeps the shaped size, whose decay already shortens for B's vocal room.
 
 **What we build.** Room size 1.0 s, shaped (today) or 2.6 s; send the last beat, the last two
 beats (today) or the last bar; damping 0.3, 0.45 (today) or 0.6.
@@ -258,8 +261,9 @@ A slow song, or a voice in A's last bar, suits slower halves so words stay whole
 a higher-energy B suits a two-bar roll. We build 1/2 to 1/8 (today), 1 to 1/4, or a two-bar roll.
 
 **Drop swap.** The breath before the slam: half a beat at slow tempos, two beats into a strong
-drop at fast ones, dry for a dense A, through a room for a voice. We build half, one (today) or
-two beats, through a room (today) or dry.
+drop at fast ones, dry for a dense A, through a room for a voice. We build half or one (today)
+beat, through a room (today) or dry. A two-beat breath was built too, and rated bad on reel
+move-variations-2 (the slam waits too long); the half beat was rated good.
 
 ## 3. How the planner picks a variation
 

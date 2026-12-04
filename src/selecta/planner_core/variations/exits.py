@@ -388,16 +388,12 @@ def delay_throw(m: Moment) -> Variation:
 
 def reverb_wash(m: Moment) -> Variation:
     """A wash's room size, how much of A goes in, and how bright it is. A big jump or a song
-    falling away: a hall and a longer send; B singing soon: a small room and a short send."""
+    falling away: a hall and a longer send. A small room washing only the last beat, brighter,
+    was rated bad on reel move-variations-2 (2026-12-04; the hall was good), so a wash before a
+    voice keeps the shaped size and send, whose decay already shortens for B's vocal room."""
     soon = m.b_runway < SOON
     size = [
         Choice("shaped", {"decay": None}, standard=True),
-        Choice(
-            "room",
-            {"decay": 1.0},
-            "a small room",
-            (STRONG if soon else 0.0) + (SOME if m.lift > RISING_LIFT else 0.0),
-        ),
         Choice(
             "hall",
             {"decay": 2.6},
@@ -410,9 +406,6 @@ def reverb_wash(m: Moment) -> Variation:
     send = [
         Choice("two-beats", {"send_beats": 2.0}, standard=True),
         Choice(
-            "one-beat", {"send_beats": 1.0}, "washing only the last beat", CLEAR if soon else 0.0
-        ),
-        Choice(
             "bar",
             {"send_beats": 4.0},
             "washing the whole last bar",
@@ -424,9 +417,6 @@ def reverb_wash(m: Moment) -> Variation:
         Choice("even", {"damping": 0.45}, standard=True),
         Choice(
             "darker", {"damping": 0.6}, "a darker room", CLEAR if m.a_bright >= BRIGHT_HZ else 0.0
-        ),
-        Choice(
-            "brighter", {"damping": 0.3}, "a brighter room", CLEAR if m.a_bright < DARK_HZ else 0.0
         ),
     ]
     return compose("reverb_wash", [size, send, tone], "wash")
@@ -491,7 +481,9 @@ def loop_roll_build(m: Moment) -> Variation:
 
 
 def drop_swap(m: Moment) -> Variation:
-    """The breath before the slam: how long, and through a room or dry."""
+    """The breath before the slam: how long, and through a room or dry. A two-beat breath was
+    rated bad on reel move-variations-2 (2026-12-04; the half beat was good): the slam waits too
+    long, so the longest breath is today's beat."""
     breath = [
         Choice("one-beat", {"breath_beats": 1.0}, standard=True),
         Choice(
@@ -499,13 +491,6 @@ def drop_swap(m: Moment) -> Variation:
             {"breath_beats": 0.5},
             "a half-beat breath",
             (STRONG if m.bpm_a < 100.0 else 0.0) + (SOME if m.lift < 0.0 else 0.0),
-        ),
-        Choice(
-            "two-beats",
-            {"breath_beats": 2.0},
-            "a two-beat breath",
-            (STRONG if m.bpm_a >= 125.0 and m.b_kind == "drop" and m.lift >= RISING_LIFT else 0.0)
-            - (STRONG if m.bpm_a < 100.0 else 0.0),
         ),
     ]
     sound = [
