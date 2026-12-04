@@ -5,6 +5,7 @@ import { SeamRenderer } from '../dsp/workers/renderSpawn';
 import { accountMeasured, askWithin, type Request } from './accountFacts';
 import { createClipStore } from './clipStore';
 import { feelFor } from './mixFeel';
+import { pairVerdicts } from './pairVerdicts';
 import { DeviceStudio, type Asker, type CandidatesAnswer, type StudioSong, type VarietyContext } from './deviceStudio';
 import { reportSeam } from './seamReports';
 import { songFacts } from './songFacts';
@@ -77,8 +78,9 @@ export async function prepareRequestSeams(workspaceId: string, pairs: readonly {
   return asked.length;
 }
 
-/** The two planning requests the studio makes: song ids, the settle rule, an index and the feel
- * the pair's mix was made with (mixFeel.ts), no more. */
+/** The two planning requests the studio makes: song ids, the settle rule (or the previous seam's
+ * end), an index, the feel the pair's mix was made with (mixFeel.ts) and the moves the member rated
+ * for the pair (pairVerdicts.ts), no more. */
 export function planningCalls(request: Request, workspaceId?: string) {
   const post = <T,>(path: string, body: unknown) => askWithin<T>(request, path, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
@@ -91,8 +93,10 @@ export function planningCalls(request: Request, workspaceId?: string) {
   return {
     // leave_after: the settle rule, or the previous seam's end when the first answer started
     // inside it (studioLeave.ts, the browser half of audit C1)
-    candidates: (a: number, b: number, variety?: VarietyContext, leaveAfter?: number) => post<CandidatesAnswer>('/planning/candidates', { a, b, leave_after: leaveAfter ?? LEAVE_AFTER_SECONDS, scripts: STUDIO_SCRIPTS, ...feel(a, b), ...(variety ?? {}) }),
-    script: async (a: number, b: number, index: number, fingerprint: string, variety?: VarietyContext, leaveAfter?: number) => (await post<{ script?: unknown }>('/planning/candidates/script', { a, b, leave_after: leaveAfter ?? LEAVE_AFTER_SECONDS, option: index, fingerprint, ...feel(a, b), ...(variety ?? {}) }))?.script ?? null,
+    // the member's Good and Bad for the pair's moves (pairVerdicts.ts, audit D13), the same for an
+    // answer and its scripts
+    candidates: async (a: number, b: number, variety?: VarietyContext, leaveAfter?: number) => post<CandidatesAnswer>('/planning/candidates', { a, b, leave_after: leaveAfter ?? LEAVE_AFTER_SECONDS, scripts: STUDIO_SCRIPTS, ...feel(a, b), ...(variety ?? {}), ...(await pairVerdicts(request, a, b)) }),
+    script: async (a: number, b: number, index: number, fingerprint: string, variety?: VarietyContext, leaveAfter?: number) => (await post<{ script?: unknown }>('/planning/candidates/script', { a, b, leave_after: leaveAfter ?? LEAVE_AFTER_SECONDS, option: index, fingerprint, ...feel(a, b), ...(variety ?? {}), ...(await pairVerdicts(request, a, b)) }))?.script ?? null,
   };
 }
 

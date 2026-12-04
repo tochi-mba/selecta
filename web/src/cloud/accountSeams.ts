@@ -5,6 +5,7 @@ import { BEATS_PER_BAR, scriptSeam, type ScriptRequest, type SeamAbilities } fro
 import { LEAVE_AFTER_SECONDS, type SeamSchedule, type TrackTiming } from '../dsp/seams';
 import { accountMeasured, answerWithin, askWithin, planningOn, type Request } from './accountFacts';
 import { moveWords } from './browserMoves';
+import { pairVerdicts } from './pairVerdicts';
 import { liveMoveFor } from './plannerMoves';
 import { songFacts } from './songFacts';
 import { renderedPlan, renderWaitMs } from './renderedPlan';
@@ -175,7 +176,7 @@ export function accountSeamPlanner(sources: AccountSeamSources): (ask: AccountSe
         ? await answerWithin(studio.candidates(songA, songB), left)
         : await askWithin<CandidatesAnswer>(sources.request, '/planning/candidates', {
           method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ a: songA, b: songB, leave_after: LEAVE_AFTER_SECONDS, scripts: 0 }),
+          body: JSON.stringify({ a: songA, b: songB, leave_after: LEAVE_AFTER_SECONDS, scripts: 0, ...(await pairVerdicts(sources.request, songA, songB)) }),
         }, left);
       const ranked = [...(answer?.options ?? []).slice(0, CANDIDATES_TRIED).map((entry) => entry.option), ...(answer?.fallback ? [answer.fallback.option] : [])];
       const heard = sources.heard?.() ?? null;

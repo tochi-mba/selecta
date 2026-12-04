@@ -1,4 +1,5 @@
 import type { MixData, Request, SeamOptions, SeamState } from '../api';
+import { forgetVerdicts } from './pairVerdicts';
 import type { MadeSeam } from '../dsp/render/seamMaker';
 import { encodeWav } from '../engine/wav';
 import { flagOn } from '../flags';
@@ -102,7 +103,7 @@ export function previewUrl(key: string, made: MadeSeam): string | null {
 const RATINGS_FRESH_MS = 30_000;
 let ratingsKept: { keys: string; at: number; ratings: Map<string, string | null> } | null = null;
 /** A rating was given here: the next read asks the account again. */
-export const forgetRatings = (): void => { ratingsKept = null; };
+export const forgetRatings = (): void => { ratingsKept = null; forgetVerdicts(); };
 
 async function ratingsOf(keys: string[], workspaceId: string, cloud: Request): Promise<Map<string, string | null>> {
   const asked = keys.join(',');
