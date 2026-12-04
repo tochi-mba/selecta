@@ -21,6 +21,8 @@ from selecta.planner_core import mashup_fit
 from selecta.planner_core.recipes import all_recipes
 from selecta.planner_core.recipes.acapella import MOST_SECONDS, acapella_out, voice_bars
 from selecta.planner_core.recipes.mashup import (
+    BAND_SWAP_BEATS,
+    BAND_SWAP_FROM,
     VOICE_HIGHPASS_HZ,
     mashup,
     mashup_room,
@@ -139,7 +141,8 @@ def test_the_mashup_script_plays_a_s_voice_over_b_s_band_into_b_s_own_voice():
     a, b = _pair()
     script = mashup(a, b, _cue(a, 24, "after chorus"), _cue(b, 0, "intro"), 16)
     assert script is not None and script.style == "mashup"
-    voice, band = script.a, script.extras[1]
+    voice = script.a
+    band = next(part for part in script.extras if part.follows_b)
     assert voice.stem == "vocals" and voice.source_path is None
     assert band.stem == "band" and band.follows_b and script.b.stem is None
     assert voice.highpass is not None and voice.highpass.is_constant(VOICE_HIGHPASS_HZ)
@@ -162,7 +165,8 @@ def test_the_mashup_script_plays_a_s_voice_over_b_s_band_into_b_s_own_voice():
     assert voice.window_origin <= first and last <= voice.window_origin + voice.stem_seconds
     # it travels as JSON with its windows named, and comes back the same
     again = script_json.from_dict(script_json.to_dict(script))
-    assert again.a.source == voice.source and again.extras[1].source == band.source
+    at = next(index for index, part in enumerate(script.extras) if part is band)
+    assert again.a.source == voice.source and again.extras[at].source == band.source
 
 
 def test_the_mashup_room_is_where_b_enters_under_a_s_run():
@@ -189,8 +193,34 @@ def test_vocals_out_plays_a_s_voice_alone_for_a_bar_or_two_then_b_slams_on_the_o
     assert acapella_out(a, b, _cue(a, 30), _cue(b, 16), 0) is None
 
 
+def _value(curve, time: float) -> float:
+    return float(np.interp(time, curve.times, curve.values))
+
+
+def test_the_beats_swap_over_one_beat_not_in_a_step():
+    """Reel dj-craft-1: the owner heard B's beat replacing A's in one step as "too abrupt". A's
+    band fades out under B's over a beat, its low end gone on the one, while B's mids and highs
+    rise from half level."""
+    a, b = _pair()
+    script = mashup(a, b, _cue(a, 24, "after chorus"), _cue(b, 0, "intro"), 16)
+    assert script is not None and not script.meta["mashup"]["early_cut"]
+    lead, swap_end = script.meta["mashup"]["band_swap"]
+    assert swap_end - lead == pytest.approx(BAND_SWAP_BEATS * script.meta["period"])
+    a_band = next(part for part in script.extras if part.song is a and part.stem == "band")
+    b_band = next(part for part in script.extras if part.follows_b)
+    assert a_band.warp.is_identity
+    assert _value(a_band.gain, lead + 0.05) > 0.5 and _value(a_band.gain, swap_end + 0.01) == 0.0
+    assert _value(a_band.low, lead + 0.05) == 0.0
+    assert _value(b_band.high, lead) == pytest.approx(BAND_SWAP_FROM)
+    assert _value(b_band.high, swap_end) == pytest.approx(1.0)
+
+
 def test_both_moves_are_listed_only_with_their_flags_and_stems_on():
-    assert "mashup" not in all_recipes() and "acapella_out" not in all_recipes()
+    with flags.bound({"move.mashup": False, "move.acapella_out": False}):
+        off = all_recipes()
+    assert "mashup" not in off and "acapella_out" not in off
+    with flags.bound({"stems": False}):
+        assert "acapella_out" not in all_recipes()
     with flags.bound({"move.mashup": True, "move.acapella_out": True, "stems": True}):
         found = all_recipes()
     assert found["mashup"].room is not None and found["mashup"].fit is not None

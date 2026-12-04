@@ -5,8 +5,9 @@ The plan (docs/research/dj-craft-2.md, "Creative exits"):
 
 - Backspin: on beat 4 of A's phrase end the record is stopped and thrown backwards, reading back
   over up to `SPIN_BEATS_BACK` beats with a low-pass sweep against aliasing (`dsp.backspin`), and
-  B lands on the next 1. Only for a tempo gap of 8% or more or a change of genre family, and at
-  most once an hour (`techniques.MIN_SECONDS_APART`).
+  B lands on the next 1 while the spin's fading tail is still running, so no gap opens. Only for
+  a tempo gap of 8% or more or a change of genre family, and at most once an hour
+  (`techniques.MIN_SECONDS_APART`).
 - Reverse swell: B's first beat reversed through a room (`dsp.reverse_swell`, the room of
   `dsp.reverb_tail`), reversed back, high-passed, ending exactly on B's landing, under 2 seconds
   long. Keyed on B's first downbeat, so it needs no lyrics; A makes a little room in its mids and
@@ -35,6 +36,12 @@ SPIN_BEATS_BACK = 3.0
 on average, nine at its fastest."""
 SPIN_MOST_SECONDS_BACK = 2.4
 """So a slow song's spin is never a long rewind squeezed into one beat."""
+SPIN_TAIL_SHARE = 1.0 / 3.0
+"""How far past B's landing the spin runs on, as a share of one of A's beats. The spin's last
+quarter fades out as the platter slows (`dsp.backspin`), so a spin that ended on B's landing left
+a gap of near silence before it, and the owner heard it ("a nanosecond of silence can be heard",
+reel dj-craft-1, clip 06). Running the spin a third of a beat on puts that fading quarter under
+B's first beat instead."""
 
 SWELL_MOST_SECONDS = 1.95
 """How long the swell may rise for: under the 2 seconds the research allows."""
@@ -69,7 +76,8 @@ def _swell_decay(b: SongInfo) -> float:
 def backspin(
     a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
 ) -> TransitionScript | None:
-    """A spun backwards from beat 4 of its phrase end, then B on the next downbeat."""
+    """A spun backwards from beat 4 of its phrase end, then B on the next downbeat, the spin's
+    fading tail running on under B's first beat (`SPIN_TAIL_SHARE`)."""
     if _spin_gap(a, b) < SPIN_GAP and a.family == b.family:
         return None
     lead = _lead_in(a, exit_cue)
@@ -79,14 +87,15 @@ def backspin(
         return None
     back = min(SPIN_BEATS_BACK * beat, SPIN_MOST_SECONDS_BACK, spin_start - 0.05)
     cut = lead
+    spin_end = cut + SPIN_TAIL_SHARE * beat
     b_start = cut - _DECLICK * 1.5
     script = TransitionScript(
         style="backspin",
         duration=cut + _AFTER_SECONDS,
         a=Part(
             song=a,
-            warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
-            gain=Curve([(cut - _DECLICK * 2, 1.0), (cut + _DECLICK, 0.0)]),
+            warp=Warp.identity(0.0, exit_cue.time - lead, spin_end + _DECLICK * 2),
+            gain=Curve([(spin_end - _DECLICK * 2, 1.0), (spin_end + _DECLICK, 0.0)]),
         ),
         b=Part(
             song=b,
@@ -95,11 +104,11 @@ def backspin(
             ),
             gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
         ),
-        overlap=(cut, cut),
+        overlap=(cut, spin_end),
         meta={
             "cut": cut,
             "spin_start": spin_start,
-            FX_KEY: {"backspin": {"start": spin_start, "end": cut, "back": back}},
+            FX_KEY: {"backspin": {"start": spin_start, "end": spin_end, "back": back}},
         },
     )
     return require(script, "backspin")

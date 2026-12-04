@@ -576,7 +576,15 @@ def _write(path: Path, text: str) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--out", type=Path, default=OUTPUT)
+    parser.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        help="Remake just this case (repeatable), keeping every other fixture and the manifest's "
+        "other entries as they are; the whole set takes over half an hour.",
+    )
     args = parser.parse_args(argv)
+    only = set(args.only)
     args.out.mkdir(parents=True, exist_ok=True)
     made = songs()
     by_name = dict(zip(("a124", "b124", "b126", "b128", "b132"), made, strict=True))
@@ -589,7 +597,10 @@ def main(argv: list[str] | None = None) -> None:
     song_file = {"songs": [{key: song[key] for key in keep} for song in made]}
     _write(args.out / "songs.json", json.dumps(song_file, separators=(",", ":")))
     listed = []
-    for case in cases(by_name):
+    chosen = [case for case in cases(by_name) if not only or case["name"] in only]
+    if only - {case["name"] for case in chosen}:
+        raise SystemExit(f"no such case: {sorted(only - {case['name'] for case in chosen})}")
+    for case in chosen:
         measured = measure(case, resolver)
         name = f"{case['name']}.json"
         _write(args.out / name, json.dumps(measured, separators=(",", ":")))
@@ -607,6 +618,13 @@ def main(argv: list[str] | None = None) -> None:
             }
         )
         print(case["name"], "written")
+    if only:
+        manifest = json.loads((args.out / "manifest.json").read_text("utf-8"))
+        remade = {entry["name"]: entry for entry in listed}
+        manifest["cases"] = [remade.get(entry["name"], entry) for entry in manifest["cases"]]
+        manifest["libraries"] = _versions()
+        _write(args.out / "manifest.json", json.dumps(manifest, indent=1))
+        return
     # one line, like the other measured files: the repair table is over 2,000 lines indented
     _write(args.out / "repair.json", json.dumps(repair_cases(), separators=(",", ":")))
     manifest = {

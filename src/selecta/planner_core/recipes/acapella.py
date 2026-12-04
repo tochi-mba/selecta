@@ -6,10 +6,11 @@ a named stem window of A, the same stem path as the mashup (`recipes.mashup`), s
 split the same stretch, and the voice gets the mashup's treatment: high-passed at 120 Hz with a
 short room on it, never dry.
 
-How it plays, in clip seconds: A's full mix as recorded until `voice_at`, where its band drops
-out and its voice carries on alone from the stem for the last bar or two of its phrase; on the
-phrase's end (`cut`), B comes in full on its entry downbeat, A's voice easing out over half a
-beat under it. Nothing is stretched: there is no beat to share.
+How it plays, in clip seconds: A's full mix as recorded until `voice_at`, where its band falls
+away over half a beat (`BAND_FALL_BEATS`) and its voice carries on alone from the stem for the
+last bar or two of its phrase; on the phrase's end (`cut`), B comes in full on its entry
+downbeat, A's voice easing out over half a beat under it. Nothing is stretched: there is no
+beat to share.
 
 The seam (the script's overlap) runs from `voice_at` to the voice's last breath, so the audit
 weighs B's level against A as it was playing in full, not against the voice alone: a voice alone
@@ -36,6 +37,10 @@ WINDOW_PAD_BARS = 1
 QUIET_SHARE = 0.5
 """A voice alone is quieter than two songs, and its breaths are quieter still: up to half the
 stretch may read as quiet to the audit, which is the point of the move, not a hole."""
+BAND_FALL_BEATS = 0.5
+"""A's band (its mix less its voice) falls away over this many beats as the voice goes on alone,
+rather than vanishing in a crossfade: the owner asked for the drop to the voice to be "a tad bit
+smoother" (reel dj-craft-1, clip 04)."""
 FIT = 0.7
 SLAM_BONUS = 0.05
 """B landing on a chorus or a drop gives the voice alone something to slam into."""
@@ -138,6 +143,17 @@ def acapella_out(
         warp=Warp.identity(0.0, start, voice_at + CROSSFADE + 0.05),
         gain=Curve([(voice_at - CROSSFADE, 1.0), (voice_at + CROSSFADE, 0.0)]),
     )
+    band_gone = voice_at + BAND_FALL_BEATS * a.period
+    a_band = Part(
+        song=a,
+        warp=Warp.identity(0.0, start, band_gone + 0.05),
+        stem="band",
+        window_origin=window_from,
+        stem_seconds=round(window_to - window_from, 3),
+        render_from=voice_at - CROSSFADE - 0.02,
+        render_until=band_gone + 0.02,
+        gain=Curve([(voice_at - CROSSFADE, 0.0), (voice_at + CROSSFADE, 1.0), (band_gone, 0.0)]),
+    )
     b_start = cut - DECLICK
     b_full = Part(
         song=b,
@@ -151,7 +167,7 @@ def acapella_out(
         b=b_full,
         overlap=(voice_at, fade_end),
         quiet_allowed=QUIET_SHARE * alone,
-        extras=[a_full],
+        extras=[a_full, a_band],
         meta={
             "cut": cut,
             "b_at": cut,

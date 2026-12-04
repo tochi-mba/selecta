@@ -23,6 +23,7 @@ from selecta.planner_core.recipes.spins import (
     SPIN_BEATS_BACK,
     SPIN_GAP,
     SPIN_MOST_SECONDS_BACK,
+    SPIN_TAIL_SHARE,
     SWELL_MOST_SECONDS,
     backspin,
     reverse_reverb,
@@ -82,12 +83,14 @@ def test_a_backspin_spins_a_back_on_its_last_beat_and_lands_b_on_the_next_one():
     script = backspin(a, b, _cue(a, 16), _cue(b, 4))
     spin = script.meta[FX_KEY]["backspin"]
     beat = a.period
-    assert spin["end"] == pytest.approx(script.meta["cut"])
-    assert spin["end"] - spin["start"] == pytest.approx(beat)
-    assert 0 < spin["back"] <= min(SPIN_BEATS_BACK * beat, SPIN_MOST_SECONDS_BACK)
-    # A is gone by the landing; B plays from it
     cut = script.meta["cut"]
-    assert _value(script.a.gain, cut + 0.05) == 0.0
+    # the spin starts on beat 4 and its fading tail runs on under B's landing, so no gap opens
+    assert cut - spin["start"] == pytest.approx(beat)
+    assert spin["end"] == pytest.approx(cut + SPIN_TAIL_SHARE * beat)
+    assert 0 < spin["back"] <= min(SPIN_BEATS_BACK * beat, SPIN_MOST_SECONDS_BACK)
+    # A plays (spun) to the spin's end, then is gone; B plays from the landing
+    assert _value(script.a.gain, cut + 0.01) == 1.0
+    assert _value(script.a.gain, spin["end"] + 0.05) == 0.0
     assert _value(script.b.gain, cut) == pytest.approx(1.0, abs=0.05)
     assert script.meta[REQUIRES_KEY] == ["backspin"]
     assert needs(script) == frozenset({"backspin"}) and engine.lacking(script) == frozenset()

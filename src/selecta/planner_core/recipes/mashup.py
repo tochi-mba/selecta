@@ -14,8 +14,9 @@ How it plays, in clip seconds:
 - A's voice carries on from the vocal stem, stretched onto B's beats, high-passed at 120 Hz with
   a short room on it (never dry), moved by `shift` semitones where that sits least roughly on
   B's chords (an ordinary key move on the voice part);
-- B's band (its mix without its voice) slams in on the section's one and plays as recorded, its
-  mids 2 dB down while A sings;
+- B's band (its mix without its voice) comes in on the section's one and plays as recorded, its
+  mids 2 dB down while A sings; over the first beat A's band fades out under it and B's mids and
+  highs rise to full (`BAND_SWAP_BEATS`), A's low end gone on the one;
 - a beat before B's hook B's voice comes back (its own pickup, if it has one), and B plays on
   untouched. A's voice has finished by then, or within a beat of it.
 
@@ -49,6 +50,13 @@ UNDER_VOICE_MID = float(10.0 ** (-2.0 / 20.0))
 VOICE_FADE_BEATS = 0.5
 """A's voice eases out over half a beat past its last bar, so a trailing syllable isn't cut."""
 B_PICKUP_BEATS = 1
+BAND_SWAP_BEATS = 1.0
+"""Over this many of B's beats from the section's one, A's band (its mix less its voice) fades
+out under B's band while B's mids and highs rise from `BAND_SWAP_FROM`, so the change of beat is a
+quick blend, not a step. A's low end goes on the one, so only B's kick and bass land there. The
+owner heard the step as "too abrupt" and "too jarring" (reel dj-craft-1, clips 02 and 03)."""
+BAND_SWAP_FROM = 0.5
+"""B's mids and highs on the one, about 6 dB under where they settle a beat later."""
 WINDOW_CONTEXT_S = 0.6
 """A stretched stem part reads half a second either side of what plays, so its window must too."""
 FIT_ACROSS = 0.8
@@ -210,6 +218,26 @@ def script_for(a: SongInfo, b: SongInfo, p: MashupPlan) -> TransitionScript | No
         gain=Curve([(cut - CROSSFADE, 1.0), (cut + CROSSFADE, 0.0)]),
     )
     b_warp = Warp.identity(lead - DECLICK, start_b - DECLICK, duration - lead + DECLICK)
+    # the beats swap over one beat (`BAND_SWAP_BEATS`), except after the beat-4 acapella, whose
+    # pickup is sung alone on purpose
+    swap_end = lead + BAND_SWAP_BEATS * beat_out
+    blended = not early and swap_end < voice_end
+    extras = [a_full]
+    if blended:
+        extras.append(
+            Part(
+                song=a,
+                warp=Warp.identity(0.0, start_a - lead, swap_end + 0.05),
+                stem="band",
+                window_origin=a_window[0],
+                stem_seconds=a_window[1],
+                render_from=cut - CROSSFADE - 0.02,
+                render_until=swap_end + 0.02,
+                gain=Curve([(cut - CROSSFADE, 0.0), (cut + CROSSFADE, 1.0), (swap_end, 0.0)]),
+                low=Curve([(cut - CROSSFADE, 1.0), (cut + CROSSFADE, 0.0)]),
+            )
+        )
+    rise = BAND_SWAP_FROM if blended else 1.0
     b_band = Part(
         song=b,
         warp=b_warp,
@@ -227,14 +255,17 @@ def script_for(a: SongInfo, b: SongInfo, p: MashupPlan) -> TransitionScript | No
         ),
         mid=Curve(
             [
-                (lead, UNDER_VOICE_MID),
+                *([(lead, UNDER_VOICE_MID * rise)] if blended else []),
+                (swap_end if blended else lead, UNDER_VOICE_MID),
                 (voice_end, UNDER_VOICE_MID),
                 # back up after the voice; when B's voice comes back first the band has gone by then
                 (max(voice_end + 0.01, min(fade_end + beat_out, b_voice_at)), 1.0),
             ]
         ),
+        high=Curve([(lead, rise), (swap_end, 1.0)]) if blended else Curve.constant(1.0),
         follows_b=True,
     )
+    extras.append(b_band)
     b_full = Part(
         song=b,
         warp=b_warp,
@@ -251,7 +282,7 @@ def script_for(a: SongInfo, b: SongInfo, p: MashupPlan) -> TransitionScript | No
         # warp puts the voice on B's beats
         expects_beats_aligned=False,
         quiet_allowed=a.period if early else 0.0,
-        extras=[a_full, b_band],
+        extras=extras,
         meta={
             "bars": p.ride_bars,
             "period": beat_out,
@@ -275,6 +306,7 @@ def script_for(a: SongInfo, b: SongInfo, p: MashupPlan) -> TransitionScript | No
                 "rap": p.rap,
                 "checks": list(p.checks),
                 "early_cut": early,
+                "band_swap": [lead, swap_end] if blended else None,
             },
         },
     )

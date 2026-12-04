@@ -137,7 +137,7 @@
       "requires": [
         "stems"
       ],
-      "default": false
+      "default": true
     },
     "move.backspin": {
       "label": "Backspin",
@@ -147,7 +147,7 @@
     "move.reverse_reverb": {
       "label": "Reverse swell",
       "about": "The next song's first beat swells in backwards out of a room, landing exactly on its downbeat.",
-      "default": false
+      "default": true
     },
     "render.repair": {
       "label": "Second takes",
@@ -282,7 +282,7 @@
     "render.low_duck": {
       "label": "Kick ducking",
       "about": "While two songs overlap, the first song's bass dips a little on each of the next song's kicks, so the low end stays clean.",
-      "default": false
+      "default": true
     },
     "planner.drop_lift": {
       "label": "Drop lift",
@@ -298,7 +298,7 @@
     "render.tone_match": {
       "label": "Tone match",
       "about": "Over the overlap, the next song's bass and treble are eased toward the first song's, then back to its own sound, so the change in tone is gentle.",
-      "default": false
+      "default": true
     },
     "render.device_stretch": {
       "label": "Cleaner tempo changes on this device",
