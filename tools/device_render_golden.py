@@ -581,7 +581,8 @@ def main(argv: list[str] | None = None) -> None:
         action="append",
         default=[],
         help="Remake just this case (repeatable), keeping every other fixture and the manifest's "
-        "other entries as they are; the whole set takes over half an hour.",
+        "other entries as they are (a new case joins the manifest); the whole set takes over "
+        "half an hour.",
     )
     args = parser.parse_args(argv)
     only = set(args.only)
@@ -622,6 +623,9 @@ def main(argv: list[str] | None = None) -> None:
         manifest = json.loads((args.out / "manifest.json").read_text("utf-8"))
         remade = {entry["name"]: entry for entry in listed}
         manifest["cases"] = [remade.get(entry["name"], entry) for entry in manifest["cases"]]
+        # a case new to the set joins the manifest after the others
+        known = {entry["name"] for entry in manifest["cases"]}
+        manifest["cases"] += [entry for entry in listed if entry["name"] not in known]
         manifest["libraries"] = _versions()
         _write(args.out / "manifest.json", json.dumps(manifest, indent=1))
         return
