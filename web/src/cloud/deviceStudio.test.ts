@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PASSED, ready, scriptText, song } from '../dsp/render/testScripts';
 import { setFlags } from '../flags';
+import type { NamedWindow, Voice } from '../dsp/stems/named';
 import { DeviceStudio, type CandidatesAnswer, type StudioDeps, type StudioSong } from './deviceStudio';
 
 // Render-ahead in play order: the next seam first, then the one after, one at a time; work for a
@@ -180,3 +181,47 @@ describe('a waiting request\'s transitions (T-20261126-a246)', () => {
     expect(renders).toHaveLength(0);
   });
 });
+
+describe('stems split on this device (the mashup and vocals out)', () => {
+  it('splits the best-ranked option’s named windows as the planner answers, and hears who sings', async () => {
+    const named = JSON.parse(scriptText({ a: 1, b: 2, aStart: 10 }));
+    named.a.source = { song: 1, role: 'stem', stem: 'vocals', window: { start: 8, duration: 6 } };
+    named.a.window_origin = 8;
+    const { studio, deps, renders } = rig([1, 2]);
+    deps.candidates = vi.fn(async () => ({ ...answer(1, 2), options: [{ ...answer(1, 2).options![0], option: { ...answer(1, 2).options![0].option, move: 'mashup' }, script: named }] }));
+    const asked: { song: number; window: NamedWindow; audio: unknown }[] = [];
+    const voice = (window: NamedWindow): Voice => {
+      const length = Math.round(((window.endMs - window.startMs) / 1000) * 44_100);
+      return { startMs: window.startMs, endMs: window.endMs, sampleRate: 44_100, channels: [new Float32Array(length).fill(0.1), new Float32Array(length).fill(0.1)] };
+    };
+    deps.stems = {
+      cannotSplit: () => null,
+      voice: vi.fn(async (song, audio, window) => {
+        asked.push({ song: song.songId, window, audio });
+        return voice(window);
+      }),
+      heard: vi.fn(async (song, part) => (part === 'head' ? { from: 0, to: 45, spans: [[1, 2]] as [number, number][] } : null)),
+      clear: vi.fn(),
+    };
+    const spans: unknown[] = [];
+    const render = deps.render;
+    deps.render = (script, sources, options) => {
+      spans.push(options.vocalSpans);
+      return render(script, sources, options);
+    };
+    studio.follow([at(1), at(2)], 0);
+    await vi.waitFor(() => expect(renders).toHaveLength(1));
+    // split ahead when the answer came, then asked for again by the take: one window, A's decode
+    expect(asked.map((one) => [one.song, one.window])).toEqual([[1, { songId: 1, startMs: 8000, endMs: 14000 }], [1, { songId: 1, startMs: 8000, endMs: 14000 }]]);
+    expect(asked[0].audio).toBe(await deps.audio(0));
+    expect(deps.stems.heard).toHaveBeenCalledWith(at(1), 'tail');
+    expect(deps.stems.heard).toHaveBeenCalledWith(at(2), 'head');
+    const heard = spans[0] as { a: [number, number][]; b: [number, number][] };
+    expect(heard.a[0][0]).toBeCloseTo(8, 1);
+    expect(heard.b).toEqual([[1, 2]]);
+    renders[0].release();
+    studio.dispose();
+    expect(deps.stems.clear).toHaveBeenCalled();
+  });
+});
+
