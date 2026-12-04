@@ -55,7 +55,9 @@ def _style(input_ref: Any) -> str | None:
 
 
 class Durations:
-    """This workspace's measured job times (`actual_cost_s`, the successful attempt alone)."""
+    """This workspace's measured job times (`actual_cost_s`, the successful attempt alone), of
+    the work a member waits for: a spare-time refresh keeps its beats and so runs faster than
+    an analysis (`hosted_refresh`), and is left out."""
 
     def __init__(self, conn: Connection, workspace_id: str, first_guess: dict[str, float]):
         self.first_guess = first_guess
@@ -63,7 +65,7 @@ class Durations:
         self.by_style: dict[str | None, list[float]] = {}
         rows = conn.execute(sa.select(jobs.c.type, jobs.c.input_ref, jobs.c.actual_cost_s).where(
             jobs.c.workspace_id == workspace_id, jobs.c.type.in_((ANALYSE, SEAM)),
-            jobs.c.state == "succeeded", jobs.c.actual_cost_s > 0,
+            jobs.c.state == "succeeded", jobs.c.actual_cost_s > 0, jobs.c.lane != SPARE_TIME,
         ).order_by(jobs.c.finished_at.desc()).limit(SAMPLES))
         for row in rows:
             took = float(row.actual_cost_s)
