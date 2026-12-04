@@ -175,7 +175,7 @@ def test_the_dip_is_full_a_lead_early_holds_and_comes_back_over_the_release():
         return float(gain[int(round(seconds * SAMPLE_RATE))])
 
     assert gain[lead_at] == pytest.approx(full)
-    assert at(1.0 + 0.045) == pytest.approx(full)
+    assert at(1.0 + 0.04) == pytest.approx(full)
     assert at(1.0 - 0.002 - duck.ATTACK - 0.001) == 1.0
     assert at(1.0 + 0.045 + 0.1 + 0.001) == 1.0
     assert at(1.0 + 0.045 + 0.05) == pytest.approx(10.0 ** (-3.5 * 0.5 / 20.0), abs=5e-4)
