@@ -315,7 +315,9 @@ export function audit(rendered: Rendered, vocalSpans: VocalSpans = {}): AuditRep
   ]) {
     if (item !== null) report.checks.push(item);
   }
-  const peak = mixedTruePeakDb(script, rendered.audio);
+  // where the clip mixes (audit C12), from the limiter's own envelope when the renderer passed it
+  // on (engine audit D10)
+  const peak = rendered.truePeakDb ?? mixedTruePeakDb(script, rendered.audio);
   report.checks.push(check('true peak', peak <= TRUE_PEAK_LIMIT_DB + 0.1, pyRound(peak, 2), TRUE_PEAK_LIMIT_DB, 'dBTP', 'change_recipe'));
   const stretch = Math.max(script.a.warp.maxStretch, script.b.warp.maxStretch);
   report.checks.push(check('stretch', stretch <= STRETCH_LIMIT, pyRound(stretch * 100, 2), STRETCH_LIMIT * 100, '%', 'change_recipe'));

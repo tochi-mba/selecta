@@ -12,7 +12,7 @@
  */
 
 import type { Channels } from './filters';
-import { limit as peakLimit, truePeaks } from './peakLimit';
+import { limitMeasured, peaksDb, truePeaks } from './peakLimit';
 import { type Curve, heardWarp, type Part, SAMPLE_RATE, samplesOf, type TransitionScript } from './script';
 
 /** Seconds added at each end of the stretch for filter ringing and the pocket nudge. */
@@ -127,9 +127,11 @@ export const joinSamples = (): number => Math.trunc(JOIN_SECONDS * SAMPLE_RATE);
 /** peakLimit's window: odd, at least 3. */
 export const holdSamples = (releaseMs = RELEASE_MS): number => Math.max(3, Math.trunc((releaseMs / 1000) * SAMPLE_RATE)) | 1;
 
-/** `limit`: the clip limited only where it mixes, its ends left exactly as they are. */
-export function limitMixed(script: TransitionScript, mixed: Channels): Channels {
-  return peakLimit(mixed, -1.1, RELEASE_MS, { span: limitSamples(script, mixed[0].length), edge: joinSamples() });
+/** `limit`: the clip limited only where it mixes, its ends left exactly as they are, and the true
+ * peak envelope the limiter measured (exact over the span, 0 elsewhere; peakLimit.ts
+ * `limitMeasured`). */
+export function limitMixed(script: TransitionScript, mixed: Channels): { audio: Channels; peaks: Float32Array } {
+  return limitMeasured(mixed, -1.1, RELEASE_MS, { span: limitSamples(script, mixed[0].length), edge: joinSamples() });
 }
 
 /** `governed`: the samples where the limiter holds every peak to its ceiling, the span less the
@@ -142,14 +144,16 @@ export function governed(script: TransitionScript, count: number): [number, numb
   return last > first ? [first, last] : [0, 0];
 }
 
+/** The true peak in dBTP of a clip's envelope (`truePeaks` of it, exact at least over the span)
+ * where its limiter governs. */
+export function governedPeakDb(script: TransitionScript, peaks: Float32Array): number {
+  const [first, last] = governed(script, peaks.length);
+  return peaksDb(last > first ? peaks.subarray(first, last) : new Float32Array(0));
+}
+
 /** `mixed_true_peak_db`: the clip's true peak where its limiter governs. Each end of a clip is a
  * song as it plays alone, whose own peaks the player plays anyway. */
 export function mixedTruePeakDb(script: TransitionScript, audio: Channels): number {
   const [first, last] = governed(script, audio[0].length);
-  let loudest = 0;
-  if (last > first) {
-    const peaks = truePeaks(audio, first, last);
-    for (let index = first; index < last; index += 1) if (peaks[index] > loudest) loudest = peaks[index];
-  }
-  return 20 * Math.log10(Math.max(loudest, 1e-9));
+  return governedPeakDb(script, last > first ? truePeaks(audio, first, last) : new Float32Array(audio[0].length));
 }

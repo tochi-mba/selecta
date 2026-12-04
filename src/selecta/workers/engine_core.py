@@ -96,7 +96,7 @@ def song_from_facts(
 ) -> SongInfo:
     """A `SongInfo` as the engine store builds one (`build_song`), from a hosted analysis file
     and the side's correction and lyrics. Path is the worker's normalised copy of the upload."""
-    from selecta.analysis.song import build_song, song_arrays
+    from selecta.analysis.song import EXTRA_BAR_ARRAYS, RHYTHM_ARRAYS, build_song, song_arrays
 
     try:
         with np.load(analysis) as data:
@@ -107,14 +107,7 @@ def song_from_facts(
                 "bar_starts": data["bar_starts"].astype(np.int32),
                 **{name: data[name].astype(np.float32) for name in BAR_NAMES},
                 **{name: data[name].astype(np.float32)
-                   for name in (
-                       "pattern_bars",
-                       "swing_bars",
-                       "vocal_bars",
-                       "keyness_bars",
-                       "centroid_bars",
-                       "sub_bass_bars",
-                   )
+                   for name in (*RHYTHM_ARRAYS, *EXTRA_BAR_ARRAYS)
                    if name in data.files and name in wanted},
             }
     except (OSError, ValueError, KeyError) as error:

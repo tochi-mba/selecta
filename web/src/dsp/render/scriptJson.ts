@@ -134,9 +134,10 @@ const WASH_FIELDS: Record<string, keyof Wash> = {
   return_highpass_hz: 'returnHighpassHz',
 };
 const KEY_MOVE_FIELDS: Record<string, keyof KeyMove> = { semitones: 'semitones', back: 'back', fade: 'fade' };
-/** `LowDuck`'s fields in Python's order; `hits` is a list, the rest numbers. */
+/** `LowDuck`'s fields in Python's order; `hits` is a list, the rest numbers. `swap` may be absent
+ * or null, and is written only when set, as script_json.py does. */
 const LOW_DUCK_FIELDS: Record<string, keyof LowDuck> = {
-  start: 'start', end: 'end', hits: 'hits', ramp: 'ramp', release: 'release', depth_db: 'depthDb', hold: 'hold', lead: 'lead',
+  start: 'start', end: 'end', hits: 'hits', ramp: 'ramp', release: 'release', depth_db: 'depthDb', hold: 'hold', lead: 'lead', swap: 'swap',
 };
 const LOW_DUCK_DEFAULTS: Partial<LowDuck> = { depthDb: 3.5, hold: 0.045, lead: 0.002 };
 
@@ -149,17 +150,22 @@ function readLowDuck(data: unknown, where: string): LowDuck {
     if (name === 'hits') {
       if (!Array.isArray(value)) throw new ScriptJsonError(`${where}.hits is not a list`);
       out.hits = value.map((hit, index) => readNumber(hit, `${where}.hits[${index}]`));
+    } else if (name === 'swap' && value === null) {
+      out.swap = null;
     } else {
       out[name] = readNumber(value, `${where}.${key}`);
     }
   }
-  for (const name of Object.values(LOW_DUCK_FIELDS)) if (out[name] === undefined) throw new ScriptJsonError(`${where} has no ${name}`);
+  for (const name of Object.values(LOW_DUCK_FIELDS)) if (name !== 'swap' && out[name] === undefined) throw new ScriptJsonError(`${where} has no ${name}`);
   return out as LowDuck;
 }
 
 function writeLowDuck(duck: LowDuck): Json {
   const out: JsonObject = {};
-  for (const [key, name] of Object.entries(LOW_DUCK_FIELDS)) out[key] = name === 'hits' ? duck.hits.map(writeNumber) : writeNumber(duck[name] as number);
+  for (const [key, name] of Object.entries(LOW_DUCK_FIELDS)) {
+    if (name === 'swap' && (duck.swap === undefined || duck.swap === null)) continue;
+    out[key] = name === 'hits' ? duck.hits.map(writeNumber) : writeNumber(duck[name] as number);
+  }
   return out;
 }
 

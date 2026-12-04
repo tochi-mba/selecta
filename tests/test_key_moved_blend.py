@@ -169,7 +169,11 @@ def test_a_confirmed_pair_that_has_to_move_gets_the_key_moved_blend_first():
     a, b = _pair()
     options = enumerate_candidates(a, b, chords=Lined(32, 8, 8, 5))
     first = options[0]
-    assert (first.exit_cue.bar, first.entry_cue.bar, first.bars) == (40, 8, 8)
+    # a blend over the shared bars, A leaving where they end and B's shared bars last in the
+    # overlap; smart routing (`planner.smart_routing`) weighs the 16-bar one into B's start a
+    # little above the 8 bars of the shared chords alone, and both move B
+    assert (first.exit_cue.bar, first.entry_cue.bar + first.bars) == (40, 16)
+    assert first.bars in (8, 16)
     assert first.recipe.beatmatched and first.key_move == 5
     assert first.reasons[0] == f"{CONFIRMED} once Song 2 moves 5 semitones"
     assert first.reasons[-1] == moved_words(a, b, 5) == (
@@ -205,10 +209,20 @@ def test_the_move_is_weighed_on_the_key_it_will_sound_in():
     assert camelot_distance(a.camelot, far.camelot) >= DEFAULT_GATES.keys
     assert camelot_moved("3A", 6) == a.camelot == "9A"
     assert camelot_moved("1A", -5) == "2A" and camelot_moved("8B", 12) == "8B"
-    assert enumerate_candidates(a, far) == []
-    # moved to meet A, the blend on their shared bars is the one way between them
+    # no blend crosses that gap; with smart routing on, the exits that leave no overlap to clash
+    # (a cut, an echo, a brake: no tempo match, two bars or fewer) still may
+    def blends(options):
+        return [o for o in options if o.recipe.beatmatched or o.bars > 2]
+
+    assert flags.on("planner.smart_routing")
+    plain = enumerate_candidates(a, far)
+    assert blends(plain) == [] and all(o.key_move == 0 for o in plain)
+    with flags.bound({"planner.smart_routing": False}):
+        assert enumerate_candidates(a, far) == []
+    # moved to meet A, the blend on their shared bars is the one way to blend them
     options = enumerate_candidates(a, far, chords=Lined(32, 8, 8, 6))
-    assert options and all(o.key_move == 6 for o in options)
+    assert blends(options) and all(o.key_move == 6 for o in blends(options))
+    assert {o.recipe.name for o in options if not o.key_move} == {o.recipe.name for o in plain}
 
 
 def test_only_a_confirmed_pair_that_has_to_move_and_never_past_six_semitones():

@@ -58,8 +58,23 @@ RHYTHM_ARRAYS = ("pattern_bars", "swing_bars")
 existed don't have them, and nothing re-analyses a library for them: an absent pattern is no
 opinion on rhythm. Read only with `planner.rhythm_fit` on, so with it off nothing more is read."""
 
-EXTRA_BAR_ARRAYS = ("vocal_bars", "keyness_bars", "centroid_bars", "sub_bass_bars")
-"""Optional per-bar vocal activity, tonal clarity, brightness, and sub-bass share arrays."""
+EXTRA_BAR_ARRAYS = (
+    "vocal_bars",
+    "keyness_bars",
+    "centroid_bars",
+    "sub_bass_bars",
+    "tone_low_bars",
+    "tone_high_bars",
+)
+"""Optional per-bar vocal activity, tonal clarity, brightness, sub-bass share and tone (bass and
+treble against the middle, in dB: `features.tone_bars`) arrays. A song analysed before one of
+them existed simply lacks it, which its reader takes as no opinion."""
+
+EXTRA_BAR_FLAGS = ("planner.smart_routing", "planner.move_shaping", "render.tone_match")
+"""The flags that read `EXTRA_BAR_ARRAYS`; with all of them off, none is read."""
+
+TONE_QUIET_DB = 30.0
+"""A bar this far below the song's loudest bar (`rms_db_bars`) is too quiet to say its tone."""
 
 
 def song_arrays() -> tuple[str, ...]:
@@ -67,7 +82,7 @@ def song_arrays() -> tuple[str, ...]:
     arrays = SONG_ARRAYS
     if flags.on("planner.rhythm_fit"):
         arrays = arrays + RHYTHM_ARRAYS
-    if flags.on("planner.smart_routing") or flags.on("planner.move_shaping"):
+    if any(flags.on(name) for name in EXTRA_BAR_FLAGS):
         arrays = arrays + EXTRA_BAR_ARRAYS
     return arrays
 
@@ -136,6 +151,8 @@ class SongInfo:
     keyness_bars: np.ndarray | None = None
     centroid_bars: np.ndarray | None = None
     sub_bass_bars: np.ndarray | None = None
+    tone_low_bars: np.ndarray | None = None
+    tone_high_bars: np.ndarray | None = None
     _line_index: tuple | None = field(default=None, repr=False, compare=False)
     _phrases: dict[int, float] | None = field(default=None, repr=False, compare=False)
     _drops: list[int] | None = field(default=None, repr=False, compare=False)
@@ -294,6 +311,26 @@ class SongInfo:
         lo = max(0, start_bar)
         hi = min(max(lo + 1, end_bar), self.centroid_bars.size)
         return float(np.mean(self.centroid_bars[lo:hi])) if hi > lo else 1800.0
+
+    def tone(self, start_bar: int, end_bar: int) -> tuple[float, float] | None:
+        """The song's bass and treble against its middle in dB (`tone_low_bars`,
+        `tone_high_bars`) across `[start_bar, end_bar)`: the median of the bars loud enough to
+        say (within `TONE_QUIET_DB` of the song's loudest bar). None when the song has no tone
+        facts or fewer than two such bars there: no opinion."""
+        low, high = self.tone_low_bars, self.tone_high_bars
+        if low is None or high is None or low.size == 0 or low.shape != high.shape:
+            return None
+        lo = max(0, int(start_bar))
+        hi = min(int(end_bar), low.size)
+        if hi - lo < 2:
+            return None
+        keep = np.ones(hi - lo, dtype=bool)
+        level = self.rms_db_bars
+        if level is not None and level.shape == low.shape:
+            keep = level[lo:hi] >= float(np.max(level)) - TONE_QUIET_DB
+        if int(np.count_nonzero(keep)) < 2:
+            return None
+        return float(np.median(low[lo:hi][keep])), float(np.median(high[lo:hi][keep]))
 
     def breakdown_spans(self) -> list[tuple[int, int]]:
         """Contiguous low-energy/low-bass breakdown spans (>= 4 bars) useful for breakdown swaps."""
@@ -702,8 +739,8 @@ def _rhythm(features: dict, bars: int) -> dict:
 
 
 def _extra_bars(features: dict, bars: int) -> dict:
-    """Optional 1-D per-bar arrays (`vocal_bars`, `keyness_bars`, `centroid_bars`, `sub_bass_bars`)
-    when present and matching the song's bar count."""
+    """Optional 1-D per-bar arrays (`EXTRA_BAR_ARRAYS`) when present and matching the song's bar
+    count."""
     out: dict[str, np.ndarray] = {}
     for name in EXTRA_BAR_ARRAYS:
         arr = features.get(name)

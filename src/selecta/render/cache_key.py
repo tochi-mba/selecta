@@ -97,6 +97,9 @@ def _part(part: Part) -> dict[str, Any]:
             "hold": _r(duck.hold),
             "lead": _r(duck.lead),
         }
+        if duck.swap is not None:
+            # only a duck with a swap to fall back on says so, so older keys stay as they were
+            found["low_duck"]["swap"] = _r(duck.swap)
     return found
 
 
