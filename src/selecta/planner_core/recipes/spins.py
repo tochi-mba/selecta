@@ -3,36 +3,222 @@
 
 The plan (docs/research/dj-craft-2.md, "Creative exits"):
 
-- Backspin: A read backwards for 1 to 4 beats from beat 4 of a phrase end, with a low-pass sweep
-  against aliasing, and B on the next 1. Only for a tempo gap of 8% or more or a change of genre,
-  and at most once an hour (`techniques.MIN_SECONDS_APART`).
-- Reverse swell: B's first beat reversed through a room (`dsp.reverb_tail`), reversed back,
-  high-passed, ending exactly on B's landing, its tail under 2 seconds. Keyed on B's first
-  downbeat, so it needs no lyrics.
+- Backspin: on beat 4 of A's phrase end the record is stopped and thrown backwards, reading back
+  over up to `SPIN_BEATS_BACK` beats with a low-pass sweep against aliasing (`dsp.backspin`), and
+  B lands on the next 1. Only for a tempo gap of 8% or more or a change of genre family, and at
+  most once an hour (`techniques.MIN_SECONDS_APART`).
+- Reverse swell: B's first beat reversed through a room (`dsp.reverse_swell`, the room of
+  `dsp.reverb_tail`), reversed back, high-passed, ending exactly on B's landing, under 2 seconds
+  long. Keyed on B's first downbeat, so it needs no lyrics; A makes a little room in its mids and
+  highs while it rises.
 
 Each names its effect in the script's `meta["fx"]` and `meta["requires"]` (`render.script`), so a
-reader or engine that can't play it refuses the script instead of dropping the effect. Its lane
-writes both; with none written they make no script, and the planner steps over them.
+reader or engine that can't play it refuses the script instead of dropping the effect. Both
+engines play them (render/engine.py, web/src/dsp/render/engine.ts).
 """
 
 from __future__ import annotations
 
+import numpy as np
+
 from selecta.analysis.song import Cue, SongInfo
-from selecta.render.script import TransitionScript
+from selecta.config import SAMPLE_RATE
+from selecta.planner_core.recipes.exits import _AFTER_SECONDS, _DECLICK, _lead_in
+from selecta.render.script import FX_KEY, Curve, Part, TransitionScript, Warp, require
+
+SPIN_GAP = 0.08
+"""The smallest tempo gap a backspin is for, when the two songs share a genre family."""
+SPIN_BEATS_BACK = 3.0
+"""How many of A's beats the spin reads back over in its one beat: about three times real speed
+on average, nine at its fastest."""
+SPIN_MOST_SECONDS_BACK = 2.4
+"""So a slow song's spin is never a long rewind squeezed into one beat."""
+
+SWELL_MOST_SECONDS = 1.95
+"""How long the swell may rise for: under the 2 seconds the research allows."""
+SWELL_BAR_SHARE = 0.9
+"""A swell rises over about this share of one of B's bars, where that fits."""
+SWELL_DAMPING = 0.45
+SWELL_WET = 0.5
+"""The swell's top, its last half beat, about 6 dB under B's first beat (`dsp.reverse_swell`)."""
+SWELL_HIGHPASS_HZ = 400.0
+SWELL_ROOM = (0.7, 0.6)
+"""A's mids and highs at the landing, eased down while the swell rises, so it is heard over A."""
+SWELL_QUIET_START = 0.6
+"""B's first bar has to carry at least this share of B's usual energy, or the swell is a whisper."""
+
+
+def _spin_gap(a: SongInfo, b: SongInfo) -> float:
+    return abs(a.bpm / b.bpm - 1.0)
+
+
+def _swell_seconds(decay_seconds: float) -> float:
+    """How long `dsp.reverse_swell` rises for: the room's length (`dsp.room_response`)."""
+    return (int(decay_seconds * 1.5 * SAMPLE_RATE) + int(0.015 * SAMPLE_RATE)) / SAMPLE_RATE
+
+
+def _swell_decay(b: SongInfo) -> float:
+    """The room's decay, so the swell rises over most of one of B's bars and stays under 2 s."""
+    bar = b.period * b.beats_per_bar
+    longest = (SWELL_MOST_SECONDS - 0.015) / 1.5
+    return float(min(longest, SWELL_BAR_SHARE * bar / 1.5))
 
 
 def backspin(
-    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int, **options
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
 ) -> TransitionScript | None:
     """A spun backwards from beat 4 of its phrase end, then B on the next downbeat."""
-    return None
+    if _spin_gap(a, b) < SPIN_GAP and a.family == b.family:
+        return None
+    lead = _lead_in(a, exit_cue)
+    beat = a.period
+    spin_start = lead - beat
+    if spin_start < beat:
+        return None
+    back = min(SPIN_BEATS_BACK * beat, SPIN_MOST_SECONDS_BACK, spin_start - 0.05)
+    cut = lead
+    b_start = cut - _DECLICK * 1.5
+    script = TransitionScript(
+        style="backspin",
+        duration=cut + _AFTER_SECONDS,
+        a=Part(
+            song=a,
+            warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
+            gain=Curve([(cut - _DECLICK * 2, 1.0), (cut + _DECLICK, 0.0)]),
+        ),
+        b=Part(
+            song=b,
+            warp=Warp.identity(
+                b_start, entry_cue.time - _DECLICK * 1.5, _AFTER_SECONDS + _DECLICK * 1.5
+            ),
+            gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
+        ),
+        overlap=(cut, cut),
+        meta={
+            "cut": cut,
+            "spin_start": spin_start,
+            FX_KEY: {"backspin": {"start": spin_start, "end": cut, "back": back}},
+        },
+    )
+    return require(script, "backspin")
 
 
 def reverse_reverb(
-    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int, **options
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
 ) -> TransitionScript | None:
     """B's first beat swelling in backwards out of a room, ending on B's landing."""
-    return None
+    if not _strong_start(b, entry_cue):
+        return None
+    lead = _lead_in(a, exit_cue)
+    decay = _swell_decay(b)
+    rise = _swell_seconds(decay)
+    if rise > lead - 0.1:
+        return None
+    cut = lead
+    swell_from = cut - rise
+    mids, highs = SWELL_ROOM
+    b_start = cut - _DECLICK * 1.5
+    script = TransitionScript(
+        style="reverse_reverb",
+        duration=cut + _AFTER_SECONDS,
+        a=Part(
+            song=a,
+            warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
+            gain=Curve([(cut - _DECLICK * 0.25, 1.0), (cut + _DECLICK, 0.0)]),
+            mid=Curve([(swell_from, 1.0), (cut, mids)]),
+            high=Curve([(swell_from, 1.0), (cut, highs)]),
+        ),
+        b=Part(
+            song=b,
+            warp=Warp.identity(
+                b_start, entry_cue.time - _DECLICK * 1.5, _AFTER_SECONDS + _DECLICK * 1.5
+            ),
+            gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
+        ),
+        overlap=(cut, cut),
+        meta={
+            "cut": cut,
+            "swell_from": swell_from,
+            FX_KEY: {
+                "reverse_reverb": {
+                    "at": cut,
+                    "beat": b.period,
+                    "decay_seconds": decay,
+                    "damping": SWELL_DAMPING,
+                    "wet": SWELL_WET,
+                    "return_highpass_hz": SWELL_HIGHPASS_HZ,
+                }
+            },
+        },
+    )
+    return require(script, "reverse_reverb")
 
 
-__all__ = ["backspin", "reverse_reverb"]
+def _strong_start(b: SongInfo, entry_cue: Cue) -> bool:
+    """Whether B's first bar has enough in it to make a swell of: at least `SWELL_QUIET_START`
+    of B's usual bar energy (with no measure, yes)."""
+    energy = b.energy_bars
+    if energy is None or energy.size == 0 or not 0 <= entry_cue.bar < energy.size:
+        return True
+    usual = float(np.median(energy))
+    return usual <= 0.0 or float(energy[entry_cue.bar]) >= SWELL_QUIET_START * usual
+
+
+def backspin_fit(a: SongInfo, b: SongInfo, bars: int, gap: float) -> float:
+    """A reset for a jump: wanted more the further apart the tempos are (`Recipe.fit`)."""
+    tempo = _spin_gap(a, b)
+    return 0.70 + (0.06 if tempo >= 0.12 else 0.0) + (0.03 if a.family != b.family else 0.0)
+
+
+def backspin_bonus(
+    a: SongInfo,
+    b: SongInfo,
+    exit_cue: Cue,
+    entry_cue: Cue,
+    bars: int,
+    gap: float,
+    blend_gap: float,
+    playbook: object | None,
+) -> float:
+    """A spin belongs on a phrase line, into something that lands (`Recipe.bonus`)."""
+    bonus = 0.0
+    if a.phrase_starts().get(exit_cue.bar, 0.0) >= 0.6:
+        bonus += 0.04
+    if entry_cue.kind in {"drop", "chorus"} or b.arrival_at(entry_cue.time):
+        bonus += 0.04
+    return bonus
+
+
+def reverse_reverb_fit(a: SongInfo, b: SongInfo, bars: int, gap: float) -> float:
+    """A riser: best into a lift in energy, fine anywhere B starts strongly (`Recipe.fit`)."""
+    return 0.70 if b.energy > a.energy else 0.62
+
+
+def reverse_reverb_bonus(
+    a: SongInfo,
+    b: SongInfo,
+    exit_cue: Cue,
+    entry_cue: Cue,
+    bars: int,
+    gap: float,
+    blend_gap: float,
+    playbook: object | None,
+) -> float:
+    """Reverse reverb sits right before a vocal phrase, or a chorus or drop (`Recipe.bonus`)."""
+    bonus = 0.0
+    voice = b.vocal_activity_at(entry_cue.bar)
+    if voice is not None and voice >= 0.45:
+        bonus += 0.07
+    if entry_cue.kind in {"drop", "chorus"}:
+        bonus += 0.03
+    return bonus
+
+
+__all__ = [
+    "backspin",
+    "backspin_bonus",
+    "backspin_fit",
+    "reverse_reverb",
+    "reverse_reverb_bonus",
+    "reverse_reverb_fit",
+]

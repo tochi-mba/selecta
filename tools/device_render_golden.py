@@ -296,12 +296,15 @@ def staged(script, resolver) -> dict:
     source_a = engine._part_source(script.a, resolver, cache)
     source_b = engine._part_source(script.b, resolver, cache)
     placed_a, _ = engine._part_audio(script.a, source_a, count)
+    # the turntable's own moves on A (vinyl brake, backspin), as render() plays them
+    placed_a = engine._played_a(script, placed_a)
     placed_b, _ = engine._part_audio(script.b, source_b, count)
     lag = engine._pocket_lag(script, placed_a, placed_b)
     nudged_b, nudge = engine._nudge_into_the_pocket(script, placed_a, placed_b)
     low_a, low_b = engine._low_ends(script, placed_a, nudged_b, nudge)
     dry_a, tails_a = engine._apply_moves(script.a, placed_a, low_a)
     dry_b, tails_b = engine._apply_moves(script.b, nudged_b, low_b)
+    tails_b = engine._with_swell(script, nudged_b, tails_b)
     mixed = dry_a + dry_b + tails_a + tails_b
     for extra in script.extras:
         source = engine._part_source(extra, resolver, cache)

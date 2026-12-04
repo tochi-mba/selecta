@@ -8,14 +8,19 @@
  * back transferred. While it works the worker holds those windows, the clip and the render's
  * working signals, and lets go of all of them when it answers.
  *
- * `renderSeam` is a pure function so tests run the exact code the worker runs.
+ * `renderSeam` is a pure function so tests run the exact code the worker runs. A script that moves a
+ * song to another key also needs the pitch shifter (render/pitchShift.ts), which the worker loads
+ * once, the first time one asks, and passes in; without it that script is refused, never played
+ * in the recorded key.
  */
 
 import { audit, auditFacts, beatOffset, type AuditReport, type VocalSpans } from '../render/audit';
 import { renderScript, type SourceAudio, type SourceProvider } from '../render/engine';
 import { RENDER_IMPLEMENTATION } from '../render/ids';
+import { loadPitchShifter, type PitchShifter } from '../render/pitchShift';
 import { BEAT_CHECK, type AuditFacts } from '../render/repair';
 import { SAMPLE_RATE, type SourceRef } from '../render/script';
+import { hasKeyMove } from '../render/scriptFx';
 import { readSourceRef, scriptFromJson } from '../render/scriptJson';
 import { type Stretcher, wsolaStretcher } from '../render/warpStretch';
 
@@ -77,8 +82,9 @@ export function windowProvider(sources: RenderSeamSource[]): SourceProvider {
   };
 }
 
-/** Render and audit one script. Pure; never throws (a failure comes back as data). */
-export function renderSeam(request: RenderSeamRequest, stretcher: Stretcher = wsolaStretcher): { response: RenderSeamResponse; transfer: ArrayBuffer[] } {
+/** Render and audit one script. Pure; never throws (a failure comes back as data). `pitch` moves a
+ * key-moved part (`neededShifter`). */
+export function renderSeam(request: RenderSeamRequest, stretcher: Stretcher = wsolaStretcher, pitch?: PitchShifter): { response: RenderSeamResponse; transfer: ArrayBuffer[] } {
   const implementation = `${RENDER_IMPLEMENTATION}+${stretcher.id}`;
   const { id } = request;
   if (request.enabled !== true) {
@@ -86,7 +92,7 @@ export function renderSeam(request: RenderSeamRequest, stretcher: Stretcher = ws
   }
   try {
     const script = scriptFromJson(request.script);
-    const rendered = renderScript(script, windowProvider(request.sources), stretcher);
+    const rendered = renderScript(script, windowProvider(request.sources), stretcher, { pitch });
     if (rendered.status !== 'ready') return { response: { id, status: 'unsupported_here', implementation, reason: rendered.reason }, transfer: [] };
     const report = audit(rendered, request.vocalSpans ?? {});
     const clip = rendered.audio;
@@ -98,6 +104,18 @@ export function renderSeam(request: RenderSeamRequest, stretcher: Stretcher = ws
     };
   } catch (problem) {
     return { response: { id, status: 'error', implementation, reason: problem instanceof Error ? problem.message : String(problem) }, transfer: [] };
+  }
+}
+
+/** The pitch shifter when the request's script moves a song to another key, loaded on first use;
+ * undefined otherwise, or when it can't load here (the render then refuses the key move). */
+export async function neededShifter(request: RenderSeamRequest, load: () => Promise<PitchShifter | null> = loadPitchShifter): Promise<PitchShifter | undefined> {
+  try {
+    if (!request.enabled || !hasKeyMove(scriptFromJson(request.script))) return undefined;
+    return (await load()) ?? undefined;
+  } catch {
+    // a script that doesn't read comes back as an error from renderSeam itself
+    return undefined;
   }
 }
 
@@ -126,7 +144,9 @@ if (typeof scope.postMessage === 'function' && scope.window === undefined) {
     if (event.origin !== '') return;
     const request = trustedRenderRequest(event.data);
     if (!request) return;
-    const { response, transfer } = renderSeam(request);
-    (scope as WorkerScope).postMessage(response, transfer);
+    void neededShifter(request).then((pitch) => {
+      const { response, transfer } = renderSeam(request, wsolaStretcher, pitch);
+      (scope as WorkerScope).postMessage(response, transfer);
+    });
   };
 }

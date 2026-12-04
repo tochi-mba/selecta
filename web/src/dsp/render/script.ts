@@ -149,8 +149,9 @@ export interface Part {
   /** An extra layer of song B, which takes the same nudge as B. */
   followsB: boolean;
   /** The part played moved to another key until a downbeat (`render.script.KeyMove`, the
-   * key-moved blend, cloud.key_moved_blend). Only Rubber Band makes it, so this renderer refuses a
-   * script that has one (engine.ts) and the device studio passes it over (seamMaker.ts). */
+   * key-moved blend, cloud.key_moved_blend; a mashup's voice). Rubber Band makes it on the Desktop,
+   * the pitch shifter here (pitchShift.ts, scriptFx.ts `keyMoved`); engine.ts refuses it when it is
+   * given no shifter. */
   keyMove?: KeyMove | null;
   /** The part's low end dipped under the other song's kicks (`render.script.LowDuck`,
    * render.low_duck). A renderer that does not play it refuses the script (engine.ts PLAYS). */

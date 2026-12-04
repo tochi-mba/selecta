@@ -59,7 +59,8 @@ describe('script JSON', () => {
     expect(script.b.keyMove).toEqual({ semitones: 5, back: 8, fade: 0.04 });
     expect(script.a.keyMove).toBeUndefined();
     expect(sameNumbers(scriptToDict(script), data)).toBe(true);
-    // only Rubber Band moves a key: refused before any audio is read, never played in the recorded key
+    // without a pitch shifter (pitchShift.ts) a key move is refused before any audio is read, never
+    // played in the recorded key
     const never = { samples: () => { throw new Error('read audio'); } };
     expect(renderScript(script, never, { id: 'none' } as unknown as Stretcher)).toMatchObject({ status: 'unsupported_here', reason: 'a song moved to another key' });
     const odd = structuredClone(data);
@@ -92,7 +93,7 @@ describe('script JSON', () => {
     expect(() => scriptFromDict(short)).toThrow(/has no hits/);
   });
 
-  it('refuses a part field or a needed effect it does not know, and an effect this renderer cannot play', () => {
+  it('refuses a part field or a needed effect it does not know, and plays the spins it is asked for', () => {
     const base = scripts[0].data;
     const oddPart = structuredClone(base) as Record<string, Record<string, unknown>>;
     oddPart.b.sparkle = 1;
@@ -103,9 +104,8 @@ describe('script JSON', () => {
     expect(() => scriptFromDict({ ...base, meta: { ...meta, requires: 'backspin' } })).toThrow(/not a list/);
     const spun = scriptFromDict({ ...base, meta: { ...meta, requires: ['backspin'], fx: { reverse_reverb: { seconds: 1.5 } } } });
     expect([...needs(spun)].sort()).toEqual(['backspin', 'reverse_reverb']);
-    expect(lacking(spun)).toEqual(['backspin', 'reverse_reverb']);
-    const never = { samples: () => { throw new Error('read audio'); } };
-    expect(renderScript(spun, never, { id: 'none' } as unknown as Stretcher)).toMatchObject({ status: 'unsupported_here', reason: 'a backspin and a reverse swell' });
+    // both engines play them (planner_core/recipes/spins.py)
+    expect(lacking(spun)).toEqual([]);
     expect(lacking(scriptFromDict(base))).toEqual([]);
   });
 

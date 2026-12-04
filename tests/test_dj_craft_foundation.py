@@ -175,9 +175,7 @@ def test_an_engine_refuses_an_effect_it_cannot_play_before_reading_audio():
         require(script, "time_travel")
     assert EFFECTS >= {"key_move", "low_duck", "vinyl_brake", "backspin", "reverse_reverb"}
     require(script, "backspin")
-    assert lacking(script) == frozenset({"backspin"})
-    with pytest.raises(CannotRender, match="a backspin"):
-        render(script, resolver=object())  # never asked for audio
+    assert lacking(script) == frozenset()  # the spins lane (L6) plays both spins
     brake, _ = _script()
     brake.meta["vinyl_brake"] = {"beats": 2}
     assert needs(brake) == frozenset({"vinyl_brake"}) and lacking(brake) == frozenset()
@@ -186,6 +184,8 @@ def test_an_engine_refuses_an_effect_it_cannot_play_before_reading_audio():
     assert lacking(ducked) == frozenset()  # the duck lane (L3) plays A's duck
     ducked.b.low_duck = _duck()
     assert lacking(ducked) == frozenset({"low_duck"})  # only A ducks, under B's kicks
+    with pytest.raises(CannotRender, match="the bass ducking"):
+        render(ducked, resolver=object())  # never asked for audio
 
 
 def test_the_ledger_spaces_flashy_and_signature_moves():

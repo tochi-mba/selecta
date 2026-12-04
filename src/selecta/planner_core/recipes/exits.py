@@ -11,7 +11,18 @@ from __future__ import annotations
 from selecta import flags
 from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core.shaping import shape_for
-from selecta.render.script import Curve, Echo, Part, TransitionScript, Warp, Wash, fade_in, sweep
+from selecta.render.script import (
+    FX_KEY,
+    Curve,
+    Echo,
+    Part,
+    TransitionScript,
+    Warp,
+    Wash,
+    fade_in,
+    require,
+    sweep,
+)
 
 _DECLICK = 0.008
 _LEAD_IN_BARS = 2
@@ -338,7 +349,7 @@ def vinyl_brake(
     brake_start = lead - brake_seconds
     cut = lead
     b_start = cut - _DECLICK * 1.5
-    return TransitionScript(
+    script = TransitionScript(
         style="vinyl_brake",
         duration=cut + _AFTER_SECONDS,
         a=Part(
@@ -355,8 +366,14 @@ def vinyl_brake(
             gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
         ),
         overlap=(cut, cut),
-        meta={"cut": cut, "vinyl_brake": [brake_start, cut], "brake_seconds": brake_seconds},
+        # the brake's window is an effect's setting, so the seam's cache key holds it (audit C14)
+        meta={
+            "cut": cut,
+            "brake_seconds": brake_seconds,
+            FX_KEY: {"vinyl_brake": {"start": brake_start, "end": cut}},
+        },
     )
+    return require(script, "vinyl_brake")
 
 
 def loop_roll_build(
