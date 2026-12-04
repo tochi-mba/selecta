@@ -195,10 +195,27 @@ the same audit. A stretched script does not: its clip is WSOLA's, not Rubber Ban
 the id `web-render-1+wsola-stretch-v1`. On these three its verdicts matched; its numbers did not.
 It is never to be presented as the Desktop engine's render.
 
+**Signalsmith Stretch for warps (`render.device_stretch`, off by default; engine audit D16).**
+With the flag named on, the render worker stretches warps with Signalsmith Stretch 1.3.2, the
+phase vocoder already vendored for the key move (`render/warpSignalsmith.ts`): each block of input
+goes in with the output its warp piece's rate asks for, read where the stretcher is hearing
+(`inputLatency` behind the input), so the stretched part is exactly as long as the warp says, and
+`stretch_to_warp` removes what drift is left as for any stretcher. A module that cannot load falls
+back to WSOLA. Its clips carry `web-render-1+signalsmith-stretch-1.3.2-warp-v1` and are kept on the
+device under that id only. On the three family-b fixtures (`deviceStretch.golden.test.ts`), the
+share of Rubber Band's onsets with one of its own within 10 ms was 0.974, 1.000 and 0.987 (WSOLA:
+0.935, 0.769, 0.923), the median distance 0 ms on all three (WSOLA: 0, 2.9, 2.9 ms), loudness
+within 0.2 LU, and every audit verdict away from its limit matched. The check also runs on
+fixtures made fresh outside the repository:
+`python tools/device_render_golden.py --out <folder>`, then
+`SELECTA_STRETCH_GOLDEN_DIR=<folder> npx vitest run src/dsp/render/deviceStretch.golden.test.ts`.
+The owner's listening pass and a timing on a phone are listed under Still to do.
+
 ## Implementation ids, memory and time
 
 - `web-render-1` (`render/ids.ts`): render, in_context, audit and the repair rule; every result
-  names it with its stretcher: `web-render-1+wsola-stretch-v1`.
+  names it with its stretcher: `web-render-1+wsola-stretch-v1`, or
+  `web-render-1+signalsmith-stretch-1.3.2-warp-v1` with `render.device_stretch`.
 - The worker (`workers/renderWorker.ts`, a sibling of the analysis worker so a skipped song can
   end it without ending a whole-song measurement) receives only the windows the script reads
   (`engine.neededWindows`, one per source: two for a recipe's blend, seven for the stem seam
@@ -212,6 +229,8 @@ It is never to be presented as the Desktop engine's render.
 
 ## Still to do
 
-A better stretcher than WSOLA (to-do T-20261126-afe7), a faster sweep (T-20261126-1ed4), and
-timings on a tablet and a phone (T-20261126-d1a3). Playback, render-ahead and the repair loop are
+A better stretcher than WSOLA (to-do T-20261126-afe7: Signalsmith Stretch is built behind
+`render.device_stretch` and measured above; it waits for the owner's listening pass before its
+default changes), a faster sweep (T-20261126-1ed4), and timings on a tablet and a phone
+(T-20261126-d1a3). Playback, render-ahead and the repair loop are
 in docs/engineering/device-studio-playback.md.
