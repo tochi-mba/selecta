@@ -306,9 +306,11 @@ def test_a_varied_duck_with_todays_choices_is_todays_and_others_change_depth_and
     from selecta.planner_core import variations
 
     a, b = _song(1), _song(2, start=0.3, kicks=BROKEN_KICKS)
-    with flags.bound({"render.low_duck": True, "vary.low_duck": False}):
+    # the blend stays its standard shape: a forced bass gap would leave no shared low end to duck
+    blend = {"render.low_duck": True, "vary.bass_swap_blend": False}
+    with flags.bound({**blend, "vary.low_duck": False}):
         today = finish(bass_swap_blend(a, b, _cue(a, 20), _cue(b, 4), bars=8), a, b)
-    on = {"render.low_duck": True, "vary.low_duck": True}
+    on = {**blend, "vary.low_duck": True}
     found = {}
     for pick_at in range(3):
         monkeypatch.setattr(

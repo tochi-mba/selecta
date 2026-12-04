@@ -81,10 +81,10 @@ def _fresh_cache():
 HEARD = frozenset(
     {"acapella_out", "backspin", "echo_out", "filter_sweep", "hp_tension_cut", "loop_roll_build"}
     | {"low_duck", "reverse_reverb", "tone_match", "vinyl_brake"}
-    | {"delay_throw", "drop_swap", "reverb_wash"}
+    | {"bass_swap_blend", "delay_throw", "drop_swap", "reverb_wash"}
 )
 """Moves whose variations the owner rated on reels move-variations-1 and -2 (2026-12-04), with
-the choices rated bad taken out. The bass swap's two-beat gap waits for its rating."""
+the choices rated bad taken out: every one of them."""
 
 
 def test_the_variation_flags_ship_as_the_listening_left_them_and_need_their_moves():

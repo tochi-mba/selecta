@@ -199,9 +199,9 @@
     },
     "vary.bass_swap_blend": {
       "label": "Blend variations",
-      "about": "Each blend's bass trade is shaped to the two songs: a two-beat gap before a heavy drop lands, a slow trade over two or four bars for long, light blends, and the next song's highs arriving first in a long blend into a bright song. Pairs with one drummer at a time keep the standard trade. Off: every one is the same. Off: the next song's highs first was rated good on reel move-variations-2 (2026-12-04); the two-beat bass gap (clip 08) waits for the owner's rating.",
+      "about": "Each blend's bass trade is shaped to the two songs: a two-beat gap before a heavy drop lands, a slow trade over two or four bars for long, light blends, and the next song's highs arriving first in a long blend into a bright song. Pairs with one drummer at a time keep the standard trade. Off: every one is the same. On since reel move-variations-2 (2026-12-04): the next song's highs first and the two-beat bass gap were both rated good.",
       "requires": ["move.bass_swap_blend"],
-      "default": false
+      "default": true
     },
     "vary.hp_tension_cut": {
       "label": "Filter drop variations",
