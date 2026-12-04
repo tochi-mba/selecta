@@ -183,7 +183,9 @@ def test_an_engine_refuses_an_effect_it_cannot_play_before_reading_audio():
     assert needs(brake) == frozenset({"vinyl_brake"}) and lacking(brake) == frozenset()
     ducked, _ = _script()
     ducked.a.low_duck = _duck()
-    assert lacking(ducked) == frozenset({"low_duck"})
+    assert lacking(ducked) == frozenset()  # the duck lane (L3) plays A's duck
+    ducked.b.low_duck = _duck()
+    assert lacking(ducked) == frozenset({"low_duck"})  # only A ducks, under B's kicks
 
 
 def test_the_ledger_spaces_flashy_and_signature_moves():
