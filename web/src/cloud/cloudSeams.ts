@@ -34,6 +34,10 @@ export const ALLOWANCE_USED_LINE = 'Today’s prepared transitions are used up; 
 
 /** Seams prepared ahead of the playing song, as the device studio's. */
 export const SEAMS_AHEAD = 2;
+/** The earlier moves an automatic hand-off is asked with, newest last: the technique ledger's
+ * window (`RECENT_WINDOW` in src/selecta/planner_core/techniques.py, `hosted_context.RECENT_MOVES`),
+ * so its spacing rules see as far back as the server's do. */
+export const RECENT_MOVES = 12;
 /** Waits between asks while the cloud studio works, then the last again; and the whole bound. */
 export const POLL_DELAYS_MS = [2000, 4000, 8000, 15_000, 30_000] as const;
 export const POLL_FOR_MS = 15 * 60_000;
@@ -119,7 +123,7 @@ export function askOnce(deps: AskDeps, pair: CloudPair, lane: Lane, variety?: Mi
     payload.used_moves = variety.used_moves;
   }
   if (pair.move === null && variety?.recent_moves && variety.recent_moves.length > 0) {
-    payload.recent_moves = variety.recent_moves.slice(-4);
+    payload.recent_moves = variety.recent_moves.slice(-RECENT_MOVES);
   }
   return deps.request<SeamAnswer>('/hosted/seams', {
     method: 'POST', headers: { 'content-type': 'application/json' },
@@ -314,7 +318,7 @@ export class CloudSeams {
       used[move] = (used[move] ?? 0) + 1;
       recent.push(move);
     }
-    return recent.length > 0 ? { used_moves: used, recent_moves: recent.slice(-4) } : undefined;
+    return recent.length > 0 ? { used_moves: used, recent_moves: recent.slice(-RECENT_MOVES) } : undefined;
   }
 
   /** The job for the seam leaving `index`, started when it has none. */

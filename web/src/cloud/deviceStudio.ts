@@ -8,6 +8,7 @@ import { observable, type Observable } from '../dsp/stems/observable';
 import { flagListed } from '../flags';
 import { planningOn } from './accountFacts';
 import type { ClipKey, ClipStore } from './clipStore';
+import { RECENT_MOVES } from './cloudSeams';
 
 /** Rendering transitions ahead, in play order (cloud.device_render, ADR-0479;
  * docs/engineering/device-studio-playback.md).
@@ -171,7 +172,7 @@ export class DeviceStudio {
 
   private currentVariety(): VarietyContext | undefined {
     if (!this.recentMoves.length) return undefined;
-    return { used_moves: { ...this.usedMoves }, recent_moves: this.recentMoves.slice(-8) };
+    return { used_moves: { ...this.usedMoves }, recent_moves: this.recentMoves.slice(-RECENT_MOVES) };
   }
 
   /** The planner's answer for a pair, asked once while the pair is wanted. */
