@@ -141,13 +141,19 @@ def pool(
     return ranked[:MAX_OPTIONS]
 
 
-def script_of(candidate: Candidate, a: SongInfo, b: SongInfo) -> dict | None:
+def script_of(
+    candidate: Candidate, a: SongInfo, b: SongInfo, leave_after: float | None = None
+) -> dict | None:
     """The candidate's `TransitionScript` as JSON data, or None when its recipe builds none
-    there (the rule steps over it, counting no render)."""
+    there (the rule steps over it, counting no render). A script that leaves A before
+    `leave_after`, inside the transition into A, is none too (C1), as the hosted loop steps over
+    it (`planner.choose.choose_transition`)."""
     from selecta.render.script_json import ScriptJsonError, to_dict
 
     script = candidate.recipe.make(a, b, candidate.exit_cue, candidate.entry_cue, candidate.bars)
     if script is None:
+        return None
+    if leave_after is not None and float(script.a_source_start) < float(leave_after):
         return None
     try:
         return to_dict(script)
@@ -163,7 +169,14 @@ def fingerprint(options: Sequence[Option]) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def _entry(index: int, candidate: Candidate, a: SongInfo, b: SongInfo, scripted: bool) -> dict:
+def _entry(
+    index: int,
+    candidate: Candidate,
+    a: SongInfo,
+    b: SongInfo,
+    scripted: bool,
+    leave_after: float | None = None,
+) -> dict:
     entry: dict[str, Any] = {
         "index": index,
         "option": Option.of(candidate).to_json(),
@@ -171,7 +184,7 @@ def _entry(index: int, candidate: Candidate, a: SongInfo, b: SongInfo, scripted:
         "reasons": list(candidate.reasons),
     }
     if scripted:
-        script = script_of(candidate, a, b)
+        script = script_of(candidate, a, b, leave_after)
         entry["script"] = script
         entry["has_script"] = script is not None
     return entry
@@ -206,7 +219,10 @@ def candidates(
         preferred_moves=preferred_moves,
     )
     options = [Option.of(candidate) for candidate in ranked]
-    safe = fallback_candidate(a, b)
+    # the fallback leaves A where the loop may (C1) and hears the mix's moves (C3)
+    safe = fallback_candidate(
+        a, b, exits=exits_after(a, leave_after), used_moves=used_moves, recent_moves=recent_moves
+    )
     scripts = max(0, min(int(scripts), MAX_SCRIPTED))
     return {
         "schema": RULE_SCHEMA,
@@ -214,10 +230,10 @@ def candidates(
         "fingerprint": fingerprint(options),
         "scripted": min(scripts, len(ranked)),
         "options": [
-            _entry(index, candidate, a, b, index < scripts)
+            _entry(index, candidate, a, b, index < scripts, leave_after)
             for index, candidate in enumerate(ranked)
         ],
-        "fallback": _entry(-1, safe, a, b, True),
+        "fallback": _entry(-1, safe, a, b, True, leave_after),
     }
 
 
@@ -255,7 +271,7 @@ def one_script(
         )
     if not 0 <= index < len(ranked):
         raise PlanningRefused("no_such_option", "There's no option at that place in the list.")
-    return _entry(index, ranked[index], a, b, True)
+    return _entry(index, ranked[index], a, b, True, leave_after)
 
 
 def _traits(songs: list[SongInfo], years: dict[int, int] | None = None):

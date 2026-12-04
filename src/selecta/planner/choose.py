@@ -7,6 +7,7 @@ numbers to the rule and does what it says. Everything the core decides stays imp
 
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
@@ -82,6 +83,7 @@ __all__ = [
     "fallback_candidate",
     "styles_for_language",
     "tempo_gap",
+    "too_soon",
 ]
 
 
@@ -199,6 +201,16 @@ def _shape_rescue(
     return rendered, report
 
 
+def too_soon(script, leave_after: float | None) -> bool:
+    """Whether a script leaves A before `leave_after`, the second the transition into A ends:
+    the two transitions would overlap, so a player could only drop one (C1)."""
+    return leave_after is not None and float(script.a_source_start) < float(leave_after)
+
+
+def _out_of_time(deadline: float | None) -> bool:
+    return deadline is not None and time.monotonic() >= deadline
+
+
 def choose_transition(
     a: SongInfo,
     b: SongInfo,
@@ -213,9 +225,17 @@ def choose_transition(
     preferred_moves: set[str] | frozenset[str] | None = None,
     chords: Lined | None = None,
     render_fn=None,
+    leave_after: float | None = None,
+    deadline: float | None = None,
 ) -> Choice:
     """`chords`: the bars A and B share when the member said their chords line up
-    (`planner_core.chord_answers`), so the blend on them is among the takes."""
+    (`planner_core.chord_answers`), so the blend on them is among the takes.
+
+    `leave_after`: the second the transition into A ends. A take whose script leaves A before it
+    is stepped over as one with no script (C1), and the fallback is looked for among `exits`; the
+    caller says what to do when even the fallback leaves too soon (`too_soon`). `deadline`: the
+    `time.monotonic()` second after which no new take or second render starts (a hosted seam's
+    render budget, C9); the loop then settles with what it has, a cut at worst."""
     cache = cache or SongCache()
     do_render = render_fn or render
     pool = enumerate_candidates(
@@ -234,20 +254,27 @@ def choose_transition(
     heard: list[Attempted] = []
     best_near_miss: tuple[tuple[int, int, float], Rendered, AuditReport, Candidate] | None = None
     step = next_step(options, heard, max_repairs)
-    while step.action == TRY:
+    while step.action == TRY and not _out_of_time(deadline):
         candidate = pool[step.option]
         script = candidate.recipe.make(
             a, b, candidate.exit_cue, candidate.entry_cue, candidate.bars
         )
-        if script is None or (render_fn is None and lacking(script)):
-            # a script needing an effect this engine doesn't play is stepped over as no script
+        if (
+            script is None
+            or (render_fn is None and lacking(script))
+            or too_soon(script, leave_after)
+        ):
+            # a script needing an effect this engine doesn't play, or leaving A before the
+            # transition into it ends, is stepped over as no script
             attempts.append(Attempt(candidate, None))
             heard.append(Attempted(step.option))
         else:
             rendered = do_render(script, cache)
             report = audit(rendered)
-            rendered, report = _tighten_rendered(rendered, report, do_render, cache)
-            rendered, report = _shape_rescue(rendered, report, do_render, cache)
+            if not _out_of_time(deadline):
+                rendered, report = _tighten_rendered(rendered, report, do_render, cache)
+            if not _out_of_time(deadline):
+                rendered, report = _shape_rescue(rendered, report, do_render, cache)
             facts = audit_facts(report)
             attempts.append(Attempt(candidate, report))
             heard.append(Attempted(step.option, facts))
@@ -274,13 +301,16 @@ def choose_transition(
         for att in attempts
         if att.report is not None and not att.report.passed
     )
-    safe = fallback_candidate(a, b, exclude=failed_moves)
+    safe = fallback_candidate(
+        a, b, exclude=failed_moves, exits=exits, used_moves=used_moves, recent_moves=recent_moves
+    )
     script = safe.recipe.make(a, b, safe.exit_cue, safe.entry_cue, safe.bars)
     rendered = do_render(script, cache)
     report = audit(rendered)
-    # A clean-enough musical near miss (no hard safety failure) beats falling back to a bare dry
-    # cut or a fallback that itself warns (e.g. inherent intro/outro level steps).
-    if best_near_miss is not None and (not report.passed or safe.recipe.name == "cut_on_one"):
+    # A near miss is only played when not even a clean cut can be had (`repair.good_enough`, C2):
+    # it has to be good enough itself, and the fallback has to have failed too.
+    if best_near_miss is not None and not report.passed:
         _, held_rendered, held_report, held_candidate = best_near_miss
-        return Choice(held_rendered, held_report, held_candidate, attempts, fell_back=True)
+        if good_enough(audit_facts(held_report)):
+            return Choice(held_rendered, held_report, held_candidate, attempts, fell_back=True)
     return Choice(rendered, report, replace(safe), attempts, fell_back=True)

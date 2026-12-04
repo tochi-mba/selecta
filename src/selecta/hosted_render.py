@@ -40,8 +40,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
 
 from selecta import hosted_brain, hosted_caps, hosted_limits, hosted_refresh, hosted_status
-from selecta.config import ANALYSIS_KEY_VERSION, ANALYSIS_VERSION
-from selecta.hosted_context import pair_context, seam_context
+from selecta.config import ANALYSIS_KEY_VERSION
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
@@ -76,9 +75,11 @@ def analysis_hash(sha256: str) -> str:
 def seam_hash(a_sha256: str, b_sha256: str, style: str | None,
               core: dict[str, str] | None = None) -> str:
     """`core` is what a planner-core seam adds (`workers.engine_core.hash_part`); without it
-    the hash is exactly the older one, so every seam made before stays found."""
+    the hash is exactly the older one, so every seam made before stays found. The analysis is
+    named by its pinned key version (`config.ANALYSIS_KEY_VERSION`, the worker's rule too): an
+    analysis refreshed in place keeps its beats, so its seams stay right and stay found."""
     return _hash(
-        {"a": a_sha256, "b": b_sha256, "style": style, "analysis": ANALYSIS_VERSION,
+        {"a": a_sha256, "b": b_sha256, "style": style, "analysis": ANALYSIS_KEY_VERSION,
          "render": RENDER_VERSION, **(core or {})}
     )
 
@@ -776,11 +777,14 @@ def _seam_spec(workspace_id: str, a: dict, b: dict, move: str | None, lane, crea
     sa_, sb = side(a, a["analysis_key"]), side(b, b["analysis_key"])
     core = None
     ctx = mix_context if mix_context else None
+    tone = ""
     if facts is not None:
+        from selecta.hosted_context import tone_part
         from selecta.workers.engine_core import MARK, hash_part
 
         sa_["facts"], sb["facts"] = facts
-        core = hash_part(sa_, sb, ctx)
+        tone = tone_part(a, b)
+        core = hash_part(sa_, sb, ctx, tone=tone)
     digest = seam_hash(a["sha256"], b["sha256"], move, core)
     input_ref: dict[str, Any] = {"style": move, "a": sa_, "b": sb, "objects": _objects(
         sa_["source_key"], sa_["analysis_key"], sb["source_key"], sb["analysis_key"]),
@@ -792,6 +796,8 @@ def _seam_spec(workspace_id: str, a: dict, b: dict, move: str | None, lane, crea
         if core.get("craft"):
             # the worker hashes with the server's word on the craft flags (`hash_part`)
             input_ref["craft"] = core["craft"]
+        if tone:
+            input_ref["tone"] = tone
     return JobSpec(
         workspace_id=workspace_id, type=SEAM, lane=lane, created_by=created_by,
         idempotency_key=f"hosted-seam:{digest}", input_ref=input_ref,
@@ -807,10 +813,12 @@ def _core_part(
     """(the seam's hash part, its sides' facts) for a planner-core seam, or (None, None)."""
     if facts is None:
         return None, None
+    from selecta.hosted_context import tone_part
     from selecta.workers.engine_core import hash_part
 
     pair = (facts.get(a["sha256"].lower()) or {}, facts.get(b["sha256"].lower()) or {})
-    return hash_part({"facts": pair[0]}, {"facts": pair[1]}, mix_context or None), pair
+    return hash_part({"facts": pair[0]}, {"facts": pair[1]}, mix_context or None,
+                     tone=tone_part(a, b)), pair
 
 
 def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dict[str, Any]],
@@ -825,7 +833,7 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
     `overrunning` or `busy`) and `work` (`queued`, `running`, `slots`), by `hosted_estimate`.
     With `files`, each part also carries `_file` (`key`, `sha256`): what an export joins.
     """
-    from selecta import hosted_estimate
+    from selecta import hosted_estimate, hosted_mix_seams
     from selecta import hosted_pairs as pairs
     from selecta.work import fleet
 
@@ -845,65 +853,10 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
             if brain is not None and pair_shas
             else {}
         )
-        seams, wanted, rendered = [], [], []
-        used_moves: dict[str, int] = {}
-        recent_moves: list[str] = []
-        prev_b_end: float | None = None
-        for index in range(len(songs) - 1):
-            a_song, b_song = songs[index], songs[index + 1]
-            planned_move = moves[index + 1]
-            # the pair's context as the player's own seam route builds it (hosted_context, C10)
-            base_ctx = pair_context(
-                engine, workspace_id, a_song["sha256"], b_song["sha256"],
-                prefs=prefs.get((a_song["sha256"].lower(), b_song["sha256"].lower())),
-                read_prefs=False,
-            ) if brain is not None else {}
-            seam, want, made = pairs.look(
-                conn, workspace_id, index, a_song, b_song, planned_move, brain, retry,
-                mix_context=seam_context(base_ctx, move=planned_move),
-            )
-            # Only inject dynamic mix context (leave_after / used_moves) when needed without
-            # invalidating an already-running or non-colliding baseline seam job:
-            # 1) A ready baseline seam collides with prev_b_end (a_source_start <= prev_b_end), or
-            # 2) No baseline job exists yet (want is not None and want[4] is None) AND either
-            #    prev_b_end risks overlap (>= 55s) or prior moves exist for an auto hand-off.
-            need_leave = prev_b_end is not None and (
-                (
-                    seam["state"] == "ready"
-                    and seam.get("row") is not None
-                    and (_cues(seam["row"]) or (prev_b_end + 1.0, 0.0, 0.0))[0] <= prev_b_end
-                )
-                or (want is not None and want[4] is None and prev_b_end >= 55.0)
-            )
-            need_variety = (
-                want is not None
-                and want[4] is None
-                and planned_move is None
-                and bool(used_moves)
-            )
-            if brain is not None and (need_leave or need_variety):
-                dyn_ctx = seam_context(
-                    base_ctx, move=planned_move,
-                    used_moves=used_moves if need_variety else None,
-                    recent_moves=recent_moves if need_variety else None,
-                    leave_after=prev_b_end if need_leave else None,
-                )
-                seam, want, made = pairs.look(
-                    conn, workspace_id, index, a_song, b_song, planned_move, brain, retry,
-                    mix_context=dyn_ctx,
-                )
-            seams.append(seam)
-            wanted += [want] if want is not None else []
-            rendered += [made] if made is not None else []
-            if seam["state"] == "ready" and seam.get("row") is not None:
-                cues = _cues(seam["row"])
-                prev_b_end = cues[1] if cues is not None else None
-                chosen_move = seam.get("move")
-                if isinstance(chosen_move, str) and chosen_move:
-                    used_moves[chosen_move] = used_moves.get(chosen_move, 0) + 1
-                    recent_moves.append(chosen_move)
-            else:
-                prev_b_end = None
+        # each hand-off by the rule playback uses too, in order (hosted_mix_seams, C1, C3)
+        asked = hosted_mix_seams.seams_of(engine, conn, workspace_id, songs, moves, brain,
+                                          retry, prefs)
+        seams, wanted, rendered = asked.seams, asked.wanted, asked.rendered
         slots = fleet.pool_slots(conn, "cpu-heavy", db_now(conn) - WORKER_SEEN_S)
         durations = hosted_estimate.Durations(conn, workspace_id, FIRST_GUESS_S)
     pairs.keep_in_store(engine, workspace_id, analysed, rendered, read_object, client, buckets)
@@ -915,6 +868,7 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
         capped = capped or by_allowance
         if refused:
             seams[want[0]].update(state="refused", why=refused)
+    hosted_mix_seams.settle_behind(seams)
     from selecta.hosted_timeline import edit_facts
     from selecta.hosted_timeline import timeline as made_timeline
 
@@ -923,10 +877,11 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
     timeline = made_timeline(workspace_id, songs, seams, playback, client, buckets, files=files,
                              facts=facts)
     with transaction(engine, workspace_id) as conn:
-        # after the jobs above are made, so they count; hand-offs still waiting for analysis
-        # count as transitions to come
+        # after the jobs above are made, so they count; hand-offs still waiting for analysis, or
+        # their turn (hosted_mix_seams), count as transitions to come
         later = [seam["planned_move"] for seam in seams
-                 if seam["state"] == "waiting_for_analysis"]
+                 if seam["state"] == "waiting_for_analysis"
+                 or (seam["state"] == "queued" and seam.get("seam_key") is None)]
         left = hosted_estimate.mix_estimate(
             conn, workspace_id, hosted_estimate.Durations(conn, workspace_id, FIRST_GUESS_S),
             slots=slots, now=db_now(conn), later_seams=later)

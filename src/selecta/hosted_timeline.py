@@ -2,7 +2,9 @@
 
 Each song plays from where the seam into it hands over (its `b_source_end`) to where the seam out
 of it takes over (its `a_source_start`), and each ready seam's clip plays between them. A seam that
-isn't ready, or whose cues don't fit the song, leaves the two songs back to back. Moved out of
+isn't ready leaves the two songs back to back; so does a made seam whose cues don't fit the song
+(one starting inside the seam before it, C1), which is then said as failed, with why, and not
+counted ready. Moved out of
 `hosted_render` unchanged, so song edits (`planner.song_edits`) can play a song as several spans
 here without touching the rest of the mix's state.
 
@@ -33,6 +35,11 @@ from selecta.analysis.song import SongInfo
 from selecta.planner_core import song_edits
 
 BRAIN = "cloud.brain"
+TOO_SOON = ("This transition would start before the one into this song ends, so the two songs "
+            "play straight through here.")
+"""Why a made seam that starts inside the previous one is not played (C1); the worker's own words
+for one it can't make (`workers.engine_core.TOO_SOON`)."""
+NO_FIT = "This transition's timing doesn't fit the song, so the two songs play straight through."
 
 
 def edit_facts(engine, workspace_id: str, songs, client, buckets
@@ -90,6 +97,10 @@ def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=Fal
         if cues is not None and start < cues[0] <= end:
             end = cues[0]
         else:
+            if cues is not None:
+                # made, but it can't play where it is: said as a failed hand-off, never counted
+                # ready while the player drops it (C1)
+                seam.update(state="failed", why=TOO_SOON if cues[0] <= start else NO_FIT)
             cues = None
         # the browser asks for a song's edit as it plans the seam out of it (song_edits.Recent)
         found = facts(song) if facts is not None and files and cues is not None else None

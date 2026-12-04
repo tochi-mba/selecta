@@ -382,6 +382,39 @@ def _versions() -> dict[str, int]:
     return {"analysis": ANALYSIS_VERSION, "render": RENDER_VERSION}
 
 
+def _key_versions() -> dict[str, int]:
+    """The versions a seam's input hash names (`hosted_render.seam_hash`, the server's rule): the
+    analysis by its pinned key version, so a newer analysis refreshed in place (its beats kept,
+    `config.ANALYSIS_KEY_VERSION`) leaves every seam made from it found, and the render's own."""
+    return {"analysis": ANALYSIS_KEY_VERSION, "render": RENDER_VERSION}
+
+
+def _played_before(ctx_map: Mapping[str, Any]) -> tuple[list[Any] | None, float | None]:
+    """The mix so far a seam's context carries (`hosted_mix_seams`): each earlier transition as
+    the technique ledger keeps it (`techniques.Played`), and the second of the mix this one plays
+    at. Anything malformed is read as nothing."""
+    from selecta.planner_core import techniques
+
+    def seconds(value: Any) -> float | None:
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+        return float(value) if ok and np.isfinite(value) else None
+
+    raw = ctx_map.get("played")
+    played = None
+    if isinstance(raw, (list, tuple)):
+        played = [
+            techniques.played(
+                str(one["move"]),
+                {techniques.META_KEY: [str(name) for name in one.get("techniques") or ()
+                                       if isinstance(name, str)]},
+                seconds(one.get("at")),
+            )
+            for one in raw
+            if isinstance(one, Mapping) and isinstance(one.get("move"), str) and one["move"]
+        ]
+    return played or None, seconds(ctx_map.get("at"))
+
+
 MAX_WARP_POINTS = 2_000
 
 
@@ -412,8 +445,12 @@ def _played(script) -> dict:
 
 
 def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
+    import time
+
     from selecta.workers import engine_core, engine_seams, engine_studio
 
+    # the render budget runs from the job's start, songs fetched and decoded included (C9)
+    deadline = time.monotonic() + engine_core.render_budget_s()
     ref = job.input_ref
     if not isinstance(ref, Mapping):
         raise InputInvalid("Seam input must be an object.")
@@ -463,6 +500,8 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         from selecta.hosted_stems import stems_marked
         from selecta.planner_core.chord_answers import Lined
 
+        played, now = _played_before(ctx_map)
+
         take, engine_name = (
             engine_core.core_seam(
                 a,
@@ -476,6 +515,9 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
                 chords=Lined.from_list(ctx_map.get("chords")),
                 key_move=ctx_map.get("key_move") is True,
                 stems=stems_marked(ctx_map),
+                played=played,
+                now=now,
+                deadline=deadline,
             ),
             engine_core.ENGINE,
         )
@@ -489,8 +531,9 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
     hashes = {"a": ref["a"]["source_sha256"], "b": ref["b"]["source_sha256"]}
     mix_ctx = ref.get("mix_context") if isinstance(ref.get("mix_context"), Mapping) else None
     craft = ref.get("craft") if isinstance(ref.get("craft"), str) else ""
-    extra = engine_core.hash_part(ref["a"], ref["b"], mix_ctx, craft) if core else {}
-    input_hash = _hash({**hashes, "style": style, **_versions(), **extra})
+    tone = ref.get("tone") if isinstance(ref.get("tone"), str) else ""
+    extra = engine_core.hash_part(ref["a"], ref["b"], mix_ctx, craft, tone) if core else {}
+    input_hash = _hash({**hashes, "style": style, **_key_versions(), **extra})
     # Where native playback of A hands over to the clip and of B takes over after it, so a
     # player that plays the songs and the clip as separate files can join them (ADR-0446).
     cues = {
@@ -519,6 +562,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
             "passed": bool(take.report.passed), "fell_back": take.fell_back,
             "why": take.why[:300], "tried": take.tried[:8], "checks": checks_payload,
             **_played(take.rendered.script),
+            "techniques": _techniques(take),
         },
     )
     artifact = ctx.publish("seam", input_hash, output, "seam.flac", provenance=provenance)
@@ -535,10 +579,20 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         "fell_back": take.fell_back,
         "checks": checks_payload,
         "tried": take.tried[:8],
+        "techniques": _techniques(take),
         "not_on_server": take.skipped,
         "seconds": round(take.rendered.seconds, 3),
         "checksum": artifact.checksum,
     }
+
+
+def _techniques(take) -> list[str]:
+    """What the seam used beyond its move, as the technique ledger counts it (its move, then what
+    its script lists, `techniques.techniques_of`): the mix's later seams read it (C3)."""
+    from selecta.planner_core.techniques import techniques_of
+
+    meta = getattr(take.rendered.script, "meta", None)
+    return list(techniques_of(str(take.move), meta if isinstance(meta, Mapping) else None))[:16]
 
 
 def handlers(

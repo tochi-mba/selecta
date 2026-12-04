@@ -26,9 +26,12 @@ loop runs with `analysis.vocal_sense` bound off: moves that need vocal informati
 and a blend longer than 4 bars is only offered when both songs' vocals are known from lyrics,
 the planner core's own rule for songs whose vocals are unknown (`enumerate_candidates`).
 
-Worst case per seam: 5 takes and 1 fallback cut, 6 renders (the older path, `engine_seams`,
+Worst case per seam: 5 takes and 1 fallback cut, each take with a beat-tightening and a shaping
+re-render, and up to `AUTO_STEM_TRIES` stem moves before them (the older path, `engine_seams`,
 could render 5 moves at 4 placements each, with a beat-tightening re-render each, and then the
-cut's own loop: up to 46).
+cut's own loop: up to 46). A render budget bounds it in time (C9): no take, re-render or stem try
+starts once `render_budget_s` of the job's limit has passed, and the loop settles with what it
+has, a cut at worst.
 """
 
 from __future__ import annotations
@@ -61,7 +64,18 @@ seam without stems never splits any and one with stems splits them once."""
 AUTO_STEM_ORDER = ("vocal_ride", "mashup", "stem_intertwine", "stem_arrange", "acapella_out")
 """The order auto mode tries stem moves in when the pair suits more than one."""
 AUTO_STEM_TRIES = 3
-"""At most this many stem moves are tried for one auto seam before the planner's own choice."""
+"""At most this many stem moves are tried for one auto seam before the planner's own choice, and
+fewer when the seam's render budget runs short (`STEM_TRY_S`)."""
+RENDER_BUDGET_SHARE = 0.6
+"""The share of a seam job's time limit (`work.catalogue`, 600 s) its takes may start in (C9): a
+take started later is not started, so the last one, the cut and the upload still fit."""
+STEM_TRY_S = 90.0
+"""What one stem move's try may take, its stems split first: one starts only with this much of
+the budget left, and `PLANNER_RESERVE_S` more for the planner's own loop after it."""
+PLANNER_RESERVE_S = 90.0
+TOO_SOON = ("This transition would start before the one into this song ends, so the two songs "
+            "play straight through here.")
+"""Why a seam that can't leave A after the transition into it ends is not used (C1)."""
 BAR_NAMES = ("energy_bars", "low_share_bars", "rms_db_bars", "chroma_bars", "mfcc_bars")
 
 
@@ -80,6 +94,7 @@ def hash_part(
     b_side: Mapping[str, Any],
     mix_context: Mapping[str, Any] | None = None,
     craft: str | None = None,
+    tone: str | None = None,
 ) -> dict[str, str]:
     """What a core seam adds to its input hash: the mark, a digest of both sides' extra facts,
     and (only when present) a digest of surrounding mix context so older seams stay found.
@@ -87,7 +102,12 @@ def hash_part(
     `craft`: the flags that change what a seam sounds like, where they differ from the build's
     (`planner_core.moves.craft_salt`, C7); the server's own when None. Added only when not empty,
     so a seam made with the shipped flags keeps its hash. The server puts it in the job
-    (`input_ref["craft"]`) and the worker hashes with that, so the two always agree."""
+    (`input_ref["craft"]`) and the worker hashes with that, so the two always agree.
+
+    `tone`: with `render.tone_match` on, which bar features each side's analysis holds
+    (`hosted_context.tone_part`, from `config.FEATURES_REVISION`), so a seam made before a song's
+    tone facts arrived, with no tone correction, is never served once they have. Added only when
+    not empty, and carried in the job as `input_ref["tone"]` like the craft."""
     text = json.dumps([facts_of(a_side), facts_of(b_side)], sort_keys=True)
     part = {"brain": MARK, "facts": hashlib.sha256(text.encode()).hexdigest()}
     if mix_context:
@@ -99,6 +119,8 @@ def hash_part(
         craft = craft_salt()
     if craft:
         part["craft"] = craft
+    if tone:
+        part["tone"] = tone
     return part
 
 
@@ -146,6 +168,19 @@ def song_from_facts(
     return build_song(row, features, lyric, correction)
 
 
+def render_budget_s() -> float:
+    """How long after a seam job starts its takes may still start (`RENDER_BUDGET_SHARE`)."""
+    from selecta.work.catalogue import lookup
+
+    return RENDER_BUDGET_SHARE * lookup("seam.render").max_run_s
+
+
+def _time_left(deadline: float | None) -> float:
+    import time
+
+    return float("inf") if deadline is None else deadline - time.monotonic()
+
+
 def _all_flags_with(changes: Mapping[str, bool]) -> dict[str, bool]:
     """Every flag as this job sees it now (the runner binds the account's answers), changed."""
     from selecta import flags
@@ -168,20 +203,66 @@ def core_seam(
     key_move: bool = False,
     stems: bool = False,
     render_fn=None,
+    played: Sequence[Any] | None = None,
+    now: float | None = None,
+    deadline: float | None = None,
 ) -> Take:
     """The planner core's choice for this pair (module notes), receiving surrounding mix context
     (move variety, ratings memory, ``leave_after``, and the bars the two share when the member
     said their chords line up) so hosted seams match the Cloud planner's own choice. `key_move`
     is the context's word that B may be moved to meet A (`cloud.key_moved_blend`): the job's
     hash is made from the context, so the context decides, not this worker's own flags; so
-    does `stems`, the server's mark that this seam may split stems (module notes)."""
+    does `stems`, the server's mark that this seam may split stems (module notes).
+
+    Every script is made inside the mix so far (`planner_core.finish.in_mix`): `played`, the
+    transitions before this one as the technique ledger keeps them (`techniques.Played`), else
+    the move names of `recent_moves`, and `now`, the second of the mix this one plays at. A seam
+    that can't leave A after `leave_after` raises `InputInvalid` with `TOO_SOON` (C1). `deadline`
+    is the `time.monotonic()` second the render budget ends (`render_budget_s`, C9)."""
+    from selecta.planner_core.finish import in_mix
+    from selecta.planner_core.techniques import RECENT_WINDOW
+
+    recent = tuple(played)[-RECENT_WINDOW:] if played else tuple(recent_moves or ())[
+        -RECENT_WINDOW:]
+    with in_mix(recent, now):
+        take = _core_take(
+            a, b, style, cache=cache or SongCache(), leave_after=leave_after,
+            used_moves=used_moves,
+            recent_moves=tuple(recent_moves)[-RECENT_WINDOW:] if recent_moves else None,
+            avoid_moves=avoid_moves, preferred_moves=preferred_moves, chords=chords,
+            key_move=key_move, stems=stems, render_fn=render_fn, deadline=deadline,
+        )
+    from selecta.planner.choose import too_soon
+
+    if too_soon(take.rendered.script, leave_after):
+        raise InputInvalid(TOO_SOON)
+    return take
+
+
+def _core_take(
+    a: SongInfo,
+    b: SongInfo,
+    style: str | None,
+    *,
+    cache: SongCache,
+    leave_after: float | None,
+    used_moves: Mapping[str, int] | None,
+    recent_moves: Sequence[str] | None,
+    avoid_moves: set[str] | frozenset[str] | None,
+    preferred_moves: set[str] | frozenset[str] | None,
+    chords: Lined | None,
+    key_move: bool,
+    stems: bool,
+    render_fn,
+    deadline: float | None,
+) -> Take:
+    """`core_seam`'s loop, inside the mix so far."""
     from selecta import flags
     from selecta.planner.choose import choose_transition, enumerate_candidates
     from selecta.planner_core.choose import exits_after
     from selecta.planner_core.chord_answers import KEY_FLAG, leaving_after
     from selecta.planner_core.recipes import all_recipes
 
-    cache = cache or SongCache()
     exits = exits_after(a, leave_after)
     chords = leaving_after(chords, a, leave_after)
     used_dict = dict(used_moves) if used_moves else None
@@ -190,7 +271,7 @@ def core_seam(
     with flags.bound(_all_flags_with({"analysis.vocal_sense": stems, KEY_FLAG: key_move})):
         made: Take | list[dict] | None = None
         if stems and style in HOSTED_STEM_MOVES:
-            made = _stem_take(a, b, style, cache, leave_after)
+            made = _stem_take(a, b, style, cache, leave_after, deadline)
         elif (
             stems
             and style is None
@@ -202,7 +283,7 @@ def core_seam(
                 leave_after=leave_after,
             )
             if auto_stems:
-                made = _stem_take(a, b, auto_stems, cache, leave_after)
+                made = _stem_take(a, b, auto_stems, cache, leave_after, deadline)
         if isinstance(made, Take):
             return made
         asked = style if style in all_recipes() and style not in NAMED_STEM_MOVES else None
@@ -222,6 +303,8 @@ def core_seam(
             preferred_moves=preferred_moves,
             chords=chords,
             render_fn=render_fn,
+            leave_after=leave_after,
+            deadline=deadline,
         )
         # Vocal-overlap / fallback rescue: if auto planning fell back to cut_on_one and stems are
         # available, try a stem transition before settling for a dry cut.
@@ -238,7 +321,7 @@ def core_seam(
                 leave_after=leave_after,
             )
             if rescue_moves:
-                rescued = _stem_take(a, b, rescue_moves, cache, leave_after)
+                rescued = _stem_take(a, b, rescue_moves, cache, leave_after, deadline)
                 if isinstance(rescued, Take):
                     return rescued
                 if rescued:
@@ -359,11 +442,17 @@ def _stem_move_fits(name: str, a: SongInfo, b: SongInfo, leave_after: float | No
 
 
 def _stem_take(a: SongInfo, b: SongInfo, style: str | Sequence[str] | None, cache: SongCache,
-               leave_after: float | None) -> Take | list[dict] | None:
+               leave_after: float | None, deadline: float | None = None
+               ) -> Take | list[dict] | None:
     """Stem moves made by the Desktop's seam maker, in turn: the first take that passes, else
     what was tried (for the result), else None when no stem move was asked for. One move asked
-    for by name is the only one tried; auto mode's picks fall through in order (C8)."""
-    moves = [style] if style is None or isinstance(style, str) else list(style)
+    for by name is the only one tried; auto mode's picks fall through in order (C8). A try
+    starts only with `STEM_TRY_S` of the render budget left, and auto mode's with the planner's
+    reserve as well (C9); a take that leaves A before `leave_after` is not used (C1)."""
+    from selecta.planner.choose import too_soon
+
+    named = isinstance(style, str)
+    moves = [style] if style is None or named else list(style)
     moves = [move for move in moves if move in HOSTED_STEM_MOVES]
     if not moves:
         return None
@@ -373,12 +462,20 @@ def _stem_take(a: SongInfo, b: SongInfo, style: str | Sequence[str] | None, cach
 
     settings = Settings(home=default_home())
     tried: list[dict] = []
+    # a move asked for by name has nothing after it; auto mode leaves the planner its own turn
+    needs = STEM_TRY_S + (0.0 if named else PLANNER_RESERVE_S)
     for move in moves:
+        if _time_left(deadline) < needs:
+            tried.append({"move": move, "why": "no time left to try it"})
+            continue
         request = SeamRequest(a.id, b.id, move, leave_after=leave_after)
         try:
             rendered, report, why = _stem_render(settings, None, request, a, b, cache)
         except CannotRender as problem:
             tried.append({"move": move, "why": str(problem)})
+            continue
+        if too_soon(rendered.script, leave_after):
+            tried.append({"move": move, "why": "it starts before the last transition ends"})
             continue
         if not report.passed:
             tried.append({"move": move, "why": ", ".join(c.name for c in report.failures)})
@@ -395,5 +492,5 @@ def renders_at_most() -> int:
     return MAX_REPAIRS + 1 + 1
 
 
-__all__ = ["ENGINE", "HOSTED_STEM_MOVES", "MARK", "core_seam", "facts_of", "hash_part",
-           "renders_at_most", "song_from_facts"]
+__all__ = ["ENGINE", "HOSTED_STEM_MOVES", "MARK", "TOO_SOON", "core_seam", "facts_of",
+           "hash_part", "render_budget_s", "renders_at_most", "song_from_facts"]

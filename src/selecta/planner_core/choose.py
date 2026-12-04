@@ -53,6 +53,7 @@ from selecta.planner_core.move_fit import (  # noqa: F401  kept importable from 
     RAP_BLEND_COST,
     TEMPO_BRIDGE_FIT,
     _context_move_bonus,
+    _fresh_first,
     _style_fit,
     _variety_delta,
 )
@@ -797,14 +798,25 @@ def _key(candidate: Candidate) -> tuple:
 
 
 def fallback_candidate(
-    a: SongInfo, b: SongInfo, *, exclude: set[str] | frozenset[str] = frozenset()
+    a: SongInfo,
+    b: SongInfo,
+    *,
+    exclude: set[str] | frozenset[str] = frozenset(),
+    exits: list[Cue] | None = None,
+    used_moves: Mapping[str, int] | None = None,
+    recent_moves: Sequence[str] | None = None,
 ) -> Candidate:
     """Context-aware musical fallback when no higher-ranked blend clears audit. Under
     `planner.smart_routing`, chooses the best-fitting untried tempo-free musical move
     (`hp_tension_cut`, `drop_swap`, `reverb_wash`, `vinyl_brake`, `echo_out`) before resorting to
-    a dry `cut_on_one`. With `planner.smart_routing` off, returns `cut_on_one` directly."""
+    a dry `cut_on_one`. With `planner.smart_routing` off, returns `cut_on_one` directly.
+
+    `exits` are the places A may finish (`exits_after`, the planner loop's own), so the fallback
+    never leaves A before the transition into it ends (C1). With `planner.mix_variety` the mix's
+    earlier moves (`used_moves`, `recent_moves`) are heard too (C3): a fallback move that would
+    repeat the one just played, or break the technique ledger, is tried after the others."""
     recipes = all_recipes()
-    exits = a.exit_cues() or [
+    exits = exits or a.exit_cues() or [
         Cue(a.bar_at(a.duration * 0.7), a.bar_time(a.bar_at(a.duration * 0.7)), "fallback", 0.2, 0)
     ]
     entries = b.entry_cues() or [Cue(0, b.bar_time(0), "song start", 0.5, 0)]
@@ -823,6 +835,8 @@ def fallback_candidate(
             preferred_order = ["reverb_wash", "echo_out", "hp_tension_cut", "cut_on_one"]
         else:
             preferred_order = ["echo_out", "hp_tension_cut", "reverb_wash", "cut_on_one"]
+        if flags.on("planner.mix_variety") and (used_moves or recent_moves):
+            preferred_order = _fresh_first(preferred_order, recent_moves or ())
         for name in preferred_order:
             if name != "cut_on_one" and name in exclude:
                 continue

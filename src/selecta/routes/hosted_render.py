@@ -25,6 +25,7 @@ from selecta import hosted_pairs, hosted_render
 from selecta.admin.state import DbWorkControls
 from selecta.authz.roles import WorkspaceAction
 from selecta.business.weight import business_policy
+from selecta.hosted_context import RECENT_MOVES
 from selecta.identity.tokens import Claims
 from selecta.scheduling.policy import Lane
 from selecta.storage.artifacts import Buckets, R2ArtifactStore
@@ -34,6 +35,7 @@ from selecta.work.store import JobStore
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 MAX_MIX_SONGS = 60
+MAX_MIX_SECONDS = MAX_MIX_SONGS * 2 * 3600.0
 
 
 def _order(body: dict[str, Any]) -> list[dict[str, Any]]:
@@ -69,10 +71,38 @@ def _mix_variety(body: dict[str, Any]) -> tuple[dict[str, int] | None, list[str]
         cleaned_recent = [
             m for m in raw_recent
             if isinstance(m, str) and _ID.fullmatch(m)
-        ][-4:]
+        ][-RECENT_MOVES:]
         if cleaned_recent:
             recent_moves = cleaned_recent
     return used_moves, recent_moves
+
+
+def _second(value: Any) -> float | None:
+    """A second of a song or a mix, or None when it isn't one."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value) if 0.0 <= float(value) <= MAX_MIX_SECONDS else None
+
+
+def _mix_so_far(body: dict[str, Any]) -> dict[str, Any]:
+    """What a `POST /api/hosted/seams` body says of the mix around the hand-off
+    (`hosted_pairs.pair_state`): `leave_after`, the second the seam into song `a` hands over
+    (C1), and `played` and `at`, the transitions so far and the second this one plays at, as the
+    technique ledger keeps them (`hosted_context.seam_context`). Anything malformed is left out."""
+    played = []
+    raw = body.get("played")
+    for one in raw[-RECENT_MOVES:] if isinstance(raw, list) else []:
+        if not isinstance(one, dict) or not _ID.fullmatch(str(one.get("move", ""))):
+            continue
+        names = one.get("techniques")
+        played.append({
+            "move": one["move"],
+            "techniques": [name for name in names if isinstance(name, str) and _ID.fullmatch(name)
+                           ][:16] if isinstance(names, list) else [one["move"]],
+            "at": _second(one.get("at")),
+        })
+    return {"leave_after": _second(body.get("leave_after")), "played": played or None,
+            "at": _second(body.get("at"))}
 
 
 def _pair(body: dict[str, Any]):
@@ -214,7 +244,7 @@ def install_routes(
                 engine, work, found.workspace.id, a, b, move, lane, client=client,
                 buckets=buckets, created_by=found.user.id, retry=body.get("retry") is True,
                 read_object=read_object, used_moves=used_moves, recent_moves=recent_moves,
-                shape=shape)
+                shape=shape, **_mix_so_far(body))
         except hosted_pairs.NoCloudCopy as missing:
             raise HTTPException(404, detail={"code": "no_cloud_copy",
                                              "sides": missing.sides}) from None

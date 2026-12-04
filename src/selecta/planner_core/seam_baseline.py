@@ -50,6 +50,7 @@ SEAM_BASELINE = MappingProxyType(
         "planner.calibrated_gates": False,
         "planner.drop_lift": False,
         "planner.energy_intent": True,
+        "planner.mix_variety": False,
         "planner.moments": True,
         "planner.motivated_punctuation": True,
         "planner.move_shaping": True,

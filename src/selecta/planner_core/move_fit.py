@@ -86,6 +86,19 @@ def _variety_delta(
     return delta
 
 
+def stale(name: str, recent: Sequence[str]) -> bool:
+    """Whether `name` as the next move would repeat the move just played, or break a rule of the
+    technique ledger (`techniques.breaks`)."""
+    return bool(recent and recent[-1] == name) or bool(techniques.breaks(name, recent))
+
+
+def _fresh_first(names: Sequence[str], recent: Sequence[str]) -> list[str]:
+    """`names` in their own order, the moves that would be stale here (`stale`) after the rest;
+    a cut stays last, the move that is always there."""
+    order = sorted(names, key=lambda name: (name == "cut_on_one", stale(name, recent)))
+    return list(order)
+
+
 def _style_fit(recipe: Recipe, a: SongInfo, b: SongInfo, bars: int, gap: float) -> float:
     """How much to want each move. Beatmatched blends anchor close-tempo pairs when fresh,
     while creative energy and tail moves score high enough on their signature musical moments

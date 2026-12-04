@@ -30,13 +30,28 @@ if TYPE_CHECKING:
 Language = Literal["balanced", "seamless", "punchy", "wordplay"]
 Stems = Literal["never", "sometimes", "often"]
 MAX_SONG_SECONDS = 2 * 3600.0
+MAX_MIX_SECONDS = 100 * MAX_SONG_SECONDS
 MAX_ATTEMPTS = planning.MAX_OPTIONS
 MAX_FAILURES = 32
 
 
+class PlayedBody(BaseModel):
+    """One transition earlier in the mix, as the technique ledger keeps it
+    (`planner_core.techniques.played`): its move, the techniques its script listed
+    (`meta["techniques"]`) and the second of the mix it played at, when known."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    move: str = Field(max_length=32)
+    techniques: list[str] = Field(default_factory=list, max_length=16)
+    at: float | None = Field(default=None, ge=0, le=MAX_MIX_SECONDS)
+
+
 class PairRequest(BaseModel):
     """Song A into song B, with the Desktop seam request's constraints: a move asked for by
-    name, and how long A must play before it may leave."""
+    name, and how long A must play before it may leave. `played` and `at` are the mix so far,
+    which every script is made inside (`planner_core.finish.in_mix`): the finishing passes space
+    their tricks by it (the drop lift's kill-slam, C3)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -51,6 +66,8 @@ class PairRequest(BaseModel):
     recent_moves: list[str] | None = Field(default=None, max_length=32)
     avoid_moves: list[str] | None = Field(default=None, max_length=32)
     preferred_moves: list[str] | None = Field(default=None, max_length=32)
+    played: list[PlayedBody] | None = Field(default=None, max_length=32)
+    at: float | None = Field(default=None, ge=0, le=MAX_MIX_SECONDS)
 
     @model_validator(mode="after")
     def two_songs(self) -> PairRequest:
@@ -182,6 +199,27 @@ class SuggestRequest(BaseModel):
 _STATUS = {"unknown_idea": 404, "no_such_option": 404, "unknown_move": 422}
 
 
+def _recent(body: PairRequest) -> list[str] | None:
+    """The request's earlier moves, the technique ledger's window of them (C3)."""
+    from selecta.planner_core.techniques import RECENT_WINDOW
+
+    return list(body.recent_moves)[-RECENT_WINDOW:] if body.recent_moves else None
+
+
+def _in_mix(body: PairRequest):
+    """The mix so far the request names, for `planner_core.finish.in_mix`: each earlier
+    transition as `techniques.played` keeps it, else the move names of `recent_moves`."""
+    from selecta.planner_core import techniques
+    from selecta.planner_core.finish import in_mix
+
+    if body.played:
+        recent = [techniques.played(one.move, {techniques.META_KEY: one.techniques}, one.at)
+                  for one in body.played][-techniques.RECENT_WINDOW:]
+    else:
+        recent = _recent(body) or []
+    return in_mix(recent, body.at)
+
+
 def _refused(error: planning.PlanningRefused) -> HTTPException:
     # anything else (plan_changed, too_few_measured, cannot_plan) is about the songs' state
     return HTTPException(status_code=_STATUS.get(error.code, 409), detail=error.detail())
@@ -241,19 +279,20 @@ def install(
         store = store_for(request, claims)
         a, b = pair(store, body)
         try:
-            return planning.candidates(
-                a,
-                b,
-                body.move,
-                body.leave_after,
-                body.scripts,
-                body.language,
-                memory=_memory(store),
-                used_moves=body.used_moves,
-                recent_moves=body.recent_moves,
-                avoid_moves=body.avoid_moves,
-                preferred_moves=body.preferred_moves,
-            )
+            with _in_mix(body):
+                return planning.candidates(
+                    a,
+                    b,
+                    body.move,
+                    body.leave_after,
+                    body.scripts,
+                    body.language,
+                    memory=_memory(store),
+                    used_moves=body.used_moves,
+                    recent_moves=_recent(body),
+                    avoid_moves=body.avoid_moves,
+                    preferred_moves=body.preferred_moves,
+                )
         except planning.PlanningRefused as error:
             raise _refused(error) from None
 
@@ -267,20 +306,21 @@ def install(
         store = store_for(request, claims)
         a, b = pair(store, body)
         try:
-            return planning.one_script(
-                a,
-                b,
-                body.option,
-                body.fingerprint,
-                body.move,
-                body.leave_after,
-                body.language,
-                memory=_memory(store),
-                used_moves=body.used_moves,
-                recent_moves=body.recent_moves,
-                avoid_moves=body.avoid_moves,
-                preferred_moves=body.preferred_moves,
-            )
+            with _in_mix(body):
+                return planning.one_script(
+                    a,
+                    b,
+                    body.option,
+                    body.fingerprint,
+                    body.move,
+                    body.leave_after,
+                    body.language,
+                    memory=_memory(store),
+                    used_moves=body.used_moves,
+                    recent_moves=_recent(body),
+                    avoid_moves=body.avoid_moves,
+                    preferred_moves=body.preferred_moves,
+                )
         except planning.PlanningRefused as error:
             raise _refused(error) from None
 

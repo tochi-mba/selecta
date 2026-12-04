@@ -285,7 +285,13 @@
     },
     "planner.drop_lift": {
       "label": "Drop lift",
-      "about": "Before the next song's drop, the playing song's bass is pulled out for a beat to two bars and comes back on the one, a little louder where the song has room, so the drop lands harder. At most one drop in four.",
+      "about": "Before the next song's drop, the playing song's bass is pulled out for a beat to two bars and comes back on the one, a little louder where the song has room, so the drop lands harder. At most one drop in four. It needs the whole mix in view to space its lifts, so it needs Variety across the whole mix.",
+      "requires": ["planner.mix_variety"],
+      "default": false
+    },
+    "planner.mix_variety": {
+      "label": "Variety across the whole mix",
+      "about": "Each transition is planned knowing the twelve before it, the tricks they used and when they played, so a move or a trick is not repeated too soon, and the fallback when nothing else works avoids the move just played. In a cloud library mix each transition is then made once the one before it is ready, so the whole mix asks for the same transitions every time.",
       "default": false
     },
     "render.tone_match": {
