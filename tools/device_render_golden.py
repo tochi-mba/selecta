@@ -48,7 +48,7 @@ from selecta.analysis.song import Cue, SongInfo
 from selecta.audit.checks import audit, audit_facts, true_peak_db
 from selecta.config import SAMPLE_RATE
 from selecta.planner_core import repair
-from selecta.render import dsp, engine, script_json
+from selecta.render import dsp, engine, limit_span, script_json
 from selecta.render.engine import SongCache, in_context, render
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -301,8 +301,9 @@ def staged(script, resolver) -> dict:
     placed_b, _ = engine._part_audio(script.b, source_b, count)
     lag = engine._pocket_lag(script, placed_a, placed_b)
     nudged_b, nudge = engine._nudge_into_the_pocket(script, placed_a, placed_b)
-    dry_a, tails_a = engine._apply_moves(script.a, placed_a)
-    dry_b, tails_b = engine._apply_moves(script.b, nudged_b)
+    low_a, low_b = engine._low_ends(script, placed_a, nudged_b, nudge)
+    dry_a, tails_a = engine._apply_moves(script.a, placed_a, low_a)
+    dry_b, tails_b = engine._apply_moves(script.b, nudged_b, low_b)
     tails_b = engine._with_swell(script, nudged_b, tails_b)
     mixed = dry_a + dry_b + tails_a + tails_b
     for extra in script.extras:
@@ -320,7 +321,7 @@ def staged(script, resolver) -> dict:
         "dry_b": dry_b,
         "tails_b": tails_b,
         "mixed": mixed,
-        "limited": dsp.limit(mixed),
+        "limited": limit_span.limit(script, mixed),
         "lag": lag,
     }
 

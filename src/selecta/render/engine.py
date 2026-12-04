@@ -10,7 +10,8 @@ import numpy as np
 from selecta import audio as audio_io
 from selecta import jobs
 from selecta.config import SAMPLE_RATE
-from selecta.render import dsp
+from selecta.render import dsp, limit_span
+from selecta.render import duck as low_duck
 from selecta.render.script import (
     EFFECT_WORDS,
     FX_KEY,
@@ -24,14 +25,18 @@ from selecta.render.sources import LocalFiles, SourceRef, SourceResolver
 
 _SEAM_SECONDS = 0.03
 
-PLAYS = frozenset({"key_move", "vinyl_brake", "backspin", "reverse_reverb"})
+PLAYS = frozenset({"key_move", "low_duck", "vinyl_brake", "backspin", "reverse_reverb"})
 """The effects this engine plays (`script.EFFECTS`). A script that needs any other is turned down
 (`lacking`) rather than played without it."""
 
 
 def lacking(script: TransitionScript) -> frozenset[str]:
     """The effects `script` needs that this engine doesn't play; empty when it can play it."""
-    return needs(script) - PLAYS
+    missing = needs(script) - PLAYS
+    if any(part.low_duck is not None for part in (script.b, *script.extras)):
+        # only A ducks, under B's kicks (`_low_ends`)
+        missing = missing | {"low_duck"}
+    return missing
 
 
 class SongCache:
@@ -153,15 +158,22 @@ def _placed(part: Part, source: np.ndarray, count: int, warp: Warp) -> tuple[np.
     return output, drift
 
 
-def _apply_moves(part: Part, placed: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Apply EQ, filters and fader. Returns the dry signal and any effect tails."""
+def _apply_moves(
+    part: Part, placed: np.ndarray, low_gain: np.ndarray | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Apply EQ, filters and fader. Returns the dry signal and any effect tails. `low_gain`, one
+    float32 per sample, stands in for the low curve where the low end is ducked (`_low_ends`)."""
     count = placed.shape[0]
     signal = placed * float(10.0 ** (part.song.gain_db / 20.0))
 
-    if not (part.low.is_constant(1.0) and part.mid.is_constant(1.0) and part.high.is_constant(1.0)):
+    if low_gain is not None or not (
+        part.low.is_constant(1.0) and part.mid.is_constant(1.0) and part.high.is_constant(1.0)
+    ):
         low, mid, high = dsp.split_bands(signal)
+        if low_gain is None:
+            low_gain = part.low.sample(count, SAMPLE_RATE)
         signal = (
-            low * part.low.sample(count, SAMPLE_RATE)[:, None]
+            low * low_gain[:, None]
             + mid * part.mid.sample(count, SAMPLE_RATE)[:, None]
             + high * part.high.sample(count, SAMPLE_RATE)[:, None]
         )
@@ -279,6 +291,19 @@ def _with_swell(script: TransitionScript, placed_b: np.ndarray, tails_b: np.ndar
     )
 
 
+def _low_ends(
+    script: TransitionScript, placed_a: np.ndarray, placed_b: np.ndarray, nudge: float
+) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """A's and B's low-band gains where A ducks under B's kicks (`render.duck`), or None for a side
+    that plays its low curve as drawn. `placed_b` is B after its nudge."""
+    duck = script.a.low_duck
+    if duck is None:
+        return None, None
+    return low_duck.low_ends(
+        duck, placed_a, placed_b, script.a.low, script.b.low, script.b.warp, nudge
+    )
+
+
 def render(
     script: TransitionScript,
     cache: SongCache | None = None,
@@ -300,8 +325,9 @@ def render(
     placed_a = _played_a(script, placed_a)
     placed_b, drift_b = _part_audio(script.b, _part_source(script.b, resolver, cache), count)
     placed_b, nudge = _nudge_into_the_pocket(script, placed_a, placed_b)
-    dry_a, tails_a = _apply_moves(script.a, placed_a)
-    dry_b, tails_b = _apply_moves(script.b, placed_b)
+    low_a, low_b = _low_ends(script, placed_a, placed_b, nudge)
+    dry_a, tails_a = _apply_moves(script.a, placed_a, low_a)
+    dry_b, tails_b = _apply_moves(script.b, placed_b, low_b)
     tails_b = _with_swell(script, placed_b, tails_b)
 
     mixed = dry_a + dry_b + tails_a + tails_b
@@ -318,7 +344,8 @@ def render(
             side_b = side_b + dry
         elif lanes:
             side_a = side_a + dry
-    mixed = dsp.limit(mixed)
+    # only where the clip mixes, so its ends are the songs as the player joins them (audit C12)
+    mixed = limit_span.limit(script, mixed)
     return Rendered(
         script,
         mixed,

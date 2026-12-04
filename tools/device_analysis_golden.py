@@ -8,7 +8,7 @@ The contract both follow is ``docs/engineering/device-analysis.md``.
 
 Each song is measured twice:
   - ``port``: the Desktop functions (``onset_envelope``, ``build_grid``, ``extract``,
-    ``chroma_key``, ``loudness``, ``waveform_peaks``) fed a 22,050 Hz signal made by the
+    ``chroma_key_edma``, ``loudness``, ``waveform_peaks``) fed a 22,050 Hz signal made by the
     windowed-sinc resampler below, which is the browser's resampler (``resample.ts``) written
     in numpy. Every stage of the port must match this one nearly exactly.
   - ``desktop``: the same functions fed the Desktop's own resample (``soxr`` at quality "HQ",
@@ -52,7 +52,7 @@ from selecta.analysis.features import (
     loudness,
     waveform_peaks,
 )
-from selecta.analysis.key import camelot, chroma_key
+from selecta.analysis.key import camelot, chroma_key_edma
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE
 
 OUTPUT = (
@@ -516,7 +516,8 @@ def analyse(stereo: np.ndarray, rate: int, song: dict, resampler) -> dict:
     frames = _bar_frames(bar_times, duration)
     assert np.array_equal(_aggregate(level["arrays"]["rms_db"], frames)[0], features.rms_db_bars)
     assert np.array_equal(level["arrays"]["chroma"].mean(axis=1), features.chroma_profile)
-    key = chroma_key(features.chroma_profile)
+    # the key Python falls back to without the neural key model, as every worker keys
+    key, key_confidence = chroma_key_edma(features.chroma_profile)
     out["frames"] = level["fixture"]
     out["barFrames"] = [int(v) for v in frames]
     out["features"] = {
@@ -529,6 +530,9 @@ def analyse(stereo: np.ndarray, rate: int, song: dict, resampler) -> dict:
         "timbre": f64(features.timbre),
         "energy": float(features.energy),
         "sections": features.sections,
+        # the tone bars (`features.tone_bars`), float32 as stored
+        "toneLowBars": f32(features.tone_low_bars),
+        "toneHighBars": f32(features.tone_high_bars),
     }
     # the analysis row exactly as pipeline.analyse_song stores it, with the chroma key as the
     # key (S-KEY is not available in Cloud; pipeline.analyse_audio's own fallback)
@@ -539,7 +543,7 @@ def analyse(stereo: np.ndarray, rate: int, song: dict, resampler) -> dict:
         "beats_per_bar": grid.beats_per_bar,
         "key": key,
         "camelot": camelot(key),
-        "key_confidence": 0.2,
+        "key_confidence": round(key_confidence, 3),
         "key_agrees_chroma": 1,
         "lufs": round(lufs, 2),
         "peak_db": round(peak_db, 2),

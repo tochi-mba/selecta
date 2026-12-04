@@ -27,6 +27,7 @@ import sqlalchemy as sa
 from selecta.engine_store import EngineStore, upsert
 from selecta.engine_store.facts import (
     CAMELOT,
+    EXTRA_OPTIONAL_ARRAY_TYPES,
     WORKER,
     FactsRefused,
     Provenance,
@@ -387,7 +388,7 @@ def _hosted(path: Path) -> tuple[SongFacts, float]:
                 pattern_bars=data["pattern_bars"].astype(np.float32),
                 swing_bars=data["swing_bars"].astype(np.float32),
             )
-        for name in ("vocal_bars", "keyness_bars", "centroid_bars", "sub_bass_bars"):
+        for name in EXTRA_OPTIONAL_ARRAY_TYPES:
             if name in data.files:
                 arrays[name] = data[name].astype(np.float32)
     facts = SongFacts(
@@ -403,10 +404,19 @@ def _hosted(path: Path) -> tuple[SongFacts, float]:
         energy=summary["energy"],
         sections=summary["sections"],
         arrays=arrays,
-        implementation=python_implementation(),
+        # the bar features the file says it holds (`config.FEATURES_REVISION`); a file from
+        # before the worker said so holds the first ones
+        implementation=python_implementation(revision=_revision(summary)),
         source=WORKER,
     )
     return facts, float(summary["duration"])
+
+
+def _revision(summary: dict) -> int:
+    value = summary.get("features_revision", 1)
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 1000:
+        raise ValueError("The analysis file names no features revision it can have.")
+    return value
 
 
 def song_with_hash(store: EngineStore, content_sha256: str) -> int | None:

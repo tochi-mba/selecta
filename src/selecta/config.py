@@ -9,6 +9,16 @@ from pathlib import Path
 
 SAMPLE_RATE = 44_100
 ANALYSIS_VERSION = 3
+ANALYSIS_KEY_VERSION = 3
+"""The analysis version a hosted analysis is filed under (its input hash), pinned. A newer
+`ANALYSIS_VERSION` refreshes each stored analysis in place, its beats kept, while the song stays
+ready on the older one (`hosted_render.prepare_songs`); filed under a new hash instead, every
+song would wait unready and every mix stay blocked until it was measured again (audit C11)."""
+FEATURES_REVISION = 2
+"""Which bar features an analysis at `ANALYSIS_VERSION` holds: 1 through `sub_bass_bars`, 2 adds
+the tone bars (`analysis.features.tone_bars`). New optional arrays raise this instead of the
+analysis version, so beats, keys and every seam made from them stay as they are, and a hosted
+analysis is refreshed in place with its beats kept (`hosted_render.prepare_songs`)."""
 
 
 def default_home() -> Path:

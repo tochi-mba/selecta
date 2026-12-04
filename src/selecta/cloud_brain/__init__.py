@@ -12,6 +12,7 @@ docs/engineering/engine-store-requests.md), and its harmonic
 discovery the Desktop's sweep over stored song facts (`discovery_routes`;
 docs/engineering/engine-store-discovery.md), with the account's own sweep over everything it
 has measured, the cloud studio's songs too, in `harmonic_routes` (`cloud.harmonic_matches`). A
+song's edit between its two seams comes from `edits_routes` (`planner.song_edits`). A
 studio renders and audits; nothing here hears
 audio. Every route needs the `cloud.brain` flag (refused as `flag_off` while it is
 off; the seam verdict and ratings routes also keep their Desktop owners) and works in the
@@ -51,6 +52,7 @@ def install_routes(
     from selecta.cloud_brain import (
         bridge_routes,
         discovery_routes,
+        edits_routes,
         facts_routes,
         harmonic_routes,
         mixes_routes,
@@ -63,7 +65,8 @@ def install_routes(
     def artifacts() -> R2ArtifactStore:
         return R2ArtifactStore(object_client_factory(), buckets)
 
-    for routes in (facts_routes, planning_routes):
+    # song edits (planner.song_edits) plan from the same song facts as the planning routes
+    for routes in (facts_routes, planning_routes, edits_routes):
         routes.install(
             app,
             engine=engine,

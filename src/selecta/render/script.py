@@ -173,17 +173,21 @@ class KeyMove:
 @dataclass
 class LowDuck:
     """A's band below 200 Hz dipped on each of B's kicks while the two overlap (`render.low_duck`,
-    `planner_core.low_duck`). Every time is an output second of the clip.
+    `planner_core.low_duck`, played by `render.duck`). `start`, `end` and the durations are output
+    seconds of the clip; `hits` and `swap` are seconds of song B, placed through B's warp, so a take
+    that moves B (a beat tightened, a nudge) moves its kicks with it.
 
     The depth eases in over `ramp` seconds from `start` and out over `ramp` seconds to `end`.
     Around each hit the band dips `lead` seconds early, stays down `depth_db` for `hold` seconds
     and comes back over `release` seconds. An engine snaps each hit to the strongest low-band rise
-    in B within 15 ms of it, so both engines duck the same kicks."""
+    in B within 15 ms of it, so both engines duck the same kicks. Where the two songs' beats still
+    sit more than 2 ms apart once B is nudged, two kicks would flam in the bass, so the engine
+    trades the low end outright on `swap` instead (`render.engine._low_ends`)."""
 
     start: float
     end: float
     hits: tuple[float, ...]
-    """Where B's kicks are predicted to land (B's beats and its drum pattern)."""
+    """Where B's kicks are predicted to fall, in seconds of song B (its beats and drum pattern)."""
     ramp: float
     """Seconds the depth eases in and out over: one bar of B."""
     release: float
@@ -192,6 +196,10 @@ class LowDuck:
     """How far the band dips; at most `LOW_DUCK_MOST_DB`."""
     hold: float = 0.045
     lead: float = 0.002
+    swap: float | None = None
+    """B's downbeat (seconds of song B) the low end changes hands on when the kicks can't be lined
+    up: A's low band whole until it and gone after, B's the other way round. None leaves the low
+    end as the recipe drew it, undipped."""
 
 
 LOW_DUCK_MOST_DB = 6.0
@@ -243,7 +251,12 @@ class Part:
         """The part's audio, named without a path."""
         if self.stem is None:
             return SourceRef(self.song.id)
-        return SourceRef(self.song.id, "stem", self.stem, self.window_origin, self.stem_seconds)
+        # a stem with no file of its own was never split here: its song's file is the full mix,
+        # named only so the window can be split from it (`sources.SeparatingResolver`)
+        unsplit = None if self.source_path else self.song.path
+        return SourceRef(
+            self.song.id, "stem", self.stem, self.window_origin, self.stem_seconds, unsplit
+        )
 
     @property
     def local_path(self) -> str | None:

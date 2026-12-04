@@ -8,18 +8,72 @@ here without touching the rest of the mix's state.
 
 The helpers it reads (`_cues`, `gain_db`, `_sign`, `_first_key`) stay in `hosted_render`, read
 through the module when the timeline is made.
+
+In the export's timeline (`files`), each part after the first says how it meets the one before
+(`join`), for the export's worker
+(`workers.export_join`), which joins exactly as the browser plays: `"seam"` between a song and a
+ready seam's clip (the player's 30 ms linear crossfade, the song carrying on past its cue or
+starting before it by the join's samples), `"edit"` between two spans of one song, and none
+between two songs back to back (a hand-off that failed).
+
+With `planner.song_edits` (and `cloud.brain`, whose song facts it reads) the export's timeline
+(`files`) plays each song that leaves through a ready seam as its edit: one song part per span,
+asked of `planner_core.song_edits` with the same song facts, cues and earlier songs' lengths the
+browser asks `POST /api/planning/edits` with as it plays the mix, so the export is the mix as it
+was heard. `edit_facts` reads those facts once per timeline, and only when an edit is asked.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
-from selecta import hosted_render
+from selecta import flags, hosted_render
+from selecta.analysis.song import SongInfo
+from selecta.planner_core import song_edits
+
+BRAIN = "cloud.brain"
 
 
-def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=False):
+def edit_facts(engine, workspace_id: str, songs, client, buckets
+               ) -> Callable[[dict[str, Any]], SongInfo | None] | None:
+    """Each song's facts for its edit (module notes), read on first use, or None with
+    `planner.song_edits` or `cloud.brain` off. A song without facts plays straight."""
+    if not (song_edits.on() and flags.on(BRAIN)):
+        return None
+    read: dict[str, SongInfo] | None = None
+
+    def facts(song: dict[str, Any]) -> SongInfo | None:
+        nonlocal read
+        if read is None:
+            read = _read_facts(engine, workspace_id, songs, client, buckets)
+        return read.get(str(song.get("sha256") or "").lower())
+
+    return facts
+
+
+def _read_facts(engine, workspace_id: str, songs, client, buckets) -> dict[str, SongInfo]:
+    from selecta.engine_store import EngineStore
+    from selecta.engine_store.songs import load_songs
+    from selecta.hosted_brain import catalogue_ids
+    from selecta.storage.artifacts import R2ArtifactStore
+
+    try:
+        store = EngineStore(engine, workspace_id)
+        ids = catalogue_ids(store, [str(song.get("sha256") or "") for song in songs])
+        wanted = list(dict.fromkeys(ids.values()))
+        found, missing = load_songs(store, R2ArtifactStore(client, buckets), wanted)
+        by_id = dict(zip([one for one in wanted if one not in set(missing)], found, strict=True))
+        return {sha: by_id[song_id] for sha, song_id in ids.items() if song_id in by_id}
+    except Exception:  # noqa: BLE001 - an edit is never worth an export: the songs play straight
+        return {}
+
+
+def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=False,
+             facts: Callable[[dict[str, Any]], SongInfo | None] | None = None):
     """The mix as the player plays it: each song from where the seam into it hands over to where
-    the seam out of it takes over, and each ready seam's clip between them (module notes)."""
+    the seam out of it takes over, and each ready seam's clip between them (module notes).
+    `facts` (`edit_facts`): each song's facts for its edit, in the export's timeline."""
     from selecta.hosted_pairs import file_key as file_of
 
     # read through the module now, so a test that replaces one is heard here too
@@ -27,6 +81,7 @@ def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=Fal
     gain_db = hosted_render.gain_db
     parts: list[dict[str, Any]] = []
     start = 0.0
+    recent = song_edits.Recent()
     for index, song in enumerate(songs):
         file_key = file_of(workspace_id, song["id"], playback.get(song["id"]))
         seam = seams[index] if index < len(seams) else None
@@ -36,20 +91,29 @@ def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=Fal
             end = cues[0]
         else:
             cues = None
-        parts.append({"kind": "song", "asset_id": song["id"], "name": song["display_name"],
-                      "from_s": round(start, 4), "seconds": round(max(0.0, end - start), 4),
-                      "gain_db": gain_db(song.get("loudness")),
-                      "url": _sign(client, buckets, file_key, workspace_id) if file_key else None,
-                      "file": "lossless" if file_key else "preparing"})
-        if files:
-            parts[-1]["_file"] = {"key": file_key, "sha256": song.get("file_sha256")}
+        # the browser asks for a song's edit as it plans the seam out of it (song_edits.Recent)
+        found = facts(song) if facts is not None and files and cues is not None else None
+        edit = recent.ask(found, str(song["id"]), start, end) if found is not None else None
+        spans = edit.spans if edit is not None else ((start, end),)
+        url = _sign(client, buckets, file_key, workspace_id) if file_key else None
+        for number, (lo, hi) in enumerate(spans):
+            lo, hi = (start if number == 0 else lo), (end if number == len(spans) - 1 else hi)
+            joined = "edit" if number else "seam" if parts and parts[-1]["kind"] == "seam" else None
+            joined = joined if files else None
+            parts.append({"kind": "song", "asset_id": song["id"], "name": song["display_name"],
+                          "from_s": round(lo, 4), "seconds": round(max(0.0, hi - lo), 4),
+                          "gain_db": gain_db(song.get("loudness")), "url": url,
+                          "file": "lossless" if file_key else "preparing",
+                          **({"join": joined} if joined else {})})
+            if files:
+                parts[-1]["_file"] = {"key": file_key, "sha256": song.get("file_sha256")}
         if cues is not None:
             key = _first_key(seam["row"]["keys"])
             parts.append({"kind": "seam", "index": index, "from_s": 0.0,
                           "seconds": round(cues[2], 4), "move": seam.get("move"),
                           "url": _sign(client, buckets, key, workspace_id) if key else None})
             if files:
-                parts[-1]["_file"] = {"key": key, "sha256": seam["row"]["checksum"]}
+                parts[-1].update(join="seam", _file={"key": key, "sha256": seam["row"]["checksum"]})
             start = cues[1]
         else:
             start = 0.0
@@ -65,9 +129,11 @@ def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=Fal
         "counts": {"seams_ready": ready, "seams_failed": failed, "seams": len(seams),
                    "songs_analysed": analysed,
                    "songs": len(songs),
-                   "files_ready": sum(1 for p in parts if p["kind"] == "song" and p["url"])},
+                   # one per song: an edit's later spans are the same song's file
+                   "files_ready": sum(1 for p in parts if p["kind"] == "song"
+                                      and p.get("join") != "edit" and p["url"])},
         "complete": waiting == 0 and all(p["url"] for p in parts),
     }
 
 
-__all__ = ["timeline"]
+__all__ = ["edit_facts", "timeline"]

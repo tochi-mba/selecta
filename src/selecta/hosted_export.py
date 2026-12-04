@@ -90,18 +90,25 @@ def _give_back(engine: Engine, workspace_id: str, taken) -> None:
 
 def export_timeline(parts: Sequence[dict[str, Any]]) -> list[dict[str, Any]] | None:
     """The export input from `mix_state(..., files=True)` parts, or None while a part has no
-    file yet. Parts with no length are left out (the player plays nothing for them either)."""
+    file yet. Parts with no length are left out (the player plays nothing for them either), and
+    the part after one left out meets the one before it straight. Each part keeps how it meets
+    the one before (`join`: a seam's crossfade or an edit's, `hosted_timeline`)."""
     timeline = []
+    skipped = False
     for part in parts:
         found = part.get("_file") or {}
         if not found.get("key") or not found.get("sha256"):
             return None
         if float(part["seconds"]) <= 0:
+            skipped = True
             continue
         timeline.append({"kind": part["kind"], "key": found["key"], "sha256": found["sha256"],
                          "from_s": float(part["from_s"]), "seconds": float(part["seconds"]),
                          "gain_db": float(part.get("gain_db") or 0.0)
                          if part["kind"] == "song" else 0.0})
+        if part.get("join") in ("seam", "edit") and timeline[:-1] and not skipped:
+            timeline[-1]["join"] = part["join"]
+        skipped = False
     return timeline
 
 

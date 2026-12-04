@@ -33,6 +33,10 @@ export type NowState = {
    * says it ("Blend, 8 bars"), or null where it played its own fade with no planned move behind it.
    * Absent in local mode. */
   blend?: { window: number; nextLength: number; nextFrom: number; move?: string | null } | null;
+  /** Cloud's browser engine only, while a song plays an edit (planner.song_edits, engine/playMap.ts):
+   * seconds into the song as it plays, how long it plays, and its spans. `songTime` and `duration`
+   * stay the song's own time. Absent in local mode, which plays every song straight. */
+  heard?: { songTime: number; length: number; spans: readonly { from: number; to: number; at: number }[] } | null;
   notice: string;
   nextReady: boolean;
   lastSeamKey: string | null;

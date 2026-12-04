@@ -17,6 +17,11 @@ by the worker: a file hash may also be one of the song's other known hashes, and
 only facts are a device's counts as unmeasured, so the worker's facts replace them
 (`facts.wins`). A song that has a worker's facts is never measured again. The member's own
 corrections (`song_overrides`) are a separate row that no measurement writes, so they still win.
+
+Facts kept from an older analysis are replaced once the analysis is refreshed (audit C11,
+`hosted_refresh`): a song whose worker facts rank below this code's analysis
+(`facts.python_implementation`) while its stored analysis is current counts as unmeasured, and
+the newer facts win (`facts.wins`). Until the refresh lands, the older facts stand.
 """
 
 from __future__ import annotations
@@ -122,6 +127,7 @@ def keep(
     store = EngineStore(engine, workspace_id)
     try:
         lacking = unmeasured(store, [sha for sha, _key, _audio in ready])
+        lacking.update(outdated(engine, store, [sha for sha, _key, _audio in ready]))
     except Exception:  # noqa: BLE001 - facts are extra; the plan stands without them
         log.exception("Could not look up which uploads have facts")
         return 0
@@ -146,4 +152,52 @@ def keep(
     return kept
 
 
-__all__ = ["FLAG", "MOST_EACH_TIME", "keep", "unmeasured"]
+def outdated(engine, store: EngineStore, hashes: Sequence[str]) -> dict[str, int]:
+    """The live catalogue songs with these file hashes (their own, or one they are also known
+    by) whose worker facts came from an older analysis than this code's, by hash, where the
+    stored analysis has been refreshed to this code's (`hosted_refresh.current`)."""
+    from selecta import hosted_refresh
+    from selecta.engine_store.facts import WORKER, python_implementation, rank
+    from selecta.hosted_render import analysis_hash
+    from selecta.local_media.hashes_schema import local_song_hashes
+    from selecta.persistence import transaction
+    from selecta.work.schema import artifacts
+
+    wanted = sorted({sha.lower() for sha in hashes if sha})
+    if not wanted:
+        return {}
+    newest = rank(python_implementation())
+    joined = local_songs.join(
+        analysis,
+        sa.and_(
+            analysis.c.song_id == local_songs.c.id,
+            analysis.c.workspace_id == local_songs.c.workspace_id,
+        ),
+    )
+    live = sa.and_(store.mine(local_songs), local_songs.c.deleted_at.is_(None),
+                   analysis.c.source == WORKER)
+    own = sa.select(local_songs.c.id, local_songs.c.content_sha256.label("sha"),
+                    analysis.c.implementation).select_from(joined).where(
+        live, local_songs.c.content_sha256.in_(wanted))
+    others = sa.select(local_songs.c.id, local_song_hashes.c.content_sha256.label("sha"),
+                       analysis.c.implementation).select_from(joined.join(
+        local_song_hashes, sa.and_(
+            local_song_hashes.c.song_id == local_songs.c.id,
+            local_song_hashes.c.workspace_id == local_songs.c.workspace_id))).where(
+        live, local_song_hashes.c.content_sha256.in_(wanted))
+    with store.read() as connection:
+        rows = [*connection.execute(own).all(), *connection.execute(others).all()]
+    older = {str(row.sha): int(row.id) for row in rows
+             if rank(str(row.implementation or "")) < newest}
+    if not older:
+        return {}
+    digests = {analysis_hash(sha): sha for sha in older}
+    with transaction(engine, store.workspace_id) as conn:
+        found = conn.execute(sa.select(artifacts.c.input_hash, artifacts.c.provenance).where(
+            artifacts.c.workspace_id == store.workspace_id, artifacts.c.kind == "analysis",
+            artifacts.c.input_hash.in_(list(digests)))).mappings().all()
+    fresh = {digests[str(row["input_hash"])] for row in found if hosted_refresh.current(row)}
+    return {sha: song_id for sha, song_id in older.items() if sha in fresh}
+
+
+__all__ = ["FLAG", "MOST_EACH_TIME", "keep", "outdated", "unmeasured"]

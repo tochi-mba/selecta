@@ -52,9 +52,9 @@ def clear_cache() -> None:
 
 def analysis_hash(sha256: str) -> str:
     """The `analyse.song` worker's input hash for a file (its own rule, see engine_handlers)."""
-    from selecta.config import ANALYSIS_VERSION
+    from selecta.config import ANALYSIS_KEY_VERSION
 
-    payload = {"source_sha256": sha256, "analysis": ANALYSIS_VERSION}
+    payload = {"source_sha256": sha256, "analysis": ANALYSIS_KEY_VERSION}
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 

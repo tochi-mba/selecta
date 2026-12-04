@@ -13,7 +13,7 @@ import json
 from types import SimpleNamespace
 
 from selecta import hosted_export, hosted_render
-from selecta.config import ANALYSIS_VERSION
+from selecta.config import ANALYSIS_KEY_VERSION, ANALYSIS_VERSION
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
 from selecta.storage.keys import derived_key, original_key
@@ -40,7 +40,8 @@ def _prefix(spec) -> str:
 
 def test_an_analysis_job_declares_the_namespace_the_worker_publishes_into():
     spec = hosted_render._analysis_spec(WORKSPACE, A, None)
-    published = _worker_hash({"source_sha256": A["sha256"], "analysis": ANALYSIS_VERSION})
+    # an analysis is filed under the pinned key version (audit C11), a seam under the analysis's
+    published = _worker_hash({"source_sha256": A["sha256"], "analysis": ANALYSIS_KEY_VERSION})
     assert spec.input_ref["output"] == {"kind": "analysis", "input_hash": published}
     key = derived_key(WORKSPACE, "analysis", published, ATTEMPT, "analysis.npz")
     assert key.startswith(_prefix(spec))

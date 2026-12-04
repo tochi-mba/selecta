@@ -19,6 +19,7 @@ type Section = { start_bar: number; end_bar: number; label: string; energy: numb
 type Features = {
   chromaBars: number[][]; mfccBars: number[][]; energyBars: number[]; rmsDbBars: number[]; lowShareBars: number[];
   onsetDensityBars: number[]; timbre: number[]; energy: number; sections: Section[];
+  toneLowBars: number[]; toneHighBars: number[];
 };
 type Frames = {
   frames: number; tuning: number; sampleFrames: number[]; powerSum: number[]; logMel: number[][]; mfcc: number[][];
@@ -182,6 +183,10 @@ describe.each(fixtures.map((fixture) => [fixture.song.name, fixture] as const))(
     expect(maxAbs(features.rmsDbBars, ref.rmsDbBars)).toBeLessThan(1e-3);
     expect(maxAbs(features.lowShareBars, ref.lowShareBars)).toBeLessThan(1e-5);
     expect(maxAbs(features.onsetDensityBars, ref.onsetDensityBars)).toBeLessThan(1e-3);
+    // the tone bars: dB of band powers the frame-level check above holds to 1e-5 relative
+    expect(maxAbs(features.toneLowBars!, ref.toneLowBars)).toBeLessThan(1e-3);
+    expect(maxAbs(features.toneHighBars!, ref.toneHighBars)).toBeLessThan(1e-3);
+    expect(Array.from(facts.arrays!.tone_low_bars!)).toEqual(Array.from(features.toneLowBars!));
     rows(features.chromaBars, 12).forEach((bar, k) => expect(cosine(bar, ref.chromaBars[k])).toBeGreaterThanOrEqual(0.99999));
     expect(maxAbs(features.mfccBars, ref.mfccBars.flat())).toBeLessThan(1e-2);
     expect(maxAbs(features.timbre.subarray(0, 26), ref.timbre.slice(0, 26))).toBeLessThan(1e-2);
@@ -218,7 +223,7 @@ describe.each(fixtures.map((fixture) => [fixture.song.name, fixture] as const))(
     expect(Math.abs(row.lufs - (ref.lufs as number))).toBeLessThanOrEqual(0.01 + 1e-9);
     expect(Math.abs(row.peak_db - (ref.peak_db as number))).toBeLessThanOrEqual(0.01 + 1e-9);
     expect(Math.abs(row.energy - (ref.energy as number))).toBeLessThanOrEqual(0.001 + 1e-9);
-    expect(facts.implementation).toBe('web-dsp-1');
+    expect(facts.implementation).toBe('web-dsp-2');
     expect(facts.analysis_version).toBe(3);
     expect(facts.arrays!.beats).toBeInstanceOf(Float64Array);
     expect(facts.arrays!.bar_starts).toBeInstanceOf(Int32Array);
@@ -248,6 +253,10 @@ describe.each(fixtures.map((fixture) => [fixture.song.name, fixture] as const))(
       expect(Math.abs(features.energyBars[bar] - ref.energyBars[bar])).toBeLessThanOrEqual(0.01 * Math.max(ref.energyBars[bar], 1e-3));
     }
     rows(features.chromaBars, 12).forEach((bar, k) => expect(cosine(bar, ref.chromaBars[k])).toBeGreaterThanOrEqual(0.995));
+    // the tone a tone match corrects by halves (and not at all below a quarter dB): the
+    // resamplers differ most in the quietest treble, a tenth of a dB at most on these songs
+    expect(maxAbs(features.toneLowBars!, ref.toneLowBars)).toBeLessThan(0.25);
+    expect(maxAbs(features.toneHighBars!, ref.toneHighBars)).toBeLessThan(0.25);
     expect(facts.row!.key).toBe(desktop.row!.key);
     expect(features.sections.length).toBe(ref.sections.length);
     features.sections.forEach((section, k) => expect(Math.abs(section.start_bar - ref.sections[k].start_bar)).toBeLessThanOrEqual(1));

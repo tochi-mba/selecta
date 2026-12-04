@@ -71,7 +71,8 @@ class Earlier:
 
     raw_beats: np.ndarray
     raw_downbeats: np.ndarray
-    key: KeyResult
+    key: KeyResult | None
+    """None to key the song again (a hosted refresh: the chroma key is cheap to redo)."""
 
 
 def earlier_results(conn: sqlite3.Connection, settings: Settings, song_id: int) -> Earlier | None:
@@ -122,7 +123,7 @@ def analyse_audio(
     features = extract(mono_22k, grid.bar_times(), duration, grid.beats_per_bar)
     tick = timer.lap("features", tick)
 
-    if earlier is not None:
+    if earlier is not None and earlier.key is not None:
         key = earlier.key
     elif analysers.key is not None:
         key = analysers.key.detect(mono_22k, FEATURE_SR, features.chroma_profile)
@@ -211,6 +212,13 @@ def analyse_song(
                     if features.sub_bass_bars is not None
                     else {}
                 ),
+                # bass and treble against the middle in dB (`features.tone_bars`), for the
+                # tone match, kept as measured (float32, as the account takes them)
+                **{
+                    name: getattr(features, name).astype(np.float32)
+                    for name in ("tone_low_bars", "tone_high_bars")
+                    if getattr(features, name) is not None
+                },
                 peaks=waveform_peaks(mono),
             )
         replace_when_free(partial, target)

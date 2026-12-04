@@ -6,7 +6,9 @@ import type { SongFacts } from '../dsp/analysis/song';
  * `decode_arrays`; docs/engineering/device-to-account.md).
  *
  * Exactly the schema's fields and nothing else: the analysis row's scalars, the sections, and the
- * seven planner arrays as base64 of little-endian values with their declared shapes. The raw
+ * seven planner arrays (with the optional bar arrays this device measured: rhythm, voice, tonal
+ * clarity, brightness, sub-bass and tone) as base64 of little-endian values with their declared
+ * shapes. The raw
  * beats, the raw downbeats, the waveform peaks and the timbre stay on this device. The song is
  * named by its content hash (the hash this device computed from the bytes it holds), never by
  * a path, a folder or a file name.
@@ -30,7 +32,7 @@ export type FactsBody = {
   energy: number;
   sections: { start_bar: number; end_bar: number; label: string; energy: number; group: number; chorus_prob: number }[];
   arrays: Record<'beats' | 'bar_starts' | 'energy_bars' | 'low_share_bars' | 'rms_db_bars' | 'chroma_bars' | 'mfcc_bars', WireArray>
-    & Partial<Record<'pattern_bars' | 'swing_bars' | 'vocal_bars' | 'keyness_bars' | 'centroid_bars' | 'sub_bass_bars', WireArray>>;
+    & Partial<Record<(typeof OPTIONAL_FACTS_ARRAYS)[number], WireArray>>;
 };
 
 /** The body's top-level keys, in the schema's order. A test holds every request to this list. */
@@ -39,7 +41,11 @@ export const FACTS_FIELDS = [
   'key_confidence', 'key_agrees_chroma', 'lufs', 'peak_db', 'energy', 'sections', 'arrays',
 ] as const;
 export const FACTS_ARRAYS = ['beats', 'bar_starts', 'energy_bars', 'low_share_bars', 'rms_db_bars', 'chroma_bars', 'mfcc_bars'] as const;
-export const OPTIONAL_FACTS_ARRAYS = ['pattern_bars', 'swing_bars', 'vocal_bars', 'keyness_bars', 'centroid_bars', 'sub_bass_bars'] as const;
+export const OPTIONAL_FACTS_ARRAYS = [
+  'pattern_bars', 'swing_bars', 'vocal_bars', 'keyness_bars', 'centroid_bars', 'sub_bass_bars', 'tone_low_bars', 'tone_high_bars',
+] as const;
+/** The one-number-per-bar arrays among them, each sent on its own when it fits the bars. */
+const ONE_PER_BAR = ['vocal_bars', 'keyness_bars', 'centroid_bars', 'sub_bass_bars', 'tone_low_bars', 'tone_high_bars'] as const;
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
@@ -82,9 +88,10 @@ export function factsBody(sha: string, facts: SongFacts): FactsBody | null {
   for (const name of ['energy_bars', 'low_share_bars', 'rms_db_bars'] as const) if (arrays[name].length !== bars) return null;
   return {
     content_sha256: sha,
-    // the analysis port and the beat source together (`web-dsp-1+web-beatthis-small0-1`), so the
-    // account ranks the neural tracker's measurement above the interim source's
-    implementation: factsVersion(facts.beat_source),
+    // the analysis port and the beat source together (`web-dsp-2+web-beatthis-small0-1`), so the
+    // account ranks the neural tracker's measurement above the interim source's, and a newer
+    // port's above an older one's; facts an older port measured say so
+    implementation: factsVersion(facts.beat_source, facts.implementation),
     bpm: row.bpm,
     constant_tempo: row.constant_tempo === 1,
     grid_confidence: row.grid_confidence,
@@ -111,10 +118,10 @@ export function factsBody(sha: string, facts: SongFacts): FactsBody | null {
           swing_bars: wire(arrays.swing_bars, '<f4', [bars]),
         }
         : {}),
-      ...(arrays.vocal_bars && arrays.vocal_bars.length === bars ? { vocal_bars: wire(arrays.vocal_bars, '<f4', [bars]) } : {}),
-      ...(arrays.keyness_bars && arrays.keyness_bars.length === bars ? { keyness_bars: wire(arrays.keyness_bars, '<f4', [bars]) } : {}),
-      ...(arrays.centroid_bars && arrays.centroid_bars.length === bars ? { centroid_bars: wire(arrays.centroid_bars, '<f4', [bars]) } : {}),
-      ...(arrays.sub_bass_bars && arrays.sub_bass_bars.length === bars ? { sub_bass_bars: wire(arrays.sub_bass_bars, '<f4', [bars]) } : {}),
+      ...Object.fromEntries(ONE_PER_BAR.flatMap((name) => {
+        const values = arrays[name];
+        return values && values.length === bars ? [[name, wire(values, '<f4', [bars])]] : [];
+      })),
     },
   };
 }
