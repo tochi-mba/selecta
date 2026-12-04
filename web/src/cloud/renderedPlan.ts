@@ -2,6 +2,7 @@ import { PLANNED_TRANSITION_WHY } from '../copy';
 import type { SongFacts } from '../dsp/analysis/song';
 import type { MadeSeam } from '../dsp/render/seamMaker';
 import type { RenderedClip, SeamSchedule } from '../dsp/seams';
+import { STRETCH_TIMEOUT_MS } from '../dsp/workers/stretchSpawn';
 import { joinSamples, renderedProblem } from '../engine/renderedSeam';
 import { cueSeconds, LATE_GUARD_SECONDS, measuredTiming, type AccountSeamAnswer, type AccountSeamAsk, type PlannedSeam } from './accountSeams';
 import type { CandidatesAnswer } from './deviceStudio';
@@ -14,20 +15,27 @@ import { liveMoveFor } from './plannerMoves';
 
 /** The provider waits at most this long for a clip still being made. */
 export const RENDER_WAIT_MS = 90_000;
-/** ...and never past this long before the planner's first choice would leave the playing song,
- * on top of the live plan's own guard, so the live plan still has time to be prepared. */
+/** ...and never past this long before the planner's first choice, or the live plan kept as what
+ * plays instead, would leave the playing song, on top of the live plan's own guard, so the live
+ * plan still has time to be prepared. */
 const MARGIN_SECONDS = 4;
 
 /** How long the provider may wait for this seam's clip: while the outgoing song plays, until a
- * little before the top-ranked choice would start. Nothing is waited for once that has passed. */
-export function renderWaitMs(answer: CandidatesAnswer | { options?: { option: Parameters<typeof cueSeconds>[0] }[] }, a: SongFacts, heard: { index: number; seconds: number } | null, ask: AccountSeamAsk): number {
+ * little before the earlier of the top-ranked choice and the live plan would start (engine audit
+ * D1: the live plan can be a lower-ranked option or the fallback, leaving A earlier than the top
+ * choice, and waiting for the top choice made it start late). A live plan whose entry is stretched
+ * is prepared after the wait (a stretch in the worker, up to STRETCH_TIMEOUT_MS), so the wait
+ * ends that much earlier. Nothing is waited for once that has passed. */
+export function renderWaitMs(answer: CandidatesAnswer | { options?: { option: Parameters<typeof cueSeconds>[0] }[] }, a: SongFacts, heard: { index: number; seconds: number } | null, ask: AccountSeamAsk, live?: SeamSchedule | null): number {
   const top = answer.options?.[0]?.option;
   if (!top || typeof top.move !== 'string' || !Array.isArray(top.exit_cue)) return 0;
   // a move the live engine does not know is read as a blend, whose overlap starts earliest
   const cues = cueSeconds(top, a, liveMoveFor(top.move)?.beatmatched ?? true);
   if (!cues) return 0;
+  const leaves = live && Number.isFinite(live.startSeconds) ? Math.min(cues.exit, live.startSeconds) : cues.exit;
+  const prepare = live?.stretch ? STRETCH_TIMEOUT_MS / 1000 : 0;
   const at = heard && heard.index === ask.fromIndex ? heard.seconds : 0;
-  const room = cues.exit - at - LATE_GUARD_SECONDS - MARGIN_SECONDS;
+  const room = leaves - at - LATE_GUARD_SECONDS - MARGIN_SECONDS - prepare;
   return Math.max(0, Math.min(RENDER_WAIT_MS, room * 1000));
 }
 

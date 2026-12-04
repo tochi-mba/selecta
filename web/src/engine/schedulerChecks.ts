@@ -127,6 +127,8 @@ export function unusable(schedule: SeamSchedule, from: Playing, to: AudioBuffer,
         return 'the seam schedule has an invalid effect send';
       }
       if (!schedule.effects?.[event.effect]) return 'the seam schedule sends to an effect it does not describe';
+    } else if (event.kind === 'rate') {
+      if (event.deck !== 'a' || !Number.isFinite(event.value) || (event.value as number) <= 0 || (event.value as number) > 1) return 'the seam schedule has an invalid speed';
     } else if (event.kind !== 'start' && event.kind !== 'stop') {
       return 'the seam schedule has an unknown event';
     }

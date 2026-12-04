@@ -14,7 +14,7 @@
  *   first (dsp/stems/named.ts): the voice from the splitter, the band as the song's own window minus
  *   that voice. Its audit hears who sings from those voices; any other script's audit hears it from
  *   the stems the player split ahead, where they cover what the overlap plays (`spansFor`).
- * - A near miss (`goodEnough`) is held, and plays only when not even the cut comes out clean.
+ * - A near miss (`goodEnough`, never a cut) is held, and plays only when the fallback does not pass.
  * - Everything is bounded by `deadline`; past it, or when abandoned, there is no clip.
  *
  * Every take is rendered at the level each song really plays at here (engine/level.ts on the same
@@ -385,16 +385,10 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
     };
   };
 
-  const hasHardFailure = (facts: AuditFacts): boolean => facts.failures.some(
-    (item) => item.name === 'true peak'
-      || item.name === 'vocal overlap'
-      || item.name === 'quiet time'
-      || (item.name === 'beat alignment' && item.value > item.limit + 20.0),
-  );
-
   const options = input.options.map((ranked) => ranked.option);
-  let held: { made: Ready; option: number; move: string } | null = null;
-  let bestMusical: { made: Ready; option: number; move: string; fails: number; over: number } | null = null;
+  // the closest near miss (`goodEnough`: only checks that proved stricter than the ear, each
+  // within its slack), fewest failures first, then least over its limits
+  let held: { made: Ready; option: number; move: string; fails: number; over: number } | null = null;
   let step = nextStep(options, heard, input.maxRepairs ?? MAX_REPAIRS);
   while (step.action === TRY && step.option !== null) {
     const index = step.option;
@@ -417,30 +411,27 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
     } else {
       attempts.push({ option: index, move, facts: made.facts, tightened: made.tightened, ms: now() - began });
       heard.push({ option: index, audit: made.facts });
-      if (!made.facts.passed && held === null && goodEnough(made.facts)) held = { made, option: index, move };
-      if (!made.facts.passed && move !== 'cut_on_one' && !hasHardFailure(made.facts)) {
+      if (!made.facts.passed && move !== 'cut_on_one' && goodEnough(made.facts)) {
         const fails = made.facts.failures.length;
         const over = made.facts.failures.reduce((sum, item) => sum + Math.max(0, item.value - item.limit), 0);
-        if (!bestMusical || fails < bestMusical.fails || (fails === bestMusical.fails && over < bestMusical.over)) {
-          bestMusical = { made, option: index, move, fails, over };
-        }
+        if (!held || fails < held.fails || (fails === held.fails && over < held.over)) held = { made, option: index, move, fails, over };
       }
     }
     step = nextStep(options, heard, input.maxRepairs ?? MAX_REPAIRS);
     if (step.action === ACCEPT && made.kind === 'ready') return finish(made, index, move, false);
   }
 
-  // fallback: a clean musical fallback beats a near miss, but a clean-enough musical near miss
-  // (or soft-warning musical take when the fallback also warns) beats a bare dry cut_on_one.
+  // the fallback (audit D3, the device twin of C2 in planner/choose.py): the planner's fallback is
+  // rendered and checked, and a passing fallback always plays. The near miss plays only when it is
+  // good enough by the repair rule AND the fallback did not pass (failed, or could not be made); a
+  // take that failed by more than the near-miss slack never beats the fallback.
   const began = now();
   const cutMove = input.fallback?.option.move ?? 'cut_on_one';
   const cut = input.fallback ? await take(input.fallback.script, cutMove) : { kind: 'skipped' as const, reason: 'the planner sent no fallback' };
-  const keep = held ?? bestMusical;
-  if (cut.kind === 'stopped') return keep ? finish(keep.made, keep.option, keep.move, false) : none(cut.reason);
+  if (cut.kind === 'stopped') return held && !input.signal?.aborted ? finish(held.made, held.option, held.move, false) : none(cut.reason);
   attempts.push({ option: 'fallback', move: cutMove, facts: cut.kind === 'ready' ? cut.facts : null, skipped: cut.kind === 'skipped' ? cut.reason : undefined, tightened: cut.kind === 'ready' ? cut.tightened : undefined, ms: now() - began });
-  if (held && cutMove === 'cut_on_one' && held.move !== 'cut_on_one') return finish(held.made, held.option, held.move, false);
   if (cut.kind === 'ready' && cut.facts.passed) return finish(cut, 'fallback', cutMove, true);
-  if (keep) return finish(keep.made, keep.option, keep.move, false);
+  if (held) return finish(held.made, held.option, held.move, false);
   if (cut.kind === 'ready') return finish(cut, 'fallback', cutMove, true);
   return none(cut.kind === 'skipped' ? `no transition could be made: ${cut.reason}` : 'no transition could be made');
 }

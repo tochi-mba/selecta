@@ -4,6 +4,7 @@ import type { SongFacts } from '../dsp/analysis/song';
 import { BEATS_PER_BAR, scriptSeam, type ScriptRequest, type SeamAbilities } from '../dsp/seamScript';
 import { LEAVE_AFTER_SECONDS, type SeamSchedule, type TrackTiming } from '../dsp/seams';
 import { accountMeasured, answerWithin, askWithin, planningOn, type Request } from './accountFacts';
+import { moveWords } from './browserMoves';
 import { liveMoveFor } from './plannerMoves';
 import { songFacts } from './songFacts';
 import { renderedPlan, renderWaitMs } from './renderedPlan';
@@ -18,9 +19,11 @@ import { deviceRenderOn, type DeviceStudio } from './deviceStudio';
  * device's live engine can play exactly as planned is scheduled. Its move comes through the one
  * table in plannerMoves.ts; its exit and entry are the planner's cue times on the beat grids this
  * device measured (the account planned from those same numbers), never "the end of the song" and
- * "second 0". A choice the engine would have to change (shorten, swap a move, fade) is passed over
- * for the next; none left, a failed or slow call, or an exit already too close, and the device
- * chooses as before. The repair loop (`next-step`) is never asked: nothing is rendered and heard
+ * "second 0". A choice the engine would have to change (swap a move, change its EQ, fade, or
+ * shorten it below 8 bars) is passed over for the next; a beatmatched choice shortened to 8 bars or
+ * more keeps its move and is played. A planner move the live engine plays under another name
+ * (double_drop as bass_swap_blend) says so on the schedule's `degraded`. None left, a failed or
+ * slow call, or an exit already too close, and the device chooses as before. The repair loop (`next-step`) is never asked: nothing is rendered and heard
  * ahead of time in the live engine, so there is no audit for it to read.
  *
  * With cloud.device_render on, the planner's choice is first asked of this device's studio
@@ -107,6 +110,9 @@ export function cueSeconds(option: OptionJson, a: SongFacts, beatmatched: boolea
   return Number.isFinite(exit) ? { exit, entry } : null;
 }
 
+/** A move as the seam record says it: its label, or its name in words. */
+const moveName = (move: string): string => (moveWords(move)?.label ?? move.replace(/_/g, ' ')).toLowerCase();
+
 /** The live schedule for one planned option, or null when the engine would change it. */
 export function playAsPlanned(option: OptionJson, a: SongFacts, b: SongFacts, ask: AccountSeamAsk, heard: { index: number; seconds: number } | null): PlannedSeam | 'late' | null {
   // the live engine can't move a song's key: played here it would be the blend in the recorded
@@ -135,7 +141,11 @@ export function playAsPlanned(option: OptionJson, a: SongFacts, b: SongFacts, as
     && (!move.beatmatched || schedule.bars === option.bars || ((schedule.bars ?? 0) >= 8 && schedule.bars! <= option.bars))
     && Math.abs(schedule.startSeconds - cues.exit) <= AT_EXIT_SECONDS;
   if (!asPlanned) return null;
-  return { scripted, schedule: { ...schedule, why: PLANNED_TRANSITION_WHY, chosenBy: { by: 'account' } } };
+  // what really plays is recorded (engine audit D11): the planner's move, played as another live
+  const swapped = option.move !== move.live
+    ? [...(schedule.degraded ?? []), { wanted: option.move, instead: move.live, reason: `a ${moveName(option.move)} plays here as a ${moveName(move.live)}` }]
+    : schedule.degraded;
+  return { scripted, schedule: { ...schedule, ...(swapped?.length ? { degraded: swapped } : {}), why: PLANNED_TRANSITION_WHY, chosenBy: { by: 'account' } } };
 }
 
 /** The account's choice for one transition. Never throws: a problem is a reason the device chose. */
@@ -179,7 +189,7 @@ export function accountSeamPlanner(sources: AccountSeamSources): (ask: AccountSe
       }
       if (studio && answer) {
         const levels = { a: ask.fromLevel ?? 1, b: ask.toLevel ?? 1 };
-        const made = await studio.clipFor({ a: { songId: songA, sha: shaA! }, b: { songId: songB, sha: shaB! }, from: ask.from!, to: ask.to!, levels }, renderWaitMs(answer, a, heard, ask));
+        const made = await studio.clipFor({ a: { songId: songA, sha: shaA! }, b: { songId: songB, sha: shaB! }, from: ask.from!, to: ask.to!, levels }, renderWaitMs(answer, a, heard, ask, live?.schedule));
         const plan = made?.status === 'clip' ? renderedPlan(made, live, a, b, ask) : null;
         if (plan) return plan;
         const note = made ? `not rendered: ${made.status === 'none' ? made.reason : 'it could not be played here'}` : 'not rendered in time';

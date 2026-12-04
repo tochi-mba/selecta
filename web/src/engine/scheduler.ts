@@ -6,7 +6,7 @@ import {
   SEAM_FADE_SECONDS,
 } from '../dsp/crossfade';
 import { applySends, canMakeEffects, makeReturns, type EffectReturn } from '../dsp/seamEffects';
-import { applyMoves, canMakeMoves, makeMovesChain, type MovesChain } from '../dsp/seamMoves';
+import { applyMoves, applyRate, canMakeMoves, makeMovesChain, type MovesChain } from '../dsp/seamMoves';
 import type { RenderedClip, SeamEvent, SeamSchedule, SeamStretch, StretchedClip } from '../dsp/seams';
 import { warpAt, type StemLayer } from '../dsp/stemMoves/types';
 import { rampSourceSeconds } from '../dsp/stretchLimits';
@@ -408,6 +408,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const nyquist = context.sampleRate / 2;
     if (from.moves) applyMoves(from.moves, schedule.events.filter((event) => event.deck === 'a'), base, nyquist);
     if (made.moves) applyMoves(made.moves, schedule.events.filter((event) => event.deck === 'b'), base, nyquist);
+    applyRate([from.source, ...(from.edits?.voices.map((voice) => voice.source) ?? [])], schedule.events.filter((event) => event.deck === 'a'), base);
     // echo and wash: the returns hang off A's moves and come back past its fader, so the tail
     // outlives the fade; the scripter only sends effects to a device whose roster has them
     if (schedule.effects && from.moves && canMakeEffects(context)) {

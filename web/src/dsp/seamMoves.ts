@@ -111,3 +111,28 @@ export function applyMoves(chain: MovesChain, events: readonly SeamEvent[], base
     param.setValueAtTime(filter === 'highpass' ? 0 : nyquist, at(last) + 0.05);
   }
 }
+
+/** Write deck A's 'rate' events onto its playing sources: the vinyl brake's speed falling with its
+ * pitch, as `render/dsp.py vinyl_brake` reads the song (1 - 0.92 u^2 over the brake). Every source
+ * that may be playing A's seam is given it (an edited song plays its later spans from their own
+ * sources), and a source that has stopped ignores it. `playbackRate` is a k-rate parameter, so the
+ * speed moves every 128 samples (2.9 ms at 44.1 kHz). */
+export function applyRate(sources: readonly AudioBufferSourceNode[], events: readonly SeamEvent[], base: number): void {
+  const points = events.filter((event) => event.kind === 'rate' && event.value !== undefined).sort((left, right) => left.at - right.at);
+  if (!points.length) return;
+  for (const source of sources) {
+    const param = source.playbackRate;
+    if (!param) continue;
+    points.forEach((event, index) => {
+      const at = Math.max(0, base + event.at);
+      const value = Math.min(1, Math.max(MIN_RATE, event.value as number));
+      if (index === 0) param.setValueAtTime(value, at);
+      else param.linearRampToValueAtTime(value, at);
+    });
+  }
+}
+
+/** The slowest a brake reads the song: `dsp.vinyl_brake` ends at 0.08 of its speed. */
+export const MIN_RATE = 0.08;
+/** `dsp.vinyl_brake`: the speed at share `u` of the brake. */
+export const brakeSpeed = (u: number): number => 1 - 0.92 * Math.min(1, Math.max(0, u)) ** 2;
