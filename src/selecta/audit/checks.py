@@ -329,11 +329,21 @@ def _seam_energy(rendered: Rendered) -> list[Check]:
     ]
 
 
+def _killed_from(script: TransitionScript) -> float:
+    """Where a drop lift's kill begins (`planner_core.drop_lift`, `meta["drop_lift"]["kill"]`), or
+    infinity. The bass goes there on purpose, so A's level is read before it."""
+    lift = script.meta.get("drop_lift")
+    kill = lift.get("kill") if isinstance(lift, dict) else None
+    if isinstance(kill, (int, float)) and not isinstance(kill, bool):
+        return float(kill)
+    return float("inf")
+
+
 def _entry_level(rendered: Rendered) -> Check:
     script = rendered.script
     start, end = script.overlap
     window = int(3.0 * SAMPLE_RATE)
-    a_end = int(start * SAMPLE_RATE)
+    a_end = int(min(start, _killed_from(script)) * SAMPLE_RATE)
     b_begin = int(end * SAMPLE_RATE)
     before = rendered.audio[max(0, a_end - window) : a_end]
     after = rendered.audio[b_begin : b_begin + window]

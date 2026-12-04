@@ -309,3 +309,18 @@ def test_the_audit_reads_the_true_peak_only_where_the_limiter_governs():
     assert limit_span.governed(_script(**{**BLEND, "overlap": [0, 10]}), count)[0] == (
         limit_span.join_samples() + limit_span.hold_samples()
     )
+
+
+def test_the_entry_level_reads_a_before_a_kill_pulls_its_bass_out():
+    from selecta.audit import checks
+    from selecta.render.engine import Rendered
+
+    times = np.arange(10 * SAMPLE_RATE) / SAMPLE_RATE
+    level = np.where((times >= 4.5) & (times < 6.0), 0.1, 0.5).astype(np.float32)
+    audio = np.stack([level, level], axis=1)
+    cut = {**BLEND, "overlap": [6, 6]}
+    plain = Rendered(_script(**cut), audio, audio, audio)
+    lifted = {"drop_lift": {"drop": 6.0, "kill": 4.5, "lift_db": 0.0}}
+    killed = Rendered(_script(**cut, meta=lifted), audio, audio, audio)
+    assert not checks._entry_level(plain).passed
+    assert checks._entry_level(killed).value == pytest.approx(0.0, abs=1e-6)
