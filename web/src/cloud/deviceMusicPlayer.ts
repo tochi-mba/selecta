@@ -726,6 +726,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
       const window = song ? stemWindow(song.duration, part) : null;
       return prefetchRef.current && window ? prefetchRef.current.readStems(songId, window) : null;
     },
+    mixSecond: (index) => songs.current.slice(0, index + 1).reduce((total, song) => total + (song.duration > 0 ? song.duration : 0), 0),
   }), [workspaceId, resolver]);
   useEffect(() => () => studio.dispose(), [studio]);
   // cloud.studio_seams: transitions between cloud library songs made in the cloud, two ahead

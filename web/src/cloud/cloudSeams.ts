@@ -1,5 +1,6 @@
 import { roundHalfEven } from '../dsp/analysis/numeric';
 import type { RenderedClip, SeamSchedule, TrackTiming } from '../dsp/seams';
+import { RECENT_MOVES } from '../dsp/seamScript';
 import { flagListed } from '../flags';
 import { bytesSha256 } from '../media/identity';
 import type { ResolvedTrack } from '../media/resolve';
@@ -25,6 +26,9 @@ import { playedKey, type CloudPrepared } from '../views/liveTransitions';
  * come down from signed links (cloudLibrary.egress.test.ts). */
 
 export const cloudSeamsOn = (): boolean => flagListed('cloud.studio_seams');
+/** planner.mix_variety: each hand-off is asked with the mix so far, as a hosted mix asks
+ * (`mixSoFar`, src/selecta/hosted_mix_seams.py). */
+export const mixVarietyOn = (): boolean => flagListed('planner.mix_variety');
 /** Names a clip made by the cloud studio wherever a transition names what made it. */
 export const CLOUD_CLIP_IMPLEMENTATION = 'cloud-studio-1';
 /** Said in the seam info for a transition made in the cloud. */
@@ -34,10 +38,8 @@ export const ALLOWANCE_USED_LINE = 'Today’s prepared transitions are used up; 
 
 /** Seams prepared ahead of the playing song, as the device studio's. */
 export const SEAMS_AHEAD = 2;
-/** The earlier moves an automatic hand-off is asked with, newest last: the technique ledger's
- * window (`RECENT_WINDOW` in src/selecta/planner_core/techniques.py, `hosted_context.RECENT_MOVES`),
- * so its spacing rules see as far back as the server's do. */
-export const RECENT_MOVES = 12;
+/** The earlier moves an automatic hand-off is asked with (seamScript.ts: one window everywhere). */
+export { RECENT_MOVES };
 /** Waits between asks while the cloud studio works, then the last again; and the whole bound. */
 export const POLL_DELAYS_MS = [2000, 4000, 8000, 15_000, 30_000] as const;
 export const POLL_FOR_MS = 15 * 60_000;
@@ -61,6 +63,9 @@ export type ClipLink = {
   url: string; sha256: string; a_source_start: number; b_source_end: number; seconds: number; sample_rate: number;
   switch_at: number | null; b_warp: { output: number[]; source: number[] } | null;
   key_move?: { semitones: number; words: string } | null;
+  /** What the seam used, as its worker recorded it (`settings.techniques`), when the route says;
+   * the mix so far then names its move alone (`settledOf`). */
+  techniques?: string[] | null;
 };
 
 /** What the seam info says of a transition made in the cloud: where it was made and, for the
@@ -81,8 +86,10 @@ export type SeamAnswer = {
 };
 type Ready = SeamAnswer & { clip: ClipLink; levels: Levels; files: { a: FileLink; b: FileLink } };
 
-/** One transition asked of the cloud studio: catalogue song ids and the planned move. */
-export type CloudPair = { a: number; b: number; move: string | null; shape?: string | null };
+/** One transition asked of the cloud studio: catalogue song ids and the planned move, and the
+ * second of the mix it plays at (`at`), counted from the songs' own lengths as if each played
+ * whole, as a hosted mix counts it, so it is known before any seam is made. */
+export type CloudPair = { a: number; b: number; move: string | null; shape?: string | null; at?: number };
 export const pairKey = (pair: CloudPair): string => `${pair.a}>${pair.b}|${pair.move ?? ''}${pair.shape ? `|${pair.shape}` : ''}`;
 
 /** The clip's bytes with the answer they belong to, or why there is none. */
@@ -110,8 +117,14 @@ const within = <T>(work: Promise<T>, ms: number): Promise<T | null> => Promise.r
 const statusOf = (problem: unknown) => Number((problem as { status?: unknown } | null)?.status);
 const isReady = (answer: SeamAnswer): answer is Ready => answer.state === 'ready' && !!answer.clip && !!answer.levels && !!answer.files?.a && !!answer.files?.b;
 
-/** Prior moves already chosen earlier in this mix, for DJ variety on auto seams. */
-export type MixVariety = { used_moves?: Record<string, number>; recent_moves?: string[] };
+/** One earlier transition as the technique ledger keeps it (`techniques.played`): its move, the
+ * techniques its seam used and the whole second of the mix it played at. */
+export type PlayedSeam = { move: string; techniques: string[]; at: number | null };
+/** The mix around a hand-off (`hosted_context.seam_context`): the moves before it, for an
+ * automatic hand-off; with planner.mix_variety the transitions so far (`played`) and the second of
+ * the mix this one plays at (`at`); and where the seam into song `a` hands over (`leave_after`,
+ * C1). It is part of the seam's key: the same mix asks for the same seam. */
+export type MixVariety = { used_moves?: Record<string, number>; recent_moves?: string[]; played?: PlayedSeam[]; at?: number; leave_after?: number };
 
 /** One ask of the route; it throws as the account's API throws. */
 export function askOnce(deps: AskDeps, pair: CloudPair, lane: Lane, variety?: MixVariety): Promise<SeamAnswer> {
@@ -125,25 +138,48 @@ export function askOnce(deps: AskDeps, pair: CloudPair, lane: Lane, variety?: Mi
   if (pair.move === null && variety?.recent_moves && variety.recent_moves.length > 0) {
     payload.recent_moves = variety.recent_moves.slice(-RECENT_MOVES);
   }
+  if (variety?.played && variety.played.length > 0) {
+    payload.played = variety.played.slice(-RECENT_MOVES);
+    if (variety.at !== undefined) payload.at = variety.at;
+  }
+  if (variety?.leave_after !== undefined) payload.leave_after = variety.leave_after;
   return deps.request<SeamAnswer>('/hosted/seams', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   });
 }
 
+/** C1, as a hosted mix asks (`hosted_context.ask`): a hand-off is asked for without
+ * `leave_after`, and only when its clip starts inside the seam before (`a_source_start` before
+ * that seam's `b_source_end`, `end`) is it asked again with `leave_after` set to that end.
+ * `asked` hears the context it is then asked with. */
+export type LeaveRule = { end: () => Promise<number | null>; asked?: (variety: MixVariety) => void };
+
 /** Ask for one pair until its clip is ready, refused or failed, or POLL_FOR_MS has passed.
- * `told` hears every answer, for the lossless files and levels it carries. */
-export async function askPair(pair: CloudPair, lane: Lane, deps: AskDeps, signal: AbortSignal, told?: (answer: SeamAnswer) => void, variety?: MixVariety): Promise<Asked> {
+ * `told` hears every answer, for the lossless files and levels it carries; `leave` is the seam
+ * before's end, for C1. */
+export async function askPair(pair: CloudPair, lane: Lane, deps: AskDeps, signal: AbortSignal, told?: (answer: SeamAnswer) => void, variety?: MixVariety, leave?: LeaveRule): Promise<Asked> {
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? nap;
   const began = now();
   let errors = 0;
+  let asking = variety;
   for (let step = 0; !signal.aborted; step += 1) {
     try {
-      const answer = await askOnce(deps, pair, lane, variety);
+      const answer = await askOnce(deps, pair, lane, asking);
       errors = 0;
       if (signal.aborted) break;
       told?.(answer);
+      if (isReady(answer) && leave && asking?.leave_after === undefined) {
+        const end = await leave.end();
+        if (signal.aborted) break;
+        if (end !== null && answer.clip.a_source_start < end) {
+          // it starts inside the seam before: asked again at once from that seam's end
+          asking = { ...asking, leave_after: end };
+          leave.asked?.(asking);
+          continue;
+        }
+      }
       if (isReady(answer)) {
         const bytes = await (deps.fetchBytes ?? plainFetch)(answer.clip.url);
         if (await (deps.sha256 ?? bytesSha256)(bytes) !== answer.clip.sha256) return { declined: 'the transition from your cloud library did not arrive whole' };
@@ -164,6 +200,66 @@ export async function askPair(pair: CloudPair, lane: Lane, deps: AskDeps, signal
     await sleep(delay);
   }
   return { declined: 'it was no longer wanted' };
+}
+
+/** A hand-off whose answer is in (ready, failed or refused), as the mix so far counts it
+ * (`hosted_mix_seams.seams_of`): a ready clip's move, the techniques it used and where B takes
+ * over (`b_source_end`, for C1); a hand-off that plays straight counts nothing. */
+export type SettledSeam = { move: string | null; techniques: string[]; end: number | null };
+export const STRAIGHT: SettledSeam = { move: null, techniques: [], end: null };
+
+/** The answer's count in the mix so far, or null while it is not in (queued, running, waiting). */
+export function settledOf(answer: SeamAnswer | null | undefined, pair: CloudPair): SettledSeam | null {
+  if (!answer) return null;
+  if (answer.state === 'ready' && answer.clip) {
+    const move = answer.move || pair.move || null;
+    const named = answer.clip.techniques;
+    const techniques = Array.isArray(named) && named.length > 0 && named.every((name) => typeof name === 'string') ? named.slice(0, 16) : move ? [move] : [];
+    const end = Number.isFinite(answer.clip.b_source_end) ? answer.clip.b_source_end : null;
+    return { move, techniques, end };
+  }
+  return ['ready', 'failed', 'refused'].includes(answer.state) ? STRAIGHT : null;
+}
+
+/** The moves before the hand-off leaving `index`, newest last, for an automatic one: each
+ * earlier cloud seam's move as `chosen` names it, else as planned (planner.mix_variety off). */
+export function earlierMoves(index: number, pairs: readonly (CloudPair | null)[], chosen: (index: number) => string | null | undefined): MixVariety | undefined {
+  if (pairs[index]?.move !== null) return undefined;
+  const used: Record<string, number> = {};
+  const recent: string[] = [];
+  for (let at = 0; at < index; at += 1) {
+    const move = chosen(at) ?? pairs[at]?.move ?? null;
+    if (!pairs[at] || !move || move === 'auto') continue;
+    used[move] = (used[move] ?? 0) + 1;
+    recent.push(move);
+  }
+  return recent.length > 0 ? { used_moves: used, recent_moves: recent.slice(-RECENT_MOVES) } : undefined;
+}
+
+/** planner.mix_variety: the mix so far before the hand-off leaving `index`, from the answers in
+ * (`settled`, by position), as `hosted_mix_seams.seams_of` builds it: only hand-offs that made a
+ * clip count, each with its techniques and its whole second of the mix, and this one's second.
+ * A seam that is not the cloud's (null) counts nothing. */
+export function mixSoFar(index: number, pairs: readonly (CloudPair | null)[], settled: readonly (SettledSeam | null | undefined)[]): MixVariety | undefined {
+  const used: Record<string, number> = {};
+  const recent: string[] = [];
+  const played: PlayedSeam[] = [];
+  for (let at = 0; at < index; at += 1) {
+    const seam = pairs[at] ? settled[at] : null;
+    if (!seam?.move) continue;
+    used[seam.move] = (used[seam.move] ?? 0) + 1;
+    recent.push(seam.move);
+    const second = pairs[at]?.at;
+    played.push({ move: seam.move, techniques: [...seam.techniques], at: second === undefined ? null : roundHalfEven(second) });
+  }
+  const context: MixVariety = {};
+  if (pairs[index]?.move === null && recent.length > 0) Object.assign(context, { used_moves: used, recent_moves: recent.slice(-RECENT_MOVES) });
+  if (played.length > 0) {
+    context.played = played.slice(-RECENT_MOVES);
+    const second = pairs[index]?.at;
+    if (second !== undefined) context.at = roundHalfEven(second);
+  }
+  return Object.keys(context).length > 0 ? context : undefined;
 }
 
 /** The clip as the scheduler plays it, from its decode at the playing context's rate: A's start
@@ -207,6 +303,10 @@ type Job = {
   key: string; pair: CloudPair; control: AbortController;
   latest: SeamAnswer | null; answeredAt: number;
   answered: Promise<void>; outcome: Promise<Made>; done: Made | null;
+  /** The mix context it is asked with, so a link signed again names the same seam. */
+  variety: MixVariety | undefined;
+  /** Done once its answer is in (or it is no longer asked for), for the hand-offs after it. */
+  settled: Promise<void>;
 };
 
 export type CloudSeamsDeps = AskDeps & {
@@ -231,6 +331,9 @@ export class CloudSeams {
   private readonly fallen = new Set<string>();
   /** Moves chosen for earlier seams in this mix (by seam index), so auto seams rotate creatively. */
   private readonly chosenMoves = new Map<number, string>();
+  /** Each hand-off's answer once in, by the position it leaves, with the seam it answers: the mix
+   * so far (planner.mix_variety) and the seam before's end (C1) are read from these. */
+  private readonly answersIn = new Map<number, { key: string; seam: SettledSeam }>();
   /** Bounded LRU of recently decoded transition clips (by clip sha256) so skip-back/replay is 0ms. */
   private readonly decodedCache = new Map<string, Decoded>();
   private disposed = false;
@@ -282,6 +385,7 @@ export class CloudSeams {
     if (this.disposed || !this.followed) return;
     this.followed = false;
     this.remixing = true;
+    this.answersIn.clear();
     this.firstFollow = new Promise<void>((done) => { this.wake = done; });
   }
 
@@ -308,17 +412,36 @@ export class CloudSeams {
     this.changed();
   }
 
-  /** Collect prior moves chosen before `index` in this mix so auto seams stay varied. */
-  private varietyBefore(index: number): MixVariety | undefined {
-    const used: Record<string, number> = {};
-    const recent: string[] = [];
-    for (let i = 0; i < index; i += 1) {
-      const move = this.chosenMoves.get(i) ?? this.seams[i]?.move ?? null;
-      if (!move || move === 'auto') continue;
-      used[move] = (used[move] ?? 0) + 1;
-      recent.push(move);
-    }
-    return recent.length > 0 ? { used_moves: used, recent_moves: recent.slice(-RECENT_MOVES) } : undefined;
+  /** The answer of the hand-off leaving `at`, once in, while that position still holds it. */
+  private answerAt(at: number): SettledSeam | null {
+    const kept = this.answersIn.get(at);
+    const pair = this.seams[at];
+    return kept && pair && kept.key === pairKey(pair) ? kept.seam : null;
+  }
+
+  /** Wait for the answer of the hand-off leaving `at` while this player still asks for it. */
+  private async inTurn(at: number, self: Job): Promise<void> {
+    const pair = this.seams[at];
+    const job = pair ? this.jobs.get(pairKey(pair)) : undefined;
+    if (job && job !== self && !this.answerAt(at)) await job.settled;
+  }
+
+  /** What a hand-off is asked with. With planner.mix_variety it waits its turn (every earlier
+   * hand-off still asked for answers first) and names the mix so far from the answers in
+   * (`mixSoFar`), as the export and a hosted mix do, so all three ask for one seam; an earlier
+   * hand-off this player never asked for (the mix started after it) counts nothing. Without it,
+   * an automatic hand-off names the earlier moves chosen or planned, as before. */
+  private async contextFor(index: number, self: Job): Promise<MixVariety | undefined> {
+    if (!mixVarietyOn()) return earlierMoves(index, this.seams, (at) => this.chosenMoves.get(at));
+    for (let at = 0; at < index; at += 1) await this.inTurn(at, self);
+    return mixSoFar(index, this.seams, this.seams.map((_, at) => this.answerAt(at)));
+  }
+
+  /** Where B takes over in the seam into song `index`, once its answer is in, for C1; null when
+   * that seam is not the cloud's or made no clip. */
+  private async endBefore(index: number, self: Job): Promise<number | null> {
+    await this.inTurn(index - 1, self);
+    return this.answerAt(index - 1)?.end ?? null;
   }
 
   /** The job for the seam leaving `index`, started when it has none. */
@@ -330,15 +453,29 @@ export class CloudSeams {
     if (had) return had;
     const control = new AbortController();
     let heard = () => undefined as void;
-    const variety = pair.move === null ? this.varietyBefore(index) : undefined;
-    const job: Job = { key, pair, control, latest: null, answeredAt: 0, answered: new Promise<void>((done) => { heard = done; }), outcome: Promise.resolve({ declined: '' }), done: null };
-    job.outcome = askPair(pair, 'interactive', this.deps, control.signal, (answer) => {
+    let settle = () => undefined as void;
+    const job: Job = {
+      key, pair, control, latest: null, answeredAt: 0, answered: new Promise<void>((done) => { heard = done; }),
+      outcome: Promise.resolve({ declined: '' }), done: null, variety: undefined, settled: new Promise<void>((done) => { settle = done; }),
+    };
+    // a seam no longer wanted holds up none after it
+    control.signal.addEventListener('abort', () => settle(), { once: true });
+    const told = (answer: SeamAnswer) => {
       job.latest = answer;
       job.answeredAt = this.now();
       if (answer.move) this.chosenMoves.set(index, answer.move);
       heard();
       this.changed();
-    }, variety).then(async (asked): Promise<Made> => {
+    };
+    const leave: LeaveRule = { end: () => this.endBefore(index, job), asked: (variety) => { job.variety = variety; } };
+    job.outcome = this.contextFor(index, job).then((variety) => {
+      job.variety = variety;
+      return askPair(pair, 'interactive', this.deps, control.signal, told, variety, leave);
+    }).finally(() => {
+      const seam = settledOf(job.latest, pair);
+      if (seam) this.answersIn.set(index, { key, seam });
+      settle();
+    }).then(async (asked): Promise<Made> => {
       if ('declined' in asked) return asked;
       const sha = asked.ready.clip.sha256;
       const cached = this.decodedCache.get(sha);
@@ -406,7 +543,7 @@ export class CloudSeams {
     const link = async (again: boolean): Promise<string> => {
       if (!again && this.now() - job.answeredAt < LINK_FRESH_MS) return job.latest?.files?.[side]?.url ?? file.url;
       // signed again (a long pause, a seek, a song that starts after its link ran out)
-      const fresh = await askOnce(this.deps, job.pair, 'interactive');
+      const fresh = await askOnce(this.deps, job.pair, 'interactive', job.variety);
       job.latest = fresh;
       job.answeredAt = this.now();
       return fresh.files?.[side]?.url ?? file.url;
@@ -486,8 +623,9 @@ export class CloudSeams {
   }
 }
 
-/** A mix song as the plan reads it: the seam settings of the transition into it. */
-export type MixSong = { song_id: number; seam?: { settings?: { move?: string | null; shape?: string | null; exit_bar?: number | null; entry_bar?: number | null } | null } | null };
+/** A mix song as the plan reads it: its length in seconds, when known, and the seam settings of
+ * the transition into it. */
+export type MixSong = { song_id: number; duration?: number | null; seam?: { settings?: { move?: string | null; shape?: string | null; exit_bar?: number | null; entry_bar?: number | null } | null } | null };
 
 /** The planned move a seam asks the cloud for: a named move, or none for SelectaDJ to choose. */
 const moveOf = (song: MixSong): string | null => {
@@ -505,11 +643,15 @@ export async function cloudPairsOf(mix: readonly MixSong[], ownCopies: (songIds:
     here: options.here?.(index) ?? false,
     cued: song.seam?.settings?.exit_bar != null || song.seam?.settings?.entry_bar != null,
   })), { cloud: true, device: options.device, connection: options.connection });
+  // where each song would end if it played whole: the second of the mix its hand-off is at
+  let second = 0;
+  const ends = mix.map((song) => (second += Number.isFinite(song.duration) && (song.duration ?? 0) > 0 ? song.duration! : 0));
   return plan.seams.map((studio, index) => {
     if (studio !== 'cloud') return null;
     const move = moveOf(mix[index + 1]);
     const shape = move === 'stem_studio' ? (mix[index + 1].seam?.settings?.shape ?? null) : null;
-    return shape ? { a: mix[index].song_id, b: mix[index + 1].song_id, move, shape } : { a: mix[index].song_id, b: mix[index + 1].song_id, move };
+    const at = ends[index];
+    return shape ? { a: mix[index].song_id, b: mix[index + 1].song_id, move, shape, at } : { a: mix[index].song_id, b: mix[index + 1].song_id, move, at };
   });
 }
 
