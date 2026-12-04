@@ -59,6 +59,7 @@ SEAM_BASELINE = MappingProxyType(
         "planner.smart_routing": True,
         "planner.style_trajectory": True,
         "planner.true_key": True,
+        "render.device_stretch": False,
         "render.low_duck": False,
         "render.one_engine": True,
         "render.repair": True,

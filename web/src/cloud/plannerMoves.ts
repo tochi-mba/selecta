@@ -22,10 +22,14 @@ export const PLANNER_MOVES: Readonly<Record<string, { live: SeamMove; beatmatche
   drop_swap: { live: 'drop_swap', beatmatched: false },
   // exits.py: 2-bar high-pass low-end sweep building tension, then B snaps in full on beat 1
   hp_tension_cut: { live: 'hp_tension_cut', beatmatched: false },
-  // exits.py: turntable brake / tension loop roll mapped cleanly onto live FX moves
+  // exits.py: the turntable brake, A's speed and pitch falling together into a cut; the live
+  // engine plays the same brake (seamScript.ts rate events)
   vinyl_brake: { live: 'vinyl_brake', beatmatched: false },
-  loop_roll_build: { live: 'loop_roll_build', beatmatched: false },
-  // double_drop plays as a beatmatched bass-swap blend live when not pre-rendered
+  // exits.py: A's last bar repeated in ever shorter slices; the live engine cannot repeat a
+  // playing song (it would play a filter drop under this name), so only the rendered path plays it
+  loop_roll_build: null,
+  // double_drop plays as a beatmatched bass-swap blend live when not made ahead, and the record
+  // says so (accountSeams.ts playAsPlanned writes the swap on the schedule's `degraded`)
   double_drop: { live: 'bass_swap_blend', beatmatched: true },
   // blend.py rides both songs to a shared tempo; the live engine never changes the playing song's speed
   tempo_ramp: null,

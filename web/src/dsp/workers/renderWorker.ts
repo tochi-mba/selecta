@@ -11,7 +11,8 @@
  * `renderSeam` is a pure function so tests run the exact code the worker runs. A script that moves a
  * song to another key also needs the pitch shifter (render/pitchShift.ts), which the worker loads
  * once, the first time one asks, and passes in; without it that script is refused, never played
- * in the recorded key.
+ * in the recorded key. Warps stretch with WSOLA, or with Signalsmith Stretch when the page asks
+ * for it (`render.device_stretch`, render/warpSignalsmith.ts), loaded the same way.
  */
 
 import { audit, auditFacts, beatOffset, type AuditReport, type VocalSpans } from '../render/audit';
@@ -22,6 +23,7 @@ import { BEAT_CHECK, type AuditFacts } from '../render/repair';
 import { SAMPLE_RATE, type SourceRef } from '../render/script';
 import { hasKeyMove } from '../render/scriptFx';
 import { readSourceRef, scriptFromJson } from '../render/scriptJson';
+import { loadWarpStretcher } from '../render/warpSignalsmith';
 import { type Stretcher, wsolaStretcher } from '../render/warpStretch';
 
 export interface RenderSeamSource {
@@ -44,6 +46,9 @@ export interface RenderSeamRequest {
   vocalSpans?: VocalSpans;
   /** Whether `cloud.device_render` is on; the page decides, the worker refuses when it is not. */
   enabled: boolean;
+  /** 'signalsmith' with `render.device_stretch` on: warps stretch with Signalsmith Stretch
+   * (warpSignalsmith.ts). Anything else, or a module that can't load here, stretches with WSOLA. */
+  stretch?: 'signalsmith';
 }
 
 export type RenderSeamResponse =
@@ -119,6 +124,17 @@ export async function neededShifter(request: RenderSeamRequest, load: () => Prom
   }
 }
 
+/** The warp stretcher the request asks for: Signalsmith Stretch when it says so and the module
+ * loads here, else WSOLA. The render names whichever it used. */
+export async function neededStretcher(request: RenderSeamRequest, load: () => Promise<Stretcher | null> = loadWarpStretcher): Promise<Stretcher> {
+  if (request.stretch !== 'signalsmith' || !request.enabled) return wsolaStretcher;
+  try {
+    return (await load()) ?? wsolaStretcher;
+  } catch {
+    return wsolaStretcher;
+  }
+}
+
 /** The message body as a RenderSeamRequest, or null when it is not a well-formed one. */
 export function trustedRenderRequest(data: unknown): RenderSeamRequest | null {
   if (typeof data !== 'object' || data === null) return null;
@@ -144,8 +160,8 @@ if (typeof scope.postMessage === 'function' && scope.window === undefined) {
     if (event.origin !== '') return;
     const request = trustedRenderRequest(event.data);
     if (!request) return;
-    void neededShifter(request).then((pitch) => {
-      const { response, transfer } = renderSeam(request, wsolaStretcher, pitch);
+    void Promise.all([neededShifter(request), neededStretcher(request)]).then(([pitch, stretcher]) => {
+      const { response, transfer } = renderSeam(request, stretcher, pitch);
       (scope as WorkerScope).postMessage(response, transfer);
     });
   };

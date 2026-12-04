@@ -3,12 +3,14 @@ import type { RenderedClip } from '../dsp/seams';
 import { exportFile } from '../engine/export';
 import { ENGINE_SAMPLE_RATE } from '../engine/context';
 import { createLevels, type Levels } from '../engine/level';
+import type { EditsProvider } from '../engine/schedulerEdits';
 import { flagListed, flagOn } from '../flags';
 import type { MediaResolver } from '../media';
 import { cloudExportParts } from './cloudExport';
 import { cloudFileFamily } from './cloudFileExport';
 import { oneMixerOn, cloudOnlyOpen } from './musicHomes';
 import { deviceRenderOn, SEAM_BUDGET_MS, type DeviceStudio, type StudioSong } from './deviceStudio';
+import { songEditsOn, songEditsProvider } from './songEdits';
 import { makeDeviceStudio, songsHere } from './studioWiring';
 
 /** Saving a mix as an audio file in the browser (ADR-0457 BF-0457-06, T-20261126-96d3).
@@ -36,7 +38,10 @@ import { makeDeviceStudio, songsHere } from './studioWiring';
  *
  * With `cloud.studio_seams` a transition between two songs with their own cloud copy is the cloud
  * studio's clip, joined with the same arithmetic, each song next to it read from its lossless file
- * at the clip's level (cloudExport.ts). */
+ * at the clip's level (cloudExport.ts).
+ *
+ * With `planner.song_edits` each song plays the edit playback plays between its seams: the same
+ * numbers-only ask of the account's planner (songEdits.ts), the same spans and joins (render.ts). */
 
 /** With `cloud.local_export` named on by the server. */
 export const localExportOn = (): boolean => flagListed('cloud.local_export');
@@ -96,6 +101,9 @@ export type ExportDeps = {
   /** `cloud.one_mixer`: of these song ids, those with their OWN cloud copy (`ownCloudCopies`),
    * for "Make the file in your cloud library" (cloudFileExport.ts). */
   inCloud?: (songIds: readonly number[]) => Promise<ReadonlySet<number>>;
+  /** planner.song_edits: each song's edit between its seams; the account's planner by default
+   * when the flag is on, null for none. */
+  edits?: EditsProvider | null;
 };
 
 /** One transition per boundary, made ahead or now; null where none can be had (crossfade). */
@@ -124,7 +132,10 @@ async function prepare(running: Running, songs: Song[], deps: ExportDeps): Promi
         if (fromAt !== index || !from) from = await read(await songs[index].data());
         const to = await read(await songs[index + 1].data());
         const levels = { a: await level(from).catch(() => 1), b: await level(to).catch(() => 1) };
-        const made = await Promise.race([studio.clipFor({ a, b, from, to, levels }, SEAM_BUDGET_MS).catch(() => null), stopped]);
+        // the clip before this one, when this file has one, says where native A takes over (C1)
+        const before = clips[index - 1];
+        const enteredUntil = before && fromAt === index ? before.bEndSample / before.sampleRate : null;
+        const made = await Promise.race([studio.clipFor({ a, b, from, to, levels, enteredUntil }, SEAM_BUDGET_MS).catch(() => null), stopped]);
         clips[index] = made?.status === 'clip' ? made.rendered : null;
         from = to;
         fromAt = index + 1;
@@ -184,6 +195,10 @@ async function run(running: Running, deps: ExportDeps): Promise<void> {
     if (control.signal.aborted) return changed(running, { state: 'cancelled', can_cancel: false });
     changed(running, { state: 'encoding' });
     const level = deps.level ?? levelOf;
+    // each song's edit, asked as playback asks it: numbers only
+    const edits = deps.edits !== undefined
+      ? deps.edits ?? undefined
+      : songEditsOn() ? songEditsProvider({ request: deps.cloud, songIdAt: (index) => items[index]?.song_id ?? null }) : undefined;
     const result = await (deps.write ?? exportFile)({
       format: 'flac',
       tracks: songs.map((one, index) => ({ id: items[index].song_id, data: cloud?.songs.get(index)?.data ?? one.data })),
@@ -192,6 +207,7 @@ async function run(running: Running, deps: ExportDeps): Promise<void> {
       // a cloud song at its clip's level, as playback plays it
       level: async (index, buffer) => cloud?.songs.get(index)?.level ?? level(buffer),
       joins: async (index) => cloud?.clips.get(index) ?? clips[index] ?? null,
+      edits,
       signal: control.signal,
     });
     if (!result.ok) {

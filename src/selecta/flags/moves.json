@@ -298,6 +298,15 @@
       "label": "Tone match",
       "about": "Over the overlap, the next song's bass and treble are eased toward the first song's, then back to its own sound, so the change in tone is gentle.",
       "default": false
+    },
+    "render.device_stretch": {
+      "label": "Cleaner tempo changes on this device",
+      "about": "When this device makes a transition ahead and has to speed a song up or slow it down to match the other, it uses a higher quality time stretch (Signalsmith Stretch) instead of the browser's simple one, so held notes and voices sound smoother. Off: the simple stretch, as before. Nothing leaves the device either way.",
+      "requires": ["cloud.device_render"],
+      "modes": ["cloud"],
+      "default": false,
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Changes how transitions made on this device sound, in a background worker; no screen shows it"
     }
   }
 }

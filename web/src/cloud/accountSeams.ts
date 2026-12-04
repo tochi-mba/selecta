@@ -4,6 +4,8 @@ import type { SongFacts } from '../dsp/analysis/song';
 import { BEATS_PER_BAR, scriptSeam, type ScriptRequest, type SeamAbilities } from '../dsp/seamScript';
 import { LEAVE_AFTER_SECONDS, type SeamSchedule, type TrackTiming } from '../dsp/seams';
 import { accountMeasured, answerWithin, askWithin, planningOn, type Request } from './accountFacts';
+import { moveWords } from './browserMoves';
+import { pairVerdicts } from './pairVerdicts';
 import { liveMoveFor } from './plannerMoves';
 import { songFacts } from './songFacts';
 import { renderedPlan, renderWaitMs } from './renderedPlan';
@@ -18,9 +20,11 @@ import { deviceRenderOn, type DeviceStudio } from './deviceStudio';
  * device's live engine can play exactly as planned is scheduled. Its move comes through the one
  * table in plannerMoves.ts; its exit and entry are the planner's cue times on the beat grids this
  * device measured (the account planned from those same numbers), never "the end of the song" and
- * "second 0". A choice the engine would have to change (shorten, swap a move, fade) is passed over
- * for the next; none left, a failed or slow call, or an exit already too close, and the device
- * chooses as before. The repair loop (`next-step`) is never asked: nothing is rendered and heard
+ * "second 0". A choice the engine would have to change (swap a move, change its EQ, fade, or
+ * shorten it below 8 bars) is passed over for the next; a beatmatched choice shortened to 8 bars or
+ * more keeps its move and is played. A planner move the live engine plays under another name
+ * (double_drop as bass_swap_blend) says so on the schedule's `degraded`. None left, a failed or
+ * slow call, or an exit already too close, and the device chooses as before. The repair loop (`next-step`) is never asked: nothing is rendered and heard
  * ahead of time in the live engine, so there is no audit for it to read.
  *
  * With cloud.device_render on, the planner's choice is first asked of this device's studio
@@ -46,8 +50,13 @@ type OptionJson = { move: string; bars: number; exit_cue: CueJson; entry_cue: Cu
 type CandidatesAnswer = { options: { index: number; option: OptionJson }[]; fallback?: { option: OptionJson } };
 
 export type PlannedSeam = { scripted: ScriptRequest; schedule: SeamSchedule };
-/** The account's plan, or why it wasn't used (said on the seam's record), or null: not asked. */
-export type AccountSeamAnswer = PlannedSeam | { declined: string } | null;
+/** Both songs' timing from this device's own measurements (their whole beat grids), for this
+ * device's own choice when the planner's is not used: no slice of either song is analysed again
+ * (engine audit D8). */
+export type MeasuredPair = { a: TrackTiming; b: TrackTiming };
+/** The account's plan, or why it wasn't used (said on the seam's record), or null: not asked.
+ * `measured`, when both songs are measured here in 4/4, whatever the planner said. */
+export type AccountSeamAnswer = PlannedSeam | { declined: string; measured?: MeasuredPair } | { measured: MeasuredPair } | null;
 
 export type AccountSeamAsk = {
   fromIndex: number;
@@ -81,7 +90,8 @@ export type AccountSeamSources = {
   studio?: DeviceStudio | null;
 };
 
-/** A song's timing from its measured beat grid, for the live engine. */
+/** A song's timing from its measured beat grid, for the live engine, which counts bars in fours:
+ * null for a song in another meter. */
 export function measuredTiming(facts: SongFacts, seconds: number): TrackTiming | null {
   if (!facts.row || !facts.arrays || facts.row.beats_per_bar !== BEATS_PER_BAR) return null;
   return {
@@ -89,6 +99,16 @@ export function measuredTiming(facts: SongFacts, seconds: number): TrackTiming |
     tempo: { bpm: facts.row.bpm, confidence: facts.row.grid_confidence, ambiguous: false },
     durationSeconds: seconds,
   };
+}
+
+/** A song's timing in any meter, for a seam rendered ahead (engine audit D14): the clip carries
+ * its own timing, so a song in 3/4 or 6/8 keeps its clip. The live engine counts bars in fours, so
+ * outside 4/4 the timing says the beat is unsure and anything scripted from it live is a fade. */
+export function anyMeterTiming(facts: SongFacts, seconds: number): TrackTiming | null {
+  const four = measuredTiming(facts, seconds);
+  if (four) return four;
+  if (!facts.row || !facts.arrays) return null;
+  return { beats: Array.from(facts.arrays.beats), tempo: { bpm: facts.row.bpm, confidence: 0, ambiguous: false }, durationSeconds: seconds };
 }
 
 /** Where a planned option leaves A and enters B, in seconds on each song's grid. A blend's exit
@@ -106,6 +126,9 @@ export function cueSeconds(option: OptionJson, a: SongFacts, beatmatched: boolea
   const exit = beats[starts[startBar]];
   return Number.isFinite(exit) ? { exit, entry } : null;
 }
+
+/** A move as the seam record says it: its label, or its name in words. */
+const moveName = (move: string): string => (moveWords(move)?.label ?? move.replace(/_/g, ' ')).toLowerCase();
 
 /** The live schedule for one planned option, or null when the engine would change it. */
 export function playAsPlanned(option: OptionJson, a: SongFacts, b: SongFacts, ask: AccountSeamAsk, heard: { index: number; seconds: number } | null): PlannedSeam | 'late' | null {
@@ -135,7 +158,11 @@ export function playAsPlanned(option: OptionJson, a: SongFacts, b: SongFacts, as
     && (!move.beatmatched || schedule.bars === option.bars || ((schedule.bars ?? 0) >= 8 && schedule.bars! <= option.bars))
     && Math.abs(schedule.startSeconds - cues.exit) <= AT_EXIT_SECONDS;
   if (!asPlanned) return null;
-  return { scripted, schedule: { ...schedule, why: PLANNED_TRANSITION_WHY, chosenBy: { by: 'account' } } };
+  // what really plays is recorded (engine audit D11): the planner's move, played as another live
+  const swapped = option.move !== move.live
+    ? [...(schedule.degraded ?? []), { wanted: option.move, instead: move.live, reason: `a ${moveName(option.move)} plays here as a ${moveName(move.live)}` }]
+    : schedule.degraded;
+  return { scripted, schedule: { ...schedule, ...(swapped?.length ? { degraded: swapped } : {}), why: PLANNED_TRANSITION_WHY, chosenBy: { by: 'account' } } };
 }
 
 /** The account's choice for one transition. Never throws: a problem is a reason the device chose. */
@@ -146,26 +173,33 @@ export function accountSeamPlanner(sources: AccountSeamSources): (ask: AccountSe
     if (!planningOn()) return null;
     // the member chose this transition themselves: theirs, not the planner's
     const move = ask.settings.move;
-    if ((move && move !== 'auto') || ask.settings.exit_bar != null || ask.settings.entry_bar != null) return null;
+    const theirs = (move && move !== 'auto') || ask.settings.exit_bar != null || ask.settings.entry_bar != null;
     const songA = sources.fileOf(ask.fromIndex);
     const songB = sources.fileOf(ask.toIndex);
-    if (songA === null || songB === null || songA === songB) return { declined: 'a song is not playing from this device’s own files' };
+    if (songA === null || songB === null || songA === songB) return theirs ? null : { declined: 'a song is not playing from this device’s own files' };
     const started = Date.now();
+    let measured: MeasuredPair | undefined;
+    const decline = (why: string): AccountSeamAnswer => (measured ? { declined: why, measured } : { declined: why });
     try {
       const [shaA, shaB] = await Promise.all([sources.shaOf(songA), sources.shaOf(songB)]);
       const [a, b] = await Promise.all([shaA ? factsOf(shaA) : null, shaB ? factsOf(shaB) : null]);
-      if (!a?.row || !b?.row) return { declined: `a song is not measured on this device at ${factsVersion()}` };
+      // this device's own measurements, for its own choice if the planner's is not used (D8)
+      const ta = a?.row ? measuredTiming(a, ask.fromSeconds) : null;
+      const tb = b?.row ? measuredTiming(b, ask.toSeconds) : null;
+      if (ta && tb) measured = { a: ta, b: tb };
+      if (theirs) return measured ? { measured } : null;
+      if (!a?.row || !b?.row) return decline(`a song is not measured on this device at ${factsVersion()}`);
       const account = await answerWithin(accountMeasured(sources.request, sources.workspaceId), within);
-      if (!account.has(songA) || !account.has(songB)) return { declined: 'a song is not measured in the account yet' };
+      if (!account.has(songA) || !account.has(songB)) return decline('a song is not measured in the account yet');
       const left = within - (Date.now() - started);
-      if (left <= 0) return { declined: 'the account took too long to answer' };
+      if (left <= 0) return decline('the account took too long to answer');
       // with the studio on, one answer (with scripts) serves the clip and the live plan
       const studio = sources.studio && deviceRenderOn() && ask.from && ask.to && shaA && shaB ? sources.studio : null;
       const answer = studio
         ? await answerWithin(studio.candidates(songA, songB), left)
         : await askWithin<CandidatesAnswer>(sources.request, '/planning/candidates', {
           method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ a: songA, b: songB, leave_after: LEAVE_AFTER_SECONDS, scripts: 0 }),
+          body: JSON.stringify({ a: songA, b: songB, leave_after: LEAVE_AFTER_SECONDS, scripts: 0, ...(await pairVerdicts(sources.request, songA, songB)) }),
         }, left);
       const ranked = [...(answer?.options ?? []).slice(0, CANDIDATES_TRIED).map((entry) => entry.option), ...(answer?.fallback ? [answer.fallback.option] : [])];
       const heard = sources.heard?.() ?? null;
@@ -179,16 +213,16 @@ export function accountSeamPlanner(sources: AccountSeamSources): (ask: AccountSe
       }
       if (studio && answer) {
         const levels = { a: ask.fromLevel ?? 1, b: ask.toLevel ?? 1 };
-        const made = await studio.clipFor({ a: { songId: songA, sha: shaA! }, b: { songId: songB, sha: shaB! }, from: ask.from!, to: ask.to!, levels }, renderWaitMs(answer, a, heard, ask));
+        const made = await studio.clipFor({ a: { songId: songA, sha: shaA! }, b: { songId: songB, sha: shaB! }, from: ask.from!, to: ask.to!, levels }, renderWaitMs(answer, a, heard, ask, live?.schedule));
         const plan = made?.status === 'clip' ? renderedPlan(made, live, a, b, ask) : null;
         if (plan) return plan;
         const note = made ? `not rendered: ${made.status === 'none' ? made.reason : 'it could not be played here'}` : 'not rendered in time';
         if (live) return { ...live, schedule: { ...live.schedule, chosenBy: { by: 'account', note } } };
       }
       if (live) return live;
-      return { declined: late ? 'the planned exit was too close to prepare' : 'no planned move plays here as planned' };
+      return decline(late ? 'the planned exit was too close to prepare' : 'no planned move plays here as planned');
     } catch (problem) {
-      return { declined: `the account could not be asked: ${problem instanceof Error ? problem.message : String(problem)}` };
+      return decline(`the account could not be asked: ${problem instanceof Error ? problem.message : String(problem)}`);
     }
   };
 }

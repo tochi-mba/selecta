@@ -48,13 +48,16 @@ export const SCHEDULE_CURVE_STEPS = 48;
  *  - 'eq':    the deck's `band` gain (linear, 1 untouched, 0 removed) ramps to `value` at `at`.
  *  - 'filter': the deck's `filter` cutoff sweeps (exponentially) to `hz` at `at`.
  *  - 'send': the deck's `effect` send (echo or wash, seamEffects.ts) ramps to `value` at `at`.
+ *  - 'rate': deck A's playback speed ramps linearly to `value` at `at` (1 is its own speed; below
+ *    1 it slows and drops in pitch together, as a turntable does when its motor stops: the
+ *    vinyl brake, seamMoves.ts applyRate).
  * 'eq' and 'filter' are the scripted moves of seamScript.ts; a device without the move chain
  * (seamMoves.ts) never receives them, because the scripter degrades the move first. 'send'
  * events come only with the schedule's `effects`, and only to a device with the returns.
  */
 export interface SeamEvent {
   deck: 'a' | 'b';
-  kind: 'start' | 'gain' | 'stop' | 'eq' | 'filter' | 'send';
+  kind: 'start' | 'gain' | 'stop' | 'eq' | 'filter' | 'send' | 'rate';
   /** For 'send': which return the send feeds. */
   effect?: 'echo' | 'wash';
   /** For 'eq': which of the reference's three bands. */
@@ -67,7 +70,7 @@ export interface SeamEvent {
   at: number;
   /** For 'start': seconds into the entering deck's own track. */
   sourceAt?: number;
-  /** For 'gain': the gain in [0, 1] reached at `at`. */
+  /** For 'gain': the gain in [0, 1] reached at `at`; for 'rate': the speed in (0, 1]. */
   value?: number;
 }
 

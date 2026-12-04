@@ -141,13 +141,18 @@ describe('the seam maker', () => {
     expect(made).toMatchObject({ status: 'clip', option: 'fallback', fellBack: true, passed: true });
   });
 
-  it('prefers a musical near-miss blend over a bare cut_on_one fallback, while a clean non-cut fallback still wins', async () => {
+  it('plays a near miss only when the fallback also fails, as planner_core/repair.py does (engine audit D3)', async () => {
     const near = failed('level fall', 4.5, 3.5, 'move_cue');
     const options = [ranked(0, 'bass_swap_blend', 16, 40, scriptText({ aStart: 10 }))];
     const cutFails = rig([(script) => ready(script, near), (script) => ready(script, failed('quiet time', 4, 1.2, 'close_gap'))], { options });
     expect(await makeSeam(cutFails.input)).toMatchObject({ status: 'clip', option: 0, nearMiss: true, fellBack: false });
+    // a cut that passes wins over a near miss, as the repair rule says
     const cutClean = rig([(script) => ready(script, near), (script) => ready(script, PASSED)], { options });
-    expect(await makeSeam(cutClean.input)).toMatchObject({ status: 'clip', option: 0, nearMiss: true, fellBack: false });
+    expect(await makeSeam(cutClean.input)).toMatchObject({ status: 'clip', option: 'fallback', move: 'cut_on_one', passed: true, fellBack: true });
+    // a miss past the rule's slack is never held: the failing cut plays, as before
+    const far = failed('level fall', 7, 3.5, 'move_cue');
+    const tooFar = rig([(script) => ready(script, far), (script) => ready(script, failed('quiet time', 4, 1.2, 'close_gap'))], { options });
+    expect(await makeSeam(tooFar.input)).toMatchObject({ status: 'clip', option: 'fallback', move: 'cut_on_one', passed: false, nearMiss: false });
     const echoClean = rig([(script) => ready(script, near), (script) => ready(script, PASSED)], {
       options,
       fallback: { option: option('echo_out', 0, 30), script: scriptText({ aStart: 50, style: 'echo_out' }) },
