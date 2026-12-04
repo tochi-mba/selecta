@@ -213,6 +213,23 @@ describe('the profiler with the neural beat tracker chosen', () => {
     expect(readBeatCalibration()?.msPerAudioSecond).toBe(4_500);
   }, 20_000);
 
+  it('measures a song an older port measured with the beats it found, and runs no tracker (audit C11)', async () => {
+    const store = tonalStore([{ sha, implementation: 'tonal-profile-v1', profile }]);
+    const kept = { beats: Float64Array.from([0.5, 1, 1.5]), downbeats: Float64Array.from([0.5]), confidence: 0.9, implementation: NEURAL_BEATS_IMPLEMENTATION };
+    const keptBeats = vi.fn(async () => kept);
+    const facts = { ...interimOnly(), keptBeats };
+    const { worker, requests } = fakeWorker({ facts: neuralFacts });
+    const stop = run(store, facts, worker, async () => neural);
+    await until(() => facts.puts.length > 0);
+    stop();
+    expect(keptBeats).toHaveBeenCalledWith(sha, NEURAL_BEATS_IMPLEMENTATION);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].keptBeats).toEqual(kept);
+    expect(requests[0].beatModel).toBeUndefined();
+    expect(facts.puts).toEqual([{ sha, version: neuralVersion, facts: neuralFacts }]);
+    expect(readBeatCalibration()).toBeNull();
+  }, 20_000);
+
   it('keeps a fallback under the source that really measured, so the song waits for the tracker', async () => {
     const store = tonalStore([{ sha, implementation: 'tonal-profile-v1', profile }]);
     const facts = interimOnly();

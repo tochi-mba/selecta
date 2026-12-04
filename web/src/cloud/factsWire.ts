@@ -88,9 +88,10 @@ export function factsBody(sha: string, facts: SongFacts): FactsBody | null {
   for (const name of ['energy_bars', 'low_share_bars', 'rms_db_bars'] as const) if (arrays[name].length !== bars) return null;
   return {
     content_sha256: sha,
-    // the analysis port and the beat source together (`web-dsp-1+web-beatthis-small0-1`), so the
-    // account ranks the neural tracker's measurement above the interim source's
-    implementation: factsVersion(facts.beat_source),
+    // the analysis port and the beat source together (`web-dsp-2+web-beatthis-small0-1`), so the
+    // account ranks the neural tracker's measurement above the interim source's, and a newer
+    // port's above an older one's; facts an older port measured say so
+    implementation: factsVersion(facts.beat_source, facts.implementation),
     bpm: row.bpm,
     constant_tempo: row.constant_tempo === 1,
     grid_confidence: row.grid_confidence,
