@@ -58,6 +58,15 @@ export function singingSpans(window: StemWindow): Span[] {
   return spans.filter(([start, end]) => end - start >= MIN_SING_SECONDS);
 }
 
+/** `singingSpans` of a stereo voice stem that begins `origin` seconds into its song, heard as one
+ * channel the way vocal_sense.py `spans_in` averages it. */
+export function stereoSingingSpans(channels: readonly [Float32Array, Float32Array], origin: number, sampleRate: number): Span[] {
+  const [left, right] = channels;
+  const vocals = new Float32Array(Math.min(left.length, right.length));
+  for (let index = 0; index < vocals.length; index += 1) vocals[index] = 0.5 * (left[index] + right[index]);
+  return singingSpans({ origin, sampleRate, vocals });
+}
+
 /** Seconds of singing between `from` and `to`. */
 export function singingSeconds(spans: readonly Span[], from: number, to: number): number {
   let total = 0;

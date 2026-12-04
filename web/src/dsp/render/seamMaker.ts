@@ -7,9 +7,13 @@
  *   back; ACCEPT plays it, FALLBACK ends on the planner's fallback cut, itself rendered and checked.
  * - A take whose beats missed by a steady amount gets one second take with B moved by the measured
  *   gap (`takeStep` TIGHTEN, then KEEP the closer); only the kept take is counted, as on Desktop.
- * - An option this device cannot render (a stem source, more than a minute of stretched song, a move
- *   that needs word timing, a plan naming other songs, a plan that never came) is stepped over as
- *   the rule steps over a recipe that built no script: not rendered, not counted.
+ * - An option this device cannot render (a stem it cannot split, more than a minute of stretched
+ *   song, a move that needs word timing, a plan naming other songs, a plan that never came) is
+ *   stepped over as the rule steps over a recipe that built no script: not rendered, not counted.
+ * - A script that names stem windows (a mashup's voice, vocals out) has them split on this device
+ *   first (dsp/stems/named.ts): the voice from the splitter, the band as the song's own window minus
+ *   that voice. Its audit hears who sings from those voices; any other script's audit hears it from
+ *   the stems the player split ahead, where they cover what the overlap plays (`spansFor`).
  * - A near miss (`goodEnough`) is held, and plays only when not even the cut comes out clean.
  * - Everything is bounded by `deadline`; past it, or when abandoned, there is no clip.
  *
@@ -22,6 +26,8 @@ import type { RenderedClip } from '../seams';
 import { resample } from '../analysis/resample';
 import { STRETCH_MAX_WINDOW_SECONDS } from '../stretchLimits';
 import type { RenderSeamResponse, RenderSeamSource } from '../workers/renderWorker';
+import { bandSlice, NAMED_STEMS, namedWindow, namedWindows, voiceSpans, windowKey, type NamedWindow, type Voice } from '../stems/named';
+import type { Span } from '../stemMoves/voice';
 import type { VocalSpans } from './audit';
 import { RENDER_IMPLEMENTATION } from './ids';
 import { roundHalfEven } from './npy';
@@ -33,6 +39,8 @@ import { neededWindows } from './windows';
 /** Planner moves that need the timing of sung words, which a device's facts do not carry
  * (cloud/plannerMoves.ts: exits.py throws A's last sung word into a delay). */
 export const NEEDS_WORDS: ReadonlySet<string> = new Set(['delay_throw']);
+/** A script's stems may take the time left less this, so the fallback cut can still be made. */
+export const STEM_RESERVE_MS = 20_000;
 /** A clip may be at most this much louder than the louder of the songs around it. */
 export const LOUDER_ALLOWED_DB = 2;
 /** ...and at least this much as loud as the quieter, or it is close to silence. */
@@ -58,6 +66,21 @@ export type MakerRender = (
   options: { signal?: AbortSignal; timeoutMs: number; vocalSpans?: VocalSpans },
 ) => Promise<RenderSeamResponse>;
 
+/** The voices of the stem windows a script names (dsp/stems/named.ts `NamedStems`). */
+export type MakerStems = {
+  /** Why no stem can be split on this device now, or null. */
+  cannotSplit(): string | null;
+  /** The window's voice, split on this device when it never was; null when it cannot be had. */
+  voice(window: NamedWindow, signal?: AbortSignal): Promise<Voice | null>;
+};
+
+/** Where someone sings in a stretch of a song split ahead of the seam (the player's prefetched
+ * windows), in song seconds. */
+export type HeardSpans = { from: number; to: number; spans: readonly Span[] };
+
+/** The windows a take split, by `windowKey`, with the voice of each. */
+export type SplitVoices = ReadonlyMap<string, { window: NamedWindow; voice: Voice }>;
+
 export type MakerInput = {
   options: readonly RankedOption[];
   fallback: { option: Option; script: string | null } | null;
@@ -68,6 +91,10 @@ export type MakerInput = {
   fetchScript(index: number): Promise<string | null>;
   /** Optional sensed singing spans (in song seconds) for audit vocal-overlap checks. */
   vocalSpans?: VocalSpans;
+  /** The device's stems, for scripts that name stem windows; null or absent when none split here. */
+  stems?: MakerStems | null;
+  /** Singing in the stems split ahead: A's last stretch and B's first (`spansFor`). */
+  heard?: { a?: HeardSpans | null; b?: HeardSpans | null };
   /** Epoch milliseconds by which a clip must be made. */
   deadline: number;
   now?: () => number;
@@ -96,15 +123,22 @@ export type NoSeam = { status: 'none'; reason: string; attempts: TakeRecord[]; t
 
 type Ready = { kind: 'ready'; script: TransitionScript; clip: Float32Array[]; facts: AuditFacts; implementation: string; tightened: boolean };
 type Take = Ready | { kind: 'skipped'; reason: string } | { kind: 'stopped'; reason: string };
+type Split = { kind: 'split'; voices: SplitVoices };
 
 const dbOf = (level: number): number => (level > 0 && Number.isFinite(level) ? 20 * Math.log10(level) : 0);
 
-/** Why this device cannot render this script, or null. */
-export function cannotRender(script: TransitionScript, move: string, a: SongAudio, b: SongAudio): string | null {
+/** Why this device cannot render this script, or null. A stem part plays only from a window this
+ * device splits itself, its voice or the band under it; a key move is the renderer's to play or
+ * refuse (engine.ts PLAYS). */
+export function cannotRender(script: TransitionScript, move: string, a: SongAudio, b: SongAudio, stems?: MakerStems | null): string | null {
   const parts = [script.a, script.b, ...script.extras];
-  if (parts.some((part) => part.source.role === 'stem')) return 'it needs a stem this device does not have';
-  // the key-moved blend (cloud.key_moved_blend): only Rubber Band, in the cloud studio, moves a key
-  if (parts.some((part) => part.keyMove)) return 'it moves a song’s key, which only the cloud studio can do';
+  const stemParts = parts.filter((part) => part.source.role === 'stem');
+  if (stemParts.length) {
+    if (!stems) return 'it needs a stem this device does not have';
+    if (stemParts.some((part) => !NAMED_STEMS.has(part.source.stem ?? '') || !namedWindow(part.source))) return 'it needs a stem this device does not split';
+    const why = stems.cannotSplit();
+    if (why) return `it needs stems, and ${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}`;
+  }
   if (NEEDS_WORDS.has(move) || script.meta.wordplay === true) return 'it needs the timing of sung words';
   if (script.a.source.song !== a.songId || script.b.source.song !== b.songId || parts.some((part) => part.source.song !== a.songId && part.source.song !== b.songId)) {
     return 'its plan names other songs';
@@ -135,9 +169,22 @@ export function tightened(script: TransitionScript, offset: number): TransitionS
 /** The windows of the two decoded songs this script reads, stereo at 44,100 Hz, made for this
  * call alone. Decoded songs at another device rate (e.g. 48,000 Hz) have only the needed windows
  * cleanly resampled into 44,100 Hz so rendering works on every sound card. */
-export function sourcesFor(script: TransitionScript, a: SongAudio, b: SongAudio): RenderSeamSource[] {
+export function sourcesFor(script: TransitionScript, a: SongAudio, b: SongAudio, voices?: SplitVoices): RenderSeamSource[] {
   return neededWindows(script).map(({ ref, from, to }) => {
     const song = ref.song === a.songId ? a.audio : b.audio;
+    if (ref.role === 'stem') {
+      // a named window's voice, or the band under it: the song's own window less that voice
+      const window = namedWindow(ref);
+      const voice = window ? voices?.get(windowKey(window))?.voice : undefined;
+      if (!voice) throw new Error(`no stem was split here for ${JSON.stringify(writeSourceRef(ref))}`);
+      const length = voice.channels[0].length;
+      const end = Math.min(Math.max(to, from), length);
+      const start = Math.min(from, end);
+      const channels: Float32Array[] = ref.stem === 'band'
+        ? bandSlice(song, voice, start, end)
+        : [voice.channels[0].slice(start, end), voice.channels[1].slice(start, end)];
+      return { ref: writeSourceRef(ref), channels, offset: start, length };
+    }
     if (song.sampleRate === SAMPLE_RATE) {
       const end = Math.min(Math.max(to, from), song.length);
       const left = song.getChannelData(0).slice(from, end);
@@ -156,6 +203,36 @@ export function sourcesFor(script: TransitionScript, a: SongAudio, b: SongAudio)
     const length = Math.round((song.length * SAMPLE_RATE) / rate);
     return { ref: writeSourceRef(ref), channels: [left, right], offset, length };
   });
+}
+
+/** The song seconds `part`'s song plays during the overlap, earliest first. */
+function heardDuring(script: TransitionScript, side: 'a' | 'b'): [number, number] {
+  const warp = script[side].warp;
+  const [start, end] = script.overlap;
+  const one = warp.sourceAt(start);
+  const two = warp.sourceAt(end);
+  return [Math.min(one, two), Math.max(one, two)];
+}
+
+/** Who sings where, for this script's audit (D4), in song seconds per side. A side whose song
+ * this take split hears it from those voices, the windows its own script named; otherwise from
+ * the stems split ahead (`heard`), only where they cover all that side plays in the overlap;
+ * otherwise from `given`. A side with none is left out, and the audit takes its careful path. */
+export function spansFor(script: TransitionScript, voices?: SplitVoices, heard?: MakerInput['heard'], given?: VocalSpans): VocalSpans {
+  const found: { a?: Span[]; b?: Span[] } = {};
+  for (const { window, voice } of voices?.values() ?? []) {
+    const side = window.songId === script.a.source.song ? 'a' : window.songId === script.b.source.song ? 'b' : null;
+    if (side) found[side] = [...(found[side] ?? []), ...voiceSpans(voice)].sort((one, two) => one[0] - two[0]);
+  }
+  const spans: { a?: ReadonlyArray<readonly [number, number]>; b?: ReadonlyArray<readonly [number, number]> } = { ...found };
+  for (const side of ['a', 'b'] as const) {
+    if (spans[side]) continue;
+    const ahead = heard?.[side];
+    const [lo, hi] = heardDuring(script, side);
+    if (ahead && ahead.from <= lo + 1e-6 && hi <= ahead.to + 1e-6) spans[side] = ahead.spans;
+    else if (given?.[side]) spans[side] = given[side];
+  }
+  return spans;
 }
 
 function clampUnit(signal: Float32Array): Float32Array {
@@ -210,22 +287,41 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
   }
   const aDuration = a.audio.length / targetRate;
 
-  const renderOnce = async (script: TransitionScript): Promise<RenderSeamResponse | { status: 'stopped'; reason: string }> => {
+  const renderOnce = async (script: TransitionScript, voices?: SplitVoices): Promise<RenderSeamResponse | { status: 'stopped'; reason: string }> => {
     const left = input.deadline - now();
     if (input.signal?.aborted) return { status: 'stopped', reason: 'it was no longer wanted' };
     if (left <= 0) return { status: 'stopped', reason: 'it ran out of time' };
     const withDuration = typeof script.meta.a_duration === 'number'
       ? script
       : { ...script, meta: { ...script.meta, a_duration: aDuration } };
+    const spans = spansFor(withDuration, voices, input.heard, input.vocalSpans);
     try {
-      return await input.render(scriptToJson(withDuration), sourcesFor(withDuration, a, b), {
+      return await input.render(scriptToJson(withDuration), sourcesFor(withDuration, a, b, voices), {
         signal: input.signal,
         timeoutMs: left,
-        ...(input.vocalSpans ? { vocalSpans: input.vocalSpans } : {}),
+        ...(spans.a || spans.b ? { vocalSpans: spans } : {}),
       });
     } catch (problem) {
       return { status: 'stopped', reason: input.signal?.aborted ? 'it was no longer wanted' : `it ran out of time (${problem instanceof Error ? problem.message : String(problem)})` };
     }
+  };
+
+  /** The voices of the windows a script names, split here, or why the take is stepped over. Their
+   * split may use the time left less what the fallback cut needs. */
+  const split = async (windows: NamedWindow[]): Promise<Split | Take> => {
+    const stems = input.stems;
+    if (!stems) return { kind: 'skipped', reason: 'it needs a stem this device does not have' };
+    if (input.signal?.aborted) return { kind: 'stopped', reason: 'it was no longer wanted' };
+    const left = input.deadline - now() - STEM_RESERVE_MS;
+    if (left <= 0) return { kind: 'skipped', reason: 'there was no time left to split its stems' };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((done) => { timer = setTimeout(() => done(null), left); });
+    const found = await Promise.race([Promise.all(windows.map((window) => stems.voice(window, input.signal))), late]);
+    clearTimeout(timer);
+    if (input.signal?.aborted) return { kind: 'stopped', reason: 'it was no longer wanted' };
+    if (!found) return { kind: 'skipped', reason: 'its stems were not split in time' };
+    if (found.some((voice) => !voice)) return { kind: 'skipped', reason: 'its stems could not be split here' };
+    return { kind: 'split', voices: new Map(windows.map((window, at) => [windowKey(window), { window, voice: found[at] as Voice }])) };
   };
 
   /** Render and audit one script, with the beats tightened once when they missed. */
@@ -237,16 +333,23 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
     } catch {
       return { kind: 'skipped', reason: 'its plan could not be read' };
     }
-    const why = cannotRender(script, move, a, b);
+    const why = cannotRender(script, move, a, b, input.stems);
     if (why) return { kind: 'skipped', reason: why };
     script = atLevels(script, a, b);
-    const first = await renderOnce(script);
+    let voices: SplitVoices | undefined;
+    const windows = namedWindows([script.a, script.b, ...script.extras].map((part) => part.source));
+    if (windows.length) {
+      const got = await split(windows);
+      if (got.kind !== 'split') return got;
+      voices = got.voices;
+    }
+    const first = await renderOnce(script, voices);
     if (first.status === 'stopped') return { kind: 'stopped', reason: first.reason };
     if (first.status !== 'ready') return { kind: 'skipped', reason: `it could not be made here: ${first.reason}` };
     const kept: Ready = { kind: 'ready', script, clip: first.clip, facts: first.facts, implementation: first.implementation, tightened: false };
     if (takeStep(first.facts).action !== TIGHTEN || first.beatOffset === null) return kept;
     const again = tightened(script, first.beatOffset);
-    const second = await renderOnce(again);
+    const second = await renderOnce(again, voices);
     if (second.status === 'stopped') return second.reason === 'it was no longer wanted' ? { kind: 'stopped', reason: second.reason } : kept;
     if (second.status !== 'ready') return kept;
     return takeStep(first.facts, second.facts).take === 1

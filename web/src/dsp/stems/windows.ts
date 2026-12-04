@@ -8,7 +8,8 @@
 export const TAIL_WINDOW_S = 60;
 export const HEAD_WINDOW_S = 45;
 
-export type StemWindowRole = 'tail' | 'head';
+/** `named`: a window a transition script names for a stem part (named.ts). */
+export type StemWindowRole = 'tail' | 'head' | 'named';
 
 export interface StemWindow {
   role: StemWindowRole;
@@ -23,7 +24,7 @@ export interface StemSongRef {
   durationS: number;
 }
 
-export function stemWindow(durationS: number, role: StemWindowRole): StemWindow | null {
+export function stemWindow(durationS: number, role: Exclude<StemWindowRole, 'named'>): StemWindow | null {
   if (!Number.isFinite(durationS) || durationS <= 0) return null;
   const durationMs = Math.floor(durationS * 1000);
   if (role === 'tail') return { role, startMs: Math.max(0, durationMs - TAIL_WINDOW_S * 1000), endMs: durationMs };
