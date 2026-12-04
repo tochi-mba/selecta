@@ -34,6 +34,7 @@ from selecta.work.schema import jobs
 ANALYSE, SEAM = "analyse.song", "seam.render"
 LIVE = ("queued", "retry_scheduled", "leased", "running", "validating")
 RUNNING = ("leased", "running", "validating")
+SPARE_TIME = "speculative"  # scheduling.policy.Lane.SPECULATIVE
 # Seconds per transition job until this workspace has finished ones of its own. Staging,
 # 2026-11-25, 4 vCPU: a cut about 40 s; a blend attempt 1.5 to 2 minutes, and a blend that
 # falls back tries more than one move.
@@ -84,10 +85,14 @@ class Durations:
 
 
 def live_jobs(conn: Connection, workspace_id: str, kinds: Iterable[str]) -> list[Any]:
+    """This workspace's live jobs of `kinds` a member waits for: spare-time work (the
+    speculative lane, such as an analysis refreshed in place, `hosted_refresh`) runs after
+    everything else and never holds a mix up, so it is left out."""
     return list(conn.execute(sa.select(
         jobs.c.type, jobs.c.state, jobs.c.input_ref, jobs.c.created_at, jobs.c.started_at,
     ).where(jobs.c.workspace_id == workspace_id, jobs.c.type.in_(tuple(kinds)),
-            jobs.c.state.in_(LIVE)).order_by(jobs.c.created_at, jobs.c.id)))
+            jobs.c.state.in_(LIVE), jobs.c.lane != SPARE_TIME)
+        .order_by(jobs.c.created_at, jobs.c.id)))
 
 
 def mix_estimate(conn: Connection, workspace_id: str, durations: Durations, *, slots: int,
