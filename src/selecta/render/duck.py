@@ -130,8 +130,9 @@ def duck_gain(duck: LowDuck, hits: list[float], lo: int, hi: int) -> np.ndarray:
     return 10.0 ** (-depth * window * dip / 20.0)
 
 
-def swapped(duck: LowDuck, swap: float, low_a: np.ndarray, low_b: np.ndarray,
-            a_curve: Curve, b_curve: Curve) -> tuple[np.ndarray, np.ndarray]:
+def swapped(
+    duck: LowDuck, swap: float, low_a: np.ndarray, low_b: np.ndarray, a_curve: Curve, b_curve: Curve
+) -> tuple[np.ndarray, np.ndarray]:
     """The low end traded outright on `swap` (an output second) through the duck's window: A's
     band at its level where the window opens until the swap, B's at its level where the window
     closes from it."""

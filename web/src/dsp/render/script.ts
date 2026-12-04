@@ -157,7 +157,9 @@ export interface Part {
   lowDuck?: LowDuck | null;
 }
 
-/** `render.script.LowDuck`: every time an output second of the clip. The depth eases in over
+/** `render.script.LowDuck`: `start`, `end` and the durations are output seconds of the clip, `hits`
+ * and `swap` seconds of song B placed through B's warp (so a take that moves B moves its kicks
+ * with it). The depth eases in over
  * `ramp` from `start` and out over `ramp` to `end`; around each of `hits` the band below 200 Hz
  * dips `lead` early, stays `depthDb` down for `hold`, and comes back over `release`. Where the
  * beats cannot be lined up within 2 ms, the low end changes hands outright on `swap` instead
