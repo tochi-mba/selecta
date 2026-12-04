@@ -243,7 +243,12 @@ class Part:
         """The part's audio, named without a path."""
         if self.stem is None:
             return SourceRef(self.song.id)
-        return SourceRef(self.song.id, "stem", self.stem, self.window_origin, self.stem_seconds)
+        # a stem with no file of its own was never split here: its song's file is the full mix,
+        # named only so the window can be split from it (`sources.SeparatingResolver`)
+        unsplit = None if self.source_path else self.song.path
+        return SourceRef(
+            self.song.id, "stem", self.stem, self.window_origin, self.stem_seconds, unsplit
+        )
 
     @property
     def local_path(self) -> str | None:

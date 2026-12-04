@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+import soundfile as sf
+
 from selecta import flags
 from selecta.analysis.song import Cue, SongInfo
-from selecta.analysis.vocal_sense import sense_on
+from selecta.analysis.vocal_sense import sense_on, spans_in
 from selecta.arrange import (
     TAKES,
     WontWork,
@@ -41,8 +44,10 @@ from selecta.planner_core.repair import TIGHTEN, closer, take_step
 from selecta.render.engine import Rendered, SongCache, render
 from selecta.render.intertwine import can_intertwine, intertwine_windows, render_intertwined
 from selecta.render.script import Part, TransitionScript, Warp
+from selecta.render.sources import SeparatingResolver, stem_windows
 from selecta.render.stem_seam import vocal_spans
 from selecta.seam_kinds import (
+    MOVES,
     NOT_IN_THE_CHOOSER,
     PLACEMENTS_TO_TRY,
     STUDIO_SESSION,
@@ -62,6 +67,11 @@ from selecta.studio import (
 )
 from selecta.styles import all_recipes
 from selecta.styles.wordplay import phrase_roll, vocal_ride, word_blend, word_cut, word_exchange
+
+NAMED_STEM_MOVES = frozenset({"mashup", "acapella_out"})
+"""Stem moves made from song facts alone (`planner_core.recipes`): each script names the stem
+windows it plays, and whichever studio renders it splits those windows itself, so the account's
+planner can offer them to a device as well (`windows_for`, `_named_stem_render`)."""
 
 
 def links_between(a: SongInfo, b: SongInfo) -> list[LyricLink]:
@@ -111,6 +121,13 @@ def _why_unavailable(move: str, a: SongInfo, b: SongInfo, has_link: bool) -> str
     if move in WORD_MOVES or move == "auto":
         return None
     if not enumerate_candidates(a, b, move, gates=desktop_gates()):
+        if move == "mashup":
+            return (
+                "A has no whole verse or chorus that rides B's beat into B's own hook, "
+                "or the tempos or keys are too far apart."
+            )
+        if move == "acapella_out":
+            return "A isn't singing into the end of a phrase anywhere it could leave."
         if move in {"bass_swap_blend", "filter_sweep"}:
             if gap > 0.08:
                 return f"The songs are {gap:.0%} apart in tempo, too far to play together."
@@ -237,14 +254,20 @@ def _too_soon(script: TransitionScript, request: SeamRequest) -> bool:
     return request.leave_after is not None and script.a_source_start < request.leave_after
 
 
-def _bar_cue_render(
+RenderTake = Callable[[TransitionScript], tuple[Rendered, AuditReport]]
+"""Render a script and check it, as one kind of seam does."""
+
+
+def _bar_cue_tries(
     request: SeamRequest,
     a: SongInfo,
     b: SongInfo,
-    cache: SongCache,
     worked_before: tuple[int, int, int] | None = None,
-) -> tuple[Rendered, AuditReport, str]:
-    recipe = all_recipes()[request.move]
+) -> list[tuple[Cue, Cue, int, str]]:
+    """Where to try the move, best first: (exit cue, entry cue, bars, why)."""
+    recipe = all_recipes().get(request.move)
+    if recipe is None:
+        raise CannotRender(f"{MOVES.get(request.move, (request.move,))[0]} is turned off.")
     # the owner's applied calibration, when `planner.calibrated_gates` is on; else today's gates
     exits = _exits_after(a, request.leave_after)
     pool = enumerate_candidates(a, b, request.move, exits=exits, gates=desktop_gates())
@@ -282,6 +305,21 @@ def _bar_cue_render(
             (item.exit_cue, item.entry_cue, item.bars, "; ".join(item.reasons))
             for item in (pool if request.leave_after is not None else pool[:PLACEMENTS_TO_TRY])
         ]
+    return tries
+
+
+def _bar_cue_render(
+    request: SeamRequest,
+    a: SongInfo,
+    b: SongInfo,
+    cache: SongCache,
+    worked_before: tuple[int, int, int] | None = None,
+    take: RenderTake | None = None,
+) -> tuple[Rendered, AuditReport, str]:
+    """The move from bar cues: each placement in turn until one passes, else the closest.
+    `take` renders and checks one script; the plain render with its beats tightened if None."""
+    tries = _bar_cue_tries(request, a, b, worked_before)
+    recipe = all_recipes()[request.move]
     best = None
     placed = 0
     for exit_cue, entry_cue, bars, why in tries:
@@ -292,7 +330,10 @@ def _bar_cue_render(
             break
         placed += 1
         script.meta.update(exit_bar=exit_cue.bar, entry_bar=entry_cue.bar, placed_bars=bars)
-        rendered, report = tighten_beats(render(script, cache), cache)
+        if take is None:
+            rendered, report = tighten_beats(render(script, cache), cache)
+        else:
+            rendered, report = take(script)
         if report.passed:
             return rendered, report, why
         if best is None or _closer(report, best[1]):
@@ -319,9 +360,95 @@ def windows_for(request: SeamRequest, a: SongInfo, b: SongInfo) -> list[tuple[st
         if windows is None:
             return []
         return [(a.path, *windows[0]), (b.path, *windows[1])]
+    elif request.move in NAMED_STEM_MOVES:
+        return _named_windows(request, a, b)
     else:
         return []
     return [(song.path, *line_window(song, line)[:2]) for song, line in pairs]
+
+
+def _named_windows(
+    request: SeamRequest, a: SongInfo, b: SongInfo
+) -> list[tuple[str, float, float]]:
+    """The windows the first placement of a named stem move would split: (file, start, seconds)."""
+    recipe = all_recipes().get(request.move)
+    if recipe is None:
+        return []
+    try:
+        tries = _bar_cue_tries(request, a, b)
+    except CannotRender:
+        return []
+    paths = {a.id: a.path, b.id: b.path}
+    for exit_cue, entry_cue, bars, _why in tries:
+        script = recipe.make(a, b, exit_cue, entry_cue, bars)
+        if script is None or _too_soon(script, request):
+            continue
+        parts = (script.a, script.b, *script.extras)
+        return [
+            (paths[song], start, seconds)
+            for song, start, seconds in stem_windows(part.source for part in parts)
+            if paths.get(song)
+        ]
+    return []
+
+
+def split_here(script: TransitionScript, resolver: SeparatingResolver) -> TransitionScript:
+    """`script` with every stem window it names split on this machine, each part playing its
+    stem file, so the seam's singing can be heard from its own voices (`_named_spans`)."""
+
+    def split(part: Part) -> Part:
+        if not part.source.unsplit:
+            return part
+        return replace(part, source_path=resolver.stem_file(part.source))
+
+    return replace(
+        script,
+        a=split(script.a),
+        b=split(script.b),
+        extras=[split(part) for part in script.extras],
+    )
+
+
+def _named_spans(script: TransitionScript) -> dict[str, list[tuple[float, float]]]:
+    """Who sings where, for the audit, measured from the voices of the windows the script split:
+    each side's whole window, in its song's time, so a voice the script leaves in its full mix
+    (B's own hook after a mashup) is heard too. A side with no window of its own is left out, and
+    the audit reads its lyrics or takes the careful path."""
+    found: dict[str, list[tuple[float, float]]] = {}
+    voices: set[str] = set()
+    for part in (script.a, script.b, *script.extras):
+        if part.stem is None or not part.source_path:
+            continue
+        voice = str(Path(part.source_path).with_name("vocals.wav"))
+        if voice in voices or not Path(voice).exists():
+            continue
+        voices.add(voice)
+        side = "b" if part.song is script.b.song else "a"
+        audio, rate = sf.read(voice, dtype="float32")
+        found.setdefault(side, []).extend(spans_in(audio, rate, part.window_origin))
+    return {side: sorted(spans) for side, spans in found.items()}
+
+
+def _named_stem_render(
+    settings: Settings,
+    request: SeamRequest,
+    a: SongInfo,
+    b: SongInfo,
+    cache: SongCache,
+) -> tuple[Rendered, AuditReport, str]:
+    """A named stem move (`NAMED_STEM_MOVES`): placed from bar cues like any recipe, its windows
+    split here (Demucs on the Desktop, Spleeter on a worker), and heard with the singing its own
+    voice stems hold."""
+    resolver = SeparatingResolver(settings)
+
+    def take(script: TransitionScript) -> tuple[Rendered, AuditReport]:
+        try:
+            split = split_here(script, resolver)
+        except (OSError, RuntimeError, ValueError) as problem:
+            raise CannotRender(f"The stems for this couldn't be separated: {problem}") from problem
+        return tighten_beats(render(split, cache), cache, _named_spans(split))
+
+    return _bar_cue_render(request, a, b, cache, take=take)
 
 
 def _session_for(
@@ -385,6 +512,8 @@ def _arranged(
         fix = repair(shape, [check.name for check in report.failures], hearing)
         if fix is not None:
             to_try.insert(0, fix)
+    if best is None:
+        raise CannotRender("No arrangement of these two songs' stems works here.")
     return best
 
 
@@ -407,6 +536,12 @@ def _stem_render(
     b: SongInfo,
     cache: SongCache,
 ) -> tuple[Rendered, AuditReport, str]:
+    if request.move == "stem_arrange":
+        # a hosted worker comes here with no memory of the member's taste in arrangements, and
+        # an arrangement isn't a word move: it never reaches the lyric branch below (C5)
+        return _arranged(settings, request, a, b, SeamMemory(), cache)
+    if request.move in NAMED_STEM_MOVES:
+        return _named_stem_render(settings, request, a, b, cache)
     if request.move == "stem_studio":
         folder, session = _session_for(settings, request, a, b)
         shape = clean_shape(request.shape)
