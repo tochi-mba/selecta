@@ -23,6 +23,15 @@ function frequency(channel: Float32Array, from: number, to: number): number {
   return ((crossings.length - 1) * SAMPLE_RATE) / (crossings[crossings.length - 1] - crossings[0]);
 }
 
+/** The largest sample difference: compared as one number, never as arrays (a failing diff of
+ * 44,100 floats would take minutes to print). */
+function largestDifference(first: Float32Array, second: Float32Array): number {
+  expect(first.length).toBe(second.length);
+  let most = 0;
+  for (let index = 0; index < first.length; index += 1) most = Math.max(most, Math.abs(first[index] - second[index]));
+  return most;
+}
+
 /** Where each burst starts: the first 1 ms frame at a quarter of the loudest frame's level, after quiet. */
 function onsets(channel: Float32Array): number[] {
   const frame = SAMPLE_RATE / 1000;
@@ -59,9 +68,10 @@ describe('loadPitchShifter', () => {
       const [moved, right] = shifter!.shift([input, input], semitones);
       expect(moved.length).toBe(input.length);
       expect(moved.every(Number.isFinite)).toBe(true);
-      expect(Array.from(right)).toEqual(Array.from(moved));
       const wanted = 440 * 2 ** (semitones / 12);
-      expect(Math.abs(frequency(moved, 0.3, 0.7) / wanted - 1)).toBeLessThan(0.005);
+      for (const channel of [moved, right]) expect(Math.abs(frequency(channel, 0.3, 0.7) / wanted - 1)).toBeLessThan(0.005);
+      // the channels are processed together, so the same input comes back all but the same
+      expect(largestDifference(moved, right)).toBeLessThan(0.01);
     }
   }, 30_000);
 
@@ -80,7 +90,7 @@ describe('loadPitchShifter', () => {
     after.forEach((time, index) => expect(Math.abs(time - before[index])).toBeLessThanOrEqual(0.006));
     const [same] = shifter.shift([input], 0);
     expect(same).not.toBe(input);
-    expect(Array.from(same)).toEqual(Array.from(input));
+    expect(largestDifference(same, input)).toBe(0);
   }, 30_000);
 
   it('gives null when the module cannot load, so a key move is refused rather than played unmoved', async () => {
