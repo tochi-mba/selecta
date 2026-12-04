@@ -14,7 +14,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from selecta import flags
 from selecta.analysis.song import Cue, SongInfo
+from selecta.planner_core import low_duck
 from selecta.planner_core.fit import fold_ratio, timbre_window_similarity
 from selecta.planner_core.harmony import excess_roughness
 from selecta.planner_core.playbooks import pair_playbook
@@ -127,6 +129,9 @@ def shape_for(
         # Heavy 808/sub tracks benefit from a deeper crossover dip (-2.5 dB vs -1.5 dB)
         both_sub_heavy = a_sub >= 0.55 and b_sub >= 0.55
         swap_mid_dip = 0.54 if both_sub_heavy else 0.58
+        if flags.on("render.low_duck"):
+            # the kick duck needs a bar or two of shared low end to work in (`low_duck`)
+            swap_beats = low_duck.swap_beats(a, b, entry_cue, bars, swap_beats)
 
     # 2. Asymmetrical equal-power fade shares to hold perceived loudness within +/-1 LU
     # If B enters softly, bring B up faster; if A exits densely, start A's exit slightly earlier.
