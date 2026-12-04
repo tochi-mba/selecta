@@ -7,6 +7,7 @@ time, so a song has several valid ones, and the planner scores them jointly with
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 from bisect import bisect_right
@@ -33,6 +34,10 @@ def load_features(*args, **kwargs):
 
 TARGET_LUFS = -14.0
 PEAK_CEILING_DB = -1.0
+GAIN_RANGE_DB = (-60.0, 24.0)
+"""The levels a song may play at (`level_db`): what an export accepts
+(`workers.export_join.check_timeline`, `hosted_render.GAIN_RANGE_DB`). A near-silent file would
+otherwise ask for over 100 dB of gain (C16)."""
 CLIP_CEILING_DB = -1.1
 """The true peak a rendered clip is held to where its songs mix (`render.dsp.limit`)."""
 VOCAL_MARGIN = 0.25
@@ -107,6 +112,17 @@ def genre_family(genre: str | None) -> Family:
     return "other"
 
 
+def level_db(lufs: float, peak_db: float) -> float:
+    """The level a song plays at in a mix: up or down to `TARGET_LUFS`, never lifting its loudest
+    sample over `PEAK_CEILING_DB`, held inside `GAIN_RANGE_DB` (C16). 0 for a song whose loudness
+    or peak isn't a number. `hosted_render.gain_db` is this, rounded."""
+    wanted = min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peak_db)
+    if not math.isfinite(wanted):
+        return 0.0
+    low, high = GAIN_RANGE_DB
+    return float(min(high, max(low, wanted)))
+
+
 @dataclass(frozen=True)
 class Cue:
     bar: int
@@ -167,8 +183,8 @@ class SongInfo:
 
     @property
     def gain_db(self) -> float:
-        """Loudness match, held back so a quiet song isn't pushed into clipping."""
-        return float(min(TARGET_LUFS - self.lufs, PEAK_CEILING_DB - self.peak_db))
+        """Loudness match, held back so a quiet song isn't pushed into clipping (`level_db`)."""
+        return level_db(self.lufs, self.peak_db)
 
     @property
     def headroom_db(self) -> float:

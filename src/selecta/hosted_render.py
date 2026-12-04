@@ -398,10 +398,18 @@ def _queue_analysis(engine: Engine, work: Work, workspace_id: str, song: dict, j
 
 def _make_paid(engine: Engine, work: Work, spec: JobSpec, job, kind: str,
                amount: float) -> tuple[str | None, bool]:
-    """`_make`, taking `amount` of a daily allowance for a first job (none for a renewal).
+    """`_make`, taking `amount` of a daily allowance for a first job (none for a renewal, nor
+    for a seam made again only because the engine changed, `hosted_paid`).
     Returns (why it wasn't made, whether the allowance was the reason)."""
     if job is not None:
         return _make(work, spec, job)[1], False
+    if spec.type == SEAM:
+        from selecta.hosted_paid import seam_paid
+
+        with transaction(engine, spec.workspace_id) as conn:
+            paid = seam_paid(conn, spec.workspace_id, spec.input_ref)
+        if paid:
+            return _make(work, spec, None)[1], False
     taken, why = hosted_caps.take(engine, spec.workspace_id, kind, amount)
     if taken is None:
         with transaction(engine, spec.workspace_id) as conn:
@@ -716,22 +724,16 @@ def gain_db(loudness: tuple[float, float] | None) -> float:
     of minus infinity) would ask for over 100 dB of gain; the level is held inside
     `GAIN_RANGE_DB`, the range an export accepts, so such a song plays at most 24 dB up and its
     mix can still be exported."""
-    import math
-
-    from selecta.analysis.song import PEAK_CEILING_DB, TARGET_LUFS
+    from selecta.analysis.song import level_db  # the source's own rule and range (C16)
 
     if loudness is None:
         return 0.0
-    lufs, peak = loudness
-    wanted = min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peak)
-    if not math.isfinite(wanted):
-        return 0.0
-    low, high = GAIN_RANGE_DB
-    return round(float(min(high, max(low, wanted))), 3)
+    return round(level_db(*loudness), 3)
 
 
 GAIN_RANGE_DB = (-60.0, 24.0)
-"""The song levels an export accepts (`workers.export_join.check_timeline`)."""
+"""The song levels an export accepts (`workers.export_join.check_timeline`); the same as
+`analysis.song.GAIN_RANGE_DB`, which every song's level is held inside."""
 
 
 def _sign(client, buckets, key: str, workspace_id: str) -> str | None:

@@ -17,7 +17,9 @@ A new export is what the plan pays for (`allow_export`): it takes one of the pla
 month (`Plan.exports_per_month`, the same counter the Plan & billing meter shows), and none is
 made while storage is over the plan's limit (`over_quota_read_only`), because a kept export
 counts against storage. Asking again for an export already made or already queued takes
-nothing, and a job that isn't made gives its export back.
+nothing, nor does the same ask made again only because the engine changed (a new export version,
+render version or analysis: `hosted_paid.export_paid`), and a job that isn't made gives its
+export back.
 
 With `cloud.one_mixer` a mix may also be named by catalogue songs (`request_song_export`): each
 song plays from its cloud copy (`local_media.store.cloud_copies`, this workspace's own live
@@ -35,6 +37,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Engine
 
 from selecta import hosted_render, hosted_status
+from selecta.hosted_paid import ASK, ask_identity, export_paid
 from selecta.hosted_render import EXPORT, Work, _first_key, _latest_job, _output, _sign, _state
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
@@ -113,15 +116,19 @@ def export_timeline(parts: Sequence[dict[str, Any]]) -> list[dict[str, Any]] | N
 
 
 def export_spec(workspace_id: str, timeline: list[dict[str, Any]],
-                created_by: str | None) -> JobSpec:
+                created_by: str | None, ask: str | None = None) -> JobSpec:
+    """`ask`: what the member asked an export of (`hosted_paid.ask_identity`), kept in the input
+    so the same ask is never charged again for a new engine's export; not part of its hash."""
     from selecta.workers.export_join import export_hash  # the worker's own rule
 
     digest = export_hash(timeline)
+    input_ref: dict[str, Any] = {"timeline": timeline, "objects": list(dict.fromkeys(
+        part["key"] for part in timeline)), "output": _output("export", digest)}
+    if ask is not None:
+        input_ref[ASK] = ask
     return JobSpec(
         workspace_id=workspace_id, type=EXPORT, idempotency_key=f"hosted-export:{digest}",
-        lane=Lane.STANDARD, created_by=created_by,
-        input_ref={"timeline": timeline, "objects": list(dict.fromkeys(
-            part["key"] for part in timeline)), "output": _output("export", digest)})
+        lane=Lane.STANDARD, created_by=created_by, input_ref=input_ref)
 
 
 def request_export(engine: Engine, work: Work, workspace_id: str, order: Sequence[dict[str, Any]],
@@ -148,7 +155,8 @@ def request_export(engine: Engine, work: Work, workspace_id: str, order: Sequenc
     too_long = export_too_long(sum(float(part["seconds"]) for part in timeline))
     if too_long:  # said before any job, never a job that runs into its limit (hosted_limits)
         return {"state": "refused", "why": too_long}
-    spec = export_spec(workspace_id, timeline, created_by)
+    ask = ask_identity(order)
+    spec = export_spec(workspace_id, timeline, created_by, ask)
     with transaction(engine, workspace_id) as conn:
         old = _latest_job(conn, workspace_id, EXPORT, spec.idempotency_key)
         made = hosted_render._artifact(conn, workspace_id, "export",
@@ -168,8 +176,12 @@ def request_export(engine: Engine, work: Work, workspace_id: str, order: Sequenc
                 "progress": [0, total]}  # asked twice: still the one job
     taken = None
     # Only a first ask takes one of the plan's exports: a broken job's replacement, or the same
-    # export asked again after it failed or was cancelled, was paid for by that first ask.
+    # export asked again after it failed or was cancelled, was paid for by that first ask; so was
+    # the same ask made again only because the engine changed (hosted_paid).
     paid = old is not None and (broken or str(old["state"]) != "succeeded")
+    if old is None:
+        with transaction(engine, workspace_id) as conn:
+            paid = export_paid(conn, workspace_id, ask, timeline)
     why, taken = allow_export(engine, workspace_id, created_by, charge=not paid)
     if why is not None:
         return {"state": "refused", "why": why}
