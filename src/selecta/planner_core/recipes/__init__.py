@@ -263,7 +263,7 @@ def _craft_recipes() -> list[Recipe]:
             )
         )
     if flags.on("move.backspin"):
-        from selecta.planner_core.recipes.spins import backspin
+        from selecta.planner_core.recipes.spins import backspin, backspin_bonus, backspin_fit
 
         recipes.append(
             Recipe(
@@ -271,10 +271,16 @@ def _craft_recipes() -> list[Recipe]:
                 backspin,
                 False,
                 description="Spin A backwards like a record, B on the next downbeat",
+                fit=backspin_fit,
+                bonus=backspin_bonus,
             )
         )
     if flags.on("move.reverse_reverb"):
-        from selecta.planner_core.recipes.spins import reverse_reverb
+        from selecta.planner_core.recipes.spins import (
+            reverse_reverb,
+            reverse_reverb_bonus,
+            reverse_reverb_fit,
+        )
 
         recipes.append(
             Recipe(
@@ -282,6 +288,8 @@ def _craft_recipes() -> list[Recipe]:
                 reverse_reverb,
                 False,
                 description="B's first beat swells in backwards out of a room onto its downbeat",
+                fit=reverse_reverb_fit,
+                bonus=reverse_reverb_bonus,
             )
         )
     return recipes

@@ -11,12 +11,20 @@ from selecta import audio as audio_io
 from selecta import jobs
 from selecta.config import SAMPLE_RATE
 from selecta.render import dsp
-from selecta.render.script import EFFECT_WORDS, KeyMove, Part, TransitionScript, Warp, needs
+from selecta.render.script import (
+    EFFECT_WORDS,
+    FX_KEY,
+    KeyMove,
+    Part,
+    TransitionScript,
+    Warp,
+    needs,
+)
 from selecta.render.sources import LocalFiles, SourceRef, SourceResolver
 
 _SEAM_SECONDS = 0.03
 
-PLAYS = frozenset({"key_move", "vinyl_brake"})
+PLAYS = frozenset({"key_move", "vinyl_brake", "backspin", "reverse_reverb"})
 """The effects this engine plays (`script.EFFECTS`). A script that needs any other is turned down
 (`lacking`) rather than played without it."""
 
@@ -220,6 +228,57 @@ def _nudge_into_the_pocket(
     return _slide(script, placed_b, lag), lag
 
 
+def _fx(script: TransitionScript, name: str) -> dict | None:
+    """The settings of effect `name` in the script's `meta["fx"]` (`script.FX_KEY`), or None."""
+    fx = script.meta.get(FX_KEY)
+    settings = fx.get(name) if isinstance(fx, dict) else None
+    return settings if isinstance(settings, dict) else None
+
+
+def _brake(script: TransitionScript) -> tuple[float, float] | None:
+    """Where A's vinyl brake runs: `fx["vinyl_brake"]`, or the `[start, end]` pair older scripts
+    kept in `meta["vinyl_brake"]`, outside the cache key (audit C14)."""
+    settings = _fx(script, "vinyl_brake")
+    if settings is not None:
+        return float(settings["start"]), float(settings["end"])
+    old = script.meta.get("vinyl_brake")
+    if isinstance(old, (list, tuple)) and len(old) == 2:
+        return float(old[0]), float(old[1])
+    return None
+
+
+def _played_a(script: TransitionScript, placed_a: np.ndarray) -> np.ndarray:
+    """A as the turntable plays it out: braked (`dsp.vinyl_brake`) or spun backwards
+    (`dsp.backspin`), before any mixing move."""
+    brake = _brake(script)
+    if brake is not None:
+        placed_a = dsp.vinyl_brake(placed_a, *brake)
+    spin = _fx(script, "backspin")
+    if spin is not None:
+        placed_a = dsp.backspin(
+            placed_a, float(spin["start"]), float(spin["end"]), float(spin["back"])
+        )
+    return placed_a
+
+
+def _with_swell(script: TransitionScript, placed_b: np.ndarray, tails_b: np.ndarray) -> np.ndarray:
+    """B's tails with its reverse swell added (`dsp.reverse_swell`): made from B at its own level
+    and heard before B's fader opens, as a send's return is."""
+    swell = _fx(script, "reverse_reverb")
+    if swell is None:
+        return tails_b
+    signal = placed_b * float(10.0 ** (script.b.song.gain_db / 20.0))
+    return tails_b + dsp.reverse_swell(
+        signal,
+        float(swell["at"]),
+        float(swell["beat"]),
+        float(swell["decay_seconds"]),
+        float(swell["damping"]),
+        float(swell["wet"]),
+        float(swell["return_highpass_hz"]),
+    )
+
+
 def render(
     script: TransitionScript,
     cache: SongCache | None = None,
@@ -238,13 +297,12 @@ def render(
     count = int(round(script.duration * SAMPLE_RATE))
 
     placed_a, drift_a = _part_audio(script.a, _part_source(script.a, resolver, cache), count)
-    brake = script.meta.get("vinyl_brake")
-    if isinstance(brake, (list, tuple)) and len(brake) == 2:
-        placed_a = dsp.vinyl_brake(placed_a, float(brake[0]), float(brake[1]))
+    placed_a = _played_a(script, placed_a)
     placed_b, drift_b = _part_audio(script.b, _part_source(script.b, resolver, cache), count)
     placed_b, nudge = _nudge_into_the_pocket(script, placed_a, placed_b)
     dry_a, tails_a = _apply_moves(script.a, placed_a)
     dry_b, tails_b = _apply_moves(script.b, placed_b)
+    tails_b = _with_swell(script, placed_b, tails_b)
 
     mixed = dry_a + dry_b + tails_a + tails_b
     # a stem seam's lanes are each a part, so the audit hears each side as all its lanes together
