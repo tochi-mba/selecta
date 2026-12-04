@@ -2,6 +2,7 @@ import { KeyboardEvent, PointerEvent, useEffect, useRef, useState } from 'react'
 import type { MixItem } from '../api';
 import { clock } from '../lib';
 import type { PlayerLike } from '../playerContract';
+import { heardClock } from '../engine/playMap';
 
 /** The whole mix as one strip: a segment for each song, as long as the song, a notch at each
  * transition, and the playhead while the current mix plays. It is one slider: a finger moves along
@@ -20,13 +21,18 @@ export function MixMap(props: {
   const total = Math.max(1, mix.reduce((sum, item) => sum + (item.duration || 0), 0));
   const starts = mix.map((_, index) => mix.slice(0, index).reduce((sum, item) => sum + (item.duration || 0), 0));
   const [aim, setAim] = useState<number | null>(null);
-  const [songTime, setSongTime] = useState(0);
+  // the playing song's heard second and heard length (an edit plays shorter or longer: playMap.ts)
+  const [heard, setHeard] = useState({ time: 0, length: 0, edited: false });
   const strip = useRef<HTMLDivElement>(null);
   const held = useRef<number | null>(null);
 
   useEffect(() => {
     if (!player || playingIndex < 0) return undefined;
-    const read = () => setSongTime(player.state.songTime || 0);
+    const read = () => {
+      const now = heardClock(player.state);
+      const edited = !!player.state.heard;
+      setHeard((was) => (was.time === (now.time || 0) && was.length === now.length && was.edited === edited ? was : { time: now.time || 0, length: now.length, edited }));
+    };
     read();
     const timer = window.setInterval(read, 500);
     return () => window.clearInterval(timer);
@@ -76,12 +82,15 @@ export function MixMap(props: {
   };
 
   const shown = aim ?? (playingIndex >= 0 ? playingIndex : null);
-  const playhead = playingIndex >= 0 ? ((starts[playingIndex] ?? 0) + Math.min(songTime, mix[playingIndex]?.duration ?? 0)) / total : null;
+  const playingLength = mix[playingIndex]?.duration ?? 0;
+  // the segment is the song's own length; an edit's heard second lands at its share of it
+  const along = heard.edited && heard.length > 0 ? (heard.time / heard.length) * playingLength : heard.time;
+  const playhead = playingIndex >= 0 ? ((starts[playingIndex] ?? 0) + Math.min(along, playingLength)) / total : null;
   const label = shown === null
     ? `${mix.length} songs, ${clock(total)}. ${playWords}`
     : aim !== null
       ? `Let go to play from ${aim + 1}: ${mix[aim].title}`
-      : `Playing ${shown + 1} of ${mix.length}: ${mix[shown].title}, ${clock(songTime)} of ${clock(mix[shown].duration)}`;
+      : `Playing ${shown + 1} of ${mix.length}: ${mix[shown].title}, ${clock(heard.time)} of ${clock(shown === playingIndex && heard.edited ? heard.length : mix[shown].duration)}`;
   return (
     <div className="pe-map">
       <div

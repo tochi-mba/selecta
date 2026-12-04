@@ -191,3 +191,16 @@ export function editedChannels(channels: readonly Float32Array[], rate: number, 
     return made;
   });
 }
+
+/** What a progress bar or a lock screen shows for the playing song: the heard second and the heard
+ * length when the song plays an edit (NowState.heard), its own second and length when it does not. */
+export function heardClock(now: { songTime: number; duration: number; heard?: { songTime: number; length: number } | null }): { time: number; length: number } {
+  const heard = now.heard;
+  if (heard && Number.isFinite(heard.songTime) && Number.isFinite(heard.length) && heard.length > 0) return { time: heard.songTime, length: heard.length };
+  return { time: now.songTime, length: now.duration };
+}
+
+/** The song second a seek to `heard` (a heard second, from a lock screen) plays from. */
+export function seekSecond(now: { heard?: { spans: readonly HeardSpan[] } | null }, heard: number): number {
+  return now.heard?.spans.length ? sourceOf(now.heard.spans, heard) : heard;
+}

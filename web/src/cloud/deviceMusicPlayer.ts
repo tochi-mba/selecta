@@ -27,6 +27,8 @@ import { seamShown } from './blendState';
 import { handoffWatcher, noteHandoffHeard, pageOnScreen } from '../audio/handoffHeard';
 import { saveSongLength } from './songLength';
 import { accountSeamPlanner, type AccountSeamAnswer, type AccountSeamAsk } from './accountSeams';
+import type { EditsProvider } from '../engine/schedulerEdits';
+import { songEditsProvider } from './songEdits';
 import { deviceRenderOn, type StudioSong } from './deviceStudio';
 import { makeDeviceStudio } from './studioWiring';
 import { CloudSeams, cloudPairsOf, cloudSeamsOn, withCloudSeams, type CloudPair } from './cloudSeams';
@@ -80,6 +82,8 @@ export type PlayerFacts = {
   /** cloud.offline_playback: a volume (0 to 100) set here while offline, which wins over the
    * session's last word until it has been sent. */
   heldVolume?: number | null;
+  /** planner.song_edits: the playing song's edit as it plays here (BrowserSpeaker.heard). */
+  heard?: ReturnType<BrowserSpeaker['heard']>;
 };
 
 /** The one-vocabulary status for these facts (copy.ts), or null when nothing is playing. */
@@ -156,6 +160,8 @@ export function nowStateFrom(facts: PlayerFacts, sound: { volume: number; muted:
     volume: level == null ? sound.volume : Math.max(0, Math.min(1, level / 100)),
     muted: level === 0 || sound.muted,
     ...(shown.blend ? { blend: shown.blend } : {}),
+    // an edit's own clock for the progress bar, only while that song is the one shown
+    ...(engineHere && facts.heard && shown.position === position ? { heard: { songTime: facts.heard.seconds, length: facts.heard.length, spans: facts.heard.spans } } : {}),
   };
 }
 
@@ -493,6 +499,8 @@ export type SeamWiring = {
   deviceId?: string | null;
   /** The account's planner for each transition (accountSeams.ts); without it this device chooses. */
   planned?: (ask: AccountSeamAsk) => Promise<AccountSeamAnswer>;
+  /** planner.song_edits: each song's edit between its seams (songEdits.ts). */
+  edits?: EditsProvider;
 };
 
 /** Opens the engine from a press and makes this device's speaker. Injectable for tests. */
@@ -556,6 +564,7 @@ export const startBrowserEngine: EngineStarter = async (resolve, queueLength, se
     const speaker = engine.createSpeaker({
       audio: opened, probe, resolve, queueLength, seam, decoded,
       planAhead: seamLeadOn,
+      edits: seams?.edits,
       // devices.background_play: keep time on the audio clock too, read as it runs
       background: backgroundPlayOn,
       level: (buffer) => (seamLeadOn() ? songLevels().of(buffer) : Promise.resolve(1)),
@@ -749,6 +758,11 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     onPlanned: (record) => setSeams((kept) => [...kept, { ...record, pair: [songs.current[record.fromIndex]?.song_id ?? null, songs.current[record.toIndex]?.song_id ?? null] as const }].slice(-SEAMS_KEPT)),
     allowed: () => (browserMovesOn() ? browserMovesAllowed() : undefined),
     stems: stemReading,
+    // planner.song_edits: each song's edit between its seams, as numbers only (songEdits.ts)
+    edits: songEditsProvider({
+      request: (path, init) => apiNow.current(path, init, workspaceId),
+      songIdAt: (index) => songs.current[index]?.song_id ?? null,
+    }),
     // the cloud studio first for its own seams, then the account's planner (cloudSeams.ts)
     planned: withCloudSeams(cloud, accountSeamPlanner({
       request: (path, init) => apiNow.current(path, init, workspaceId),
@@ -897,6 +911,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   const facts: PlayerFacts = {
     mix, view: pb.view, speaking: pb.isSpeaker(), here, engine, refusal,
     serverNow: pb.serverNow(), said: '', seam: seams[seams.length - 1] ?? null, seams, clock,
+    heard: speaker?.heard() ?? null,
     heldVolume: offlinePlaybackOn() ? pb.heldVolume() : null,
   };
   const player = useMemo(() => new LocalFirstPlayer(facts, actions), []);
