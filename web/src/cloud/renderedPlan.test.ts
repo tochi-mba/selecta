@@ -8,6 +8,8 @@ import { accountSeamPlanner, type AccountSeamAsk } from './accountSeams';
 import type { DeviceStudio } from './deviceStudio';
 import { renderWaitMs, settleRendered } from './renderedPlan';
 import { measuredSong, shaOf } from './testAccountFacts';
+import { STRETCH_TIMEOUT_MS } from '../dsp/workers/stretchSpawn';
+import type { SeamSchedule } from '../dsp/seams';
 
 // The planner's choice made ahead, as the seam the scheduler plays: only with cloud.device_render
 // named on, with the live plan kept as what plays instead, and checked against the very songs
@@ -133,5 +135,31 @@ describe('how long the seam waits for a clip', () => {
     // the blend's overlap starts 16 bars before its exit cue, at bar 32
     expect(renderWaitMs(answer, SONG, { index: 0, seconds: 1 }, ask())).toBe(Math.min(90_000, (barAt(32) - 1 - 12) * 1000));
     expect(renderWaitMs(answer, SONG, { index: 0, seconds: barAt(32) - 10 }, ask())).toBe(0);
+  });
+
+  it('ends before the live plan leaves the song, when that is earlier than the top choice (D1)', () => {
+    const answer = { options: [{ option: BLEND }] };
+    // the live plan is a lower option or the fallback, leaving A at bar 20 rather than bar 32
+    const live = { startSeconds: barAt(20) } as SeamSchedule;
+    expect(renderWaitMs(answer, SONG, { index: 0, seconds: 1 }, ask(), live)).toBe((barAt(20) - 1 - 12) * 1000);
+    // a live plan that leaves later changes nothing
+    expect(renderWaitMs(answer, SONG, { index: 0, seconds: 1 }, ask(), { startSeconds: barAt(40) } as SeamSchedule)).toBe((barAt(32) - 1 - 12) * 1000);
+    // a stretched entry is prepared after the wait, so the wait ends that much sooner
+    const stretched = { startSeconds: barAt(20), stretch: {} } as unknown as SeamSchedule;
+    expect(renderWaitMs(answer, SONG, { index: 0, seconds: 1 }, ask(), stretched)).toBe((barAt(20) - 1 - 12 - STRETCH_TIMEOUT_MS / 1000) * 1000);
+  });
+});
+
+describe('a song not in 4/4 (D14)', () => {
+  it('keeps the clip made ahead: the clip carries its own timing', async () => {
+    const waltz = measuredSong();
+    const three: typeof waltz = { ...waltz, row: { ...waltz.row!, beats_per_bar: 3 } };
+    const studio = studioDouble(made());
+    const answer = await accountSeamPlanner({
+      request: account().request, workspaceId: 'ws-made', fileOf: (index) => [11, 12][index] ?? null, shaOf: async (songId) => shaOf(songId),
+      facts: async () => three, heard: () => ({ index: 0, seconds: 1 }), studio: studio as unknown as DeviceStudio,
+    })(ask());
+    expect(studio.clipFor).toHaveBeenCalled();
+    expect(answer && 'schedule' in answer && answer.schedule.chosenBy).toEqual({ by: 'account-rendered' });
   });
 });

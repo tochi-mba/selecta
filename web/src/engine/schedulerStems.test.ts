@@ -134,9 +134,12 @@ describe('a stem move on the scheduler', () => {
       const offset = layer.side === 'a' ? layer.sourceFrom - buffers.a.origin : layer.from - buffers.b.at;
       expect(voice.started[0].offset).toBeCloseTo(offset, 9);
       // each stem's fader goes to its own song's deck, past every native fader
-      let node: unknown = voice.connections[0];
-      while (!(node instanceof FakeGainNode)) node = (node as FakeNode).connections[0];
-      expect((node as FakeGainNode).connections).toContain(layer.side === 'a' ? graph.deckA : graph.deckB);
+      // through its move chain (or the chain's all-pass, D17) to its fader, and on to its deck
+      const deck = layer.side === 'a' ? graph.deckA : graph.deckB;
+      let node = voice.connections[0] as FakeNode;
+      for (let step = 0; step < 32 && !node.connections.includes(deck); step += 1) node = node.connections[0] as FakeNode;
+      expect(node).toBeInstanceOf(FakeGainNode);
+      expect(node.connections).toContain(deck);
     });
     // B's full mix enters at the handover, A's leaves into its stems
     const handover = plan.handoverToNative;
