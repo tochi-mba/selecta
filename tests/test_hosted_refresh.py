@@ -317,3 +317,32 @@ def test_only_this_workspaces_songs_and_refreshed_analyses_count(world, sqlite_e
     assert hosted_facts.outdated(world.engine, world.store, [sha]) == {}
     assert hosted_facts.outdated(world.engine, world.store, []) == {}
     assert hosted_facts.outdated(world.engine, world.store, [sha_for(9)]) == {}
+
+
+def test_a_shared_copy_made_before_the_tone_bars_is_never_reused(monkeypatch):
+    from selecta import hosted_analysis_cache
+
+    now = hosted_analysis_cache.spec_version()
+    monkeypatch.setattr(hosted_analysis_cache, "FEATURES_REVISION", FEATURES_REVISION - 1)
+    assert hosted_analysis_cache.spec_version() != now
+
+
+def test_the_worker_builds_its_core_song_with_the_tone_bars(tmp_path):
+    from selecta.workers import engine_core
+
+    path = _analysis_file(tmp_path / "one.npz", 1, tone=True)
+    side = {"title": "Song 1", "artist": "Artist 1"}
+    with flags.bound({"render.tone_match": True}):
+        built = engine_core.song_from_facts(path, Path("one.flac"), 1, side)
+    assert built.tone(0, 8) == pytest.approx((6.0, -14.0))
+    off = {
+        "render.tone_match": False,
+        "planner.smart_routing": False,
+        "planner.move_shaping": False,
+    }
+    with flags.bound(off):
+        plain = engine_core.song_from_facts(path, Path("one.flac"), 1, side)
+    assert plain.tone_low_bars is None
+    older = _analysis_file(tmp_path / "older.npz", 1, tone=False)
+    with flags.bound({"render.tone_match": True}):
+        assert engine_core.song_from_facts(older, Path("one.flac"), 1, side).tone(0, 8) is None
