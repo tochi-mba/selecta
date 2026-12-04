@@ -8,6 +8,7 @@ import json
 from collections.abc import Mapping
 
 from selecta import flags
+from selecta.planner_core.seam_baseline import SEAM_BASELINE
 
 STUDIO_SESSION = "studio_session"
 
@@ -81,26 +82,30 @@ def render_flags() -> tuple[str, ...]:
 
 
 @functools.cache
-def _defaults() -> Mapping[str, bool]:
+def _baseline() -> Mapping[str, bool]:
+    """Each sound-changing flag's state when the cached seams were made (`SEAM_BASELINE`); a flag
+    missing from that record falls back to its shipped default (a test keeps the record whole)."""
     states = flags.resolve("")
-    return {flag_id: states[flag_id].on for flag_id in render_flags()}
+    return {flag_id: SEAM_BASELINE.get(flag_id, states[flag_id].on) for flag_id in render_flags()}
 
 
 _salt_memo: tuple[object, object, str] | None = None
 
 
 def craft_salt() -> str:
-    """A digest of every flag that changes what a seam sounds like and is not as the build ships
-    it (C7, docs/research/engine-audit-2026-12.md), or "" when every one is. Seam keys add it only
-    when it isn't empty (`seam_kinds.SeamRequest`, `workers.engine_core.hash_part`), so a seam made
-    with the shipped flags keeps its key and its audio, and one made with a craft turned on or a
-    move turned off is never served for the other."""
+    """A digest of every flag that changes what a seam sounds like and is not as it stood when
+    the cached seams were made (`seam_baseline.SEAM_BASELINE`; C7 in
+    docs/research/engine-audit-2026-12.md), or "" when every one is. Seam keys add it only when
+    it isn't empty (`seam_kinds.SeamRequest`, `workers.engine_core.hash_part`), so a seam made
+    with the recorded flags keeps its key and its audio, and one made with a craft turned on or a
+    move turned off is never served for the other, even after that craft's default is turned on.
+    """
     global _salt_memo
     states, answers = flags.effective(), flags.bound_answers()
     memo = _salt_memo
     if memo is not None and memo[0] is states and memo[1] is answers:
         return memo[2]
-    defaults = _defaults()
+    defaults = _baseline()
     changed = {
         flag_id: on for flag_id in render_flags() if (on := flags.on(flag_id)) != defaults[flag_id]
     }

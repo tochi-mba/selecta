@@ -13,11 +13,12 @@ from pathlib import Path
 import pytest
 
 from selecta import flags
-from selecta.planner_core import techniques
+from selecta.planner_core import moves, techniques
 from selecta.planner_core.finish import PASSES, finish, finished, in_mix, mix
 from selecta.planner_core.move_fit import _variety_delta
 from selecta.planner_core.moves import craft_salt, render_flags
 from selecta.planner_core.recipes import all_recipes
+from selecta.planner_core.seam_baseline import SEAM_BASELINE
 from selecta.render import script_json
 from selecta.render.cache_key import canonical_script
 from selecta.render.engine import lacking, render
@@ -186,6 +187,25 @@ def test_an_engine_refuses_an_effect_it_cannot_play_before_reading_audio():
     assert lacking(ducked) == frozenset({"low_duck"})  # only A ducks, under B's kicks
     with pytest.raises(CannotRender, match="the bass ducking"):
         render(ducked, resolver=object())  # never asked for audio
+
+
+def test_seam_keys_follow_the_recorded_flags_not_todays_defaults(monkeypatch):
+    # Every sound-changing flag says how it stood when the cached seams were made, so turning a
+    # craft's default on later still gives its seams new keys (tone match, the duck, the lift).
+    assert set(SEAM_BASELINE) == set(render_flags())
+    for craft in ("render.tone_match", "render.low_duck", "planner.drop_lift", "move.mashup"):
+        assert SEAM_BASELINE[craft] is False
+    recorded = dict(SEAM_BASELINE)
+    recorded["move.echo_out"] = False  # as if echo out had been off when the cache was made
+    monkeypatch.setattr(moves, "SEAM_BASELINE", recorded)
+    monkeypatch.setattr(moves, "_salt_memo", None)
+    moves._baseline.cache_clear()
+    try:
+        assert craft_salt() != ""  # today's default (on) differs from the record
+    finally:
+        monkeypatch.undo()
+        moves._baseline.cache_clear()
+    assert craft_salt() == ""
 
 
 def test_the_ledger_spaces_flashy_and_signature_moves():
