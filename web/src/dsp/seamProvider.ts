@@ -25,7 +25,7 @@ import type { AnalysisResponse } from './workers/analysisWorker';
 import { analyseInWorker, spawnAnalysisWorker } from './workers/spawn';
 import { seamWorkStarted } from './seamWork';
 import { fadeSchedule, type SeamSchedule, type StretchedClip, type TrackTiming } from './seams';
-import { scriptSeam, type Ability, type ScriptRequest, type SeamAbilities } from './seamScript';
+import { RECENT_MOVES, scriptSeam, type Ability, type ScriptRequest, type SeamAbilities } from './seamScript';
 import { isStemMove, withStemMove, type StemReading, type StemStretcher } from './stemSchedule';
 import { rampCurve, timeStretch } from './stretch';
 import type { StretchRamp } from './stretchLimits';
@@ -259,7 +259,7 @@ function mixHistory(planned: ReadonlyMap<number, string>, beforeIndex: number): 
     usedMoves[move] = (usedMoves[move] ?? 0) + 1;
     recentMoves.push(move);
   }
-  return { usedMoves, recentMoves: recentMoves.slice(-4) };
+  return { usedMoves, recentMoves: recentMoves.slice(-RECENT_MOVES) };
 }
 
 /** A SeamProvider (engine/scheduler.ts) over the analysis and the seam script. */

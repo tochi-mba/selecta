@@ -97,6 +97,12 @@ export type SeamAbilities = {
   echo: Ability;
 };
 
+/** The earlier moves a seam is chosen with, newest last: the technique ledger's window
+ * (`RECENT_WINDOW` in src/selecta/planner_core/techniques.py, `hosted_context.RECENT_MOVES`), so
+ * the browser's own choice, the device studio and the cloud studio all look as far back as the
+ * server does. */
+export const RECENT_MOVES = 12;
+
 export interface ScriptRequest {
   a: TrackTiming;
   b: TrackTiming;
@@ -119,7 +125,8 @@ export interface ScriptRequest {
   taste?: Readonly<Record<string, number>>;
   /** Counts of moves already used earlier in this mix, for DJ variety. */
   usedMoves?: Readonly<Record<string, number>>;
-  /** Ordered list of the most recent moves used earlier in this mix, for back-to-back cooldown. */
+  /** Ordered list of the most recent moves used earlier in this mix, for back-to-back cooldown,
+   * at most `RECENT_MOVES` of them. */
   recentMoves?: readonly string[];
   /** cloud.phase_lock: an unstretched overlap may drift this many milliseconds, not an eighth of a
    * beat (about 59 ms at 128 BPM, well into a flam). */
