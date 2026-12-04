@@ -205,7 +205,10 @@ def _storage(engine: Engine, env: Mapping[str, str], plan: Plan) -> None:
             mirror = drain_deletion_mirror(engine, client, bucket)
             if mirror.failed or mirror.pending:
                 # Never purge an object whose tombstone isn't safely mirrored offsite.
-                raise RuntimeError(f"{mirror.failed} tombstones failed to mirror")
+                raise RuntimeError(
+                    f"{mirror.failed} tombstones failed to mirror to {bucket}, "
+                    f"{mirror.pending} waiting"
+                )
             return drain_physical_deletions(engine, client, buckets=storage_api.buckets())
         finally:
             getattr(client, "close", lambda: None)()

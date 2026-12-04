@@ -1,0 +1,48 @@
+{
+  "about": "When each Render environment is awake. scripts/cloud_power.py reads this; .github/workflows/cloud-power.yml applies it every 15 minutes and is the wake button. Runbook: docs/operations/cloud-power.md. Owner decisions (ADR-0409): staging awake weekdays 09:00 to 18:00 UK time, database included (2026-12-04); production asleep until launch, awake only when woken by hand (2026-12-04). Only staging deploys on a wake (its deploy hooks); production is deployed by hand. An environment missing here is refused.",
+  "timezone": "Europe/London",
+  "environments": {
+    "staging": {
+      "enabled": true,
+      "awake": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri"
+          ],
+          "from": "09:00",
+          "to": "18:00"
+        }
+      ],
+      "lead_minutes": 30,
+      "wake_hours": 3,
+      "databases": true,
+      "services": [
+        "selecta-maintain-staging",
+        "selecta-api-staging",
+        "selecta-gateway-staging"
+      ],
+      "database": "selecta-db-staging",
+      "api_service": "selecta-api-staging",
+      "deploys_on_wake": true
+    },
+    "production": {
+      "enabled": true,
+      "awake": [],
+      "lead_minutes": 0,
+      "wake_hours": 3,
+      "databases": true,
+      "deploys_on_wake": false,
+      "services": [
+        "selecta-maintain-production",
+        "selecta-api-production",
+        "selecta-gateway-production"
+      ],
+      "database": "selecta-db-production",
+      "api_service": "selecta-api-production"
+    }
+  }
+}

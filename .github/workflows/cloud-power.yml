@@ -1,0 +1,112 @@
+name: cloud power
+
+# Staging sleeps outside weekday working hours, production sleeps until launch, and either wakes
+# by hand (owner decisions 2026-12-04;
+# ADR-0409, "Staging sleeps outside working hours"; runbook docs/operations/cloud-power.md).
+# Every 15 minutes the schedule in infra/power/schedule.json is applied. Run workflow, here or in
+# the GitHub phone app, wakes an environment for a few hours, puts it to sleep, or reports it.
+# RENDER_API_KEY is a secret of the protected `staging` environment. Only
+# scripts/cloud_power.py reads it, and that script refuses any environment not in the schedule
+# and any resource whose name does not end in its environment's name. Production is reached
+# from this staging-environment job on purpose: a Render key covers the workspace anyway, and
+# production's GitHub environment waits for an approval. A wake that finds staging behind main
+# deploys the newest image with the same hooks and steps as deploy.yml's staging_hooks job.
+
+# The script reads manual wakes and sleeps back from these titles: keep the shape.
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('{0} {1} for {2}h', inputs.action, inputs.environment, inputs.hours) || 'schedule' }}
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *" # every 15 minutes, away from the busy top of the hour
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "wake, sleep, or status"
+        type: choice
+        options: [wake, sleep, status]
+        default: wake
+      environment:
+        description: "Which environment"
+        type: choice
+        options: [staging, production]
+        default: staging
+      hours:
+        description: "How long a wake lasts outside the awake hours"
+        type: choice
+        options: ["1", "3", "6", "12"]
+        default: "3"
+
+# Nothing by default; the job asks for exactly what it needs.
+permissions: {}
+
+concurrency:
+  group: cloud-power-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  power:
+    name: Sleep or wake
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: staging
+      deployment: false # read the secrets without logging a deployment every 15 minutes
+    permissions:
+      actions: read # the manual runs' titles and deploy.yml's runs
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sleep, wake or report
+        id: power
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          ACTION: ${{ inputs.action }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        # The schedule applies production first, then staging, whose outputs drive the steps below.
+        run: |
+          if [[ -n "${ACTION}" ]]; then
+            python3 scripts/cloud_power.py "$ACTION" --environment "$ENVIRONMENT"
+          else
+            status=0
+            python3 scripts/cloud_power.py apply --environment production || status=$?
+            python3 scripts/cloud_power.py apply --environment staging || status=$?
+            exit "$status"
+          fi
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        if: steps.power.outputs.woke == 'true'
+        with:
+          version: "0.12.15" # matches infra/docker/service.Dockerfile
+      - name: Render services to the newest image
+        if: steps.power.outputs.deploy_tag != ''
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/selecta-service
+          TAG: ${{ steps.power.outputs.deploy_tag }}
+          RENDER_DEPLOY_HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+          RENDER_DEPLOY_HOOK_GATEWAY: ${{ secrets.RENDER_DEPLOY_HOOK_GATEWAY }}
+          RENDER_DEPLOY_HOOK_MAINTAIN: ${{ secrets.RENDER_DEPLOY_HOOK_MAINTAIN }}
+        run: bash infra/deploy/staging_hooks.sh render
+      - name: API and gateway ready
+        if: steps.power.outputs.wait_tag != ''
+        env:
+          TAG: ${{ steps.power.outputs.wait_tag }}
+          API: ${{ vars.SELECTA_STAGING_API_URL || 'https://api.staging.selectadj.app' }}
+          GATEWAY: ${{ vars.SELECTA_STAGING_GATEWAY_URL || 'https://gateway.staging.selectadj.app' }}
+        run: bash infra/deploy/staging_hooks.sh wait
+      - name: Modal workers from the same commit
+        if: steps.power.outputs.deploy_tag != ''
+        env:
+          SELECTA_ENVIRONMENT: staging
+          PYTHONIOENCODING: utf-8
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        # the same Modal client uv.lock pins
+        run: uv tool run --from 'modal==1.6.4' modal deploy infra/modal/selecta_workers.py --env staging
+      - name: Smoke test
+        if: steps.power.outputs.wait_tag != ''
+        env:
+          API: ${{ vars.SELECTA_STAGING_API_URL || 'https://api.staging.selectadj.app' }}
+          GATEWAY: ${{ vars.SELECTA_STAGING_GATEWAY_URL || 'https://gateway.staging.selectadj.app' }}
+        run: uv run --no-project --with httpx python infra/deploy/smoke.py --api "$API" --gateway "$GATEWAY"
