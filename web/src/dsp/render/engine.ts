@@ -12,7 +12,8 @@ import { fineWarp, monoOf, onsetOffset } from './envelope';
 import { type Channels, splitBands, sweepFilter } from './filters';
 import { RENDER_IMPLEMENTATION } from './ids';
 import { f32, interp, pyRound, roundHalfEven } from './npy';
-import { limit, limitMeasured, peaksDb } from './peakLimit';
+import { governedPeakDb, limitMixed } from './limitSpan';
+import { limit } from './peakLimit';
 import { aSourceStart, bSourceEnd, EFFECT_WORDS, heardWarp, linearGain, needs, type Part, SAMPLE_RATE, type SourceRef, type TransitionScript } from './script';
 import { stretchToWarp, type Stretcher } from './warpStretch';
 
@@ -40,8 +41,9 @@ export interface Rendered {
   driftMs: { a: number; b: number; nudge: number };
   nudgeSeconds: number;
   implementation: string;
-  /** The clip's true peak in dBTP, from the envelope the limiter already measured (peakLimit.ts
-   * `limitMeasured`), so the audit need not measure the whole clip again. */
+  /** The clip's true peak in dBTP where its limiter governs (limitSpan.ts `governed`), from the
+   * envelope the limiter already measured (peakLimit.ts `limitMeasured`), so the audit need not
+   * measure the clip again. */
   truePeakDb?: number;
 }
 
@@ -251,12 +253,13 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
     else if (lanes) sideA = sum(sideA, moved.dry);
   }
   stage('mixed', mixed);
-  const limited = limitMeasured(mixed);
+  // only where the clip mixes, so its ends are the songs as the player joins them (audit C12)
+  const limited = limitMixed(script, mixed);
   return {
     status: 'ready',
     script,
     audio: limited.audio,
-    truePeakDb: peaksDb(limited.peaks),
+    truePeakDb: governedPeakDb(script, limited.peaks),
     aDry: sideA,
     bDry: sideB,
     driftMs: { a: pyRound(placedA.drift * 1000, 2), b: pyRound(placedB.drift * 1000, 2), nudge: pyRound(nudge * 1000, 2) },

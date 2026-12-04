@@ -153,15 +153,31 @@ def true_peaks(audio: np.ndarray) -> np.ndarray:
     return fine[: usable * 4].reshape(usable, 4, audio.shape[1]).max(axis=(1, 2))
 
 
-def limit(audio: np.ndarray, ceiling_db: float = -1.1, release_ms: float = 80.0) -> np.ndarray:
-    """A look-ahead limiter that leaves anything under the ceiling sample-identical."""
+def limit(
+    audio: np.ndarray,
+    ceiling_db: float = -1.1,
+    release_ms: float = 80.0,
+    span: tuple[int, int] | None = None,
+    edge: int = 0,
+) -> np.ndarray:
+    """A look-ahead limiter that leaves anything under the ceiling sample-identical.
+
+    With `span` (first sample, one past the last) only peaks inside it are held down: the gain is
+    exactly 1 from one window (`release_ms`) beyond it, and exactly 1 on the first and last `edge`
+    samples, eased in over one window after them, so a clip's ends stay the songs themselves
+    (`render.limit_span`)."""
     ceiling = 10.0 ** (ceiling_db / 20.0)
     peak = true_peaks(audio)
     if peak.size < audio.shape[0]:
         peak = np.pad(peak, (0, audio.shape[0] - peak.size), mode="edge")
     peak = np.maximum(peak, np.max(np.abs(audio), axis=1))
     needed = np.minimum(1.0, ceiling / np.maximum(peak, 1e-9))
-    if needed.min() >= 1.0:
+    count = needed.shape[0]
+    if span is not None:
+        lo, hi = max(0, min(count, span[0])), max(0, min(count, span[1]))
+        needed[:lo] = 1.0
+        needed[max(lo, hi) :] = 1.0
+    if count == 0 or needed.min() >= 1.0:
         return audio
     from scipy.ndimage import minimum_filter1d, uniform_filter1d
 
@@ -169,6 +185,13 @@ def limit(audio: np.ndarray, ceiling_db: float = -1.1, release_ms: float = 80.0)
     held = minimum_filter1d(needed, size=hold, mode="nearest")
     smooth = uniform_filter1d(held, size=hold, mode="nearest")
     gain = np.minimum(smooth, needed)
+    if span is not None:
+        gain[: max(0, lo - hold)] = 1.0
+        gain[min(count, hi + hold) :] = 1.0
+        index = np.arange(count, dtype=np.float64)
+        ease = np.clip(np.minimum(index - edge, count - 1 - edge - index) / hold, 0.0, 1.0)
+        eased = (1.0 - (1.0 - gain.astype(np.float64)) * ease).astype(np.float32)
+        gain = np.where(ease < 1.0, eased, gain)
     return audio * gain[:, None].astype(np.float32)
 
 

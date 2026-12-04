@@ -33,6 +33,8 @@ def load_features(*args, **kwargs):
 
 TARGET_LUFS = -14.0
 PEAK_CEILING_DB = -1.0
+CLIP_CEILING_DB = -1.1
+"""The true peak a rendered clip is held to where its songs mix (`render.dsp.limit`)."""
 VOCAL_MARGIN = 0.25
 HOOK_LEAD_BARS = (4, 8, 16)
 # analysis.drops: a drop is a section that comes in this much louder than the bars before it (the
@@ -167,6 +169,13 @@ class SongInfo:
     def gain_db(self) -> float:
         """Loudness match, held back so a quiet song isn't pushed into clipping."""
         return float(min(TARGET_LUFS - self.lufs, PEAK_CEILING_DB - self.peak_db))
+
+    @property
+    def headroom_db(self) -> float:
+        """How far the song's loudest sample sits under the clip limiter's ceiling once it plays
+        at `gain_db`: `CLIP_CEILING_DB - (peak_db + gain_db)`. A song held back by its own peak
+        has none (-0.1 dB); a loud master turned down to the target has the most."""
+        return float(CLIP_CEILING_DB - (self.peak_db + self.gain_db))
 
     @property
     def period(self) -> float:

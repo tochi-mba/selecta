@@ -11,8 +11,8 @@ import { excessRoughness, HARMONY_LIMIT } from './auditHarmony';
 import type { Rendered } from './engine';
 import { monoOf, transientEnvelope } from './envelope';
 import { type Channels, LOW_SPLIT_HZ, zeroPhaseLowpass } from './filters';
+import { mixedTruePeakDb } from './limitSpan';
 import { arange, argmax, f32, interp, meanF32, percentile, pyRound } from './npy';
-import { truePeakDb } from './peakLimit';
 import type { AuditFacts } from './repair';
 import { Curve, type Part, SAMPLE_RATE, type TransitionScript } from './script';
 
@@ -243,10 +243,18 @@ export function levelDb(audio: Channels, from: number, to: number): number {
 
 const span = (from: number, to: number, length: number): number => Math.max(0, Math.min(to, length) - from);
 
+/** `_killed_from`: where a drop lift's kill begins (`meta.drop_lift.kill`), or infinity. The bass
+ * goes there on purpose, so A's level is read before it. */
+function killedFrom(script: TransitionScript): number {
+  const lift = script.meta.drop_lift;
+  const kill = lift && typeof lift === 'object' && !Array.isArray(lift) && !(lift instanceof Curve) ? lift.kill : undefined;
+  return typeof kill === 'number' ? kill : Infinity;
+}
+
 function entryLevel(rendered: Rendered): Check {
   const [start, end] = rendered.script.overlap;
   const window = Math.trunc(3.0 * SAMPLE_RATE);
-  const aEnd = Math.trunc(start * SAMPLE_RATE);
+  const aEnd = Math.trunc(Math.min(start, killedFrom(rendered.script)) * SAMPLE_RATE);
   const bBegin = Math.trunc(end * SAMPLE_RATE);
   const length = rendered.audio[0].length;
   const beforeFrom = Math.max(0, aEnd - window);
@@ -315,8 +323,9 @@ export function audit(rendered: Rendered, vocalSpans: VocalSpans = {}): AuditRep
   ]) {
     if (item !== null) report.checks.push(item);
   }
-  // the limiter's own envelope of the clip when the renderer passed it on (engine audit D10)
-  const peak = rendered.truePeakDb ?? truePeakDb(rendered.audio);
+  // where the clip mixes (audit C12), from the limiter's own envelope when the renderer passed it
+  // on (engine audit D10)
+  const peak = rendered.truePeakDb ?? mixedTruePeakDb(script, rendered.audio);
   report.checks.push(check('true peak', peak <= TRUE_PEAK_LIMIT_DB + 0.1, pyRound(peak, 2), TRUE_PEAK_LIMIT_DB, 'dBTP', 'change_recipe'));
   const stretch = Math.max(script.a.warp.maxStretch, script.b.warp.maxStretch);
   report.checks.push(check('stretch', stretch <= STRETCH_LIMIT, pyRound(stretch * 100, 2), STRETCH_LIMIT * 100, '%', 'change_recipe'));

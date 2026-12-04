@@ -9,6 +9,11 @@
  * The limiter and the audit share one true-peak envelope (engine audit D10): `limitMeasured`
  * hands back the envelope of the clip it returns, measured again only around the samples its gain
  * changed, and the renderer passes the clip's true peak on to the audit (`Rendered.truePeakDb`).
+ *
+ * A clip is limited only where it mixes (audit C12, limitSpan.ts): with a `span`, only peaks
+ * inside it are held down, the gain is exactly 1 from one window beyond it and on the clip's first
+ * and last `edge` samples, eased in over one window after them (`dsp.limit`), and only the span is
+ * measured.
  */
 
 import { resamplePlan } from '../analysis/resample';
@@ -106,19 +111,39 @@ export function uniformFilter(values: Float32Array, size: number): Float32Array 
   return out;
 }
 
+/** Where `limit` may act (limitSpan.ts): `span` is [first sample, one past the last], and the
+ * gain is exactly 1 on the first and last `edge` samples. */
+export interface LimitOptions {
+  span?: readonly [number, number];
+  edge?: number;
+}
+
+/** The samples a limiter with these options reads peaks for: the span, clipped; the whole clip
+ * without one. */
+function spanOf(n: number, options: LimitOptions): [number, number] {
+  const { span } = options;
+  if (!span) return [0, n];
+  const lo = Math.max(0, Math.min(n, span[0]));
+  return [lo, Math.max(lo, Math.max(0, Math.min(n, span[1])))];
+}
+
 /** `limit`: a look-ahead limiter that leaves anything under the ceiling sample-identical.
  * Returns the input itself when nothing needs to change. */
-export function limit(audio: Channels, ceilingDb = -1.1, releaseMs = 80): Channels {
-  const gain = limiterGain(audio, truePeaks(audio), ceilingDb, releaseMs);
+export function limit(audio: Channels, ceilingDb = -1.1, releaseMs = 80, options: LimitOptions = {}): Channels {
+  const [lo, hi] = spanOf(audio[0].length, options);
+  const gain = limiterGain(audio, truePeaks(audio, lo, hi), ceilingDb, releaseMs, options);
   return gain === null ? audio : gained(audio, gain);
 }
 
 /** `limit`, and the true-peak envelope of the clip it returns: the input's own where the gain left
  * every sample a base reads untouched, measured again only around the samples it changed, so the
  * envelope is exactly `truePeaks` of the returned clip without measuring the whole clip twice. */
-export function limitMeasured(audio: Channels, ceilingDb = -1.1, releaseMs = 80): { audio: Channels; peaks: Float32Array } {
-  const peaks = truePeaks(audio);
-  const gain = limiterGain(audio, peaks, ceilingDb, releaseMs);
+export function limitMeasured(audio: Channels, ceilingDb = -1.1, releaseMs = 80, options: LimitOptions = {}): { audio: Channels; peaks: Float32Array } {
+  // with a span, only the span is measured: the envelope is exact there (and around every changed
+  // sample), and 0 elsewhere
+  const [lo, hi] = spanOf(audio[0].length, options);
+  const peaks = truePeaks(audio, lo, hi);
+  const gain = limiterGain(audio, peaks, ceilingDb, releaseMs, options);
   if (gain === null) return { audio, peaks };
   const out = gained(audio, gain);
   const { reach } = resamplePlan(SAMPLE_RATE, SAMPLE_RATE * UPSAMPLE);
@@ -143,23 +168,38 @@ export function limitMeasured(audio: Channels, ceilingDb = -1.1, releaseMs = 80)
   return { audio: out, peaks: measured };
 }
 
-/** The limiter's gain for each sample, or null when every sample is under the ceiling already. */
-function limiterGain(audio: Channels, peak: Float32Array, ceilingDb: number, releaseMs: number): Float32Array | null {
+/** The limiter's gain for each sample, or null when every sample is under the ceiling already.
+ * With a span, `peak` need only hold the span's samples. */
+function limiterGain(audio: Channels, peak: Float32Array, ceilingDb: number, releaseMs: number, options: LimitOptions = {}): Float32Array | null {
   const ceiling = f32(10 ** (ceilingDb / 20));
   const n = audio[0].length;
+  const [lo, hi] = spanOf(n, options);
   const floor = f32(1e-9);
   const needed = new Float32Array(n);
   let smallest = Infinity;
   for (let index = 0; index < n; index += 1) {
-    let value = peak[index];
-    for (const channel of audio) value = Math.max(value, Math.abs(channel[index]));
-    needed[index] = Math.min(1, f32(ceiling / Math.max(value, floor)));
+    if (index < lo || index >= hi) {
+      needed[index] = 1;
+    } else {
+      let value = peak[index];
+      for (const channel of audio) value = Math.max(value, Math.abs(channel[index]));
+      needed[index] = Math.min(1, f32(ceiling / Math.max(value, floor)));
+    }
     if (needed[index] < smallest) smallest = needed[index];
   }
-  if (smallest >= 1) return null;
+  if (n === 0 || smallest >= 1) return null;
   const hold = Math.max(3, Math.trunc((releaseMs / 1000) * SAMPLE_RATE)) | 1;
   const smooth = uniformFilter(minimumFilter(needed, hold), hold);
-  return Float32Array.from(smooth, (value, index) => Math.min(value, needed[index]));
+  const gain = Float32Array.from(smooth, (value, index) => Math.min(value, needed[index]));
+  if (!options.span) return gain;
+  const edge = options.edge ?? 0;
+  for (let index = 0; index < n; index += 1) {
+    // exactly 1 a window beyond the span, and on the clip's ends, eased in over a window
+    if (index < lo - hold || index >= hi + hold) gain[index] = 1;
+    const ease = Math.min(1, Math.max(0, Math.min(index - edge, n - 1 - edge - index) / hold));
+    if (ease < 1) gain[index] = f32(1 - (1 - gain[index]) * ease);
+  }
+  return gain;
 }
 
 function gained(audio: Channels, gain: Float32Array): Channels {

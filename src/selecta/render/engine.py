@@ -10,7 +10,7 @@ import numpy as np
 from selecta import audio as audio_io
 from selecta import jobs
 from selecta.config import SAMPLE_RATE
-from selecta.render import dsp
+from selecta.render import dsp, limit_span
 from selecta.render import duck as low_duck
 from selecta.render.script import EFFECT_WORDS, KeyMove, Part, TransitionScript, Warp, needs
 from selecta.render.sources import LocalFiles, SourceRef, SourceResolver
@@ -286,7 +286,8 @@ def render(
             side_b = side_b + dry
         elif lanes:
             side_a = side_a + dry
-    mixed = dsp.limit(mixed)
+    # only where the clip mixes, so its ends are the songs as the player joins them (audit C12)
+    mixed = limit_span.limit(script, mixed)
     return Rendered(
         script,
         mixed,

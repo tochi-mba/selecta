@@ -175,7 +175,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `planner.calibrated_gates` | **Gates from your ratings.** The planner's limits on tempo gap, key distance, beat grid and overlap length use the values `selecta calibrate --apply` fitted to your Good and Bad clicks, within safe bounds. Off: the hand-set limits. Off until the owner chooses to apply a fit. |  |
 | `planner.song_edits` | **Song edits.** A song can skip a cold intro or a weak verse, loop a groove, or leave on its chorus, always cut on a downbeat where the music matches on both sides. Between the seam into a song and the seam out of it, the planner reads only the song's facts (POST /api/planning/edits) and answers the parts of the song to play, in order; the browser plays them in both Cloud modes, joined with short ramps on the downbeats, and a cloud library export and `selecta set-mix` join them the same way. The Desktop player plays every song straight. |  |
 | `render.low_duck` | **Kick ducking.** While two songs overlap, the first song's bass dips a little on each of the next song's kicks, so the low end stays clean. |  |
-| `planner.drop_lift` | **Drop lift.** Before the next song's drop, the playing song's bass is pulled out for a beat or two and comes back on the one, so the drop lands harder. |  |
+| `planner.drop_lift` | **Drop lift.** Before the next song's drop, the playing song's bass is pulled out for a beat to two bars and comes back on the one, a little louder where the song has room, so the drop lands harder. At most one drop in four. |  |
 | `render.tone_match` | **Tone match.** Over the overlap, the next song's bass and treble are eased toward the first song's, then back to its own sound, so the change in tone is gentle. |  |
 
 ## Requests
