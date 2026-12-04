@@ -40,7 +40,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
 
 from selecta import hosted_brain, hosted_caps, hosted_limits, hosted_status
-from selecta.config import ANALYSIS_VERSION
+from selecta.config import ANALYSIS_KEY_VERSION, ANALYSIS_VERSION
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
@@ -67,7 +67,9 @@ def _hash(payload: dict[str, Any]) -> str:
 
 
 def analysis_hash(sha256: str) -> str:
-    return _hash({"source_sha256": sha256, "analysis": ANALYSIS_VERSION})
+    """A song's hosted analysis, filed under the pinned `ANALYSIS_KEY_VERSION`: a newer analysis
+    replaces an older one in place (`prepare_songs`)."""
+    return _hash({"source_sha256": sha256, "analysis": ANALYSIS_KEY_VERSION})
 
 
 def seam_hash(a_sha256: str, b_sha256: str, style: str | None,

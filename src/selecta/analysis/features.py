@@ -43,6 +43,11 @@ class SongFeatures:
     """Per-bar spectral centroid in Hz, for adaptive filter & brightness shaping."""
     sub_bass_bars: np.ndarray | None = None
     """Per-bar sub-bass share (<90 Hz vs <200 Hz) in [0, 1], distinguishing 808/log-drum sub."""
+    tone_low_bars: np.ndarray | None = None
+    """Per-bar bass against the middle in dB: power below 200 Hz over 200 Hz to 2.5 kHz
+    (`tone_bars`), the renderer's own low and mid bands."""
+    tone_high_bars: np.ndarray | None = None
+    """Per-bar treble against the middle in dB: power from 2.5 kHz up over 200 Hz to 2.5 kHz."""
 
 
 def _bar_frames(bar_times: np.ndarray, duration: float) -> np.ndarray:
@@ -130,7 +135,41 @@ def extract(
     low_mask = frequencies < 200.0
     sub_share = power[sub_mask].sum(axis=0) / np.maximum(power[low_mask].sum(axis=0), 1e-10)
     features.sub_bass_bars = np.clip(_aggregate(sub_share, frames)[0], 0.0, 1.0).astype(np.float32)
+    features.tone_low_bars, features.tone_high_bars = tone_bars(power, frequencies, frames)
     return features
+
+
+TONE_LOW_HZ = 200.0
+"""The renderer's low band ends here (`render.dsp.LOW_SPLIT_HZ`)."""
+TONE_HIGH_HZ = 2500.0
+"""And its high band starts here (`render.dsp.HIGH_SPLIT_HZ`). At the 22,050 Hz analysis rate
+the high band runs to 11 kHz, so nothing above that (no 8 to 16 kHz air band) is measured."""
+TONE_DB_RANGE = (-40.0, 40.0)
+"""Each tone number is held within this: past it a bar is all bass or all hiss, and a tone match
+corrects at most a few dB anyway (`planner_core.tone_match`)."""
+TONE_FLOOR = 1e-10
+
+
+def tone_bars(
+    power: np.ndarray, frequencies: np.ndarray, frames: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Each bar's bass and treble against its middle, in dB: the bar's mean power below
+    `TONE_LOW_HZ`, and from `TONE_HIGH_HZ` up, each over its mean power between them. Summed in
+    float64 per frame and per bar, so the browser's port (`features.ts`) lands on the same
+    numbers. A silent bar reads 0 dB (no opinion); every value is within `TONE_DB_RANGE`."""
+    # the bins rise with frequency, so each band is one slice of rows (a view, never a copy)
+    first_mid = int(np.searchsorted(frequencies, TONE_LOW_HZ, side="left"))
+    first_high = int(np.searchsorted(frequencies, TONE_HIGH_HZ, side="left"))
+    bands = np.stack(
+        [
+            power[rows].sum(axis=0, dtype=np.float64)
+            for rows in (slice(0, first_mid), slice(first_mid, first_high), slice(first_high, None))
+        ]
+    )
+    low, mid, high = np.maximum(_aggregate(bands, frames), TONE_FLOOR)
+    tone_low = np.clip(10.0 * np.log10(low / mid), *TONE_DB_RANGE)
+    tone_high = np.clip(10.0 * np.log10(high / mid), *TONE_DB_RANGE)
+    return tone_low.astype(np.float32), tone_high.astype(np.float32)
 
 
 def vocal_activity_bars(

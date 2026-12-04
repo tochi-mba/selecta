@@ -22,7 +22,7 @@ from typing import Any
 
 from sqlalchemy.engine import Connection
 
-from selecta.config import ANALYSIS_VERSION
+from selecta.config import ANALYSIS_VERSION, FEATURES_REVISION
 from selecta.storage import shared_derivations
 from selecta.storage.artifacts import DEFAULT_BUCKETS, Buckets
 from selecta.storage.keys import Bucket, shared_analysis_key
@@ -44,6 +44,9 @@ def spec_version(
     payload = json.dumps(
         {
             "analysis": ANALYSIS_VERSION,
+            # the bar features a copy holds, so a copy made before the tone bars is never reused
+            # for an analysis that should have them
+            "features": FEATURES_REVISION,
             "beats": beats_checkpoint,
             "key": key_model,
             "rhythm_fit": bool(rhythm_fit),

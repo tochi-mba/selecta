@@ -18,14 +18,15 @@ import { roundHalfEven, pyRound } from './numeric';
 import { onsetEnvelope } from './onsetEnvelope';
 import { resample } from './resample';
 import type { Section } from './sections';
-import { camelotOfKey, CHROMA_KEY_CONFIDENCE, chromaKey } from './songKey';
+import { camelotOfKey, chromaKeyEdma } from './songKey';
 import { pyloudnormIntegrated, samplePeakDecibels } from './songLoudness';
 
 export { DEVICE_ANALYSIS_IMPLEMENTATION, PYTHON_ANALYSIS_VERSION };
 /** Bins in the whole-song waveform strip (`features.PEAK_BINS`). */
 export const PEAK_BINS = 1600;
 
-/** The `analysis` row, as `pipeline.analyse_song` writes it, the key being the chroma key. */
+/** The `analysis` row, as `pipeline.analyse_song` writes it, the key being the chroma key Python
+ * falls back to (`key.chroma_key_edma`), with its confidence. */
 export interface AnalysisRow {
   bpm: number;
   constant_tempo: 0 | 1;
@@ -61,6 +62,9 @@ export interface SongArrays {
   keyness_bars?: Float32Array;
   centroid_bars?: Float32Array;
   sub_bass_bars?: Float32Array;
+  /** Bass and treble against the middle per bar, in dB (`features.tone_bars`). */
+  tone_low_bars?: Float32Array;
+  tone_high_bars?: Float32Array;
   raw_beats: Float32Array;
   raw_downbeats: Float32Array;
   peaks: Uint8Array;
@@ -157,15 +161,15 @@ export function analyseSong(
   detail.grid = grid;
   detail.features = features;
   detail.frames = frames;
-  const key = chromaKey(features.chromaProfile);
+  const key = chromaKeyEdma(features.chromaProfile);
   const row: AnalysisRow = {
     bpm: pyRound(grid.bpm, 2),
     constant_tempo: grid.constantTempo ? 1 : 0,
     grid_confidence: pyRound(grid.confidence, 3),
     beats_per_bar: grid.beatsPerBar,
-    key,
-    camelot: camelotOfKey(key),
-    key_confidence: CHROMA_KEY_CONFIDENCE,
+    key: key.key,
+    camelot: camelotOfKey(key.key),
+    key_confidence: key.confidence,
     key_agrees_chroma: 1,
     lufs: pyRound(lufs, 2),
     peak_db: pyRound(peakDb, 2),
@@ -188,6 +192,9 @@ export function analyseSong(
     ...(features.keynessBars ? { keyness_bars: features.keynessBars } : {}),
     ...(features.centroidBars ? { centroid_bars: features.centroidBars } : {}),
     ...(features.subBassBars ? { sub_bass_bars: features.subBassBars } : {}),
+    ...(features.toneLowBars && features.toneHighBars
+      ? { tone_low_bars: features.toneLowBars, tone_high_bars: features.toneHighBars }
+      : {}),
     raw_beats: Float32Array.from(grid.rawBeats),
     raw_downbeats: Float32Array.from(grid.rawDownbeats),
     peaks: waveformPeaks(prepared.mono),

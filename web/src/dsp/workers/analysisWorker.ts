@@ -15,7 +15,7 @@ import { estimateKey, type KeyEstimate } from '../analysis/key';
 import { estimateTempo, type TempoEstimate } from '../analysis/tempo';
 import { integratedLoudness, samplePeakDb } from '../loudness';
 import { tonalProfile, type TonalProfile } from '../analysis/tonalProfile';
-import { browserBeatSource } from '../analysis/beatSource';
+import { browserBeatSource, type BeatEstimate, type SyncBeatSource } from '../analysis/beatSource';
 import { readBeatModelBytes } from '../analysis/beatThis/model';
 import { loadBeatRuntime, type BeatRuntime } from '../analysis/beatThis/runtime';
 import { beatThisSource } from '../analysis/beatThis/source';
@@ -40,6 +40,9 @@ export interface AnalysisRequest {
   /** `song` with the neural beat tracker: the fingerprint of the verified model kept in this
    * browser's private storage (analysis/beatThis/gate.ts chose it). */
   beatModel?: { sha256: string };
+  /** `song` with the beats an earlier measurement of the same bytes found (a newer analysis port
+   * measuring again, `cloud/tonalProfiles.ts`): no tracker runs, the rest is measured as usual. */
+  keptBeats?: BeatEstimate;
 }
 
 export interface AnalysisResponse {
@@ -82,7 +85,8 @@ export function analyse(request: AnalysisRequest): AnalysisResponse {
       response.peakDb = samplePeakDb(request.channels);
     }
     if (tasks.has('song') && request.channels?.length) {
-      const measured = measureSong(request.channels, request.sampleRate, browserBeatSource);
+      const kept = keptBeatSource(request.keptBeats);
+      const measured = measureSong(request.channels, request.sampleRate, kept ?? browserBeatSource);
       response.facts = measured.facts;
       // the profile from the same 22,050 Hz signal, so a song is decoded once for both
       if (tasks.has('profile') && request.pcm.length === 0) {
@@ -99,6 +103,19 @@ export function analyse(request: AnalysisRequest): AnalysisResponse {
 }
 
 const SHA256 = /^[0-9a-f]{64}$/;
+
+/** A source that answers with beats found before, named as the source that found them; null
+ * when they are not a well-formed estimate (ascending finite times, a known implementation). */
+export function keptBeatSource(kept: BeatEstimate | undefined): SyncBeatSource | null {
+  if (!kept || typeof kept.implementation !== 'string' || !kept.implementation) return null;
+  const beats = Float64Array.from(kept.beats ?? []);
+  const downbeats = Float64Array.from(kept.downbeats ?? []);
+  const rising = (times: Float64Array) => times.every((time, k) => Number.isFinite(time) && (k === 0 || time > times[k - 1]));
+  if (beats.length < 2 || !rising(beats) || !rising(downbeats)) return null;
+  const confidence = Number.isFinite(kept.confidence) ? Math.min(Math.max(kept.confidence, 0), 1) : 0;
+  const estimate: BeatEstimate = { beats, downbeats, confidence, implementation: kept.implementation };
+  return { implementation: kept.implementation, beats: () => estimate };
+}
 
 async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
@@ -127,6 +144,8 @@ export async function analyseRequest(
 ): Promise<AnalysisResponse> {
   const tasks = new Set<AnalysisTask>(request.tasks ?? []);
   const sha = request.beatModel?.sha256;
+  // kept beats need no tracker: the plain path measures the rest with them
+  if (keptBeatSource(request.keptBeats)) return analyse(request);
   if (!tasks.has('song') || !request.channels?.length || typeof sha !== 'string' || !SHA256.test(sha)) return analyse(request);
   const response: AnalysisResponse = { id: request.id };
   try {

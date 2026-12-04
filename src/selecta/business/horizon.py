@@ -30,7 +30,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
 
-from selecta.config import ANALYSIS_VERSION
+from selecta.config import ANALYSIS_KEY_VERSION, ANALYSIS_VERSION
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
@@ -50,7 +50,7 @@ def _hash(payload: dict[str, Any]) -> str:
 
 
 def analysis_hash(sha256: str) -> str:
-    return _hash({"source_sha256": sha256, "analysis": ANALYSIS_VERSION})
+    return _hash({"source_sha256": sha256, "analysis": ANALYSIS_KEY_VERSION})
 
 
 def seam_hash(a_sha256: str, b_sha256: str, style: str | None = None) -> str:
