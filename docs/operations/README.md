@@ -26,6 +26,7 @@ sections.
 ## Procedures
 
 - [Backups and the restore drill](backup-and-restore.md)
+- [Cloud power: staging sleeps outside working hours](cloud-power.md)
 - [Emergency controls](emergency/README.md)
 - [Game day: emergency controls drill](game-day.md)
 - [Browser-first Cloud rollout](bf-rollout-runbook.md)

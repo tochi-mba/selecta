@@ -705,6 +705,9 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     keepSoundWhenHidden(() => backgroundPlayOn() && (speakerNow.current?.state().phase !== 'playing' || presence.current?.playing() === true));
     return () => keepSoundWhenHidden(null);
   }, []);
+  // the stem prefetcher (cloud.browser_stems, stems/usePlayerStems.ts), made below once the
+  // song playing is known; the seam path and the studio read it through this ref
+  const prefetchRef = useRef<StemPrefetcher | null>(null);
   // cloud.device_render: transitions rendered ahead in play order, from the speaker's own decodes
   const studio = useMemo(() => makeDeviceStudio({
     request: (path, init) => apiNow.current(path, init, workspaceId),
@@ -716,6 +719,12 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
       const found = await (await resolver())?.(songId);
       if (!found?.held || (found.source ?? 'device') !== 'device') return null;
       return { song: found.held, data: found.data, decoded: async () => (await speakerNow.current?.decodedSource({ id: found.id, data: found.data })) ?? null };
+    },
+    // who sings in the stems split ahead for the next transitions (usePlayerStems), for the audit
+    aheadStems: async (songId, part) => {
+      const song = songs.current.find((item) => item.song_id === songId);
+      const window = song ? stemWindow(song.duration, part) : null;
+      return prefetchRef.current && window ? prefetchRef.current.readStems(songId, window) : null;
     },
   }), [workspaceId, resolver]);
   useEffect(() => () => studio.dispose(), [studio]);
@@ -735,9 +744,6 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   const cloudPrepared = useSyncExternalStore(useCallback((listen: () => void) => cloud.onChange(listen), [cloud]), () => cloud.prepared(), () => cloud.prepared());
   // the song each lossless file plays, for Listen's waveforms
   const cloudFiles = useRef(new Map<string, number>());
-  // the stem prefetcher (cloud.browser_stems, stems/usePlayerStems.ts), made below once the
-  // song playing is known; the seam path reads it through this ref
-  const prefetchRef = useRef<StemPrefetcher | null>(null);
   const seamsRef = useRef<PlayedRecord[]>([]);
   const stemReading = useMemo<StemReading>(() => ({
     read: async (songId, part) => {

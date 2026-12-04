@@ -33,6 +33,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta import hosted_brain, hosted_caps, hosted_refresh, hosted_render, hosted_status
 from selecta.config import SAMPLE_RATE
+from selecta.hosted_context import pair_context, seam_context
 from selecta.persistence import transaction
 from selecta.scheduling.policy import Lane
 from selecta.storage.keys import original_key
@@ -425,30 +426,17 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
             )
         else:
             studio_wanted = False
-            # cloud.key_moved_blend: two songs the member said line up carry their shared bars, as
-            # an uploaded-music mix's seams do (`hosted_brain.pair_preferences`); every other pair,
-            # and every pair with the flag off, asks exactly as before
+            # one context builder for this route and the mix (hosted_context, audit C10): two
+            # songs the member said line up carry their shared bars (cloud.key_moved_blend), then
+            # the member's verdicts, then the earlier moves for an automatic hand-off
             context = (
-                hosted_brain.studio_context(
-                    engine, workspace_id, songs[0]["sha256"], songs[1]["sha256"]
+                seam_context(
+                    pair_context(engine, workspace_id, songs[0]["sha256"], songs[1]["sha256"]),
+                    move=move, used_moves=used_moves, recent_moves=recent_moves,
                 )
                 if brain is not None
                 else None
             )
-            if brain is not None:
-                pair_key = (songs[0]["sha256"].lower(), songs[1]["sha256"].lower())
-                prefs = hosted_brain.pair_preferences(
-                    engine, workspace_id, [pair_key]
-                ).get(pair_key)
-                if prefs:
-                    context = {**(context or {}), **prefs}
-                if move is None and (used_moves or recent_moves):
-                    variety: dict[str, Any] = {}
-                    if used_moves:
-                        variety["used_moves"] = dict(used_moves)
-                    if recent_moves:
-                        variety["recent_moves"] = list(recent_moves[-4:])
-                    context = {**(context or {}), **variety}
             seam, wanted, rendered = look(conn, workspace_id, 0, songs[0], songs[1], move, brain,
                                           retry, mix_context=context)
         durations = hosted_estimate.Durations(conn, workspace_id, hosted_render.FIRST_GUESS_S)

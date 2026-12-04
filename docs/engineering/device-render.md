@@ -37,7 +37,7 @@ axis 0 is sequential. The port's `npy.ts` reproduces both.
 | Moves | `_apply_moves` per part | Below |
 | Sum | `dry_a + dry_b + tails_a + tails_b`, then each extra's `dry + tails` in order | float32, left to right |
 | Sides for the audit | A's and B's dry signals; with `meta.stem_lanes`, each extra's dry joins B if `follows_b`, else A | |
-| Limit | `dsp.limit(mixed)` | Below |
+| Limit | `limit_span.limit(script, mixed)`: `dsp.limit` with the script's span and a 1,323-sample edge | Below |
 
 **Stretch (`stretch_to_warp`).** The segment is the source from `round((source[0] - 0.5 -
 window_origin) * 44100)` (at least 0) to `round((source[-1] + 0.5 - window_origin) * 44100)`.
@@ -117,6 +117,18 @@ true-peak base reads untouched the clip's envelope is the input's, the rest is m
 the clip's true peak goes to the audit with the render (`Rendered.truePeakDb`), so the clip is not
 measured twice (engine audit D10).
 
+A clip is limited only where it mixes (audit C12; `render/limit_span.py`, `limitSpan.ts`). Songs
+play at a -1 dBFS sample peak, and their true peaks can sit over -1.1 dBTP, so limiting a whole
+clip turned the native song down at each end and the level stepped at the joins. The span is read
+from the script alone: the overlap; where two parts' heard warps meet; where a part is changed (a
+gain, low, mid or high curve away from 1, a filter, a key move, a duck, any extra layer, the vinyl
+brake); and from an echo or wash send's first point to where its tail dies (the echo's repeats
+above 1% times its delay; 1.5 times the wash's decay plus 15 ms); widened by 50 ms each side and
+rounded half to even into samples. `needed` is 1 outside the span; after the filters the gain is
+exactly 1 from one window (3,529 samples) beyond the span, and `1 - (1 - gain) * ease` near the
+ends, where `ease = clip(min(i - 1323, n - 1 - 1323 - i) / 3529, 0, 1)` in float64, rounded to
+float32 (kept as it is where `ease` is 1), so the first and last 1,323 samples are the songs.
+
 **in_context.** Native A from `a_source_start - before` to 30 ms past the clip's start, times A's
 gain; the clip; native B from 30 ms before `b_source_end` for `after` seconds, times B's gain.
 Each join is a 1,323-sample linear crossfade (`linspace(0, 1, 1323)` float32), then `limit`.
@@ -131,11 +143,11 @@ Every value is rounded as Python rounds it (`round(x, n)`, half to even on the e
 | vocal overlap | Skipped for an overlap under 0.5 s or `meta.wordplay`. Every 50 ms of the overlap, both sides singing (given spans, or lyric lines) and at least 0.25 on `meta.vocal_gains` or the fader; seconds, 2 places. With no spans and no lyrics: value 0, passes only if the overlap is 8 s or less | at most 2 s | shorten |
 | phrase integrity | A cut mid-line (0.2 s margins) where A's voice is up, or B entering mid-line; 0 or 1 | 0 | move_cue |
 | quiet time | 50 ms frames of the mix's mono RMS under 0.22 of the mean, from 2 s before to 2 s after the overlap; seconds, 2 places | at most 1.2 s plus `quiet_allowed` | close_gap |
-| entry level | RMS of 3 s after the overlap over 3 s before it, dB, 2 places; under 1 s of either passes as 0 with no fix | at most 2.5 dB | move_cue |
+| entry level | RMS of 3 s after the overlap over 3 s before it (before `meta.drop_lift.kill` when that is earlier: a drop lift's kill is on purpose), dB, 2 places; under 1 s of either passes as 0 with no fix | at most 2.5 dB | move_cue |
 | level fall | 3 s before the overlap against 1 to 8 s after it, dB; skipped if too short | at most 3.5 dB | move_cue |
 | low end clash | Overlaps of 1 s or more: 100 ms frames of each dry side's 200 Hz lowpass, share where both exceed 0.3 of the loudest, 3 places | at most 0.15 | change_recipe |
 | harmony | Overlaps of 4 s and `meta.bars` 4 or more: chroma of each dry side (mono, resampled to 22,050 Hz, 4096-point frames every 2048, tuning estimated, no normalisation), roughness together over the mean of each alone, 3 places | at most 0.16, or 0.24 under 8 bars | shorten |
-| true peak | `soxr` 4 times over, dBTP, 2 places | at most -0.9 (limit -1.0 plus 0.1) | change_recipe |
+| true peak | `soxr` 4 times over, dBTP, 2 places, read only where the limiter governs: the span less 1,323 + 3,529 samples at each end of the clip (`limit_span.governed`) | at most -0.9 (limit -1.0 plus 0.1) | change_recipe |
 | stretch | Largest warp slope away from 1 of A and B, percent, 2 places | at most 8 | change_recipe |
 
 `audit_facts` keeps whether all passed and each failure's name, value, limit and fix.

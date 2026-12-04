@@ -13,6 +13,9 @@
 # These entries belong under each environment's `services:` in infra/render/render.yaml; they
 # live here until that file is free to edit (tests/test_backup_scheduler.py checks both).
 # Times are UTC: the dump at 02:15, the originals copy at 03:15, after the night's purges.
+# Staging's database sleeps outside weekdays 09:00 to 18:00 UK time (infra/power/schedule.json,
+# ADR-0409), so its jobs run on weekdays at 12:15 and 13:15 UTC, inside those hours in winter and
+# summer time alike.
 staging:
   - type: cron
     name: selecta-backup-db-staging
@@ -24,7 +27,7 @@ staging:
           name: ghcr
     region: frankfurt
     plan: starter
-    schedule: "15 2 * * *"
+    schedule: "15 12 * * 1-5"
     dockerCommand: bash infra/backup/nightly_db_dump.sh
     envVars:
       - key: DATABASE_URL
@@ -45,7 +48,7 @@ staging:
     image: *backup_image
     region: frankfurt
     plan: starter
-    schedule: "15 3 * * *"
+    schedule: "15 13 * * 1-5"
     dockerCommand: bash infra/backup/copy_originals.sh
     envVars:
       - key: SOURCE_BUCKET
