@@ -36,9 +36,14 @@ import soundfile as sf
 
 from selecta import audio
 from selecta.analysis.features import waveform_peaks
-from selecta.analysis.pipeline import Analysers, analyse_audio
+from selecta.analysis.pipeline import Analysers, Earlier, analyse_audio
 from selecta.analysis.song import SongInfo
-from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE
+from selecta.config import (
+    ANALYSIS_KEY_VERSION,
+    ANALYSIS_VERSION,
+    FEATURES_REVISION,
+    SAMPLE_RATE,
+)
 from selecta.seam_kinds import RENDER_VERSION
 from selecta.work.model import Job
 from selecta.work.provenance import build as build_provenance
@@ -197,10 +202,13 @@ def analyse(
             with np.load(cached_path) as data:
                 summary = json.loads(str(data["summary"]))
             source_sha = _source_hash(ref, "song 'source'")
-            input_hash = _hash({"source_sha256": source_sha, "analysis": ANALYSIS_VERSION})
+            input_hash = _hash({"source_sha256": source_sha, "analysis": ANALYSIS_KEY_VERSION})
             provenance = build_provenance(
                 inputs={"source": source_sha},
-                versions={"analysis": ANALYSIS_VERSION, "cache": "shared_verified"},
+                # the shared copy was made at this very spec (`hosted_analysis_cache`), which
+                # names the analysis version and the features revision
+                versions={"analysis": ANALYSIS_VERSION, "features": FEATURES_REVISION,
+                          "cache": "shared_verified"},
                 models={"beats": getattr(analysers().beats, "checkpoint", "small0")},
             )
             artifact = ctx.publish(
@@ -218,13 +226,23 @@ def analyse(
                 "reused_shared_analysis": True,
             }
     source = _CheckedSource(ctx, ref, "source", ffmpeg, identify=True)
+    # a refresh (`hosted_render.prepare_songs`): the beats the song's older analysis found, so
+    # only the bar features, key and loudness are measured again and Beat This never runs
+    earlier = _earlier(ctx, ref.get("earlier_analysis"))
     try:
         stereo = audio.decode(source.path)
     except audio.DecodeError as error:
         raise InputInvalid("The original could not be decoded.") from error
     ctx.progress(1, 3)
     ctx.check_in()
-    result = analyse_audio(stereo, analysers())
+    if earlier is None:
+        tools = analysers()
+        checkpoint = str(getattr(tools.beats, "checkpoint", "small0"))
+        result = analyse_audio(stereo, tools)
+    else:
+        kept, checkpoint = earlier
+        # no model is loaded: the kept beats stand in for the tracker, the chroma key is redone
+        result = analyse_audio(stereo, Analysers(beats=None, key=None), kept)  # type: ignore[arg-type]
     if result is None:
         raise InputInvalid("No steady beat was found in this song.")
     ctx.check_in()
@@ -243,6 +261,9 @@ def analyse(
         "energy": round(features.energy, 3),
         "sections": features.sections,
         "duration": stereo.shape[0] / SAMPLE_RATE,
+        # which bar features the file holds, so the server keeps its facts as that revision
+        # (`facts_store.facts_from_hosted_analysis`)
+        "features_revision": FEATURES_REVISION,
     }
     output = ctx.scratch / "analysis.npz"
     # the drum pattern and swing, as the Desktop saves them (`features.rhythm_bars`); they only
@@ -269,6 +290,12 @@ def analyse(
             {"sub_bass_bars": features.sub_bass_bars.astype(np.float16)}
             if features.sub_bass_bars is not None else {}
         ),
+        # bass and treble against the middle in dB (`features.tone_bars`), as measured
+        **{
+            name: getattr(features, name).astype(np.float32)
+            for name in ("tone_low_bars", "tone_high_bars")
+            if getattr(features, name) is not None
+        },
     }
     np.savez_compressed(
         output,
@@ -286,11 +313,13 @@ def analyse(
         peaks=waveform_peaks(stereo.mean(axis=1)),
         summary=np.array(json.dumps(summary)),
     )
-    input_hash = _hash({"source_sha256": source.sha256, "analysis": ANALYSIS_VERSION})
+    input_hash = _hash({"source_sha256": source.sha256, "analysis": ANALYSIS_KEY_VERSION})
     provenance = build_provenance(
         inputs={"source": source.sha256},
-        versions={"analysis": ANALYSIS_VERSION},
-        models={"beats": getattr(analysers().beats, "checkpoint", "small0")},
+        # the server refreshes an analysis whose versions are older than its own
+        # (`hosted_render.prepare_songs`)
+        versions={"analysis": ANALYSIS_VERSION, "features": FEATURES_REVISION},
+        models={"beats": checkpoint},
     )
     artifact = ctx.publish("analysis", input_hash, output, "analysis.npz", provenance=provenance)
     ctx.progress(3, 3)
@@ -309,6 +338,28 @@ def analyse(
         # matches the song by this id too (hosted_facts)
         found["audio_id"] = source.audio_id
     return found
+
+
+def _earlier(ctx: JobContext, ref: Any) -> tuple[Earlier, str] | None:
+    """The raw beats of the song's older hosted analysis, named in a refresh job as
+    `{"key": analysis object key}`, and the beat model it says found them; None for a first
+    analysis. The key is checked to be this workspace's (`ctx.open_input`); the song is keyed
+    again, since the chroma key is cheap and may be what changed."""
+    if ref is None:
+        return None
+    key = ref.get("key") if isinstance(ref, Mapping) else None
+    if not isinstance(key, str) or not key:
+        raise InputInvalid("A refresh must name the older analysis it keeps the beats of.")
+    try:
+        with ctx.open_input(key) as path, np.load(path) as data:
+            beats = data["raw_beats"].astype(np.float64)
+            downbeats = data["raw_downbeats"].astype(np.float64)
+    except (OSError, ValueError, KeyError) as error:
+        raise InputInvalid("The older analysis could not be read.") from error
+    if beats.ndim != 1 or downbeats.ndim != 1 or beats.size < 2:
+        raise InputInvalid("The older analysis holds no beats to keep.")
+    model = ref.get("beats") if isinstance(ref.get("beats"), str) else "small0"
+    return Earlier(beats, downbeats, None), model
 
 
 # --- seam.render ---------------------------------------------------------------------------------

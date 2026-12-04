@@ -15,6 +15,10 @@ In Cloud they arrive from the member's device or from a SelectaDJ worker. Nothin
   bar from 0.4 to 0.7 (where the off-beat falls within its beat). A shape of where hits land,
   normalised per bar, holds nothing of the sound. A body without them is still whole: the
   planner reads their absence as no opinion on rhythm.
+- More optional bar arrays, one number per bar each: vocal activity, tonal clarity, brightness
+  (the spectral centroid in Hz), sub-bass share, and the tone pair `tone_low_bars` and
+  `tone_high_bars` (the bar's power below 200 Hz, and from 2.5 kHz up, against its power between
+  them, in dB from -40 to 40). A bar's balance of three wide bands can't be played back either.
 
 The waveform peaks, raw beats and raw downbeats that the Python analysis also keeps are never
 accepted: the planner doesn't read them, and the peaks are the closest thing to a waveform.
@@ -39,16 +43,23 @@ from typing import Any
 import numpy as np
 
 from selecta.analysis.key import camelot as camelot_of
-from selecta.config import ANALYSIS_VERSION
+from selecta.config import ANALYSIS_VERSION, FEATURES_REVISION
 
 DEVICE = "device"
 WORKER = "worker"
 SOURCES = (DEVICE, WORKER)
 
 
-def python_implementation(version: int = ANALYSIS_VERSION) -> str:
-    """SelectaDJ's own analysis (Beat This, the key model, the bar features) at `version`."""
-    return f"python-beatthis-{int(version)}"
+def python_implementation(
+    version: int = ANALYSIS_VERSION, revision: int = FEATURES_REVISION
+) -> str:
+    """SelectaDJ's own analysis (Beat This, the key model, the bar features) at `version`, with
+    the bar features of `revision` (`config.FEATURES_REVISION`): `python-beatthis-3` for the
+    first, `python-beatthis-3.2` once the tone bars came. Its facts version is `version` either
+    way (`version_of`), so a refresh replaces the features file in place."""
+    if int(revision) <= 1:
+        return f"python-beatthis-{int(version)}"
+    return f"python-beatthis-{int(version)}.{int(revision)}"
 
 
 # What a device may say measured its facts, and the facts version each names its features
@@ -62,16 +73,25 @@ DEVICE_IMPLEMENTATIONS: dict[str, int] = {
     # the same, with the beat source named: the interim onset comb, then Beat This itself
     "web-dsp-1+web-onset-comb-beats-1": 1002,
     "web-dsp-1+web-beatthis-small0-1": 1003,
+    # the second port: the tone bars, and the key as the Python fallback finds it (EDMA profiles,
+    # `key.chroma_key_edma`) with its own confidence instead of a fixed 0.2
+    "web-dsp-2+web-onset-comb-beats-1": 1004,
+    "web-dsp-2+web-beatthis-small0-1": 1005,
 }
 
 # Lowest first. A measurement from a higher implementation replaces a lower one from the same
 # source; an implementation not listed ranks below all of these. The browser's Beat This ranks
-# above its interim beats and below SelectaDJ's own Python analysis.
+# above its interim beats and below SelectaDJ's own Python analysis; a newer port ranks above an
+# older one with the same beats, so a device's measuring again (`web-dsp-2`) is taken. Every
+# Python analysis version so far is listed, oldest first, so a newer one replaces an older one.
 RANK: tuple[str, ...] = (
     "web-dsp-1",
     "web-dsp-1+web-onset-comb-beats-1",
     "web-dsp-1+web-beatthis-small0-1",
-    python_implementation(),
+    "web-dsp-2+web-onset-comb-beats-1",
+    "web-dsp-2+web-beatthis-small0-1",
+    *(python_implementation(version, 1) for version in range(1, ANALYSIS_VERSION)),
+    *(python_implementation(ANALYSIS_VERSION, rev) for rev in range(1, FEATURES_REVISION + 1)),
 )
 
 # Limits, from what the Python analysis can produce (analysis/beats.py, features.py, key.py).
@@ -109,10 +129,19 @@ EXTRA_OPTIONAL_ARRAY_TYPES: dict[str, str] = {
     "keyness_bars": "<f4",
     "centroid_bars": "<f4",
     "sub_bass_bars": "<f4",
+    "tone_low_bars": "<f4",
+    "tone_high_bars": "<f4",
 }
 PATTERN_WIDTH = 32  # 16 steps of the low band, then 16 of the high band
 SWING_RANGE = (0.4, 0.7)  # features.SWING_LOW and SWING_HIGH
 CENTROID_RANGE = (0.0, 22_050.0)
+TONE_RANGE = (-40.0, 40.0)  # features.TONE_DB_RANGE
+_RANGES: dict[str, tuple[float, float]] = {
+    "centroid_bars": CENTROID_RANGE,
+    "tone_low_bars": TONE_RANGE,
+    "tone_high_bars": TONE_RANGE,
+}
+"""Each extra bar array's range where it isn't 0 to 1."""
 _RANK_TWO = ("chroma_bars", "mfcc_bars", "pattern_bars")
 
 
@@ -155,7 +184,7 @@ def implementation_of(row: Mapping[str, Any]) -> Provenance:
     """A stored row's provenance. Null columns are a row the Desktop's own Python analysis
     wrote: SelectaDJ measured it, at the row's version."""
     return Provenance(
-        row.get("implementation") or python_implementation(row.get("version") or 0),
+        row.get("implementation") or python_implementation(row.get("version") or 0, 1),
         row.get("source") or WORKER,
         str(row.get("analysed_at") or ""),
     )
@@ -295,10 +324,7 @@ def _check_arrays(arrays: dict[str, np.ndarray], duration: float) -> int:
             continue
         if arrays[name].ndim != 1 or arrays[name].shape[0] != bars:
             raise _refuse("bad_length", name, "Every bar array has one entry per bar.")
-        if name == "centroid_bars":
-            _within(name, arrays[name], *CENTROID_RANGE)
-        else:
-            _within(name, arrays[name], 0.0, 1.0)
+        _within(name, arrays[name], *_RANGES.get(name, (0.0, 1.0)))
     return bars
 
 
@@ -409,7 +435,7 @@ def version_of(implementation: str, source: str) -> int:
     """The facts version an implementation names its features artifact with."""
     if source == DEVICE:
         return DEVICE_IMPLEMENTATIONS[implementation]
-    match = re.fullmatch(r"python-beatthis-(\d+)", implementation)
+    match = re.fullmatch(r"python-beatthis-(\d+)(?:\.(\d+))?", implementation)
     if match is None:
         raise _refuse("unknown_implementation", "implementation", "Unknown implementation.")
     return int(match.group(1))
