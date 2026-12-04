@@ -1,6 +1,6 @@
 import type { GainPoint } from '../dsp/crossfade';
 import { applySends, canMakeEffects, makeReturns, type EffectReturn } from '../dsp/seamEffects';
-import { applyMoves, canMakeMoves, makeMovesChain, type MovesChain } from '../dsp/seamMoves';
+import { applyMoves, canMakeMoves, makeMovesChain, makePhaseMatch, type MovesChain } from '../dsp/seamMoves';
 import type { SeamEvent, SeamStems, StretchedClip } from '../dsp/seams';
 import type { StemLayer } from '../dsp/stemMoves/types';
 
@@ -14,7 +14,8 @@ export type StemVoice = { source: AudioBufferSourceNode; gain: GainNode; moves?:
 /** B's stretched entry clip, its fader, and `hand`, which brings native B in at the handover. */
 export type Clip = { source: AudioBufferSourceNode; gain: GainNode; hand: GainNode; until?: number };
 /** A rendered seam's clip (renderedSeam.ts): it carries its songs' levels already, so it goes
- * straight to the deck, past the layer's fader and level. */
+ * straight to the deck, past the layer's fader and level (through the move chain's all-pass when
+ * the songs play through one, `makePhaseMatch`). */
 export type Rendered = { source: AudioBufferSourceNode; gain: GainNode; until?: number };
 
 /** The parts of a song's layer these work on. */
@@ -112,10 +113,14 @@ export function playStems(
     source.buffer = audio.get(layer) as AudioBuffer;
     const shaped = layer.eq?.length || layer.filter?.length || layer.sends?.length;
     const moves = shaped && canMakeMoves(context) ? makeMovesChain(context) : undefined;
+    // a stem with no moves still takes the chain's all-pass, so the stems and the native songs
+    // either side stay in phase with each other
+    const phase = !moves && canMakeMoves(context) ? makePhaseMatch(context) : undefined;
     const gain = context.createGain();
-    if (moves) {
-      source.connect(moves.input);
-      moves.output.connect(gain);
+    const through = moves ?? phase;
+    if (through) {
+      source.connect(through.input);
+      through.output.connect(gain);
     } else {
       source.connect(gain);
     }
@@ -146,6 +151,7 @@ export function playStems(
       ring.letRing(source);
       source.disconnect();
       moves?.dispose();
+      phase?.dispose();
       gain.disconnect();
     };
     return { source, gain, moves, until };

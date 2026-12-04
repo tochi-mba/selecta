@@ -6,7 +6,7 @@ import {
   SEAM_FADE_SECONDS,
 } from '../dsp/crossfade';
 import { applySends, canMakeEffects, makeReturns, type EffectReturn } from '../dsp/seamEffects';
-import { applyMoves, applyRate, canMakeMoves, makeMovesChain, type MovesChain } from '../dsp/seamMoves';
+import { applyMoves, applyRate, canMakeMoves, makeMovesChain, makePhaseMatch, type MovesChain } from '../dsp/seamMoves';
 import type { RenderedClip, SeamEvent, SeamSchedule, SeamStretch, StretchedClip } from '../dsp/seams';
 import { warpAt, type StemLayer } from '../dsp/stemMoves/types';
 import { rampSourceSeconds } from '../dsp/stretchLimits';
@@ -497,10 +497,14 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const source = context.createBufferSource();
     source.buffer = audio;
     const gain = context.createGain();
-    source.connect(gain);
+    // a song played through its move chain is turned by the crossover's all-pass; the clip is too
+    const phase = from.moves ? makePhaseMatch(context) : null;
+    source.connect(phase?.input ?? gain);
+    phase?.output.connect(gain);
     gain.connect(out);
     source.onended = () => {
       source.disconnect();
+      phase?.dispose();
       gain.disconnect();
     };
     made.rendered = { source, gain, until: joins.clipEndAt + 0.02 };
@@ -681,7 +685,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     from.gain.gain.cancelScheduledValues(was.begins);
     const moves = from.moves;
     if (moves) {
-      for (const param of [moves.low.gain, moves.mid.gain, moves.high.gain, moves.highpass.frequency, moves.lowpass.frequency]) param.cancelScheduledValues(was.begins);
+      for (const param of [moves.low.gain, moves.mid.gain, moves.high.gain, ...[...moves.highpass, ...moves.lowpass].map((node) => node.frequency)]) param.cancelScheduledValues(was.begins);
     }
     for (const made of was.tails) made.dispose();
     const kept = (tails.get(from.source) ?? []).filter((made) => !was.tails.includes(made));
