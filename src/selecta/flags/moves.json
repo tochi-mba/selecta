@@ -274,7 +274,8 @@
     },
     "planner.song_edits": {
       "label": "Song edits",
-      "about": "A song can skip a cold intro or a weak verse, loop a groove, or leave on its chorus, always cut on a downbeat where the music matches on both sides.",
+      "about": "A song can skip a cold intro or a weak verse, loop a groove, or leave on its chorus, always cut on a downbeat where the music matches on both sides. Between the seam into a song and the seam out of it, the planner reads only the song's facts (POST /api/planning/edits) and answers the parts of the song to play, in order; the browser plays them in both Cloud modes, joined with short ramps on the downbeats, and a cloud library export and `selecta set-mix` join them the same way. The Desktop player plays every song straight.",
+      "routes": ["POST /api/planning/edits"],
       "default": false
     },
     "render.low_duck": {
