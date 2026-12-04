@@ -142,7 +142,7 @@
     "move.backspin": {
       "label": "Backspin",
       "about": "The song spins backwards like a record for a beat or so, and the next song lands on the next downbeat.",
-      "default": false
+      "default": true
     },
     "move.reverse_reverb": {
       "label": "Reverse swell",

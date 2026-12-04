@@ -7,6 +7,7 @@ on a worker (C5). Pure or on tiny files: nothing is separated and no song is dec
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import replace
 from pathlib import Path
 
@@ -381,3 +382,28 @@ def test_an_arrangement_on_a_worker_is_arranged_never_taken_for_a_word_move(monk
     request = SeamRequest(1, 2, "stem_arrange")
     assert seam_making._stem_render(Settings(home=Path(".")), None, request, a, b, None) == "made"
     assert seen == ["stem_arrange"]
+
+
+def _weighted(song, sub_bass: float, level_db: float):
+    bars = song.bar_starts.size
+    return dataclasses.replace(
+        song,
+        sub_bass_bars=np.full(bars, sub_bass, dtype=np.float32),
+        rms_db_bars=np.full(bars, level_db, dtype=np.float32),
+    )
+
+
+def test_a_mashup_never_drops_the_voice_onto_a_lighter_beat():
+    """Reels dj-craft-1 and -2, clip 03: a raspy voice going from a hard beat to a light pop one
+    "works audio wise but it's not nice". B's beat must hold A's sub bass and level."""
+    a, b = _pair()
+    hold = mashup_fit.beat_weight_holds
+    heavy = _weighted(a, 0.5, 16.0)
+    assert hold(heavy, _weighted(b, 0.5, 16.0 + a.gain_db - b.gain_db), 24, 0, 16)
+    assert hold(heavy, _weighted(b, 0.7, 14.5 + a.gain_db - b.gain_db), 24, 0, 16)
+    # lighter in the sub bass, or quieter as played by more than LEVEL_SLACK_DB: refused
+    assert not hold(heavy, _weighted(b, 0.42, 16.0 + a.gain_db - b.gain_db), 24, 0, 16)
+    assert not hold(heavy, _weighted(b, 0.5, 13.5 + a.gain_db - b.gain_db), 24, 0, 16)
+    # nothing measured: it holds
+    bare = dataclasses.replace(b, sub_bass_bars=None, rms_db_bars=None)
+    assert hold(dataclasses.replace(a, sub_bass_bars=None, rms_db_bars=None), bare, 24, 0, 16)

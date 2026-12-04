@@ -39,9 +39,15 @@ CRAFT = (
     "render.tone_match",
 )
 NEW_MOVES = ("mashup", "acapella_out", "backspin", "reverse_reverb")
-SHIPPED_ON = ("move.acapella_out", "move.reverse_reverb", "render.low_duck", "render.tone_match")
-"""Turned on by default after the owner's listening reel (dj-craft-1, 2026-12-04): each was
-rated good every time it played. The rest wait for a second reel."""
+SHIPPED_ON = (
+    "move.acapella_out",
+    "move.backspin",
+    "move.reverse_reverb",
+    "render.low_duck",
+    "render.tone_match",
+)
+"""Turned on by default after the owner's listening reels (dj-craft-1 and -2, 2026-12-04): each was
+rated good every time it played (the backspin once its gap was closed)."""
 
 
 AS_RECORDED = {flag: False for flag in SHIPPED_ON}
