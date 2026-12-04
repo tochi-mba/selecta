@@ -35,6 +35,9 @@ export type StudioWiring = {
   /** The stems the player split ahead for a song's last or first stretch, from the cache only,
    * so every take's audit hears who sings (studioStems.ts). */
   aheadStems?(songId: number, part: 'tail' | 'head'): Promise<StemSet | null>;
+  /** Where the song at a position would end in the mix if every song played whole, in seconds
+   * (planner.mix_variety's clock); null when not known. */
+  mixSecond?(index: number): number | null;
 };
 
 // the account's request for each workspace whose player made a studio, so the Listening Room can
@@ -127,6 +130,7 @@ export function makeDeviceStudio(wiring: StudioWiring): DeviceStudio {
       return account.has(a.songId) && account.has(b.songId);
     },
     audio: (index) => wiring.decodedAt(index),
+    mixSecond: wiring.mixSecond,
     songAudio: wiring.songHere ? async (song) => (await decodes.get(song.sha)?.()) ?? null : undefined,
     level: (buffer) => wiring.level(buffer),
     // every window is cut for its call alone, so it is moved to the worker, never copied

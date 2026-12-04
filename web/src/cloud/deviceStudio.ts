@@ -10,7 +10,8 @@ import { observable, type Observable } from '../dsp/stems/observable';
 import { flagListed } from '../flags';
 import { planningOn } from './accountFacts';
 import type { ClipKey, ClipStore } from './clipStore';
-import { RECENT_MOVES } from './cloudSeams';
+import { roundHalfEven } from '../dsp/analysis/numeric';
+import { mixVarietyOn, RECENT_MOVES, type PlayedSeam } from './cloudSeams';
 import { clipMemoryBudget, overBudget, withoutAudio, type Holding } from './studioBook';
 import { leaveAfterFor, startsInside } from './studioLeave';
 import { keepable, mayRetry, nextFailure, retryable, type Failure } from './studioRetry';
@@ -94,7 +95,11 @@ export type ClipAsk = {
   enteredUntil?: number | null;
 };
 
-export type VarietyContext = { used_moves?: Record<string, number>; recent_moves?: string[] };
+/** The mix around a pair the planner is asked about: the moves this studio made before it, and
+ * with planner.mix_variety each of those transitions as the technique ledger keeps it (`played`)
+ * and the second of the mix this one plays at (`at`), which the finishing passes space their
+ * tricks by (`planner_core.finish.in_mix`). */
+export type VarietyContext = { used_moves?: Record<string, number>; recent_moves?: string[]; played?: PlayedSeam[]; at?: number };
 
 /** The device's stems, for the studio (cloud/studioStems.ts). */
 export type StudioStems = {
@@ -130,6 +135,9 @@ export type StudioDeps = {
   log?: (line: string) => void;
   /** Called once when the studio is disposed (ends the render worker). */
   stop?: () => void;
+  /** The second of the mix at which the song at a position would end if every song played whole
+   * (a hosted mix's clock, hosted_mix_seams.py), or null when not known. */
+  mixSecond?(index: number): number | null;
   /** Told of each clip accepted, made now or kept from before, to tell the account about it in
    * the background (seamReports.ts). Never awaited. */
   report?: (pair: { a: number; b: number }, made: MadeSeam, answer: CandidatesAnswer) => void;
@@ -194,6 +202,8 @@ export class DeviceStudio {
   private readonly book = new Map<string, Booked>();
   private readonly usedMoves: Record<string, number> = {};
   private readonly recentMoves: string[] = [];
+  /** Each transition this studio made, as the technique ledger keeps it (planner.mix_variety). */
+  private readonly playedSeams: PlayedSeam[] = [];
   private readonly pairVariety = new Map<string, VarietyContext | undefined>();
   private made = 0;
   private readonly activity = observable<StudioActivity>({ making: null, waiting: 0, made: 0 });
@@ -228,9 +238,23 @@ export class DeviceStudio {
     return this.speed?.refusal() ?? null;
   }
 
-  private currentVariety(): VarietyContext | undefined {
-    if (!this.recentMoves.length) return undefined;
-    return { used_moves: { ...this.usedMoves }, recent_moves: this.recentMoves.slice(-RECENT_MOVES) };
+  private currentVariety(a: number, b: number): VarietyContext | undefined {
+    const at = mixVarietyOn() ? this.mixAt(a, b) : null;
+    const played = mixVarietyOn() ? this.playedSeams.slice(-RECENT_MOVES) : [];
+    if (!this.recentMoves.length && at === null) return undefined;
+    return {
+      ...(this.recentMoves.length ? { used_moves: { ...this.usedMoves }, recent_moves: this.recentMoves.slice(-RECENT_MOVES) } : {}),
+      ...(played.length ? { played } : {}),
+      ...(at === null ? {} : { at }),
+    };
+  }
+
+  /** The whole second of the mix the seam from `a` into `b` plays at, when the play order wants it
+   * and the mix's song lengths are known; null otherwise. */
+  private mixAt(a: number, b: number): number | null {
+    const seam = this.ordered.find((one) => one.a.songId === a && one.b.songId === b);
+    const second = seam?.fromIndex === undefined ? null : this.deps.mixSecond?.(seam.fromIndex) ?? null;
+    return second !== null && Number.isFinite(second) ? roundHalfEven(second) : null;
   }
 
   /** The planner's answer for a pair, asked once while the pair is wanted. When its top choice
@@ -249,7 +273,7 @@ export class DeviceStudio {
     let found = this.asked.get(key);
     if (!found) {
       const pair = `${a}>${b}`;
-      const variety = this.pairVariety.has(pair) ? this.pairVariety.get(pair) : this.currentVariety();
+      const variety = this.pairVariety.has(pair) ? this.pairVariety.get(pair) : this.currentVariety(a, b);
       this.pairVariety.set(pair, variety);
       found = (leaveAfter === undefined ? this.deps.candidates(a, b, variety) : this.deps.candidates(a, b, variety, leaveAfter)).catch(() => null);
       this.asked.set(key, found);
@@ -329,6 +353,8 @@ export class DeviceStudio {
       this.usedMoves[made.move] = (this.usedMoves[made.move] ?? 0) + 1;
       this.recentMoves.push(made.move);
       if (this.recentMoves.length > 16) this.recentMoves.shift();
+      this.playedSeams.push({ move: made.move, techniques: [...(made.techniques ?? [])], at: this.mixAt(pair.a, pair.b) });
+      if (this.playedSeams.length > RECENT_MOVES) this.playedSeams.shift();
     }
     while (this.book.size > BOOK_KEPT) {
       const gone = this.book.keys().next().value as string;

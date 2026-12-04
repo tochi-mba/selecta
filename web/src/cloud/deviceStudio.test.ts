@@ -323,3 +323,47 @@ describe('the device fixes in the studio (engine audit D2, D9, D10, D16, C1)', (
     other.dispose();
   });
 });
+
+describe('the mix so far in the planner\'s asks (planner.mix_variety)', () => {
+  /** Song n of the play order ends at (n + 1) * 100 s; each script lists the drop lift's kill-slam. */
+  function mixRig(order: number[]) {
+    const made = rig(order);
+    made.deps.mixSecond = (index: number) => (index + 1) * 100 + 0.5;
+    made.deps.candidates = vi.fn(async (a: number, b: number) => {
+      const plain = answer(a, b);
+      const first = plain.options![0];
+      const script = { ...(first as { script: Record<string, unknown> }).script, meta: { techniques: ['kill_slam'] } };
+      return { ...plain, options: [{ ...first, script }] } as CandidatesAnswer;
+    });
+    return { ...made, studio: new DeviceStudio(made.deps) };
+  }
+
+  it('names each transition it made with its techniques and second, and the second this one plays at', async () => {
+    setFlags({ ...ON, 'planner.mix_variety': true });
+    const { studio, deps, renders } = mixRig([1, 2, 3]);
+    studio.follow([at(1), at(2), at(3)], 0);
+    await vi.waitFor(() => expect(renders).toHaveLength(1));
+    renders[0].release();
+    await vi.waitFor(() => expect(renders).toHaveLength(2));
+    const asked = (deps.candidates as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    // whole seconds, rounded half to even as Python rounds
+    expect(asked[0].slice(0, 3)).toEqual([1, 2, { at: 100 }]);
+    expect(asked[1].slice(0, 3)).toEqual([2, 3, {
+      used_moves: { bass_swap_blend: 1 }, recent_moves: ['bass_swap_blend'],
+      played: [{ move: 'bass_swap_blend', techniques: ['kill_slam'], at: 100 }], at: 200,
+    }]);
+    studio.dispose();
+  });
+
+  it('without it, names only the earlier moves, as before', async () => {
+    const { studio, deps, renders } = mixRig([1, 2, 3]);
+    studio.follow([at(1), at(2), at(3)], 0);
+    await vi.waitFor(() => expect(renders).toHaveLength(1));
+    renders[0].release();
+    await vi.waitFor(() => expect(renders).toHaveLength(2));
+    const asked = (deps.candidates as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    expect(asked[0][2]).toBeUndefined();
+    expect(asked[1][2]).toEqual({ used_moves: { bass_swap_blend: 1 }, recent_moves: ['bass_swap_blend'] });
+    studio.dispose();
+  });
+});

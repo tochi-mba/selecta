@@ -115,6 +115,10 @@ export type MadeSeam = {
   fellBack: boolean;
   /** The script expects the two songs' beats to line up (a blend, not a cut). */
   beatsAligned: boolean;
+  /** What it used beyond its move, as its script's finishing passes listed it (`meta.techniques`,
+   * planner_core/techniques.py), for the mix so far (planner.mix_variety). A clip kept from
+   * before this was recorded has none. */
+  techniques?: string[];
   attempts: TakeRecord[];
   tookMs: number;
   implementation: string;
@@ -125,6 +129,8 @@ type Ready = { kind: 'ready'; script: TransitionScript; clip: Float32Array[]; fa
 type Take = Ready | { kind: 'skipped'; reason: string } | { kind: 'stopped'; reason: string };
 type Split = { kind: 'split'; voices: SplitVoices };
 
+/** A script's `meta.techniques`: names only, at most 16, as the planning routes take them. */
+const listedTechniques = (value: unknown): string[] => (Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string').slice(0, 16) : []);
 const dbOf = (level: number): number => (level > 0 && Number.isFinite(level) ? 20 * Math.log10(level) : 0);
 
 /** Why this device cannot render this script, or null. A stem part plays only from a window this
@@ -381,7 +387,8 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
     };
     return {
       status: 'clip', rendered, move, option, facts: made.facts, passed: made.facts.passed,
-      nearMiss: !made.facts.passed && goodEnough(made.facts), fellBack, beatsAligned: script.expectsBeatsAligned, attempts, tookMs: now() - started, implementation: made.implementation,
+      nearMiss: !made.facts.passed && goodEnough(made.facts), fellBack, beatsAligned: script.expectsBeatsAligned, techniques: listedTechniques(script.meta.techniques),
+      attempts, tookMs: now() - started, implementation: made.implementation,
     };
   };
 
