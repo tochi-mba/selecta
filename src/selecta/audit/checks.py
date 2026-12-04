@@ -25,7 +25,7 @@ from selecta.planner_core.harmony import (  # noqa: F401
     excess_roughness,
 )
 from selecta.planner_core.repair import AuditFacts, FailedCheck
-from selecta.render import dsp
+from selecta.render import dsp, limit_span
 from selecta.render.engine import Rendered
 from selecta.render.script import Part, TransitionScript
 
@@ -383,6 +383,16 @@ def true_peak_db(audio: np.ndarray) -> float:
     return 20.0 * float(np.log10(max(float(np.max(np.abs(upsampled))), 1e-9)))
 
 
+def mixed_true_peak_db(rendered: Rendered) -> float:
+    """The clip's true peak where its limiter governs (`limit_span.governed`). Each end of a clip
+    is a song as it plays alone, whose own peaks the player plays anyway, so only the stretch the
+    clip mixes is the seam's to answer for."""
+    first, last = limit_span.governed(rendered.script, rendered.audio.shape[0])
+    peaks = dsp.true_peaks(rendered.audio)[first:last] if last > first else np.zeros(0)
+    loudest = float(np.max(peaks)) if peaks.size else 0.0
+    return 20.0 * float(np.log10(max(loudest, 1e-9)))
+
+
 def _low_clash(rendered: Rendered) -> Check | None:
     start, end = rendered.script.overlap
     if end - start < 1.0:
@@ -526,7 +536,7 @@ def audit(
         if check is not None:
             report.checks.append(check)
 
-    peak = true_peak_db(rendered.audio)
+    peak = mixed_true_peak_db(rendered)
     report.checks.append(
         Check(
             "true peak",
