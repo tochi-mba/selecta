@@ -418,7 +418,9 @@ def test_a_seam_made_again_for_a_new_render_version_is_not_charged(tmp_path, mon
         assert ask("blend")["state"] == "queued"
         paid = world_of.used(engine, hosted_caps.TRANSITIONS)
         [(key, _lane)] = world_of.seam_jobs(engine)
-        world_of.seam_made(engine, key.removeprefix("hosted-seam:"), "blend")
+        world_of.played(engine, "a", "b")
+        levels = {"levels": {"a_gain_db": -4.0, "b_gain_db": -1.5}}
+        world_of.seam_made(engine, key.removeprefix("hosted-seam:"), "blend", levels)
         assert ask("blend")["state"] == "ready"
         monkeypatch.setattr(hosted_render, "RENDER_VERSION", hosted_render.RENDER_VERSION + 1)
         assert ask("blend")["state"] == "queued"
