@@ -240,7 +240,9 @@ class GitHub:
         return (self.http.call("GET", path, query) or {}).get("workflow_runs", [])
 
     def manual_runs(self, environment: str) -> list[Manual]:
-        runs = self._runs("cloud-power.yml", {"event": "workflow_dispatch", "per_page": "30"})
+        # The timer starts an `apply` run every 15 minutes; 100 runs reach back about 25 hours,
+        # past the longest wake (12 h) and a whole awake window.
+        runs = self._runs("cloud-power.yml", {"event": "workflow_dispatch", "per_page": "100"})
         found = []
         for run in runs:
             match = TITLE.match(run.get("display_title") or "")

@@ -337,7 +337,8 @@ def test_the_workflow_titles_manual_runs_the_way_the_script_reads_them():
     assert power.TITLE.match("wake staging for 3h")
     assert power.TITLE.match("sleep production for 3h")
     inputs = flow[True]["workflow_dispatch"]["inputs"]
-    assert inputs["action"]["options"] == ["wake", "sleep", "status"]
+    assert inputs["action"]["options"] == ["wake", "sleep", "status", "apply"]
+    assert not power.TITLE.match("apply staging for 1h")  # the timer's runs are not manual
     assert inputs["environment"]["options"] == ["staging", "production"]
     assert all(re.fullmatch(r"\d+", hours) for hours in inputs["hours"]["options"])
     job = flow["jobs"]["power"]
@@ -364,3 +365,15 @@ def test_staging_backups_run_while_its_database_is_awake():
             while moment.weekday() > 4:
                 moment += timedelta(days=1)
             assert power.wanted(CFG, TZ, moment, []).awake, (job["name"], month)
+
+
+def test_the_timer_starts_apply_on_main_every_15_minutes():
+    worker = ROOT / "infra" / "power" / "worker"
+    code = (worker / "index.js").read_text("utf-8")
+    assert "/repos/tochi-mba/selecta/actions/workflows/cloud-power.yml/dispatches" in code
+    assert 'ref: "main"' in code and 'action: "apply"' in code
+    config = (worker / "wrangler.toml").read_text("utf-8")
+    assert 'crons = ["7,22,37,52 * * * *"]' in config
+    flow = yaml.safe_load((ROOT / ".github" / "workflows" / "cloud-power.yml").read_text("utf-8"))
+    # a timer run and the backup schedule never displace a pending manual wake or sleep
+    assert "'apply'" in flow["concurrency"]["group"] and "'manual'" in flow["concurrency"]["group"]
