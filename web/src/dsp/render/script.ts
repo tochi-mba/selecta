@@ -159,7 +159,9 @@ export interface Part {
 
 /** `render.script.LowDuck`: every time an output second of the clip. The depth eases in over
  * `ramp` from `start` and out over `ramp` to `end`; around each of `hits` the band below 200 Hz
- * dips `lead` early, stays `depthDb` down for `hold`, and comes back over `release`. */
+ * dips `lead` early, stays `depthDb` down for `hold`, and comes back over `release`. Where the
+ * beats cannot be lined up within 2 ms, the low end changes hands outright on `swap` instead
+ * (engine.ts `lowEnds`); without a `swap` the duck is then left out. */
 export interface LowDuck {
   start: number;
   end: number;
@@ -169,6 +171,7 @@ export interface LowDuck {
   depthDb: number;
   hold: number;
   lead: number;
+  swap?: number | null;
 }
 
 /** Every effect a script can need by name (`render.script.EFFECTS`): listed in `meta.requires`,

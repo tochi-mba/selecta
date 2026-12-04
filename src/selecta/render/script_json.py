@@ -56,7 +56,8 @@ PART_KEYS = frozenset(
     }
 )
 """Every field a part may have. Anything else is refused, never ignored."""
-_LOW_DUCK_KEYS = ("start", "end", "hits", "ramp", "release", "depth_db", "hold", "lead")
+_LOW_DUCK_KEYS = ("start", "end", "hits", "ramp", "release", "depth_db", "hold", "lead", "swap")
+"""`LowDuck`'s fields; `swap` is written only when set, so a duck without one reads as before."""
 
 
 class ScriptJsonError(ValueError):
@@ -142,6 +143,7 @@ def _low_duck(duck: LowDuck) -> dict:
     return {
         key: [_number(hit) for hit in duck.hits] if key == "hits" else _number(getattr(duck, key))
         for key in _LOW_DUCK_KEYS
+        if getattr(duck, key) is not None
     }
 
 
@@ -155,6 +157,8 @@ def _read_low_duck(data: Any) -> LowDuck:
     for key, value in data.items():
         if key == "hits":
             values[key] = tuple(_read_number(hit) for hit in value)
+        elif value is None:
+            values[key] = None
         else:
             values[key] = _read_number(value)
     try:

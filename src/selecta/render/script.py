@@ -178,7 +178,9 @@ class LowDuck:
     The depth eases in over `ramp` seconds from `start` and out over `ramp` seconds to `end`.
     Around each hit the band dips `lead` seconds early, stays down `depth_db` for `hold` seconds
     and comes back over `release` seconds. An engine snaps each hit to the strongest low-band rise
-    in B within 15 ms of it, so both engines duck the same kicks."""
+    in B within 15 ms of it, so both engines duck the same kicks. Where the two songs' beats still
+    sit more than 2 ms apart once B is nudged, two kicks would flam in the bass, so the engine
+    trades the low end outright on `swap` instead (`render.engine._low_ends`)."""
 
     start: float
     end: float
@@ -192,6 +194,10 @@ class LowDuck:
     """How far the band dips; at most `LOW_DUCK_MOST_DB`."""
     hold: float = 0.045
     lead: float = 0.002
+    swap: float | None = None
+    """The downbeat the low end changes hands on when the kicks can't be lined up: A's low band
+    whole until it and gone after, B's the other way round. None leaves the low end as the recipe
+    drew it, undipped."""
 
 
 LOW_DUCK_MOST_DB = 6.0
