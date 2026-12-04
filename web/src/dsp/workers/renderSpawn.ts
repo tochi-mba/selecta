@@ -2,7 +2,8 @@
  * a way to walk away from a render that is no longer wanted.
  *
  * Nothing renders unless `cloud.device_render` is named on (flags.ts `flagListed`): with it off
- * no worker is started and the answer says so. Source windows are moved to the worker, not
+ * no worker is started and the answer says so. With `render.device_stretch` named on too, the
+ * worker stretches warps with Signalsmith Stretch instead of WSOLA. Source windows are moved to the worker, not
  * copied (see `transferable` in spawn.ts for when a copy is made instead), and the clip is moved
  * back. Abandoning a render (an AbortSignal, a deadline) ends that worker outright, so its
  * memory goes with it; the next render starts a fresh one.
@@ -51,7 +52,10 @@ export class SeamRenderer {
         return sending.pcm;
       }),
     }));
-    const request: RenderSeamRequest = { id, task: 'renderSeam', script, sources: sent, vocalSpans: options.vocalSpans, enabled: true };
+    const request: RenderSeamRequest = {
+      id, task: 'renderSeam', script, sources: sent, vocalSpans: options.vocalSpans, enabled: true,
+      ...(flagListed('render.device_stretch') ? { stretch: 'signalsmith' as const } : {}),
+    };
     const worker = (this.worker ??= this.spawn());
     return new Promise((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | undefined;

@@ -1,5 +1,5 @@
 import { makeSeam, type HeardSpans, type MadeSeam, type MakerRender, type MakerStems, type NoSeam, type RankedOption } from '../dsp/render/seamMaker';
-import { RENDER_IMPLEMENTATION } from '../dsp/render/ids';
+import { RENDER_IMPLEMENTATION, SIGNALSMITH_WARP_ID } from '../dsp/render/ids';
 import { SAMPLE_RATE } from '../dsp/render/script';
 import { RenderSpeedGate } from '../dsp/render/speedGate';
 import { optionFromJson, MAX_REPAIRS } from '../dsp/render/repair';
@@ -70,6 +70,11 @@ export const deviceRenderOn = (): boolean => flagListed('cloud.device_render') &
 
 /** The renderer's ids together, as a made clip names them (render/ids.ts). */
 export const STUDIO_IMPLEMENTATION = `${RENDER_IMPLEMENTATION}+${STRETCH_IMPLEMENTATION}`;
+/** The same with the warp stretcher in use now: Signalsmith Stretch's id with
+ * `render.device_stretch` named on (warpSignalsmith.ts), so a clip kept with one stretcher is never
+ * served as the other's. */
+export const studioImplementation = (): string =>
+  (flagListed('render.device_stretch') ? `${RENDER_IMPLEMENTATION}+${SIGNALSMITH_WARP_ID}` : STUDIO_IMPLEMENTATION);
 
 type CueJson = [number, number, string, number, number];
 export type OptionJson = { move: string; bars: number; exit_cue: CueJson; entry_cue: CueJson };
@@ -213,7 +218,7 @@ export class DeviceStudio {
   constructor(private readonly deps: StudioDeps) {
     this.now = deps.now ?? (() => Date.now());
     this.log = deps.log ?? (() => undefined);
-    this.speed = deps.speed === undefined ? new RenderSpeedGate(STUDIO_IMPLEMENTATION) : deps.speed;
+    this.speed = deps.speed === undefined ? new RenderSpeedGate(studioImplementation()) : deps.speed;
     this.memoryBytes = deps.memoryBytes ?? clipMemoryBudget();
   }
 
@@ -409,7 +414,7 @@ export class DeviceStudio {
   async clipFor(ask: ClipAsk, waitMs: number): Promise<MadeSeam | NoSeam | null> {
     if (this.disposed || !deviceRenderOn()) return null;
     const slow = this.refusal();
-    if (slow) return { status: 'none', reason: slow, attempts: [], tookMs: 0, implementation: STUDIO_IMPLEMENTATION };
+    if (slow) return { status: 'none', reason: slow, attempts: [], tookMs: 0, implementation: studioImplementation() };
     const key = pairKey(ask.a, ask.b);
     let job = this.jobs.get(key);
     if (job?.done?.status === 'clip' && !sameLevels(job.done.rendered.levels, ask.levels)) job = undefined;
@@ -485,7 +490,7 @@ export class DeviceStudio {
     if (this.disposed || this.running || this.jobs.has(seam.key) || !this.wanted.some((one) => one.key === seam.key)) return this.pump();
     if (!from || !to) {
       // noted as done, so the seam after it is prepared rather than this one asked for again
-      const none: NoSeam = { status: 'none', reason: 'a song could not be read here', attempts: [], tookMs: 0, implementation: STUDIO_IMPLEMENTATION };
+      const none: NoSeam = { status: 'none', reason: 'a song could not be read here', attempts: [], tookMs: 0, implementation: studioImplementation() };
       const job: Job = { key: seam.key, a: seam.a, b: seam.b, levels: null, controller: new AbortController(), result: Promise.resolve(none), done: none };
       this.jobs.set(seam.key, job);
       this.failedAt(job);
@@ -574,7 +579,8 @@ export class DeviceStudio {
   /** One seam: from the device's store when it was made before, else the seam maker's loop. */
   private async make(job: Job, songs: { from: Audio; to: Audio; levels: { a: number; b: number } }): Promise<MadeSeam | NoSeam> {
     const began = this.now();
-    const none = (reason: string): NoSeam => ({ status: 'none', reason, attempts: [], tookMs: this.now() - began, implementation: STUDIO_IMPLEMENTATION });
+    const implementation = studioImplementation();
+    const none = (reason: string): NoSeam => ({ status: 'none', reason, attempts: [], tookMs: this.now() - began, implementation });
     // background measuring holds off while a transition is in hand (seamWork.ts)
     const done = seamWorkStarted();
     try {
@@ -583,7 +589,7 @@ export class DeviceStudio {
       if (job.controller.signal.aborted) return none('it was no longer wanted');
       if (!answer?.options?.length || !answer.fingerprint) return none('the planner had no transition for these songs');
       job.version = answer.fingerprint;
-      const clipKey: ClipKey = { shaA: job.a.sha, shaB: job.b.sha, fingerprint: answer.fingerprint, levels: songs.levels, implementation: STUDIO_IMPLEMENTATION };
+      const clipKey: ClipKey = { shaA: job.a.sha, shaB: job.b.sha, fingerprint: answer.fingerprint, levels: songs.levels, implementation };
       const stored = await this.deps.store?.get(clipKey).catch(() => null);
       // a clip kept before that failed its checks is never played again (D2): it is made again
       if (stored && keepable(stored) && !(stored.fellBack && stored.move === 'cut_on_one')) {
@@ -621,7 +627,9 @@ export class DeviceStudio {
         ? `[studio] ${job.a.songId} > ${job.b.songId}: ${outcome.move}${outcome.fellBack ? ' (the fallback cut)' : ''}, ${outcome.passed ? 'passed' : outcome.nearMiss ? 'near miss' : 'did not pass'}, ${outcome.attempts.length} tried, ${outcome.tookMs} ms, ${outcome.implementation}`
         : `[studio] ${job.a.songId} > ${job.b.songId}: no clip, ${outcome.reason}, ${outcome.tookMs} ms`);
       if (outcome.status === 'clip') {
-        if (keepable(outcome)) void this.deps.store?.put(clipKey, outcome);
+        // kept only under the stretcher that made it: a worker that could not load the asked-for
+        // stretcher made it with WSOLA, which is not kept as Signalsmith's
+        if (keepable(outcome) && outcome.implementation.startsWith(implementation)) void this.deps.store?.put(clipKey, outcome);
         this.deps.report?.({ a: job.a.songId, b: job.b.songId }, outcome, answer);
         this.keep({ a: job.a.songId, b: job.b.songId }, outcome, answer);
       }

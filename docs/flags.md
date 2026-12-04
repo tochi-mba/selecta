@@ -177,6 +177,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `render.low_duck` | **Kick ducking.** While two songs overlap, the first song's bass dips a little on each of the next song's kicks, so the low end stays clean. |  |
 | `planner.drop_lift` | **Drop lift.** Before the next song's drop, the playing song's bass is pulled out for a beat to two bars and comes back on the one, a little louder where the song has room, so the drop lands harder. At most one drop in four. |  |
 | `render.tone_match` | **Tone match.** Over the overlap, the next song's bass and treble are eased toward the first song's, then back to its own sound, so the change in tone is gentle. |  |
+| `render.device_stretch` | **Cleaner tempo changes on this device.** When this device makes a transition ahead and has to speed a song up or slow it down to match the other, it uses a higher quality time stretch (Signalsmith Stretch) instead of the browser's simple one, so held notes and voices sound smoother. Off: the simple stretch, as before. Nothing leaves the device either way. **Cloud surface:** headless (Changes how transitions made on this device sound, in a background worker; no screen shows it). | `cloud.device_render` |
 
 ## Requests
 

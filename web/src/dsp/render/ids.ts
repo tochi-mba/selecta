@@ -9,5 +9,8 @@
 /** The port of render(), in_context(), audit() and the repair rule (web/src/dsp/render/). */
 export const RENDER_IMPLEMENTATION = 'web-render-1';
 
+/** Signalsmith Stretch as the warp stretcher, with `render.device_stretch` on (warpSignalsmith.ts). */
+export const SIGNALSMITH_WARP_ID = 'signalsmith-stretch-1.3.2-warp-v1';
+
 /** The Python script schema it reads (`script_json.SCHEMA_VERSION`). */
 export const SCRIPT_SCHEMA = 1;
