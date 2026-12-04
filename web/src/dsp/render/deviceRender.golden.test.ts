@@ -4,7 +4,9 @@ import { inContext, type Rendered, renderScript, type StageName } from './engine
 import type { Channels } from './filters';
 import { compareSummary, type GoldenSong, goldenProvider, onsetOffsetsMs, type Perceptual, perceptualMeasures, type SignalSummary } from './goldenSupport';
 import { RENDER_IMPLEMENTATION } from './ids';
+import { loadPitchShifter } from './pitchShift';
 import { auditFactsToJson } from './repair';
+import { hasKeyMove } from './scriptFx';
 import { scriptFromDict } from './scriptJson';
 import { wsolaStretcher } from './warpStretch';
 
@@ -49,6 +51,8 @@ const manifest = read('manifest.json') as { cases: { name: string; file: string;
 const songs = (read('songs.json') as { songs: GoldenSong[] }).songs;
 const fixtures = manifest.cases.map((entry) => read(entry.file) as Fixture);
 const provider = goldenProvider(songs);
+/** A key move is made by the browser's own shifter (pitchShift.ts), as the render worker makes it. */
+const pitch = (await loadPitchShifter()) ?? undefined;
 
 type Run = { rendered: Rendered; stages: Partial<Record<StageName, Channels>>; report: AuditReport };
 const runs = new Map<string, Run>();
@@ -57,7 +61,7 @@ function run(fixture: Fixture): Run {
   const kept = runs.get(fixture.name);
   if (kept) return kept;
   const stages: Partial<Record<StageName, Channels>> = {};
-  const result = renderScript(scriptFromDict(fixture.script), provider, wsolaStretcher, { onStage: (name, audio) => (stages[name] = audio) });
+  const result = renderScript(scriptFromDict(fixture.script), provider, wsolaStretcher, { pitch, onStage: (name, audio) => (stages[name] = audio) });
   if (result.status !== 'ready') throw new Error(`${fixture.name}: ${result.reason}`);
   const made = { rendered: result, stages, report: audit(result, fixture.vocal_spans) };
   runs.set(fixture.name, made);
@@ -178,8 +182,9 @@ describe('scripts that stretch (family b): WSOLA against Rubber Band, by measure
         expect(offsets[offsets.length >> 1]).toBeLessThanOrEqual(STRETCHED_ONSET_MEDIAN_MS);
       }, SLOW);
 
-      it('names WSOLA as its stretcher, never Rubber Band', () => {
-        expect(run(fixture).rendered.implementation).toBe('web-render-1+wsola-stretch-v1');
+      it('names WSOLA as its stretcher and its own pitch shifter, never Rubber Band', () => {
+        const moved = hasKeyMove(scriptFromDict(fixture.script)) ? `+${pitch?.id}` : '';
+        expect(run(fixture).rendered.implementation).toBe(`web-render-1+wsola-stretch-v1${moved}`);
       }, SLOW);
     });
   }
