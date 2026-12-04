@@ -41,6 +41,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta import hosted_brain, hosted_caps, hosted_limits, hosted_status
 from selecta.config import ANALYSIS_VERSION
+from selecta.hosted_context import pair_context, seam_context
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
@@ -844,14 +845,15 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
         for index in range(len(songs) - 1):
             a_song, b_song = songs[index], songs[index + 1]
             planned_move = moves[index + 1]
-            base_ctx: dict[str, Any] = {}
-            if brain is not None:
-                pair_pref = prefs.get((a_song["sha256"].lower(), b_song["sha256"].lower()))
-                if pair_pref:
-                    base_ctx.update(pair_pref)
+            # the pair's context as the player's own seam route builds it (hosted_context, C10)
+            base_ctx = pair_context(
+                engine, workspace_id, a_song["sha256"], b_song["sha256"],
+                prefs=prefs.get((a_song["sha256"].lower(), b_song["sha256"].lower())),
+                read_prefs=False,
+            ) if brain is not None else {}
             seam, want, made = pairs.look(
                 conn, workspace_id, index, a_song, b_song, planned_move, brain, retry,
-                mix_context=base_ctx or None,
+                mix_context=seam_context(base_ctx, move=planned_move),
             )
             # Only inject dynamic mix context (leave_after / used_moves) when needed without
             # invalidating an already-running or non-colliding baseline seam job:
@@ -873,13 +875,12 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
                 and bool(used_moves)
             )
             if brain is not None and (need_leave or need_variety):
-                dyn_ctx = dict(base_ctx)
-                if need_leave and prev_b_end is not None:
-                    dyn_ctx["leave_after"] = round(prev_b_end, 4)
-                if need_variety:
-                    dyn_ctx["used_moves"] = dict(used_moves)
-                    if recent_moves:
-                        dyn_ctx["recent_moves"] = list(recent_moves[-4:])
+                dyn_ctx = seam_context(
+                    base_ctx, move=planned_move,
+                    used_moves=used_moves if need_variety else None,
+                    recent_moves=recent_moves if need_variety else None,
+                    leave_after=prev_b_end if need_leave else None,
+                )
                 seam, want, made = pairs.look(
                     conn, workspace_id, index, a_song, b_song, planned_move, brain, retry,
                     mix_context=dyn_ctx,
