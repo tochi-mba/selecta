@@ -4,7 +4,7 @@ import type { MadeSeam } from '../dsp/render/seamMaker';
 import type { RenderedClip, SeamSchedule } from '../dsp/seams';
 import { STRETCH_TIMEOUT_MS } from '../dsp/workers/stretchSpawn';
 import { joinSamples, renderedProblem } from '../engine/renderedSeam';
-import { cueSeconds, LATE_GUARD_SECONDS, measuredTiming, type AccountSeamAnswer, type AccountSeamAsk, type PlannedSeam } from './accountSeams';
+import { anyMeterTiming, cueSeconds, LATE_GUARD_SECONDS, type AccountSeamAnswer, type AccountSeamAsk, type PlannedSeam } from './accountSeams';
 import type { CandidatesAnswer } from './deviceStudio';
 import { liveMoveFor } from './plannerMoves';
 
@@ -85,10 +85,11 @@ export function renderedSchedule(clip: RenderedClip, made: { beatsAligned: boole
   };
 }
 
-/** The rendered seam for the scheduler, or null when the songs' timing is not known. */
+/** The rendered seam for the scheduler, or null when the songs have no measured beats at all. */
 export function renderedPlan(made: MadeSeam, live: PlannedSeam | null, a: SongFacts, b: SongFacts, ask: AccountSeamAsk): PlannedSeam | null {
-  const ta = measuredTiming(a, ask.fromSeconds);
-  const tb = measuredTiming(b, ask.toSeconds);
+  // any meter: a song outside 4/4 keeps its clip (D14); only the live engine needs fours
+  const ta = anyMeterTiming(a, ask.fromSeconds);
+  const tb = anyMeterTiming(b, ask.toSeconds);
   if (!ta || !tb) return null;
   const schedule = renderedSchedule(made.rendered, {
     beatsAligned: made.beatsAligned, move: made.move, why: PLANNED_TRANSITION_WHY, chosenBy: { by: 'account-rendered' }, studio: studioNote(made),

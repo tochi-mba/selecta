@@ -85,7 +85,8 @@ export type AccountSeamSources = {
   studio?: DeviceStudio | null;
 };
 
-/** A song's timing from its measured beat grid, for the live engine. */
+/** A song's timing from its measured beat grid, for the live engine, which counts bars in fours:
+ * null for a song in another meter. */
 export function measuredTiming(facts: SongFacts, seconds: number): TrackTiming | null {
   if (!facts.row || !facts.arrays || facts.row.beats_per_bar !== BEATS_PER_BAR) return null;
   return {
@@ -93,6 +94,16 @@ export function measuredTiming(facts: SongFacts, seconds: number): TrackTiming |
     tempo: { bpm: facts.row.bpm, confidence: facts.row.grid_confidence, ambiguous: false },
     durationSeconds: seconds,
   };
+}
+
+/** A song's timing in any meter, for a seam rendered ahead (engine audit D14): the clip carries
+ * its own timing, so a song in 3/4 or 6/8 keeps its clip. The live engine counts bars in fours, so
+ * outside 4/4 the timing says the beat is unsure and anything scripted from it live is a fade. */
+export function anyMeterTiming(facts: SongFacts, seconds: number): TrackTiming | null {
+  const four = measuredTiming(facts, seconds);
+  if (four) return four;
+  if (!facts.row || !facts.arrays) return null;
+  return { beats: Array.from(facts.arrays.beats), tempo: { bpm: facts.row.bpm, confidence: 0, ambiguous: false }, durationSeconds: seconds };
 }
 
 /** Where a planned option leaves A and enters B, in seconds on each song's grid. A blend's exit
