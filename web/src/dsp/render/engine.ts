@@ -12,7 +12,9 @@ import { type Channels, splitBands, sweepFilter } from './filters';
 import { RENDER_IMPLEMENTATION } from './ids';
 import { f32, interp, pyRound, roundHalfEven } from './npy';
 import { limit } from './peakLimit';
+import type { PitchShifter } from './pitchShift';
 import { aSourceStart, bSourceEnd, EFFECT_WORDS, heardWarp, linearGain, needs, type Part, SAMPLE_RATE, type SourceRef, type TransitionScript } from './script';
+import { hasKeyMove, keyMoved, playedA, withSwell } from './scriptFx';
 import { stretchToWarp, type Stretcher } from './warpStretch';
 
 /** Decoded audio for one source reference, at 44,100 Hz. `offset` is the source sample where
@@ -48,6 +50,8 @@ export type StageName = 'placed_a' | 'placed_b' | 'dry_a' | 'tails_a' | 'dry_b' 
 export interface RenderOptions {
   /** Called with each intermediate signal, for the golden stage tests. */
   onStage?: (name: StageName, audio: Channels) => void;
+  /** Moves a part to another key (pitchShift.ts); a script with a key move is refused without it. */
+  pitch?: PitchShifter;
 }
 
 const SEAM_SECONDS = 0.03;
@@ -55,7 +59,7 @@ const intRound = roundHalfEven;
 
 /** The effects this renderer plays (script.ts EFFECTS). A script needing any other is refused as
  * unsupported here, never played without it (render/engine.py PLAYS). */
-export const PLAYS: ReadonlySet<string> = new Set(['vinyl_brake']);
+export const PLAYS: ReadonlySet<string> = new Set(['key_move', 'vinyl_brake', 'backspin', 'reverse_reverb']);
 
 /** The effects `script` needs that this renderer does not play, in name order; empty when it can. */
 export function lacking(script: TransitionScript): string[] {
@@ -71,8 +75,18 @@ function checked(source: SourceAudio): { channels: Channels; offset: number; len
 
 const zeros = (count: number): Channels => [new Float32Array(count), new Float32Array(count)];
 
-/** `_part_audio`: the part's song placed on the output timeline, before any mixing moves. */
-export function partAudio(part: Part, source: SourceAudio, count: number, stretcher: Stretcher): { status: 'ready'; audio: Channels; drift: number } | StretchUnsupported {
+type Placed = { status: 'ready'; audio: Channels; drift: number } | StretchUnsupported;
+
+/** `_part_audio`: the part's song placed on the output timeline, before any mixing moves, moved
+ * to another key where the part says so (scriptFx.ts `keyMoved`, with `pitch`). */
+export function partAudio(part: Part, source: SourceAudio, count: number, stretcher: Stretcher, pitch?: PitchShifter): Placed {
+  const placed = placedPart(part, source, count, stretcher);
+  if (placed.status !== 'ready' || !part.keyMove) return placed;
+  if (!pitch) return { status: 'unsupported_here', reason: EFFECT_WORDS.key_move, implementation: `${RENDER_IMPLEMENTATION}+${stretcher.id}` };
+  return { ...placed, audio: keyMoved(part, placed.audio, count, pitch) };
+}
+
+function placedPart(part: Part, source: SourceAudio, count: number, stretcher: Stretcher): Placed {
   const { channels, offset, length: sourceLength } = checked(source);
   const output = zeros(count);
   const warp = heardWarp(part);
@@ -171,55 +185,31 @@ export function slide(script: TransitionScript, placed: Channels, lag: number): 
   return fineWarp(placed, positions);
 }
 
-function applyVinylBrake(audio: Channels, startS: number, endS: number): Channels {
-  const total = audio[0].length;
-  const lo = Math.max(0, intRound(startS * SAMPLE_RATE));
-  const hi = Math.min(total, intRound(endS * SAMPLE_RATE));
-  const span = hi - lo;
-  if (span <= 4) return audio;
-  const out: Channels = audio.map((ch) => Float32Array.from(ch));
-  const denom = Math.max(1, span - 1);
-  for (let i = 0; i < span; i += 1) {
-    const u = i / denom;
-    const pos = lo + span * (u - (0.92 / 3.0) * u * u * u);
-    const base = Math.min(Math.max(Math.floor(pos), 0), total - 2);
-    const frac = pos - base;
-    for (let c = 0; c < audio.length; c += 1) {
-      const ch = audio[c];
-      out[c][lo + i] = f32(ch[base] * (1 - frac) + ch[base + 1] * frac);
-    }
-  }
-  return out;
-}
-
 /** `render(script)`: every part placed, nudged, moved, summed and limited. */
 export function renderScript(script: TransitionScript, sources: SourceProvider, stretcher: Stretcher, options: RenderOptions = {}): RenderResult {
   const stage = options.onStage ?? (() => undefined);
   const count = intRound(script.duration * SAMPLE_RATE);
-  const implementation = `${RENDER_IMPLEMENTATION}+${stretcher.id}`;
-  // a key-moved part (render.script.KeyMove) needs Rubber Band's pitch move, which this renderer
-  // doesn't have: it is refused, never played in the recorded key over the other song's bars
-  if ([script.a, script.b, ...script.extras].some((part) => part.keyMove)) {
-    return { status: 'unsupported_here', reason: 'a song moved to another key', implementation };
-  }
+  const keyed = hasKeyMove(script);
+  const implementation = `${RENDER_IMPLEMENTATION}+${stretcher.id}${keyed && options.pitch ? `+${options.pitch.id}` : ''}`;
+  // a key-moved part (render.script.KeyMove) needs the pitch shifter: without one it is refused,
+  // never played in the recorded key over the other song's bars
+  if (keyed && !options.pitch) return { status: 'unsupported_here', reason: EFFECT_WORDS.key_move, implementation };
   const missing = lacking(script);
   if (missing.length) {
     return { status: 'unsupported_here', reason: missing.map((name) => EFFECT_WORDS[name] ?? name).join(' and '), implementation };
   }
-  const placedA = partAudio(script.a, sources.samples(script.a.source), count, stretcher);
+  const placedA = partAudio(script.a, sources.samples(script.a.source), count, stretcher, options.pitch);
   if (placedA.status !== 'ready') return placedA;
-  const brake = script.meta.vinyl_brake;
-  const audioA = Array.isArray(brake) && brake.length === 2
-    ? applyVinylBrake(placedA.audio, Number(brake[0]), Number(brake[1]))
-    : placedA.audio;
-  const placedB = partAudio(script.b, sources.samples(script.b.source), count, stretcher);
+  const audioA = playedA(script, placedA.audio);
+  const placedB = partAudio(script.b, sources.samples(script.b.source), count, stretcher, options.pitch);
   if (placedB.status !== 'ready') return placedB;
   const nudge = pocketLag(script, audioA, placedB.audio);
   const nudgedB = slide(script, placedB.audio, nudge);
   stage('placed_a', audioA);
   stage('placed_b', nudgedB);
   const a = applyMoves(script.a, audioA);
-  const b = applyMoves(script.b, nudgedB);
+  const moves = applyMoves(script.b, nudgedB);
+  const b = { dry: moves.dry, tails: withSwell(script, nudgedB, moves.tails) };
   stage('dry_a', a.dry);
   stage('tails_a', a.tails);
   stage('dry_b', b.dry);
@@ -233,7 +223,7 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
   let sideA = a.dry;
   let sideB = b.dry;
   for (const extra of script.extras) {
-    const placed = partAudio(extra, sources.samples(extra.source), count, stretcher);
+    const placed = partAudio(extra, sources.samples(extra.source), count, stretcher, options.pitch);
     if (placed.status !== 'ready') return placed;
     const moved = applyMoves(extra, extra.followsB ? slide(script, placed.audio, nudge) : placed.audio);
     addInto(mixed, moved.dry);
