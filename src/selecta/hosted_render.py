@@ -39,7 +39,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
 
-from selecta import hosted_brain, hosted_caps, hosted_limits, hosted_status
+from selecta import hosted_brain, hosted_caps, hosted_limits, hosted_refresh, hosted_status
 from selecta.config import ANALYSIS_KEY_VERSION, ANALYSIS_VERSION
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
@@ -311,7 +311,9 @@ def prepare_songs(engine: Engine, work: Work, workspace_id: str, ids: Sequence[s
     failed on our side, up to `hosted_status.AUTO_RENEW_LIMIT` jobs). `retry` (the customer's
     Try again) also renews a failure that was the song's own. Songs with the same bytes share
     one analysis and so one job. Safe to call from any number of tabs at once: a replacement
-    locks the old job, and the store never holds two live jobs for the same work.
+    locks the old job, and the store never holds two live jobs for the same work. A ready
+    analysis older than this code's is refreshed in place, the song staying ready on it
+    (`hosted_refresh`); a refresh is not counted.
     """
     made = {"queued": 0, "ready": 0, "running": 0, "failed": 0, "refused": 0, "replaced": 0,
             "allowance": 0, "too_long": 0}
@@ -320,7 +322,7 @@ def prepare_songs(engine: Engine, work: Work, workspace_id: str, ids: Sequence[s
         digests = [analysis_hash(song["sha256"]) for song in songs]
         art_by = _artifacts_map(conn, workspace_id, "analysis", digests)
         job_by = _latest_jobs_map(conn, workspace_id, ANALYSE, digests)
-        wanted, seen = [], set()
+        wanted, seen, refresh = [], set(), []
         for song, digest in zip(songs, digests, strict=True):
             if digest in seen:
                 continue
@@ -339,8 +341,12 @@ def prepare_songs(engine: Engine, work: Work, workspace_id: str, ids: Sequence[s
             state = _state(found, job)["state"]
             made["ready" if state == "ready" else "failed" if state == "failed"
                  else "running"] += 1
+            if hosted_refresh.due(found, job):
+                refresh.append((song, job, found))
     for song, job in wanted:
         made[_queue_analysis(engine, work, workspace_id, song, job, created_by)] += 1
+    for song, job, found in refresh:
+        hosted_refresh.queue(work, _analysis_spec(workspace_id, song, created_by), found, job)
     return made
 
 
@@ -483,7 +489,7 @@ def songs_status(engine: Engine, workspace_id: str) -> dict[str, Any]:
             found = art_by.get(digest)
             job = job_by.get(digest)
             state = _state(found, job)
-            result = (job["result"] if job is not None else None) or {}
+            result = hosted_refresh.result_of(job)
             if state["state"] == "ready":
                 state.update({"bpm": result.get("bpm"), "camelot": result.get("camelot")})
             status = hosted_status.customer_status(
@@ -631,8 +637,7 @@ def plan_mix(engine: Engine, workspace_id: str, read_object: Callable[[str, Path
                 ready.append((song, key))
                 if artifacts is not None and flags.on(hosted_facts.FLAG):
                     job = _latest_job(conn, workspace_id, ANALYSE, digest)
-                    audio_ids[song["id"]] = ((job["result"] if job is not None else None)
-                                             or {}).get("audio_id")
+                    audio_ids[song["id"]] = hosted_refresh.result_of(job).get("audio_id")
     recordings = one_per_recording(ready)
     ready = planning_pool(recordings)
     if pool is not None:

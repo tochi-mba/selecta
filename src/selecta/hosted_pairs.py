@@ -31,7 +31,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
 
-from selecta import hosted_brain, hosted_caps, hosted_render, hosted_status
+from selecta import hosted_brain, hosted_caps, hosted_refresh, hosted_render, hosted_status
 from selecta.config import SAMPLE_RATE
 from selecta.persistence import transaction
 from selecta.scheduling.policy import Lane
@@ -127,7 +127,8 @@ def read_songs(conn: Connection, workspace_id: str, ids: Sequence[str], playback
         row = art_by.get(digest)
         song["analysis_key"] = render._first_key(row["keys"]) if row is not None else None
         job = job_by.get(digest)
-        result = (job["result"] if job is not None else None) or {}
+        # during a refresh (`hosted_refresh`), what the analysis it refreshes answered
+        result = hosted_refresh.result_of(job)
         song["loudness"] = render._loudness(result, song["analysis_key"], read_object)
         made = playback.get(song["id"])
         if made is not None and made.status == "ready":
