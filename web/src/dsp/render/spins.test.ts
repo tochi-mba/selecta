@@ -20,7 +20,7 @@ const flip: PitchShifter = { id: 'flip', shift: (channels) => channels.map((chan
 /** Thirty seconds of a different chord per song. */
 const provider: SourceProvider = {
   samples(ref) {
-    const hz = 110 * (1 + ref.song);
+    const hz = 110 * (1 + Number(ref.song));
     const channel = Float32Array.from({ length: 30 * SAMPLE_RATE }, (_, index) => 0.3 * Math.sin((2 * Math.PI * hz * index) / SAMPLE_RATE) + 0.1 * Math.sin((2 * Math.PI * 1.5 * hz * index) / SAMPLE_RATE));
     return { channels: [channel, channel.slice()], sampleRate: SAMPLE_RATE };
   },
