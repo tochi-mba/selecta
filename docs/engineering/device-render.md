@@ -179,7 +179,7 @@ one, echo out, delay throw, reverb wash, a stem seam with six lanes); family **b
 | Pocket nudge | 6.5e-7 samples | 1e-3 samples | port nudged 6.3 and -4.8 ms where Python did not | none |
 | Clip after the limiter; `in_context` | 1.2e-7; 0 | 1e-6 | 1.3 (different audio) | none |
 | Every audit check's value | 0 (identical) | 1% of the limit's scale | beat alignment 5.0 ms, entry level 0.32 dB, level fall 0.27 dB, quiet time 0.05 s, harmony 0.003, true peak 0.39 dB, stretch 0 | none |
-| Verdict and fix of each check | all equal | equal | all 30 equal | equal unless Python is within 10% of the limit (listed: ramp-132 beat alignment, 20.3 against 20) |
+| Verdict and fix of each check | all equal | equal | all 30 equal | equal unless Python is within 10% of the limit (listed: ramp-132 beat alignment, 20.3 against 20), or known apart (sweep-128 beat alignment: Rubber Band 37.7 ms, WSOLA 13.1 ms; T-20261204-8246) |
 | Loudness (playback meter); true peak | 0.0000 LU; 0.0000 dB | 0.05 LU; 0.05 dB | 0.194 LU; 0.39 dB | 0.5 LU; none |
 | Onsets | every one at 0 ms | every one at 0 ms | 77 to 94% within 10 ms, median 0 to 2.9 ms, worst 44 ms | at least 70% within 10 ms, median at most 5 ms |
 | Repair rule (38 cases); script JSON | exact | exact | | |

@@ -4,10 +4,10 @@
  "sample_rate": 44100,
  "script_schema": 1,
  "libraries": {
-  "numpy": "2.5.4",
+  "numpy": "2.5.5",
   "scipy": "1.18.1",
   "soxr": "1.1.0",
-  "librosa": "1.0.0",
+  "librosa": "1.0.1",
   "pedalboard": "0.9.26"
  },
  "songs": "songs.json",
@@ -22,7 +22,7 @@
    "nudge_ms": 0.0,
    "port_passed": false,
    "desktop_passed": false,
-   "desktop_clip_max_abs_vs_port": 0.001647353172302246
+   "desktop_clip_max_abs_vs_port": 0.0016599297523498535
   },
   {
    "name": "blend-8-nudged-hot",
@@ -33,7 +33,7 @@
    "nudge_ms": 8.79,
    "port_passed": false,
    "desktop_passed": false,
-   "desktop_clip_max_abs_vs_port": 0.007219135761260986
+   "desktop_clip_max_abs_vs_port": 0.007210969924926758
   },
   {
    "name": "filter-sweep-8",
@@ -77,7 +77,7 @@
    "nudge_ms": 0.0,
    "port_passed": false,
    "desktop_passed": false,
-   "desktop_clip_max_abs_vs_port": 0.0
+   "desktop_clip_max_abs_vs_port": 0.00015211105346679688
   },
   {
    "name": "reverb-wash",
@@ -110,14 +110,14 @@
    "nudge_ms": 0.0,
    "port_passed": false,
    "desktop_passed": false,
-   "desktop_clip_max_abs_vs_port": 0.0005890727043151855
+   "desktop_clip_max_abs_vs_port": 0.0005921721458435059
   },
   {
    "name": "sweep-128",
    "file": "sweep-128.json",
    "family": "b",
    "style": "filter_sweep",
-   "seconds": 30.480393185379317,
+   "seconds": 30.422388749453813,
    "nudge_ms": 0.0,
    "port_passed": false,
    "desktop_passed": false,
@@ -128,11 +128,121 @@
    "file": "ramp-132.json",
    "family": "b",
    "style": "tempo_ramp",
-   "seconds": 37.52092583090636,
+   "seconds": 37.40848269061078,
    "nudge_ms": 0.0,
    "port_passed": false,
    "desktop_passed": false,
-   "desktop_clip_max_abs_vs_port": 0.0014337897300720215
+   "desktop_clip_max_abs_vs_port": 0.0
+  },
+  {
+   "name": "mashup",
+   "file": "mashup.json",
+   "family": "a",
+   "style": "mashup",
+   "seconds": 42.83870967741936,
+   "nudge_ms": 0.0,
+   "port_passed": false,
+   "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 0.0002695918083190918
+  },
+  {
+   "name": "acapella-out",
+   "file": "acapella-out.json",
+   "family": "a",
+   "style": "acapella_out",
+   "seconds": 15.741935483870972,
+   "nudge_ms": 0.0,
+   "port_passed": false,
+   "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 0.0
+  },
+  {
+   "name": "low-duck",
+   "file": "low-duck.json",
+   "family": "a",
+   "style": "bass_swap_blend",
+   "seconds": 21.290322580645164,
+   "nudge_ms": 0.0,
+   "port_passed": false,
+   "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 0.0016599297523498535
+  },
+  {
+   "name": "low-duck-swap",
+   "file": "low-duck-swap.json",
+   "family": "a",
+   "style": "bass_swap_blend",
+   "seconds": 21.290322580645164,
+   "nudge_ms": 10.33,
+   "port_passed": false,
+   "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 0.0025748014450073242
+  },
+  {
+   "name": "kill-slam-lift",
+   "file": "kill-slam-lift.json",
+   "family": "a",
+   "style": "bass_swap_blend",
+   "seconds": 21.290322580645164,
+   "nudge_ms": 0.0,
+   "port_passed": true,
+   "desktop_passed": true,
+   "desktop_clip_max_abs_vs_port": 0.007126450538635254
+  },
+  {
+   "name": "tone-match",
+   "file": "tone-match.json",
+   "family": "a",
+   "style": "bass_swap_blend",
+   "seconds": 21.290322580645164,
+   "nudge_ms": 0.0,
+   "port_passed": false,
+   "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 0.0
+  },
+  {
+   "name": "backspin",
+   "file": "backspin.json",
+   "family": "a",
+   "style": "backspin",
+   "seconds": 11.870967741935484,
+   "nudge_ms": 0.0,
+   "port_passed": false,
+   "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 0.0
+  },
+  {
+   "name": "reverse-reverb",
+   "file": "reverse-reverb.json",
+   "family": "a",
+   "style": "reverse_reverb",
+   "seconds": 11.870967741935484,
+   "nudge_ms": 0.0,
+   "port_passed": false,
+   "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 1.8537044525146484e-05
+  },
+  {
+   "name": "vinyl-brake",
+   "file": "vinyl-brake.json",
+   "family": "a",
+   "style": "vinyl_brake",
+   "seconds": 11.870967741935484,
+   "nudge_ms": 0.0,
+   "port_passed": false,
+   "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 0.0
+  },
+  {
+   "name": "key-move",
+   "file": "key-move.json",
+   "family": "b",
+   "style": "bass_swap_blend",
+   "seconds": 25.099540532082198,
+   "nudge_ms": 0.0,
+   "port_passed": false,
+   "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 0.0
   }
  ]
 }
