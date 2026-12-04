@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { equalPowerIn } from '../dsp/crossfade';
+import { equalPowerIn, FALLBACK_FADE_SECONDS } from '../dsp/crossfade';
+import type { EditAsk } from './schedulerEdits';
 import { LIMITER_IMPLEMENTATION, limiterCoefficients, process as limit } from '../dsp/limiter';
 import { LIMIT_BLOCK_SECONDS, renderMix, RenderTrack } from './render';
 import { bufferOfSeconds, FakeAudioBuffer, FakeOfflineAudioContext } from './testAudio';
@@ -378,5 +379,52 @@ describe('writing the transitions made ahead (T-20261126-96d3)', () => {
     expect(result.ok).toBe(true);
     expect(made[0].context.madeSources).toHaveLength(2);
     if (result.ok) expect(result.durationSeconds).toBeCloseTo(80 - 0.03, 2);
+  });
+
+  describe('with song edits (planner.song_edits)', () => {
+    const songBuffer = (channels: Float32Array[], rate: number) => {
+      const buffer = new FakeAudioBuffer(channels.length, channels[0].length, rate);
+      channels.forEach((channel, index) => buffer.data[index].set(channel));
+      return buffer as unknown as AudioBuffer;
+    };
+
+    it('plays a song as its edit, asked as playback asks it', async () => {
+      const asked: EditAsk[] = [];
+      const made: Made[] = [];
+      const result = await renderMix({
+        tracks: tracksOf(100, 40), decode, chunkSeconds: 300, createOfflineContext: capture(made), songBuffer,
+        edits: async (ask) => {
+          asked.push(ask);
+          return { spans: [{ from: ask.entered, to: 40 }, { from: 60, to: ask.leave }] };
+        },
+      });
+      expect(result.ok).toBe(true);
+      // the first song from its start to the fallback fade at its end; the last song has no way out
+      expect(asked).toEqual([{ index: 0, songId: 't0', entered: 0, leave: 100 - FALLBACK_FADE_SECONDS, duration: 100, recent: [] }]);
+      const [a] = made[0].context.madeSources;
+      expect((a.buffer as unknown as FakeAudioBuffer).length).toBe(80 * RATE);
+      if (result.ok) expect(result.durationSeconds).toBeCloseTo(80 + 40 - 0.03, 2);
+    });
+
+    it('moves the clip out with the edit, on the sample of A it was made over', async () => {
+      const made: Made[] = [];
+      const result = await renderMix({
+        tracks: tracksOf(100, 40), decode, chunkSeconds: 300, createOfflineContext: capture(made), clipBuffer, songBuffer,
+        level: async () => 1,
+        joins: async (index, _from, _to, levels) => (index === 0 ? clipOf(levels) : null),
+        // the clip starts at A's 30 s: the edit plays 0 to 10 s, then 20 to 30 s
+        edits: async (ask) => (ask.leave === 30 ? { spans: [{ from: ask.entered, to: 10 }, { from: 20, to: 30 }] } : null),
+      });
+      expect(result.ok).toBe(true);
+      const [, clip] = made[0].context.madeSources;
+      expect(clip.started[0].when).toBeCloseTo(20, 6);
+    });
+
+    it('plays the song straight when the planner has no edit', async () => {
+      const made: Made[] = [];
+      const result = await renderMix({ tracks: tracksOf(100, 40), decode, chunkSeconds: 300, createOfflineContext: capture(made), songBuffer, edits: async () => null });
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.durationSeconds).toBeCloseTo(140 - 0.03, 2);
+    });
   });
 });
