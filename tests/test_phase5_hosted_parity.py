@@ -51,10 +51,13 @@ def test_unlyriced_hosted_pair_allows_safe_outro_intro_blend_but_blocks_midsong(
             or b.section_label_at(c.entry_cue.bar) == "intro"
         )
         exit_label = a.section_label_at(max(c.exit_cue.bar - 1, 0))
+        # the late structural exit's floor: 60% of A with planner.smart_routing (on by
+        # default), 65% without (planner_core.choose, the outro to intro rule)
+        late = 0.60 if flags.on("planner.smart_routing") else 0.65
         assert (
             c.exit_cue.kind == "outro"
             or exit_label in ("outro", "break")
-            or c.exit_cue.time >= a.duration * 0.65
+            or c.exit_cue.time >= a.duration * late
         )
 
 

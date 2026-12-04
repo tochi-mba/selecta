@@ -183,7 +183,10 @@ def test_a_file_that_is_not_audio_fails_as_bad_input(tmp_path):
 def test_each_pool_registers_only_its_own_handlers():
     # upload checks run on the light pool too (workers/cloud.py, workers/upload_check.py)
     assert set(cloud.handlers_for("cpu-light", "ffmpeg")) == {"play.proxy", "upload.check"}
-    assert set(cloud.handlers_for("cpu-heavy", "ffmpeg")) == {"analyse.song", "seam.render"}
+    # the cloud stem studio's sessions are heavy work too (work.catalogue, cloud.hosted_media)
+    assert set(cloud.handlers_for("cpu-heavy", "ffmpeg")) == {
+        "analyse.song", "seam.render", "studio.session",
+    }
     assert set(cloud.handlers_for("export", "ffmpeg")) == {"export.render"}
     # Spleeter on one window of a stored song (workers.stems_window, cloud.hosted_stems)
     assert set(cloud.handlers_for("gpu", "ffmpeg")) == {"stems.window"}

@@ -77,13 +77,13 @@ def test_a_large_library_is_sampled_for_each_plan_in_upload_order():
 def test_an_engine_version_bump_changes_every_hosted_hash(monkeypatch):
     before = (hosted_render.analysis_hash("a" * 64),
               hosted_render.seam_hash("a" * 64, "b" * 64, "blend"))
-    monkeypatch.setattr(hosted_render, "ANALYSIS_VERSION", hosted_render.ANALYSIS_VERSION + 1)
-    assert hosted_render.analysis_hash("a" * 64) == before[0]
-    assert hosted_render.seam_hash("a" * 64, "b" * 64, "blend") != before[1]
-    monkeypatch.undo()
+    # an analysis refreshed in place (ANALYSIS_VERSION) keeps its beats and its key, so its seams
+    # keep theirs: both hashes name the pinned key version, the worker's rule too
+    assert not hasattr(hosted_render, "ANALYSIS_VERSION")
     monkeypatch.setattr(hosted_render, "ANALYSIS_KEY_VERSION",
                         hosted_render.ANALYSIS_KEY_VERSION + 1)
     assert hosted_render.analysis_hash("a" * 64) != before[0]
+    assert hosted_render.seam_hash("a" * 64, "b" * 64, "blend") != before[1]
     monkeypatch.undo()
     monkeypatch.setattr(hosted_render, "RENDER_VERSION", hosted_render.RENDER_VERSION + 1)
     assert hosted_render.analysis_hash("a" * 64) == before[0]
