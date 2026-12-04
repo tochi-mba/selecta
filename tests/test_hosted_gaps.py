@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_hosted_stuck_jobs import hosted, song  # noqa: F401 - the shared hosted fixture
 
-from selecta import flags, hosted_caps, hosted_limits, hosted_render
+from selecta import flags, hosted_caps, hosted_estimate, hosted_limits, hosted_render
 from selecta.admin import read_models
 from selecta.admin.schema import platform_alerts
 from selecta.config import ANALYSIS_VERSION
@@ -107,6 +107,13 @@ def test_each_song_pays_for_its_first_analysis_once_and_the_rest_wait(hosted, sm
     assert len(refreshes) == 2 and {job.lane for job in refreshes} == {"speculative"}
     status = {s["asset_id"]: s for s in hosted_render.songs_status(engine, workspace)["songs"]}
     assert status[first["id"]]["analysis"] == {"state": "ready", "bpm": 120.0, "camelot": "8A"}
+    # spare-time work never holds a mix up: nothing here for a mix to wait for, worker or not
+    with transaction(engine, workspace) as conn:
+        durations = hosted_estimate.Durations(conn, workspace, hosted_render.FIRST_GUESS_S)
+        left = hosted_estimate.mix_estimate(conn, workspace, durations, slots=0,
+                                            now=db_now(conn))
+    assert left == {"estimate_s": 0, "estimate_why": None,
+                    "work": {"queued": 0, "running": 0, "slots": 0}}
     hosted_render.prepare_songs(engine, work, workspace, [first["id"], second["id"]])
     assert len([job for job in live_jobs(engine, workspace) if job.input_ref.get("refresh")]) == 2
     assert used(engine, workspace, hosted_caps.ANALYSIS) == 2

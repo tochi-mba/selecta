@@ -195,12 +195,18 @@ It assumes 4/4, so a waltz measured this way reads as 4/4, and it does not follo
 
 ## Implementation ids
 
-- `web-dsp-1`: this port (`deviceAnalysisIds.ts`).
+- `web-dsp-2`: this port (`deviceAnalysisIds.ts`). It added the tone bars (`tone_low_bars`,
+  `tone_high_bars`, for `render.tone_match`) and keys a song as the Python fallback does
+  (`key.chroma_key_edma`, with its own confidence; audit D6). `web-dsp-1` was the port before.
 - `web-beatthis-small0-1`: the neural beat source; `web-onset-comb-beats-1`: the interim one.
-- Stored as derived kind `analysis` under `web-dsp-1+<beat source>`, and sent to the account
-  under the same id (`engine_store/facts.py::DEVICE_IMPLEMENTATIONS`, ranked in `RANK`:
-  plain `web-dsp-1` from older clients, then the interim source, then Beat This, then the
-  Python analysis). Reads prefer the Beat This record.
+- Stored as derived kind `analysis` under `web-dsp-2+<beat source>`, and sent to the account
+  under the same id (`engine_store/facts.py::DEVICE_IMPLEMENTATIONS`, ranked in `RANK`: plain
+  `web-dsp-1` from older clients, then the interim source, then Beat This, each with the older
+  port below the newer, then the Python analysis). Reads prefer the Beat This record.
+- A new port never leaves a library without facts (audit C11): an older port's records stay
+  readable (`songFacts.ts`, `FACTS_READ_ORDER`) and are sent under their own port's id, and the
+  song is measured again in spare time with the beats the older port found (`keptBeats`), so no
+  beat tracker runs again. The account takes the new measurement over the old by rank.
 
 ## Cost
 

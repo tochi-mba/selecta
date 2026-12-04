@@ -34,6 +34,7 @@ from selecta.work.schema import jobs
 ANALYSE, SEAM = "analyse.song", "seam.render"
 LIVE = ("queued", "retry_scheduled", "leased", "running", "validating")
 RUNNING = ("leased", "running", "validating")
+SPARE_TIME = "speculative"  # scheduling.policy.Lane.SPECULATIVE
 # Seconds per transition job until this workspace has finished ones of its own. Staging,
 # 2026-11-25, 4 vCPU: a cut about 40 s; a blend attempt 1.5 to 2 minutes, and a blend that
 # falls back tries more than one move.
@@ -54,7 +55,9 @@ def _style(input_ref: Any) -> str | None:
 
 
 class Durations:
-    """This workspace's measured job times (`actual_cost_s`, the successful attempt alone)."""
+    """This workspace's measured job times (`actual_cost_s`, the successful attempt alone), of
+    the work a member waits for: a spare-time refresh keeps its beats and so runs faster than
+    an analysis (`hosted_refresh`), and is left out."""
 
     def __init__(self, conn: Connection, workspace_id: str, first_guess: dict[str, float]):
         self.first_guess = first_guess
@@ -62,7 +65,7 @@ class Durations:
         self.by_style: dict[str | None, list[float]] = {}
         rows = conn.execute(sa.select(jobs.c.type, jobs.c.input_ref, jobs.c.actual_cost_s).where(
             jobs.c.workspace_id == workspace_id, jobs.c.type.in_((ANALYSE, SEAM)),
-            jobs.c.state == "succeeded", jobs.c.actual_cost_s > 0,
+            jobs.c.state == "succeeded", jobs.c.actual_cost_s > 0, jobs.c.lane != SPARE_TIME,
         ).order_by(jobs.c.finished_at.desc()).limit(SAMPLES))
         for row in rows:
             took = float(row.actual_cost_s)
@@ -84,10 +87,14 @@ class Durations:
 
 
 def live_jobs(conn: Connection, workspace_id: str, kinds: Iterable[str]) -> list[Any]:
+    """This workspace's live jobs of `kinds` a member waits for: spare-time work (the
+    speculative lane, such as an analysis refreshed in place, `hosted_refresh`) runs after
+    everything else and never holds a mix up, so it is left out."""
     return list(conn.execute(sa.select(
         jobs.c.type, jobs.c.state, jobs.c.input_ref, jobs.c.created_at, jobs.c.started_at,
     ).where(jobs.c.workspace_id == workspace_id, jobs.c.type.in_(tuple(kinds)),
-            jobs.c.state.in_(LIVE)).order_by(jobs.c.created_at, jobs.c.id)))
+            jobs.c.state.in_(LIVE), jobs.c.lane != SPARE_TIME)
+        .order_by(jobs.c.created_at, jobs.c.id)))
 
 
 def mix_estimate(conn: Connection, workspace_id: str, durations: Durations, *, slots: int,
