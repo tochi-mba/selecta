@@ -233,7 +233,11 @@ def seam(job, ctx):
     # default) carries the mark, and its name takes the core's part too
     extra = {}
     if ref.get("brain") == engine_core.MARK:
-        extra = engine_core.hash_part(ref["a"], ref["b"], ref.get("mix_context") or None)
+        # with the server's word on the craft flags and tone facts, as the real handler does
+        craft = ref.get("craft") if isinstance(ref.get("craft"), str) else ""
+        tone = ref.get("tone") if isinstance(ref.get("tone"), str) else ""
+        extra = engine_core.hash_part(
+            ref["a"], ref["b"], ref.get("mix_context") or None, craft, tone)
     input_hash = engine_handlers._hash(
         {**hashes, "style": ref.get("style"), "analysis": ANALYSIS_VERSION,
          "render": RENDER_VERSION, **extra})

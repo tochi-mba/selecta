@@ -312,14 +312,11 @@ VIBES: tuple[Vibe, ...] = (
         "sunday",
         "Sunday morning",
         "Easy and warm, leaning to major keys, with nothing in a hurry.",
-        lambda s, t: (
-            t.energy <= 0.48
-            and t.felt <= 125
-            and s.family not in {"dance"}
-        ),
+        lambda s, t: t.energy <= 0.48 and t.felt <= 125 and s.family not in {"dance"},
         group=MOOD,
-        belongs=lambda _, t: ((1.0 - t.energy) + (0.5 if not t.minor else 0.0)
-                              - 0.3 * t.about("flex")),
+        belongs=lambda _, t: (
+            (1.0 - t.energy) + (0.5 if not t.minor else 0.0) - 0.3 * t.about("flex")
+        ),
         language="seamless",
         arc="wind_down",
         steady=0.5,

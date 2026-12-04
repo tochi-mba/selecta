@@ -63,6 +63,20 @@ def _nearby(values: np.ndarray | None, bar: int, span: int = 2, default: float =
     return float(np.mean(values[lo:hi]))
 
 
+def echo_beats_for(bpm: float, vocal_room: float) -> float:
+    """A shaped echo's time in beats for A's tempo and B's vocal runway (`_vocal_room_ratio`)."""
+    if bpm >= 150.0:
+        return 0.5  # crisp eighth-note / half-beat tail for DnB/jungle
+    if 115.0 <= bpm <= 138.0 and vocal_room >= 0.65:
+        return 0.75  # classic dotted-eighth club echo when B leaves room
+    return 1.0
+
+
+def brake_beats_for(bpm: float) -> float:
+    """A shaped vinyl brake's length in beats for A's tempo."""
+    return 1.0 if bpm <= 105.0 else (2.0 if bpm >= 145.0 else 1.5)
+
+
 def _vocal_room_ratio(song: SongInfo, entry_cue: Cue) -> float:
     """0.0 (instant vocal at entry) to 1.0 (2+ beats of clean vocal runway)."""
     beat = song.period
@@ -175,12 +189,7 @@ def shape_for(
 
     # 6. Musical BPM-aware FX tail shaping (echo, delay, reverb)
     vocal_room = _vocal_room_ratio(b, entry_cue)
-    if a.bpm >= 150.0:
-        echo_delay_beats = 0.5  # crisp eighth-note / half-beat tail for DnB/jungle
-    elif 115.0 <= a.bpm <= 138.0 and vocal_room >= 0.65:
-        echo_delay_beats = 0.75  # classic dotted-eighth club echo when B leaves room
-    else:
-        echo_delay_beats = 1.0
+    echo_delay_beats = echo_beats_for(a.bpm, vocal_room)
     echo_feedback = float(np.clip(0.22 + 0.30 * vocal_room, 0.20, 0.55))
     echo_wet = float(np.clip(0.18 + 0.24 * vocal_room, 0.16, 0.44))
     # Raise FX return high-pass when A is bass-heavy so echo/reverb never muddies B's kick
@@ -195,7 +204,7 @@ def shape_for(
     # 7. Energy / tension move shaping
     tension_sweep_bars = 1 if (pb.prefer_short_exits or a.bpm <= 105.0 or a.bpm >= 155.0) else 2
     tension_hp_end_hz = float(np.clip(420.0 + 380.0 * max(0.0, energy_delta + 0.25), 420.0, 720.0))
-    brake_beats = 1.0 if a.bpm <= 105.0 else (2.0 if a.bpm >= 145.0 else 1.5)
+    brake_beats = brake_beats_for(a.bpm)
     roll_min_subdiv = 4 if a.bpm >= 148.0 else 8
 
     return MoveShape(

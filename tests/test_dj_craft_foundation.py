@@ -28,6 +28,27 @@ from selecta.workers import engine_core
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "web" / "src" / "dsp" / "golden" / "device-render"
+VARY_ON = tuple(
+    f"vary.{move}"
+    for move in (
+        "acapella_out",
+        "backspin",
+        "bass_swap_blend",
+        "delay_throw",
+        "drop_swap",
+        "echo_out",
+        "filter_sweep",
+        "hp_tension_cut",
+        "loop_roll_build",
+        "low_duck",
+        "reverb_wash",
+        "reverse_reverb",
+        "tone_match",
+        "vinyl_brake",
+    )
+)
+"""Turned on after the owner's reels move-variations-1 (every clip good) and -2 (2026-12-04)."""
+VARY = VARY_ON
 CRAFT = (
     "move.mashup",
     "move.acapella_out",
@@ -37,8 +58,34 @@ CRAFT = (
     "render.low_duck",
     "planner.drop_lift",
     "render.tone_match",
+    *VARY,
 )
 NEW_MOVES = ("mashup", "acapella_out", "backspin", "reverse_reverb")
+SHIPPED_ON = (
+    "move.acapella_out",
+    "move.backspin",
+    "move.reverse_reverb",
+    "render.low_duck",
+    "render.tone_match",
+    *VARY_ON,
+)
+"""Turned on by default after the owner's listening reels (dj-craft-1 and -2, 2026-12-04): each was
+rated good every time it played (the backspin once its gap was closed)."""
+
+
+AS_RECORDED = {flag: False for flag in SHIPPED_ON}
+
+
+def _recorded(answers: dict[str, bool]):
+    """`flags.bound` on top of `AS_RECORDED` (a `bound` block replaces any around it)."""
+    return flags.bound({**AS_RECORDED, **answers})
+
+
+@pytest.fixture
+def as_recorded():
+    """Every craft flag as the cached seams were made, and as the foundation shipped: all off."""
+    with flags.bound(AS_RECORDED):
+        yield
 
 
 def _script(name: str = "blend-8"):
@@ -50,14 +97,13 @@ def _duck() -> LowDuck:
     return LowDuck(start=1.0, end=9.0, hits=(1.0, 1.5, 2.0), ramp=0.5, release=0.12)
 
 
-def test_the_eight_craft_flags_ship_off():
+def test_the_craft_flags_ship_as_the_listening_left_them():
     shipped = flags.resolve("")
     for flag_id in CRAFT:
-        assert shipped[flag_id].on is False, flag_id
-        assert flags.on(flag_id) is False, flag_id
+        assert shipped[flag_id].on is (flag_id in SHIPPED_ON), flag_id
 
 
-def test_all_recipes_leaves_out_moves_turned_off_but_always_keeps_the_cut():
+def test_all_recipes_leaves_out_moves_turned_off_but_always_keeps_the_cut(as_recorded):
     names = set(all_recipes())
     assert "cut_on_one" in names
     assert not names & set(NEW_MOVES)
@@ -84,7 +130,7 @@ def test_every_recipe_is_finished_once():
         assert finished(recipe.make) is recipe.make, name
 
 
-def test_finishing_changes_nothing_with_the_craft_flags_off():
+def test_finishing_changes_nothing_with_the_craft_flags_off(as_recorded):
     script, data = _script()
     assert [flag for flag, _ in PASSES] == [
         "render.tone_match",
@@ -189,7 +235,11 @@ def test_an_engine_refuses_an_effect_it_cannot_play_before_reading_audio():
         render(ducked, resolver=object())  # never asked for audio
 
 
-def test_seam_keys_follow_the_recorded_flags_not_todays_defaults(monkeypatch):
+def test_turning_a_craft_on_by_default_gives_its_seams_new_keys():
+    assert craft_salt() != ""
+
+
+def test_seam_keys_follow_the_recorded_flags_not_todays_defaults(monkeypatch, as_recorded):
     # Every sound-changing flag says how it stood when the cached seams were made, so turning a
     # craft's default on later still gives its seams new keys (tone match, the duck, the lift).
     assert set(SEAM_BASELINE) == set(render_flags())
@@ -237,23 +287,23 @@ def test_the_planner_scores_a_move_down_for_each_ledger_rule_it_breaks():
     assert calm - after_a_trick == pytest.approx(techniques.PENALTY)
 
 
-def test_seam_keys_change_only_when_a_sound_changing_flag_is_not_as_shipped():
+def test_seam_keys_change_only_when_a_sound_changing_flag_is_not_as_shipped(as_recorded):
     assert craft_salt() == ""
     assert "craft" not in engine_core.hash_part({}, {})
     listed = render_flags()
     assert "render.low_duck" in listed and "move.mashup" in listed
     assert "render.spare_time" not in listed and "planner.song_edits" not in listed
     assert not any(flag_id.startswith("cloud.") for flag_id in listed)
-    with flags.bound({"render.low_duck": True}):
+    with _recorded({"render.low_duck": True}):
         salt = craft_salt()
         assert len(salt) == 16
         assert engine_core.hash_part({}, {})["craft"] == salt
         assert "craft" not in engine_core.hash_part({}, {}, craft="")
-    with flags.bound({"move.echo_out": False}):
+    with _recorded({"move.echo_out": False}):
         assert craft_salt() not in ("", salt)
     spare = flags.resolve("")["render.spare_time"].on
-    with flags.bound({"render.spare_time": not spare}):
+    with _recorded({"render.spare_time": not spare}):
         assert craft_salt() == ""
-    with flags.bound({"planner.song_edits": True}):
+    with _recorded({"planner.song_edits": True}):
         assert craft_salt() == ""  # edits play between seams, never inside one
     assert craft_salt() == ""

@@ -174,6 +174,21 @@ export function fineWarp(audio: Channels, positions: Float64Array): Channels {
   });
 }
 
+/** `DRIFT_MOST_RATE`: how fast the drift correction may change its lag, in seconds per second, so
+ * its resample stays within 0.6% of real speed (about 10 cents). Unbounded, it bent the pitch where
+ * the lag measured on a soft intro jumped (reel dj-craft-1, clip 12). */
+export const DRIFT_MOST_RATE = 0.006;
+
+/** `_rate_limited`: lags changed no faster than `most` seconds per second between centres. */
+export function rateLimited(centres: ArrayLike<number>, lags: ArrayLike<number>, most: number): number[] {
+  const out = Array.from(lags);
+  for (let index = 1; index < out.length; index += 1) {
+    const reach = most * (centres[index] - centres[index - 1]);
+    out[index] = Math.min(Math.max(out[index], out[index - 1] - reach), out[index - 1] + reach);
+  }
+  return out;
+}
+
 /** `correct_drift`: the slow timing drift a stretcher leaves, measured against where onsets
  * should be and removed by a resample too small to hear. Returns the audio and the largest lag. */
 export function correctDrift(stretched: Channels, expected: Float64Array, count: number): { audio: Channels; drift: number } {
@@ -181,7 +196,7 @@ export function correctDrift(stretched: Channels, expected: Float64Array, count:
   const { centres, lags } = stretchLag(expected, actual);
   if (lags.length < 2) return { audio: stretched.map((channel) => channel.slice(0, count)), drift: 0 };
   const size = Math.min(5, lags.length % 2 ? lags.length : lags.length - 1);
-  const smooth = size >= 3 ? Array.from(medianFilterNearest(lags, size)) : lags;
+  const smooth = rateLimited(centres, size >= 3 ? Array.from(medianFilterNearest(lags, size)) : lags, DRIFT_MOST_RATE);
   const curve = new Interpolator(centres, smooth);
   const positions = new Float64Array(count);
   const last = stretched[0].length - 1;

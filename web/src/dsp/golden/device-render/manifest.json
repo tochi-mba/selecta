@@ -143,7 +143,7 @@
    "nudge_ms": 0.0,
    "port_passed": false,
    "desktop_passed": false,
-   "desktop_clip_max_abs_vs_port": 0.0002695918083190918
+   "desktop_clip_max_abs_vs_port": 0.00013214349746704102
   },
   {
    "name": "acapella-out",
@@ -209,7 +209,7 @@
    "nudge_ms": 0.0,
    "port_passed": false,
    "desktop_passed": false,
-   "desktop_clip_max_abs_vs_port": 0.0
+   "desktop_clip_max_abs_vs_port": 1.7285346984863281e-06
   },
   {
    "name": "reverse-reverb",
@@ -242,6 +242,28 @@
    "nudge_ms": 0.0,
    "port_passed": false,
    "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 0.0
+  },
+  {
+   "name": "backspin-drag",
+   "file": "backspin-drag.json",
+   "family": "a",
+   "style": "backspin",
+   "seconds": 11.870967741935484,
+   "nudge_ms": 0.0,
+   "port_passed": false,
+   "desktop_passed": false,
+   "desktop_clip_max_abs_vs_port": 0.005401432514190674
+  },
+  {
+   "name": "vinyl-brake-hand",
+   "file": "vinyl-brake-hand.json",
+   "family": "a",
+   "style": "vinyl_brake",
+   "seconds": 11.870967741935484,
+   "nudge_ms": 0.0,
+   "port_passed": true,
+   "desktop_passed": true,
    "desktop_clip_max_abs_vs_port": 0.0
   }
  ]

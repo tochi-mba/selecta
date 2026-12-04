@@ -120,19 +120,32 @@ function unitAt(index: number, count: number): number {
   return index === count - 1 ? 1 : index * (1 / (count - 1));
 }
 
-/** `vinyl_brake`: the motor switched off over `[startS, endS]`, speed and pitch falling together
- * from 1x to 0.08x; audio outside the window untouched. */
-export function vinylBrake(audio: Channels, startS: number, endS: number): Channels {
+/** `dsp.BRAKE_POWER`, `dsp.BRAKE_FLOOR`: today's brake, a motor switched off. */
+export const BRAKE_POWER = 2.0;
+export const BRAKE_FLOOR = 0.08;
+
+/** `vinyl_brake`: a turntable brake over `[startS, endS]`, speed and pitch falling together as
+ * `1 - (1 - floor) u^power`, from 1x to `floor`; audio outside the window untouched. The default
+ * is the motor switched off (0.08x, quadratic); a power of 1 is a hand stop, 3 a slow motor. */
+export function vinylBrake(
+  audio: Channels,
+  startS: number,
+  endS: number,
+  power: number = BRAKE_POWER,
+  floor: number = BRAKE_FLOOR,
+): Channels {
   const total = audio[0].length;
   const lo = Math.max(0, roundHalfEven(startS * SAMPLE_RATE));
   const hi = Math.min(total, roundHalfEven(endS * SAMPLE_RATE));
   const span = hi - lo;
   if (span <= 4) return audio;
   const out = audio.map((channel) => Float32Array.from(channel));
+  const standard = power === BRAKE_POWER && floor === BRAKE_FLOOR;
+  const fall = (1.0 - floor) / (power + 1.0);
   for (let index = 0; index < span; index += 1) {
     const u = unitAt(index, span);
-    // the integral of the speed 1 - 0.92 u^2
-    const position = lo + span * (u - (0.92 / 3.0) * u ** 3);
+    // the integral of the speed 1 - 0.92 u^2 (or 1 - (1 - floor) u^power)
+    const position = standard ? lo + span * (u - (0.92 / 3.0) * u ** 3) : lo + span * (u - fall * u ** (power + 1.0));
     audio.forEach((channel, c) => {
       out[c][lo + index] = f32(readAt(channel, position));
     });
@@ -148,7 +161,27 @@ export const BACKSPIN_ALIAS = 0.45;
 
 /** `_spin_path`: for each of a spin's `span` output samples, how far back it reads (samples) and
  * how fast (samples per sample): (1 - (1 - u)^3)(1 - e^(-u/attack)), ending `backSamples` back. */
-export function spinPath(span: number, backSamples: number): { distance: Float64Array; speed: Float64Array } {
+export const BACKSPIN_MOST_DRAG = 0.5;
+
+export function spinPath(span: number, backSamples: number, drag = 0): { distance: Float64Array; speed: Float64Array } {
+  // `_spin_path`'s hand drag: the record plays on forwards, slowing evenly to a stop, for the
+  // first floor(drag * span) samples, then is thrown from where it stopped
+  const split = Math.floor(Math.min(Math.max(drag, 0), BACKSPIN_MOST_DRAG) * span);
+  if (split > 0) {
+    const thrown = spinPath(span - split, backSamples);
+    const distance = new Float64Array(span);
+    const speed = new Float64Array(span);
+    for (let index = 0; index < split; index += 1) {
+      const t = index / split;
+      distance[index] = -(split * (t - (t * t) / 2.0));
+      speed[index] = 1.0 - t;
+    }
+    for (let index = split; index < span; index += 1) {
+      distance[index] = thrown.distance[index - split] - split / 2.0;
+      speed[index] = thrown.speed[index - split];
+    }
+    return { distance, speed };
+  }
   const shape = new Float64Array(span);
   const slope = new Float64Array(span);
   for (let index = 0; index < span; index += 1) {
@@ -168,16 +201,23 @@ export function spinPath(span: number, backSamples: number): { distance: Float64
  * fast then slowing, its level falling with the square root of the speed below real speed, fading
  * over its last quarter, and silent after `endS`. Read through a bank of fixed zero-phase
  * lowpasses crossfaded by each sample's own speed, so nothing aliases. */
-export function backspin(audio: Channels, startS: number, endS: number, backS: number): Channels {
+export function backspin(audio: Channels, startS: number, endS: number, backS: number, drag = 0): Channels {
   const total = audio[0].length;
   const lo = Math.max(0, roundHalfEven(startS * SAMPLE_RATE));
   const hi = Math.min(total, roundHalfEven(endS * SAMPLE_RATE));
   const span = hi - lo;
   const back = Math.min(backS * SAMPLE_RATE, lo - 2.0);
   if (span <= 4 || back <= 1) return audio;
-  const { distance, speed } = spinPath(span, back);
-  const first = Math.max(0, Math.floor(lo - distance[span - 1]) - 1);
-  const region = audio.map((channel) => channel.slice(first, lo + 2));
+  const { distance, speed } = spinPath(span, back, drag);
+  let most = -Infinity;
+  let least = Infinity;
+  for (const value of distance) {
+    if (value > most) most = value;
+    if (value < least) least = value;
+  }
+  const first = Math.max(0, Math.floor(lo - most) - 1);
+  const ahead = Math.max(0, Math.ceil(-least));
+  const region = audio.map((channel) => channel.slice(first, lo + 2 + ahead));
   const cutoffs = new Float64Array(span);
   let low = Infinity;
   let high = -Infinity;

@@ -23,6 +23,7 @@ from selecta.analysis.key import (
     camelot_power_leap,
 )
 from selecta.analysis.song import Cue, SongInfo
+from selecta.planner_core import variations
 from selecta.planner_core.chord_answers import (
     LINED_UP_BONUS,
     Lined,
@@ -286,8 +287,10 @@ def _lengths_for(recipe: Recipe, a: SongInfo, b: SongInfo) -> tuple[int, ...]:
         pb = pair_playbook(a, b)
         if pb.avoid_overlap:
             return ()
-        preferred = set(pb.blend_bars) | set(_BLEND_BARS_BY_FAMILY[a.family]) | set(
-            _BLEND_BARS_BY_FAMILY[b.family]
+        preferred = (
+            set(pb.blend_bars)
+            | set(_BLEND_BARS_BY_FAMILY[a.family])
+            | set(_BLEND_BARS_BY_FAMILY[b.family])
         )
         # Never force 4-bar blends for non-hiphop playbooks
         if pb.name != "hiphop_rnb":
@@ -316,8 +319,7 @@ def _safe_outro_intro_blend(
     if bars > max_bars:
         return False
     in_intro = (
-        entry_cue.kind in ("song start", "intro")
-        or b.section_label_at(entry_cue.bar) == "intro"
+        entry_cue.kind in ("song start", "intro") or b.section_label_at(entry_cue.bar) == "intro"
     )
     if not in_intro:
         return False
@@ -404,10 +406,7 @@ def enumerate_candidates(
         # Under smart routing, unlock tempo_ramp automatically in the 4.5%..8.5% tempo dead zone
         # when tempo_bridge can't carry it (e.g. vocals unknown without vocal_bars).
         ramp_unlocked = (
-            smart
-            and recipe.name == "tempo_ramp"
-            and gates.tempo < blend_gap <= 0.085
-            and full_grid
+            smart and recipe.name == "tempo_ramp" and gates.tempo < blend_gap <= 0.085 and full_grid
         )
         if recipe.on_request and recipe.name != style and not ramp_unlocked:
             continue
@@ -428,8 +427,14 @@ def enumerate_candidates(
                     continue
                 for entry_cue in entries:
                     lined_up = on_the_chords(
-                        chords, a, b, recipe.beatmatched, recipe.room is not None,
-                        exit_cue, entry_cue, bars,
+                        chords,
+                        a,
+                        b,
+                        recipe.beatmatched,
+                        recipe.room is not None,
+                        exit_cue,
+                        entry_cue,
+                        bars,
                     )
                     if not lined_up and (exit_cue in added or entry_cue in added):
                         continue
@@ -464,7 +469,11 @@ def enumerate_candidates(
                         if chords is not None:
                             # chords is None whenever the member hasn't said yes to these two
                             reasons = told(
-                                reasons, lined_up, exit_cue, entry_cue, confirmed,
+                                reasons,
+                                lined_up,
+                                exit_cue,
+                                entry_cue,
+                                confirmed,
                                 moving if moved else None,
                             )
                         if delta != 0.0 or reasons != candidate.reasons or moved:
@@ -732,6 +741,13 @@ def _score(
         context_bonus = _context_move_bonus(
             recipe, a, b, exit_cue, entry_cue, together, gap, blend_gap, pb
         )
+        # the move's best variation for this pair (`vary.<move>`): how well it fits moves the
+        # move up or down a little, and its plain words join the reasons
+        variation_bonus, variation_words = variations.scoring_bonus(
+            recipe.name, a, b, exit_cue, entry_cue, bars
+        )
+        if variation_words:
+            reasons.append(variation_words)
         base = (
             0.22 * s_struct
             + 0.20 * s_timbre
@@ -743,7 +759,11 @@ def _score(
             + 0.04 * s_loud
             + 0.03 * s_spec
         )
-        score = (0.72 * base + 0.28 * fit + pb_bonus + context_bonus) * motivation * phrase_term
+        score = (
+            (0.72 * base + 0.28 * fit + pb_bonus + context_bonus + variation_bonus)
+            * motivation
+            * phrase_term
+        )
     else:
         level_scale = 0.7 + 0.3 * _level_term(a, b, exit_cue, entry_cue, together)
         score = (
@@ -816,9 +836,19 @@ def fallback_candidate(
     earlier moves (`used_moves`, `recent_moves`) are heard too (C3): a fallback move that would
     repeat the one just played, or break the technique ledger, is tried after the others."""
     recipes = all_recipes()
-    exits = exits or a.exit_cues() or [
-        Cue(a.bar_at(a.duration * 0.7), a.bar_time(a.bar_at(a.duration * 0.7)), "fallback", 0.2, 0)
-    ]
+    exits = (
+        exits
+        or a.exit_cues()
+        or [
+            Cue(
+                a.bar_at(a.duration * 0.7),
+                a.bar_time(a.bar_at(a.duration * 0.7)),
+                "fallback",
+                0.2,
+                0,
+            )
+        ]
+    )
     entries = b.entry_cues() or [Cue(0, b.bar_time(0), "song start", 0.5, 0)]
     exit_cue, entry_cue = exits[0], entries[0]
     if flags.on("planner.smart_routing"):
@@ -827,7 +857,11 @@ def fallback_candidate(
         preferred_order: list[str]
         if entry_cue.kind in {"drop", "chorus"} or energy_lift >= 0.12:
             preferred_order = [
-                "hp_tension_cut", "drop_swap", "echo_out", "reverb_wash", "cut_on_one",
+                "hp_tension_cut",
+                "drop_swap",
+                "echo_out",
+                "reverb_wash",
+                "cut_on_one",
             ]
         elif b.bpm < a.bpm * 0.90 and gap > 0.08:
             preferred_order = ["vinyl_brake", "echo_out", "reverb_wash", "cut_on_one"]

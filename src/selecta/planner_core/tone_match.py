@@ -27,12 +27,17 @@ numbers. A song without tone facts (measured before they existed) gets no correc
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import replace
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from selecta.analysis.song import SongInfo
 from selecta.render.script import Curve, Part, TransitionScript, product
+
+if TYPE_CHECKING:
+    from selecta.planner_core.variations import Variation
 
 SHARE = 0.5
 """How much of the difference B is moved toward A."""
@@ -57,10 +62,10 @@ def _bars(song: SongInfo, seconds: float) -> int:
     return int(np.clip(round(seconds / bar), FEWEST_BARS, MOST_BARS)) if bar > 0 else FEWEST_BARS
 
 
-def correction(a_db: float, b_db: float, boost_room: float) -> float:
-    """B's correction for one band, in dB: half the way to A, within the limits, a boost only
-    as far as `boost_room` allows, and nothing below `LEAST_DB`."""
-    wanted = float(np.clip(-SHARE * (b_db - a_db), MOST_CUT_DB, MOST_BOOST_DB))
+def correction(a_db: float, b_db: float, boost_room: float, share: float = SHARE) -> float:
+    """B's correction for one band, in dB: `share` of the way to A (half, as standard), within
+    the limits, a boost only as far as `boost_room` allows, and nothing below `LEAST_DB`."""
+    wanted = float(np.clip(-share * (b_db - a_db), MOST_CUT_DB, MOST_BOOST_DB))
     if wanted > 0.0:
         wanted = min(wanted, max(boost_room, 0.0))
     return wanted if abs(wanted) >= LEAST_DB else 0.0
@@ -107,9 +112,11 @@ def apply(script: TransitionScript, a: SongInfo, b: SongInfo) -> TransitionScrip
     if room <= 0.0:
         return script
     boost_room = CEILING_DB - (b.peak_db + b.gain_db) - BOOST_MARGIN_DB
+    varied = _variation(a, b, a_tone, b_tone)
+    share = SHARE if varied is None else float(varied["share"])
     found = []
     for a_db, b_db in zip(a_tone, b_tone, strict=True):
-        db = correction(a_db, b_db, boost_room)
+        db = correction(a_db, b_db, boost_room, share)
         # back to 1.0 no faster than EASE_DB_PER_BAR: a short clip gets a smaller correction
         db = float(np.clip(db, -EASE_DB_PER_BAR * room, EASE_DB_PER_BAR * room))
         found.append(db if abs(db) >= LEAST_DB else 0.0)
@@ -126,7 +133,26 @@ def apply(script: TransitionScript, a: SongInfo, b: SongInfo) -> TransitionScrip
     low, high = curve(low_db), curve(high_db)
     extras = [_matched(part, low, high) if part.follows_b else part for part in script.extras]
     meta = {**script.meta, META_KEY: {"low_db": round(low_db, 2), "high_db": round(high_db, 2)}}
+    if varied is not None:
+        from selecta.planner_core import variations
+
+        meta = variations.recorded(meta, varied)
     return replace(script, b=_matched(script.b, low, high), extras=extras, meta=meta)
+
+
+def _variation(
+    a: SongInfo, b: SongInfo, a_tone: Sequence[float], b_tone: Sequence[float]
+) -> Variation | None:
+    """The match's variation (`vary.tone_match`, `variations.blends.tone_match`) from the widest
+    gap between the two songs' bands and whether their genre family changes, or None with the
+    flag off."""
+    from selecta.planner_core import variations
+    from selecta.planner_core.variations import blends
+
+    if not variations.vary_on("tone_match"):
+        return None
+    gap = max(abs(float(b_db) - float(a_db)) for a_db, b_db in zip(a_tone, b_tone, strict=True))
+    return blends.tone_match(gap, a.family != b.family)
 
 
 __all__ = ["META_KEY", "apply", "correction", "eased"]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { neededShifter, type RenderSeamRequest, renderSeam } from '../workers/renderWorker';
-import { backspin, reverseSwell, roomResponse } from './effects';
+import { BACKSPIN_MOST_DRAG, backspin, reverseSwell, roomResponse, spinPath, vinylBrake } from './effects';
 import { renderScript, type SourceProvider, type StageName } from './engine';
 import type { Channels } from './filters';
 import type { PitchShifter } from './pitchShift';
@@ -132,6 +132,45 @@ describe('a backspin', () => {
   it('leaves a spin with nowhere to go alone', () => {
     expect(backspin(audio, 0, 0.5, 2)).toBe(audio);
     expect(backspin(audio, 6, 6.00005, 2)).toBe(audio);
+  });
+});
+
+describe("a backspin's hand drag and a brake's stop (vary.backspin, vary.vinyl_brake)", () => {
+  it('drags the record forwards to a stop before throwing it back, and plays as before without', () => {
+    const [span, back] = [2000, 900];
+    const plain = spinPath(span, back);
+    const same = spinPath(span, back, 0);
+    expect(Array.from(same.distance)).toEqual(Array.from(plain.distance));
+    const { distance, speed } = spinPath(span, back, 0.3);
+    const split = Math.floor(0.3 * span);
+    for (let index = 1; index < split; index += 1) expect(distance[index]).toBeLessThan(distance[index - 1]);
+    expect(speed[0]).toBe(1);
+    expect(speed[split - 1]).toBeLessThan(0.01);
+    expect(distance[span - 1]).toBeCloseTo(back - split / 2, 6);
+    const capped = spinPath(span, back, 0.9);
+    expect(capped.distance[span - 1]).toBeCloseTo(back - Math.floor(span * BACKSPIN_MOST_DRAG) / 2, 6);
+    const audio: Channels = [0, 1].map(() => new Float32Array(at(8)).fill(0.5));
+    const dragged = backspin(audio, 6, 6.8, 2, 0.3);
+    expect(dragged[0].subarray(at(6.8)).every((value) => value === 0)).toBe(true);
+    const stop = at(6) + Math.floor(0.3 * (at(6.8) - at(6)));
+    expect(rms(dragged[0], stop - 350, stop)).toBeLessThan(0.5 * rms(dragged[0], at(6), at(6) + 1700));
+  });
+
+  it('stops a brake like a motor by default, or by hand, or as a slow motor', () => {
+    const ramp = Float32Array.from({ length: at(4) }, (_, index) => index / SAMPLE_RATE);
+    const audio: Channels = [ramp, ramp.slice()];
+    const motor = vinylBrake(audio, 2, 3);
+    expect(Array.from(vinylBrake(audio, 2, 3, 2, 0.08)[0])).toEqual(Array.from(motor[0]));
+    const hand = vinylBrake(audio, 2, 3, 1, 0.04);
+    const slow = vinylBrake(audio, 2, 3, 3, 0.08);
+    const speed = (braked: Channels, share: number) => {
+      const index = at(2) + Math.floor(share * (at(3) - at(2)));
+      return ((braked[0][index + 1] - braked[0][index - 1]) * SAMPLE_RATE) / 2;
+    };
+    expect(speed(hand, 0.5)).toBeCloseTo(1 - 0.96 * 0.5, 1);
+    expect(speed(hand, 0.999)).toBeCloseTo(0.04, 1);
+    expect(speed(slow, 0.5)).toBeGreaterThan(speed(motor, 0.5));
+    expect(speed(motor, 0.5)).toBeGreaterThan(speed(hand, 0.5));
   });
 });
 

@@ -23,6 +23,7 @@ from selecta.planner_core.recipes.spins import (
     SPIN_BEATS_BACK,
     SPIN_GAP,
     SPIN_MOST_SECONDS_BACK,
+    SPIN_TAIL_SHARE,
     SWELL_MOST_SECONDS,
     backspin,
     reverse_reverb,
@@ -82,12 +83,14 @@ def test_a_backspin_spins_a_back_on_its_last_beat_and_lands_b_on_the_next_one():
     script = backspin(a, b, _cue(a, 16), _cue(b, 4))
     spin = script.meta[FX_KEY]["backspin"]
     beat = a.period
-    assert spin["end"] == pytest.approx(script.meta["cut"])
-    assert spin["end"] - spin["start"] == pytest.approx(beat)
-    assert 0 < spin["back"] <= min(SPIN_BEATS_BACK * beat, SPIN_MOST_SECONDS_BACK)
-    # A is gone by the landing; B plays from it
     cut = script.meta["cut"]
-    assert _value(script.a.gain, cut + 0.05) == 0.0
+    # the spin starts on beat 4 and its fading tail runs on under B's landing, so no gap opens
+    assert cut - spin["start"] == pytest.approx(beat)
+    assert spin["end"] == pytest.approx(cut + SPIN_TAIL_SHARE * beat)
+    assert 0 < spin["back"] <= min(SPIN_BEATS_BACK * beat, SPIN_MOST_SECONDS_BACK)
+    # A plays (spun) to the spin's end, then is gone; B plays from the landing
+    assert _value(script.a.gain, cut + 0.01) == 1.0
+    assert _value(script.a.gain, spin["end"] + 0.05) == 0.0
     assert _value(script.b.gain, cut) == pytest.approx(1.0, abs=0.05)
     assert script.meta[REQUIRES_KEY] == ["backspin"]
     assert needs(script) == frozenset({"backspin"}) and engine.lacking(script) == frozenset()
@@ -206,3 +209,71 @@ def test_the_planner_cores_sample_rate_is_the_renderers():
     from selecta.planner_core.recipes import spins
 
     assert spins.SAMPLE_RATE == config.SAMPLE_RATE
+
+
+# --- the variations' engine changes (`vary.backspin`, `vary.vinyl_brake`) ------------------------
+
+
+def test_a_dragged_spin_plays_on_forwards_slowing_to_a_stop_then_is_thrown_back():
+    span, back = 2000, 900.0
+    plain, plain_speed = dsp._spin_path(span, back)
+    same, same_speed = dsp._spin_path(span, back, 0.0)
+    np.testing.assert_array_equal(plain, same)
+    np.testing.assert_array_equal(plain_speed, same_speed)
+    distance, speed = dsp._spin_path(span, back, 0.3)
+    split = int(np.floor(0.3 * span))
+    # forwards first (a negative distance back), slowing evenly from real speed to nothing
+    assert np.all(distance[:split] <= 0.0) and np.all(np.diff(distance[:split]) < 0.0)
+    assert speed[0] == 1.0 and speed[split - 1] < 0.01
+    assert distance[split - 1] == pytest.approx(-split / 2.0, abs=1.0)
+    # then thrown back from where it stopped, `back` samples, as fast as a spin is
+    assert distance[-1] == pytest.approx(back - split / 2.0)
+    assert speed[split:].max() > 1.0
+    # a drag never takes more than half the spin
+    capped, _ = dsp._spin_path(span, back, 0.9)
+    assert capped[-1] == pytest.approx(back - int(span * dsp.BACKSPIN_MOST_DRAG) / 2.0)
+
+
+def test_a_dragged_backspin_dips_where_the_hand_stops_the_record():
+    audio = np.full((_at(8), 2), 0.5, dtype=np.float32)
+    start, end, back = 6.0, 6.8, 2.0
+    spun = dsp.backspin(audio, start, end, back, drag=0.3)
+    np.testing.assert_array_equal(spun[: _at(start)], audio[: _at(start)])
+    assert not spun[_at(end) :].any() and np.isfinite(spun).all()
+    span = _at(end) - _at(start)
+    stop = _at(start) + int(0.3 * span)
+    playing = spun[_at(start) : _at(start) + int(0.05 * span), 0]
+    stopped = spun[stop - int(0.01 * span) : stop, 0]  # the hand's last moment before the throw
+    assert _rms(stopped) < 0.5 * _rms(playing)
+    assert not np.array_equal(spun, dsp.backspin(audio, start, end, back))
+
+
+def test_a_brake_stops_like_a_motor_unless_told_otherwise():
+    audio = np.tile(np.arange(_at(4), dtype=np.float32)[:, None] / SAMPLE_RATE, (1, 2))
+    start, end = 2.0, 3.0
+    motor = dsp.vinyl_brake(audio, start, end)
+    np.testing.assert_array_equal(motor, dsp.vinyl_brake(audio, start, end, power=2.0, floor=0.08))
+    hand = dsp.vinyl_brake(audio, start, end, power=1.0, floor=0.04)
+    slow = dsp.vinyl_brake(audio, start, end, power=3.0, floor=0.08)
+
+    def speed(braked, share):
+        index = _at(start) + int(share * (_at(end) - _at(start)))
+        return float((braked[index + 1, 0] - braked[index - 1, 0]) * SAMPLE_RATE / 2.0)
+
+    # each reads the audio at its own speed: the hand falls evenly to its floor, the slow motor
+    # holds its speed longer, then falls late
+    assert speed(hand, 0.5) == pytest.approx(1 - 0.96 * 0.5, abs=0.01)
+    assert speed(hand, 0.999) == pytest.approx(0.04, abs=0.01)
+    assert speed(motor, 0.5) == pytest.approx(1 - 0.92 * 0.25, abs=0.01)
+    assert speed(slow, 0.5) > speed(motor, 0.5) > speed(hand, 0.5)
+
+
+def test_an_engine_reads_a_spins_drag_and_a_brakes_curve_and_defaults_without_them():
+    a, b = _song(1), _song(2)
+    script = vinyl_brake(a, b, _cue(a, 16), _cue(b, 4))
+    assert engine._brake_curve(script) == (dsp.BRAKE_POWER, dsp.BRAKE_FLOOR)
+    brake = script.meta[FX_KEY]["vinyl_brake"]
+    hand = {**brake, "power": 1.0, "floor": 0.04}
+    curved = dataclasses.replace(script, meta={**script.meta, FX_KEY: {"vinyl_brake": hand}})
+    assert engine._brake_curve(curved) == (1.0, 0.04)
+    assert {"spin_drag", "brake_curve"} <= engine.PLAYS

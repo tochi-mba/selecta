@@ -6,10 +6,11 @@ a named stem window of A, the same stem path as the mashup (`recipes.mashup`), s
 split the same stretch, and the voice gets the mashup's treatment: high-passed at 120 Hz with a
 short room on it, never dry.
 
-How it plays, in clip seconds: A's full mix as recorded until `voice_at`, where its band drops
-out and its voice carries on alone from the stem for the last bar or two of its phrase; on the
-phrase's end (`cut`), B comes in full on its entry downbeat, A's voice easing out over half a
-beat under it. Nothing is stretched: there is no beat to share.
+How it plays, in clip seconds: A's full mix as recorded until `voice_at`, where its band falls
+away over half a beat (`BAND_FALL_BEATS`) and its voice carries on alone from the stem for the
+last bar or two of its phrase; on the phrase's end (`cut`), B comes in full on its entry
+downbeat, A's voice easing out over half a beat under it. Nothing is stretched: there is no
+beat to share.
 
 The seam (the script's overlap) runs from `voice_at` to the voice's last breath, so the audit
 weighs B's level against A as it was playing in full, not against the voice alone: a voice alone
@@ -20,11 +21,13 @@ Made from song facts alone, so the account's planner can offer it to songs on a 
 
 from __future__ import annotations
 
+import math
+
 from selecta.analysis.song import Cue, SongInfo
-from selecta.planner_core import mashup_fit
+from selecta.planner_core import mashup_fit, variations
 from selecta.planner_core.recipes import Room
 from selecta.planner_core.recipes.mashup import CROSSFADE, DECLICK, VOICE_HIGHPASS_HZ, VOICE_WASH
-from selecta.render.script import Curve, Part, TransitionScript, Warp
+from selecta.render.script import Curve, Echo, Part, TransitionScript, Warp, sweep
 
 MOST_SECONDS = 4.0
 """The voice alone for at most this long, so the floor never waits."""
@@ -36,10 +39,20 @@ WINDOW_PAD_BARS = 1
 QUIET_SHARE = 0.5
 """A voice alone is quieter than two songs, and its breaths are quieter still: up to half the
 stretch may read as quiet to the audit, which is the point of the move, not a hole."""
+BAND_FALL_BEATS = 0.5
+"""A's band (its mix less its voice) falls away over this many beats as the voice goes on alone,
+rather than vanishing in a crossfade: the owner asked for the drop to the voice to be "a tad bit
+smoother" (reel dj-craft-1, clip 04)."""
 FIT = 0.7
 SLAM_BONUS = 0.05
 """B landing on a chorus or a drop gives the voice alone something to slam into."""
 UNSUNG_COST = 0.2
+FILTER_AWAY_BEATS = 1.0
+FILTER_AWAY_HZ = (40.0, 2500.0)
+"""A band filtered away (`vary.acapella_out`) falls over a beat, high-passed up and out."""
+LAST_WORD_ECHO = Echo(delay_seconds=0.0, feedback=0.38, wet=0.3, return_highpass_hz=300.0)
+"""The voice's last word ringing into an echo (`vary.acapella_out`), a beat apart, a few repeats
+(the delay is set to A's beat)."""
 
 
 def voice_bars(a: SongInfo, exit_bar: int) -> int | None:
@@ -94,17 +107,25 @@ def acapella_bonus(
 def acapella_out(
     a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int, **options
 ) -> TransitionScript | None:
-    """A's voice alone to the end of its phrase, then B in full on the one."""
+    """A's voice alone to the end of its phrase, then B in full on the one. With
+    `vary.acapella_out` on, how long the voice is alone (its whole last line), how the band leaves
+    and how the voice meets B are the pair's own (`variations.voice.acapella_out`)."""
     count = voice_bars(a, exit_cue.bar)
     if count is None:
         return None
+    varied = variations.choose("acapella_out", a, b, exit_cue, entry_cue, bars)
+    span: float = count
     exit_at = a.bar_time(exit_cue.bar)
     alone_from = a.bar_time(exit_cue.bar - count)
+    if varied is not None and varied["alone_bars"] is not None:
+        span = float(varied["alone_bars"])
+        bar_from = a.bar_time(exit_cue.bar - 1)
+        alone_from = bar_from if span >= 1.0 else (bar_from + exit_at) / 2.0
     alone = exit_at - alone_from
     lead = max(LEAD_LEAST_S, min(LEAD_BARS * a.beats_per_bar * a.period, alone_from))
     if alone_from - lead < 0 or alone <= 0:
         return None
-    window_from = round(a.bar_time(exit_cue.bar - count - WINDOW_PAD_BARS), 3)
+    window_from = round(a.bar_time(exit_cue.bar - math.ceil(span) - WINDOW_PAD_BARS), 3)
     window_to = round(a.bar_time(exit_cue.bar + WINDOW_PAD_BARS), 3)
     voice_at = lead
     cut = lead + alone
@@ -133,11 +154,38 @@ def acapella_out(
         wash=VOICE_WASH,
         wash_send=voice_gain,
     )
+    if varied is not None and varied["voice_out"] == "echo":
+        catch = min(a.period, 0.6)
+        voice.echo = Echo(
+            delay_seconds=a.period,
+            feedback=LAST_WORD_ECHO.feedback,
+            wet=LAST_WORD_ECHO.wet,
+            return_highpass_hz=LAST_WORD_ECHO.return_highpass_hz,
+        )
+        voice.echo_send = Curve(
+            [(cut - catch - 0.02, 0.0), (cut - catch, 1.0), (cut, 1.0), (fade_end, 0.0)]
+        )
     a_full = Part(
         song=a,
         warp=Warp.identity(0.0, start, voice_at + CROSSFADE + 0.05),
         gain=Curve([(voice_at - CROSSFADE, 1.0), (voice_at + CROSSFADE, 0.0)]),
     )
+    band_exit = "fall" if varied is None else str(varied["band_exit"])
+    fall_beats = FILTER_AWAY_BEATS if band_exit == "filter" else BAND_FALL_BEATS
+    band_gone = voice_at + fall_beats * a.period
+    a_band = Part(
+        song=a,
+        warp=Warp.identity(0.0, start, band_gone + 0.05),
+        stem="band",
+        window_origin=window_from,
+        stem_seconds=round(window_to - window_from, 3),
+        render_from=voice_at - CROSSFADE - 0.02,
+        render_until=band_gone + 0.02,
+        gain=Curve([(voice_at - CROSSFADE, 0.0), (voice_at + CROSSFADE, 1.0), (band_gone, 0.0)]),
+    )
+    if band_exit == "filter":
+        a_band.highpass = sweep(voice_at, band_gone, *FILTER_AWAY_HZ, steps=12)
+    extras = [a_full] if band_exit == "stop" else [a_full, a_band]
     b_start = cut - DECLICK
     b_full = Part(
         song=b,
@@ -151,15 +199,18 @@ def acapella_out(
         b=b_full,
         overlap=(voice_at, fade_end),
         quiet_allowed=QUIET_SHARE * alone,
-        extras=[a_full],
-        meta={
-            "cut": cut,
-            "b_at": cut,
-            "voice_at": voice_at,
-            "stem_lanes": True,
-            "vocal_gains": {"a": voice_gain, "b": Curve([(b_start, 0.0), (cut, 1.0)])},
-            "acapella": {"bars": count, "seconds": round(alone, 3)},
-        },
+        extras=extras,
+        meta=variations.recorded(
+            {
+                "cut": cut,
+                "b_at": cut,
+                "voice_at": voice_at,
+                "stem_lanes": True,
+                "vocal_gains": {"a": voice_gain, "b": Curve([(b_start, 0.0), (cut, 1.0)])},
+                "acapella": {"bars": span, "seconds": round(alone, 3)},
+            },
+            varied,
+        ),
     )
 
 

@@ -36,6 +36,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import os
 import sys
 import types
 from pathlib import Path
@@ -44,6 +45,7 @@ import numpy as np
 import pyloudnorm
 import soxr
 
+from selecta import flags
 from selecta.analysis.song import Cue, SongInfo
 from selecta.audit.checks import audit, audit_facts, true_peak_db
 from selecta.config import SAMPLE_RATE
@@ -573,10 +575,34 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, "utf-8", newline="\n")
 
 
+STANDARD_SHAPES = "-vary.*"
+"""The cases hold the engines to each other, not the planner's choice of a move's variation: every
+recipe builds its standard shape here, so a variation flag turned on leaves the fixtures as they
+were. The variations the engines play are cases of their own (golden_cases/variations.py). Set
+for the whole process (`flags.use`), since a lane's own `flags.bound` replaces any around it."""
+
+
 def main(argv: list[str] | None = None) -> None:
+    flags.use(f"{os.environ.get(flags.ENV, '')} {STANDARD_SHAPES}")
+    try:
+        _main(argv)
+    finally:
+        flags.use(None)
+
+
+def _main(argv: list[str] | None) -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--out", type=Path, default=OUTPUT)
+    parser.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        help="Remake just this case (repeatable), keeping every other fixture and the manifest's "
+        "other entries as they are (a new case joins the manifest); the whole set takes over "
+        "half an hour.",
+    )
     args = parser.parse_args(argv)
+    only = set(args.only)
     args.out.mkdir(parents=True, exist_ok=True)
     made = songs()
     by_name = dict(zip(("a124", "b124", "b126", "b128", "b132"), made, strict=True))
@@ -589,7 +615,10 @@ def main(argv: list[str] | None = None) -> None:
     song_file = {"songs": [{key: song[key] for key in keep} for song in made]}
     _write(args.out / "songs.json", json.dumps(song_file, separators=(",", ":")))
     listed = []
-    for case in cases(by_name):
+    chosen = [case for case in cases(by_name) if not only or case["name"] in only]
+    if only - {case["name"] for case in chosen}:
+        raise SystemExit(f"no such case: {sorted(only - {case['name'] for case in chosen})}")
+    for case in chosen:
         measured = measure(case, resolver)
         name = f"{case['name']}.json"
         _write(args.out / name, json.dumps(measured, separators=(",", ":")))
@@ -607,6 +636,16 @@ def main(argv: list[str] | None = None) -> None:
             }
         )
         print(case["name"], "written")
+    if only:
+        manifest = json.loads((args.out / "manifest.json").read_text("utf-8"))
+        remade = {entry["name"]: entry for entry in listed}
+        manifest["cases"] = [remade.get(entry["name"], entry) for entry in manifest["cases"]]
+        # a case new to the set joins the manifest after the others
+        known = {entry["name"] for entry in manifest["cases"]}
+        manifest["cases"] += [entry for entry in listed if entry["name"] not in known]
+        manifest["libraries"] = _versions()
+        _write(args.out / "manifest.json", json.dumps(manifest, indent=1))
+        return
     # one line, like the other measured files: the repair table is over 2,000 lines indented
     _write(args.out / "repair.json", json.dumps(repair_cases(), separators=(",", ":")))
     manifest = {

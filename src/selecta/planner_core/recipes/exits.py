@@ -8,9 +8,14 @@ never into a hole. Where B enters is the planner's job.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from selecta import flags
 from selecta.analysis.song import Cue, SongInfo
+from selecta.planner_core import variations
 from selecta.planner_core.shaping import shape_for
+from selecta.planner_core.variations.exits import BRAKE_CURVES
+from selecta.planner_core.variations.moment import last_line_end
 from selecta.render.script import (
     FX_KEY,
     Curve,
@@ -59,6 +64,50 @@ def _lead_in(a: SongInfo, exit_cue: Cue) -> float:
     return max(3.0, min(a.period * a.beats_per_bar * _LEAD_IN_BARS, exit_cue.time))
 
 
+SHORTER_TAIL = 0.12
+LONGER_TAIL = 0.15
+LEAST_FEEDBACK, MOST_FEEDBACK = 0.12, 0.68
+THIN_RETURN_HZ = 650.0
+DARK_DAMP_HZ = 3200.0
+"""How an echo's variations move it (`variations.exits.echo_out`, `delay_throw`): a short tail or
+few repeats take `SHORTER_TAIL` off its feedback, a long one or many add `LONGER_TAIL`, within
+the two bounds; a thin echo returns above `THIN_RETURN_HZ`, a dark one damps its repeats above
+`DARK_DAMP_HZ` like tape."""
+
+
+def _varied_echo(echo: Echo, beat: float, varied: variations.Variation) -> Echo:
+    """`echo` with the time, tail and colour `varied` chose; as it was where they are today's."""
+    beats = varied.get("echo_beats")
+    if beats is not None:
+        echo = replace(echo, delay_seconds=beat * float(beats))
+    tail = varied.get("tail", varied.get("repeats", "shaped"))
+    if tail in {"short", "few"}:
+        echo = replace(echo, feedback=max(LEAST_FEEDBACK, echo.feedback - SHORTER_TAIL))
+    elif tail in {"long", "many"}:
+        echo = replace(echo, feedback=min(MOST_FEEDBACK, echo.feedback + LONGER_TAIL))
+    colour = varied.get("colour", "standard")
+    if colour == "thin":
+        echo = replace(echo, return_highpass_hz=max(echo.return_highpass_hz, THIN_RETURN_HZ))
+    elif colour == "dark":
+        echo = replace(echo, damp_lowpass_hz=DARK_DAMP_HZ)
+    return echo
+
+
+def _word_send(a: SongInfo, exit_cue: Cue, lead: float, catch: float) -> Curve | None:
+    """An echo send that catches A's last word (its last line's end, `catch` seconds of it),
+    or None without a line ending at the exit."""
+    ends = last_line_end(a, exit_cue)
+    if ends is None:
+        return None
+    word_end = lead - (exit_cue.time - ends)
+    send_from = word_end - catch
+    if send_from - 0.02 <= 0.0:
+        return None
+    return Curve(
+        [(send_from - 0.02, 0.0), (send_from, 1.0), (word_end + 0.05, 1.0), (word_end + 0.1, 0.0)]
+    )
+
+
 def cut_on_one(
     a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
 ) -> TransitionScript | None:
@@ -102,6 +151,17 @@ def echo_out(
         )
     else:
         echo = _tail_echo(b, entry_cue, beat)
+    send = Curve([(send_from - 0.02, 0.0), (send_from, 1.0), (lead, 1.0), (lead + 0.02, 0.0)])
+    varied = variations.choose("echo_out", a, b, exit_cue, entry_cue, bars)
+    if varied is not None:
+        echo = _varied_echo(echo, beat, varied)
+        if varied["send"] == "half_bar" and lead - 2.0 * beat - 0.02 > 0.0:
+            send_from = lead - 2.0 * beat
+            send = Curve(
+                [(send_from - 0.02, 0.0), (send_from, 1.0), (lead, 1.0), (lead + 0.02, 0.0)]
+            )
+        elif varied["send"] == "word":
+            send = _word_send(a, exit_cue, lead, min(beat, 0.6)) or send
     return TransitionScript(
         style="echo_out",
         duration=lead + _AFTER_SECONDS,
@@ -110,9 +170,7 @@ def echo_out(
             warp=Warp.identity(0.0, exit_cue.time - lead, lead + 0.05),
             gain=Curve([(lead - 0.005, 1.0), (lead + 0.02, 0.0)]),
             echo=echo,
-            echo_send=Curve(
-                [(send_from - 0.02, 0.0), (send_from, 1.0), (lead, 1.0), (lead + 0.02, 0.0)]
-            ),
+            echo_send=send,
         ),
         b=Part(
             song=b,
@@ -120,7 +178,10 @@ def echo_out(
             gain=fade_in(lead, lead + 0.02),
         ),
         overlap=(lead, lead + 0.02),
-        meta={"cut": lead, "b_at": lead, "echo_wet": echo.wet, "echo_feedback": echo.feedback},
+        meta=variations.recorded(
+            {"cut": lead, "b_at": lead, "echo_wet": echo.wet, "echo_feedback": echo.feedback},
+            varied,
+        ),
     )
 
 
@@ -150,7 +211,11 @@ def delay_throw(
         return None
     lead = _lead_in(a, exit_cue)
     word_end = lead - (exit_cue.time - last_word_end)
-    send_from = word_end - min(beat, 0.6)
+    varied = variations.choose("delay_throw", a, b, exit_cue, entry_cue, bars)
+    catch = min(beat, 0.6)
+    if varied is not None and varied["send"] == "long" and word_end - min(2.0 * beat, 1.2) > 0.05:
+        catch = min(2.0 * beat, 1.2)
+    send_from = word_end - catch
     if flags.on("planner.move_shaping"):
         shape = shape_for(a, b, exit_cue, entry_cue, bars, "delay_throw")
         echo = Echo(
@@ -167,6 +232,8 @@ def delay_throw(
             wet=0.12 + 0.24 * vocal_room,
             return_highpass_hz=350.0,
         )
+    if varied is not None:
+        echo = _varied_echo(echo, beat, varied)
     return TransitionScript(
         style="delay_throw",
         duration=lead + _AFTER_SECONDS,
@@ -190,7 +257,9 @@ def delay_throw(
             gain=fade_in(lead, lead + 0.015),
         ),
         overlap=(lead, lead + 0.015),
-        meta={"cut": lead, "echo_wet": echo.wet, "echo_feedback": echo.feedback},
+        meta=variations.recorded(
+            {"cut": lead, "echo_wet": echo.wet, "echo_feedback": echo.feedback}, varied
+        ),
     )
 
 
@@ -221,6 +290,12 @@ def reverb_wash(
             damping=0.45,
             return_highpass_hz=350.0,
         )
+    varied = variations.choose("reverb_wash", a, b, exit_cue, entry_cue, bars)
+    if varied is not None:
+        wash_seconds = beat * float(varied["send_beats"])
+        wash = replace(wash, damping=float(varied["damping"]))
+        if varied["decay"] is not None:
+            wash = replace(wash, decay_seconds=float(varied["decay"]))
     return TransitionScript(
         style="reverb_wash",
         duration=lead + _AFTER_SECONDS,
@@ -244,7 +319,9 @@ def reverb_wash(
             gain=fade_in(lead, lead + beat / 2),
         ),
         overlap=(lead, lead + fade_time),
-        meta={"cut": lead, "wash_wet": wash.wet, "wash_decay_seconds": wash.decay_seconds},
+        meta=variations.recorded(
+            {"cut": lead, "wash_wet": wash.wet, "wash_decay_seconds": wash.decay_seconds}, varied
+        ),
     )
 
 
@@ -256,9 +333,20 @@ def drop_swap(
     lead = _lead_in(a, exit_cue)
     beat = a.period
     cut = lead
-    breath_start = max(0.0, cut - beat)
+    varied = variations.choose("drop_swap", a, b, exit_cue, entry_cue, bars)
+    breath_start = max(0.0, cut - beat * (1.0 if varied is None else varied["breath_beats"]))
     b_start = cut - _DECLICK * 1.5
-    wash = Wash(wet=0.22, decay_seconds=0.85, damping=0.5, return_highpass_hz=450.0)
+    wash: Wash | None = Wash(wet=0.22, decay_seconds=0.85, damping=0.5, return_highpass_hz=450.0)
+    wash_send: Curve | None = Curve(
+        [
+            (max(0.0, breath_start - 0.02), 0.0),
+            (breath_start, 1.0),
+            (cut, 1.0),
+            (cut + 0.02, 0.0),
+        ]
+    )
+    if varied is not None and varied["breath"] == "dry":
+        wash, wash_send = None, None
     return TransitionScript(
         style="drop_swap",
         duration=cut + _AFTER_SECONDS,
@@ -271,14 +359,7 @@ def drop_swap(
             high=Curve([(breath_start, 1.0), (cut, 1.25)]),
             highpass=sweep(breath_start, cut, 70.0, 420.0, steps=16),
             wash=wash,
-            wash_send=Curve(
-                [
-                    (max(0.0, breath_start - 0.02), 0.0),
-                    (breath_start, 1.0),
-                    (cut, 1.0),
-                    (cut + 0.02, 0.0),
-                ]
-            ),
+            wash_send=wash_send,
         ),
         b=Part(
             song=b,
@@ -288,7 +369,7 @@ def drop_swap(
             gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
         ),
         overlap=(cut, cut),
-        meta={"cut": cut, "breath_start": breath_start},
+        meta=variations.recorded({"cut": cut, "breath_start": breath_start}, varied),
     )
 
 
@@ -303,10 +384,21 @@ def hp_tension_cut(
     sweep_bars = shape.tension_sweep_bars if shape else max(1, min(int(bars) or 2, 2))
     hp_end = shape.tension_hp_end_hz if shape else 460.0
     lead = max(bar_seconds * 2.0, 3.0)
+    varied = variations.choose("hp_tension_cut", a, b, exit_cue, entry_cue, bars)
+    if varied is not None and varied["sweep_bars"] is not None:
+        longer = max(bar_seconds * (int(varied["sweep_bars"]) + 0.5), lead)
+        if exit_cue.time - longer >= 0:
+            sweep_bars, lead = int(varied["sweep_bars"]), longer
+            hp_end = float(varied["top_hz"]) if varied["top_hz"] is not None else hp_end
+        else:
+            varied = None  # the longer build doesn't fit before the exit: today's, as recorded
+    lift = 1.0 if varied is None else float(varied["lift"])
     if exit_cue.time - lead < 0:
         lead = _lead_in(a, exit_cue)
     cut = lead
     sweep_start = max(0.0, cut - min(bar_seconds * sweep_bars, lead * 0.85))
+    mid_end = 1.25 if lift >= 1.0 else 1.0 + 0.25 * lift
+    high_end = 1.30 if lift >= 1.0 else 1.0 + 0.30 * lift
     b_start = cut - _DECLICK * 1.5
     return TransitionScript(
         style="hp_tension_cut",
@@ -316,8 +408,8 @@ def hp_tension_cut(
             warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
             gain=Curve([(cut - _DECLICK * 0.25, 1.0), (cut + _DECLICK, 0.0)]),
             low=Curve([(sweep_start, 1.0), (cut, 0.28)]),
-            mid=Curve([(sweep_start, 1.0), (cut, 1.25)]),
-            high=Curve([(sweep_start, 1.0), (cut, 1.30)]),
+            mid=Curve([(sweep_start, 1.0), (cut, mid_end)]),
+            high=Curve([(sweep_start, 1.0), (cut, high_end)]),
             highpass=sweep(sweep_start, cut, 70.0, hp_end, steps=24),
         ),
         b=Part(
@@ -328,7 +420,9 @@ def hp_tension_cut(
             gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
         ),
         overlap=(cut, cut),
-        meta={"cut": cut, "sweep_start": sweep_start, "bars": sweep_bars},
+        meta=variations.recorded(
+            {"cut": cut, "sweep_start": sweep_start, "bars": sweep_bars}, varied
+        ),
     )
 
 
@@ -343,11 +437,22 @@ def vinyl_brake(
     brake_beats = (
         shape_for(a, b, exit_cue, entry_cue, bars, "vinyl_brake").brake_beats if shaping else 2.0
     )
+    varied = variations.choose("vinyl_brake", a, b, exit_cue, entry_cue, bars)
+    if varied is not None and varied["brake_beats"] is not None:
+        if min(beat * float(varied["brake_beats"]), lead * 0.6) >= 0.35:
+            brake_beats = float(varied["brake_beats"])
+        else:
+            varied = None
     brake_seconds = min(beat * brake_beats, lead * 0.6)
     if brake_seconds < 0.35:
         return None
     brake_start = lead - brake_seconds
     cut = lead
+    brake: dict = {"start": brake_start, "end": cut}
+    curve = "motor" if varied is None else str(varied["curve"])
+    if curve != "motor":
+        brake["power"], brake["floor"] = BRAKE_CURVES[curve]
+    lowpass_to = 1200.0 if varied is None else float(varied["lowpass_to"])
     b_start = cut - _DECLICK * 1.5
     script = TransitionScript(
         style="vinyl_brake",
@@ -356,7 +461,7 @@ def vinyl_brake(
             song=a,
             warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
             gain=Curve([(cut - _DECLICK * 2, 1.0), (cut + _DECLICK, 0.0)]),
-            lowpass=sweep(brake_start, cut, 14000.0, 1200.0, steps=16),
+            lowpass=sweep(brake_start, cut, 14000.0, lowpass_to, steps=16),
         ),
         b=Part(
             song=b,
@@ -367,12 +472,12 @@ def vinyl_brake(
         ),
         overlap=(cut, cut),
         # the brake's window is an effect's setting, so the seam's cache key holds it (audit C14)
-        meta={
-            "cut": cut,
-            "brake_seconds": brake_seconds,
-            FX_KEY: {"vinyl_brake": {"start": brake_start, "end": cut}},
-        },
+        meta=variations.recorded(
+            {"cut": cut, "brake_seconds": brake_seconds, FX_KEY: {"vinyl_brake": brake}}, varied
+        ),
     )
+    if curve != "motor":
+        require(script, "brake_curve")
     return require(script, "vinyl_brake")
 
 
@@ -386,14 +491,21 @@ def loop_roll_build(
     lead = max(bar * 2.0, 3.0)
     if exit_cue.time < lead or beat < 0.25:
         return None
+    varied = variations.choose("loop_roll_build", a, b, exit_cue, entry_cue, bars)
+    roll = "standard" if varied is None else str(varied["roll"])
+    if roll == "two_bar" and exit_cue.time < max(bar * 3.0, 3.0):
+        roll, varied = "standard", None
+    roll_bars = 2 if roll == "two_bar" else 1
+    if roll == "two_bar":
+        lead = max(bar * 3.0, 3.0)
     cut = lead
-    roll_start = cut - bar
-    src_roll = exit_cue.time - bar
+    roll_start = cut - roll_bars * bar
+    src_roll = exit_cue.time - roll_bars * bar
     if src_roll < 0:
         return None
     taper = 0.006
     shaping = flags.on("planner.move_shaping")
-    fast_bpm = (
+    fast_bpm = roll == "slower" or (
         shaping
         and shape_for(a, b, exit_cue, entry_cue, bars, "loop_roll_build").roll_min_subdiv <= 4
     )
@@ -409,6 +521,16 @@ def loop_roll_build(
             (2.0 * beat, 1.0 * beat, 220.0, 360.0, 1.18),
             (3.0 * beat, 0.5 * beat, 360.0, 480.0, 1.24),
             (3.5 * beat, 0.5 * beat, 480.0, 580.0, 1.28),
+        )
+    if roll == "two_bar":
+        # a bar of half-bar repeats first, the filter only starting to rise, then the roll
+        slices = (
+            (0.0, 2.0 * beat, 30.0, 50.0, 1.03),
+            (2.0 * beat, 2.0 * beat, 50.0, 70.0, 1.06),
+            *(
+                (offset + bar, dur, hp_from, hp_to, lift)
+                for offset, dur, hp_from, hp_to, lift in slices
+            ),
         )
     extras: list[Part] = []
     for offset, dur, hp_from, hp_to, lift in slices:
@@ -449,5 +571,7 @@ def loop_roll_build(
         ),
         overlap=(cut, cut),
         extras=extras,
-        meta={"cut": cut, "roll_start": roll_start, "slices": len(extras)},
+        meta=variations.recorded(
+            {"cut": cut, "roll_start": roll_start, "slices": len(extras)}, varied
+        ),
     )

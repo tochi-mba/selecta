@@ -113,8 +113,12 @@ class PlayMap:
         return {
             "spans": [[round(start, 6), round(end, 6)] for start, end in self.spans],
             "joins": [
-                {"kind": j.kind, "from_bar": j.from_bar, "to_bar": j.to_bar,
-                 "match": round(j.match, 3)}
+                {
+                    "kind": j.kind,
+                    "from_bar": j.from_bar,
+                    "to_bar": j.to_bar,
+                    "match": round(j.match, 3),
+                }
                 for j in self.joins
             ],
             "heard": round(self.heard, 3),
@@ -245,8 +249,9 @@ def _protected(facts: _Facts, start: int, end: int) -> bool:
     third verse: the parts a crowd sings along to."""
     song = facts.song
     leave_bar = song.bar_at(facts.leave)
-    choruses = [s for s in song.sections
-                if s["label"] == "chorus" and s["end_bar"] <= leave_bar + 1]
+    choruses = [
+        s for s in song.sections if s["label"] == "chorus" and s["end_bar"] <= leave_bar + 1
+    ]
     last_chorus = max(choruses, key=lambda s: s["start_bar"]) if choruses else None
     seen: dict[int, int] = {}
     for section in song.sections:
@@ -331,8 +336,9 @@ def _loops(facts: _Facts, spans: list[tuple[int, int]], grid: list[int]) -> list
     return found
 
 
-def _score(heard: float, joins: Sequence[Join], aim: tuple[float, float],
-           recent: Sequence[float]) -> float:
+def _score(
+    heard: float, joins: Sequence[Join], aim: tuple[float, float], recent: Sequence[float]
+) -> float:
     lo, hi = aim
     width = max(hi - lo, 30.0)
     fit = 0.0
@@ -345,8 +351,10 @@ def _score(heard: float, joins: Sequence[Join], aim: tuple[float, float],
         cost += JOIN_COST + LOOSE_MATCH_COST * (1.0 - join.match) / (1.0 - MATCH)
         if join.kind == "loop":
             cost += BACKWARD_COST
-    near = max((math.exp(-((heard - length) / VARIETY_NEAR_S) ** 2) for length in recent[-3:]),
-               default=0.0)
+    near = max(
+        (math.exp(-(((heard - length) / VARIETY_NEAR_S) ** 2)) for length in recent[-3:]),
+        default=0.0,
+    )
     return -(fit + cost + VARIETY_COST * near)
 
 
@@ -360,8 +368,9 @@ def _seconds(facts: _Facts, spans: list[tuple[int, int]]) -> list[tuple[float, f
     return out
 
 
-def plan_edits(song: SongInfo, entered: float, leave: float,
-               recent: Sequence[float] = ()) -> PlayMap | None:
+def plan_edits(
+    song: SongInfo, entered: float, leave: float, recent: Sequence[float] = ()
+) -> PlayMap | None:
     """The best edit of `song` between `entered` and `leave` (module notes), or None when the
     song should play straight. `recent`: how long the songs before it played between their seams,
     oldest first (the last `RECENT_MOST` count)."""
@@ -377,8 +386,9 @@ def plan_edits(song: SongInfo, entered: float, leave: float,
         return None
     times = np.asarray(song.bar_times, dtype=np.float64)[: like.shape[0]]
     vocal = None if song.vocal_bars is None else np.asarray(song.vocal_bars, dtype=np.float64)
-    facts = _Facts(song, times, like, entered, leave, 4 * song.period,
-                   list(song.drop_start_bars()), vocal)
+    facts = _Facts(
+        song, times, like, entered, leave, 4 * song.period, list(song.drop_start_bars()), vocal
+    )
     grid = _grid(facts)
     if len(grid) < 2:
         return None
@@ -421,7 +431,7 @@ def plan_edits(song: SongInfo, entered: float, leave: float,
         if choice is None or choice[0] <= best_score + (MIN_GAIN if not joins else 0.0):
             break
         best_score, index, parts, joins, heard = choice
-        spans = [*spans[:index], *parts, *spans[index + 1:]]
+        spans = [*spans[:index], *parts, *spans[index + 1 :]]
     if not joins:
         return None
     ordered = _ordered_joins(spans, joins)

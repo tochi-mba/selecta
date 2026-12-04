@@ -295,3 +295,33 @@ def test_the_golden_duck_cases_render_as_staged_and_keep_the_low_end_clean():
         nudged, nudge = engine._nudge_into_the_pocket(script, placed_a, placed_b)
         low_a, low_b = engine._low_ends(script, placed_a, nudged, nudge)
         assert (low_b is not None) is outright
+
+
+# --- the duck's variations (`vary.low_duck`) ---------------------------------------------------
+
+
+def test_a_varied_duck_with_todays_choices_is_todays_and_others_change_depth_and_release(
+    monkeypatch,
+):
+    from selecta.planner_core import variations
+
+    a, b = _song(1), _song(2, start=0.3, kicks=BROKEN_KICKS)
+    # the blend stays its standard shape: a forced bass gap would leave no shared low end to duck
+    blend = {"render.low_duck": True, "vary.bass_swap_blend": False}
+    with flags.bound({**blend, "vary.low_duck": False}):
+        today = finish(bass_swap_blend(a, b, _cue(a, 20), _cue(b, 4), bars=8), a, b)
+    on = {**blend, "vary.low_duck": True}
+    found = {}
+    for pick_at in range(3):
+        monkeypatch.setattr(
+            variations, "pick", lambda choices, k=pick_at: choices[min(k, len(choices) - 1)]
+        )
+        with flags.bound(on):
+            made = finish(bass_swap_blend(a, b, _cue(a, 20), _cue(b, 4), bars=8), a, b)
+        found[pick_at] = made
+    standard = found[0]
+    assert standard.meta[variations.META_KEY]["low_duck"]["name"] == "standard"
+    assert standard.a.low_duck == today.a.low_duck
+    assert found[1].a.low_duck.depth_db == 2.5
+    assert found[1].a.low_duck.release == pytest.approx(today.a.low_duck.release / 2.0)
+    assert found[2].a.low_duck.depth_db == 5.0

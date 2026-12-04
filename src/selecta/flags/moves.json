@@ -137,17 +137,101 @@
       "requires": [
         "stems"
       ],
-      "default": false
+      "default": true
     },
     "move.backspin": {
       "label": "Backspin",
       "about": "The song spins backwards like a record for a beat or so, and the next song lands on the next downbeat.",
-      "default": false
+      "default": true
     },
     "move.reverse_reverb": {
       "label": "Reverse swell",
       "about": "The next song's first beat swells in backwards out of a room, landing exactly on its downbeat.",
-      "default": false
+      "default": true
+    },
+    "vary.backspin": {
+      "label": "Backspin variations",
+      "about": "Each backspin is shaped to the two songs: a quick half-beat rip into a drop, a long spin across a big change, the record dragged to a stop first when a voice is ending, a harder or gentler throw, and a landing on the next song's pickup when it starts a line just before its downbeat. Off: every one is the same. On since the owner rated every clip of the listening reel good (move-variations-1, 2026-12-04).",
+      "requires": ["move.backspin"],
+      "default": true
+    },
+    "vary.vinyl_brake": {
+      "label": "Vinyl brake variations",
+      "about": "Each brake is shaped to the moment: short and stopped by hand into a drop, a slow power-down over a bar out of an outro, closing darker when the song is winding down. Off: every one is the same. On since the owner rated every clip of the listening reel good (move-variations-1, 2026-12-04).",
+      "requires": ["move.vinyl_brake"],
+      "default": true
+    },
+    "vary.reverse_reverb": {
+      "label": "Reverse swell variations",
+      "about": "Each reverse swell is shaped to what the next song lands on: a short, dark reversed kick into a drop, a longer, airy swell into a voice, half a bar for a slow song, and the first song stepping further back when it is loud. Off: every one is the same. On since the owner rated every clip of the listening reel good (move-variations-1, 2026-12-04).",
+      "requires": ["move.reverse_reverb"],
+      "default": true
+    },
+    "vary.acapella_out": {
+      "label": "Vocals out variations",
+      "about": "The voice plays alone for its whole last line (half a bar, one or two), its band falls away, filters away or stops dead, and its last word can ring into an echo when the next song waits to sing. Off: every one is the same. On since the owner rated every clip of the listening reel good (move-variations-1, 2026-12-04).",
+      "requires": ["move.acapella_out"],
+      "default": true
+    },
+    "vary.echo_out": {
+      "label": "Echo out variations",
+      "about": "Each echo out is shaped to the two songs: its time follows the tempo, its tail rings as long as the next song leaves room, it can echo the last word or the last half bar, and it turns thin over a heavy bass or dark after a bright song. Off: every one is the same. On since the owner rated every clip of the listening reel good (move-variations-1, 2026-12-04).",
+      "requires": ["move.echo_out"],
+      "default": true
+    },
+    "vary.delay_throw": {
+      "label": "Delay throw variations",
+      "about": "Each delay throw is shaped to the two songs: its time follows the tempo, few repeats when the next song sings soon and many when it waits, and it can catch the last two words. Off: every one is the same. On since the owner rated both clips of reel move-variations-2 good (2026-12-04).",
+      "requires": ["move.delay_throw"],
+      "default": true
+    },
+    "vary.reverb_wash": {
+      "label": "Reverb wash variations",
+      "about": "Each wash is shaped to the moment: a small room when the next song sings soon, a big hall across a big change, a longer or shorter send, and a darker room after a bright song. Off: every one is the same. On since reel move-variations-2 (2026-12-04): the big hall was rated good; a small room washing only the last beat, brighter, was rated bad and is no longer chosen.",
+      "requires": ["move.reverb_wash"],
+      "default": true
+    },
+    "vary.filter_sweep": {
+      "label": "Filter sweep variations",
+      "about": "Each filter sweep is shaped to the two songs: the first song darkens away into a calmer one, its voice rides longer before the filter when it is singing, and the next song comes in unfiltered when its intro is already dark. Off: every one is the same. On since the owner rated every clip of the listening reel good (move-variations-1, 2026-12-04).",
+      "requires": ["move.filter_sweep"],
+      "default": true
+    },
+    "vary.bass_swap_blend": {
+      "label": "Blend variations",
+      "about": "Each blend's bass trade is shaped to the two songs: a two-beat gap before a heavy drop lands, a slow trade over two or four bars for long, light blends, and the next song's highs arriving first in a long blend into a bright song. Pairs with one drummer at a time keep the standard trade. Off: every one is the same. On since reel move-variations-2 (2026-12-04): the next song's highs first and the two-beat bass gap were both rated good.",
+      "requires": ["move.bass_swap_blend"],
+      "default": true
+    },
+    "vary.hp_tension_cut": {
+      "label": "Filter drop variations",
+      "about": "Each filter drop is shaped to the moment: a four-bar build reaching higher at a phrase end into a much harder song, one bar into a calmer one, and no band lift on a bright or sung song, where it would turn harsh. Off: every one is the same. On since the owner rated every clip of the listening reel good (move-variations-1, 2026-12-04).",
+      "requires": ["move.hp_tension_cut"],
+      "default": true
+    },
+    "vary.loop_roll_build": {
+      "label": "Loop roll variations",
+      "about": "Each loop roll is shaped to the song: slower repeats for a slow song or a voice in the last bar, so words stay whole, and a two-bar roll into a big drop. Off: every one is the same. On since the owner rated every clip of the listening reel good (move-variations-1, 2026-12-04).",
+      "requires": ["move.loop_roll_build"],
+      "default": true
+    },
+    "vary.drop_swap": {
+      "label": "Drop swap variations",
+      "about": "The breath before the drop is shaped to the song: half a beat for a slow song, two beats before a big fast drop, and a dry filter breath out of a loud song with no voice. Off: every one is the same. On since reel move-variations-2 (2026-12-04): the half-beat breath was rated good; a two-beat breath was rated bad and is no longer chosen.",
+      "requires": ["move.drop_swap"],
+      "default": true
+    },
+    "vary.low_duck": {
+      "label": "Kick ducking variations",
+      "about": "The dip under each kick is deeper when both songs' bass is heavy, shallower when both are light, and comes back faster at 140 BPM and up. Off: every one is the same. On since the owner rated every clip of the listening reel good (move-variations-1, 2026-12-04).",
+      "requires": ["render.low_duck"],
+      "default": true
+    },
+    "vary.tone_match": {
+      "label": "Tone match variations",
+      "about": "The tone match moves the next song less of the way when the two songs are already close, and more when they are far apart or from different kinds of music. Off: every one is the same. On since the owner rated every clip of the listening reel good (move-variations-1, 2026-12-04).",
+      "requires": ["render.tone_match"],
+      "default": true
     },
     "render.repair": {
       "label": "Second takes",
@@ -282,7 +366,7 @@
     "render.low_duck": {
       "label": "Kick ducking",
       "about": "While two songs overlap, the first song's bass dips a little on each of the next song's kicks, so the low end stays clean.",
-      "default": false
+      "default": true
     },
     "planner.drop_lift": {
       "label": "Drop lift",
@@ -298,7 +382,7 @@
     "render.tone_match": {
       "label": "Tone match",
       "about": "Over the overlap, the next song's bass and treble are eased toward the first song's, then back to its own sound, so the change in tone is gentle.",
-      "default": false
+      "default": true
     },
     "render.device_stretch": {
       "label": "Cleaner tempo changes on this device",

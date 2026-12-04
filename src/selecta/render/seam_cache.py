@@ -72,9 +72,7 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def has_dual_possession(
-    conn: Connection, workspace_id: str, a_sha256: str, b_sha256: str
-) -> bool:
+def has_dual_possession(conn: Connection, workspace_id: str, a_sha256: str, b_sha256: str) -> bool:
     """True iff `workspace_id` holds live server-verified `assets` for BOTH originals."""
     wanted = {a_sha256.lower(), b_sha256.lower()}
     found = set(
@@ -104,9 +102,13 @@ def lookup_seam_render(
         if not has_dual_possession(tenant_conn, workspace_id, a_norm, b_norm):
             return None
     with transaction(engine) as sys_conn:
-        row = sys_conn.execute(
-            sa.select(shared_seam_renders).where(shared_seam_renders.c.cache_key == cache_key)
-        ).mappings().first()
+        row = (
+            sys_conn.execute(
+                sa.select(shared_seam_renders).where(shared_seam_renders.c.cache_key == cache_key)
+            )
+            .mappings()
+            .first()
+        )
         if row is None:
             return None
         if row["a_sha256"] != a_norm or row["b_sha256"] != b_norm:
@@ -224,9 +226,7 @@ def drop_unreferenced_seams(sys_conn: Connection, shas: list[str] | set[str]) ->
         return []
     keys = [str(r.cache_key) for r in rows]
     obj_keys = [str(r.object_key) for r in rows]
-    sys_conn.execute(
-        shared_seam_renders.delete().where(shared_seam_renders.c.cache_key.in_(keys))
-    )
+    sys_conn.execute(shared_seam_renders.delete().where(shared_seam_renders.c.cache_key.in_(keys)))
     return obj_keys
 
 
@@ -267,9 +267,7 @@ def evict_over_budget(
         if drop_objs:
             objects.delete_objects(buckets.derived, drop_objs)
             sys_conn.execute(
-                shared_seam_renders.delete().where(
-                    shared_seam_renders.c.cache_key.in_(drop_keys)
-                )
+                shared_seam_renders.delete().where(shared_seam_renders.c.cache_key.in_(drop_keys))
             )
             evicted = len(drop_keys)
     return evicted

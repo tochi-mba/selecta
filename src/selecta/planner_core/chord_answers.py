@@ -60,6 +60,7 @@ def key_moves_on() -> bool:
     except KeyError:
         return False
 
+
 CHORDS_PULL = 0.25
 """How far a yes pulls two songs together in a mix's order: a shared phrase's pull."""
 LINED_UP_BONUS = 0.25
@@ -259,9 +260,8 @@ def on_the_chords(
         return False
     if bars < lined.bars or bars % lined.bars or not _same_bars(a, b):
         return False
-    return (
-        exit_cue.bar == lined.out_bar + lined.bars
-        and entry_cue.bar == lined.in_bar - (bars - lined.bars)
+    return exit_cue.bar == lined.out_bar + lined.bars and entry_cue.bar == lined.in_bar - (
+        bars - lined.bars
     )
 
 

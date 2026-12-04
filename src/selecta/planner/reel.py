@@ -311,6 +311,15 @@ _STYLE_NAMES = {
     "cut_on_one": "Cut on the one",
     "reverb_wash": "Reverb wash",
     "delay_throw": "Delay throw",
+    "acapella_out": "Vocals out",
+    "backspin": "Backspin",
+    "reverse_reverb": "Reverse swell",
+    "vinyl_brake": "Vinyl brake",
+    "hp_tension_cut": "Filter drop",
+    "loop_roll_build": "Loop roll",
+    "drop_swap": "Drop swap",
+    "double_drop": "Double drop",
+    "mashup": "Mashup",
 }
 
 

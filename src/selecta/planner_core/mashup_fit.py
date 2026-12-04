@@ -60,6 +60,42 @@ ENERGY_TURN = 0.08
 """A step in B's bar energy this big is a turn the ear follows."""
 STRONG_SLACK = 0.03
 VOICED_LABELS = frozenset({"verse", "chorus"})
+WEIGHT_BARS = 4
+"""A's beat is weighed over the bars before its section start, the beat B's band replaces."""
+SUB_BASS_SLACK = 0.05
+"""B's sub bass over the ride may sit at most this far under A's (`sub_bass_bars` share)."""
+LEVEL_SLACK_DB = 2.0
+"""...and B, as played (with its `gain_db`), at most this many dB under A."""
+
+
+def beat_weight_holds(a: SongInfo, b: SongInfo, start: int, entry: int, hook: int) -> bool:
+    """Whether B's beat carries at least the weight of the one it replaces under A's voice: its
+    sub bass (or its low share, where sub bass isn't measured) and its level as played. A voice
+    dropped from a heavy beat onto a light one deflates, however well it lines up: the owner heard
+    a raspy voice go from a hard beat to a light pop one as "not nice" in both reels (dj-craft-1
+    and -2, clip 03: sub bass 0.50 to 0.42, 2.3 dB quieter; the two mashups rated good gained
+    sub bass and fell at most 1.7 dB). Unmeasured on either side, it holds."""
+    lo = max(start - WEIGHT_BARS, 0)
+    if start <= lo or hook <= entry:
+        return True
+
+    def mean(values, first: int, last: int) -> float | None:
+        if values is None or first >= min(last, values.size):
+            return None
+        return float(np.mean(values[first : min(last, values.size)]))
+
+    for name in ("sub_bass_bars", "low_share_bars"):
+        a_low = mean(getattr(a, name, None), lo, start)
+        b_low = mean(getattr(b, name, None), entry, hook)
+        if a_low is not None and b_low is not None:
+            if b_low < a_low - SUB_BASS_SLACK:
+                return False
+            break
+    a_level = mean(a.rms_db_bars, lo, start)
+    b_level = mean(b.rms_db_bars, entry, hook)
+    if a_level is None or b_level is None:
+        return True
+    return b_level + b.gain_db >= a_level + a.gain_db - LEVEL_SLACK_DB
 
 
 @dataclass(frozen=True)
@@ -329,6 +365,8 @@ def plan(a: SongInfo, b: SongInfo, exit_bar: int, entry_bar: int, bars: int) -> 
         b_from, b_to = max(b.bar_time(entry_bar) - B_WINDOW_LEAD_S, 0.0), b.bar_time(b_to_bar)
         if b_to - b_from > B_WINDOW_MOST_S or b_to <= b_from:
             continue
+        if not beat_weight_holds(a, b, start, entry_bar, b_hook):
+            continue
         checks = interaction_checks(a, b, start, exit_bar, entry_bar, b_hook, fold)
         if len(checks) < MIN_CHECKS:
             continue
@@ -355,6 +393,7 @@ def plan(a: SongInfo, b: SongInfo, exit_bar: int, entry_bar: int, bars: int) -> 
 
 __all__ = [
     "MashupPlan",
+    "beat_weight_holds",
     "best_shift",
     "hooks",
     "interaction_checks",

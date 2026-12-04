@@ -5,8 +5,9 @@ The plan (docs/research/dj-craft-2.md, "Creative exits"):
 
 - Backspin: on beat 4 of A's phrase end the record is stopped and thrown backwards, reading back
   over up to `SPIN_BEATS_BACK` beats with a low-pass sweep against aliasing (`dsp.backspin`), and
-  B lands on the next 1. Only for a tempo gap of 8% or more or a change of genre family, and at
-  most once an hour (`techniques.MIN_SECONDS_APART`).
+  B lands on the next 1 while the spin's fading tail is still running, so no gap opens. Only for
+  a tempo gap of 8% or more or a change of genre family, and at most once an hour
+  (`techniques.MIN_SECONDS_APART`).
 - Reverse swell: B's first beat reversed through a room (`dsp.reverse_swell`, the room of
   `dsp.reverb_tail`), reversed back, high-passed, ending exactly on B's landing, under 2 seconds
   long. Keyed on B's first downbeat, so it needs no lyrics; A makes a little room in its mids and
@@ -22,6 +23,7 @@ from __future__ import annotations
 import numpy as np
 
 from selecta.analysis.song import Cue, SongInfo
+from selecta.planner_core import variations
 from selecta.planner_core.recipes.exits import _AFTER_SECONDS, _DECLICK, _lead_in
 from selecta.render.script import FX_KEY, Curve, Part, TransitionScript, Warp, require
 
@@ -35,6 +37,12 @@ SPIN_BEATS_BACK = 3.0
 on average, nine at its fastest."""
 SPIN_MOST_SECONDS_BACK = 2.4
 """So a slow song's spin is never a long rewind squeezed into one beat."""
+SPIN_TAIL_SHARE = 1.0 / 3.0
+"""How far past B's landing the spin runs on, as a share of one of A's beats. The spin's last
+quarter fades out as the platter slows (`dsp.backspin`), so a spin that ended on B's landing left
+a gap of near silence before it, and the owner heard it ("a nanosecond of silence can be heard",
+reel dj-craft-1, clip 06). Running the spin a third of a beat on puts that fading quarter under
+B's first beat instead."""
 
 SWELL_MOST_SECONDS = 1.95
 """How long the swell may rise for: under the 2 seconds the research allows."""
@@ -59,34 +67,44 @@ def _swell_seconds(decay_seconds: float) -> float:
     return (int(decay_seconds * 1.5 * SAMPLE_RATE) + int(0.015 * SAMPLE_RATE)) / SAMPLE_RATE
 
 
-def _swell_decay(b: SongInfo) -> float:
-    """The room's decay, so the swell rises over most of one of B's bars and stays under 2 s."""
+def _swell_decay(b: SongInfo, share: float = SWELL_BAR_SHARE) -> float:
+    """The room's decay, so the swell rises over `share` of one of B's bars (most of one, as
+    standard) and stays under 2 s."""
     bar = b.period * b.beats_per_bar
     longest = (SWELL_MOST_SECONDS - 0.015) / 1.5
-    return float(min(longest, SWELL_BAR_SHARE * bar / 1.5))
+    return float(min(longest, share * bar / 1.5))
 
 
 def backspin(
     a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
 ) -> TransitionScript | None:
-    """A spun backwards from beat 4 of its phrase end, then B on the next downbeat."""
+    """A spun backwards from beat 4 of its phrase end, then B on the next downbeat, the spin's
+    fading tail running on under B's first beat (`SPIN_TAIL_SHARE`). With `vary.backspin` on, the
+    spin's length, throw, hand drag and landing are the pair's own (`variations.exits.backspin`):
+    a spin that would not fit is made as standard instead."""
     if _spin_gap(a, b) < SPIN_GAP and a.family == b.family:
         return None
     lead = _lead_in(a, exit_cue)
     beat = a.period
+    varied = variations.choose("backspin", a, b, exit_cue, entry_cue, bars)
+    if varied is not None:
+        made = _varied_spin(a, b, exit_cue, entry_cue, lead, varied)
+        if made is not None:
+            return made
     spin_start = lead - beat
     if spin_start < beat:
         return None
     back = min(SPIN_BEATS_BACK * beat, SPIN_MOST_SECONDS_BACK, spin_start - 0.05)
     cut = lead
+    spin_end = cut + SPIN_TAIL_SHARE * beat
     b_start = cut - _DECLICK * 1.5
     script = TransitionScript(
         style="backspin",
         duration=cut + _AFTER_SECONDS,
         a=Part(
             song=a,
-            warp=Warp.identity(0.0, exit_cue.time - lead, lead + _DECLICK * 2),
-            gain=Curve([(cut - _DECLICK * 2, 1.0), (cut + _DECLICK, 0.0)]),
+            warp=Warp.identity(0.0, exit_cue.time - lead, spin_end + _DECLICK * 2),
+            gain=Curve([(spin_end - _DECLICK * 2, 1.0), (spin_end + _DECLICK, 0.0)]),
         ),
         b=Part(
             song=b,
@@ -95,30 +113,102 @@ def backspin(
             ),
             gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
         ),
-        overlap=(cut, cut),
+        overlap=(cut, spin_end),
         meta={
             "cut": cut,
             "spin_start": spin_start,
-            FX_KEY: {"backspin": {"start": spin_start, "end": cut, "back": back}},
+            FX_KEY: {"backspin": {"start": spin_start, "end": spin_end, "back": back}},
         },
     )
+    return require(script, "backspin")
+
+
+def _varied_spin(
+    a: SongInfo,
+    b: SongInfo,
+    exit_cue: Cue,
+    entry_cue: Cue,
+    lead: float,
+    varied: variations.Variation,
+) -> TransitionScript | None:
+    """The backspin as `varied` says: `spin_beats` of A's beats long (and its tail), reading
+    `throw` of A's beats back for each beat of spin (`SPIN_BEATS_BACK` is today's), a hand `drag`
+    first (`dsp.backspin`), and B fading in `pickup_beats` of its own beats early so its pickup
+    is heard, the whole spin moved that much earlier with it. None where it doesn't fit."""
+    beat = a.period
+    spin_beats = float(varied["spin_beats"])
+    throw = float(varied["throw"])
+    drag = float(varied["drag"])
+    early = float(varied["pickup_beats"]) * b.period
+    cut = lead - early
+    spin_start = cut - spin_beats * beat
+    if spin_start < beat:
+        return None
+    most = SPIN_MOST_SECONDS_BACK * spin_beats * throw / SPIN_BEATS_BACK
+    back = min(throw * spin_beats * beat, most, spin_start - 0.05)
+    spin_end = cut + SPIN_TAIL_SHARE * beat
+    b_start = cut - _DECLICK * 1.5
+    spin: dict = {"start": spin_start, "end": spin_end, "back": back}
+    if drag > 0.0:
+        spin["drag"] = drag
+    script = TransitionScript(
+        style="backspin",
+        duration=lead + _AFTER_SECONDS,
+        a=Part(
+            song=a,
+            warp=Warp.identity(0.0, exit_cue.time - lead, spin_end + _DECLICK * 2),
+            gain=Curve([(spin_end - _DECLICK * 2, 1.0), (spin_end + _DECLICK, 0.0)]),
+        ),
+        b=Part(
+            song=b,
+            warp=Warp.identity(
+                b_start,
+                entry_cue.time - early - _DECLICK * 1.5,
+                _AFTER_SECONDS + early + _DECLICK * 1.5,
+            ),
+            gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
+        ),
+        overlap=(cut, spin_end),
+        meta=variations.recorded(
+            {"cut": cut, "spin_start": spin_start, FX_KEY: {"backspin": spin}}, varied
+        ),
+    )
+    if drag > 0.0:
+        require(script, "spin_drag")
     return require(script, "backspin")
 
 
 def reverse_reverb(
     a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int = 0, **options
 ) -> TransitionScript | None:
-    """B's first beat swelling in backwards out of a room, ending on B's landing."""
+    """B's first beat swelling in backwards out of a room, ending on B's landing. With
+    `vary.reverse_reverb` on, how long it rises, how much of B is reversed, the room's colour and
+    how far A steps back are the pair's own (`variations.exits.reverse_reverb`)."""
     if not _strong_start(b, entry_cue):
         return None
     lead = _lead_in(a, exit_cue)
-    decay = _swell_decay(b)
+    varied = variations.choose("reverse_reverb", a, b, exit_cue, entry_cue, bars)
+    if varied is not None and _swell_seconds(_swell_decay(b, varied["rise_share"])) > lead - 0.1:
+        varied = None
+    decay = _swell_decay(b) if varied is None else _swell_decay(b, varied["rise_share"])
     rise = _swell_seconds(decay)
     if rise > lead - 0.1:
         return None
     cut = lead
     swell_from = cut - rise
-    mids, highs = SWELL_ROOM
+    mids, highs = SWELL_ROOM if varied is None else (varied["room_mids"], varied["room_highs"])
+    swell = {
+        "at": cut,
+        "beat": b.period,
+        "decay_seconds": decay,
+        "damping": SWELL_DAMPING,
+        "wet": SWELL_WET,
+        "return_highpass_hz": SWELL_HIGHPASS_HZ,
+    }
+    if varied is not None:
+        swell["beat"] = b.period * float(varied["source_beats"])
+        swell["damping"] = float(varied["damping"])
+        swell["return_highpass_hz"] = float(varied["return_hz"])
     b_start = cut - _DECLICK * 1.5
     script = TransitionScript(
         style="reverse_reverb",
@@ -138,20 +228,9 @@ def reverse_reverb(
             gain=Curve([(b_start, 0.0), (cut - _DECLICK * 0.25, 1.0)]),
         ),
         overlap=(cut, cut),
-        meta={
-            "cut": cut,
-            "swell_from": swell_from,
-            FX_KEY: {
-                "reverse_reverb": {
-                    "at": cut,
-                    "beat": b.period,
-                    "decay_seconds": decay,
-                    "damping": SWELL_DAMPING,
-                    "wet": SWELL_WET,
-                    "return_highpass_hz": SWELL_HIGHPASS_HZ,
-                }
-            },
-        },
+        meta=variations.recorded(
+            {"cut": cut, "swell_from": swell_from, FX_KEY: {"reverse_reverb": swell}}, varied
+        ),
     )
     return require(script, "reverse_reverb")
 

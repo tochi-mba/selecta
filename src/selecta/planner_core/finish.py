@@ -72,9 +72,7 @@ def in_mix(recent: Recent = (), now: float | None = None) -> Iterator[Mix]:
         _MIX.reset(token)
 
 
-def finish(
-    script: TransitionScript | None, a: SongInfo, b: SongInfo
-) -> TransitionScript | None:
+def finish(script: TransitionScript | None, a: SongInfo, b: SongInfo) -> TransitionScript | None:
     """`script` after every pass whose flag is on, in order; None stays None."""
     if script is None:
         return None

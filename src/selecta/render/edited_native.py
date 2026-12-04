@@ -50,8 +50,10 @@ def seam_samples(rate: int) -> int:
 def equal_power(count: int) -> tuple[np.ndarray, np.ndarray]:
     """The outgoing and incoming gains of one edit join, at each sample's middle, in float32."""
     t = (np.arange(count, dtype=np.float64) + 0.5) / count
-    return (np.cos((math.pi / 2) * t).astype(np.float32),
-            np.sin((math.pi / 2) * t).astype(np.float32))
+    return (
+        np.cos((math.pi / 2) * t).astype(np.float32),
+        np.sin((math.pi / 2) * t).astype(np.float32),
+    )
 
 
 def linear(count: int) -> tuple[np.ndarray, np.ndarray]:
@@ -68,12 +70,20 @@ def _read(audio: np.ndarray, first: int, last: int) -> np.ndarray:
     out = np.zeros((count, audio.shape[1]), dtype=np.float32)
     lo, hi = max(0, first), min(audio.shape[0], last)
     if hi > lo:
-        out[lo - first: hi - first] = audio[lo:hi]
+        out[lo - first : hi - first] = audio[lo:hi]
     return out
 
 
-def edited(audio: np.ndarray, rate: int, spans: Sequence[Sequence[float]], start: float,
-           end: float, *, before: int = 0, after: int = 0) -> np.ndarray:
+def edited(
+    audio: np.ndarray,
+    rate: int,
+    spans: Sequence[Sequence[float]],
+    start: float,
+    end: float,
+    *,
+    before: int = 0,
+    after: int = 0,
+) -> np.ndarray:
     """The song from `start` to `end` (its own seconds) through the edit's `spans`, as frames by
     channels in float32: `start` before the first span's end, `end` after the last span's start
     (module notes). `before` and `after` read that many more samples before the first span and
@@ -100,8 +110,9 @@ def edited(audio: np.ndarray, rate: int, spans: Sequence[Sequence[float]], start
     return made
 
 
-def _crossfade(out: np.ndarray, part: np.ndarray, n: int, down: np.ndarray,
-               up: np.ndarray) -> np.ndarray:
+def _crossfade(
+    out: np.ndarray, part: np.ndarray, n: int, down: np.ndarray, up: np.ndarray
+) -> np.ndarray:
     """`out` then `part`, the last `n` samples of one over the first `n` of the other."""
     n = min(n, out.shape[0], part.shape[0])
     if n <= 0:
@@ -110,8 +121,9 @@ def _crossfade(out: np.ndarray, part: np.ndarray, n: int, down: np.ndarray,
     return np.concatenate((out[:-n], merged.astype(np.float32), part[n:]))
 
 
-def overlap_join(parts: Sequence[np.ndarray],
-                 joins: Sequence[tuple[int, str] | None]) -> np.ndarray:
+def overlap_join(
+    parts: Sequence[np.ndarray], joins: Sequence[tuple[int, str] | None]
+) -> np.ndarray:
     """The parts one after the other, `joins[i]` saying how part `i` meets part `i + 1`: `None`
     for straight after, or `(n, LINEAR | EQUAL_POWER)` for a crossfade of the last `n` samples of
     one with the first `n` of the next (each part already holds those samples)."""
@@ -130,6 +142,15 @@ def overlap_join(parts: Sequence[np.ndarray],
 
 
 __all__ = [
-    "EDIT_RAMP_SECONDS", "EQUAL_POWER", "LINEAR", "SEAM_RAMP_SECONDS", "edited", "equal_power",
-    "js_round", "linear", "overlap_join", "ramp_samples", "seam_samples",
+    "EDIT_RAMP_SECONDS",
+    "EQUAL_POWER",
+    "LINEAR",
+    "SEAM_RAMP_SECONDS",
+    "edited",
+    "equal_power",
+    "js_round",
+    "linear",
+    "overlap_join",
+    "ramp_samples",
+    "seam_samples",
 ]

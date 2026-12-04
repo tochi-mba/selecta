@@ -7,6 +7,7 @@ on a worker (C5). Pure or on tiny files: nothing is separated and no song is dec
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import replace
 from pathlib import Path
 
@@ -21,6 +22,8 @@ from selecta.planner_core import mashup_fit
 from selecta.planner_core.recipes import all_recipes
 from selecta.planner_core.recipes.acapella import MOST_SECONDS, acapella_out, voice_bars
 from selecta.planner_core.recipes.mashup import (
+    BAND_SWAP_BEATS,
+    BAND_SWAP_FROM,
     VOICE_HIGHPASS_HZ,
     mashup,
     mashup_room,
@@ -139,7 +142,8 @@ def test_the_mashup_script_plays_a_s_voice_over_b_s_band_into_b_s_own_voice():
     a, b = _pair()
     script = mashup(a, b, _cue(a, 24, "after chorus"), _cue(b, 0, "intro"), 16)
     assert script is not None and script.style == "mashup"
-    voice, band = script.a, script.extras[1]
+    voice = script.a
+    band = next(part for part in script.extras if part.follows_b)
     assert voice.stem == "vocals" and voice.source_path is None
     assert band.stem == "band" and band.follows_b and script.b.stem is None
     assert voice.highpass is not None and voice.highpass.is_constant(VOICE_HIGHPASS_HZ)
@@ -162,7 +166,8 @@ def test_the_mashup_script_plays_a_s_voice_over_b_s_band_into_b_s_own_voice():
     assert voice.window_origin <= first and last <= voice.window_origin + voice.stem_seconds
     # it travels as JSON with its windows named, and comes back the same
     again = script_json.from_dict(script_json.to_dict(script))
-    assert again.a.source == voice.source and again.extras[1].source == band.source
+    at = next(index for index, part in enumerate(script.extras) if part is band)
+    assert again.a.source == voice.source and again.extras[at].source == band.source
 
 
 def test_the_mashup_room_is_where_b_enters_under_a_s_run():
@@ -189,8 +194,34 @@ def test_vocals_out_plays_a_s_voice_alone_for_a_bar_or_two_then_b_slams_on_the_o
     assert acapella_out(a, b, _cue(a, 30), _cue(b, 16), 0) is None
 
 
+def _value(curve, time: float) -> float:
+    return float(np.interp(time, curve.times, curve.values))
+
+
+def test_the_beats_swap_over_one_beat_not_in_a_step():
+    """Reel dj-craft-1: the owner heard B's beat replacing A's in one step as "too abrupt". A's
+    band fades out under B's over a beat, its low end gone on the one, while B's mids and highs
+    rise from half level."""
+    a, b = _pair()
+    script = mashup(a, b, _cue(a, 24, "after chorus"), _cue(b, 0, "intro"), 16)
+    assert script is not None and not script.meta["mashup"]["early_cut"]
+    lead, swap_end = script.meta["mashup"]["band_swap"]
+    assert swap_end - lead == pytest.approx(BAND_SWAP_BEATS * script.meta["period"])
+    a_band = next(part for part in script.extras if part.song is a and part.stem == "band")
+    b_band = next(part for part in script.extras if part.follows_b)
+    assert a_band.warp.is_identity
+    assert _value(a_band.gain, lead + 0.05) > 0.5 and _value(a_band.gain, swap_end + 0.01) == 0.0
+    assert _value(a_band.low, lead + 0.05) == 0.0
+    assert _value(b_band.high, lead) == pytest.approx(BAND_SWAP_FROM)
+    assert _value(b_band.high, swap_end) == pytest.approx(1.0)
+
+
 def test_both_moves_are_listed_only_with_their_flags_and_stems_on():
-    assert "mashup" not in all_recipes() and "acapella_out" not in all_recipes()
+    with flags.bound({"move.mashup": False, "move.acapella_out": False}):
+        off = all_recipes()
+    assert "mashup" not in off and "acapella_out" not in off
+    with flags.bound({"stems": False}):
+        assert "acapella_out" not in all_recipes()
     with flags.bound({"move.mashup": True, "move.acapella_out": True, "stems": True}):
         found = all_recipes()
     assert found["mashup"].room is not None and found["mashup"].fit is not None
@@ -351,3 +382,63 @@ def test_an_arrangement_on_a_worker_is_arranged_never_taken_for_a_word_move(monk
     request = SeamRequest(1, 2, "stem_arrange")
     assert seam_making._stem_render(Settings(home=Path(".")), None, request, a, b, None) == "made"
     assert seen == ["stem_arrange"]
+
+
+def _weighted(song, sub_bass: float, level_db: float):
+    bars = song.bar_starts.size
+    return dataclasses.replace(
+        song,
+        sub_bass_bars=np.full(bars, sub_bass, dtype=np.float32),
+        rms_db_bars=np.full(bars, level_db, dtype=np.float32),
+    )
+
+
+def test_a_mashup_never_drops_the_voice_onto_a_lighter_beat():
+    """Reels dj-craft-1 and -2, clip 03: a raspy voice going from a hard beat to a light pop one
+    "works audio wise but it's not nice". B's beat must hold A's sub bass and level."""
+    a, b = _pair()
+    hold = mashup_fit.beat_weight_holds
+    heavy = _weighted(a, 0.5, 16.0)
+    assert hold(heavy, _weighted(b, 0.5, 16.0 + a.gain_db - b.gain_db), 24, 0, 16)
+    assert hold(heavy, _weighted(b, 0.7, 14.5 + a.gain_db - b.gain_db), 24, 0, 16)
+    # lighter in the sub bass, or quieter as played by more than LEVEL_SLACK_DB: refused
+    assert not hold(heavy, _weighted(b, 0.42, 16.0 + a.gain_db - b.gain_db), 24, 0, 16)
+    assert not hold(heavy, _weighted(b, 0.5, 13.5 + a.gain_db - b.gain_db), 24, 0, 16)
+    # nothing measured: it holds
+    bare = dataclasses.replace(b, sub_bass_bars=None, rms_db_bars=None)
+    assert hold(dataclasses.replace(a, sub_bass_bars=None, rms_db_bars=None), bare, 24, 0, 16)
+
+
+# --- vocals out's variations (`vary.acapella_out`) -------------------------------------------
+
+
+def test_vocals_out_with_todays_choices_is_todays_and_every_variation_plays(monkeypatch):
+    from selecta.planner_core import variations
+    from selecta.render import engine
+
+    a, b = _pair()
+    cues = (_cue(a, 24), _cue(b, 16, "chorus"))
+    with flags.bound({"move.acapella_out": True, "vary.acapella_out": False}):
+        today = script_json.to_dict(acapella_out(a, b, *cues, 0))
+    on = {"move.acapella_out": True, "vary.acapella_out": True}
+    seen = set()
+    for pick_at in range(3):
+        variations._CACHE.clear()
+        monkeypatch.setattr(
+            variations, "pick", lambda choices, k=pick_at: choices[min(k, len(choices) - 1)]
+        )
+        with flags.bound(on):
+            made = acapella_out(a, b, *cues, 0)
+        assert made is not None and engine.lacking(made) == frozenset()
+        record = made.meta[variations.META_KEY]["acapella_out"]
+        seen.add(record["name"])
+        if pick_at == 0:
+            data = script_json.to_dict(made)
+            data["meta"].pop(variations.META_KEY)
+            assert data == today
+        if record["band_exit"] == "stop":
+            assert len(made.extras) == 1  # the band stops dead: only A in full, then the voice
+        if record["voice_out"] == "echo":
+            assert made.a.echo is not None and made.a.echo_send is not None
+    variations._CACHE.clear()
+    assert len(seen) == 3

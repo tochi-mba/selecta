@@ -33,10 +33,22 @@ def zero_phase_highpass(audio: np.ndarray, cutoff_hz: float) -> np.ndarray:
     return audio - zero_phase_lowpass(audio, cutoff_hz)
 
 
-def vinyl_brake(audio: np.ndarray, start_s: float, end_s: float) -> np.ndarray:
-    """Turntable motor-off varispeed brake over `[start_s, end_s]`. Drops both speed and pitch
-    together using quadratic phase integration (1.0x down to 0.08x), leaving audio outside the
-    window untouched."""
+BRAKE_POWER = 2.0
+BRAKE_FLOOR = 0.08
+"""Today's brake: a motor switched off, speed `1 - 0.92 u^2`, ending at 0.08x."""
+
+
+def vinyl_brake(
+    audio: np.ndarray,
+    start_s: float,
+    end_s: float,
+    power: float = BRAKE_POWER,
+    floor: float = BRAKE_FLOOR,
+) -> np.ndarray:
+    """Turntable varispeed brake over `[start_s, end_s]`. Drops both speed and pitch together,
+    speed `1 - (1 - floor) u^power` (so 1.0x down to `floor`), leaving audio outside the window
+    untouched. The default is a motor switched off (quadratic); a power of 1 is a hand stopping
+    the platter evenly, 3 a slow motor that holds its speed, then falls late."""
     lo = max(0, int(round(start_s * SAMPLE_RATE)))
     hi = min(audio.shape[0], int(round(end_s * SAMPLE_RATE)))
     span = hi - lo
@@ -44,8 +56,11 @@ def vinyl_brake(audio: np.ndarray, start_s: float, end_s: float) -> np.ndarray:
         return audio
     out = audio.copy()
     u = np.linspace(0.0, 1.0, span, dtype=np.float64)
-    # Integral of speed v(u) = 1 - 0.92 * u^2 over [0, u]
-    pos = lo + span * (u - (0.92 / 3.0) * (u**3))
+    if power == BRAKE_POWER and floor == BRAKE_FLOOR:
+        # Integral of speed v(u) = 1 - 0.92 * u^2 over [0, u]
+        pos = lo + span * (u - (0.92 / 3.0) * (u**3))
+    else:
+        pos = lo + span * (u - ((1.0 - floor) / (power + 1.0)) * (u ** (power + 1.0)))
     idx = np.arange(audio.shape[0], dtype=np.float64)
     for ch in range(audio.shape[1]):
         out[lo:hi, ch] = np.interp(pos, idx, audio[:, ch]).astype(np.float32)
@@ -64,11 +79,27 @@ BACKSPIN_ALIAS = 0.45
 the speed, so nothing folds back down as it is sped up."""
 
 
-def _spin_path(span: int, back_samples: float) -> tuple[np.ndarray, np.ndarray]:
+BACKSPIN_MOST_DRAG = 0.5
+"""A hand drag takes at most half the spin, so the throw always has room."""
+
+
+def _spin_path(span: int, back_samples: float, drag: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
     """For each of a spin's `span` output samples, how far back it reads (in samples) and how
     fast (samples per sample). The hand stops the record dead and throws it backwards: the speed
     rises from nothing over `BACKSPIN_ATTACK` and dies away as the platter slows, so the path is
-    (1 - (1 - u)^3)(1 - e^(-u/attack)), scaled to end exactly `back_samples` back."""
+    (1 - (1 - u)^3)(1 - e^(-u/attack)), scaled to end exactly `back_samples` back.
+
+    With a `drag` (a share of the spin, at most `BACKSPIN_MOST_DRAG`), the hand first drags the
+    record to a stop: it plays on forwards for the first `floor(drag * span)` samples, slowing
+    evenly from real speed to nothing (half that many samples forwards, read as a negative
+    distance back), then is thrown from where it stopped, `back_samples` back from there."""
+    split = int(np.floor(min(max(drag, 0.0), BACKSPIN_MOST_DRAG) * span))
+    if split > 0:
+        t = np.arange(split, dtype=np.float64) / split
+        forward = split * (t - t * t / 2.0)
+        thrown, thrown_speed = _spin_path(span - split, back_samples)
+        distance = np.concatenate((-forward, thrown - split / 2.0))
+        return distance, np.concatenate((1.0 - t, thrown_speed))
     u = np.linspace(0.0, 1.0, span, dtype=np.float64)
     rise = 1.0 - np.exp(-u / BACKSPIN_ATTACK)
     turn = 1.0 - (1.0 - u) ** 3
@@ -78,7 +109,9 @@ def _spin_path(span: int, back_samples: float) -> tuple[np.ndarray, np.ndarray]:
     return shape * scale, slope * (scale / (span - 1))
 
 
-def backspin(audio: np.ndarray, start_s: float, end_s: float, back_s: float) -> np.ndarray:
+def backspin(
+    audio: np.ndarray, start_s: float, end_s: float, back_s: float, drag: float = 0.0
+) -> np.ndarray:
     """The record spun backwards over `[start_s, end_s]`: from `start_s` the audio is read in
     reverse, `back_s` seconds of it by `end_s`, fast then slowing, and silent after `end_s` (the
     next record takes over there). Its level follows the platter as a cartridge's does, down
@@ -87,16 +120,18 @@ def backspin(audio: np.ndarray, start_s: float, end_s: float, back_s: float) -> 
     faster than real speed is low-passed first by a bank of fixed zero-phase filters
     (`_filter_bank`, as `sweep_filter`), each output sample crossfaded from the two members
     around its own speed's cutoff, so the spin can't alias or click. Audio before `start_s` is
-    untouched."""
+    untouched. A `drag` share first drags the record forwards to a stop by hand (`_spin_path`),
+    its level falling with its speed, before the throw."""
     lo = max(0, int(round(start_s * SAMPLE_RATE)))
     hi = min(audio.shape[0], int(round(end_s * SAMPLE_RATE)))
     span = hi - lo
     back = min(back_s * SAMPLE_RATE, lo - 2.0)
     if span <= 4 or back <= 1.0:
         return audio
-    distance, speed = _spin_path(span, back)
-    first = max(0, int(np.floor(lo - float(distance[-1]))) - 1)
-    region = audio[first : lo + 2]
+    distance, speed = _spin_path(span, back, drag)
+    first = max(0, int(np.floor(lo - float(np.max(distance)))) - 1)
+    ahead = max(0, int(np.ceil(-float(np.min(distance)))))
+    region = audio[first : lo + 2 + ahead]
     cutoffs = np.minimum(BACKSPIN_MOST_HZ, BACKSPIN_ALIAS * SAMPLE_RATE / np.maximum(speed, 1.0))
     centres, bank = _filter_bank(region, cutoffs, highpass=False)
     where = np.interp(np.log(cutoffs), np.log(centres), np.arange(centres.size, dtype=np.float64))
@@ -426,6 +461,24 @@ def fine_warp(audio: np.ndarray, positions: np.ndarray) -> np.ndarray:
     return output
 
 
+DRIFT_MOST_RATE = 0.006
+"""How fast the drift correction may change its lag, in seconds per second, so its resample stays
+within 0.6% of real speed (about 10 cents, at the edge of what is heard in a mix). Real drift asked
+for up to 0.47% (the stretch goldens; 0.37% on a real song). Unbounded, the correction followed the
+lag measured on a soft intro with few onsets, 72 ms within seconds, and resampled by up to 18%, a
+bend of almost three semitones while the songs overlapped: the owner heard it as "the pitch
+shift" (reel dj-craft-1, clip 12)."""
+
+
+def _rate_limited(centres: np.ndarray, lags: np.ndarray, most: float) -> np.ndarray:
+    """`lags` changed no faster than `most` seconds per second between neighbouring centres."""
+    out = np.asarray(lags, dtype=np.float64).copy()
+    for index in range(1, out.size):
+        reach = most * float(centres[index] - centres[index - 1])
+        out[index] = min(max(out[index], out[index - 1] - reach), out[index - 1] + reach)
+    return out
+
+
 def correct_drift(
     stretched: np.ndarray, expected_envelope: np.ndarray, count: int
 ) -> tuple[np.ndarray, float]:
@@ -433,7 +486,7 @@ def correct_drift(
 
     Rubber Band gets total length right, but beats wander by about 1.3 ms per second inside.
     The drift is measured against where onsets should be, and removed with a resample so small
-    (under 0.2%, about 3 cents) that nobody can hear the pitch move.
+    (`DRIFT_MOST_RATE`, under 0.6%, about 10 cents) that the pitch is not heard to move.
     """
     from scipy.ndimage import median_filter
 
@@ -445,6 +498,7 @@ def correct_drift(
         return stretched[:count], 0.0
     size = min(5, lags.size if lags.size % 2 else lags.size - 1)
     smooth = median_filter(lags, size=size, mode="nearest") if size >= 3 else lags
+    smooth = _rate_limited(centres, smooth, DRIFT_MOST_RATE)
     lag_curve = np.interp(times, centres, smooth)
     positions = times * SAMPLE_RATE + lag_curve * SAMPLE_RATE
     positions = np.clip(positions, 0, stretched.shape[0] - 1)

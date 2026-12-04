@@ -310,7 +310,17 @@ class TransitionScript:
         return float(self.b.warp.source_at(self.duration))
 
 
-EFFECTS = frozenset({"key_move", "low_duck", "vinyl_brake", "backspin", "reverse_reverb"})
+EFFECTS = frozenset(
+    {
+        "key_move",
+        "low_duck",
+        "vinyl_brake",
+        "backspin",
+        "reverse_reverb",
+        "spin_drag",
+        "brake_curve",
+    }
+)
 """Every effect a script can need by name. A script lists what it needs in `meta["requires"]`
 (`require`), and an effect with settings of its own keeps them in `meta["fx"][name]`, which the
 seam cache key reads (`cache_key.canonical_script`). A reader refuses a script that needs an effect
@@ -324,6 +334,8 @@ EFFECT_WORDS = {
     "vinyl_brake": "a vinyl brake",
     "backspin": "a backspin",
     "reverse_reverb": "a reverse swell",
+    "spin_drag": "a backspin dragged to a stop by hand",
+    "brake_curve": "a vinyl brake with its own stop",
 }
 """Each effect in plain words, for saying why a player turned a script down."""
 

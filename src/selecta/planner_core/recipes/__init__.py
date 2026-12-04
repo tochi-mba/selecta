@@ -239,7 +239,9 @@ def _craft_recipes() -> list[Recipe]:
     module's lane decides its lengths, fit and bonus; a recipe that makes no script for a pair is
     stepped over as any other is."""
     recipes: list[Recipe] = []
-    if flags.on("move.mashup"):
+    # a stem move needs stems too: a `flags.bound` block naming only `stems` leaves the move's own
+    # answer as shipped, so its `requires` is checked here as well
+    if flags.on("move.mashup") and flags.on("stems"):
         from selecta.planner_core.recipes.mashup import (
             mashup,
             mashup_bonus,
@@ -259,7 +261,7 @@ def _craft_recipes() -> list[Recipe]:
                 bonus=mashup_bonus,
             )
         )
-    if flags.on("move.acapella_out"):
+    if flags.on("move.acapella_out") and flags.on("stems"):
         from selecta.planner_core.recipes.acapella import (
             acapella_bonus,
             acapella_fit,

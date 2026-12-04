@@ -65,7 +65,7 @@ const intRound = roundHalfEven;
 
 /** The effects this renderer plays (script.ts EFFECTS). A script needing any other is refused as
  * unsupported here, never played without it (render/engine.py PLAYS). */
-export const PLAYS: ReadonlySet<string> = new Set(['key_move', 'low_duck', 'vinyl_brake', 'backspin', 'reverse_reverb']);
+export const PLAYS: ReadonlySet<string> = new Set(['key_move', 'low_duck', 'vinyl_brake', 'backspin', 'reverse_reverb', 'spin_drag', 'brake_curve']);
 
 /** The effects `script` needs that this renderer does not play, in name order; empty when it can. */
 export function lacking(script: TransitionScript): string[] {

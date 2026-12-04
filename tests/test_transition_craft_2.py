@@ -19,6 +19,7 @@ import pytest
 from selecta import flags
 from selecta.analysis.song import SongInfo
 from selecta.lyrics.lrclib import Line
+from selecta.planner_core import variations
 from selecta.planner_core.choose import enumerate_candidates
 from selecta.planner_core.recipes import all_recipes
 from selecta.planner_core.recipes.blend import _FADE_SHARE
@@ -30,6 +31,14 @@ from selecta.render.script import fade_out
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = Path(__file__).parent / "fixtures" / "transition_craft_2_baseline.json"
 LOOP_ON = {"move.loop_room": True}
+CRAFT_AS_BEFORE = {
+    "move.acapella_out": False,
+    "move.backspin": False,
+    "move.reverse_reverb": False,
+    **{flag: False for flag in variations.FLAGS.values()},
+}
+"""The DJ craft moves and their variations, on since the owner's listening reels (2026-12-04)
+and scored by the planner: off, the candidates are the baseline's."""
 PLANNER_AS_BEFORE = {
     "planner.rhythm_fit": False,
     "planner.phrase_offsets": False,
@@ -40,6 +49,7 @@ PLANNER_AS_BEFORE = {
     "analysis.drops": False,
     "planner.breakdown_swap": False,
     "move.double_drop": False,
+    **CRAFT_AS_BEFORE,
 }
 """Planner rules on by default since the baseline (the owner's approval, 2026-12-01)."""
 BRIDGE_ON = {"move.tempo_bridge": True}
@@ -53,7 +63,11 @@ def _sections(*spans) -> list[dict]:
 
 
 SHORT_OUTRO = _sections(
-    (0, 8, "intro"), (8, 24, "verse"), (24, 32, "chorus"), (32, 44, "verse"), (44, 48, "outro"),
+    (0, 8, "intro"),
+    (8, 24, "verse"),
+    (24, 32, "chorus"),
+    (32, 44, "verse"),
+    (44, 48, "outro"),
     (48, 56, "chorus"),
 )
 SHORT_OUTRO_SUNG = [*range(8, 44), *range(48, 56)]
@@ -353,8 +367,16 @@ def _audio(golden, facts: SongInfo, keys, melody: int) -> dict:
     period = facts.period
     start = float(facts.beats[0])
     data = g.groove_song(
-        f"song-{facts.id}", 44_100, facts.duration, facts.bpm, start, 4, *keys,
-        golden.FOUR, [1, 3], golden.OFFBEATS,
+        f"song-{facts.id}",
+        44_100,
+        facts.duration,
+        facts.bpm,
+        start,
+        4,
+        *keys,
+        golden.FOUR,
+        [1, 3],
+        golden.OFFBEATS,
     )
     for line in facts.lines:
         bar = facts.bar_at(line.start)

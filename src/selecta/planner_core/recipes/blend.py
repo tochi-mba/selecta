@@ -6,6 +6,7 @@ import numpy as np
 
 from selecta import flags
 from selecta.analysis.song import Cue, SongInfo
+from selecta.planner_core import variations
 from selecta.planner_core.fit import fold_ratio
 from selecta.planner_core.recipes.timing import BlendTiming, blend_timing, tempo_gap
 from selecta.planner_core.rhythm import one_drummer
@@ -63,6 +64,44 @@ def _mid_carve_curve(start: float, swap: float, end: float, carve: float) -> Cur
     return Curve([(start, 1.0), (start + ramp, carve), (end, carve)])
 
 
+GAP_BEATS = 2.0
+"""A bass gap (`vary.bass_swap_blend`): A's bass leaves this many beats before the line, and B's
+lands on it."""
+
+
+def _gap_curves(swap: float, beat: float) -> tuple[Curve, Curve]:
+    """A's bass out over an eighth of a beat, `GAP_BEATS` before the line; B's in over a
+    sixteenth, landing on it."""
+    out = swap - GAP_BEATS * beat
+    a_low = Curve([(out - beat / 8.0, 1.0), (out, 0.0)])
+    b_low = Curve([(swap - beat / 16.0, 0.0), (swap, 1.0)])
+    return a_low, b_low
+
+
+def _varied_trade(
+    varied: variations.Variation | None,
+    swap: float,
+    beat: float,
+    start: float,
+    end: float,
+    swap_beats: float,
+    mid_dip: float,
+) -> tuple[Curve, Curve] | None:
+    """The low curves for the trade `varied` chose, or None for today's (or one that doesn't fit
+    inside the overlap)."""
+    if varied is None or varied["trade"] == "line":
+        return None
+    if varied["trade"] == "gap":
+        if swap - GAP_BEATS * beat - beat / 8.0 <= start:
+            return None
+        return _gap_curves(swap, beat)
+    beats = max(float(varied["trade_beats"]), swap_beats)
+    half = beat * beats / 2.0
+    if swap - half < start or swap + half > end:
+        return None
+    return _low_curves(swap, beat, swap_beats=beats, mid_dip=mid_dip)
+
+
 def _is_safe_outro_intro(a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue) -> bool:
     in_intro = (
         entry_cue.kind in ("song start", "intro")
@@ -100,12 +139,18 @@ def bass_swap_blend(
     if drummer or (shape and bars >= 8):
         swap_at = _phrase_swap(bars, swap_at)
     swap = _swap_time(timing, bars, a.beats_per_bar, swap_at)
-    a_low, b_low = _low_curves(
-        swap,
-        timing.master_period,
-        swap_beats=shape.swap_beats if shape else 1.0,
-        mid_dip=shape.swap_mid_dip if shape else 0.58,
+    swap_beats = shape.swap_beats if shape else 1.0
+    mid_dip = shape.swap_mid_dip if shape else 0.58
+    a_low, b_low = _low_curves(swap, timing.master_period, swap_beats=swap_beats, mid_dip=mid_dip)
+    varied = (
+        None if drummer else variations.choose("bass_swap_blend", a, b, exit_cue, entry_cue, bars)
     )
+    if varied is not None:
+        traded = _varied_trade(varied, swap, timing.master_period, start, end, swap_beats, mid_dip)
+        if traded is None and varied["trade"] != "line":
+            varied = None  # the trade doesn't fit in this overlap: today's blend, as recorded
+        elif traded is not None:
+            a_low, b_low = traded
     meta: dict = {
         "bars": bars,
         "swap": swap,
@@ -126,6 +171,14 @@ def bass_swap_blend(
         song=a, warp=timing.a_warp, gain=fade_out(end - span_a, end), low=a_low, mid=a_mid
     )
     b_part = Part(song=b, warp=timing.b_warp, gain=fade_in(start, start + span_b), low=b_low)
+    if varied is not None and varied["entry"] == "highs_first":
+        # B's highs first, over the overlap's first quarter; its mids from a quarter in, by
+        # half way (or the swap, if sooner); its bass on the swap, as always
+        quarter = (end - start) / 4.0
+        mids_in = min(start + 2.0 * quarter, swap)
+        if mids_in > start + quarter + 1e-3:
+            b_part.gain = fade_in(start, start + quarter)
+            b_part.mid = Curve([(start + quarter, 0.0), (mids_in, 1.0)])
     if drummer:
         # one drummer: B's highs (hats, the snare's crack) wait with its kick, and A's go with
         # its kick, all on the phrase line. Without stems this is by frequency band, so the
@@ -139,7 +192,7 @@ def bass_swap_blend(
         b=b_part,
         overlap=(start, end),
         expects_beats_aligned=True,
-        meta=meta,
+        meta=variations.recorded(meta, varied),
     )
 
 
@@ -235,6 +288,7 @@ def filter_sweep(
         if shape and shape.mid_carve_a < 0.99
         else Curve.constant(1.0)
     )
+    varied = variations.choose("filter_sweep", a, b, exit_cue, entry_cue, bars)
     a_part = Part(
         song=a,
         warp=timing.a_warp,
@@ -250,6 +304,19 @@ def filter_sweep(
         low=b_low,
         lowpass=sweep(start, end, lp_from, lp_to),
     )
+    if varied is not None:
+        # late: A's filter waits for the overlap's second half, so its voice rides B's beat
+        # longer; darken: A closes down to its lows and B arrives high-passed, highs first
+        a_from = start + (end - start) / 2.0 if varied["late"] else start
+        if varied["direction"] == "darken":
+            a_part.highpass = None
+            a_part.lowpass = sweep(a_from, end, lp_to, lp_from)
+            b_part.lowpass = None
+            b_part.highpass = sweep(start, end, hp_to, hp_from) if varied["filter_b"] else None
+        else:
+            a_part.highpass = sweep(a_from, end, hp_from, hp_to)
+            if not varied["filter_b"]:
+                b_part.lowpass = None
     meta: dict = {
         "bars": bars,
         "swap": swap,
@@ -271,7 +338,7 @@ def filter_sweep(
         b=b_part,
         overlap=(start, end),
         expects_beats_aligned=True,
-        meta=meta,
+        meta=variations.recorded(meta, varied),
     )
 
 
