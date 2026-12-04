@@ -1,4 +1,5 @@
 import type { SongFacts } from '../dsp/analysis/song';
+import type { StemSet } from '../dsp/stems';
 import { LEAVE_AFTER_SECONDS } from '../dsp/seams';
 import { SeamRenderer } from '../dsp/workers/renderSpawn';
 import { accountMeasured, askWithin, type Request } from './accountFacts';
@@ -7,6 +8,7 @@ import { feelFor } from './mixFeel';
 import { DeviceStudio, type Asker, type CandidatesAnswer, type StudioSong, type VarietyContext } from './deviceStudio';
 import { reportSeam } from './seamReports';
 import { songFacts } from './songFacts';
+import { studioStems } from './studioStems';
 
 /** The device studio as the shell's player wires it (cloud.device_render): the planner's answers
  * from the account, songs decoded by the playing speaker, one render worker, clips kept on the
@@ -29,6 +31,9 @@ export type StudioWiring = {
   /** A song by catalogue id when its file is on this device: the file's hash and its decode, the
    * speaker's own. For a request's transitions, whose song is not in the mix yet. */
   songHere?(songId: number): Promise<{ song: StudioSong; decoded(): Promise<AudioBuffer | null>; data(): Promise<ArrayBuffer> } | null>;
+  /** The stems the player split ahead for a song's last or first stretch, from the cache only,
+   * so every take's audit hears who sings (studioStems.ts). */
+  aheadStems?(songId: number, part: 'tail' | 'head'): Promise<StemSet | null>;
 };
 
 // the account's request for each workspace whose player made a studio, so the Listening Room can
@@ -104,6 +109,8 @@ export function makeDeviceStudio(wiring: StudioWiring): DeviceStudio {
   const renderer = new SeamRenderer();
   const factsOf = wiring.facts ?? ((sha: string) => songFacts(sha));
   const calls = planningCalls(wiring.request, wiring.workspaceId);
+  // a mashup's or vocals out's stems are split on this device, never sent anywhere
+  const stems = studioStems({ workspaceId: wiring.workspaceId, aheadStems: wiring.aheadStems });
   const studio = new DeviceStudio({
     candidates: calls.candidates,
     script: calls.script,
@@ -119,6 +126,7 @@ export function makeDeviceStudio(wiring: StudioWiring): DeviceStudio {
     // every window is cut for its call alone, so it is moved to the worker, never copied
     render: (script, sources, options) => renderer.render(script, sources, { signal: options.signal, timeoutMs: options.timeoutMs, vocalSpans: options.vocalSpans, owned: true }),
     store: createClipStore(),
+    stems,
     log: import.meta.env.DEV ? (line) => console.info(line) : undefined,
     stop: () => {
       renderer.end();

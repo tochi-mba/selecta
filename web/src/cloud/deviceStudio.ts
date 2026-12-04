@@ -1,8 +1,9 @@
-import { makeSeam, type MadeSeam, type MakerRender, type NoSeam, type RankedOption } from '../dsp/render/seamMaker';
+import { makeSeam, type HeardSpans, type MadeSeam, type MakerRender, type MakerStems, type NoSeam, type RankedOption } from '../dsp/render/seamMaker';
 import { RENDER_IMPLEMENTATION } from '../dsp/render/ids';
 import { optionFromJson, MAX_REPAIRS } from '../dsp/render/repair';
 import { seamWorkStarted } from '../dsp/seamWork';
 import { STRETCH_IMPLEMENTATION } from '../dsp/stretchLimits';
+import { namedWindowsInJson, type NamedWindow, type Voice } from '../dsp/stems/named';
 import { observable, type Observable } from '../dsp/stems/observable';
 import { flagListed } from '../flags';
 import { planningOn } from './accountFacts';
@@ -22,7 +23,16 @@ import type { ClipKey, ClipStore } from './clipStore';
  * anything else answers null at once or when the wait runs out, and the seam plays as it does
  * today. Nobody ever waits on a render to hear a song: the wait is spent while the outgoing song
  * plays, and it is bounded by the time left before the transition.
+ *
+ * With stems on this device (`StudioDeps.stems`), an option that names stem windows (a mashup's
+ * voice, vocals out) has them split here from the same decodes: the best-ranked such option's
+ * windows start splitting as soon as the planner answers, while the options before it are tried.
+ * Every take's audit hears who sings: from those voices, or from the stems the player split ahead
+ * for the next transitions, A's last stretch and B's first (D4).
  */
+
+/** The studio's options whose stem windows start splitting when the planner answers. */
+export const SPLIT_AHEAD_OPTIONS = 3;
 
 /** Seams prepared ahead of the playing song: the next one, then the one after. */
 export const SEAMS_AHEAD = 2;
@@ -58,6 +68,19 @@ export type ClipAsk = { a: StudioSong; b: StudioSong; from: Audio; to: Audio; le
 
 export type VarietyContext = { used_moves?: Record<string, number>; recent_moves?: string[] };
 
+/** The device's stems, for the studio (cloud/studioStems.ts). */
+export type StudioStems = {
+  /** Why no stem can be split on this device now, or null. */
+  cannotSplit(): string | null;
+  /** A window's voice, split here from the song's decode when it never was; null when it can't be. */
+  voice(song: StudioSong, audio: Audio, window: NamedWindow, signal?: AbortSignal): Promise<Voice | null>;
+  /** Singing in the stretch of a song the player split ahead (its last or first), from the cache
+   * only, never split for this; null when there is none. */
+  heard?(song: StudioSong, part: 'tail' | 'head'): Promise<HeardSpans | null>;
+  /** Stop every split and let go of every voice. */
+  clear?(): void;
+};
+
 export type StudioDeps = {
   /** The planner's answer for a pair, with scripts; null when it cannot be had. */
   candidates(a: number, b: number, variety?: VarietyContext): Promise<CandidatesAnswer | null>;
@@ -81,6 +104,8 @@ export type StudioDeps = {
   /** Told of each clip accepted, made now or kept from before, to tell the account about it in
    * the background (seamReports.ts). Never awaited. */
   report?: (pair: { a: number; b: number }, made: MadeSeam, answer: CandidatesAnswer) => void;
+  /** The stems this device splits; absent or null when none. */
+  stems?: StudioStems | null;
 };
 
 type Job = {
@@ -277,6 +302,7 @@ export class DeviceStudio {
     if (this.disposed) return;
     this.disposed = true;
     this.deps.stop?.();
+    this.deps.stems?.clear?.();
     for (const job of this.jobs.values()) job.controller.abort();
     this.jobs.clear();
     this.wanted = [];
@@ -340,6 +366,41 @@ export class DeviceStudio {
     return job;
   }
 
+  /** The seam maker's way to this pair's stems, with the best-ranked options' windows already
+   * splitting; null when no stem is split here. */
+  private stemsFor(job: Job, songs: { from: Audio; to: Audio }, answer: CandidatesAnswer): MakerStems | null {
+    const stems = this.deps.stems;
+    if (!stems) return null;
+    const songOf = (window: NamedWindow): [StudioSong, Audio] | null => {
+      if (window.songId === job.a.songId) return [job.a, songs.from];
+      if (window.songId === job.b.songId) return [job.b, songs.to];
+      return null;
+    };
+    const made: MakerStems = {
+      cannotSplit: () => stems.cannotSplit(),
+      voice: (window, signal) => {
+        const found = songOf(window);
+        return found ? stems.voice(found[0], found[1], window, signal) : Promise.resolve(null);
+      },
+    };
+    if (!stems.cannotSplit()) {
+      const ahead = (answer.options ?? []).slice(0, SPLIT_AHEAD_OPTIONS).find((entry) => namedWindowsInJson(entry.script).length);
+      for (const window of ahead ? namedWindowsInJson(ahead.script) : []) void made.voice(window, job.controller.signal);
+    }
+    return made;
+  }
+
+  /** Singing in the stems the player split ahead: A's last stretch, B's first. */
+  private async heard(job: Job): Promise<{ a: HeardSpans | null; b: HeardSpans | null } | undefined> {
+    const heard = this.deps.stems?.heard;
+    if (!heard) return undefined;
+    const [a, b] = await Promise.all([
+      heard.call(this.deps.stems, job.a, 'tail').catch(() => null),
+      heard.call(this.deps.stems, job.b, 'head').catch(() => null),
+    ]);
+    return { a, b };
+  }
+
   /** One seam: from the device's store when it was made before, else the seam maker's loop. */
   private async make(job: Job, songs: { from: Audio; to: Audio; levels: { a: number; b: number } }): Promise<MadeSeam | NoSeam> {
     const began = this.now();
@@ -362,6 +423,8 @@ export class DeviceStudio {
       const { options, fallback } = rankedFrom(answer);
       const fingerprint = answer.fingerprint;
       const variety = this.pairVariety.get(`${job.a.songId}>${job.b.songId}`);
+      const stems = this.stemsFor(job, songs, answer);
+      const heard = await this.heard(job);
       const outcome = await makeSeam({
         options,
         fallback,
@@ -376,6 +439,8 @@ export class DeviceStudio {
         deadline: began + SEAM_BUDGET_MS,
         now: this.now,
         signal: job.controller.signal,
+        stems,
+        heard,
       });
       this.log(outcome.status === 'clip'
         ? `[studio] ${job.a.songId} > ${job.b.songId}: ${outcome.move}${outcome.fellBack ? ' (the fallback cut)' : ''}, ${outcome.passed ? 'passed' : outcome.nearMiss ? 'near miss' : 'did not pass'}, ${outcome.attempts.length} tried, ${outcome.tookMs} ms, ${outcome.implementation}`
