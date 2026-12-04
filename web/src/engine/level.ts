@@ -17,13 +17,18 @@ export const LEVEL_IMPLEMENTATION = 'song-level-bs1770-samplepeak-v1';
 /** `TARGET_LUFS` and `PEAK_CEILING_DB` in src/selecta/analysis/song.py. */
 export const TARGET_LUFS = -14;
 export const PEAK_CEILING_DB = -1;
+/** `GAIN_RANGE_DB` in src/selecta/analysis/song.py (C16): every song's level is held inside it, so
+ * a near-silent file is raised at most 24 dB, never by its whole distance from the target. */
+export const GAIN_RANGE_DB = [-60, 24] as const;
 /** A measurement that takes longer than this is given up on; the song plays at 1. */
 export const LEVEL_TIMEOUT_MS = 20_000;
 
-/** Local mode's gain rule, in decibels; 0 when the song has no measurable loudness. */
+/** Local mode's gain rule, in decibels, as `level_db` in src/selecta/analysis/song.py: held
+ * inside `GAIN_RANGE_DB`, and 0 when the song's loudness or peak is not a number. */
 export function gainDb(lufs: number, peakDb: number): number {
   if (!Number.isFinite(lufs) || !Number.isFinite(peakDb)) return 0;
-  return Math.min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peakDb);
+  const [low, high] = GAIN_RANGE_DB;
+  return Math.min(high, Math.max(low, Math.min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peakDb)));
 }
 
 export const linear = (db: number): number => 10 ** (db / 20);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { analyse } from '../dsp/workers/analysisWorker';
-import { createLevels, gainDb, linear, PEAK_CEILING_DB, TARGET_LUFS } from './level';
+import { createLevels, GAIN_RANGE_DB, gainDb, linear, PEAK_CEILING_DB, TARGET_LUFS } from './level';
 
 const buffer = (channels: Float32Array[], sampleRate = 44100) => ({
   numberOfChannels: channels.length,
@@ -18,6 +18,17 @@ describe('song level (cloud.seam_lead)', () => {
     expect(gainDb(-Infinity, -90)).toBe(0);
     expect(gainDb(NaN, NaN)).toBe(0);
     expect(linear(0)).toBe(1);
+  });
+
+  it('holds every level inside the range Python holds it to (C16)', () => {
+    expect(GAIN_RANGE_DB).toEqual([-60, 24]);
+    // a near-silent file with a quiet peak is raised 24 dB at most, never its whole distance
+    expect(gainDb(-70, -50)).toBe(24);
+    // and a pathological loud reading is lowered 60 dB at most
+    expect(gainDb(60, 70)).toBe(-60);
+    // inside the range the rule is unchanged
+    expect(gainDb(-30, -20)).toBeCloseTo(16);
+    expect(gainDb(-14, Number.POSITIVE_INFINITY)).toBe(0);
   });
 
   it('measures a song once, from copies, and plays an unmeasurable song at 1', async () => {
