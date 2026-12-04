@@ -103,12 +103,14 @@ held as a spectrogram.
 ## Ids, versions and re-measuring
 
 - `web-beatthis-small0-1` (neural) and `web-onset-comb-beats-1` (interim) name the beat source.
-- Facts are stored under `web-dsp-1+<beat source>`, the source that really measured (a fallback
-  is stored as interim). With the tracker chosen, every song whose record is interim waits to be
-  measured again, one at a time in spare time, after transition work, as any song does.
+- Facts are stored under `web-dsp-2+<beat source>` (the port, docs/engineering/device-analysis.md),
+  the source that really measured (a fallback is stored as interim). With the tracker chosen,
+  every song whose record is interim waits to be measured again, one at a time in spare time,
+  after transition work, as any song does.
 - The account is told the same id. `engine_store/facts.py`: `web-dsp-1` 1001 (older clients),
-  `web-dsp-1+web-onset-comb-beats-1` 1002, `web-dsp-1+web-beatthis-small0-1` 1003; `RANK` puts
-  them in that order, below `python-beatthis-3`. The uploader sends a song again when its best
+  `web-dsp-1+web-onset-comb-beats-1` 1002, `web-dsp-1+web-beatthis-small0-1` 1003, and
+  `web-dsp-2` with each source 1004 and 1005; `RANK` puts the beat source first and then the
+  port, all below the Python analysis. The uploader sends a song again when its best
   record here is newer than what it sent, and skips it when the account holds a higher rank.
 
 ## What the owner does
