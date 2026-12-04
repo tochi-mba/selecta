@@ -203,8 +203,10 @@ def _shape_rescue(
 
 def too_soon(script, leave_after: float | None) -> bool:
     """Whether a script leaves A before `leave_after`, the second the transition into A ends:
-    the two transitions would overlap, so a player could only drop one (C1)."""
-    return leave_after is not None and float(script.a_source_start) < float(leave_after)
+    the two transitions would overlap, so a player could only drop one (C1). A take that names
+    no start (no script) is not said to start early."""
+    start = getattr(script, "a_source_start", None)
+    return leave_after is not None and start is not None and float(start) < float(leave_after)
 
 
 def _out_of_time(deadline: float | None) -> bool:
