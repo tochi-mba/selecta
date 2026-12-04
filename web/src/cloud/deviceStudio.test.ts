@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PASSED, ready, scriptText, song } from '../dsp/render/testScripts';
+import { failed, PASSED, ready, scriptText, song } from '../dsp/render/testScripts';
 import { setFlags } from '../flags';
 import type { NamedWindow, Voice } from '../dsp/stems/named';
 import { DeviceStudio, type CandidatesAnswer, type StudioDeps, type StudioSong } from './deviceStudio';
+import { RenderSpeedGate, SLOW_RENDER_REASON } from '../dsp/render/speedGate';
+import { RETRY_BACKOFF_MS } from './studioRetry';
 
 // Render-ahead in play order: the next seam first, then the one after, one at a time; work for a
 // seam that no longer comes is dropped; a skip never waits.
@@ -225,3 +227,99 @@ describe('stems split on this device (the mashup and vocals out)', () => {
   });
 });
 
+
+describe('the device fixes in the studio (engine audit D2, D9, D10, D16, C1)', () => {
+  const pair = (decoded: Map<number, AudioBuffer>) => ({ a: at(1), b: at(2), from: decoded.get(0)!, to: decoded.get(1)!, levels: { a: 1, b: 1 } });
+
+  it('answers a failed seam with its failure until its backoff has passed, then tries again (D2)', async () => {
+    let clock = 1_000;
+    const { deps, decoded } = rig([1, 2]);
+    const candidates = vi.fn(async () => null);
+    const studio = new DeviceStudio({ ...deps, candidates, now: () => clock, speed: null });
+    expect(await studio.clipFor(pair(decoded), 1_000)).toMatchObject({ status: 'none', reason: 'the planner had no transition for these songs' });
+    expect(await studio.clipFor(pair(decoded), 1_000)).toMatchObject({ status: 'none' });
+    expect(candidates).toHaveBeenCalledTimes(1);
+    clock += RETRY_BACKOFF_MS[0];
+    expect(await studio.clipFor(pair(decoded), 1_000)).toMatchObject({ status: 'none' });
+    expect(candidates).toHaveBeenCalledTimes(2);
+    studio.dispose();
+  });
+
+  it('keeps on the device only a clip that passed or was a near miss, under the stretcher that made it (D2, D16)', async () => {
+    const put = vi.fn(async () => undefined);
+    const store = { get: vi.fn(async () => null), put };
+    const withCut = (a: number, b: number): CandidatesAnswer => ({
+      ...answer(a, b),
+      fallback: { index: -1, option: { move: 'cut_on_one', bars: 0, exit_cue: [48, 96, 'phrase', 0.8, 0], entry_cue: [0, 0, 'phrase', 0.8, 0] }, script: JSON.parse(scriptText({ a, b })), has_script: true },
+    });
+    const near = failed('level fall', 4.5, 3.5, 'move_cue');
+    const bad = failed('quiet time', 4, 1.2, 'close_gap');
+    for (const [facts, kept] of [[PASSED, true], [near, true], [bad, false]] as const) {
+      put.mockClear();
+      const { deps, decoded } = rig([1, 2]);
+      const studio = new DeviceStudio({ ...deps, candidates: vi.fn(async (a: number, b: number) => withCut(a, b)), store, speed: null, render: (script) => Promise.resolve(ready(script, facts)) });
+      expect(await studio.clipFor(pair(decoded), 5_000)).toMatchObject({ status: 'clip', passed: facts.passed });
+      expect(put).toHaveBeenCalledTimes(kept ? 1 : 0);
+      studio.dispose();
+    }
+    // with render.device_stretch named on, a clip made with WSOLA is not kept as Signalsmith's
+    setFlags({ ...ON, 'render.device_stretch': true });
+    put.mockClear();
+    const { deps, decoded } = rig([1, 2]);
+    const studio = new DeviceStudio({ ...deps, store, speed: null, render: (script) => Promise.resolve(ready(script, PASSED)) });
+    expect(await studio.clipFor(pair(decoded), 5_000)).toMatchObject({ status: 'clip' });
+    expect(store.get).toHaveBeenLastCalledWith(expect.objectContaining({ implementation: expect.stringContaining('signalsmith') }));
+    expect(put).not.toHaveBeenCalled();
+    studio.dispose();
+  });
+
+  it('lets go of clip audio over the memory bound and makes the seam again when asked (D9)', async () => {
+    const { deps, decoded } = rig([1, 2]);
+    let renders = 0;
+    const render: StudioDeps['render'] = (script) => { renders += 1; return Promise.resolve(ready(script, PASSED)); };
+    const tight = new DeviceStudio({ ...deps, render, speed: null, memoryBytes: 1 });
+    expect(await tight.clipFor(pair(decoded), 5_000)).toMatchObject({ status: 'clip' });
+    // not the next seam of a play order: its audio goes at once
+    expect(tight.holds(at(1), at(2))).toBe(false);
+    expect(await tight.clipFor(pair(decoded), 5_000)).toMatchObject({ status: 'clip' });
+    expect(renders).toBe(2);
+    tight.dispose();
+    const roomy = new DeviceStudio({ ...deps, render, speed: null, memoryBytes: 1 << 30 });
+    expect(await roomy.clipFor(pair(decoded), 5_000)).toMatchObject({ status: 'clip' });
+    expect(roomy.holds(at(1), at(2))).toBe(true);
+    roomy.dispose();
+  });
+
+  it('makes no clips on a device measured too slow to have them in time (D10)', async () => {
+    const items = new Map<string, string>();
+    const store = { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => void items.set(key, value), removeItem: (key: string) => void items.delete(key) };
+    const speed = new RenderSpeedGate('test', store);
+    for (let take = 0; take < 4; take += 1) speed.record(30, 30_000);
+    const { deps, decoded, renders } = rig([1, 2, 3]);
+    const studio = new DeviceStudio({ ...deps, speed });
+    expect(await studio.clipFor(pair(decoded), 5_000)).toMatchObject({ status: 'none', reason: SLOW_RENDER_REASON });
+    studio.follow([at(1), at(2), at(3)], 0);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(renders).toHaveLength(0);
+    expect(deps.candidates).not.toHaveBeenCalled();
+    studio.dispose();
+  });
+
+  it('asks the planner again from the end of the seam before when its choice starts inside it (C1)', async () => {
+    const plain = (exit: number): CandidatesAnswer => ({
+      fingerprint: FINGERPRINT, options: [{ index: 0, option: { move: 'bass_swap_blend', bars: 16, exit_cue: [40, exit, 'phrase', 0.8, 0], entry_cue: [0, 0, 'phrase', 0.8, 0] } }],
+    });
+    const { deps } = rig([1, 2]);
+    const candidates = vi.fn(async (_a: number, _b: number, _variety?: unknown, leaveAfter?: number) => plain(leaveAfter ?? 80));
+    const studio = new DeviceStudio({ ...deps, candidates, speed: null });
+    expect(await studio.candidates(1, 2, 90)).toEqual(plain(90));
+    expect(candidates.mock.calls.map((call) => call[3])).toEqual([undefined, 90]);
+    // a choice after the seam before is kept as answered
+    candidates.mockClear();
+    const other = new DeviceStudio({ ...deps, candidates, speed: null });
+    expect(await other.candidates(1, 2, 60)).toEqual(plain(80));
+    expect(candidates).toHaveBeenCalledTimes(1);
+    studio.dispose();
+    other.dispose();
+  });
+});

@@ -356,7 +356,8 @@ export class DeviceStudio {
       holdings.push({ id: `book ${key}`, made: booked.made, rank: heldBy.get(booked.made) ?? 0, age: this.bookAge.get(key) ?? 0 });
     }
     for (const id of overBudget(holdings, this.memoryBytes)) {
-      const [kind, key] = [id.slice(0, 4), id.slice(5)];
+      const space = id.indexOf(' ');
+      const [kind, key] = [id.slice(0, space), id.slice(space + 1)];
       if (kind === 'book') {
         const booked = this.book.get(key);
         if (booked) this.book.set(key, { ...booked, made: withoutAudio(booked.made) });
