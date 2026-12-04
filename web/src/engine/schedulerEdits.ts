@@ -108,15 +108,33 @@ export async function askEdit(provider: EditsProvider, song: EditLayer, schedule
       : { map: null, leave };
   }
   const entered = song.offset + Math.max(0, (song.settles ?? song.startedAt) - song.startedAt);
-  return { map: await editBetween(provider, song, entered, leave, memory), leave };
+  if (!(leave - entered >= SHORTEST_ASK_S)) return { map: null, leave };
+  // written out rather than through editBetween, so playback takes no extra turn before it plays
+  let map: PlayMap | null = null;
+  try {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), EDITS_WITHIN_MS); });
+    map = await Promise.race([provider({ index: song.index, songId: song.songId, entered, leave, duration: song.duration, recent: memory.recent(song) }), late])
+      .finally(() => { if (timer !== undefined) clearTimeout(timer); });
+  } catch {
+    map = null;
+  }
+  return { map: keptEdit(map, song, entered, leave, memory), leave };
+}
+
+/** The answer kept only when it starts where the song settled and ends by `leave`; the memory
+ * notes how long the song played between its seams either way. */
+function keptEdit(map: PlayMap | null, song: Pick<EditLayer, 'index' | 'songId'>, entered: number, leave: number, memory: EditMemory): PlayMap | null {
+  const kept = map && map.spans.length >= 2 && Math.abs(map.spans[0].from - entered) < 0.05 && map.spans[map.spans.length - 1].to <= leave + 1e-3 ? map : null;
+  memory.note(song, kept ? kept.spans.reduce((sum, span) => sum + span.to - span.from, 0) : leave - entered);
+  return kept;
 }
 
 /** A song's edit between `entered` (where the transition into it stopped touching it) and `leave`
  * (where the transition out begins), its own seconds: asked of the provider within
- * EDITS_WITHIN_MS and kept only when it starts where the song settled and ends by `leave`. The
- * memory notes how long the song played between its seams. Null when the stretch is too short to
- * ask about, or the planner had no edit. Playback (`askEdit`) and the local export
- * (engine/render.ts) both ask through here, so a file plays the edits playback plays. */
+ * EDITS_WITHIN_MS and kept by the rule playback keeps it by (`askEdit`, `keptEdit`). Null when the
+ * stretch is too short to ask about, or the planner had no edit. The local export
+ * (engine/render.ts) asks through here, so a file plays the edits playback plays. */
 export async function editBetween(
   provider: EditsProvider,
   song: { index: number; songId?: number | string; duration: number },
@@ -134,9 +152,7 @@ export async function editBetween(
   } catch {
     map = null;
   }
-  const kept = map && map.spans.length >= 2 && Math.abs(map.spans[0].from - entered) < 0.05 && map.spans[map.spans.length - 1].to <= leave + 1e-3 ? map : null;
-  memory.note(song, kept ? kept.spans.reduce((sum, span) => sum + span.to - span.from, 0) : leave - entered);
-  return kept;
+  return keptEdit(map, song, entered, leave, memory);
 }
 
 /** Write an equal-power ramp, on a param that may not take a curve (a test's fake), as points. */

@@ -15,6 +15,7 @@ import { requestsFamily } from './deviceMusicRequests';
 import { ACCOUNT_BASE, accountDiscoveries } from './accountDiscoveries';
 import { reportSeam } from './seamReports';
 import { planningCalls } from './studioWiring';
+import { forgetVerdicts } from './pairVerdicts';
 import type { MadeSeam } from '../dsp/render/seamMaker';
 import { BETWEEN_SONGS_MS, startFactsUploader } from './factsUploader';
 import { heldSong, measuredSong, PRIVATE_WORDS, shaOf } from './testAccountFacts';
@@ -37,6 +38,8 @@ const ALLOWED: ReadonlyArray<[string, RegExp]> = [
   ['POST', /^\/planning\/candidates\/script$/],
   // cloud.device_render with cloud.brain: a report of a clip this device made, never the clip
   ['PUT', /^\/seams\/[0-9a-f]{20}$/],
+  // the member's Good and Bad for a pair's transitions (engine audit D13): two song ids in, moves out
+  ['GET', /^\/seams\?a=\d+&b=\d+$/],
   // cloud.account_mixes: the account's mix and draft routes, with catalogue ids and choices only
   ['GET', /^\/mix(\?draft=\d+)?$/],
   ['GET', /^\/drafts$/],
@@ -172,6 +175,7 @@ describe('what the device-to-account requests carry', () => {
   });
 
   it('the order and the transition requests: song ids and choices only', async () => {
+    forgetVerdicts();
     const { calls, request } = capturing();
     const ids = [1, 2, 3, 4, 5, 6, 7];
     expect(await accountOrderPlanner(request, 'ws-egress')(ids, { start: 1, end: 7, steering: DEFAULT_STEERING })).not.toBeNull();
@@ -180,21 +184,24 @@ describe('what the device-to-account requests carry', () => {
       facts: async () => measuredSong(),
     });
     await planner({ fromIndex: 0, toIndex: 1, fromSeconds: 130, toSeconds: 130, settings: {}, abilities: ABLE });
-    expect(calls.map((call) => `${call.method} ${call.path.split('?')[0]}`)).toEqual(['GET /song-facts', 'POST /planning/order', 'POST /planning/candidates']);
+    expect(calls.map((call) => `${call.method} ${call.path.split('?')[0]}`)).toEqual(['GET /song-facts', 'POST /planning/order', 'GET /seams', 'POST /planning/candidates']);
     calls.forEach(holdsTheContract);
-    expect(Object.keys(calls[2].body as object).sort()).toEqual(['a', 'b', 'leave_after', 'scripts']);
+    expect(calls[2].path).toBe('/seams?a=1&b=2');
+    expect(Object.keys(calls[3].body as object).sort()).toEqual(['a', 'b', 'leave_after', 'scripts']);
   });
 
   it('the device studio\'s requests: song ids, the settle rule and an option\'s index, never audio or a clip', async () => {
     setFlags({ 'cloud.brain': true, 'cloud.device_analysis': true, 'cloud.device_render': true });
+    forgetVerdicts();
     const { calls, request } = capturing();
     const studio = planningCalls(request);
     await studio.candidates(1, 2);
     await studio.script(1, 2, 9, 'f'.repeat(64));
-    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(['POST /planning/candidates', 'POST /planning/candidates/script']);
+    // the pair's ratings are read once and kept a while; the second ask reuses them
+    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(['GET /seams?a=1&b=2', 'POST /planning/candidates', 'POST /planning/candidates/script']);
     calls.forEach(holdsTheContract);
-    expect(calls[0].body).toEqual({ a: 1, b: 2, leave_after: 30, scripts: 8 });
-    expect(calls[1].body).toEqual({ a: 1, b: 2, leave_after: 30, option: 9, fingerprint: 'f'.repeat(64) });
+    expect(calls[1].body).toEqual({ a: 1, b: 2, leave_after: 30, scripts: 8 });
+    expect(calls[2].body).toEqual({ a: 1, b: 2, leave_after: 30, option: 9, fingerprint: 'f'.repeat(64) });
   });
 });
 
