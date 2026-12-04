@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RenderSeamResponse, RenderSeamSource } from '../workers/renderWorker';
-import { makeSeam, type MakerInput, type RankedOption } from './seamMaker';
+import type { NamedWindow, Voice } from '../stems/named';
+import { makeSeam, type MakerInput, type MakerStems, type RankedOption, spansFor } from './seamMaker';
+import { scriptFromJson } from './scriptJson';
 import { failed, option, PASSED, RATE, ready, scriptText, song } from './testScripts';
 
 // The seam maker follows the Desktop's loop (choose_transition, tighten_beats, _best_move) over
@@ -87,16 +89,18 @@ describe('the seam maker', () => {
     expect(made.attempts.slice(0, 4).every((attempt) => attempt.facts === null)).toBe(true);
   });
 
-  it('steps over a script that moves a song\'s key, which only the cloud studio makes', async () => {
+  it('leaves a key move to the renderer, stepping over the script when the renderer does not play one', async () => {
     const moved = JSON.parse(scriptText({ aStart: 10 }));
     moved.b.key_move = { semitones: -5, back: 3, fade: 0.04 };
     const options = [ranked(0, 'bass_swap_blend', 16, 40, JSON.stringify(moved)), ranked(1, 'echo_out', 0, 42, scriptText({ aStart: 12 }))];
-    const { calls, input } = rig([(script) => ready(script, PASSED)], { options });
+    const refused = (): RenderSeamResponse => ({ id: 1, status: 'unsupported_here', implementation: 'web-render-1', reason: 'it needs a song moved to another key' });
+    const { calls, input } = rig([refused, (script) => ready(script, PASSED)], { options });
     const made = await makeSeam(input);
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].script.b.key_move).toBeTruthy();
     expect(made).toMatchObject({ status: 'clip', option: 1 });
     if (made.status !== 'clip') return;
-    expect(made.attempts[0]).toMatchObject({ option: 0, facts: null, skipped: 'it moves a song’s key, which only the cloud studio can do' });
+    expect(made.attempts[0]).toMatchObject({ option: 0, facts: null, skipped: 'it could not be made here: it needs a song moved to another key' });
   });
 
   it('renders each take at the level each song plays at here, from windows of those songs only', async () => {
@@ -197,3 +201,82 @@ describe('the seam maker', () => {
     expect(mismatch.render).not.toHaveBeenCalled();
   });
 });
+
+// A mashup's voice and vocals out: the script names stem windows, which the device splits first.
+// A's voice comes from window 8 s to 14 s of song 1; B's band from 0 s to 6 s of song 2.
+function stemScript(): string {
+  const shape = JSON.parse(scriptText({ aStart: 10, duration: 4, style: 'mashup' }));
+  shape.a.source = { song: 1, role: 'stem', stem: 'vocals', window: { start: 8, duration: 6 } };
+  shape.a.window_origin = 8;
+  const band = JSON.parse(JSON.stringify(shape.b));
+  band.source = { song: 2, role: 'stem', stem: 'band', window: { start: 0, duration: 6 } };
+  band.window_origin = 0;
+  band.follows_b = true;
+  shape.extras = [band];
+  return JSON.stringify(shape);
+}
+
+/** Splits every window as a steady voice at `value`, or says it can't. */
+function voices(value = 0.04, why: string | null = null) {
+  const asked: NamedWindow[] = [];
+  const stems: MakerStems = {
+    cannotSplit: () => why,
+    voice: async (window) => {
+      asked.push(window);
+      if (value < 0) return null;
+      const length = Math.round(((window.endMs - window.startMs) / 1000) * RATE);
+      const voice: Voice = { startMs: window.startMs, endMs: window.endMs, sampleRate: RATE, channels: [new Float32Array(length).fill(value), new Float32Array(length).fill(value)] };
+      return voice;
+    },
+  };
+  return { stems, asked };
+}
+
+describe('the seam maker with named stems', () => {
+  it('splits the windows a script names, serves the voice and the band under it, and hears who sings from them', async () => {
+    const heard: { spans?: unknown }[] = [];
+    const { stems, asked } = voices(0.04);
+    const { calls, input } = rig([(script) => ready(script, PASSED)], { options: [ranked(0, 'mashup', 16, 40, stemScript())], stems });
+    const render = input.render;
+    input.render = async (script, sources, options) => {
+      heard.push({ spans: options.vocalSpans });
+      return render(script, sources, options);
+    };
+    const made = await makeSeam(input);
+    expect(made).toMatchObject({ status: 'clip', option: 0, move: 'mashup' });
+    expect(asked).toEqual([{ songId: 1, startMs: 8000, endMs: 14000 }, { songId: 2, startMs: 0, endMs: 6000 }]);
+    const [voice, mix, band] = calls[0].sources;
+    expect(voice.ref).toEqual({ song: 1, role: 'stem', stem: 'vocals', window: { start: 8, duration: 6 } });
+    // A reads its voice from 10 s, two seconds into the window
+    expect(voice.offset).toBe(2 * RATE);
+    expect(voice.length).toBe(6 * RATE);
+    expect(voice.channels[0][0]).toBeCloseTo(0.04, 6);
+    expect(mix.ref).toEqual({ song: 2, role: 'mix' });
+    // the band is B's own window less the voice split from it: 0.1 - 0.04
+    expect(band.ref).toEqual({ song: 2, role: 'stem', stem: 'band', window: { start: 0, duration: 6 } });
+    expect(band.channels[0][10]).toBeCloseTo(0.06, 6);
+    const spans = heard[0].spans as { a: [number, number][]; b: [number, number][] };
+    expect(spans.a[0][0]).toBeCloseTo(8, 1);
+    expect(spans.b[0][0]).toBeCloseTo(0, 1);
+  });
+
+  it('steps over a script whose stems cannot be split here, or were not split', async () => {
+    const options = [ranked(0, 'mashup', 16, 40, stemScript()), ranked(1, 'echo_out', 0, 42, scriptText({ aStart: 12 }))];
+    const none = rig([(script) => ready(script, PASSED)], { options });
+    expect(await makeSeam(none.input)).toMatchObject({ status: 'clip', option: 1, attempts: [expect.objectContaining({ skipped: 'it needs a stem this device does not have' }), expect.anything()] });
+    const gated = rig([(script) => ready(script, PASSED)], { options, stems: voices(0.04, 'The stem splitter isn’t measured on this device.').stems });
+    expect(await makeSeam(gated.input)).toMatchObject({ status: 'clip', option: 1, attempts: [expect.objectContaining({ skipped: 'it needs stems, and the stem splitter isn’t measured on this device' }), expect.anything()] });
+    const failed = rig([(script) => ready(script, PASSED)], { options, stems: voices(-1).stems });
+    expect(await makeSeam(failed.input)).toMatchObject({ status: 'clip', option: 1, attempts: [expect.objectContaining({ skipped: 'its stems could not be split here' }), expect.anything()] });
+    expect(failed.calls).toHaveLength(1);
+  });
+
+  it('hears who sings from the stems split ahead only where they cover what the overlap plays', () => {
+    const script = scriptFromJson(scriptText({ aStart: 10, bStart: 0, duration: 4 }));
+    const ahead = { a: { from: 8, to: 20, spans: [[11, 13]] as [number, number][] }, b: { from: 3, to: 9, spans: [[4, 5]] as [number, number][] } };
+    expect(spansFor(script, undefined, ahead)).toEqual({ a: [[11, 13]] });
+    expect(spansFor(script, undefined, ahead, { b: [[1, 2]] })).toEqual({ a: [[11, 13]], b: [[1, 2]] });
+    expect(spansFor(script)).toEqual({});
+  });
+});
+

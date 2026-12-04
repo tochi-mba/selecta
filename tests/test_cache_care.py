@@ -154,7 +154,10 @@ def test_orphans_go_and_everything_still_reachable_stays(settings, tmp_path):
     missing_source.unlink()
     for folder in (current, changed, missing):
         _age(folder, 2 * cache_care.CRASH_GRACE_S)
-    os.utime(source, (time.time() + 60, time.time() + 60))  # edited: only new windows match
+    # edited: only new windows match (a window is keyed by the file's bytes, so a file merely
+    # touched keeps its stems)
+    source.write_bytes(b"other audio")
+    os.utime(source, (time.time() + 60, time.time() + 60))
     current_after_edit = _window(settings, source, 10.0)
     _age(current_after_edit, 2 * cache_care.CRASH_GRACE_S)
 

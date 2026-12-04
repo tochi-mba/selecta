@@ -229,7 +229,8 @@ def script_for(a: SongInfo, b: SongInfo, p: MashupPlan) -> TransitionScript | No
             [
                 (lead, UNDER_VOICE_MID),
                 (voice_end, UNDER_VOICE_MID),
-                (min(fade_end + beat_out, b_voice_at), 1.0),
+                # back up after the voice; when B's voice comes back first the band has gone by then
+                (max(voice_end + 0.01, min(fade_end + beat_out, b_voice_at)), 1.0),
             ]
         ),
         follows_b=True,
