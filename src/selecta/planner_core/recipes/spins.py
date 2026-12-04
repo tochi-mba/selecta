@@ -22,10 +22,12 @@ from __future__ import annotations
 import numpy as np
 
 from selecta.analysis.song import Cue, SongInfo
-from selecta.config import SAMPLE_RATE
 from selecta.planner_core.recipes.exits import _AFTER_SECONDS, _DECLICK, _lead_in
 from selecta.render.script import FX_KEY, Curve, Part, TransitionScript, Warp, require
 
+SAMPLE_RATE = 44_100
+"""`config.SAMPLE_RATE`, which the planner core may not import (tools/planner_core_pure.py);
+tests/test_spins.py keeps the two equal."""
 SPIN_GAP = 0.08
 """The smallest tempo gap a backspin is for, when the two songs share a genre family."""
 SPIN_BEATS_BACK = 3.0

@@ -199,3 +199,10 @@ def test_an_older_script_with_its_brake_outside_fx_still_brakes():
 
 def test_both_engines_list_the_spins_as_played():
     assert {"key_move", "vinyl_brake", "backspin", "reverse_reverb"} <= engine.PLAYS
+
+
+def test_the_planner_cores_sample_rate_is_the_renderers():
+    from selecta import config
+    from selecta.planner_core.recipes import spins
+
+    assert spins.SAMPLE_RATE == config.SAMPLE_RATE
