@@ -222,7 +222,7 @@ def test_seam_keys_change_only_when_a_sound_changing_flag_is_not_as_shipped():
     assert "craft" not in engine_core.hash_part({}, {})
     listed = render_flags()
     assert "render.low_duck" in listed and "move.mashup" in listed
-    assert "render.spare_time" not in listed
+    assert "render.spare_time" not in listed and "planner.song_edits" not in listed
     assert not any(flag_id.startswith("cloud.") for flag_id in listed)
     with flags.bound({"render.low_duck": True}):
         salt = craft_salt()
@@ -234,4 +234,6 @@ def test_seam_keys_change_only_when_a_sound_changing_flag_is_not_as_shipped():
     spare = flags.resolve("")["render.spare_time"].on
     with flags.bound({"render.spare_time": not spare}):
         assert craft_salt() == ""
+    with flags.bound({"planner.song_edits": True}):
+        assert craft_salt() == ""  # edits play between seams, never inside one
     assert craft_salt() == ""

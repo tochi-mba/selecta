@@ -60,8 +60,9 @@ def sense_on() -> bool:
 RENDER_AREA = "Transitions"
 """The flag area whose flags change what a seam sounds like: its moves, the planner's choices and
 the renderer's crafts (flags/moves.json)."""
-NOT_RENDERING = frozenset({"render.spare_time"})
-"""Transitions flags that change when work is done, never what it sounds like."""
+NOT_RENDERING = frozenset({"render.spare_time", "planner.song_edits"})
+"""Transitions flags that change when work is done or which stretches of a song play, never
+what a seam sounds like: song edits play between seams and never touch one."""
 
 
 @functools.cache
@@ -101,9 +102,7 @@ def craft_salt() -> str:
         return memo[2]
     defaults = _defaults()
     changed = {
-        flag_id: on
-        for flag_id in render_flags()
-        if (on := flags.on(flag_id)) != defaults[flag_id]
+        flag_id: on for flag_id in render_flags() if (on := flags.on(flag_id)) != defaults[flag_id]
     }
     salt = (
         hashlib.sha256(json.dumps(changed, sort_keys=True).encode()).hexdigest()[:16]
