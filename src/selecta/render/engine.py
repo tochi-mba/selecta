@@ -25,7 +25,17 @@ from selecta.render.sources import LocalFiles, SourceRef, SourceResolver
 
 _SEAM_SECONDS = 0.03
 
-PLAYS = frozenset({"key_move", "low_duck", "vinyl_brake", "backspin", "reverse_reverb"})
+PLAYS = frozenset(
+    {
+        "key_move",
+        "low_duck",
+        "vinyl_brake",
+        "backspin",
+        "reverse_reverb",
+        "spin_drag",
+        "brake_curve",
+    }
+)
 """The effects this engine plays (`script.EFFECTS`). A script that needs any other is turned down
 (`lacking`) rather than played without it."""
 
@@ -260,16 +270,31 @@ def _brake(script: TransitionScript) -> tuple[float, float] | None:
     return None
 
 
+def _brake_curve(script: TransitionScript) -> tuple[float, float]:
+    """How A's vinyl brake stops (`dsp.vinyl_brake`'s power and floor): `fx["vinyl_brake"]`'s
+    own, else a motor switched off, as every brake before move variations was."""
+    settings = _fx(script, "vinyl_brake") or {}
+    return (
+        float(settings.get("power", dsp.BRAKE_POWER)),
+        float(settings.get("floor", dsp.BRAKE_FLOOR)),
+    )
+
+
 def _played_a(script: TransitionScript, placed_a: np.ndarray) -> np.ndarray:
     """A as the turntable plays it out: braked (`dsp.vinyl_brake`) or spun backwards
     (`dsp.backspin`), before any mixing move."""
     brake = _brake(script)
     if brake is not None:
-        placed_a = dsp.vinyl_brake(placed_a, *brake)
+        power, floor = _brake_curve(script)
+        placed_a = dsp.vinyl_brake(placed_a, *brake, power=power, floor=floor)
     spin = _fx(script, "backspin")
     if spin is not None:
         placed_a = dsp.backspin(
-            placed_a, float(spin["start"]), float(spin["end"]), float(spin["back"])
+            placed_a,
+            float(spin["start"]),
+            float(spin["end"]),
+            float(spin["back"]),
+            drag=float(spin.get("drag", 0.0)),
         )
     return placed_a
 

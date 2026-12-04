@@ -3,7 +3,7 @@
  * spun backwards, and B's reverse swell. Kept apart from engine.ts so the engine only hooks them in.
  */
 
-import { backspin, reverseSwell, vinylBrake } from './effects';
+import { BRAKE_FLOOR, BRAKE_POWER, backspin, reverseSwell, vinylBrake } from './effects';
 import type { Channels } from './filters';
 import { f32, roundHalfEven } from './npy';
 import type { PitchShifter } from './pitchShift';
@@ -70,12 +70,22 @@ function brake(script: TransitionScript): [number, number] | null {
   return Array.isArray(old) && old.length === 2 ? [Number(old[0]), Number(old[1])] : null;
 }
 
+/** `_brake_curve`: the brake's own power and floor in `fx.vinyl_brake`, else a motor switched off. */
+function brakeCurve(script: TransitionScript): [number, number] {
+  const settings = fx(script, 'vinyl_brake');
+  return [Number(settings?.power ?? BRAKE_POWER), Number(settings?.floor ?? BRAKE_FLOOR)];
+}
+
 /** `_played_a`: A as the turntable plays it out, braked or spun backwards. */
 export function playedA(script: TransitionScript, placed: Channels): Channels {
   const window = brake(script);
-  let audio = window ? vinylBrake(placed, window[0], window[1]) : placed;
+  let audio = placed;
+  if (window) {
+    const [power, floor] = brakeCurve(script);
+    audio = vinylBrake(placed, window[0], window[1], power, floor);
+  }
   const spin = fx(script, 'backspin');
-  if (spin) audio = backspin(audio, Number(spin.start), Number(spin.end), Number(spin.back));
+  if (spin) audio = backspin(audio, Number(spin.start), Number(spin.end), Number(spin.back), Number(spin.drag ?? 0));
   return audio;
 }
 

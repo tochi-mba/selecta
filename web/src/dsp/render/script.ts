@@ -181,7 +181,7 @@ export interface LowDuck {
  * with an effect's own settings in `meta.fx[name]`. A reader refuses a script needing one it does
  * not know (scriptJson.ts), and the renderer one it does not play (engine.ts), so an older bundle
  * never drops an effect unheard. */
-export const EFFECTS: ReadonlySet<string> = new Set(['key_move', 'low_duck', 'vinyl_brake', 'backspin', 'reverse_reverb']);
+export const EFFECTS: ReadonlySet<string> = new Set(['key_move', 'low_duck', 'vinyl_brake', 'backspin', 'reverse_reverb', 'spin_drag', 'brake_curve']);
 
 /** Each effect in plain words, for saying why a script was turned down (`render.script.EFFECT_WORDS`). */
 export const EFFECT_WORDS: Readonly<Record<string, string>> = {
@@ -190,6 +190,8 @@ export const EFFECT_WORDS: Readonly<Record<string, string>> = {
   vinyl_brake: 'a vinyl brake',
   backspin: 'a backspin',
   reverse_reverb: 'a reverse swell',
+  spin_drag: 'a backspin dragged to a stop by hand',
+  brake_curve: 'a vinyl brake with its own stop',
 };
 
 /** Every effect the script can't be played without (`render.script.needs`): those `meta.requires`
