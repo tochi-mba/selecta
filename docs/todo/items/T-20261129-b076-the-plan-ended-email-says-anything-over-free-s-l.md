@@ -2,7 +2,7 @@
 id: T-20261129-b076
 title: The plan ended email says anything over Free's limits stays as it is, but saved exports are later removed
 area: billing
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-29
