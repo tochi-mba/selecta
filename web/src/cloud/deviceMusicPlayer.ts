@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { MixItem } from '../api';
 import * as provider from '../dsp/seamProvider';
 import { LOAD_NEXT_WITHIN } from '../engine/scheduler';
-import { createLevels, type Levels } from '../engine/level';
 import { browserMovesAllowed, browserMovesOn, browserStemMovesAllowed } from './browserMoves';
 import { flagOn } from '../flags';
 import { isOnline } from './connection';
-import { stemEvidenceHere, stemWindow, type Observable, type PrefetchState, type StemPrefetcher } from '../dsp/stems';
+import { stemWindow, type Observable, type PrefetchState, type StemPrefetcher } from '../dsp/stems';
 import type { StemReading } from '../dsp/stemSchedule';
 import { usePlayerStems } from './stems/usePlayerStems';
 import type { MusicSource, SeamRecord, SeamSettingsLike } from '../dsp/seamProvider';
@@ -15,7 +14,7 @@ import type { MusicSource, SeamRecord, SeamSettingsLike } from '../dsp/seamProvi
 export type PlayedRecord = SeamRecord & { pair?: readonly [number | null, number | null] };
 import { playbackStatusText, type PlaybackStatus } from '../copy';
 import { Api, extrapolate, levelOf, Position, SessionView, StartAt, usePlaybackDevice } from '../devices/usePlaybackDevice';
-import { createEngine, type BrowserSpeaker, type Engine, type EngineState } from '../engine';
+import type { BrowserSpeaker, EngineState } from '../engine';
 import { workerCalibrationState, type WorkerCalibration } from '../dsp/budget';
 import { mediaDeviceId } from './ConnectMusic';
 import type { MediaResolver } from '../media';
@@ -513,69 +512,7 @@ export type EngineStarter = (
   decoded?: (id: number | string, buffer: AudioBuffer) => void,
 ) => Promise<{ speaker: BrowserSpeaker; refusal: string | null } | { speaker: null; refusal: string }>;
 
-/** The real starter: AudioContext from the press, the measured probe, worker calibration, the
- * capability roster, then the speaker with its worker-backed seam provider. */
-export const startBrowserEngine: EngineStarter = async (resolve, queueLength, seams, decoded) => {
-  const engine: Engine = createEngine();
-  try {
-    const opened = engine.openContext({ fromUserGesture: true });
-    if ('state' in opened) {
-      engine.dispose();
-      return { speaker: null, refusal: opened.reason };
-    }
-    const probe = await engine.probe(opened.context);
-    let budgetEvidence = seams?.workerCalibration && seams.deviceId
-      ? { calibration: seams.workerCalibration, deviceId: seams.deviceId, atFloor: false, deadlineMisses: 0 }
-      : null;
-    let stretch: Awaited<ReturnType<Engine['stretchEvidence']>> | null = null;
-    // the limiter that really went in, once the speaker has installed it: without it the roster
-    // named the compressor fallback even when the worklet limiter was running
-    let limiter: Awaited<ReturnType<BrowserSpeaker['limiter']>> | null = null;
-    // stems (cloud.browser_stems): this device's own evidence, read each time, since a benchmark
-    // or a download may land while the mix plays (dsp/stems/deviceGate.ts)
-    const rosterNow = () => engine.roster({ probe, limiter, workerBudget: budgetEvidence, stretch, stems: stemEvidenceHere({ budgetAtFloor: budgetEvidence?.atFloor }) });
-    let roster = rosterNow();
-    // Resolve time-stretch self-test lazily in the background; it is only needed at transitions.
-    void engine.stretchEvidence().then((found) => { stretch = found; roster = rosterNow(); }, () => undefined);
-    const seam = seams ? provider.makeWorkerSeamProvider({
-      ...seams,
-      calibration: seams.workerCalibration,
-      deviceId: seams.deviceId,
-      patient: seamLeadOn,
-      abilities: () => {
-        roster = rosterNow();
-        return provider.abilitiesFrom((feature) => roster.get(feature));
-      },
-      sourceSafe: (source) => provider.abilityOf((feature) => roster.get(feature), `seam_source_${source}`),
-      onBudgetState: (state) => {
-        if (budgetEvidence) {
-          budgetEvidence = {
-            ...budgetEvidence,
-            atFloor: !state.supported,
-            deadlineMisses: state.deadlineMisses,
-          };
-          roster = rosterNow();
-        }
-      },
-    }) : undefined;
-    // queueLength lets an unavailable track skip with a notice instead of ending the set (ADR-0458)
-    // cloud.seam_lead (ADR-0479 phase 1): plan each transition as its song starts, and play every
-    // song at one level; both read the flag as they run, so a change needs no new speaker
-    const speaker = engine.createSpeaker({
-      audio: opened, probe, resolve, queueLength, seam, decoded,
-      planAhead: seamLeadOn,
-      edits: seams?.edits,
-      // devices.background_play: keep time on the audio clock too, read as it runs
-      background: backgroundPlayOn,
-      level: (buffer) => (seamLeadOn() ? songLevels().of(buffer) : Promise.resolve(1)),
-    });
-    void speaker.limiter().then((installed) => { limiter = installed; roster = rosterNow(); }, () => undefined);
-    return { speaker, refusal: probe.ok ? null : probe.reason };
-  } catch (problem) {
-    engine.dispose();
-    return { speaker: null, refusal: `SelectaDJ could not prepare browser audio: ${(problem as Error)?.message || 'unknown reason'}.` };
-  }
-};
+export { startBrowserEngine } from './browserEngineStarter';
 
 /** How many scheduled seams the hook remembers for surfaces and tests. */
 export const SEAMS_KEPT = 128;
@@ -588,9 +525,6 @@ export const IDLE_REST_FLAG = 'cloud.idle_rest';
 /** ADR-0479 phase 1: early seam planning, song levels and patient analysis. */
 export const SEAM_LEAD_FLAG = 'cloud.seam_lead';
 const seamLeadOn = () => flagOn(SEAM_LEAD_FLAG);
-// one measuring worker for the page, made the first time a song needs its level
-let levels: Levels | null = null;
-const songLevels = (): Levels => (levels ??= createLevels());
 
 /** The hook the local-first shell uses: one stable LocalFirstPlayer over the device session. */
 /** Worker calibration is device evidence (ADR-0457): measured on this device, at most 30 days
@@ -617,6 +551,8 @@ export function rememberCalibration(made: WorkerCalibration): void {
     // nothing: an unwritable store only means measuring again next visit
   }
 }
+
+import { songLevels, startBrowserEngine } from './browserEngineStarter';
 
 export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, resolver, starter = startBrowserEngine, request, decoded: whenDecoded }: {
   api: Api;
@@ -828,6 +764,10 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     insisting.current = false;
   }, [speaker, wantHere, pb.device, pb.playHere]);
 
+  // T-20261125-b2cd: the cloud seams last worked out, with the mix they are for, so a first press
+  // follows them at once: until followed, the first song's resolve waited up to LOSSLESS_WAIT_MS
+  // (2.5 s) for a follow that began only after the new speaker had rendered
+  const pairsNow = useRef<{ mix: unknown; pairs: readonly (CloudPair | null)[] } | null>(null);
   const playHere = useCallback(async (at?: StartAt, insist: boolean | 'free' = false): Promise<string> => {
     tabLog('player playHere', { refusal: !!refusal, speaker: !!speaker });
     if (refusal) return '';
@@ -841,6 +781,8 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     // Open the AudioContext synchronously from the player's press, before the session fetch.
     // iOS Safari and autoplay policies may reject play() if setup waits on network first.
     const needsSpeaker = !speaker;
+    const known = pairsNow.current;
+    if (needsSpeaker && known && known.mix === songs.current) cloud.follow(known.pairs, at?.song_index ?? 0);
     let madeSpeaker: BrowserSpeaker | null = null;
     if (needsSpeaker) {
       const measured = calibration.current;
@@ -907,7 +849,7 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
     startAt.current = undefined;
     await pb.playHere(insist === true ? undefined : owner.current, at);
     return '';
-  }, [pb, refusal, resolve, speaker, starter, wiring, presenceNow]);
+  }, [pb, refusal, resolve, speaker, starter, wiring, presenceNow, cloud]);
 
   const actions: PlayerActions = {
     playHere, command: pb.command, remoteControl, speaker,
@@ -970,10 +912,10 @@ export function useLocalFirstPlayer({ api, workspaceId, mix, remoteControl, reso
   const pairsMix = useRef<unknown>(null);
   const ownCopies = request?.cloudOwnCopies;
   useEffect(() => {
-    if (!ownCopies || !cloudSeamsOn() || !seamLeadOn()) { pairsMix.current = mix; setCloudPairs([]); return undefined; }
+    if (!ownCopies || !cloudSeamsOn() || !seamLeadOn()) { pairsMix.current = mix; pairsNow.current = { mix, pairs: [] }; setCloudPairs([]); return undefined; }
     let live = true;
     void cloudPairsOf(mix, ownCopies, { device: deviceRenderOn(), here: (index) => held.current.has(index), connection: browserConnection() })
-      .then((pairs) => { if (live) { pairsMix.current = mix; setCloudPairs(pairs); } }, () => undefined);
+      .then((pairs) => { if (live) { pairsMix.current = mix; pairsNow.current = { mix, pairs }; setCloudPairs(pairs); } }, () => undefined);
     return () => { live = false; };
   }, [mix, ownCopies]);
   // ...and the next two of them asked for, from the playing song
