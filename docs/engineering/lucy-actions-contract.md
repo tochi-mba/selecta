@@ -36,7 +36,10 @@ None of it removes or renames a field.
 - **Page-run kinds.** Only `playback.moveTo` uses `run_on_page`
   (`{"kind": "playback.moveTo", "args": {"device_id", "device_name", "move": true}}`): Accept
   answers `applying` with it, and the page asks that device to take the music over
-  (`POST /api/playback/start-asks` with `move`), then reports through `/done`. `mix.skipTo` is
+  (`POST /api/playback/start-asks` with `move`), then reports the device's own answer through
+  `/done` (waiting at most 15 seconds): `applied` when it starts or takes over, `failed` in the
+  speaker picker's words when it declines, needs a tap, needs its music folder or does not
+  answer. `mix.skipTo` is
   queued on the account's playback session by the server (the channel remotes use), so it has no
   `run_on_page`. `/done` on any other kind answers 409 `not_waiting`.
 - **Kinds.** `room.requests` is still the action's `kind`; inside Lucy's tool its operation is

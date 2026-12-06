@@ -2,7 +2,7 @@
 id: T-20261201-0134
 title: Lucy's move-the-music card reports the device's own answer
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-01

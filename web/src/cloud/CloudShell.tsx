@@ -594,7 +594,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     onAsk: (ask) => startAskedMix(ask, false),
   });
   // lucy.actions: Lucy's "move the music to {device}", once its card is accepted, moves it as Move does
-  useLucyMoves({ enabled: on('lucy.actions') && on('devices.remote_control'), devices: () => holdings.devices ?? [], ask: playOn.ask });
+  useLucyMoves({ enabled: on('lucy.actions') && on('devices.remote_control'), devices: () => holdings.devices ?? [], ask: playOn.ask, state: playOn.state });
   // the other device is the speaker now: what was said while asking has done its job
   const resetAsk = playOn.reset;
   const speakerHereNow = remote?.view.speaker === 'elsewhere';
