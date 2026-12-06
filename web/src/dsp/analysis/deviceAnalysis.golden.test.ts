@@ -20,6 +20,7 @@ type Features = {
   chromaBars: number[][]; mfccBars: number[][]; energyBars: number[]; rmsDbBars: number[]; lowShareBars: number[];
   onsetDensityBars: number[]; timbre: number[]; energy: number; sections: Section[];
   toneLowBars: number[]; toneHighBars: number[];
+  patternBars: number[]; swingBars: number[];
 };
 type Frames = {
   frames: number; tuning: number; sampleFrames: number[]; powerSum: number[]; logMel: number[][]; mfcc: number[][];
@@ -77,6 +78,10 @@ const rows = (flat: ArrayLike<number>, width: number) =>
   Array.from({ length: flat.length / width }, (_, row) => Array.from(flat).slice(row * width, row * width + width));
 
 const SLOW = 120_000;
+/** Measured 2.2e-6 at most: the pattern steps are onset peaks over their bar's strongest. */
+const PATTERN_TOLERANCE = 1e-5;
+/** Measured 4.7e-10 at most. */
+const SWING_TOLERANCE = 1e-6;
 
 describe('the golden fixtures', () => {
   it('cover the songs the generator wrote, at both rates, with and without a beat', () => {
@@ -187,6 +192,9 @@ describe.each(fixtures.map((fixture) => [fixture.song.name, fixture] as const))(
     expect(maxAbs(features.toneLowBars!, ref.toneLowBars)).toBeLessThan(1e-3);
     expect(maxAbs(features.toneHighBars!, ref.toneHighBars)).toBeLessThan(1e-3);
     expect(Array.from(facts.arrays!.tone_low_bars!)).toEqual(Array.from(features.toneLowBars!));
+    // the drum pattern and swing (T-20261126-14ff)
+    expect(maxAbs(features.patternBars!, ref.patternBars)).toBeLessThan(PATTERN_TOLERANCE);
+    expect(maxAbs(features.swingBars!, ref.swingBars)).toBeLessThan(SWING_TOLERANCE);
     rows(features.chromaBars, 12).forEach((bar, k) => expect(cosine(bar, ref.chromaBars[k])).toBeGreaterThanOrEqual(0.99999));
     expect(maxAbs(features.mfccBars, ref.mfccBars.flat())).toBeLessThan(1e-2);
     expect(maxAbs(features.timbre.subarray(0, 26), ref.timbre.slice(0, 26))).toBeLessThan(1e-2);
