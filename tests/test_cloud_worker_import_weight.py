@@ -11,18 +11,26 @@ from __future__ import annotations
 import subprocess
 import sys
 
+import pytest
+
 from selecta.work.catalogue import CATALOGUE, lookup
 from selecta.workers import cloud
 
 HEAVY = ("torch", "librosa", "numba", "sklearn", "demucs", "scipy")
 
 
-def test_a_cpu_light_worker_starts_without_the_analysis_libraries():
+@pytest.mark.parametrize(
+    ("pool", "job"),
+    [("cpu-light", "play.proxy"), ("export", "export.render"), ("cpu-heavy", "seam.render")],
+)
+def test_a_worker_starts_without_the_analysis_libraries(pool, job):
+    """No pool loads the analysis pipeline until an `analyse.song` job runs, so an export or
+    seam worker never pays for torch (T-20261130-3b7b)."""
     code = (
         "import sys\n"
         "from selecta.workers import cloud\n"
-        "registry = cloud.handlers_for('cpu-light', 'ffmpeg')\n"
-        "assert 'play.proxy' in registry, sorted(registry)\n"
+        f"registry = cloud.handlers_for({pool!r}, 'ffmpeg')\n"
+        f"assert {job!r} in registry, sorted(registry)\n"
         f"print(','.join(sorted(name for name in {HEAVY!r} if name in sys.modules)))\n"
     )
     done = subprocess.run(

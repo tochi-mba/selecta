@@ -32,7 +32,9 @@ This file is not imported by the test suite; `tests/test_cloud_infra.py` parses 
 
 from __future__ import annotations
 
+import json
 import os
+from pathlib import Path
 
 import modal  # Only installed where Modal deploys run, never a Selecta dependency.
 
@@ -44,6 +46,7 @@ REGION = "eu"
 MODEL_ROOT = "/opt/models"
 MODEL_LOCK = f"{MODEL_ROOT}/models.lock.json"
 """Weights baked into the image, pinned in services/worker/models.lock.json (ADR-0396)."""
+POOLS_IN_IMAGE = "/src/infra/workers/pools.json"
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -54,6 +57,8 @@ image = (
     .add_local_file("README.md", "/src/README.md", copy=True)  # the package build reads it
     .add_local_dir("src", "/src/src", copy=True)
     .add_local_file("services/worker/models.lock.json", MODEL_LOCK, copy=True)
+    # the pool sizes below, read again when a container imports this file
+    .add_local_file("infra/workers/pools.json", POOLS_IN_IMAGE, copy=True)
     .run_commands(
         "cd /src && uv export --frozen --no-dev --extra observability --no-emit-project"
         " -o /tmp/requirements.txt",
@@ -66,29 +71,6 @@ image = (
         # where torch looks for it (TORCH_HOME below), so no container downloads it from the
         # model's university server on its first analysis (services/worker/Dockerfile does
         # the same). A changed or unreachable file fails the build, never an analysis.
-        f"python -m selecta.workers.model_lock fetch {MODEL_LOCK} {MODEL_ROOT}",
-    )
-    .env({"SELECTA_MODE": "cloud", "SELECTA_ENVIRONMENT": ENVIRONMENT,
-          "TORCH_HOME": f"{MODEL_ROOT}/torch"})
-)
-
-# Dedicated CUDA image for T4 GPU stems so torch actually accelerates on the provisioned GPU
-# instead of silently running CPU-only PyTorch wheels on a billed T4.
-gpu_image = (
-    modal.Image.debian_slim(python_version="3.12")
-    .apt_install("ffmpeg", "libsndfile1", "libatomic1")
-    .pip_install("uv==0.12.15")
-    .add_local_file("pyproject.toml", "/src/pyproject.toml", copy=True)
-    .add_local_file("uv.lock", "/src/uv.lock", copy=True)
-    .add_local_file("README.md", "/src/README.md", copy=True)
-    .add_local_dir("src", "/src/src", copy=True)
-    .add_local_file("services/worker/models.lock.json", MODEL_LOCK, copy=True)
-    .run_commands(
-        "cd /src && uv export --frozen --no-dev --extra observability --no-emit-project"
-        " | sed -E 's/\\+cpu//' > /tmp/requirements-gpu.txt",
-        "uv pip install --system --extra-index-url https://download.pytorch.org/whl/cu124"
-        " --index-strategy unsafe-best-match -r /tmp/requirements-gpu.txt",
-        "uv pip install --system --no-deps /src",
         f"python -m selecta.workers.model_lock fetch {MODEL_LOCK} {MODEL_ROOT}",
     )
     .env({"SELECTA_MODE": "cloud", "SELECTA_ENVIRONMENT": ENVIRONMENT,
@@ -113,40 +95,59 @@ def _stems_allowed() -> bool:
 
 
 STEMS_ALLOWED = _stems_allowed()
-CUDA_STEMS = False
-"""Whether the T4 function deploys. Off: Spleeter runs well on CPU (a 46 s window in about 13 s
-on 4 threads), and the CUDA image fails its build (the lock's hashes are for the CPU wheels,
-T-20261201-de83), which on 2026-11-29 took the whole deploy, CPU workers included, down
-with it. The autoscaler starts the CPU fallback instead: its first T4 start fails, which it
-reads as no capacity."""
 
 
 def gpu_function(**options):
-    """`app.function` for the gpu pool's CPU fallback. While stems are not allowed the function
-    is left as plain Python, so the app deploys no gpu function and starts no stems worker."""
+    """`app.function` for the gpu pool. While stems are not allowed the function is left as
+    plain Python, so the app deploys no gpu function and starts no stems worker."""
     if STEMS_ALLOWED:
         return app.function(**options)
     return lambda function: function
 
 
-def cuda_function(**options):
-    """`app.function` for the T4: deployed only with stems allowed and `CUDA_STEMS` on, so the
-    CUDA image is never built while it cannot build."""
-    if STEMS_ALLOWED and CUDA_STEMS:
-        return app.function(**options)
-    return lambda function: function
-
 TIMEOUT_S = 3600
-"""Modal ends a call after this long. The worker is told (SELECTA_WORKER_MAX_LIFE_S) and stops
-claiming before it; a job cut off anyway is put back by its lease running out."""
+"""Modal ends a call after this long, unless the pool's `timeout_s` says otherwise. The worker
+is told (SELECTA_WORKER_MAX_LIFE_S) and stops claiming before it; a job cut off anyway is put
+back by its lease running out."""
 IDLE_EXIT_S = 300
 """A worker with nothing to claim for this long ends, so an idle pool costs nothing."""
 
-# Beta sizing from docs/saas/13-hosting-and-cost.md; scale to zero when idle.
-CPU_LIGHT = {"cpu": 1.0, "memory": 2048, "max_containers": 4 if ENVIRONMENT == "staging" else 20}
-CPU_HEAVY = {"cpu": 4.0, "memory": 8192, "max_containers": 2 if ENVIRONMENT == "staging" else 10}
-GPU_FALLBACK = {"cpu": 8.0, "memory": 16384, "max_containers": 1 if ENVIRONMENT == "staging" else 4}
-EXPORT = {"cpu": 4.0, "memory": 8192, "max_containers": 2 if ENVIRONMENT == "staging" else 8}
+
+def _pools() -> dict:
+    """`infra/workers/pools.json`: beside this file's folder on the machine that deploys, and
+    at `POOLS_IN_IMAGE` in a container, which imports this file again to run a function."""
+    for path in (Path(__file__).resolve().parent.parent / "workers" / "pools.json",
+                 Path(POOLS_IN_IMAGE)):
+        if path.is_file():
+            return json.loads(path.read_text("utf-8"))["pools"]
+    raise SystemExit("infra/workers/pools.json is missing: deploy from the repository root.")
+
+
+POOLS = _pools()
+
+
+def _size(pool: str) -> dict:
+    """One pool's Modal size from pools.json, the one place it is set (T-20261129-6848): its
+    primary launch's CPU and memory, and its `max_workers` for this environment as Modal's
+    `max_containers`, so the autoscaler never wants more workers than Modal will start."""
+    raw = POOLS[pool]
+    limit = raw["max_workers"]
+    return {
+        "cpu": float(raw["primary"]["cpu"]),
+        "memory": int(raw["primary"]["memory_mb"]),
+        "max_containers": int(limit[ENVIRONMENT] if isinstance(limit, dict) else limit),
+    }
+
+
+def _timeout(pool: str) -> int:
+    return int(POOLS[pool].get("timeout_s", TIMEOUT_S))
+
+
+# Sizes from pools.json (beta sizing, docs/saas/13-hosting-and-cost.md); scale to zero when idle.
+CPU_LIGHT = _size("cpu-light")
+CPU_HEAVY = _size("cpu-heavy")
+GPU = _size("gpu")
+EXPORT = _size("export")
 # Function names are the ones `selecta.work.autoscale_leader.MODAL_FUNCTIONS` scales
 # (pool -> function, fallback function); tests/test_cloud_infra.py checks the two agree.
 
@@ -155,9 +156,7 @@ def _serve(pool: str) -> None:
     os.environ["SELECTA_WORKER_POOL"] = pool
     # The Modal secret may set either; these are the defaults for a worker started per demand.
     os.environ.setdefault("SELECTA_WORKER_IDLE_EXIT_S", str(IDLE_EXIT_S))
-    os.environ.setdefault("SELECTA_WORKER_MAX_LIFE_S", str(TIMEOUT_S))
-    from pathlib import Path
-
+    os.environ.setdefault("SELECTA_WORKER_MAX_LIFE_S", str(_timeout(pool)))
     from selecta.workers import model_lock
     from selecta.workers.cloud import main
 
@@ -173,35 +172,31 @@ def _serve(pool: str) -> None:
             raise RuntimeError(str(stopped.code)) from None
 
 
-@app.function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **CPU_LIGHT)
+@app.function(region=REGION, secrets=secrets, timeout=_timeout("cpu-light"), min_containers=0,
+              **CPU_LIGHT)
 def cpu_light() -> None:
     """Playback proxies and other short CPU jobs."""
     _serve("cpu-light")
 
 
-@app.function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **CPU_HEAVY)
+@app.function(region=REGION, secrets=secrets, timeout=_timeout("cpu-heavy"), min_containers=0,
+              **CPU_HEAVY)
 def cpu_heavy() -> None:
     """Analysis and renders."""
     _serve("cpu-heavy")
 
 
-@cuda_function(
-    image=gpu_image, region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, gpu="T4",
-    max_containers=1 if ENVIRONMENT == "staging" else 4,
-)
+@gpu_function(region=REGION, secrets=secrets, timeout=_timeout("gpu"), min_containers=0, **GPU)
 def gpu_stems() -> None:
-    """Stem separation on a T4; off while `CUDA_STEMS` is (Spleeter runs on the CPU fallback)."""
+    """The gpu pool's workers: stems.window with Spleeter on CPU (workers.stems_window),
+    deployed with stems allowed in Cloud. Spleeter runs a 46 s window in about 13 s on 4
+    threads, so the pool needs no GPU; the T4 function and its CUDA image, whose build failed
+    on the lock's CPU-wheel hashes, were removed (T-20261201-de83). The pool keeps its name."""
     _serve("gpu")
 
 
-@gpu_function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **GPU_FALLBACK)
-def gpu_stems_fallback() -> None:
-    """The gpu pool's CPU workers: stems.window with Spleeter (workers.stems_window), deployed
-    with stems allowed in Cloud; also the T4's fallback when Modal has no GPU capacity."""
-    _serve("gpu")
-
-
-@app.function(region=REGION, secrets=secrets, timeout=TIMEOUT_S, min_containers=0, **EXPORT)
+@app.function(region=REGION, secrets=secrets, timeout=_timeout("export"), min_containers=0,
+              **EXPORT)
 def export() -> None:
-    """Full-mix export renders."""
+    """Full-mix exports: joins the parts the player plays (export.render version 2)."""
     _serve("export")

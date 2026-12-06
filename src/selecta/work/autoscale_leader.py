@@ -252,7 +252,9 @@ def tick(
             continue
         if said.pop(decision.pool, None) is not None:
             log.info("The %s pool scales again", decision.pool)
-        meter.set(decision.pool, moment, decision.workers, decision.launch)
+        # workers still running (idle before they leave, or draining) cost until they end
+        billed = max(decision.workers, running.get(decision.pool, 0))
+        meter.set(decision.pool, moment, billed, decision.launch)
     with persistence.transaction(engine) as conn:
         read_models.report(conn, "health.modal", 0.0 if failed else 1.0, None, moment)
         for decision in decisions:
@@ -288,7 +290,7 @@ def maintenance_task(
     path = Path(env.get("SELECTA_WORKER_POOLS", "").strip() or POOLS_FILE)
     if not path.is_file():
         return f"set SELECTA_WORKER_POOLS to the pools file ({path} is missing)"
-    pools = load_pools(path)
+    pools = load_pools(path, env.get(MODAL_ENVIRONMENT, "").strip() or None)
     for name, why in sorted(blocked_pools().items()):
         if pools.pop(name, None) is not None:
             log.info("The %s pool is not scaled in this build: %s", name, why)

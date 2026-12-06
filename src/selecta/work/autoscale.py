@@ -104,14 +104,32 @@ def _launch(raw: Mapping[str, Any]) -> Launch:
     )
 
 
-def parse_pools(data: Mapping[str, Any]) -> dict[str, PoolConfig]:
-    """Read pool settings, refusing ones that could never be honoured."""
+ENVIRONMENTS = ("staging", "production")
+
+
+def max_workers(raw: Any, environment: str | None = None) -> int:
+    """A pool's `max_workers`: one number, or one per environment (`{"staging": 4,
+    "production": 20}`), which the Modal app also deploys as each function's `max_containers`,
+    so the autoscaler's limit is the real one (T-20261129-6848). No environment (or an unknown
+    one) reads production's, the larger; Modal's own limit still holds."""
+    if isinstance(raw, Mapping):
+        missing = [name for name in ENVIRONMENTS if name not in raw]
+        if missing:
+            raise ValueError(f"max_workers needs a value for {', '.join(missing)}")
+        return int(raw[environment if environment in ENVIRONMENTS else "production"])
+    return int(raw)
+
+
+def parse_pools(
+    data: Mapping[str, Any], environment: str | None = None
+) -> dict[str, PoolConfig]:
+    """Read pool settings for `environment`, refusing ones that could never be honoured."""
     pools: dict[str, PoolConfig] = {}
     for name, raw in data["pools"].items():
         config = PoolConfig(
             name=name,
             min_workers=int(raw["min_workers"]),
-            max_workers=int(raw["max_workers"]),
+            max_workers=max_workers(raw["max_workers"], environment),
             slots_per_worker=int(raw.get("slots_per_worker", 1)),
             target_drain_s=float(raw["target_drain_s"]),
             p95_wait_target_s=float(raw["p95_wait_target_s"]),
@@ -139,8 +157,8 @@ def parse_pools(data: Mapping[str, Any]) -> dict[str, PoolConfig]:
     return pools
 
 
-def load_pools(path: Path) -> dict[str, PoolConfig]:
-    return parse_pools(json.loads(path.read_text("utf-8")))
+def load_pools(path: Path, environment: str | None = None) -> dict[str, PoolConfig]:
+    return parse_pools(json.loads(path.read_text("utf-8")), environment)
 
 
 def affordable(config: PoolConfig, launch: Launch, spend_today_usd: float) -> int:

@@ -50,6 +50,7 @@ TITLE = re.compile(r"^(wake|sleep|status) (\S+) for (\d+)h$")
 DEAD = {"failure", "cancelled", "timed_out", "startup_failure", "skipped", "action_required"}
 BUSY = {"queued", "in_progress", "waiting", "requested", "pending"}
 IMAGE_JOB = "Build service image"  # deploy.yml, job `image`
+WORKERS_STEP = "Modal workers from the same commit"  # a step in deploy.yml and cloud-power.yml
 SHA = re.compile(r"^[0-9a-f]{40}$")
 DB_WAIT_S = 15 * 60
 POLL_S = 15
@@ -256,6 +257,31 @@ class GitHub:
         runs = self._runs("deploy.yml", {"branch": "main", "per_page": "5"})
         return any(run.get("status") in BUSY for run in runs)
 
+    def _workers_step_passed(self, run: dict) -> bool:
+        path = f"/repos/{self.repository}/actions/runs/{run['id']}/jobs"
+        return any(
+            step.get("name") == WORKERS_STEP and step.get("conclusion") == "success"
+            for job in (self.http.call("GET", path) or {}).get("jobs", [])
+            for step in job.get("steps") or ()
+        )
+
+    def workers_deployed(self, sha: str) -> bool:
+        """Whether the Modal workers from `sha` deployed: the Modal step of main's own deploy of
+        that commit (deploy.yml) passed, or a wake's did since that deploy began (a wake deploys
+        the newest image's commit, which was `sha` from then on). Only the newest 30 wakes are
+        read: an older success reads as not deployed, which costs one more deploy, never a
+        missed one."""
+        runs = [run for run in self._runs("deploy.yml", {"branch": "main", "head_sha": sha,
+                                                          "per_page": "5"})
+                if run.get("head_sha") == sha]
+        if any(self._workers_step_passed(run) for run in runs):
+            return True
+        if not runs:
+            return False
+        since = min(run["created_at"] for run in runs)
+        wakes = self._runs("cloud-power.yml", {"created": f">={since}", "per_page": "30"})
+        return any(self._workers_step_passed(run) for run in wakes)
+
     def newest_image(self) -> str | None:
         """The commit of the newest main run whose service image was built and pushed."""
         for run in self._runs("deploy.yml", {"branch": "main", "per_page": "10"}):
@@ -349,9 +375,15 @@ def wake(render: Render, github: GitHub | None, cfg: dict, say: Say,
     deploy = newest if newest and newest != current else ""
     if deploy:
         say(f"Staging runs {current or 'an unknown build'}; deploying {deploy}")
+    # The workers deploy after the API, so a failed Modal deploy leaves Render current and the
+    # workers behind; deploy them on their own then (T-20261206-b02e).
+    workers = deploy
+    if not deploy and newest and github is not None and not github.workers_deployed(newest):
+        workers = newest
+        say(f"The API runs {newest} but its workers never deployed; deploying the workers")
     wait = deploy or (current if current and SHA.match(current) else "")
     return {"woke": "true", "current_tag": current or "", "deploy_tag": deploy,
-            "wait_tag": wait}
+            "wait_tag": wait, "workers_tag": workers}
 
 
 def apply(render: Render, github: GitHub | None, cfg: dict, tz: ZoneInfo, environment: str,

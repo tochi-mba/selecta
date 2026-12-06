@@ -32,6 +32,10 @@ from selecta.workers.audio_handlers import handlers
 from selecta.workers.remote import RemoteWorkerClient
 from selecta.workers.runner import WorkerRunner
 
+IDLE_POLL_S = 2.0
+"""How long an idle Cloud worker waits between claims. Every poll is a request to the gateway
+(the runner's own 0.5 s suits a worker beside its database); a job waits at most this long
+more to start (T-20261129-6848)."""
 LIFE_MARGIN_S = 120.0
 """Kept free at the end of the worker's life for the last job's uploads and its release."""
 MIN_CLAIM_S = 60.0
@@ -116,7 +120,8 @@ def main() -> None:
     try:
         scratch = os.environ.get("SELECTA_WORKER_SCRATCH_ROOT")
         WorkerRunner(
-            client, client.caps, registry, scratch_root=Path(scratch) if scratch else None
+            client, client.caps, registry, scratch_root=Path(scratch) if scratch else None,
+            idle_s=IDLE_POLL_S,
         ).serve(
             stop,
             idle_exit_s=_seconds("SELECTA_WORKER_IDLE_EXIT_S"),
