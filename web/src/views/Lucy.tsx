@@ -351,8 +351,8 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
   };
   const actionPlayer = hostPlayer ?? player;
   const actionHandlers = useMemo<ActionHandlers | undefined>(() => (lucyTransport()
-    ? { player: actionPlayer, onUpdate: convo.adoptAction, onAsk: (text) => askLucy.current(text) }
-    : undefined), [actionPlayer, convo.adoptAction]);
+    ? { player: actionPlayer, onUpdate: convo.adoptAction, onAsk: (text) => askLucy.current(text), readOnly: view.actionsReadOnly }
+    : undefined), [actionPlayer, convo.adoptAction, view.actionsReadOnly]);
   const chooseBuiltin = async () => setStatus(await lucy.saveSettings({ provider: { kind: 'builtin' } }));
   const turnOn = async () => setStatus(await lucy.saveSettings({ enabled: true }));
   const startPlaying = async () => {

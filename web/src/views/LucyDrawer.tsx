@@ -68,7 +68,7 @@ export function LucyDrawer() {
     return host.send(text);
   };
   const actions: ActionHandlers | undefined = lucyTransport()
-    ? { player: host.player, onUpdate: host.adoptAction, onAsk: (text) => send(text) }
+    ? { player: host.player, onUpdate: host.adoptAction, onAsk: (text) => send(text), readOnly: host.view.actionsReadOnly }
     : undefined;
 
   const drawerMood = host.mood === 'asleep' ? 'idle' : host.mood;

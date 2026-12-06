@@ -186,6 +186,20 @@ describe('Lucy’s action card', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('read-only from the start: a kind this member may not act on shows why, with no buttons', () => {
+    const accept = vi.spyOn(lucy, 'acceptAction');
+    render(<ActionCard action={action()} handlers={handlers({ readOnly: { 'mix.apply': 'Only someone who can change this account’s music can do this.' } })} />);
+    expect(screen.getByText('Only someone who can change this account’s music can do this.')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for you')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(accept).not.toHaveBeenCalled();
+  });
+
+  it('read-only for one kind leaves another kind’s buttons alone', () => {
+    render(<ActionCard action={action()} handlers={handlers({ readOnly: { 'songs.neverPlay': 'Only someone who can change this account’s music can do this.' } })} />);
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
+  });
+
   it('offline: the buttons are off and say they need a connection', () => {
     setOnline(false);
     render(<ActionCard action={action()} handlers={handlers()} />);

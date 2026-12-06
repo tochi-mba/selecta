@@ -19,6 +19,9 @@ export type ActionHandlers = {
   onUpdate: (action: ChatAction) => void;
   /** Send words to Lucy in this conversation (a stale card's "Ask Lucy to redo it"). */
   onAsk?: (text: string) => Promise<void>;
+  /** The kinds this member may not act on, with the words shown instead of buttons (the snapshot's
+   * `actions_read_only`). A refused press (403) still makes a card read-only on its own. */
+  readOnly?: Partial<Record<ActionKind, string>>;
 };
 
 type Op = 'accept' | 'decline' | 'undo' | 'done';
@@ -142,7 +145,8 @@ export function ActionCard({ action, handlers, inBooth = false }: { action: Chat
   const offlineId = useId();
   const online = useOnline();
   const [local, setLocal] = useState<Local | null>(() => waitingFrom(action));
-  const [readOnly, setReadOnly] = useState<string | null>(null);
+  const [refusedHere, setReadOnly] = useState<string | null>(null);
+  const readOnly = refusedHere ?? handlers.readOnly?.[action.kind] ?? null;
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;

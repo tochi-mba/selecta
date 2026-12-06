@@ -318,6 +318,9 @@ export type Snapshot = {
   more?: boolean;
   /** Cloud (lucy.actions): the actions Lucy asked for in this conversation. */
   actions?: ChatAction[];
+  /** Cloud (lucy.actions): the kinds this member may not act on, with the words their cards show
+   * instead of buttons (no edit rights, or saving off in Lucy's settings). */
+  actions_read_only?: Partial<Record<ActionKind, string>>;
 };
 
 export type Selection = { occurrence?: string; seam?: [string, string] };

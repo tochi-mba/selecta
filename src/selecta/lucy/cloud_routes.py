@@ -229,6 +229,17 @@ def install_routes(
         return cloud_actions_store.for_conversation(conn, principal.workspace.id,
                                                     conversation_id)
 
+    def read_only_of(conn, principal) -> dict[str, str]:
+        """The action kinds this member may not act on, with the words their cards show
+        (`cloud_actions.read_only`); empty while `lucy.actions` is off for the account."""
+        from selecta.lucy import cloud_actions, cloud_weft
+
+        if not cloud_weft.flag_on(conn, principal.workspace.id,
+                                  getattr(app.state, "flag_rules", None), cloud_actions.FLAG):
+            return {}
+        return cloud_actions.read_only(principal,
+                                       cloud_settings.choices(conn, principal.user.id))
+
     def who(request: Request, claims: Claims, action=WorkspaceAction.MIXES_READ):
         principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
         if not principal.can(action):
@@ -325,6 +336,7 @@ def install_routes(
                 "run": cloud_store.last_run(conn, ws, row.id),
                 "permissions": [], "cards": [],
                 "actions": actions_of(conn, principal, row.id),
+                "actions_read_only": read_only_of(conn, principal),
                 "cursor": cursor,
                 "event_schema": cloud_store.EVENT_SCHEMA,
             }

@@ -2,7 +2,7 @@
 id: T-20261201-a769
 title: Lucy's action cards learn read-only before the first press
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-01

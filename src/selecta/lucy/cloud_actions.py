@@ -88,6 +88,21 @@ PERMISSIONS: Mapping[str, WorkspaceAction] = {
     "playback.moveTo": WorkspaceAction.MIXES_READ,
 }
 """The workspace permission each kind needs, as the page's own route does."""
+NOT_ALLOWED_WORDS = "Only someone who can change this account's music can do this."
+SAVING_OFF_WORDS = "Saving is turned off in Lucy's settings."
+
+
+def read_only(principal: Any, choices: Mapping[str, Any]) -> dict[str, str]:
+    """The kinds this member may not act on, each with the words its card shows instead of
+    buttons: the same checks the action routes make (`not_allowed`, and `lucy_off` for a mix
+    kind with saving off), so a card is read-only from the start, not after a refused press."""
+    shut: dict[str, str] = {}
+    for kind in KINDS:
+        if not principal.can(PERMISSIONS.get(kind, WorkspaceAction.MIXES_EDIT)):
+            shut[kind] = NOT_ALLOWED_WORDS
+        elif kind.startswith("mix.") and not choices["phases"]["commit"]:
+            shut[kind] = SAVING_OFF_WORDS
+    return shut
 NOT_DONE = "SelectaDJ couldn't do that just now. Try again."
 ACTED = value(object_schema({"message": string_schema()}))
 SEED_TYPES = {"tracks", "mixSongs", "requests"}
@@ -617,6 +632,7 @@ async def _follow_proposal(turn: Any, before: int) -> str:
 
 
 __all__ = ["ACCOUNT_FLAGS", "AUTO_KINDS", "ActionCtx", "DEFINITIONS", "FLAG", "HOST_KINDS",
-           "KINDS", "KIND_OF", "OP_OF", "PAGE_KINDS", "PERMISSIONS", "Resumed", "SESSION",
-           "TTL_MS", "after_plan", "include_for", "keep_step", "kind_of", "normalise", "on_for",
-           "register", "resume", "resume_record", "undo_of"]
+           "KINDS", "KIND_OF", "NOT_ALLOWED_WORDS", "OP_OF", "PAGE_KINDS", "PERMISSIONS",
+           "Resumed", "SAVING_OFF_WORDS", "SESSION", "TTL_MS", "after_plan", "include_for",
+           "keep_step", "kind_of", "normalise", "on_for", "read_only", "register", "resume",
+           "resume_record", "undo_of"]

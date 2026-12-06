@@ -101,10 +101,9 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
         if row is None or row.user_id != principal.user.id:
             raise _missing()
         if not principal.can(cloud_actions.PERMISSIONS.get(row.kind, WorkspaceAction.MIXES_EDIT)):
-            raise _refused(403, "not_allowed", "Only someone who can change this account's "
-                                               "music can do this.")
+            raise _refused(403, "not_allowed", cloud_actions.NOT_ALLOWED_WORDS)
         if row.kind.startswith("mix.") and not choices["phases"]["commit"]:
-            raise _refused(403, "lucy_off", "Saving is turned off in Lucy's settings.")
+            raise _refused(403, "lucy_off", cloud_actions.SAVING_OFF_WORDS)
         return principal, row
 
     def answer(ws: str, action_id: str) -> dict[str, Any]:

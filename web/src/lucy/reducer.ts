@@ -1,5 +1,5 @@
 import type {
-  Card, CardStatus, ChatAction, Conversation, Family, LimitCause, LimitNext, LimitNotice, LucyEvent, Message, MessageRole, MessageStatus, Permission,
+  ActionKind, Card, CardStatus, ChatAction, Conversation, Family, LimitCause, LimitNext, LimitNotice, LucyEvent, Message, MessageRole, MessageStatus, Permission,
   Revision, RevisionSummary, Run, RunState, Snapshot,
 } from './types';
 
@@ -52,6 +52,9 @@ export type LucyView = {
   more: boolean;
   /** Cloud (lucy.actions): what Lucy asked to do, oldest first, one entry per action id. */
   actions: ChatAction[];
+  /** Cloud (lucy.actions): the kinds this member may not act on, and why (the snapshot's
+   * `actions_read_only`): their cards are read-only from the start. */
+  actionsReadOnly: Partial<Record<ActionKind, string>>;
 };
 
 export type LucyAction =
@@ -82,6 +85,7 @@ export const EMPTY_VIEW: LucyView = {
   loaded: false,
   more: false,
   actions: [],
+  actionsReadOnly: {},
 };
 
 export const ACTIVE_RUN: ReadonlySet<RunState> = new Set(['interpreting', 'running_tools', 'evaluating', 'preparing', 'streaming', 'awaiting_permission']);
@@ -237,7 +241,16 @@ function fromSnapshot(snapshot: Snapshot, before: LucyView): LucyView {
     loaded: true,
     more: snapshot.more === true,
     actions,
+    actionsReadOnly: readOnlyOf(snapshot.actions_read_only),
   };
+}
+
+/** The snapshot's read-only kinds, each with words to show; anything else is dropped. */
+function readOnlyOf(raw: unknown): Partial<Record<ActionKind, string>> {
+  if (!raw || typeof raw !== 'object') return {};
+  const kept: Partial<Record<ActionKind, string>> = {};
+  for (const [kind, words] of Object.entries(raw)) if (typeof words === 'string' && words) kept[kind as ActionKind] = words;
+  return kept;
 }
 
 function upsertMessage(messages: Message[], id: string, change: (found: Message | null) => Message | null): Message[] {
