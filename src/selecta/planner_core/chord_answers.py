@@ -3,9 +3,10 @@
 
 Harmonic matches offers two songs whose chords line up for a run of bars (eight), sometimes only
 once the second is moved some semitones (`discovery.sweep_many`), and asks whether the member
-hears it. Their answer is kept on the link (`seam_book.status`, approved or rejected). The
-Desktop keeps the same answer and nothing in its planner reads it (to-do T-20261130-1c6a). In
-Cloud it shapes the account's mixes:
+hears it. Their answer is kept on the link (`seam_book.status`, approved or rejected). In Cloud it
+shapes the account's mixes, and on the Desktop the library's own answers shape its mixes and its
+seams the same way (`discover.harmonic_answers_shape_mixes`: `seams.SeamStore.remembered`, whose
+seam chooser is handed the shared bars, `seam_making._bar_cue_render`):
 
 - **Yes** pulls the two songs towards each other when a mix is ordered (`CHORDS_PULL`, as far as a
   shared phrase pulls in most mixes, `beam.LINK_BONUS`), either way round. It is a head start
@@ -17,7 +18,8 @@ Cloud it shapes the account's mixes:
   member exactly that overlap ("both at once") before they answer, so it may overlap where the
   chooser would otherwise keep a blend to the outro for want of lyrics.
 - When their chords only meet once the incoming song is moved some semitones (the audition moved
-  it that far, at most six either way), with `cloud.key_moved_blend` the chooser is offered the same
+  it that far, at most six either way), with `cloud.key_moved_blend` (and on this computer
+  `discover.key_moved_blend` too, `key_moves_on`) the chooser is offered the same
   blend with the incoming song moved that far while it plays under the outgoing one, its tempo
   untouched, and back in its own key on the first downbeat once the outgoing song has gone
   (`recipes.key_move`, `render.script.KeyMove`). It gets the same head start, and it is weighed
@@ -44,6 +46,7 @@ from selecta.analysis.song import Cue, SongInfo
 from selecta.planner_core.fit import fold_ratio
 
 KEY_FLAG = "cloud.key_moved_blend"
+LOCAL_KEY_FLAG = "discover.key_moved_blend"
 MOST_SEMITONES = 6
 """The furthest the key-moved blend moves a song: half an octave, the most the audition moves one
 (`signed`), so every pair the member said yes to by ear can be played as they heard it. New
@@ -53,10 +56,17 @@ answer already given keeps the move it was heard with."""
 
 
 def key_moves_on() -> bool:
-    """`cloud.key_moved_blend` for this request or job (the Cloud app and the worker bind the
-    account's answers); False where no such flag is listed."""
+    """Whether a pair the member said lines up once moved gets the key-moved blend. In Cloud,
+    `cloud.key_moved_blend` as the account answers it: the Cloud app and the worker bind the
+    account's answers for each request and job. On this computer, where nothing is bound,
+    `discover.key_moved_blend` as well (the Desktop's seams, `seams.SeamStore`, and the mixes it
+    orders). False where no such flag is listed."""
     try:
-        return flags.on(KEY_FLAG)
+        if not flags.on(KEY_FLAG):
+            return False
+        if KEY_FLAG in (flags.bound_answers() or {}):
+            return True  # the account's own answer, for this request or job
+        return flags.on(LOCAL_KEY_FLAG)
     except KeyError:
         return False
 
@@ -284,6 +294,7 @@ __all__ = [
     "KEY_FLAG",
     "LINED_UP",
     "LINED_UP_BONUS",
+    "LOCAL_KEY_FLAG",
     "MOST_SEMITONES",
     "MOVED_LENGTHS",
     "Lined",
