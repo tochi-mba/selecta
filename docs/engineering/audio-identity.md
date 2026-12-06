@@ -114,7 +114,7 @@ least 28 bytes): its LE u64 at 0 is the real RIFF size, its LE u64 at 8 the real
 BE u32 block size; the sound data is `size - 8 - offset` bytes from `data + 8 + offset`. A size
 below 8, or an offset beyond it: no id. **Hash** the sound data.
 
-## Ogg (Vorbis and Opus)
+## Ogg (Vorbis, Opus and FLAC)
 
 Pages run back to back from offset 0 to the end of the file; anything else is no id. A page is
 `OggS`, version 0, a header type byte (0x01 continued, 0x02 first, 0x04 last), an 8-byte granule
@@ -128,12 +128,26 @@ serial numbers are skipped whole (their bytes are never hashed). A page of the s
 packet. A page's 0x01 flag must be set exactly when a packet is unfinished from the page before,
 or no id. An unfinished packet at the end: no id.
 
-Packet 0 must start `\x01vorbis` (then packet 1 must start `\x03vorbis`) or `OpusHead` (then
-packet 1 must start `OpusTags`); anything else, FLAC in Ogg included, is no id. **Hash** every
-packet except packet 1 (the comment header, which tag edits rewrite), in order, as plain
-concatenated bytes. Page headers are never hashed, so re-paging after a tag edit, new sequence
-numbers and new checksums do not change the id. FLAC in Ogg is left out because its tags can be
-spread over several header packets; it is in to-do item "Ogg FLAC has no audio id".
+Packet 0 must start `\x01vorbis` (then packet 1 must start `\x03vorbis`), `OpusHead` (then
+packet 1 must start `OpusTags`) or `\x7fFLAC` (FLAC in Ogg, below); anything else is no id. For
+Vorbis and Opus, **hash** every packet except packet 1 (the comment header, which tag edits
+rewrite), in order, as plain concatenated bytes. Page headers are never hashed, so re-paging after
+a tag edit, new sequence numbers and new checksums do not change the id.
+
+**FLAC in Ogg** (added 2026-12-06, T-20261125-36b5). Packet 0 is the mapping header: `\x7fFLAC`,
+a major version byte that must be 1, a minor version byte, a BE u16 count `h` of the header
+packets that follow, `fLaC`, then a STREAMINFO block header (type 0, length 34) and its 34 bytes;
+a packet 0 shorter than 51 bytes is no id. `h` of 0 means "not known" and is no id: the rules
+never guess where the tags end. Packets 1 to `h` are metadata blocks (VORBIS_COMMENT, PICTURE,
+PADDING and so on): the low 7 bits of each one's first byte must not be 0 (a second STREAMINFO)
+or 127. Packet `h + 1` must start with a frame sync, `0xFF` then `0xF8` or `0xF9`; no packet after
+the headers, or no sync, is no id. **Hash** every packet after packet `h`, in order, as plain
+concatenated bytes: the audio frames alone, as native FLAC hashes them. Packet 0 and every
+metadata packet are skipped, so a tag or picture edit, which may add header packets and change
+`h`, keeps the id.
+
+The prefix stays `a1`: the FLAC in Ogg rules only give an id to files that had none before, so
+no file's existing id changes.
 
 ## Not covered
 
