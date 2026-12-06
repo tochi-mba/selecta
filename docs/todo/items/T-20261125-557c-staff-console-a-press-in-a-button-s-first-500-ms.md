@@ -2,7 +2,7 @@
 id: T-20261125-557c
 title: Staff console: a press in a button's first 500 ms does nothing and says nothing
 area: admin
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25

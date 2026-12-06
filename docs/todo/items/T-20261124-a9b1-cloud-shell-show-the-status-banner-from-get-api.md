@@ -7,7 +7,7 @@ priority: high
 who: claude
 created: 2026-11-24
 source: doc 07b and the coordinator's admin briefs
-commit: 0a8606fe
+commit: 915448b0
 ---
 
 The console publishes the banner and the public endpoint returns it; the customer-side slot in the Cloud shell is not built (shell area).
