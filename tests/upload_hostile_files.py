@@ -50,6 +50,15 @@ def aiff(path: Path) -> Path:
     return _write(path, "AIFF")
 
 
+def opus(path: Path, rate: int = 48_000) -> Path:
+    """Ogg Opus, written by libsndfile (Opus takes only 8, 12, 16, 24 or 48 kHz). Every Opus
+    upload was refused as bad_header until 2026-12-06: mutagen gives Opus no sample rate."""
+    t = np.arange(int(rate * 3.0)) / rate
+    wave = (0.3 * np.sin(2 * np.pi * 440 * t)).astype("float32")
+    soundfile.write(path, np.column_stack([wave, wave]), rate, format="OGG", subtype="OPUS")
+    return path
+
+
 def m4a(path: Path) -> Path:
     """A real AAC-in-MP4 file, made by ffmpeg from a WAV (skipped where there's no ffmpeg)."""
     source = wav(path.with_name(path.stem + "-source.wav"))
@@ -212,4 +221,8 @@ GOOD: dict[str, Callable[[Path], Path]] = {
     "mp3": mp3,
     "ogg": ogg,
     "aiff": aiff,
+    "opus": opus,
 }
+# What a GOOD file is read as (format, sample rate) where its name doesn't say: the rest are
+# their own name at 44.1 kHz. Opus is an Ogg stream that always decodes at 48 kHz.
+READ_AS: dict[str, tuple[str, int]] = {"opus": ("ogg", 48_000)}

@@ -2,7 +2,7 @@
 id: T-20261130-d1e7
 title: Every Ogg Opus upload is refused as bad_header
 area: storage
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-11-30
