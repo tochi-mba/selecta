@@ -87,6 +87,9 @@ def _flag_state(conn: Connection, flag_id: str, workspace_id: str) -> dict[str, 
     last = flag_rules.history(conn, flag_id, limit=1)
     return {
         "flag_id": flag_id, "label": spec.label, "value": value,
+        # what a switch for this one flag sends back, so a stale view is refused
+        "version": safety.version_of(value),
+        "about": getattr(spec, "about", ""),
         "build_on": flags.effective()[flag_id].on if flag_id in flags.effective() else False,
         "rules_default": getattr(spec, "rules_default", True),
         "source": {"on": "a console switch for this account",

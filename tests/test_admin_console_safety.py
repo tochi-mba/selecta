@@ -219,3 +219,23 @@ def test_the_auditor_cannot_write_even_in_change_mode(world):
     answer = world.post(f"/api/admin/customers/{world.users['customer']}/sign-out", "auditor",
                         reason="x")
     assert answer.status_code == 403
+
+
+def test_one_accounts_feature_switch_round_trips_with_its_version(world):
+    """admin.account_switches: the list carries each flag's version, a switch with it is taken,
+    a switch with an old one is refused, and the change is audited as account.flag."""
+    from cloud_admin_kit import audit_actions
+
+    target = world.users["customer"]
+    listed = world.get(f"/api/admin/customers/{target}/flags").json()["flags"]
+    rooms = next(flag for flag in listed if flag["flag_id"] == "rooms")
+    assert rooms["value"] == "default" and rooms["version"] and rooms["about"]
+    path = f"/api/admin/customers/{target}/flags/rooms"
+    on = world.http.put(path, headers=world.headers("owner"),
+                        json={"value": "off", "reason": "support case", "version": rooms["version"]})
+    assert on.status_code == 200, on.text
+    assert on.json()["value"] == "off"
+    stale = world.http.put(path, headers=world.headers("owner"),
+                           json={"value": "on", "reason": "again", "version": rooms["version"]})
+    assert stale.status_code == 409, stale.text
+    assert any("account.flag" in row["action"] for row in audit_actions(world.engine))

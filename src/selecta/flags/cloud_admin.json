@@ -155,6 +155,15 @@
       "default": true,
       "kind": "ops",
       "owner": "platform"
+    },
+    "admin.account_switches": {
+      "label": "Staff console: features for one account",
+      "about": "The customer record's Configuration tab lists every feature that can be switched for one account, grouped by area and searchable, each on, off or as everyone else with why (the build, a console switch for the account, or the flag's own rules and plan) and when the flag last changed. A switch needs a reason and Make changes, runs at once with Undo, and is in the audit log as account.flag. Off: the list is not shown; the routes stay for the storage-mode switch.",
+      "requires": ["admin.console"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
     }
   }
 }

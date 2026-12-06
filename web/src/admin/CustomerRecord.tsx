@@ -6,6 +6,8 @@ import { useLoad } from './parts';
 import { adminPath, go } from './route';
 import { ActionButton, careful, REASONS, useConsole, write } from './safety';
 import { StorageMode } from './StorageMode';
+import { AccountFlags } from './AccountFlags';
+import { flagOn } from '../flags';
 import { SignInsPanel } from './SignIns';
 import { StripeLive } from './StripeLive';
 import { AdminTable, Badge, CopyId, Empty, Problem, Section, Skeleton, Time, words } from './ui';
@@ -78,7 +80,7 @@ export function CustomerRecord({ userId, tab }: { userId: string; tab: string })
       <div className="admin-record-body">
         <div className="admin-record-main">
           {tab === 'overview' && <><Overview r={r} userId={userId} onChange={reload} /><Jobs r={r} /></>}
-          {tab === 'configuration' && <><StorageMode api={ctx.api} userId={userId} canChange={ctx.can('accounts.configure') && ctx.changesUntil !== null} /><LucyAllowance workspaceId={r.workspace_id} email={email} state={r.lucy?.allowance} /></>}
+          {tab === 'configuration' && <><StorageMode api={ctx.api} userId={userId} canChange={ctx.can('accounts.configure') && ctx.changesUntil !== null} /><LucyAllowance workspaceId={r.workspace_id} email={email} state={r.lucy?.allowance} />{flagOn('admin.account_switches') && ctx.can('flags.read') && <AccountFlags api={ctx.api} userId={userId} canChange={ctx.can('flags.user_override') && ctx.changesUntil !== null} />}</>}
           {tab === 'billing' && <><StripeLive userId={userId} email={email} /><Billing r={r} /></>}
           {tab === 'devices' && <Devices r={r} />}
           {tab === 'sign-ins' && <SignInsPanel userId={userId} />}
