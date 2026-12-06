@@ -204,6 +204,28 @@ def test_the_backup_gauge_reads_zero_when_no_dump_was_ever_written(reader):
     assert point.value == 0.0
 
 
+@pytest.mark.parametrize(("environment", "hours"), [
+    ("production", 26), ("staging", 75), ("", 26), ("preview", 26),
+])
+def test_the_backup_age_limit_is_the_environments_own(reader, environment, hours):
+    """Staging backs up on weekdays only, so its Monday dump follows Friday's by 72 hours; the
+    alert reads this gauge so that is not a page every Monday (T-20261204-4c8b)."""
+    assert leader_metrics.backup_max_age(environment) == hours * 3600
+    [point] = points(reader, "selecta_backup_max_age_seconds")
+    assert point.value == hours * 3600
+
+
+def test_the_backup_alert_compares_against_the_environments_limit():
+    import yaml
+
+    alerts = yaml.safe_load((ROOT / "infra" / "observability" / "alerts.yaml").read_text("utf-8"))
+    (rule,) = [a for a in alerts["alerts"] if a["name"] == "SelectaBackupFailed"]
+    assert "max(selecta_backup_max_age_seconds)" in rule["expr"]
+    assert "or vector(26 * 3600)" in rule["expr"]  # a leader that set no limit: production's
+    # Friday 12:15 UTC to Monday 12:15 UTC, staging's longest gap between dumps
+    assert leader_metrics.BACKUP_MAX_AGE_S["staging"] > 72 * 3600
+
+
 def test_a_compute_spend_ceiling_counts(cloud_engine, reader):
     from selecta.work import autoscale_leader
     from selecta.work.autoscale import Launch, PoolConfig

@@ -10,6 +10,10 @@
   bucket (`selecta_backup_last_success_timestamp_seconds`). It needs a read-only key for that
   bucket; without one the task is off and `selecta maintain` names the settings. A bucket with
   no `LATEST` has never been backed up, so the gauge reads 0 and the staleness alert fires.
+  It also sets how old a backup may be in this environment (`selecta_backup_max_age_seconds`,
+  `BACKUP_MAX_AGE_S`), which the alert compares against: staging's backups run on weekdays only
+  while it sleeps at weekends (infra/backup/render-cron.yaml), so its newest dump is about 72
+  hours old every Monday (T-20261204-4c8b).
 """
 
 from __future__ import annotations
@@ -92,6 +96,20 @@ def latest_backup(head: Callable[[str, str], Any], bucket: str) -> float:
     return stamp
 
 
+BACKUP_MAX_AGE_S = {"production": 26 * 3600.0, "staging": 75 * 3600.0}
+"""How old the newest dump may be before the backup alert fires, by `SELECTA_ENV`. Production
+dumps nightly (02:15 UTC), so 26 hours is one missed night. Staging dumps on weekdays at 12:15
+UTC: Friday's dump is 72 hours old at Monday's, so 75 hours is one missed weekday or weekend."""
+
+
+def backup_max_age(environment: str) -> float:
+    """The age `environment`'s newest dump may reach (production's for any other name), set
+    as the gauge the alert reads."""
+    allowed = BACKUP_MAX_AGE_S.get(environment.strip(), BACKUP_MAX_AGE_S["production"])
+    metrics.set_gauge("selecta_backup_max_age_seconds", allowed)
+    return allowed
+
+
 def backup_client(env: Mapping[str, str]):
     from selecta.storage.r2 import R2Client
     from selecta.storage.sigv4 import Credentials
@@ -116,6 +134,7 @@ def tasks(engine: Engine, env: Mapping[str, str]) -> tuple[list, dict[str, str]]
     bucket = env["SELECTA_BACKUP_BUCKET"].strip()
 
     def freshness(_fence) -> float:
+        backup_max_age(env.get("SELECTA_ENV", "") or "production")
         client = backup_client(env)
         try:
             return latest_backup(client.head_object, bucket)
@@ -126,4 +145,7 @@ def tasks(engine: Engine, env: Mapping[str, str]) -> tuple[list, dict[str, str]]
     return made, {}
 
 
-__all__ = ["BACKUP_ENV", "LostJobs", "backup_client", "latest_backup", "oldest_queued", "tasks"]
+__all__ = [
+    "BACKUP_ENV", "BACKUP_MAX_AGE_S", "LostJobs", "backup_client", "backup_max_age",
+    "latest_backup", "oldest_queued", "tasks",
+]

@@ -4,7 +4,7 @@ Alert: `SelectaBackupFailed` (`infra/observability/`). Status: written before be
 
 ## What it means
 
-No nightly database dump or originals copy succeeded in 26 hours. Point-in-time recovery still covers the database, but the off-account copy is stale.
+No database dump succeeded within its environment's limit: 26 hours in production, 75 hours in staging, whose backups run on weekdays only while it sleeps at weekends (`selecta_backup_max_age_seconds`, set by the maintenance leader). Point-in-time recovery still covers the database, but the off-account copy is stale.
 
 ## First checks
 

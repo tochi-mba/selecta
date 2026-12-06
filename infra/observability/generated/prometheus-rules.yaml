@@ -236,12 +236,12 @@ groups:
       summary: Usage, storage or billing reconciliation found a difference.
       runbook_url: https://github.com/tochi-mba/selecta/blob/main/docs/operations/reconciliation-drift.md
   - alert: SelectaBackupFailed
-    expr: time() - max(selecta_backup_last_success_timestamp_seconds) > 26 * 3600
+    expr: time() - max(selecta_backup_last_success_timestamp_seconds) > (max(selecta_backup_max_age_seconds) or vector(26 * 3600))
     for: 0m
     labels:
       severity: page
     annotations:
-      summary: No successful nightly backup in 26 hours.
+      summary: No successful backup within its environment's schedule (26 hours in production, 75 in staging).
       runbook_url: https://github.com/tochi-mba/selecta/blob/main/docs/operations/backup-failed.md
   - alert: SelectaMaintenanceLeaderMissing
     expr: time() - max(selecta_maintenance_leader_renewed_timestamp_seconds) > 60

@@ -18,6 +18,7 @@ code path it describes:
 | `selecta_audit_writes_total` | counter | `authz.audit.record` |
 | `selecta_reconciliation_drift{check}` | gauge | usage and Stripe reconciliation |
 | `selecta_backup_last_success_timestamp_seconds` | gauge | `maintain` task `backup_freshness` |
+| `selecta_backup_max_age_seconds` | gauge | `maintain` task `backup_freshness` (by environment) |
 | `selecta_maintenance_leader_renewed_timestamp_seconds` | gauge | `work.maintenance.Leadership` |
 
 Instruments go through the OpenTelemetry metrics API, a no-op until `configure_from_environment`
@@ -89,6 +90,8 @@ SERIES: Mapping[str, Series] = {
                "Differences the last reconciliation found, by check.", ("check",)),
         Series("selecta_backup_last_success_timestamp_seconds", "gauge",
                "When the newest nightly database dump finished.", unit="s"),
+        Series("selecta_backup_max_age_seconds", "gauge",
+               "How old the newest dump may be in this environment before it alerts.", unit="s"),
         Series("selecta_maintenance_leader_renewed_timestamp_seconds", "gauge",
                "When the maintenance leader last renewed its term.", unit="s"),
     )
