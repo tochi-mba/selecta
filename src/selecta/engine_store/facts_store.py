@@ -148,6 +148,18 @@ def _admit(
     return old
 
 
+def _one_save_at_a_time(store: EngineStore, connection: sa.Connection, song_id: int) -> None:
+    """Saves of one song's facts take turns, each holding its turn to the end of its write.
+    SQLite's write transaction already holds the whole file (`BEGIN IMMEDIATE`); PostgreSQL
+    takes a lock on the song for the transaction. A lock on the song, not on its analysis row,
+    since a first measurement has no row yet."""
+    if connection.dialect.name == "postgresql":
+        connection.execute(
+            sa.text("SELECT pg_advisory_xact_lock(hashtext(:name))"),
+            {"name": f"selecta.facts:{store.workspace_id}:{song_id}"},
+        )
+
+
 def _publish(artifacts: ArtifactStore, key: str, facts: SongFacts) -> None:
     with tempfile.TemporaryDirectory(prefix="selecta-facts-") as folder:
         path = Path(folder) / "features.npz"
@@ -168,7 +180,12 @@ def save(
     """Store one catalogue song's facts. `LookupError` when the song isn't this workspace's;
     `FactsRefused` when the hash doesn't name it, the facts don't pass `facts.check`, a
     measurement that `wins` over these is already stored, or the workspace is full. `duration`
-    is the decoded length a worker measured, used only when the catalogue has none."""
+    is the decoded length a worker measured, used only when the catalogue has none.
+
+    Two saves of one song take turns: the arrays are published inside the write that applies
+    the provenance rule, behind a lock on the song, so the row and the arrays under its key are
+    always the same upload's (T-20261126-6aaa). Uploads of the same implementation share a key,
+    and published before the write, the losing upload's arrays could outlast the winner's."""
     with store.read() as connection:
         song = _song(store, connection, song_id)
         if song is None:
@@ -181,23 +198,24 @@ def save(
         version = version_of(facts.implementation, facts.source)
         key = features_key(store.workspace_id, song["content_sha256"], version)
         resolved_audio_id = audio_id or song.get("audio_id")
-        # refused before anything is uploaded, and again below in case another write came first
+        # refused before the write waits its turn, and again in it in case another came first
         _admit(store, connection, song_id, facts, _stamp(db_now(connection)))
-    _publish(artifacts, key, facts)
-    if resolved_audio_id:
-        from selecta.engine_store.songs import audio_features_key
-
-        try:
-            _publish(
-                artifacts,
-                audio_features_key(store.workspace_id, str(resolved_audio_id), version),
-                facts,
-            )
-        except Exception:  # noqa: BLE001
-            pass
     with store.write() as connection:
+        _one_save_at_a_time(store, connection, song_id)
         measured_at = _stamp(db_now(connection))
         old = _admit(store, connection, song_id, facts, measured_at)
+        _publish(artifacts, key, facts)
+        if resolved_audio_id:
+            from selecta.engine_store.songs import audio_features_key
+
+            try:
+                _publish(
+                    artifacts,
+                    audio_features_key(store.workspace_id, str(resolved_audio_id), version),
+                    facts,
+                )
+            except Exception:  # noqa: BLE001
+                pass
         upsert(
             connection,
             analysis,

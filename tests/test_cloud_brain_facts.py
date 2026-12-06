@@ -12,6 +12,7 @@ import base64
 import copy
 import dataclasses
 import json
+import threading
 
 import numpy as np
 import pytest
@@ -345,6 +346,76 @@ def test_a_correction_wins_over_the_measurement_and_clears(world):
     assert facts_store.measured(world["store"])["songs"][0]["override_camelot"] is None
     with pytest.raises(song_facts.FactsRefused):
         facts_store.set_correction(world["store"], world["song_id"], 900.0, None)
+
+
+class _SecondUploadMidway(LocalArtifactStore):
+    """An artifact store whose first publish lets a second save of the same song run, as a
+    second upload arriving while the first is still going up would."""
+
+    def __init__(self, root, second) -> None:
+        super().__init__(root)
+        self.second = second
+        self.thread: threading.Thread | None = None
+
+    def publish(self, key, path):
+        made = super().publish(key, path)
+        if self.thread is None:
+            done = threading.Event()
+
+            def run() -> None:
+                try:
+                    self.second(self)
+                finally:
+                    done.set()
+
+            self.thread = threading.Thread(target=run)
+            self.thread.start()
+            # Published before the write, the second save finished here, between this upload
+            # and this save's own row. Taking turns, it waits for this save's write to end.
+            done.wait(timeout=2.0)
+        return made
+
+
+def _two_uploads_at_once(engine, workspace: str, song_id: int, folder) -> LocalArtifactStore:
+    """The same song's facts uploaded twice at once by one implementation, 120 then 126 BPM."""
+    store = EngineStore(engine, workspace)
+    first, sha, _ = _facts(1)
+    second, _, _ = _facts(1, bpm=126.0)
+    failed: list[Exception] = []
+
+    def again(artifacts) -> None:
+        try:
+            facts_store.save(store, artifacts, song_id, second, content_sha256=sha)
+        except Exception as error:  # noqa: BLE001  (asserted below, in the test's own thread)
+            failed.append(error)
+
+    artifacts = _SecondUploadMidway(folder, again)
+    facts_store.save(store, artifacts, song_id, first, content_sha256=sha)
+    assert artifacts.thread is not None
+    artifacts.thread.join(timeout=60)
+    assert not artifacts.thread.is_alive() and failed == []
+    return artifacts
+
+
+def test_two_uploads_of_one_song_at_once_keep_one_uploads_row_and_arrays(world, tmp_path):
+    """T-20261126-6aaa: uploads of one implementation share a key, so the second's arrays could
+    land between the first's upload and the first's row, and the song kept the first's numbers
+    with the second's arrays. Taking turns, the second waits, then wins as the newer."""
+    artifacts = _two_uploads_at_once(
+        world["engine"], world["workspace"], world["song_id"], tmp_path / "racing"
+    )
+    loaded = stored.load_song(world["store"], artifacts, world["song_id"])
+    assert loaded.bpm == pytest.approx(126.0)
+    direct = song_info(world["song_id"], 1, title="Song 1", artist="Artist 1", bpm=126.0)
+    _same_song(loaded, direct)
+
+
+def test_postgres_two_uploads_of_one_song_at_once_take_turns(postgres_engine, tmp_path):
+    workspace = new_id()
+    song = _catalogue_song(postgres_engine, workspace, 1)
+    artifacts = _two_uploads_at_once(postgres_engine, workspace, song, tmp_path / "racing")
+    loaded = stored.load_song(EngineStore(postgres_engine, workspace), artifacts, song)
+    _same_song(loaded, song_info(song, 1, title="Song 1", artist="Artist 1", bpm=126.0))
 
 
 def test_postgres_keeps_one_workspaces_facts_from_another(postgres_engine, tmp_path):

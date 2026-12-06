@@ -2,7 +2,7 @@
 id: T-20261126-6aaa
 title: Two facts uploads for one song at once can leave arrays from the losing one
 area: storage
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-26
