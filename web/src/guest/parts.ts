@@ -55,10 +55,10 @@ export function art(song: Song | null, size = '', ...extra: (Node | null)[]): HT
 }
 
 /** Three bars that say music is playing: standing at three heights while it plays, low and soft
- * when it is paused or nothing is on. With the song's measured tempo (`rooms.feed_tempo`,
- * `style` from rooms/beat.ts) they pulse at it; without one they stand still. */
-export function bars(on: boolean, style?: string): HTMLElement {
-  return h('span', { className: 'g-eq', 'aria-hidden': 'true', 'data-on': on, 'data-beat': on && style ? '' : undefined, style: on && style ? style : undefined }, h('i'), h('i'), h('i'));
+ * when it is paused or nothing is on. With the song's measured tempo (`rooms.feed_tempo`) they
+ * carry `data-beat`, and rooms/beat.ts marks each beat; without one they stand still. */
+export function bars(on: boolean, beat = false): HTMLElement {
+  return h('span', { className: 'g-eq', 'aria-hidden': 'true', 'data-on': on, 'data-beat': on && beat ? '' : undefined }, h('i'), h('i'), h('i'));
 }
 
 /** A song's two lines: title, then artist and length. */
