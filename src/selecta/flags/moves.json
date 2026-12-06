@@ -384,6 +384,11 @@
       "about": "Over the overlap, the next song's bass and treble are eased toward the first song's, then back to its own sound, so the change in tone is gentle.",
       "default": true
     },
+    "audit.entry_before_shaping": {
+      "label": "Level check before a build",
+      "about": "A filter drop, drop swap or loop roll thins the playing song over its last bars so the next one slams in full. The check that the next song does not come in too loud now compares it with the playing song before that thinning began, not with the thinned bars, as it already did before a drop lift's bass kill. It changes no sound, only where the check listens; the planner writes where the thinning starts into the script, so the device's own check reads the same place. On with measured evidence (T-20261204-ce7f): two synthetic songs at one loudness read a filter drop 9.2 dB, a loop roll 4.0 dB and a drop swap 3.5 dB louder than the playing song, failing the 2.5 dB limit every time, so every one was repaired away; read before the thinning they read 0.7, 0.2 and 2.9 dB (the drop swap still high-passes the playing song from the clip's start, T-20261206-bdd7), a plain cut is unchanged at 0.9 dB, and a next song 1 dB hotter reads 1 dB higher. Off: the check reads the thinned bars, as before.",
+      "default": true
+    },
     "render.device_stretch": {
       "label": "Cleaner tempo changes on this device",
       "about": "When this device makes a transition ahead and has to speed a song up or slow it down to match the other, it uses a higher quality time stretch (Signalsmith Stretch) instead of the browser's simple one, so held notes and voices sound smoother. Off: the simple stretch, as before. Nothing leaves the device either way.",

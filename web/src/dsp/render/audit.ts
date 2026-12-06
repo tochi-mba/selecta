@@ -24,6 +24,8 @@ export const VOCAL_OVERLAP_LIMIT = 2.0;
 export const QUIET_LIMIT_SECONDS = 1.2;
 export const MIN_ENERGY_RATIO = 0.22;
 export const ENTRY_LEVEL_LIMIT_DB = 2.5;
+/** `ENTRY_SHAPED_LEAST_SECONDS`: the least of A, read before a shaped exit, the entry level measures. */
+export const ENTRY_SHAPED_LEAST_SECONDS = 0.4;
 export const LEVEL_FALL_LIMIT_DB = 3.5;
 export const TRUE_PEAK_LIMIT_DB = -1.0;
 export const LOW_CLASH_LIMIT = 0.15;
@@ -251,14 +253,25 @@ function killedFrom(script: TransitionScript): number {
   return typeof kill === 'number' ? kill : Infinity;
 }
 
+/** `_shaped_from`: where A's exit shaping begins (`meta.entry_from`, written by the planner's
+ * finishing pass with audit.entry_before_shaping on: a filter drop's sweep, a drop swap's breath, a
+ * loop roll's roll), or infinity. A is thinned there on purpose, so its level is read before it. */
+function shapedFrom(script: TransitionScript): number {
+  const at = script.meta.entry_from;
+  return typeof at === 'number' && Number.isFinite(at) ? at : Infinity;
+}
+
 function entryLevel(rendered: Rendered): Check {
   const [start, end] = rendered.script.overlap;
   const window = Math.trunc(3.0 * SAMPLE_RATE);
-  const aEnd = Math.trunc(Math.min(start, killedFrom(rendered.script)) * SAMPLE_RATE);
+  const shaped = shapedFrom(rendered.script);
+  const aEnd = Math.trunc(Math.min(start, killedFrom(rendered.script), shaped) * SAMPLE_RATE);
   const bBegin = Math.trunc(end * SAMPLE_RATE);
   const length = rendered.audio[0].length;
   const beforeFrom = Math.max(0, aEnd - window);
-  if (span(beforeFrom, aEnd, length) < SAMPLE_RATE || span(bBegin, bBegin + window, length) < SAMPLE_RATE) {
+  // a shaped exit keeps only 15 percent of its lead plain: read what there is of it
+  const least = shaped < start ? Math.trunc(ENTRY_SHAPED_LEAST_SECONDS * SAMPLE_RATE) : SAMPLE_RATE;
+  if (span(beforeFrom, aEnd, length) < least || span(bBegin, bBegin + window, length) < SAMPLE_RATE) {
     return check('entry level', true, 0.0, ENTRY_LEVEL_LIMIT_DB, 'dB', null, 'too short');
   }
   const jump = levelDb(rendered.audio, bBegin, bBegin + window) - levelDb(rendered.audio, beforeFrom, aEnd);

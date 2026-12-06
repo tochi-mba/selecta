@@ -20,6 +20,8 @@ SEAM_BASELINE = MappingProxyType(
         "analysis.drops": True,
         "analysis.phrases": True,
         "analysis.vocal_sense": True,
+        # seams cached before it read a shaped exit's level from its thinned bars
+        "audit.entry_before_shaping": False,
         "move.acapella_out": False,
         "move.backspin": False,
         "move.bass_swap_blend": True,

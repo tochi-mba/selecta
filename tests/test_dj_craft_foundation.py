@@ -73,7 +73,12 @@ SHIPPED_ON = (
 rated good every time it played (the backspin once its gap was closed)."""
 
 
-AS_RECORDED = {flag: False for flag in SHIPPED_ON}
+AUDIT_ON = ("audit.entry_before_shaping",)
+"""Turned on by default with measured evidence after the cached seams were made: the entry level
+read before a shaped exit (T-20261204-ce7f), which changes which seams pass, so it keys them."""
+
+
+AS_RECORDED = {flag: False for flag in (*SHIPPED_ON, *AUDIT_ON)}
 
 
 def _recorded(answers: dict[str, bool]):
@@ -136,6 +141,7 @@ def test_finishing_changes_nothing_with_the_craft_flags_off(as_recorded):
         "render.tone_match",
         "planner.drop_lift",
         "render.low_duck",
+        "audit.entry_before_shaping",
     ]
     assert finish(None, None, None) is None
     assert finish(script, None, None) is script

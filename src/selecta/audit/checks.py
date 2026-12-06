@@ -7,6 +7,7 @@ for. Each failure names the fix most likely to help.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -45,6 +46,10 @@ VOCAL_OVERLAP_LIMIT = 2.0
 QUIET_LIMIT_SECONDS = 1.2
 MIN_ENERGY_RATIO = 0.22
 ENTRY_LEVEL_LIMIT_DB = 2.5
+ENTRY_SHAPED_LEAST_SECONDS = 0.4
+"""The least of A, read before a shaped exit (`_shaped_from`), the entry level measures: a filter
+drop's sweep covers at most 85 percent of its lead, which is at least 3 s, so at least 0.45 s of
+A plays plain (more than a beat at any tempo the moves allow)."""
 LEVEL_FALL_LIMIT_DB = 3.5
 TRUE_PEAK_LIMIT_DB = -1.0
 LOW_CLASH_LIMIT = 0.15
@@ -339,15 +344,29 @@ def _killed_from(script: TransitionScript) -> float:
     return float("inf")
 
 
+def _shaped_from(script: TransitionScript) -> float:
+    """Where A's exit shaping begins (`meta["entry_from"]`, written by the finishing pass with
+    `audit.entry_before_shaping` on: a filter drop's sweep, a drop swap's breath, a loop roll's
+    roll), or infinity. A is thinned there on purpose for B to slam in, so its level is read
+    before it, as before a drop lift's kill."""
+    at = script.meta.get("entry_from")
+    if isinstance(at, (int, float)) and not isinstance(at, bool) and math.isfinite(at):
+        return float(at)
+    return float("inf")
+
+
 def _entry_level(rendered: Rendered) -> Check:
     script = rendered.script
     start, end = script.overlap
     window = int(3.0 * SAMPLE_RATE)
-    a_end = int(min(start, _killed_from(script)) * SAMPLE_RATE)
+    shaped = _shaped_from(script)
+    a_end = int(min(start, _killed_from(script), shaped) * SAMPLE_RATE)
     b_begin = int(end * SAMPLE_RATE)
     before = rendered.audio[max(0, a_end - window) : a_end]
     after = rendered.audio[b_begin : b_begin + window]
-    if before.shape[0] < SAMPLE_RATE or after.shape[0] < SAMPLE_RATE:
+    # a shaped exit keeps only 15 percent of its lead plain: read what there is of it
+    least = int(ENTRY_SHAPED_LEAST_SECONDS * SAMPLE_RATE) if shaped < start else SAMPLE_RATE
+    if before.shape[0] < least or after.shape[0] < SAMPLE_RATE:
         return Check("entry level", True, 0.0, ENTRY_LEVEL_LIMIT_DB, "dB", detail="too short")
     level = lambda x: 20.0 * np.log10(max(float(np.sqrt(np.mean(x**2))), 1e-6))  # noqa: E731
     jump = float(level(after) - level(before))

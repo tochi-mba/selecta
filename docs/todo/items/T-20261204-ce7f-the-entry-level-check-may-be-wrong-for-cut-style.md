@@ -2,7 +2,7 @@
 id: T-20261204-ce7f
 title: The entry level check may be wrong for cut-style moves
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-04
