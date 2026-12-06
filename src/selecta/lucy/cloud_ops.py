@@ -700,10 +700,9 @@ def _build() -> Bundle:
     )
     b.define(
         "tracks.mixableWith",
-        "Find library songs that transition cleanly with a seed song (tempo lock, half/double "
-        "time, Camelot harmony, energy, and predicted move). Give `song` (one track or mix song), "
-        "optional `from` pool, `direction` (next or prev), `mode` (seamless, energy_lift, "
-        "creative, cooldown), and `limit` (1 to 25).",
+        "Library songs that transition cleanly with one song (tempo lock, half or double time, "
+        "Camelot harmony, energy and the predicted move), best first. Give `song`, or "
+        "`from_song` for a song of the mix; `from` narrows the pool; `limit` is 1 to 25.",
         object_schema({
             "song": ref(Tracks).optional(),
             "from_song": ref(MixSongs).optional(),
@@ -717,11 +716,9 @@ def _build() -> Bundle:
     )
     b.define(
         "mix.sequence",
-        "Order a set of songs (2 to 200) for the smoothest, most creative transitions using "
-        "tempo/key/energy-arc optimization, minimizing rough jumps and cuts. Returns the reordered "
-        "songs ready to preview or build into a mix. Optional `arc` (wave, build, peak, chill, "
-        "journey), `feel` (balanced, seamless, punchy, creative), and optional pinned `start` / "
-        "`end` song.",
+        "Order 2 to 200 songs for the smoothest, most creative transitions by tempo, key and "
+        "an energy `arc`, avoiding rough jumps and cuts. Returns them in that order, ready to "
+        "preview or propose. `start` and `end` pin the first and last song.",
         object_schema({
             "from": ref(Tracks),
             "arc": enum_schema("wave", "build", "peak", "chill", "journey").optional(),
@@ -748,11 +745,11 @@ def _build() -> Bundle:
     )
     b.define(
         "proposals.new",
-        "Propose a new mix of these songs (2 to 200). Set `auto_order: true` (or run mix.sequence "
-        "first) so Selecta orders them for smooth, varied transitions instead of accidental tempo "
-        "or key cliffs, unless the person asked for an exact song order. Leave never_play songs "
-        "out unless the person named them. The person sees it in the Your mix pane; nothing "
-        "is saved until they press Save.",
+        "Propose a new mix of these songs (2 to 200). Set `auto_order: true` (or run "
+        "mix.sequence first) so Selecta orders them for smooth, varied transitions, unless the "
+        "person asked for an exact song order. Leave never_play songs out unless the person "
+        "named them. The person sees it in the Your mix pane; nothing is saved until they press "
+        "Save.",
         object_schema({
             "from": ref(Tracks),
             "name": string_schema(),

@@ -234,80 +234,68 @@ def _previewer(kind: str) -> Callable[[Any], Any]:
 
 
 _SONGS = "a song: $found[1], $mix[3], $playing"
+# No action's words say that it waits for the person: the plan prompt's action paragraph says
+# it once for all of them (`cloud_prompt._PLAN_ACTIONS`, sent whenever they are offered), and
+# WeftAI's effect line says it for each one that always asks. Every word here goes out on every
+# turn (tests/test_lucy_cloud_facts_ops.py holds the tool to a size).
 DEFINITIONS: tuple[tuple[str, str, Any, list[dict[str, Any]]], ...] = (
-    ("mix.apply",
-     "Apply Lucy's proposed change to the mix that plays. Waits for the person to accept it.",
+    ("mix.apply", "Apply Lucy's proposed change to the mix that plays.",
      object_schema({"revision": string_schema()}), []),
-    ("mix.playNew",
-     "Play Lucy's proposed new mix, after this song or now. Waits for the person to accept "
-     "it.", object_schema({"revision": string_schema()}), []),
-    ("mix.saveDraft",
-     "Save songs as a draft in My Mixes (left out: the current mix). Waits for the person "
-     "to accept it.",
+    ("mix.playNew", "Play Lucy's proposed new mix, after this song or now.",
+     object_schema({"revision": string_schema()}), []),
+    ("mix.saveDraft", "Save songs as a draft in My Mixes (left out: the current mix).",
      object_schema({"from": ref(description="the songs, e.g. $picked").optional(),
                     "name": string_schema().optional()}),
      [{"input": {"from": "$picked", "name": "Sunday warm-up"}}]),
-    ("mix.playNext",
-     "Put one song right after the song playing now. Waits for the person to accept it.",
+    ("mix.playNext", "Put one song right after the song playing now.",
      object_schema({"song": ref(description=_SONGS)}), [{"input": {"song": "$found[1]"}}]),
-    ("mix.skipTo",
-     "Jump to a song of the current mix now. Waits for the person to accept it.",
+    ("mix.skipTo", "Jump to a song of the current mix now.",
      object_schema({"song": ref(description="a song of the current mix, e.g. $mix[5]")}),
      [{"input": {"song": "$mix[5]"}}]),
     ("mix.steer",
      "Add songs after the one playing that build up (lift), hold steady (hold) or cool "
-     "down (calm). Waits for the person to accept it.",
+     "down (calm).",
      object_schema({"direction": enum_schema("lift", "hold", "calm"),
                     "songs": integer_schema().min(1).max(8).optional()}),
      [{"input": {"direction": "lift", "songs": 4}}]),
     ("mix.transition",
      "Choose the move into a song of the current mix (for example bass_swap_blend, "
-     "echo_out, filter_sweep, cut_on_one or auto). Waits for the person to accept it.",
+     "echo_out, filter_sweep, cut_on_one or auto).",
      object_schema({"pair": ref(description="the transition: $nextSeam, $mix[4,5] or the "
                                             "song it leads into"),
                     "move": string_schema()}),
      [{"input": {"pair": "$nextSeam", "move": "echo_out"}}]),
     ("mix.lock",
      "Keep a song of the current mix in its place through later changes (locked false lets "
-     "it go). Waits for the person to accept it.",
+     "it go).",
      object_schema({"song": ref(description="a song of the current mix, e.g. $mix[1]"),
                     "locked": boolean_schema().optional()}),
      [{"input": {"song": "$mix[1]"}}]),
-    ("songs.neverPlay",
-     "Mark songs never play (never false lets them play again). Waits for the person to "
-     "accept it.",
+    ("songs.neverPlay", "Mark songs never play (never false lets them play again).",
      object_schema({"songs": ref(description="the songs, e.g. $found"),
                     "never": boolean_schema().optional()}),
      [{"input": {"songs": "$found[2]"}}]),
-    ("songs.favourite",
-     "Mark songs as favourites (favourite false takes them out). Waits for the person to "
-     "accept it.",
+    ("songs.favourite", "Mark songs as favourites (favourite false takes them out).",
      object_schema({"songs": ref(description="the songs, e.g. $playing"),
                     "favourite": boolean_schema().optional()}),
      [{"input": {"songs": "$playing"}}]),
-    ("transitions.rate",
-     "Rate a prepared transition good or bad, as the editor's buttons do. Waits for the "
-     "person to accept it.",
+    ("transitions.rate", "Rate a prepared transition good or bad, as the editor's buttons do.",
      object_schema({"pair": ref(description="the transition: $nextSeam or $mix[4,5]"),
                     "rating": enum_schema("good", "bad")}),
      [{"input": {"pair": "$nextSeam", "rating": "good"}}]),
     ("room.open",
      "Open a room guests can join to request songs (preset: House Party, Dinner Chill or "
-     "Family Clean). Waits for the person to accept it.",
+     "Family Clean).",
      object_schema({"name": string_schema(), "preset": string_schema().optional()}),
      [{"input": {"name": "Friday night", "preset": "House Party"}}]),
-    ("room.end", "End the person's open room. Waits for the person to accept it.",
-     object_schema({}), []),
+    ("room.end", "End the person's open room.", object_schema({}), []),
     ("room.requests",
-     "Take (accept) or turn down (decline) songs guests asked for in the open room. Waits "
-     "for the person to accept it.",
+     "Take (accept) or turn down (decline) songs guests asked for in the open room.",
      object_schema({"requests": ref(description="room requests, e.g. $requests[1,2]"),
                     "decision": enum_schema("accept", "decline")}),
      [{"input": {"requests": "$requests[1]", "decision": "accept"}}]),
-    ("playback.moveTo",
-     "Move the music to another of the person's open devices, by its name. Waits for the "
-     "person to accept it.", object_schema({"device": string_schema()}),
-     [{"input": {"device": "Kitchen speaker"}}]),
+    ("playback.moveTo", "Move the music to another of the person's open devices, by its name.",
+     object_schema({"device": string_schema()}), [{"input": {"device": "Kitchen speaker"}}]),
 )
 
 

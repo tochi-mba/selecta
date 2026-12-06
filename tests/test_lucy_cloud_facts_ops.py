@@ -13,11 +13,20 @@ from cloud_party import ALICE, CAROL
 from test_lucy_cloud_ops import cloud, run, step, turn  # noqa: F401  (cloud is a fixture)
 
 from selecta.billing import live_prices
-from selecta.lucy import cloud_facts, cloud_facts_ops, cloud_ops
+from selecta.lucy import cloud_facts, cloud_facts_ops, cloud_jobs, cloud_ops, cloud_weft
 
 pytest_plugins = ("cloud_party",)
 
 FACTS_OPS = ("plans.list", "account.me")
+TURN_TOOL_BUDGET = 13_500
+"""The most characters (the loose dialect's description and schema together) the tool of any
+one turn may have, since every word of it goes out on every turn. Measured on 6 Dec 2026: 13,213
+on the Rooms page, the largest, with page jobs, memory and the one-click actions on (all on by
+default) in the default trimmed set, and 11,407 on no page. The budget was 11,000 for the whole
+bundle, set when the whole bundle was 6,072 (4cab7932). Since 7953ea18 a turn is offered only
+its own page's operations, so the whole bundle (16,798) is no tool a turn is sent; the one-click
+actions then added 4,537 characters (2753568b) and the transition operations 2,040 (b6ec6cb3).
+Their words were trimmed by 675 a turn to fit. Growing past this is a decision: trim first."""
 
 
 def changed_prices() -> live_prices.PriceList:
@@ -116,15 +125,28 @@ def size(bound) -> int:
     return len(bound.description) + len(json.dumps(bound.schema))
 
 
+def largest_turn_tool() -> tuple[int, str]:
+    """The size of the largest tool one turn is sent, and its page: every page, with every
+    default on, in the default operation set."""
+    sizes = []
+    for page in ("", *cloud_jobs.slices(True)):
+        bound = cloud_weft.binding(proposals_on=True, dialect="loose", ops=cloud_weft.OPS[0],
+                                   slice=page, jobs=True, memory=True, actions=True).text
+        sizes.append((size(bound), page or "no"))
+    return max(sizes)
+
+
 def test_the_two_operations_stay_small_in_the_loose_dialect():
-    """Every word of the one tool is sent on every turn, so the facts operations are held to a
-    budget: measured in characters of the loose dialect's description and schema together."""
+    """Every word of a turn's one tool is sent on every turn, so the facts operations are held
+    to a budget, and so is the largest tool a turn is sent: measured in characters of the loose
+    dialect's description and schema together."""
     bundle = cloud_ops.bundle()
     everything = bundle.bound(dialect="loose")
     without = bundle.bound(include=lambda op: op.name not in FACTS_OPS, variant="no-facts",
                            dialect="loose")
     assert 0 < size(everything) - size(without) <= 400
-    assert size(everything) <= 11_000
+    measured, page = largest_turn_tool()
+    assert measured <= TURN_TOOL_BUDGET, f"the {page} page's tool is {measured} characters"
 
 
 def test_no_price_plan_name_or_count_is_typed_into_the_operations():
