@@ -94,6 +94,9 @@ WORKER_ONLY = (
     # cpu-heavy worker; the API loads engine_studio for its names and hashes alone.
     ("selecta.workers.engine_studio", "prepare_studio"),
     ("selecta.workers.engine_studio", "render_studio_seam"),
+    # The Desktop development launcher's app factory: it raises outside SELECTA_MODE=local. Cloud
+    # modules load dev_server only for its console trace (`say`, `tracing`).
+    ("selecta.dev_server", "application"),
 )
 """The functions in API-loaded modules that may import an analysis library when they run."""
 

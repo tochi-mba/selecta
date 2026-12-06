@@ -35,12 +35,16 @@ Read this before changing anything. It is the one entry point for any AI working
 - Pages reflow when a flag is off; the layout sweeps check it.
 - Flags default on. A flag ships off only when its feature is not ready, with the reason in its `about`. New transition moves ship off until the owner has heard them; a flag waiting on listening may go on with test or measurement evidence written into its `about`.
 - Never decide money (prices, plans, packs), legal wording, or anything that deletes data by switching a flag: those stay off for the owner.
+- A test of the old behaviour names its flag off itself (`flags.use("-x")` or `flags.bound({...})`), so turning a default on never breaks it. `flags.use` replaces earlier binds.
+- A flag that changes what a transition sounds like is listed in `planner_core/seam_baseline.py` as it stood when the cached seams were made; leave that record alone, and when such a default goes on, add it to the measured list in `tests/test_dj_craft_foundation.py`.
 - After adding or changing a flag, regenerate the catalogue with a temporary home: `SELECTA_HOME=$(mktemp -d) python -m selecta.cli flags --markdown docs/flags.md`.
 
 **Code quality** (see `docs/engineering/code-smell-audit-2026-12.md`)
-- Search before you write a helper (`rg "def <name>|function <name>"`). Reuse the shared ones; never copy a function into your module. The 6 Dec 2026 audit found 28 copies of one flag helper and 18 of one SQL builder.
-- Every empty `catch` or `except: pass` says in one line why ignoring the error is right; otherwise handle or report it.
+- Search before you write a helper (`rg "def <name>|function <name>"`). Reuse the shared ones; never copy a function into your module. The 6 Dec 2026 audit found 28 copies of one flag helper and 18 of one SQL builder. The shared homes: `flags.on_if_known` ("an unknown flag counts as off"), `flags.carry` (run a thread with the caller's flags), `persistence.one_of` (a CHECK's `IN (...)`), `persistence.insert_ignore`. `tests/test_smell_guards.py` fails on a copy of these or of any function in another module.
+- Every empty `catch` or `except: pass` says in one line why ignoring the error is right; otherwise handle or report it. `web/src/smellGuards.test.ts` fails on one with no reason, and on an export nothing uses.
 - Delete code nothing uses; do not export for a future reader.
+- Server code never calls `print`: use the module's logger (`log = logging.getLogger(__name__)`); the development console trace goes through `dev_server.say`.
+- The Cloud API, gateway and maintenance service must not load torch, librosa, scipy and the other analysis libraries, even through an import inside a function (`tests/test_cloud_api_import_weight.py`). Keep analysis imports in worker-only modules.
 - No file over 1,000 lines (`tests/test_file_length.py`): split first, then add. Keep functions short enough to read.
 - Run `python tools/smell_scan.py <scratch dir>` after a large change and compare with the audit.
 
@@ -62,10 +66,11 @@ Read this before changing anything. It is the one entry point for any AI working
 
 - **Never run a whole suite locally.** Run the tests that cover your change, by file, `-k` or line, one worker, every command under a time limit (10 minutes at most). CI on the pull request runs everything.
 - Python: `python -m pytest -q tests/test_x.py`; lint with `python -m ruff check <files>`.
-- Web: `pnpm -C web exec tsc -b` before pushing web changes; `pnpm -C web exec vitest run <one file>`.
+- Web: `pnpm -C web exec tsc -b` before pushing web changes; `pnpm -C web exec vitest run <one file>`. Web changes also run the guard tests that read the whole source tree: `src/singleOwner.test.ts` (one audio owner), `src/state/pollingPolicy.test.ts` (every timer listed in `state/pollingPolicy.ts`, polls through `useVisiblePoll`), `src/overhaulBans.test.ts`, `src/smellGuards.test.ts`, `src/styles/hover-guard.test.ts` (`:hover` only inside `@media (hover: hover) and (pointer: fine)`) and `src/styles/spacing-tokens.test.ts` (spacing is a `--space-*` token).
 - Browser: `pnpm -C web exec playwright test e2e/<spec> --workers=1` (Cloud: `-c playwright.cloud.config.ts`). See `docs/engineering/testing.md`.
 - Tests use temporary homes and `tests/e2e_server.py`'s made-up library. Never touch `~/.selecta` or the owner's music; if real measurements are needed, read a copy in a temporary folder.
 - Code first, tests after: write the change, then run its tests.
+- A push to a branch cancels its earlier CI run, so when many commits land in a row the Python shards may never report. Before calling a branch green, read one run that finished.
 
 ## Safety
 
