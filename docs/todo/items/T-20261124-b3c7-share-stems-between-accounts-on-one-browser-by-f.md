@@ -2,7 +2,7 @@
 id: T-20261124-b3c7
 title: Share stems between accounts on one browser by fingerprint
 area: library
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-24

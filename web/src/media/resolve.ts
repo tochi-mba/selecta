@@ -20,8 +20,11 @@ export type ResolvedTrack = {
   /** Which path answered; device when absent (the plain device resolver). */
   source?: MusicSource;
   /** The file on this device that answered: its catalogue song id (a version's own id when the
-   * song has several) and the content hash its bytes are checked against before they play. */
-  held?: { songId: number; sha: string };
+   * song has several) and the content hash its bytes are checked against before they play.
+   * `proven`: this workspace has proven that hash from the bytes (imported by reading them, or
+   * checked since, as `provenHashes`), so derived data shared by it may be read before they play;
+   * a remembered fingerprint or a file found changed proves nothing yet (ADR-0469). */
+  held?: { songId: number; sha: string; proven?: boolean };
   /** cloud.studio_seams: the linear gain this song must play at, the one its transition from the
    * cloud was made at. Absent everywhere else: the engine measures the song itself. */
   level?: number;
@@ -57,7 +60,9 @@ export function makeResolver(
   return async (songId) => {
     const session = store.sessionFile(songId);
     const song = await store.get(songId);
-    const held = song ? { held: { songId, sha: song.identity.content_sha256 } } : {};
+    const held = song
+      ? { held: { songId, sha: song.identity.content_sha256, proven: !song.fingerprint && song.availabilityIssue !== 'changed' } }
+      : {};
     if (session) {
       // A song whose hash came from the fingerprint memo is checked once against the bytes
       // before they first play (ADR-0469 memo rule); a picked file this import hashed itself is not.

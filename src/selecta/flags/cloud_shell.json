@@ -217,6 +217,16 @@
       "default": true,
       "kind": "release",
       "owner": "library"
+    },
+    "cloud.shared_stems": {
+      "label": "Stems shared between accounts on one browser",
+      "about": "Stems the player splits ahead of a transition are kept under the song's content hash, so another account on this browser playing the same file reuses them instead of splitting it again (ADR-0469). Only within this browser's own storage, and nothing leaves the device. An account reads them only for a file it has proven it holds by hashing it here, and stems split from a hosted copy this device has not hashed stay that account's own. Off: every account's stems are its own, as before.",
+      "requires": ["cloud.content_cache", "cloud.browser_stems"],
+      "surfaces": ["cloud.listen"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
     }
   }
 }
