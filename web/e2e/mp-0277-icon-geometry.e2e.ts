@@ -80,6 +80,7 @@ test('MP-0277-02 compact, toolbar, standard and hero icons draw at 14, 16, 20 an
     });
   })();
   expect(tokens).toEqual({ '--icon-compact': '14px', '--icon-toolbar': '16px', '--icon-size': '20px', '--icon-hero': '28px' });
+  const face = Boolean(((await (await request.get('/api/status')).json()).flags ?? {})['lucy.character']);
   for (const width of WIDTHS) {
     const slots = new Set<string>();
     for (const route of ['/library', '/mix/current/edit', '/mixes/lucy', '/mixes']) {
@@ -91,8 +92,10 @@ test('MP-0277-02 compact, toolbar, standard and hero icons draw at 14, 16, 20 an
         slots.add(icon.size);
       }
     }
-    // Lucy's 28px mark is hidden on phones (lucy.css), so the hero slot is drawn from 768px up
-    expect([...slots].sort(), `slots drawn at ${width}px`).toEqual(width < 768 ? ['compact', 'standard', 'toolbar'] : ['compact', 'hero', 'standard', 'toolbar']);
+    // Lucy's 28px mark is hidden on phones (lucy.css), so the hero slot is drawn from 768px up; with
+    // lucy.character on her face takes the mark's place (3114e10c) and no page here draws a hero icon
+    const hero = width >= 768 && !face;
+    expect([...slots].sort(), `slots drawn at ${width}px`).toEqual(hero ? ['compact', 'hero', 'standard', 'toolbar'] : ['compact', 'standard', 'toolbar']);
   }
 });
 
@@ -148,7 +151,14 @@ test('MP-0277-03 icon-to-words gaps hold in default, wrapped and busy states', a
     const move = page.locator('.timeline [data-move="down"]').first();
     // boxes are read in the viewport, and the click scrolls a button below the fold into view first
     await move.scrollIntoViewIfNeeded();
-    const before = await move.locator('svg').boundingBox();
+    // read against the timeline, so a scroll the click makes (a header or the mini-player over the
+    // button) is not taken for the icon moving; anything that shifts inside the timeline still shows
+    const place = () => move.evaluate((button) => {
+      const icon = button.querySelector('svg')!.getBoundingClientRect();
+      const timeline = button.closest('.timeline')!.getBoundingClientRect();
+      return { x: icon.x - timeline.x, y: icon.y - timeline.y, width: icon.width, height: icon.height };
+    });
+    const before = await place();
     let release = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
     await page.route('**/api/mix/**', async (route) => {
@@ -158,7 +168,7 @@ test('MP-0277-03 icon-to-words gaps hold in default, wrapped and busy states', a
     });
     await move.click();
     await expect(move).toHaveAttribute('aria-busy', 'true');
-    const during = await move.locator('svg').boundingBox();
+    const during = await place();
     expect(during, `busy move icon at ${width}px`).toEqual(before);
     release();
     await page.unrouteAll({ behavior: 'wait' });
