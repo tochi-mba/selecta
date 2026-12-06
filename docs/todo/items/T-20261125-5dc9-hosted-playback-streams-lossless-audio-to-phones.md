@@ -2,7 +2,7 @@
 id: T-20261125-5dc9
 title: Hosted playback streams lossless audio to phones: design a compressed stream
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25
