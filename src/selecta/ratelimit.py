@@ -71,6 +71,9 @@ STRICT: tuple[tuple[re.Pattern[str], str | None, Rule], ...] = (
     (re.compile(r"^/api/(onboarding/complete|account/sign-out-everywhere)$"), "POST",
      Rule("account_change", 10, 5)),
     (re.compile(r"^/api/account$"), "DELETE", Rule("account_change", 10, 5)),
+    # sending the verification email again (identity.verify_email): the email itself is held to
+    # one a minute in the database; this only stops a hammered button costing a transaction each
+    (re.compile(r"^/api/account/verification-email$"), "POST", Rule("verify_email", 6, 3)),
     # the must-have survey (survey.routes): answered once, so a few presses a minute and no more
     (re.compile(r"^/api/account/survey(/dismiss)?$"), "POST", Rule("survey", 6, 3)),
     # browsers' connection reports (cloud.connection_reports): a batch at most every 10 seconds

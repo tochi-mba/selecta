@@ -571,6 +571,17 @@ verified test identity.</p>
             return JSONResponse({"message": "User not found"}, status_code=404)
         return Response(status_code=204)
 
+    @app.post(BASE + "/users/{user_id}/email_verification/send")
+    def send_verification_email(user_id: str, request: Request):
+        # the verify-email gate's Resend email (identity/verify_email.py): a new link in /dev/mail
+        if not authorised(request):
+            return refused()
+        person = store.person(user_id)
+        if person is None:
+            return JSONResponse({"message": "User not found"}, status_code=404)
+        provider.send_verification(person)
+        return person.as_workos()
+
     @app.get(BASE + "/users/{user_id}/sessions")
     def list_sessions(user_id: str, request: Request):
         if not authorised(request):

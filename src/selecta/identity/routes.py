@@ -270,6 +270,38 @@ def install_routes(
         )
         metrics.add("selecta_client_problems_total", kind=body.kind)
 
+    @app.post("/api/account/verification-email")
+    def resend_verification_email(claims: SignedIn):
+        """Send the verification email again, from the verify-email gate (Resend email,
+        identity.verify_email). One a minute and five an hour per person; the answer says, in
+        whole seconds, how long until the next is allowed, so the gate's ring empties over the
+        real wait. Signed in is enough: the person has no account until their email is verified."""
+        from selecta.identity import verify_email
+
+        if workos is None:
+            raise _unavailable(
+                "The email can't be sent again from here. Sign out and sign in again for a new one."
+            )
+        sent, wait = verify_email.take(engine, claims.subject)
+        seconds = verify_email.whole_seconds(wait)
+        if not sent:
+            raise HTTPException(
+                status_code=429,
+                detail={"code": "verification_email_wait",
+                        "message": "An email was sent a moment ago. "
+                                   "Wait a little before sending another.",
+                        "retry_after_s": seconds},
+                headers={"Retry-After": str(seconds)},
+            )
+        try:
+            workos.send_verification_email(claims.subject)
+        except WorkOSError as error:
+            verify_email.give_back(engine, claims.subject)
+            raise _unavailable(
+                "The email couldn't be sent just now. Try again in a minute."
+            ) from error
+        return {"sent": True, "retry_after_s": seconds}
+
     @app.put("/api/account/workspace-name")
     def rename_workspace(body: WorkspaceNameRequest, request: Request, claims: SignedIn):
         """Rename the personal workspace (it starts as "Personal"). Its owner only; a name is

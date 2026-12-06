@@ -554,7 +554,7 @@ export function CloudApp() {
   if (!user) return <Suspense fallback={<GateLoading label="Opening SelectaDJ…" />}><Welcome problem={signInProblem} onSignIn={startSignIn} onSignUp={() => signUp({ state: { returnTo: `${window.location.pathname}${window.location.search}` } })} /></Suspense>;
   if (signInAgain) return <SignInAgain onSignIn={signInAgainPressed} />;
   if (blocked) return <BlockedAccount code={blocked} distinct={exact} email={user.email} onSignOut={() => restartSignIn()} />;
-  if (!user.emailVerified) return <VerifyEmail email={user.email} onSignOut={() => signOut({ returnTo: window.location.origin })} />;
+  if (!user.emailVerified) return <VerifyEmail email={user.email} onSignOut={() => signOut({ returnTo: window.location.origin })} resend={() => api<{ retry_after_s: number }>('/account/verification-email', { method: 'POST' })} />;
   if (needsOnboarding) return <WorkspaceCheck email={user.email} confirmed={ageConfirmed} onConfirmed={setAgeConfirmed} busy={busy('onboarding')} error={error} onSubmit={(event) => void completeOnboarding(event)} onSignOut={() => signOut({ returnTo: window.location.origin })} />;
 
   // No account could be read at all: say why, instead of an empty workspace (AV-0420-03).

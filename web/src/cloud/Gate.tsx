@@ -1,4 +1,5 @@
-import { createContext, FormEvent, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, CSSProperties, FormEvent, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flagOn } from '../flags';
 import { feelCalm, feelOn } from '../feel/root';
 import { motionMs } from '../ui/exitMotion';
 import { BrandMark } from '../ui/BrandMark';
@@ -9,6 +10,8 @@ import type { BlockedCode } from './authConfig';
 import { ConnectionBanner } from './ConnectionBanner';
 import { supportHref } from '../support';
 import { SlowToArrive } from '../ui/staleBuild';
+import { useReducedMotion } from '../ui/useReducedMotion';
+import { CloudError } from './api';
 
 // Every screen a person can meet before they are inside SelectaDJ Cloud, other than the landing
 // page (Welcome.tsx): checking the sign-in, signing in again, verifying an email, the one-question
@@ -44,13 +47,15 @@ export function GateActions({ children }: { children: ReactNode }) {
 /** A button that answers the press at once: its label changes while its work runs, it cannot be
  * pressed twice, and a failure is said under the buttons. `hold` keeps it working a little longer,
  * for work that ends by leaving the page (sign-in, sign-out, a reload). */
-export function GateButton({ run, working, hold = false, kind = 'secondary', disabled, type = 'button', children }: {
+export function GateButton({ run, working, hold = false, kind = 'secondary', disabled, type = 'button', describedBy, children }: {
   run?: () => unknown;
   working: string;
   hold?: boolean;
   kind?: 'primary' | 'secondary' | 'quiet';
   disabled?: boolean;
   type?: 'button' | 'submit';
+  /** The id of a line that says more about the button, such as when it can be pressed again. */
+  describedBy?: string;
   children: ReactNode;
 }) {
   const say = useContext(Problems);
@@ -71,7 +76,7 @@ export function GateButton({ run, working, hold = false, kind = 'secondary', dis
     }
   };
   return (
-    <button type={type} className={kind === 'secondary' ? 'gate-button' : `gate-button ${kind}`} disabled={disabled} aria-disabled={busy || undefined} aria-busy={busy || undefined} data-working={busy || undefined} onClick={run ? () => void press() : undefined}>
+    <button type={type} className={kind === 'secondary' ? 'gate-button' : `gate-button ${kind}`} disabled={disabled} aria-disabled={busy || undefined} aria-busy={busy || undefined} aria-describedby={describedBy} data-working={busy || undefined} onClick={run ? () => void press() : undefined}>
       {busy ? working : children}
     </button>
   );
@@ -162,17 +167,84 @@ export function OfflineWait() {
  * unchanged can say the address still isn't verified instead of looking as if nothing happened. */
 const VERIFY_ASKED = 'selecta.cloud.verify-asked';
 
-export function VerifyEmail({ email, onSignOut }: { email: string; onSignOut: () => unknown }) {
+/** What the server answered to Resend email: when it was sent (null when one had just gone, so
+ * this press sent nothing), and when the next is allowed, both in epoch ms. */
+type Resent = { sentAt: number | null; nextAt: number };
+
+const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+/** The seconds a refusal says to wait before the next email, or null for any other failure. */
+function waitOf(error: unknown): number | null {
+  if (!(error instanceof CloudError) || error.status !== 429) return null;
+  const detail = (error.payload as { detail?: { retry_after_s?: unknown } } | undefined)?.detail;
+  const seconds = Number(detail?.retry_after_s);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+/** A ring that empties over exactly the wait the server gave (styles/boot.css .cooldown-ring). */
+function CooldownRing({ ms }: { ms: number }) {
+  return (
+    <svg className="cooldown-ring" viewBox="0 0 20 20" aria-hidden="true" style={{ '--cooldown-ms': `${Math.max(0, Math.round(ms))}ms` } as CSSProperties}>
+      <circle className="cooldown-ring-track" cx="10" cy="10" r="8" />
+      <circle className="cooldown-ring-left" cx="10" cy="10" r="8" pathLength={100} />
+    </svg>
+  );
+}
+
+export function VerifyEmail({ email, onSignOut, resend }: {
+  email: string;
+  onSignOut: () => unknown;
+  /** Asks the server to send the email again (flag `cloud.verify_email_resend`, T-20261125-5557);
+   * it answers the whole seconds until the next is allowed. */
+  resend?: () => Promise<{ retry_after_s: number }>;
+}) {
   const [asked] = useState(() => { try { return sessionStorage.getItem(VERIFY_ASKED) === email; } catch { return false; } });
+  const [resent, setResent] = useState<Resent | null>(null);
+  const [cooling, setCooling] = useState(false);
+  const still = useReducedMotion();
+  const resendOn = !!resend && flagOn('cloud.verify_email_resend');
+  useEffect(() => {
+    if (!resent) return undefined;
+    const left = resent.nextAt - Date.now();
+    setCooling(left > 0);
+    if (left <= 0) return undefined;
+    const timer = window.setTimeout(() => setCooling(false), left);
+    return () => window.clearTimeout(timer);
+  }, [resent]);
   const check = () => {
     try { sessionStorage.setItem(VERIFY_ASKED, email); } catch { /* the page still reloads */ }
     window.location.reload();
   };
+  const send = async () => {
+    try {
+      const answer = await resend!();
+      const now = Date.now();
+      setResent({ sentAt: now, nextAt: now + answer.retry_after_s * 1000 });
+    } catch (error) {
+      const wait = waitOf(error);
+      if (wait === null) throw error;
+      setResent({ sentAt: null, nextAt: Date.now() + wait * 1000 });
+    }
+  };
   return (
     <GateScreen kind="verify-email" eyebrow="One more step" title="Verify your email" account={{ email, onSignOut }}
-      actions={<GateButton kind="primary" working="Checking…" hold run={check}>I’ve verified my email</GateButton>}>
+      actions={<>
+        <GateButton kind="primary" working="Checking…" hold run={check}>I’ve verified my email</GateButton>
+        {resendOn && (
+          <GateButton working="Sending…" run={send} disabled={cooling} describedBy={resent ? 'verify-resent' : undefined}>
+            {cooling && !still && resent && <CooldownRing key={resent.nextAt} ms={resent.nextAt - Date.now()} />}
+            Resend email
+          </GateButton>
+        )}
+      </>}>
       <p>Open the email sent to <strong>{email}</strong> and follow its link, then come back to this page.</p>
       {asked && <p className="gate-note" role="status"><Icon name="warning" size="compact" />That address isn’t verified yet. Open the link in the email, then check again.</p>}
+      {resendOn && resent && (
+        <p className="gate-sent" id="verify-resent" role="status">
+          {resent.sentAt === null ? 'An email was sent a moment ago.' : `Sent again at ${clock(resent.sentAt)}.`}
+          {cooling && ` You can send another at ${clock(resent.nextAt)}.`}
+        </p>
+      )}
       <p className="gate-hint">Can’t find the email? Look in your spam or junk folder.</p>
     </GateScreen>
   );

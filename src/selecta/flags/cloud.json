@@ -56,6 +56,17 @@
       "kind": "release",
       "owner": "lucy"
     },
+    "cloud.verify_email_resend": {
+      "label": "Send the verification email again",
+      "about": "The verify-email gate, shown to a person signed in with an email that isn't verified yet, offers Resend email: the server asks WorkOS to send the message again (identity/verify_email.py). One email a minute and five an hour per person, kept in the database so every API process agrees; the answer gives the real seconds until the next is allowed, and the button shows a ring emptying over exactly that wait (no ring with motion set to Still, where it names the time instead). Off: the gate has no Resend line and the route answers flag_off.",
+      "routes": ["POST /api/account/verification-email"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "platform",
+      "cloud_surface_kind": "operations",
+      "cloud_surface_reason": "A rate-limited request behind one line on the verify-email gate, which shows before an account exists, so the account sweep can't open it; Gate.test.tsx shows the gate closing up around it when off"
+    },
     "cloud.signups": {
       "label": "New accounts",
       "about": "Allow new Cloud users to complete account onboarding.",
