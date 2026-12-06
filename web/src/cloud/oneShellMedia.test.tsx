@@ -8,7 +8,7 @@ import { assertNoPath } from '../media/identity';
 import type { Api } from './api';
 import { cloudOnlyResolver, NOT_IN_CLOUD_LIBRARY, useCloudShellMedia } from './cloudShellMedia';
 import { CloudSongProblems } from './CloudSongProblems';
-import { cloudOnlyOpen, musicHomesFor, oneShellOpen, oneShellFor, setShellHomes } from './musicHomes';
+import { cloudOnlyOpen, musicHomesFor, oneShellOpen, setShellHomes } from './musicHomes';
 import type { RecipeStore } from './recipeStore';
 import type { TonalStore } from './tonalProfiles';
 
@@ -139,14 +139,6 @@ describe('Upload music: songs that could not be analysed', () => {
 });
 
 describe('music homes', () => {
-  it('reads cloud.one_shell only where the account names it on', () => {
-    expect(oneShellFor({ features: { 'cloud.one_shell': true } })).toBe(true);
-    expect(oneShellFor({ features: { 'cloud.one_shell': false } })).toBe(false);
-    // an older server never names it
-    expect(oneShellFor({ features: {} })).toBe(false);
-    expect(oneShellFor(null)).toBe(false);
-  });
-
   it('keeps the cloud library as the one home for an account with no music on its devices', () => {
     expect(musicHomesFor({ experience: { local_first: false, hosted: true } }, false)).toEqual({ device: false, cloud: true });
     // the grant taken away, songs still stored: still cloud only

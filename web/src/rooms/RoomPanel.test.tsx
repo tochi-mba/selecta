@@ -4,7 +4,7 @@
 // "Guests (1)" and "1 screen paired" after the server restarted with nobody connected.
 import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ago, groupGuests, guestsHeading, presenceChanges, screenPresence } from './presence';
+import { ago, groupGuests, presenceChanges, screenPresence } from './presence';
 import { RoomPanel } from './RoomPanel';
 import { clearToasts, Toaster } from '../ui/toasts';
 
@@ -136,8 +136,7 @@ describe('presence words', () => {
     expect(groups.here.map((g) => g.id)).toEqual(['a']);
     expect(groups.away.map((g) => g.id)).toEqual(['b']);
     expect(groups.gone.map((g) => g.id)).toEqual(['c']);
-    expect(guestsHeading(groups)).toBe('Guests (1 here, 2 away)');
-    expect(guestsHeading(groupGuests([], NOW))).toBe('Guests (0)');
+    expect(groupGuests([], NOW)).toEqual({ here: [], away: [], gone: [] });
   });
 
   it('says nothing on the first look', () => {

@@ -110,7 +110,8 @@ export interface StemSeamPlan {
 export type StemRefusal = { refused: string };
 export type StemRecipe = StemSeamPlan | StemRefusal;
 
-export function isRefusal(recipe: StemRecipe): recipe is StemRefusal {
+/** A refusal from a recipe or from `gate`: the one check every move and the chooser make. */
+export function isRefusal<T extends object>(recipe: T | StemRefusal): recipe is StemRefusal {
   return 'refused' in recipe;
 }
 

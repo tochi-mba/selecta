@@ -12,7 +12,7 @@
 import { stemArrange } from './arrange';
 import { stemIntertwine } from './intertwine';
 import { vocalRide } from './ride';
-import { STEM_MOVE_NAMES, type StemMoveName, type StemPair, type StemRecipe, type StemSeamPlan, type StemsSetting } from './types';
+import { isRefusal, STEM_MOVE_NAMES, type StemMoveName, type StemPair, type StemRecipe, type StemSeamPlan, type StemsSetting } from './types';
 import type { Span } from './voice';
 
 export const RIDE_WEIGHT = { balanced: 3.0, seamless: 3.0, wordplay: 1.5, punchy: 1.5 } as const;
@@ -148,7 +148,7 @@ export function chooseStemMove(request: StemChoiceRequest): StemChoice {
       continue;
     }
     const recipe = RECIPES[move](request, request.sensed);
-    if ('refused' in recipe) {
+    if (isRefusal(recipe)) {
       refusals.push({ move, reason: recipe.refused });
       continue;
     }

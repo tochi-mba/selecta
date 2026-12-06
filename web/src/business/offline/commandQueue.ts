@@ -81,13 +81,6 @@ export function pendingText(count: number): string | null {
   return `Offline: ${count} ${count === 1 ? 'change' : 'changes'} waiting`;
 }
 
-export function expiredText(count: number): string | null {
-  if (count <= 0) return null;
-  return count === 1
-    ? 'One change was too old to send, so SelectaDJ dropped it. Please make it again.'
-    : `${count} changes were too old to send, so SelectaDJ dropped them. Please make them again.`;
-}
-
 export function createCommandQueue(options: CommandQueueOptions) {
   const store = options.store ?? defaultStore();
   const now = options.now ?? (() => Date.now() / 1000);

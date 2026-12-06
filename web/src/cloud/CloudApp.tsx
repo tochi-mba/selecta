@@ -32,6 +32,7 @@ import { forgetAccountSnapshot, rememberAccount, rememberedAccount } from './off
 import { syncOfflineShell } from './offlineShell';
 import { canHeal, classify, resilient } from './resilientRequest';
 import { announceSignedIn, onAccountMessage } from './accountTabs';
+import { isBusinessPricingPath } from '../business/pricing/pricingTotal';
 import './cloud.css';
 // Shared business styles are scoped to .biz and loaded by the Cloud shell.
 import '../business/business.css';
@@ -572,7 +573,7 @@ export function CloudApp() {
   // The business workspace (`/b/{org}`) and its invitation page, only with the flag on; off, the
   // address is not found like any other and nothing business is fetched.
   const openPath = (next: string) => { window.history.pushState({}, '', next); setPath(next); };
-  if (account && account.features?.['business.signups'] === true && path.replace(/\/+$/, '') === '/business/pricing') {
+  if (account && account.features?.['business.signups'] === true && isBusinessPricingPath(path)) {
     return <Suspense fallback={<GateLoading label="Loading prices…" />}><BusinessPricing api={api} onLeave={() => openPath('/')} /></Suspense>;
   }
   // `/business/start` (ADR-0453 S1): the pilot contact form, or naming an organisation once

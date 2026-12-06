@@ -16,6 +16,7 @@ import {
   barPins,
   beatIndexAt,
   gate,
+  isRefusal,
   KEY_NOT_CHECKED,
   leaveAfter,
   medianPeriod,
@@ -183,7 +184,7 @@ function buildRide(pair: StemPair, edges: Edges, bars: number, keyChecked: boole
  * has already sensed them; otherwise they are sensed from the windows' vocal stems. */
 export function vocalRide(pair: StemPair, sensed?: { a: Span[]; b: Span[] }): StemRecipe {
   const checked = gate(pair, RIDE_RULE);
-  if ('refused' in checked) return checked;
+  if (isRefusal(checked)) return checked;
   const aSpans = sensed?.a ?? singingSpans(pair.aWindow);
   const bSpans = sensed?.b ?? singingSpans(pair.bWindow);
   if (!aSpans.length) return { refused: 'Nobody is singing near the end of the first song, so there\'s no voice to ride.' };
@@ -212,7 +213,7 @@ export function vocalRide(pair: StemPair, sensed?: { a: Span[]; b: Span[] }): St
     for (const bars of rideLengths(aSpans, aEnd, barSeconds)) {
       for (const bStart of bStarts) {
         const recipe = buildRide(pair, { aLine: line, aEnd, bStart }, bars, checked.keyChecked, aSpans);
-        if (!('refused' in recipe)) return recipe;
+        if (!isRefusal(recipe)) return recipe;
         lastRefusal = recipe.refused;
       }
     }

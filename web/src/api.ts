@@ -275,9 +275,6 @@ export const SERVER_FAILED_WORDS = 'Something went wrong inside SelectaDJ. Your 
 
 export type ProblemKind = 'offline' | 'missing' | 'conflict' | 'invalid' | 'storage' | 'server' | 'off';
 
-/** What a server says when something is turned off in its build, in place of its own words. */
-export const TURNED_OFF_WORDS = 'That’s turned off in this version of SelectaDJ.';
-
 export function problemKind(error: unknown): ProblemKind {
   if (!(error instanceof ApiError)) return 'offline';
   if (error.code === 'flag_off') return 'off';

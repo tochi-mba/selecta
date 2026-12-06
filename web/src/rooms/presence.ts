@@ -38,12 +38,6 @@ export function groupGuests<G extends PresenceGuest>(guests: G[], now: number): 
   return groups;
 }
 
-export function guestsHeading(groups: GuestGroups<PresenceGuest>): string {
-  const away = groups.away.length + groups.gone.length;
-  if (!groups.here.length && !away) return 'Guests (0)';
-  return away ? `Guests (${groups.here.length} here, ${away} away)` : `Guests (${groups.here.length} here)`;
-}
-
 export function guestPresence(guest: PresenceGuest, now: number): string {
   if (guest.online) return 'Here now';
   if (guest.last_seen_at === undefined) return 'Away';

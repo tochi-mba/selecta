@@ -87,11 +87,6 @@ export function stemPartUrl(url: string, index: number): string {
   return `${url}.part${index}`;
 }
 
-/** The content-hashed path an artefact is published under. */
-export function stemArtefactUrl(base: string, implementation: string, sha256: string): string {
-  return `${base.replace(/\/+$/, '')}/${implementation}/${sha256}.onnx`;
-}
-
 export type StemModelFailure = 'not_published' | 'checksum' | 'storage_full' | 'network' | 'unavailable';
 
 export type StemModelState =

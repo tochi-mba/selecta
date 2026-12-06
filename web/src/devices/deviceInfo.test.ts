@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { browserName, capabilities, deviceKind, IOS_WARNING, isIos, isPoorSpeaker, speakerWarning } from './deviceInfo';
+import { browserName, capabilities, deviceKind, IOS_WARNING, isIos, speakerWarning } from './deviceInfo';
 import { followPlaying, holdWakeLock } from './wakeLock';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
@@ -13,7 +13,6 @@ describe('device detection', () => {
     const caps = capabilities(facts);
     expect(caps).toEqual({ can_play_audio: true, wake_lock: true, ios: true, ios_home_screen: false });
     expect(deviceKind(facts)).toBe('phone');
-    expect(isPoorSpeaker('phone', caps)).toBe(true);
     expect(speakerWarning('phone', caps)).toBe(IOS_WARNING);
     expect(browserName(facts)).toBe('Safari on iPhone');
   });
@@ -21,7 +20,6 @@ describe('device detection', () => {
   it('knows an iOS home-screen app', () => {
     const caps = capabilities({ userAgent: IPHONE, standalone: true });
     expect(caps.ios_home_screen).toBe(true);
-    expect(isPoorSpeaker('tablet', caps)).toBe(true);
   });
 
   it('counts a touch-screen Mac as an iPad, and a mouse Mac as a laptop', () => {
@@ -30,7 +28,6 @@ describe('device detection', () => {
     expect(isIos({ userAgent: IPAD_AS_MAC, maxTouchPoints: 0 })).toBe(false);
     expect(deviceKind({ userAgent: IPAD_AS_MAC, maxTouchPoints: 0 })).toBe('laptop');
     const ipad = capabilities({ userAgent: IPAD_AS_MAC, maxTouchPoints: 5 });
-    expect(isPoorSpeaker('tablet', ipad)).toBe(false);
     expect(speakerWarning('tablet', ipad)).toBe(IOS_WARNING);
   });
 

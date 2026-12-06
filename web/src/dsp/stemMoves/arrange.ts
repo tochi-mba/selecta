@@ -11,6 +11,7 @@ import type { GainPoint } from '../crossfade';
 import {
   barPins,
   gate,
+  isRefusal,
   HANDOVER_SECONDS,
   KEY_NOT_CHECKED,
   nativeGains,
@@ -85,7 +86,7 @@ export function voiceStop(edgeLoudness: (boundary: number) => number): number {
 
 export function stemArrange(pair: StemPair): StemRecipe {
   const checked = gate(pair, ARRANGE_RULE);
-  if ('refused' in checked) return checked;
+  if (isRefusal(checked)) return checked;
   let bars = 0;
   let place: ReturnType<typeof placeOverlap> = null;
   for (const wanted of ARRANGE_BARS) {

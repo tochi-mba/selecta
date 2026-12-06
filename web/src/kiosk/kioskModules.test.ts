@@ -5,7 +5,7 @@ import { kioskApi, KioskCallError } from './api';
 import { detectAutoplay } from './audio';
 import { base64url, deviceKey, memoryKeyStore, SIGNED_PREFIX } from './deviceKey';
 import { downloadSegment, fillCache } from './download';
-import { isDigitalSilence, outputMeter, rmsDbfs } from './meter';
+import { outputMeter, rmsDbfs } from './meter';
 import { equalPower, fallbackNext, segmentAt, type PlayableSegment } from './player';
 import { playLog } from './playLog';
 import { dayStateAt, markSession, restartReason, startupAction } from './startup';
@@ -16,12 +16,11 @@ const seg = (id: string, starts: number, duration = 100, extra: Partial<Playable
   ({ id, key: `w/k/a/${id}`, starts_at: starts, duration_s: duration, bytes: 10, sha256: '', committed: false, kind: 'song', ...extra });
 
 describe('output level meter (BZ-0445-09)', () => {
-  it('measures RMS in dBFS and calls digital silence below -60', () => {
+  it('measures RMS in dBFS, so the server can call digital silence below -60', () => {
     expect(rmsDbfs(new Float32Array(64).fill(1))).toBe(0);
     expect(rmsDbfs(new Float32Array(64).fill(0.5))).toBeCloseTo(-6, 0);
     expect(rmsDbfs(new Float32Array(64))).toBe(-120);
-    expect(isDigitalSilence(rmsDbfs(new Float32Array(64).fill(0.0001)))).toBe(true);
-    expect(isDigitalSilence(-20)).toBe(false);
+    expect(rmsDbfs(new Float32Array(64).fill(0.0001))).toBeLessThan(-60);
   });
 
   it('reads the analyser after the gain, and nothing without Web Audio', () => {

@@ -54,16 +54,6 @@ function allowanceParts(allowance: Pick<Allowance, 'used' | 'limit'>, unit: stri
   return { figure: count(allowance.used), rest: allowance.limit === null ? unit : `of ${count(allowance.limit)} ${unit}` };
 }
 
-/** Where the meters payload says whether this account has hosted storage at all (ADR-0464,
- * BF-0456-06): "none" means nothing is stored and nothing can be, so there is no quota to warn
- * about; "hosted", or a server that doesn't say, keeps the storage meter exactly as it was. */
-export type StorageMode = 'hosted' | 'none';
-
-export function storageMode(account: Pick<Account, 'usage'>): StorageMode {
-  const mode = (account.usage as (Account['usage'] & { storage_mode?: string }) | undefined)?.storage_mode;
-  return mode === 'none' ? 'none' : 'hosted';
-}
-
 export function StorageMeter({ account }: { account: Account }) {
   // Music that stays on the member's own devices is not stored here, so there is nothing to
   // meter: the storage line shows only for an account that holds hosted storage (BF-0464-02).

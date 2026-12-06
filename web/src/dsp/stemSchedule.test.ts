@@ -4,7 +4,12 @@ import { CapabilityRegistry, registerBrowserDspCapabilities } from './capability
 import { WORKER_CALIBRATION_IMPLEMENTATION, type WorkerBudgetEvidence } from './budget';
 import type { SeamSchedule, TrackTiming } from './seams';
 import { scriptSeam, type SeamAbilities } from './seamScript';
-import { NORMAL_MOVE_WEIGHTS, refusalCode, stemsFirstAt, withStemMove, type StemReading } from './stemSchedule';
+import { NORMAL_MOVE_WEIGHTS, refusalCode, withStemMove, type StemReading } from './stemSchedule';
+import type { StemSeamPlan } from './stemMoves';
+
+/** The earliest A-timeline second any part of a stem schedule sounds. */
+const stemsFirstAt = (plan: StemSeamPlan): number =>
+  Math.min(plan.startSeconds, ...plan.layers.map((layer) => layer.from), ...plan.native.a.map(([at]) => at));
 import type { StemSet } from './stems/cache';
 import { rampCurve, timeStretch } from './stretch';
 

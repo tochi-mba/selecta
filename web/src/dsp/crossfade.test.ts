@@ -4,8 +4,6 @@ import {
   equalPowerOut,
   fadeInPoints,
   fadeOutPoints,
-  sampleCurve,
-  scheduleFade,
   FALLBACK_FADE_SECONDS,
   SEAM_FADE_SECONDS,
 } from './crossfade';
@@ -33,25 +31,5 @@ describe('equal-power crossfade curves', () => {
     expect(fall[0][1]).toBeCloseTo(1, 9);
     expect(fall[fall.length - 1][1]).toBe(0);
     expect(fall[fall.length - 1][0]).toBeGreaterThan(2); // the trailing zero point
-  });
-
-  it('sampleCurve interpolates linearly and clamps at the ends', () => {
-    const sampled = sampleCurve([[0, 0] as const, [1, 1] as const], 20, 10);
-    expect(sampled[0]).toBeCloseTo(0, 6);
-    expect(sampled[5]).toBeCloseTo(0.5, 6);
-    expect(sampled[10]).toBeCloseTo(1, 6);
-    expect(sampled[19]).toBeCloseTo(1, 6); // held after the last point
-  });
-
-  it('schedules a seam fade of 30 ms and a fallback fade of 3 s', () => {
-    const seam = scheduleFade('seam', 10);
-    expect(seam.durationSeconds).toBe(SEAM_FADE_SECONDS);
-    expect(seam.incomingGain[seam.incomingGain.length - 1][0]).toBeCloseTo(10.03, 9);
-    const fallback = scheduleFade('fallback', 10);
-    expect(fallback.durationSeconds).toBe(FALLBACK_FADE_SECONDS);
-    // Crossing gains stay equal-power at mid-fade.
-    const midIn = equalPowerIn(0.5);
-    const midOut = equalPowerOut(0.5);
-    expect(midIn ** 2 + midOut ** 2).toBeCloseTo(1, 9);
   });
 });

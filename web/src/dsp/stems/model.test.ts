@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bytesSha256 } from '../../media/identity';
-import { readStemModelBytes, STEM_MODEL, STEM_MODEL_ARTEFACT, StemModelManager, stemArtefactUrl, stemModelFileName, stemModelVerifiedHere, stemPartUrl, type ModelDirectory, type StemModelArtefact } from './model';
+import { readStemModelBytes, STEM_MODEL, STEM_MODEL_ARTEFACT, StemModelManager, stemModelFileName, stemModelVerifiedHere, stemPartUrl, type ModelDirectory, type StemModelArtefact } from './model';
 import record from './artefact.json';
 
 /** An OPFS directory with real write positions, keepExistingData and commit-on-close. */
@@ -88,6 +88,11 @@ function fakeServer(body: Uint8Array, options: FakeResponseOptions = {}) {
 }
 
 const payload = new Uint8Array(64).map((_, index) => (index * 7) % 251);
+
+/** The content-hashed path an artefact is published under. */
+function stemArtefactUrl(base: string, implementation: string, sha256: string): string {
+  return `${base.replace(/\/+$/, '')}/${implementation}/${sha256}.onnx`;
+}
 
 async function artefactFor(bytes: Uint8Array): Promise<StemModelArtefact> {
   const sha256 = await bytesSha256(bytes.slice().buffer);

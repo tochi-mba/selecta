@@ -2,7 +2,7 @@
 // fetch boundary, and each message must name what went wrong and a safe next step, never a
 // developer's words like "TypeError", "Internal Server Error" or a bare status code.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, OFFLINE_WORDS, SERVER_FAILED_WORDS, TURNED_OFF_WORDS, get, post, problemKind } from './api';
+import { ApiError, OFFLINE_WORDS, SERVER_FAILED_WORDS, get, post, problemKind } from './api';
 
 const NEXT_STEP = /try again|refresh/i;
 const DEVELOPER = /TypeError|Internal Server Error|Failed to fetch|undefined|null|\b[45]\d\d\b/;
@@ -70,8 +70,5 @@ describe('what a failed request says', () => {
       expect(words).toMatch(NEXT_STEP);
       expect(words).not.toMatch(DEVELOPER);
     }
-    // a switched-off feature has no next step to offer, so it names the cause only
-    expect(TURNED_OFF_WORDS).toMatch(/turned off/);
-    expect(TURNED_OFF_WORDS).not.toMatch(DEVELOPER);
   });
 });

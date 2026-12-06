@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { cloudAccount, LUCY_WINDOWS } from '../test/cloudAccount';
-import { Meters, StorageMeter, storageMode } from './Meters';
+import { Meters, StorageMeter } from './Meters';
 
 /** BF-0464-02 / BF-0456-06: the meters read the payload's top-level `storage_mode`. */
 function withMode(mode: 'hosted' | 'none' | undefined, overrides: Parameters<typeof cloudAccount>[0] = {}) {
@@ -31,7 +31,6 @@ describe('storage meter by storage_mode', () => {
 
   it('treats a server that does not say as hosted, and still warns when over quota', () => {
     const account = withMode(undefined, { used: 12 * 1e9 });
-    expect(storageMode(account)).toBe('hosted');
     render(<StorageMeter account={account} />);
     expect(screen.getByRole('region', { name: 'Cloud storage' })).toHaveTextContent('2.0 GB over your plan');
   });

@@ -9,6 +9,7 @@ import type { GainPoint } from '../crossfade';
 import {
   barPins,
   gate,
+  isRefusal,
   HANDOVER_SECONDS,
   KEY_NOT_CHECKED,
   nativeGains,
@@ -57,7 +58,7 @@ export function scaleNominal(points: Nominal, start: number, duration: number): 
 
 export function stemIntertwine(pair: StemPair): StemRecipe {
   const checked = gate(pair, INTERTWINE_RULE);
-  if ('refused' in checked) return checked;
+  if (isRefusal(checked)) return checked;
   const place = placeOverlap(pair, INTERTWINE_BARS);
   if (!place) {
     return { refused: 'There isn\'t room for 16 bars of both songs inside the split stretches after the first 30 seconds.' };
