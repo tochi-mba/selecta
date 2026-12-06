@@ -2,7 +2,7 @@
 id: T-20261204-81bd
 title: selecta scan crashes printing its summary when a file name has characters the Windows console cannot show
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-04

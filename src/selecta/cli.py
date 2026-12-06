@@ -16,6 +16,7 @@ from rich.table import Table
 from selecta import db
 from selecta.admin.cli import admin_app as _admin_app
 from selecta.cli_calibrate import calibrate as _calibrate
+from selecta.cli_console import printable_streams as _printable_streams
 from selecta.cli_progress import progress_bar
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE, load_settings
 from selecta.engine_store import library_rows
@@ -80,6 +81,7 @@ def _flags_allow(ctx: typer.Context) -> None:
     """Runs before every command: a command whose feature is turned off says so and stops."""
     from selecta import flags
 
+    _printable_streams()
     try:
         flags.effective()
     except flags.FlagError as problem:
