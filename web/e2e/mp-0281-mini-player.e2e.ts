@@ -275,7 +275,8 @@ test('MP-0281-07 Listen and the fullscreen Stage have no second, mini player', a
     await page.setViewportSize({ width, height: 800 });
     await expect(mini(page), `Listen at ${width}px`).toHaveCount(0);
   }
-  const launcher = page.locator('[data-stage-launcher]');
+  // Listen's hero has its own Stage launcher since 37d4c559, beside Fullscreen lyrics
+  const launcher = page.locator('[data-stage-launcher="hero"]');
   await launcher.evaluate((button) => { for (let up = button.parentElement; up; up = up.parentElement) if (up.tagName === 'DETAILS') (up as HTMLDetailsElement).open = true; });
   await launcher.click();
   await expect(page.locator('.stage-controls')).toBeVisible();
