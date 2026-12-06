@@ -141,6 +141,36 @@ def penalty(techniques: str | Iterable[str], recent: Recent, *, now: float | Non
     return PENALTY * sum(len(breaks(name, recent, now=now)) for name in names)
 
 
+def _seconds(value: object) -> float | None:
+    ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return float(value) if ok and math.isfinite(value) else None
+
+
+def from_context(context: Mapping | None) -> tuple[list[Played], float | None]:
+    """The mix so far as a hosted seam's mix context carries it, read as the worker reads it
+    (`workers.engine_handlers._played_before`, `engine_core.core_seam`): each earlier transition
+    of `played` (its move, the techniques it used, the second it played at), else the move names
+    of `recent_moves`, the last `RECENT_WINDOW` of them; and `at`, the second of the mix the seam
+    plays at. Anything malformed is read as nothing."""
+    if not isinstance(context, Mapping):
+        return [], None
+    found: list[Played] = []
+    raw = context.get("played")
+    if isinstance(raw, (list, tuple)):
+        for one in raw:
+            if not isinstance(one, Mapping) or not isinstance(one.get("move"), str):
+                continue
+            if not one["move"]:
+                continue
+            extra = [name for name in one.get("techniques") or () if isinstance(name, str)]
+            found.append(played(one["move"], {META_KEY: extra}, _seconds(one.get("at"))))
+    if not found:
+        names = context.get("recent_moves")
+        if isinstance(names, (list, tuple)):
+            found = [Played((name,)) for name in names if isinstance(name, str) and name]
+    return found[-RECENT_WINDOW:], _seconds(context.get("at"))
+
+
 __all__ = [
     "FLASHY",
     "FLASHY_EVERY",
@@ -157,6 +187,7 @@ __all__ = [
     "allowed",
     "breaks",
     "flashy_share",
+    "from_context",
     "penalty",
     "played",
     "techniques_of",

@@ -303,6 +303,21 @@ def _lengths_for(recipe: Recipe, a: SongInfo, b: SongInfo) -> tuple[int, ...]:
     return tuple(length for length in recipe.lengths if length in preferred)
 
 
+def _heard_length(
+    chords: Lined | None, recipe: Recipe, lengths: tuple[int, ...]
+) -> tuple[int, ...]:
+    """The overlap the member heard on Harmonic matches (the shared bars alone), when the pair's
+    usual blend lengths leave it out: a family that blends longer still gets the blend they said
+    yes to, and a key-moved one is never moved over bars they did not hear (T-20261204-7673).
+    Only that blend may use it, and never where a playbook keeps songs apart (no lengths)."""
+    if chords is None or not chords.can_overlap or not lengths:
+        return ()
+    if not recipe.beatmatched or recipe.room is not None:
+        return ()
+    bars = chords.bars
+    return (bars,) if bars in recipe.lengths and bars not in lengths else ()
+
+
 SHORT_OVERLAP_BARS = 4
 SHORT_OVERLAP_COST = 0.5
 LEVEL_FALL_FREE_DB = 2.5
@@ -416,7 +431,9 @@ def enumerate_candidates(
             continue
         if recipe.needs_vocal_info and not a.vocals_known:
             continue
-        for bars in _lengths_for(recipe, a, b):
+        lengths = _lengths_for(recipe, a, b)
+        heard = _heard_length(chords, recipe, lengths)
+        for bars in (*lengths, *heard):
             if recipe.beatmatched:
                 effective = gap if recipe.max_gap is not None else blend_gap
                 max_allowed_gap = recipe.max_gap or (0.055 if smart else gates.tempo)
@@ -440,7 +457,7 @@ def enumerate_candidates(
                         entry_cue,
                         bars,
                     )
-                    if not lined_up and (exit_cue in added or entry_cue in added):
+                    if not lined_up and (exit_cue in added or entry_cue in added or bars in heard):
                         continue
                     if (
                         recipe.beatmatched

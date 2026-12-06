@@ -81,6 +81,16 @@ MIN_LEFT = 60.0
 """The incoming song has at least this long left, as `SongInfo.entry_cues` asks."""
 LENGTHS = (1, 2, 4)
 """Overlaps this many times the shared bars long; the shared bars are always the last of them."""
+MOVED_LENGTHS = (1,)
+"""A key-moved blend's overlap is the shared bars alone: the audition moved the incoming song over
+those bars and no others, so it is never moved over bars the member did not hear moved
+(T-20261204-7673). The chooser offers that length even where the pair's own blend lengths would
+not (`choose.enumerate_candidates`), so the blend the member said yes to is never lost to them."""
+
+
+def lengths_for(lined: Lined) -> tuple[int, ...]:
+    """How many times the shared bars long the blend on them may be (`LENGTHS`, `MOVED_LENGTHS`)."""
+    return MOVED_LENGTHS if lined.moves_key else LENGTHS
 
 
 @dataclass(frozen=True)
@@ -169,9 +179,9 @@ def _same_bars(a: SongInfo, b: SongInfo) -> bool:
 def lined_cues(a: SongInfo, b: SongInfo, lined: Lined | None) -> tuple[list[Cue], list[Cue]]:
     """The exit from A and the entries into B that lay A's shared bars over B's: A leaves where
     its shared bars end, and B comes in early enough that its shared bars are the last of an
-    overlap one, two or four times as long. Nothing when they can't overlap, when A would leave
-    before it has played a minute or mid-line, or when B would come in mid-line or with under a
-    minute left."""
+    overlap one, two or four times as long (the shared bars alone when B is moved to meet A,
+    `MOVED_LENGTHS`). Nothing when they can't overlap, when A would leave before it has played a
+    minute or mid-line, or when B would come in mid-line or with under a minute left."""
     if lined is None or not lined.can_overlap or not _same_bars(a, b):
         return [], []
     exit_bar = lined.out_bar + lined.bars
@@ -182,7 +192,7 @@ def lined_cues(a: SongInfo, b: SongInfo, lined: Lined | None) -> tuple[list[Cue]
     if leave < MIN_PLAYED or a.duration - leave < 2.0 or (a.vocals_known and a.mid_line(leave)):
         return [], []
     entries: list[Cue] = []
-    for times in LENGTHS:
+    for times in lengths_for(lined):
         bar = lined.in_bar - lined.bars * (times - 1)
         if bar < 0:
             break
@@ -255,10 +265,13 @@ def on_the_chords(
 ) -> bool:
     """Whether this blend lays A's shared bars over B's: A leaves where its shared bars end and
     B's shared bars are the overlap's last. Only a blend over the songs' own bars (`own_room`
-    False: no loop or made room) can."""
+    False: no loop or made room) can, and one that moves B only over the shared bars themselves
+    (`MOVED_LENGTHS`)."""
     if lined is None or not lined.can_overlap or not beatmatched or own_room:
         return False
     if bars < lined.bars or bars % lined.bars or not _same_bars(a, b):
+        return False
+    if bars // lined.bars not in lengths_for(lined):
         return False
     return exit_cue.bar == lined.out_bar + lined.bars and entry_cue.bar == lined.in_bar - (
         bars - lined.bars
@@ -272,10 +285,12 @@ __all__ = [
     "LINED_UP",
     "LINED_UP_BONUS",
     "MOST_SEMITONES",
+    "MOVED_LENGTHS",
     "Lined",
     "confirmed_words",
     "key_moves_on",
     "leaving_after",
+    "lengths_for",
     "lined_cues",
     "lined_from",
     "moved_words",

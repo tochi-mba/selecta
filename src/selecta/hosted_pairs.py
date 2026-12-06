@@ -36,6 +36,7 @@ from selecta import hosted_brain, hosted_caps, hosted_refresh, hosted_render, ho
 from selecta.config import SAMPLE_RATE
 from selecta.hosted_context import ask, pair_context
 from selecta.persistence import transaction
+from selecta.planner_core import techniques
 from selecta.scheduling.policy import Lane
 from selecta.storage.keys import original_key
 
@@ -156,9 +157,10 @@ def _reusable_seam(
     core: Mapping[str, str] | None = None,
 ) -> tuple[Any, str, str | None] | None:
     """Reuse an already-rendered, audit-passed Cloud seam for (a, b) whose move is fresh for this
-    mix context (not rated bad, not avoided, not repeating the immediately preceding move, and
-    respecting `leave_after`) so identical song pairs never burn worker CPU twice. A failed read
-    is logged and the seam is rendered (C4: a wrong import here once hid every reuse).
+    mix context (not rated bad, not avoided, not repeating the immediately preceding move, using
+    no technique the mix's ledger refuses (`planner_core.techniques`), and respecting
+    `leave_after`) so identical song pairs never burn worker CPU twice. A failed read is logged
+    and the seam is rendered (C4: a wrong import here once hid every reuse).
 
     Only a seam that sounds as one asked for now would is reused: made by this render version,
     with the craft flags and tone facts this seam's key names (`core`, `hosted_render._core_part`),
@@ -231,6 +233,7 @@ def _reusable_seam(
                 int(used.get(r["style"], 0)),
             )
         )
+        ledger, now = techniques.from_context(mix_context)
         for cand in eligible:
             prefix = cand["key"][1:]
             art_row = conn.execute(
@@ -241,6 +244,12 @@ def _reusable_seam(
                 )
             ).mappings().first()
             if art_row is None or not _sounds_as_now(conn, workspace_id, art_row, core):
+                continue
+            settings = (art_row["provenance"] or {}).get("settings") or {}
+            made_with = _techniques(settings.get("techniques")) or [str(cand["style"])]
+            if not techniques.allowed(made_with, ledger, now=now):
+                # the ledger a fresh render's planner hears (`move_fit._variety_delta`): a trick
+                # the crowd notices keeps its distance, reused or not
                 continue
             if isinstance(leave_after, int | float):
                 cues = hosted_render._cues(art_row)
