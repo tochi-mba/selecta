@@ -2,7 +2,7 @@
 id: T-20261204-c3e4
 title: No golden covers source windows over 60 s, and level_db differs at minus infinite loudness
 area: library
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-12-04

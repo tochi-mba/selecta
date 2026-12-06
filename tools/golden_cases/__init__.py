@@ -12,6 +12,8 @@ module, so no two lanes edit one file:
   `move.reverse_reverb`), cases `backspin`, `reverse-reverb`, `key-move`, `vinyl-brake`
 - `variations`: a backspin dragged by hand and a brake stopped by hand (`vary.backspin`,
   `vary.vinyl_brake`), cases `backspin-drag`, `vinyl-brake-hand`
+- `long_blend`: a 32-bar blend stretching over a minute of B, past WSOLA's window
+  (T-20261204-c3e4), case `long-blend-126`
 
 Every module has `songs(kit)`, the synthetic songs it adds after the core five (each with a new
 `id` and `name`; a case finds them in `by_name` under their name), and `cases(kit, by_name)`, its
@@ -23,9 +25,9 @@ untouched. Loaded by path from the generator (`_case_modules`), so imports here 
 
 from __future__ import annotations
 
-from . import core, duck, edits, lift, mashup, spins, tone, variations
+from . import core, duck, edits, lift, long_blend, mashup, spins, tone, variations
 
-LANES = (core, mashup, edits, duck, lift, tone, spins, variations)
+LANES = (core, mashup, edits, duck, lift, tone, spins, variations, long_blend)
 """In the order their cases are written: core first, so its fixtures keep their place."""
 
 

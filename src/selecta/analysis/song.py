@@ -121,10 +121,13 @@ def genre_family(genre: str | None) -> Family:
 def level_db(lufs: float, peak_db: float) -> float:
     """The level a song plays at in a mix: up or down to `TARGET_LUFS`, never lifting its loudest
     sample over `PEAK_CEILING_DB`, held inside `GAIN_RANGE_DB` (C16). 0 for a song whose loudness
-    or peak isn't a number. `hosted_render.gain_db` is this, rounded."""
-    wanted = min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peak_db)
-    if not math.isfinite(wanted):
+    or peak isn't a finite number: silence measures minus infinity, and such a song is left where
+    it is, not lifted 24 dB on the strength of its peak alone. A device plays songs by the same
+    rule (web/src/engine/level.ts `gainDb`; T-20261204-c3e4). `hosted_render.gain_db` is this,
+    rounded."""
+    if not (math.isfinite(lufs) and math.isfinite(peak_db)):
         return 0.0
+    wanted = min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peak_db)
     low, high = GAIN_RANGE_DB
     return float(min(high, max(low, wanted)))
 

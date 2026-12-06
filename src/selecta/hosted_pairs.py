@@ -637,19 +637,18 @@ def _song_levels(a: dict, b: dict) -> dict[str, float] | None:
 
 
 def worker_gain_db(loudness: tuple[float, float] | None) -> float | None:
-    """`SongInfo.gain_db` for this loudness, clamped and rounded identically to
-    `hosted_render.gain_db` so preview playback and exported mixes match in loudness."""
-    from selecta.analysis.song import PEAK_CEILING_DB, TARGET_LUFS
-    from selecta.hosted_render import GAIN_RANGE_DB
+    """`SongInfo.gain_db` for this loudness (`analysis.song.level_db`, the one rule), rounded as
+    `hosted_render.gain_db` rounds it, so preview playback and exported mixes match in loudness.
+    None when the loudness is unknown or either number isn't finite (a silent file measures minus
+    infinity), so the pair plays live rather than at a guess."""
+    from selecta.analysis.song import level_db
 
     if loudness is None:
         return None
     lufs, peak = loudness
-    gain = float(min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peak))
-    if not math.isfinite(gain):
+    if not (math.isfinite(lufs) and math.isfinite(peak)):
         return None
-    low, high = GAIN_RANGE_DB
-    return round(float(min(high, max(low, gain))), 3)
+    return round(level_db(lufs, peak), 3)
 
 
 def _finite(value: Any) -> bool:

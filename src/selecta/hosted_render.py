@@ -731,10 +731,11 @@ def gain_db(loudness: tuple[float, float] | None) -> float:
     by several decibels (measured: about 6 dB on chart songs).
 
     It never lifts a song's loudest sample over `PEAK_CEILING_DB` (-1 dBFS), so a quiet song
-    given positive gain can't clip. A near-silent file (a sample peak around -120 dB, a loudness
-    of minus infinity) would ask for over 100 dB of gain; the level is held inside
-    `GAIN_RANGE_DB`, the range an export accepts, so such a song plays at most 24 dB up and its
-    mix can still be exported."""
+    given positive gain can't clip. A near-silent file (a loudness of -70 LUFS, a peak of -60 dB)
+    would ask for over 50 dB of gain; the level is held inside `GAIN_RANGE_DB`, the range an
+    export accepts, so such a song plays at most 24 dB up and its mix can still be exported. A
+    silent one, whose loudness measures minus infinity, plays at 0, as on a device
+    (T-20261204-c3e4)."""
     from selecta.analysis.song import level_db  # the source's own rule and range (C16)
 
     if loudness is None:
