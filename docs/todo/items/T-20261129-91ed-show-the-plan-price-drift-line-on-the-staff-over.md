@@ -2,7 +2,7 @@
 id: T-20261129-91ed
 title: Show the plan price drift line on the staff overview, not only in a customer
 area: billing
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-29

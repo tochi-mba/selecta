@@ -2,7 +2,7 @@
 id: T-20261130-f0dc
 title: Read add-on, pass and pack amounts live from Stripe
 area: billing
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-30
