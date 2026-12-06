@@ -8,13 +8,11 @@ import { chooseDensity } from './densityMorph';
 
 /** T-20261125-7004: a density change is one view transition when the feel's motion is on. */
 
-type Doc = Document & { startViewTransition?: unknown };
-
 function stubTransition() {
   let finish: () => void = () => {};
   const finished = new Promise<void>((resolve) => { finish = resolve; });
   const start = vi.fn((update: () => void) => { update(); return { finished }; });
-  (document as Doc).startViewTransition = start;
+  Object.defineProperty(document, 'startViewTransition', { configurable: true, value: start });
   return { start, finish: () => finish(), finished };
 }
 
@@ -25,7 +23,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  delete (document as Doc).startViewTransition;
+  Reflect.deleteProperty(document, 'startViewTransition');
   delete document.documentElement.dataset.nav;
   delete document.documentElement.dataset.densityMorph;
 });
@@ -55,7 +53,7 @@ describe('chooseDensity', () => {
     expect(prefs().density).toBe('comfortable');
     expect(start).not.toHaveBeenCalled();
     delete document.documentElement.dataset.nav;
-    delete (document as Doc).startViewTransition;
+    Reflect.deleteProperty(document, 'startViewTransition');
     chooseDensity('compact');
     expect(prefs().density).toBe('compact');
     expect(document.documentElement.dataset.densityMorph).toBeUndefined();
