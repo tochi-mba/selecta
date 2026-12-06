@@ -25,18 +25,6 @@ export type SongsStatus = {
 /** A daily cloud-studio allowance that is used up (hosted_caps.used_up): `why` is the server's sentence. */
 export type AllowanceUsed = { kind: string; limit: number; used: number; resets_at: number; why: string };
 
-export type SongState = { state: 'waiting' | 'running' | 'done' | 'failed'; reason: string | null; canRetry: boolean };
-
-/** One song's state in the current words, from either shape. */
-export function songState(song: HostedSong): SongState {
-  if (song.status) {
-    return { state: song.status.state, reason: song.status.reason ?? (song.status.state === 'failed' ? song.analysis.why ?? null : null), canRetry: song.status.can_retry ?? song.status.state === 'failed' };
-  }
-  const old = song.analysis.state;
-  const state = old === 'ready' ? 'done' : old === 'running' ? 'running' : old === 'failed' ? 'failed' : 'waiting';
-  return { state, reason: state === 'failed' ? song.analysis.why ?? 'It stopped part way.' : null, canRetry: state === 'failed' };
-}
-
 export type Totals = { waiting: number; running: number; done: number; failed: number; total: number };
 
 export function totalsOf(status: SongsStatus): Totals {

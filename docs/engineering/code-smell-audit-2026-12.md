@@ -43,6 +43,8 @@ The owner asked on 6 Dec 2026 for duplicate functionality to be found across the
 
 Guards so these do not come back are part of T-20261206-6b90: a test that fails when a module defines its own flag helper or `_one_of`, and one that fails on a new empty catch with no comment.
 
+The web half is `web/src/smellGuards.test.ts`: it fails on an empty catch in app source with no comment on its line or the line above, and on an export that no other file (app source, tests, browser specs or the web config files) names and its own file never uses.
+
 ### Duplicated Python functions
 
 - `cloud_brain/mixes_routes.py:393` store_for; `cloud_brain/requests_routes.py:130` store_for

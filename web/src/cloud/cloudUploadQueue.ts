@@ -141,12 +141,6 @@ export function uploadRows(): readonly UploadRow[] {
   return journal?.all() ?? [];
 }
 
-/** Songs this device uploaded and kept playing from here too: the other-devices question
- * (cloudOnly.ts) leaves them out. */
-export function uploadedHereKeepingCopies(): ReadonlySet<number> {
-  return new Set(uploadRows().filter((row) => row.keepHere && (row.outcome === 'uploaded' || row.outcome === 'in_cloud_library')).map((row) => row.songId));
-}
-
 function publish(next: UploadSnapshot): void {
   snapshot = next;
   if (running && line && !next.elsewhere) share(next);
