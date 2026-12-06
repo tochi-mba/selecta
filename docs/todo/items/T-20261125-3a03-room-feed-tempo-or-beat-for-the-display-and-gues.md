@@ -14,4 +14,4 @@ The playing marks on the TV display (display.css .d-eq) and the guest page (gues
 
 2026-12-06: The pulse carries beat {bpm, since} for a steady confident or corrected tempo (rooms/tempo.py, flag rooms.feed_tempo); display d-beat and guest g-beat pulse at it, capped at 3 a second, still under reduced motion. Phase is anchored at the play's start; true beat phase needs the speaker, filed as T-20261206-4a2d. tests/test_rooms_screen_care.py and web/src/rooms/beat.test.ts passed.
 
-2026-12-06: 2026-12-06: the first version used CSS loops (d-beat, g-beat), which gp-0257-motion forbids for anything that follows the music; b1f3a318 replaced them with script-marked beats (rooms/beat.ts keepBeat, data-hit) on motion tokens.
+2026-12-06: 2026-12-06: the first version used CSS loops (d-beat, g-beat), which gp-0257-motion forbids for anything that follows the music; df0e2314 replaced them with script-marked beats (rooms/beat.ts keepBeat, data-hit) on motion tokens.
