@@ -2,7 +2,7 @@
 id: T-20261203-0cc0
 title: Privacy notice: say that per-bar chroma, MFCC and drum-pattern facts and clip hashes leave the device, never audio
 area: legal
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-12-03
