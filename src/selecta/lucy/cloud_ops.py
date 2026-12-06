@@ -63,6 +63,9 @@ _TRACK_FIELDS = {
     "bpm": FieldSpec("bpm", lambda t: t.bpm, aliases=("tempo",)),
     "key": FieldSpec("key", lambda t: t.key),
     "energy": FieldSpec("energy", lambda t: t.energy, aliases=("intensity",)),
+    "blendable": FieldSpec("blendable", lambda t: t.blendable, aliases=("steady",)),
+    "intro_bars": FieldSpec("intro_bars", lambda t: t.intro_bars, aliases=("intro",)),
+    "outro_bars": FieldSpec("outro_bars", lambda t: t.outro_bars, aliases=("outro",)),
     "genre": FieldSpec("genre", lambda t: t.genre, aliases=("style",)),
     "family": FieldSpec("family", lambda t: t.family, aliases=("genre_family",)),
     "year": FieldSpec("year", lambda t: t.year, aliases=("release_year",)),
@@ -672,7 +675,8 @@ def _build() -> Bundle:
         "its words in their title, artist, album or genre tag. `queries` runs up to 8 such "
         "searches at once, one name each, and joins them. Give neither for the whole library. "
         "Fields: title, artist, album, minutes, never_play, where (device or cloud; not "
-        "recorded means no open device has it now), bpm and key only where they were "
+        "recorded means no open device has it now), bpm, key, energy, blendable (a beat "
+        "steady enough to beatmatch), intro_bars and outro_bars only where they were "
         "measured, and genre, family (afro, hiphop, latin, rnb, dance, rock or pop) and year "
         "only where the file's own tags say. For a style, filter family, or genre with op "
         "contains. An empty result for a name means it is not in the library: say so, never "

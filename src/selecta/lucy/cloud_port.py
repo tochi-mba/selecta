@@ -43,7 +43,10 @@ PLACE_BATCH = 500
 WRITE_TIMEOUT_MS = 5_000
 """The longest one statement of the proposal write may take on PostgreSQL."""
 BASE_FIELDS = ("title", "artist", "album", "minutes", "never_play", "where")
-MEASURED_FIELDS = ("bpm", "key", "energy")
+MEASURED_FIELDS = ("bpm", "key", "energy", "blendable", "intro_bars", "outro_bars")
+"""What analysis measured that a song carries (`lucy.cloud_measured`): its tempo, key and
+energy, whether its beat is steady enough to beatmatch, and how many bars its intro and its
+outro run (`measured_value`). Each is a field only when some song of the account has it."""
 TAG_FIELDS = ("genre", "family", "year")
 """What a song's own file tags say (`lucy.cloud_tags`): its genre, the broad style family that
 genre belongs to (`analysis.song.genre_family`) and its release year."""
@@ -112,9 +115,9 @@ class Track(BaseModel):
     blendable: bool | None = None
     """True when the beat grid is steady enough for beatmatched blends; False for free tempo."""
     intro_bars: int | None = None
-    """Clean intro runway bars when measured."""
+    """How many bars the intro runs, when analysis found one: a clean stretch to mix into."""
     outro_bars: int | None = None
-    """Clean outro/break runway bars when measured."""
+    """How many bars the outro (or a closing break) runs, when analysis found one."""
 
 
 class MixSong(BaseModel):
@@ -174,12 +177,26 @@ def bound_statement(conn: Connection, ms: int = WRITE_TIMEOUT_MS) -> None:
 def read_measured(engine: Engine, workspace_id: str) -> dict[int, dict[str, Any]]:
     """The account's measured facts by song id, the member's own corrections first: tempo,
     key, energy, loudness (LUFS), whether the tempo holds steady, and the sections analysis
-    found (`cloud_measured.fact_of`). Tempo, key and energy (as a rank) become fields a model
-    reads (`MEASURED_FIELDS`). An account with no measurements, or a database with no engine store
-    yet, has none."""
+    found (`cloud_measured.fact_of`). Tempo, key, energy (as a rank), a steady beat and the
+    intro and outro runways become fields a model reads (`MEASURED_FIELDS`). An account with no
+    measurements, or a database with no engine store yet, has none."""
     from selecta.lucy import cloud_measured
 
     return cloud_measured.read_all(engine, workspace_id)
+
+
+def measured_value(fact: Mapping[str, Any], name: str) -> Any:
+    """One of `MEASURED_FIELDS` as a song carries it, None when it was not measured. Whether
+    the beat is steady enough to beatmatch is True or False; an intro or outro runway counts
+    only when it has bars (analysis gives 0 for a song whose first or last section is no intro
+    or outro, and for one with no sections at all, so 0 is never sent as if measured)."""
+    value = fact.get(name)
+    if name == "blendable":
+        return value if isinstance(value, bool) else None
+    if name in ("intro_bars", "outro_bars"):
+        whole = isinstance(value, int) and not isinstance(value, bool)
+        return value if whole and value > 0 else None
+    return value
 
 
 def energy_ranks(measured: Mapping[int, Mapping[str, Any]]) -> dict[int, int]:
@@ -341,7 +358,7 @@ class CloudData:
             tagged = tuple(name for name in TAG_FIELDS
                            if self.tags and any(self._tag(song, name) for song in songs))
             extra = tuple(name for name in MEASURED_FIELDS
-                          if any(fact.get(name) is not None for fact in facts))
+                          if any(measured_value(fact, name) is not None for fact in facts))
             self._fields = BASE_FIELDS + tagged + extra
         return self._fields
 
@@ -470,21 +487,9 @@ class CloudData:
                     bpm=round(float(bpm), 1) if bpm else None,
                     key=policy.clean_text(fact.get("key"), 8) or None,
                     energy=energy.get(row["id"]),
-                    blendable=(
-                        fact.get("blendable")
-                        if isinstance(fact.get("blendable"), bool)
-                        else None
-                    ),
-                    intro_bars=(
-                        int(fact["intro_bars"])
-                        if isinstance(fact.get("intro_bars"), int) and fact["intro_bars"] > 0
-                        else None
-                    ),
-                    outro_bars=(
-                        int(fact["outro_bars"])
-                        if isinstance(fact.get("outro_bars"), int) and fact["outro_bars"] > 0
-                        else None
-                    ),
+                    blendable=measured_value(fact, "blendable"),
+                    intro_bars=measured_value(fact, "intro_bars"),
+                    outro_bars=measured_value(fact, "outro_bars"),
                     **{name: self._tag(row, name) for name in tagged},
                 )
         self.ctx.seen_ids.update(row["id"] for row in rows)
@@ -726,4 +731,5 @@ class CloudData:
 
 __all__ = ["BASE_FIELDS", "ENERGY_STEPS", "MEASURED_FIELDS", "TAG_FIELDS", "CloudData",
            "CurrentMix", "Mix", "MixSong", "Refused", "Said", "Track", "bound_statement",
-           "changed_order", "energy_ranks", "for_person", "label", "read_measured"]
+           "changed_order", "energy_ranks", "for_person", "label", "measured_value",
+           "read_measured"]

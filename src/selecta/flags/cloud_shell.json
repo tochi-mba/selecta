@@ -88,8 +88,8 @@
       "owner": "billing"
     },
     "lucy.cloud_measured": {
-      "label": "Lucy reads measured tempo, key and energy",
-      "about": "On for an account, Lucy in Cloud is given the tempo, musical key and energy SelectaDJ measured for its songs (the member's own corrections first; energy as a rank from 1, calmest, to 10, most intense, within the library), for the catalogue and the current mix, on the path where she writes a plan of steps (lucy.cloud_plans). In the same request her instructions say she can see them and Lucy's settings list them among what SelectaDJ's AI provider is sent. A song with no measurement shows none; nothing is guessed. On by default since 2026-12-01, by the owner's decision. Off: no measurement is read for Lucy or sent, and her instructions and settings say she cannot see tempo, key or energy.",
+      "label": "Lucy reads measured tempo, key, energy, beat and intro and outro lengths",
+      "about": "On for an account, Lucy in Cloud is given the tempo, musical key and energy SelectaDJ measured for its songs (the member's own corrections first; energy as a rank from 1, calmest, to 10, most intense, within the library), for the catalogue and the current mix, on the path where she writes a plan of steps (lucy.cloud_plans). For the catalogue's songs she is also given whether the beat is steady enough to beatmatch and how many bars the intro and the outro run, where analysis found them (since 2026-12-06), so she can say why two songs blend. In the same request her instructions say she can see them and Lucy's settings list them among what SelectaDJ's AI provider is sent. A song with no measurement shows none; nothing is guessed. On by default since 2026-12-01, by the owner's decision. Off: no measurement is read for Lucy or sent, and her instructions and settings say she cannot see tempo, key or energy.",
       "requires": ["lucy.cloud_plans"],
       "modes": ["cloud"],
       "scope": "workspace",

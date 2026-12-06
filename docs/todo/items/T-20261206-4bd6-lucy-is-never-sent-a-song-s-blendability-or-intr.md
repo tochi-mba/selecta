@@ -2,7 +2,7 @@
 id: T-20261206-4bd6
 title: Lucy is never sent a song's blendability or intro and outro runway
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-06
