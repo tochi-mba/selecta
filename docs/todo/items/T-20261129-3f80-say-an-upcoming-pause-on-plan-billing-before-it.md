@@ -2,7 +2,7 @@
 id: T-20261129-3f80
 title: Say an upcoming pause on Plan & billing before it starts
 area: billing
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-29

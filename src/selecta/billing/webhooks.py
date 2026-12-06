@@ -54,6 +54,10 @@ HANDLED_TYPES = frozenset(
         "customer.subscription.deleted",
         "customer.subscription.paused",
         "customer.subscription.resumed",
+        # a pause chosen in the portal, changed or removed before it starts (billing.pause)
+        "subscription_schedule.created",
+        "subscription_schedule.updated",
+        "subscription_schedule.released",
         "invoice.paid",
         "invoice.payment_failed",
         "invoice.payment_action_required",
@@ -151,6 +155,12 @@ def event_refs(event: Mapping[str, Any]) -> dict[str, Any]:
             subscription=stripe_id(obj.get("id")),
             customer=stripe_id(obj.get("customer")),
             workspace=metadata.get("workspace_id"),
+        )
+    elif kind == "subscription_schedule":
+        # a released schedule names its subscription in `released_subscription`
+        refs.update(
+            subscription=stripe_id(obj.get("subscription") or obj.get("released_subscription")),
+            customer=stripe_id(obj.get("customer")),
         )
     elif kind == "checkout.session":
         refs.update(
@@ -587,7 +597,9 @@ class HttpStripeClient:
         return payload
 
     def get_subscription(self, subscription_id: str) -> dict[str, Any] | None:
-        return self._get(f"/v1/subscriptions/{subscription_id}", [("expand[]", "latest_invoice")])
+        # the schedule carries a pause chosen in the portal before it starts (standing.py)
+        return self._get(f"/v1/subscriptions/{subscription_id}",
+                         [("expand[]", "latest_invoice"), ("expand[]", "schedule")])
 
     def cancel_subscription(self, subscription_id: str) -> dict[str, Any] | None:
         """Cancel a subscription immediately; deleting an already absent one is harmless.
@@ -625,7 +637,8 @@ class HttpStripeClient:
         return payload
 
     def list_subscriptions(self, customer: str | None = None) -> Iterator[dict[str, Any]]:
-        params = [("status", "all"), ("limit", "100"), ("expand[]", "data.latest_invoice")]
+        params = [("status", "all"), ("limit", "100"), ("expand[]", "data.latest_invoice"),
+                  ("expand[]", "data.schedule")]
         if customer:
             params.append(("customer", customer))
         after: str | None = None

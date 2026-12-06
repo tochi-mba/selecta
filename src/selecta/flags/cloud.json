@@ -546,7 +546,7 @@
     },
     "billing.pause": {
       "label": "Pause a plan",
-      "about": "A member can pause a paid plan for a month or more in the Stripe billing portal instead of cancelling. While it is paused nothing is charged and they are on Free; the app says so, offers to start it again, and offers no second checkout. Off, the portal is set up without pausing and a paused plan is said nowhere.",
+      "about": "A member can pause a paid plan for a month or more in the Stripe billing portal instead of cancelling. Between choosing the pause and its start, Plan & billing says when it pauses and starts again, with a way to remove it (read from the subscription schedule the portal makes). While it is paused nothing is charged and they are on Free; the app says so, offers to start it again, and offers no second checkout. Off, the portal is set up without pausing and a paused plan is said nowhere.",
       "requires": ["billing.portal", "billing.standing"],
       "surfaces": ["cloud.billing", "cloud.home"],
       "words": ["until it starts again"],

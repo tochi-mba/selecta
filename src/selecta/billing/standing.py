@@ -9,8 +9,10 @@ billing moment the person needs to hear about, so a failed renewal is never invi
 | `action_required` | the bank wants a payment confirmed (3D Secure) | when the plan ends |
 | `cancelling` | the plan was cancelled and runs to the end of its period | when it ends |
 | `ended_payment_failed` | the plan dropped to Free because payment failed | when it ended |
+| `pausing` | a pause chosen in the portal, not started (`billing.pause`) | when it pauses |
 | `paused` | the plan is paused (flag `billing.pause`): Free until it restarts | when it paused |
 
+`pausing` also carries `resumes_at`, when Stripe starts the plan again (None when no date is set).
 Anything else (a healthy plan, Free from the start, a plain cancellation that has run out) says
 nothing. `key` changes whenever the state or its date changes, so a notice the person dismissed
 comes back for a new event and never for the same one.
@@ -89,10 +91,44 @@ def pause_on() -> bool:
     process reads it. Off, a paused plan says nothing, as before there was a pause."""
     from selecta import flags
 
+    return flags.on_if_known(PAUSE_FLAG)
+
+
+def _stamp(value: Any) -> float | None:
+    """Unix seconds from a schedule date, given as a number or as `{"timestamp": ...}`."""
+    if isinstance(value, Mapping):
+        value = value.get("timestamp")
     try:
-        return flags.on(PAUSE_FLAG)
-    except KeyError:
-        return False
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def upcoming_pause(raw: Mapping[str, Any], now: float) -> tuple[float, float | None] | None:
+    """A pause chosen in the portal that has not started: when it starts and, when one is set,
+    when Stripe starts the plan again (T-20261129-3f80).
+
+    The portal keeps both on the subscription schedule it creates, not on the subscription:
+    `schedule.pause_schedules[].pause.pause_at` and `.resume.resume_at` in Unix seconds, each
+    with `status.type` "scheduled" until it happens (Stripe's "Pause and resume subscriptions"
+    guide, API 2026-09-30.endive). The subscription is read with `expand[]=schedule`
+    (`webhooks.HttpStripeClient`), so the schedule is stored with it. None when there is no
+    schedule, it was not expanded, or the pause has started, failed or passed."""
+    schedule = raw.get("schedule")
+    if not isinstance(schedule, Mapping):
+        return None
+    for entry in schedule.get("pause_schedules") or []:
+        if not isinstance(entry, Mapping):
+            continue
+        pause = entry.get("pause") or {}
+        at = _stamp(pause.get("pause_at"))
+        if (pause.get("status") or {}).get("type") != "scheduled" or at is None or at <= now:
+            continue
+        resume = entry.get("resume") or {}
+        back = _stamp(resume.get("resume_at"))
+        waiting = (resume.get("status") or {}).get("type") == "scheduled"
+        return at, back if waiting and back is not None and back > at else None
+    return None
 
 
 def paused_since(raw: Mapping[str, Any]) -> float | None:
@@ -113,10 +149,10 @@ def describe(
     sub_id = sub["stripe_subscription_id"] if sub else None
     reason = entitlement.reason
 
-    def said(state: str, plan_label: str, at: float | None) -> dict[str, Any]:
+    def said(state: str, plan_label: str, at: float | None, **more: Any) -> dict[str, Any]:
         when = round(float(at)) if at else None
         return {"state": state, "plan_label": plan_label, "at": when,
-                "key": _opaque(f"{state}:{sub_id or workspace_id}:{when or 0}")}
+                "key": _opaque(f"{state}:{sub_id or workspace_id}:{when or 0}"), **more}
 
     paid_label = _label(entitlement.plan_id, entitlement.plan_version)
     if entitlement.plan_id != "free":
@@ -126,6 +162,10 @@ def describe(
             return said("payment_failed", paid_label, entitlement.valid_until)
         if reason in ("cancel_at_period_end", "cancel_at"):
             return said("cancelling", paid_label, entitlement.valid_until)
+        coming = upcoming_pause(raw, now) if pause_on() else None
+        if coming is not None:
+            back = round(coming[1]) if coming[1] else None
+            return said("pausing", paid_label, coming[0], resumes_at=back)
         return None
     # On Free: the first payment waiting on the bank, or a plan that ended for want of payment.
     if sub is not None and sub["status"] == "incomplete":
@@ -177,4 +217,4 @@ def _price_plan(sub: Mapping[str, Any]) -> str | None:
 
 
 __all__ = ["describe", "for_account", "action_required", "pause_on", "paused_since",
-           "ENDED_NOTICE_SECONDS", "PAUSE_FLAG"]
+           "upcoming_pause", "ENDED_NOTICE_SECONDS", "PAUSE_FLAG"]

@@ -20,9 +20,11 @@ export type Usage = {
 /** The billing moment the customer should hear about (billing/standing.py), or null for none.
  * `at` is epoch seconds; `key` changes whenever the event does, so a dismissal is per event. */
 export type BillingStanding = {
-  state: 'payment_failed' | 'action_required' | 'cancelling' | 'ended_payment_failed' | 'paused';
+  state: 'payment_failed' | 'action_required' | 'cancelling' | 'ended_payment_failed' | 'pausing' | 'paused';
   plan_label: string;
   at: number | null;
+  /** `pausing` only: when Stripe starts the plan again, or null when no date is set. */
+  resumes_at?: number | null;
   key: string;
   can_manage?: boolean;
 };
