@@ -10,7 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = [ROOT / "src/selecta/request_planner.py", ROOT / "src/selecta/routes/song_requests.py"]
-PAGE = ROOT / "web/src/views/Requests.tsx"
+# the stages, their union and their words live beside the page (Requests.tsx imports them)
+PAGE = ROOT / "web/src/views/requestWords.ts"
 
 
 def backend_stages() -> set[str]:
@@ -25,7 +26,7 @@ def backend_stages() -> set[str]:
 def page_union() -> set[str]:
     text = PAGE.read_text(encoding="utf-8")
     union = re.search(r"type Stage =(.*?);", text, re.S)
-    assert union, "Stage union not found in Requests.tsx"
+    assert union, "Stage union not found in requestWords.ts"
     return set(re.findall(r"'([a-z_]+)'", union.group(1)))
 
 
