@@ -34,7 +34,9 @@ Because R2 can't enforce size in a presigned policy, the server controls the one
 
 Cloud mode exposes `POST /api/uploads/plan`, `GET /api/uploads`,
 `GET /api/uploads/{session_id}`, `POST /api/uploads/{session_id}/parts`,
-`POST /api/uploads/{session_id}/complete`, and `DELETE /api/uploads/{session_id}`. Every session
+`POST /api/uploads/{session_id}/complete`, and `DELETE /api/uploads/{session_id}`, with
+`POST /api/uploads/clear` letting up to fifty unfinished uploads go in one request, each as its own
+`DELETE` would (`storage.clear_uploads_together`, Upload music's Clear them). Every session
 lookup is scoped to the authenticated workspace. Planning applies server-side plan limits, reserves
 quota atomically, and detects duplicate and in-flight hashes. The Cloud UI hashes selected files in
 chunks, uploads parts directly to R2, and can resume by reselecting the same file after refresh.

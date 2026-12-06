@@ -174,6 +174,17 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Changes how often lists are read, not what any page shows or offers"
     },
+    "storage.clear_uploads_together": {
+      "label": "Unfinished uploads cleared together",
+      "about": "Clear them on Upload music lets the unfinished uploads go fifty to a request (POST /api/uploads/clear) instead of one request each, so several hundred clear in a handful of requests. Each is let go exactly as on its own: checked against the account, its staged parts discarded and its Cloud storage given back, in its own transaction, so one that finished meanwhile, or one another account holds, leaves the rest cleared. The page counts down as each request answers, and a closed tab leaves the rest listed. A request that fails clears its uploads one at a time instead, as before. Off: one request each, four at a time, as before.",
+      "routes": ["POST /api/uploads/clear"],
+      "requires": ["cloud.upload_page"],
+      "surfaces": ["cloud.uploads"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "storage"
+    },
     "storage.name_from_tags": {
       "label": "Older uploads named from their tags",
       "about": "Songs uploaded before their own tags were read, named from their file names with the artist unknown and no album or genre, are named from the tags in their stored files without the member uploading anything again (selecta.storage.name_from_tags): the maintenance leader queues one song.tags job a file, a cpu-light worker reads the file's tags in the upload sandbox without decoding it, and the gateway names the song while its artist is still unknown, so a name the member typed is never touched. The genre lands on the catalogue row the mix ideas read. Off: those songs keep the names their file names gave.",

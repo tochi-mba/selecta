@@ -75,6 +75,15 @@ export function UploadFacts() {
 
 /** How many uploads are let go at once when clearing. */
 const CLEAR_AT_ONCE = 4;
+/** `storage.clear_uploads_together`: how many one request lets go (the server's most), and how
+ * many such requests are out at once. */
+const CLEAR_TOGETHER = 50;
+const CLEAR_REQUESTS_AT_ONCE = 2;
+
+/** Take the next `size` off the end of `left`, or nothing once it is empty. */
+function nextBatch<T>(left: T[], size: number): T[] {
+  return left.splice(Math.max(0, left.length - size), size);
+}
 
 export type Leftovers = {
   sessions: UploadSession[];
@@ -120,16 +129,38 @@ export function useLeftovers(api: Api, workspaceId: string, scope: string, runni
     const total = all.length;
     let done = 0;
     setClearing({ done, total });
-    // a few at a time: each one is let go on its own, so a closed tab leaves the rest listed
-    await Promise.all(Array.from({ length: Math.min(CLEAR_AT_ONCE, total) }, async () => {
-      for (;;) {
-        const session = all.pop();
-        if (!session) return;
-        await api(`/uploads/${encodeURIComponent(session.id)}`, { method: 'DELETE' }, workspaceId).catch(() => undefined);
-        done += 1;
-        if (live.current) setClearing({ done, total });
-      }
-    }));
+    const counted = (count: number) => {
+      done += count;
+      if (live.current) setClearing({ done, total });
+    };
+    // one each: a closed tab leaves the rest listed
+    const oneByOne = async (left: UploadSession[]) => {
+      await Promise.all(Array.from({ length: Math.min(CLEAR_AT_ONCE, left.length) }, async () => {
+        for (;;) {
+          const session = left.pop();
+          if (!session) return;
+          // a failed one stays open and is listed again by the reload below
+          await api(`/uploads/${encodeURIComponent(session.id)}`, { method: 'DELETE' }, workspaceId).catch(() => undefined);
+          counted(1);
+        }
+      }));
+    };
+    if (flagListed('storage.clear_uploads_together')) {
+      // many to a request; a request that fails (an older server, a lost connection) clears its
+      // uploads one each instead, so the outcome is the same either way
+      await Promise.all(Array.from({ length: Math.min(CLEAR_REQUESTS_AT_ONCE, Math.ceil(total / CLEAR_TOGETHER)) }, async () => {
+        for (;;) {
+          const batch = nextBatch(all, CLEAR_TOGETHER);
+          if (!batch.length) return;
+          const body = JSON.stringify({ ids: batch.map((session) => session.id) });
+          const sent = await api('/uploads/clear', { method: 'POST', body }, workspaceId).then(() => true, () => false);
+          if (sent) counted(batch.length);
+          else await oneByOne(batch);
+        }
+      }));
+    } else {
+      await oneByOne(all);
+    }
     await load();
     if (live.current) setClearing(null);
   }, [api, workspaceId, sessions, load]);

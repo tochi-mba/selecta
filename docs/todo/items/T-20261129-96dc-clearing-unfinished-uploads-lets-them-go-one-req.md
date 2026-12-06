@@ -2,7 +2,7 @@
 id: T-20261129-96dc
 title: Clearing unfinished uploads lets them go one request each
 area: storage
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-29

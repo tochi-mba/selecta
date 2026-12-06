@@ -430,6 +430,9 @@ SCOPED: dict[tuple[str, str], dict | None] = {
     ("DELETE", "/api/uploads/{session_id}"): None,
     # storage.upload_check_worker: the caller's own uploads only, read in its own workspace
     ("POST", "/api/uploads/checks"): {"ids": ["tenant-check"]},
+    # storage.clear_uploads_together: the caller's own unfinished uploads only; another's id is
+    # skipped as a missing one (`test_cloud_upload_clear.py`)
+    ("POST", "/api/uploads/clear"): {"ids": ["tenant-check"]},
     ("GET", "/api/assets"): None,
     ("GET", "/api/assets/{asset_id}"): None,
     ("DELETE", "/api/assets/{asset_id}"): None,

@@ -284,6 +284,7 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `POST /api/harmonic-matches/{discovery_id}/hear` | Records a member's Yes/No audition verdict on a harmonic match |
 | `POST /api/hosted/songs/ready` | Marks hosted song assets ready after cloud upload verification |
 | `POST /api/uploads/checks` | Enqueues or records upload verification checks for a batch |
+| `POST /api/uploads/clear` | Cancels up to fifty unfinished uploads of the workspace together (storage.clear_uploads_together) |
 | `PUT /api/taste/favourites/{song_id}` | Marks a song as a favourite in the workspace taste graph |
 | `DELETE /api/taste/favourites/{song_id}` | Removes a song from workspace favourites |
 | `POST /api/taste/listening-events` | Records playback completion and skip events in the workspace taste graph |
