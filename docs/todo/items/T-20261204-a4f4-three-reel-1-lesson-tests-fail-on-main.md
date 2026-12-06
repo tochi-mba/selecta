@@ -2,7 +2,7 @@
 id: T-20261204-a4f4
 title: Three reel-1 lesson tests fail on main
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-04

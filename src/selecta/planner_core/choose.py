@@ -224,14 +224,19 @@ def _tempo_free_landing(
     """Rules for moves with no overlap to hide in, or None if the landing can't work.
 
     Returns how good the entry is and how well the vocals hand over. Under `planner.smart_routing`,
-    wide tempo gaps, level steps, or cold intros penalize quality smoothly rather than hard-dropping
+    level steps and an unintended energy drop penalize quality smoothly rather than hard-dropping
     every musical FX move (which previously emptied the pool and forced a raw `cut_on_one`).
+
+    A tempo gap past the tempo-free gate and a cold intro refuse the move in either mode: the
+    listener's first-reel lesson (a tempo-free move needs a close tempo and a real landing, not an
+    intro; the delay throw across 32% into a ballad's intro was "horrible"). Smart routing once only
+    scaled them down, which let a penalized move outscore a real landing. With nothing else left,
+    the smart fallback (`fallback_candidate`) still plays a musical exit, a brake across a big
+    slowdown, so the lesson costs no dry cut.
     """
     penalty = 1.0
     if gap > gates.tempo and folded_gap(a, b) > gates.tempo_free_gap:
-        if not smart:
-            return None
-        penalty *= 0.65
+        return None
     step = level_step(a, b, exit_cue.bar, entry_cue.bar)
     if step is not None and abs(step) > gates.level_step:
         if not smart:
@@ -245,9 +250,7 @@ def _tempo_free_landing(
         and entry_level < COLD_ENTRY_DB
         and exit_level >= COLD_ENTRY_DB
     ):
-        if not smart:
-            return None
-        penalty *= 0.60
+        return None
     if flags.on("planner.energy_intent") and entry_cue.kind != "chorus":
         # a hot exit into a much colder landing is an unintended drop, not a transition
         before = a.energy_bars[max(exit_cue.bar - 4, 0) : exit_cue.bar]
