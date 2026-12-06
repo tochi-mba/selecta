@@ -2,7 +2,7 @@
 id: T-20261124-a9b1
 title: Cloud shell: show the status banner from GET /api/status-banner
 area: admin
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-11-24

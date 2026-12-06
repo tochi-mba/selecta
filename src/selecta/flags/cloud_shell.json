@@ -176,6 +176,16 @@
       "owner": "lucy",
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "The same action cards inside Lucy's existing chat, drawer and booth; no page of its own"
+    },
+    "cloud.status_banner": {
+      "label": "Staff status banner in the Cloud shell",
+      "about": "The banner staff publish from the console's Communications page (maintenance, a service problem, news) shows above every Cloud page for signed-in members, read from GET /api/status-banner when the shell opens and every five minutes after. A service problem is an alert and is shown first; a banner staff marked dismissable can be put away until the shell is opened again. Nothing is drawn when no banner is live. Off: the banner is published but members do not see it, as before.",
+      "requires": ["admin.console"],
+      "surfaces": ["cloud.home", "cloud.listen", "cloud.library", "cloud.settings"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "platform"
     }
   }
 }

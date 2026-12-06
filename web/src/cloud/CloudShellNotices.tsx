@@ -13,6 +13,7 @@ import type { useLocalFirstPlayer } from './deviceMusicPlayer';
 import { ImportChip } from './ImportChip';
 import { CutoverNotice } from './migration/CutoverNotice';
 import { NoticeStack, type NoticeGroups } from './NoticeStack';
+import { StatusBannerLine, useStatusBanner } from './StatusBannerLine';
 import { UploadChip } from './UploadChip';
 
 type Playback = ReturnType<typeof useLocalFirstPlayer>['device'];
@@ -75,20 +76,24 @@ export function CloudShellNotices({ account, workspaceId, on, playback, deviceNa
   const layout = on('cloud.page_layout');
   const otherTab = tabsFolded ? null : otherTabNote(playback, onPlayHere);
   const cutover = deviceMusic && isHostedAccount(account) && <CutoverNotice accountId={account.user.id} storedBytes={account.entitlement.storage_used_bytes} />;
+  // cloud.status_banner: what staff say to every member (maintenance, an incident, news)
+  const statusBanner = useStatusBanner(on('cloud.status_banner') && part !== 'progress');
+  const staffLine = <StatusBannerLine banner={statusBanner} />;
+  const incident = statusBanner?.level === 'incident';
   const progress = <>{importing}{uploading}{accountNotices?.progress}</>;
   // cloud.status_line: ongoing work is drawn in the top bar (part 'progress'), the rest floats
   if (part === 'progress') return progress;
-  if (!layout && !line) return <>{changedFrom}{asked}{accountMix}{where.picker}{playNotice}{otherTab}{connection}{notices}{takeover}{controller}{importing}{uploading}{cutover}{feedback}</>;
+  if (!layout && !line) return <>{staffLine}{changedFrom}{asked}{accountMix}{where.picker}{playNotice}{otherTab}{connection}{notices}{takeover}{controller}{importing}{uploading}{cutover}{feedback}</>;
   // the picker answers a press of Play, so it is never folded away
   return (
     <>
       {where.picker}
       <NoticeStack
         line={line}
-        blocking={accountNotices?.blocking}
+        blocking={<>{incident && staffLine}{accountNotices?.blocking}</>}
         playback={<>{asked}{changedFrom}{accountMix}{playNotice}{(onListen || !layout) && otherTab}{connection}{accountNotices?.playback}{takeover}{controller}</>}
         progress={line ? null : progress}
-        info={<>{cutover}{accountNotices?.info}{feedback}</>}
+        info={<>{!incident && staffLine}{cutover}{accountNotices?.info}{feedback}</>}
       />
     </>
   );
