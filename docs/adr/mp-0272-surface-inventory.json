@@ -356,8 +356,7 @@
     "initial"
    ],
    "denominator": 1,
-   "axe": null,
-   "gap": "Shown only with library.art_lookup on, which the cloud e2e stack does not turn on for staff; checked by Vitest in web/src/admin/AdminArea.test.tsx; the axe walk is to-do T-20261126-8456."
+   "axe": "web/e2e-cloud/bf-accessibility.cloud.ts"
   },
   {
    "id": "site.admin.emergency",

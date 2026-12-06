@@ -2,7 +2,7 @@
 id: T-20261126-8456
 title: Axe check for the staff Catalogue covers page
 area: admin
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-26
