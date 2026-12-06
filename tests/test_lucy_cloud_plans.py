@@ -415,6 +415,8 @@ def test_each_turn_has_its_own_runtime_and_store(lucy):
 
 
 def test_a_step_down_mid_turn_makes_one_proposal_and_keeps_the_same_tool(lucy):
+    # the plain plan tool: lucy.actions_own's own binding is tested in test_lucy_cloud_actions_turns
+    flags.use("-lucy.actions_own")
     songs(lucy, ALICE, LIBRARY)
     first = Watched([plan(THREE_STEPS, tokens_in=1000, tokens_out=50), FAIL])
     second = Watched([plan(THREE_STEPS, tokens_in=900, tokens_out=40),
@@ -517,6 +519,8 @@ def test_stop_pressed_while_a_plan_runs_cancels_the_steps_that_had_not_started(
 
 
 def test_the_tool_and_prompt_versions_are_pinned_at_admission(lucy, monkeypatch):
+    # the plain plan tool: lucy.actions_own's own binding is tested in test_lucy_cloud_actions_turns
+    flags.use("-lucy.actions_own")
     songs(lucy, CAROL, LIBRARY)
     # What Lucy remembers is on by default (learning.lucy_memory): her memory tools are bound too
     loose = cloud_weft.binding(proposals_on=True, memory=True)

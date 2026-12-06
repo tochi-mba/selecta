@@ -48,6 +48,9 @@ PUBLIC = {
     ("GET", "/api/status-banner"),
     ("GET", "/api/support-contact"),
     ("GET", "/api/ready"),
+    # a browser's report of what the site's CSP would block (cloud.csp_reports): a browser sends
+    # it with no sign-in, and the route reads no workspace, user or song row, only counts reports
+    ("POST", "/api/csp-report"),
     ("POST", "/api/webhooks/stripe"),
     ("POST", "/api/webhooks/workos"),
     ("POST", "/api/business/billing/stripe-webhook"),

@@ -467,9 +467,15 @@ def bound_answers() -> Mapping[str, bool] | None:
 
 
 def carry[T](function: Callable[..., T]) -> Callable[..., T]:
-    """`function`, run with the flags bound where `carry` was called, for a thread to run."""
+    """`function`, run with the flags bound where `carry` was called, for a thread to run. It
+    keeps the function's own name, so a thread and its logs still say what it runs."""
     context = contextvars.copy_context()
-    return functools.partial(context.run, function)
+
+    @functools.wraps(function)
+    def carried(*args: object, **kwargs: object) -> T:
+        return context.run(function, *args, **kwargs)
+
+    return carried
 
 
 def on(flag_id: str) -> bool:

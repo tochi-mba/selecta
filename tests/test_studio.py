@@ -16,10 +16,11 @@ from synth import make_track
 
 import selecta.seams as seams_module
 import selecta.studio as studio_module
-from selecta import db
+from selecta import db, flags
 from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE, Settings
 from selecta.planner.memory import SeamMemory
+from selecta.planner_core.seam_baseline import SEAM_BASELINE
 from selecta.seams import (
     MOVES,
     RENDER_VERSION,
@@ -277,7 +278,9 @@ def test_seams_from_before_the_studio_keep_their_keys():
     del fields["shape"]
     del fields["leave_after"]
     text = json.dumps([fields, ANALYSIS_VERSION, RENDER_VERSION], sort_keys=True)
-    assert plain.key == hashlib.sha256(text.encode()).hexdigest()[:20]
+    # with every sound-changing flag as those seams were made; a craft turned on since keys anew
+    with flags.bound(dict(SEAM_BASELINE)):
+        assert plain.key == hashlib.sha256(text.encode()).hexdigest()[:20]
 
 
 def test_a_different_shape_is_a_different_seam():

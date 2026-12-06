@@ -19,6 +19,7 @@ from mix_helpers import (  # noqa: F401
     fake_separator,
 )
 
+from selecta import flags
 from selecta.config import Settings
 from selecta.lyrics.lrclib import Line
 from selecta.planner.beam import plan_set, suggest_next
@@ -211,9 +212,13 @@ def test_a_steady_beat_gap_is_closed_with_a_second_take(tmp_path):
     apart = replace(
         script, b=replace(script.b, warp=Warp(script.b.warp.output, script.b.warp.source - 0.035))
     )
-    off = render(apart, cache)
-    assert any(check.name == "beat alignment" for check in audit(off).failures)
-    fixed, report = tighten_beats(off, cache)
+    # the wide pocket search (render.pocket_reach) finds a 35 ms gap itself; the second take is
+    # for the narrow one, which nudges only 20 ms
+    assert not any(check.name == "beat alignment" for check in audit(render(apart, cache)).failures)
+    with flags.bound({"render.pocket_reach": False}):
+        off = render(apart, cache)
+        assert any(check.name == "beat alignment" for check in audit(off).failures)
+        fixed, report = tighten_beats(off, cache)
     assert not any(check.name == "beat alignment" for check in report.failures)
     assert fixed is not off
 

@@ -78,7 +78,14 @@ AUDIT_ON = ("audit.entry_before_shaping",)
 read before a shaped exit (T-20261204-ce7f), which changes which seams pass, so it keys them."""
 
 
-AS_RECORDED = {flag: False for flag in (*SHIPPED_ON, *AUDIT_ON)}
+MEASURED_ON = ("render.device_stretch", "render.limit_span_everywhere", "render.pocket_reach")
+"""Turned on by default on 6 Dec 2026 with measured evidence in each flag's about, after the
+cached seams were made, so they key new seams too."""
+
+
+AS_RECORDED = dict(SEAM_BASELINE)
+"""Every sound-changing flag as the cached seams were made: the crafts above all off."""
+assert all(AS_RECORDED[flag] is False for flag in (*SHIPPED_ON, *AUDIT_ON, *MEASURED_ON))
 
 
 def _recorded(answers: dict[str, bool]):

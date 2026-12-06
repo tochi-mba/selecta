@@ -116,8 +116,10 @@ def test_every_remote_address_the_local_server_calls_is_disclosed():
     assert {"lrclib.net"} <= remote  # exact host names, not a substring of a URL
     undisclosed = sorted(host for host in remote if f"`{host}`" not in text)
     # WorkOS and Stripe are Cloud-mode hosts, documented under docs/saas,
-    # never reached by the local app.
-    assert [host for host in undisclosed if host not in {"api.workos.com", "api.stripe.com"}] == []
+    # never reached by the local app. www.cloudflare.com is only named as the page
+    # visitor_address.py's ranges were copied from by hand; nothing fetches it.
+    cloud_only = {"api.workos.com", "api.stripe.com", "www.cloudflare.com"}
+    assert [host for host in undisclosed if host not in cloud_only] == []
     assert "Artist, title, album and duration" in text
 
 
