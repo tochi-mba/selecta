@@ -2,7 +2,7 @@
 id: T-20261125-c833
 title: Palette hue for catalogue covers is always null: Pillow is not a dependency
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25

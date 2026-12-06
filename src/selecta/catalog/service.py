@@ -302,12 +302,10 @@ def enqueue_for_song(
 
 
 def palette_hue(data: bytes) -> int | None:
-    """The dominant hue (0 to 359) of the saturated pixels, or None. Needs Pillow, which is not
-    a dependency today, so this answers None until it is."""
-    try:
-        from PIL import Image  # type: ignore[import-not-found]
-    except ImportError:
-        return None
+    """The dominant hue (0 to 359) of the saturated pixels, or None for a grey or unreadable
+    image. Pillow is a dependency; it is imported here so importing the catalogue stays cheap."""
+    from PIL import Image
+
     try:
         with Image.open(io.BytesIO(data)) as image:
             pixels = list(image.convert("RGB").resize((24, 24)).getdata())
