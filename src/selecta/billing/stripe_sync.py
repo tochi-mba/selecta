@@ -140,6 +140,21 @@ def load_price_map(environ: Mapping[str, str] | None = None) -> dict[str, PriceP
 # Reading Stripe's subscription shape ------------------------------------------------------
 
 
+def payment_session_refs(session: Mapping[str, Any], kind: str) -> dict[str, Any]:
+    """What crediting a one-off purchase (a Lucy pack, a party pass) needs from its Checkout
+    session, for `webhooks.event_refs`. Empty unless the session is one of `kind`: payment mode,
+    with our own `kind` in its metadata."""
+    metadata = session.get("metadata") or {}
+    if session.get("mode") != "payment" or metadata.get("kind") != kind:
+        return {}
+    return {
+        "kind": kind,
+        "payment": stripe_id(session.get("payment_intent")),
+        "price": metadata.get("price_id"),
+        "paid": session.get("payment_status") == "paid",
+    }
+
+
 def stripe_id(value: Any) -> str | None:
     """An id whether Stripe sent the bare id or the expanded object."""
     if isinstance(value, Mapping):

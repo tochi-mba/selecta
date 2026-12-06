@@ -33,6 +33,7 @@ from sqlalchemy.engine import Connection
 
 from selecta.admin import freshness, read_models
 from selecta.admin import state as emergency_state
+from selecta.admin.read_models import section as _section
 from selecta.admin.schema import admin_metrics, emergency_controls
 from selecta.authz.check import Actor, authorize, find_assignment
 from selecta.authz.schema import audit_events
@@ -425,18 +426,6 @@ def stuck_alerts(conn: Connection, now: float) -> list[dict[str, Any]]:
 
 
 # --- the whole page ----------------------------------------------------------------------------
-
-
-def _section(conn: Connection, name: str, read: Callable[[], Any]) -> Any:
-    savepoint = conn.begin_nested()
-    try:
-        found = read()
-    except Exception as error:  # noqa: BLE001 - one section failing must not blank the page
-        savepoint.rollback()
-        return {"error": f"Couldn't read {name} ({type(error).__name__}). The rest of the page "
-                         "is current."}
-    savepoint.commit()
-    return found
 
 
 def collector(conn: Connection) -> dict[str, Any]:

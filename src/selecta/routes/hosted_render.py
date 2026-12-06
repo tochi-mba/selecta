@@ -15,7 +15,6 @@ from __future__ import annotations
 import functools
 import re
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request
@@ -31,7 +30,7 @@ from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.scheduling.policy import Lane
 from selecta.storage.artifacts import Buckets, R2ArtifactStore
-from selecta.storage.objects import ObjectClient, R2Error
+from selecta.storage.objects import ObjectClient, R2Error, read_to
 from selecta.work.cloud_ports import CloudJobEntitlements
 from selecta.work.store import JobStore
 
@@ -134,13 +133,7 @@ def install_routes(
 
     principal = functools.partial(allowed_principal, principal_for, engine)
 
-    def read_object(key: str, destination: Path) -> Path:
-        client = object_client_factory()
-        try:
-            client.get_object(buckets.derived, key, destination)
-        finally:
-            getattr(client, "close", lambda: None)()
-        return destination
+    read_object = functools.partial(read_to, object_client_factory, buckets.derived)
 
     @app.get("/api/hosted/songs")
     def hosted_songs(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008

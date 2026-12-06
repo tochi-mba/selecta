@@ -27,13 +27,13 @@ see workspace ids. A read that names accounts is audited (`admin.service_health.
 from __future__ import annotations
 
 import statistics
-from collections.abc import Callable
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.admin import service_health_rules as rules
+from selecta.admin.read_models import section as _section
 from selecta.authz import audit
 from selecta.authz.check import Actor, authorize, find_assignment
 from selecta.identity.schema import users, workspaces
@@ -53,18 +53,6 @@ EPISODES_READ = 5_000
 LENGTHS = ((5_000, "under 5 s"), (30_000, "5 to 30 s"), (120_000, "30 s to 2 min"),
            (600_000, "2 to 10 min"), (None, "10 min or more"))
 SLICE_S = 300
-
-
-def _section(conn: Connection, name: str, read: Callable[[], Any]) -> Any:
-    savepoint = conn.begin_nested()
-    try:
-        found = read()
-    except Exception as error:  # noqa: BLE001 - one section failing must not blank the page
-        savepoint.rollback()
-        return {"error": f"Couldn't read {name} ({type(error).__name__}). The rest of the page "
-                         "is current."}
-    savepoint.commit()
-    return found
 
 
 def _buckets(conn: Connection, now: float, seconds: int) -> list[tuple[str, int, dict]]:

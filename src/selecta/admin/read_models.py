@@ -16,7 +16,7 @@ and an Owner alerted: the console never works as a bulk export (§7.6, the compr
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 import sqlalchemy as sa
@@ -55,6 +55,20 @@ REPORTED = (
     ("incidents.open", ""),
     ("users.active_today", ""),
 )
+
+
+def section(conn: Connection, name: str, read: Callable[[], Any]) -> Any:
+    """One section of an admin page, read in a savepoint of its own: a section that fails says
+    so in its place and leaves the rest of the page as read."""
+    savepoint = conn.begin_nested()
+    try:
+        found = read()
+    except Exception as error:  # noqa: BLE001 - one section failing must not blank the page
+        savepoint.rollback()
+        return {"error": f"Couldn't read {name} ({type(error).__name__}). The rest of the page "
+                         "is current."}
+    savepoint.commit()
+    return found
 
 
 def _labels(labels: Mapping[str, str] | None) -> str:

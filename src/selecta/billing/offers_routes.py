@@ -87,33 +87,11 @@ class OfferStripeClient(PackStripeClient):
     ) -> dict[str, Any]:
         """A Checkout Session in payment mode for one pass, as a pack's is, marked as a pass so
         the webhook credits a pass and never a pack."""
-        data = {
-            "mode": "payment",
-            "customer": customer_id,
-            # Cards settle at once, so a completed session is a paid one.
-            "payment_method_types[0]": "card",
-            "billing_address_collection": "required",
-            "automatic_tax[enabled]": "true",
-            "tax_id_collection[enabled]": "true",
-            "customer_update[address]": "auto",
-            "customer_update[name]": "auto",
-            "client_reference_id": workspace_id,
-            "line_items[0][price]": price_id,
-            "line_items[0][quantity]": "1",
-            "metadata[workspace_id]": workspace_id,
-            "metadata[kind]": party_pass.KIND,
-            "metadata[price_id]": price_id,
-            "metadata[consent_version]": consent_version,
-            "payment_intent_data[metadata][workspace_id]": workspace_id,
-            "payment_intent_data[metadata][kind]": party_pass.KIND,
-            "locale": "auto",
-            "success_url": success_url,
-            "cancel_url": cancel_url,
-        }
-        payload = self._post("/v1/checkout/sessions", data, idempotency_key)
-        self._require_response_string(payload, "id", "cs_")
-        self._require_stripe_host(self._require_session_url(payload), "checkout.stripe.com")
-        return payload
+        return self.payment_session(
+            kind=party_pass.KIND, workspace_id=workspace_id, customer_id=customer_id,
+            price_id=price_id, consent_version=consent_version, success_url=success_url,
+            cancel_url=cancel_url, idempotency_key=idempotency_key,
+        )
 
 
 def _refuse(status: int, code: str, message: str) -> HTTPException:

@@ -139,6 +139,7 @@ def parse_offer_prices(data: Any) -> dict[str, OfferPrice]:
 
 def offer_prices(environ: Mapping[str, str] | None = None) -> dict[str, OfferPrice]:
     """The offers on sale. Empty when the setting is unset, empty or does not parse."""
+    # lucy_packs.catalogue reads its own setting the same way, with its own parser and warning
     raw = (os.environ if environ is None else environ).get(PRICES_ENV, "").strip()
     if not raw:
         return {}

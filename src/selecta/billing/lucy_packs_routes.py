@@ -59,6 +59,26 @@ class PackStripeClient(HttpStripeClient):
         cancel_url: str,
         idempotency_key: str,
     ) -> dict[str, Any]:
+        return self.payment_session(
+            kind=lucy_packs.KIND, workspace_id=workspace_id, customer_id=customer_id,
+            price_id=price_id, consent_version=consent_version, success_url=success_url,
+            cancel_url=cancel_url, idempotency_key=idempotency_key,
+        )
+
+    def payment_session(
+        self,
+        *,
+        kind: str,
+        workspace_id: str,
+        customer_id: str,
+        price_id: str,
+        consent_version: str,
+        success_url: str,
+        cancel_url: str,
+        idempotency_key: str,
+    ) -> dict[str, Any]:
+        """A Checkout Session in payment mode for one pack or one pass, marked with its `kind`
+        so the webhook credits the right one."""
         data = {
             "mode": "payment",
             "customer": customer_id,
@@ -74,11 +94,11 @@ class PackStripeClient(HttpStripeClient):
             "line_items[0][price]": price_id,
             "line_items[0][quantity]": "1",
             "metadata[workspace_id]": workspace_id,
-            "metadata[kind]": lucy_packs.KIND,
+            "metadata[kind]": kind,
             "metadata[price_id]": price_id,
             "metadata[consent_version]": consent_version,
             "payment_intent_data[metadata][workspace_id]": workspace_id,
-            "payment_intent_data[metadata][kind]": lucy_packs.KIND,
+            "payment_intent_data[metadata][kind]": kind,
             "locale": "auto",
             "success_url": success_url,
             "cancel_url": cancel_url,

@@ -20,7 +20,6 @@ import shutil
 import tempfile
 import zipfile
 from collections.abc import Callable
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +43,7 @@ from selecta.playback.schema import devices, playback_sessions
 from selecta.storage import personal_rights
 from selecta.storage.artifacts import DEFAULT_BUCKETS, Buckets, R2ArtifactStore
 from selecta.storage.keys import Bucket, original_key
-from selecta.storage.objects import ObjectClient, R2Error
+from selecta.storage.objects import ObjectClient, R2Error, opened
 from selecta.storage.schema import assets, upload_sessions
 from selecta.survey import must_have as must_have_survey
 
@@ -271,16 +270,6 @@ def install_routes(
         archive_path = temp_dir / "selectadj-account-export.zip"
         exported_assets: list[dict[str, Any]] = []
 
-        @contextmanager
-        def object_client():
-            client = object_client_factory()
-            try:
-                yield client
-            finally:
-                close = getattr(client, "close", None)
-                if callable(close):
-                    close()
-
         try:
             with zipfile.ZipFile(
                 archive_path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True
@@ -295,7 +284,7 @@ def install_routes(
                     bucket = buckets.name(Bucket.ORIGINALS)
                     local_path = temp_dir / f"{asset_id}.original"
                     try:
-                        with object_client() as client:
+                        with opened(object_client_factory) as client:
                             head = client.head_object(bucket, canonical_key)
                             metadata = {key.lower(): value for key, value in head.metadata.items()}
                             if (

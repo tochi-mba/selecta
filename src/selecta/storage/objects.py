@@ -11,7 +11,8 @@ name the operation, bucket and key, never a URL, because a presigned URL is a cr
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -205,3 +206,24 @@ class ObjectClient(Protocol):
     ) -> str: ...
 
     def presign_put(self, bucket: str, key: str, ttl: int) -> str: ...
+
+
+@contextmanager
+def opened(factory: Callable[[], ObjectClient]) -> Iterator[ObjectClient]:
+    """A client from `factory` for the block, closed after it when the client has a `close`."""
+    client = factory()
+    try:
+        yield client
+    finally:
+        close = getattr(client, "close", None)
+        if callable(close):
+            close()
+
+
+def read_to(
+    factory: Callable[[], ObjectClient], bucket: str, key: str, destination: Path
+) -> Path:
+    """Download one object to `destination` with a client of its own; `destination` back."""
+    with opened(factory) as client:
+        client.get_object(bucket, key, destination)
+    return destination

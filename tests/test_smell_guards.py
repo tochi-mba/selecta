@@ -13,17 +13,6 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "selecta"
 
-# Files whose copies are moved to the shared helper last, after the lanes working in them land.
-# Empty once that pass is done.
-FLAG_COPIES_WAITING = {
-    "billing/branding.py",
-    "billing/plans.py",
-    "billing/standing.py",
-    "ratelimit.py",
-    "storage/personal_rights.py",
-    "storage/upload_checks.py",
-}
-
 
 @cache
 def _sources() -> dict[str, str]:
@@ -98,7 +87,7 @@ def flag_copies(nodes: list[tuple[str, ast.AST]]) -> list[str]:
 
 
 def test_no_module_writes_its_own_unknown_means_off_flag_check():
-    found = [hit for hit in flag_copies(_nodes()) if hit.split(":")[0] not in FLAG_COPIES_WAITING]
+    found = flag_copies(_nodes())
     assert not found, (
         f"Call flags.on_if_known(flag_id) instead of catching KeyError from flags.on: {found}"
     )
@@ -118,11 +107,6 @@ def test_the_flag_guard_catches_each_spelling():
     }
     trees = {name: ast.parse(text) for name, text in copies.items()}
     assert [hit.split(":")[0] for hit in flag_copies(_walk(trees))] == ["a.py", "b.py", "c.py"]
-
-
-# Schema modules whose CHECK builder moves to `persistence.one_of` last, after the lanes working
-# in them land. Empty once that pass is done.
-CHECK_COPIES_WAITING = {"admin/schema.py", "storage/schema.py"}
 
 
 def _builds_in_check(node: ast.AST) -> bool:
@@ -154,7 +138,7 @@ def check_copies(nodes: list[tuple[str, ast.AST]]) -> list[str]:
 
 
 def test_no_schema_module_writes_its_own_check_builder():
-    found = [hit for hit in check_copies(_nodes()) if hit.split(":")[0] not in CHECK_COPIES_WAITING]
+    found = check_copies(_nodes())
     assert not found, f"Use selecta.persistence.one_of(column, values) for a CHECK: {found}"
 
 
@@ -171,18 +155,9 @@ def test_the_check_guard_catches_both_spellings():
     assert [hit.split(":")[0] for hit in check_copies(_walk(trees))] == ["a.py", "b.py"]
 
 
-# Functions in two modules with the same body, kept on purpose: each set says why, in a comment.
-# The groups the lanes still work in move to one shared function last; empty those then.
-SAME_BODY_KEPT: list[set[str]] = [
-    # waiting: admin lane
-    {"admin/hosted_status.py:_section", "admin/service_health.py:_section"},
-    # waiting: billing lane
-    {"billing/branding.py:_pause_flag_on", "billing/standing.py:pause_on"},
-    {"billing/lucy_packs.py:session_refs", "billing/party_pass.py:session_refs"},
-    # waiting: storage lane
-    {"cloud_brain/studio_routes.py:_read_object", "routes/hosted_render.py:read_object"},
-    {"routes/cloud_export.py:object_client", "storage/playback_api.py:client_context"},
-]
+# Functions in two modules with the same body, kept on purpose: add a set of `module:function`
+# only with a comment saying why the two must stay apart (an import one side may not make, say).
+SAME_BODY_KEPT: list[set[str]] = []
 SAME_BODY_LEAST_LINES = 4  # shorter bodies (a return, a guard and a return) repeat by nature
 
 
