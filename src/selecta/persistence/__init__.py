@@ -25,7 +25,8 @@ import contextlib
 import os
 import secrets
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
@@ -69,6 +70,31 @@ def update_in_workspace(conn: Connection, table: sa.Table, workspace_id: str, ro
         .where(table.c.workspace_id == workspace_id, table.c.id == row_id)
         .values(**values)
     )
+
+
+def insert_ignore(
+    conn: Connection, table: sa.Table, values: Mapping[str, Any], conflict: Sequence[str]
+) -> bool:
+    """Insert one row unless one with the same `conflict` columns exists. True when inserted.
+
+    `ON CONFLICT DO NOTHING` on both engines, so a duplicate never aborts a PostgreSQL
+    transaction the way a caught IntegrityError would. Whether a row went in is read from
+    `RETURNING`, not the row count: psycopg reports -1 for this statement under SQLAlchemy 2.1.
+    """
+    from sqlalchemy.dialects import postgresql, sqlite  # only where a row is written
+
+    if conn.dialect.name == "postgresql":
+        statement = postgresql.insert(table)
+    elif conn.dialect.name == "sqlite":
+        statement = sqlite.insert(table)
+    else:
+        raise RuntimeError(f"Unsupported database: {conn.dialect.name}")
+    statement = (
+        statement.values(**values)
+        .on_conflict_do_nothing(index_elements=list(conflict))
+        .returning(*table.primary_key.columns)
+    )
+    return conn.execute(statement).first() is not None
 
 
 def cascade_id(name: str, target: str) -> sa.Column:

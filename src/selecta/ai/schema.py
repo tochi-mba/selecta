@@ -10,14 +10,11 @@ other id is a time-ordered `new_id()`.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from typing import Any
-
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql, sqlite
-from sqlalchemy.engine import Connection
+from sqlalchemy.dialects import postgresql
 
 from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import insert_ignore as insert_ignore  # kept importable here
 
 Json = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 Money = sa.Float(precision=53)
@@ -145,26 +142,3 @@ ai_spend_daily = sa.Table(
     sa.Column("monthly_alert_level", sa.Integer, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
 )
-
-
-def insert_ignore(
-    conn: Connection, table: sa.Table, values: Mapping[str, Any], conflict: Sequence[str]
-) -> bool:
-    """Insert one row unless one with the same `conflict` columns exists. True when inserted.
-
-    `ON CONFLICT DO NOTHING` on both engines, so a duplicate never aborts a PostgreSQL
-    transaction the way a caught IntegrityError would. Whether a row went in is read from
-    `RETURNING`, not the row count: psycopg reports -1 for this statement under SQLAlchemy 2.1.
-    """
-    if conn.dialect.name == "postgresql":
-        statement = postgresql.insert(table)
-    elif conn.dialect.name == "sqlite":
-        statement = sqlite.insert(table)
-    else:
-        raise RuntimeError(f"Unsupported database: {conn.dialect.name}")
-    statement = (
-        statement.values(**values)
-        .on_conflict_do_nothing(index_elements=list(conflict))
-        .returning(*table.primary_key.columns)
-    )
-    return conn.execute(statement).first() is not None

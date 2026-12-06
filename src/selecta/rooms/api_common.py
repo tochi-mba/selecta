@@ -14,7 +14,7 @@ from fastapi import HTTPException, Request
 from selecta.billing import plans
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.limits import Limited
-from selecta.rooms.ports import SongSummary
+from selecta.rooms.ports import song_json
 from selecta.rooms.views import MyRequest, UpcomingItem
 from selecta.roomsocial import dedications as dedication_lines
 from selecta.visitor_address import CLIENT_IP_HEADER, client_ip
@@ -100,17 +100,6 @@ def check_origin(request: Request, allowed: Iterable[str]) -> None:
             status_code=403,
             detail={"code": "origin_not_allowed", "message": "That request came from elsewhere."},
         )
-
-
-def song_json(song: SongSummary | None) -> dict[str, Any] | None:
-    if song is None:
-        return None
-    return {
-        "song_id": song.song_id,
-        "title": song.title,
-        "artist": song.artist,
-        "length_s": song.length_s,
-    }
 
 
 def item_json(item: UpcomingItem) -> dict[str, Any]:
