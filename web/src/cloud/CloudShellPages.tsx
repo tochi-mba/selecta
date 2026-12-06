@@ -198,7 +198,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
   }
   // Make a Mix > Harmonic matches: the account's chord matches over everything it measured
   // (cloud.harmonic_matches, cloud only too), with key profiles measured on this device
-  if (route.page === 'discover' && route.tab === 'harmonic' && (browserHarmonic || on('cloud.harmonic_matches')) && on('discover.harmonic')) return <BrowserHarmonicMatches resolveTrack={deviceTrack} hearTrack={at.resolveTrack} />;
+  if (route.page === 'discover' && route.tab === 'harmonic' && (browserHarmonic || on('cloud.harmonic_matches')) && on('discover.harmonic')) return <BrowserHarmonicMatches resolveTrack={deviceTrack} hearTrack={at.resolveTrack} upload={uploadsPlace && { path: uploadsPlace.path, label: uploadsPlace.label }} />;
   // Workspace, with the tabs a browser can fill (cloud.workspace)
   if (route.page === 'workshop' && workspacePage) {
     return (

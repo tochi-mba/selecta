@@ -48,6 +48,9 @@ export type BrowserDiscovery = {
 export type AccountProgress = {
   songs: number; swept: number; unreadable: number; measuring: number; unmeasured: number;
   found: number; waiting: number; busy?: boolean; swept_now?: number;
+  /** Cloud library songs the cloud studio gave up measuring (Uploads offers Try again), and ones
+   * too long for it; neither is counted in `measuring`. Absent from an older server. */
+  failed?: number; too_long?: number;
 };
 
 /** How far the browser has got measuring this device's songs (all zero with nothing measured

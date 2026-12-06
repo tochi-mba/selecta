@@ -15,6 +15,7 @@ import { answersShapeMixesOn, harmonicBackgroundOn, harmonicMatchesOn } from './
 import type { AccountProgress, BrowserAudition, BrowserDiscovery, ChordAudition, EdgeAudition, ProfileProgress } from './deviceMusicDiscoveries';
 import { chordSteps, makeChordAudition } from './harmonicAudition';
 import { accountWords, emptyWords, introWords } from './harmonicWords';
+import { PageLink } from '../shell/PageLink';
 import { RestingPair, useFeelAlive } from '../views/Links';
 import { LucyHookButton } from '../views/LucyHookButton';
 import { AnswerBar, ChordPills, MatchDeckHead, signedShift } from '../views/MatchDeck';
@@ -42,13 +43,16 @@ type Held =
  * of one song and then the start of the other, as recorded, and answers stay in this browser.
  * The words on the page say which is which, for music in the cloud library, on this device or both.
  */
-export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
+export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home, upload = null }: {
   /** This device's own files: a key-profile pair is heard from them. */
   resolveTrack: MediaResolver;
   /** Where any song plays from (this device, then the cloud library): a chord match is heard from it. */
   hearTrack?: MediaResolver;
   /** Where the account's music lives; read from the copy layer when left out. */
   home?: MusicHome;
+  /** The uploads place (its address and name on this account), where a song the cloud studio
+   * could not measure is tried again. */
+  upload?: { path: string; label: string } | null;
 }) {
   const { get, post } = useApi();
   const where = home ?? musicHome();
@@ -237,6 +241,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home }: {
     <>
       <p className="hint">{introWords({ whole, home: where, keyPairs: (progress?.songs ?? 0) > 0, shapes: whole && answersShapeMixesOn() })}</p>
       {sweepLines.map((line) => <p key={line} className="hint" role="status">{line}</p>)}
+      {whole && (account?.failed ?? 0) > 0 && upload && <p className="hint"><PageLink to={upload.path}>See why and try again on {upload.label}</PageLink></p>}
       {measuring && <p className="hint" role="status">{measuring}</p>}
     </>
   );

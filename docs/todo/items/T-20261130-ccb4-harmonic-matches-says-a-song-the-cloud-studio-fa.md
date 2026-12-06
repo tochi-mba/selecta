@@ -2,7 +2,7 @@
 id: T-20261130-ccb4
 title: Harmonic matches says a song the cloud studio failed on is still being measured
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-30

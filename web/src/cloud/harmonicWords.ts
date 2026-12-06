@@ -45,6 +45,14 @@ export function accountWords(account: AccountProgress, deviceSongs: number, back
   if (account.measuring > 0) {
     lines.push(`${count(account.measuring, 'song in your cloud library is', 'songs in your cloud library are')} still being measured. Matches with ${account.measuring === 1 ? 'it turn' : 'them turn'} up as each one finishes.`);
   }
+  const failed = account.failed ?? 0;
+  if (failed > 0) {
+    lines.push(`${count(failed, 'song in your cloud library', 'songs in your cloud library')} couldn’t be measured, so ${failed === 1 ? 'it isn’t' : 'they aren’t'} compared until ${failed === 1 ? 'it is' : 'they are'} tried again.`);
+  }
+  const tooLong = account.too_long ?? 0;
+  if (tooLong > 0) {
+    lines.push(`${count(tooLong, 'song in your cloud library is', 'songs in your cloud library are')} longer than the cloud studio measures, so ${tooLong === 1 ? 'it isn’t' : 'they aren’t'} compared.`);
+  }
   if (account.songs >= 2) {
     lines.push(account.swept + account.unreadable < account.songs
       ? `${count(account.swept, 'song', 'songs')} of ${account.songs.toLocaleString('en-GB')} compared with every other so far. The rest are compared ${background ? 'in the background, even with this page closed' : 'while this page is open'}, and more pairs can turn up.`
