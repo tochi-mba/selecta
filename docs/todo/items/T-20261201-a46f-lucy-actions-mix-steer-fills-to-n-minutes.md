@@ -2,7 +2,7 @@
 id: T-20261201-a46f
 title: Lucy actions: mix.steer fills to N minutes
 area: lucy
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-12-01

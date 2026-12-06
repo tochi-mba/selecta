@@ -26,7 +26,7 @@ import hashlib
 import json
 import logging
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -480,9 +480,30 @@ def skip_to(env: Env, args: dict[str, Any]) -> dict[str, Any]:
             "next_up": words, "undo": None}
 
 
+STEER_UNKNOWN_MINUTES = 4.0
+"""The length counted for a song with no recorded length, when steering fills minutes."""
+
+
+def filled(picked: Sequence[int], pool: Sequence[Mapping[str, Any]], minutes: float) -> list[int]:
+    """The first of `picked` whose lengths together reach `minutes`: the songs a steer that
+    fills N minutes adds. A song with no recorded length counts `STEER_UNKNOWN_MINUTES`."""
+    length = {int(song["id"]): song.get("duration_s") for song in pool}
+    kept: list[int] = []
+    total = 0.0
+    for song in picked:
+        if total >= minutes:
+            break
+        seconds = length.get(int(song))
+        total += seconds / 60 if isinstance(seconds, int | float) and seconds > 0 else (
+            STEER_UNKNOWN_MINUTES)
+        kept.append(int(song))
+    return kept
+
+
 def steer(env: Env, args: dict[str, Any]) -> dict[str, Any]:
     """`mix.steer`: the next songs after the one playing, each a small step up, level or down,
-    picked as Lucy's `proposals.liveSteer` picks them (`cloud_jobs_music.steer`)."""
+    picked as Lucy's `proposals.liveSteer` picks them (`cloud_jobs_music.steer`). With
+    `minutes`, songs are added until they fill that long, as far as the mix's 200 songs allow."""
     from selecta import mix
     from selecta.lucy import cloud_jobs_music as music
 
@@ -494,6 +515,7 @@ def steer(env: Env, args: dict[str, Any]) -> dict[str, Any]:
     rated_no = {music.pair(*one) for one in data.taste().harmonic_no}
     direction = str(args.get("direction") or "hold")
     count = max(1, min(8, int(args.get("songs") or 4)))
+    minutes = max(0, min(180, int(args.get("minutes") or 0)))
     with account(env.engine, env.workspace_id, write=True) as mixes:
         items = mix._items(mixes)
         _check_base(env, items)
@@ -501,8 +523,12 @@ def steer(env: Env, args: dict[str, Any]) -> dict[str, Any]:
         at = playing_index(session_of(mixes.connection, env.workspace_id), order)
         if at is None:
             raise Refusal("Play your mix first: Lucy steers from the song playing now.")
-        picked = music.steer(order[at], direction, data.ctx.songs(), facts, rated_no,
-                             count=count, leave_out=set(order))
+        pool = data.ctx.songs()
+        room = max(0, MOST_SONGS - len(order))
+        picked = music.steer(order[at], direction, pool, facts, rated_no,
+                             count=room if minutes else count, leave_out=set(order))
+        if minutes:
+            picked = filled(picked, pool, minutes)
         if not picked:
             raise Refusal("No song in your library takes that step from the song playing now.")
         new = [*order[:at + 1], *picked, *order[at + 1:]][:MOST_SONGS]

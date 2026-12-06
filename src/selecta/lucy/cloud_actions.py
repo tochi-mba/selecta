@@ -164,8 +164,11 @@ def normalise(kind: str, given: Any, ctx: Any) -> dict[str, Any]:
             args["locked"] = given.get("locked") is not False
         return args
     if kind == "mix.steer":
-        return {"direction": str(given.get("direction") or "hold"),
-                "songs": int(given.get("songs") or 4)}
+        steer = {"direction": str(given.get("direction") or "hold"),
+                 "songs": int(given.get("songs") or 4)}
+        if given.get("minutes"):
+            steer["minutes"] = int(given["minutes"])
+        return steer
     if kind in ("mix.transition", "transitions.rate"):
         first, into = _pair(ctx, given.get("pair"))
         extra = ({"move": str(given.get("move"))} if kind == "mix.transition"
@@ -254,9 +257,10 @@ DEFINITIONS: tuple[tuple[str, str, Any, list[dict[str, Any]]], ...] = (
      [{"input": {"song": "$mix[5]"}}]),
     ("mix.steer",
      "Add songs after the one playing that build up (lift), hold steady (hold) or cool "
-     "down (calm).",
+     "down (calm); `minutes` adds them until they fill that long instead.",
      object_schema({"direction": enum_schema("lift", "hold", "calm"),
-                    "songs": integer_schema().min(1).max(8).optional()}),
+                    "songs": integer_schema().min(1).max(8).optional(),
+                    "minutes": integer_schema().min(1).max(180).optional()}),
      [{"input": {"direction": "lift", "songs": 4}}]),
     ("mix.transition",
      "Choose the move into a song of the current mix (for example bass_swap_blend, "

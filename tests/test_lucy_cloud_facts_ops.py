@@ -27,7 +27,8 @@ bundle, set when the whole bundle was 6,072 (4cab7932). Since 7953ea18 a turn is
 its own page's operations, so the whole bundle (16,798) is no tool a turn is sent; the one-click
 actions then added 4,537 characters (2753568b) and the transition operations 2,040 (b6ec6cb3).
 Their words were trimmed by 675 a turn to fit; naming the measured song fields in tracks.search
-then added 79 (13,292 on the Rooms page). Growing past this is a decision: trim first."""
+then added 79, and mix.steer's `minutes` 74 (13,366 on the Rooms page). Growing past this is a
+decision: trim first."""
 
 
 def changed_prices() -> live_prices.PriceList:
