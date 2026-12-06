@@ -592,6 +592,7 @@ def _music_choices(conn: sqlite3.Connection, paths: list[str]) -> dict[str, int]
     for start in range(0, len(paths), 500):
         part = paths[start : start + 500]
         marks = ",".join("?" for _ in part)
+        # S608: only `?` placeholders go into the text; the paths are bound
         rows = conn.execute(
             f"SELECT path, music_override FROM songs WHERE path IN ({marks}) "  # noqa: S608
             "AND music_override IS NOT NULL",
