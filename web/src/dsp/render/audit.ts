@@ -88,8 +88,9 @@ export function beatDifferences(rendered: Rendered): number[] {
   const count = rendered.audio[0].length;
   const audibleA = audible(script.a, count, 0.2);
   const audibleB = audible(script.b, count, 0.2);
-  const envA = transientEnvelope(monoOf(rendered.aDry));
-  const envB = transientEnvelope(monoOf(rendered.bDry));
+  // timed on each side without its sweep filters, which move no beat but take its attacks away
+  const envA = transientEnvelope(monoOf(rendered.aBeats ?? rendered.aDry));
+  const envB = transientEnvelope(monoOf(rendered.bBeats ?? rendered.bDry));
   const hop = 128 / SAMPLE_RATE;
   const reach = Math.trunc(0.045 / hop);
   const topA = percentile(envA, 92, true);

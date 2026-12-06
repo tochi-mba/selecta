@@ -39,6 +39,10 @@ export interface Rendered {
   /** What the audit hears as each side (with `meta.stem_lanes`, all of a side's lanes). */
   aDry: Channels;
   bDry: Channels;
+  /** `Rendered.a_beats`: each side as the audit times its beats, the dry side before its sweep
+   * filters (which move no beat but take its attacks away), or absent where it has none. */
+  aBeats?: Channels;
+  bBeats?: Channels;
   /** Rounded to 2 places as Python's `drift_ms`: the stretch drift of A and B, and the nudge. */
   driftMs: { a: number; b: number; nudge: number };
   nudgeSeconds: number;
@@ -134,7 +138,7 @@ function addInto(target: Channels, other: Channels): void {
 
 /** `_apply_moves`: loudness gain, EQ, filters, sends, then the fader. `lowGain`, one float32 per
  * sample, stands in for the low curve where the low end is ducked (duck.ts `lowEnds`). */
-export function applyMoves(part: Part, placed: Channels, lowGain: Float32Array | null = null): { dry: Channels; tails: Channels } {
+export function applyMoves(part: Part, placed: Channels, lowGain: Float32Array | null = null): { dry: Channels; tails: Channels; beats: Channels | null } {
   const count = placed[0].length;
   const scale = linearGain(part.facts.gainDb);
   let signal: Channels = placed.map((channel) => {
@@ -155,6 +159,7 @@ export function applyMoves(part: Part, placed: Channels, lowGain: Float32Array |
       return out;
     });
   }
+  const unfiltered = part.highpass || part.lowpass ? signal : null;
   if (part.highpass) signal = sweepFilter(signal, part.highpass.sample(count), true);
   if (part.lowpass) signal = sweepFilter(signal, part.lowpass.sample(count), false);
   const tails = zeros(count);
@@ -166,7 +171,8 @@ export function applyMoves(part: Part, placed: Channels, lowGain: Float32Array |
     const { decaySeconds, damping, wet, returnHighpassHz } = part.wash;
     addInto(tails, reverbTail(multiply(signal, part.washSend.sample(count)), decaySeconds, damping, wet, returnHighpassHz));
   }
-  return { dry: multiply(signal, part.gain.sample(count)), tails };
+  const fader = part.gain.sample(count);
+  return { dry: multiply(signal, fader), tails, beats: unfiltered && multiply(unfiltered, fader) };
 }
 
 /** `_pocket_lag`: the last few milliseconds between the two grids, heard over the overlap. */
@@ -233,14 +239,24 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
   const lanes = Boolean(script.meta.stem_lanes);
   let sideA = a.dry;
   let sideB = b.dry;
+  // each side's beats are timed without its sweep filters; a side none of whose lanes has one
+  // keeps null, and the audit times it on the side itself
+  let beatsA = a.beats;
+  let beatsB = moves.beats;
   for (const extra of script.extras) {
     const placed = partAudio(extra, sources.samples(extra.source), count, stretcher, options.pitch);
     if (placed.status !== 'ready') return placed;
     const moved = applyMoves(extra, extra.followsB ? slide(script, placed.audio, nudge) : placed.audio);
     addInto(mixed, moved.dry);
     addInto(mixed, moved.tails);
-    if (lanes && extra.followsB) sideB = sum(sideB, moved.dry);
-    else if (lanes) sideA = sum(sideA, moved.dry);
+    const timed = moved.beats ?? moved.dry;
+    if (lanes && extra.followsB) {
+      if (beatsB || moved.beats) beatsB = sum(beatsB ?? sideB, timed);
+      sideB = sum(sideB, moved.dry);
+    } else if (lanes) {
+      if (beatsA || moved.beats) beatsA = sum(beatsA ?? sideA, timed);
+      sideA = sum(sideA, moved.dry);
+    }
   }
   stage('mixed', mixed);
   // only where the clip mixes, so its ends are the songs as the player joins them (audit C12)
@@ -252,6 +268,8 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
     truePeakDb: governedPeakDb(script, limited.peaks),
     aDry: sideA,
     bDry: sideB,
+    ...(beatsA ? { aBeats: beatsA } : {}),
+    ...(beatsB ? { bBeats: beatsB } : {}),
     driftMs: { a: pyRound(placedA.drift * 1000, 2), b: pyRound(placedB.drift * 1000, 2), nudge: pyRound(nudge * 1000, 2) },
     nudgeSeconds: nudge,
     implementation,

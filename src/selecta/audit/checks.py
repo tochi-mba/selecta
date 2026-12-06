@@ -118,8 +118,11 @@ def _beat_differences(rendered: Rendered) -> list[float]:
     start, end = script.overlap
     count = rendered.audio.shape[0]
     both = _audible_window(script.a, count, 0.2) & _audible_window(script.b, count, 0.2)
-    env_a = dsp.transient_envelope(rendered.a_dry.mean(axis=1))
-    env_b = dsp.transient_envelope(rendered.b_dry.mean(axis=1))
+    # timed on each side without its sweep filters, which move no beat but take its attacks away
+    side_a = rendered.a_dry if rendered.a_beats is None else rendered.a_beats
+    side_b = rendered.b_dry if rendered.b_beats is None else rendered.b_beats
+    env_a = dsp.transient_envelope(side_a.mean(axis=1))
+    env_b = dsp.transient_envelope(side_b.mean(axis=1))
     hop = 128 / SAMPLE_RATE
     reach = int(0.045 / hop)
     differences = []

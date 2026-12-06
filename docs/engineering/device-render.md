@@ -139,7 +139,7 @@ Every value is rounded as Python rounds it (`round(x, n)`, half to even on the e
 
 | Check | Measures | Pass | Fix |
 |---|---|---|---|
-| beat alignment | Only with `expects_beats_aligned`. Beats every `meta.period` across the overlap (numpy arange) where both fader gains are at least 0.2: the strongest envelope frame within 45 ms in A's and B's dry signals, each above its 92nd percentile (float32); the 75th percentile of the absolute differences, ms, 1 place | at most `meta.beat_limit_ms` or 20; fewer than 4 beats passes as 0 with no fix | change_recipe |
+| beat alignment | Only with `expects_beats_aligned`. Beats every `meta.period` across the overlap (numpy arange) where both fader gains are at least 0.2: the strongest envelope frame within 45 ms in A's and B's dry signals before their sweep filters (`Rendered.a_beats`: a filter moves no beat but takes a side's attacks away, so a filter sweep at one tempo read 15.2 ms on its filtered sides and 0 on these; T-20261204-8246), each above its 92nd percentile (float32); the 75th percentile of the absolute differences, ms, 1 place | at most `meta.beat_limit_ms` or 20; fewer than 4 beats passes as 0 with no fix | change_recipe |
 | vocal overlap | Skipped for an overlap under 0.5 s or `meta.wordplay`. Every 50 ms of the overlap, both sides singing (given spans, or lyric lines) and at least 0.25 on `meta.vocal_gains` or the fader; seconds, 2 places. With no spans and no lyrics: value 0, passes only if the overlap is 8 s or less | at most 2 s | shorten |
 | phrase integrity | A cut mid-line (0.2 s margins) where A's voice is up, or B entering mid-line; 0 or 1 | 0 | move_cue |
 | quiet time | 50 ms frames of the mix's mono RMS under 0.22 of the mean, from 2 s before to 2 s after the overlap; seconds, 2 places | at most 1.2 s plus `quiet_allowed` | close_gap |
@@ -179,7 +179,7 @@ one, echo out, delay throw, reverb wash, a stem seam with six lanes); family **b
 | Pocket nudge | 6.5e-7 samples | 1e-3 samples | port nudged 6.3 and -4.8 ms where Python did not | none |
 | Clip after the limiter; `in_context` | 1.2e-7; 0 | 1e-6 | 1.3 (different audio) | none |
 | Every audit check's value | 0 (identical) | 1% of the limit's scale | beat alignment 5.0 ms, entry level 0.32 dB, level fall 0.27 dB, quiet time 0.05 s, harmony 0.003, true peak 0.39 dB, stretch 0 | none |
-| Verdict and fix of each check | all equal | equal | all 30 equal | equal unless Python is within 10% of the limit (listed: ramp-132 beat alignment, 20.3 against 20), or known apart (sweep-128 beat alignment: Rubber Band 37.7 ms, WSOLA 13.1 ms; T-20261204-8246) |
+| Verdict and fix of each check | all equal | equal | all 30 equal | equal unless Python is within 10% of the limit (listed: ramp-132 beat alignment, 20.3 against 20), or known apart (sweep-128 beat alignment: WSOLA 21.8 ms where Rubber Band reads 14.5 and Signalsmith 2.9; T-20261126-afe7) |
 | Loudness (playback meter); true peak | 0.0000 LU; 0.0000 dB | 0.05 LU; 0.05 dB | 0.194 LU; 0.39 dB | 0.5 LU; none |
 | Onsets | every one at 0 ms | every one at 0 ms | 77 to 94% within 10 ms, median 0 to 2.9 ms, worst 44 ms | at least 70% within 10 ms, median at most 5 ms |
 | Repair rule (38 cases); script JSON | exact | exact | | |

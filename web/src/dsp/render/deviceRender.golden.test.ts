@@ -155,8 +155,10 @@ describe('scripts that stretch nothing (family a): the same samples as Python', 
 /** Python's value within 10 percent of its limit's scale: listed in the doc, not asserted. */
 const nearLimit = (item: Check) => Math.abs(item.value - item.limit) <= 0.1 * scale(item.limit);
 
-/** Checks where the two engines are known to land apart, each with its to-do: Rubber Band
- * renders sweep-128 37.7 ms off the beat and WSOLA 13.1 ms (T-20261204-8246). */
+/** Checks where the two engines are known to land apart, each with its to-do: WSOLA renders
+ * sweep-128 21.8 ms off the beat, where Rubber Band renders it 14.5 ms and Signalsmith 2.9
+ * (T-20261126-afe7). Rubber Band's 37.7 ms was the audit timing beats on the sweep's filtered
+ * sides (T-20261204-8246). */
 const KNOWN_APART: Record<string, readonly string[]> = { 'sweep-128': ['beat alignment'] };
 
 describe('scripts that stretch (family b): WSOLA against Rubber Band, by measurement', () => {
