@@ -2,7 +2,7 @@
 id: T-20261129-744e
 title: Saving the cloud library to this device has never run against a real server
 area: storage
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-11-29

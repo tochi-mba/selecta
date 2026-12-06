@@ -121,31 +121,41 @@ export function MusicStorageSettings({
   );
 }
 
+/** The page sizes asked for: the most each list route takes (`GET /api/assets` 100,
+ * `GET /api/local-media/songs` 1,000). tests/test_phase3_storage_mode.py reads these two lines and
+ * runs the same requests against the real routes, so a size the server refuses fails there. */
+export const ASSET_PAGE = 100;
+export const SONG_PAGE = 1000;
+
 /** Each catalogue song's id by the fingerprint of its file, so a restored file is reported
- * against the song it is (the migration keeps one item per catalogue song). */
+ * against the song it is (the migration keeps one item per catalogue song). Read to the end: a
+ * page that does not move the cursor on stops it. */
 async function songIdsByFingerprint(api: Api, workspaceId: string): Promise<Map<string, number>> {
   const found = new Map<string, number>();
-  let after: number | undefined;
-  for (let page = 0; page < 200; page += 1) {
-    const query: string = after === undefined ? '/local-media/songs?limit=100' : `/local-media/songs?limit=100&after=${after}`;
+  let after = 0;
+  for (;;) {
+    const query: string = after === 0 ? `/local-media/songs?limit=${SONG_PAGE}` : `/local-media/songs?limit=${SONG_PAGE}&after=${after}`;
     const answer = await api<{ songs?: { id: number; content_sha256?: string | null }[]; next?: number | null }>(query, undefined, workspaceId);
     for (const song of answer.songs ?? []) {
       const print = song.content_sha256?.toLowerCase();
       if (print && !found.has(print)) found.set(print, song.id);
     }
-    if (answer.next === undefined || answer.next === null) break;
+    if (answer.next === undefined || answer.next === null || answer.next <= after) break;
     after = answer.next;
   }
   return found;
 }
 
+/** Every upload in the cloud library, read to the end (T-20261129-744e: the list once stopped at
+ * 10,000, and asked for pages the server refuses). A cursor seen before stops it. */
 async function fetchRestoreAssets(api: Api, workspaceId: string): Promise<CloudRestoreAsset[]> {
   const collected: CloudRestoreAsset[] = [];
   // a catalogue that cannot be read still lets the files be saved; they are just not reported
   const songs = await songIdsByFingerprint(api, workspaceId).catch(() => new Map<string, number>());
+  const seen = new Set<string>();
   let cursor: string | null = null;
-  for (let page = 0; page < 50; page += 1) {
-    const query: string = cursor ? `/assets?limit=200&cursor=${encodeURIComponent(cursor)}` : '/assets?limit=200';
+  for (;;) {
+    const query: string = cursor ? `/assets?limit=${ASSET_PAGE}&cursor=${encodeURIComponent(cursor)}` : `/assets?limit=${ASSET_PAGE}`;
     const response: { assets: Asset[]; next_cursor?: string | null } = await api<{ assets: Asset[]; next_cursor?: string | null }>(query, undefined, workspaceId);
     for (const asset of response.assets ?? []) {
       if (!asset.sha256) continue;
@@ -157,7 +167,8 @@ async function fetchRestoreAssets(api: Api, workspaceId: string): Promise<CloudR
         size: asset.size,
       });
     }
-    if (!response.next_cursor) break;
+    if (!response.next_cursor || seen.has(response.next_cursor)) break;
+    seen.add(response.next_cursor);
     cursor = response.next_cursor;
   }
   return collected;
@@ -174,8 +185,8 @@ export function MusicStorageSection({
   onModeChanged?: () => void;
 }) {
   const [state, setState] = useState<MusicStorageState | null>(null);
-  const [restoreAssets, setRestoreAssets] = useState<CloudRestoreAsset[]>([]);
-  const [restoreLoading, setRestoreLoading] = useState(false);
+  // null until the uploads are read: the card never offers a run before it knows what to save
+  const [restoreAssets, setRestoreAssets] = useState<CloudRestoreAsset[] | null>(null);
   const [restoreError, setRestoreError] = useState('');
 
   const load = useCallback(() => {
@@ -191,17 +202,22 @@ export function MusicStorageSection({
     return () => window.removeEventListener(STORAGE_MODE_EVENT, onEvent);
   }, [load]);
 
-  const restoring = Boolean(
+  const restoringNow = Boolean(
     state
     && state.mode === 'device'
     && state.migration?.target_mode === 'device'
     && state.migration?.status === 'active',
   );
+  // once shown, the card stays for this visit: the run's last word is still there when the
+  // account says every song is checked and the switch is done
+  const [restoreSeen, setRestoreSeen] = useState(false);
+  useEffect(() => { if (restoringNow) setRestoreSeen(true); }, [restoringNow]);
+  const restoring = restoringNow || (restoreSeen && state?.mode === 'device');
 
   useEffect(() => {
     if (!restoring) return;
     let active = true;
-    setRestoreLoading(true);
+    setRestoreAssets(null);
     setRestoreError('');
     void fetchRestoreAssets(api, workspaceId)
       .then((items) => {
@@ -209,9 +225,6 @@ export function MusicStorageSection({
       })
       .catch((problem) => {
         if (active) setRestoreError((problem as Error).message || 'Could not load your cloud library songs to save.');
-      })
-      .finally(() => {
-        if (active) setRestoreLoading(false);
       });
     return () => { active = false; };
   }, [api, workspaceId, restoring]);
@@ -235,16 +248,18 @@ export function MusicStorageSection({
         />
       )}
       {restoring && (
-        restoreLoading ? (
-          <Skeleton variant="rows" lines={3} label="Loading the songs in your cloud library" />
-        ) : restoreError ? (
+        restoreError ? (
           <Notice tone="danger" role="alert">{restoreError}</Notice>
+        ) : restoreAssets === null ? (
+          <Skeleton variant="rows" lines={3} label="Loading the songs in your cloud library" />
         ) : (
           <RestoreCloudLibrary
             api={api}
             workspaceId={workspaceId}
             modeRevision={state.revision}
             assets={restoreAssets}
+            left={state.migration ? Math.max(0, state.migration.total - state.migration.verified) : 0}
+            onProgress={(migration) => setState((now) => (now && now.revision === migration.mode_revision ? { ...now, migration } : now))}
           />
         )
       )}

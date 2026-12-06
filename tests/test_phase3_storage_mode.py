@@ -7,8 +7,15 @@ transaction, which SQLite never checks (T-20261129-911d).
 
 from __future__ import annotations
 
+import hashlib
+import re
+from pathlib import Path
+from urllib.parse import urlparse
+
 import sqlalchemy as sa
 from cloud_helpers import GOOD_TOKEN, FakeVerifier, cloud_settings, grant_hosted_media
+from cloud_world import HEADERS as WORLD_HEADERS
+from cloud_world import add_asset, signed_up
 from fastapi.testclient import TestClient
 
 from selecta import flags
@@ -18,6 +25,7 @@ from selecta.identity.storage_mode_schema import (
     workspace_storage_migration_items,
     workspace_storage_migrations,
 )
+from selecta.local_media.hashes_schema import local_song_hashes
 from selecta.local_media.schema import local_songs
 from selecta.persistence import db_now, make_engine, migrate, transaction
 from selecta.storage import personal_rights
@@ -331,3 +339,140 @@ def test_multidevice_migration_leasing_reattaches_verified_copies_and_hands_off(
         assert done["status"] == "completed"
         assert done["verified"] == 2
         assert s1 != s2
+
+
+# -- saving the cloud library to a device (T-20261129-744e) --------------------------------------
+
+_SWITCH = {"actor_user_id": None, "workspace_kind": "personal", "workspace_role": "owner",
+           "hosted_media_granted": True}
+
+
+def _items(conn, revision: int) -> dict[int, tuple[str, str | None]]:
+    rows = conn.execute(sa.select(
+        workspace_storage_migration_items.c.song_id, workspace_storage_migration_items.c.state,
+        workspace_storage_migration_items.c.asset_id,
+    ).where(workspace_storage_migration_items.c.mode_revision == revision)).all()
+    return {int(row.song_id): (row.state, row.asset_id) for row in rows}
+
+
+def test_the_switch_finds_a_cloud_copy_under_another_known_hash_and_never_a_venues(cloud_engine):
+    """The list of songs to save finds each song's cloud copy as the rest of the account does
+    (`store.cloud_copies`): an upload of one of its other known files counts, a venue's never."""
+    engine = cloud_engine
+    _app, ws = _member_app(engine)
+    with transaction(engine, ws) as conn:
+        now = db_now(conn)
+        retagged = _song(conn, ws, "5" * 64, "Retagged")
+        conn.execute(sa.insert(local_song_hashes).values(
+            workspace_id=ws, content_sha256="6" * 64, song_id=retagged, created_at=now))
+        at_a_venue = _song(conn, ws, "7" * 64, "Venue Copy")
+        for asset_id, sha, venue in (("asset-6", "6" * 64, None), ("asset-7", "7" * 64, "venue-1")):
+            conn.execute(sa.insert(assets).values(
+                id=asset_id, workspace_id=ws, sha256=sha, size=1000, format="flac",
+                original_key=original_key(ws, asset_id), created_at=now, venue_id=venue))
+        switched = music_storage.switch_mode(conn, ws, target_mode=music_storage.DEVICE, **_SWITCH)
+        assert _items(conn, switched["revision"]) == {
+            retagged: ("pending", "asset-6"), at_a_venue: ("verified", None)}
+
+
+def test_a_device_takes_back_at_once_the_songs_it_held_and_another_waits(cloud_engine):
+    """A run stopped part way carries on at once on the same device; another device waits for
+    the lease to run out (or for the songs to be put back)."""
+    engine = cloud_engine
+    _app, ws = _member_app(engine)
+    with transaction(engine, ws) as conn:
+        song = _song(conn, ws, "8" * 64, "Held")
+        conn.execute(sa.insert(assets).values(
+            id="asset-8", workspace_id=ws, sha256="8" * 64, size=1000, format="flac",
+            original_key=original_key(ws, "asset-8"), created_at=db_now(conn)))
+        rev = music_storage.switch_mode(
+            conn, ws, target_mode=music_storage.DEVICE, **_SWITCH)["revision"]
+        assert [item["song_id"] for item in music_storage.lease_items(
+            conn, ws, mode_revision=rev, device_id="phone")] == [song]
+        assert music_storage.lease_items(conn, ws, mode_revision=rev, device_id="laptop") == []
+        assert [item["song_id"] for item in music_storage.lease_items(
+            conn, ws, mode_revision=rev, device_id="phone")] == [song]
+        # put back, any device takes it
+        music_storage.report_item(conn, ws, mode_revision=rev, song_id=song, state="pending",
+                                  device_id="phone")
+        assert [item["song_id"] for item in music_storage.lease_items(
+            conn, ws, mode_revision=rev, device_id="laptop")] == [song]
+
+
+def _browser_page_sizes() -> tuple[int, int]:
+    """The page sizes the browser asks for (web/src/cloud/MusicStorageSettings.tsx)."""
+    source = (Path(__file__).resolve().parents[1] / "web" / "src" / "cloud"
+              / "MusicStorageSettings.tsx").read_text(encoding="utf-8")
+    sizes = dict(re.findall(r"export const (ASSET_PAGE|SONG_PAGE) = (\d+);", source))
+    return int(sizes["ASSET_PAGE"]), int(sizes["SONG_PAGE"])
+
+
+def test_saving_the_cloud_library_runs_through_the_routes_the_browser_calls(tmp_path, monkeypatch):
+    """The browser's whole run (MusicStorageSection and RestoreCloudLibrary) against the real
+    app: until 2026-12-06 it had only met mocks, and asked for a page of uploads the server
+    refuses. Switch to On this device, read the uploads and the catalogue at the browser's page
+    sizes, take the songs to save a few at a time, download each from its signed address and
+    check it, report it, and the count in Account goes to zero with the switch complete."""
+    asset_page, song_page = _browser_page_sizes()
+    with signed_up(tmp_path, monkeypatch) as world:
+        grant_hosted_media(world.engine, world.client.app)
+        client, ws = world.client, world.workspace_id
+        files = [f"song {n}".encode() * 40 for n in range(asset_page + 2)]
+        for n, data in enumerate(files):
+            add_asset(world.engine, world.objects, ws, data, name=f"Song {n}.wav")
+        with transaction(world.engine, ws) as conn:
+            for n, data in enumerate(files):
+                _song(conn, ws, hashlib.sha256(data).hexdigest(), f"Song {n}")
+
+        before = client.get("/api/account/music-storage", headers=WORLD_HEADERS).json()
+        switched = client.put("/api/account/music-storage", headers=WORLD_HEADERS, json={
+            "mode": "device", "expected_revision": before["revision"]})
+        assert switched.status_code == 200, switched.text
+        rev = switched.json()["revision"]
+        assert switched.json()["migration"]["pending"] == len(files)
+
+        # the catalogue and every upload, a page at a time, at the sizes the browser asks for
+        songs = client.get(f"/api/local-media/songs?limit={song_page}", headers=WORLD_HEADERS)
+        assert songs.status_code == 200, songs.text
+        song_of = {song["content_sha256"]: song["id"] for song in songs.json()["songs"]}
+        uploads: dict[str, dict] = {}
+        query = f"/api/assets?limit={asset_page}"
+        while query:
+            page = client.get(query, headers=WORLD_HEADERS)
+            assert page.status_code == 200, page.text
+            uploads.update({asset["id"]: asset for asset in page.json()["assets"]})
+            cursor = page.json()["next_cursor"]
+            query = f"/api/assets?limit={asset_page}&cursor={cursor}" if cursor else ""
+        assert len(uploads) == len(files)
+
+        saved = 0
+        while True:
+            held = client.post("/api/account/music-storage/migration/lease",
+                               headers=WORLD_HEADERS,
+                               json={"mode_revision": rev, "device_id": "browser-1", "limit": 4})
+            assert held.status_code == 200, held.text
+            if not held.json()["items"]:
+                break
+            for item in held.json()["items"]:
+                asset = uploads[item["asset_id"]]
+                assert song_of[asset["sha256"]] == item["song_id"]
+                signed = client.get(f"/api/assets/{asset['id']}/playback-url",
+                                    headers=WORLD_HEADERS)
+                assert signed.status_code == 200, signed.text
+                bucket, key = urlparse(signed.json()["url"]).path.lstrip("/").split("/", 1)
+                data = world.objects.objects[(bucket, key)].data
+                assert (len(data), hashlib.sha256(data).hexdigest()) == (
+                    asset["size"], asset["sha256"])
+                told = client.post("/api/account/music-storage/migration/item",
+                                   headers=WORLD_HEADERS,
+                                   json={"mode_revision": rev, "song_id": item["song_id"],
+                                         "state": "verified", "device_id": "browser-1",
+                                         "asset_id": asset["id"]})
+                assert told.status_code == 200, told.text
+                saved += 1
+
+        assert saved == len(files)
+        after = client.get("/api/account/music-storage", headers=WORLD_HEADERS).json()
+        migration = after["migration"]
+        assert (migration["status"], migration["total"] - migration["verified"]) == (
+            "completed", 0)

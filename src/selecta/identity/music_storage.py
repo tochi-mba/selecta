@@ -32,7 +32,7 @@ from selecta.identity.storage_mode_schema import (
 )
 from selecta.local_media.schema import local_songs
 from selecta.persistence import db_now, new_id
-from selecta.storage.schema import assets, upload_sessions
+from selecta.storage.schema import upload_sessions
 from selecta.work import flag_gates, outbox
 from selecta.work.model import Job, JobState
 from selecta.work.schema import jobs
@@ -231,17 +231,11 @@ def _inventory_items(
     now: float,
 ) -> int:
     """One item for every song of a switch to ``device``: pending where a cloud original is to be
-    saved or found on a device, verified where the song never went to the cloud."""
-    live_assets_by_sha = {
-        str(row.sha256).lower(): str(row.id)
-        for row in conn.execute(
-            sa.select(assets.c.id, assets.c.sha256).where(
-                assets.c.workspace_id == workspace_id,
-                assets.c.deleted_at.is_(None),
-            )
-        ).all()
-        if row.sha256
-    }
+    saved or found on a device, verified where the song never went to the cloud. A song's cloud
+    original is its copy as the rest of the account finds it (`store.cloud_copies`): an upload of
+    its own file or of one of its other known files, never a venue's (T-20261129-744e)."""
+    from selecta.local_media import store
+
     song_rows = conn.execute(
         sa.select(
             local_songs.c.id,
@@ -252,10 +246,12 @@ def _inventory_items(
             local_songs.c.deleted_at.is_(None),
         )
     ).all()
+    copies = store.cloud_copies(conn, workspace_id, [int(row.id) for row in song_rows])
     created = 0
     for row in song_rows:
         sha = str(row.content_sha256).lower()
-        asset_id = live_assets_by_sha.get(sha)
+        copy = copies.get(int(row.id))
+        asset_id = str(copy["asset_id"]) if copy is not None else None
         # songs without a cloud original don't need restoring from cloud
         state = "pending" if asset_id is not None else "verified"
         conn.execute(
@@ -413,7 +409,9 @@ def lease_items(
     limit: int = 25,
     lease_ttl_s: float = 300.0,
 ) -> list[dict[str, Any]]:
-    """Claim pending or expired migration items for one device (multi-device handoff)."""
+    """Claim pending or expired migration items for one device (multi-device handoff). A device
+    claims again at once the items it holds itself, so a run it stopped part way carries on
+    without waiting for its own leases to run out; another device waits for them."""
     _stored, current_rev = stored_state(conn, workspace_id)
     if mode_revision != current_rev:
         raise StorageModeError("mode_revision_stale", "This transfer was superseded.", 409)
@@ -422,7 +420,10 @@ def lease_items(
         workspace_storage_migration_items.c.state == "pending",
         sa.and_(
             workspace_storage_migration_items.c.state.in_(("leased", "uploading", "downloading")),
-            workspace_storage_migration_items.c.lease_expires_at < now,
+            sa.or_(
+                workspace_storage_migration_items.c.lease_expires_at < now,
+                workspace_storage_migration_items.c.owner_device_id == device_id,
+            ),
         ),
     )
     query = (
