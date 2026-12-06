@@ -208,11 +208,6 @@ export function watchAway(): () => void {
   return stopWatching;
 }
 
-/** The member has looked: the title and icon are the page's own again. */
-export function seenAway(): void {
-  if (!hidden()) { showTitle(null); showIcon(null); }
-}
-
 /** Sign-out: nothing more is followed or said. */
 export function endAway(): void {
   stopWatching?.();

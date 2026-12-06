@@ -10,7 +10,7 @@ import { isChecking, waitForCheck } from '../uploadChecks';
 import { resumableFor, sendParts, unfinishedUploads, type UploadDone, type UploadEntry, type UploadSession, type UploadStatus } from '../uploadParts';
 import { keepsGoing } from './uploadKeep';
 import { CHECK_FAILED, CONNECTION_LOST, DECLINED, endWords, memberWords, NO_ROOM, NO_ROOM_REST, NOT_AUDIO, NOT_FINISHED, NOT_READABLE, NOT_STARTED, RAN_OUT_OF_TIME, RIGHTS_FIRST, SAME_IN_LIST, SERVICE_DOWN, songs } from './uploadPageWords';
-import { patch, publish, publishSoon, type Attestation, type Entry, type FailWhy, type Halt, type Run } from './uploadRunState';
+import { patch, publish, type Attestation, type FailWhy, type Halt, type Run } from './uploadRunState';
 import { browserPut, progressFetch, type Put } from './uploadTransport';
 
 // The upload run's work (`cloud.upload_page`): for each chosen song, read it, ask the cloud

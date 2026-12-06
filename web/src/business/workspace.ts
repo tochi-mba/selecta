@@ -145,10 +145,3 @@ export function createWorkspaceStore(init: { userId: string | null; workspaces?:
     },
   };
 }
-
-/** What a switcher row says: "Personal", or the organisation name with the person's role. */
-export function workspaceLabel(workspace: Workspace): string {
-  if (workspace.kind === 'personal') return 'Personal';
-  const role = workspace.role ? workspace.role.replaceAll('_', ' ') : '';
-  return role ? `${workspace.name}, ${role}` : workspace.name;
-}

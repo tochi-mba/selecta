@@ -867,27 +867,6 @@ export async function clearFinishedUploads(): Promise<void> {
   refresh({ current: null, waiting: null, ask: null });
 }
 
-/** The dry run the consent sheet shows before the member agrees (plan 6c): these songs as the
- * server would take them, by file name, size, registered hash, song id and length. No audio is
- * read or sent and nothing is reserved; up to 500 songs, the route's limit. */
-export async function previewUpload(songIds: readonly number[]): Promise<{ files: PreviewAnswer['files']; totals: Record<string, number | null> } | null> {
-  const own = parts;
-  if (!own || !flagOn('cloud.move_to_cloud')) return null;
-  const store = await own.openStore();
-  const specs: Record<string, unknown>[] = [];
-  for (const id of songIds) {
-    const song = await store.get(id);
-    if (!song) continue;
-    let size = sizeOf(song);
-    if (size === null && song.ref.kind === 'handle') size = await song.ref.handle.getFile().then((file) => file.size, () => null);
-    if (!size) continue;
-    specs.push({ name: fileNameOf(song), size, sha256: song.identity.content_sha256, song_id: id, ...(song.identity.duration_s && song.identity.duration_s > 0 ? { duration: song.identity.duration_s } : {}) });
-  }
-  if (!specs.length) return { files: [], totals: { files: 0, ok: 0, in_cloud_library: 0, refused: 0, bytes_needed: 0, bytes_left: null, fit: 0, measure_days: null } };
-  const answer = await own.api<PreviewAnswer & { totals: Record<string, number | null> }>('/uploads/preview', json({ files: specs.slice(0, 500) }), own.workspaceId);
-  return { files: answer.files, totals: answer.totals };
-}
-
 // --- the shell ------------------------------------------------------------------------------
 
 let title: (() => void) | null = null;

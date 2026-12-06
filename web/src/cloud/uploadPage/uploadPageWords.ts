@@ -36,7 +36,6 @@ export const DECLINED = 'Nothing was uploaded, because the upload statement was 
 export const RIGHTS_FIRST = 'Agree to the upload statement, then start again.';
 export const MOVED = 'SelectaDJ could not find this file. If it moved or was renamed, choose it again.';
 export const NO_ROOM_REST = 'Your Cloud storage is full, so the rest are waiting. Make room or get more storage, then carry on.';
-export const MOVED_TAB = 'This upload moved to another SelectaDJ tab.';
 export const ELSEWHERE_ADD = 'Your upload list is open in another SelectaDJ tab. Use this tab instead to add songs here.';
 export const RAN_OUT_OF_TIME = 'This upload ran out of time before it could be kept. Try again and SelectaDJ sends it afresh.';
 /** For an answer too technical to show as it is. */

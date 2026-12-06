@@ -649,8 +649,3 @@ export async function stopCounts(id: string): Promise<{ only: number; shared: nu
 export function watchingFor(workspaceId: string): boolean {
   return flagOn('cloud.music_folders') && parts?.workspaceId === workspaceId;
 }
-
-/** Whether a check or an import for this workspace is under way here. */
-export function folderBusy(): boolean {
-  return running !== null || queue.length > 0;
-}

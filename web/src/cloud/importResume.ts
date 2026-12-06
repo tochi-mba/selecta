@@ -264,8 +264,3 @@ export function useImportCarryOn(parts: RunnerParts & { watch?: WatchExtras; ena
 export function dropResumeOffer(): void {
   setOffer(null, null);
 }
-
-/** The parts the shell registered, for surfaces that start an import themselves. */
-export function registeredImportParts(): RunnerParts | null {
-  return registered;
-}

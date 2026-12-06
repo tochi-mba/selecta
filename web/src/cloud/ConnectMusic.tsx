@@ -2,7 +2,7 @@ import { ChangeEvent, forwardRef, useCallback, useEffect, useImperativeHandle, u
 import type { Request } from '../api';
 import { flagListed, flagOn, useFlag } from '../flags';
 import { dirPicker, directoryInput, findLapsed, forgetFolder, listWatchedFolders, recallFolder, refreshDeviceAvailability, rememberFolder, runImport } from '../media';
-import type { DirectoryHandleLike, ImportEvent, ImportSource, ImportSummary, LapsedItem, MediaStore, RegrantOutcome, StoredFolderHandle } from '../media';
+import type { DirectoryHandleLike, ImportSource, ImportSummary, LapsedItem, MediaStore, RegrantOutcome, StoredFolderHandle } from '../media';
 import { importSummaryWords, useImportAnnouncer } from './importAnnouncer';
 import { countOf } from '../ui/format';
 import { Icon } from '../ui/Icon';
@@ -26,23 +26,6 @@ import './libraryWorkspace.css';
  * progress per file, can cancel at any point, sees exactly which files failed and why, and gets
  * a list of songs whose permission lapsed with a way to allow them again.
  */
-
-export type FileRow = { name: string; stage: 'hashing' | 'registering' | 'done' | 'failed'; reason?: string; duplicate?: boolean };
-
-/** Fold one importer event into the rows and summary the surface shows. Pure, for tests. */
-export function applyImportEvent(rows: FileRow[], event: ImportEvent): FileRow[] {
-  if (event.kind !== 'file') return rows;
-  const row: FileRow = event.stage === 'failed'
-    ? { name: event.name, stage: 'failed', reason: event.reason }
-    : event.stage === 'done'
-      ? { name: event.name, stage: 'done', duplicate: event.duplicateOf !== undefined }
-      : { name: event.name, stage: event.stage };
-  const at = rows.findIndex((existing) => existing.name === event.name && existing.stage !== 'done' && existing.stage !== 'failed');
-  if (at < 0) return [...rows, row];
-  const next = rows.slice();
-  next[at] = row;
-  return next;
-}
 
 /** What an import did, in words (the announcer says the same at the finish). */
 export function summaryWords(summary: ImportSummary): string {

@@ -477,8 +477,3 @@ export function endUploadRuns(): void {
   if (keeping || keepsGoing()) { dropEveryKept(); endAway(); }
   tellEveryone();
 }
-
-/** Whether any upload run is moving in this tab. */
-export function uploadsMoving(): boolean {
-  return anyRunning();
-}
