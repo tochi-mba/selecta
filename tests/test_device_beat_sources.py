@@ -131,3 +131,23 @@ def test_the_source_checkpoint_matches_the_committed_record():
     record = json.loads(RECORD.read_text(encoding="utf-8"))
     assert checkpoint.stat().st_size == record["source"]["bytes"]
     assert _sha256(checkpoint) == record["source"]["sha256"]
+
+
+def test_a_newer_python_analysis_ranks_above_this_codes_during_a_rolling_deploy():
+    """A worker already on the next release names a revision this API does not list yet; it
+    ranks above every known one, not below (T-20261204-3a5c), and other unknown names still
+    rank last."""
+    from selecta.config import ANALYSIS_VERSION, FEATURES_REVISION
+
+    newest = song_facts.python_implementation()
+    next_revision = song_facts.python_implementation(ANALYSIS_VERSION, FEATURES_REVISION + 1)
+    next_version = song_facts.python_implementation(ANALYSIS_VERSION + 1, 1)
+    assert song_facts.rank(newest) < song_facts.rank(next_revision)
+    assert song_facts.rank(next_revision) < song_facts.rank(next_version)
+    early, late = "2026-12-04T09:00:00Z", "2026-12-04T10:00:00Z"
+    assert song_facts.wins(_prov(next_revision, song_facts.WORKER, early),
+                           _prov(newest, song_facts.WORKER, late))
+    assert not song_facts.wins(_prov(newest, song_facts.WORKER, late),
+                               _prov(next_revision, song_facts.WORKER, early))
+    for unknown in ("web-dsp-9", "python-beatthis-x", "python-beatthis-1.1"):
+        assert song_facts.rank(unknown) == -1, unknown

@@ -166,8 +166,22 @@ class Provenance:
     measured_at: str
 
 
+_PYTHON = re.compile(r"^python-beatthis-(\d+)(?:\.(\d+))?$")
+
+
 def rank(implementation: str) -> int:
-    return RANK.index(implementation) if implementation in RANK else -1
+    """Where `implementation` stands in `RANK`; -1 for one it doesn't know. A Python analysis
+    newer than this code's (a worker already on the next release, during a rolling deploy) ranks
+    above every known one, by its version and revision, rather than below them, so its facts
+    are kept and not taken for outdated until this API catches up (T-20261204-3a5c)."""
+    if implementation in RANK:
+        return RANK.index(implementation)
+    found = _PYTHON.match(implementation)
+    if found is not None:
+        made = (int(found[1]), int(found[2] or 1))
+        if made > (ANALYSIS_VERSION, FEATURES_REVISION):
+            return len(RANK) + made[0] * 1_000 + made[1]
+    return -1
 
 
 def wins(new: Provenance, old: Provenance) -> bool:
