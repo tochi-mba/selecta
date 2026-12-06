@@ -91,6 +91,19 @@ class OutputSlotsRequest(BaseModel):
     names: list[str] = Field(min_length=1, max_length=100)
 
 
+def _flag_answers(store: JobStore, workspace_id: str) -> dict[str, bool] | None:
+    """The workspace's decided flags, sent with a claim so a fleet worker's handler reads
+    them rather than its own process's flags (ADR-0479, T-20261125-4742). None while the
+    engine store is off, as the runner binds nothing then, or where the store cannot decide."""
+    from selecta import flags
+
+    if not flags.on("core.engine_store"):
+        return None
+    decide = getattr(store, "flag_answers", None)
+    decided = None if decide is None else decide(workspace_id)
+    return None if decided is None else dict(decided)
+
+
 def _job_payload(job: Job) -> dict[str, Any]:
     """Full worker-safe row so a remote runner can reconstruct the existing `Job` value."""
     return asdict(job)
@@ -316,6 +329,8 @@ def install_routes(
                 "output_prefix": output_prefix_for(job, claimed.attempt_id)
                 if output_prefix_for
                 else None,
+                # the workspace's flags, for the worker to bind while the job runs (ADR-0479)
+                "flag_answers": _flag_answers(store, job.workspace_id),
             }
         }
 

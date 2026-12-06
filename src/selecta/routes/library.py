@@ -149,7 +149,7 @@ def add_routes(app, ctx) -> None:
                 "done": int(resumed.get("done") or 0),
                 "found": resumed.get("found"),
             }
-        threading.Thread(target=run, daemon=True).start()
+        threading.Thread(target=flags.carry(run), daemon=True).start()
         return background.scan
 
     def resume_interrupted_scan() -> None:
@@ -259,7 +259,7 @@ def add_routes(app, ctx) -> None:
             look_up_lyrics()  # durable jobs: queued at most once more, never twice at once
             return {"started": True}
         if not lyrics_running.is_set():
-            threading.Thread(target=look_up_lyrics, daemon=True).start()
+            threading.Thread(target=flags.carry(look_up_lyrics), daemon=True).start()
         return {"started": True}
 
     def remember_folder(conn: sqlite3.Connection, folder: Path) -> None:
@@ -302,7 +302,7 @@ def add_routes(app, ctx) -> None:
         if not new:
             return 0
         background.found = {"count": len(new), "first": new[0]["title"], "at": time.time()}
-        threading.Thread(target=settle_new_songs, daemon=True).start()
+        threading.Thread(target=flags.carry(settle_new_songs), daemon=True).start()
         return len(new)
 
     @app.post("/api/library/check")

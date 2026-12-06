@@ -108,7 +108,7 @@ def add_routes(app, ctx) -> None:
                     stack = "".join(traceback.format_stack(frame)[-14:])
                     print(f"[STATUS] Python stack at 30s:\n{stack}", flush=True)
 
-            threading.Thread(target=watchdog, daemon=True).start()
+            threading.Thread(target=flags.carry(watchdog), daemon=True).start()
 
         try:
             mark("Opening local SQLite connection")

@@ -31,7 +31,6 @@ the environment refuse to load without the WorkOS API key and webhook secret, an
 
 import logging
 from collections.abc import Callable
-from contextvars import ContextVar
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -42,7 +41,14 @@ from starlette.concurrency import run_in_threadpool
 from selecta.admin import state as emergency_state
 from selecta.authz.errors import LastOwner
 from selecta.billing import plans
-from selecta.identity import accounts, privileged, sessions, workos_events, workos_signature
+from selecta.identity import (
+    accounts,
+    privileged,
+    request_scope,
+    sessions,
+    workos_events,
+    workos_signature,
+)
 from selecta.identity.tokens import Claims
 from selecta.identity.workos import WorkOSClient, WorkOSError, WorkOSNotFound
 from selecta.persistence import transaction
@@ -50,15 +56,10 @@ from selecta.usage import quota
 
 logger = logging.getLogger(__name__)
 MAX_WEBHOOK_BYTES = 1_000_000
-# Methods that only read. A suspended account may use these and nothing else.
-SAFE_METHODS = frozenset({"GET", "HEAD"})
-# The HTTP method of the request being handled, set by `api_cloud.RequestMethodMiddleware`.
-REQUEST_METHOD: ContextVar[str | None] = ContextVar("selecta_request_method", default=None)
-
-
-def request_method() -> str | None:
-    """The method of the request being handled, or None outside a request."""
-    return REQUEST_METHOD.get()
+# Methods that only read, and the request's method: kept in `request_scope` (one place).
+SAFE_METHODS = request_scope.SAFE_METHODS
+REQUEST_METHOD = request_scope.REQUEST_METHOD
+request_method = request_scope.request_method
 
 
 class ProblemReport(BaseModel):
@@ -120,6 +121,13 @@ def principal_or_refusal(
     """
     if allow_suspended is None:
         allow_suspended = request_method() in SAFE_METHODS
+    # The account middleware resolved this request's principal already (suspended allowed);
+    # reuse it and apply the suspension refusal here, where the route asks for it.
+    kept = request_scope.principal_for(claims, workspace_id)
+    if kept is not None:
+        if kept.user.suspended_at is not None and not allow_suspended:
+            raise refusal(accounts.AccountSuspended("this account is suspended"))
+        return kept
     with transaction(engine) as conn:
         try:
             return accounts.resolve_principal(

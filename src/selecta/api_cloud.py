@@ -60,7 +60,7 @@ from selecta.flags import rules as flag_rules
 from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache
 from selecta.identity import accounts as identity_accounts
-from selecta.identity import music_storage, music_storage_routes
+from selecta.identity import music_storage, music_storage_routes, request_scope
 from selecta.identity import routes as identity_routes
 from selecta.identity.tokens import (
     Claims,
@@ -384,16 +384,18 @@ def create_cloud_app(
                 request.state.local_first_cohort = remembered
                 return await call_next(request)
         answers: dict[str, bool] | None = None
+        kept: dict = {}  # the principal and reading, for the route to reuse (request_scope)
 
         def check() -> tuple[str, HTTPException | None]:
             nonlocal answers
             claims = _bearer(request, verifier)
             request.state.verified_claims = claims
-            principal = _principal(
-                engine, claims, request.headers.get("x-workspace-id"), allow_suspended=True,
-            )
+            workspace_id = request.headers.get("x-workspace-id")
+            principal = _principal(engine, claims, workspace_id, allow_suspended=True)
+            kept.update(claims=claims, workspace_id=workspace_id, principal=principal)
             with transaction(engine, principal.workspace.id) as conn:
                 account = cloud_gate.Reading(conn, principal, rule_cache)
+                kept["account_read"] = account.kept
                 if binding:
                     answers = account.answers()
                 local_first = account.decide("cloud.local_first").on
@@ -428,7 +430,7 @@ def create_cloud_app(
             if refused.status_code == 404 and detail.get("code") == "workspace_not_found":
                 if (request.method, request.url.path) not in _SELF_ONLY_ROUTES:
                     return JSONResponse({"detail": detail}, status_code=404)
-        with flags.bound(answers):
+        with flags.bound(answers), request_scope.kept(**kept):
             return await call_next(request)
 
     @app.middleware("http")

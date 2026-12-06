@@ -28,6 +28,7 @@ from typing import Any
 
 from sqlalchemy.engine import Engine
 
+from selecta import flags
 from selecta.ai import gateway, registry, usage_units
 from selecta.ai.registry import Provider, Tier
 from selecta.ai.runs import Outcome
@@ -205,7 +206,7 @@ class Runner:
     def start(self, job: Job) -> None:
         with self.lock:
             self.jobs[job.conversation_id] = job
-        thread = threading.Thread(target=self._run, args=(job,), daemon=True,
+        thread = threading.Thread(target=flags.carry(self._run), args=(job,), daemon=True,
                                   name=f"lucy-cloud-{job.turn_id}")
         self.threads = [t for t in self.threads if t.is_alive()] + [thread]
         thread.start()

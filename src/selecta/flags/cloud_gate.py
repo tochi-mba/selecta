@@ -29,6 +29,7 @@ from selecta.billing import plans, stripe_sync
 from selecta.flags import targeting
 from selecta.flags.matching import Context
 from selecta.flags.rules import RulesCache, user_preferences
+from selecta.identity import request_scope
 from selecta.persistence import db_now
 from selecta.rooms import first_free
 
@@ -72,6 +73,12 @@ class Reading:
         self._context, self._own, self._plan = _read(conn, principal, rules)
         self._with_room: dict | None = None
 
+    @property
+    def kept(self) -> tuple[Context, dict, plans.Plan]:
+        """This reading as `_read` returns it, for `request_scope.kept` to hold for the rest
+        of a request that only reads."""
+        return self._context, dict(self._own), self._plan
+
     def _room_inputs(self) -> dict:
         if self._with_room is None:
             entitled = _with_first_room(self._conn, self._context, self._plan, self._own)[0]
@@ -107,6 +114,12 @@ def _context(principal, plan: plans.Plan, now: float) -> Context:
 
 def _read(conn: Connection, principal, rules: RulesCache) -> tuple[Context, dict, plans.Plan]:
     """The account as the layers need it, with the plan's own flags as what it is entitled to."""
+    # The account middleware read this account moments ago in a request that only reads:
+    # nothing since can have changed its plan or choices, so reuse it (T-20261130-252a).
+    held = request_scope.account_read_for(principal)
+    if held is not None:
+        context, inputs, plan = held
+        return context, dict(inputs), plan
     # Reuse the request transaction. Opening a second connection here deadlocks a cold cache on
     # SQLite once the request has written, and needlessly spends another pooled connection on
     # PostgreSQL.
