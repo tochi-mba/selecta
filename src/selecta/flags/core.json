@@ -16,9 +16,9 @@
     },
     "core.durable_local_jobs": {
       "label": "Durable local jobs",
-      "about": "Local background work through the durable job store in the library home (work.sqlite), so it survives restarts and crashes. Off by default while the local audio jobs move onto it.",
+      "about": "Local background work through the durable job store in the library home (work.sqlite), so it survives restarts and crashes. On since its proof on a made-up library (6 Dec 2026, T-20261206-0398): a three-song mix's two seams, one new song's analysis and the whole-mix export came out byte for byte the same with the flag off and on (both seams' clip and preview files, every analysis row and array, the same export FLAC); the app and its two seam workers were killed mid-render, and on restart the queued and half-made seams resumed by themselves within 61 seconds with the same audio as with the flag off.",
       "modes": ["local"],
-      "default": false,
+      "default": true,
       "kind": "release"
     },
     "core.engine_store": {
