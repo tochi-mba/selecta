@@ -7,7 +7,7 @@ priority: normal
 who: claude
 created: 2026-12-04
 source: PR #231 (DJ craft) agent findings
-commit: 9abf3a38
+commit: be4f997a
 ---
 
 After a failed seam the browser's entered time comes from its fade but the timeline restarts the song at 0; setmix trims a clip's preview tail; a song-to-song join after a failed seam is still a butt-join. Good: both play the same.
