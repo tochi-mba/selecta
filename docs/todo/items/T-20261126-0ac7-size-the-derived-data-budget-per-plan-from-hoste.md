@@ -2,7 +2,7 @@
 id: T-20261126-0ac7
 title: Size the derived-data budget per plan from hosted playback files
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-26
