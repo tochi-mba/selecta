@@ -93,14 +93,14 @@ p { margin: 0.4em 0; }
 .d-eq i { width: 0.24em; height: 100%; border-radius: var(--radius-sm); background: var(--selected); transform-origin: bottom; transform: scaleY(0.4); }
 .d-playing:not([data-on]) .d-eq i { background: var(--soft); }
 /* While music plays the bars stand at three heights. Nothing musical may move on a timer
-   (ADR-0477 rule 4), so they move only when the room's pulse carries the playing song's measured
-   tempo (rooms.feed_tempo, rooms/beat.ts): then each pulses at it, at most three times a second,
-   anchored to the play's start; the period and offset are the song's, not design durations. */
+   (ADR-0477 rule 4) and nothing that follows the music loops in CSS, so they move only when the
+   room's pulse carries the playing song's measured tempo (rooms.feed_tempo): rooms/beat.ts marks
+   each beat (at most three a second) with data-hit, the bars jump up, and ease back. */
 .d-playing[data-on] .d-eq i:nth-child(1) { transform: scaleY(0.6); }
 .d-playing[data-on] .d-eq i:nth-child(2) { transform: scaleY(1); }
 .d-playing[data-on] .d-eq i:nth-child(3) { transform: scaleY(0.8); }
-.d-playing[data-on] .d-eq[data-beat] i { animation: d-beat var(--beat-period) var(--motion-ease) var(--beat-delay) infinite; }
-.d-playing[data-on] .d-eq[data-beat] i:nth-child(2) { animation-delay: calc(var(--beat-delay) - var(--beat-period) / 6); }
+.d-playing[data-on] .d-eq[data-beat] i { transition: transform calc(var(--motion-slow) / 2) var(--motion-ease); }
+.d-playing[data-on] .d-eq[data-beat][data-hit] i { transform: scaleY(1); transition-duration: calc(var(--motion-slow) / 4); }
 .d-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 1.6em 2.4em; margin-top: 1.3em; padding-top: 1.1em; border-top: 1px solid var(--line); align-items: start; }
 .d-list { list-style: none; counter-reset: place; margin: 0; padding: 0; font-size: 1.05em; }
 .d-list li { counter-increment: place; display: flex; align-items: baseline; gap: 0.7em; margin: 0 0 0.55em; animation: d-arrive calc(var(--motion-slow) * 2) var(--motion-ease) backwards; }
@@ -176,7 +176,6 @@ body.d-idle .d-controls:not(:focus-within) { opacity: 0.14; }
 @keyframes d-pop { from { opacity: 0; transform: scale(0.94); } 60% { opacity: 1; transform: scale(1.015); } }
 @keyframes d-drift { from { transform: translate(-0.8vmin, -0.6vmin); } to { transform: translate(0.8vmin, 0.6vmin); } }
 @keyframes d-turn { to { transform: rotate(360deg); } }
-@keyframes d-beat { 0% { transform: scaleY(1); } 100% { transform: scaleY(0.4); } }
 @keyframes d-rise { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-46dvh) scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
