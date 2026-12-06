@@ -32,6 +32,7 @@ from selecta.engine_store.schema import seam_attestations, seams
 from selecta.identity.schema import users, workspaces
 from selecta.local_media.schema import local_songs
 from selecta.persistence import db_now, make_engine, migrate, transaction
+from selecta.planner_core.seam_baseline import SEAM_BASELINE
 from selecta.scheduling.policy import Lane
 from selecta.storage.artifacts import Buckets
 from selecta.storage.keys import derived_key, original_key
@@ -205,7 +206,9 @@ def record(module, folder: Path, core: bool) -> dict:
     engine, work = make_world(folder, module)
     out: dict = {}
     try:
-        with flags.bound({"cloud.hosted_brain": core}):
+        # every sound-changing flag as the recording's seams were made (`seam_baseline`), so a
+        # craft turned on since (a craft salt, `render.tone_match`'s tone part) can't move a key
+        with flags.bound({**SEAM_BASELINE, "cloud.hosted_brain": core}):
             for name, number in (("a", 1), ("b", 2), ("c", 3)):
                 add_song(engine, name, number=number)
             order = [{"asset_id": asset("a"), "move": None},
@@ -414,3 +417,48 @@ def test_the_worker_records_each_songs_level_the_switch_and_bs_warp():
     # a near-silent song's level is no number, and a very long warp is left out
     long = _played(script(float("inf"), MAX_WARP_POINTS + 1))
     assert "levels" not in long and "b_warp" not in long
+
+
+def _stored_seam(engine, a_id: int, b_id: int, digest: str, move: str, used: list[str]) -> None:
+    """A worker-made seam of `move` kept in the engine store, its artifact naming the techniques
+    the worker's ledger counted (`engine_handlers._techniques`)."""
+    key = f"w{digest[:40]}"
+    with transaction(engine, WS) as conn:
+        conn.execute(sa.insert(seams).values(
+            workspace_id=WS, key=key, song_a=a_id, song_b=b_id, status="ready", style=move,
+            passed=True, fell_back=False, source="worker", record="{}", record_hash="0" * 64,
+            updated_at="2026-12-06T00:00:00Z"))
+        conn.execute(sa.insert(seam_attestations).values(
+            workspace_id=WS, key=key, studio="worker", studio_id="worker-1",
+            implementation="core", clip_sha256="e" * 64, clip_seconds=16.0,
+            attested_at="2026-12-06T00:00:00Z"))
+        _artifact(conn, "seam", digest, "seam.flac", "e" * 64,
+                  {"cues": {"a_source_start": 150.0, "b_source_end": 20.0, "seconds": 16.0},
+                   "move": move, "passed": True, "techniques": used},
+                  versions={"render": hosted_render.RENDER_VERSION})
+
+
+def test_a_reused_seam_keeps_to_the_mixs_technique_ledger(tmp_path):
+    """T-20261204-ea43: reuse (C4) hears the ledger a fresh render's planner hears, so a stored
+    backspin never comes back two transitions after a vinyl brake, or after a kill slam."""
+    engine, _work = make_world(tmp_path)
+    a_id, b_id = add_song(engine, "a", number=1), add_song(engine, "b", number=2)
+    _stored_seam(engine, a_id, b_id, "f" * 64, "backspin", ["backspin"])
+
+    def reused(context):
+        with transaction(engine, WS) as conn:
+            found = hosted_pairs._reusable_seam(conn, WS, sha("a"), sha("b"), context)
+        return None if found is None else found[2]
+
+    assert reused({"recent_moves": ["bass_swap_blend"]}) == "backspin"
+    # a flashy move in the last six transitions: the backspin waits, as it would for a new render
+    assert reused({"recent_moves": ["vinyl_brake", "bass_swap_blend"]}) is None
+    # what an earlier transition added beyond its move counts too
+    played = [{"move": "bass_swap_blend", "techniques": ["bass_swap_blend", "kill_slam"],
+               "at": 100.0}]
+    assert reused({"recent_moves": ["bass_swap_blend"], "played": played, "at": 300.0}) is None
+    # and a seam whose record says it added a trick is held to that trick as well
+    _stored_seam(engine, a_id, b_id, "d" * 64, "bass_swap_blend",
+                 ["bass_swap_blend", "kill_slam"])
+    assert reused({"recent_moves": ["loop_roll_build"]}) is None
+    assert reused({"recent_moves": ["echo_out"]}) in {"backspin", "bass_swap_blend"}

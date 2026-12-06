@@ -2,7 +2,7 @@
 id: T-20261204-ea43
 title: A reused cloud seam's techniques are not checked against the ledger
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-04
