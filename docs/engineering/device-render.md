@@ -177,10 +177,18 @@ by up to 0.0105 where the limiter acts, the true peak check by up to 0.05 dB, lo
 
 ## Measured agreement
 
-Eleven scripts (`manifest.json`): family **a** stretches nothing (bass-swap blend, the same with
-B's grid 9 ms early so the nudge acts and a gain that drives the limiter, filter sweep, cut on
-one, echo out, delay throw, reverb wash, a stem seam with six lanes); family **b** stretches
-(blend to 126 BPM, filter sweep to 128, tempo ramp to 132). Against the `port` reference:
+Twenty-four scripts (`manifest.json`). The first eleven, measured below: family **a** stretches
+nothing (bass-swap blend, the same with B's grid 9 ms early so the nudge acts and a gain that
+drives the limiter, filter sweep, cut on one, echo out, delay throw, reverb wash, a stem seam with
+six lanes); family **b** stretches (blend to 126 BPM, filter sweep to 128, tempo ramp to 132).
+Later cases add the mashup, acapella out, the low duck and its swap, the kill slam lift, the tone
+match, the turntable moves and their variations (family a), the key move and a 32-bar blend to
+126 BPM that stretches 68.6 s of B (`long-blend-126`, family b; T-20261204-c3e4), which WSOLA
+refuses (its minute cap) and Signalsmith renders. Regenerated on 2026-12-06 after the one level
+rule (T-20261204-a652: each song's gain is now `min(-14 - LUFS, -1 - peak)`, so entry level
+passes on the blends and cuts that failed it) and the audit's beats timed before a side's sweep
+filter (T-20261204-8246: filter-sweep-8's beat alignment 15.2 to 0 ms, sweep-128's 37.7 to 14.5
+ms). The numbers below are from the first eleven before then. Against the `port` reference:
 
 | Stage or check | a: largest difference | a: asserted | b: largest difference | b: asserted |
 |---|---|---|---|---|
@@ -214,7 +222,10 @@ back to WSOLA. Its clips carry `web-render-1+signalsmith-stretch-1.3.2-warp-v1` 
 device under that id only. On the three family-b fixtures (`deviceStretch.golden.test.ts`), the
 share of Rubber Band's onsets with one of its own within 10 ms was 0.974, 1.000 and 0.987 (WSOLA:
 0.935, 0.769, 0.923), the median distance 0 ms on all three (WSOLA: 0, 2.9, 2.9 ms), loudness
-within 0.2 LU, and every audit verdict away from its limit matched. The check also runs on
+within 0.2 LU, and every audit verdict away from its limit matched. After the 2026-12-06
+regeneration it read 0.981, 0.974 and 0.963 (WSOLA: 0.935, 0.905, 0.888), 0.993 on the key move,
+and 0.986 with median 0 ms and loudness within 0.1 LU on `long-blend-126`, which WSOLA refuses.
+The check also runs on
 fixtures made fresh outside the repository:
 `python tools/device_render_golden.py --out <folder>`, then
 `SELECTA_STRETCH_GOLDEN_DIR=<folder> npx vitest run src/dsp/render/deviceStretch.golden.test.ts`.

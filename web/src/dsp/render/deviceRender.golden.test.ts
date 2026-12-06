@@ -32,6 +32,8 @@ const LOUDNESS_TOLERANCE_LU = 0.05;
 const TRUE_PEAK_TOLERANCE_DB = 0.05;
 /** soxr against the port's resampler moves the true peak by up to 0.05 dB (measured 0.050). */
 const SOXR_TRUE_PEAK_DB = 0.06;
+/** One block of the quiet time check, which a resampler can tip across its bar. */
+const QUIET_BLOCK_SECONDS = 0.05 + 1e-9;
 /** Family b: loudness measured within 0.194 LU of Rubber Band's render. */
 const STRETCHED_LOUDNESS_LU = 0.5;
 /** Family b: share of Python's onsets with a port onset within 10 ms, measured 0.769 at worst;
@@ -140,7 +142,10 @@ describe('scripts that stretch nothing (family a): the same samples as Python', 
         const { report } = run(fixture);
         const desktop = fixture.desktop.report.checks;
         report.checks.forEach((item, index) => {
-          const tolerance = item.name === 'true peak' ? SOXR_TRUE_PEAK_DB : 0.01 * scale(desktop[index].limit);
+          // quiet time counts 50 ms blocks under 22% of the clip's mean level, so a block at the bar
+          // can land either side of it: stem-seam's block 86 reads 0.2208 with the browser's
+          // resampler and 0.2198 with soxr (T-20261204-a652's gains put it there)
+          const tolerance = item.name === 'true peak' ? SOXR_TRUE_PEAK_DB : item.name === 'quiet time' ? QUIET_BLOCK_SECONDS : 0.01 * scale(desktop[index].limit);
           expect(Math.abs(item.value - desktop[index].value), item.name).toBeLessThanOrEqual(tolerance);
           expect(item.passed, item.name).toBe(desktop[index].passed);
         });

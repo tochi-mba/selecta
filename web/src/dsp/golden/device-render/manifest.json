@@ -251,9 +251,9 @@
    "style": "backspin",
    "seconds": 11.870967741935484,
    "nudge_ms": 0.0,
-   "port_passed": false,
-   "desktop_passed": false,
-   "desktop_clip_max_abs_vs_port": 0.005401432514190674
+   "port_passed": true,
+   "desktop_passed": true,
+   "desktop_clip_max_abs_vs_port": 0.005167365074157715
   },
   {
    "name": "vinyl-brake-hand",
@@ -265,6 +265,17 @@
    "port_passed": true,
    "desktop_passed": true,
    "desktop_clip_max_abs_vs_port": 0.0
+  },
+  {
+   "name": "long-blend-126",
+   "file": "long-blend-126.json",
+   "family": "b",
+   "style": "bass_swap_blend",
+   "seconds": 71.551153435308,
+   "nudge_ms": 0.0,
+   "port_passed": true,
+   "desktop_passed": true,
+   "desktop_clip_max_abs_vs_port": 0.007704794406890869
   }
  ]
 }
