@@ -5,14 +5,12 @@ import { DeviceCheck, showsDeviceCheck } from '../devices/DeviceCheck';
 import { RoomsCard, roomsCardShown } from '../rooms/RoomsCard';
 import { LucyCloudSettings } from '../views/LucyCloudSettings';
 import { accountFlagOn, flagListed, flagOn } from '../flags';
-import { AccountDanger, AccountData } from './AccountData';
 import { SettingsLayout, settingsPlaces } from './AccountLayout';
 import { AccountPage, AccountStrip, dataGroupAbout } from './AccountPage';
 import { CatalogLookups } from './CatalogLookups';
 import type { AccountProblem } from './accountStates';
 import { Skeleton } from '../ui/controls';
 import { Account, holdsHostedStorage, idempotencyKey, isOverQuota, Page, pageShown, planName } from './api';
-import { Billing } from './Billing';
 import { PrivacyNoticeDraft, showsPrivacyDraft } from './PrivacyNoticeDraft';
 import { checkoutBody, checkoutProblem, Consent, rememberPlanBeforeCheckout, type useCheckoutReturn } from './checkout';
 import { LIBRARY_STATES_FLAG } from './libraryState';
@@ -26,8 +24,6 @@ import { PageUploadChip } from './uploadPage/PageUploadChip';
 const UploadsPanel = lazy(() => import('./Uploads').then((m) => ({ default: m.UploadsPanel })));
 import { endUploadRuns } from './uploadPage/uploadRun';
 import { isHostedAccount } from './deviceMusicGate';
-import { DeviceMusicLabs } from './labs/DeviceMusicLabs';
-import { ReconciliationPanel } from './migration/ReconciliationPanel';
 import { accountNotices, morePanelFor } from './cloudAppPlaces';
 import { musicHomesFor } from './musicHomes';
 import { navigate } from '../router';
@@ -37,7 +33,6 @@ import { forgetWorkspaceOnDevice } from './deviceData';
 import { endUploadQueue } from './cloudUploadQueue';
 import { forgetAccountMeasured } from './accountFacts';
 import { resetTransport } from './cloudTransport';
-import { MusicStorageSection } from './MusicStorageSettings';
 import { connectTaste } from './taste';
 import { ListeningSwitch, LucyRemembers } from './TasteSettings';
 import { announceSignedOut, signOutWarning, whatTabsAreDoing } from './accountTabs';
@@ -55,6 +50,14 @@ import { CloudShell } from './CloudShell';
 const VenuePosture = lazy(() => import('./venue/VenuePosture').then((module) => ({ default: module.VenuePosture })));
 // The switcher is fetched only for an account with `business.workspaces` on (ADR-0453 D2).
 const PersonalSwitcher = lazy(() => import('../business/switcher/PersonalSwitcher'));
+// The account places behind More load when one is opened, under the shell's page skeleton
+// (T-20261130-78ca): Plan & billing, and the account page's data, storage, labs and danger parts.
+const Billing = lazy(() => import('./Billing').then((module) => ({ default: module.Billing })));
+const AccountData = lazy(() => import('./AccountData').then((module) => ({ default: module.AccountData })));
+const AccountDanger = lazy(() => import('./AccountData').then((module) => ({ default: module.AccountDanger })));
+const MusicStorageSection = lazy(() => import('./MusicStorageSettings').then((module) => ({ default: module.MusicStorageSection })));
+const ReconciliationPanel = lazy(() => import('./migration/ReconciliationPanel').then((module) => ({ default: module.ReconciliationPanel })));
+const DeviceMusicLabs = lazy(() => import('./labs/DeviceMusicLabs').then((module) => ({ default: module.DeviceMusicLabs })));
 
 const PATHS: Record<Page, string> = { home: '/', listen: '/listen', library: '/library', uploads: '/upload', billing: '/account/billing', settings: '/account' };
 

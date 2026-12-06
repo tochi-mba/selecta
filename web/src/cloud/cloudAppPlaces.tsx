@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { DevicesPanel } from '../devices/DevicesPanel';
-import { RoomPanel } from '../rooms/RoomPanel';
+import { lazyPage as lazy } from '../ui/staleBuild';
 import type { MoreDestinationId } from '../shell/manifest';
 import { flagListed, flagOn } from '../flags';
 import { navigate } from '../router';
@@ -14,6 +13,10 @@ import { AccountProblemNote, SuspendedPanel } from './CloudStates';
 import { ConnectionBanner } from './ConnectionBanner';
 import { OverQuotaBanner } from './OverQuota';
 import type { NoticeGroups } from './NoticeStack';
+
+// Rooms and Devices load when More opens one (T-20261130-78ca), under the shell's page skeleton.
+const DevicesPanel = lazy(() => import('../devices/DevicesPanel').then((m) => ({ default: m.DevicesPanel })));
+const RoomPanel = lazy(() => import('../rooms/RoomPanel').then((m) => ({ default: m.RoomPanel })));
 
 /** Said while a lapsed sign-in renews in the background. */
 export const RENEWING_WORDS = 'Renewing your sign-in. Everything on this page is kept.';

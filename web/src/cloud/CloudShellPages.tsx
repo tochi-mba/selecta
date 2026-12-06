@@ -48,13 +48,12 @@ import { CloudFileOffer } from './CloudFileOffer';
 import { TransitionsGettingReady } from './TransitionsGettingReady';
 import { accountMixesOn } from './accountMixes';
 import { AccountDraftEditor, accountDraftActions } from './AccountDrafts';
+import { Links, Mix, MyMixes } from '../routeChunks';
 
-// Heavy Cloud routes load on demand, mirroring local mode's routeChunks.ts.
+// Heavy Cloud routes load on demand. The editor, My Mixes and Discover are local mode's own split
+// pages (routeChunks.ts), so a page transition waits on their code as it does there.
 const Lucy = lazy(() => import('../views/Lucy'));
 const ListeningRoom = lazy(() => import('../listening-room/ListeningRoom')); // tools.listening_room
-const Links = lazy(() => import('../views/Links').then((m) => ({ default: m.Links })));
-const Mix = lazy(() => import('../views/Mix').then((m) => ({ default: m.Mix })));
-const MyMixes = lazy(() => import('../views/MyMixes').then((m) => ({ default: m.MyMixes })));
 const CloudWorkspace = lazy(() => import('./CloudWorkspace').then((m) => ({ default: m.CloudWorkspace })));
 const BrowserHarmonicMatches = lazy(() => import('./BrowserHarmonicMatches').then((m) => ({ default: m.BrowserHarmonicMatches })));
 const OnboardingSpine = lazy(() => import('./onboarding/OnboardingSpine').then((m) => ({ default: m.OnboardingSpine })));

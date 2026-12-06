@@ -6,6 +6,7 @@ import { useArtIndex } from './artIndex';
 import type { NowState } from '../player';
 import { BytesContext, noBytesHere, RequestContext } from '../requestContext';
 import { navigate, parseRoute, useLocationText } from '../router';
+import { warmRouteChunks } from '../routeChunks';
 import { describeRoute, destinationsFor, moreDestinationsFor, moreRouteOf, type MoreDestinationId, type ShellRoute } from '../shell/manifest';
 import { Shell } from '../shell/Shell';
 import { useMediaKeys } from '../shell/useMediaKeys';
@@ -132,6 +133,9 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // said while drawing, as Lucy's transport is, so request code reads the same profile
   setShellHomes(musicHomes ?? null);
   useEffect(() => () => setShellHomes(null), []);
+  // the editor and My Mixes are their own downloads (T-20261130-78ca), fetched once the first page
+  // has painted and the browser is idle, so opening them is as quick as before
+  useEffect(() => warmRouteChunks(['mix', 'myMixes']), []);
   const experience = musicHomes ? { local_first: musicHomes.device, hosted: account.experience?.hosted === true } : account.experience ?? null;
   const cloud = useCallback(<T,>(path: string, init?: RequestInit) => api<T>(path, init, workspaceId), [api, workspaceId]) as Request;
   // One song index per workspace (ADR-0469): a different account in this browser opens its own.
