@@ -2,7 +2,7 @@
 id: T-20261129-b463
 title: Let a staff rule switch a landing page feature off for visitors
 area: admin
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-29

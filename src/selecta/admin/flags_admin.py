@@ -35,7 +35,7 @@ from selecta.authz.errors import Forbidden
 from selecta.authz.roles import may_change_flag
 from selecta.authz.scopes import ResourceRef
 from selecta.billing import plans, stripe_sync
-from selecta.flags import flip_guard, lucy_rollout_guard, targeting
+from selecta.flags import flip_guard, lucy_rollout_guard, signed_out, targeting
 from selecta.flags import rules as flag_rules
 from selecta.flags.matching import Context, Rule, RuleKind
 from selecta.identity.schema import users, workspaces
@@ -399,6 +399,8 @@ def listing(conn: Connection, actor: Actor) -> list[dict[str, Any]]:
                 "kind": flag.kind,
                 "requires": list(flag.requires),
                 "targetable": not flag.core and not flag_rules.is_untargetable(flag_id),
+                # on the signed-out landing page: only rules naming no one reach visitors
+                "signed_out": flag_id in signed_out.SIGNED_OUT,
                 "build_on": bool(state.on) if state else False,
                 "rules": [rule.to_dict() for rule in flag_rules.current_rules(conn, flag_id)],
             }

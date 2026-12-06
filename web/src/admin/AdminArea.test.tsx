@@ -61,6 +61,7 @@ function answer(method: string, path: string): [number, unknown] {
   if (path === '/api/admin/staff/workos/members') return [201, { member: true, membership_id: 'om_2', changed: true }];
   if (path === '/api/admin/staff/workos/invitations') return [201, { id: 'invitation_1', email: 'later@example.test', state: 'pending' }];
   if (path === '/api/admin/flags') return [200, { flags: [{ id: 'rooms', area: 'Cloud services', label: 'Rooms', about: 'Request rooms.', core: false, targetable: true, build_on: true, kind: 'release', requires: [], rules: [] },
+    { id: 'cloud.try_blend', area: 'Cloud services', label: 'Try a blend', about: 'On the landing page.', core: false, targetable: true, signed_out: true, build_on: true, kind: 'release', requires: [], rules: [] },
     { id: 'core.library', area: 'Library', label: 'Library', about: 'Your songs.', core: true, targetable: false, build_on: true, kind: 'release', requires: [], rules: [] }] }];
   if (path.startsWith('/api/admin/flags/history')) return [200, { versions: [{ version: 4, flag_id: 'rooms', change: 'rules', author: 'me', reason: 'earlier', created_at: 50, rules: [{ kind: 'kill_switch', params: {}, enabled: true }] }] }];
   if (path === '/api/admin/flags/rooms/impact') return [200, { accounts: 10, flags: { rooms: { total: 10, changed: 4, turned_on: 0, turned_off: 4, by_plan: {} } }, dependents: ['rooms.votes'], broad: true, rules: [] }];
@@ -341,6 +342,14 @@ describe('the Flags page', () => {
     await command('Apply: Off for a tier', 'free tier abuse');
     await waitFor(() => expect(last('/api/admin/flags/rooms/change')?.body).toEqual({ action: 'off_for_tier', reason: 'free tier abuse', params: { plan: 'free' } }));
     expect(await screen.findByText(/This is a broad change, so it waits/)).toBeInTheDocument();
+  });
+
+  it('says on a landing page flag which rules reach visitors', async () => {
+    await enter('/admin/flags');
+    await userEvent.click(await screen.findByRole('button', { name: 'Open flag cloud.try_blend' }));
+    expect(await screen.findByText(/only Off for everyone and a schedule with no conditions reach them/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open flag rooms' }));
+    expect(screen.queryByText(/only Off for everyone and a schedule with no conditions reach them/)).not.toBeInTheDocument();
   });
 
   it('turns page fields into the API parameters for each action', () => {

@@ -501,15 +501,19 @@ def create_cloud_app(
     @app.get("/api/status")
     async def status() -> dict[str, object]:
         # `flags` holds only what a visitor meets before signing in (flags/signed_out.py): the
-        # landing page has no account to ask about, so it reads the build's answer from here.
+        # landing page has no account to ask about, so it reads the build's answer from here,
+        # less any feature a kill switch or an unconditional schedule switched off.
         # Async, so it answers on the event loop: every browser tab asks it to tell a slow
         # request from a service that is down, and as a plain route it queued behind busy request
-        # threads under upload load and said "down" when the service was only busy.
+        # threads under upload load and said "down" when the service was only busy. So it never
+        # reads the database: it uses the rules snapshot this process holds, which the LISTEN
+        # connection loads on connect and reloads on every rule change (Postgres), and signed-in
+        # requests refresh every few seconds (SQLite).
         return {
             "service": "selecta",
             "mode": "cloud",
             "status": "ok",
-            "flags": signed_out.answers(),
+            "flags": signed_out.answers(rule_cache.held()),
         }
 
     csp_reports.install(app, allowed_origins=settings.allowed_origins)  # signed out (7d84)

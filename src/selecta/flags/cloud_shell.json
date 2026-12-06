@@ -13,56 +13,56 @@
     },
     "cloud.welcome_jobs": {
       "label": "Landing page leads with the job",
-      "about": "The signed-out landing page opens with what a visitor is trying to get done: hosting the night without minding the laptop, and making their own music feel new. Its headline, opening line and the cards under them say those two jobs. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the earlier headline and three benefit cards.",
+      "about": "The signed-out landing page opens with what a visitor is trying to get done: hosting the night without minding the laptop, and making their own music feel new. Its headline, opening line and the cards under them say those two jobs. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the earlier headline and three benefit cards.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.try_blend": {
       "label": "Blend two of your songs",
-      "about": "On the signed-out landing page a visitor chooses two audio files and SelectaDJ measures and blends them in the browser, with the engine a member's mix plays through. Nothing is uploaded or stored and no account is needed. The blend plays only when pressed, with the move chosen, why, and the tempo, key and joining point measured. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the landing page has no sound, as before.",
+      "about": "On the signed-out landing page a visitor chooses two audio files and SelectaDJ measures and blends them in the browser, with the engine a member's mix plays through. Nothing is uploaded or stored and no account is needed. The blend plays only when pressed, with the move chosen, why, and the tempo, key and joining point measured. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the landing page has no sound, as before.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.welcome_prices": {
       "label": "Plans on the landing page",
-      "about": "The signed-out landing page shows Free, Standard and Premium with the monthly price, the yearly total beside it, a small per-day figure beside the monthly price, and one line on what each plan is for. Prices come from the one list the plan cards read. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the landing page shows no price, as before.",
+      "about": "The signed-out landing page shows Free, Standard and Premium with the monthly price, the yearly total beside it, a small per-day figure beside the monthly price, and one line on what each plan is for. Prices come from the one list the plan cards read. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the landing page shows no price, as before.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "billing"
     },
     "cloud.welcome_durability": {
       "label": "Your files, on the landing page",
-      "about": "The signed-out landing page says the music is the visitor's own files, so no platform can switch it off, and names what SelectaDJ keeps about each song, in the words the Library already uses. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown.",
+      "about": "The signed-out landing page says the music is the visitor's own files, so no platform can switch it off, and names what SelectaDJ keeps about each song, in the words the Library already uses. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the section is not shown.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.welcome_promises": {
       "label": "What SelectaDJ will not do",
-      "about": "The signed-out landing page names the auto DJ faults SelectaDJ's own rules rule out: the same song twice in a mix it builds, a song marked Never play, and a song's pitch sliding when its tempo is matched. Only what the browser engine and the planner guarantee is listed (to-do T-20261126-fd85 records the check). Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown.",
+      "about": "The signed-out landing page names the auto DJ faults SelectaDJ's own rules rule out: the same song twice in a mix it builds, a song marked Never play, and a song's pitch sliding when its tempo is matched. Only what the browser engine and the planner guarantee is listed (to-do T-20261126-fd85 records the check). Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the section is not shown.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.welcome_stage": {
       "label": "Dot matrix behind the landing hero",
-      "about": "On the signed-out landing page a field of small dots in the theme's own colours frames the blend drawing: a column of light stands behind the drawing's playhead and the dots' two lanes cross over as its blend does, with words under it saying it is a preview. While a visitor plays a blend of two of their own songs (cloud.try_blend), the dots follow that blend on the music's own clock instead, send one ring out at the blend point SelectaDJ measured, and the words say so. The pointer or a finger leaves small rings. No frame is drawn off screen, in a hidden tab, or under Still, reduced motion or low power, where one still frame is drawn instead; it never plays or pauses sound. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the hero is the words and the drawing, as before.",
+      "about": "On the signed-out landing page a field of small dots in the theme's own colours frames the blend drawing: a column of light stands behind the drawing's playhead and the dots' two lanes cross over as its blend does, with words under it saying it is a preview. While a visitor plays a blend of two of their own songs (cloud.try_blend), the dots follow that blend on the music's own clock instead, send one ring out at the blend point SelectaDJ measured, and the words say so. The pointer or a finger leaves small rings. No frame is drawn off screen, in a hidden tab, or under Still, reduced motion or low power, where one still frame is drawn instead; it never plays or pauses sound. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the hero is the words and the drawing, as before.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.welcome_lucy": {
       "label": "Meet Lucy on the landing page",
-      "about": "The signed-out landing page shows Lucy's face and three written examples a visitor steps through one press at a time, labelled Interactive preview: fixing a 26.7 percent tempo jump with a bridge song, planning a two-hour party by energy and key, and fitting four guest requests into a queue. The songs are made up and every number is worked out from their tempos and keys with the planner's own rules; no AI is asked and nothing is sent anywhere. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the section is not shown.",
+      "about": "The signed-out landing page shows Lucy's face and three written examples a visitor steps through one press at a time, labelled Interactive preview: fixing a 26.7 percent tempo jump with a bridge song, planning a two-hour party by energy and key, and fitting four guest requests into a queue. The songs are made up and every number is worked out from their tempos and keys with the planner's own rules; no AI is asked and nothing is sent anywhere. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the section is not shown.",
       "modes": ["cloud"],
       "kind": "release",
       "owner": "branding"
     },
     "cloud.welcome_plans_dual": {
       "label": "Plus and Pro on the landing page",
-      "about": "The landing page's plans strip shows catalogue v3: Free, Plus and Pro, with a Monthly and Yearly switch. The prices are the one list the plan cards read for v3, and the yearly saving is worked out from each plan's two real prices; the switch names the best of them, rounded down. There is no was price and no countdown. It needs billing.plans_v3, so the page shows Plus and Pro only when this build sells them; like it, it ships off, and the two are switched on together. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the strip shows Free, Standard and Premium as before (with cloud.welcome_prices on).",
+      "about": "The landing page's plans strip shows catalogue v3: Free, Plus and Pro, with a Monthly and Yearly switch. The prices are the one list the plan cards read for v3, and the yearly saving is worked out from each plan's two real prices; the switch names the best of them, rounded down. There is no was price and no countdown. It needs billing.plans_v3, so the page shows Plus and Pro only when this build sells them; like it, it ships off, and the two are switched on together. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the strip shows Free, Standard and Premium as before (with cloud.welcome_prices on).",
       "requires": ["billing.plans_v3"],
       "modes": ["cloud"],
       "default": false,
@@ -71,7 +71,7 @@
     },
     "cloud.welcome_storage_addons": {
       "label": "Cloud storage add-on on the landing page",
-      "about": "Under the v3 plans on the landing page, the second track: Cloud storage of 100, 250 or 500 GB on top of Plus or Pro, with each size's price for the period shown and what Plus and Pro come to with it, both real prices added together. Nothing is bought there. Storage add-ons are sold only to accounts with the hosted grant (cloud.hosted_media), which a visitor does not have, so this ships off: switch it on for a build once every new account can keep songs in the cloud. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: no add-on is shown.",
+      "about": "Under the v3 plans on the landing page, the second track: Cloud storage of 100, 250 or 500 GB on top of Plus or Pro, with each size's price for the period shown and what Plus and Pro come to with it, both real prices added together. Nothing is bought there. Storage add-ons are sold only to accounts with the hosted grant (cloud.hosted_media), which a visitor does not have, so this ships off: switch it on for a build once every new account can keep songs in the cloud. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: no add-on is shown.",
       "requires": ["cloud.welcome_plans_dual", "billing.storage_addons"],
       "modes": ["cloud"],
       "default": false,
@@ -80,7 +80,7 @@
     },
     "cloud.welcome_party_pass": {
       "label": "Party Night Pass on the landing page",
-      "about": "Under the v3 plans on the landing page, one line on the Party Night Pass: its one-off price, one room on Pro's terms for a night for a host on Free or Plus, its guests and hours, and that it is opened within 24 hours of buying. It needs billing.party_pass, so it shows only when this build sells the pass; like it, it ships off. Decided before anyone is signed in, from this build's flags alone (flags/signed_out.py). Off: the pass is not mentioned.",
+      "about": "Under the v3 plans on the landing page, one line on the Party Night Pass: its one-off price, one room on Pro's terms for a night for a host on Free or Plus, its guests and hours, and that it is opened within 24 hours of buying. It needs billing.party_pass, so it shows only when this build sells the pass; like it, it ships off. Decided before anyone is signed in, from this build's flags and any kill switch or schedule for everyone (flags/signed_out.py). Off: the pass is not mentioned.",
       "requires": ["cloud.welcome_plans_dual", "billing.party_pass"],
       "modes": ["cloud"],
       "default": false,

@@ -6,7 +6,7 @@ import { Command, Failure, Panel, useLoad } from './parts';
 import { FlagSwitch } from './ui';
 
 type Rule = { kind: string; params: Record<string, unknown>; enabled: boolean };
-type Flag = { id: string; area: string; label: string; about: string; core: boolean; targetable: boolean; build_on: boolean; kind: string; requires: string[]; rules: Rule[] };
+type Flag = { id: string; area: string; label: string; about: string; core: boolean; targetable: boolean; signed_out?: boolean; build_on: boolean; kind: string; requires: string[]; rules: Rule[] };
 type Counts = { total: number; changed: number; turned_on: number; turned_off: number };
 type Impact = { accounts: number; flags: Record<string, Counts & { by_plan: Record<string, Counts> }>; dependents: string[]; broad: boolean; rules: Rule[] };
 type Outcome = { applied: boolean; version: number | null; action_id: string | null; execute_after: number | null; warnings: string[] };
@@ -142,6 +142,7 @@ function FlagDetail({ api, flag, can, onChanged }: { api: AdminFetch; flag: Flag
   return (
     <Panel title={`${flag.label} (${flag.id})`}>
       <p>{flag.about}</p>
+      {flag.signed_out && <p className="admin-note" role="note">Visitors who aren’t signed in meet this on the landing page. There is no account for a rule to match, so only Off for everyone and a schedule with no conditions reach them, within seconds; a rule for accounts, tiers or a percentage reaches signed-in members only.</p>}
       {!flag.targetable ? <p className="admin-note">{flag.core ? 'This is a core feature, so it can’t be targeted.' : 'This flag runs the admin console or staff routes, so it can’t be targeted.'}</p> : <>
         <form className="admin-filters" aria-label="Flag change" onSubmit={(event) => void preview(event)}>
           <label>Action<select value={action} onChange={(event) => { setAction(event.target.value as FlagAction); setImpact(null); }}>
