@@ -84,6 +84,13 @@ def _analysed(engine, workspace: str, found: dict, versions: dict) -> None:
 def test_each_song_pays_for_its_first_analysis_once_and_the_rest_wait(hosted, small_caps):  # noqa: F811
     engine, work, workspace = hosted
     first, second, third = (song(engine, workspace, bytes([n]) * 64) for n in (1, 2, 3))
+    # uploaded in this order: SQLite's clock here is Windows' (a 15.6 ms tick), so songs made
+    # within one tick tied on created_at and the allowance went to whichever id sorted first
+    with transaction(engine, workspace) as conn:
+        start = db_now(conn) - 10.0
+        for at, found in enumerate((first, second, third)):
+            conn.execute(assets.update().where(assets.c.id == found["id"])
+                         .values(created_at=start + at))
     made = hosted_render.prepare_songs(engine, work, workspace)
     assert (made["queued"], made["allowance"]) == (2, 1)
     assert used(engine, workspace, hosted_caps.ANALYSIS) == 2

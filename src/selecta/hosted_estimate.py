@@ -13,17 +13,25 @@ ignored how long the running ones had already taken. This rule (`mix_estimate`):
   the order they were made; a running job holds its slot for what it has left. Hand-offs still
   waiting for their songs' analysis count as transitions queued after everything else. The
   answer is when the last one ends.
+- **Shared with the other accounts on the pool** (T-20261125-7aac). The workspace's own
+  transaction cannot see other accounts' jobs, so the caller counts them in a system read
+  (`others_on_pool`: each other account's live jobs on the pool, no more than a number each).
+  The scheduler serves accounts with work waiting in turn (start-time fair queuing), so each gets
+  an equal part of the slots and an account wanting less takes only what it wants (`share_of`).
+  The workspace's queued jobs run on its part: on as many slots as the part rounds up to, each
+  job as much slower as the part is smaller than those slots (half a slot: twice as long).
 - **No estimate when it would be a guess already proved wrong.** No worker seen (`no_worker`);
   a running job already past its expected time (`overrunning`); or nothing of this workspace
   running while its oldest queued job has waited longer than `STALLED_FACTOR` times the longest
-  expected job (`busy`: the workers are on other work). The page then says what it waits for
-  instead of a time.
+  expected job at the speed of its part (`busy`: the workers are on other work after all). The
+  page then says what it waits for instead of a time.
 """
 
 from __future__ import annotations
 
 import heapq
-from collections.abc import Iterable
+import math
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 import sqlalchemy as sa
@@ -97,11 +105,37 @@ def live_jobs(conn: Connection, workspace_id: str, kinds: Iterable[str]) -> list
         .order_by(jobs.c.created_at, jobs.c.id)))
 
 
+def others_on_pool(conn: Connection, pool: str, workspace_id: str) -> list[int]:
+    """How many live jobs each other account has on `pool`, spare-time work left out, as it is
+    left out of this workspace's own. `conn` must be a system transaction (`transaction(engine)`
+    naming no workspace): a workspace's own sees only its own jobs. Only the numbers leave it."""
+    return [int(count) for count in conn.execute(
+        sa.select(sa.func.count()).where(
+            jobs.c.pool == pool, jobs.c.workspace_id != workspace_id, jobs.c.state.in_(LIVE),
+            jobs.c.lane != SPARE_TIME,
+        ).group_by(jobs.c.workspace_id)).scalars()]
+
+
+def share_of(slots: int, others: Sequence[int]) -> float:
+    """This workspace's part of the pool's `slots` while `others` (each other account's live
+    jobs) wait too: equal parts, and an account wanting less than its part takes only that, the
+    rest going to the others (module notes). All of them when no other account has work."""
+    left, waiting = float(slots), len(others) + 1
+    for wants in sorted(others):
+        if wants >= left / waiting:
+            break
+        left -= wants
+        waiting -= 1
+    return left / waiting
+
+
 def mix_estimate(conn: Connection, workspace_id: str, durations: Durations, *, slots: int,
-                 now: float, later_seams: Iterable[str | None] = ()) -> dict[str, Any]:
+                 now: float, later_seams: Iterable[str | None] = (),
+                 others: Sequence[int] = ()) -> dict[str, Any]:
     """`{"estimate_s": int | None, "estimate_why": None | "no_worker" | "overrunning" | "busy",
     "work": {"queued", "running", "slots"}}` for this workspace's cpu-heavy work (module notes).
-    `later_seams` are the planned moves of hand-offs with no job yet (waiting for analysis)."""
+    `later_seams` are the planned moves of hand-offs with no job yet (waiting for analysis);
+    `others`, each other account's live jobs on the pool (`others_on_pool`)."""
     found = live_jobs(conn, workspace_id, (ANALYSE, SEAM))
     running = [job for job in found if job.state in RUNNING]
     queued = [job for job in found if job.state not in RUNNING]
@@ -121,20 +155,24 @@ def mix_estimate(conn: Connection, workspace_id: str, durations: Durations, *, s
         if elapsed > expected(job):
             return {"estimate_s": None, "estimate_why": "overrunning", "work": work}
         free.append(expected(job) - elapsed)
+    # the workspace's part of the pool: its queued jobs run on `lanes` slots, `stretch` slower
+    part = share_of(slots, others)
+    lanes = max(1, math.ceil(part))
+    stretch = lanes / part
     longest = max([expected(job) for job in found]
-                  + [durations.expected(SEAM, style) for style in later])
+                  + [durations.expected(SEAM, style) for style in later]) * stretch
     if not running and queued and now - float(queued[0].created_at) > STALLED_FACTOR * longest:
         return {"estimate_s": None, "estimate_why": "busy", "work": work}
-    # the pool's slots, each free when its running job ends (or now)
-    heap = sorted(free)[:slots] + [0.0] * max(0, slots - len(free))
+    # its slots, each free when its running job ends (or now)
+    heap = sorted(free)[:lanes] + [0.0] * max(0, lanes - len(free))
     heapq.heapify(heap)
-    ends = list(heap)
+    ends = [*free, *heap]
     for seconds in [expected(job) for job in queued] + [
             durations.expected(SEAM, style) for style in later]:
         start = heapq.heappop(heap)
-        heapq.heappush(heap, start + seconds)
-        ends.append(start + seconds)
+        heapq.heappush(heap, start + seconds * stretch)
+        ends.append(start + seconds * stretch)
     return {"estimate_s": round(max(ends)), "estimate_why": None, "work": work}
 
 
-__all__ = ["Durations", "SEAM_FIRST_GUESS_S", "mix_estimate"]
+__all__ = ["Durations", "SEAM_FIRST_GUESS_S", "mix_estimate", "others_on_pool", "share_of"]

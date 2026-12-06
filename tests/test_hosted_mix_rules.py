@@ -4,7 +4,8 @@
   positions 1 and 4 (to-do T-20261125-ed08). `hosted_render.one_per_recording` keeps the first
   upload of each recording, by the local catalogue's duplicate rule (ADR-0469 amendment 2).
 - An honest time left: the card said "Under a minute left" for several minutes while blends
-  took 1.5 to 2 minutes each (to-do T-20261125-3985). `hosted_estimate.mix_estimate`.
+  took 1.5 to 2 minutes each (to-do T-20261125-3985). `hosted_estimate.mix_estimate`, which also
+  counts the other accounts sharing the pool (T-20261125-7aac).
 """
 
 from __future__ import annotations
@@ -12,8 +13,12 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from test_cloud_jobs_support import make_store
 
 from selecta import hosted_estimate, hosted_render
+from selecta.persistence import transaction
+from selecta.scheduling.policy import Lane
+from selecta.work.enqueue import JobSpec
 
 
 def _song(n: int, sha: str, name: str | None, duration: float | None = 200.0) -> dict:
@@ -88,9 +93,9 @@ def live(monkeypatch):
     return found
 
 
-def _estimate(durations, *, slots=1, now=1_000.0, later=()):
+def _estimate(durations, *, slots=1, now=1_000.0, later=(), others=()):
     return hosted_estimate.mix_estimate(None, "ws", durations, slots=slots, now=now,
-                                        later_seams=later)
+                                        later_seams=later, others=others)
 
 
 def test_transition_times_are_measured_per_planned_move(live):
@@ -140,3 +145,47 @@ def test_no_estimate_without_a_worker_or_while_the_workers_are_on_other_work(liv
 
 def test_nothing_left_is_zero(live):
     assert _estimate(_durations())["estimate_s"] == 0
+
+
+def test_each_account_with_work_gets_an_equal_part_of_the_pool():
+    share = hosted_estimate.share_of
+    assert share(4, []) == 4.0
+    assert share(4, [10]) == 2.0  # two accounts with plenty to do: half each
+    assert share(4, [10, 10, 10]) == 1.0
+    assert share(4, [1]) == 3.0  # one wanting a single slot takes just that
+    assert share(4, [1, 10]) == 1.5  # 3 left for the two still wanting more
+    assert share(1, [5]) == 0.5
+
+
+def test_other_accounts_on_the_pool_slow_the_estimate(live):
+    """T-20261125-7aac: only this workspace's jobs were laid onto the pool, so with other
+    accounts' work on it the estimate said too little, or `busy` instead of a time."""
+    durations = _durations(by_style={"cut_on_one": [40.0]})
+    live.extend([_job("seam.render", "queued", style="cut_on_one", created=990.0),
+                 _job("seam.render", "queued", style="cut_on_one", created=991.0)])
+    assert _estimate(durations, slots=2)["estimate_s"] == 40
+    # another account with plenty queued: a slot each
+    assert _estimate(durations, slots=2, others=[8])["estimate_s"] == 80
+    # half of one slot: each cut takes twice as long
+    assert _estimate(durations, slots=1, others=[8])["estimate_s"] == 160
+    # an account with one job takes only its slot
+    assert _estimate(durations, slots=3, others=[1])["estimate_s"] == 40
+
+
+def test_waiting_behind_other_accounts_is_a_time_not_busy(live):
+    live.append(_job("seam.render", "queued", style="cut_on_one", created=880.0))  # 120 s ago
+    durations = _durations(by_style={"cut_on_one": [40.0]})
+    assert _estimate(durations, slots=1)["estimate_why"] == "busy"  # 120 s > 2 x 40 s
+    found = _estimate(durations, slots=1, others=[3])  # half the slot: 120 s < 2 x 80 s
+    assert (found["estimate_s"], found["estimate_why"]) == (80, None)
+
+
+def test_other_accounts_are_counted_by_a_system_read_as_numbers_alone(sqlite_engine):
+    store = make_store(sqlite_engine)
+    for workspace, count in (("ws", 2), ("ws-b", 3), ("ws-c", 1)):
+        for n in range(count):
+            store.enqueue(JobSpec(workspace, "seam.render", input_ref={"n": n}))
+    store.enqueue(JobSpec("ws-d", "seam.render", lane=Lane.SPECULATIVE))  # spare time
+    store.enqueue(JobSpec("ws-e", "song.tags"))  # another pool
+    with transaction(sqlite_engine) as system:
+        assert sorted(hosted_estimate.others_on_pool(system, "cpu-heavy", "ws")) == [1, 3]

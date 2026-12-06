@@ -2,7 +2,7 @@
 id: T-20261125-7aac
 title: Hosted mix estimate ignores other accounts' jobs on the shared pool
 area: storage
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-25

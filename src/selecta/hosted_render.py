@@ -889,6 +889,10 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
     facts = edit_facts(engine, workspace_id, songs, client, buckets) if files else None
     timeline = made_timeline(workspace_id, songs, seams, playback, client, buckets, files=files,
                              facts=facts)
+    with transaction(engine) as system:
+        # the other accounts' work on the pool, which the workspace's own read cannot see: only
+        # how many jobs each has reaches the estimate (hosted_estimate, T-20261125-7aac)
+        others = hosted_estimate.others_on_pool(system, "cpu-heavy", workspace_id)
     with transaction(engine, workspace_id) as conn:
         # after the jobs above are made, so they count; hand-offs still waiting for analysis, or
         # their turn (hosted_mix_seams), count as transitions to come
@@ -897,7 +901,7 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
                  or (seam["state"] == "queued" and seam.get("seam_key") is None)]
         left = hosted_estimate.mix_estimate(
             conn, workspace_id, hosted_estimate.Durations(conn, workspace_id, FIRST_GUESS_S),
-            slots=slots, now=db_now(conn), later_seams=later)
+            slots=slots, now=db_now(conn), later_seams=later, others=others)
         paused = hosted_caps.used_up(conn, workspace_id, hosted_caps.TRANSITIONS,
                                      refused=True) if capped else None
     if timeline["complete"]:
