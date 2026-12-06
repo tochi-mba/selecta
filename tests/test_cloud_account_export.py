@@ -116,3 +116,27 @@ def test_the_mixes_json_says_what_cloud_keeps_and_includes_the_playback_session(
             42_000,
         )
         assert manifest["mixes"]["playback_session"] == "included in mixes.json"
+
+
+def test_rooms_json_holds_the_free_room_without_the_email_hash(tmp_path, monkeypatch):
+    """T-20261129-a616: the free room's record is the member's data; its keyed hash is not."""
+    from selecta.rooms.schema import room_free_grants
+
+    with signed_up(tmp_path, monkeypatch) as world:
+        with _archive(world) as archive:
+            assert json.loads(archive.read("rooms.json"))["first_free"] is None
+            manifest = json.loads(archive.read("manifest.json"))
+            assert "not had its free room" in manifest["first_free_room"]
+        room_id = new_id()
+        with transaction(world.engine) as conn:
+            claimed = db_now(conn)
+            conn.execute(room_free_grants.insert().values(
+                id=new_id(), workspace_id=world.workspace_id, owner_key="ab" * 32,
+                room_id=room_id, claimed_at=claimed,
+            ))
+        with _archive(world) as archive:
+            kept = json.loads(archive.read("rooms.json"))
+            assert kept["first_free"] == {"claimed_at": claimed, "room_id": room_id}
+            assert "ab" * 32 not in archive.read("rooms.json").decode()
+            manifest = json.loads(archive.read("manifest.json"))
+            assert "free room was claimed" in manifest["first_free_room"]

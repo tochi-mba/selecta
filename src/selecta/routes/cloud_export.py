@@ -136,8 +136,18 @@ def _kept_library(conn: Any, workspace_id: str) -> dict[str, Any]:
         .where(crowd_marks.c.workspace_id == workspace_id)
         .order_by(crowd_marks.c.song_id, crowd_marks.c.next_song_id)
     )
+    # T-20261129-a616: the workspace's free room (rooms.first_free), when and which room. The
+    # keyed hash of the owner's email stays out: it is derived with a server secret and means
+    # nothing outside it.
+    from selecta.rooms.schema import room_free_grants
+
+    grant = rows(
+        select(room_free_grants.c.claimed_at, room_free_grants.c.room_id)
+        .where(room_free_grants.c.workspace_id == workspace_id)
+    )
     return {"songs": songs, "saved_mixes": saved, "current_mix": current[0] if current else None,
-            "rooms": {"recaps": [row for row in recaps if row["data"]], "crowd_marks": marks}}
+            "rooms": {"recaps": [row for row in recaps if row["data"]], "crowd_marks": marks,
+                      "first_free": grant[0] if grant else None}}
 
 
 def install_routes(
@@ -415,6 +425,12 @@ def install_routes(
                     "rooms": f"{len(kept['rooms']['recaps'])} room recaps and "
                     f"{len(kept['rooms']['crowd_marks'])} crowd marks in rooms.json (totals "
                     "only, no guest)",
+                    "first_free_room": (
+                        "when your free room was claimed, and which room, in rooms.json"
+                        if kept["rooms"]["first_free"]
+                        else "rooms.json first_free is empty: this workspace has not had its "
+                        "free room"
+                    ),
                 }
                 archive.writestr("manifest.json", json.dumps(manifest, indent=2))
                 archive.writestr("settings.json", json.dumps(settings, indent=2))
