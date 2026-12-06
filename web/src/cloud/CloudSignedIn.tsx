@@ -160,11 +160,12 @@ export function CloudSignedIn(props: CloudSignedInProps) {
   // playback ends cleanly and it leaves the account's device list), tell the other tabs, then go
   const leave = async () => {
     setSignOutAsk(null);
-    await endUploadQueue().catch(() => undefined);
+    await endUploadQueue().catch(() => undefined); // signing out goes on even when the upload queue will not stop cleanly
     endUploadRuns();
     forgetAccountMeasured();
     resetTransport();
     const here = account ? (() => { try { return localStorage.getItem(`selecta.device.${account.workspace.id}`); } catch { return null; } })() : null;
+    // the device leaves the list when its lease runs out; signing out goes on
     if (here && account) await api(`/devices/${encodeURIComponent(here)}/sign-out`, { method: 'POST' }, account.workspace.id).catch(() => undefined);
     announceSignedOut(user.id);
     await signOut({ returnTo: window.location.origin });

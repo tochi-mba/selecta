@@ -71,7 +71,7 @@ export async function probeCapability(context: AudioContext, options: ProbeOptio
     let wait: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        context.resume().catch(() => undefined),
+        context.resume().catch(() => undefined), // a refused resume is what the probe measures: the state is read after the wait
         new Promise((settled) => { wait = setTimeout(settled, options.waitMs ?? PROBE_WAIT_MS); }),
       ]);
     } finally {

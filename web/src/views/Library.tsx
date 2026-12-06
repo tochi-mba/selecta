@@ -581,7 +581,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         const exact = page.songs.find((song) => song.id === opened);
         if (live && exact) setLinkedSong(exact);
       })
-      .catch(() => undefined);
+      .catch(() => undefined); // a linked song that cannot be found is simply not opened
     return () => { live = false; };
   }, [opened, missingOpenSong, linkedSong?.id]);
   const lastShown = useRef<LibrarySong | null>(null);

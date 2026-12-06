@@ -68,7 +68,7 @@ export function MemoryPanel() {
     const main = get<Memory>('/memory').then((value) => { setMemory(value); setFailed(false); }).catch(() => setFailed(true));
     void get<RatingsTaste>('/memory/ratings')
       .then((value) => { if (value?.taste) setTaste(value.taste); })
-      .catch(() => undefined);
+      .catch(() => undefined); // taste is extra: memory still shows without it
     return main;
   }, [get]);
   useEffect(() => { void load(); }, [load]);
@@ -144,9 +144,9 @@ export function StoragePanel() {
     }).catch(() => setLoadFailed(true));
   };
   useEffect(() => {
-    void refresh().catch(() => {});
+    void refresh().catch(() => { /* refresh reports its own failure through loadFailed */ });
   }, []);
-  useVisiblePoll(() => refresh().catch(() => {}), 15000);
+  useVisiblePoll(() => refresh().catch(() => { /* refresh reports its own failure through loadFailed */ }), 15000);
 
   if ((!storage || limit === null) && loadFailed) return <Problem retry={refresh}>Couldn’t read storage information.</Problem>;
   // MP-0298-06: the placeholder is the panel itself, about as tall as the real one, so the backup
@@ -212,7 +212,7 @@ export function StoragePanel() {
               setStorage(data);
               confirmed.current = data.budget_bytes / GB;
               setLimit(confirmed.current);
-            }).catch(() => {});
+            }).catch(() => { /* the problem above is already shown; this only tries to show the newer limit */ });
           }
         });
       writeQueue.current = work;

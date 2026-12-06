@@ -50,7 +50,7 @@ export async function switchMusicStorage(
     workspaceId,
   );
   if (next.mode === 'device') {
-    await cancelUploads().catch(() => undefined);
+    await cancelUploads().catch(() => undefined); // the server refuses uploads in device mode and ends open ones (identity/music_storage.py)
   }
   window.dispatchEvent(new CustomEvent(STORAGE_MODE_EVENT, { detail: next }));
   return next;
@@ -59,7 +59,7 @@ export async function switchMusicStorage(
 /** Immediately fence active browser uploads when another device switches the workspace to device mode. */
 export async function handleStorageModeEvent(payload: { mode?: string; revision?: number }): Promise<void> {
   if (payload?.mode === 'device') {
-    await cancelUploads().catch(() => undefined);
+    await cancelUploads().catch(() => undefined); // the server refuses uploads in device mode and ends open ones (identity/music_storage.py)
   }
   window.dispatchEvent(new CustomEvent(STORAGE_MODE_EVENT, { detail: payload }));
 }

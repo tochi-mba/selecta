@@ -202,7 +202,7 @@ function sharedTonalStore(workspaceId: string, shared: SharedProfiles, local: To
       if (!(await derived.put('tonal', record.implementation, record.sha, record))) return;
     }
     try { localStorage.setItem(MIGRATED(workspaceId), '1'); } catch { /* copied again next visit */ }
-  })().catch(() => undefined));
+  })().catch(() => undefined)); // a copy that fails is tried again next visit, since the marker was not set
 
   return {
     async records() {
@@ -317,7 +317,7 @@ export function startTonalProfiler(options: ProfilerOptions): () => void {
   let factsStore: FactsStore | null = null;
 
   const measure = async (songId: number, sha: string, needs: Needs) => {
-    const track = await options.resolve(songId).catch(() => null);
+    const track = await options.resolve(songId).catch(() => null); // an unreachable song is noted just below
     if (!track) { unreachable.add(songId); return; }
     let bytes: ArrayBuffer;
     // The resolver hashes the bytes against the registered hash (and a remembered one is proven

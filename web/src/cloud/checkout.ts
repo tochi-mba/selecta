@@ -134,7 +134,7 @@ export function useCheckoutReturn(account: Account | null, refresh: () => Promis
         setPhase('slow');
         return;
       }
-      void latest.current().catch(() => {});
+      void latest.current().catch(() => { /* a poll that fails is tried on the next tick, and slow shows after the last */ });
     }, everyMs);
     return () => window.clearInterval(timer);
   }, [phase, everyMs, tries]);

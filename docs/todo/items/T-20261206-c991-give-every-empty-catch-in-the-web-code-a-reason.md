@@ -2,7 +2,7 @@
 id: T-20261206-c991
 title: Give every empty catch in the web code a reason, or handle the error
 area: shell
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-12-06

@@ -94,7 +94,7 @@ export function RoomVibe({ api, workspaceId, base, live }: { api: Api; workspace
   const on = useFlag('rooms.vibe_pulse');
   const [vibe, setVibe] = useState<VibePulse | null>(null);
   const look = async () => {
-    const pulse = await api<{ vibe_pulse?: VibePulse }>(`${base}/pulse`, {}, workspaceId).catch(() => null);
+    const pulse = await api<{ vibe_pulse?: VibePulse }>(`${base}/pulse`, {}, workspaceId).catch(() => null); // no pulse: the vibe line is hidden
     setVibe(pulse?.vibe_pulse ?? null);
   };
   // read at once, then as often as the room's other counts

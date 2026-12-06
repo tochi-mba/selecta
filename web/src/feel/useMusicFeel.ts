@@ -66,7 +66,7 @@ export function useMusicFeel({ player, now, song, next }: {
     for (const id of [songId, nextId]) {
       if (id === null || coverHues.has(id) || asked.has(id) || !feelOn('ambient')) continue;
       asked.add(id);
-      void coverHueForSong(id).catch(() => null).then((hue) => {
+      void coverHueForSong(id).catch(() => null).then((hue) => { // no hue: the colour stays as it was
         if (hue === null) return;
         remember(id, hue);
         if (playing.current.songId === id && playing.current.loaded) publishAmbientHue(hue);

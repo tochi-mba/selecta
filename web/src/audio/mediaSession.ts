@@ -66,7 +66,7 @@ function artworkFor(session: MediaSession, songId: number, init: MediaMetadataIn
   if (artLooking !== songId) {
     artLooking = songId;
     void coverForSong(songId)
-      .catch(() => null)
+      .catch(() => null) // no cover: the lock screen shows the song without art
       .then((cover) => {
         if (artLooking !== songId) return;
         artLooking = null;

@@ -116,7 +116,7 @@ export function RoomSocial({ api, workspaceId, base, settings, on, screens, save
     const until = Date.now() + ANSWER_MS;
     while (live.current && Date.now() < until) {
       await new Promise((done) => window.setTimeout(done, 700));
-      if (await look().catch(() => null)) { tell('The room is voting for the next song.'); return; }
+      if (await look().catch(() => null)) { tell('The room is voting for the next song.'); return; } // a look that fails is tried again until the wait ends, and the end says so
     }
     if (live.current) tell('The device playing the music didn’t answer, so no vote started. Check it is open with a mix loaded.', true);
   };

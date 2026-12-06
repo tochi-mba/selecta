@@ -433,7 +433,7 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
         fromIndex: request.fromIndex, toIndex: request.toIndex, fromSeconds: request.from.duration, toSeconds: request.to.duration,
         settings, abilities: options.abilities(), allowed: options.allowed?.(),
         from: request.from as AudioBuffer, to: request.to as AudioBuffer, fromLevel: request.fromLevel, toLevel: request.toLevel,
-      }).catch(() => null) ?? null;
+      }).catch(() => null) ?? null; // a plan that fails leaves this device to choose, as with no planner
       // a clip rendered ahead that does not fit these very songs gives way before it is recorded
       const settled = settleRendered(asked, request);
       // a clip from the cloud studio has no live plan of its own: this device chooses as usual, and

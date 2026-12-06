@@ -143,11 +143,13 @@ export default function AdminArea({ token, onLeave, origin, email, features, onS
   const visible = PAGES.filter((p) => can(p.needs) && (!p.flag || features?.[p.flag] !== false));
   const current = visible.find((p) => p.id === location.page) ?? visible[0];
   const environment = me.environment ?? 'development';
+  // the choice already shows on this page; only keeping it for the next visit is lost
   const savePref = (key: string, value: unknown) => { void api(`/admin/me/preferences/${key}`, { method: 'PUT', body: JSON.stringify({ value }) }).catch(() => undefined); };
   const makeChanges = async () => {
     try { const opened = await api<{ changes_until: number }>('/admin/session/changes', { method: 'POST' }); setChangesUntil(opened.changes_until); }
     catch (problem) { toast({ text: (problem as Error).message, tone: 'bad' }); }
   };
+  // the window closes here either way; the server's own window runs out by itself
   const stopChanges = async () => { await api('/admin/session/changes', { method: 'DELETE' }).catch(() => undefined); setChangesUntil(null); };
   const ctx = {
     api, me, can, changesUntil: viewing ? null : changesUntil, makeChanges, stopChanges,

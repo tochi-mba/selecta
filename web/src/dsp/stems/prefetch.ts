@@ -233,7 +233,7 @@ export class StemPrefetcher {
    * a song not proven yet (a remembered fingerprint) is asked again next time. */
   private async proven(song: StemSongRef): Promise<StemSongRef> {
     if (song.contentSha256 !== undefined || !this.options.provenHash) return song;
-    const sha = await this.options.provenHash(song.songId).catch(() => null);
+    const sha = await this.options.provenHash(song.songId).catch(() => null); // a song not proven now is asked again next time, as the comment above says
     if (!sha) return { ...song, contentSha256: null };
     this.provenShas.set(song.songId, sha);
     const now = this.songs.get(song.songId);

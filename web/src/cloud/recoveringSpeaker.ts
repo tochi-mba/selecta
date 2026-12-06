@@ -56,7 +56,7 @@ export function recoveringSpeaker(
         return;
       }
       const next = at.song_index + 1;
-      const url = await source(next).catch(() => null);
+      const url = await source(next).catch(() => null); // no next song: the stop below says so
       if (disposed || mine !== epoch) return;
       if (!url) {
         inner.stop(0);

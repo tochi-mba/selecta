@@ -110,6 +110,7 @@ export default function ListeningRoom(props: ListeningRoomProps) {
     let live = true;
     setPlayable(null);
     const ids = [...new Set(mix.map((item) => item.song_id))];
+    // a song that will not resolve is not playable
     void Promise.all(ids.map(async (id) => ((await resolve(id).catch(() => null)) ? id : null)))
       .then((found) => { if (live) setPlayable(new Set(found.filter((id): id is number => id !== null))); });
     return () => { live = false; };
@@ -140,7 +141,7 @@ export default function ListeningRoom(props: ListeningRoomProps) {
       setListening((now) => ({ ...now, preparing: false }));
       update((kept) => recordPrepared(kept, trial.id, startSeconds));
       const after = latest.current?.trials[latest.current.position + 1];
-      if (after) void room.prepare(pairOf(after, mix), after.variants).catch(() => undefined);
+      if (after) void room.prepare(pairOf(after, mix), after.variants).catch(() => undefined); // the next trial is prepared again when it is reached, and a failure is recorded then
     }, (error: unknown) => {
       if (!live) return;
       setListening((now) => ({ ...now, preparing: false }));

@@ -34,6 +34,7 @@ export function startMixWith(send: Request, playback: Playback | undefined, refr
       const data = await send<MixData>(`/vibes/pick/build?start=${request.song_id}`, { method: 'POST', headers: { 'x-mix-order': '' } });
       playback?.onMix(data);
       void playback?.player.playFrom(0);
+      // the mix already plays; the refresh below reads the requests again either way
       await send('/requests/consider', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: data.mix.map((item) => item.song_id), position: 0 }) }).catch(() => undefined);
       await refresh?.();
       showToast(`Your mix starts with ${request.title ?? 'that song'}.`);

@@ -518,7 +518,7 @@ function samePlayerApartFromTime(a: NowState, b: NowState): boolean {
     if (route.page === 'listen' || !stageRef.current) return;
     setStage(false);
     setStageFallback(false);
-    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => { /* a page that is not full screen any more needs nothing */ });
   }, [route.page]);
   useEffect(() => {
     setToastsQuiet(stage);

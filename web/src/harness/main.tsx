@@ -33,7 +33,7 @@ function Harness() {
     if (workspaceId) headers.set('X-Workspace-ID', workspaceId);
     if (init.body) headers.set('Content-Type', 'application/json');
     const response = await fetch(`/api${path}`, { ...init, headers });
-    const payload = await response.json().catch(() => null);
+    const payload = await response.json().catch(() => null); // a body that is not JSON reads as empty; the status below decides
     if (!response.ok) {
       const detail = payload?.detail;
       const code = detail && typeof detail === 'object' ? detail.code : payload?.code;

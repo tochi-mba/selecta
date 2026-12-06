@@ -106,7 +106,7 @@ export function LucyCloudSettings({ request, features = {} }: { request: Request
     const again = () => {
       void asked.current<CloudLucy>('/account/lucy')
         .then((next) => { if (live.current) setStatus((was) => (was ? { ...was, usage: next.usage, usage_windows: next.usage_windows, usage_cutover: next.usage_cutover } : was)); })
-        .catch(() => {});
+        .catch(() => { /* usage stays as last read, and the next read tries again */ });
     };
     window.addEventListener(LUCY_TURNS_EVENT, again);
     window.addEventListener(LUCY_USAGE_EVENT, again);

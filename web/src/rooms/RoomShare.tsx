@@ -88,7 +88,7 @@ export function RoomQrScreen({ name, code, link, onClose, from }: {
     document.addEventListener('fullscreenchange', changed);
     return () => {
       document.removeEventListener('fullscreenchange', changed);
-      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); // a page that is not full screen any more needs nothing
     };
   }, []);
   const toggle = async () => {

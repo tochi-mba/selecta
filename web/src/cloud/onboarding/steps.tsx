@@ -430,6 +430,7 @@ export function KeepAwakeStep({ state, onChange, deps, session }: StepProps) {
   const [answer, setAnswer] = useState<'held' | 'unsupported' | 'refused' | undefined>();
   const [reason, setReason] = useState('');
   const [held, setHeld] = useState<WakeSentinel | null>(null);
+  // a lock that will not release has already been let go by the browser
   useEffect(() => () => { void held?.release().catch(() => undefined); }, [held]);
   const ask = async () => {
     const got = await deps.requestWakeLock();

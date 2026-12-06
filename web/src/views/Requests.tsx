@@ -296,7 +296,7 @@ export function useRequests(playback?: Playback, notify?: Notify, override?: Req
     held.going += 1;
     answers.set(request.id, held);
     const turn = held.line.then(async (): Promise<RequestList | null> => (held.newest === answer ? send() : null));
-    held.line = turn.catch(() => {});
+    held.line = turn.catch(() => { /* the line only orders answers; the caller gets turn and its failure */ });
     return () => turn.finally(() => {
       held.going -= 1;
       if (!held.going) answers.delete(request.id);
@@ -612,7 +612,7 @@ function TransitionPreviews({ request }: { request: RequestRow; playback?: Playb
           setWanted('');
           setProblem('That transition didn’t work, so SelectaDJ will find another way in.');
         }
-      }).catch(() => {});
+      }).catch(() => { /* a check that fails is asked again on the next tick */ });
     }, WATCH_MS);
     return () => { live = false; window.clearInterval(timer); };
   }, [wanted]);

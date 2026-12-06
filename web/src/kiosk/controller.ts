@@ -386,7 +386,7 @@ export function createController(deps: ControllerDeps) {
     if (!paired) return;
     const level = deps.audio.player.level();
     const state = deps.audio.player.playing() ? 'playing' : sessionPaused ? 'paused' : day().state === 'closed' ? 'closed' : 'stopped';
-    const estimate = deps.estimate ? await deps.estimate().catch(() => null) : null;
+    const estimate = deps.estimate ? await deps.estimate().catch(() => null) : null; // the estimate is extra: the report goes without it
     const report: HealthReport = {
       kiosk_version: deps.version,
       browser: browserName(),
@@ -402,7 +402,7 @@ export function createController(deps: ControllerDeps) {
       clock_offset_ms: Math.round(deps.clock.offsetS() * 1000),
       restarted_at: restartedAt,
       restart_reason: restartedAt ? deps.restart : null,
-      battery: deps.battery ? await deps.battery().catch(() => null) : null,
+      battery: deps.battery ? await deps.battery().catch(() => null) : null, // the battery is extra: the report goes without it
     };
     const key = JSON.stringify([report.audio_context, report.autoplay_allowed, report.wake_lock, report.playing_state, report.network]);
     const due = deps.wallNow() * 1000 >= healthDue;

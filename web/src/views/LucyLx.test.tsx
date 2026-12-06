@@ -6,10 +6,12 @@ import { ApiError } from '../api';
 import { lucy } from '../lucy/client';
 import { EMPTY_VIEW, type LucyView, type PlanGroup } from '../lucy/reducer';
 import type { Approval, Card, Commit, Message, Permission, ProposalSnapshot, PSong, Revision } from '../lucy/types';
-import { fakeBackend } from '../test/backend';
+import { fakeBackend, Reply } from '../test/backend';
+import { clearToasts, Toaster } from '../ui/toasts';
 import { ActivityCard, PermissionCard, PlanGroupView } from './LucyCards';
 import { Composer } from './LucyComposer';
 import { LucyHistory } from './LucyHistory';
+import { LucyMemory } from './LucyMemory';
 import { Approve } from './LucyApprove';
 import { DiffSummary, LifecyclePill, ProposalPane } from './LucyProposal';
 import { EnergyBars, SongsAndSeams } from './LucySongs';
@@ -451,5 +453,38 @@ describe('LX-0363 conversation history', () => {
     expect(dialog.textContent).toContain('This can’t be undone.');
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Keep it' })).toHaveFocus());
     expect(within(dialog).getByRole('button', { name: 'Delete conversation' })).toBeInTheDocument();
+  });
+
+  // T-20261206-c991: a rename the server refuses says so, rather than leaving the box open in silence
+  it('a rename that fails says why', async () => {
+    fakeBackend({
+      'GET /lucy/conversations': { conversations },
+      'PATCH /lucy/conversations/cv_2': new Reply(409, { detail: 'That name could not be kept.' }),
+    });
+    render(<><LucyHistory currentId="cv_1" refreshKey="k" /><Toaster /></>);
+    await userEvent.click(await screen.findByRole('button', { name: 'More for Rainy' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    const box = screen.getByRole('textbox', { name: 'New name for Rainy' });
+    await userEvent.clear(box);
+    await userEvent.type(box, 'Storm{Enter}');
+    expect(await screen.findByText('That name could not be kept.')).toBeInTheDocument();
+    clearToasts();
+  });
+});
+
+describe('Lucy memory', () => {
+  // T-20261206-c991: an edit the server refuses is reported where the page reports its problems
+  it('an edit that fails says why', async () => {
+    const fact = { id: 'mf_1', kind: 'explicit' as const, subject: 'tempo', value: 'slow', label: 'Tempo', source: {}, confidence: null, conversation_id: null, updated_at: '' };
+    fakeBackend({
+      'GET /lucy/memory': { facts: [fact], history: { enabled: false, events: 0, top: [], period: null }, provider_receives: [] },
+      'PATCH /lucy/memory/mf_1': new Reply(409, { detail: 'That memory could not be changed.' }),
+    });
+    render(<LucyMemory onStatus={() => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const box = screen.getByRole('textbox', { name: 'New value for Tempo' });
+    await userEvent.clear(box);
+    await userEvent.type(box, 'fast{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('That memory could not be changed.');
   });
 });

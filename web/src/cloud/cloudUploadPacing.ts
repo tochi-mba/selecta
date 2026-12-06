@@ -105,7 +105,7 @@ export function holdScreen(pacing: Pacing): () => void {
   const take = () => {
     if (stopped || document.visibilityState !== 'visible') return;
     void lock.request('screen').then((sentinel) => {
-      if (stopped) void sentinel.release().catch(() => undefined);
+      if (stopped) void sentinel.release().catch(() => undefined); // a lock that will not release has already been let go by the browser
       else held = sentinel;
     }, () => undefined);
   };
@@ -115,7 +115,7 @@ export function holdScreen(pacing: Pacing): () => void {
   return () => {
     stopped = true;
     document.removeEventListener('visibilitychange', visible);
-    void held?.release().catch(() => undefined);
+    void held?.release().catch(() => undefined); // a lock that will not release has already been let go by the browser
     held = null;
   };
 }

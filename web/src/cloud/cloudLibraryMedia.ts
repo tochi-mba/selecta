@@ -174,7 +174,7 @@ export function cloudLibraryResolver(api: Api, workspaceId: string, options: {
   return async (songId) => {
     const song = options.songs().find((entry) => entry.song_id === songId);
     if (!song) return null;
-    const sha = (await options.shaOf?.(songId).catch(() => null)) ?? null;
+    const sha = (await options.shaOf?.(songId).catch(() => null)) ?? null; // no hash: the asset is matched by the song alone
     let asset = matchAsset(song, sha, await assets());
     if (!asset) {
       // a song uploaded since the listing was read: look once more before saying it is not here

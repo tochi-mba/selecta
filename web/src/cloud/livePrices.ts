@@ -108,7 +108,7 @@ export function askLivePrices(get: typeof fetch | undefined = typeof fetch === '
   asking = Promise.resolve()
     .then(() => get(`${apiOrigin}/api/billing/prices`, { signal: stop?.signal }))
     .then(async (response) => (response.ok ? await response.json() as unknown : null))
-    .catch(() => null)
+    .catch(() => null) // no answer: the prices built in stay shown
     .then((said) => {
       clearTimeout(limit);
       const list = readPriceList(said);

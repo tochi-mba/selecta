@@ -109,7 +109,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home, upload =
     if (!here.current || !next) return;
     setProgress((before) => (before ? { ...before, account: next } : before));
     if ((next.swept_now ?? 0) > 0) void load();
-  }).catch(() => undefined), [post, load]);
+  }).catch(() => undefined), [post, load]); // a catch-up that fails is asked again on the next poll
   // cloud.harmonic_background: SelectaDJ compares them in the background; the 15 s read above
   // brings the progress, and the page never asks for a sweep
   const background = whole && harmonicBackgroundOn();

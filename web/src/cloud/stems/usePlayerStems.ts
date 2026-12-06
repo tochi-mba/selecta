@@ -70,7 +70,7 @@ export function usePlayerStems({ workspaceId, resolver, mix, position }: {
       // read by its hash, only once this workspace has proven it holds that file (ADR-0469)
       provenHash: async (songId) => {
         if (!flagOn('cloud.shared_stems')) return null;
-        return ownFileSha(await (await resolver())?.(songId).catch(() => null) ?? null, songId, true);
+        return ownFileSha(await (await resolver())?.(songId).catch(() => null) ?? null, songId, true); // a song that will not resolve has no proven hash
       },
       guard: { arm: () => armCrashGuard(), disarm: () => disarmCrashGuard() },
     });

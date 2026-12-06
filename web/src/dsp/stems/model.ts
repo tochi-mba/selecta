@@ -395,7 +395,7 @@ export class StemModelManager {
       return this.verify(root, artefact, file);
     } catch (error) {
       if (isQuota(error)) {
-        await (writable as Writable | null)?.abort?.().catch(() => undefined);
+        await (writable as Writable | null)?.abort?.().catch(() => undefined); // nothing is kept either way: a writable stream changes the file only when it is closed
         return this.settle({ kind: 'failed', why: 'storage_full', detail: `this browser has no room left for the ${this.noun}` });
       }
       // Commit what arrived, so a resume does not fetch it twice.

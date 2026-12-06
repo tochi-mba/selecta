@@ -391,7 +391,7 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
     if (arrived) { const list = arrived; arrived = null; return list; }
     if (firstRead) {
       firstRead = false;
-      const kept = await readCached<CatalogueSong[]>(keep.workspaceId, CATALOGUE_KEY).catch(() => null);
+      const kept = await readCached<CatalogueSong[]>(keep.workspaceId, CATALOGUE_KEY).catch(() => null); // no kept list: the catalogue is read afresh below
       if (kept?.value?.length) {
         const readAgain = () => {
           if (typeof window === 'undefined') return;
@@ -460,8 +460,8 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
   const availability = async (_list: CatalogueSong[]): Promise<Availability> => {
     const grouping = await grouped();
     lastGrouping = grouping;
-    const here = (await sources.here?.().catch(() => null)) ?? NO_AVAILABILITY.here;
-    const hosted = (await sources.hosted?.(grouping.files).catch(() => null)) ?? NO_AVAILABILITY.hosted;
+    const here = (await sources.here?.().catch(() => null)) ?? NO_AVAILABILITY.here; // an unreadable place reads as holding nothing, as when it is missing
+    const hosted = (await sources.hosted?.(grouping.files).catch(() => null)) ?? NO_AVAILABILITY.hosted; // an unreadable place reads as holding nothing, as when it is missing
     return {
       here: hereBySong(grouping, here), hosted: setBySong(grouping, hosted), elsewhere: await holders(),
       loved: await lovedNow(),
@@ -508,7 +508,7 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
   // the account's measurements, read once a session (accountFacts.ts); none when it is off or fails
   const factsNow = async (): Promise<ReadonlyMap<number, Measured> | undefined> => {
     if (!sources.workspaceId || !sendingOn()) return undefined;
-    return accountMeasured(cloud, sources.workspaceId).catch(() => undefined);
+    return accountMeasured(cloud, sources.workspaceId).catch(() => undefined); // measurements are extra: the mix plans without them
   };
   // the account's planner orders a new mix when it can (accountOrder.ts); otherwise today's order
   const planOrder = sources.workspaceId ? accountOrderPlanner(cloud, sources.workspaceId) : undefined;
@@ -786,6 +786,7 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
   // many songs that is
   const cloudSongs = async (): Promise<CloudSongs> => {
     const grouping = await grouped();
+    // an unreadable cloud library reads as holding nothing
     const hosted = setBySong(grouping, (await sources.hosted?.(grouping.files).catch(() => null)) ?? new Set());
     return { ids: new Set(grouping.files.filter((file) => hosted.has(grouping.primaryOf(file.id))).map((file) => file.id)), songs: hosted.size };
   };

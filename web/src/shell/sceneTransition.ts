@@ -167,7 +167,7 @@ export function changeScene(update: () => void, doc: Document = document, win: W
   // never collides with the destination's CSS view-transition-name in the new snapshot.
   const swap = ready
     ? async () => {
-      await Promise.race([ready!.catch(() => undefined), wait(READY_WAIT_MS)]);
+      await Promise.race([ready!.catch(() => undefined), wait(READY_WAIT_MS)]); // a transition that fails to start still swaps below
       unname();
       flushSync(update);
     }

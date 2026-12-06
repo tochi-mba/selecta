@@ -74,7 +74,7 @@ export function MixSwitcher({ draftId, openDraft, closeDraft }: { draftId: numbe
   const [list, setList] = useState<DraftNames | null>(null);
   const drafts = useFlag('drafts');
   useEffect(() => {
-    if (drafts) getDraftNames().then(setList).catch(() => {});
+    if (drafts) getDraftNames().then(setList).catch(() => { /* no names: the drafts menu shows without them */ });
   }, [draftId, drafts]);
   if (!drafts || !list || !list.drafts.length) return null;
   return (

@@ -123,6 +123,7 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false,
   const { openStore } = connect;
   useEffect(() => {
     let live = true;
+    // the kept-here count is extra and stays unknown when the store will not open
     void openStore().then((opened) => opened.all()).then((songs) => { if (live) setKeptHere(songs.length); }).catch(() => undefined);
     return () => { live = false; };
   }, [openStore, playable]);

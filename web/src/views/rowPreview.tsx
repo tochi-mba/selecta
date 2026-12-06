@@ -125,7 +125,7 @@ let meterContext: AudioContext | null = null;
  * which play from this computer or this device, ever use the element. */
 function previewMeter(): AnalyserNode | null {
   if (meter) {
-    if (meterContext?.state === 'suspended') void meterContext.resume().catch(() => undefined);
+    if (meterContext?.state === 'suspended') void meterContext.resume().catch(() => undefined); // a refused resume leaves the meter still; the preview plays without it
     return meter;
   }
   try {

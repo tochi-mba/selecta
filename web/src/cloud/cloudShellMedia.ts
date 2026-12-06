@@ -136,7 +136,7 @@ export function useCloudShellMedia({ api, cloud, workspaceId, on, coexisting: gr
         const snapshot = present ? { present: [songId], absent: [] } : { present: [], absent: [songId] };
         void reportDeviceAvailability(media, reportingDevice, snapshot).then(() => {
           refreshStatus.current?.();
-        }).catch(() => undefined);
+        }).catch(() => undefined); // availability is told again the next time this song is resolved
       }
     }, {
       sharedCache: on('cloud.content_cache'),

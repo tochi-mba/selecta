@@ -164,7 +164,7 @@ export function HarmonicDiscoveries({ secondsToPrepare }: { onListen?: () => voi
 
   // the next pair is ready the moment it's needed
   useEffect(() => {
-    if (audition && following) void post(`/discoveries/${following.id}/hear`).catch(() => {});
+    if (audition && following) void post(`/discoveries/${following.id}/hear`).catch(() => { /* readying the next pair is a head start; pressing play asks again */ });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audition, following?.id]);
 

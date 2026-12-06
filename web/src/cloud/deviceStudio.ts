@@ -276,6 +276,7 @@ export class DeviceStudio {
       const pair = `${a}>${b}`;
       const variety = this.pairVariety.has(pair) ? this.pairVariety.get(pair) : this.currentVariety(a, b);
       this.pairVariety.set(pair, variety);
+      // no answer is dropped from the cache just below, so the next ask tries again
       found = (leaveAfter === undefined ? this.deps.candidates(a, b, variety) : this.deps.candidates(a, b, variety, leaveAfter)).catch(() => null);
       this.asked.set(key, found);
       void found.then((answer) => {
@@ -510,7 +511,7 @@ export class DeviceStudio {
 
   private read(song: StudioSong, index: number | undefined): Promise<Audio | null> {
     const found = index === undefined ? this.deps.songAudio?.(song) : this.deps.audio(index);
-    return (found ?? Promise.resolve(null)).catch(() => null);
+    return (found ?? Promise.resolve(null)).catch(() => null); // a song that will not read gives no audio, and prepare says why the seam was skipped
   }
 
   private async prepare(seam: Wanted): Promise<void> {
@@ -587,8 +588,8 @@ export class DeviceStudio {
     const heard = this.deps.stems?.heard;
     if (!heard) return undefined;
     const [a, b] = await Promise.all([
-      heard.call(this.deps.stems, job.a, 'tail').catch(() => null),
-      heard.call(this.deps.stems, job.b, 'head').catch(() => null),
+      heard.call(this.deps.stems, job.a, 'tail').catch(() => null), // no singing spans: the move is chosen without them
+      heard.call(this.deps.stems, job.b, 'head').catch(() => null), // no singing spans: the move is chosen without them
     ]);
     return { a, b };
   }
@@ -619,7 +620,7 @@ export class DeviceStudio {
       if (!answer?.options?.length || !answer.fingerprint) return none('the planner had no transition for these songs');
       job.version = answer.fingerprint;
       const clipKey: ClipKey = { shaA: job.a.sha, shaB: job.b.sha, fingerprint: answer.fingerprint, levels: songs.levels, implementation };
-      const stored = await this.deps.store?.get(clipKey).catch(() => null);
+      const stored = await this.deps.store?.get(clipKey).catch(() => null); // a kept clip that will not read is made again
       // a clip kept before that failed its checks is never played again (D2): it is made again
       if (stored && keepable(stored) && !(stored.fellBack && stored.move === 'cut_on_one')) {
         this.log(`[studio] ${job.a.songId} > ${job.b.songId}: kept from before, ${stored.move}${stored.passed ? '' : ' (did not pass every check)'}`);

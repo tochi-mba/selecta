@@ -162,7 +162,7 @@ export function CloudApp() {
     if (workspaceId) headers.set('X-Workspace-ID', workspaceId);
     if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     const response = await fetch(`${apiOrigin}/api${path}`, { ...init, headers });
-    const payload = response.status === 204 ? null : await response.json().catch(() => null);
+    const payload = response.status === 204 ? null : await response.json().catch(() => null); // a body that is not JSON reads as empty; the status below decides
     if (!response.ok) {
       const detail = payload && typeof payload === 'object' && 'detail' in payload ? (payload as { detail: unknown }).detail : undefined;
       const code = detail && typeof detail === 'object' && 'code' in detail ? String((detail as { code: unknown }).code) : undefined;

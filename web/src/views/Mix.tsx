@@ -796,7 +796,7 @@ function MixView(props: ViewProps) {
         if (idx > 0) { setInspectorTab('listen'); setHearNow(true); selectSeamAt(idx); }
       }}
       onDismiss={() => {
-        void post<MixData>(at('/mix/render-review/ack'), {}).then(setMixData).catch(() => {});
+        void post<MixData>(at('/mix/render-review/ack'), {}).then(setMixData).catch(() => { /* a dismiss that does not arrive leaves the notice up to dismiss again */ });
       }}
     />
   );

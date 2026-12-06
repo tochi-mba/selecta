@@ -90,5 +90,5 @@ export function setProblemReporter(next: Reporter | null): void {
 export function reportProblem(reference: string, kind: 'page_crash' | 'stale_build'): void {
   if (!reporter) return;
   const where = typeof window === 'undefined' ? '' : window.location.pathname.replace(/\/[0-9a-f-]{16,}/gi, '/…').slice(0, 200);
-  void reporter({ reference, kind, where, build: buildMark() ?? '' }).catch(() => undefined);
+  void reporter({ reference, kind, where, build: buildMark() ?? '' }).catch(() => undefined); // a report that cannot be sent is lost; the page already shows the problem
 }

@@ -65,7 +65,7 @@ export function RoomRecap({ api, workspaceId, tell }: { api: Api; workspaceId: s
     let live = true;
     api<{ recaps: Kept[] }>('/room-recaps', {}, workspaceId)
       .then((answer) => { if (live) setKept((answer.recaps ?? []).filter((one) => one.lines.length > 1)); })
-      .catch(() => undefined);
+      .catch(() => undefined); // no recaps show when they will not load
     return () => { live = false; };
   }, [api, workspaceId]);
 

@@ -161,7 +161,7 @@ export function useConversation(id: string | null, onSummary: (words: string[]) 
     const timer = window.setTimeout(() => {
       lucy.readiness(shown.id)
         .then((ledger) => setRevision((was) => (was && was.id === shown.id ? { ...was, ledger } : was)))
-        .catch(() => {});
+        .catch(() => { /* the readiness shown stays as last read */ });
     }, READINESS_SETTLE_MS);
     return () => window.clearTimeout(timer);
   }, [view.readinessTick]);

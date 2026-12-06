@@ -26,7 +26,7 @@ export function recordListening(songId: number, event: ListeningEventKind, heard
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ song_id: songId, session: SESSION, source: 'player', event, heard: seconds(heard), position: seconds(position) }),
       keepalive: true,
-    }).catch(() => {});
+    }).catch(() => { /* listening history is a nice-to-have; the music never waits for it */ });
   } catch {
     /* listening history is a nice-to-have; the music never waits for it */
   }

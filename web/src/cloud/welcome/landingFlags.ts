@@ -59,7 +59,7 @@ export function askLandingFlags(get: typeof fetch | undefined = typeof fetch ===
   asking = Promise.resolve()
     .then(() => get(`${apiOrigin}/api/status`, { signal: stop?.signal }))
     .then(async (response) => (response.ok ? (await response.json() as { flags?: unknown }).flags : undefined))
-    .catch(() => undefined)
+    .catch(() => undefined) // no answer: the built-in landing defaults are settled below
     .then((flags) => {
       clearTimeout(limit);
       // a test or a newer answer may have settled it while this one was on its way

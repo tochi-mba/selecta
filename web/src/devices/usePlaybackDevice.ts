@@ -196,7 +196,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     if (deviceId && speaking.current) {
       void api('/playback/heartbeat', {
         method: 'POST', body: JSON.stringify({ device_id: deviceId, song_index: session.song_index, offset_ms: Math.max(0, Math.round(session.offset_ms)), state: 'stopped', seq: appliedSeq.current, ...(fence.current === null ? {} : { fence: fence.current }), output_status: 'interrupted' }),
-      }, workspaceId).catch(() => undefined);
+      }, workspaceId).catch(() => undefined); // the lease runs out on its own if this stop never arrives
     }
     becomeRemote(why, 0);
   }, [api, becomeRemote, deviceId, workspaceId]);
@@ -449,7 +449,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       if (!now || now.speaker !== 'here' || !now.session || speaking.current || now.session.state === 'stopped') { if (!speaking.current) tab.release(); return; }
       if (speaker && now.session.state === 'playing' && soundAllowedHere()) {
         tabLog('carrying on by itself');
-        await startSpeaking(now.session).catch(() => undefined);
+        await startSpeaking(now.session).catch(() => undefined); // startSpeaking reports its own failure through couldNotStart
         return;
       }
       tabLog('offering Carry on here');
@@ -459,7 +459,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       if (now.session.state === 'playing') {
         void api('/playback/heartbeat', {
           method: 'POST', body: JSON.stringify({ device_id: deviceId, song_index: now.session.song_index, offset_ms: Math.max(0, Math.round(extrapolate(now.session, serverNow()))), state: 'paused', seq: now.session.seq, ...(typeof now.session.fence === 'number' ? { fence: now.session.fence } : {}) }),
-        }, workspaceId).catch(() => undefined);
+        }, workspaceId).catch(() => undefined); // the lease runs out on its own if this pause never arrives
       }
       setCarryOnStopped(tab.stoppedThere());
       setCarryOn(true);
@@ -493,7 +493,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
             tab.release();
             void api('/playback/heartbeat', {
               method: 'POST', body: JSON.stringify({ device_id: deviceId, song_index: verified.session.song_index, offset_ms: Math.max(0, Math.round(extrapolate(verified.session, serverNow()))), state: 'paused', seq: verified.session.seq, ...(typeof verified.session.fence === 'number' ? { fence: verified.session.fence } : {}) }),
-            }, workspaceId).catch(() => undefined);
+            }, workspaceId).catch(() => undefined); // the lease runs out on its own if this pause never arrives
             setMessage(RELOADED_WORDS);
             return;
           }
@@ -504,7 +504,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
           expiredSpeaker.current = true;
         }
       }
-    }).catch(() => undefined).finally(() => { if (current) void poll(); });
+    }).catch(() => undefined).finally(() => { if (current) void poll(); }); // a reconnect that fails is followed by the poll below, which reads the session afresh
     return () => { current = false; };
   }, [api, deviceId, poll, speaker, startSpeaking, tab, workspaceId]);
 
@@ -692,7 +692,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       if (startAt) {
         void api('/playback/heartbeat', {
           method: 'POST', body: JSON.stringify({ device_id: deviceId, song_index: startAt.song_index, offset_ms: startAt.offset_ms, state: 'playing', seq: appliedSeq.current, ...(fence.current === null ? {} : { fence: fence.current }), ...outputReport(speaker) }),
-        }, workspaceId).catch(() => undefined);
+        }, workspaceId).catch(() => undefined); // the regular heartbeat says where the music is within five seconds
       }
       setMessage('');
     } catch (problem) {

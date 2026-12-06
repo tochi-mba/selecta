@@ -47,7 +47,7 @@ export function LocalBackup() {
     let live = true;
     void backupRequest('/status').then((response) => response.json()).then((next: BackupStatus) => {
       if (live) setStatus(next);
-    }).catch(() => {});
+    }).catch(() => { /* no status: the waiting and rollback lines stay hidden, and every action reports its own failure */ });
     return () => { live = false; };
   }, []);
 
@@ -98,6 +98,7 @@ export function LocalBackup() {
         method: 'POST',
         headers: { 'content-type': 'application/zip', 'x-backup-token': preview.token },
         body: chosen,
+      // a status that will not read leaves the waiting restore set just below
       }), BACKUP_LIMIT_MS, () => void backupRequest('/status').then((response) => response.json()).then(setStatus).catch(() => {}));
       setStatus((current) => ({ pending_restart: true, rollback_available: current?.rollback_available ?? false }));
       setNotice(words().restorePrepared);

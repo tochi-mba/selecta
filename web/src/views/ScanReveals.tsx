@@ -34,7 +34,7 @@ export function ScanReveals({ ready, lyrics }: { ready: number; lyrics: number |
         // the newest first, then whatever was already showing, never more than a few
         if (fresh.length) setFound((before) => [...fresh, ...before].slice(0, SHOWN));
       })
-      .catch(() => undefined);
+      .catch(() => undefined); // reveals are extras: none show when they will not load
     return () => { live = false; };
   }, [on, ready, lyrics]);
 

@@ -194,12 +194,12 @@ export function createAuditionRoom({ workspaceId, resolve }: { workspaceId: stri
     if (madeAhead) {
       studio ??= makeDeviceStudio({
         request, workspaceId, level: (buffer) => levelOf(buffer),
-        decodedAt: async (index) => { const id = songAt(index); return id === null ? null : decode(id).catch(() => null); },
+        decodedAt: async (index) => { const id = songAt(index); return id === null ? null : decode(id).catch(() => null); }, // a song that will not decode is not made ahead; the seam is planned live
       });
     }
     return accountSeamPlanner({
       request, workspaceId, fileOf: songAt,
-      shaOf: async (songId) => (await resolve(songId).catch(() => null))?.held?.sha ?? null,
+      shaOf: async (songId) => (await resolve(songId).catch(() => null))?.held?.sha ?? null, // no hash: the account planner works from the song alone
       studio: madeAhead ? studio : null,
     });
   };

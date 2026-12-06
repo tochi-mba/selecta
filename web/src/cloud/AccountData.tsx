@@ -59,7 +59,7 @@ export async function downloadExport(token: string, workspaceId: string, fetchIm
     throw new CloudError('Your export couldn’t be reached just now. Check your connection and try again.', 0);
   }
   if (!response.ok) {
-    const payload = await response.json().catch(() => null);
+    const payload = await response.json().catch(() => null); // a body that is not JSON reads as empty; the status words below are used
     // a bare code is never shown (9c3fd508): the two the export can answer get plain words, any other refusal its status words
     const code = (payload as { detail?: { code?: unknown } } | null)?.detail?.code;
     const fallback = typeof code === 'string' && Object.hasOwn(EXPORT_REFUSALS, code) ? EXPORT_REFUSALS[code] : statusWords(response.status);

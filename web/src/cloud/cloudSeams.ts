@@ -523,7 +523,7 @@ export class CloudSeams {
         this.decodedCache.set(sha, cached);
         return { audio: cached, ready: asked.ready };
       }
-      const audio = await this.deps.decode(asked.bytes).catch(() => null);
+      const audio = await this.deps.decode(asked.bytes).catch(() => null); // a clip that will not decode is declined below with its reason
       if (audio) {
         this.decodedCache.set(sha, audio);
         if (this.decodedCache.size > 6) {
@@ -707,7 +707,7 @@ type Planner = (ask: AccountSeamAsk) => Promise<AccountSeamAnswer>;
  * gave no clip, its reason goes on the record (the day's allowance line shows in the seam info). */
 export function withCloudSeams(cloud: CloudSeams, other: Planner): Planner {
   return async (ask) => {
-    const mine = await cloud.planned(ask).catch(() => null);
+    const mine = await cloud.planned(ask).catch(() => null); // a cloud plan that fails hands the pair to the other planner
     if (mine && 'schedule' in mine) return mine;
     const theirs = await other(ask);
     if (!mine || !('declined' in mine)) return theirs;

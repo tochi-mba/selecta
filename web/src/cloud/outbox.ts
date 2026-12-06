@@ -372,7 +372,7 @@ export function withOutbox(server: RecipeStore, workspaceId: string): RecipeStor
     const task = (locks
       ? locks.request(`selecta-mix-outbox:${workspaceId}`, { ifAvailable: true }, async (lock) => { if (lock) await sendQueued(); })
       : sendQueued()
-    ).catch(() => undefined).finally(() => flushing.delete(workspaceId));
+    ).catch(() => undefined).finally(() => flushing.delete(workspaceId)); // a send that fails leaves the queue as it was, and the next flush sends it
     flushing.set(workspaceId, task);
     return task;
   };

@@ -87,7 +87,7 @@ export function noteCorrection(workspaceId: string, songId: number, bpm: number 
     if (song) list.set(songId, { ...song, override_bpm: bpm, override_camelot: camelot });
     return list;
   });
-  next.catch(() => undefined);
+  next.catch(() => undefined); // a failed read stays failed, as in noteMeasured; callers of known.list see it
   known.list = next;
 }
 

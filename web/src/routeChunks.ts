@@ -59,7 +59,7 @@ export function warmRouteChunks(which: readonly RouteChunk[] = Object.keys(ROUTE
   if (!due.length) return;
   for (const name of due) warmed.add(name);
   const load = () => {
-    for (const name of due) void ROUTE_CHUNKS[name]().catch(() => undefined);
+    for (const name of due) void ROUTE_CHUNKS[name]().catch(() => undefined); // a chunk that will not warm loads again when its page opens, which reports a failure
   };
   const idle = (window as Window & { requestIdleCallback?: (run: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
   if (idle) idle(load, { timeout: 2000 });

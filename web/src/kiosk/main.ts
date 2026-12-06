@@ -49,7 +49,7 @@ async function start(): Promise<void> {
   const cache = createZoneCache({ now: () => clock.now() ?? Date.now() / 1000 });
   const log = playLog();
   const audio = zoneAudio({ cache, now: () => clock.now(), onLog: (entry) => log.add(entry) });
-  const worker = await registerKioskWorker().catch(() => null);
+  const worker = await registerKioskWorker().catch(() => null); // without its worker the kiosk plays on, only not offline after a reload
 
   const stage = h('div', { className: 'k-stage', id: 'k-stage' });
   replace(root, stage);

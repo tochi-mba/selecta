@@ -59,6 +59,7 @@ export function RuntimeApp() {
     // probe, not after first painting a false 'first mix' onboarding state and removing it.
     // The other routes still open without waiting for this optional request.
     const initialMix = !cloudBuild && window.location.pathname === '/mixes'
+      // the first mix is optional here: the page reads it again when it opens
       ? fetch(`${apiOrigin}/api/mix`).then(async (response) => response.ok ? await response.json() as MixData : null).catch(() => null)
       : null;
     fetch(`${apiOrigin}/api/status`)

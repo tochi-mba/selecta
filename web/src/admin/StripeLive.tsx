@@ -44,7 +44,9 @@ export function StripeLive({ userId, email }: { userId: string; email: string })
   });
   const portal = () => careful(ctx, async () => {
     const made = await write<{ url: string }>(ctx.api, { path: `${base}/portal-link`, body: { reason: 'Customer asked to manage billing', return_url: `${window.location.origin}/account/billing`, read_at: Date.now() / 1000 } });
-    await navigator.clipboard?.writeText(made.url).catch(() => undefined);
+    // the link works once: one the browser will not copy is shown instead, so it is never lost
+    const copied = await (navigator.clipboard?.writeText(made.url).then(() => true, () => false) ?? false);
+    if (!copied) throw new Error(`The link was made but could not be copied. Send the customer this link; it works once and expires: ${made.url}`);
   }, 'A billing portal link is on your clipboard. Send it to the customer; it works once and expires.');
   return (
     <Section title="Stripe, live" help="Read from Stripe just now. Stripe is the source of truth; every change here is re-read from Stripe afterwards."

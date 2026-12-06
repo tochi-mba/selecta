@@ -46,6 +46,7 @@ export async function ownCloudCopies(
   for (const id of new Set(songIds)) {
     const row = rows.get(id);
     if (!row) continue;
+    // a song whose cloud copy cannot be checked counts as not in the cloud
     const own = server ? !!row.cloud?.asset_id : !!(await cloudCopy?.([row], files).catch(() => null));
     if (own) found.add(id);
   }

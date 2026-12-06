@@ -105,6 +105,7 @@ function useFolderDrop(on: boolean): boolean {
       // the items are only readable during the event itself, so every handle is asked for now
       const asked = [...(event.dataTransfer?.items ?? [])]
         .filter((item) => item.kind === 'file')
+        // an item that gives no handle is left out of the drop
         .map((item) => (item as DataTransferItem & { getAsFileSystemHandle(): Promise<unknown> }).getAsFileSystemHandle().catch(() => null));
       void Promise.all(asked).then(async (handles) => {
         const files: FileHandleLike[] = [];

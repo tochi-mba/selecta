@@ -22,7 +22,7 @@ export function pageSeparator(sha256: string, spawn: () => Worker = spawnStemsWo
       }
       return held.separate(channels, options);
     });
-    turn = run.catch(() => undefined);
+    turn = run.catch(() => undefined); // the turn only orders splits; this caller gets run and its failure
     if (!signal) return run;
     return Promise.race([
       run,
