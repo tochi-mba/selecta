@@ -29,7 +29,7 @@ from selecta.flags import cloud_gate
 from selecta.flags.rules import RulesCache
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
-from selecta.rooms import dedications, limits, reactions, recap, rounds
+from selecta.rooms import dedications, limits, reactions, recap, rounds, screen_care
 from selecta.rooms import pulse as pulses
 from selecta.rooms.api_common import check_origin, refusal, song_json
 from selecta.rooms.display import DisplayState, DisplayView
@@ -93,6 +93,8 @@ class Social:
         ]
         self.screen_parts: list[Callable[[DisplayView], Mapping[str, Any]]] = [
             lambda shown: _screen_recap(self, shown),
+            screen_care.screen_part(lambda workspace_id: self.features.of(workspace_id),
+                                    lambda: self.rooms().engine),
         ]
         self._lock = threading.Lock()
         self._standing: dict[str, tuple[float, str]] = {}

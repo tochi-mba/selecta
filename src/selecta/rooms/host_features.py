@@ -55,6 +55,9 @@ GUEST_FLAGS = (
     *SOCIAL.values(),
     GUEST_INVITE,
     VIBE,
+    # T-20261125-1b96 and -2eb8: the screen's cover and its care for a TV left on (screen_care)
+    "rooms.display_covers",
+    "rooms.screen_care",
 )
 # What a paired screen adds, and the feature each belongs to.
 SCREEN = {
