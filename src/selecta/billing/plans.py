@@ -410,10 +410,7 @@ def released(version: int) -> bool:
     flag_id = RELEASE_FLAGS.get(version)
     if flag_id is None:
         return True
-    try:
-        return flags.on(flag_id)
-    except KeyError:
-        return False
+    return flags.on_if_known(flag_id)
 
 
 def current_version() -> int:

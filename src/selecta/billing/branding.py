@@ -100,10 +100,7 @@ def hosted_hosts(default: str, environ: Mapping[str, str] | None = None) -> set[
 def _pause_flag_on() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(PAUSE_FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(PAUSE_FLAG)
 
 
 def pause_months(environ: Mapping[str, str] | None = None) -> tuple[int, ...]:

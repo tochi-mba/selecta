@@ -22,17 +22,12 @@ from __future__ import annotations
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 JSONColumn = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 
 NOTICE_STATUSES = ("received", "actioned", "rejected")
 WORKER_HOLDS = ("drain", "pause")
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    quoted = ", ".join(f"'{value}'" for value in values)
-    return f"{column} IN ({quoted})"
 
 
 emergency_controls = sa.Table(
@@ -55,7 +50,7 @@ worker_controls = sa.Table(
     sa.Column("reason", sa.Text, nullable=False),
     sa.Column("set_by", Id, nullable=False),
     sa.Column("set_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("hold", WORKER_HOLDS), name="hold"),
+    sa.CheckConstraint(one_of("hold", WORKER_HOLDS), name="hold"),
 )
 
 takedown_notices = sa.Table(
@@ -74,7 +69,7 @@ takedown_notices = sa.Table(
     sa.Column("decided_by", Id),
     sa.Column("decision_reason", sa.Text),
     sa.Column("deletion_id", Id),
-    sa.CheckConstraint(_one_of("status", NOTICE_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", NOTICE_STATUSES), name="status"),
     sa.Index("ix_takedown_notices_workspace_id", "workspace_id"),
     sa.Index("ix_takedown_notices_status_due_by", "status", "due_by"),
 )
@@ -154,7 +149,7 @@ status_banners = sa.Table(
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("ended_at", Epoch),
     sa.Column("ended_by", Id),
-    sa.CheckConstraint(_one_of("level", BANNER_LEVELS), name="level"),
+    sa.CheckConstraint(one_of("level", BANNER_LEVELS), name="level"),
     sa.Index("ix_status_banners_starts_at", "starts_at"),
 )
 
