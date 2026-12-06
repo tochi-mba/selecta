@@ -7,7 +7,7 @@ priority: normal
 who: claude
 created: 2026-12-04
 source: DJ craft reel prep 2026-12-04: UnicodeEncodeError cp1252 in the scan's summary table; the scan itself stored 2499 songs
-commit: bdc3cc21
+commit: 92f3cab2
 ---
 
 2026-12-06: cli_console.printable_streams sets errors=replace on strict stdout/stderr in the app callback. tests/test_cli_console_encoding.py passes.
