@@ -10,6 +10,7 @@ code path it describes:
 | `selecta_api_requests_total{cohort,status_class}` | counter | Cloud API middleware (cohorts) |
 | `selecta_client_problems_total{kind}` | counter | `identity.routes` problem reports from pages |
 | `selecta_rate_limited_total{bucket}` | counter | `ratelimit` (a request refused with 429) |
+| `selecta_csp_reports_total{directive,blocked}` | counter | `csp_reports` (site CSP reports) |
 | `selecta_webhook_to_entitlement_seconds` | histogram | `billing.webhooks.process_event` |
 | `selecta_oldest_queued_seconds{lane}` | gauge | `maintain` task `queue_metrics` |
 | `selecta_jobs_quarantined_total` | counter | `work.lifecycle` (a job quarantined) |
@@ -74,6 +75,9 @@ SERIES: Mapping[str, Series] = {
                ("kind",)),
         Series("selecta_rate_limited_total", "counter",
                "Cloud API requests refused by a rate limit, by bucket.", ("bucket",)),
+        Series("selecta_csp_reports_total", "counter",
+               "What the site's report-only security policy would have blocked on our own pages, "
+               "by directive and what was blocked.", ("directive", "blocked")),
         Series("selecta_api_requests_total", "counter",
                "Cloud API requests by where the account's music lives (device or cloud library) "
                "and HTTP status class.",

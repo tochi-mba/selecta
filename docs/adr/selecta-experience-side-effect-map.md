@@ -273,6 +273,7 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `POST /api/lucy-cloud/actions/{action}/undo` | Runs an applied action's inverse while it can still be undone, once per idempotency key, and marks the card undone |
 | `POST /api/lucy-cloud/actions/{action}/done` | Records on its card how an action the page carried out went (applied or failed) |
 | `POST /api/account/connection-report` | Records browser connection-outage telemetry episodes for the workspace |
+| `POST /api/csp-report` | Counts a browser's Content-Security-Policy report from the site's own pages on a metric (flag `cloud.csp_reports`); nothing is stored |
 | `PUT /api/billing/storage-addon` | Adds or updates a Cloud Storage add-on pack on a hosted subscription |
 | `DELETE /api/billing/storage-addon` | Removes a Cloud Storage add-on pack from a hosted subscription |
 | `POST /api/billing/party-pass/checkout` | Starts a Stripe checkout session for a one-off Party Night Pass |

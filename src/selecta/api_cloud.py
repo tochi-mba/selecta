@@ -33,7 +33,7 @@ from pydantic import BaseModel
 from sqlalchemy.engine import Engine
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from selecta import cloud_brain, database_busy, flags, ratelimit
+from selecta import cloud_brain, csp_reports, database_busy, flags, ratelimit
 from selecta.admin import guard as admin_guard
 from selecta.admin import wiring as admin_wiring
 from selecta.admin.state import EmergencyCache
@@ -511,6 +511,8 @@ def create_cloud_app(
             "status": "ok",
             "flags": signed_out.answers(),
         }
+
+    csp_reports.install(app, allowed_origins=settings.allowed_origins)  # signed out (7d84)
 
     @app.get("/api/ready")
     async def ready():

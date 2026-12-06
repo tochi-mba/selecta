@@ -8,6 +8,9 @@
 # production build: index.html has one inline script (the theme before first paint), allowed by
 # its sha256 below; if that script changes, its hash must change with it
 # (web/src/securityHeaders.test.ts recomputes it). The other pages have no inline script.
+# - report-uri: both API hosts, because this one file serves staging and production; each API
+#   counts only reports from its own site (src/selecta/csp_reports.py, flag cloud.csp_reports).
+#   The owner watches selecta_csp_reports_total for that week (T-20261124-7d84).
 # - connect-src: the API, the WorkOS sign-in domains, and Cloudflare R2's signed upload and
 #   download links. Stripe Checkout and the portal are full-page redirects, so Stripe needs none.
 # - media-src: blob: for music read from the person's own folders, and R2 for hosted songs.
@@ -18,7 +21,7 @@
 #   only; never a framed or third-party origin. The owner approved this on 2026-11-30.
 /*
   Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-mPlg8TmCXBVJkQzdWNyqnrkRKybM5dlTncWMN0B7Wm0='; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: https://*.r2.cloudflarestorage.com; connect-src 'self' https://api.selectadj.app https://api.staging.selectadj.app https://auth.selectadj.app https://auth.staging.selectadj.app https://api.workos.com https://*.r2.cloudflarestorage.com; worker-src 'self' blob:; manifest-src 'self'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-mPlg8TmCXBVJkQzdWNyqnrkRKybM5dlTncWMN0B7Wm0='; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: https://*.r2.cloudflarestorage.com; connect-src 'self' https://api.selectadj.app https://api.staging.selectadj.app https://auth.selectadj.app https://auth.staging.selectadj.app https://api.workos.com https://*.r2.cloudflarestorage.com; worker-src 'self' blob:; manifest-src 'self'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; report-uri https://api.selectadj.app/api/csp-report https://api.staging.selectadj.app/api/csp-report
   Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(self), screen-wake-lock=(self), fullscreen=(self), autoplay=(self)
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Frame-Options: DENY

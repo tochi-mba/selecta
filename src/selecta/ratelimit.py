@@ -78,6 +78,8 @@ STRICT: tuple[tuple[re.Pattern[str], str | None, Rule], ...] = (
     (re.compile(r"^/api/account/survey(/dismiss)?$"), "POST", Rule("survey", 6, 3)),
     # browsers' connection reports (cloud.connection_reports): a batch at most every 10 seconds
     (re.compile(r"^/api/account/connection-report$"), "POST", Rule("connection_report", 6, 6)),
+    # what the site's security policy would block (csp_reports): sent by browsers, signed out
+    (re.compile(r"^/api/csp-report$"), "POST", Rule("csp_report", 60, 30)),
     (re.compile(r"^/api/uploads/plan$"), "POST", Rule("upload_plan", 60, 20)),
     # the dry run reads as much as a plan (storage.upload_identity), so it is held the same
     (re.compile(r"^/api/uploads/preview$"), "POST", Rule("upload_preview", 60, 20)),
