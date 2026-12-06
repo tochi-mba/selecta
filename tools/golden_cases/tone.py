@@ -40,8 +40,8 @@ def _toned(song, tone: tuple[float, float]):
 def cases(kit, by_name: dict[str, dict]) -> list[dict]:
     """`tone-match`: the core eight-bar bass swap with the tone match on."""
     song_info, cue = kit.song_info, kit.cue
-    a = _toned(song_info(by_name["a124"], -13.0, -3.0), A_TONE)
-    b = _toned(song_info(by_name["b124"], -15.5, -4.0), B_TONE)
+    a = _toned(song_info(by_name["a124"]), A_TONE)
+    b = _toned(song_info(by_name["b124"]), B_TONE)
     with flags.bound({"render.tone_match": True}):
         script = finish(bass_swap_blend(a, b, cue(a, 20), cue(b, 4), bars=8), a, b)
     assert script is not None and "tone_match" in script.meta, "tone-match"

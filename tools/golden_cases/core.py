@@ -1,7 +1,9 @@
 """The core device-render cases: the recipes and stem seam the fixtures have always held.
 
-Moved unchanged out of tools/device_render_golden.py, so the fixtures it makes stay byte for
-byte what they were. `kit` is the generator (`song_info`, `cue` and the rest it defines).
+Moved out of tools/device_render_golden.py. Each song's loudness and peak are the ones its audio
+measures (`kit.song_info`), so every side is gained as a library song would be; only
+`blend-8-nudged-hot` declares B quieter than it is, on purpose. `kit` is the generator
+(`song_info`, `cue` and the rest it defines).
 """
 
 from __future__ import annotations
@@ -66,14 +68,14 @@ def cases(kit, by_name: dict[str, dict]) -> list[dict]:
     """The cases every fixture set has had: the core recipes at one tempo (family a), the
     stem seam, and the tempo-changing ones (family b)."""
     song_info, cue = kit.song_info, kit.cue
-    a = song_info(by_name["a124"], -13.0, -3.0)
-    b = song_info(by_name["b124"], -15.5, -4.0)
+    a = song_info(by_name["a124"])
+    b = song_info(by_name["b124"])
+    # B declared 5 LU quieter than it measures, so it plays 5 dB hot and drives the limiter: the
+    # one case whose entry level fails on purpose, B alone coming in too loud
     b_hot_late = song_info(by_name["b124"], -20.0, -8.0, beat_shift=-0.009)
     exit_time = a.bar_time(20)
     a_sung = song_info(
         by_name["a124"],
-        -13.0,
-        -3.0,
         lines=[
             Line(exit_time - 9.0, exit_time - 4.5, "la"),
             Line(exit_time - 3.2, exit_time - 0.25, "la"),
@@ -99,9 +101,9 @@ def cases(kit, by_name: dict[str, dict]) -> list[dict]:
         found.append({"family": family, "name": name, "script": script, "spans": spans})
     seam, seam_spans = _stem_seam(a, b)
     found.append({"family": "a", "name": "stem-seam", "script": seam, "spans": seam_spans})
-    b126 = song_info(by_name["b126"], -15.5, -4.0)
-    b128 = song_info(by_name["b128"], -15.5, -4.0)
-    b132 = song_info(by_name["b132"], -15.5, -4.0)
+    b126 = song_info(by_name["b126"])
+    b128 = song_info(by_name["b128"])
+    b132 = song_info(by_name["b132"])
     for name, script in (
         ("blend-126", bass_swap_blend(a, b126, cue(a, 20), cue(b126, 4), bars=8)),
         ("sweep-128", filter_sweep(a, b128, cue(a, 20), cue(b128, 4), bars=8)),

@@ -51,10 +51,10 @@ def _ducked(kit, a, b):
 def cases(kit, by_name: dict[str, dict]) -> list[dict]:
     """The duck where the kicks line up, and the outright swap where they can't."""
     song_info = kit.song_info
-    a = song_info(by_name["a124"], -13.0, -3.0)
+    a = song_info(by_name["a124"])
     kicks, hats = [0, 1.5, 2], kit.EIGHTHS
-    b = _with_pattern(song_info(by_name["b124"], -15.5, -4.0), kicks, hats)
-    b_off = _with_pattern(song_info(by_name["b124"], -15.5, -4.0, beat_shift=-0.03), kicks, hats)
+    b = _with_pattern(song_info(by_name["b124"]), kicks, hats)
+    b_off = _with_pattern(song_info(by_name["b124"], beat_shift=-0.03), kicks, hats)
     out = []
     for name, b_song in (("low-duck", b), ("low-duck-swap", b_off)):
         script = _ducked(kit, a, b_song)

@@ -32,8 +32,8 @@ def songs(kit) -> list[dict]:
 def cases(kit, by_name: dict[str, dict]) -> list[dict]:
     """This lane's cases."""
     song_info, cue = kit.song_info, kit.cue
-    a = song_info(by_name["a124"], -13.0, -3.0)
-    b = song_info(by_name["b124"], -15.5, -4.0)
+    a = song_info(by_name["a124"])
+    b = song_info(by_name["b124"])
     crossed = dataclasses.replace(b, family="hiphop")
     with flags.bound({"move.backspin": True}):
         spun = backspin(a, crossed, cue(a, 20), cue(crossed, 4))
