@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { allRendered, resetMix, rewriteJson } from './helpers';
+import { resetMix, rewriteJson } from './helpers';
 import { barStates, escapeAll, failAnswers, holdAnswers, LONG_TITLE, pressIfThere, sweep, sweepStates, verdict, type SweepState } from './layoutSweep';
 
 // The local app's layout sweep, part two: the states layout-sweep.e2e.ts does not reach by opening
@@ -24,10 +24,30 @@ function emptied(body: unknown): unknown {
   return body;
 }
 
-async function withLongTitles(page: Page) {
-  for (const route of ['**/api/library?**', '**/api/library', '**/api/mix', '**/api/mixes**']) {
-    await page.route(route, (handled) => (handled.request().method() === 'GET' ? rewriteJson(handled, lengthen) : handled.fallback()));
+/** Every transition in the mix as made: a first render on a fresh server outlasted even a 280 s
+ * wait, and the sweep then measured the card that says the hand-off is being prepared instead of
+ * the hand-off (T-20261126-82ae). A transition the server has made keeps its own numbers. */
+const MADE = { status: 'ready', label: 'Blend', style: 'bass_swap_blend', a_source_start: 42.5, b_source_end: 40, duration: 42, switch_at: 34, bars: 16, passed: true };
+function made(body: unknown): unknown {
+  const mix = (body as { mix?: { seam?: { state?: { status?: string } } | null }[] }).mix;
+  for (const item of mix ?? []) {
+    if (item.seam?.state && item.seam.state.status !== 'ready') item.seam.state = { ...item.seam.state, ...MADE };
   }
+  return body;
+}
+
+/** `madeSeams`: every transition is ready to play, its clip the first song's own audio (only how
+ * the hand-off card is drawn is measured, not how it sounds). */
+async function withLongTitles(page: Page, { madeSeams = false } = {}) {
+  for (const route of ['**/api/library?**', '**/api/library', '**/api/mix', '**/api/mixes**']) {
+    const edit = madeSeams && route === '**/api/mix' ? (body: unknown) => made(lengthen(body)) : lengthen;
+    await page.route(route, (handled) => (handled.request().method() === 'GET' ? rewriteJson(handled, edit) : handled.fallback()));
+  }
+  if (!madeSeams) return;
+  const audio = await page.request.get('/api/songs/1/audio');
+  const clip = await audio.body();
+  const contentType = audio.headers()['content-type'] ?? 'audio/wav';
+  await page.route('**/api/seams/*/clip', (route) => route.fulfill({ body: clip, contentType }));
 }
 
 /** The feel's depth part on, which draws the strip's lens (views/NowStrip.tsx). */
@@ -56,10 +76,7 @@ test('the bars’ drawers, sheets and menus over Listen', async ({ page, request
 test('the strip’s lens at its right end, and Listen playing into a hand-off', async ({ page, request }, testInfo) => {
   test.setTimeout(600_000);
   await resetMix(request);
-  // a hand-off is drawn once its transition is made; on a busy machine this may not finish, and
-  // then the card says it is preparing, which is measured instead
-  await allRendered(request, 280_000).catch(() => undefined);
-  await withLongTitles(page);
+  await withLongTitles(page, { madeSeams: true });
   await withDepth(page);
   await opened(page, '/listen');
   const strip = page.locator('.now .strip').first();
@@ -72,19 +89,15 @@ test('the strip’s lens at its right end, and Listen playing into a hand-off', 
     },
     after: async () => { await page.mouse.move(0, 0); },
   })));
-  // playing, then moved to the transition's start so the hand-off card is mid-transition
+  // playing, then moved to just before the transition so the hand-off card is mid-transition
   await playButton(page).click();
-  await expect(playButton(page)).toHaveText('Pause', { timeout: 30_000 }).catch(() => undefined);
+  await expect(playButton(page)).toHaveText('Pause', { timeout: 30_000 });
   const intoTheSeam = async () => {
     if (await page.locator('.handoff.active').isVisible().catch(() => false)) return;
-    // Listen's own "Jump to the transition", else a press on the strip at the seam's mark
-    if (!(await pressIfThere(page, page.getByRole('button', { name: 'Jump to the transition' })))) {
-      const mark = await page.locator('.now .strip .seam-mark').first().boundingBox().catch(() => null);
-      const box = await strip.boundingBox().catch(() => null);
-      if (!mark || !box) return;
-      await page.mouse.click(mark.x + mark.width / 2 + 1, box.y + box.height / 2);
-    }
-    await page.locator('.handoff.active').waitFor({ timeout: 6_000 }).catch(() => undefined);
+    // Listen's own "Jump to the transition" lands eight seconds before it (player.ts SKIP_LEAD); the
+    // hand-off then lasts the 34 s to the switch and the clip's tail, longer than the whole sweep
+    await page.getByRole('button', { name: 'Jump to the transition' }).click();
+    await expect(page.locator('.handoff.active'), 'Listen plays into the hand-off').toBeVisible({ timeout: 20_000 });
   };
   problems.push(...(await sweep(page, testInfo, 'route.listen hand-off', { prepare: intoTheSeam })));
   await playButton(page).click().catch(() => undefined);
@@ -114,12 +127,15 @@ test('the editor with the Seam Inspector open, and the Studio', async ({ page, r
     },
   };
   const problems = await sweepStates(page, testInfo, 'route.edit', [inspector]);
-  // the Studio opens inside the inspector, and stays open across widths
-  await pressIfThere(page, page.getByRole('tab', { name: 'Studio' }));
-  const studio = page.getByRole('button', { name: 'Open the Studio' });
-  await studio.waitFor({ timeout: 10_000 }).catch(() => undefined);
-  await studio.click({ timeout: 10_000 }).catch(() => undefined);
-  await page.locator('.studio-cell').first().waitFor({ timeout: 60_000 }).catch(() => undefined);
+  // the Studio opens inside the inspector, and stays open across widths. Its button is drawn once
+  // the inspector has asked what this transition offers (GET /mix/1/options); pressed before that
+  // answer the sweep found no button, and the swallowed miss measured the tab without the Studio
+  // (T-20261126-c1b6, waited for since e65bc775). In Edge the grid draws about 4 s after the press.
+  await inspector.open();
+  await expect(page.locator('.inspector-identity').first(), 'the Seam Inspector is open').toBeVisible();
+  await page.getByRole('tab', { name: 'Studio' }).click();
+  await page.getByRole('button', { name: 'Open the Studio' }).click({ timeout: 15_000 });
+  await expect(page.locator('.studio-cell').first(), 'the Studio draws its grid').toBeVisible({ timeout: 60_000 });
   await pressIfThere(page, page.getByRole('group', { name: 'Studio editor mode' }).getByRole('button', { name: 'Detailed grid' }));
   problems.push(...(await sweep(page, testInfo, 'route.edit studio')));
   await escapeAll(page);
