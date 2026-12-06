@@ -36,7 +36,8 @@ Not Cloud media contexts, listed so nobody adds them by mistake:
    source stops, not when the page changes, not after a link refresh that happened while paused.
 4. Songs are addressed by stable asset id. Listen reads the whole library page by page with the
    server's cursor (no 200-song cap) in append-only oldest-first order
-   (`web/src/cloud/cloudCatalogue.ts`). The playback session still stores a position; a
+   (`web/src/cloud/cloudCatalogue.ts`, removed with the legacy pages on 2026-12-06,
+   T-20261126-73f9). The playback session still stores a position; a
    position, once played on a device, stays pinned to its asset id there.
 5. Media failure: the Library player refreshes a link once, then moves to the next song and says
    which song was skipped. The speaker refetches once, then moves to the next song and says so;

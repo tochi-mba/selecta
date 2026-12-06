@@ -11,7 +11,7 @@
 | `sel-originals` | User uploads after acceptance: `w/{workspace}/a/{asset_id}` | Never auto-deleted; deleted only by deletion workflow |
 | `sel-derived` | Features, playback proxies, stems, seam clips, waveforms: `w/{workspace}/{kind}/{key}/attempts/{attempt}/…` | Evictable under per-workspace budgets (LRU, protected if referenced by a playing/frozen revision) |
 | `sel-exports` | User exports: `w/{workspace}/x/{export_id}.flac` | Expire per plan (7/30/90 days); counted against storage while kept |
-| `sel-staging` | In-progress uploads: `s/{upload_session}/…` | Abort incomplete multipart after 1 day; delete objects after 2 days |
+| `sel-staging` | In-progress uploads: `s/{upload_session}/…` | Abort incomplete multipart after 7 days; delete objects after 9 days (1 and 2 until 2026-12-06: a long song paused overnight lost its parts) |
 
 Rules: object keys never contain filenames or user text; all buckets private (no public access, no r2.dev); reads and writes only through short-lived presigned URLs (≤ 15 min, single object), handed to browsers per action and to workers per claimed attempt, so no browser or worker ever holds a bucket credential; only the API, gateway and maintenance services hold R2 keys. R2's EU jurisdiction keeps data in the EU (fine under UK GDPR, which recognises EU adequacy). R2 is strongly consistent: a completed write is immediately readable everywhere, so the database never points at an object that "isn't there yet".
 
@@ -62,7 +62,7 @@ Cloud web origin to `PUT` signed parts.
 ### 5.3 Quota accounting
 
 - `usage = committed_bytes + active_reservations`; a new reservation succeeds only if `usage + size ≤ limit`, checked in the same transaction with a row lock on the workspace's quota row, so 1,000 parallel uploads can't oversubscribe the last gigabyte.
-- Reservations expire with their session (2 days) and are released by the maintenance leader.
+- Reservations expire with their session (2 days since the last part was asked for, never past the 7 days staging keeps an unfinished upload) and are released by the maintenance leader.
 - A nightly reconciler compares Postgres totals with an R2 inventory listing and reports drift; it never silently "fixes" by deleting.
 - The database half of that check exists: `usage.reconcile.reconcile(connection)` compares every `usage_daily` rollup with the ledger it sums (total and entries, per workspace, UTC day and kind), and each workspace's storage ledger with its `quota_state.committed_bytes` and with the originals it still keeps (`assets` not deleted). It only reads and returns each difference as a `Drift`; rebuilding a rollup or correcting a charge is a separate, deliberate step. Tests: `tests/test_cloud_usage_reconcile.py`. The R2 inventory listing and the nightly schedule are still to do.
 - Deleting a song releases its bytes as soon as the deletion is recorded (the song is hidden and unusable at once). The copy Selecta keeps for the 30-day recovery window ([§5.5](#55-deletion)) is Selecta's cost, not the user's quota.

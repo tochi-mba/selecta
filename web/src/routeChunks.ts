@@ -12,6 +12,8 @@ import { lazyPage as lazy } from './ui/staleBuild';
  *
  * The editor, My Mixes, Discover and Workspace are fetched once the first page has painted, while
  * the browser is idle, so moving to them is as quick as before and only the first load gets lighter.
+ * The Cloud shell draws the same editor, My Mixes and Discover (T-20261130-78ca), so a page
+ * transition there waits on the same code, and it warms only the editor and My Mixes.
  */
 
 export const ROUTE_CHUNKS = {
@@ -46,14 +48,18 @@ export function routeReady(path: string): Promise<void> | null {
   return page.preload();
 }
 
-let warmed = false;
+type RouteChunk = keyof typeof ROUTE_CHUNKS;
+const warmed = new Set<RouteChunk>();
 
-/** Fetch every split page in the background, once, after the first page has painted. */
-export function warmRouteChunks(): void {
-  if (warmed || typeof window === 'undefined') return;
-  warmed = true;
+/** Fetch the split pages in the background, each once, after the first page has painted: all of
+ * them unless a shell names the ones it uses. */
+export function warmRouteChunks(which: readonly RouteChunk[] = Object.keys(ROUTE_CHUNKS) as RouteChunk[]): void {
+  if (typeof window === 'undefined') return;
+  const due = which.filter((name) => !warmed.has(name));
+  if (!due.length) return;
+  for (const name of due) warmed.add(name);
   const load = () => {
-    for (const loader of Object.values(ROUTE_CHUNKS)) void loader().catch(() => undefined);
+    for (const name of due) void ROUTE_CHUNKS[name]().catch(() => undefined);
   };
   const idle = (window as Window & { requestIdleCallback?: (run: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
   if (idle) idle(load, { timeout: 2000 });

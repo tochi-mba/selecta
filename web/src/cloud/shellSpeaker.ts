@@ -15,7 +15,7 @@ import type { LocalFirstPlayer, useLocalFirstPlayer } from './deviceMusicPlayer'
 
 type Playback = ReturnType<typeof useLocalFirstPlayer>['device'];
 
-export function useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpose, holdings, cloudSongs, remote, remoteMix, data, setMixData, songOrder, newest, playOn, currentMixId, followsHere, hereSongs, devicesPath }: {
+export function useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpose, holdings, cloudSongs, remote, remoteMix, data, setMixData, songOrder, newest, playOn, currentMixId, followsHere, hereSongs, devicesPath, onChose }: {
   on: (id: FlagId) => boolean;
   playback: Playback;
   /** the player itself, to say the next start moves the music here from whoever has it */
@@ -40,6 +40,8 @@ export function useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpo
   /** songs of the programme playing elsewhere that this device holds itself */
   hereSongs: number;
   devicesPath: string | null;
+  /** a device was chosen in Play on opened by Play (useWhereToPlay's `chose`) */
+  onChose?: (device: { device_id: string; name: string }, makeDefault: boolean) => void;
 }) {
   const thisDeviceId = playback.device?.id ?? null;
   // what a press would play: the programme under way elsewhere, else this device's mix, else the
@@ -52,13 +54,13 @@ export function useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpo
   const inCloud = situation ? cloudHeld(situation) > 0 : false;
   return useSpeakerSwitch({
     enabled: on('devices.speaker_picker') && on('devices.remote_control'),
-    facts: { view: playback.view, speakingHere: playback.isSpeaker(), starting: playback.starting, otherTab: playback.otherTab, carryOn: playback.carryOn },
+    facts: { view: playback.view, speakingHere: playback.isSpeaker(), starting: playback.starting, otherTab: playback.otherTab, carryOn: playback.carryOn, carryOnStopped: playback.carryOnStopped },
     thisDeviceId, situation,
     playableHere: remote ? hereSongs > 0 || inCloud : followsHere || inCloud,
     hereSongs: remote ? hereSongs : 0,
     musicHere: remote ? remoteMix.length > 0 : data.mix.length > 0,
     mixAnywhere: remoteMix.length > 0 || data.mix.length > 0 || !!newest,
-    asking: playOn.state, serverNow: playback.serverNow, devicesPath, refresh: holdings.refresh,
+    asking: playOn.state, serverNow: playback.serverNow, devicesPath, refresh: holdings.refresh, onChose,
     act: {
       // the other tab stops first, then this one carries on from where the music is (audioTab.ts)
       thisTab: () => { void shellPlayer.togglePause(); },

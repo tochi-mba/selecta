@@ -31,7 +31,7 @@ UNKNOWN_VOICE = 0.4
 """How much a song sings where nothing says (no lyrics, no heard voice): between quiet (0.3) and
 singing (0.5), so no chooser reads silence or a voice into it."""
 UNKNOWN_RUNWAY = 0.5
-"""B's runway where nothing says when it sings: neither soon (under 0.4) nor roomy (0.65 up).
+"""B's runway where nothing says when it sings: neither early (under 0.4) nor roomy (0.65 up).
 `shaping._vocal_room_ratio` reads it as 0.35, which sets the same standard echo time."""
 
 

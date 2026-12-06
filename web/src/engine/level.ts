@@ -24,7 +24,9 @@ export const GAIN_RANGE_DB = [-60, 24] as const;
 export const LEVEL_TIMEOUT_MS = 20_000;
 
 /** Local mode's gain rule, in decibels, as `level_db` in src/selecta/analysis/song.py: held
- * inside `GAIN_RANGE_DB`, and 0 when the song's loudness or peak is not a number. */
+ * inside `GAIN_RANGE_DB`, and 0 when the song's loudness or peak is not a finite number (silence
+ * measures minus infinity). One rule: tests/test_level_rule.py and level.test.ts hold the two to
+ * the same table (T-20261204-c3e4). */
 export function gainDb(lufs: number, peakDb: number): number {
   if (!Number.isFinite(lufs) || !Number.isFinite(peakDb)) return 0;
   const [low, high] = GAIN_RANGE_DB;

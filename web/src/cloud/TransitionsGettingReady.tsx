@@ -2,10 +2,9 @@ import { useCallback, useSyncExternalStore } from 'react';
 import type { StudioActivity } from './deviceStudio';
 import { onStudios, studioOf } from './studioWiring';
 
-/** "Getting transitions ready" in Listen's queue, under the next transition's info
- * (cloud.one_mixer): one quiet line while the mix's next transitions are prepared ahead, never a
- * card and never holding up the music. A transition that isn't ready when it comes up is blended
- * live, as it always was. Songs in the cloud library are blended live until the cloud studio
+/** "Getting transitions ready" in Listen's queue, under the next transition's info: one quiet
+ * line while the mix's next transitions are prepared ahead, never a card and never holding up the
+ * music. A transition that isn't ready when it comes up is blended live, as it always was. Songs in the cloud library are blended live until the cloud studio
  * prepares them, so only this device's own work is counted here. */
 
 export const GETTING_READY = 'Getting transitions ready';

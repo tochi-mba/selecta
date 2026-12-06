@@ -103,12 +103,20 @@ def free_room_used_words() -> str:
     return f"You've hosted your free room. Rooms come with {_with_rooms_label()}." + _pass_words()
 
 
-def _allowed(terms: plans.RoomsAllowance, **extra: Any) -> RoomEntitlement:
+def opening_flags(plan: plans.Plan) -> frozenset[str]:
+    """The Rooms flags a room opened on this plan runs with, older versions' included."""
+    return frozenset(
+        f for f in plan.flags | plans.grandfathered_flags(plan) if first_free.concerns(f)
+    )
+
+
+def _allowed(terms: plans.RoomsAllowance, plan: plans.Plan, **extra: Any) -> RoomEntitlement:
     return RoomEntitlement(
         allowed=True,
         max_guests=terms.max_guests,
         max_hours=float(terms.max_hours),
         renders_per_hour=terms.request_renders_per_hour,
+        room_flags=opening_flags(plan),
         **extra,
     )
 
@@ -128,12 +136,12 @@ def entitlement(
     if _live_pass(conn, workspace_id, plan, now):
         terms = pass_plan().rooms
         if terms is not None:
-            return _allowed(terms, party_pass=True)
+            return _allowed(terms, pass_plan(), party_pass=True)
     allowance = plan.rooms
     if allowance is not None and first_free.includes_rooms(plan):
         limit = allowance.rooms_per_month
         if limit is None or opened_this_month(conn, workspace_id, now) < limit:
-            return _allowed(allowance)
+            return _allowed(allowance, plan)
         return RoomEntitlement(
             allowed=False, refusal=Refusal.MONTHLY_ROOMS_USED.value, message=monthly_words(plan)
         )

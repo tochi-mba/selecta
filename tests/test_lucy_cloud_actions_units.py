@@ -134,6 +134,36 @@ def test_the_prompt_says_an_action_waits_for_the_click_and_is_unchanged_when_off
     assert "—" not in cloud_prompt.STATIC_TEXT
 
 
+def test_without_the_account_mix_only_the_actions_that_leave_the_mix_alone_are_offered():
+    every = cloud_weft.binding(proposals_on=True, actions=True)
+    own = cloud_weft.binding(proposals_on=True, actions=True, account=False)
+    assert own.actions and not own.account and own.version != every.version
+    registry = cloud_ops.bundle().registry()
+    shown = {kind for kind in cloud_actions.KINDS
+             if own.include(registry.get(cloud_actions.OP_OF.get(kind, kind)))}
+    assert shown == {"songs.neverPlay", "songs.favourite", "room.open", "room.end",
+                     "room.requests", "playback.moveTo"}
+    assert not shown & cloud_actions.ACCOUNT_KINDS
+    # the reads and proposals are those of the tool with every action
+    for operation in cloud_ops.bundle().operations:
+        if cloud_ops.bundle().tier_of(operation.name) != "ask":
+            assert own.include(operation) == every.include(operation), operation.name
+    found = cloud_weft.binding_for(own.version, True)
+    assert found.actions and not found.account
+    # with the actions off, `account` changes nothing
+    assert cloud_weft.binding(proposals_on=True, account=False).version == (
+        cloud_weft.binding(proposals_on=True).version)
+    facts = cloud_facts.defaults()
+    words = cloud_prompt.plan_instructions(facts, actions=True, account=False, auto_apply=True)
+    assert "ask with an action" in words and "move the music to another device" in words
+    for mix_words in ("skip to a song", "steer the rest", "apply mix changes without asking",
+                      "Play after this song", "gets a card in this chat to apply it"):
+        assert mix_words not in words, mix_words
+    assert cloud_weft.prompt_version(True, False) == (
+        cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS_OWN)
+    assert "—" not in words
+
+
 def test_the_auto_apply_setting_is_off_by_default_and_says_what_always_asks():
     assert "auto_apply" in cloud_settings.PHASES
     assert cloud_settings.DEFAULTS["phases"]["auto_apply"] is False
@@ -167,9 +197,12 @@ def test_a_kept_seed_resolves_to_the_approved_input_exactly(monkeypatch):
 
     from weftai import create_memory_plan_store, create_memory_store
 
-    track = {"id": 7, "title": "Ye", "artist": "Burna Boy", "album": None, "minutes": 4.0,
-             "never_play": False, "where": None, "bpm": 120.0, "key": "8A", "energy": 3,
-             "genre": None, "family": None, "year": None}
+    from selecta.lucy.cloud_port import Track
+
+    # The approval request records every field of the song, as the model dumps it: a field
+    # added to Track (b6ec6cb3 added blendable, intro_bars and outro_bars) is in both sides.
+    track = Track(id=7, title="Ye", artist="Burna Boy", minutes=4.0, bpm=120.0, key="8A",
+                  energy=3).model_dump()
     request = {"id": "r1", "stepId": "next", "operation": "mix.playNext",
                "input": {"song": {"type": "tracks", "count": 1, "items": [track]}},
                "requestedAt": int(time.time() * 1000)}
@@ -193,3 +226,34 @@ def test_a_kept_seed_resolves_to_the_approved_input_exactly(monkeypatch):
     assert result["steps"][0]["status"] == "ok", result["text"]
     assert ran == [{"song": 7}]
     assert ctx.action_results["next"]["message"] == "ok"
+
+
+def test_a_steer_can_fill_a_number_of_minutes():
+    """`mix.steer` with `minutes` adds songs until they fill that long (T-20261201-a46f): the
+    steered songs in order, as many as reach it; a song with no length counts four minutes."""
+    from selecta.lucy import cloud_actions_preview, cloud_actions_run
+
+    pool = [{"id": 1, "duration_s": 180.0}, {"id": 2, "duration_s": 240.0},
+            {"id": 3, "duration_s": None}, {"id": 4, "duration_s": 300.0}]
+    assert cloud_actions_run.filled([1, 2, 3, 4], pool, 7) == [1, 2]
+    assert cloud_actions_run.filled([1, 2, 3, 4], pool, 8) == [1, 2, 3]
+    assert cloud_actions_run.filled([3, 4], pool, 4) == [3]
+    assert cloud_actions_run.filled([1, 2], pool, 60) == [1, 2]  # all there is
+    schema = next(spec for spec in cloud_actions.DEFINITIONS if spec[0] == "mix.steer")[2]
+    assert "minutes" in str(schema)
+
+    class Mix:
+        def _mix_state(self, _env):
+            return [], [1, 2], 0
+
+    real = cloud_actions_preview._mix_state
+    cloud_actions_preview._mix_state = Mix()._mix_state
+    try:
+        shown = cloud_actions_preview._steer(None, {"direction": "lift", "songs": 4,
+                                                   "minutes": 30})
+        plain = cloud_actions_preview._steer(None, {"direction": "calm", "songs": 3})
+    finally:
+        cloud_actions_preview._mix_state = real
+    assert shown["summary"] == ("Adds songs after the song playing now, about 30 minutes of "
+                                "them, that build up.")
+    assert plain["summary"] == "Adds up to 3 songs after the song playing now that cool down."

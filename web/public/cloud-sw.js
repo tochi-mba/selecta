@@ -11,6 +11,9 @@
 // - /assets/ files are named by their content hash, so a kept copy is always right: cache first.
 // - The kiosk player (/kiosk, kiosk-sw.js), the Rooms pages (/r/..., /display) and the other
 //   entries are left alone.
+// - A notification SelectaDJ showed through this worker (a phone shows them no other way) brings a
+//   SelectaDJ tab forward when pressed, or opens one, at the page the notification names: an
+//   upload's opens Upload music (`cloud.upload_keeps_going`).
 // The page registers this worker only in Cloud with the flag on, and unregisters it (and deletes
 // its cache) when the flag is off.
 
@@ -138,4 +141,71 @@ self.addEventListener('message', (event) => {
     })());
   }
   if (data.type === 'cloud-shell-forget') event.waitUntil(caches.delete(CACHE));
+});
+
+// --- a pressed notification ------------------------------------------------------------------------
+
+/** How long a tab has to say it opened the page itself before the worker opens it there. */
+const OPEN_ANSWER_MS = 1500;
+
+/** The page a notification names, on this site only, or null for none (the tab only comes forward). */
+function pageNamed(data) {
+  if (!data || typeof data.open !== 'string') return null;
+  try {
+    const url = new URL(data.open, self.location.origin);
+    if (url.origin !== self.location.origin || leftAlone(url) || isShellFile(url)) return null;
+    return url.pathname + url.search;
+  } catch {
+    return null;
+  }
+}
+
+/** Where a tab is, as a path on this site. */
+function placeOf(tab) {
+  const url = new URL(tab.url);
+  return url.pathname + url.search;
+}
+
+/** Whether a tab is SelectaDJ Cloud (never the kiosk player, a room's screen or another entry). */
+function isCloudTab(tab) {
+  try {
+    const url = new URL(tab.url);
+    return url.origin === self.location.origin && !leftAlone(url);
+  } catch {
+    return false;
+  }
+}
+
+/** Ask the tab to open the page itself, keeping what is going on in it (an upload carries on);
+ * true once it says it did. A tab whose page does not answer is opened there instead. */
+function askToOpen(tab, path) {
+  return new Promise((resolve) => {
+    let channel = null;
+    const settle = (opened) => { clearTimeout(timer); if (channel) channel.port1.close(); resolve(opened); };
+    const timer = setTimeout(() => settle(false), OPEN_ANSWER_MS);
+    try {
+      channel = new MessageChannel();
+      channel.port1.onmessage = () => settle(true);
+      tab.postMessage({ type: 'cloud-open', path }, [channel.port2]);
+    } catch {
+      settle(false);
+    }
+  });
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const path = pageNamed(event.notification.data);
+  event.waitUntil((async () => {
+    const tabs = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(isCloudTab);
+    const tab = tabs.find((one) => path && placeOf(one) === path) || tabs.find((one) => one.focused) || tabs[0];
+    if (!tab) {
+      if (self.clients.openWindow) await self.clients.openWindow(path || '/');
+      return;
+    }
+    const front = (await tab.focus().catch(() => null)) || tab;
+    if (!path || placeOf(front) === path) return;
+    if (await askToOpen(front, path)) return;
+    if (front.navigate) await front.navigate(path).catch(() => undefined);
+  })());
 });

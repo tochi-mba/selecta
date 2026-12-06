@@ -94,6 +94,12 @@ class Rooms(RoomContext):
     ) -> RoomRequest:
         return requesting.pass_request(self, workspace_id, room_id, request_id, now=now)
 
+    def take_back(
+        self, workspace_id: str, room_id: str, request_id: str, was: str, *,
+        now: float | None = None,
+    ) -> RoomRequest:
+        return requesting.take_back(self, workspace_id, room_id, request_id, was, now=now)
+
     def accepted_order(
         self, workspace_id: str, room_id: str, *, now: float | None = None
     ) -> list[RoomRequest]:

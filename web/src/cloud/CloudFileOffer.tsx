@@ -9,7 +9,7 @@ import { useMixPath } from '../views/mixScope';
 import type { CloudFileState } from './cloudFileExport';
 import { downloadWords, exportWords } from './hosted/hostedWords';
 
-/** "Make the file in your cloud library" in the Export panel (cloud.one_mixer, cloudFileExport.ts):
+/** "Make the file in your cloud library" in the Export panel (cloudFileExport.ts):
  * offered only when every song of the mix is in the cloud library, and recommended on a phone,
  * which then needn't read and join the whole mix itself. The file is followed until it is ready,
  * the panel closes, or the time limit passes; then Check again. */

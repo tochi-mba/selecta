@@ -1,5 +1,5 @@
 import { Drawer } from '../ui/controls';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { PageLink } from '../shell/PageLink';
 import type { DeviceKind } from './deviceInfo';
 import { askWords, stillAsking, type AskState } from './playOn';
@@ -12,7 +12,15 @@ import './speakerSwitch.css';
 // away. One press on a row moves the music there from the same place, or starts it there. The list
 // stays open while the other device answers, and says what it was told on that row.
 
-export function PlayOnSheet({ list, words, underWay, asking, startingHere, hereKind, hereWarning, devicesPath, onPress, onClose }: {
+/** Each device's own mark (T-20261130-d2d9): a phone, a tablet, a computer, or a speaker when the
+ * holdings do not say (or it is a TV, which plays to a room like one). */
+export function markFor(kind: DeviceKind | undefined): IconName {
+  if (kind === 'phone' || kind === 'tablet') return kind;
+  if (kind === 'laptop' || kind === 'desktop') return 'system';
+  return 'speaker';
+}
+
+export function PlayOnSheet({ list, words, underWay, asking, startingHere, hereKind, hereWarning, devicesPath, onPress, onClose, choosing = null }: {
   list: PlayOnList;
   words: ChipWords | null;
   underWay: boolean;
@@ -27,6 +35,9 @@ export function PlayOnSheet({ list, words, underWay, asking, startingHere, hereK
   devicesPath: string | null;
   onPress: (row: PlayOnRow) => void;
   onClose: () => void;
+  /** T-20261130-8953: opened by Play to choose where the music plays (ADR-0475 rule 4), in place of
+   * the older Where should the music play? dialog: a note, and Make this my default */
+  choosing?: { note: string | null; makeDefault: boolean; setMakeDefault: (on: boolean) => void } | null;
 }) {
   const busy = stillAsking(asking) || startingHere;
   const said = (row: PlayOnRow) => (asking && asking.deviceId === row.deviceId ? askWords(asking.phase, row.name) : null);
@@ -35,15 +46,14 @@ export function PlayOnSheet({ list, words, underWay, asking, startingHere, hereK
       <div className="play-on" data-testid="play-on-sheet">
         {words && <p className="play-on-now">{words.sentence}.</p>}
         {underWay && <p className="play-on-hint">Choose a device and the music carries on there from the same place in the song.</p>}
+        {choosing && <p className="play-on-hint" role="status" data-testid="play-on-choose">{choosing.note ?? 'Choose where the music plays.'}</p>}
         <ul className="play-on-list" aria-label="Your devices">
           {list.rows.map((row) => {
             const told = said(row);
             return (
               <li key={row.deviceId} className="play-on-row" data-current={row.current || undefined} data-usable={row.action ? true : undefined} data-attention={row.attention || undefined} data-here={row.here || undefined}>
-                <span className="play-on-mark" aria-hidden="true">
-                  {row.here
-                    ? <Icon name={hereKind === 'phone' ? 'phone' : hereKind === 'tablet' ? 'tablet' : 'system'} />
-                    : <Icon name="speaker" />}
+                <span className="play-on-mark" aria-hidden="true" data-kind={row.here ? hereKind : row.kind ?? undefined}>
+                  <Icon name={markFor(row.here ? hereKind : row.kind)} />
                 </span>
                 <span className="play-on-words">
                   <b dir="auto">{row.name}</b>
@@ -73,6 +83,12 @@ export function PlayOnSheet({ list, words, underWay, asking, startingHere, hereK
             </ul>
             <p>Open SelectaDJ on one of them to play there.</p>
           </details>
+        )}
+        {choosing && (
+          <label className="play-on-default" data-testid="play-on-default">
+            <input type="checkbox" checked={choosing.makeDefault} onChange={(event) => choosing.setMakeDefault(event.target.checked)} />
+            Make this my default
+          </label>
         )}
         {devicesPath && <p className="play-on-foot"><PageLink to={devicesPath} onClick={onClose}>Rename devices or choose a default speaker</PageLink></p>}
       </div>

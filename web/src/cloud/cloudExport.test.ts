@@ -11,7 +11,7 @@ import { gainOf } from './cloudSeams';
 // playback does: the clip counted in samples at the export's decode rate, the songs next to it
 // read from their lossless files at the clip's levels, and the device studio kept off those seams.
 
-const ON = { 'cloud.local_export': true, 'cloud.device_render': true, 'cloud.brain': true, 'cloud.device_analysis': true, 'cloud.one_mixer': true, 'cloud.hosted_render': true, 'cloud.studio_seams': true };
+const ON = { 'cloud.local_export': true, 'cloud.device_render': true, 'cloud.brain': true, 'cloud.device_analysis': true, 'cloud.hosted_render': true, 'cloud.studio_seams': true };
 const item = (song_id: number, position: number): MixItem => ({ position, song_id, artist: 'Rex', title: `Song ${song_id}`, duration: 120, bpm: null, key: null, locked: false, seam: position ? { settings: {}, state: { status: 'none', key: `k${position}` } } : null });
 // songs 1 and 2 are here and in the cloud library; 3 and 4 only here
 const MIX: MixData = { mix: [item(1, 0), item(2, 1), item(3, 2), item(4, 3)], name: 'Friday', can_undo: false };

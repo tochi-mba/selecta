@@ -103,7 +103,7 @@ export function LucyBooth() {
     : [];
   // a card waiting for its press holds the one lime button
   const actionWaiting = boothActions.some((action) => action.status === 'pending');
-  const handlers: ActionHandlers = { player: host.player, onUpdate: host.adoptAction, onAsk: (text) => host.send(text) };
+  const handlers: ActionHandlers = { player: host.player, onUpdate: host.adoptAction, onAsk: (text) => host.send(text), readOnly: host.view.actionsReadOnly };
 
   return (
     <Workspace title="Lucy DJ Booth" onClose={host.close}>

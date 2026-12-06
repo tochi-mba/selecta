@@ -20,7 +20,7 @@ type Playback = ReturnType<typeof useLocalFirstPlayer>['device'];
 /** ADR-0475 F: another tab of this browser makes the sound; null when none does. With
  * cloud.page_layout it shows only on Listen and in the mini player. */
 export function otherTabNote(playback: Playback, onPlayHere: () => void): ReactNode {
-  return (playback.otherTab || playback.carryOn) ? <OtherTabLine gone={playback.carryOn} onPlayHere={onPlayHere} /> : null;
+  return (playback.otherTab || playback.carryOn) ? <OtherTabLine gone={playback.carryOn} stopped={playback.carryOnStopped} onPlayHere={onPlayHere} /> : null;
 }
 
 /** Everything CloudShell shows above the page: playback lines, the connection, the account's own
@@ -74,7 +74,7 @@ export function CloudShellNotices({ account, workspaceId, on, playback, deviceNa
   const uploading = deviceMusic && on('cloud.move_to_cloud') && <UploadChip workspaceId={workspaceId} />;
   const layout = on('cloud.page_layout');
   const otherTab = tabsFolded ? null : otherTabNote(playback, onPlayHere);
-  const cutover = deviceMusic && isHostedAccount(account) && <CutoverNotice accountId={account.user.id} storedBytes={account.entitlement.storage_used_bytes} line={layout} />;
+  const cutover = deviceMusic && isHostedAccount(account) && <CutoverNotice accountId={account.user.id} storedBytes={account.entitlement.storage_used_bytes} />;
   const progress = <>{importing}{uploading}{accountNotices?.progress}</>;
   // cloud.status_line: ongoing work is drawn in the top bar (part 'progress'), the rest floats
   if (part === 'progress') return progress;

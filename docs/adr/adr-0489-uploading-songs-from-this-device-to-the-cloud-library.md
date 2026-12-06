@@ -41,7 +41,7 @@ This record describes code on the branch, checked by unit and route tests. It ha
 | ADR-0455 | Its no-audio-egress rule keeps holding for every account without the grant. With the grant, a member may choose to upload a device song; the choice, the sheet and the statement are the only way. |
 | ADR-0457 | A song played from the cloud library only plays on this device from the cloud library, through the cloud library resolver, not from its file. |
 | ADR-0458 | An upload of a device song is the same catalogue song, not a new one. An `in_cloud_only` record keeps a song off this device's list, and folder checks honour it. |
-| ADR-0465 | Its reconciliation panel (BF-0465-02) matches uploads to device songs by content hash. Uploads from this device always match, so the panel now calls every such upload "Matched" on your device, which is wrong for a song played from the cloud library only (to-do T-20261126-761a). |
+| ADR-0465 | Its reconciliation panel (BF-0465-02) matches uploads to device songs by content hash. Uploads from this device always match, so the panel now calls every such upload "Matched" on your device, which is wrong for a song played from the cloud library only (to-do T-20261126-761a). Fixed 2026-12-06: an upload made from a device song is "In both places", or "Played from your cloud library only" once no device lists it. |
 
 ## User outcome and acceptance contract
 

@@ -46,8 +46,10 @@ of that missing, nothing here runs and playback is exactly as before.
      `POST /api/planning/candidates/script` by index and fingerprint.
    - Options this device cannot render are stepped over without rendering and without counting a
      render, as the rule steps over a recipe that built no script: a stem source, more than 60 s of
-     stretched song (`STRETCH_MAX_WINDOW_SECONDS`), a move needing sung-word timing (`delay_throw`,
-     or `meta.wordplay`), a script naming other songs, a script that could not be had.
+     song stretched by WSOLA (`STRETCH_MAX_WINDOW_SECONDS`; with `render.device_stretch` named on
+     the worker is asked for Signalsmith Stretch, which takes any length, so a long blend is
+     rendered), a move needing sung-word timing (`delay_throw`, or `meta.wordplay`), a script
+     naming other songs, a script that could not be had.
    - Each take is rendered at the two playing levels (each part's `gain_db` is replaced by
      `20 log10(level)` of its song), from the windows `neededWindows` names, cut and transferred.
    - The worker returns the audit facts and, when the beat check failed, `beat_offset`. `takeStep`
@@ -144,7 +146,9 @@ clips in its memory map, and when the browser runs short it evicts clips before 
 ## Limits
 
 - The stretch is WSOLA, not the Desktop's Rubber Band; a stretched clip is not the Desktop's render.
-- More than 60 s of stretched song cannot be rendered; that option is stepped over.
+- WSOLA stretches 60 s of song at most: a longer stretch (a 32-bar blend between two tempos) is
+  stepped over unless `render.device_stretch` asks for Signalsmith Stretch, which takes any length
+  (T-20261126-afe7). A worker that cannot load it falls back to WSOLA, which refuses the take.
 - The renderer works at 44,100 Hz only; a context opened at another rate never renders
   (to-do T-20261126-fae3).
 - Render times were measured under node only (0.8 to 8.4 s a take); nothing on a phone or tablet

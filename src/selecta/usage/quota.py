@@ -26,8 +26,8 @@ reservation is made in the same transaction as the upload session it belongs to.
 from __future__ import annotations
 
 import enum
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
@@ -303,48 +303,72 @@ def reserve(
 ) -> Reservation:
     """Hold `size_bytes` for one upload session, or raise `QuotaExceeded`. Asking again for the
     same session returns the reservation it already has, whatever state it's in."""
-    if isinstance(size_bytes, bool) or not isinstance(size_bytes, int) or size_bytes <= 0:
-        raise ValueError("A reservation is a whole number of bytes above 0.")
+    (found,) = reserve_many(connection, workspace_id, [(upload_session_id, size_bytes)], ttl=ttl)
+    if isinstance(found, QuotaExceeded):
+        raise found
+    return found
+
+
+def reserve_many(
+    connection: Connection,
+    workspace_id: str,
+    wanted: Sequence[tuple[str, int]],
+    *,
+    ttl: float = RESERVATION_TTL,
+) -> list[Reservation | QuotaExceeded]:
+    """Hold bytes for several upload sessions (`(session id, bytes)` each) under one lock of the
+    workspace's quota row, in the order given: each answer is its `Reservation`, or the
+    `QuotaExceeded` saying it no longer fit (a smaller one after it may still fit). A session
+    that already has a reservation gets it back as it is, whatever state it's in. One plan of
+    500 songs is one lock, one read, one insert and one update, not 500 of each (2026-12-06)."""
+    for _session_id, size_bytes in wanted:
+        if isinstance(size_bytes, bool) or not isinstance(size_bytes, int) or size_bytes <= 0:
+            raise ValueError("A reservation is a whole number of bytes above 0.")
     if ttl <= 0:
         raise ValueError("A reservation needs a time to live above 0.")
+    if not wanted:
+        return []
     held = _locked(connection, workspace_id)
-    existing = connection.execute(
-        sa.select(storage_reservations)
-        .where(storage_reservations.c.workspace_id == workspace_id)
-        .where(storage_reservations.c.upload_session_id == upload_session_id)
-    ).first()
-    if existing is not None:
-        return _reservation(existing)
-    # ADR-0464: no hosted-grant skip here, on purpose. A reservation is by definition hosted
-    # bytes, and a workspace without the grant never reaches this path at all: the upload routes
-    # sit behind `cloud.uploads`, which requires `cloud.hosted_media` (ADR-0456).
-    if held.read_only or held.used_bytes + size_bytes > held.limit_bytes:
-        raise QuotaExceeded(held, size_bytes)
-    now = persistence.db_now(connection)
-    reservation_id = persistence.new_id()
-    connection.execute(
-        sa.insert(storage_reservations).values(
-            id=reservation_id,
-            workspace_id=workspace_id,
-            upload_session_id=upload_session_id,
-            bytes=size_bytes,
-            state=ReservationState.ACTIVE.value,
-            created_at=now,
-            expires_at=now + ttl,
-            settled_at=None,
+    known = {
+        row.upload_session_id: _reservation(row)
+        for row in connection.execute(
+            sa.select(storage_reservations)
+            .where(storage_reservations.c.workspace_id == workspace_id)
+            .where(storage_reservations.c.upload_session_id.in_(
+                sorted({session_id for session_id, _size in wanted})))
         )
-    )
-    _store(connection, held, reserved=held.reserved_bytes + size_bytes)
-    return Reservation(
-        reservation_id,
-        workspace_id,
-        upload_session_id,
-        size_bytes,
-        ReservationState.ACTIVE,
-        now,
-        now + ttl,
-        None,
-    )
+    }
+    now = persistence.db_now(connection)
+    reserved = held.reserved_bytes
+    rows: list[dict] = []
+    found: list[Reservation | QuotaExceeded] = []
+    for session_id, size_bytes in wanted:
+        if session_id in known:
+            found.append(known[session_id])
+            continue
+        # ADR-0464: no hosted-grant skip here, on purpose. A reservation is by definition hosted
+        # bytes, and a workspace without the grant never reaches this path at all: the upload
+        # routes sit behind `cloud.uploads`, which requires `cloud.hosted_media` (ADR-0456).
+        if held.read_only or held.committed_bytes + reserved + size_bytes > held.limit_bytes:
+            found.append(QuotaExceeded(replace(held, reserved_bytes=reserved), size_bytes))
+            continue
+        reservation = Reservation(
+            persistence.new_id(), workspace_id, session_id, size_bytes,
+            ReservationState.ACTIVE, now, now + ttl, None,
+        )
+        rows.append({
+            "id": reservation.id, "workspace_id": workspace_id,
+            "upload_session_id": session_id, "bytes": size_bytes,
+            "state": ReservationState.ACTIVE.value, "created_at": now,
+            "expires_at": now + ttl, "settled_at": None,
+        })
+        known[session_id] = reservation
+        reserved += size_bytes
+        found.append(reservation)
+    if rows:
+        connection.execute(sa.insert(storage_reservations), rows)
+        _store(connection, held, reserved=reserved)
+    return found
 
 
 def _settle(

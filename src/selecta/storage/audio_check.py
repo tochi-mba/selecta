@@ -38,6 +38,11 @@ GiB = 1024 * MiB
 BLOCK_FRAMES = 65_536
 SNIFF_BYTES = 64 * 1024
 FFMPEG_RATE = 8_000  # m4a and AAC are decoded by ffmpeg, downmixed to this mono rate to count
+# Opus has no sample rate of its own: every decoder produces 48,000 Hz. The header's input
+# rate only says what the encoder was fed, and libsndfile decodes at that rate when it is one
+# Opus can run at, so the decode is counted at whichever of these libsndfile picks.
+OPUS_RATE = 48_000
+OPUS_DECODER_RATES = frozenset({8_000, 12_000, 16_000, 24_000, 48_000})
 
 # Refusal codes (stable: the API returns them and the web app may key copy on them).
 EMPTY = "empty_file"
@@ -230,7 +235,10 @@ def _header(path: str, sniffed: str) -> tuple[float, int, int, int]:
     info = audio.info
     try:
         length = float(getattr(info, "length", 0.0) or 0.0)
-        rate = int(getattr(info, "sample_rate", 0) or 0)
+        # mutagen's Opus info has no sample rate, which read as 0 and refused every Opus file
+        # as bad_header until 2026-12-06.
+        opus = type(audio).__name__ == "OggOpus"
+        rate = OPUS_RATE if opus else int(getattr(info, "sample_rate", 0) or 0)
         channels = int(getattr(info, "channels", 0) or 0)
         bitrate = int(getattr(info, "bitrate", 0) or 0)
     except (TypeError, ValueError, OverflowError) as error:
@@ -300,13 +308,19 @@ def _decode_soundfile(path: str, budget: _Budget) -> None:
 
     try:
         with soundfile.SoundFile(path) as audio:
-            if audio.samplerate != budget.rate or audio.channels != budget.channels:
+            rate = audio.samplerate
+            opus = (
+                budget.rate == OPUS_RATE
+                and audio.subtype == "OPUS"
+                and rate in OPUS_DECODER_RATES
+            )
+            if (rate != budget.rate and not opus) or audio.channels != budget.channels:
                 raise Rejected(MISMATCH)
             while True:
                 block = audio.read(BLOCK_FRAMES, dtype="int16")
                 if not len(block):
                     break
-                budget.add(len(block))
+                budget.add(len(block), rate)
     except Rejected:
         raise
     except Exception as error:
@@ -382,6 +396,21 @@ def inspect(path: str, limits: Limits) -> dict[str, Any]:
         "isrc_tag": _isrc_tag(path),
         "tags": _song_tags(path, sniffed),
     }
+
+
+def read_tags(path: str) -> dict[str, Any]:
+    """Only a stored song's names from its own tags (`storage.name_from_tags`): sniffed as a check
+    sniffs, never decoded, so a song named from its file name before tags were read is named
+    without the member uploading it again."""
+    size = os.path.getsize(path)
+    if size == 0:
+        raise Rejected(EMPTY)
+    with open(path, "rb") as handle:
+        head = read_head(handle, size)
+    sniffed = sniff(head)
+    if sniffed is None:
+        raise Rejected(NOT_AUDIO)
+    return {"format": sniffed, "tags": _song_tags(path, sniffed)}
 
 
 SONG_TAGS = {"title": ("title",), "artist": ("artist", "albumartist"), "album": ("album",),
@@ -486,7 +515,10 @@ def main() -> int:
         limits = Limits.from_json(request.get("limits") or {})
         applied = apply_limits(limits)
         answer: dict[str, Any] = {"ok": True, "rlimits": applied}
-        answer.update(inspect(str(request["path"]), limits))
+        if request.get("tags_only") is True:
+            answer.update(read_tags(str(request["path"])))
+        else:
+            answer.update(inspect(str(request["path"]), limits))
     except Rejected as rejected:
         answer = {"ok": False, "code": rejected.code}
     except MemoryError:

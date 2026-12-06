@@ -169,6 +169,18 @@ def test_a_room_that_is_not_the_accounts_is_never_read(cloud):
     assert ids  # Carol has songs, and still no room of hers was read
 
 
+def test_a_plan_without_lucy_request_weaving_reads_no_requests(cloud):
+    # rooms.lucy_requests is plan-gated (Pro rooms from plan catalogue v3): with it off for the
+    # account, the open room's requests are neither read nor seeded (T-20261130-0613)
+    ids = songs(cloud, CAROL)
+    room = _room(cloud, CAROL, [ids[0], ids[2]], nickname="A guest")
+    one = turn(cloud, CAROL, {"surface": "rooms", "room_id": room}, slice=cloud_ops.ROOM_SLICE)
+    one.data.room_requests = False
+    assert "requests" not in seeded(one)
+    assert one.data.room() is None
+    assert cloud_ops.NOT_ON_PLAN.person != cloud_ops.NO_ROOM.person
+
+
 def test_taste_seeds_the_favourites_that_are_in_the_library(cloud):
     from selecta.taste.schema import song_favourites
 

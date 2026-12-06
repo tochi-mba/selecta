@@ -14,10 +14,20 @@ The arrays are the features artifact, reached through the `ArtifactStore` port b
 from the song's content hash and the analysis version that made them (`features_key`). A Desktop
 song analysed before the hash existed still has only `features/{song_id}.npz`, which a caller
 passes as `legacy` and which is read when the artifact isn't there. It is never deleted.
+
+Reading a song's arrays is most of what loading it costs (about 13 ms a song from object
+storage), and Cloud's planning routes load the same songs again for every card build, bridge
+search and order. So `load_songs` keeps the arrays it has read (`KEPT`, at most `KEPT_SONGS`
+songs a process, the least recently used going first), each under the measurement it came from:
+the song's hash, audio id, analysis version and when it was analysed. A new measurement is read
+afresh; a correction or new lyrics never touch the arrays and are read with the row every time.
+A Desktop library's reads (`legacy`) are not kept.
 """
 
 from __future__ import annotations
 
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -140,6 +150,7 @@ def _facts_query(store: EngineStore):
             where.content_hash.label("content_hash"),
             _audio_column(where).label("audio_id"),
             analysis.c.version,
+            analysis.c.analysed_at,
             analysis.c.bpm,
             analysis.c.constant_tempo,
             analysis.c.grid_confidence,
@@ -227,6 +238,58 @@ def _arrays(
     raise ArtifactMissing(f"song {song_id} has no stored features")
 
 
+KEPT_SONGS = 1000
+"""Songs whose arrays one process keeps (`KEPT`): about 30 KB each, so about 30 MB at most, which
+covers a 2,000-song library's card builds (60 songs each) and bridge searches (250) many times."""
+
+
+class KeptArrays:
+    """Arrays already read, by (database, workspace, song), each under the stamp of the
+    measurement they came from. A hit hands out copies, so nothing a caller does to one changes
+    the next."""
+
+    def __init__(self, most: int = KEPT_SONGS) -> None:
+        self.most = most
+        self._kept: OrderedDict[tuple[int, str, int], tuple[tuple, dict[str, np.ndarray]]] = (
+            OrderedDict()
+        )
+        self._lock = threading.Lock()
+
+    def get(self, key: tuple[int, str, int], stamp: tuple) -> dict[str, np.ndarray] | None:
+        with self._lock:
+            found = self._kept.get(key)
+            if found is None or found[0] != stamp:
+                return None
+            self._kept.move_to_end(key)
+            arrays = found[1]
+        return {name: array.copy() for name, array in arrays.items()}
+
+    def put(self, key: tuple[int, str, int], stamp: tuple, arrays: dict[str, np.ndarray]) -> None:
+        kept = {name: np.array(array, copy=True) for name, array in arrays.items()}
+        with self._lock:
+            self._kept[key] = (stamp, kept)
+            self._kept.move_to_end(key)
+            while len(self._kept) > self.most:
+                self._kept.popitem(last=False)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._kept.clear()
+
+    def __len__(self) -> int:
+        return len(self._kept)
+
+
+KEPT = KeptArrays()
+
+
+def _stamp(row: Any) -> tuple | None:
+    """The measurement a song's stored arrays came from, or None when that can't be told."""
+    if row["version"] is None or not row.get("analysed_at"):
+        return None
+    return (row["content_hash"], row["audio_id"], int(row["version"]), str(row["analysed_at"]))
+
+
 def load_song(
     store: EngineStore, artifacts: ArtifactStore, song_id: int, *, legacy: Path | None = None
 ) -> SongInfo:
@@ -301,22 +364,29 @@ def load_songs(
         if row is None or row["duration"] is None:
             missing.append(song_id)
             continue
-        try:
-            features = _arrays(
-                store,
-                artifacts,
-                song_id,
-                row["content_hash"],
-                row["version"],
-                song_arrays(),
-                legacy,
-                row["audio_id"],
-            )
-        except (ArtifactMissing, OSError):
-            # no stored arrays, or an old features file that is gone or can't be read: a song
-            # loaded alone is skipped for the same reasons (`planner.reel.load_library`)
-            missing.append(song_id)
-            continue
+        # kept from an earlier read of the same measurement (module notes); never a Desktop's
+        stamp = _stamp(row) if legacy is None else None
+        key = (id(store.engine), str(store.workspace_id), song_id)
+        features = KEPT.get(key, stamp) if stamp is not None else None
+        if features is None:
+            try:
+                features = _arrays(
+                    store,
+                    artifacts,
+                    song_id,
+                    row["content_hash"],
+                    row["version"],
+                    song_arrays(),
+                    legacy,
+                    row["audio_id"],
+                )
+            except (ArtifactMissing, OSError):
+                # no stored arrays, or an old features file that is gone or can't be read: a
+                # song loaded alone is skipped for the same reasons (`planner.reel.load_library`)
+                missing.append(song_id)
+                continue
+            if stamp is not None:
+                KEPT.put(key, stamp, features)
         found.append(build_song(row, features, lyrics_of.get(song_id), corrections.get(song_id)))
     return found, missing
 
@@ -351,6 +421,9 @@ def load_features(
 
 __all__ = [
     "FEATURES_KIND",
+    "KEPT",
+    "KEPT_SONGS",
+    "KeptArrays",
     "audio_features_key",
     "features_key",
     "load_features",

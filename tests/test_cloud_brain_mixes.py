@@ -262,3 +262,72 @@ def test_the_export_carries_the_mix_tables(cloud):
     assert [row["song_id"] for row in rows["current_mix"]] == [a, b]
     assert [row["name"] for row in rows["drafts"]] == ["Kept"]
     assert {row["key"] for row in rows["mix_values"]} >= {"mix_undo"}
+
+
+def _three_versions(cloud, mix_id: str = "cm-3"):
+    """A Cloud mix saved three times: [a], then [a, b], then [b, a, c]."""
+    from selecta.mix_contract import SongRef, new_contract
+
+    a, b, c = cloud["ids"][:3]
+    with cloud["engine"].connect() as connection:
+        sha = dict(
+            connection.exec_driver_sql(
+                "SELECT id, content_sha256 FROM local_songs WHERE id IN (?, ?, ?)", (a, b, c)
+            ).all()
+        )
+    ref = {song: SongRef(source="cloud", id=f"asset-{song}", title=f"S{song}", sha256=sha[song])
+           for song in (a, b, c)}
+    first = new_contract(mix_id, "Saved often", "cloud", [ref[a]])
+    second = first.edited(songs=[ref[a], ref[b]])
+    third = second.edited(songs=[ref[b], ref[a], ref[c]])
+    return (a, b, c), [(third, 3.0), (first, 1.0), (second, 2.0)]
+
+
+def test_a_cloud_mixs_earlier_versions_come_in_as_its_drafts_earlier_revisions(cloud, monkeypatch):
+    """T-20261126-6080: the older Make a Mix page's Restore version is gone with the page; the
+    draft a Cloud mix becomes steps back through its earlier versions with Undo."""
+    from selecta import cloud_mixes
+
+    client = cloud["client"]
+    (a, b, c), saved = _three_versions(cloud)
+    monkeypatch.setattr(cloud_mixes, "_all_revisions", lambda conn, ws: saved)
+    store = EngineStore(cloud["engine"], _workspace(cloud))
+    assert mix_import.import_cloud_mixes(store) == {"drafts": 1, "songs_left_out": 0}
+    assert mix_import.import_cloud_mixes(store) == {"drafts": 0, "songs_left_out": 0}
+    draft = client.get("/api/drafts", headers=_auth(ALICE)).json()["drafts"][0]["id"]
+    now = client.get(f"/api/mix?draft={draft}", headers=_auth(ALICE))
+    assert _order(now) == [b, a, c] and now.json()["can_undo"] is True
+    back = client.post(f"/api/mix/undo?draft={draft}", headers=_auth(ALICE))
+    assert _order(back) == [a, b]
+    assert back.json()["undone"] == "the changes after version 2"
+    first = client.post(f"/api/mix/undo?draft={draft}", headers=_auth(ALICE))
+    assert _order(first) == [a] and first.json()["can_undo"] is False
+    assert first.json()["name"] == "Saved often"
+
+
+def test_a_draft_imported_before_keeps_its_own_changes_on_top_of_the_versions(cloud, monkeypatch):
+    from selecta import cloud_mixes
+
+    client, engine = cloud["client"], cloud["engine"]
+    (a, b, c), saved = _three_versions(cloud, "cm-4")
+    monkeypatch.setattr(cloud_mixes, "_all_revisions", lambda conn, ws: saved)
+    store = EngineStore(engine, _workspace(cloud))
+    mix_import.import_cloud_mixes(store)
+    draft = client.get("/api/drafts", headers=_auth(ALICE)).json()["drafts"][0]["id"]
+    # as a draft imported with its latest version only, then changed once by the member
+    own = f'[{{"label": "move a song", "name": "Saved often", "items": [[{c}, null, 0]]}}]'
+    with engine.begin() as connection:
+        connection.exec_driver_sql("DELETE FROM mix_imports WHERE source = 'cloud_versions'")
+        connection.exec_driver_sql("UPDATE drafts SET history = ? WHERE id = ?", (own, draft))
+    assert mix_import.import_cloud_mixes(store) == {"drafts": 0, "songs_left_out": 0}
+    undo = f"/api/mix/undo?draft={draft}"
+    assert _order(client.post(undo, headers=_auth(ALICE))) == [c]
+    assert _order(client.post(undo, headers=_auth(ALICE))) == [a, b]
+    assert _order(client.post(undo, headers=_auth(ALICE))) == [a]
+    # once: running again puts nothing more under it
+    mix_import.import_cloud_mixes(store)
+    with engine.connect() as connection:
+        left = connection.exec_driver_sql(
+            "SELECT history FROM drafts WHERE id = ?", (draft,)
+        ).scalar_one()
+    assert left == "[]"

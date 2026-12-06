@@ -39,7 +39,8 @@ const EM_DASH = String.fromCharCode(0x2014);
 
 type Options = { features?: Record<string, boolean>; local?: boolean; plan?: string; locks?: Record<string, string>; standing?: BillingStanding; rooms?: Account['rooms'] };
 function account({ features = {}, local = false, plan = 'free', locks = {}, standing, rooms }: Options = {}): Account {
-  const base = cloudAccount({ plan });
+  // a local-first account keeps no songs in a cloud library
+  const base = cloudAccount({ plan, ...(local ? { used: 0 } : {}) });
   return {
     ...base,
     features,
@@ -120,7 +121,7 @@ describe('plan cards that sell the job (billing.plan_jobs)', () => {
     show();
     expect(headline('Standard')).toBe(PLAN_JOBS.standard);
     expect(headline('Premium')).toBe(PLAN_JOBS.premium);
-    expect(planCard('Standard')).toHaveTextContent('50 GB of Cloud storage. More room for your working library.');
+    expect(planCard('Standard')).toHaveTextContent('50 GB of Cloud storage. More room in your cloud library.');
     expect(planCard('Premium')).toHaveTextContent('100 GB of Cloud storage. Priority processing and guest request rooms.');
     expect(screen.getByTestId('every-plan')).toBeInTheDocument();
   });
@@ -163,7 +164,7 @@ describe('plan cards that sell the job (billing.plan_jobs)', () => {
   it('off for a hosted account: the storage headline and its one line, as before', () => {
     show({ features: { 'billing.plan_jobs': false } });
     expect(headline('Standard')).toBe('50 GB');
-    expect(planCard('Standard').querySelector('.cloud-plan-headline + p')).toHaveTextContent(/^More room for your working library\.$/);
+    expect(planCard('Standard').querySelector('.cloud-plan-headline + p')).toHaveTextContent(/^More room in your cloud library\.$/);
     expect(planCard('Premium').querySelector('.cloud-plan-headline + p')).toHaveTextContent(/^Priority processing and guest request rooms\.$/);
     expect(document.body.textContent).not.toMatch(/of (Cloud )?storage\./);
   });

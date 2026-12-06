@@ -3,6 +3,7 @@ import { flagOn } from '../flags';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { apiOrigin } from './api';
 import { reportOk } from './connection';
+import { setStreamLive } from './quietPolls';
 
 // One server-sent event stream per signed-in tab (docs/saas/11-ui-ux.md §11.3).
 //
@@ -207,9 +208,11 @@ export function useCloudEvents({ token, workspaceId, onEvent, refresh, pollMs = 
         if (next === 'live' && previous.current === 'polling') void handlers.current.refresh();
         previous.current = next;
         setState(next);
+        // cloud.quiet_polls: lists the stream announces are read on its events while it is live
+        setStreamLive(next === 'live');
       },
     });
-    return () => stream.close();
+    return () => { stream.close(); setStreamLive(false); };
   }, [workspaceId, fetchImpl]);
 
   useVisiblePoll(() => handlers.current.refresh(), pollMs, state === 'polling');

@@ -386,4 +386,5 @@ def test_the_page_jobs_have_their_flags():
                     local_seeds.FLAG):
         assert flag_id in known, flag_id
     assert known[cloud_jobs.FLAG].requires == ("lucy.dj_tools",)
-    assert cloud_port.MEASURED_FIELDS == ("bpm", "key", "energy")
+    assert cloud_port.MEASURED_FIELDS == (
+        "bpm", "key", "energy", "blendable", "intro_bars", "outro_bars")

@@ -46,7 +46,7 @@ def _with_facts(info: SongInfo, voice: np.ndarray, energy: np.ndarray) -> SongIn
 
 
 def _a(kit, song: dict) -> SongInfo:
-    info = kit.song_info(song, -13.0, -3.0)
+    info = kit.song_info(song)
     bars = int(info.bar_starts.size)
     voice = np.zeros(bars, dtype=np.float32)
     voice[8:24] = 0.8
@@ -55,7 +55,7 @@ def _a(kit, song: dict) -> SongInfo:
 
 
 def _b(kit, song: dict) -> SongInfo:
-    info = kit.song_info(song, -15.5, -4.0)
+    info = kit.song_info(song)
     bars = int(info.bar_starts.size)
     voice = np.zeros(bars, dtype=np.float32)
     voice[8:24] = 0.8

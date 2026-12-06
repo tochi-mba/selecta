@@ -28,6 +28,12 @@ Recounted from each checklist's own task lines by `src/selecta/audit/checklist_s
 
 ---
 
+# SelectaDJ - Desktop and Cloud Lucy's tables (2026-12-06)
+
+**Proposed:** [ADR-0491](adr-0491-desktop-and-cloud-lucy-keep-their-own-conversation-tables.md), from the to-do clear (T-20261126-83c2). Desktop Lucy's tables stay in the person's library and Cloud Lucy's in the multi-tenant database: their conversations, turns, messages and events are close cousins but their proposals are different models of saving, so the record shares code (`lucy.core`), not tables, and copies no conversation. Nothing to build.
+
+---
+
 # SelectaDJ - One Lucy runtime (2026-11-29)
 
 **Accepted by the owner on 2026-11-29:** [ADR-0490](adr-0490-one-lucy-runtime-weftai-in-cloud-and-on-the-desktop.md), programme prefix LR, branch `feat/lucy-one-runtime` (pull request #187), behind `lucy.cloud_plans`. Both assistants called Lucy, the desktop one and the Cloud one, run on WeftAI through one registry bundle per profile, so product facts and tools are generated from code and cannot drift apart. The record says a tier is switched on only when the evaluation gates hold; on 2026-11-29 the owner switched the plan path on for every plan on a part evaluation (the model calls gate was not met), so `lucy.cloud_plans` is on by default and the plain Cloud tools stay as the way back for one release. It changes one row of [ADR-0476](adr-0476-lucy-in-cloud.md), which carries a dated note. 7 of 14 tasks implemented and 1 in progress (the evaluation, run partly); 0 independently Verified.

@@ -6,6 +6,7 @@ import { useApi } from '../requestContext';
 import { gb, storageWords } from '../lib';
 import { PageLink } from '../shell/PageLink';
 import { Action, Dialog, Problem, Skeleton, Status } from '../ui/controls';
+import { CopyButton } from '../ui/CopyButton';
 import { Field, Slider } from '../ui/primitives';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { ViewProps } from './shared';
@@ -755,7 +756,6 @@ export function Diagnostics() {
   const { get } = useApi();
   const [info, setInfo] = useState<Record<string, unknown> | null>(null);
   const [failed, setFailed] = useState(false);
-  const [copied, setCopied] = useState(false);
   const load = useCallback(() => get<Record<string, unknown>>('/diagnostics').then((next) => {
     setInfo(next);
     setFailed(false);
@@ -780,14 +780,7 @@ export function Diagnostics() {
         <pre className="diagnostics" tabIndex={0}>{text}</pre>
       </details>
       <div className="row wrap">
-        {canCopy && (
-          <Action run={async () => {
-            await navigator.clipboard.writeText(text);
-            setCopied(true);
-          }}>
-            {copied ? 'Copied' : 'Copy'}
-          </Action>
-        )}
+        {canCopy && <CopyButton text={text} said="Diagnostics copied.">Copy</CopyButton>}
         <Action run={load}>Check again</Action>
       </div>
     </section>

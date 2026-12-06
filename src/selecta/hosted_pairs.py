@@ -36,6 +36,7 @@ from selecta import hosted_brain, hosted_caps, hosted_refresh, hosted_render, ho
 from selecta.config import SAMPLE_RATE
 from selecta.hosted_context import ask, pair_context
 from selecta.persistence import transaction
+from selecta.planner_core import techniques
 from selecta.scheduling.policy import Lane
 from selecta.storage.keys import original_key
 
@@ -156,9 +157,10 @@ def _reusable_seam(
     core: Mapping[str, str] | None = None,
 ) -> tuple[Any, str, str | None] | None:
     """Reuse an already-rendered, audit-passed Cloud seam for (a, b) whose move is fresh for this
-    mix context (not rated bad, not avoided, not repeating the immediately preceding move, and
-    respecting `leave_after`) so identical song pairs never burn worker CPU twice. A failed read
-    is logged and the seam is rendered (C4: a wrong import here once hid every reuse).
+    mix context (not rated bad, not avoided, not repeating the immediately preceding move, using
+    no technique the mix's ledger refuses (`planner_core.techniques`), and respecting
+    `leave_after`) so identical song pairs never burn worker CPU twice. A failed read is logged
+    and the seam is rendered (C4: a wrong import here once hid every reuse).
 
     Only a seam that sounds as one asked for now would is reused: made by this render version,
     with the craft flags and tone facts this seam's key names (`core`, `hosted_render._core_part`),
@@ -231,6 +233,7 @@ def _reusable_seam(
                 int(used.get(r["style"], 0)),
             )
         )
+        ledger, now = techniques.from_context(mix_context)
         for cand in eligible:
             prefix = cand["key"][1:]
             art_row = conn.execute(
@@ -241,6 +244,12 @@ def _reusable_seam(
                 )
             ).mappings().first()
             if art_row is None or not _sounds_as_now(conn, workspace_id, art_row, core):
+                continue
+            settings = (art_row["provenance"] or {}).get("settings") or {}
+            made_with = _techniques(settings.get("techniques")) or [str(cand["style"])]
+            if not techniques.allowed(made_with, ledger, now=now):
+                # the ledger a fresh render's planner hears (`move_fit._variety_delta`): a trick
+                # the crowd notices keeps its distance, reused or not
                 continue
             if isinstance(leave_after, int | float):
                 cues = hosted_render._cues(art_row)
@@ -388,7 +397,7 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
                shape: dict[str, Any] | str | None = None,
                leave_after: float | None = None,
                played: Sequence[Mapping[str, Any]] | None = None,
-               at: float | None = None) -> dict[str, Any]:
+               at: float | None = None, lite: bool = False) -> dict[str, Any]:
     """Ask for the hand-off from song `a` to song `b` and say where it stands (module notes).
 
     `leave_after` is where the seam into song `a` hands over (its `b_source_end`), as the
@@ -401,7 +410,8 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
     and, when refused, `code`: `allowance_used` or `not_admitted`), `planned_move`, `move`,
     `passed`, `fell_back`, `checks`, `files` ({a, b}, each `{url, sha256, sample_rate,
     seconds}` or null while preparing), `levels` when ready, queued or running (each song's
-    loudness known) and, only when ready, `clip`.
+    loudness known) and, only when ready, `clip`. With `lite` (`cloud.data_saver`) each file and
+    the clip also name a compressed copy for a phone plan (`hosted_lite.add`).
     """
     from selecta import hosted_estimate
 
@@ -480,6 +490,7 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
     keep_in_store(engine, workspace_id, analysed, [rendered] if rendered else [], read_object,
                   client, buckets)
     paused = None
+    copies = _copies(work, workspace_id, lane, created_by, client, buckets) if lite else None
     if move == "stem_studio" and shape is not None:
         if studio_wanted:
             try:
@@ -492,7 +503,7 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
                 seam["state"] = "queued"
             except LookupError:
                 seam.update(state="failed", why="Open the Studio to prepare stems first.")
-        return _answer(workspace_id, songs, seam, playback, client, buckets, paused)
+        return _answer(workspace_id, songs, seam, playback, client, buckets, paused, copies)
     if wanted is not None:
         refused, by_allowance = make(engine, work, workspace_id, wanted, lane, created_by,
                                      durations)
@@ -503,10 +514,23 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
             with transaction(engine, workspace_id) as conn:
                 paused = hosted_caps.used_up(conn, workspace_id, hosted_caps.TRANSITIONS,
                                              refused=True)
-    return _answer(workspace_id, songs, seam, playback, client, buckets, paused)
+    return _answer(workspace_id, songs, seam, playback, client, buckets, paused, copies)
 
 
-def _answer(workspace_id, songs, seam, playback, client, buckets, paused) -> dict[str, Any]:
+def _copies(work, workspace_id, lane, created_by, client, buckets):
+    """cloud.data_saver: what names each compressed copy in an answer (`hosted_lite.add`), or None
+    with the flag off, when the answer is exactly as before."""
+    from selecta import hosted_lite
+
+    if not hosted_lite.on():
+        return None
+    return lambda answer, songs, row: hosted_lite.add(
+        answer, songs, row, work=work, workspace_id=workspace_id, lane=lane,
+        created_by=created_by, client=client, buckets=buckets)
+
+
+def _answer(workspace_id, songs, seam, playback, client, buckets, paused,
+            copies=None) -> dict[str, Any]:
     row = seam.pop("row")
     seam.pop("index")
     answer: dict[str, Any] = {
@@ -530,6 +554,8 @@ def _answer(workspace_id, songs, seam, playback, client, buckets, paused) -> dic
         answer["levels"] = _song_levels(*songs)
     if paused:
         answer["allowance_used"] = paused
+    if copies is not None:
+        copies(answer, songs, row if answer["clip"] is not None else None)
     return answer
 
 
@@ -538,8 +564,9 @@ def _file(workspace_id, song, playback, client, buckets) -> dict[str, Any] | Non
     url = hosted_render._sign(client, buckets, key, workspace_id) if key else None
     if not url or not song.get("file_sha256"):
         return None
-    # a playback file keeps its original's rate (`play.proxy`); the clip is made at 44.1 kHz
-    return {"url": url, "sha256": song["file_sha256"], "sample_rate": song["sample_rate"],
+    # a playback file is made at 44.1 kHz (`proxies.PLAYBACK_RATE`), and one that plays as it is
+    # already is, like the clip
+    return {"url": url, "sha256": song["file_sha256"], "sample_rate": SAMPLE_RATE,
             "seconds": song["duration_s"]}
 
 
@@ -610,19 +637,18 @@ def _song_levels(a: dict, b: dict) -> dict[str, float] | None:
 
 
 def worker_gain_db(loudness: tuple[float, float] | None) -> float | None:
-    """`SongInfo.gain_db` for this loudness, clamped and rounded identically to
-    `hosted_render.gain_db` so preview playback and exported mixes match in loudness."""
-    from selecta.analysis.song import PEAK_CEILING_DB, TARGET_LUFS
-    from selecta.hosted_render import GAIN_RANGE_DB
+    """`SongInfo.gain_db` for this loudness (`analysis.song.level_db`, the one rule), rounded as
+    `hosted_render.gain_db` rounds it, so preview playback and exported mixes match in loudness.
+    None when the loudness is unknown or either number isn't finite (a silent file measures minus
+    infinity), so the pair plays live rather than at a guess."""
+    from selecta.analysis.song import level_db
 
     if loudness is None:
         return None
     lufs, peak = loudness
-    gain = float(min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peak))
-    if not math.isfinite(gain):
+    if not (math.isfinite(lufs) and math.isfinite(peak)):
         return None
-    low, high = GAIN_RANGE_DB
-    return round(float(min(high, max(low, gain))), 3)
+    return round(level_db(lufs, peak), 3)
 
 
 def _finite(value: Any) -> bool:

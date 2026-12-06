@@ -170,10 +170,10 @@ def test_a_confirmed_pair_that_has_to_move_gets_the_key_moved_blend_first():
     options = enumerate_candidates(a, b, chords=Lined(32, 8, 8, 5))
     first = options[0]
     # a blend over the shared bars, A leaving where they end and B's shared bars last in the
-    # overlap; smart routing (`planner.smart_routing`) weighs the 16-bar one into B's start a
-    # little above the 8 bars of the shared chords alone, and both move B
-    assert (first.exit_cue.bar, first.entry_cue.bar + first.bars) == (40, 16)
-    assert first.bars in (8, 16)
+    # overlap: the shared bars alone, the very overlap the member heard B moved over, never a
+    # longer one that would move B over bars they did not hear (T-20261204-7673)
+    assert (first.exit_cue.bar, first.entry_cue.bar, first.bars) == (40, 8, 8)
+    assert {o.bars for o in options if o.key_move} == {8}
     assert first.recipe.beatmatched and first.key_move == 5
     assert first.reasons[0] == f"{CONFIRMED} once Song 2 moves 5 semitones"
     assert first.reasons[-1] == moved_words(a, b, 5) == (
@@ -200,6 +200,20 @@ def test_a_confirmed_pair_that_has_to_move_gets_the_key_moved_blend_first():
     end = script.overlap[1]
     assert end - 1e-3 <= script.b.key_move.back <= script.duration - 0.03
     assert script.meta["key_move"]["words"] == first.reasons[-1]
+
+
+def test_a_family_that_blends_longer_still_gets_the_overlap_the_member_heard():
+    # dance blends 16 or 32 bars without smart routing, so no 8-bar blend of its own; the 8 bars
+    # the member heard moved are still offered, for that blend alone
+    a, b = (dataclasses.replace(song, family="dance") for song in _pair())
+    with flags.bound({"planner.smart_routing": False}):
+        plain = enumerate_candidates(a, b)
+        options = enumerate_candidates(a, b, chords=Lined(32, 8, 8, 5))
+    assert plain and all(o.bars != 8 for o in plain if o.recipe.beatmatched)
+    eights = [o for o in options if o.recipe.beatmatched and o.bars == 8]
+    assert eights
+    assert all(o.key_move == 5 and (o.exit_cue.bar, o.entry_cue.bar) == (40, 8) for o in eights)
+    assert all(o.key_move == 0 for o in options if o.bars != 8)
 
 
 def test_the_move_is_weighed_on_the_key_it_will_sound_in():

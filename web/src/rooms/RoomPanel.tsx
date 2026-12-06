@@ -12,8 +12,11 @@ import { groupGuests, guestPresence, presenceChanges, screenPresence } from './p
 import type { LimitBounds } from './RoomLimits';
 import { RoomRequests, type RoomRequestsMix } from './RoomRequests';
 import { RoomSettings, SettingsSection, type RoomSettingsValue, type SettingsGroup } from './RoomSettings';
-import { CopyWords, RoomQrScreen, RoomShare, useCopyLink } from './RoomShare';
+import { CopyLink, RoomQrScreen, RoomShare } from './RoomShare';
 import { RoomRecap } from './RoomRecap';
+import { blendsThisVisit } from '../views/firstListen';
+import { MixRecapCard } from '../views/MixRecapCard';
+import { blendsInRoom, lastRoomClosed } from '../views/mixRecap';
 import { RoomSocial, type SocialSettings } from './RoomSocial';
 import { flagOn } from '../flags';
 import { RoomStart, type FreeRoom, type RoomTier } from './RoomStart';
@@ -82,8 +85,11 @@ const SAID_MS = 2500;
 /** How recently a guest joined, in seconds, for their mark to pop in as they appear. */
 const JUST_JOINED_S = 15;
 
-export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn = true, playHereOn = true, freshOnly = false, origin = window.location.origin, onPlans }: {
+export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesOn = true, displayOn = true, playHereOn = true, freshOnly = false, origin = window.location.origin, onPlans }: {
   api: Api; workspaceId: string; locked?: string; votesOn?: boolean; displayOn?: boolean; playHereOn?: boolean; origin?: string;
+  /** A plan without Rooms keeps the totals of the rooms it hosted (T-20261129-2b49): true when
+   * `rooms.recap` is off only because the plan locks Rooms (the account names its plan). */
+  pastRecaps?: boolean;
   /** ADR-0422 (rooms.nickname_confirm): a poll that overlapped one of the host's own changes is dropped. */
   freshOnly?: boolean;
   /** Opens Plan & billing, where this shell can: the used free room then offers the way there. */
@@ -184,7 +190,6 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   };
 
   const link = panel?.join_path ? `${origin}${panel.join_path}` : '';
-  const { copied, copy } = useCopyLink(link, showProblem);
 
   // The free room's one line: shown on the first visit to that room on this device, and for
   // the whole of that visit, so it never leaves while it is being read. A browser that keeps
@@ -212,13 +217,18 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   );
 
   if (locked && !panel) {
-    if (used) return used;
+    // the rooms this account hosted before keep their totals, above the line about the plan
+    const recaps = pastRecaps && <RoomRecap api={api} workspaceId={workspaceId} tell={tell} />;
+    if (used) return <>{recaps}{used}</>;
     const plan = `${locked[0]?.toUpperCase()}${locked.slice(1)}`;
     return (
-      <section className="room-panel room-card room-invite" aria-labelledby="room-title">
-        <h2 id="room-title">Rooms <span className="room-plan">{plan}</span></h2>
-        <p className="room-lede">Share a QR code at a party and let guests ask for songs from your library, from their own phones. Rooms are part of {plan}.</p>
-      </section>
+      <>
+        {recaps}
+        <section className="room-panel room-card room-invite" aria-labelledby="room-title">
+          <h2 id="room-title">Rooms <span className="room-plan">{plan}</span></h2>
+          <p className="room-lede">Share a QR code at a party and let guests ask for songs from your library, from their own phones. Rooms are part of {plan}.</p>
+        </section>
+      </>
     );
   }
 
@@ -240,10 +250,14 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
     // the free room is used: its totals stay, and the form that would open another gives way
     // to the plain line about it
     const start = used || <RoomStart api={api} workspaceId={workspaceId} offline={offline ?? ''} free={first?.state === 'available' ? first : null} tier={tier} open={(name, roomSettings) => act('/rooms', { method: 'POST', body: JSON.stringify({ name, settings: roomSettings ?? {} }) }, opened(name)).then((ok) => { if (ok) setJustOpened(true); return ok; })} />;
+    // T-20261130-60e7 (listen.mix_recap): the room that ended in this visit, in the blends heard
+    // here while it was open, with the measurements of the mix that played them
+    const ended = lastRoom.current || lastRoomClosed();
+    const played = ended ? <MixRecapCard kind="room" mix={requests?.playback?.mix ?? []} heard={blendsInRoom(ended, blendsThisVisit())} /> : null;
     // ADR-0488: the rooms this account has hosted leave their totals above the form for the next
     // (read again when a room has just ended here)
-    if (!flagOn('rooms.recap')) return start;
-    return <><RoomRecap key={lastRoom.current} api={api} workspaceId={workspaceId} tell={tell} />{start}</>;
+    if (!flagOn('rooms.recap')) return <>{played}{start}</>;
+    return <><RoomRecap key={lastRoom.current} api={api} workspaceId={workspaceId} tell={tell} />{played}{start}</>;
   }
 
   const room = panel.room;
@@ -355,7 +369,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
           </p>
         </div>
         <div className="room-head-actions">
-          <Action type="button" run={copy}><CopyWords copied={copied}>Copy link</CopyWords></Action>
+          <CopyLink link={link}>Copy link</CopyLink>
           <button type="button" onClick={() => { setQrFrom(null); setQrOpen(true); }}><Icon name="expand" size="toolbar" /> Show QR<span className="room-qr-more"> full screen</span></button>
           <Menu className="room-menu" title="Room options" label={<><Icon name="more" /><VisuallyHidden>Room options</VisuallyHidden></>}>
             <MenuItem onClick={() => void lock()}>{isLocked ? 'Unlock room' : 'Lock room'}</MenuItem>
@@ -376,7 +390,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
 
       <div className="room-grid">
         <div className="room-side">
-          <RoomShare name={room.name} code={panel.code} link={link} copied={copied} copy={copy} onFullScreen={(from) => { setQrFrom(from ?? null); setQrOpen(true); }} arriving={justOpened} />
+          <RoomShare name={room.name} code={panel.code} link={link} onFullScreen={(from) => { setQrFrom(from ?? null); setQrOpen(true); }} arriving={justOpened} />
           <section className="room-card room-guests" aria-labelledby="guests-title">
             <header className="room-card-head">
               <h3 id="guests-title" data-testid="room-guests-heading">Guests</h3>
@@ -416,7 +430,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
                 <Icon name="request" size="hero" />
                 <p><b>No requests yet</b></p>
                 <p>Songs your guests ask for appear here, ready to add to your mix.</p>
-                <Action type="button" run={copy}><CopyWords copied={copied}>Copy invite link</CopyWords></Action>
+                <CopyLink link={link}>Copy invite link</CopyLink>
               </div>
             )}
           />

@@ -292,6 +292,7 @@ def add_flag_switch(app) -> None:
     """Test only: change this server's flags without restarting it, so the browser sweep can try
     each one off in turn. Never part of the real app. It goes ahead of the site's files, which
     would otherwise answer every address."""
+    import psutil
     from fastapi import APIRouter, Body
 
     from selecta import flags
@@ -300,7 +301,24 @@ def add_flag_switch(app) -> None:
 
     @router.post("/api/test/flags")
     def switch(body: dict = Body(default={})) -> dict:  # noqa: B008
-        flags.use(str(body.get("flags", "")))
+        chosen = str(body.get("flags", ""))
+        flags.use(chosen)
+        if os.environ.get("SELECTA_FLAGS", "") != chosen:
+            # The seam worker is a process of its own that read SELECTA_FLAGS when it started, and
+            # a seam's key carries every sound-changing flag (planner_core.moves.craft_salt,
+            # df689c00). Left on the old flags it renders under keys this app never asks for, so
+            # nothing ever gets ready. It stops here, and the next ask starts it with these flags,
+            # as a real app's worker always shares the app's. Processes started later read them too.
+            os.environ["SELECTA_FLAGS"] = chosen
+            workers = []
+            for child in psutil.Process().children(recursive=True):
+                try:
+                    if "selecta.seam_worker" in child.cmdline():
+                        child.terminate()
+                        workers.append(child)
+                except psutil.Error:
+                    pass  # it has already gone
+            psutil.wait_procs(workers, timeout=10)
         return flags.snapshot()
 
     app.router.routes[:0] = router.routes

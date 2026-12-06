@@ -40,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from cloud_rehearsal import Rehearsal  # noqa: E402
 from test_cloud_jobs_support import make_store, worker  # noqa: E402
 
+from selecta import flags  # noqa: E402
 from selecta.flags import rules as flag_rules  # noqa: E402
 from selecta.flags.rules import RulesCache  # noqa: E402
 from selecta.hosted_coexistence.grandfather import build_grandfather_rules  # noqa: E402
@@ -62,7 +63,7 @@ def _free_port() -> int:
 
 
 @pytest.fixture(scope="module")
-def server():
+def built():
     # The e2e server is built to own its process: it sets SELECTA_* variables and swaps the R2
     # and Stripe clients module-wide. In-process, put all of that back for the tests after us.
     from selecta.billing import api as billing_api
@@ -72,12 +73,24 @@ def server():
     r2_client, stripe_client = storage_api.R2Client, billing_api.HttpStripeClient
     rehearsal = Rehearsal(_free_port())
     try:
-        yield rehearsal
+        yield rehearsal, os.environ.get(flags.ENV, "")
     finally:
         rehearsal.close()
         storage_api.R2Client, billing_api.HttpStripeClient = r2_client, stripe_client
         os.environ.clear()
         os.environ.update(environ)
+
+
+@pytest.fixture
+def server(built, monkeypatch):
+    """The server with the flags its build chose. Every test starts from the build's defaults
+    (conftest's `_every_flag_at_its_default` drops SELECTA_FLAGS), which would give this server
+    `storage.upload_check_worker`, on by default since ba1bd515: an upload would then say Checking
+    for a worker this server does not run (tests/e2e_cloud_server.py turns it off for that)."""
+    rehearsal, chosen = built
+    monkeypatch.setenv(flags.ENV, chosen)
+    flags.use(None)
+    return rehearsal
 
 
 def _grant(r: Rehearsal, workspace_ids: list[str]) -> None:

@@ -1,8 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Api } from './api';
-import { MusicStorageSection, STORAGE_CHOICES, SWITCH_WORDS } from './MusicStorageSettings';
+import { ASSET_PAGE, MusicStorageSection, SONG_PAGE, STORAGE_CHOICES, SWITCH_WORDS } from './MusicStorageSettings';
 import { migrationProgressLine, type StorageMigrationSummary } from './musicStorageMode';
 import { RestoreCloudLibrary } from './RestoreCloudLibrary';
 
@@ -151,49 +151,215 @@ describe('saving the cloud library to this device', () => {
     });
     const { container } = render(<MusicStorageSection api={api as unknown as Api} workspaceId="ws-1" />);
     expect(await screen.findByRole('heading', { name: 'Save your cloud library to this device' })).toBeInTheDocument();
-    expect(api).toHaveBeenCalledWith('/assets?limit=200', undefined, 'ws-1');
-    expect(api).toHaveBeenCalledWith('/local-media/songs?limit=100', undefined, 'ws-1');
+    // the most each route takes: a bigger page is refused by the server (T-20261129-744e)
+    expect(api).toHaveBeenCalledWith(`/assets?limit=${ASSET_PAGE}`, undefined, 'ws-1');
+    expect(api).toHaveBeenCalledWith(`/local-media/songs?limit=${SONG_PAGE}`, undefined, 'ws-1');
+    expect([ASSET_PAGE, SONG_PAGE]).toEqual([100, 1000]);
     expect(container.querySelector('.boxed, .stack')).toBeNull();
     expect(screen.getByText('2 songs in your cloud library have not been checked on this device yet.')).toBeInTheDocument();
   });
 
-  it('reports each saved song under its own catalogue id, never its place in the list', async () => {
-    const bytes = new Uint8Array([1, 2, 3]).buffer;
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    const sha = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-    const written: string[] = [];
-    const folder = {
-      values: async function* values() { /* an empty folder */ },
-      getFileHandle: async (name: string) => ({ createWritable: async () => ({ write: async () => { written.push(name); }, close: async () => undefined }) }),
-    };
-    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => folder));
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, arrayBuffer: async () => bytes })));
-    const reported: unknown[] = [];
-    const api = vi.fn(async (path: string, init?: RequestInit) => {
-      if (path.endsWith('/playback-url')) return { url: 'https://files.example/one' };
-      if (path === '/account/music-storage/migration/item') { reported.push(JSON.parse(String(init?.body))); return { migration: {} }; }
+  it('reads every upload, however many pages, and stops on a cursor seen before', async () => {
+    let pages = 0;
+    const api = vi.fn(async (path: string) => {
+      if (path === '/account/music-storage') return restoringState;
+      if (path.startsWith('/local-media/songs')) return { songs: [] };
+      if (path.startsWith('/assets?')) {
+        pages += 1;
+        // 150 pages of one upload, then the same cursor again
+        const asset = { ...assets[0], id: `a${pages}`, sha256: `${pages}`.padStart(8, '0') };
+        return { assets: [asset], next_cursor: pages < 150 ? `page-${pages}` : 'page-149' };
+      }
       throw new Error(`unexpected ${path}`);
     });
+    vi.stubGlobal('showDirectoryPicker', vi.fn());
     try {
-      render(<RestoreCloudLibrary api={api as unknown as Api} workspaceId="ws-1" modeRevision={3} assets={[
-        // the catalogue calls this song 812; it is first in the list, which is not its id
-        { assetId: 'a1', songId: 812, fileName: 'One.flac', sha256: sha, size: 3 },
-        // an upload that is no catalogue song: saved all the same, with nothing to report
-        { assetId: 'a2', songId: null, fileName: 'Two.flac', sha256: sha.toUpperCase(), size: 3 },
-      ]} />);
-      await userEvent.click(screen.getByRole('button', { name: 'Choose a folder for 2 songs' }));
-      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('2 of 2 songs checked on this device'));
-      expect(reported).toEqual([{ mode_revision: 3, song_id: 812, state: 'verified', asset_id: 'a1' }]);
-      expect(written).toEqual(['One.flac', 'Two.flac']);
-      expect(screen.queryByRole('alert')).toBeNull();
+      render(<MusicStorageSection api={api as unknown as Api} workspaceId="ws-1" />);
+      expect(await screen.findByRole('button', { name: 'Choose a folder for 152 songs' })).toBeInTheDocument();
+      expect(pages).toBe(150);
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
   it('a browser that cannot save into a folder is pointed at Download a copy, not at a dead button', () => {
-    render(<RestoreCloudLibrary api={vi.fn() as unknown as Api} workspaceId="ws-1" modeRevision={3} assets={[{ assetId: 'a1', songId: 1, fileName: 'One.flac', sha256: 'aa', size: 3 }]} />);
+    render(<RestoreCloudLibrary api={vi.fn() as unknown as Api} workspaceId="ws-1" modeRevision={3} left={1} assets={[{ assetId: 'a1', songId: 1, fileName: 'One.flac', sha256: 'aa', size: 3 }]} />);
     expect(screen.queryByRole('button', { name: /Choose a folder/ })).toBeNull();
     expect(screen.getByText(/Use Download a copy above/)).toBeInTheDocument();
+  });
+});
+
+// The run itself (T-20261129-744e): the account hands out the songs still to save a few at a
+// time, the chosen folder (and the folders in it) is searched before anything is downloaded, and a
+// download is read a piece at a time and checked before it is kept.
+
+const ONE = new Uint8Array([1, 2, 3]);
+const OTHER = new Uint8Array([9, 9, 9]);
+type Bytes = Uint8Array<ArrayBuffer>;
+const shaOf = async (bytes: Bytes) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** A folder in memory as File System Access gives one, `files` by path ("Old/One.flac").
+ * `reads` counts each file's bytes being read; asking a file's size reads nothing. */
+function folderOf(files: Record<string, Bytes> = {}) {
+  const kept = new Map<string, Bytes>(Object.entries(files));
+  const reads = new Map<string, number>();
+  const calls: string[] = [];
+  const fileAt = (path: string) => ({
+    kind: 'file' as const,
+    name: path.split('/').at(-1)!,
+    getFile: async () => {
+      const file = new Blob([kept.get(path) ?? new Uint8Array()]);
+      const read = file.arrayBuffer.bind(file);
+      Object.assign(file, { arrayBuffer: () => { reads.set(path, (reads.get(path) ?? 0) + 1); return read(); } });
+      return file;
+    },
+    createWritable: async () => {
+      const parts: Bytes[] = [];
+      return {
+        write: async (chunk: Bytes) => { parts.push(new Uint8Array(chunk)); },
+        close: async () => { kept.set(path, new Uint8Array(await new Blob(parts).arrayBuffer())); calls.push(`keep ${path}`); },
+        abort: async () => { calls.push(`abort ${path}`); },
+      };
+    },
+  });
+  const folderAt = (prefix: string): object => ({
+    kind: 'directory' as const,
+    name: prefix.split('/').filter(Boolean).at(-1) ?? '',
+    values: async function* values() {
+      const inner = new Set<string>();
+      for (const path of [...kept.keys()]) {
+        if (!path.startsWith(prefix)) continue;
+        const [head, ...rest] = path.slice(prefix.length).split('/');
+        if (!rest.length) yield fileAt(path);
+        else if (!inner.has(head)) { inner.add(head); yield folderAt(`${prefix}${head}/`); }
+      }
+    },
+    getFileHandle: async (name: string) => {
+      if (!kept.has(`${prefix}${name}`)) kept.set(`${prefix}${name}`, new Uint8Array());
+      return fileAt(`${prefix}${name}`);
+    },
+    removeEntry: async (name: string) => { kept.delete(`${prefix}${name}`); calls.push(`remove ${prefix}${name}`); },
+  });
+  return { root: folderAt(''), kept, reads, calls };
+}
+
+/** The account's side: `held` are the songs still to save, handed out as the lease asks; a song
+ * put back ('pending') is handed out again. */
+function accountOf(held: { song_id: number; asset_id: string | null }[], total = held.length) {
+  let left = [...held];
+  let verified = total - held.length;
+  const told: Record<string, unknown>[] = [];
+  const asked: string[] = [];
+  const api = vi.fn(async (path: string, init?: RequestInit) => {
+    asked.push(path);
+    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
+    if (path === '/account/music-storage/migration/lease') {
+      const out = left.slice(0, Number(body.limit));
+      left = left.slice(out.length);
+      return { items: out };
+    }
+    if (path === '/account/music-storage/migration/item') {
+      told.push(body);
+      if (body.state === 'verified') verified += 1;
+      return { migration: { ...restoring.migration, total, verified, status: verified === total ? 'completed' : 'active' } };
+    }
+    if (path.endsWith('/playback-url')) return { url: `https://files.example/${path.split('/')[2]}` };
+    if (path === '/account/music-storage') return { ...restoring, migration: { ...restoring.migration, total, verified } };
+    throw new Error(`unexpected ${path}`);
+  });
+  return { api: api as unknown as Api, told, asked };
+}
+const restoring = { mode: 'device', explicit_mode: 'device', revision: 3, can_use_cloud: true, cloud_active: false, migration: { id: 'm1', mode_revision: 3, target_mode: 'device', status: 'active', total: 1, verified: 0, pending: 1, in_progress: 0, waiting_device: 0, failed: 0 } };
+
+describe('a run saving the cloud library into a folder', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('saves each song the account holds for it and reports it under its catalogue id, with this device named', async () => {
+    const sha = await shaOf(ONE);
+    const folder = folderOf();
+    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => folder.root));
+    // a download read as a stream, a piece at a time
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(ONE)));
+    const { api, told } = accountOf([{ song_id: 812, asset_id: 'a1' }]);
+    render(<RestoreCloudLibrary api={api} workspaceId="ws-1" modeRevision={3} left={1} assets={[
+      // the catalogue calls this song 812; it is first in the list, which is not its id
+      { assetId: 'a1', songId: 812, fileName: 'One.flac', sha256: sha, size: 3 },
+      // an upload that is no catalogue song: saved all the same, with nothing to report
+      { assetId: 'a2', songId: null, fileName: 'Two.flac', sha256: sha.toUpperCase(), size: 3 },
+    ]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder for 2 songs' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('2 of 2 songs checked on this device (1 already there, not downloaded again)'));
+    expect(told).toEqual([{ mode_revision: 3, song_id: 812, state: 'verified', device_id: expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/), asset_id: 'a1' }]);
+    // the same bytes under the second name were found in the folder the first one made
+    expect(folder.calls).toEqual(['keep One.flac']);
+    expect([...folder.kept.keys()]).toEqual(['One.flac']);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('finds a song already in a folder inside the chosen one without downloading it, and never reads a file of another size', async () => {
+    const sha = await shaOf(ONE);
+    const folder = folderOf({ 'Old/One.flac': ONE, 'notes.txt': new Uint8Array(10) });
+    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => folder.root));
+    const fetched = vi.fn();
+    vi.stubGlobal('fetch', fetched);
+    const { api, told, asked } = accountOf([{ song_id: 7, asset_id: 'a1' }]);
+    render(<RestoreCloudLibrary api={api} workspaceId="ws-1" modeRevision={3} left={1} assets={[{ assetId: 'a1', songId: 7, fileName: 'One.flac', sha256: sha, size: 3 }]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder for 1 song' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 of 1 song checked on this device (1 already there, not downloaded again)'));
+    expect(told).toHaveLength(1);
+    expect(fetched).not.toHaveBeenCalled();
+    expect(asked.some((path) => path.endsWith('/playback-url'))).toBe(false);
+    expect(folder.reads.get('Old/One.flac')).toBe(1);
+    expect(folder.reads.get('notes.txt')).toBeUndefined();
+  });
+
+  it('keeps nothing of a download that is not the song, and puts the songs it held back', async () => {
+    const sha = await shaOf(ONE);
+    const folder = folderOf();
+    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => folder.root));
+    // a browser whose download has no stream: read whole, checked the same
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, body: null, arrayBuffer: async () => OTHER.buffer })));
+    const { api, told } = accountOf([{ song_id: 7, asset_id: 'a1' }, { song_id: 8, asset_id: 'a2' }]);
+    render(<RestoreCloudLibrary api={api} workspaceId="ws-1" modeRevision={3} left={2} assets={[
+      { assetId: 'a1', songId: 7, fileName: 'One.flac', sha256: sha, size: 3 },
+      { assetId: 'a2', songId: 8, fileName: 'Two.flac', sha256: sha, size: 3 },
+    ]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder for 2 songs' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('File verification failed for One.flac.');
+    expect(folder.calls).toEqual(['abort One.flac', 'remove One.flac']);
+    expect(folder.kept.size).toBe(0);
+    // both songs this run held go back for any device to take
+    expect(told.map((one) => [one.song_id, one.state])).toEqual([[7, 'pending'], [8, 'pending']]);
+  });
+
+  it('carries on from what the account says is left, and Account counts down with it', async () => {
+    const sha = await shaOf(ONE);
+    const folder = folderOf();
+    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => folder.root));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(ONE)));
+    // three songs, two already checked by an earlier run
+    const { api, told } = accountOf([{ song_id: 9, asset_id: 'a3' }], 3);
+    const section = vi.fn(async (path: string, init?: RequestInit, workspace?: string) => {
+      if (path.startsWith('/local-media/songs')) return { songs: [{ id: 9, content_sha256: sha }] };
+      if (path.startsWith('/assets?')) return { assets: [{ id: 'a3', name: 'Three.flac', size: 3, sha256: sha, format: 'flac', duration_seconds: 180, sample_rate: 44100, channels: 2, created_at: 1 }], next_cursor: null };
+      return (api as unknown as (p: string, i?: RequestInit, w?: string) => Promise<unknown>)(path, init, workspace);
+    });
+    render(<MusicStorageSection api={section as unknown as Api} workspaceId="ws-1" />);
+    expect(await screen.findByText('1 song in your cloud library has not been checked on this device yet.')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Choose a folder for 1 song' }));
+    await waitFor(() => expect(screen.getByText('1 of 1 song checked on this device.')).toBeInTheDocument());
+    expect(told).toEqual([expect.objectContaining({ song_id: 9, state: 'verified', asset_id: 'a3' })]);
+    // every song is checked: Account no longer counts any, and the card keeps its last word
+    expect(screen.queryByText(/has not been checked on this device yet/)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Save your cloud library to this device' })).toBeInTheDocument();
+  });
+
+  it('says so when another device holds the songs still to save', async () => {
+    const folder = folderOf();
+    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => folder.root));
+    const { api } = accountOf([]);
+    render(<RestoreCloudLibrary api={api} workspaceId="ws-1" modeRevision={3} left={2} assets={[]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder for 2 songs' }));
+    expect(await screen.findByText(/^2 songs are being saved by another of your devices\./)).toBeInTheDocument();
   });
 });

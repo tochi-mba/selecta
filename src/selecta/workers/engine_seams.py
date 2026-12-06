@@ -39,6 +39,7 @@ from selecta.seam_kinds import (
 )
 
 ENGINE = "local-best-move"
+OUT_OF_TIME = "The time for making this transition ran out."
 
 
 @dataclass
@@ -65,8 +66,15 @@ def best_seam(
     *,
     used: Counter[str] | None = None,
     cache: SongCache | None = None,
+    deadline: float | None = None,
 ) -> Take:
-    """The local app's choice for this pair (module notes); `style` asks for one move first."""
+    """The local app's choice for this pair (module notes); `style` asks for one move first.
+    `deadline`: the `time.monotonic()` second the job's render budget ends (C9). Each move can
+    take eight renders (four placements, each tightened), so a pair that no move suits could
+    take about a hundred; past the deadline no further move is tried and the clean cut, or the
+    best take so far, plays (T-20261203-2e7b)."""
+    import time
+
     from selecta.planner.choose import choose_transition
 
     cache = cache or SongCache()
@@ -79,6 +87,9 @@ def best_seam(
         order = [style, *[move for move in order if move != style]]
     for move in order:
         if move in STEM_MOVES or not move_on(move):
+            continue
+        if deadline is not None and time.monotonic() >= deadline:
+            tried.append({"move": move, "why": OUT_OF_TIME})
             continue
         try:
             rendered, report, why = _render_move(a, b, move, cache)
@@ -106,4 +117,4 @@ def best_seam(
     return Take(rendered, report, move, why, True, tried, skipped)
 
 
-__all__ = ["ENGINE", "Take", "best_seam"]
+__all__ = ["ENGINE", "OUT_OF_TIME", "Take", "best_seam"]

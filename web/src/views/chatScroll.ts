@@ -15,6 +15,9 @@ import type { LucyView } from '../lucy/reducer';
 //   counted on a "New messages" button instead; reaching the end again, the button or a new send
 //   starts following again. Selecting text holds the view still too. While a finger is down, and
 //   while the swipe it started is still coasting, nothing is ever scrolled for you.
+// - Reading above, your place holds while a part higher up changes height: the browser's own
+//   scroll anchoring does that, and where it has none (Safari before 27) the hook notes a visible
+//   part's top and scrolls by however far it moved (`anchors`).
 // - A conversation that opens finished stays where the page put it (LX, 2026-11-12: it opens at
 //   its top); `openAt: 'latest'` (the narrow drawer) opens at the last exchange instead.
 //
@@ -35,6 +38,22 @@ const TOUCH_STALE_MS = 3000;
 const PIN_WAIT_MS = 10_000;
 
 type Mode = 'following' | 'reading';
+
+/** Whether the browser holds a reader's place itself while content above changes height
+ * (`overflow-anchor`). Safari and iOS Safari have it only from 27, so before that the hook
+ * holds the place (as use-stick-to-bottom does). */
+export function anchors(): boolean {
+  return typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('overflow-anchor: auto');
+}
+
+/** The first part whose bottom shows below the view's top: the one a reader's place hangs on. */
+function anchorOf(root: HTMLElement, view: { top: number }): { node: HTMLElement; top: number } | null {
+  for (const node of itemsOf(root)) {
+    const rect = node.getBoundingClientRect();
+    if (rect.bottom > view.top) return { node, top: rect.top };
+  }
+  return null;
+}
 
 /** A key that changes whenever the transcript's parts or their states do. */
 export function contentKeyOf(view: LucyView, pending: string | undefined): string {
@@ -109,7 +128,7 @@ export function spacerFor(sentTop: number, contentBottom: number, view: { top: n
   return Math.max(0, Math.round(view.bottom - view.top - peek - (contentBottom - sentTop)));
 }
 
-export function useChatScroll({ scroller, log, contentKey, active, scope, openAt = 'page', ongoing = false }: {
+export function useChatScroll({ scroller, log, contentKey, active, scope, openAt = 'page', ongoing = false, loaded = true }: {
   /** The element that scrolls, or null when the window does (the full Lucy page). */
   scroller: () => HTMLElement | null;
   /** The transcript's own element (`Transcript`'s `rootRef`). */
@@ -124,6 +143,9 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
   openAt?: 'page' | 'latest';
   /** Still going when it opened: follow it from the start. */
   ongoing?: boolean;
+  /** The conversation's own messages are in (`LucyView.loaded`). Nothing is counted as new until
+   * they are, so a conversation that opens finished never offers its whole self as new messages. */
+  loaded?: boolean;
 }) {
   const mode = useRef<Mode>(ongoing ? 'following' : 'reading');
   const intentUntil = useRef(0);
@@ -139,6 +161,9 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
   const seen = useRef(-1);
   const [fresh, setFresh] = useState(0);
   const opened = useRef<string | null | undefined>(undefined);
+  /** Where the part a reader's place hangs on was, for a browser that cannot hold it itself. */
+  const place = useRef<{ node: HTMLElement; top: number } | null>(null);
+  const noteRef = useRef<() => void>(() => {});
   const ongoingNow = useRef(ongoing);
   ongoingNow.current = ongoing;
 
@@ -152,6 +177,11 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
     const list = log();
     if (!list || !active) return;
     const box = scroller();
+    const held = place.current;
+    if (held && mode.current === 'reading' && !force && held.node.isConnected && Date.now() >= touchUntil.current) {
+      // a part above changed height while you read: put your place back where it was
+      scrollByPx(box, held.node.getBoundingClientRect().top - held.top);
+    }
     const view = viewOf(box);
     const { newest, sent, sentCount } = partsOf(list);
     if (sent && newest && sentThisScope.current) {
@@ -177,6 +207,12 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
     }
     scrollByPx(box, followBy(newest.getBoundingClientRect(), view));
   }, [active, log, scroller]);
+  /** Note where your place is now, where the browser will not hold it (`anchors`). */
+  const note = useCallback(() => {
+    const list = log();
+    place.current = list && !anchors() ? anchorOf(list, viewOf(scroller())) : null;
+  }, [log, scroller]);
+  noteRef.current = note;
   const settleRef = useRef<(force?: boolean) => void>(() => {});
   settleRef.current = settle;
 
@@ -206,21 +242,27 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
   }, [scope, openAt, log, scroller]);
 
   // the transcript changed: settle, and count what arrived out of sight
-  useLayoutEffect(() => { settle(); }, [contentKey, settle]);
+  useLayoutEffect(() => { settle(); note(); }, [contentKey, settle, note]);
   useEffect(() => {
+    // what a conversation already held when it opened is never new: while it is not in (opening,
+    // or switching to another) nothing is counted, and the count starts again once it is
+    if (!loaded) {
+      seen.current = -1;
+      return;
+    }
     const list = log();
     const count = list ? partsOf(list).count : 0;
     const added = seen.current < 0 ? 0 : count - seen.current;
     seen.current = count;
     if (added > 0 && mode.current === 'reading') setFresh((was) => was + added);
     if (added < 0) setFresh(0);
-  }, [contentKey, log, scope]);
+  }, [contentKey, log, scope, loaded]);
 
   // anything that changes size (a step opening, the card arriving, the window, the keyboard)
   useEffect(() => {
     if (!active || typeof ResizeObserver === 'undefined') return;
     let frame = 0;
-    const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => settle()); };
+    const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { settle(); note(); }); };
     const watch = new ResizeObserver(later);
     const list = log();
     if (list) watch.observe(list);
@@ -234,7 +276,7 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
       window.visualViewport?.removeEventListener('resize', later);
       window.removeEventListener('resize', later);
     };
-  }, [active, log, scroller, settle, scope]);
+  }, [active, log, scroller, settle, note, scope]);
 
   // your own scrolling decides: away from the end you are reading, at the end you follow again
   useEffect(() => {
@@ -255,6 +297,7 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
       yours();
     };
     const scrolled = () => {
+      noteRef.current();
       const now = Date.now();
       const touched = now < touchUntil.current;
       if (now > intentUntil.current && !touched) return; // ours, or the browser's own anchoring

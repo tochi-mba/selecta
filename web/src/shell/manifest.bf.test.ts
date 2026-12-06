@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FlagId } from '../flags';
 import {
-  describeRoute, destinationOf, destinationVisible, destinationsFor, DESTINATIONS, moreDestinationsFor, moreRouteOf,
+  describeRoute, destinationOf, destinationVisible, destinationsFor, DESTINATIONS, lockedMoreDestinations, moreDestinationsFor, moreRouteOf,
   type Destination, type DestinationContext, type Experience,
 } from './manifest';
 
@@ -117,6 +117,19 @@ describe('the Cloud More area (BF-0463-01)', () => {
     const ids = moreDestinationsFor(context('cloud', [], LOCAL_FIRST)).map((item) => item.id);
     expect(ids).not.toContain('devices');
     expect(ids).not.toContain('rooms');
+  });
+
+  it('keeps Rooms at its address, out of More, only while a plan locks it (T-20261129-2b49)', () => {
+    const locked = (flags: string[]) => (flag: FlagId) => flags.includes(flag);
+    const kept = (features: string[], locks: string[], mode: 'cloud' | 'local' = 'cloud') => lockedMoreDestinations(context(mode, features, LOCAL_FIRST), locked(locks)).map((item) => item.id);
+    expect(kept([], ['rooms'])).toEqual(['rooms']);
+    expect(moreDestinationsFor(context('cloud', [], LOCAL_FIRST)).map((item) => item.id)).not.toContain('rooms');
+    // on, it is in More already; off by a rule or switch (no plan named), it is gone
+    expect(kept(['rooms'], ['rooms'])).toEqual([]);
+    expect(kept([], [])).toEqual([]);
+    // only a place that asks for it, and never outside Cloud
+    expect(kept([], ['devices'])).toEqual([]);
+    expect(kept([], ['rooms'], 'local')).toEqual([]);
   });
 
   it('routes and names every More address, with no breadcrumb into a page that does not exist', () => {

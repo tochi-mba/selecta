@@ -99,6 +99,23 @@ def test_the_plan_instructions_say_how_to_write_a_plan():
     assert chr(8212) not in told
 
 
+def test_asked_what_she_can_do_the_plan_path_shows_an_answer_naming_only_what_she_can():
+    """To-do T-20261201-28e6: eval case who-are-you ("what can you do?") once read out the
+    can't-do list on a small model. The plan path now carries a worked answer, true for the
+    person's settings, and the example never names download or Spotify."""
+    told = cloud_prompt.plan_instructions(FACTS)
+    assert "Asked what you can do" in told and "Name nothing you can't do." in told
+    example = re.search(r'for example: "([^"]+)"', told).group(1)
+    assert "mix" in example.lower()
+    for never in ("download", "spotify", "can't", "cannot"):
+        assert never not in example.lower(), never
+    off = cloud_prompt.plan_instructions(replace(FACTS, proposals_on=False))
+    shown = re.search(r'for example: "([^"]+)"', off).group(1)
+    assert "make you a mix" not in shown and "find songs" in shown
+    # the plain path's words are unchanged
+    assert "Asked what you can do:" not in cloud_prompt.instructions(FACTS)
+
+
 def test_the_plan_instructions_follow_the_persons_settings_and_the_allowance():
     off = cloud_prompt.plan_instructions(replace(FACTS, proposals_on=False))
     assert "proposals.new" not in off and "proposals are turned off" in off

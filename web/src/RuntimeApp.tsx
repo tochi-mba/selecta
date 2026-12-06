@@ -1,5 +1,6 @@
 import { ReactNode, Suspense, useEffect, useState } from 'react';
 import { lazyPage as lazy, SlowToArrive } from './ui/staleBuild';
+import { withPageFeel } from './ui/pageFeelLoad';
 import type { MixData } from './api';
 import { setCopyPlace } from './copy';
 import { startFeel } from './feel/root';
@@ -15,7 +16,8 @@ import { useFeelOn } from './views/feelPieces';
 // code: a visitor to the Cloud sign-in page no longer fetches the local player and its pages first.
 // The player and the audio owner are still imported statically by App (routeChunks.ts), so they are
 // always loaded before any page of the local app is.
-const App = lazy(() => import('./App').then((module) => ({ default: module.App })));
+// the feel system's page sheets come with it (ui/pageFeelLoad.ts)
+const App = lazy(() => withPageFeel(() => import('./App')).then((module) => ({ default: module.App })));
 const CloudRoot = lazy(() => import('./cloud/CloudRoot').then((module) => ({ default: module.CloudRoot })));
 
 type Mode = 'loading' | 'local' | 'cloud' | 'unavailable';

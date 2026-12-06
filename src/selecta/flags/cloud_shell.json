@@ -88,8 +88,8 @@
       "owner": "billing"
     },
     "lucy.cloud_measured": {
-      "label": "Lucy reads measured tempo, key and energy",
-      "about": "On for an account, Lucy in Cloud is given the tempo, musical key and energy SelectaDJ measured for its songs (the member's own corrections first; energy as a rank from 1, calmest, to 10, most intense, within the library), for the catalogue and the current mix, on the path where she writes a plan of steps (lucy.cloud_plans). In the same request her instructions say she can see them and Lucy's settings list them among what SelectaDJ's AI provider is sent. A song with no measurement shows none; nothing is guessed. On by default since 2026-12-01, by the owner's decision. Off: no measurement is read for Lucy or sent, and her instructions and settings say she cannot see tempo, key or energy.",
+      "label": "Lucy reads measured tempo, key, energy, beat and intro and outro lengths",
+      "about": "On for an account, Lucy in Cloud is given the tempo, musical key and energy SelectaDJ measured for its songs (the member's own corrections first; energy as a rank from 1, calmest, to 10, most intense, within the library), for the catalogue and the current mix, on the path where she writes a plan of steps (lucy.cloud_plans). For the catalogue's songs she is also given whether the beat is steady enough to beatmatch and how many bars the intro and the outro run, where analysis found them (since 2026-12-06), so she can say why two songs blend. In the same request her instructions say she can see them and Lucy's settings list them among what SelectaDJ's AI provider is sent. A song with no measurement shows none; nothing is guessed. On by default since 2026-12-01, by the owner's decision. Off: no measurement is read for Lucy or sent, and her instructions and settings say she cannot see tempo, key or energy.",
       "requires": ["lucy.cloud_plans"],
       "modes": ["cloud"],
       "scope": "workspace",
@@ -131,6 +131,51 @@
       "owner": "platform",
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "A report sent in the background; it adds no page, control or word"
+    },
+    "cloud.data_saver": {
+      "label": "Data saver on phone plans",
+      "about": "On mobile data or a slow connection, or when the member chooses it under Settings, the songs next to a cloud library transition and the transition itself play from compressed copies, Opus at 160 kb/s in Ogg, about 1.2 MB a minute, rather than their lossless files, about 12 MB a minute (selecta.hosted_lite, web/src/cloud/dataSaver.ts). Each copy is made once by a short play.lite job on the cpu-light pool and kept like a playback file; it keeps its source's sample positions (its pre-skip and exact length are in the stream, tests/test_hosted_lite.py), and a browser that does not decode it to the right length plays lossless instead (web/src/cloud/liteProbe.ts). Exports are always made from the lossless files. Off until it has been heard on a real iPhone and Android phone (T-20261125-5dc9): every transition and song plays from its lossless file, as before.",
+      "requires": ["cloud.studio_seams"],
+      "surfaces": ["cloud.settings"],
+      "words": ["Data saver"],
+      "modes": ["cloud"],
+      "default": false,
+      "kind": "release",
+      "owner": "playback"
+    },
+    "cloud.quiet_polls": {
+      "label": "Lists read when the server says they changed",
+      "about": "While the live update stream is connected, a room's accepted requests and which of the member's devices hold which songs are read when the stream says they changed (requests.room, devices.holdings, devices.default_speaker), and otherwise once a minute instead of every 6 and 15 seconds; the member's own Requests list is read every 30 seconds instead of every 4. Each is read at once when the tab is looked at again. With the stream down they are read as often as before, and the playback session keeps its own pace. An idle page asked the server about 57 times a minute, most of it these lists (T-20261130-8c24). Off: every list is read on its old timer.",
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "platform",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Changes how often lists are read, not what any page shows or offers"
+    },
+    "storage.name_from_tags": {
+      "label": "Older uploads named from their tags",
+      "about": "Songs uploaded before their own tags were read, named from their file names with the artist unknown and no album or genre, are named from the tags in their stored files without the member uploading anything again (selecta.storage.name_from_tags): the maintenance leader queues one song.tags job a file, a cpu-light worker reads the file's tags in the upload sandbox without decoding it, and the gateway names the song while its artist is still unknown, so a name the member typed is never touched. The genre lands on the catalogue row the mix ideas read. Off: those songs keep the names their file names gave.",
+      "requires": ["cloud.uploads"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "storage",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A background pass over stored songs; it adds no page, control or word of its own"
+    },
+    "lucy.actions_own": {
+      "label": "Lucy's actions without the account mix",
+      "about": "An account without the account mix (cloud.brain or cloud.account_mixes off, so its music plays from its devices) is offered Lucy's one-click actions that leave the mix alone: marking songs never play or favourite, opening or ending a room, taking or turning down guests' requests, and moving the music to another open device. The mix actions and rating a transition still need the account mix, and her mix changes stay proposals the person saves, as before (cloud_actions.ACCOUNT_KINDS). Her instructions name only the actions she has. Off: such an account gets no action cards at all, as before.",
+      "requires": ["lucy.actions"],
+      "surfaces": ["lucy"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "default": false,
+      "kind": "release",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "The same action cards inside Lucy's existing chat, drawer and booth; no page of its own"
     }
   }
 }

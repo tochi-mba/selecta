@@ -134,8 +134,10 @@ def test_eviction_never_crosses_into_another_workspace(world):
     assert result.removed == () and left(engine) == set(ids.values())
 
 
-def test_under_budget_nothing_goes_and_the_default_budget_is_the_plans_share(world):
+def test_under_budget_nothing_goes_and_the_default_budget_is_the_plans_share(world, monkeypatch):
     engine, _, files, ids = world
+    # the floor made small, so the share is what this world's few kilobytes are over
+    monkeypatch.setattr(eviction, "PLAYBACK_FILE_BYTES", 10)
     with transaction(engine, WS) as connection:
         quota.set_limit(connection, WS, plans.plan_for("free"))
         budget = eviction.budget_for(connection, WS)
@@ -146,6 +148,23 @@ def test_under_budget_nothing_goes_and_the_default_budget_is_the_plans_share(wor
         quota.set_limit(connection, WS, plans.plan_for("free"), limit_bytes=100 * KB)
     assert eviction.over_budget(engine) == [WS]
     assert eviction.evict(engine, WS, files).after_bytes <= 15 * KB + 10 * KB
+
+
+def test_each_plan_keeps_room_for_the_playback_files_of_the_songs_it_mixes(world):
+    """T-20261126-0ac7: 15% of a 5 GB trial locker is 750 MB, 18 songs' playback files, so the
+    budget is never less than the plan's floor; where the share is more, the share stands."""
+    engine, _, files, _ids = world
+    for plan_id, songs in (("free", 50), ("standard", 150), ("premium", 300)):
+        assert eviction.floor_for(plan_id) == songs * eviction.PLAYBACK_FILE_BYTES
+    assert eviction.floor_for("no such plan") == eviction.floor_for("free")
+    with transaction(engine, WS) as connection:
+        # Plus with 5 GB (the v3 trial locker): its floor, 150 songs at 45 MB, not 15% of 5 GB
+        quota.set_limit(connection, WS, plans.STANDARD_3)
+        assert eviction.budget_for(connection, WS) == 150 * 45_000_000 > 750_000_000
+        # v2 Pro's 100 GB: its share, 15 GB, is more than its floor, so the share stands
+        quota.set_limit(connection, WS, plans.PREMIUM_2)
+        assert eviction.budget_for(connection, WS) == int(100 * plans.GB * 0.15)
+    assert eviction.over_budget(engine) == []
 
 
 def test_pinning_again_can_freeze_but_never_thaw(world):

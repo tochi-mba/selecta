@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { keepFullMotion, useLowPowerLevel } from '../ui/lowPower';
 import { THEMES, ThemeChoices } from '../ui/ThemeChoice';
 import { feelParts, onFeelChange } from '../feel/root';
+import { chooseDensity } from '../ui/densityMorph';
 
 /** How this looks and behaves in this browser. Nothing here touches music, mixes or the server, so
  * any of it can be switched back, including the older navigation if the new one ever gets in the way.
@@ -140,7 +141,7 @@ export function InterfaceChoices({ classicNav = true }: { classicNav?: boolean }
       </fieldset>
       )}
       <label className="choice">
-        <input type="checkbox" checked={preferences.density === 'compact'} onChange={(event) => setPrefs({ density: event.target.checked ? 'compact' : 'comfortable' })} />
+        <input type="checkbox" checked={preferences.density === 'compact'} onChange={(event) => chooseDensity(event.target.checked ? 'compact' : 'comfortable')} />
         Compact rows in the {listed(['Library', flagOn('editor') && 'the timeline', flagOn('drafts') && 'drafts'])}
       </label>
       {flagOn('app.feel_haptics') && canVibrate() && <label className="choice">

@@ -32,14 +32,14 @@ let recaps: { room_id: string; lines: string[] }[];
 let calls: { path: string; method: string; body?: string }[];
 const onPlans = vi.fn();
 
-function mount(locked?: string, plans = true) {
+function mount(locked?: string, plans = true, pastRecaps = false) {
   const api = vi.fn(async (path: string, init: RequestInit = {}) => {
     calls.push({ path, method: init.method ?? 'GET', body: typeof init.body === 'string' ? init.body : undefined });
     if (path === '/rooms/current') return free ? { room: current, first_free: free } : { room: current };
     if (path === '/room-recaps') return { recaps };
     return pressed;
   }) as never;
-  return render(<><RoomPanel api={api} workspaceId="ws-1" origin="https://app.test" locked={locked} onPlans={plans ? onPlans : undefined} /><Toaster /></>);
+  return render(<><RoomPanel api={api} workspaceId="ws-1" origin="https://app.test" locked={locked} pastRecaps={pastRecaps} onPlans={plans ? onPlans : undefined} /><Toaster /></>);
 }
 const settle = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(0); }); };
 const press = async (name: string) => { await act(async () => { screen.getByRole('button', { name }).click(); await vi.advanceTimersByTimeAsync(0); }); };
@@ -170,6 +170,32 @@ describe('after the free room', () => {
     // a locked plan does not keep asking: one read, as before
     await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
     expect(calls.filter((call) => call.path === '/rooms/current')).toHaveLength(1);
+  });
+
+  it('keeps tonight in numbers above the line a day later, when the plan locks the recap too (T-20261129-2b49)', async () => {
+    free = first('used');
+    recaps = [{ room_id: 'room-1', lines: ['First party: tonight in numbers', '12 guests', '30 requests'] }];
+    mount('premium', true, true);
+    await settle();
+    const recap = screen.getByTestId('room-recap');
+    expect(recap).toHaveTextContent('First party has ended.');
+    expect(recap).toHaveTextContent('12 guests');
+    expect(recap.compareDocumentPosition(screen.getByTestId('free-room-used')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // and above the teaser for a host whose rooms came with a plan they have left
+    free = null;
+    mount('premium', true, true);
+    await settle();
+    expect(screen.getAllByTestId('room-recap')).toHaveLength(2);
+    expect(screen.getByText(/Share a QR code at a party/)).toBeInTheDocument();
+  });
+
+  it('asks for no recap where the recap is off for its own reasons', async () => {
+    free = first('used');
+    recaps = [{ room_id: 'room-1', lines: ['First party: tonight in numbers', '12 guests'] }];
+    mount('premium');
+    await settle();
+    expect(screen.queryByTestId('room-recap')).toBeNull();
+    expect(calls.some((call) => call.path === '/room-recaps')).toBe(false);
   });
 
   it('offers no button where the shell gives it no way to the plans', async () => {

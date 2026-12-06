@@ -207,15 +207,20 @@ def test_an_idle_playback_file_is_expired_and_a_used_one_stays(hosted):  # noqa:
                         now - 40 * 24 * HOUR)
     used = store.put_at(key(mine, won, kind="playback", digest="2" * 64, name="p.flac"),
                         now - 40 * 24 * HOUR)
+    # a compressed copy for phones (`cloud.data_saver`, hosted_lite) is remade on demand too
+    copy = store.put_at(key(mine, won, kind="playback_lite", digest="3" * 64,
+                            name="playback.opus"), now - 40 * 24 * HOUR)
     idle_row = row(engine, mine, "playback", "1" * 64, [idle], won, used_ago=31 * 24 * HOUR)
     row(engine, mine, "playback", "2" * 64, [used], won, used_ago=24 * HOUR)
+    copy_row = row(engine, mine, "playback_lite", "3" * 64, [copy], won,
+                   used_ago=31 * 24 * HOUR)
     report = collector(engine, store).run()
-    assert not store.has(idle) and store.has(used)
-    assert report.playback_expired == 1
+    assert not store.has(idle) and store.has(used) and not store.has(copy)
+    assert report.playback_expired == 2
     with engine.connect() as conn:
         left = conn.execute(sa.select(artifacts.c.id).where(
-            artifacts.c.kind == "playback")).scalars().all()
-    assert idle_row not in left and len(left) == 1
+            artifacts.c.kind.in_(("playback", "playback_lite")))).scalars().all()
+    assert idle_row not in left and copy_row not in left and len(left) == 1
 
 
 def test_times_from_a_listing_and_a_head_are_both_read():

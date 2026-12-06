@@ -15,7 +15,7 @@ import {
 const CLIP_SHA = 'c'.repeat(64);
 const FILE_SHA = { a: 'a'.repeat(64), b: 'b'.repeat(64) };
 const RATE = 44_100;
-const ON = { 'cloud.local_export': true, 'cloud.device_render': true, 'cloud.brain': true, 'cloud.device_analysis': true, 'cloud.one_mixer': true, 'cloud.hosted_render': true, 'cloud.studio_seams': true };
+const ON = { 'cloud.local_export': true, 'cloud.device_render': true, 'cloud.brain': true, 'cloud.device_analysis': true, 'cloud.hosted_render': true, 'cloud.studio_seams': true };
 
 const files = { a: { url: 'https://r2.test/a.flac?sig=1', sha256: FILE_SHA.a, sample_rate: RATE, seconds: 100 }, b: { url: 'https://r2.test/b.flac?sig=1', sha256: FILE_SHA.b, sample_rate: RATE, seconds: 100 } };
 const levels = { a_gain_db: -2, b_gain_db: -3 };

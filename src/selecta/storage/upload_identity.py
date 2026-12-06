@@ -22,6 +22,7 @@ it. Off, uploads find their song by the row's own hash only (`catalogue_link`), 
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -169,6 +170,44 @@ def cloud_copy_of_hash(conn: Connection, workspace_id: str, sha: str) -> str | N
     return None if song_id is None else cloud_copy(conn, workspace_id, song_id)
 
 
+HASHES_AT_ONCE = 500
+
+
+def cloud_copies_of_hashes(
+    conn: Connection, workspace_id: str, shas: Iterable[str]
+) -> dict[str, str]:
+    """`cloud_copy_of_hash` for a whole upload plan in three reads, not three a file: each
+    file hash that names a live song with a live upload, mapped to that upload's id."""
+    from selecta.local_media import store
+
+    owners: dict[str, Any] = {}
+    wanted = sorted({sha.lower() for sha in shas if sha})
+    for start in range(0, len(wanted), HASHES_AT_ONCE):
+        batch = wanted[start : start + HASHES_AT_ONCE]
+        # a song's own hash names it first, as `_owner` reads it
+        for row in conn.execute(
+            sa.select(*_ROW).where(local_songs.c.workspace_id == workspace_id,
+                                   local_songs.c.content_sha256.in_(batch))
+            .order_by(local_songs.c.id)
+        ):
+            owners.setdefault(row.content_sha256, row)
+        others = [sha for sha in batch if sha not in owners]
+        if others:
+            for row in conn.execute(
+                sa.select(*_ROW, local_song_hashes.c.content_sha256.label("known"))
+                .select_from(local_song_hashes.join(local_songs, sa.and_(
+                    local_songs.c.workspace_id == local_song_hashes.c.workspace_id,
+                    local_songs.c.id == local_song_hashes.c.song_id)))
+                .where(local_song_hashes.c.workspace_id == workspace_id,
+                       local_song_hashes.c.content_sha256.in_(others))
+                .order_by(local_songs.c.id)
+            ):
+                owners.setdefault(row.known, row)
+    songs = {sha: int(row.id) for sha, row in owners.items() if row.deleted_at is None}
+    copies = store.cloud_copies(conn, workspace_id, songs.values()) if songs else {}
+    return {sha: str(copies[song]["asset_id"]) for sha, song in songs.items() if song in copies}
+
+
 def _record_hash(conn: Connection, workspace_id: str, song_id: int, sha: str) -> None:
     try:
         with conn.begin_nested():
@@ -257,5 +296,6 @@ def register(conn: Connection, workspace_id: str, *, sha: str, new: dict[str, An
 
 __all__ = [
     "FLAG", "MISMATCH", "MISMATCH_WORDS", "accept_refusal", "audio_id_of", "clean_audio_id",
-    "cloud_copy", "cloud_copy_of_hash", "on", "plan_song", "register", "song_of",
+    "cloud_copies_of_hashes", "cloud_copy", "cloud_copy_of_hash", "on", "plan_song", "register",
+    "song_of",
 ]

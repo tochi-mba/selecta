@@ -488,6 +488,52 @@ def pass_request(
     return done
 
 
+def take_back(
+    ctx: RoomContext,
+    workspace_id: str,
+    room_id: str,
+    request_id: str,
+    was: RequestStatus | str,
+    *,
+    now: float | None = None,
+) -> RoomRequest:
+    """Undo the host's answer to a request: one taken (accepted) or passed goes back to what it
+    was before (`was`: sent, accepted or unfit), as long as the room is live and the song has
+    not played. A taken one is withdrawn from the planner; one put back to waiting counts
+    against the guest's and the room's limits again, as taking an unfit one does."""
+    was = RequestStatus(was)
+    if was not in WAITING:
+        raise RoomError(Refusal.NOT_ALLOWED)
+    withdraw: str | None = None
+    with transaction(ctx.engine, workspace_id) as conn:
+        now = resolve_now(conn, now)
+        room = live_room(conn, workspace_id, room_id)
+        target = load_request(conn, room, request_id)
+        if target.status is was:
+            return target
+        if target.status is RequestStatus.ACCEPTED and was is not RequestStatus.ACCEPTED:
+            withdraw = target.song_request_id
+        elif target.status is not RequestStatus.PASSED:
+            # played, withdrawn by the guest, or answered again since: nothing to take back
+            raise RoomError(Refusal.NOT_ALLOWED)
+        elif was is not RequestStatus.UNFIT:
+            _check_reapproval(conn, room, target)
+        set_request(
+            conn,
+            target.id,
+            status=was,
+            reason=None,
+            resolved_at=None,
+            approved_at=now if was is RequestStatus.ACCEPTED else None,
+            song_request_id=None,
+            submitted_at=None,
+        )
+        ctx.publish(conn, room, "room.request", {"request_id": target.id})
+    withdraw_from_planner(ctx, workspace_id, [withdraw])
+    pump(ctx, workspace_id, room_id, now=now)
+    return _reload(ctx, room, request_id)
+
+
 def record_outcome(
     ctx: RoomContext,
     workspace_id: str,

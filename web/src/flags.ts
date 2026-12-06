@@ -5,6 +5,7 @@ import billing from '../../src/selecta/flags/billing.json' with { type: 'json' }
 import business from '../../src/selecta/flags/business.json' with { type: 'json' };
 import cloud from '../../src/selecta/flags/cloud.json' with { type: 'json' };
 import cloudAdmin from '../../src/selecta/flags/cloud_admin.json' with { type: 'json' };
+import cloudDevices from '../../src/selecta/flags/cloud_devices.json' with { type: 'json' };
 import cloudRooms from '../../src/selecta/flags/cloud_rooms.json' with { type: 'json' };
 import cloudShell from '../../src/selecta/flags/cloud_shell.json' with { type: 'json' };
 import core from '../../src/selecta/flags/core.json' with { type: 'json' };
@@ -30,7 +31,7 @@ import workspace from '../../src/selecta/flags/workspace.json' with { type: 'jso
  * command or word about it, and the page around it closes up. That is the whole contract, and the
  * browser sweep in `web/e2e/flags.e2e.ts` holds every page to it. */
 
-const AREAS = [core, listen, mixes, lucy, mymixes, editor, moves, requests, discover, library, learning, workspace, app, tools, cloud, cloudRooms, cloudAdmin, cloudShell, billing, autopilot, business];
+const AREAS = [core, listen, mixes, lucy, mymixes, editor, moves, requests, discover, library, learning, workspace, app, tools, cloud, cloudDevices, cloudRooms, cloudAdmin, cloudShell, billing, autopilot, business];
 
 export type FlagId =
   | keyof typeof core.flags | keyof typeof listen.flags | keyof typeof mixes.flags | keyof typeof lucy.flags
@@ -38,7 +39,7 @@ export type FlagId =
   | keyof typeof discover.flags | keyof typeof library.flags | keyof typeof learning.flags | keyof typeof workspace.flags
   | keyof typeof app.flags | keyof typeof tools.flags | keyof typeof cloud.flags | keyof typeof cloudRooms.flags
   | keyof typeof cloudAdmin.flags | keyof typeof cloudShell.flags | keyof typeof billing.flags | keyof typeof autopilot.flags
-  | keyof typeof business.flags;
+  | keyof typeof business.flags | keyof typeof cloudDevices.flags;
 
 export type FlagSpec = {
   area: string;

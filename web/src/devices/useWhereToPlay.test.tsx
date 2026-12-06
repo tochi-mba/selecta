@@ -151,3 +151,23 @@ describe('T-20261125-45b5: never "none open" from a device that can play', () =>
     expect(hook.result.current.notice).toBeNull();
   });
 });
+
+describe('rule 4 in Play on (T-20261130-8953)', () => {
+  const two = situation({ devices: [device('laptop'), device('desk'), device('phone', { songs: 0 })] });
+  it('opens Play on to choose instead of the older dialog, and saves the default chosen there', async () => {
+    const openPlayOn = vi.fn(() => true);
+    const cloud = vi.fn(async () => ({}));
+    const hook = renderHook(() => useWhereToPlay({ enabled: true, situation: two, cloud: cloud as never, playHere: vi.fn(), askToPlay: vi.fn(), refreshHoldings: vi.fn(), openPlayOn }));
+    act(() => { expect(hook.result.current.decide()).toBe(true); });
+    expect(openPlayOn).toHaveBeenCalledWith(null);
+    expect(hook.result.current.picker).toBeNull();
+    await act(async () => { hook.result.current.chose({ device_id: 'desk', name: 'desk' }, true); });
+    expect(cloud).toHaveBeenCalledWith('/devices/default-speaker', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ device_id: 'desk' }) }));
+  });
+
+  it('falls back to the dialog when Play on can not open', () => {
+    const hook = renderHook(() => useWhereToPlay({ enabled: true, situation: two, cloud: vi.fn() as never, playHere: vi.fn(), askToPlay: vi.fn(), refreshHoldings: vi.fn(), openPlayOn: () => false }));
+    act(() => { hook.result.current.decide(); });
+    expect(hook.result.current.picker).not.toBeNull();
+  });
+});

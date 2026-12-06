@@ -75,4 +75,30 @@ describe('the carry-on line (F39) never outlives this tab playing', () => {
       expect(hook.result.current.otherTab).toBe(false);
     } finally { hook.unmount(); }
   });
+
+  it('tells the session it is paused here while it offers Carry on here (T-20261125-ecab)', async () => {
+    const locks = fakeLocks();
+    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
+    const workspaceId = 'ws-carry-on-paused';
+    // a reloaded speaker: the old document's lock still lingers for a moment
+    const lingering = audioTab(workspaceId, { locks, channel: null });
+    expect(await lingering.claim(false)).toBe(true);
+    const beats: { state?: string }[] = [];
+    const api = (async (path: string, init?: RequestInit) => {
+      if (path === '/devices') return { device: { id: 'd1', name: 'Chrome on Mac', kind: 'laptop', signed_in: true, this_device: true, poor_speaker: false, last_seen_at: now(), warnings: [] }, notice: null };
+      if (path === '/playback/reconnect') return { action: 'continue', session: playing(), message: null };
+      if (path.startsWith('/playback/session')) return { session: playing(), speaker: 'here', speaker_device_id: 'd1', speaker_name: 'Chrome on Mac', ask_before_playing_here: false, server_time: now() };
+      if (path === '/playback/heartbeat') { beats.push(JSON.parse(String(init?.body ?? '{}'))); return { outcome: 'ok', session: playing(), server_time: now() }; }
+      throw new Error(`unexpected ${path}`);
+    }) as Api;
+    // the reloaded page has had no press, so it can only offer to carry on
+    const speaker = quiet();
+    const hook = renderHook(() => usePlaybackDevice({ api, workspaceId, speaker }));
+    try {
+      await waitFor(() => expect(hook.result.current.otherTab).toBe(true));
+      act(() => lingering.release());
+      await waitFor(() => expect(hook.result.current.carryOn).toBe(true));
+      await waitFor(() => expect(beats.some((beat) => beat.state === 'paused')).toBe(true));
+    } finally { hook.unmount(); }
+  });
 });

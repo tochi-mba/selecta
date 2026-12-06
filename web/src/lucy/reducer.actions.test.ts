@@ -39,6 +39,13 @@ describe('Lucy’s actions in the view', () => {
     expect(view.actions.map((one) => one.id)).toEqual(['a', 'b']);
   });
 
+  it('the snapshot says which kinds this member may not act on; anything else is dropped', () => {
+    expect(start().actionsReadOnly).toEqual({});
+    const given = { ...snapshot(), actions_read_only: { 'mix.apply': 'Saving is turned off in Lucy’s settings.', 'room.end': 7 } } as unknown as Snapshot;
+    const view = reduce(EMPTY_VIEW, { type: 'snapshot', snapshot: given });
+    expect(view.actionsReadOnly).toEqual({ 'mix.apply': 'Saving is turned off in Lucy’s settings.' });
+  });
+
   it('action.proposed adds one and action.updated changes it in place, by id', () => {
     let view = start();
     view = reduce(view, { type: 'events', events: [event('action.proposed', { action: action('a') })] });

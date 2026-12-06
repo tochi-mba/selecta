@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 from cloud_party import CAROL, auth
-from test_lucy_cloud_ops import LIBRARY, cloud, songs, turn  # noqa: F401  (cloud is a fixture)
+from test_lucy_cloud_ops import LIBRARY, cloud, run, songs, step, turn  # noqa: F401  (a fixture)
 
 from selecta import flags
 from selecta.lucy import cloud_cansee, cloud_facts, cloud_ops, cloud_port, cloud_prompt, cloud_world
@@ -81,15 +81,18 @@ def test_the_words_say_tempo_and_key_only_when_the_fields_are_there():
     kept = {item["id"]: item["label"] for item in plain.data_classes() if not item["sent"]}
     assert kept["unmeasured"] == "Your songs' tempo, key, energy, genre, year and mood"
 
-    energy = cloud_cansee.WORDS[cloud_cansee.TRACKS]["energy"]
+    words = cloud_cansee.WORDS[cloud_cansee.TRACKS]
+    energy = words["energy"]
+    runway = f"{words['blendable']}, {words['intro_bars']} and {words['outro_bars']}"
     measured = cloud_cansee.for_account(measured=True)
     can, cannot = measured.paragraph().split(" You cannot see ")
-    assert (f"tempo (BPM), musical key and {energy} (tempo, key and energy only where "
-            "SelectaDJ measured") in can
+    assert (f"tempo (BPM), musical key, {energy}, {runway} (tempo, key, energy, steady beat, "
+            "intro and outro only where SelectaDJ measured") in can
     assert cannot.startswith("genre, year, mood, lyrics")
     sent = {item["id"]: item["label"] for item in measured.data_classes() if item["sent"]}
     assert sent["measured"] == (
-        f"Your songs' tempo (BPM), musical key and {energy}, where SelectaDJ measured them")
+        f"Your songs' tempo (BPM), musical key, {energy}, {runway}, where SelectaDJ measured them")
+    assert "beatmatch" not in sent["catalogue"]
     kept = {item["id"]: item["label"] for item in measured.data_classes() if not item["sent"]}
     assert kept["unmeasured"] == "Your songs' genre, year and mood"
 
@@ -163,6 +166,61 @@ def test_a_turns_own_data_decides_what_the_prompt_says(cloud):  # noqa: F811
     # measurements of songs this account does not have change nothing
     stray = turn(cloud, CAROL, measured={424_242: {"bpm": 120.0, "key": "1B"}})
     assert cloud_cansee.for_turn(stray.data, facts) == cloud_cansee.for_turn(bare.data, facts)
+
+
+def test_a_steady_beat_and_the_runways_reach_lucy_only_where_measured(cloud):  # noqa: F811
+    """Whether a song's beat is steady enough to beatmatch, and how many bars its intro and
+    outro run, are fields only where analysis found them: a runway of 0 bars (no intro or
+    outro section, or no sections at all) is never sent as if it were measured."""
+    from selecta.lucy import cloud_measured
+
+    ids = songs(cloud, CAROL, LIBRARY)
+    facts = cloud_facts.defaults()
+    unmeasured = {"blendable": None, "intro_bars": 0, "outro_bars": 0}
+    none = turn(cloud, CAROL, measured={ids[0]: {"bpm": 98.0, **unmeasured}})
+    assert cloud_cansee.for_turn(none.data, facts).tracks == (*cloud_port.BASE_FIELDS, "bpm")
+
+    measured = {ids[0]: {"bpm": 98.0, "key": "8A", "blendable": True, "intro_bars": 16,
+                         "outro_bars": 0},
+                ids[1]: {"bpm": 124.0, "key": "9A", "blendable": False, "intro_bars": 0,
+                         "outro_bars": 8}}
+    one = turn(cloud, CAROL, measured=measured)
+    seen = cloud_cansee.for_turn(one.data, facts)
+    assert seen.tracks == (*cloud_port.BASE_FIELDS, "bpm", "key", "blendable", "intro_bars",
+                           "outro_bars")
+    by_id = {track.id: track for track in one.data.songs()}
+    assert (by_id[ids[0]].blendable, by_id[ids[0]].intro_bars, by_id[ids[0]].outro_bars) == (
+        True, 16, None)
+    assert (by_id[ids[1]].blendable, by_id[ids[1]].intro_bars, by_id[ids[1]].outro_bars) == (
+        False, None, 8)
+    told = cloud_prompt.plan_instructions(facts, seen)
+    assert "intro length in bars and outro length in bars (tempo, key, steady beat" in told
+    result = run(one, [
+        {"id": "all", "op": "tracks.search"},
+        {"id": "steady", "op": "tracks.filter",
+         "input": {"from": "$all", "filters": [{"field": "blendable", "value": True}]}},
+        {"id": "shown", "op": "tracks.details",
+         "input": {"from": "$all", "fields": ["blendable", "intro", "outro_bars"]}},
+    ])
+    assert result["ok"], result["text"]
+    assert [track.title for track in step(result, "steady")["items"]] == ["Ye"]
+    assert "Burna Boy - Ye - blendable: true; intro_bars: 16; outro_bars: not recorded" in (
+        result["text"])
+
+    # analysis's own facts: no sections at all gives runways of 0, which are not sent
+    row = {"bpm": 120.0, "override_bpm": None, "camelot": "8A", "override_camelot": None,
+           "energy": 0.5, "lufs": -9.0, "constant_tempo": True, "grid_confidence": 0.9,
+           "key_confidence": 0.8, "sections": None}
+    fact = cloud_measured.fact_of(row)
+    assert (fact["intro_bars"], fact["outro_bars"]) == (0, 0)
+    assert [cloud_port.measured_value(fact, name) for name in
+            ("blendable", "intro_bars", "outro_bars")] == [True, None, None]
+    sections = [{"label": "intro", "start_bar": 0, "end_bar": 16},
+                {"label": "drop", "start_bar": 16, "end_bar": 80},
+                {"label": "outro", "start_bar": 80, "end_bar": 96}]
+    fact = cloud_measured.fact_of({**row, "sections": sections})
+    assert [cloud_port.measured_value(fact, name) for name in
+            ("intro_bars", "outro_bars")] == [16, 16]
 
 
 def test_energy_is_a_rank_in_the_library_and_reaches_the_mix(cloud):  # noqa: F811
@@ -299,3 +357,31 @@ def test_the_settings_routes_return_the_generated_list_and_switch_with_the_flag(
     assert "tempo" not in by_id["unmeasured"]["label"]
     assert "genre (as tagged)" in by_id["catalogue"]["label"]
     assert "genre" not in by_id["unmeasured"]["label"]
+
+
+def test_the_house_rules_are_listed_as_sent_exactly_while_lucy_keeps_them(cloud):  # noqa: F811
+    """What Lucy remembers in Cloud is the house rules kept on its card; every plan-path turn
+    carries them while `learning.lucy_memory` is on (`cloud_seeds.house_rules`), so the list
+    of what the AI provider is sent says so then, and only then (T-20261129-457a)."""
+    assert all(item["id"] != "memory" for item in cloud_cansee.for_account().data_classes())
+    kept = cloud_cansee.for_account(memory=True).data_classes()
+    assert {"id": "memory", "sent": True, "label": cloud_cansee._MEMORY} in kept
+    assert "What Lucy remembers" in cloud_cansee.STATIC_TEXT
+
+    flags.use(f"{PLAN_PATH} +{cloud_cansee.MEMORY_FLAG}")
+    try:
+        status, account, memory = lists(cloud, CAROL)
+    finally:
+        flags.use(None)
+    assert status == account
+    assert {item["id"]: item["sent"] for item in status}["memory"] is True
+    assert cloud_cansee._MEMORY in memory
+    for off in (f"{PLAN_PATH} -{cloud_cansee.MEMORY_FLAG}",
+                f"-lucy.cloud_plans +{cloud_cansee.MEMORY_FLAG}"):
+        flags.use(off)
+        try:
+            status, _account, memory = lists(cloud, CAROL)
+        finally:
+            flags.use(None)
+        assert "memory" not in {item["id"] for item in status}, off
+        assert cloud_cansee._MEMORY not in memory

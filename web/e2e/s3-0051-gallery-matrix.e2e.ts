@@ -23,7 +23,9 @@ for (const theme of THEMES) {
         await expect(gallery, 'build the site with VITE_SELECTA_GALLERY=1 for this spec').toHaveCount(1);
         await gallery.evaluate((details) => { (details as HTMLDetailsElement).open = true; });
         await expect(gallery.getByRole('heading', { name: 'Overlays and recovery' })).toBeVisible();
-        await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity).map((animation) => animation.finished.catch(() => undefined))));
+        // let the motion that runs on the clock come to rest. A scroll box's edge fade runs on its own
+        // scroll position instead (animation-timeline: scroll(), 66d1c7fb), so waiting never finishes it.
+        await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.effect?.getComputedTiming().endTime !== Infinity).map((animation) => animation.finished.catch(() => undefined))));
         const where = `${theme}, ${motion}, ${width}px`;
 
         // the page follows the requested theme: the default preference matches the computer, so no

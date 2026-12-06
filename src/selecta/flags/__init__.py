@@ -59,8 +59,10 @@ AREAS = (
     "app",
     "tools",
     "cloud",
-    # Cloud services flags span several files to stay under the file-length cap: Rooms and
-    # the staff console have their own, and newer Cloud flags start their own file
+    # Cloud services flags span several files to stay under the file-length cap: devices and
+    # the browser's own studio, Rooms and the staff console have their own, and newer Cloud
+    # flags start their own file
+    "cloud_devices",
     "cloud_rooms",
     "cloud_admin",
     "cloud_shell",

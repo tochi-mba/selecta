@@ -44,6 +44,7 @@ from selecta.local_media import store
 from selecta.local_media.hashes_schema import local_song_hashes
 from selecta.local_media.schema import local_songs
 from selecta.persistence import db_now, new_id, transaction
+from selecta.routes.cloud_assets import install_routes as install_asset_routes
 from selecta.storage import api as upload_api
 from selecta.storage import personal_rights
 from selecta.storage.api import install_routes
@@ -81,7 +82,7 @@ def _audio(data: bytes, tmp_path) -> str:
     return found
 
 
-def _probe(path):
+def _probe(path, _known=None):
     return Probe("mp3", 200.0, 44_100, 2, _sha(path.read_bytes()), path.stat().st_size)
 
 
@@ -199,6 +200,35 @@ def test_a_device_song_uploaded_whole_keeps_its_id_and_everything_pointing_at_it
     assert _songs(world.engine) == songs_before  # same rows, same title, same artist
     assert _everything_of(world.engine) == before
     assert all(before.values())  # every kind of row was really there
+
+
+def test_the_asset_list_names_the_device_song_an_upload_was_made_from(world, tmp_path):
+    """The reconciliation report (BF-0465-02, T-20261126-761a) tells an upload made from a device
+    song from a file added with Add music by this field, even when the upload's bytes are one of
+    the song's other hashes."""
+    first, second = _mp3("Call on Me"), _mp3("Call on Me (tagged)")
+    audio = _audio(first, tmp_path)
+    song = _device_song(world.engine, first, audio=audio)
+    from_device = _upload(world, second, name="Call on Me.mp3", song_id=song, audio_id=audio,
+                          sha256=_sha(second))
+    added = _upload(world, _mp3("Other", OTHER_FRAMES), name="Other.mp3")
+    assert from_device["status"] == added["status"] == "accepted", (from_device, added)
+
+    app = FastAPI()
+    install_asset_routes(
+        app, engine=world.engine,
+        current_claims=lambda: Claims("user-test", 1_000, 10_000, email="a@example.test",
+                                      email_verified=True),
+        principal_for=lambda _engine, _claims, workspace_id=None: SimpleNamespace(
+            workspace=SimpleNamespace(id=workspace_id or A)))
+    with TestClient(app) as client:
+        listed = client.get("/api/assets", headers=HEADERS)
+        assert listed.status_code == 200, listed.text
+        made_from = {asset["name"]: asset["from_device_song"] for asset in listed.json()["assets"]}
+        one = client.get(f"/api/assets/{from_device['asset_id']}", headers=HEADERS)
+
+    assert made_from == {"Call on Me.mp3": song, "Other.mp3": None}
+    assert one.json()["asset"]["from_device_song"] == song
 
 
 def test_a_copy_under_a_secondary_hash_lands_on_the_same_song(world, tmp_path):

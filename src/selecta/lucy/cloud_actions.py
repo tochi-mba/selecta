@@ -59,6 +59,8 @@ log = logging.getLogger("selecta.lucy.cloud")
 FLAG = "lucy.actions"
 ACCOUNT_FLAGS = ("cloud.brain", "cloud.account_mixes")
 """With these on, Lucy reads and changes the account mix that plays (`run.account`)."""
+OWN_FLAG = "lucy.actions_own"
+"""Without the account mix, the actions that leave the mix alone are offered (`ACCOUNT_KINDS`)."""
 TTL_MS = 24 * 60 * 60 * 1000
 """How long an action waits for the person before Accept is refused as expired."""
 SESSION = "action"
@@ -73,6 +75,11 @@ KIND_OF: Mapping[str, str] = {op: kind for kind, op in OP_OF.items()}
 def kind_of(operation: str) -> str:
     """The action kind an operation is, by its name (`OP_OF`)."""
     return KIND_OF.get(operation, operation)
+ACCOUNT_KINDS = frozenset({kind for kind in KINDS if kind.startswith("mix.")}
+                          | {"transitions.rate"})
+"""The kinds that need the account mix (`ACCOUNT_FLAGS`): they change it, or rate a transition
+the cloud prepared. An account without it is offered the rest (song marks, rooms, moving the
+music), and its mix changes stay proposals, as before."""
 HOST_KINDS = frozenset({"mix.apply", "mix.playNew"})
 """Written by the host after a proposal; never offered to the model."""
 AUTO_KINDS = frozenset({"mix.apply", "mix.playNext", "mix.saveDraft", "mix.steer",
@@ -88,6 +95,21 @@ PERMISSIONS: Mapping[str, WorkspaceAction] = {
     "playback.moveTo": WorkspaceAction.MIXES_READ,
 }
 """The workspace permission each kind needs, as the page's own route does."""
+NOT_ALLOWED_WORDS = "Only someone who can change this account's music can do this."
+SAVING_OFF_WORDS = "Saving is turned off in Lucy's settings."
+
+
+def read_only(principal: Any, choices: Mapping[str, Any]) -> dict[str, str]:
+    """The kinds this member may not act on, each with the words its card shows instead of
+    buttons: the same checks the action routes make (`not_allowed`, and `lucy_off` for a mix
+    kind with saving off), so a card is read-only from the start, not after a refused press."""
+    shut: dict[str, str] = {}
+    for kind in KINDS:
+        if not principal.can(PERMISSIONS.get(kind, WorkspaceAction.MIXES_EDIT)):
+            shut[kind] = NOT_ALLOWED_WORDS
+        elif kind.startswith("mix.") and not choices["phases"]["commit"]:
+            shut[kind] = SAVING_OFF_WORDS
+    return shut
 NOT_DONE = "SelectaDJ couldn't do that just now. Try again."
 ACTED = value(object_schema({"message": string_schema()}))
 SEED_TYPES = {"tracks", "mixSongs", "requests"}
@@ -164,8 +186,11 @@ def normalise(kind: str, given: Any, ctx: Any) -> dict[str, Any]:
             args["locked"] = given.get("locked") is not False
         return args
     if kind == "mix.steer":
-        return {"direction": str(given.get("direction") or "hold"),
-                "songs": int(given.get("songs") or 4)}
+        steer = {"direction": str(given.get("direction") or "hold"),
+                 "songs": int(given.get("songs") or 4)}
+        if given.get("minutes"):
+            steer["minutes"] = int(given["minutes"])
+        return steer
     if kind in ("mix.transition", "transitions.rate"):
         first, into = _pair(ctx, given.get("pair"))
         extra = ({"move": str(given.get("move"))} if kind == "mix.transition"
@@ -234,80 +259,69 @@ def _previewer(kind: str) -> Callable[[Any], Any]:
 
 
 _SONGS = "a song: $found[1], $mix[3], $playing"
+# No action's words say that it waits for the person: the plan prompt's action paragraph says
+# it once for all of them (`cloud_prompt._PLAN_ACTIONS`, sent whenever they are offered), and
+# WeftAI's effect line says it for each one that always asks. Every word here goes out on every
+# turn (tests/test_lucy_cloud_facts_ops.py holds the tool to a size).
 DEFINITIONS: tuple[tuple[str, str, Any, list[dict[str, Any]]], ...] = (
-    ("mix.apply",
-     "Apply Lucy's proposed change to the mix that plays. Waits for the person to accept it.",
+    ("mix.apply", "Apply Lucy's proposed change to the mix that plays.",
      object_schema({"revision": string_schema()}), []),
-    ("mix.playNew",
-     "Play Lucy's proposed new mix, after this song or now. Waits for the person to accept "
-     "it.", object_schema({"revision": string_schema()}), []),
-    ("mix.saveDraft",
-     "Save songs as a draft in My Mixes (left out: the current mix). Waits for the person "
-     "to accept it.",
+    ("mix.playNew", "Play Lucy's proposed new mix, after this song or now.",
+     object_schema({"revision": string_schema()}), []),
+    ("mix.saveDraft", "Save songs as a draft in My Mixes (left out: the current mix).",
      object_schema({"from": ref(description="the songs, e.g. $picked").optional(),
                     "name": string_schema().optional()}),
      [{"input": {"from": "$picked", "name": "Sunday warm-up"}}]),
-    ("mix.playNext",
-     "Put one song right after the song playing now. Waits for the person to accept it.",
+    ("mix.playNext", "Put one song right after the song playing now.",
      object_schema({"song": ref(description=_SONGS)}), [{"input": {"song": "$found[1]"}}]),
-    ("mix.skipTo",
-     "Jump to a song of the current mix now. Waits for the person to accept it.",
+    ("mix.skipTo", "Jump to a song of the current mix now.",
      object_schema({"song": ref(description="a song of the current mix, e.g. $mix[5]")}),
      [{"input": {"song": "$mix[5]"}}]),
     ("mix.steer",
      "Add songs after the one playing that build up (lift), hold steady (hold) or cool "
-     "down (calm). Waits for the person to accept it.",
+     "down (calm); `minutes` adds them until they fill that long instead.",
      object_schema({"direction": enum_schema("lift", "hold", "calm"),
-                    "songs": integer_schema().min(1).max(8).optional()}),
+                    "songs": integer_schema().min(1).max(8).optional(),
+                    "minutes": integer_schema().min(1).max(180).optional()}),
      [{"input": {"direction": "lift", "songs": 4}}]),
     ("mix.transition",
      "Choose the move into a song of the current mix (for example bass_swap_blend, "
-     "echo_out, filter_sweep, cut_on_one or auto). Waits for the person to accept it.",
+     "echo_out, filter_sweep, cut_on_one or auto).",
      object_schema({"pair": ref(description="the transition: $nextSeam, $mix[4,5] or the "
                                             "song it leads into"),
                     "move": string_schema()}),
      [{"input": {"pair": "$nextSeam", "move": "echo_out"}}]),
     ("mix.lock",
      "Keep a song of the current mix in its place through later changes (locked false lets "
-     "it go). Waits for the person to accept it.",
+     "it go).",
      object_schema({"song": ref(description="a song of the current mix, e.g. $mix[1]"),
                     "locked": boolean_schema().optional()}),
      [{"input": {"song": "$mix[1]"}}]),
-    ("songs.neverPlay",
-     "Mark songs never play (never false lets them play again). Waits for the person to "
-     "accept it.",
+    ("songs.neverPlay", "Mark songs never play (never false lets them play again).",
      object_schema({"songs": ref(description="the songs, e.g. $found"),
                     "never": boolean_schema().optional()}),
      [{"input": {"songs": "$found[2]"}}]),
-    ("songs.favourite",
-     "Mark songs as favourites (favourite false takes them out). Waits for the person to "
-     "accept it.",
+    ("songs.favourite", "Mark songs as favourites (favourite false takes them out).",
      object_schema({"songs": ref(description="the songs, e.g. $playing"),
                     "favourite": boolean_schema().optional()}),
      [{"input": {"songs": "$playing"}}]),
-    ("transitions.rate",
-     "Rate a prepared transition good or bad, as the editor's buttons do. Waits for the "
-     "person to accept it.",
+    ("transitions.rate", "Rate a prepared transition good or bad, as the editor's buttons do.",
      object_schema({"pair": ref(description="the transition: $nextSeam or $mix[4,5]"),
                     "rating": enum_schema("good", "bad")}),
      [{"input": {"pair": "$nextSeam", "rating": "good"}}]),
     ("room.open",
      "Open a room guests can join to request songs (preset: House Party, Dinner Chill or "
-     "Family Clean). Waits for the person to accept it.",
+     "Family Clean).",
      object_schema({"name": string_schema(), "preset": string_schema().optional()}),
      [{"input": {"name": "Friday night", "preset": "House Party"}}]),
-    ("room.end", "End the person's open room. Waits for the person to accept it.",
-     object_schema({}), []),
+    ("room.end", "End the person's open room.", object_schema({}), []),
     ("room.requests",
-     "Take (accept) or turn down (decline) songs guests asked for in the open room. Waits "
-     "for the person to accept it.",
+     "Take (accept) or turn down (decline) songs guests asked for in the open room.",
      object_schema({"requests": ref(description="room requests, e.g. $requests[1,2]"),
                     "decision": enum_schema("accept", "decline")}),
      [{"input": {"requests": "$requests[1]", "decision": "accept"}}]),
-    ("playback.moveTo",
-     "Move the music to another of the person's open devices, by its name. Waits for the "
-     "person to accept it.", object_schema({"device": string_schema()}),
-     [{"input": {"device": "Kitchen speaker"}}]),
+    ("playback.moveTo", "Move the music to another of the person's open devices, by its name.",
+     object_schema({"device": string_schema()}), [{"input": {"device": "Kitchen speaker"}}]),
 )
 
 
@@ -324,24 +338,36 @@ def register(b: Any) -> None:
 
 def on_for(conn: Any, workspace_id: str, rules: Any) -> bool:
     """Whether this account's turns are offered the actions: `lucy.actions` on, with the
-    account mix in use (`ACCOUNT_FLAGS`), since the mix actions change the mix that plays. An
-    account without it keeps the recipe path exactly as it was, with no action cards."""
+    account mix in use (`account_on`) or `lucy.actions_own` on. Which ones is `account_on`'s:
+    all of them with the account mix, else only those that leave the mix alone."""
     from selecta.lucy.cloud_weft import flag_on
 
-    return all(flag_on(conn, workspace_id, rules, flag_id)
-               for flag_id in (FLAG, *ACCOUNT_FLAGS))
+    return flag_on(conn, workspace_id, rules, FLAG) and (
+        account_on(conn, workspace_id, rules) or flag_on(conn, workspace_id, rules, OWN_FLAG))
 
 
-def include_for(allowed: Callable[[Any], bool], *, actions: bool) -> Callable[[Any], bool]:
+def account_on(conn: Any, workspace_id: str, rules: Any) -> bool:
+    """Whether the account mix is in use (`ACCOUNT_FLAGS`), so the mix actions
+    (`ACCOUNT_KINDS`) can be offered: they change the mix that plays."""
+    from selecta.lucy.cloud_weft import flag_on
+
+    return all(flag_on(conn, workspace_id, rules, flag_id) for flag_id in ACCOUNT_FLAGS)
+
+
+def include_for(allowed: Callable[[Any], bool], *, actions: bool,
+                account: bool = True) -> Callable[[Any], bool]:
     """Which operations a turn is offered: an action only with `lucy.actions` on for the
-    account (and never one the host writes); everything else as `allowed` says."""
+    account (and never one the host writes), one that needs the account mix only with it
+    (`account`); everything else as `allowed` says."""
     from selecta.lucy import cloud_ops
 
     bundle = cloud_ops.bundle()
 
     def include(operation: Any) -> bool:
         if bundle.tier_of(operation.name) == "ask":
-            return actions and operation.name not in HOST_KINDS
+            kind = kind_of(operation.name)
+            return (actions and operation.name not in HOST_KINDS
+                    and (account or kind not in ACCOUNT_KINDS))
         return allowed(operation)
 
     return include
@@ -624,7 +650,8 @@ async def _follow_proposal(turn: Any, before: int) -> str:
     return ""
 
 
-__all__ = ["ACCOUNT_FLAGS", "AUTO_KINDS", "ActionCtx", "DEFINITIONS", "FLAG", "HOST_KINDS",
-           "KINDS", "KIND_OF", "OP_OF", "PAGE_KINDS", "PERMISSIONS", "Resumed", "SESSION",
-           "TTL_MS", "after_plan", "include_for", "keep_step", "kind_of", "normalise", "on_for",
-           "register", "resume", "resume_record", "undo_of"]
+__all__ = ["ACCOUNT_FLAGS", "ACCOUNT_KINDS", "AUTO_KINDS", "ActionCtx", "DEFINITIONS", "FLAG",
+           "HOST_KINDS", "KINDS", "KIND_OF", "NOT_ALLOWED_WORDS", "OP_OF", "OWN_FLAG", "PAGE_KINDS",
+           "PERMISSIONS", "Resumed", "SAVING_OFF_WORDS", "SESSION", "TTL_MS", "account_on",
+           "after_plan", "include_for", "keep_step", "kind_of", "normalise", "on_for",
+           "read_only", "register", "resume", "resume_record", "undo_of"]

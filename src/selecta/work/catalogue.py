@@ -49,6 +49,12 @@ CATALOGUE = MappingProxyType(
             # seam.render and export.render admit new work only under the grant. `play.proxy`
             # stays on `core.playback` because playback of stored media is not gated.
             JobType("play.proxy", CPU_LIGHT, Lane.STANDARD, "core.playback", 180.0, 6.0),
+            # a compressed copy of a song or a clip for phones (`hosted_lite`): Opus encodes
+            # several times faster than real time on one thread
+            JobType("play.lite", CPU_LIGHT, Lane.STANDARD, "cloud.data_saver", 180.0, 5.0),
+            # a stored song's own names, read in the upload sandbox without decoding it, for a
+            # song uploaded before tags were read (`storage.name_from_tags`)
+            JobType("song.tags", CPU_LIGHT, Lane.STANDARD, "storage.name_from_tags", 300.0, 2.0),
             JobType("analyse.song", CPU_HEAVY, Lane.STANDARD, "cloud.hosted_media", 1_200.0, 40.0),
             JobType("lyrics.fetch", CPU_LIGHT, Lane.STANDARD, "lyrics.lookup", 60.0, 1.0),
             JobType("catalog.lookup", CPU_LIGHT, Lane.STANDARD, "library.art_lookup", 120.0, 4.0),

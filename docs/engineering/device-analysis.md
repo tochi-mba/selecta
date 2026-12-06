@@ -100,8 +100,10 @@ averaged over the bar's beats; among phases from 0.40 to 0.70 that are a peak (n
 either neighbour, circularly), the highest, if it reaches a tenth of the profile's largest
 value; else 0.5. Stored as float16 on the Desktop, sent as float32 (`<f4`, bars by 32 within 0
 to 1, and bars within 0.4 to 0.7), optional and only as a pair (`engine_store.facts`). Songs
-analysed before have neither; the planner reads that as no opinion, and nothing re-analyses
-for it. The port is a to-do item (docs/todo).
+analysed before have neither, which the planner reads as no opinion, until they are measured
+again: on the Desktop in spare time with their beats and key kept (`analysis/refresh.py`, flag
+`analysis.refresh_bar_features`), in Cloud by the hosted refresh (`hosted_refresh.py`). The port
+is a to-do item (docs/todo).
 
 **Key.** The Desktop runs S-KEY and keeps the chroma key as a second opinion; without S-KEY,
 `analyse_audio` stores the chroma key with confidence 0.2 and `key_agrees_chroma` 1. S-KEY is

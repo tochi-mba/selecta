@@ -1,7 +1,9 @@
 import { connectMainPlayer } from '../audio/focus';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MixItem } from '../api';
+import { setStreamLive } from '../cloud/quietPolls';
+import { setFlags } from '../flags';
 import { SetPlayer } from '../player';
 import { fakeBackend, seam, songs } from '../test/backend';
 import { ComingSongs, Requests, RequestsContext, RequestsState, RequestTag, requestWords, useRequests } from './Requests';
@@ -671,5 +673,28 @@ describe('playing a stuck request anyway', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add to mix anyway' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(await screen.findByText('Wanted')).toBeInTheDocument();
+  });
+});
+
+describe('the list while Cloud’s event stream is live (cloud.quiet_polls, T-20261130-8c24)', () => {
+  afterEach(() => { setStreamLive(false); setFlags(null); vi.useRealTimers(); });
+
+  it('is read every 30 seconds instead of every 4, and every 4 again once the stream drops', async () => {
+    vi.useFakeTimers();
+    setFlags({ 'cloud.quiet_polls': true });
+    setStreamLive(true);
+    const calls = fakeBackend({ 'GET /requests': { requests: [] } });
+    const reads = () => calls.filter((call) => call.method === 'GET' && call.path === '/requests').length;
+    const Watch = () => { useRequests(); return null; };
+    render(<Watch />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(reads()).toBe(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+    expect(reads()).toBe(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_500); });
+    expect(reads()).toBe(2);
+    act(() => setStreamLive(false));
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_500); });
+    expect(reads()).toBe(3);
   });
 });

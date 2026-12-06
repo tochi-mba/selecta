@@ -8,7 +8,7 @@ import { flagListed, flagOn } from '../flags';
 import type { MediaResolver } from '../media';
 import { cloudExportParts } from './cloudExport';
 import { cloudFileFamily } from './cloudFileExport';
-import { oneMixerOn, cloudOnlyOpen } from './musicHomes';
+import { cloudOnlyOpen } from './musicHomes';
 import { deviceRenderOn, SEAM_BUDGET_MS, type DeviceStudio, type StudioSong } from './deviceStudio';
 import { songEditsOn, songEditsProvider } from './songEdits';
 import { makeDeviceStudio, songsHere } from './studioWiring';
@@ -31,8 +31,8 @@ import { makeDeviceStudio, songsHere } from './studioWiring';
  * planning and report requests the device studio makes for any transition (no audio, no path). A
  * job lives while this tab is open.
  *
- * With `cloud.one_mixer` a song in the cloud library is saved too: its bytes are read through
- * the player's own resolver to this device, never sent anywhere. A transition next to one has no
+ * A song in the cloud library is saved too: its bytes are read through the player's own resolver
+ * to this device, never sent anywhere. A transition next to one has no
  * clip made for it and is joined as playback blends it live. A song only on another device, or
  * nowhere, is left out by name and the rest is saved.
  *
@@ -45,10 +45,7 @@ import { makeDeviceStudio, songsHere } from './studioWiring';
 
 /** With `cloud.local_export` named on by the server. */
 export const localExportOn = (): boolean => flagListed('cloud.local_export');
-/** With `cloud.one_mixer` named on, or the cloud-only shell: songs in the cloud library are saved too. */
-export const bothPlacesOn = (): boolean => oneMixerOn();
 
-export const NOT_HERE = (title: string) => `${title} isn’t on this device, so this mix can’t be saved as a file here.`;
 export const ON_DEVICE = (title: string, device: string) => `${title} is only on ${device}, so it was left out of this file.`;
 export const NOWHERE = (title: string) => `${title} can’t be read on this device and isn’t in your cloud library, so it was left out of this file.`;
 export const TOO_FEW = 'A file needs at least two songs that this device can read.';
@@ -86,10 +83,10 @@ export type ExportDeps = {
   cloud: Request;
   /** A song by id, on this device; the player's own resolver by default. */
   songOf?: (songId: number) => Promise<Song | null>;
-  /** `cloud.one_mixer`: the player's resolver (this device first, then the cloud library), for a
-   * song `songOf` has no file of; registered by the shell (`exportReaders`) by default. */
+  /** The player's resolver (this device first, then the cloud library), for a song `songOf` has
+   * no file of; registered by the shell (`exportReaders`) by default. */
   resolve?: () => Promise<MediaResolver | null>;
-  /** `cloud.one_mixer`: another of the member's devices that holds a song, by name. */
+  /** Another of the member's devices that holds a song, by name. */
   heldBy?: (songId: number) => string | null;
   /** The transition maker for the export; the device studio by default. */
   studio?: () => DeviceStudio | null;
@@ -98,8 +95,8 @@ export type ExportDeps = {
   write?: typeof exportFile;
   decode?: (bytes: ArrayBuffer) => Promise<AudioBuffer>;
   level?: (buffer: AudioBuffer) => Promise<number>;
-  /** `cloud.one_mixer`: of these song ids, those with their OWN cloud copy (`ownCloudCopies`),
-   * for "Make the file in your cloud library" (cloudFileExport.ts). */
+  /** Of these song ids, those with their OWN cloud copy (`ownCloudCopies`), for "Make the file
+   * in your cloud library" (cloudFileExport.ts). */
   inCloud?: (songIds: readonly number[]) => Promise<ReadonlySet<number>>;
   /** planner.song_edits: each song's edit between its seams; the account's planner by default
    * when the flag is on, null for none. */
@@ -149,7 +146,7 @@ async function prepare(running: Running, songs: Song[], deps: ExportDeps): Promi
 }
 
 /** A song read through the player's resolver: its file here, or its cloud library copy, read to
- * this device (cloud.one_mixer). */
+ * this device. */
 async function readable(songId: number, deps: ExportDeps): Promise<Song | null> {
   const found = await (await deps.resolve?.().catch(() => null))?.(songId).catch(() => null);
   if (!found) return null;
@@ -157,22 +154,20 @@ async function readable(songId: number, deps: ExportDeps): Promise<Song | null> 
 }
 
 /** The songs this device can read, with the mix items they are, and why each other one was left
- * out. With `cloud.one_mixer` off, any song not on this device stops the whole file, as before. */
+ * out. */
 async function gather(frozen: MixData, deps: ExportDeps): Promise<{ songs: Song[]; items: MixData['mix']; left: string[] }> {
   const songOf = deps.songOf ?? (async (songId: number) => (await songsHere(deps.workspaceId)?.(songId)) ?? null);
-  const both = bothPlacesOn();
   const songs: Song[] = [];
   const items: MixData['mix'] = [];
   const left: string[] = [];
   for (const item of frozen.mix) {
     const title = item.title || 'A song';
-    const found = (await songOf(item.song_id).catch(() => null)) ?? (both ? await readable(item.song_id, deps) : null);
+    const found = (await songOf(item.song_id).catch(() => null)) ?? await readable(item.song_id, deps);
     if (found) {
       songs.push(found);
       items.push(item);
       continue;
     }
-    if (!both) throw new Error(NOT_HERE(title));
     const device = deps.heldBy?.(item.song_id) ?? null;
     left.push(device ? ON_DEVICE(title, device) : cloudOnlyOpen() ? NOT_IN_LIBRARY(title) : NOWHERE(title));
   }
@@ -250,7 +245,7 @@ export type ExportFamily = {
 /** `/exports/jobs` as the shared panel asks it. `mix` reads the mix being saved (the adapter's
  * own `GET /mix`, with the draft when there is one). */
 export function exportFamily(deps: ExportDeps & { mix: (draft: number | null) => Promise<MixData> }): ExportFamily {
-  // cloud.one_mixer: "Make the file in your cloud library", its own module and requests
+  // "Make the file in your cloud library", its own module and requests
   const inCloud = deps.inCloud;
   const elsewhere = inCloud ? cloudFileFamily({ cloud: deps.cloud, mix: deps.mix, inCloud }) : null;
   return {

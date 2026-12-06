@@ -93,6 +93,29 @@ describe('Lucy’s action card', () => {
     expect(given.onUpdate).toHaveBeenCalledWith(undone);
   });
 
+  it('applied move: Undo moves the music back through this page, then says how it went', async () => {
+    const moved = action({ kind: 'playback.moveTo', status: 'applied', title: 'Move the music: to Kitchen', result: { message: 'Moving the music to Kitchen.' }, undo: { available: true } });
+    const back = { ...moved, status: 'applying' as const, updated_at: 102, run_on_page: { kind: 'playback.moveTo', args: { device_id: 'dev_laptop', device_name: 'Laptop', move: true, undo: true } } };
+    const undone = { ...back, status: 'undone' as const, updated_at: 103, run_on_page: null };
+    vi.spyOn(lucy, 'undoAction').mockResolvedValue(back);
+    const told = vi.spyOn(lucy, 'actionDone').mockResolvedValue(undone);
+    // the shell's Move answers for the device that was playing
+    const moving = (event: Event) => {
+      event.preventDefault();
+      (event as CustomEvent<{ reply: (answer: { ok: boolean; message: string }) => void }>).detail.reply({ ok: true, message: 'The music is on Laptop now.' });
+    };
+    window.addEventListener('selecta-move-to-device', moving);
+    try {
+      const given = handlers();
+      render(<ActionCard action={moved} handlers={given} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(told).toHaveBeenCalledWith('act_1', { outcome: 'applied', message: 'The music is on Laptop now.' }));
+      expect(given.onUpdate).toHaveBeenLastCalledWith(undone);
+    } finally {
+      window.removeEventListener('selecta-move-to-device', moving);
+    }
+  });
+
   it('applied: the next song is named once, not in the message and again on its own line', () => {
     render(<ActionCard action={action({ status: 'applied', result: { message: 'Your mix now has 24 songs. Next up: VICTONY - SLICK.', next_up: { title: 'SLICK', artist: 'VICTONY' } }, undo: { available: true } })} handlers={handlers()} />);
     expect(screen.getByText('Your mix now has 24 songs.')).toBeInTheDocument();
@@ -161,6 +184,20 @@ describe('Lucy’s action card', () => {
     expect(await screen.findByText('Only members who can edit mixes can apply this.')).toBeInTheDocument();
     expect(screen.getByText('Waiting for you')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('read-only from the start: a kind this member may not act on shows why, with no buttons', () => {
+    const accept = vi.spyOn(lucy, 'acceptAction');
+    render(<ActionCard action={action()} handlers={handlers({ readOnly: { 'mix.apply': 'Only someone who can change this account’s music can do this.' } })} />);
+    expect(screen.getByText('Only someone who can change this account’s music can do this.')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for you')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(accept).not.toHaveBeenCalled();
+  });
+
+  it('read-only for one kind leaves another kind’s buttons alone', () => {
+    render(<ActionCard action={action()} handlers={handlers({ readOnly: { 'songs.neverPlay': 'Only someone who can change this account’s music can do this.' } })} />);
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
   });
 
   it('offline: the buttons are off and say they need a connection', () => {

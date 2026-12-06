@@ -41,6 +41,8 @@ await import('./CloudSignedIn');
 
 let account: Account;
 let songs: { id: number; title: string; artist: string; available_on: number }[] = [];
+/** The host's open room, as GET /api/rooms/current answers it; null when none is open. */
+let roomNow: unknown = null;
 
 const withExperience = (local_first: boolean, hosted: boolean, flag: boolean): Account => ({
   ...cloudAccount(),
@@ -50,9 +52,11 @@ const withExperience = (local_first: boolean, hosted: boolean, flag: boolean): A
 
 beforeEach(() => {
   songs = [];
+  roomNow = null;
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     if (url === '/api/account') return json(account);
+    if (url === '/api/rooms/current') return json({ room: roomNow });
     if (url === '/api/events') throw new TypeError('blocked');
     if (url.startsWith('/api/local-media/songs')) return json({ songs });
     if (url.startsWith('/api/uploads')) return json({ uploads: [] });
@@ -533,6 +537,31 @@ describe('the account chrome in the local-first shell (hosted frame parity)', ()
     expect(await screen.findByRole('button', { name: 'Explore Premium' })).toBeVisible();
   });
 
+  it('keeps /rooms for a plan without Rooms, out of the side bar, and a room still open after a downgrade (T-20261129-2b49)', async () => {
+    account = { ...localFirst({ rooms: false, 'rooms.recap': false }), feature_locks: { rooms: 'premium', 'rooms.recap': 'premium' } };
+    window.history.replaceState({}, '', '/rooms');
+    const teaser = render(<CloudApp />);
+    expect(await screen.findByText(/Rooms are part of Premium/)).toBeVisible();
+    expect(screen.queryByText('That page isn’t part of your account')).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Main' }).querySelector('a[href="/rooms"]')).toBeNull();
+    teaser.unmount();
+    // the room the host opened before the downgrade: the line on every page leads back to it
+    roomNow = { room: { id: 'room-1', name: 'Friday', status: 'open' }, code: 'ABCD-EFGH', guests: [], inbox: [], coming_up: [] };
+    window.history.replaceState({}, '', '/library');
+    render(<CloudApp />);
+    const line = await screen.findByTestId('room-open-line');
+    expect(line).toHaveTextContent('Room open: ABCD-EFGH');
+    expect(line).toHaveAttribute('href', '/rooms');
+  });
+
+  it('still says a page is not on the account where Rooms are off for another reason', async () => {
+    account = localFirst({ rooms: false });
+    window.history.replaceState({}, '', '/rooms');
+    render(<CloudApp />);
+    expect(await screen.findByText('That page isn’t part of your account')).toBeVisible();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).not.toContain('/api/rooms/current');
+  });
+
   it('carries the suspended, over-quota and paused-updates notices in its banner, and a truthful footer', async () => {
     account = localFirst({}, { suspended: true }, cloudAccount({ used: 12e9, limit: 10e9 }));
     songs = [{ id: 1, title: 'Blue', artist: 'Moon', available_on: 1 }];
@@ -545,6 +574,24 @@ describe('the account chrome in the local-first shell (hosted frame parity)', ()
     // this account still has 12 GB of uploads kept for it, so the footer does not say every file is on a device
     expect(container.querySelector('.cloud-footer')).toHaveTextContent('Songs you upload are kept privately in your cloud library; music you connect on a device stays there.');
   });
+
+  it('plays the songs an account switched to On this device still keeps, and offers it no upload (T-20261129-5d34)', async () => {
+    // switched to On this device with 4.2 GB still uploaded: it keeps those songs and they play,
+    // but every upload is refused now
+    // (library.places off, so the Library shows its long line about where songs live)
+    account = localFirst({ 'cloud.stored_media': true, 'cloud.move_to_cloud': true, 'cloud.workspace': true, 'library.places': false });
+    songs = [{ id: 1, title: 'Blue', artist: 'Moon', available_on: 1 }];
+    window.history.replaceState({}, '', '/library');
+    const library = render(<CloudApp />);
+    const line = await screen.findByTestId('library-where-line');
+    expect(line).toHaveTextContent('Songs kept in Cloud storage play on any of your devices.');
+    expect(line).not.toHaveTextContent(/Add music uploads|Songs you upload/);
+    library.unmount();
+    window.history.replaceState({}, '', '/workshop/sources');
+    render(<CloudApp />);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Workspace' })).toBeVisible());
+    expect(screen.queryByRole('button', { name: 'Upload everything on this device' })).toBeNull();
+  }, 30_000);
 
   it('the footer says every file stays on your devices only to an account with nothing uploaded', async () => {
     account = localFirst({}, {}, cloudAccount({ used: 0 }));

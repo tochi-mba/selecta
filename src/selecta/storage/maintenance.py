@@ -31,7 +31,7 @@ from selecta.storage.deletion import (
     mark_physical_done,
     physical_targets,
 )
-from selecta.storage.keys import Bucket, is_safe_key, validate_key, workspace_of
+from selecta.storage.keys import Bucket, is_workspace_derived
 from selecta.storage.objects import ObjectClient, R2Error
 from selecta.storage.schema import assets
 from selecta.storage.shared_derivations import drop_unreferenced
@@ -120,9 +120,7 @@ def song_derivatives(conn: Connection, deletion: Deletion) -> dict[str, list[str
         stored = row._mapping["keys"]
         keys = stored if isinstance(stored, list) else [stored]
         # only the workspace's own derived keys: a bad row can never widen a purge
-        made[row.id] = [key for key in keys if isinstance(key, str) and is_safe_key(key)
-                        and validate_key(key) is Bucket.DERIVED
-                        and workspace_of(key) == deletion.workspace_id]
+        made[row.id] = [key for key in keys if is_workspace_derived(key, deletion.workspace_id)]
     return made
 
 

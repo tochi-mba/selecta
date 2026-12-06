@@ -38,6 +38,7 @@ KEYS = frozenset({"inputs", "versions", "models", "settings", "settings_hash"})
 
 REQUIRED_VERSIONS: Mapping[str, tuple[str, ...]] = {
     "playback": ("proxy",),
+    "playback_lite": ("lite",),
     "seam": ("analysis", "render"),
     "mix_revision": ("mix_contract", "producer"),
 }

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { inContext, type Rendered, renderScript, type SourceProvider } from './engine';
 import { governed, holdSamples, joinSamples, limitSamples, limitSpan } from './limitSpan';
 import { limit, limitMeasured, truePeaks } from './peakLimit';
 import { SAMPLE_RATE } from './script';
 import { scriptFromJson } from './scriptJson';
+import { wsolaStretcher } from './warpStretch';
 
 // The clip limiter acts only where a clip mixes (audit C12): src/selecta/render/limit_span.py,
 // whose tests (tests/test_drop_lift.py) read the same two scripts and expect the same spans.
@@ -90,5 +92,47 @@ describe('limit with a span', () => {
     // the envelope handed to the audit is the returned clip's own
     const again = truePeaks(out, middle[0], middle[0] + 4096);
     expect(peaks.subarray(middle[0], middle[0] + 4096)).toEqual(again.subarray(middle[0], middle[0] + 4096));
+  }, 60_000);
+});
+
+describe('the clip in context (render.limit_span_everywhere, T-20261204-49de)', () => {
+  // two songs of a tone loud enough, at their -3 dB, for the limiter to act on them
+  const songs = loudTone(40).map((channel) => channel.map((value) => value * 2));
+  const provider: SourceProvider = { samples: () => ({ channels: songs, sampleRate: SAMPLE_RATE }) };
+  const blend = script(BLEND);
+  const clip = loudTone(10).map((channel) => channel.map((value) => value * 0.5));
+  const rendered: Rendered = { script: blend, audio: clip, aDry: clip, bDry: clip, driftMs: { a: 0, b: 0, nudge: 0 }, nudgeSeconds: 0, implementation: 'test', truePeakDb: -7 };
+
+  it('joins the songs to the clip as the player does, limiting nothing again, when asked to', () => {
+    const played = inContext(rendered, 3, 3, provider, { asPlayed: true });
+    const at = Math.round(played.clipAt * SAMPLE_RATE);
+    const seam = Math.trunc(0.03 * SAMPLE_RATE);
+    const gain = 10 ** (-3 / 20);
+    // A as it plays before the clip (its facts' gain), the clip as rendered after the join
+    for (const index of [0, 1000, at - 1]) expect(played.audio[0][index]).toBeCloseTo(songs[0][30 * SAMPLE_RATE - 3 * SAMPLE_RATE + index] * gain, 6);
+    expect(played.audio[0].subarray(at + seam, at + clip[0].length - seam)).toEqual(clip[0].subarray(seam, clip[0].length - seam));
+    // limited whole, as before, the songs' own peaks come down
+    const whole = inContext(rendered, 3, 3, provider);
+    expect(largest(whole.audio[0], 0, at)).toBeLessThan(largest(played.audio[0], 0, at));
+  }, 60_000);
+});
+
+describe('the span reaches past the echo tail, measured (T-20261204-2b28)', () => {
+  it('ends the pad past the last repeat, as tests/test_limit_span_tails.py measures in Python', () => {
+    const songs = loudTone(40);
+    const provider: SourceProvider = { samples: () => ({ channels: songs, sampleRate: SAMPLE_RATE }) };
+    const echo = script(ECHO);
+    const seen: { tails?: Float32Array[] } = {};
+    const result = renderScript(echo, provider, wsolaStretcher, { onStage: (name, audio) => { if (name === 'tails_a') seen.tails = audio; } });
+    expect(result.status).toBe('ready');
+    const [left, right] = seen.tails!;
+    const level = left.map((value, index) => Math.max(Math.abs(value), Math.abs(right[index])));
+    const floor = level.reduce((most, value) => Math.max(most, value), 0) * 10 ** (-100 / 20);
+    let last = -1;
+    level.forEach((value, index) => { if (value > floor) last = index; });
+    // the repeats above 1% times the delay are the tail itself; the 50 ms pad covers the ringing
+    const [, end] = limitSamples(echo, level.length);
+    expect(last).toBeLessThan(end);
+    expect((end - last) / SAMPLE_RATE).toBeCloseTo(0.05, 2);
   }, 60_000);
 });

@@ -142,7 +142,7 @@ def add_playback_file(
     """The prepared playback file for an asset, as the `play.proxy` worker publishes it."""
     with transaction(engine, workspace_id) as conn:
         row = conn.execute(assets.select().where(assets.c.id == asset_id)).mappings().one()
-        provenance, input_hash = proxies.identity(row["sha256"], row["sample_rate"])
+        provenance, input_hash = proxies.identity(row["sha256"], proxies.PLAYBACK_RATE)
         key = derived_key(workspace_id, "playback", input_hash, new_id(), "proxy.flac")
         objects.put_bytes(DERIVED, key, content, sha256=hashlib.sha256(content).hexdigest())
         artifacts.write(

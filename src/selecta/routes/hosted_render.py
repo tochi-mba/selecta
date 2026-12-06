@@ -233,7 +233,8 @@ def install_routes(
                     claims: Claims = Depends(current_claims)):  # noqa: B008
         """One hand-off between two catalogue songs, rendered by the cloud studio
         (`hosted_pairs.pair_state`, owned by `cloud.studio_seams`). A side with no cloud copy,
-        or not a song of this workspace, is 404 `no_cloud_copy` naming it."""
+        or not a song of this workspace, is 404 `no_cloud_copy` naming it. `lite: true` also
+        names each file's compressed copy for a phone plan (`cloud.data_saver`, hosted_lite)."""
         found = principal(request, claims, WorkspaceAction.MIXES_EDIT)
         a, b, move, lane = _pair(body)
         used_moves, recent_moves = _mix_variety(body)
@@ -244,7 +245,7 @@ def install_routes(
                 engine, work, found.workspace.id, a, b, move, lane, client=client,
                 buckets=buckets, created_by=found.user.id, retry=body.get("retry") is True,
                 read_object=read_object, used_moves=used_moves, recent_moves=recent_moves,
-                shape=shape, **_mix_so_far(body))
+                shape=shape, lite=body.get("lite") is True, **_mix_so_far(body))
         except hosted_pairs.NoCloudCopy as missing:
             raise HTTPException(404, detail={"code": "no_cloud_copy",
                                              "sides": missing.sides}) from None

@@ -13,7 +13,6 @@ import os
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from collections import Counter, deque
@@ -27,12 +26,12 @@ from selecta.arrange import can_arrange
 from selecta.audit.checks import AuditReport
 from selecta.cache_care import write_flac_atomically
 from selecta.config import SAMPLE_RATE, Settings
-from selecta.engine_store.discovery import local_chord_answers
 from selecta.eta import JobClock, combine
 from selecta.lyrics.align import Aligner
-from selecta.planner.choose import choose_transition
+from selecta.planner.choose import choose_transition, heard_seam
 from selecta.planner.memory import RULES_VERSION, SeamMemory
 from selecta.planner.wordreel import CannotTrust, modes_for, ride_lines
+from selecta.planner_core.chord_answers import leaving_after
 from selecta.render.engine import Rendered, SongCache, in_context
 from selecta.scheduling.policy import LATER, LINE, MIX, PREPARING, REQUEST, URGENT, Lane, from_rank
 from selecta.seam_context import pair_facts
@@ -78,6 +77,7 @@ from selecta.seam_making import (
     tighten_beats,
     windows_for,
 )
+from selecta.seam_recall import SeamRecall
 from selecta.seam_records import read_seam_record
 from selecta.seam_staleness import ENGINE_REV
 from selecta.seam_staleness import swapped_by_old_fallback as _swapped_by_old_fallback
@@ -134,12 +134,6 @@ __all__ = [
 
 IDLE_CHECK_SECONDS = 3.0
 
-MEMORY_SECONDS = 300.0
-STATUS_MEMORY_SECONDS = 300.0
-# Status polls never enumerate transition files; background refreshes are infrequent.
-
-"""How far past its limit each forgiving check can go, in its own units."""
-
 MIX_CHECK_SECONDS = 2.0
 
 # who goes first: what's about to be heard, a song someone asked for once whatever plays before it
@@ -164,7 +158,7 @@ def _unlink_after_readers(path: Path) -> None:
     path.unlink(missing_ok=True)
 
 
-class SeamStore:
+class SeamStore(SeamRecall):
     """Finished seams on disk. The app asks for more here, and a worker process makes them, so
     rendering can never make the app feel slow. See `selecta.seam_worker`."""
 
@@ -199,14 +193,7 @@ class SeamStore:
         self._window_specs: dict[str, list[tuple[str, float, float]]] = {}
         self.window_totals: dict[str, int] = {}
         self._quote: float | None = None
-        self._remembered: tuple[float, SeamMemory] | None = None
-        self._memory_scan_lock = threading.Lock()
-        self._memory_refresh_lock = threading.Lock()
-        self._memory_refresh: threading.Thread | None = None
-        self._memory_refresh_started = float("-inf")
-        self._memory_revision = 0
-        self._history_stamp: int | None = None
-        self._records: dict[Path, tuple[tuple[int, int], dict]] = {}
+        self._start_recall()
         self._asked_by_requests: set[str] = set()
         self.next_idle_job: Callable[[], SeamRequest | None] = lambda: None
         self.when_idle: Callable[[], None] = lambda: None  # tidying, once nothing waits
@@ -232,28 +219,6 @@ class SeamStore:
 
     def folder(self, key: str) -> Path:
         return self.root / key
-
-    def _remember(self, state: dict) -> None:
-        history = self.settings.home / "seam-history"
-        history.mkdir(parents=True, exist_ok=True)
-        target = history / f"{state['key']}.json"
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=history, suffix=".tmp", delete=False
-        ) as stream:
-            temporary = Path(stream.name)
-            json.dump(state, stream)
-        try:
-            temporary.replace(target)
-            seam_mirror.kept(self.settings, state, self.folder(state["key"]))  # core.engine_store
-            # Internal writes must be reflected immediately, independent of the
-            # longer cache TTL used to avoid expensive Windows disk walks.
-            self._memory_revision += 1
-            # Keep a usable last-known count while refreshing stale history.
-            if self._remembered is not None:
-                self._remembered = (0.0, self._remembered[1])
-            self._memory_refresh_started = float("-inf")
-        finally:
-            temporary.unlink(missing_ok=True)
 
     def windows_left(self, request: SeamRequest, a: SongInfo, b: SongInfo) -> int:
         """How many stem windows this seam still has to split. Never gets in the way: an estimate
@@ -471,125 +436,6 @@ class SeamStore:
             self._requested = deque(item for item in self._requested if item[0].key not in gone)
             self._request_keys -= gone
 
-    def _current_history_stamp(self) -> int:
-        """An O(1) hint for updates from the separately running render worker."""
-        try:
-            return (self.settings.home / "seam-history").stat().st_mtime_ns
-        except OSError:
-            return 0
-
-    def remembered_count(self) -> tuple[int, bool]:
-        """Non-blocking status count; refresh transition history on one background thread.
-
-        The first request may return zero with pending=True, not a false claim
-        that an empty library has no history. Subsequent requests use the latest
-        snapshot while a slow refresh is in progress.
-        """
-        now = time.monotonic()
-        snapshot = self._remembered
-        pending = (
-            snapshot is None
-            or now - snapshot[0] >= STATUS_MEMORY_SECONDS
-            or self._history_stamp != self._current_history_stamp()
-        )
-        if pending:
-            with self._memory_refresh_lock:
-                thread = self._memory_refresh
-                if (
-                    thread is None or not thread.is_alive()
-                ) and now - self._memory_refresh_started >= STATUS_MEMORY_SECONDS:
-                    self._memory_refresh_started = now
-                    thread = threading.Thread(
-                        target=self._refresh_memory, name="selecta-transition-memory", daemon=True
-                    )
-                    self._memory_refresh = thread
-                    thread.start()
-        return (len(snapshot[1].clean) if snapshot else 0, pending)
-
-    def _refresh_memory(self) -> None:
-        try:
-            self.remembered(fresh=True)
-        except Exception:
-            # A background failure must not prevent the API responding; next
-            # polling interval can retry and the regular memory path still raises.
-            import logging
-
-            logging.getLogger(__name__).exception("Refreshing transition memory failed")
-
-    def remembered(self, fresh: bool = False) -> SeamMemory:
-        """Load complete seam history only when needed; serialize expensive scans."""
-        snapshot = self._remembered
-        now = time.monotonic()
-        if (
-            not fresh
-            and snapshot
-            and now - snapshot[0] < MEMORY_SECONDS
-            and self._history_stamp == self._current_history_stamp()
-        ):
-            return snapshot[1]
-        with self._memory_scan_lock:
-            snapshot = self._remembered
-            now = time.monotonic()
-            if (
-                not fresh
-                and snapshot
-                and now - snapshot[0] < MEMORY_SECONDS
-                and self._history_stamp == self._current_history_stamp()
-            ):
-                return snapshot[1]
-            revision = self._memory_revision
-            history_before = self._current_history_stamp()
-            scan_started = time.monotonic()
-            last_report = scan_started
-            dev = os.environ.get("SELECTA_DEV_STARTUP") == "1"
-            if dev:
-                print("[MEMORY] Indexing saved transitions in the background...", flush=True)
-            states: dict[str, dict] = {}
-            records: dict[Path, tuple[tuple[int, int], dict]] = {}
-            histories = (self.settings.home / "seam-history").glob("*.json")
-            mirrored = seam_mirror.states(self.settings)  # the table, with core.engine_store on
-            for meta in [*self.root.glob("*/seam.json"), *histories] if mirrored is None else []:
-                try:
-                    facts = meta.stat()
-                    stamp = (facts.st_mtime_ns, facts.st_size)
-                    known = self._records.get(meta)
-                    state = (
-                        known[1]
-                        if known and known[0] == stamp
-                        else json.loads(meta.read_text("utf-8"))
-                    )
-                except (OSError, ValueError):
-                    continue
-                if not isinstance(state, dict):
-                    continue  # a file that isn't a record must not stop the whole scan
-                records[meta] = (stamp, state)
-                states.setdefault(state.get("key", str(meta)), state)
-                if dev and time.monotonic() - last_report >= 10:
-                    elapsed = time.monotonic() - scan_started
-                    print(f"[MEMORY] Indexed {len(records)} files in {elapsed:.0f}s...", flush=True)
-                    last_report = time.monotonic()
-            memory = SeamMemory.from_states(states.values() if mirrored is None else mirrored)
-            memory.learn_chord_answers(local_chord_answers(self.settings))
-            self._records = records if mirrored is None else self._records
-            # Writes that arrived during the scan force another refresh, rather
-            # than treating a potentially stale snapshot as recently valid.
-            history_after = self._current_history_stamp()
-            stamp = (
-                time.monotonic()
-                if revision == self._memory_revision and history_before == history_after
-                else 0.0
-            )
-            self._history_stamp = history_after
-            self._remembered = (stamp, memory)
-            if dev:
-                elapsed = time.monotonic() - scan_started
-                print(
-                    f"[MEMORY] Indexed {len(records)} files; {len(memory.clean)} clean "
-                    f"transitions in {elapsed:.1f}s.",
-                    flush=True,
-                )
-            return memory
-
     def forget_unfinished(self) -> None:
         """Anything marked as under way was cut off when the last worker stopped."""
         if not self.root.is_dir():
@@ -740,7 +586,8 @@ class SeamStore:
             splitting_before = seconds_separating()
             self._quote = None
             try:
-                self.render_now(conn, request)
+                with self.memory.tasting():  # a variation the listener disliked gives way first
+                    self.render_now(conn, request)
                 if request.move != STUDIO_SESSION:
                     # the move's own work, since splitting stems is timed and quoted separately
                     total = time.monotonic() - started
@@ -865,7 +712,9 @@ class SeamStore:
             return _stem_render(self.settings, aligner, request, a, b, self._cache)
         if request.move in MOVES:
             place = self.memory.placements.get((a.id, b.id, request.move))
-            return _bar_cue_render(request, a, b, self._cache, place)
+            # the bars the member said line up, so the blend on them is offered and put ahead
+            chords = self.memory.chords_line_up(a.id, b.id)
+            return _bar_cue_render(request, a, b, self._cache, place, chords=chords)
         raise CannotRender(f"There's no move called {request.move}.")
 
     def _take(
@@ -927,8 +776,14 @@ class SeamStore:
                 if best_musical is None or _closer(report, best_musical[1]):
                     best_musical = (rendered, report, why, move)
             tried.append({"move": move, "why": _what_failed(report)})
+        chords = leaving_after(self.memory.chords_line_up(a.id, b.id), a, leave_after)
         choice = choose_transition(
-            a, b, "cut_on_one", cache=self._cache, exits=_exits_after(a, leave_after) or None
+            a,
+            b,
+            "cut_on_one",
+            cache=self._cache,
+            exits=_exits_after(a, leave_after) or None,
+            chords=chords,
         )
         keep = held or best_musical
         if choice.report.passed or keep is None:
@@ -969,11 +824,12 @@ class SeamStore:
             "placed_bars": script.meta.get("placed_bars"),
             "shape_used": script.meta.get("shape"),
             "arc": script.meta.get("arc"),
+            "variations": script.meta.get("variations") or {},  # what the memory learns by
             "a_source_start": float(script.a_source_start),
             "b_source_end": float(script.b_source_end),
             "duration": float(script.duration),
             "switch_at": _switch_at(rendered),
-            "preview_seam": float(clip_at + script.overlap[0]),
+            "preview_seam": float(clip_at + heard_seam(script)),
             "bars": int(script.meta.get("bars", 0) or 0),
             "passed": report.passed,
             "near_miss": not report.passed and good_enough(report),

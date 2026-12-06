@@ -17,6 +17,7 @@ from mix_helpers import (  # noqa: F401
     _song_row,
     _two_songs,
     _vibe_library,
+    fake_separator,
 )
 from synth import make_track
 
@@ -744,6 +745,7 @@ def test_a_seam_says_what_was_tried_before_what_it_landed_on(tmp_path, monkeypat
 
     # loading it fetched a speech model over the network the first time, for nothing
     monkeypatch.setattr("selecta.seams.Aligner", no_aligner)
+    fake_separator(monkeypatch)
     request = SeamRequest(a=1, b=2, move="vocal_ride", soft=True)
     state = store.render_now(None, request)
     assert state["status"] == "ready"

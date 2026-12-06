@@ -305,6 +305,18 @@
   }
 }
 
+/* ---- density change: the rows as they were fade into the rows as they are ---- */
+
+/* ui/densityMorph.ts sets data-density-morph only for this one transition, from the Library's row
+   size and Interface's compact rows, so the change of every row's height is one soft step. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-density-morph]::view-transition-old(root),
+  :root[data-density-morph]::view-transition-new(root) {
+    animation-duration: var(--motion-slow);
+    animation-timing-function: var(--motion-ease);
+  }
+}
+
 /* ---- phone sheets: the title bar is a handle (ui/sheetDrag.ts) ---- */
 
 /* A drag down the title bar closes a drawer or sheet; the editor's own sheet has its grabber and

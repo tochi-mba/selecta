@@ -160,8 +160,10 @@ def _steer(env: run.Env, args: dict[str, Any]) -> dict[str, Any]:
     direction = {"lift": "build up", "calm": "cool down"}.get(args["direction"], "hold steady")
     items, order, _at = _mix_state(env)
     return {"title": cloud_cards.action_title("mix.steer", direction),
-            "summary": f"Adds up to {_songs(args['songs'])} after the song playing now that "
-                       f"{direction}.",
+            "summary": (f"Adds songs after the song playing now, about {args['minutes']} "
+                        f"minutes of them, that {direction}." if args.get("minutes") else
+                        f"Adds up to {_songs(args['songs'])} after the song playing now that "
+                        f"{direction}."),
             "card": {"before": len(order)}, "base": run.fingerprint(items),
             "target": "account:steer"}
 

@@ -1,10 +1,9 @@
-import { useId, useState } from 'react';
-import { IconButton } from '../../ui/primitives';
+import { useState } from 'react';
 
 /** The one cutover notice for grandfathered hosted accounts (ADR-0465 BF-0465-04).
  *
- * Calm on purpose: nothing changed for them, what the new default means, and the voluntary path if
- * they ever want it. No countdown, no deprecation words, no pressure. Once dismissed it never comes
+ * Calm on purpose: what is still theirs and the one thing that changed, in one line. No countdown,
+ * no deprecation words, no pressure. Once dismissed it never comes
  * back on this browser; the record is kept per account in localStorage, inside try/catch, and a
  * browser that refuses storage simply shows it again next visit, which is harmless. */
 
@@ -43,10 +42,11 @@ function noteKind(accountId: string, storedBytes: number): 'grandfathered' | 'gr
   }
 }
 
-/** `line` (cloud.page_layout): one dismissible line in the notice stack instead of a card, kept
- * dismissed in the same place. */
-export function CutoverNotice({ accountId, storedBytes = 1, line = false }: { accountId: string; storedBytes?: number; line?: boolean }) {
-  const id = useId();
+/** One line in the notices above the page, with Dismiss (T-20261124-a096). It was a card of three
+ * paragraphs that pushed every page's own content below the fold until dismissed, and with
+ * cloud.status_line it floated over the page heading; the one-line form, once only under
+ * cloud.page_layout, is now the only one. */
+export function CutoverNotice({ accountId, storedBytes = 1 }: { accountId: string; storedBytes?: number }) {
   const [hidden, setHidden] = useState(() => wasDismissed(accountId));
   const [kind] = useState(() => noteKind(accountId, storedBytes));
   if (hidden) return null;
@@ -54,39 +54,9 @@ export function CutoverNotice({ accountId, storedBytes = 1, line = false }: { ac
     remember(accountId);
     setHidden(true);
   };
-  // an account new to Cloud storage had no cloud library before, so "as before" is not its line
-  if (line) return <p className="cloud-cutover-line" role="status">{kind === 'granted' ? 'Cloud storage is on for your account. Songs you upload play on all your devices.' : 'Your cloud library and mixes work as before.'} <button type="button" onClick={dismiss}>Dismiss</button></p>;
-  if (kind === 'granted') return (
-    <section className="cloud-card cloud-cutover" aria-labelledby={`${id}-title`}>
-      <div className="cloud-card-heading">
-        <div>
-          <p className="cloud-eyebrow">A note from SelectaDJ</p>
-          <h2 id={`${id}-title`}>Cloud storage is on for your account</h2>
-        </div>
-        <IconButton icon="close" label="Dismiss this note" onClick={dismiss} />
-      </div>
-      <p>Upload songs in Add music. They are kept privately in your cloud library and play on any of your devices.</p>
-      <p>The songs in your music folder stay on this device, as before. Your Library shows both, and says which is which.</p>
-      <div className="cloud-actions">
-        <button type="button" className="primary" onClick={dismiss}>Got it</button>
-      </div>
-    </section>
-  );
-  return (
-    <section className="cloud-card cloud-cutover" aria-labelledby={`${id}-title`}>
-      <div className="cloud-card-heading">
-        <div>
-          <p className="cloud-eyebrow">A note from SelectaDJ</p>
-          <h2 id={`${id}-title`}>Nothing has changed for you</h2>
-        </div>
-        <IconButton icon="close" label="Dismiss this note" onClick={dismiss} />
-      </div>
-      <p>Your cloud library, your mixes and your plan are all still here. Nothing was moved and nothing was removed. Make a Mix is now the same mixer every account has.</p>
-      <p>New accounts now start with music that stays on their own device: SelectaDJ plays and mixes it right there in the browser, and SelectaDJ Cloud keeps only the details of the library and the mixes.</p>
-      <p>If you ever want to work that way too, you can download your originals, add them on your device, and SelectaDJ will match them to your mixes by their contents. It’s entirely up to you, and your cloud library stays where it is either way.</p>
-      <div className="cloud-actions">
-        <button type="button" className="primary" onClick={dismiss}>Got it</button>
-      </div>
-    </section>
-  );
+  // an account new to Cloud storage had no cloud library before, so "still here" is not its line
+  const words = kind === 'granted'
+    ? 'Cloud storage is on for your account. Songs you upload play on all your devices.'
+    : 'Your cloud library, your mixes and your plan are all still here. Make a Mix is now the same mixer every account has.';
+  return <p className="cloud-cutover-line" role="status">{words} <button type="button" onClick={dismiss}>Dismiss</button></p>;
 }

@@ -333,6 +333,10 @@ export function dropEveryKept(): void {
 const restored = new Set<string>();
 
 const SETTLED_KEPT: ReadonlySet<FileState> = new Set(['added', 'already', 'skipped']);
+/** A kept song whose file may still be wanted: one not finished with, or one set aside as already
+ * in the library while the member had not chosen skip or keep copies, whose copy uploadCopies.ts
+ * keeps for "Upload a copy anyway" (until 2026-12-06 a reload dropped it, T-20261130-772c). */
+const wantsItsFile = (row: KeptRow) => !SETTLED_KEPT.has(row.state) || (row.state === 'already' && row.held);
 
 /** Bring back the list kept for `scope`, once per visit. Resolves true when it should carry on by
  * itself (it was uploading moments ago and the browser still allows reading every file). */
@@ -356,14 +360,14 @@ export async function restoreKept(scope: string): Promise<boolean> {
   if (run.order.length) return false;
   // the copies songs kept on this device, read before anything is drawn so none of them is ever
   // shown as a song to choose again (left by an earlier visit with cloud.upload_resume on, they go)
-  const copies = resume ? await readCopies(scope, kept.rows.filter((row) => !SETTLED_KEPT.has(row.state))) : new Map<string, File>();
+  const copies = resume ? await readCopies(scope, kept.rows.filter(wantsItsFile)) : new Map<string, File>();
   if (!resume) void dropCopies(scope);
   if (run.order.length) return false;
   const sign = new Map<string, string>();
   for (const row of kept.rows) {
     const id = newId();
     const toGo = !SETTLED_KEPT.has(row.state);
-    const copy = toGo ? copies.get(row.key) : undefined;
+    const copy = wantsItsFile(row) ? copies.get(row.key) : undefined;
     const away = toGo && !copy ? (row.handle ? 'ask' : 'choose') : undefined;
     run.keys.add(row.key);
     run.order.push(id);

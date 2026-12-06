@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Action } from './controls';
 import { ActivityPanel } from './ActivityPanel';
 import { ControlGallery } from './ControlGallery';
+import { Icon } from './Icon';
 import { Field, LinkTabs, Tabs } from './primitives';
 import { clearToasts, showToast, Toaster } from './toasts';
 import { activityEntries, clearActivity } from '../state/activity';
@@ -44,6 +45,17 @@ describe('P0021 development gallery inventory', () => {
     expect(within(gallery as HTMLElement).getByRole('button', { name: 'Open drawer', hidden: true })).toBeInTheDocument();
   });
 
+  it('names each specimen the browser specs look up once, the motion levels naming theirs by level', () => {
+    // mp-0279-component-gallery.e2e.ts and polish-p0022-state-themes.e2e.ts find these by exact
+    // name; the motion gallery's Primary and Save were three more of each (T-20261129-eede)
+    const { container } = render(<ControlGallery />);
+    const gallery = within(container.querySelector('details.control-gallery') as HTMLElement);
+    for (const name of ['Default', 'Primary', 'Disabled', 'Toggle selection', 'Working', 'Busy and disabled', 'Save', 'Tooltip', 'More actions', 'Delete example']) {
+      expect(gallery.getAllByRole('button', { name, hidden: true }), name).toHaveLength(1);
+    }
+    expect(gallery.getByRole('button', { name: 'Primary at Expressive', hidden: true })).toBeInTheDocument();
+  });
+
   it('is only mounted in development or an explicit gallery test build', () => {
     const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
     const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
@@ -70,6 +82,15 @@ describe('P0023 busy actions keep their geometry', () => {
     expect(labels[0]).toHaveAttribute('aria-hidden', 'true');
     expect((labels[1] as HTMLElement).style.visibility).toBe('');
     act(() => finish());
+  });
+
+  it('keeps the busy words out of the page while idle, holding their room from data-label (T-20261125-4d6e)', () => {
+    render(<Action run={() => undefined} working="Saving this longer label…"><Icon name="check" size="toolbar" /> Save</Action>);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button.textContent).not.toContain('Saving');
+    const busy = button.querySelectorAll('.action-labels > span')[1] as HTMLElement;
+    expect(busy.dataset.label).toBe('Saving this longer label…');
+    expect(busy.childNodes).toHaveLength(0);
   });
 });
 

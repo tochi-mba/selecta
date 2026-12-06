@@ -23,6 +23,7 @@ import { ViewProps } from './shared';
 import { SongDetails } from './SongDetails';
 import { flushSync } from 'react-dom';
 import { flip } from '../feel/flip';
+import { chooseDensity } from '../ui/densityMorph';
 import { INDICATOR_CLASS, useSlidingIndicator } from '../feel/indicator';
 import { RollingCount, useArrivalFlash, useFeelOn, visibleRows } from './feelPieces';
 import { cascadeTicks, openFromRow, useRowSwipe } from './feelLibrary';
@@ -705,8 +706,8 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
           </select>
         </label>
         <div className="row library-density" role="group" aria-label="Row size">
-          <button aria-pressed={!compact} onClick={() => setPrefs({ density: 'comfortable' })}>Comfortable</button>
-          <button aria-pressed={compact} onClick={() => setPrefs({ density: 'compact' })}>Compact</button>
+          <button aria-pressed={!compact} onClick={() => chooseDensity('comfortable')}>Comfortable</button>
+          <button aria-pressed={compact} onClick={() => chooseDensity('compact')}>Compact</button>
         </div>
         {on('library.card_view') && (
           <div className="row library-layout" role="group" aria-label="Library layout">

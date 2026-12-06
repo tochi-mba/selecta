@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import tempfile
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -110,6 +110,16 @@ class _QuotaAdapter(QuotaPort):
                 workspace_id, size, error.usage.available_bytes, str(error)
             ) from error
 
+    def reserve_many(
+        self, conn: Connection, workspace_id: str, wanted: Sequence[tuple[str, int]]
+    ) -> list[str | UploadQuotaExceeded]:
+        return [
+            UploadQuotaExceeded(workspace_id, size, found.usage.available_bytes, str(found))
+            if isinstance(found, quota.QuotaExceeded) else found.id
+            for found, (_session_id, size) in zip(
+                quota.reserve_many(conn, workspace_id, wanted), wanted, strict=True)
+        ]
+
     def commit(self, conn: Connection, reservation_id: str) -> None:
         quota.commit(conn, reservation_id)
 
@@ -148,6 +158,25 @@ class _DuplicateAdapter(DuplicatePort):
         if found is None and upload_identity.on():
             # the same song already uploaded under another of its file hashes
             found = upload_identity.cloud_copy_of_hash(conn, workspace_id, sha256)
+        return found
+
+    def find_by_sha256s(
+        self, conn: Connection, workspace_id: str, sha256s: Sequence[str]
+    ) -> dict[str, str]:
+        wanted = sorted(set(sha256s))
+        found: dict[str, str] = {}
+        for start in range(0, len(wanted), upload_identity.HASHES_AT_ONCE):
+            for sha, asset_id in conn.execute(
+                select(assets.c.sha256, assets.c.id)
+                .where(assets.c.workspace_id == workspace_id)
+                .where(assets.c.sha256.in_(wanted[start : start + upload_identity.HASHES_AT_ONCE]))
+                .where(assets.c.deleted_at.is_(None))
+                .order_by(assets.c.created_at, assets.c.id)
+            ):
+                found.setdefault(sha, asset_id)
+        missing = [sha for sha in wanted if sha not in found]
+        if missing and upload_identity.on():
+            found.update(upload_identity.cloud_copies_of_hashes(conn, workspace_id, missing))
         return found
 
 
@@ -193,10 +222,11 @@ def _planned_json(result: PlannedFile) -> dict[str, Any]:
     }
 
 
-def _probe_audio(path: Path) -> Probe:
+def _probe_audio(path: Path, known: tuple[int, str] | None = None) -> Probe:
     """Validate a staged upload in the sandbox (`storage.sandbox`): content sniffing, header
-    caps, a full bounded decode, in a child process with hard limits. Raises `Rejected`."""
-    return probe_in_sandbox(path)
+    caps, a full bounded decode, in a child process with hard limits. Raises `Rejected`.
+    `known` is the size and SHA-256 the download measured as it wrote the file."""
+    return probe_in_sandbox(path, known=known)
 
 
 def _r2_client() -> R2Client:
@@ -279,7 +309,7 @@ def install_routes(
     current_claims: Callable[..., Claims],
     principal_for: Callable[..., Any],
     object_client_factory: Callable[[], ObjectClient] = _r2_client,
-    probe: Callable[[Path], Probe] = _probe_audio,
+    probe: Callable[[Path, tuple[int, str] | None], Probe] = _probe_audio,
 ) -> None:
     """Add Cloud upload endpoints. Every session lookup and write is scoped to the principal."""
 
@@ -441,6 +471,8 @@ def install_routes(
                     session = uploads.get(conn, session_id, workspace_id=workspace_id)
                     if session.status.value == "planned":
                         session = uploads.start(conn, session_id, workspace_id=workspace_id)
+                    # still being sent: the session and its storage hold live on
+                    session = uploads.keep_alive(conn, session)
                 urls = uploads.presign_parts(session, body.part_numbers)
         except (SessionNotFound, InvalidState, R2Error, ValueError) as error:
             raise map_error(error) from error
@@ -491,7 +523,9 @@ def install_routes(
                             ref=session_id,
                         )
                     try:
-                        verdict = upload_checks.Verdict(probe=probe(staged_path))
+                        # the download hashed the file as it wrote it: not read again to hash
+                        verdict = upload_checks.Verdict(probe=probe(
+                            staged_path, (int(downloaded.size), downloaded.sha256)))
                     except Busy as busy:
                         # No verdict on the file: it stays completed and unchecked, and the
                         # same call later checks it (`storage.upload_check_queue`).

@@ -23,7 +23,8 @@ const declared = (property: string) => rules.flatMap((rule) => [...rule.body.mat
 
 /** Selectors that set a single line: a big title, a counter or a glyph inside a button. The number
  * roll (ADR-0477, feel/numberRoll.tsx) is a counter: one nowrap line of digit columns. */
-const SINGLE_LINE = /track-title|\.count\b|\.number-roll-digits\b|button\b|\bi\b|term-hint-button|\.display\b/;
+// the compact Library row's artist line is held to one line (operations.css), so it may sit tight
+const SINGLE_LINE = /track-title|\.count\b|\.number-roll-digits\b|button\b|\bi\b|term-hint-button|\.display\b|\.song-name > span\b/;
 const READING = /overlay-body|\.hint\b|note|lede|help|nudge|empty-state|lucy-text|small\b/;
 
 describe('reading rhythm (SF-0202-07)', () => {

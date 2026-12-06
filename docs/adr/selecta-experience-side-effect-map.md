@@ -27,6 +27,8 @@ Keys ending in `<...>` are prefixes: one key per workspace, conversation, room, 
 | `selecta.checkout.planBefore` | session | `web/src/cloud/checkout.ts` | The plan this tab held when it left for Stripe checkout, so the return can tell a real upgrade from an old address; removed once the return is handled | Account |
 | `selecta.install.moments` | local | `web/src/cloud/installMoments.ts` | Which install offers (after an import, a first play, hosting a room) this device has shown or been told Not now, and the first visit, so an offer is not repeated | This device |
 | `selecta.guest.kept.v1` | local | `web/src/guest/social/keeps.ts` | The songs a guest kept with a heart, by room (title, artist, when), on their own phone only; at most 200 songs a room and 20 rooms, dropped after 90 days | Requests (guest rooms) |
+| `selecta.data-saver` | local | `web/src/cloud/dataSaver.ts` | The member's Data saver choice on this device, always or never (no entry means automatic: compressed copies on a phone plan or a slow connection, lossless on Wi-Fi; `cloud.data_saver`) | Settings |
+| `selecta.restore-device` | local | `web/src/cloud/RestoreCloudLibrary.tsx` | This browser's id in the account's list of songs to save to this device, so a run it stopped part way takes back at once the songs it held | Cloud library |
 | `selecta.persist.asked` | local | `web/src/cloud/persistence.ts` | That the one storage-persistence ask after the first import has been made, so no browser re-asks on every import | Cloud storage card |
 | `selecta.` | local | `web/src/cloud/deviceData.ts` | A clearing prefix, not a key: Clear everything in this browser removes every `selecta.`-prefixed entry | Cloud device data |
 | `selecta.prefs` | local | `web/src/state/prefs.ts` | Theme, motion, density, rail and library layout choices | Shared foundation |
@@ -239,6 +241,7 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `POST /api/account/labs/local-first/feedback` | Records the member's Labs feedback as a `labs.local_first.feedback` audit event |
 | `POST /api/onboarding/complete` | Marks Cloud onboarding done |
 | `POST /api/account/sign-out-everywhere` | Revokes every session |
+| `POST /api/account/verification-email` | Asks WorkOS to send the verification email again, from the verify-email gate; one a minute and five an hour per person, counted in `rate_buckets` under a hash of the user id, rows deleted after an hour (`cloud.verify_email_resend`) |
 | `POST /api/account/problem-report` | One log line with the reference a broken page showed, and a count by kind; nothing stored |
 | `PUT /api/account/workspace-name` | Renames the personal workspace (owner only); offered once on Workspace (`account.workspace_name`) |
 | `POST /api/account/survey` | Keeps the member's answers to the must-have survey, with the plan they are on; sent again, the first answers stay (`account.must_have_survey`) |

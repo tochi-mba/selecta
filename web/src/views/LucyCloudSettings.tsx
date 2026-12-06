@@ -12,8 +12,9 @@ import { LucyMonthMeter, LucyUsageMeter } from './LucyUsageMeter';
 
 /** Lucy's settings in Cloud mode (docs/saas/09-lucy-ai-gateway.md §9.5). Only the person's own
  * choices are here: Use Lucy and the phases Cloud has something behind, with the server's own list
- * of what SelectaDJ's AI provider is sent and what it is not. Cloud keeps no memory between conversations and sends no
- * lyrics or listening history whatever was chosen (ADR-0476), so those rows are not offered. The
+ * of what SelectaDJ's AI provider is sent and what it is not. What Lucy remembers in Cloud is the house rules kept
+ * on their own card (Settings, What Lucy remembers), which the server's list names as sent while that card is on;
+ * Cloud sends no lyrics or listening history whatever was chosen (ADR-0476), so those rows are not offered. The
  * provider, model, address, key, limits and spending cap belong to the server in Cloud, so they
  * aren't shown at all; the plan's Lucy level and the share of Lucy left are shown instead, never a
  * count of turns (ADR-0484 rule 4). Local mode keeps using `LucySettings`, unchanged. */
@@ -49,8 +50,8 @@ export function plainProblem(error: unknown): string {
   return message;
 }
 
-/** Phases Cloud has nothing behind (ADR-0476): Lucy keeps no memory between conversations there and
- * sees no listening history, so the row that says she remembers both is not offered. */
+/** Phases Cloud has nothing behind (ADR-0476): Lucy sees no listening history there, so the row that says she
+ * remembers what you tell her and what you listen to is not offered. Her house rules have their own card. */
 const NOT_IN_CLOUD: readonly PhaseName[] = ['memory'];
 
 /** The two headings over the server's list (`data_classes`). What is on each list is never typed

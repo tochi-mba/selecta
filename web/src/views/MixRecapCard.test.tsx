@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MixItem } from '../api';
 import { setFlags } from '../flags';
 import type { HeardBlend } from './firstListen';
-import { mixRecapOf } from './mixRecap';
+import { blendsInRoom, forgetRoomSpans, lastRoomClosed, mixRecapOf, noteRoomClosed, noteRoomOpen } from './mixRecap';
 import { MixRecapCard, RECAP_TITLE, recapFacts } from './MixRecapCard';
 
 const song = (position: number, song_id: number, bpm: number | null, key: string | null, title = `Song ${song_id}`): MixItem => ({
@@ -70,5 +70,25 @@ describe('the mix recap card', () => {
     setFlags({ 'listen.mix_recap': false });
     const off = render(<MixRecapCard kind="set" mix={MIX} heard={[heard(0, 1)]} />);
     expect(off.container).toBeEmptyDOMElement();
+  });
+});
+
+describe('a room counts the blends heard while it was open (T-20261130-60e7)', () => {
+  it('counts from when this visit saw it open until it closed, and nothing for a room it never saw', () => {
+    forgetRoomSpans();
+    const visit = [heard(0, 1), heard(1, 2), heard(2, 3)];
+    expect(blendsInRoom('room-1', visit)).toEqual([]);
+    noteRoomOpen('room-1', 1);
+    expect(blendsInRoom('room-1', visit)).toEqual([heard(1, 2), heard(2, 3)]);
+    noteRoomClosed('room-1', 2);
+    expect(blendsInRoom('room-1', visit)).toEqual([heard(1, 2)]);
+    expect(lastRoomClosed()).toBe('room-1');
+    // seen open again (the shell came back while it was still open): it runs on from where it began
+    noteRoomOpen('room-1', 3);
+    expect(blendsInRoom('room-1', visit)).toEqual([heard(1, 2), heard(2, 3)]);
+    // a room that closes without having been seen open is not the last one closed
+    noteRoomClosed('room-2', 3);
+    expect(lastRoomClosed()).toBe('room-1');
+    forgetRoomSpans();
   });
 });

@@ -93,3 +93,5 @@
 .play-on-away p { margin: var(--space-2) 0 0; font: var(--type-caption); }
 .play-on-foot { margin: 0; font: var(--type-caption); }
 .play-on-foot a { display: inline-flex; align-items: center; min-height: var(--control-height); }
+.play-on-default { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); font: var(--type-meta); }
+.play-on-default input { width: var(--space-5); height: var(--space-5); margin: 0; }

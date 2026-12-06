@@ -58,8 +58,9 @@ def _next_to(order: list[int], a: int, b: int) -> bool:
     return any({x, y} == {a, b} for x, y in zip(order, order[1:], strict=False))
 
 
-@pytest.mark.parametrize("other", [3, 4, 5])
+@pytest.mark.parametrize("other", [3, 4, 6])
 def test_a_yes_puts_the_two_songs_next_to_each_other_and_says_why(other):
+    # songs that don't already follow song 1: with today's planner rules song 5 does, unasked
     songs = _songs()
     before = [item.song.id for item in plan_set(songs, start_id=1, count=8)]
     assert before[1] != other
@@ -129,19 +130,26 @@ def test_the_blend_on_chords_that_line_up_as_recorded_is_offered_first():
     a, b = _songs()[:2]
     before = enumerate_candidates(a, b)
     first = enumerate_candidates(a, b, chords=Lined(32, 8, 8, 0))[0]
-    assert (first.exit_cue.bar, first.entry_cue.bar, first.bars) == (40, 8, 8)
+    # A leaves where the shared bars end and they are the overlap's last: the shared bars alone,
+    # or (as recorded, nothing moved) twice as long, which smart routing weighs a little higher
+    # into B's start. A key-moved blend is the shared bars alone (test_key_moved_blend.py).
+    assert (first.exit_cue.bar, first.entry_cue.bar + first.bars) == (40, 16)
+    assert first.bars in (8, 16)
     assert first.recipe.beatmatched
     assert first.reasons[0] == CONFIRMED and first.reasons[-1] == LINED_UP
-    assert (before[0].exit_cue.bar, before[0].entry_cue.bar) != (40, 8)
+    assert (before[0].exit_cue.bar, before[0].entry_cue.bar, before[0].bars) != (
+        first.exit_cue.bar, first.entry_cue.bar, first.bars)
     # bars of their own: the cues read "shared chords into shared chords", said once
     made = enumerate_candidates(a, b, chords=Lined(30, 10, 8, 0))[0]
     assert (made.exit_cue.bar, made.entry_cue.bar) == (38, 10)
     assert made.reasons[:2] == (CONFIRMED, "shared chords into shared chords")
     assert LINED_UP not in made.reasons
-    # never paired with the songs' own cues: every option on a made cue is the shared blend
+    # never paired with the songs' own cues: every option on a made cue is the shared blend,
+    # A leaving where the shared bars end and B's shared bars the overlap's last
     for option in enumerate_candidates(a, b, chords=Lined(30, 10, 8, 0)):
         if option.exit_cue.kind == "shared chords" or option.entry_cue.kind == "shared chords":
-            assert (option.exit_cue.bar, option.entry_cue.bar, option.bars) == (38, 10, 8)
+            assert (option.exit_cue.bar, option.entry_cue.bar + option.bars) == (38, 18)
+            assert option.bars in (8, 16)
 
 
 def test_chords_that_only_meet_once_moved_get_the_reason_and_no_blend():

@@ -20,6 +20,17 @@ describe('song level (cloud.seam_lead)', () => {
     expect(linear(0)).toBe(1);
   });
 
+  it('plays every song by Python’s one rule (T-20261204-c3e4)', () => {
+    // the same rows as tests/test_level_rule.py: [loudness LUFS, sample peak dB, level dB]
+    const rule: [number, number, number][] = [
+      [-8, -0.2, -6], [-20, -3, 2], [-30, -20, 16], [-70, -50, 24], [60, 70, -60],
+      // silence, as Python's features.loudness measures it, is left where it is
+      [-Infinity, -120, 0], [-Infinity, -90, 0], [-Infinity, -Infinity, 0],
+      [NaN, -3, 0], [-20, NaN, 0], [NaN, NaN, 0], [-14, Infinity, 0],
+    ];
+    for (const [lufs, peak, level] of rule) expect(gainDb(lufs, peak), `${lufs} LUFS, ${peak} dB`).toBeCloseTo(level, 9);
+  });
+
   it('holds every level inside the range Python holds it to (C16)', () => {
     expect(GAIN_RANGE_DB).toEqual([-60, 24]);
     // a near-silent file with a quiet peak is raised 24 dB at most, never its whole distance

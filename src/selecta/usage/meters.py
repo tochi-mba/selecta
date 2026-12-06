@@ -68,8 +68,13 @@ def lucy_turns(
 
     Read from `ai_usage`, the counters the AI gateway admits turns against
     (`ai.allowance.try_start_turn`), with the month the gateway uses: the account's own. No turn
-    writes a `lucy_turn.*` allowance counter, so those are not read here.
+    writes a `lucy_turn.*` allowance counter, so those are not read here. A business
+    organisation's turns count against its venues' pool instead (`venue_pool_turns`), so its
+    meter is the pool's lines and reset.
     """
+    pooled = venue_pool_turns(connection, workspace_id)
+    if pooled is not None:
+        return pooled
     month = lucy_allowance.month_key(db_now(connection), timezone)
     counted = lucy_allowance.turns_by_class(connection, workspace_id, month)
     resets_at = lucy_allowance.month_resets_at(month, timezone)
@@ -101,6 +106,34 @@ def lucy_turns(
         "resets_at": resets_at,
         "period": period,
         "classes": classes,
+    }
+
+
+def venue_pool_turns(connection: Connection, workspace_id: str) -> dict[str, Any] | None:
+    """The month's Lucy lines of a business organisation's venue pool, in `lucy_turns`' shape
+    (ADR-0448: the gateway admits its turns there, `entitlement_gates.lucy_start`, not against
+    `ai_usage`); None for a workspace the pool does not cover, or with `business.entitlements`
+    off. Each line is a pool class (quick, planning, deep_plan), counted in the organisation's
+    time zone."""
+    from selecta.business import entitlement_gates, entitlements
+
+    if not entitlement_gates.enabled():
+        return None
+    org = entitlement_gates.org_for(connection, workspace_id)
+    if org is None:
+        return None
+    pools = entitlements.lucy_pools(connection, org, db_now(connection))
+    period = allowances.Period.MONTH.value
+    classes = [{"purpose": pool.pool_class, "used": pool.used, "limit": pool.limit,
+                "resets_at": pool.resets_at, "period": period} for pool in pools.values()]
+    return {
+        "used": sum(pool.used for pool in pools.values()),
+        "limit": sum(pool.limit for pool in pools.values()),
+        "fair_use": False,
+        "resets_at": min((pool.resets_at for pool in pools.values()), default=None),
+        "period": period,
+        "classes": classes,
+        "pool": "venues",
     }
 
 
@@ -152,7 +185,9 @@ def meters(
             "retention_days": plan.export_retention_days,
             "blocked": storage.read_only,
         },
-        "lucy_turns_month": lucy_turns(connection, workspace_id, plan, timezone),
+        # Lucy's month is the workspace's, whoever looks (`usage_units.lucy_zone`)
+        "lucy_turns_month": lucy_turns(connection, workspace_id, plan,
+                                       usage_units.lucy_zone(connection, workspace_id)),
         "library": library_size(connection, workspace_id, plan),
     }
     if flag_rules is not None:
@@ -178,4 +213,5 @@ def library_size(connection: Connection, workspace_id: str, plan: Plan) -> dict[
     return {"songs": count, "soft_cap": plan.library_soft_cap_songs}
 
 
-__all__ = ["LUCY_TIERS", "library_size", "lucy_tier", "lucy_turns", "meters", "storage_mode"]
+__all__ = ["LUCY_TIERS", "library_size", "lucy_tier", "lucy_turns", "meters", "storage_mode",
+           "venue_pool_turns"]

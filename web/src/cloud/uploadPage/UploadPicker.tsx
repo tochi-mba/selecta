@@ -4,7 +4,7 @@ import { Icon } from '../../ui/Icon';
 import { MANAGE_STORAGE_PATH } from '../OverQuota';
 import { AUDIO_ACCEPT, AUDIO_KINDS, canChooseFolder, carriesFiles, filesFromDrop } from './uploadFiles';
 import { resumes } from './uploadCopies';
-import { handlesFromDrop, keepsHandles, pickFiles, pickFolder, type Chosen } from './uploadHandles';
+import { handlesFromDrop, keepsHandles, pickFiles, pickFolder, type Chosen, type Picked } from './uploadHandles';
 import { keepsGoing } from './uploadKeep';
 
 // The way to add music (`cloud.upload_page`): choose files, choose a folder, or drop either
@@ -27,8 +27,12 @@ export type Pickers = {
 /** A plain chosen file, with its place in a chosen folder where the browser says it. */
 export const chosenOf = (file: File): Chosen => ({ file, path: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name });
 
+/** Songs chosen, and how many files a folder read through the browser's own picker passed over
+ * because they are not music (the plain picker gives those and the list counts them itself). */
+export type OnChosen = (chosen: Chosen[], skipped?: number) => void;
+
 /** The browser's own file and folder pickers, opened by any button on the page. */
-export function usePickers(onChosen: (chosen: Chosen[]) => void, disabled: boolean): Pickers {
+export function usePickers(onChosen: OnChosen, disabled: boolean): Pickers {
   const files = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
   const folders = useMemo(canChooseFolder, []);
@@ -44,9 +48,10 @@ export function usePickers(onChosen: (chosen: Chosen[]) => void, disabled: boole
   // `cloud.upload_resume` a refusal first tries the browser's own picker once more with none of the
   // optional choices (a browser built on Chrome may refuse where it starts or the music filter),
   // so a choice falls back to files that cannot be read again only when nothing else opens.
-  const kept = (pick: (how?: { bare?: boolean }) => Promise<Chosen[] | null>, plain: () => void) => {
+  const kept = (pick: (how?: { bare?: boolean }) => Promise<Picked | null>, plain: () => void) => {
     setReading(true);
-    const took = (found: Chosen[] | null) => { if (found?.length) onChosen(found); };
+    // a folder of nothing but artwork still says what it left out
+    const took = (found: Picked | null) => { if (found && (found.chosen.length || found.skipped)) onChosen(found.chosen, found.skipped); };
     const bare = () => pick({ bare: true }).then(took, plain);
     void pick().then(took, resumes() ? bare : plain).finally(() => setReading(false));
   };
@@ -72,7 +77,7 @@ export function usePickers(onChosen: (chosen: Chosen[]) => void, disabled: boole
 
 /** Files dragged anywhere over the page are taken, and never opened by the browser instead.
  * Returns whether a drag is over the page now, for the veil that says so. */
-export function usePageDrop(onChosen: (chosen: Chosen[]) => void, disabled: boolean): boolean {
+export function usePageDrop(onChosen: OnChosen, disabled: boolean): boolean {
   const [over, setOver] = useState(false);
   const take = useRef(onChosen);
   take.current = onChosen;
@@ -104,8 +109,8 @@ export function usePageDrop(onChosen: (chosen: Chosen[]) => void, disabled: bool
       // handles first, asked for inside the drop event, so the songs can be read again later (with
       // cloud.upload_resume a dropped file the browser gives no handle for is still taken)
       const handles = keepsGoing() ? handlesFromDrop(event.dataTransfer, resumes()) : null;
-      const found = handles ?? filesFromDrop(event.dataTransfer).then((plain) => plain.map(chosenOf));
-      void found.then((songs) => { if (songs.length) take.current(songs); });
+      const found = handles ?? filesFromDrop(event.dataTransfer).then((plain): Picked => ({ chosen: plain.map(chosenOf), skipped: 0 }));
+      void found.then(({ chosen, skipped }) => { if (chosen.length || skipped) take.current(chosen, skipped); });
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragleave', leave);

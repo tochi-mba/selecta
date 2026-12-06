@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from selecta.analysis.features import (
 )
 from selecta.analysis.features_file import read_features
 from selecta.analysis.key import KeyDetector, KeyResult
+from selecta.analysis.refresh import FLAG as REFRESH_FLAG
 from selecta.cache_care import replace_when_free
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE, Settings
 
@@ -39,6 +41,11 @@ class Analysers:
             print(f"S-KEY unavailable, falling back to chroma: {error}")
             detector = None
         return cls(beats=tracker, key=detector)
+
+
+NO_MODELS = Analysers(beats=None, key=None)  # type: ignore[arg-type]
+"""For a song measured again with its beats and key kept (`analysis.refresh`), which runs neither
+model, so none is loaded."""
 
 
 @dataclass
@@ -63,6 +70,26 @@ class _Timer:
 
 def features_path(settings: Settings, song_id: int) -> Path:
     return settings.features_dir / f"{song_id}.npz"
+
+
+NEWER_BAR_FEATURES = ("pattern_bars", "swing_bars", "tone_low_bars", "tone_high_bars")
+"""The bar features that came after songs were first analysed at this `ANALYSIS_VERSION`: the
+drum pattern and swing (`features.rhythm_bars`), then the tone bars (`features.tone_bars`,
+`config.FEATURES_REVISION` 2). A features file without one of them was written before it came,
+and the song is measured again in spare time (`analysis.refresh`). A new optional bar array joins
+this list as the revision goes up."""
+
+
+def features_behind(settings: Settings, song_id: int) -> bool:
+    """Whether a song's features file was written before one of `NEWER_BAR_FEATURES` came. Reads
+    the file's list of arrays only; a song with no file here is never behind (what it waits for
+    is its first analysis)."""
+    try:
+        with zipfile.ZipFile(features_path(settings, song_id)) as archive:
+            held = {name.removesuffix(".npy") for name in archive.namelist()}
+    except (OSError, zipfile.BadZipFile):
+        return False
+    return not held.issuperset(NEWER_BAR_FEATURES)
 
 
 @dataclass
@@ -148,12 +175,19 @@ def analyse_song(
     # stored under the hash of exactly what was heard (engine_store.songs.features_key), and with
     # library.audio_identity the audio id from the same read
     hashes = _content_hash(song)
+    # a song already analysed at this version is only measured again (`analysis.refresh`): its
+    # beats and key are kept, so no bar moves, and a failure leaves its analysis standing
+    standing = flags.on(REFRESH_FLAG) and db.is_analysed(conn, song["id"], ANALYSIS_VERSION)
     try:
         stereo = audio.decode(song["path"])
         decode_seconds = time.perf_counter() - started
         earlier = earlier_results(conn, settings, song["id"])
+        if standing and earlier is None:
+            return None
         result = analyse_audio(stereo, analysers, earlier)
     except Exception as error:  # noqa: BLE001
+        if standing:
+            return None
         db.save_analysis(
             conn,
             song["id"],
@@ -162,9 +196,10 @@ def analyse_song(
         return None
 
     if result is None:
-        db.save_analysis(
-            conn, song["id"], {"version": ANALYSIS_VERSION, "error": "no steady beat found"}
-        )
+        if not standing:
+            db.save_analysis(
+                conn, song["id"], {"version": ANALYSIS_VERSION, "error": "no steady beat found"}
+            )
         return None
 
     result.timings["decode"] = round(decode_seconds, 3)
@@ -248,7 +283,8 @@ def analyse_song(
             "energy": round(features.energy, 3),
             "sections": features.sections,
             "timbre": [round(float(v), 3) for v in features.timbre],
-            "timings": result.timings,
+            # a song measured again keeps its whole analysis's times, which the estimates read
+            **({} if standing else {"timings": result.timings}),
         },
     )
     return result

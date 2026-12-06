@@ -10,7 +10,9 @@ one transaction per workspace, deletes the row and its revision links and writes
 tombstone (`storage.deletion.tombstone`) that gives its bytes back to the quota at once; the
 physical deletion drain then erases the exports-bucket copy after the recovery window. The derived
 objects the row named go after the commit, as `storage.eviction` does: a crash in between leaves
-an orphaned object, never a row pointing at nothing. The maintenance leader runs it hourly
+an orphaned object, never a row pointing at nothing. Only the workspace's own derived files are
+deleted (`keys.is_workspace_derived`), so a bad row can never reach a shared file or a catalogue
+cover. The maintenance leader runs it hourly
 (`selecta maintain`, task `export_expiry`), behind the `cloud.export_expiry` flag.
 
 Kept exports count against storage (ADR-0402: "Storage counts originals and kept exports only").
@@ -31,6 +33,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta import persistence
 from selecta.billing.plans import UnknownPlan, plan_for
 from selecta.storage.deletion import DeletionKind, tombstone
+from selecta.storage.keys import is_workspace_derived
 from selecta.usage import ledger, quota
 from selecta.usage.schema import usage_ledger
 from selecta.work.schema import artifacts, revision_artifacts
@@ -180,7 +183,8 @@ def expire_workspace(
             )
             expired.append(Expired(workspace_id, row.id, plan_id, days, made.bytes_to_release))
             stored = row._mapping["keys"]
-            keys += stored if isinstance(stored, list) else [stored]
+            keys += [key for key in (stored if isinstance(stored, list) else [stored])
+                     if is_workspace_derived(key, workspace_id)]
         if rows:
             ids = [row.id for row in rows]
             conn.execute(

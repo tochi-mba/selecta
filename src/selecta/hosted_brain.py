@@ -284,6 +284,7 @@ def keep_seams(engine, workspace_id: str, ready: Sequence[dict[str, Any]]) -> in
                 checks=settings.get("checks"),
                 fell_back=bool(settings.get("fell_back")),
                 switch_at=settings.get("switch_at"),
+                variations=settings.get("variations"),
             )
         except Exception:  # noqa: BLE001 - one odd seam never stops the rest
             log.exception("Hosted seam %s was not kept", item["digest"])

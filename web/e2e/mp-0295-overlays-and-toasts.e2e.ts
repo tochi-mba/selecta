@@ -292,7 +292,17 @@ test('MP-0295-07 an open software keyboard leaves the dialog action reachable an
   await preview.scrollIntoViewIfNeeded();
   const reading = await preview.evaluate((button) => ({ bottom: button.getBoundingClientRect().bottom, height: innerHeight }));
   expect(reading.bottom, 'the action is under the keyboard').toBeLessThanOrEqual(reading.height - 300);
-  await expect(page.locator('.toasts')).toHaveCSS('visibility', 'hidden');
+  // The notice stays readable: it moves to the top, clear of the keyboard, instead of hiding (85ea484c),
+  // and stays under the dialog, so it never covers the dialog's own action.
+  await expect(page.locator('.toasts')).toHaveCSS('visibility', 'visible');
+  const notice = await page.locator('.toast-row').first().evaluate((row) => row.getBoundingClientRect().bottom);
+  expect(notice, 'the notice is under the keyboard').toBeLessThanOrEqual(reading.height - 300);
+  const covered = await preview.evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return !(top === button || button.contains(top));
+  });
+  expect(covered, 'something covers the dialog action').toBe(false);
   await expect(page.locator('.mini')).toBeHidden();
   const cancel = dialog.getByRole('button', { name: 'Cancel - keep original paths' });
   await cancel.scrollIntoViewIfNeeded();

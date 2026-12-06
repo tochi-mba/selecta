@@ -2,7 +2,7 @@
 id: T-20261125-aa83
 title: Cloud browser specs: the drift left after the e2e build was fixed
 area: ci
-status: open
+status: dropped
 priority: now
 who: claude
 created: 2026-11-25
@@ -23,3 +23,5 @@ flags.cloud.ts is done: locally (one worker, SQLite) a full run passed 58 of its
 Devices, rooms and local-first files are done (2026-11-25, branch e2e/devices-rooms): local-first-shell, local-first-mixes, local-first-library, guest, pwa-install, presence, live, display, devices, devices-held-presses, bf-accessibility and admin-flags. Mostly redesigned copy and controls the specs never followed (room actions in the Room options menu, toasts instead of lines, the guest page and big screen, R9's Paused on, the Lucy card, the storage meter, the Library's one status chip). Product fixes: the test harness mounts the Toaster the Cloud app has; a browser reports its songs once it is registered, and Play waits for that report before trusting the server's count (ADR-0475 R1); the missed-presses notice keeps Dismiss pressable on a phone. Fixtures now give connected files their real fingerprint. admin-flags was not a console bug: the Cancel press landed in the 500 ms arming window (T-20261125-557c). billing.cloud.ts still posts the retired lucy_turn.haiku allowance (use lucy_turn.everyday).
 
 Good: every Cloud spec passes, and the suite fits two 30-minute shards. Passing tests take seconds to two minutes each; most of the 52.6 min was failing tests waiting out 20 s timeouts.
+
+2026-12-06: Folded in the 6 Dec to-do check: its notes mark the other files done; what is left is T-20261125-555b (offline while playing) and T-20261129-ff64 (Cloud specs on retired pages).

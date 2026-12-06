@@ -250,6 +250,37 @@ def test_song_order_equals_the_desktop_planners_and_names_unmeasured_songs(cloud
     ]
 
 
+def test_a_members_first_mix_opens_on_its_strongest_hand_off(cloud, monkeypatch):
+    """T-20261129-0765: the account's order takes `first` as the Desktop's first build does: with
+    no start chosen it opens on `strong_opening`'s song, picked from the songs that suit the idea
+    and are not the ending; a chosen start, a later mix and the flag off are ordered as before."""
+    from selecta.cloud_brain import planning
+
+    client, ids = cloud["client"], cloud["ids"]
+    looked_at: list[list[int]] = []
+
+    def strongest(found, _traits, _arc, _energy_arc=None):
+        looked_at.append(sorted(song.id for song in found))
+        return ids[2]
+
+    monkeypatch.setattr(planning, "strong_opening", strongest)
+
+    def order(**more):
+        body = {"songs": ids, "count": 6, "seed": 7, **more}
+        answer = client.post("/api/planning/order", headers=_auth(ALICE), json=body)
+        assert answer.status_code == 200, answer.text
+        return answer.json()["order"]
+
+    assert order(first=True, end=ids[0])[0] == ids[2]
+    assert looked_at == [sorted(ids[1:])]
+    assert order(first=True, start=ids[1])[0] == ids[1]
+    plain = order()
+    real_on = flags.on
+    monkeypatch.setattr(flags, "on", lambda name: name != "mixes.first_peak" and real_on(name))
+    assert order(first=True) == plain
+    assert len(looked_at) == 1
+
+
 def test_too_few_measured_songs_is_a_clear_refusal(cloud):
     answer = cloud["client"].post(
         "/api/planning/order",

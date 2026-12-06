@@ -92,6 +92,11 @@ export async function seamReport(made: MadeSeam, pair: Pair, answer: CandidatesA
     implementation: made.implementation,
     clip_sha256: await clipHash(made.rendered.channels),
     clip_seconds: seconds,
+    // the variation it was made with, which the account learns the member's ratings by
+    ...(made.variation ? { variation: made.variation } : {}),
+    // the audit's unjudged numbers (kick lag, switch step), read against ratings before either
+    // is made a gate (T-20261201-4fff)
+    ...(made.measures && Object.keys(made.measures).length ? { measures: made.measures } : {}),
   };
 }
 

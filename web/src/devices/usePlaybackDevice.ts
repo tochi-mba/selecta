@@ -115,6 +115,8 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
   const [otherTab, setOtherTab] = useState(false);
   // F39: the audio tab went away and this tab may carry on, but only with a press here
   const [carryOn, setCarryOn] = useState(false);
+  // T-20261125-13c6: that tab only stopped playing (it let go on purpose), rather than closing
+  const [carryOnStopped, setCarryOnStopped] = useState(false);
   // G70: the last change made from another device, said briefly on the speaker's own screen
   const [changedFrom, setChangedFrom] = useState<{ deviceId: string; command: string; at: number } | null>(null);
   const lastLevel = useRef<number | null>(null);
@@ -452,10 +454,19 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
         return;
       }
       tabLog('offering Carry on here');
+      // T-20261125-ecab: no tab makes the sound now (it closed, or a reloaded page's old lock only
+      // outlived it a moment): the session is told it is paused here, as the reload path does,
+      // rather than saying Playing until the lease lapses
+      if (now.session.state === 'playing') {
+        void api('/playback/heartbeat', {
+          method: 'POST', body: JSON.stringify({ device_id: deviceId, song_index: now.session.song_index, offset_ms: Math.max(0, Math.round(extrapolate(now.session, serverNow()))), state: 'paused', seq: now.session.seq, ...(typeof now.session.fence === 'number' ? { fence: now.session.fence } : {}) }),
+        }, workspaceId).catch(() => undefined);
+      }
+      setCarryOnStopped(tab.stoppedThere());
       setCarryOn(true);
     });
     return () => stop.abort();
-  }, [otherTab, poll, speaker, startSpeaking, tab]);
+  }, [api, deviceId, otherTab, poll, speaker, startSpeaking, tab, workspaceId]);
 
   // When the page opens on the device that was the speaker, carry on or fade out as the
   // server says (it may have moved while this one was away).
@@ -950,6 +961,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
     otherTab,
     /** F39: the tab that made the sound went away; a press here carries on where it was. */
     carryOn,
+    carryOnStopped,
     /** G70: the last change made from another device (who and what), for a brief line here. */
     changedFrom,
     /** The session state the last press made (its seq). */

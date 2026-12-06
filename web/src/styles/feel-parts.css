@@ -1,5 +1,6 @@
 /* The feel system's small parts (ADR-0477, FL-0477-06): the sliding indicator, the number roll, the
- * end of an Action, the one-shot celebration, the motion gallery's frame and the first-paint splash.
+ * end of an Action, the copy action's tick, the one-shot celebration, the motion gallery's frame and
+ * the first-paint splash.
  *
  * Each engine lives in web/src/feel/ and only draws these shapes when its part of <html data-feel>
  * is on, so with the flags off, Still, reduced motion or low power the page is as it was. Colour and
@@ -98,6 +99,33 @@
   border-color: var(--edge-error);
   transition: border-color var(--motion-fast) var(--motion-ease);
 }
+
+/* ---------- The copy action (ui/CopyButton.tsx) ----------
+   The copy mark becomes a tick only once the clipboard has taken the words. The two marks share one
+   slot and the two words another, so the button never changes size. The tick is a state, so it is
+   there with the feel off; only its drawing and the mark's shrinking wait for the feel's motion. */
+:where(.copy-button) { display: inline-flex; align-items: center; justify-content: center; gap: var(--icon-gap); }
+.copy-mark { display: inline-grid; flex: none; }
+/* the shorter word sits beside the mark, not centred away from it */
+.copy-button .action-labels { justify-items: start; }
+.copy-mark > * { grid-area: 1 / 1; }
+.copy-tick {
+  inline-size: var(--icon-toolbar);
+  block-size: var(--icon-toolbar);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke-toolbar);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+.copy-button[data-copied] .copy-mark .ui-icon { opacity: 0; }
+.copy-button[data-copied] .copy-tick { opacity: 1; stroke-dashoffset: 0; }
+:where(:root[data-feel~='motion']) .copy-mark .ui-icon { transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
+:where(:root[data-feel~='motion']) .copy-button[data-copied] .copy-mark .ui-icon { transform: scale(0.6); }
+:where(:root[data-feel~='motion']) .copy-button[data-copied] .copy-tick { animation: feel-tick-draw var(--motion-slow) var(--motion-ease) both; }
 
 /* ---------- The celebration (feel/moment.tsx) ----------
    A ring of bars bursts out from the middle of the box that holds it, once, and fades. The holder

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Action, Workspace } from '../ui/controls';
+import { Workspace } from '../ui/controls';
+import { CopyButton } from '../ui/CopyButton';
 import { Icon } from '../ui/Icon';
 import { growFrom, useFeelPart } from './feelHooks';
 import { qrSvg } from './qr';
@@ -8,26 +9,10 @@ import { qrSvg } from './qr';
 // three are shown again at full size (RoomQrScreen) for a wall, a TV or a phone held up across
 // the room.
 
-const COPIED_MS = 2500;
-
-/** Copy the room's link, and say "Copied" for a moment where the button was pressed. */
-export function useCopyLink(link: string, failed: (words: string) => void) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef(0);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
-    } catch { failed('Couldn’t copy the link. Select it and copy it yourself.'); return false; }
-  };
-  return { copied, copy };
-}
-
-export function CopyWords({ copied, children }: { copied: boolean; children: string }) {
-  return copied ? <><Icon name="check" size="compact" /> Copied</> : <>{children}</>;
+/** Copy the room's link: each button says "Copied" for a moment where it was pressed, and a screen
+ * reader hears it once (ui/CopyButton). */
+export function CopyLink({ link, children, ...rest }: { link: string; children: string; className?: string; 'aria-label'?: string }) {
+  return <CopyButton type="button" {...rest} text={link} said="Link copied." refused="Couldn’t copy the link. Select it and copy it yourself.">{children}</CopyButton>;
 }
 
 /** The room code. When it has just arrived (a room opened here, with moments on) its characters
@@ -44,8 +29,8 @@ function RoomCode({ code, arriving, testId }: { code: string | null; arriving: b
   );
 }
 
-export function RoomShare({ name, code, link, copied, copy, onFullScreen, arriving = false }: {
-  name: string; code: string | null; link: string; copied: boolean; copy: () => Promise<unknown>;
+export function RoomShare({ name, code, link, onFullScreen, arriving = false }: {
+  name: string; code: string | null; link: string;
   /** `from` is where the small code was, so the large one can grow out of it */
   onFullScreen: (from?: DOMRect) => void;
   /** the room was just opened on this page: the code and the QR arrive as a moment (ADR-0477) */
@@ -68,14 +53,12 @@ export function RoomShare({ name, code, link, copied, copy, onFullScreen, arrivi
             <RoomCode code={code} arriving={wave} testId="room-code" />
             <div className="room-link">
               <a href={link} target="_blank" rel="noreferrer" title={link}>{link.replace(/^https?:\/\//, '')}</a>
-              <Action type="button" className="room-copy" run={copy} aria-label="Copy link"><CopyWords copied={copied}>Copy</CopyWords></Action>
+              <CopyLink link={link} className="room-copy" aria-label="Copy link">Copy</CopyLink>
             </div>
             <p className="room-help">Guests scan the code or open the link. No app, no account.</p>
           </div>
         </div>
       )}
-      {/* said once for a screen reader, wherever Copy was pressed */}
-      <span className="visually-hidden" role="status">{copied ? 'Link copied.' : ''}</span>
     </section>
   );
 }

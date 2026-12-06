@@ -1,4 +1,5 @@
-"""A small WorkOS User Management client: look up users, list and end sessions, delete users.
+"""A small WorkOS User Management client: look up users, list and end sessions, delete users,
+and send a verification email again.
 
 Selecta keeps its own account records in step with WorkOS (§7A), and these are the only WorkOS
 calls it needs. The client is plain httpx with an injectable transport, so tests pass an
@@ -253,6 +254,12 @@ class WorkOSClient:
 
     def delete_user(self, user_id: str) -> None:
         self._request("DELETE", f"/user_management/users/{_segment(user_id, 'user')}")
+
+    def send_verification_email(self, user_id: str) -> None:
+        """Ask WorkOS to send the user's verification email again (identity.verify_email)."""
+        self._request(
+            "POST", f"/user_management/users/{_segment(user_id, 'user')}/email_verification/send"
+        )
 
     def get_directory_user(self, directory_user_id: str) -> dict[str, Any]:
         """A Directory Sync user as WorkOS holds it now (`id`, `directory_id`, `state`, `emails`).

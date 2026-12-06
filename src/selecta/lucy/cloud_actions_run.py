@@ -26,7 +26,7 @@ import hashlib
 import json
 import logging
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -480,9 +480,30 @@ def skip_to(env: Env, args: dict[str, Any]) -> dict[str, Any]:
             "next_up": words, "undo": None}
 
 
+STEER_UNKNOWN_MINUTES = 4.0
+"""The length counted for a song with no recorded length, when steering fills minutes."""
+
+
+def filled(picked: Sequence[int], pool: Sequence[Mapping[str, Any]], minutes: float) -> list[int]:
+    """The first of `picked` whose lengths together reach `minutes`: the songs a steer that
+    fills N minutes adds. A song with no recorded length counts `STEER_UNKNOWN_MINUTES`."""
+    length = {int(song["id"]): song.get("duration_s") for song in pool}
+    kept: list[int] = []
+    total = 0.0
+    for song in picked:
+        if total >= minutes:
+            break
+        seconds = length.get(int(song))
+        total += seconds / 60 if isinstance(seconds, int | float) and seconds > 0 else (
+            STEER_UNKNOWN_MINUTES)
+        kept.append(int(song))
+    return kept
+
+
 def steer(env: Env, args: dict[str, Any]) -> dict[str, Any]:
     """`mix.steer`: the next songs after the one playing, each a small step up, level or down,
-    picked as Lucy's `proposals.liveSteer` picks them (`cloud_jobs_music.steer`)."""
+    picked as Lucy's `proposals.liveSteer` picks them (`cloud_jobs_music.steer`). With
+    `minutes`, songs are added until they fill that long, as far as the mix's 200 songs allow."""
     from selecta import mix
     from selecta.lucy import cloud_jobs_music as music
 
@@ -494,6 +515,7 @@ def steer(env: Env, args: dict[str, Any]) -> dict[str, Any]:
     rated_no = {music.pair(*one) for one in data.taste().harmonic_no}
     direction = str(args.get("direction") or "hold")
     count = max(1, min(8, int(args.get("songs") or 4)))
+    minutes = max(0, min(180, int(args.get("minutes") or 0)))
     with account(env.engine, env.workspace_id, write=True) as mixes:
         items = mix._items(mixes)
         _check_base(env, items)
@@ -501,8 +523,12 @@ def steer(env: Env, args: dict[str, Any]) -> dict[str, Any]:
         at = playing_index(session_of(mixes.connection, env.workspace_id), order)
         if at is None:
             raise Refusal("Play your mix first: Lucy steers from the song playing now.")
-        picked = music.steer(order[at], direction, data.ctx.songs(), facts, rated_no,
-                             count=count, leave_out=set(order))
+        pool = data.ctx.songs()
+        room = max(0, MOST_SONGS - len(order))
+        picked = music.steer(order[at], direction, pool, facts, rated_no,
+                             count=room if minutes else count, leave_out=set(order))
+        if minutes:
+            picked = filled(picked, pool, minutes)
         if not picked:
             raise Refusal("No song in your library takes that step from the song playing now.")
         new = [*order[:at + 1], *picked, *order[at + 1:]][:MOST_SONGS]
@@ -801,29 +827,52 @@ def room_requests(env: Env, args: dict[str, Any]) -> dict[str, Any]:
     songs = [int(one) for one in args["songs"]]
     with transaction(env.engine, env.workspace_id) as conn:
         found = conn.execute(
-            sa.select(table.c.id).where(table.c.workspace_id == env.workspace_id,
-                                        table.c.room_id == room.id,
-                                        table.c.song_id.in_(songs or [-1]),
-                                        table.c.status.in_(WAITING_REQUEST_STATUSES))
-        ).scalars().all()
+            sa.select(table.c.id, table.c.status).where(
+                table.c.workspace_id == env.workspace_id, table.c.room_id == room.id,
+                table.c.song_id.in_(songs or [-1]),
+                table.c.status.in_(WAITING_REQUEST_STATUSES))
+        ).all()
     if not found:
         raise Refusal("Those requests aren't waiting any more.", stale=True)
     take = args.get("decision") != "decline"
-    done = 0
-    for request_id in found:
+    answered: list[list[str]] = []
+    for request_id, was in found:
         try:
             if take:
                 service.approve(env.workspace_id, room.id, str(request_id))
             else:
                 service.pass_request(env.workspace_id, room.id, str(request_id))
-            done += 1
+            answered.append([str(request_id), str(was)])
         except RoomError as refused:
             log.info("Cloud Lucy: a room request was not answered: %s", refused)
-    if not done:
+    if not answered:
         raise Refusal("Those requests can't be answered just now.")
-    said = "1 request" if done == 1 else f"{done} requests"
+    said = "1 request" if len(answered) == 1 else f"{len(answered)} requests"
     return {"message": f"{'Took' if take else 'Turned down'} {said}.", "next_up": None,
-            "undo": None}
+            "undo": {"room_id": room.id, "requests": answered}}
+
+
+def undo_requests(env: Env, data: dict[str, Any]) -> dict[str, Any]:
+    """Undo of `room.requests`: each answered request goes back to what it was before
+    (`rooms.requesting.take_back`), while the room is open and the song has not played."""
+    from selecta.rooms.errors import RoomError
+
+    service = _rooms(env)
+    room = _open_room(env, service)
+    if str(data.get("room_id") or "") != str(room.id):
+        raise Refusal("That room has ended, so its requests can't be taken back.")
+    back = 0
+    for request_id, was in data.get("requests") or []:
+        try:
+            service.take_back(env.workspace_id, room.id, str(request_id), str(was))
+            back += 1
+        except RoomError as refused:
+            log.info("Cloud Lucy: a room request was not taken back: %s", refused)
+    if not back:
+        raise Refusal("Those requests were answered again or played since, so they can't be "
+                      "taken back.")
+    said = "1 request is" if back == 1 else f"{back} requests are"
+    return {"message": f"{said.capitalize()} waiting for your answer again."}
 
 
 # Playback ----------------------------------------------------------------------------------------
@@ -854,19 +903,54 @@ def device_named(env: Env, name: str) -> Any:
     return row, speaker
 
 
+def _device_name(env: Env, device_id: str) -> str | None:
+    """The name of one of this person's signed-in devices, or None."""
+    from selecta.playback.schema import devices
+
+    with transaction(env.engine, env.workspace_id) as conn:
+        name = conn.execute(
+            sa.select(devices.c.name).where(
+                devices.c.workspace_id == env.workspace_id, devices.c.user_id == env.user_id,
+                devices.c.id == device_id, devices.c.signed_out_at.is_(None))
+        ).scalar()
+    return policy.clean_text(name, 60) if name else None
+
+
+def _move_page(device_id: str, name: str, *, back: bool = False) -> dict[str, Any]:
+    """The page's part of a move (`run_on_page`); `undo` marks the move back of an Undo."""
+    args: dict[str, Any] = {"device_id": device_id, "device_name": name, "move": True}
+    if back:
+        args["undo"] = True
+    return {"kind": "playback.moveTo", "args": args}
+
+
 def move_to(env: Env, args: dict[str, Any]) -> dict[str, Any]:
     """`playback.moveTo`: the page asks that device to take the music over (the existing move
     offer, `POST /api/playback/start-asks` with `move`): only a device can make itself the
-    speaker (ADR-0461), so the card's page does it and reports back (`/done`)."""
+    speaker (ADR-0461), so the card's page does it and reports back (`/done`). The device that
+    was playing is kept for Undo, which moves the music back to it the same way."""
     row, speaker = device_named(env, str(args["device"]))
     if env.base is not None and (speaker or "") != env.base:
         raise Refusal("The music moved since Lucy asked. Ask Lucy to redo it.", stale=True)
     if speaker == row.id:
         raise Refusal(f"The music is already playing on {policy.clean_text(row.name, 60)}.")
     name = policy.clean_text(row.name, 60)
-    return {"message": f"Moving the music to {name}.", "next_up": None, "undo": None,
-            "run_on_page": {"kind": "playback.moveTo",
-                            "args": {"device_id": row.id, "device_name": name, "move": True}}}
+    was = _device_name(env, speaker) if speaker else None
+    back = {"device_id": speaker, "device_name": was} if speaker and was else None
+    return {"message": f"Moving the music to {name}.", "next_up": None, "undo": back,
+            "run_on_page": _move_page(row.id, name)}
+
+
+def undo_move(env: Env, data: dict[str, Any]) -> dict[str, Any]:
+    """Undo of `playback.moveTo`: the page asks the device that was playing to take the music
+    back (`run_on_page` marked `undo`), and says how it went through `/done`."""
+    device = str(data.get("device_id") or "")
+    name = _device_name(env, device) if device else None
+    if not name:
+        raise Refusal("The device that was playing isn't signed in any more, so the music "
+                      "can't go back to it.")
+    return {"message": f"Moving the music back to {name}.", "run_on_page": _move_page(
+        device, name, back=True)}
 
 
 DO = {
@@ -881,7 +965,8 @@ UNDO = {
     "mix.apply": undo_mix, "mix.playNew": undo_mix, "mix.saveDraft": undo_draft,
     "mix.playNext": undo_mix, "mix.steer": undo_mix, "mix.transition": undo_mix,
     "mix.lock": undo_mix, "songs.neverPlay": undo_never, "songs.favourite": undo_favourite,
-    "transitions.rate": undo_rate, "room.open": undo_room,
+    "transitions.rate": undo_rate, "room.open": undo_room, "playback.moveTo": undo_move,
+    "room.requests": undo_requests,
 }
 """How each kind is undone. A kind not here has no Undo (`cloud_cards.NO_UNDO` says why)."""
 

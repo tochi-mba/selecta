@@ -127,12 +127,14 @@
     },
     "mixes.first_peak": {
       "label": "First mix opens on a strong hand-off",
-      "about": "A member's very first mix opens on the song, among the ones the planner would open with anyway, whose hand-off into another song the planner itself rates highest, so the first blend heard is a strong one. The planner's own hand-off score decides, nothing else. In the SelectaDJ app on a computer, where the planner builds the first mix; a mix made in a browser is ordered as before. Off: the opening song is chosen as for every other mix.",
+      "about": "A member's very first mix opens on the song, among the ones the planner would open with anyway, whose hand-off into another song the planner itself rates highest, so the first blend heard is a strong one. The planner's own hand-off score decides, nothing else. In the SelectaDJ app on a computer the build asks for it; in Cloud, Make a Mix sends first with the account's order (POST /api/planning/order), only when the account's flags name this flag as on, so a site never asks an API too old to accept it. A brand-new account whose songs are not measured yet is ordered on the device as before. For someone who has heard no blend yet, Listen's Jump to the transition reads Jump to your first blend once that transition is ready, in both modes; it jumps only when pressed. Off: the opening song is chosen as for every other mix, and the button always reads Jump to the transition.",
       "surfaces": [
-        "mixes"
+        "mixes",
+        "listen"
       ],
       "modes": [
-        "local"
+        "local",
+        "cloud"
       ]
     }
   }

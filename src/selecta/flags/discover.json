@@ -44,10 +44,19 @@
     },
     "discover.harmonic_answers_shape_mixes": {
       "label": "Harmonic matches answers shape mixes on this computer",
-      "about": "A Yes or No on a chord match in Harmonic matches shapes the mixes SelectaDJ makes on this computer, as the account's answers do in Cloud (planner_core.chord_answers): Yes pulls the two songs towards each other when a mix is ordered from songs already chosen for it, and never adds a song to a mix; where their chords line up as recorded, the transition chooser also offers the blend on their shared bars and puts it ahead. No takes away the credit their keys would give them towards being put together. Read from the library's own answers whenever SelectaDJ refreshes what it has learned (seams.SeamStore.remembered); the page says what an answer does. Off: answers are kept and nothing reads them, and the page says they never add anything to a mix.",
+      "about": "A Yes or No on a chord match in Harmonic matches shapes the mixes SelectaDJ makes on this computer, as the account's answers do in Cloud (planner_core.chord_answers): Yes pulls the two songs towards each other when a mix is ordered from songs already chosen for it, and never adds a song to a mix; where their chords line up as recorded, the transition chooser also offers the blend on their shared bars and puts it ahead. No takes away the credit their keys would give them towards being put together. Read from the library's own answers whenever SelectaDJ refreshes what it has learned (seams.SeamStore.remembered), and the seam chooser is handed the bars the member said yes to (seam_making._bar_cue_render); the page says what an answer does. Off: answers are kept and nothing reads them, and the page says they never add anything to a mix.",
       "requires": ["discover.harmonic"],
       "surfaces": ["discover.harmonic"],
       "modes": ["local"],
+      "owner": "playback"
+    },
+    "discover.key_moved_blend": {
+      "label": "Key-moved blend for chord matches on this computer",
+      "about": "Two songs this library's answers on Harmonic matches say line up once one is moved some semitones get the blend on their shared bars in this computer's mixes, with the incoming song moved that far while it plays under the outgoing one, as cloud.key_moved_blend does in Cloud (planner_core/recipes/key_move.py; chord_answers.key_moves_on answers to both): pitch only, in one Rubber Band pass with the voice's formants kept, tempo untouched, at most six semitones, over the shared bars alone, the outgoing song never touched, and back in its own key in one step on the first downbeat once the outgoing song has gone. The seam chooser (seams.SeamStore, seam_making._bar_cue_render) is handed the shared bars and puts that blend ahead, and the seam's reasons say how far the song moves. On with test evidence (2026-12-06, T-20261130-e533): this computer renders it with the same Python engine as the cloud studio, and tests/test_harmonic_answers_local.py shows the Desktop's seam is the chooser's own key-moved blend for the pair, the incoming song moved over the shared bars alone and back in its own key before the clip ends, the outgoing song untouched. Off: such a pair gets the pull and an ordinary hand-over on this computer.",
+      "requires": ["discover.harmonic_answers_shape_mixes"],
+      "modes": ["local"],
+      "default": true,
+      "kind": "release",
       "owner": "playback"
     }
   }

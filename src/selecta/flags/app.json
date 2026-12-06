@@ -77,6 +77,11 @@
       "about": "The ambient colour becomes three pools in the playing song's hues, behind every page: the low pool swells with the bass and punches on each measured kick, the right pool drifts with the mids, the top pool brightens with the highs, and all three bloom when a section starts (never more than three times a second). With the beat off (Still, reduced motion) they stay still in colour. Off: one soft wash from the top of the page.",
       "requires": ["app.feel_ambient"]
     },
+    "app.feel_ambient_clock": {
+      "label": "Background moves on the song clock",
+      "about": "Where the music gives this page nothing to measure (Cloud's hosted player plays through an audio element, or the music plays on another device), the ambient background drifts on the song clock at a steady pace set by the song's analysed energy, and on each beat of the song's analysed grid, once the Listen page has read it, the playing chrome pulses and the background swells. No beat is made up: without the grid nothing pulses, and with the music stopped it holds still. Still and reduced motion keep it still, as for measured music. Off: there the background keeps the song's colour and holds still.",
+      "requires": ["app.feel_ambient"]
+    },
     "app.feel_moments": {
       "label": "Big moments",
       "about": "A short celebration at rare moments: setup finished, a mix built, the first blend heard, a room opened, a plan upgraded, an export ready. Off: the plain words only.",

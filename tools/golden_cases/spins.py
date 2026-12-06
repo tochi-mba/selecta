@@ -27,11 +27,11 @@ def songs(kit) -> list[dict]:
 def cases(kit, by_name: dict[str, dict]) -> list[dict]:
     """This lane's cases."""
     song_info, cue = kit.song_info, kit.cue
-    a = song_info(by_name["a124"], -13.0, -3.0)
-    b = song_info(by_name["b124"], -15.5, -4.0)
+    a = song_info(by_name["a124"])
+    b = song_info(by_name["b124"])
     # a genre family crossed with the same audio, as a backspin needs at one tempo
     crossed = dataclasses.replace(b, family="hiphop")
-    b126 = song_info(by_name["b126"], -15.5, -4.0)
+    b126 = song_info(by_name["b126"])
     with flags.bound({"move.backspin": True, "move.reverse_reverb": True}):
         spun = backspin(a, crossed, cue(a, 20), cue(crossed, 4))
         swelled = reverse_reverb(a, b, cue(a, 20), cue(b, 4))

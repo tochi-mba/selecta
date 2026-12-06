@@ -12,6 +12,7 @@ import base64
 import copy
 import dataclasses
 import json
+import threading
 
 import numpy as np
 import pytest
@@ -103,6 +104,57 @@ def test_saved_facts_load_as_the_song_the_desktop_builds_from_the_same_numbers(w
     found, missing = stored.load_songs(world["store"], world["artifacts"], [world["song_id"], 999])
     assert missing == [999]
     _same_song(found[0], direct)
+
+
+def test_a_songs_arrays_are_read_once_for_each_measurement(world, monkeypatch):
+    # T-20261126-358b: Cloud's planning routes load the same songs for every build and search
+    facts, sha, _ = _facts(1)
+    _save(world, facts, sha)
+    stored.KEPT.clear()
+    reads: list = []
+    real = stored.read_features
+
+    def counted(path, names=None):
+        reads.append(path)
+        return real(path, names)
+
+    monkeypatch.setattr(stored, "read_features", counted)
+
+    def load():
+        found, missing = stored.load_songs(world["store"], world["artifacts"], [world["song_id"]])
+        assert missing == []
+        return found[0]
+
+    first = load()
+    first.energy_bars[:] = 0.0  # a caller changing its copy never changes the next
+    again = load()
+    assert len(reads) == 1 and len(stored.KEPT) == 1
+    _same_song(again, song_info(world["song_id"], 1, title="Song 1", artist="Artist 1"))
+    # a correction is read with the row every time, and needs no new read of the arrays
+    facts_store.set_correction(world["store"], world["song_id"], None, "10A")
+    assert load().camelot == "10A" and len(reads) == 1
+    # a new measurement under the same version is read afresh
+    louder = dataclasses.replace(
+        facts, arrays={**facts.arrays, "energy_bars": facts.arrays["energy_bars"] * 0.5}
+    )
+    _save(world, louder, sha)
+    assert np.allclose(load().energy_bars, facts.arrays["energy_bars"] * 0.5)
+    assert len(reads) == 2
+    # another workspace never reads what this one kept
+    other = EngineStore(world["engine"], new_id())
+    assert stored.load_songs(other, world["artifacts"], [world["song_id"]]) == (
+        [], [world["song_id"]]
+    )
+
+
+def test_kept_arrays_are_bounded_least_recently_used_first():
+    kept = stored.KeptArrays(most=2)
+    one = {"beats": np.arange(3.0)}
+    for song in (1, 2, 3):
+        kept.put((0, "w", song), ("m",), one)
+    assert len(kept) == 2 and kept.get((0, "w", 1), ("m",)) is None
+    assert kept.get((0, "w", 2), ("other",)) is None  # another measurement
+    assert np.array_equal(kept.get((0, "w", 3), ("m",))["beats"], one["beats"])
 
 
 def test_the_measured_list_names_each_song_once_with_who_measured_it(world):
@@ -296,6 +348,76 @@ def test_a_correction_wins_over_the_measurement_and_clears(world):
         facts_store.set_correction(world["store"], world["song_id"], 900.0, None)
 
 
+class _SecondUploadMidway(LocalArtifactStore):
+    """An artifact store whose first publish lets a second save of the same song run, as a
+    second upload arriving while the first is still going up would."""
+
+    def __init__(self, root, second) -> None:
+        super().__init__(root)
+        self.second = second
+        self.thread: threading.Thread | None = None
+
+    def publish(self, key, path):
+        made = super().publish(key, path)
+        if self.thread is None:
+            done = threading.Event()
+
+            def run() -> None:
+                try:
+                    self.second(self)
+                finally:
+                    done.set()
+
+            self.thread = threading.Thread(target=run)
+            self.thread.start()
+            # Published before the write, the second save finished here, between this upload
+            # and this save's own row. Taking turns, it waits for this save's write to end.
+            done.wait(timeout=2.0)
+        return made
+
+
+def _two_uploads_at_once(engine, workspace: str, song_id: int, folder) -> LocalArtifactStore:
+    """The same song's facts uploaded twice at once by one implementation, 120 then 126 BPM."""
+    store = EngineStore(engine, workspace)
+    first, sha, _ = _facts(1)
+    second, _, _ = _facts(1, bpm=126.0)
+    failed: list[Exception] = []
+
+    def again(artifacts) -> None:
+        try:
+            facts_store.save(store, artifacts, song_id, second, content_sha256=sha)
+        except Exception as error:  # noqa: BLE001  (asserted below, in the test's own thread)
+            failed.append(error)
+
+    artifacts = _SecondUploadMidway(folder, again)
+    facts_store.save(store, artifacts, song_id, first, content_sha256=sha)
+    assert artifacts.thread is not None
+    artifacts.thread.join(timeout=60)
+    assert not artifacts.thread.is_alive() and failed == []
+    return artifacts
+
+
+def test_two_uploads_of_one_song_at_once_keep_one_uploads_row_and_arrays(world, tmp_path):
+    """T-20261126-6aaa: uploads of one implementation share a key, so the second's arrays could
+    land between the first's upload and the first's row, and the song kept the first's numbers
+    with the second's arrays. Taking turns, the second waits, then wins as the newer."""
+    artifacts = _two_uploads_at_once(
+        world["engine"], world["workspace"], world["song_id"], tmp_path / "racing"
+    )
+    loaded = stored.load_song(world["store"], artifacts, world["song_id"])
+    assert loaded.bpm == pytest.approx(126.0)
+    direct = song_info(world["song_id"], 1, title="Song 1", artist="Artist 1", bpm=126.0)
+    _same_song(loaded, direct)
+
+
+def test_postgres_two_uploads_of_one_song_at_once_take_turns(postgres_engine, tmp_path):
+    workspace = new_id()
+    song = _catalogue_song(postgres_engine, workspace, 1)
+    artifacts = _two_uploads_at_once(postgres_engine, workspace, song, tmp_path / "racing")
+    loaded = stored.load_song(EngineStore(postgres_engine, workspace), artifacts, song)
+    _same_song(loaded, song_info(song, 1, title="Song 1", artist="Artist 1", bpm=126.0))
+
+
 def test_postgres_keeps_one_workspaces_facts_from_another(postgres_engine, tmp_path):
     a, b = new_id(), new_id()
     song = _catalogue_song(postgres_engine, a, 1)
@@ -395,3 +517,34 @@ def test_a_workers_hosted_analysis_becomes_the_same_songs_facts(world, tmp_path)
         world["store"], world["artifacts"], sha_for(9), path
     )
     assert missing is None
+
+
+def test_a_newer_port_prunes_every_older_measurements_arrays(world, tmp_path):
+    """T-20261126-9716: web-dsp-1 arrays, and any kept under an audio id, go when a newer
+    measurement replaces them; the song's own arrays stay."""
+    from selecta.engine_store.songs import audio_features_key, features_key
+
+    facts, sha, _ = _facts(1)
+    old = dataclasses.replace(facts, implementation="web-dsp-1", source="device")
+    _save(world, old, sha)
+    artifacts, workspace = world["artifacts"], world["workspace"]
+    old_key = features_key(workspace, sha, song_facts.DEVICE_IMPLEMENTATIONS["web-dsp-1"])
+    assert artifacts.exists(old_key)
+    # an older port's copy under an audio id, as a song with one keeps its arrays
+    stray = audio_features_key(workspace, "audio-1", 1002)
+    planted = tmp_path / "stray.npz"
+    planted.write_bytes(b"old")
+    artifacts.publish(stray, planted)
+    with world["store"].write() as connection:
+        from selecta.local_media.schema import local_songs
+
+        mine = local_songs.c.id == world["song_id"]
+        connection.execute(local_songs.update().where(mine).values(audio_id="audio-1"))
+    port = "web-dsp-2+web-beatthis-small0-1"
+    new = dataclasses.replace(facts, implementation=port, source="device")
+    assert _save(world, new, sha)["replaced"] is True
+    keep = song_facts.DEVICE_IMPLEMENTATIONS[port]
+    assert not artifacts.exists(old_key)
+    assert not artifacts.exists(stray)
+    assert artifacts.exists(features_key(workspace, sha, keep))
+    assert artifacts.exists(audio_features_key(workspace, "audio-1", keep))

@@ -1,8 +1,10 @@
 """Render a planned queue as one continuous set.
 
 Each song plays from where the transition into it hands over to where the transition out of it
-begins, and each rendered transition plays between them. The joins are the player's
-(`web/src/engine/renderedSeam.ts renderedJoins`): native A carries on `trunc(0.03 * rate)`
+begins, and each rendered transition plays whole between them, its few seconds of B included, as
+the player plays it (T-20261204-d395: the set once cut that preview short where the next
+transition came soon after, so a song's edit was asked from another second). The joins are the
+player's (`web/src/engine/renderedSeam.ts renderedJoins`): native A carries on `trunc(0.03 * rate)`
 samples past the clip's first sample, fading out as the clip fades in, and native B starts that
 many samples before the clip's last, fading in as the clip fades out, so the set is exactly as
 long as the songs and clips laid end to end and every join is the audio the clip was rendered
@@ -109,24 +111,12 @@ def render_set(
     clips: list[np.ndarray] = []
     starts: list[float] = [0.0]
     for index, choice in enumerate(choices):
-        rendered_audio = choice.rendered.audio
-        script = choice.rendered.script
-        start = script.b_source_end
+        start = choice.rendered.script.b_source_end
         if index + 1 < len(choices):
-            current = songs[index + 1]
             end = choices[index + 1].rendered.script.a_source_start
-            if end <= start + 4.0:
-                # A transition clip carries a few seconds of B for auditioning. In a full set,
-                # hand that preview tail back to the identical native song early enough to leave
-                # room before B's own exit. This changes no cue or cross-song overlap.
-                desired_source = end - 4.0
-                clip_end = float(script.b.warp.output_at(desired_source))
-                clip_end = max(script.overlap[1] + 0.5, min(clip_end, script.duration))
-                rendered_audio = rendered_audio[: int(round(clip_end * SAMPLE_RATE))]
-                start = float(script.b.warp.source_at(clip_end))
             if end <= start:
-                raise RuntimeError(f"the planned cues overlap inside {current.name}")
-        clips.append(rendered_audio)
+                raise RuntimeError(f"the planned cues overlap inside {songs[index + 1].name}")
+        clips.append(choice.rendered.audio)
         starts.append(start)
 
     seam = seam_samples(SAMPLE_RATE)

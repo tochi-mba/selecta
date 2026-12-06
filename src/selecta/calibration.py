@@ -23,7 +23,7 @@ import sqlalchemy as sa
 
 from selecta import flags
 from selecta.planner_core.calibrate import GateFit, evidence, overrides_from
-from selecta.planner_core.fit import Gates
+from selecta.planner_core.fit import Gates, gates_from
 
 CALIBRATION_FILE = "calibration.json"
 CALIBRATION_VERSION = 1
@@ -221,3 +221,10 @@ def desktop_gates(home: Path | None = None) -> Gates | None:
         known = (stamp, load_overrides(path.parent))
         _LOADED[path] = known
     return Gates.with_overrides(known[1]) if known[1] else None
+
+
+# Every planner in this process applies the calibration where its caller names no gates: the set
+# planner (`beam`), the reels and the seam chooser alike (T-20261126-3138). With
+# `planner.calibrated_gates` off, or no calibration applied, that is today's gates, so a Cloud
+# process that imports this module plans exactly as before.
+gates_from(desktop_gates)

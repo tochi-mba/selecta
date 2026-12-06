@@ -1,5 +1,5 @@
 import { makeSeam, type HeardSpans, type MadeSeam, type MakerRender, type MakerStems, type NoSeam, type RankedOption } from '../dsp/render/seamMaker';
-import { RENDER_IMPLEMENTATION, SIGNALSMITH_WARP_ID } from '../dsp/render/ids';
+import { POCKET_REACH, POCKET_REACH_WIDE, RENDER_IMPLEMENTATION, rendererId, SIGNALSMITH_WARP_ID } from '../dsp/render/ids';
 import { SAMPLE_RATE } from '../dsp/render/script';
 import { RenderSpeedGate } from '../dsp/render/speedGate';
 import { optionFromJson, MAX_REPAIRS } from '../dsp/render/repair';
@@ -75,8 +75,11 @@ export const STUDIO_IMPLEMENTATION = `${RENDER_IMPLEMENTATION}+${STRETCH_IMPLEME
 /** The same with the warp stretcher in use now: Signalsmith Stretch's id with
  * `render.device_stretch` named on (warpSignalsmith.ts), so a clip kept with one stretcher is never
  * served as the other's. */
-export const studioImplementation = (): string =>
-  (flagListed('render.device_stretch') ? `${RENDER_IMPLEMENTATION}+${SIGNALSMITH_WARP_ID}` : STUDIO_IMPLEMENTATION);
+export const studioImplementation = (): string => {
+  // the wider pocket nudge (`render.pocket_reach`) names itself after the renderer, as the worker does
+  const renderer = rendererId(flagListed('render.pocket_reach') ? POCKET_REACH_WIDE : POCKET_REACH);
+  return `${renderer}+${flagListed('render.device_stretch') ? SIGNALSMITH_WARP_ID : STRETCH_IMPLEMENTATION}`;
+};
 
 type CueJson = [number, number, string, number, number];
 export type OptionJson = { move: string; bars: number; exit_cue: CueJson; entry_cue: CueJson };
@@ -650,6 +653,8 @@ export class DeviceStudio {
         signal: job.controller.signal,
         stems,
         heard,
+        // the stretcher the render worker is asked for (renderSpawn.ts): Signalsmith takes a long blend
+        ...(flagListed('render.device_stretch') ? { stretch: 'signalsmith' as const } : {}),
       });
       this.log(outcome.status === 'clip'
         ? `[studio] ${job.a.songId} > ${job.b.songId}: ${outcome.move}${outcome.fellBack ? ' (the fallback cut)' : ''}, ${outcome.passed ? 'passed' : outcome.nearMiss ? 'near miss' : 'did not pass'}, ${outcome.attempts.length} tried, ${outcome.tookMs} ms, ${outcome.implementation}`

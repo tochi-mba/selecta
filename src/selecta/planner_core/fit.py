@@ -7,7 +7,7 @@ a pairing like that, so these checks come first.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -80,6 +80,24 @@ class Gates:
 
 
 DEFAULT_GATES = Gates()
+
+_GATES_IN_USE: Callable[[], Gates | None] | None = None
+
+
+def gates_from(source: Callable[[], Gates | None] | None) -> None:
+    """Name where the gates come from when a planner's caller names none (`gates_in_use`). The
+    Desktop names its own calibration (`selecta.calibration.desktop_gates`), so the set planner,
+    the reels and the seam chooser all apply it; the planner core never reads a file itself.
+    None: today's hand-set gates."""
+    global _GATES_IN_USE
+    _GATES_IN_USE = source
+
+
+def gates_in_use() -> Gates:
+    """The gates a planner applies when its caller names none: what `gates_from` names gives,
+    else today's (`DEFAULT_GATES`)."""
+    found = _GATES_IN_USE() if _GATES_IN_USE is not None else None
+    return found or DEFAULT_GATES
 GATE_RANGES: dict[str, tuple[float, float]] = {
     "tempo": CLOSE_TEMPO_RANGE,
     "keys": FAR_KEYS_RANGE,

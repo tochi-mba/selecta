@@ -142,7 +142,9 @@ def install_routes(
         result = {
             **choices(conn, principal.user.id),
             "tier": meters.lucy_tier(plan),
-            "usage": meters.lucy_turns(conn, workspace_id, plan, principal.user.timezone),
+            # Lucy's month is the workspace's, whoever looks (`usage_units.lucy_zone`)
+            "usage": meters.lucy_turns(conn, workspace_id, plan,
+                                       usage_units.lucy_zone(conn, workspace_id)),
         }
         rules = getattr(app.state, "flag_rules", None)
         # What SelectaDJ's AI provider is sent and what it is not, worked out from the data

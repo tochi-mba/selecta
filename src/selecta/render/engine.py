@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from selecta import audio as audio_io
-from selecta import jobs
+from selecta import flags, jobs
 from selecta.config import SAMPLE_RATE
 from selecta.render import dsp, limit_span
 from selecta.render import duck as low_duck
@@ -91,6 +91,12 @@ class Rendered:
     a_dry: np.ndarray
     b_dry: np.ndarray
     drift_ms: dict[str, float] = field(default_factory=dict)
+    a_beats: np.ndarray | None = None
+    b_beats: np.ndarray | None = None
+    """Each side as the audit times its beats: the dry side before its sweep filters, which move
+    no beat but take a side's attacks away, so the strongest onset near a beat is often another
+    one (a filter sweep at one tempo read 15 ms apart; T-20261204-8246). None where the side has
+    no sweep filter: it is the dry side."""
 
     @property
     def seconds(self) -> float:
@@ -174,6 +180,15 @@ def _apply_moves(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Apply EQ, filters and fader. Returns the dry signal and any effect tails. `low_gain`, one
     float32 per sample, stands in for the low curve where the low end is ducked (`_low_ends`)."""
+    dry, tails, _ = _moved(part, placed, low_gain)
+    return dry, tails
+
+
+def _moved(
+    part: Part, placed: np.ndarray, low_gain: np.ndarray | None = None
+) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+    """`_apply_moves`, and the dry signal without the part's sweep filters (the fader still on)
+    for the audit to time beats on (`Rendered.a_beats`), or None when the part has none."""
     count = placed.shape[0]
     signal = placed * float(10.0 ** (part.song.gain_db / 20.0))
 
@@ -188,6 +203,7 @@ def _apply_moves(
             + mid * part.mid.sample(count, SAMPLE_RATE)[:, None]
             + high * part.high.sample(count, SAMPLE_RATE)[:, None]
         )
+    unfiltered = signal if part.highpass is not None or part.lowpass is not None else None
     if part.highpass is not None:
         signal = dsp.sweep_filter(signal, part.highpass.sample(count, SAMPLE_RATE), highpass=True)
     if part.lowpass is not None:
@@ -214,7 +230,20 @@ def _apply_moves(
             part.wash.wet,
             part.wash.return_highpass_hz,
         )
-    return signal * part.gain.sample(count, SAMPLE_RATE)[:, None], tails
+    fader = part.gain.sample(count, SAMPLE_RATE)[:, None]
+    return signal * fader, tails, None if unfiltered is None else unfiltered * fader
+
+
+POCKET_REACH = 0.02
+"""Seconds each way the nudge searches: grids further apart read as no lag, or lock onto a
+wrong peak nearby (T-20261204-d98f)."""
+POCKET_REACH_WIDE = 0.045
+"""With `render.pocket_reach` on: as far as the audit's beat check and the low duck reach."""
+
+
+def pocket_reach() -> float:
+    """How far the nudge searches each way (web/src/dsp/render/engine.ts `pocketLag`'s reach)."""
+    return POCKET_REACH_WIDE if flags.on("render.pocket_reach") else POCKET_REACH
 
 
 def _pocket_lag(script: TransitionScript, placed_a: np.ndarray, placed_b: np.ndarray) -> float:
@@ -227,7 +256,9 @@ def _pocket_lag(script: TransitionScript, placed_a: np.ndarray, placed_b: np.nda
     count = placed_b.shape[0]
     if not script.expects_beats_aligned or hi - lo < 4 * SAMPLE_RATE or count - hi < SAMPLE_RATE:
         return 0.0
-    lag = dsp.onset_offset(placed_a[lo:hi].mean(axis=1), placed_b[lo:hi].mean(axis=1))
+    lag = dsp.onset_offset(
+        placed_a[lo:hi].mean(axis=1), placed_b[lo:hi].mean(axis=1), reach=pocket_reach()
+    )
     return 0.0 if lag is None or abs(lag) < 0.001 else lag
 
 
@@ -352,23 +383,30 @@ def render(
     placed_b, drift_b = _part_audio(script.b, _part_source(script.b, resolver, cache), count)
     placed_b, nudge = _nudge_into_the_pocket(script, placed_a, placed_b)
     low_a, low_b = _low_ends(script, placed_a, placed_b, nudge)
-    dry_a, tails_a = _apply_moves(script.a, placed_a, low_a)
-    dry_b, tails_b = _apply_moves(script.b, placed_b, low_b)
+    dry_a, tails_a, beats_a = _moved(script.a, placed_a, low_a)
+    dry_b, tails_b, beats_b = _moved(script.b, placed_b, low_b)
     tails_b = _with_swell(script, placed_b, tails_b)
 
     mixed = dry_a + dry_b + tails_a + tails_b
     # a stem seam's lanes are each a part, so the audit hears each side as all its lanes together
     lanes = bool(script.meta.get("stem_lanes"))
     side_a, side_b = dry_a, dry_b
+    # each side's beats are timed without its sweep filters (`Rendered.a_beats`); a side none of
+    # whose lanes has one keeps None, and the audit times it on the side itself
     for extra in script.extras:
         placed, _ = _part_audio(extra, _part_source(extra, resolver, cache), count)
         if extra.follows_b:
             placed = _slide(script, placed, nudge)
-        dry, tails = _apply_moves(extra, placed)
+        dry, tails, beats = _moved(extra, placed)
         mixed = mixed + dry + tails
+        timed = dry if beats is None else beats
         if lanes and extra.follows_b:
+            if beats_b is not None or beats is not None:
+                beats_b = (side_b if beats_b is None else beats_b) + timed
             side_b = side_b + dry
         elif lanes:
+            if beats_a is not None or beats is not None:
+                beats_a = (side_a if beats_a is None else beats_a) + timed
             side_a = side_a + dry
     # only where the clip mixes, so its ends are the songs as the player joins them (audit C12)
     mixed = limit_span.limit(script, mixed)
@@ -382,6 +420,8 @@ def render(
             "b": round(drift_b * 1000, 2),
             "nudge": round(nudge * 1000, 2),
         },
+        beats_a,
+        beats_b,
     )
 
 
@@ -395,7 +435,10 @@ def in_context(
     """Native A, the clip, then native B: what a listener actually hears.
 
     Returns the audio and the offset where the clip begins. The seams are short linear
-    crossfades, because each side holds the same song at the same position.
+    crossfades, because each side holds the same song at the same position. With
+    `render.limit_span_everywhere` on, nothing is limited again: the clip was limited where it
+    mixes (`limit_span`) and the songs play as they are, as the player joins them; off, the whole
+    preview runs through the limiter, as it always did (T-20261204-49de).
     """
     cache = cache or SongCache()
     resolver = resolver or LocalFiles()
@@ -431,4 +474,6 @@ def in_context(
     faded_tail = tail.copy()
     faded_tail[:seam] *= fade_up
     out[tail_at : tail_at + tail.shape[0]] += faded_tail
+    if flags.on("render.limit_span_everywhere"):
+        return out, clip_at / SAMPLE_RATE
     return dsp.limit(out), clip_at / SAMPLE_RATE

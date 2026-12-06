@@ -20,6 +20,8 @@ SEAM_BASELINE = MappingProxyType(
         "analysis.drops": True,
         "analysis.phrases": True,
         "analysis.vocal_sense": True,
+        # seams cached before it read a shaped exit's level from its thinned bars
+        "audit.entry_before_shaping": False,
         "move.acapella_out": False,
         "move.backspin": False,
         "move.bass_swap_blend": True,
@@ -60,8 +62,12 @@ SEAM_BASELINE = MappingProxyType(
         "planner.style_trajectory": True,
         "planner.true_key": True,
         "render.device_stretch": False,
+        # Studio and intertwined clips cached before it held their ends with the limiter
+        "render.limit_span_everywhere": False,
         "render.low_duck": False,
         "render.one_engine": True,
+        # a nudge searched 20 ms each way before it reached 45 (T-20261204-d98f)
+        "render.pocket_reach": False,
         "render.repair": True,
         "render.tone_match": False,
         "stems": True,

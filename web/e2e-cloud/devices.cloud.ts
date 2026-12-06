@@ -1,5 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
+import { listener } from './cloud';
 import { playingAudio, roomOption, startDevicesClean } from './helpers';
+import { asLocalFirst, seeded } from './localFirst';
 
 // SC-0415-01, -03 and -05: devices are listed, renamed and signed out, the eleventh signs out
 // the oldest with a notice; "Play here" moves playback between two browsers without the two
@@ -123,4 +125,57 @@ test('a Free account sees Rooms as a Premium feature', async ({ page, request })
   const refused = await page.request.post('/api/rooms', { headers: { Authorization: 'Bearer carol' }, data: { name: 'Nope' } });
   expect(refused.status()).toBe(403);
   expect((await refused.json()).detail.code).toBe('plan_required');
+});
+
+// T-20261130-cba2: Play on (devices.speaker_picker) and the status line (cloud.status_line), in the
+// Cloud shell with two signed-in browsers of one cloud library account (both can play its songs).
+// Play with two devices able to play opens Play on to choose (T-20261130-8953); the music then moves
+// to the other browser from the mini player, the notice offers Move back, and the page's first
+// heading never moves while a notice is up.
+test('Play on moves the music between two browsers, offers Move back, and notices never move the page', async ({ browser, request }) => {
+  const user = listener('play-on');
+  await seeded(request, user, { songs: 3, seconds: 12, catalogue: true } as Parameters<typeof seeded>[2]);
+  const features = { 'cloud.one_shell': true, 'library.places': true, 'cloud.account_mixes': true, 'cloud.hosted_render': true, devices: true, 'devices.remote_control': true, 'devices.speaker_picker': true, 'cloud.status_line': true, 'cloud.catalogue_play': true };
+  const laptopContext = await browser.newContext();
+  const phoneContext = await browser.newContext({ viewport: { width: 412, height: 915 } });
+  const laptop = await laptopContext.newPage();
+  const phone = await phoneContext.newPage();
+  await asLocalFirst(laptop, user, { hosted: true, features });
+  await asLocalFirst(phone, user, { hosted: true, features });
+  await phone.goto('/listen');
+  await laptop.goto('/mixes');
+
+  // Play: with both browsers open and able to play, the person chooses, in Play on
+  await laptop.getByRole('button', { name: 'Play', exact: true }).click();
+  const choose = laptop.getByRole('dialog', { name: 'Play on' });
+  if (await choose.isVisible({ timeout: 10_000 }).catch(() => false)) {
+    await expect(choose.getByTestId('play-on-default')).toBeVisible();
+    await expect(laptop.getByRole('dialog', { name: 'Where should the music play?' })).toHaveCount(0);
+    await choose.getByRole('button', { name: /^Play here: / }).click();
+  }
+  await expect(laptop.getByTestId('speaker-line')).toHaveAccessibleName(/^Playing on this computer\./, { timeout: 40_000 });
+
+  // from the mini player on another page, move it to the phone
+  await laptop.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library', exact: true }).click();
+  const heading = laptop.getByRole('main').getByRole('heading', { level: 1 }).first();
+  await expect(heading).toBeVisible();
+  const before = await heading.boundingBox();
+  await laptop.getByTestId('speaker-chip').click();
+  const sheet = laptop.getByRole('dialog', { name: 'Play on' });
+  await expect(sheet.getByTestId('play-on-current')).toBeVisible();
+  await sheet.getByRole('button', { name: /^Move there: / }).first().click();
+
+  // it lands: the notice says so and offers Move back; the phone says it plays there
+  const back = laptop.getByRole('button', { name: /^Move back/ });
+  await expect(back).toBeVisible({ timeout: 40_000 });
+  await expect(phone.getByTestId('speaker-line')).toHaveAccessibleName(/^Playing on this (phone|computer)\./, { timeout: 40_000 });
+  // cloud.status_line: the notice floats over the page; the first heading has not moved
+  const after = await heading.boundingBox();
+  expect(after?.y).toBe(before?.y);
+
+  // Move back brings it to the laptop again
+  await back.click();
+  await laptop.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Listen', exact: true }).click();
+  await expect(laptop.getByTestId('speaker-line')).toHaveAccessibleName(/^Playing on this computer\./, { timeout: 40_000 });
+  await Promise.all([laptopContext.close(), phoneContext.close()]);
 });

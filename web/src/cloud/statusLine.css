@@ -1,8 +1,12 @@
 /* cloud.status_line: notices that never move the page (StatusNotes.tsx, NoticeStack.tsx `line`).
    The banner slot takes no height at all: it sticks under the top bar and what it holds floats
-   over the top of the page. Only the one open notice shows, as a line with a set-aside button;
-   the rest are counted in the top bar and shown, still over the page, when that count is pressed.
-   Ongoing work is a chip in the top bar (.status-chips), whose height never changes. */
+   over the top of the page. Only the one open notice shows, with a set-aside button, at the end of
+   the row under the bar and at most 560px wide: on a wide screen it clears the start of the page
+   heading; on a phone it covers the heading's first line until it is answered or set aside, the
+   price of a page that never moves (T-20261130-cec5). So every notice here is written as one line,
+   the cutover note included (it was a three-paragraph card, T-20261124-a096). The rest are counted
+   in the top bar and shown, still over the page, when that count is pressed. Ongoing work is a chip
+   in the top bar (.status-chips), whose height never changes. */
 
 :root[data-status-line='on'] .shell[data-mode='cloud'] .content > .shell-banners.shell-banners:has(> :not([hidden], .notice-live)) {
   position: sticky;

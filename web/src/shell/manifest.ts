@@ -32,8 +32,10 @@ export type DestinationRequirements = {
 };
 export type Destination = { id: DestinationId; label: string; path: string; icon: IconName; about: string; requires?: DestinationRequirements };
 /** `relabel`: another label while a flag is on (library.places calls uploading "Upload music",
- * as the Library's Add music now holds every way to add songs). */
-export type MoreDestination = { id: MoreDestinationId; label: string; path: string; about: string; requires: DestinationRequirements; relabel?: { flag: FlagId; label: string } };
+ * as the Library's Add music now holds every way to add songs). `whenLocked: 'address'`: while a
+ * plan locks its flag (the account names the plan that unlocks it), More leaves it out but its
+ * address still opens it, as its page says what the plan leaves out (`lockedMoreDestinations`). */
+export type MoreDestination = { id: MoreDestinationId; label: string; path: string; about: string; requires: DestinationRequirements; relabel?: { flag: FlagId; label: string }; whenLocked?: 'address' };
 export type DestinationContext = {
   mode: ShellMode;
   feature: (id: FlagId) => boolean;
@@ -70,7 +72,9 @@ export const MORE_DESTINATIONS: readonly MoreDestination[] = [
   { id: 'account', label: 'Account', path: '/account', about: 'Your sign-in, data and Lucy settings', requires: { modes: ['cloud'] } },
   { id: 'billing', label: 'Plan & billing', path: '/account/billing', about: 'Your plan, usage and payments', requires: { modes: ['cloud'] } },
   { id: 'devices', label: 'Devices', path: '/account/devices', about: 'The browsers signed in to play, and which one is the speaker', requires: { modes: ['cloud'], flag: 'devices' } },
-  { id: 'rooms', label: 'Rooms', path: '/rooms', about: 'Host a request room for your guests', requires: { modes: ['cloud'], flag: 'rooms' } },
+  // a plan without Rooms keeps /rooms (T-20261129-2b49): its page has the plan that has them, a
+  // room still open after a downgrade and the totals of the rooms hosted before
+  { id: 'rooms', label: 'Rooms', path: '/rooms', about: 'Host a request room for your guests', requires: { modes: ['cloud'], flag: 'rooms' }, whenLocked: 'address' },
   { id: 'workspace', label: 'This device', path: '/workshop', about: 'The music connected on this device and the storage it uses', requires: { modes: ['cloud'], experience: 'local_first' } },
   { id: 'uploads', label: 'Add music', path: '/upload', about: 'Upload songs to your cloud library', requires: { modes: ['cloud'], flag: 'cloud.uploads', experience: 'hosted' }, relabel: { flag: 'library.places', label: 'Upload music' } },
   // tools.listening_room: judging transitions by ear, on this device's own music (listening-room/)
@@ -80,6 +84,17 @@ export const MORE_DESTINATIONS: readonly MoreDestination[] = [
 export function moreDestinationsFor(context: DestinationContext): MoreDestination[] {
   return MORE_DESTINATIONS.filter((destination) => destinationVisible(destination, context))
     .map((destination) => (destination.relabel && context.feature(destination.relabel.flag) ? { ...destination, label: destination.relabel.label } : destination));
+}
+
+/** The More destinations a plan locks that still open by their address (`whenLocked`), though
+ * More leaves them out: everything else they need holds, and `locked(flag)` says a plan locks
+ * their flag (the account's `feature_locks` names the plan that unlocks it). */
+export function lockedMoreDestinations(context: DestinationContext, locked: (flag: FlagId) => boolean): MoreDestination[] {
+  return MORE_DESTINATIONS.filter((destination) => {
+    const flag = destination.requires.flag;
+    if (destination.whenLocked !== 'address' || !flag || context.feature(flag) || !locked(flag)) return false;
+    return destinationVisible(destination, { ...context, feature: (id) => id === flag || context.feature(id) });
+  });
 }
 
 /** A More destination opened by its address, for the Cloud shell; null for any other address. */

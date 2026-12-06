@@ -300,10 +300,6 @@ def test_a_loop_script_round_trips_through_json():
 # --- Tempo bridge ---------------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="T-20261201-2f11: main ranks delay throw, echo and reverb wash above the bridge here",
-)
 def test_a_pair_six_percent_apart_gets_a_sixteen_bar_bridge_and_ten_percent_gets_none():
     with flags.bound({**_NEW_MOVES_OFF, **BRIDGE_ON}):
         a, b = pairs()["long outro, 6 percent"]
@@ -311,12 +307,27 @@ def test_a_pair_six_percent_apart_gets_a_sixteen_bar_bridge_and_ten_percent_gets
         bridges = [c for c in found if c.recipe.name == "tempo_bridge"]
         assert bridges and found[0].recipe.name == "tempo_bridge"
         assert {c.bars for c in bridges} == {BRIDGE_BARS}
-        tempo_free = [c.score for c in found if c.recipe.name in {"echo_out", "cut_on_one"}]
+        tempo_free = [c.score for c in found if not c.recipe.beatmatched]
         assert bridges[0].score > max(tempo_free)
         a, b = pairs()["long outro, 10 percent"]
         assert not enumerate_candidates(a, b, "tempo_bridge")
         a, b = pairs()["long outro, same tempo"]
         assert not enumerate_candidates(a, b, "tempo_bridge")
+
+
+def test_the_bridge_leads_with_today_s_defaults_and_a_mix_that_just_bridged_moves_on():
+    """T-20261201-2f11: every tempo-free move, the DJ craft ones too, ranks below the bridge on a
+    pair it carries; held on their own scores, so the mix's variety still turns away from it."""
+    a, b = pairs()["long outro, 6 percent"]
+    found = enumerate_candidates(a, b)
+    assert found[0].recipe.name == "tempo_bridge"
+    assert found[0].score > max(c.score for c in found if not c.recipe.beatmatched)
+    after = enumerate_candidates(
+        a, b, used_moves={"tempo_bridge": 1}, recent_moves=["tempo_bridge"]
+    )
+    assert after[0].recipe.name != "tempo_bridge"
+    with flags.bound({"move.tempo_bridge": False}):
+        assert enumerate_candidates(a, b)[0].recipe.name != "tempo_bridge"
 
 
 def _bridge_script():

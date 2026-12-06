@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MixData, MixItem, Request } from '../api';
+import { setFlags } from '../flags';
 import type { RequestRow } from '../views/Requests';
 import { requestWords } from '../views/Requests';
 import type { PlayableSong } from './deviceMusicMixes';
 import {
   JOINS_BY_HAND, NO_BRIDGES, NO_MIX_YET, NOT_ON_THIS_DEVICE, NOTHING_TO_HEAR, requestsFamily, ROOM_REQUEST_EVENT, type RoomRequest,
 } from './deviceMusicRequests';
+import { setStreamLive } from './quietPolls';
 
 // Request a song in browser-first Cloud: a queue kept in this browser, joined by hand right after
 // the song that is playing. Nothing is measured here, so bridges and previews are refused.
@@ -276,6 +278,56 @@ describe('room requests the host accepted', () => {
       expect(cloudCalls.filter((call) => call === 'GET /room-requests')).toHaveLength(2);
     } finally {
       clock.mockRestore();
+    }
+  });
+
+  it('waits a minute between unprompted reads while the event stream is live (cloud.quiet_polls, T-20261130-8c24)', async () => {
+    const clock = vi.spyOn(performance, 'now');
+    setFlags({ 'cloud.quiet_polls': true });
+    setStreamLive(true);
+    try {
+      clock.mockReturnValue(1000);
+      const { list, cloudCalls, state } = family({ room: [roomRequest('rr-1', 3)] });
+      const reads = () => cloudCalls.filter((call) => call === 'GET /room-requests').length;
+      await list();
+      clock.mockReturnValue(1000 + 30_000);
+      await list();
+      expect(reads()).toBe(1);
+      // an event still reads at once
+      state.room.push(roomRequest('rr-2', 5));
+      window.dispatchEvent(new CustomEvent(ROOM_REQUEST_EVENT, { detail: { action: 'pending' } }));
+      expect((await list()).map((row) => row.song_id)).toEqual([3, 5]);
+      expect(reads()).toBe(2);
+      clock.mockReturnValue(1000 + 30_000 + 61_000);
+      await list();
+      expect(reads()).toBe(3);
+      // the stream drops: back to every few seconds, in case events stopped arriving
+      setStreamLive(false);
+      clock.mockReturnValue(1000 + 30_000 + 61_000 + 7_000);
+      await list();
+      expect(reads()).toBe(4);
+    } finally {
+      clock.mockRestore();
+      setStreamLive(false);
+      setFlags(null);
+    }
+  });
+
+  it('keeps reading every few seconds with cloud.quiet_polls off, even with the stream live', async () => {
+    const clock = vi.spyOn(performance, 'now');
+    setFlags({ 'cloud.quiet_polls': false });
+    setStreamLive(true);
+    try {
+      clock.mockReturnValue(1000);
+      const { list, cloudCalls } = family({ room: [roomRequest('rr-1', 3)] });
+      await list();
+      clock.mockReturnValue(1000 + 7_000);
+      await list();
+      expect(cloudCalls.filter((call) => call === 'GET /room-requests')).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+      setStreamLive(false);
+      setFlags(null);
     }
   });
 

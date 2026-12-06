@@ -8,6 +8,7 @@ import { MOOD_TEXT } from '../lucy/face/moods';
 import { startersFor } from '../lucy/pageStarters';
 import { Drawer } from '../ui/controls';
 import { Icon } from '../ui/Icon';
+import { useMediaQuery } from '../ui/useMediaQuery';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { Approve } from './LucyApprove';
 import { Composer, speechRecognition } from './LucyComposer';
@@ -25,6 +26,9 @@ export function LucyDrawer() {
   const host = useLucyHost();
   const still = useReducedMotion();
   const [tab, setTab] = useState<'chat' | 'mix'>('chat');
+  // a phone's sheet keeps the chat's room: a small face, and none once the talk has begun
+  const phone = useMediaQuery('(max-width: 760px)');
+  const talking = host.view.messages.length > 0;
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const tabsId = useId();
   // the drawer's own box scrolls: it opens at the last exchange, your message goes to the top
@@ -38,6 +42,7 @@ export function LucyDrawer() {
   const scroll = useChatScroll({
     scroller: theStream, log: theTranscript, contentKey: contentKeyOf(host.view, host.sending ? 'sending' : undefined),
     active: open && tab === 'chat', scope: host.conversationId ?? null, openAt: 'latest', ongoing: host.running,
+    loaded: host.view.loaded,
   });
 
   if (!open) return null;
@@ -67,7 +72,7 @@ export function LucyDrawer() {
     return host.send(text);
   };
   const actions: ActionHandlers | undefined = lucyTransport()
-    ? { player: host.player, onUpdate: host.adoptAction, onAsk: (text) => send(text) }
+    ? { player: host.player, onUpdate: host.adoptAction, onAsk: (text) => send(text), readOnly: host.view.actionsReadOnly }
     : undefined;
 
   const drawerMood = host.mood === 'asleep' ? 'idle' : host.mood;
@@ -77,10 +82,10 @@ export function LucyDrawer() {
       <div className="lucy-drawer">
         <div className="lucy-drawer-head">
           <div className="lucy-drawer-identity">
-            {on('lucy.character') ? (
-              <LucyFace size="card" mood={drawerMood} awake beatHalo interactive />
+            {phone && talking ? null : on('lucy.character') ? (
+              <LucyFace size={phone ? 'pill' : 'card'} mood={drawerMood} awake beatHalo interactive />
             ) : (
-              <Icon name="thread" size="hero" />
+              <Icon name="thread" size={phone ? 'compact' : 'hero'} />
             )}
             <div className="lucy-drawer-meta">
               <p className="lucy-drawer-status">{MOOD_TEXT[drawerMood]}</p>

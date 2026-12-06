@@ -64,9 +64,6 @@ function Row({ job, request, fresh = false }: { job: ExportJob; request: ReturnT
         {stage.words}
         {job.state === 'preparing' ? <>, <RollingCount value={job.seams_ready} format={plainCount} /> of {job.seams_total} ready</> : ''}
       </Status>
-      {feel && job.state === 'preparing' && job.seams_total > 0 && (
-        <Meter className="export-job-meter" label={`Transitions prepared for ${job.mix_name}`} showLabel={false} value={job.seams_ready} max={job.seams_total} valueText={`${job.seams_ready} of ${job.seams_total} ready`} />
-      )}
       {job.state === 'preparing' && job.quiet_seconds > 600 && <p><Status kind="blocked">Nothing has finished for a while. Rendering may be waiting on your current mix or on storage room.</Status></p>}
       {job.error && !again && <p className="warn">{job.error}</p>}
       {/* library.scan_resume: the same frozen songs and transitions, started again in one press */}
@@ -93,8 +90,12 @@ function Row({ job, request, fresh = false }: { job: ExportJob; request: ReturnT
         )}
       </details>
       {/* MP-0294-02/04: why the file has gone sits with its recovery, under the contents, so the
-          contents summary holds the same place in every state */}
+          contents summary holds the same place in every state. The transitions meter is just as much
+          one state's own, so it sits here too: above the contents it pushed them down while preparing. */}
       {job.state === 'expired' && <p className="hint">The file isn’t in SelectaDJ’s exports folder any more, so it can’t be downloaded.</p>}
+      {feel && job.state === 'preparing' && job.seams_total > 0 && (
+        <Meter className="export-job-meter" label={`Transitions prepared for ${job.mix_name}`} showLabel={false} value={job.seams_ready} max={job.seams_total} valueText={`${job.seams_ready} of ${job.seams_total} ready`} />
+      )}
       <div className="row wrap export-job-actions">
         {job.state === 'ready' && <a href={job.url ?? `/api/exports/${encodeURIComponent(job.name)}`} download={job.name}>download {job.name}</a>}
         {job.state === 'ready' && job.seconds != null && <small className="soft">{length(job.seconds)} long</small>}

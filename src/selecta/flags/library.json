@@ -89,6 +89,14 @@
       "surfaces": ["workshop.analysis", "library"],
       "cli": ["timings"]
     },
+    "analysis.refresh_bar_features": {
+      "label": "Older songs brought up to date",
+      "about": "A song analysed before the drum pattern and swing or the tone bars came is measured again in spare time (analysis/refresh.py): once no song waits for its first analysis, never while analysis is paused, after any mix that is rendering, at the lowest priority, in a process that loads no models. Its beats and key are kept, so no bar moves and every transition made from it stays; if it fails, the older analysis stands. `selecta analyse --refresh` does the same on demand. On by default: the owner's recommended answer to T-20261126-07b5 (yes, in spare time), taken under their 2026-12-06 delegation. Off: nothing is measured again, those songs have no rhythm opinion and no tone match, and `--refresh` only updates songs of an older analysis version, as before.",
+      "modes": ["local"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
+    },
     "library.scan_resume": {
       "label": "Scans carry on after a stop",
       "about": "A library scan saves its progress as it goes, so a scan interrupted by closing SelectaDJ or the computer carries on where it stopped. An interrupted export or lyric lookup is offered again.",

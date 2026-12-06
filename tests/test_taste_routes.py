@@ -165,9 +165,15 @@ def test_what_lucy_remembers_add_list_forget_and_isolation(cloud):
         flags.use(None)
 
 
-def test_what_lucy_remembers_is_off_by_default(cloud):
-    answer = cloud["client"].get("/api/taste/memory", headers=_auth(ALICE))
-    assert answer.status_code == 403 and answer.json()["code"] == "flag_off"
+def test_what_lucy_remembers_is_on_by_default_and_refused_when_off(cloud):
+    client = cloud["client"]
+    assert client.get("/api/taste/memory", headers=_auth(ALICE)).status_code == 200
+    flags.use("-learning.lucy_memory")
+    try:
+        answer = client.get("/api/taste/memory", headers=_auth(ALICE))
+        assert answer.status_code == 403 and answer.json()["code"] == "flag_off"
+    finally:
+        flags.use(None)
 
 
 def test_plan_order_reads_the_taste_once(cloud, monkeypatch):

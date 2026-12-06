@@ -75,7 +75,8 @@ def test_a_turn_asks_with_a_card_the_model_is_told_it_waits_and_the_next_turn_le
     talk = converse(lucy, ALICE)
     send(lucy, ALICE, talk, "Play Essence next")
     [run] = runs(lucy)
-    acting = cloud_weft.binding(proposals_on=True, actions=True)
+    # What Lucy remembers is on by default (learning.lucy_memory): her memory tools are bound too
+    acting = cloud_weft.binding(proposals_on=True, actions=True, memory=True)
     assert run["tool_schema_version"] == acting.version
     assert run["prompt_version"] == cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS
     assert "mix.playNext" in provider.tools[0][0]["description"]
@@ -143,12 +144,82 @@ def test_with_actions_off_or_no_account_mix_the_turn_is_the_one_before(party, mo
         talk = converse(party, ALICE)
         send(party, ALICE, talk, "Play Essence next")
         [run] = runs(party)
-        assert run["tool_schema_version"] == cloud_weft.binding(proposals_on=True).version
+        assert run["tool_schema_version"] == cloud_weft.binding(proposals_on=True,
+                                                                memory=True).version
         assert run["prompt_version"] == cloud_prompt.PLAN_PROMPT_VERSION
         assert "mix.playNext" not in provider.tools[0][0]["description"]
         assert "ask with an action" not in provider.systems[0][0]
         assert _snapshot(party, talk)["actions"] == []
         assert of(events(party, ALICE, talk), "action.proposed") == []
+    finally:
+        cloud_agent.RUNNER.wait()
+        flags.use(None)
+
+
+def test_an_action_left_applying_by_a_stopped_process_offers_try_again(lucy):
+    """Accept claims the row (applying) before it runs. A claim older than a minute that never
+    ended (its process stopped) is failed in plain words when the card is next read or pressed,
+    so Try again works (T-20261201-c5be); a page-run kind is left to its page."""
+    import sqlalchemy as sa
+
+    from selecta.lucy import cloud_actions, cloud_actions_store
+    from selecta.lucy.cloud_action_schema import lucy_cloud_actions as actions
+    from selecta.persistence import transaction
+
+    assert cloud_actions_store.PAGE_RUN_KINDS == cloud_actions.PAGE_KINDS
+    ye, last, _essence, rain = songs(lucy, ALICE, LIBRARY)
+    _mix_of(lucy, [ye, last, rain])
+    script(lucy, [plan({"steps": [{"id": "found", "op": "tracks.search",
+                                   "input": {"text": "Wizkid"}},
+                                  {"id": "next", "op": "mix.playNext",
+                                   "input": {"song": "$found[1]"}}]}),
+                  {"chunks": ["It waits for your click."]}])
+    talk = converse(lucy, ALICE)
+    send(lucy, ALICE, talk, "Play Essence next")
+    (card,) = _snapshot(lucy, talk)["actions"]
+    ws = lucy.workspaces[ALICE]
+
+    def claim(age: float) -> None:
+        with transaction(lucy.engine, ws) as conn:
+            conn.execute(actions.update().where(actions.c.id == card["id"]).values(
+                status="applying", accept_key="lost",
+                updated_at=sa.select(actions.c.created_at).where(
+                    actions.c.id == card["id"]).scalar_subquery() - age))
+
+    claim(5)  # a claim still in its first minute is left running
+    assert _snapshot(lucy, talk)["actions"][0]["status"] == "applying"
+    claim(cloud_actions_store.STUCK_AFTER_S + 30)
+    (stuck,) = _snapshot(lucy, talk)["actions"]
+    assert (stuck["status"], stuck["error"]) == ("failed", cloud_actions_store.STUCK_WORDS)
+    assert any(one["payload"]["action"]["status"] == "failed"
+               for one in of(events(lucy, ALICE, talk), "action.updated"))
+    again = lucy.client.post(f"{BASE}/actions/{card['id']}/accept", headers=auth(ALICE),
+                             json={"idempotency_key": "k2"})
+    assert again.status_code == 200, again.text
+    assert again.json()["status"] == "applied"
+
+
+def test_without_the_account_mix_lucy_actions_own_offers_the_actions_that_leave_it_alone(
+        party, monkeypatch):
+    _use(party, monkeypatch, "+lucy.actions_own")  # no cloud library granted: no account mix
+    try:
+        songs(party, ALICE, LIBRARY)
+        provider = script(party, [
+            plan({"steps": [{"id": "found", "op": "tracks.search", "input": {"text": "Wizkid"}},
+                            {"id": "love", "op": "songs.favourite",
+                             "input": {"songs": "$found[1]"}}]}),
+            {"chunks": ["I asked to favourite Essence; it waits for your click."]}])
+        talk = converse(party, ALICE)
+        send(party, ALICE, talk, "Favourite Essence")
+        [run] = runs(party)
+        own = cloud_weft.binding(proposals_on=True, actions=True, account=False, memory=True)
+        assert run["tool_schema_version"] == own.version
+        assert run["prompt_version"] == cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS_OWN
+        offered = provider.tools[0][0]["description"]
+        assert "songs.favourite" in offered and "mix.playNext" not in offered
+        assert "ask with an action" in provider.systems[0][0]
+        (card,) = _snapshot(party, talk)["actions"]
+        assert card["kind"] == "songs.favourite" and card["status"] == "pending"
     finally:
         cloud_agent.RUNNER.wait()
         flags.use(None)

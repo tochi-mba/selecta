@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Action, Dialog, Drawer, Menu, Problem, Sheet, Skeleton, Status, Tooltip, Workspace } from './controls';
+import { CopyButton } from './CopyButton';
 import { Icon } from './Icon';
 import { Field, Tabs } from './primitives';
 import { GalleryFeedback } from './gallery/GalleryFeedback';
@@ -28,6 +29,7 @@ export function ControlGallery() {
         <button data-working aria-busy="true">Working</button>
         <button disabled data-working aria-busy="true" aria-disabled="true">Busy and disabled</button>
         <Action working="Saving this longer label…" run={() => new Promise<void>((resolve) => window.setTimeout(() => { setSaved(true); resolve(); }, 1200))}>Save</Action>
+        <CopyButton text="An example line from the component gallery.">Copy example</CopyButton>
         <Tooltip text="Available on hover and keyboard focus"><button>Tooltip</button></Tooltip>
         <button className="destructive">Delete example</button>
         <Menu label="More actions"><button role="menuitem">First action</button><button role="menuitem">Second action</button><button role="menuitem" className="destructive">Delete from menu</button></Menu>

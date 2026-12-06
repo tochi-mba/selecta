@@ -84,7 +84,7 @@ function Rules({ rules, readyOnly, editable, onRemove }: { rules: Rule[]; readyO
   const others = active.filter((rule) => rule !== readyRule);
   if (!readyOnly && !readyRule && !others.length) return null;
   const remove = (rule: Rule, name: string) => editable && (
-    <Action className="lucy-rule-remove" working={<span aria-hidden="true">…</span>} aria-label={`Remove rule: ${name}`} title={`Remove rule: ${name}`} run={() => onRemove(rule)}>
+    <Action className="lucy-rule-remove" working="…" aria-label={`Remove rule: ${name}`} title={`Remove rule: ${name}`} run={() => onRemove(rule)}>
       <Icon name="close" size="compact" />
     </Action>
   );

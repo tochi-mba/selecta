@@ -14,7 +14,7 @@ from selecta.config import SAMPLE_RATE, Settings
 
 # whether two songs can intertwine, and where, is decided from song facts in the planner core
 from selecta.planner_core.stem_gates import can_intertwine, intertwine_cues  # noqa: F401
-from selecta.render import dsp
+from selecta.render import dsp, limit_span
 from selecta.render.engine import Rendered, SongCache, render
 from selecta.render.script import Curve, TransitionScript
 from selecta.render.stem_seam import LANES, Lane, stem_script
@@ -215,7 +215,16 @@ def render_intertwined(
         + layers_b["other"] * b_other
         + layers_b["vocals"] * b_vocal
     ) * gain_b
-    mixed = dsp.limit(a_dry + b_dry)
+    mixed = a_dry + b_dry
+    if flags.on("render.limit_span_everywhere"):
+        # the lanes move from the first bar to the last, so it limits the whole clip, but it lets
+        # go at each end, where the clip is one song alone, as render() does (`limit_span`;
+        # T-20261204-49de)
+        span = (0, mixed.shape[0])
+        edge = limit_span.join_samples()
+        mixed = dsp.limit(mixed, release_ms=limit_span.RELEASE_MS, span=span, edge=edge)
+    else:
+        mixed = dsp.limit(mixed)
     return Intertwined(
         mixed,
         a_start,

@@ -224,6 +224,12 @@ def analyse(
                 "peak_db": summary.get("peak_db"),
                 "checksum": artifact.checksum,
                 "reused_shared_analysis": True,
+                # the song's audio id, as an analysis of its own file would say (T-20261203-2e7b)
+                **(
+                    {"audio_id": shared_hit["audio_id"]}
+                    if isinstance(shared_hit.get("audio_id"), str) and shared_hit["audio_id"]
+                    else {}
+                ),
             }
     source = _CheckedSource(ctx, ref, "source", ffmpeg, identify=True)
     # a refresh (`hosted_render.prepare_songs`): the beats the song's older analysis found, so
@@ -524,7 +530,8 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
     else:
         # The local app's own move choice (engine_seams): blends and effects placed and
         # beat-tightened as the local app places them, falling back to a clean cut.
-        take, engine_name = engine_seams.best_seam(a, b, style), engine_seams.ENGINE
+        take = engine_seams.best_seam(a, b, style, deadline=deadline)
+        engine_name = engine_seams.ENGINE
     ctx.check_in()
     output = ctx.scratch / "seam.flac"
     sf.write(output, take.rendered.audio, SAMPLE_RATE, subtype="PCM_24")
@@ -540,6 +547,9 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         "a_source_start": round(take.rendered.script.a_source_start, 4),
         "b_source_end": round(take.rendered.script.b_source_end, 4),
         "seconds": round(take.rendered.seconds, 4),
+        # the clip's own length in samples: 4 decimals of seconds can be 2 samples out, and the
+        # hosted timeline starts the parts after it here (hosted_timeline.clip_seconds)
+        "frames": int(take.rendered.audio.shape[0]),
     }
     checks_payload = [
         {
@@ -563,6 +573,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
             "why": take.why[:300], "tried": take.tried[:8], "checks": checks_payload,
             **_played(take.rendered.script),
             "techniques": _techniques(take),
+            "variations": _variations(take),
         },
     )
     artifact = ctx.publish("seam", input_hash, output, "seam.flac", provenance=provenance)
@@ -593,6 +604,18 @@ def _techniques(take) -> list[str]:
 
     meta = getattr(take.rendered.script, "meta", None)
     return list(techniques_of(str(take.move), meta if isinstance(meta, Mapping) else None))[:16]
+
+
+def _variations(take) -> dict[str, Any]:
+    """The variations the seam was made with, as its script records them (`variations.META_KEY`):
+    the account's memory learns its ratings by them (`SeamMemory.learn`)."""
+    from selecta.planner_core.variations import META_KEY
+
+    meta = getattr(take.rendered.script, "meta", None)
+    listed = meta.get(META_KEY) if isinstance(meta, Mapping) else None
+    if not isinstance(listed, Mapping):
+        return {}
+    return {str(move): dict(entry) for move, entry in listed.items() if isinstance(entry, Mapping)}
 
 
 def handlers(

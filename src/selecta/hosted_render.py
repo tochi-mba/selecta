@@ -44,6 +44,7 @@ from selecta.config import ANALYSIS_KEY_VERSION
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
+from selecta.storage import catalogue_link
 from selecta.storage.keys import Bucket, original_key, validate_key, workspace_of
 from selecta.storage.schema import assets, upload_sessions
 from selecta.work.enqueue import JobSpec
@@ -291,9 +292,13 @@ def _analysis_spec(
     if shared_hit and shared_hit.get("shared_key") and shared_hit.get("blob_sha256"):
         shared_key = str(shared_hit["shared_key"])
         objects.append(shared_key)
+        audio_id = shared_hit.get("audio_id")
         input_ref["shared_analysis"] = {
             "shared_key": shared_key,
             "blob_sha256": str(shared_hit["blob_sha256"]),
+            # the shared copy's audio id is this song's: a hit is the same bytes, or the same
+            # audio proved by that id (`hosted_analysis_cache.lookup`), so the song keeps it
+            **({"audio_id": audio_id} if isinstance(audio_id, str) and audio_id else {}),
         }
     return JobSpec(
         workspace_id=workspace_id, type=ANALYSE, idempotency_key=analysis_hash(song["sha256"]),
@@ -461,7 +466,7 @@ def songs_status(engine: Engine, workspace_id: str) -> dict[str, Any]:
 
     Answers::
 
-        {"songs": [{"asset_id", "name", "duration_s",
+        {"songs": [{"asset_id", "name", "title", "artist", "duration_s",
                     "status": {"state": "waiting" | "running" | "done" | "failed",
                                "reason": str | None, "job_id": str | None,
                                "can_retry": bool},
@@ -474,8 +479,11 @@ def songs_status(engine: Engine, workspace_id: str) -> dict[str, Any]:
          "counts": {"ready", "running", "queued", "failed", "not_started"},
          "estimate_s": int | None, "seconds_each": float, "worker_seen": bool, "total": int}
 
-    `status` and `totals` are the current shape; `analysis` and `counts` are the first one,
-    kept for pages that read it. `reason` is written for the customer (a failure's cause in
+    `name` is the upload's file name; `title` and `artist` are what the catalogue calls the song
+    (its file's own tags, or what the member typed), null where the catalogue has no song for the
+    file and `artist` null while it is unknown (`catalogue_link.names_of`). `status` and `totals`
+    are the current shape; `analysis` and `counts` are the first one, kept for pages that read
+    it. `reason` is written for the customer (a failure's cause in
     plain words, or what a waiting song waits for), never a worker's traceback. `estimate_s` is
     null whenever nothing is moving: no worker of the analysis pool checked in within
     `WORKER_SEEN_S` (`waiting_for` "worker"), or every unfinished song waits on a retry's
@@ -494,6 +502,7 @@ def songs_status(engine: Engine, workspace_id: str) -> dict[str, Any]:
         each = _measured(conn, workspace_id, ANALYSE)
         # today's analysis allowance used up: songs with no job yet say so (hosted_caps)
         paused = hosted_caps.used_up(conn, workspace_id, hosted_caps.ANALYSIS)
+        names = catalogue_link.names_of(conn, workspace_id, [song["sha256"] for song in songs])
         out, by_digest = [], {}
         for song, digest in zip(songs, digests, strict=True):
             found = art_by.get(digest)
@@ -510,7 +519,9 @@ def songs_status(engine: Engine, workspace_id: str) -> dict[str, Any]:
                 status = {"state": "failed", "reason": long_why, "job_id": None,
                           "can_retry": False}
                 state = {"state": "failed", "why": long_why}
+            known = names.get(song["sha256"].lower(), {})
             entry = {"asset_id": song["id"], "name": song["display_name"] or "Untitled",
+                     "title": known.get("title"), "artist": known.get("artist"),
                      "duration_s": song["duration_s"], "status": status, "analysis": state}
             by_digest.setdefault(digest, []).append(entry)
             out.append(entry)
@@ -720,10 +731,11 @@ def gain_db(loudness: tuple[float, float] | None) -> float:
     by several decibels (measured: about 6 dB on chart songs).
 
     It never lifts a song's loudest sample over `PEAK_CEILING_DB` (-1 dBFS), so a quiet song
-    given positive gain can't clip. A near-silent file (a sample peak around -120 dB, a loudness
-    of minus infinity) would ask for over 100 dB of gain; the level is held inside
-    `GAIN_RANGE_DB`, the range an export accepts, so such a song plays at most 24 dB up and its
-    mix can still be exported."""
+    given positive gain can't clip. A near-silent file (a loudness of -70 LUFS, a peak of -60 dB)
+    would ask for over 50 dB of gain; the level is held inside `GAIN_RANGE_DB`, the range an
+    export accepts, so such a song plays at most 24 dB up and its mix can still be exported. A
+    silent one, whose loudness measures minus infinity, plays at 0, as on a device
+    (T-20261204-c3e4)."""
     from selecta.analysis.song import level_db  # the source's own rule and range (C16)
 
     if loudness is None:
@@ -878,6 +890,10 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
     facts = edit_facts(engine, workspace_id, songs, client, buckets) if files else None
     timeline = made_timeline(workspace_id, songs, seams, playback, client, buckets, files=files,
                              facts=facts)
+    with transaction(engine) as system:
+        # the other accounts' work on the pool, which the workspace's own read cannot see: only
+        # how many jobs each has reaches the estimate (hosted_estimate, T-20261125-7aac)
+        others = hosted_estimate.others_on_pool(system, "cpu-heavy", workspace_id)
     with transaction(engine, workspace_id) as conn:
         # after the jobs above are made, so they count; hand-offs still waiting for analysis, or
         # their turn (hosted_mix_seams), count as transitions to come
@@ -886,7 +902,7 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
                  or (seam["state"] == "queued" and seam.get("seam_key") is None)]
         left = hosted_estimate.mix_estimate(
             conn, workspace_id, hosted_estimate.Durations(conn, workspace_id, FIRST_GUESS_S),
-            slots=slots, now=db_now(conn), later_seams=later)
+            slots=slots, now=db_now(conn), later_seams=later, others=others)
         paused = hosted_caps.used_up(conn, workspace_id, hosted_caps.TRANSITIONS,
                                      refused=True) if capped else None
     if timeline["complete"]:

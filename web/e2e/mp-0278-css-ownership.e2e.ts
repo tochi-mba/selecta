@@ -121,7 +121,9 @@ test('MP-0278-07 audio, API, data, routing and stored preferences are what they 
   // the oldest key ('selecta-now', the resume point in lib.ts) predates the dotted names
   const knownKeys = new Set([...sources.matchAll(/'(selecta[.-][\w.-]+)'/g)].map((match) => match[1]));
   const prefsSource = readFileSync(join(SRC, 'state', 'prefs.ts'), 'utf8');
-  const prefFields = [...prefsSource.match(/DEFAULT_PREFS: Prefs = \{([^}]*)\}/)![1].matchAll(/(\w+):/g)].map((match) => match[1]).sort();
+  // the defaults are an object literal wrapped in Object.defineProperty, so motion's default is read
+  // live (3ce87d64)
+  const prefFields = [...prefsSource.match(/DEFAULT_PREFS: Prefs = (?:Object\.defineProperty\(\s*)?\{([^}]*)\}/)![1].matchAll(/(\w+):/g)].map((match) => match[1]).sort();
 
   const failures: string[] = [];
   page.on('response', (response) => {

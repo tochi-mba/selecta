@@ -125,6 +125,38 @@ describe('UF-0387-07 sending keeps what matters in view, and streaming never tak
     expect(world.top()).toBe(0);
   });
 
+  it('counts nothing a conversation held when it opened, only what arrives after its messages are in', () => {
+    // the page draws the transcript empty first, then the conversation's messages arrive all at once
+    const world = chat([]);
+    const hook = renderHook(({ contentKey, loaded }) => {
+      const scroll = useChatScroll({ scroller: () => world.box, log: () => world.root, contentKey, active: true, scope: 'c1', loaded });
+      scroll.spacerRef(world.spacer);
+      return scroll;
+    }, { initialProps: { contentKey: 'empty', loaded: false } });
+    for (const [className, height] of [['lucy-msg is-user', 50], ['lucy-log-plan', 200], ['lucy-msg is-assistant', 900]] as const) world.add(className, height);
+    hook.rerender({ contentKey: 'opened', loaded: true });
+    expect(hook.result.current.fresh).toBe(0);
+    world.add('lucy-msg is-user', 50);
+    hook.rerender({ contentKey: 'later', loaded: true });
+    expect(hook.result.current.fresh).toBe(1);
+  });
+
+  it('counts nothing of another conversation opened in its place', () => {
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900]]);
+    const hook = renderHook(({ contentKey, loaded, scope }) => {
+      const scroll = useChatScroll({ scroller: () => world.box, log: () => world.root, contentKey, active: true, scope, loaded });
+      scroll.spacerRef(world.spacer);
+      return scroll;
+    }, { initialProps: { contentKey: 'one', loaded: true, scope: 'c1' } });
+    // the page asks for c2: one render still shows c1, then the view empties, then c2 arrives
+    hook.rerender({ contentKey: 'one', loaded: true, scope: 'c2' });
+    world.root.querySelectorAll('.lucy-log > li').forEach((item) => item.remove());
+    hook.rerender({ contentKey: 'empty', loaded: false, scope: 'c2' });
+    for (const [className, height] of [['lucy-msg is-user', 50], ['lucy-log-plan', 200], ['lucy-msg is-assistant', 900]] as const) world.add(className, height);
+    hook.rerender({ contentKey: 'two', loaded: true, scope: 'c2' });
+    expect(hook.result.current.fresh).toBe(0);
+  });
+
   it('leaves you where you are once you scroll up, counts what is new, and takes you to it only when asked', () => {
     const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900]]);
     const view = follow(world, { ongoing: true });
@@ -260,5 +292,33 @@ describe('a box that has grown to hold the whole chat', () => {
     world.add('lucy-msg is-user is-sending', 50);
     for (let round = 0; round < 6; round += 1) view.changed();
     expect(world.spacerHeight()).toBeLessThanOrEqual(window.innerHeight);
+  });
+});
+
+describe('holding a reader’s place where the browser cannot (Safari before 27)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const reading = () => {
+    const world = chat([['lucy-msg is-user', 300], ['lucy-msg is-assistant', 300], ['lucy-msg is-user', 300], ['lucy-msg is-assistant', 900]]);
+    const view = follow(world);
+    yourScroll(world, 700);
+    return { world, view };
+  };
+
+  it('puts the place back when a part above it grows', () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    const { world, view } = reading();
+    // the second part (above the view's top) opens 200px taller
+    (world.root.querySelectorAll('li')[1] as HTMLElement).dataset.h = '500';
+    act(() => view.changed());
+    expect(world.top()).toBe(900);
+  });
+
+  it('leaves it to a browser that anchors scrolling itself', () => {
+    vi.stubGlobal('CSS', { supports: (rule: string) => rule === 'overflow-anchor: auto' });
+    const { world, view } = reading();
+    (world.root.querySelectorAll('li')[1] as HTMLElement).dataset.h = '500';
+    act(() => view.changed());
+    expect(world.top()).toBe(700);
   });
 });

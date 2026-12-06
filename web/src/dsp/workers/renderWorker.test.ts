@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import cloud from '../../../../src/selecta/flags/cloud.json' with { type: 'json' };
+import cloudDevices from '../../../../src/selecta/flags/cloud_devices.json' with { type: 'json' };
 import { REGISTRY, setFlags } from '../../flags';
 import { neededWindows, renderScript } from '../render/engine';
 import { type GoldenSong, goldenProvider } from '../render/goldenSupport';
-import { RENDER_IMPLEMENTATION } from '../render/ids';
+import { POCKET_REACH_WIDE, RENDER_IMPLEMENTATION } from '../render/ids';
 import { scriptFromDict, writeSourceRef } from '../render/scriptJson';
 import { wsolaStretcher } from '../render/warpStretch';
 import { SeamRenderer } from './renderSpawn';
@@ -85,6 +85,14 @@ describe('the render worker body', () => {
     expect(response.report.checks.map((check) => [check.name, check.passed])).toEqual(fixture.port.report.checks.map((check) => [check.name, check.passed]));
     expect(response.facts.passed).toBe(response.report.checks.every((check) => check.passed));
   }, 60_000);
+
+  it('names the wider pocket reach in the clip it makes, and no other reach', () => {
+    // render.pocket_reach (T-20261204-d98f): the nudge searches 45 ms, and the clip says so
+    const wide = renderSeam(request({ pocketReach: POCKET_REACH_WIDE })).response;
+    expect(wide.implementation).toBe(`${RENDER_IMPLEMENTATION}+pocket-reach-45ms+wsola-stretch-v1`);
+    const odd = renderSeam(request({ pocketReach: 0.5 })).response;
+    expect(odd.implementation).toBe(`${RENDER_IMPLEMENTATION}+wsola-stretch-v1`);
+  });
 
   it('refuses when the flag is off, without rendering', () => {
     const { response, transfer } = renderSeam(request({ enabled: false }));
@@ -175,7 +183,7 @@ describe('the page side of the render worker', () => {
 describe('the cloud.device_render flag', () => {
   it('is registered, on by default, and needs the device measurements', () => {
     expect(REGISTRY['cloud.device_render']).toBeDefined();
-    const spec = (cloud.flags as unknown as Record<string, { default: boolean; requires?: string[]; modes?: string[] }>)['cloud.device_render'];
+    const spec = (cloudDevices.flags as unknown as Record<string, { default: boolean; requires?: string[]; modes?: string[] }>)['cloud.device_render'];
     expect(spec.default).toBe(true);
     expect(spec.requires).toContain('cloud.device_analysis');
     expect(spec.modes).toEqual(['cloud']);
