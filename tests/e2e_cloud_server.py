@@ -226,14 +226,10 @@ class E2EObjects(CloudObjects):
 def build(port: int):
     # The metadata-only catalogue (ADR-0458) is off by default and a per-user rule can never grant
     # what the build denies, so this test build turns its routes on; the local-first specs need
-    # them and no hosted page reads the flag. `cloud.local_first` and `cloud.hosted_shell` stay
-    # off, so a seeded person opens the hosted site on its legacy rail: both have defaulted on
-    # since 57acb155, so they are turned off here by name. The local-first and shared-shell specs
-    # select those for their own person only (flags.cloud.ts lists both as not shipping).
-    # `cloud.one_shell` has defaulted on since 2026-11-29 and every test person holds the cloud
-    # library grant it needs, so it is turned off by name too: the older pages these specs walk
-    # are the rollback, kept for one release (T-20261126-fefe). one-shell.cloud.ts and
-    # hosted-shell.cloud.ts select it for their own person, with the answer a default build gives.
+    # them and no hosted page reads the flag. `cloud.local_first`, `cloud.hosted_shell` and
+    # `cloud.one_shell` keep the answer a default build gives: every signed-in account opens the
+    # one shared shell since the older Cloud pages were retired (c1c56d7b), so turning them off
+    # here no longer kept any older page, it only left the shell half decided (T-20261129-ff64).
     # `cloud.rate_limits` is off too: the whole suite comes from one address, so the per-IP and
     # strict buckets would trip on setup alone; the limiter has its own tests
     # (test_cloud_request_guards.py).
@@ -245,7 +241,7 @@ def build(port: int):
     # The business flags too, each with a last "0 percent" rule so only the business specs'
     # own people see them (e2e_cloud_business).
     os.environ["SELECTA_FLAGS"] = (
-        f"{wanted} +cloud.local_media -cloud.local_first -cloud.hosted_shell -cloud.one_shell "
+        f"{wanted} +cloud.local_media "
         f"-cloud.rate_limits -storage.upload_check_worker -cloud.harmonic_background "
         f"{e2e_cloud_business.build_flags()}"
     ).strip()
