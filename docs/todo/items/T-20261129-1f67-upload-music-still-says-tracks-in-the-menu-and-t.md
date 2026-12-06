@@ -2,7 +2,7 @@
 id: T-20261129-1f67
 title: Upload music still says tracks in the menu and the flag words
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-29
