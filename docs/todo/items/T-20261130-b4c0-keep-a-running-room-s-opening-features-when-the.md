@@ -7,7 +7,7 @@ priority: normal
 who: claude
 created: 2026-11-30
 source: PR #210 Phase 6
-commit: 0265c8f5
+commit: 74f66c88
 ---
 
 A running room keeps its guest cap and length, but its Pro-only features (TV stage, rounds, Vibe Pulse, dedications) are plan flags decided per request, so a Pro host whose plan drops to Plus while a Party Room runs loses them mid-room. Keep the room flags the room opened with while it runs (first_free.extra_flags is the hook; the pass room already does this).
