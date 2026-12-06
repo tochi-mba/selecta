@@ -133,10 +133,17 @@ export function splitBands(audio: Channels): [Channels, Channels, Channels] {
   return [low, mid, high];
 }
 
-/** `sweep_filter`: a moving filter made by crossfading a bank of fixed zero-phase filters, all
- * in phase with each other. Python stacks the whole bank; this runs one member at a time and adds
- * it where it is used, which gives the same float32 sums with one member in memory. */
-export function sweepFilter(audio: Channels, cutoffs: Float32Array, highpass: boolean): Channels {
+/** Where a sweep filter's cutoffs sit between its bank's members (`sweep_filter`'s plan). */
+interface SweepPlan {
+  centres: Float64Array;
+  lower: Int32Array;
+  fraction: Float32Array;
+  /** Each member's first and one past its last used sample; first === end where it is unused. */
+  first: Int32Array;
+  end: Int32Array;
+}
+
+function sweepPlan(cutoffs: Float32Array): SweepPlan {
   const n = cutoffs.length;
   let low = Infinity;
   let high = -Infinity;
@@ -150,20 +157,77 @@ export function sweepFilter(audio: Channels, cutoffs: Float32Array, highpass: bo
   const steps = Float64Array.from({ length: count }, (_, index) => index);
   const lower = new Int32Array(n);
   const fraction = new Float32Array(n);
-  const used = new Uint8Array(count);
+  const first = new Int32Array(count).fill(n);
+  const end = new Int32Array(count).fill(n);
+  const last = new Int32Array(count).fill(-1);
   for (let index = 0; index < n; index += 1) {
     // np.log of a float32 array is taken in float32
     const position = interp(f32(Math.log(Math.max(cutoffs[index], 1))), logCentres, steps);
     const bottom = Math.min(Math.trunc(position), count - 2);
     lower[index] = bottom;
     fraction[index] = position - bottom;
-    used[bottom] = 1;
-    used[bottom + 1] = 1;
+    for (const c of [bottom, bottom + 1]) {
+      if (first[c] === n) first[c] = index;
+      last[c] = index;
+    }
   }
+  for (let c = 0; c < count; c += 1) end[c] = last[c] < 0 ? first[c] : last[c] + 1;
+  return { centres, lower, fraction, first, end };
+}
+
+/** Samples after which a start or end of `section`'s input is forgotten: its poles' radius to
+ * this power is under 1e-15 of where it began. */
+export function settleSamples(section: Section): number {
+  const radius = Math.sqrt(Math.max(section.a2, 0));
+  return radius <= 0 ? PAD : Math.ceil(Math.log(1e-15) / Math.log(radius)) + PAD;
+}
+
+/** `sweep_filter`: a moving filter made by crossfading a bank of fixed zero-phase filters, all
+ * in phase with each other. Python stacks the whole bank; this runs one member at a time and adds
+ * it where it is used, which gives the same float32 sums with one member in memory.
+ *
+ * Each member is filtered only over the stretch where the sweep uses it and `settleSamples` either
+ * side, where the filter has forgotten where that stretch began, instead of over the whole clip:
+ * a sweep of a long clip ran about 20 full-length filters, the browser renderer's slowest stage
+ * (T-20261126-1ed4). A 30 s sweep took 675 ms in place of 2,490 under node, within 2e-9 of
+ * filtering the whole clip (`sweepFilterWhole`, filters.test.ts), so it matches the Python to the
+ * golden tolerance. */
+export function sweepFilter(audio: Channels, cutoffs: Float32Array, highpass: boolean): Channels {
+  const n = cutoffs.length;
+  const { centres, lower, fraction, first, end } = sweepPlan(cutoffs);
   const out = audio.map((channel) => new Float32Array(channel.length));
   const member = audio.map((channel) => new Float32Array(channel.length));
-  for (let c = 0; c < count; c += 1) {
-    if (!used[c]) continue;
+  for (let c = 0; c < centres.length; c += 1) {
+    if (first[c] === end[c]) continue;
+    const section = lowpassSection(centres[c]);
+    const settle = settleSamples(section);
+    let from = Math.max(0, first[c] - settle);
+    let to = Math.min(n, end[c] + settle);
+    // a stretch too short to filter is filtered whole
+    if (to - from <= PAD) [from, to] = [0, n];
+    audio.forEach((channel, k) => {
+      const filtered = filtfilt(section, channel.subarray(from, to), member[k].subarray(from, to));
+      const target = out[k];
+      for (let index = first[c]; index < end[c]; index += 1) {
+        let value = filtered[index - from];
+        if (highpass) value = f32(channel[index] - value);
+        if (lower[index] === c) target[index] = f32(value * f32(1 - fraction[index]));
+        else if (lower[index] + 1 === c) target[index] = f32(target[index] + f32(value * fraction[index]));
+      }
+    });
+  }
+  return out;
+}
+
+/** `sweep_filter` with every member filtered over the whole clip, as before
+ * (T-20261126-1ed4): the exact path `sweepFilter` is checked against. */
+export function sweepFilterWhole(audio: Channels, cutoffs: Float32Array, highpass: boolean): Channels {
+  const n = cutoffs.length;
+  const { centres, lower, fraction, first, end } = sweepPlan(cutoffs);
+  const out = audio.map((channel) => new Float32Array(channel.length));
+  const member = audio.map((channel) => new Float32Array(channel.length));
+  for (let c = 0; c < centres.length; c += 1) {
+    if (first[c] === end[c]) continue;
     const section = lowpassSection(centres[c]);
     audio.forEach((channel, k) => {
       const filtered = filtfilt(section, channel, member[k]);
