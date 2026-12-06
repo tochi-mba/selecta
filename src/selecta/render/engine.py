@@ -234,6 +234,18 @@ def _moved(
     return signal * fader, tails, None if unfiltered is None else unfiltered * fader
 
 
+POCKET_REACH = 0.02
+"""Seconds each way the nudge searches: grids further apart read as no lag, or lock onto a
+wrong peak nearby (T-20261204-d98f)."""
+POCKET_REACH_WIDE = 0.045
+"""With `render.pocket_reach` on: as far as the audit's beat check and the low duck reach."""
+
+
+def pocket_reach() -> float:
+    """How far the nudge searches each way (web/src/dsp/render/engine.ts `pocketLag`'s reach)."""
+    return POCKET_REACH_WIDE if flags.on("render.pocket_reach") else POCKET_REACH
+
+
 def _pocket_lag(script: TransitionScript, placed_a: np.ndarray, placed_b: np.ndarray) -> float:
     """Measure the last few milliseconds between two grids, as a DJ would by ear.
 
@@ -244,7 +256,9 @@ def _pocket_lag(script: TransitionScript, placed_a: np.ndarray, placed_b: np.nda
     count = placed_b.shape[0]
     if not script.expects_beats_aligned or hi - lo < 4 * SAMPLE_RATE or count - hi < SAMPLE_RATE:
         return 0.0
-    lag = dsp.onset_offset(placed_a[lo:hi].mean(axis=1), placed_b[lo:hi].mean(axis=1))
+    lag = dsp.onset_offset(
+        placed_a[lo:hi].mean(axis=1), placed_b[lo:hi].mean(axis=1), reach=pocket_reach()
+    )
     return 0.0 if lag is None or abs(lag) < 0.001 else lag
 
 

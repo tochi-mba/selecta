@@ -85,7 +85,9 @@ the first two million draws) and convolves with a float64 FFT.
 4 s or more and 1 s or more follows it. Over the overlap of placed A and B (channel means),
 `onset_offset`: the transient envelope (128-sample frames of the summed absolute first
 difference, `log1p(200 x)`, positive rise) of the full band plus that of the 250 Hz zero-phase
-lowpass, each over its maximum; correlation at lags within 20 ms (6 frames); no answer at an edge,
+lowpass, each over its maximum; correlation at lags within 20 ms (6 frames), or 45 ms (15 frames)
+with `render.pocket_reach` on (engine.ts `pocketLag`'s reach; the page sends it to the worker and a
+clip made with it is named `web-render-1+pocket-reach-45ms`; T-20261204-d98f); no answer at an edge,
 a non-positive peak, or a peak under 1.25 times the median score; parabolic refinement. Lags under
 1 ms are dropped. B (and every extra with `follows_b`) is then read at `n + lag * 44100 * taper`
 by `fine_warp`, the taper falling from 1 at the overlap's end to 0 at the clip's last sample.

@@ -10,7 +10,7 @@ import { lowEnds } from './duck';
 import { echoTail, reverbTail } from './effects';
 import { fineWarp, monoOf, onsetOffset } from './envelope';
 import { type Channels, splitBands, sweepFilter } from './filters';
-import { RENDER_IMPLEMENTATION } from './ids';
+import { POCKET_REACH, rendererId } from './ids';
 import { f32, interp, pyRound, roundHalfEven } from './npy';
 import { governedPeakDb, limitMixed } from './limitSpan';
 import { limit } from './peakLimit';
@@ -62,6 +62,9 @@ export interface RenderOptions {
   onStage?: (name: StageName, audio: Channels) => void;
   /** Moves a part to another key (pitchShift.ts); a script with a key move is refused without it. */
   pitch?: PitchShifter;
+  /** Seconds each way the pocket nudge searches (`POCKET_REACH` by default; `POCKET_REACH_WIDE`
+   * with `render.pocket_reach` on, as render/engine.py `pocket_reach`). */
+  pocketReach?: number;
 }
 
 const SEAM_SECONDS = 0.03;
@@ -95,7 +98,7 @@ type Placed = { status: 'ready'; audio: Channels; drift: number } | StretchUnsup
 export function partAudio(part: Part, source: SourceAudio, count: number, stretcher: Stretcher, pitch?: PitchShifter): Placed {
   const placed = placedPart(part, source, count, stretcher);
   if (placed.status !== 'ready' || !part.keyMove) return placed;
-  if (!pitch) return { status: 'unsupported_here', reason: EFFECT_WORDS.key_move, implementation: `${RENDER_IMPLEMENTATION}+${stretcher.id}` };
+  if (!pitch) return { status: 'unsupported_here', reason: EFFECT_WORDS.key_move, implementation: `${rendererId()}+${stretcher.id}` };
   return { ...placed, audio: keyMoved(part, placed.audio, count, pitch) };
 }
 
@@ -176,13 +179,13 @@ export function applyMoves(part: Part, placed: Channels, lowGain: Float32Array |
 }
 
 /** `_pocket_lag`: the last few milliseconds between the two grids, heard over the overlap. */
-export function pocketLag(script: TransitionScript, placedA: Channels, placedB: Channels): number {
+export function pocketLag(script: TransitionScript, placedA: Channels, placedB: Channels, reach = POCKET_REACH): number {
   const lo = Math.trunc(script.overlap[0] * SAMPLE_RATE);
   const hi = Math.trunc(script.overlap[1] * SAMPLE_RATE);
   const count = placedB[0].length;
   if (!script.expectsBeatsAligned || hi - lo < 4 * SAMPLE_RATE || count - hi < SAMPLE_RATE) return 0;
   const end = Math.min(hi, count);
-  const lag = onsetOffset(monoOf(placedA, lo, end), monoOf(placedB, lo, end));
+  const lag = onsetOffset(monoOf(placedA, lo, end), monoOf(placedB, lo, end), reach);
   return lag === null || Math.abs(lag) < 0.001 ? 0 : lag;
 }
 
@@ -206,7 +209,7 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
   const stage = options.onStage ?? (() => undefined);
   const count = intRound(script.duration * SAMPLE_RATE);
   const keyed = hasKeyMove(script);
-  const implementation = `${RENDER_IMPLEMENTATION}+${stretcher.id}${keyed && options.pitch ? `+${options.pitch.id}` : ''}`;
+  const implementation = `${rendererId(options.pocketReach)}+${stretcher.id}${keyed && options.pitch ? `+${options.pitch.id}` : ''}`;
   // a key-moved part (render.script.KeyMove) needs the pitch shifter: without one it is refused,
   // never played in the recorded key over the other song's bars
   if (keyed && !options.pitch) return { status: 'unsupported_here', reason: EFFECT_WORDS.key_move, implementation };
@@ -219,7 +222,7 @@ export function renderScript(script: TransitionScript, sources: SourceProvider, 
   const audioA = playedA(script, placedA.audio);
   const placedB = partAudio(script.b, sources.samples(script.b.source), count, stretcher, options.pitch);
   if (placedB.status !== 'ready') return placedB;
-  const nudge = pocketLag(script, audioA, placedB.audio);
+  const nudge = pocketLag(script, audioA, placedB.audio, options.pocketReach);
   const nudgedB = slide(script, placedB.audio, nudge);
   stage('placed_a', audioA);
   stage('placed_b', nudgedB);

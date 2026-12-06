@@ -17,7 +17,7 @@
 
 import { audit, auditFacts, beatOffset, type AuditReport, type VocalSpans } from '../render/audit';
 import { renderScript, type SourceAudio, type SourceProvider } from '../render/engine';
-import { RENDER_IMPLEMENTATION } from '../render/ids';
+import { POCKET_REACH_WIDE, rendererId } from '../render/ids';
 import { loadPitchShifter, type PitchShifter } from '../render/pitchShift';
 import { BEAT_CHECK, type AuditFacts } from '../render/repair';
 import { SAMPLE_RATE, type SourceRef } from '../render/script';
@@ -49,6 +49,9 @@ export interface RenderSeamRequest {
   /** 'signalsmith' with `render.device_stretch` on: warps stretch with Signalsmith Stretch
    * (warpSignalsmith.ts). Anything else, or a module that can't load here, stretches with WSOLA. */
   stretch?: 'signalsmith';
+  /** Seconds each way the pocket nudge searches: engine.ts `POCKET_REACH_WIDE` with
+   * `render.pocket_reach` named on, else the engine's own `POCKET_REACH`. */
+  pocketReach?: number;
 }
 
 export type RenderSeamResponse =
@@ -90,14 +93,16 @@ export function windowProvider(sources: RenderSeamSource[]): SourceProvider {
 /** Render and audit one script. Pure; never throws (a failure comes back as data). `pitch` moves a
  * key-moved part (`neededShifter`). */
 export function renderSeam(request: RenderSeamRequest, stretcher: Stretcher = wsolaStretcher, pitch?: PitchShifter): { response: RenderSeamResponse; transfer: ArrayBuffer[] } {
-  const implementation = `${RENDER_IMPLEMENTATION}+${stretcher.id}`;
+  // only the two reaches the engines know: anything else searches the default
+  const pocketReach = request.pocketReach === POCKET_REACH_WIDE ? POCKET_REACH_WIDE : undefined;
+  const implementation = `${rendererId(pocketReach)}+${stretcher.id}`;
   const { id } = request;
   if (request.enabled !== true) {
     return { response: { id, status: 'off', implementation, reason: 'rendering transitions on this device is switched off' }, transfer: [] };
   }
   try {
     const script = scriptFromJson(request.script);
-    const rendered = renderScript(script, windowProvider(request.sources), stretcher, { pitch });
+    const rendered = renderScript(script, windowProvider(request.sources), stretcher, { pitch, pocketReach });
     if (rendered.status !== 'ready') return { response: { id, status: 'unsupported_here', implementation, reason: rendered.reason }, transfer: [] };
     const report = audit(rendered, request.vocalSpans ?? {});
     const clip = rendered.audio;
