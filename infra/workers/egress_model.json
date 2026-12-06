@@ -3,7 +3,9 @@
   "bytes_per_job": {
     "ingest.validate": null,
     "upload.check": 0,
+    "song.tags": 0,
     "play.proxy": null,
+    "play.lite": null,
     "analyse.song": null,
     "lyrics.fetch": null,
     "catalog.lookup": null,
@@ -17,6 +19,8 @@
   "notes": {
     "studio.session": "The Cloud Stem Studio (workers.engine_studio.prepare_studio): eight stem FLACs, four lanes for each side of one hand-off's overlap window, plus a small session JSON, published as job artifacts so selecta.work.egress counts them. Not measured yet.",
     "upload.check": "Uploads nothing: it downloads the staged file once through the gateway's signed link and answers with a small JSON probe, so it is modelled at zero bytes.",
-    "catalog.lookup": "Downloads, not uploads, are most of it: MusicBrainz JSON (musicbrainz.org) and one front cover per release from the Cover Art Archive (coverartarchive.org, which redirects to archive.org image hosts). It uploads at most one cover image (the 500 px size; not measured yet) per release not already stored, to the derived bucket under catalog/v1/art/, through the server's own R2 client rather than a signed slot, so it publishes no job artifact and selecta.work.egress counts none of it. It needs SELECTA_DATABASE_URL, so it runs only on the dev stack's worker today; a Modal worker has no handler for it (to-do T-20261125-cf58)."
+    "catalog.lookup": "Downloads, not uploads, are most of it: MusicBrainz JSON (musicbrainz.org) and one front cover per release from the Cover Art Archive (coverartarchive.org, which redirects to archive.org image hosts). It uploads at most one cover image (the 500 px size; not measured yet) per release not already stored, to the derived bucket under catalog/v1/art/, through the server's own R2 client rather than a signed slot, so it publishes no job artifact and selecta.work.egress counts none of it. It needs SELECTA_DATABASE_URL, so it runs only on the dev stack's worker today; a Modal worker has no handler for it (to-do T-20261125-cf58).",
+    "play.lite": "The data saver stream (cloud.data_saver, workers.audio_handlers.playback_lite): one small Opus file per song, published as a job artifact so selecta.work.egress counts it. Not measured yet.",
+    "song.tags": "Uploads nothing: it downloads the stored file once, reads its tags in the upload sandbox without decoding it (storage.name_from_tags) and answers with a small JSON, so it is modelled at zero bytes."
   }
 }
