@@ -708,6 +708,9 @@ export function Now(props: ViewProps) {
   // away into DJ controls as before (listen.why_first_blends)
   const blendsHeard = useBlendsHeard();
   const whyOpen = why && on('listen.why_first_blends') && blendsHeard < FIRST_BLENDS_OPEN;
+  // T-20261129-0765 (mixes.first_peak): someone who has heard no blend yet is offered their first as
+  // soon as it is ready, on the same button, which only ever jumps when pressed
+  const firstBlend = on('mixes.first_peak') && blendsHeard === 0 && now.seamAt !== null && now.songTime < now.seamAt;
   const controls = on('requests') || display || thumbs || steering || (why && !whyOpen);
   const controlsHint = `${listed([
     steering && 'Shape what comes next',
@@ -807,7 +810,7 @@ export function Now(props: ViewProps) {
               <div className="transport-more">
                 {withKey('Shortcut: N', (
                   <button aria-keyshortcuts={keys ? 'N' : undefined} onClick={() => void player.skip()} disabled={idle || !next}>
-                    Jump to the transition
+                    {firstBlend ? 'Jump to your first blend' : 'Jump to the transition'}
                   </button>
                 ))}
                 <VolumeControl player={player} now={now} />

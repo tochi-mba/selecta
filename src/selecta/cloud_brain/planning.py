@@ -35,7 +35,7 @@ from selecta.planner_core.choose import (
     fallback_candidate,
     styles_for_language,
 )
-from selecta.planner_core.first_listen import seam_strengths
+from selecta.planner_core.first_listen import seam_strengths, strong_opening
 from selecta.planner_core.memory import SeamMemory
 from selecta.planner_core.recipes import all_recipes
 from selecta.planner_core.repair import MAX_REPAIRS, RULE_SCHEMA, Option
@@ -302,9 +302,13 @@ def order(
     memory: SeamMemory | None = None,
     years: dict[int, int] | None = None,
     phrases: dict[tuple[int, int], str] | None = None,
+    first: bool = False,
 ) -> dict[str, Any]:
     """The order of a mix from these songs, as the Desktop's idea build makes it, and the move
-    planned into each song after the first. `memory` is what the workspace's seams taught."""
+    planned into each song after the first. `memory` is what the workspace's seams taught.
+    `first`: a member's very first mix (`mixes.first_peak`), which, with no start chosen, opens
+    on the song the planner would open on anyway whose hand-off it rates highest, as the
+    Desktop's first build does (`planner_core.first_listen.strong_opening`)."""
     vibe = resolve_vibe(idea)
     if vibe is None:
         raise PlanningRefused("unknown_idea", "There's no mix idea by that name.")
@@ -318,6 +322,9 @@ def order(
             needs=MIN_SONGS,
             suits=[song.id for song in fits],
         )
+    if first and start is None:
+        openers = [song for song in fits if song.id != end]
+        start = strong_opening(openers, traits, vibe.arc, energy_arc)
     try:
         with _tasting(memory):
             planned, seams = build_vibe(

@@ -63,6 +63,11 @@ describe('placing the planned run among the chosen songs', () => {
     // the browser's own "any" and "auto" mean the planner's defaults, so they aren't sent
     expect(orderBody([1, 2], { start: null, end: null, steering: DEFAULT_STEERING })).toEqual({ songs: [1, 2], idea: 'pick', count: 2 });
   });
+
+  it('asks the very first mix to open on its strongest hand-off, never over a chosen start (T-20261129-0765)', () => {
+    expect(orderBody([1, 2], { start: null, end: null, steering: DEFAULT_STEERING, first: true })).toEqual({ songs: [1, 2], idea: 'pick', count: 2, first: true });
+    expect(orderBody([1, 2], { start: 2, end: null, steering: DEFAULT_STEERING, first: true })).toEqual({ songs: [1, 2], idea: 'pick', count: 2, start: 2 });
+  });
 });
 
 describe('the order from the account', () => {
@@ -171,5 +176,17 @@ describe('Make a Mix with the account\'s planner', () => {
       mixFamily(three.store, async () => songs, undefined, undefined, undefined, async () => { throw new Error('offline'); }).answer('POST', '/vibes/pick/build', new URLSearchParams())!,
     ).rejects.toThrow('offline');
     expect(three.made).toHaveLength(0);
+  });
+
+  it('asks for a first mix only when the account names mixes.first_peak as on (T-20261129-0765)', async () => {
+    const asked: (boolean | undefined)[] = [];
+    const planned: OrderPlanner = async (ids, choices) => { asked.push(choices.first); return [...ids]; };
+    const first = new URLSearchParams('first=true');
+    await mixFamily(recipes().store, async () => songs, undefined, undefined, undefined, planned).answer('POST', '/vibes/pick/build', first)!;
+    setFlags({ 'cloud.brain': true, 'cloud.device_analysis': true, 'mixes.first_peak': true });
+    await mixFamily(recipes().store, async () => songs, undefined, undefined, undefined, planned).answer('POST', '/vibes/pick/build', first)!;
+    await mixFamily(recipes().store, async () => songs, undefined, undefined, undefined, planned).answer('POST', '/vibes/pick/build', new URLSearchParams())!;
+    // an API too old to accept `first` never names the flag, so nothing that would fail is sent
+    expect(asked).toEqual([false, true, false]);
   });
 });

@@ -15,7 +15,8 @@ const LANGUAGES = new Set(['balanced', 'seamless', 'punchy', 'wordplay']);
 const STEMS = new Set(['never', 'sometimes', 'often']);
 
 /** `never`: songs set to Never play, which the planner leaves out; one chosen as the start or
- * ending keeps its place. `loved`: soft Rooms preference weights. */
+ * ending keeps its place. `loved`: soft Rooms preference weights. `first`: a member's very first
+ * mix (mixes.first_peak), which opens on its strongest hand-off when no start is chosen. */
 export type OrderChoices = {
   start: number | null;
   end: number | null;
@@ -23,6 +24,7 @@ export type OrderChoices = {
   never?: ReadonlySet<number>;
   loved?: ReadonlyMap<number, number>;
   count?: number;
+  first?: boolean;
 };
 /** The order for `ids`, or null when planning is off / too few songs are measured. */
 export type OrderPlanner = (ids: readonly number[], choices: OrderChoices) => Promise<number[] | null>;
@@ -36,6 +38,8 @@ export function orderBody(measured: readonly number[], choices: OrderChoices): R
   const body: Record<string, unknown> = { songs: measured, idea: 'pick', count: requested };
   if (choices.start !== null && measured.includes(choices.start)) body.start = choices.start;
   if (choices.end !== null && measured.includes(choices.end)) body.end = choices.end;
+  // T-20261129-0765: a chosen start is never replaced
+  if (choices.first && body.start === undefined) body.first = true;
   if (LANGUAGES.has(steering.mix_language)) body.language = steering.mix_language;
   if (STEMS.has(steering.stems)) body.stems = steering.stems;
   const arc = steering.energy_arc;

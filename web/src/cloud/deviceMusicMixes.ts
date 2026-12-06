@@ -1,4 +1,5 @@
 import { ApiError, MixData, SongRow, Status, Suggestion, VibeCard } from '../api';
+import { flagListed } from '../flags';
 import { browserMovesAllowed, browserMovesOn } from './browserMoves';
 import { asMixData, copyName, RecipeStore, WORKED_OUT_LIVE } from './recipeStore';
 import type { OrderPlanner } from './accountOrder';
@@ -204,7 +205,11 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
       throw refuse(`A mix needs at least ${BROWSER_MIX_NEEDS} songs you can play on this device. Connect more music first.`, 'not_enough_songs');
     }
     const never = new Set(all.filter((song) => song.never).map((song) => song.id));
-    const choices = { start, end, steering: store.steering(), never, loved, count };
+    // a member's very first mix (mixes.first_peak, T-20261129-0765) opens on the account planner's
+    // strongest hand-off. Asked only when the account's flags name the flag as on, which an API
+    // too old to accept `first` never does, so a site deployed first never fails a first mix.
+    const first = query.get('first') === 'true' && flagListed('mixes.first_peak');
+    const choices = { start, end, steering: store.steering(), never, loved, count, first };
     // Send the FULL eligible library into the musical planner for every automatic mix (including
     // Library "Start a mix from this song", Make a Mix, Idea cards, and Rooms/Requests).
     // Never silently fall back to an alphabetical shortlist when the planner fails or times out.

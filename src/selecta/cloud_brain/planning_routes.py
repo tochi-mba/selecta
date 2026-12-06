@@ -17,6 +17,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.engine import Engine
 
+from selecta import flags
 from selecta.authz.roles import WorkspaceAction
 from selecta.cloud_brain import idea_songs, plan_runs, planning
 from selecta.engine_store import EngineStore, facts_store
@@ -160,6 +161,10 @@ class OrderRequest(BaseModel):
     seed: int | None = Field(default=None, ge=0, lt=2**31)
     # Soft Rooms preference weights (song_id -> room count), never overriding musical fit.
     loved: dict[int, int] | None = None
+    # a member's very first mix (mixes.first_peak): opens on its strongest hand-off when no start
+    # is chosen. The site sends it only when the account's flags name mixes.first_peak as on,
+    # which only an API that accepts it does (an older one answers it off in Cloud).
+    first: bool = False
 
     @model_validator(mode="after")
     def coherent(self) -> OrderRequest:
@@ -431,6 +436,7 @@ def install(
                 memory=_memory(store, taste),
                 years=years,
                 phrases=phrases,
+                first=body.first and flags.on("mixes.first_peak"),
             )
         except planning.PlanningRefused as error:
             error.extra.update(not_measured=missing, never_play=left_out, set_aside=sorted(aside))
