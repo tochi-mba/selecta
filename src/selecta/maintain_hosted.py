@@ -17,6 +17,9 @@
 - `name_from_tags` (every 10 minutes): queues a `song.tags` job for each song uploaded before its
   tags were read, at most 200 a run, while `storage.name_from_tags` is on
   (`storage.name_from_tags`). Needs the R2 settings, where the originals are.
+- `catalog_lookups` (every 15 seconds): the `catalog.lookup` jobs, which need the database and
+  the server's storage and so are never a fleet worker's (`catalog.server_lookups`), a bounded
+  run in a thread of its own. Needs the R2 settings, where the covers are kept.
 """
 
 from __future__ import annotations
@@ -44,7 +47,8 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
     plan.tasks.append(operator_alerts.task(engine, env))
     plan.tasks.append(service_health_rules.task(engine))
     if not all(env.get(name, "").strip() for name in R2_ENV):
-        for name in ("derived_gc", "upload_checks", "harmonic_sweep", "name_from_tags"):
+        for name in ("derived_gc", "upload_checks", "harmonic_sweep", "name_from_tags",
+                     "catalog_lookups"):
             plan.disabled[name] = "set " + ", ".join(R2_ENV)
         return
     from selecta.engine_store import harmonic_background
@@ -64,11 +68,14 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
         if not stores:
             from selecta.admin.state import DbWorkControls
             from selecta.business.weight import business_policy
-            from selecta.work.cloud_ports import CloudJobEntitlements
+            from selecta.flags.rules import RulesCache
+            from selecta.work.cloud_ports import CloudJobEntitlements, CloudJobFlags
             from selecta.work.store import JobStore
 
+            # the flag port also gives each claimed lookup its workspace's flag answers
             stores.append(JobStore(engine, business_policy(),
                                    entitlements=CloudJobEntitlements(engine),
+                                   flags=CloudJobFlags(engine, RulesCache(engine, max_age=30.0)),
                                    controls=DbWorkControls()))
         return stores[0]
 
@@ -90,6 +97,9 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
         name_from_tags.ask(engine, store()) if _flag_on(name_from_tags.FLAG) else 0)))
     plan.tasks.append(harmonic_background.task(
         engine, lambda: R2ArtifactStore(storage_api.r2_client(), storage_api.buckets())))
+    from selecta.catalog import server_lookups
+
+    plan.tasks.append(server_lookups.task(engine, store))
 
 
 __all__ = ["add_tasks"]

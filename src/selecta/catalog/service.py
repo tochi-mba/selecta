@@ -509,15 +509,21 @@ _engines: dict[str, Engine] = {}
 
 
 def handle_job(job, _context) -> dict[str, Any]:
-    """The worker handler for `catalog.lookup`. It needs the database, so it runs only where
-    `SELECTA_DATABASE_URL` is set (the dev stack's worker; see the report on deployment)."""
+    """The dev stack worker's handler for `catalog.lookup`, where `SELECTA_DATABASE_URL` is set.
+    In Cloud the maintenance service runs lookups (`catalog.server_lookups`): they need the
+    database and the server's storage, which a fleet worker never has."""
     url = os.environ.get("SELECTA_DATABASE_URL", "").strip()
-    ref = job.input_ref if isinstance(job.input_ref, dict) else {}
-    key, release_id = ref.get("key"), ref.get("release_id")
     if not url:
         return {"skipped": "no_database"}
     if url not in _engines:
         _engines[url] = persistence.make_engine(url)
+    return run_job(_engines[url], job)
+
+
+def run_job(engine: Engine, job) -> dict[str, Any]:
+    """One `catalog.lookup` job: a key's lookup, or the cover of a release someone picked."""
+    ref = job.input_ref if isinstance(job.input_ref, dict) else {}
+    key, release_id = ref.get("key"), ref.get("release_id")
     # The job row says who queued it and when; every run, retries included, is checked against
     # that person's consent as it stands now.
     created_at = getattr(job, "created_at", None)
@@ -526,11 +532,11 @@ def handle_job(job, _context) -> dict[str, Any]:
     if isinstance(release_id, str) and len(release_id) == 36:
         if not flags.on(FLAG):
             return {"skipped": "flag_off"}
-        use_global_limit(_engines[url])
-        return {"cover": fetch_release_cover(_engines[url], release_id, asker=asker)}
+        use_global_limit(engine)
+        return {"cover": fetch_release_cover(engine, release_id, asker=asker)}
     if not isinstance(key, str) or len(key) != 64:
         return {"skipped": "no_key"}
-    return run_lookup(_engines[url], key, asker=asker)
+    return run_lookup(engine, key, asker=asker)
 
 
 def queue_cover_fetch(engine: Engine, workspace_id: str, user_id: str, release_id: str) -> bool:

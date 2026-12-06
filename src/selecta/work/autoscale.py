@@ -28,6 +28,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.work.catalogue import SERVER_JOBS
 from selecta.work.model import JobState
 from selecta.work.schema import jobs
 
@@ -210,7 +211,8 @@ def outstanding_work_seconds(connection: Connection) -> dict[str, float]:
     """Estimated reference seconds of work queued or running, per pool (the scaling signal)."""
     rows = connection.execute(
         sa.select(jobs.c.pool, sa.func.coalesce(sa.func.sum(jobs.c.est_cost_s), 0.0))
-        .where(jobs.c.state.in_([state.value for state in OUTSTANDING]))
+        .where(jobs.c.state.in_([state.value for state in OUTSTANDING]),
+               jobs.c.type.not_in(SERVER_JOBS))  # the maintenance service runs these itself
         .group_by(jobs.c.pool)
     ).all()
     return {pool: float(total) for pool, total in rows}

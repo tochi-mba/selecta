@@ -49,6 +49,7 @@ from selecta.work.autoscale import (
     load_pools,
     outstanding_work_seconds,
 )
+from selecta.work.catalogue import SERVER_JOBS
 from selecta.work.modal_launcher import (
     MODAL_ENV,
     MODAL_ENVIRONMENT,
@@ -106,7 +107,8 @@ def p95_wait_seconds(conn: Connection, now: float) -> dict[str, float]:
     """The 95th percentile age of each pool's queued jobs."""
     rows = conn.execute(
         sa.select(jobs.c.pool, sa.func.coalesce(jobs.c.queued_at, jobs.c.created_at)).where(
-            jobs.c.state == JobState.QUEUED.value
+            jobs.c.state == JobState.QUEUED.value,
+            jobs.c.type.not_in(SERVER_JOBS),  # no fleet worker runs these (catalogue.SERVER_JOBS)
         )
     ).all()
     ages: dict[str, list[float]] = {}

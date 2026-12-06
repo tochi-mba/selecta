@@ -27,7 +27,7 @@ from pathlib import Path
 
 from selecta.observability import errors, metrics, tracing
 from selecta.scheduling.policy import WorkerCaps
-from selecta.work.catalogue import lookup
+from selecta.work.catalogue import SERVER_JOBS, lookup
 from selecta.workers.audio_handlers import handlers
 from selecta.workers.remote import RemoteWorkerClient
 from selecta.workers.runner import WorkerRunner
@@ -50,12 +50,14 @@ imports it. `tests/test_cloud_worker_import_weight.py` holds this list to the mo
 
 
 def handlers_for(pool: str, ffmpeg: str) -> dict:
+    """The handlers a Cloud worker of `pool` registers; never a server job (`SERVER_JOBS`)."""
     every = dict(handlers(ffmpeg=ffmpeg))
     if any(lookup(name).pool == pool for name in ENGINE_JOBS):
         from selecta.workers import engine_handlers
 
         every.update(engine_handlers.handlers(ffmpeg=ffmpeg))
-    return {name: handler for name, handler in every.items() if lookup(name).pool == pool}
+    return {name: handler for name, handler in every.items()
+            if lookup(name).pool == pool and name not in SERVER_JOBS}
 
 
 def _seconds(name: str) -> float | None:

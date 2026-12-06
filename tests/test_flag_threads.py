@@ -25,6 +25,7 @@ PROCESS_THREADS = {
     "api_common.py:self._work_through_asked": "one analysis queue shared by every ask",
     "billing/live_prices.py:self._refresh": "price cache shared by every account",
     "devstack/identity.py:deliver": "dev-only webhook delivery, no account flags",
+    "catalog/server_lookups.py:run": "the maintenance service's lookups; the runner binds per job",
     "engine_store/harmonic_background.py:run": "scheduled sweep; the worker binds per job",
     "engine_store/seam_import.py:run": "start-up import of the library's seams",
     "engine_store/song_hashes.py:run": "start-up backfill of song hashes",
