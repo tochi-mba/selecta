@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { resetMix, rewriteJson } from './helpers';
+import { JUMP, resetMix, rewriteJson } from './helpers';
 import { barStates, escapeAll, failAnswers, holdAnswers, LONG_TITLE, pressIfThere, sweep, sweepStates, verdict, type SweepState } from './layoutSweep';
 
 // The local app's layout sweep, part two: the states layout-sweep.e2e.ts does not reach by opening
@@ -96,7 +96,7 @@ test('the strip’s lens at its right end, and Listen playing into a hand-off', 
     if (await page.locator('.handoff.active').isVisible().catch(() => false)) return;
     // Listen's own "Jump to the transition" lands eight seconds before it (player.ts SKIP_LEAD); the
     // hand-off then lasts the 34 s to the switch and the clip's tail, longer than the whole sweep
-    await page.getByRole('button', { name: 'Jump to the transition' }).click();
+    await page.getByRole('button', { name: JUMP }).click();
     await expect(page.locator('.handoff.active'), 'Listen plays into the hand-off').toBeVisible({ timeout: 20_000 });
   };
   problems.push(...(await sweep(page, testInfo, 'route.listen hand-off', { prepare: intoTheSeam })));

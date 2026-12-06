@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { allRendered, resetMix, spyOnAudio } from './helpers';
+import { allRendered, JUMP, resetMix, spyOnAudio } from './helpers';
 
 /**
  * ADR-0296 motion tokens, interruptions and truthful musical animation, measured in Edge with real
@@ -116,7 +116,7 @@ test('MP-0296-04 countdown, lyric focus and playhead follow the real player cloc
   if (await countdown.getAttribute('aria-pressed') === 'false') await countdown.click();
   await play(page);
   // jump near the hand-off, so the countdown is counting
-  await page.getByRole('button', { name: 'Jump to the transition' }).click().catch(() => {});
+  await page.getByRole('button', { name: JUMP }).click().catch(() => {});
   await page.waitForTimeout(400);
   const samples = [];
   for (let index = 0; index < 6; index += 1) {
