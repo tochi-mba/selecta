@@ -20,38 +20,18 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, cascade_id, metadata, one_of
 
 REACTION_KINDS = ("love", "blend")
 ROUND_STATUSES = ("open", "closed", "cancelled", "void")
 ROUND_STARTERS = ("host", "timer")
 
 
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
-
-
-def _room() -> sa.Column:
-    return sa.Column(
-        "room_id", Id, sa.ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-
-
-def _guest() -> sa.Column:
-    return sa.Column(
-        "guest_id",
-        Id,
-        sa.ForeignKey("room_guests.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-
-
 room_plays = sa.Table(
     "room_plays",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    _room(),
+    cascade_id("room_id", "rooms.id"),
     sa.Column("workspace_id", Id, nullable=False, index=True),
     sa.Column("song_id", sa.BigInteger, nullable=False),
     # The mix revision the speaker named, or "" when it named none: a column in a unique rule
@@ -73,15 +53,15 @@ room_reactions = sa.Table(
     "room_reactions",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    _room(),
+    cascade_id("room_id", "rooms.id"),
     sa.Column("workspace_id", Id, nullable=False, index=True),
-    _guest(),
+    cascade_id("guest_id", "room_guests.id"),
     sa.Column(
         "play_id", Id, sa.ForeignKey("room_plays.id", ondelete="CASCADE"), nullable=False
     ),
     sa.Column("kind", sa.String(8), nullable=False),
     sa.Column("created_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("kind", REACTION_KINDS), name="kind"),
+    sa.CheckConstraint(one_of("kind", REACTION_KINDS), name="kind"),
     sa.UniqueConstraint("play_id", "guest_id", "kind"),
 )
 
@@ -89,7 +69,7 @@ room_rounds = sa.Table(
     "room_rounds",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    _room(),
+    cascade_id("room_id", "rooms.id"),
     sa.Column("workspace_id", Id, nullable=False, index=True),
     sa.Column("status", sa.String(10), nullable=False),
     sa.Column("opened_by", sa.String(8), nullable=False),
@@ -100,8 +80,8 @@ room_rounds = sa.Table(
     sa.Column("winner_request_id", Id, nullable=True),
     # What became of the winner: waiting, in_mix, not_placed, or why there was none.
     sa.Column("outcome", sa.String(16), nullable=True),
-    sa.CheckConstraint(_one_of("status", ROUND_STATUSES), name="status"),
-    sa.CheckConstraint(_one_of("opened_by", ROUND_STARTERS), name="opened_by"),
+    sa.CheckConstraint(one_of("status", ROUND_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("opened_by", ROUND_STARTERS), name="opened_by"),
 )
 
 sa.Index(
@@ -123,7 +103,7 @@ room_round_options = sa.Table(
         nullable=False,
         index=True,
     ),
-    _room(),
+    cascade_id("room_id", "rooms.id"),
     sa.Column("workspace_id", Id, nullable=False, index=True),
     sa.Column("position", sa.Integer, nullable=False),
     sa.Column("song_id", sa.BigInteger, nullable=False),
@@ -143,9 +123,9 @@ room_round_votes = sa.Table(
         nullable=False,
         index=True,
     ),
-    _room(),
+    cascade_id("room_id", "rooms.id"),
     sa.Column("workspace_id", Id, nullable=False, index=True),
-    _guest(),
+    cascade_id("guest_id", "room_guests.id"),
     sa.Column("position", sa.Integer, nullable=False),
     sa.Column("created_at", Epoch, nullable=False),
     sa.UniqueConstraint("round_id", "guest_id"),

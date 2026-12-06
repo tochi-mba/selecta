@@ -18,17 +18,12 @@ from __future__ import annotations
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 JSONColumn = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 
 ACTION_STATUSES = ("pending", "cancelled", "executed", "expired", "failed")
 AUDIT_RESULTS = ("allow", "deny", "success", "failure")
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    quoted = ", ".join(f"'{value}'" for value in values)
-    return f"{column} IN ({quoted})"
 
 
 role_assignments = sa.Table(
@@ -48,7 +43,7 @@ role_assignments = sa.Table(
     sa.Column("revoked_by", Id),
     sa.Column("revoke_reason", sa.Text),
     sa.CheckConstraint(
-        _one_of("scope_type", ("platform", "support_case", "workspace")), name="scope_type"
+        one_of("scope_type", ("platform", "support_case", "workspace")), name="scope_type"
     ),
     sa.Index("ix_role_assignments_user_id", "user_id"),
     sa.Index("ix_role_assignments_role", "role"),
@@ -97,7 +92,7 @@ dangerous_actions = sa.Table(
     sa.Column("finished_at", Epoch),
     sa.Column("finished_by", Id),
     sa.Column("note", sa.Text),
-    sa.CheckConstraint(_one_of("status", ACTION_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", ACTION_STATUSES), name="status"),
     sa.Index("ix_dangerous_actions_status_execute_after", "status", "execute_after"),
 )
 
@@ -118,7 +113,7 @@ audit_events = sa.Table(
     sa.Column("policy_version_before", sa.String(64)),
     sa.Column("policy_version_after", sa.String(64)),
     sa.Column("metadata", JSONColumn),
-    sa.CheckConstraint(_one_of("result", AUDIT_RESULTS), name="result"),
+    sa.CheckConstraint(one_of("result", AUDIT_RESULTS), name="result"),
     sa.Index("ix_audit_events_created_at", "created_at"),
     sa.Index("ix_audit_events_actor_id_created_at", "actor_id", "created_at"),
     sa.Index("ix_audit_events_workspace_id", "workspace_id"),

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata, new_id
+from selecta.persistence import Epoch, Id, metadata, new_id, one_of
 
 DEVICE_KINDS = ("laptop", "desktop", "phone", "tablet", "tv")
 DEVICE_PRINCIPALS = ("person", "kiosk")
@@ -23,10 +23,6 @@ COMMAND_STATUSES = ("applied", "stale", "no_speaker", "superseded", "expired", "
 # What an ack recorded: the speaker's claim ("applied", "unavailable_here"), or the server's
 # verdict when the claim came from an older fence ("superseded") or after the TTL ("expired").
 COMMAND_ACK_RESULTS = ("applied", "unavailable_here", "superseded", "expired")
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
 
 
 devices = sa.Table(
@@ -47,8 +43,8 @@ devices = sa.Table(
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("last_seen_at", Epoch, nullable=False),
     sa.Column("signed_out_at", Epoch, nullable=True),
-    sa.CheckConstraint(_one_of("kind", DEVICE_KINDS), name="kind"),
-    sa.CheckConstraint(_one_of("principal", DEVICE_PRINCIPALS), name="principal"),
+    sa.CheckConstraint(one_of("kind", DEVICE_KINDS), name="kind"),
+    sa.CheckConstraint(one_of("principal", DEVICE_PRINCIPALS), name="principal"),
     sa.Index("ix_devices_workspace_id_user_id", "workspace_id", "user_id"),
     sa.Index("ix_devices_workspace_id_zone_id", "workspace_id", "zone_id"),
 )
@@ -93,7 +89,7 @@ playback_sessions = sa.Table(
     # ADR-0475 G2 (64): when the sleep timer fades the music out and pauses it; empty for none.
     sa.Column("sleep_at", Epoch, nullable=True),
     sa.Column("updated_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("state", PLAY_STATES), name="state"),
+    sa.CheckConstraint(one_of("state", PLAY_STATES), name="state"),
     sa.CheckConstraint("volume IS NULL OR (volume >= 0 AND volume <= 100)", name="volume"),
     # One session per zone, and one zone-less session per workspace.
     sa.Index(
@@ -137,9 +133,9 @@ playback_commands = sa.Table(
     sa.Column("ack_detail", sa.JSON, nullable=True),
     sa.Column("created_at", Epoch, nullable=False, index=True),
     sa.UniqueConstraint("workspace_id", "idempotency_key"),
-    sa.CheckConstraint(_one_of("status", COMMAND_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", COMMAND_STATUSES), name="status"),
     sa.CheckConstraint(
-        "ack_result IS NULL OR " + _one_of("ack_result", COMMAND_ACK_RESULTS),
+        "ack_result IS NULL OR " + one_of("ack_result", COMMAND_ACK_RESULTS),
         name="ack_result",
     ),
 )

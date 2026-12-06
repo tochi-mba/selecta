@@ -24,16 +24,9 @@ MIGRATION = "lib0010listening"
 def store_of(conn):
     """The engine store the study reads and writes through, or None for the old path: flag on,
     the file past `lib0010listening`, and `conn` holding no writes a store write would wait on."""
-    if not flags.on("core.engine_store") or conn.in_transaction:
-        return None
     from selecta.engine_store import library
 
-    try:
-        if not _made_by_the_migration(conn):
-            return None
-        return library.store_of(conn)
-    except (library.LibraryNotReady, sqlite3.Error):
-        return None
+    return library.store_past(conn, MIGRATION)
 
 
 def _made_by_the_migration(conn: sqlite3.Connection) -> bool:

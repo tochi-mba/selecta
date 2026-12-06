@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 MIGRATION_STATUSES = ("active", "completed", "superseded")
 ITEM_STATES = (
@@ -16,11 +16,6 @@ ITEM_STATES = (
     "failed",
     "waiting_device",
 )
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    quoted = ", ".join(f"'{value}'" for value in values)
-    return f"{column} IN ({quoted})"
 
 
 workspace_storage_migrations = sa.Table(
@@ -36,8 +31,8 @@ workspace_storage_migrations = sa.Table(
     sa.Column("created_at", Epoch, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
     sa.Column("completed_at", Epoch, nullable=True),
-    sa.CheckConstraint(_one_of("target_mode", ("device", "cloud")), name="target_mode"),
-    sa.CheckConstraint(_one_of("status", MIGRATION_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("target_mode", ("device", "cloud")), name="target_mode"),
+    sa.CheckConstraint(one_of("status", MIGRATION_STATUSES), name="status"),
     sa.UniqueConstraint("workspace_id", "mode_revision", name="uq_storage_migration_rev"),
 )
 
@@ -56,7 +51,7 @@ workspace_storage_migration_items = sa.Table(
     sa.Column("asset_id", Id, nullable=True),
     sa.Column("error_code", sa.String(64), nullable=True),
     sa.Column("updated_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("state", ITEM_STATES), name="item_state"),
+    sa.CheckConstraint(one_of("state", ITEM_STATES), name="item_state"),
     sa.UniqueConstraint(
         "workspace_id", "mode_revision", "song_id", name="uq_storage_migration_item"
     ),

@@ -25,7 +25,7 @@ import contextlib
 import os
 import secrets
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
@@ -50,6 +50,40 @@ metadata = sa.MetaData(naming_convention=NAMING)
 # Column types shared by every table.
 Id = sa.String(36)
 Epoch = sa.Float(precision=53)
+
+
+def cascade_id(name: str, target: str) -> sa.Column:
+    """A required, indexed id column that belongs to the row at `target` (`"table.id"`) and is
+    deleted with it."""
+    return sa.Column(
+        name, Id, sa.ForeignKey(target, ondelete="CASCADE"), nullable=False, index=True
+    )
+
+
+def organisation_tenant() -> list[sa.Column]:
+    """The two indexed columns of a table an organisation owns: its `workspace_id` (the tenant
+    the isolation policy checks) and its `organisation_id`."""
+    return [
+        sa.Column("workspace_id", Id, nullable=False, index=True),
+        sa.Column("organisation_id", Id, nullable=False, index=True),
+    ]
+
+
+def one_of(column: str, values: Iterable[str | int]) -> str:
+    """A CHECK constraint's text, `column IN ('a', 'b')` (or `IN (60, 3600)` for whole numbers),
+    for a column holding one of a fixed set of values. The one builder every schema module uses;
+    a migration keeps its own frozen copy, so a change here never changes a migration
+    (tests/test_smell_guards.py fails on a new copy). The values are the code's own constants,
+    never user text; a quote inside a word is doubled, as SQL spells it."""
+
+    def literal(value: str | int) -> str:
+        if isinstance(value, str):
+            return "'" + value.replace("'", "''") + "'"
+        if isinstance(value, int) and not isinstance(value, bool):
+            return str(value)
+        raise TypeError(f"A CHECK value must be a word or a whole number, not {value!r}.")
+
+    return f"{column} IN ({', '.join(literal(value) for value in values)})"
 
 
 def new_id() -> str:

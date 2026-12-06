@@ -41,6 +41,7 @@ from sqlalchemy.pool import QueuePool
 from selecta.config import Settings
 from selecta.engine_store import EngineStore
 from selecta.persistence import LOCAL_WORKSPACE, make_engine
+from selecta.persistence.migrate import alembic_config
 from selecta.storage.artifacts import LocalArtifactStore
 
 VERSION_TABLE = "engine_version"
@@ -103,13 +104,7 @@ class LibraryNotReady(RuntimeError):
 
 
 def _config(connection=None) -> Config:
-    config = Config()
-    config.set_main_option("script_location", str(HERE))
-    config.set_main_option("version_locations", str(HERE / "versions"))
-    config.set_main_option("path_separator", "os")
-    if connection is not None:
-        config.attributes["connection"] = connection
-    return config
+    return alembic_config(HERE, connection)
 
 
 @cache
@@ -253,6 +248,24 @@ def store_of(conn: sqlite3.Connection) -> EngineStore:
     caller that writes through it must not hold a write transaction open on `conn`, or the
     store's write would wait behind its own caller."""
     return store_for(path_of(conn))
+
+
+def store_past(conn: sqlite3.Connection, revision: str) -> EngineStore | None:
+    """The store on `conn`'s file for a slice that moved onto the store at `revision`, or None
+    for that slice's old path: `core.engine_store` off, `conn` holding writes a store write would
+    wait behind, the file not past `revision`, or no library there to read. The one answer the
+    slices (listening, requests, discovery, library rows) share."""
+    from selecta import flags
+
+    if not flags.on("core.engine_store") or conn.in_transaction:
+        return None
+    try:
+        stamp = stamp_of(conn)
+        if stamp is None or not includes(stamp, revision):
+            return None
+        return store_of(conn)
+    except (LibraryNotReady, sqlite3.Error):
+        return None
 
 
 def bring_forward(path: Path | str) -> str | None:

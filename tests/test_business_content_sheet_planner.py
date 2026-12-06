@@ -62,7 +62,7 @@ def client_as(engine, role: str) -> TestClient:
     api_tools.install_routes(app, songs=library.SqlSongFacts(cached=False),
                              flag_on=lambda flag: True, **common)
     content_api.install_routes(app, flag_on=lambda flag: True,
-                               authorize=content_api._default_authorize, **common)
+                               authorize=content_api.default_authorize, **common)
     return TestClient(app)
 
 

@@ -23,7 +23,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 JSONColumn = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 
@@ -33,10 +33,6 @@ SPANS = (60, 3600)
 KEEP_BUCKETS_S = 8 * 86_400
 KEEP_PROCESSES_S = 30 * 86_400
 KEEP_EPISODES_S = 30 * 86_400
-
-
-def _one_of(column: str, values: tuple) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
 
 
 service_processes = sa.Table(
@@ -63,7 +59,7 @@ service_health_buckets = sa.Table(
     sa.Column("start", Epoch, primary_key=True),
     sa.Column("data", JSONColumn, nullable=False),
     sa.Column("updated_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("span", SPANS), name="span"),
+    sa.CheckConstraint(one_of("span", SPANS), name="span"),
     sa.Index("ix_service_health_buckets_span_start", "span", "start"),
 )
 
@@ -77,8 +73,8 @@ connection_episodes = sa.Table(
     sa.Column("ended", sa.String(8), nullable=False),
     # When the episode ended (or the page closed), by the server's clock.
     sa.Column("ended_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("kind", EPISODE_KINDS), name="kind"),
-    sa.CheckConstraint(_one_of("ended", EPISODE_ENDS), name="ended"),
+    sa.CheckConstraint(one_of("kind", EPISODE_KINDS), name="kind"),
+    sa.CheckConstraint(one_of("ended", EPISODE_ENDS), name="ended"),
     sa.CheckConstraint("lasted_ms >= 0", name="lasted_ms"),
     sa.Index("ix_connection_episodes_ended_at", "ended_at"),
     sa.Index("ix_connection_episodes_workspace_id", "workspace_id"),

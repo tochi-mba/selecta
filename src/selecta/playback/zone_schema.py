@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of
 
 Hash = sa.String(64)
 
@@ -39,10 +39,6 @@ ALERT_KINDS = ("silent", "unreachable", "needs_tap", "needs_pairing", "key_misma
 ALERT_STATUSES = ("pending", "open", "closed")
 AUDIO_CONTEXT_STATES = ("running", "suspended", "closed", "interrupted", "unknown")
 PLAYING_STATES = ("playing", "paused", "stopped", "buffering", "closed", "error")
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
 
 
 kiosk_pairings = sa.Table(
@@ -135,8 +131,8 @@ device_health = sa.Table(
     sa.Column("venue_network_hash", Hash, nullable=True),
     # When the kiosk last reported real sound, for "silent for 60 s".
     sa.Column("audible_at", Epoch, nullable=True),
-    sa.CheckConstraint(_one_of("audio_context", AUDIO_CONTEXT_STATES), name="audio_context"),
-    sa.CheckConstraint(_one_of("playing_state", PLAYING_STATES), name="playing_state"),
+    sa.CheckConstraint(one_of("audio_context", AUDIO_CONTEXT_STATES), name="audio_context"),
+    sa.CheckConstraint(one_of("playing_state", PLAYING_STATES), name="playing_state"),
     sa.Index("ix_device_health_workspace_id_zone_id", "workspace_id", "zone_id"),
 )
 
@@ -176,8 +172,8 @@ zone_alerts = sa.Table(
     sa.Column("closed_at", Epoch, nullable=True),
     sa.Column("silent_seconds", sa.Integer, nullable=True),
     sa.Column("last_report", sa.JSON, nullable=True),
-    sa.CheckConstraint(_one_of("kind", ALERT_KINDS), name="kind"),
-    sa.CheckConstraint(_one_of("status", ALERT_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("kind", ALERT_KINDS), name="kind"),
+    sa.CheckConstraint(one_of("status", ALERT_STATUSES), name="status"),
     sa.Index("ix_zone_alerts_workspace_id_zone_id_status", "workspace_id", "zone_id", "status"),
 )
 

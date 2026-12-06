@@ -57,6 +57,7 @@ from selecta.persistence import db_now, new_id, transaction
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.ports import RoomEntitlement
 from selecta.rooms.schema import LIVE_ROOM_STATUSES, room_free_grants, room_free_spent, rooms
+from selecta.rooms.store import passes_unique
 
 FLAG = "rooms.first_free"
 MEMORY_FLAG = "rooms.first_free_memory"
@@ -256,16 +257,6 @@ def owner_key(email: str, pepper: bytes) -> str:
     return hmac.new(pepper, f"first-room:{text}".encode(), hashlib.sha256).hexdigest()
 
 
-def _inserted(conn: Connection, statement: sa.Executable) -> bool:
-    """Run an insert in a savepoint. False if a unique rule refused it; the transaction lives."""
-    try:
-        with conn.begin_nested():
-            conn.execute(statement)
-    except sa.exc.IntegrityError:
-        return False
-    return True
-
-
 def claim(conn: Connection, pepper: bytes, workspace_id: str, room_id: str, now: float) -> None:
     """Spend the workspace's free room on `room_id`, inside the transaction that opens it.
 
@@ -301,7 +292,7 @@ def claim(conn: Connection, pepper: bytes, workspace_id: str, room_id: str, now:
         "room_id": room_id,
         "claimed_at": now,
     }
-    if not _inserted(conn, sa.insert(grant).values(**values)):
+    if not passes_unique(conn, sa.insert(grant).values(**values)):
         mine = conn.execute(
             sa.select(grant.c.room_id).where(grant.c.workspace_id == workspace_id)
         ).first()
@@ -316,7 +307,7 @@ def claim(conn: Connection, pepper: bytes, workspace_id: str, room_id: str, now:
             raise RoomError(Refusal.ALREADY_OPEN, OPEN_WORDS)
         raise RoomError(Refusal.FREE_ROOM_USED)
     if remembering:
-        _inserted(conn, sa.insert(spent).values(owner_key=key, spent_at=now))
+        passes_unique(conn, sa.insert(spent).values(owner_key=key, spent_at=now))
     audit.record(
         conn,
         action=CLAIMED,
@@ -334,7 +325,7 @@ def note_spent(engine: Engine, workspace_id: str, now: float | None = None) -> N
     no owner and no room, so it takes nobody else's place."""
     with transaction(engine, workspace_id) as conn:
         at = db_now(conn) if now is None else float(now)
-        _inserted(
+        passes_unique(
             conn,
             sa.insert(room_free_grants).values(
                 id=new_id(), workspace_id=workspace_id, claimed_at=at

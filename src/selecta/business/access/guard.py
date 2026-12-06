@@ -115,6 +115,12 @@ def _deny(
     )
 
 
+def default_authorize(conn, actor, permission, *, venue_id=None, zone_id=None, directory):
+    """`require`, as the business routes' default `authorize` (content, rooms). It looks
+    `require` up when called, so a test standing in for `require` reaches every route."""
+    require(conn, actor, permission, venue_id=venue_id, zone_id=zone_id, directory=directory)
+
+
 def require(
     conn: Connection,
     actor: BusinessActor,

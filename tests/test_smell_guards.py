@@ -1,6 +1,7 @@
 """Guards so the smells the 6 Dec 2026 scan found (docs/engineering/code-smell-audit-2026-12.md)
 do not come back: a module writing its own "flag on, unknown means off" instead of calling
-`flags.on_if_known`. One parse of src/selecta, shared by every check, so the file stays fast."""
+`flags.on_if_known`, or its own CHECK `IN (...)` builder instead of `persistence.one_of`.
+One parse of src/selecta, shared by every check, so the file stays fast."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ FLAG_COPIES_WAITING = {
     "admin/account_limits.py",
     "admin/platform_settings.py",
     "admin/staff_console.py",
+    "admin/workos_staff.py",
     "billing/branding.py",
     "billing/live_prices.py",
     "billing/plans.py",
@@ -106,3 +108,55 @@ def test_the_flag_guard_catches_each_spelling():
     }
     trees = {name: ast.parse(text) for name, text in copies.items()}
     assert [hit.split(":")[0] for hit in flag_copies(trees)] == ["a.py", "b.py", "c.py"]
+
+
+# Schema modules whose CHECK builder moves to `persistence.one_of` last, after the lanes working
+# in them land. Empty once that pass is done.
+CHECK_COPIES_WAITING = {"admin/schema.py", "storage/schema.py"}
+
+
+def _builds_in_check(node: ast.AST) -> bool:
+    """A function returning `f"{column} IN (...)"` for one of its own arguments."""
+    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return False
+    arguments = {argument.arg for argument in node.args.args}
+    for statement in node.body:
+        value = statement.value if isinstance(statement, ast.Return) else None
+        if isinstance(value, ast.Call) and len(value.args) == 1:
+            value = value.args[0]  # sa.text(f"...")
+        if not (isinstance(value, ast.JoinedStr) and len(value.values) >= 2):
+            continue
+        first, then = value.values[0], value.values[1]
+        if (isinstance(first, ast.FormattedValue) and isinstance(first.value, ast.Name)
+                and first.value.id in arguments and isinstance(then, ast.Constant)
+                and str(then.value).startswith(" IN (")):
+            return True
+    return False
+
+
+def check_copies(trees: dict[str, ast.Module]) -> list[str]:
+    return [
+        f"{name}:{node.lineno}"
+        for name, tree in trees.items()
+        if name != "persistence/__init__.py"
+        for node in ast.walk(tree)
+        if _builds_in_check(node) or getattr(node, "name", None) == "_one_of"
+    ]
+
+
+def test_no_schema_module_writes_its_own_check_builder():
+    found = [hit for hit in check_copies(_trees()) if hit.split(":")[0] not in CHECK_COPIES_WAITING]
+    assert not found, f"Use selecta.persistence.one_of(column, values) for a CHECK: {found}"
+
+
+def test_the_check_guard_catches_both_spellings():
+    copies = {
+        "a.py": "def _one_of(column, values):\n"
+                "    return f\"{column} IN ({', '.join(repr(v) for v in values)})\"\n",
+        "b.py": "def allowed(c, vs):\n    quoted = ', '.join(vs)\n"
+                "    return sa.text(f\"{c} IN ({quoted})\")\n",
+        "fine.py": "def find(conn, ids):\n    marks = ','.join('?' * len(ids))\n"
+                   "    return conn.execute(f\"SELECT 1 FROM t WHERE id IN ({marks})\", ids)\n",
+    }
+    trees = {name: ast.parse(text) for name, text in copies.items()}
+    assert [hit.split(":")[0] for hit in check_copies(trees)] == ["a.py", "b.py"]

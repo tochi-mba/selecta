@@ -16,6 +16,7 @@ enforces, and they also answer 404 `flag_off` while it is off.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from typing import Any
 
@@ -25,6 +26,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta.business.access import BusinessActor, BusinessError, BusinessNotFound
 from selecta.business.access.directory import Directory
+from selecta.business.access.guard import default_authorize
 from selecta.business.content import editing, store
 from selecta.business.content.engine import SongFacts
 from selecta.persistence import transaction
@@ -56,11 +58,43 @@ def _error(error: BusinessError) -> HTTPException:
     return HTTPException(status_code=error.status, detail=detail)
 
 
-def _default_authorize(conn, actor, permission, *, venue_id=None, zone_id=None, directory):
-    from selecta.business.access import guard
+def request_workspace(request: Request, *, engine: Engine, current_claims: Callable[..., Any],
+                      principal_for: Callable[..., Any] | None,
+                      actor_resolver: Callable[..., BusinessActor] | None) -> str:
+    """The organisation workspace a content route acts in (`X-Workspace-ID`), 404 when it isn't
+    a business workspace the caller may use. Shared with `api_tools`."""
+    chosen = request.headers.get("x-workspace-id")
+    if principal_for is None or actor_resolver is not None:
+        if not chosen:
+            raise HTTPException(status_code=404, detail={"code": "not_found"})
+        return chosen
+    found = principal_for(engine, current_claims(request), chosen)
+    if found.workspace.kind != "business":
+        raise HTTPException(status_code=404, detail={"code": "not_found"})
+    return found.workspace.id
 
-    guard.require(conn, actor, permission, venue_id=venue_id, zone_id=zone_id,
-                  directory=directory)
+
+def request_actor(request: Request, conn: Connection, workspace_id: str, *,
+                  current_claims: Callable[..., Any],
+                  actor_resolver: Callable[..., BusinessActor] | None) -> BusinessActor:
+    """The caller as a `BusinessActor` in `workspace_id`. Shared with `api_tools`."""
+    if actor_resolver is not None:
+        return actor_resolver(request, conn, organisation_id=workspace_id,
+                              workspace_id=workspace_id)
+    from selecta.business.access import guard
+    from selecta.business.content.claims import user_id_for
+
+    claims = current_claims(request)
+    return guard.actor_for(conn, user_id=user_id_for(conn, claims),
+                           organisation_id=workspace_id, workspace_id=workspace_id)
+
+
+def zone_in_org(directory: Directory, conn: Connection, actor: BusinessActor, zone_id: str):
+    """The zone, 404 (`BusinessNotFound`) when it isn't in the actor's organisation."""
+    zone = directory.zone(conn, zone_id)
+    if zone is None or zone.organisation_id != actor.organisation_id:
+        raise BusinessNotFound()
+    return zone
 
 
 def install_routes(
@@ -71,7 +105,7 @@ def install_routes(
     principal_for: Callable[..., Any] | None = None,
     directory: Directory,
     songs_for: SongsFor = no_songs,
-    authorize: Callable[..., None] = _default_authorize,
+    authorize: Callable[..., None] = default_authorize,
     actor_resolver: Callable[..., BusinessActor] | None = None,
     flag_on: Callable[[str], bool] | None = None,
 ) -> None:
@@ -82,27 +116,11 @@ def install_routes(
 
         return default_flag_on(FLAG)
 
-    def workspace_of(request: Request) -> str:
-        chosen = request.headers.get("x-workspace-id")
-        if principal_for is None or actor_resolver is not None:
-            if not chosen:
-                raise HTTPException(status_code=404, detail={"code": "not_found"})
-            return chosen
-        found = principal_for(engine, current_claims(request), chosen)
-        if found.workspace.kind != "business":
-            raise HTTPException(status_code=404, detail={"code": "not_found"})
-        return found.workspace.id
-
-    def resolve(request: Request, conn: Connection, workspace_id: str) -> BusinessActor:
-        if actor_resolver is not None:
-            return actor_resolver(request, conn, organisation_id=workspace_id,
-                                  workspace_id=workspace_id)
-        from selecta.business.access import guard
-        from selecta.business.content.claims import user_id_for
-
-        claims = current_claims(request)
-        return guard.actor_for(conn, user_id=user_id_for(conn, claims),
-                               organisation_id=workspace_id, workspace_id=workspace_id)
+    workspace_of = functools.partial(
+        request_workspace, engine=engine, current_claims=current_claims,
+        principal_for=principal_for, actor_resolver=actor_resolver)
+    resolve = functools.partial(request_actor, current_claims=current_claims,
+                                actor_resolver=actor_resolver)
 
     def run(request: Request, permission: str, work: Callable[..., Any], *,
             venue_id: str | None = None, zone_id: str | None = None) -> Any:
@@ -125,11 +143,7 @@ def install_routes(
             raise BusinessNotFound()
         return venue
 
-    def zone_in_org(conn: Connection, actor: BusinessActor, zone_id: str):
-        zone = directory.zone(conn, zone_id)
-        if zone is None or zone.organisation_id != actor.organisation_id:
-            raise BusinessNotFound()
-        return zone
+    in_org_zone = functools.partial(zone_in_org, directory)
 
     # -- organisation rules ------------------------------------------------------------------
 
@@ -211,13 +225,13 @@ def install_routes(
     def create_override(zone_id: str, body: dict[str, Any], request: Request) -> dict[str, Any]:
         return run(request, "business.rules.override",
                    lambda conn, actor: editing.create_override(
-                       conn, actor, zone_in_org(conn, actor, zone_id), body),
+                       conn, actor, in_org_zone(conn, actor, zone_id), body),
                    zone_id=zone_id)
 
     @app.delete("/api/business/zones/{zone_id}/content/overrides/{override_id}")
     def end_override(zone_id: str, override_id: str, request: Request) -> dict[str, Any]:
         def work(conn, actor):
-            version = editing.end_override(conn, actor, zone_in_org(conn, actor, zone_id),
+            version = editing.end_override(conn, actor, in_org_zone(conn, actor, zone_id),
                                            override_id)
             return {"ended": override_id, "version": version}
         return run(request, "business.rules.override", work, zone_id=zone_id)

@@ -10,7 +10,6 @@ from collections.abc import Callable
 
 import numpy as np
 
-from selecta import flags
 from selecta.analysis.song import SongInfo
 from selecta.discovery.chord_index import quiet_bars
 from selecta.discovery.sequence import harmonic_sequence
@@ -118,17 +117,9 @@ def store_of(conn):
 
     if isinstance(conn, EngineStore):
         return conn
-    if not flags.on("core.engine_store") or conn.in_transaction:
-        return None
     from selecta.engine_store import library
 
-    try:
-        stamp = library.stamp_of(conn)
-        if stamp is None or not library.includes(stamp, "lib0009discovery"):
-            return None
-        return library.store_of(conn)
-    except (library.LibraryNotReady, sqlite3.Error):
-        return None
+    return library.store_past(conn, "lib0009discovery")
 
 
 def lyric_links(conn: sqlite3.Connection, limit: int = 200_000) -> list[LyricLink]:

@@ -23,29 +23,20 @@ from __future__ import annotations
 
 import hashlib
 import json
-import threading
-import weakref
 from pathlib import Path
 
 import numpy as np
 
 from selecta import flags
 from selecta.config import SAMPLE_RATE, Settings
+from selecta.keyed_locks import KeyedLocks, NamedLock
 
 FLAG = "workspace.song_audio_cache"
 FORMAT = "wav-pcm16-v1"
 FILE_NAME = "song.wav"
 RECORD_NAME = "song.json"
 
-class _WeakLock:
-    __slots__ = ("lock", "__weakref__")
-
-    def __init__(self) -> None:
-        self.lock = threading.Lock()
-
-
-_locks: weakref.WeakValueDictionary[str, _WeakLock] = weakref.WeakValueDictionary()
-_locks_guard = threading.Lock()
+_locks = KeyedLocks()
 
 
 def cache_root(settings: Settings) -> Path:
@@ -82,13 +73,8 @@ def song_id_of(folder: Path) -> int | None:
     return int(head) if head.isdigit() else None
 
 
-def _lock(name: str) -> threading.Lock:
-    with _locks_guard:
-        holder = _locks.get(name)
-        if holder is None:
-            holder = _WeakLock()
-            _locks[name] = holder
-        return holder.lock
+def _lock(name: str) -> NamedLock:
+    return _locks.of(name)
 
 
 def encode(path: str | Path, gain_db: float) -> np.ndarray:

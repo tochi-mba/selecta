@@ -22,6 +22,7 @@ from sqlalchemy.engine import Engine
 
 from selecta.business.access import BusinessActor, BusinessError
 from selecta.business.access.directory import Directory
+from selecta.business.access.guard import default_authorize
 from selecta.business.rooms import api_guest
 from selecta.business.rooms.service import ZoneRooms, default_flag_on
 from selecta.persistence import transaction
@@ -48,13 +49,6 @@ def http_error(error: BusinessError) -> HTTPException:
 def flag_off(flag_id: str) -> HTTPException:
     return HTTPException(status_code=404, detail={"code": "flag_off", "flag": flag_id,
                                                   "message": "That isn't available here."})
-
-
-def default_authorize(conn, actor, permission, *, venue_id=None, zone_id=None, directory):
-    from selecta.business.access import guard
-
-    guard.require(conn, actor, permission, venue_id=venue_id, zone_id=zone_id,
-                  directory=directory)
 
 
 def install_routes(

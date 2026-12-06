@@ -20,22 +20,11 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from selecta.persistence import Epoch, Id, metadata
+from selecta.persistence import Epoch, Id, metadata, one_of, organisation_tenant
 
 Hash = sa.String(64)
 ROUND_STATUSES = ("open", "closed", "cancelled", "void")
 REACTION_KINDS = ("love", "blend")
-
-
-def _one_of(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(value) for value in values)})"
-
-
-def _tenant() -> list[sa.Column]:
-    return [
-        sa.Column("workspace_id", Id, nullable=False, index=True),
-        sa.Column("organisation_id", Id, nullable=False, index=True),
-    ]
 
 
 def _room() -> sa.Column:
@@ -59,7 +48,7 @@ social = sa.Table(
         "room_id", Id, sa.ForeignKey("business_zone_rooms.id", ondelete="CASCADE"),
         primary_key=True,
     ),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column("settings", sa.JSON, nullable=False),
     # The guest row that stands for "the room" as the asker of a song the room voted in.
     sa.Column("room_guest_id", Id, nullable=True),
@@ -70,7 +59,7 @@ plays = sa.Table(
     "business_zone_room_plays",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     _room(),
     sa.Column("zone_id", Id, nullable=False, index=True),
     # What tells one play from another: the session's mix and place, and the song.
@@ -89,7 +78,7 @@ reactions = sa.Table(
     "business_zone_room_reactions",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     _room(),
     _guest(),
     sa.Column(
@@ -98,7 +87,7 @@ reactions = sa.Table(
     ),
     sa.Column("kind", sa.String(8), nullable=False),
     sa.Column("created_at", Epoch, nullable=False),
-    sa.CheckConstraint(_one_of("kind", REACTION_KINDS), name="kind"),
+    sa.CheckConstraint(one_of("kind", REACTION_KINDS), name="kind"),
     sa.UniqueConstraint("play_id", "guest_id", "kind"),
 )
 
@@ -106,7 +95,7 @@ rounds = sa.Table(
     "business_zone_room_rounds",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     _room(),
     sa.Column("status", sa.String(10), nullable=False),
     sa.Column("opened_by", sa.String(8), nullable=False),
@@ -116,7 +105,7 @@ rounds = sa.Table(
     sa.Column("winner_song_id", sa.String(64), nullable=True),
     sa.Column("winner_request_id", Id, nullable=True),
     sa.Column("outcome", sa.String(16), nullable=True),
-    sa.CheckConstraint(_one_of("status", ROUND_STATUSES), name="status"),
+    sa.CheckConstraint(one_of("status", ROUND_STATUSES), name="status"),
 )
 
 sa.Index(
@@ -131,7 +120,7 @@ round_options = sa.Table(
     "business_zone_room_round_options",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column(
         "round_id", Id, sa.ForeignKey("business_zone_room_rounds.id", ondelete="CASCADE"),
         nullable=False, index=True,
@@ -148,7 +137,7 @@ round_votes = sa.Table(
     "business_zone_room_round_votes",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     sa.Column(
         "round_id", Id, sa.ForeignKey("business_zone_room_rounds.id", ondelete="CASCADE"),
         nullable=False, index=True,
@@ -166,7 +155,7 @@ dedications = sa.Table(
         "request_id", Id,
         sa.ForeignKey("business_zone_room_requests.id", ondelete="CASCADE"), primary_key=True,
     ),
-    *_tenant(),
+    *organisation_tenant(),
     _room(),
     sa.Column("line", sa.String(24), nullable=False),
     sa.Column("play_id", Id, nullable=True),  # the play it showed on, so it shows once
@@ -177,7 +166,7 @@ recaps = sa.Table(
     "business_zone_room_recaps",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     _room(),
     sa.Column("day", sa.String(10), nullable=False),  # the trading day, in venue time
     sa.Column("built_at", Epoch, nullable=False),
@@ -189,7 +178,7 @@ displays = sa.Table(
     "business_zone_room_displays",
     metadata,
     sa.Column("id", Id, primary_key=True),
-    *_tenant(),
+    *organisation_tenant(),
     _room(),
     sa.Column("token_hash", Hash, nullable=False, unique=True),
     sa.Column("paired_at", Epoch, nullable=False),

@@ -26,6 +26,18 @@ class SongSummary:
     length_s: float
 
 
+def song_json(song: SongSummary | None) -> dict[str, Any] | None:
+    """A song as the guest page and the pulse send it: the summary's four fields, or None."""
+    if song is None:
+        return None
+    return {
+        "song_id": song.song_id,
+        "title": song.title,
+        "artist": song.artist,
+        "length_s": song.length_s,
+    }
+
+
 class SongCatalogPort(Protocol):
     def is_requestable(self, workspace_id: str, song_id: int) -> bool:
         """Mix-ready and not set aside, never-play or unanalysed."""
