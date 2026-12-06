@@ -67,6 +67,7 @@ class ActionKind(StrEnum):
     FLAG_BROAD_RULE = "flags.rules.broad"
     ACCOUNT_DELETE = "accounts.delete"
     JOBS_EXPIRE_QUEUED = "jobs.expire_queued"
+    ACCOUNTS_BULK_CONFIGURE = "accounts.bulk_configure"
 
 
 class ActionStatus(StrEnum):
@@ -116,6 +117,10 @@ RULES: Mapping[ActionKind, ActionRule] = {
     ActionKind.JOBS_EXPIRE_QUEUED: ActionRule(
         "jobs.cancel", "jobs.cancel",
         "Cancel every job that has waited in line longer than a set time (at most 500).",
+    ),
+    ActionKind.ACCOUNTS_BULK_CONFIGURE: ActionRule(
+        "accounts.configure", "accounts.configure",
+        "Switch a feature for every account in a saved segment (at most 500).",
     ),
     ActionKind.CONTENT_ACCESS_GRANT: ActionRule(
         "support.content_access.request",

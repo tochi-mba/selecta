@@ -1,6 +1,8 @@
 import { FormEvent, useState } from 'react';
 import { bytes } from './adminApi';
 import { BulkGrant } from './BulkGrant';
+import { Segments } from './Segments';
+import { flagOn } from '../flags';
 import { CustomerRecord } from './CustomerRecord';
 import { useLoad } from './parts';
 import { AdminRoute, adminPath, go, setQuery } from './route';
@@ -68,6 +70,7 @@ function CustomerSearch({ query, api }: { query: string; api: ReturnType<typeof 
           ]} />
       </div>
       <BulkGrant />
+      {flagOn('admin.segments') && <Segments />}
     </div>
   );
 }

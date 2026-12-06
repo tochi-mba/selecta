@@ -39,7 +39,7 @@ from selecta.persistence import transaction
 WRITES = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 EXEMPT = re.compile(
     r"^/api/admin/(session(/changes)?|me/preferences/[a-z]+|audit/[^/]+|"
-    r"overrides/mass/dry-run|flags/[^/]+/impact)$"
+    r"overrides/mass/dry-run|flags/[^/]+/impact|segments/[^/]+/configure/dry-run)$"
 )
 
 
@@ -103,6 +103,16 @@ class ModeBody(Guarded):
 
 
 class SwitchBody(Guarded):
+    value: str = Field(min_length=1, max_length=16)
+
+
+class SegmentBody(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    definition: dict[str, Any]
+
+
+class SegmentSwitch(Guarded):
+    flag_id: str = Field(min_length=1, max_length=128)
     value: str = Field(min_length=1, max_length=16)
 
 
@@ -285,6 +295,46 @@ def install_routes(app: FastAPI, *, engine: Engine,
             intent=body.intent()))
         _invalidate_rules(app)
         return out
+
+    # --- saved segments and bulk configuration (admin.segments) -------------------------------
+
+    @app.get("/api/admin/segments")
+    def admin_segments(request: Request, claims: SignedIn):
+        from selecta.admin import segments
+
+        return run(request, claims, segments.list_segments)
+
+    @app.post("/api/admin/segments", status_code=201)
+    def admin_save_segment(body: SegmentBody, request: Request, claims: SignedIn):
+        from selecta.admin import segments
+
+        return run(request, claims, lambda conn, actor: segments.save(
+            conn, actor, name=body.name, definition=body.definition))
+
+    @app.post("/api/admin/segments/{segment_id}/archive")
+    def admin_archive_segment(segment_id: str, request: Request, claims: SignedIn):
+        from selecta.admin import segments
+
+        return run(request, claims,
+                   lambda conn, actor: segments.archive(conn, actor, segment_id))
+
+    @app.post("/api/admin/segments/{segment_id}/configure/dry-run")
+    def admin_segment_dry_run(segment_id: str, body: SegmentSwitch, request: Request,
+                              claims: SignedIn):
+        from selecta.admin import segments
+
+        return run(request, claims, lambda conn, actor: segments.configure_dry_run(
+            conn, actor, segment_id, flag_id=body.flag_id, value=body.value))
+
+    @app.post("/api/admin/segments/{segment_id}/configure", status_code=202)
+    def admin_segment_configure(segment_id: str, body: SegmentSwitch, request: Request,
+                                claims: SignedIn):
+        from selecta.admin import actions, segments
+
+        action = run(request, claims, lambda conn, actor: segments.propose_configure(
+            conn, actor, segment_id, flag_id=body.flag_id, value=body.value,
+            reason=body.reason, intent=body.intent()))
+        return {"action": actions.action_json(action)}
 
     # --- settings held in the database (admin.platform_settings) ------------------------------
 

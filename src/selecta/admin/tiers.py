@@ -95,6 +95,8 @@ _ACTIONS: tuple[ActionSpec, ...] = (
                per_hour=50, reverse="account.flag"),
     ActionSpec("account.limit", "accounts.configure", Tier.CAREFUL, "Set an account's limit",
                per_hour=50, reverse="account.limit"),
+    ActionSpec("segment.configure", "accounts.configure", Tier.DELAYED,
+               "Switch a feature for a segment", per_hour=3, confirm="count"),
     ActionSpec("setting.support", "platform.incidents.manage", Tier.CAREFUL,
                "Change the support address", per_hour=10, reverse="setting.support"),
     ActionSpec("setting.plan_limit", "billing.overrides.approve", Tier.CAREFUL,

@@ -2,7 +2,7 @@
 id: T-20261124-c58a
 title: Admin: segments and bulk configuration (e.g. hosted storage for a list or a saved filter)
 area: admin
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-24

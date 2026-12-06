@@ -192,6 +192,22 @@
       "default": true,
       "kind": "ops",
       "owner": "platform"
+    },
+    "admin.segments": {
+      "label": "Staff console: segments and bulk configuration",
+      "about": "The Customers page saves segments: a list of accounts (emails or workspace ids, kept as workspace ids) or a filter (plan, joined between two dates, has a cloud library), resolved each time it is used. For a segment, staff switch one feature on, off or back to everyone's for every account in it: always a dry run first (the count, a sample with each account's value now, a digest), then a delayed action quoting the digest with the count typed, which waits 15 minutes, alerts every Owner and can be cancelled, and writes one flag rules version the Flags page can roll back. At most 500 accounts a run; saving, archiving and every run are in the audit log. Off: the section and its routes are gone; saved segments stay.",
+      "requires": ["admin.console"],
+      "routes": [
+        "GET /api/admin/segments",
+        "POST /api/admin/segments",
+        "POST /api/admin/segments/{segment_id}/archive",
+        "POST /api/admin/segments/{segment_id}/configure/dry-run",
+        "POST /api/admin/segments/{segment_id}/configure"
+      ],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
     }
   }
 }

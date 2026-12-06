@@ -448,6 +448,10 @@ Metadata only: no audio leaves the member's devices. Dark in the build until `cl
 | `POST /api/admin/customers/{user_id}/{command}` | Suspends or restores a customer's account |
 | `PUT /api/admin/customers/{user_id}/storage-mode` | Sets a customer's storage mode (local-first or hosted) and refreshes flag rules |
 | `PUT /api/admin/customers/{user_id}/flags/{flag_id}` | Sets one flag for one customer's account and refreshes flag rules |
+| `POST /api/admin/segments` | Saves a staff segment (a list resolved to workspace ids, or a filter) in `staff_segments` |
+| `POST /api/admin/segments/{segment_id}/archive` | Archives a saved staff segment; its row stays |
+| `POST /api/admin/segments/{segment_id}/configure/dry-run` | Counts what switching a feature for a segment would change; writes nothing |
+| `POST /api/admin/segments/{segment_id}/configure` | Proposes a delayed action that switches a feature for every account in a segment after 15 minutes |
 | `PUT /api/admin/settings/{key}` | Writes a new value of one console-wide setting (`platform_settings`, a new row; older rows kept as history) |
 | `POST /api/admin/settings/{key}/roll-back` | Writes an earlier value of one console-wide setting again as its newest row |
 | `PUT /api/admin/customers/{user_id}/limits/{kind}` | Sets or clears one customer's own storage or allowance limit (`account_limits`), applying a storage limit at once |
