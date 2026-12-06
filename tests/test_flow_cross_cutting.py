@@ -240,8 +240,12 @@ def test_transport_and_routes_each_have_one_owner() -> None:
     # context that plays in the Cloud build, which never mounts the local player or the Studio.
     # cloud/BrowserDiagnostics.tsx opens one on a press only to ask what this browser can do and
     # closes it straight after; it never plays (the audio audit, docs/adr/selecta-3-audio.md).
+    # views/rowPreview.tsx (library.row_preview) routes its own element through a bar meter's
+    # analyser, and that routing can never be undone, so the row preview keeps its own element
+    # and context; it still takes the sound with takeAudio like every preview.
     assert contexts == [
-        "cloud/BrowserDiagnostics.tsx", "engine/context.ts", "player.ts", "studio.ts"
+        "cloud/BrowserDiagnostics.tsx", "engine/context.ts", "player.ts", "studio.ts",
+        "views/rowPreview.tsx",
     ], (
         "the main player, the Studio preview engine and the Cloud browser runtime"
     )
@@ -250,7 +254,7 @@ def test_transport_and_routes_each_have_one_owner() -> None:
     # a phone shows its lock-screen controls and keeps the mix going; it never plays music.
     assert elements == ["audio/focus.ts", "cloud/venue/probeSuite.ts",
                         "devices/backgroundPlay.ts", "devices/useZoneSpeaker.ts",
-                        "kiosk/player.ts"], (
+                        "kiosk/player.ts", "views/rowPreview.tsx"], (
         "every preview shares the one element audio focus owns"
     )
     # everything that can make its own sound asks audio focus first
@@ -259,6 +263,7 @@ def test_transport_and_routes_each_have_one_owner() -> None:
         "views/Listening.tsx",
         "views/Links.tsx",
         "ui/AudioPreview.tsx",
+        "views/rowPreview.tsx",
     ):
         assert "takeAudio" in sources[name], name
     local = {

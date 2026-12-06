@@ -888,7 +888,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
           <span>{browser ? '' : 'Actions'}</span>
         </div>
       )}
-      {/* library.row_preview: local mode plays from this computer; Cloud passes a device file reader */}
+      {/* library.row_preview: local mode plays the song's own file through the API; Cloud passes a device file reader */}
       <RowPreviewProvider source={browser ? browser.preview ?? null : localPreview}>
       <ul ref={listRef} className={`rows library-rows ${cardLayout ? 'library-cards' : ''}`} aria-busy={searching}>
         {committedRows?.map((song) => (
