@@ -237,6 +237,16 @@
       "default": true,
       "kind": "release",
       "owner": "playback"
+    },
+    "cloud.harmonic_elsewhere": {
+      "label": "Harmonic matches with a song on another device",
+      "about": "Harmonic matches lists the account's chord matches whose song is held only on another of the member's devices, naming that device (ADR-0475 holdings), so the match can still be answered. Hear stays off for it here, and the card says where to open SelectaDJ to hear it. Off: such a match is left out until both songs play from this browser, as before.",
+      "requires": ["cloud.harmonic_matches"],
+      "surfaces": ["discover.harmonic"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
     }
   }
 }

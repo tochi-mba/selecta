@@ -43,6 +43,10 @@ export const harmonicBackgroundOn = (): boolean => harmonicMatchesOn() && flagLi
  * src/selecta/planner_core/chord_answers.py): the page says what an answer does. */
 export const answersShapeMixesOn = (): boolean => harmonicMatchesOn() && flagListed('cloud.harmonic_answers_shape_mixes');
 
+/** A chord match with a song held only on another device is listed to answer, with the device
+ * named and Hear off (`cloud.harmonic_elsewhere`, T-20261130-14fb). */
+export const harmonicElsewhereOn = (): boolean => harmonicMatchesOn() && flagListed('cloud.harmonic_elsewhere');
+
 export const accountDiscoveriesOn = (): boolean =>
   flagListed('cloud.brain') && flagListed('discover.harmonic') && (flagListed('cloud.device_analysis') || harmonicMatchesOn());
 
@@ -130,9 +134,21 @@ export function accountDiscoveries(request: Request, workspaceId: string, now: (
       const [rows, measured] = await Promise.all([request<AccountRow[]>('/discoveries?limit=40'), accountMeasured(request, workspaceId).catch(() => new Map<number, Measured>())]);
       // heard from the songs themselves: from this device, or (cloud.harmonic_matches) the cloud library
       const here = new Set(songs.filter((song) => song.playable || (whole && song.hearable)).map((song) => song.id));
+      // cloud.harmonic_elsewhere: a song only another device holds still lists its pair, to answer
+      const away = new Map(harmonicElsewhereOn()
+        ? songs.filter((song) => !here.has(song.id) && song.heldElsewhere).map((song) => [song.id, song.heldElsewhere?.device ?? null] as const)
+        : []);
+      const listed = (id: number) => here.has(id) || away.has(id);
       return (Array.isArray(rows) ? rows : [])
-        .filter((row) => here.has(row.song_a) && here.has(row.song_b) && row.payload && typeof row.payload.a_at === 'number')
+        .filter((row) => listed(row.song_a) && listed(row.song_b) && row.payload && typeof row.payload.a_at === 'number')
         .map((row): BrowserDiscovery => ({
+          ...(away.has(row.song_a) || away.has(row.song_b)
+            ? {
+              elsewhere: ([[row.song_a, row.title_a], [row.song_b, row.title_b]] as const)
+                .filter(([id]) => away.has(id))
+                .map(([id, title]) => ({ song: id, title, device: away.get(id) ?? null })),
+            }
+            : {}),
           id: ACCOUNT_BASE + row.id, song_a: row.song_a, song_b: row.song_b, title_a: row.title_a, title_b: row.title_b,
           artist_a: row.artist_a, artist_b: row.artist_b, score: row.score,
           status: row.status === 'approved' || row.status === 'rejected' ? row.status : 'new',

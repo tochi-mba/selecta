@@ -25,8 +25,13 @@ export const AUDITION_S = 20;
 const LIMIT = 40;
 
 /** `playable`: its file is on this device, so it can be measured and heard here. `hearable`:
- * it plays from this browser at all, from this device or from the cloud library. */
-export type DiscoverySong = { id: number; title: string; artist: string; playable: boolean; hearable?: boolean };
+ * it plays from this browser at all, from this device or from the cloud library. `heldElsewhere`:
+ * it plays from neither, but another of the member's devices holds it (ADR-0475 holdings), named
+ * when the holdings say which. */
+export type DiscoverySong = {
+  id: number; title: string; artist: string; playable: boolean; hearable?: boolean;
+  heldElsewhere?: { device: string | null };
+};
 
 export type BrowserDiscovery = {
   id: number; song_a: number; song_b: number; title_a: string; title_b: string;
@@ -40,6 +45,9 @@ export type BrowserDiscovery = {
     bpm_a?: number; bpm_b?: number;
   };
   score: number;
+  /** An account pair with a song this browser can't play, held on another device
+   * (cloud.harmonic_elsewhere): it is listed to answer, never to hear here. */
+  elsewhere?: { song: number; title: string; device: string | null }[];
 };
 
 /** How far the account's own sweep has got (`cloud.harmonic_matches`, engine_store.harmonic):

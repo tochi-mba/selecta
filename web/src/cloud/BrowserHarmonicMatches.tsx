@@ -14,7 +14,7 @@ import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { answersShapeMixesOn, harmonicBackgroundOn, harmonicMatchesOn } from './accountDiscoveries';
 import type { AccountProgress, BrowserAudition, BrowserDiscovery, ChordAudition, EdgeAudition, ProfileProgress } from './deviceMusicDiscoveries';
 import { chordSteps, makeChordAudition } from './harmonicAudition';
-import { accountWords, emptyWords, introWords } from './harmonicWords';
+import { accountWords, elsewhereWords, emptyWords, introWords } from './harmonicWords';
 import { PageLink } from '../shell/PageLink';
 import { RestingPair, useFeelAlive } from '../views/Links';
 import { LucyHookButton } from '../views/LucyHookButton';
@@ -128,6 +128,8 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home, upload =
   // an account pair is a chord match: with cloud.harmonic_matches it is heard as the Desktop's is
   const fromAccount = item?.payload.method === 'chord_sequence_account';
   const chordsHere = !!item && fromAccount && whole;
+  // cloud.harmonic_elsewhere: a song held only on another device lists the pair to answer, never to hear
+  const away = item?.elsewhere ?? [];
 
   const forget = () => {
     const kept = audition.current;
@@ -333,8 +335,9 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home, upload =
               {item.payload.transpose !== 0 && ` Their profiles line up most closely with one moved ${Math.abs(item.payload.transpose)} semitone${Math.abs(item.payload.transpose) === 1 ? '' : 's'}, but the keys already sit together, and the preview plays both as recorded.`}
             </p>
             )}
+            {away.length > 0 && <p className="hint">{elsewhereWords(away)}</p>}
             <div className="discovery-actions">
-              <button className="primary discovery-hear" disabled={getting} onClick={() => (step !== null ? stop() : void hear(item))}>
+              <button className="primary discovery-hear" disabled={getting || away.length > 0} onClick={() => (step !== null ? stop() : void hear(item))}>
                 {getting ? 'Getting it ready…' : step !== null ? <><Icon name="stop" /> Stop</> : chordsHere ? <><Icon name="play" /> Hear blend</> : <><Icon name="play" /> Hear one into the other</>}
               </button>
               <LucyHookButton
@@ -348,7 +351,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home, upload =
                 <li key={label}>
                   <button
                     aria-current={step === index ? 'step' : undefined}
-                    disabled={getting}
+                    disabled={getting || away.length > 0}
                     onClick={() => { if (audition.current?.id === item.id) playPart(index); else void hear(item, index); }}
                   >
                     <span className="discovery-step-number" aria-hidden="true">{index + 1}</span> {label}

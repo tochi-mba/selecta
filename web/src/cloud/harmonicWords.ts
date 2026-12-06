@@ -64,6 +64,22 @@ export function accountWords(account: AccountProgress, deviceSongs: number, back
   return lines;
 }
 
+/** Why a chord match can't be heard here (cloud.harmonic_elsewhere): its song, or both, is only
+ * on another of the member's devices, named where the holdings say which. */
+export function elsewhereWords(away: readonly { title: string; device: string | null }[]): string {
+  const on = (device: string | null) => device ?? 'another of your devices';
+  const open = (device: string | null) => (device ? `Open SelectaDJ on ${device}` : 'Open SelectaDJ on the device that holds it');
+  if (away.length === 0) return '';
+  if (away.length === 1) {
+    return `${away[0].title} is only on ${on(away[0].device)}, so this match can’t be heard here. ${open(away[0].device)} to hear it, or answer from what you know of the two songs.`;
+  }
+  const [one, two] = away;
+  if (one.device === two.device) {
+    return `Both songs are only on ${on(one.device)}, so this match can’t be heard here. ${open(one.device)} to hear it, or answer from what you know of them.`;
+  }
+  return `${one.title} is only on ${on(one.device)} and ${two.title} only on ${on(two.device)}, so this match can’t be heard here. Answer from what you know of the two songs.`;
+}
+
 /** The empty list's words: why there is nothing to hear yet, and whether more can come. */
 export function emptyWords({ whole, account, deviceSongs, deviceDone }: {
   whole: boolean; account: AccountProgress | null; deviceSongs: number; deviceDone: boolean;

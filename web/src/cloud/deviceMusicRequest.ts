@@ -535,7 +535,12 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
       // heard from wherever each song plays, this device or the cloud library (`hearable`)
       return list.map((song) => {
         const where = availabilityOf(song, known);
-        return { id: song.id, title: song.title, artist: song.artist, playable: known.here.get(song.id) === 'here', hearable: where === 'here' || where === 'hosted' };
+        const held = where === 'elsewhere' ? known.elsewhere?.(song.id) : undefined;
+        return {
+          id: song.id, title: song.title, artist: song.artist, playable: known.here.get(song.id) === 'here', hearable: where === 'here' || where === 'hosted',
+          // only on another of the member's devices: named by the holdings, open ones first
+          ...(where === 'elsewhere' ? { heldElsewhere: { device: held?.online[0] ?? held?.before[0] ?? null } } : {}),
+        };
       });
     },
   }) : null;

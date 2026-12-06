@@ -2,7 +2,7 @@
 id: T-20261130-14fb
 title: Harmonic matches hides account pairs whose song is only on another device
 area: library
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-30
