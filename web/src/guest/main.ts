@@ -23,6 +23,7 @@ import { ApiError, call, h, patch, replace, Song, songLine, store } from '../roo
 import { art, bars, chip, empty, icon, IconName, outlineRow, songText, Tone } from './parts';
 import * as social from './social/social';
 import { beatStyle, beatTiming } from '../rooms/beat';
+import { QUICK_MS, quickPoll } from './quickPoll';
 import { placeLine, placeOf, rollPlace, sentMark, type Place } from './sent';
 import './guest.css';
 
@@ -230,9 +231,13 @@ async function join(button: HTMLButtonElement): Promise<void> {
   }
 }
 
+// T-20261124-ea27: when each of this guest's requests was first seen accepted
+const acceptedSince = new Map<string, number>();
+
 function schedule(): void {
   window.clearTimeout(timer);
-  const wait = Math.min(MAX_WAIT_MS, POLL_MS * 2 ** failures);
+  const quick = !failures && quickPoll(view?.my_requests, Date.now(), acceptedSince);
+  const wait = quick ? QUICK_MS : Math.min(MAX_WAIT_MS, POLL_MS * 2 ** failures);
   timer = window.setTimeout(() => { if (document.visibilityState === 'visible') void refresh(); else schedule(); }, wait);
 }
 

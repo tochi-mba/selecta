@@ -37,7 +37,7 @@ export const POLLING: readonly PollRule[] = [
   { file: 'views/Drafts.tsx', reads: '/drafts', everyMs: 4000, hidden: 'pauses', why: 'drafts list (useVisiblePoll)' },
   { file: 'views/Library.tsx', reads: '/library page shown', everyMs: '4000 while searching, else 15000', hidden: 'pauses', why: 'useVisiblePoll' },
   { file: 'views/Links.tsx', reads: '/discoveries, /links, /seams/{key}', everyMs: '15000, 6000, 1500 while a render runs', hidden: 'continues', why: 'lists use useVisiblePoll; the 1500 ms timer only waits on a render the person just asked for, and stops when it is done' },
-  { file: 'views/Requests.tsx', reads: '/requests, /requests/consider, /seams/{key}', everyMs: '4000, 5000, preview wait', hidden: 'pauses', why: 'the consider loop skips hidden ticks and runs again on return; the preview wait stops once the clip is ready' },
+  { file: 'views/Requests.tsx', reads: '/requests, /requests/consider, /seams/{key}', everyMs: '4000, 5000, preview wait', hidden: 'pauses', why: 'the consider loop skips hidden ticks and runs again on return, except in the tab whose own player is playing the music (requests.join_while_hidden, T-20261125-4891), so a room pick joins at an unattended party; the preview wait stops once the clip is ready' },
   { file: 'views/Start.tsx', reads: '/status while scanning', everyMs: 1000, hidden: 'pauses', why: 'useVisiblePoll, only during a scan' },
   { file: 'views/WorkshopPanels.tsx', reads: '/storage', everyMs: 15000, hidden: 'pauses', why: 'useVisiblePoll' },
   { file: 'views/Lucy.tsx', reads: '/lucy/status', everyMs: 5000, hidden: 'continues', why: 'only while Lucy cannot be reached, to notice it coming back (Library/Lucy programme)' },

@@ -11,8 +11,9 @@ import { asLocalFirst, connectOnThisDevice, seeded } from './localFirst';
 // - a cloud library (uploaded songs, the cloud studio on): the same shell, and the same Make a
 //   Mix, never the separate "Your mix" card it had before.
 //
-// The test server turns `cloud.one_shell` off by name so the older specs keep their pages (they
-// are the rollback), so each person's account answer is amended here, as localFirst.ts does.
+// The test server gives `cloud.one_shell` its default since the older pages were retired
+// (c1c56d7b); each person's account answer still names the flags this walk needs, as
+// localFirst.ts does, so the walk holds whatever a build's default becomes.
 // With ONE_SHELL_SHOTS set to a folder, Make a Mix is saved there for both accounts at 1440 and
 // 390 pixels wide.
 
