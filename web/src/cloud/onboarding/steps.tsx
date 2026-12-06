@@ -14,6 +14,7 @@ import { CancelImportButton, checkedOf, ImportProgressLine, ResumeOfferNotice } 
 import type { AudioSession, SpineDeps, WakeSentinel } from './deps';
 import { forkToController, ImportTally, OutputRoute, settle, skipPlayback, SpineState } from './state';
 import { reuseWords } from '../importAnnouncer';
+import { ArrivingCovers } from './ArrivingCovers';
 
 /** The steps of the onboarding spine (ADR-0463). Each one says plainly what is happening and
  * what is not, and records its own outcome through `onChange`. No step says install, upload or
@@ -123,6 +124,8 @@ export function VerifyStep({ state, onChange, live, earlyContinue, onStop, onCon
           valueText={known ? `${checked} of ${live.total} files` : undefined}
         />
         <ImportProgressLine live={live} className="cloud-actions" />
+        {/* cloud.connect_covers: the files' own covers pour in as they are checked */}
+        {!live.elsewhere && <ArrivingCovers />}
         {live.current && !live.elsewhere && <p className="cloud-hint" dir="auto">Now: {live.current}</p>}
         <div className="cloud-actions">
           {earlyContinue && <button type="button" className="primary" onClick={onContinueEarly}>Continue while it finishes</button>}
@@ -166,6 +169,7 @@ export function VerifyStep({ state, onChange, live, earlyContinue, onStop, onCon
               ? `${live.registered} of ${live.total} checked so far. You can keep going; checking continues in the background.`
               : `${live.registered} checked so far. SelectaDJ is still counting the files in that folder.`}
         </p>
+        <ArrivingCovers />
         {live.current && <p className="cloud-hint" dir="auto">Now: {live.current}</p>}
         <div className="cloud-actions">
           {earlyContinue && <button type="button" className="primary" onClick={onContinueEarly}>Continue while it finishes</button>}

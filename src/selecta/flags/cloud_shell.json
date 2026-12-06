@@ -196,6 +196,16 @@
       "default": true,
       "kind": "release",
       "owner": "library"
+    },
+    "cloud.connect_covers": {
+      "label": "Covers arrive while your music is checked",
+      "about": "While onboarding checks a connected folder, the covers inside the songs' own files appear beside the count as they are read: one picture at a time, at most one every 1.2 seconds and only while the step is on screen, so the import is never slowed (the rest of the covers still wait until the import goes quiet). Real covers only (ADR-0478): a file without a picture adds nothing and nothing is drawn in its place, and the pictures stay on this device. Off: the step shows its count and bar as before.",
+      "requires": ["library.art_embedded"],
+      "surfaces": ["cloud.home"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
     }
   }
 }

@@ -2,7 +2,7 @@
 id: T-20261125-c52a
 title: Onboarding Connect: covers pour in as files are checked
 area: library
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-25

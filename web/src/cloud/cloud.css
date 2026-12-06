@@ -474,6 +474,9 @@
 }
 .cloud-spine-later { justify-self: start; }
 .cloud-spine-progress { width: min(100%, 420px); }
+/* cloud.connect_covers: the covers read so far, newest last, in one quiet row (ArrivingCovers.tsx) */
+.cloud-arriving-covers { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.cloud-arriving-covers img { display: block; width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-mark); }
 .cloud-spine-status { color: var(--text-soft); }
 .cloud-spine-start { font-size: var(--text-lg); }
 .cloud-spine-routes { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-1); width: 100%; }
