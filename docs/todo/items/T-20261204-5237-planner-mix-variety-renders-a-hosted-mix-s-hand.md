@@ -2,7 +2,7 @@
 id: T-20261204-5237
 title: planner.mix_variety renders a hosted mix's hand-offs one after another
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-04

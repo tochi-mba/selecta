@@ -270,6 +270,7 @@ def test_with_mix_variety_a_hand_off_waits_for_the_one_before(monkeypatch):
     out, asked = _mix_seams(monkeypatch, [queued, queued], variety=True)
     assert [index for index, _ in asked] == [0]
     assert out.seams[1]["state"] == "queued" and out.seams[1]["seam_key"] is None
+    assert out.seams[1]["in_turn"] is True  # the page says it waits for the one before it
     assert out.wanted == [("want", 0)] and out.later == [None]
     out, asked = _mix_seams(monkeypatch, [queued, queued], variety=False)
     assert [index for index, _ in asked] == [0, 1] and asked[1][1] is None

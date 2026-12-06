@@ -3,8 +3,9 @@ import { setFlags } from '../flags';
 import type { Request } from './accountFacts';
 import { cloudExportParts } from './cloudExport';
 import {
-  askPair, CloudSeams, earlierMoves, mixSoFar, RECENT_MOVES, settledOf, STRAIGHT, type CloudPair, type SeamAnswer, type SettledSeam,
+  askPair, CloudSeams, earlierMoves, mixSoFar, pairKey, RECENT_MOVES, settledOf, STRAIGHT, type CloudPair, type SeamAnswer, type SettledSeam,
 } from './cloudSeams';
+import { seamWords } from './hosted/hostedWords';
 
 // The context a cloud hand-off is asked with, as a hosted mix asks (src/selecta/hosted_mix_seams.py
 // and hosted_context.py). A clip that starts inside the seam before is asked for again from that
@@ -196,5 +197,42 @@ describe('the export asks for the seams playback asks for', () => {
       { a: 2, b: 3, move: null, lane: 'standard', used_moves: { echo_out: 1 }, recent_moves: ['echo_out'] },
       { a: 2, b: 3, move: null, lane: 'standard', used_moves: { echo_out: 1 }, recent_moves: ['echo_out'], leave_after: 12 },
     ]);
+  });
+});
+
+describe('playback and the export count the same mix (T-20261204-5237)', () => {
+  const four = [{ song_id: 1, duration: 100 }, { song_id: 2, duration: 120 }, { song_id: 3, duration: 90 }, { song_id: 4, duration: 80 }];
+  const pairs = [pair(1, 2, null, 100), pair(2, 3, null, 220), pair(3, 4, null, 310)];
+  const answers = (body: Body): SeamAnswer => (body.a === 1 ? ready(80, 12, { techniques: ['bass_swap', 'eq_blend'] }) : body.a === 2 ? ready(14, 6, { move: 'echo_out' }) : ready(10, 4));
+
+  it('a player that starts part way asks the hand-offs before it for their answers, in order, and names them as the export does', async () => {
+    setFlags({ ...ON, 'planner.mix_variety': true });
+    const exported = route(answers);
+    await cloudExportParts(four, { ...exported, inCloud: async (ids: readonly number[]) => new Set(ids), decode: async () => clipAudio as never, usual: async () => new ArrayBuffer(1), connection: null, sleep: async () => undefined }, new AbortController().signal);
+    const played = route(answers);
+    const fetched: string[] = [];
+    const cloud = new CloudSeams({ ...played, fetchBytes: async (url) => { fetched.push(url); return played.fetchBytes(url); }, sleep: async () => undefined, on: () => true, decode: async () => clipAudio });
+    cloud.follow(pairs, 2);
+    await expect.poll(() => played.bodies.filter((body) => body.a === 3).length).toBe(1);
+    // the two before it on the standard lane, for their answers alone: no clip fetched for them
+    expect(played.bodies.slice(0, 2).map((body) => [body.a, body.lane])).toEqual([[1, 'standard'], [2, 'standard']]);
+    expect(played.bodies.map((body) => without(body, 'lane'))).toEqual(exported.bodies.map((body) => without(body, 'lane')));
+    expect(played.bodies[2]).toMatchObject({ played: [{ move: 'bass_swap_blend', at: 100 }, { move: 'echo_out', at: 220 }], at: 310 });
+    await expect.poll(() => fetched.length).toBe(1);
+    cloud.dispose();
+  });
+
+  it('keys a hand-off by its second of the mix with planner.mix_variety, so the same pair twice is two hand-offs', () => {
+    setFlags({ ...ON, 'planner.mix_variety': true });
+    expect(pairKey(pair(1, 2, null, 100.4))).toBe(pairKey(pair(1, 2, null, 100.2)));
+    expect(pairKey(pair(1, 2, null, 100))).not.toBe(pairKey(pair(1, 2, null, 300)));
+    setFlags(ON);
+    expect(pairKey(pair(1, 2, null, 100))).toBe(pairKey(pair(1, 2, null, 300)));
+  });
+
+  it('says a hosted hand-off waiting its turn waits for the one before it, not for a server', () => {
+    const waiting = { index: 1, state: 'queued', planned_move: 'echo_out' };
+    expect(seamWords(waiting).words).toBe('Echo out: waiting for a server');
+    expect(seamWords({ ...waiting, in_turn: true }).words).toBe('Echo out: made once the transition before it is ready');
   });
 });

@@ -93,9 +93,9 @@ def live(monkeypatch):
     return found
 
 
-def _estimate(durations, *, slots=1, now=1_000.0, later=(), others=()):
+def _estimate(durations, *, slots=1, now=1_000.0, later=(), others=(), in_turn=()):
     return hosted_estimate.mix_estimate(None, "ws", durations, slots=slots, now=now,
-                                        later_seams=later, others=others)
+                                        later_seams=later, others=others, in_turn=in_turn)
 
 
 def test_transition_times_are_measured_per_planned_move(live):
@@ -125,6 +125,23 @@ def test_running_and_queued_jobs_are_laid_onto_the_workers_slots(live):
     assert _estimate(durations, slots=2)["estimate_s"] == 120
     # hand-offs still waiting for their analysis count as transitions to come
     assert _estimate(durations, slots=1, later=["cut_on_one"])["estimate_s"] == 260
+
+
+def test_hand_offs_waiting_their_turn_are_made_one_after_another(live):
+    """T-20261204-5237: with planner.mix_variety each hand-off is asked for once the one before
+    it has its answer, so a mix's transitions run back to back however many workers there are,
+    and the estimate says so."""
+    durations = _durations(by_style={"blend": [120.0], "cut_on_one": [40.0]})
+    live.append(_job("seam.render", "running", style="blend", created=0.0, started=940.0))
+    # the running one has 60 s left; then each waiting one in turn, never side by side
+    found = _estimate(durations, slots=4, in_turn=["blend", "cut_on_one", None])
+    assert found["estimate_s"] == 60 + 120 + 40 + 150
+    assert found["work"] == {"queued": 3, "running": 1, "slots": 4}
+    # without variety the same three, waiting for analysis, share the four slots
+    assert _estimate(durations, slots=4, later=["blend", "cut_on_one", None])["estimate_s"] == 150
+    # nothing running or queued yet: the chain alone, still back to back
+    live.clear()
+    assert _estimate(durations, slots=2, in_turn=["cut_on_one", "cut_on_one"])["estimate_s"] == 80
 
 
 def test_no_estimate_once_a_running_job_has_outrun_its_measured_time(live):

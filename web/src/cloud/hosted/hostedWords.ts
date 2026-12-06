@@ -93,10 +93,12 @@ export function moveName(move: string | null | undefined): string {
 }
 
 /** `key_move`: a made key-moved blend (cloud.key_moved_blend, hosted_pairs._key_move), with what it
- * did to the incoming song in words. */
+ * did to the incoming song in words. `in_turn`: with planner.mix_variety a hand-off is asked for
+ * only once the one before it has its answer (hosted_mix_seams.py), so it waits for that one, not
+ * for a server. */
 export type Seam = {
   index: number; state: string; planned_move: string | null; move?: string | null; passed?: boolean | null; fell_back?: boolean | null; why?: string;
-  key_move?: { semitones: number; words: string } | null;
+  key_move?: { semitones: number; words: string } | null; in_turn?: boolean;
 };
 
 /** A hand-off's line under its song in the track list. */
@@ -106,7 +108,7 @@ export function seamWords(seam: Seam): { words: string; tone: 'ok' | 'working' |
   switch (seam.state) {
     case 'ready': return { words: seam.passed === false ? `${name} into the next song${moved} (a near miss on its checks)` : `${name} into the next song${moved}`, tone: 'ok' };
     case 'running': return { words: `${name}: rendering now`, tone: 'working' };
-    case 'queued': return { words: `${name}: waiting for a server`, tone: 'working' };
+    case 'queued': return { words: seam.in_turn ? `${name}: made once the transition before it is ready` : `${name}: waiting for a server`, tone: 'working' };
     case 'waiting_for_analysis': return { words: 'Waiting for both songs to be analysed', tone: 'working' };
     case 'refused': return { words: `Plays as a straight change: ${seam.why ?? 'the server was busy'}`, tone: 'problem' };
     case 'failed': return { words: `Plays as a straight change: ${seam.why ?? 'the transition could not be rendered'}`, tone: 'problem' };

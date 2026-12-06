@@ -14,8 +14,10 @@ each earlier transition as the technique ledger keeps it (`played`: its move, th
 seam used, and the second of the mix it played at, with `at` for this one), which the worker
 plans inside (`planner_core.finish.in_mix`). That context is part of the seam's key, so a
 hand-off is asked for only once every hand-off before it has its answer (ready, failed or
-refused); until then it waits its turn, queued with no job. Each second of the mix is counted
-from the songs' own lengths, as if each played whole, so it is known before any seam is made.
+refused); until then it waits its turn, queued with no job and marked `in_turn`, so the page
+says what it waits for and the estimate counts the mix's transitions back to back
+(`hosted_estimate.mix_estimate`, T-20261204-5237). Each second of the mix is counted from the
+songs' own lengths, as if each played whole, so it is known before any seam is made.
 """
 
 from __future__ import annotations
@@ -76,6 +78,7 @@ def _waiting(index: int, move: str | None) -> dict[str, Any]:
         "passed": None,
         "fell_back": None,
         "checks": None,
+        "in_turn": True,
         "behind": True,
     }
 

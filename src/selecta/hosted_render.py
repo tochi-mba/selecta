@@ -895,14 +895,16 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
         # how many jobs each has reaches the estimate (hosted_estimate, T-20261125-7aac)
         others = hosted_estimate.others_on_pool(system, "cpu-heavy", workspace_id)
     with transaction(engine, workspace_id) as conn:
-        # after the jobs above are made, so they count; hand-offs still waiting for analysis, or
-        # their turn (hosted_mix_seams), count as transitions to come
+        # after the jobs above are made, so they count; hand-offs still waiting for analysis
+        # count as transitions to come, and those waiting their turn (hosted_mix_seams) as
+        # transitions made one after another once everything else is done
         later = [seam["planned_move"] for seam in seams
-                 if seam["state"] == "waiting_for_analysis"
-                 or (seam["state"] == "queued" and seam.get("seam_key") is None)]
+                 if seam["state"] == "waiting_for_analysis"]
+        in_turn = [seam["planned_move"] for seam in seams
+                   if seam["state"] == "queued" and seam.get("seam_key") is None]
         left = hosted_estimate.mix_estimate(
             conn, workspace_id, hosted_estimate.Durations(conn, workspace_id, FIRST_GUESS_S),
-            slots=slots, now=db_now(conn), later_seams=later, others=others)
+            slots=slots, now=db_now(conn), later_seams=later, others=others, in_turn=in_turn)
         paused = hosted_caps.used_up(conn, workspace_id, hosted_caps.TRANSITIONS,
                                      refused=True) if capped else None
     if timeline["complete"]:
