@@ -131,7 +131,12 @@ float32 (kept as it is where `ease` is 1), so the first and last 1,323 samples a
 
 **in_context.** Native A from `a_source_start - before` to 30 ms past the clip's start, times A's
 gain; the clip; native B from 30 ms before `b_source_end` for `after` seconds, times B's gain.
-Each join is a 1,323-sample linear crossfade (`linspace(0, 1, 1323)` float32), then `limit`.
+Each join is a 1,323-sample linear crossfade (`linspace(0, 1, 1323)` float32), then `limit`
+over the whole. With `render.limit_span_everywhere` on (off until the owner has listened,
+T-20261204-49de) nothing is limited again (`inContext(..., { asPlayed: true })`): the clip was
+limited where it mixes and the songs play as they are, as the player joins them. Measured on the
+golden songs at their own level the whole limit moved them by under 0.01 dB; a song playing 5 dB
+hot it turned down by up to 4.1 dB in the preview, where the mix plays it as it is.
 
 ## audit(), check by check
 

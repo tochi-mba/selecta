@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from selecta import audio as audio_io
-from selecta import jobs
+from selecta import flags, jobs
 from selecta.config import SAMPLE_RATE
 from selecta.render import dsp, limit_span
 from selecta.render import duck as low_duck
@@ -421,7 +421,10 @@ def in_context(
     """Native A, the clip, then native B: what a listener actually hears.
 
     Returns the audio and the offset where the clip begins. The seams are short linear
-    crossfades, because each side holds the same song at the same position.
+    crossfades, because each side holds the same song at the same position. With
+    `render.limit_span_everywhere` on, nothing is limited again: the clip was limited where it
+    mixes (`limit_span`) and the songs play as they are, as the player joins them; off, the whole
+    preview runs through the limiter, as it always did (T-20261204-49de).
     """
     cache = cache or SongCache()
     resolver = resolver or LocalFiles()
@@ -457,4 +460,6 @@ def in_context(
     faded_tail = tail.copy()
     faded_tail[:seam] *= fade_up
     out[tail_at : tail_at + tail.shape[0]] += faded_tail
+    if flags.on("render.limit_span_everywhere"):
+        return out, clip_at / SAMPLE_RATE
     return dsp.limit(out), clip_at / SAMPLE_RATE

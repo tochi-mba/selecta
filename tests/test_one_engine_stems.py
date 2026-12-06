@@ -19,7 +19,7 @@ from selecta.audit.checks import AuditReport, Check
 from selecta.config import SAMPLE_RATE, Settings
 from selecta.lyrics.align import Word
 from selecta.planner.memory import SeamMemory
-from selecta.render import dsp
+from selecta.render import dsp, limit_span
 from selecta.render.engine import SongCache
 from selecta.render.engine import render as engine_render
 from selecta.render.script_json import from_json, to_json
@@ -261,6 +261,46 @@ def test_flag_off_plays_the_old_intertwine_mix(tmp_path, fake_stems, monkeypatch
             )
         assert np.array_equal(dry, mixed * 10.0 ** (song.gain_db / 20.0)), side
     assert np.array_equal(result.audio, dsp.limit(result.a_dry + result.b_dry))
+
+
+# --- render.limit_span_everywhere: the old mixes let their limiter go at each end (49de) ---------
+
+
+def _loud(dry: np.ndarray) -> np.ndarray:
+    """The old mix lifted 6 dB, so the limiter acts all through it, its ends included."""
+    return dry * np.float32(2.0)
+
+
+def test_the_old_studio_mix_lets_its_limiter_go_at_each_end(studio, monkeypatch):
+    a, b, settings, folder, session = studio
+    flags.use("-render.one_engine render.limit_span_everywhere")
+    monkeypatch.setattr(studio_module, "_lane_gain", lambda *args: _loud(_lane_gain(*args)))
+    rendered = render_shape(a, b, folder, session, START_SHAPE, settings=settings)
+    mixed = rendered.a_dry + rendered.b_dry
+    join = limit_span.join_samples()
+    # the cloud's Studio worker plays this mix: its ends are the songs, as render() leaves a clip's
+    assert np.array_equal(rendered.audio, limit_span.limit(rendered.script, mixed))
+    assert np.array_equal(rendered.audio[:join], mixed[:join])
+    assert np.array_equal(rendered.audio[-join:], mixed[-join:])
+    # where they mix, the peaks are held as before
+    assert np.max(np.abs(rendered.audio)) < np.max(np.abs(mixed))
+    flags.use("-render.one_engine")
+    whole = render_shape(a, b, folder, session, START_SHAPE, settings=settings)
+    assert np.array_equal(whole.audio, dsp.limit(mixed))
+    assert not np.array_equal(whole.audio[:join], mixed[:join])
+
+
+def test_the_old_intertwine_mix_lets_its_limiter_go_at_each_end(tmp_path, fake_stems):
+    a, b = _intertwine_pair(tmp_path)
+    flags.use("-render.one_engine render.limit_span_everywhere")
+    result = intertwine_module.render_intertwined(Settings(tmp_path / "home"), a, b)
+    mixed = result.a_dry + result.b_dry
+    join = limit_span.join_samples()
+    span = (0, mixed.shape[0])
+    held = dsp.limit(mixed, release_ms=limit_span.RELEASE_MS, span=span, edge=join)
+    assert np.array_equal(result.audio, held)
+    assert np.array_equal(result.audio[:join], mixed[:join])
+    assert np.array_equal(result.audio[-join:], mixed[-join:])
 
 
 def test_flag_on_intertwine_goes_through_the_engine(tmp_path, fake_stems, monkeypatch):

@@ -62,6 +62,8 @@ SEAM_BASELINE = MappingProxyType(
         "planner.style_trajectory": True,
         "planner.true_key": True,
         "render.device_stretch": False,
+        # Studio and intertwined clips cached before it held their ends with the limiter
+        "render.limit_span_everywhere": False,
         "render.low_duck": False,
         "render.one_engine": True,
         "render.repair": True,

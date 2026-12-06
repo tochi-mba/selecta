@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inContext, type Rendered, type SourceProvider } from './engine';
 import { governed, holdSamples, joinSamples, limitSamples, limitSpan } from './limitSpan';
 import { limit, limitMeasured, truePeaks } from './peakLimit';
 import { SAMPLE_RATE } from './script';
@@ -90,5 +91,27 @@ describe('limit with a span', () => {
     // the envelope handed to the audit is the returned clip's own
     const again = truePeaks(out, middle[0], middle[0] + 4096);
     expect(peaks.subarray(middle[0], middle[0] + 4096)).toEqual(again.subarray(middle[0], middle[0] + 4096));
+  }, 60_000);
+});
+
+describe('the clip in context (render.limit_span_everywhere, T-20261204-49de)', () => {
+  // two songs of a tone loud enough, at their -3 dB, for the limiter to act on them
+  const songs = loudTone(40).map((channel) => channel.map((value) => value * 2));
+  const provider: SourceProvider = { samples: () => ({ channels: songs, sampleRate: SAMPLE_RATE }) };
+  const blend = script(BLEND);
+  const clip = loudTone(10).map((channel) => channel.map((value) => value * 0.5));
+  const rendered: Rendered = { script: blend, audio: clip, aDry: clip, bDry: clip, driftMs: { a: 0, b: 0, nudge: 0 }, nudgeSeconds: 0, implementation: 'test', truePeakDb: -7 };
+
+  it('joins the songs to the clip as the player does, limiting nothing again, when asked to', () => {
+    const played = inContext(rendered, 3, 3, provider, { asPlayed: true });
+    const at = Math.round(played.clipAt * SAMPLE_RATE);
+    const seam = Math.trunc(0.03 * SAMPLE_RATE);
+    const gain = 10 ** (-3 / 20);
+    // A as it plays before the clip (its facts' gain), the clip as rendered after the join
+    for (const index of [0, 1000, at - 1]) expect(played.audio[0][index]).toBeCloseTo(songs[0][30 * SAMPLE_RATE - 3 * SAMPLE_RATE + index] * gain, 6);
+    expect(played.audio[0].subarray(at + seam, at + clip[0].length - seam)).toEqual(clip[0].subarray(seam, clip[0].length - seam));
+    // limited whole, as before, the songs' own peaks come down
+    const whole = inContext(rendered, 3, 3, provider);
+    expect(largest(whole.audio[0], 0, at)).toBeLessThan(largest(played.audio[0], 0, at));
   }, 60_000);
 });
