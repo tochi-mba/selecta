@@ -2,7 +2,7 @@
 id: T-20261126-83c2
 title: Decide whether Desktop and Cloud Lucy can share one set of conversation tables
 area: lucy
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-26
