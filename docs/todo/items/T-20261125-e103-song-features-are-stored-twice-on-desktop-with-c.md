@@ -2,7 +2,7 @@
 id: T-20261125-e103
 title: Song features are stored twice on Desktop with core.engine_store on
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25

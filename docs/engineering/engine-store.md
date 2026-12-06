@@ -153,7 +153,10 @@ Features are reached through the `ArtifactStore` port by
 `features_key(workspace, content_hash, analysis.version)`: a derived key of kind `features`,
 one slot (`current`), file `features.npz`. On Desktop the store is `library.artifacts_for` (the
 home's `artifacts/` folder). A Desktop song without a hash or artifact is read from
-`features/{song_id}.npz`, which is never deleted.
+`features/{song_id}.npz`, which is never deleted. `cache_care` removes a stored features folder
+that no analysed song can ask for any more (its song removed, its file changed, or measured by an
+older analysis), once every analysed song's hash or audio id is known and the folder is over an
+hour old.
 
 The content hash is the SHA-256 of the file's bytes, as Cloud's catalogue keys a song. With the
 flag on, analysis hashes the file before decoding it, publishes the features under that key as
@@ -224,4 +227,4 @@ Still on raw `sqlite3` with the flag on, on 2026-11-26. Counts are `.execute`/`.
 | The upgrade backup and stamp | `local_upgrade.py` (4) |
 | Whole-file tools (copy and check whole files; must not open the store for writing) | `homes.py` (14), `recovery.py` (9), `backup.py` (8) |
 | Development only | `devstack/identity_store.py` (32) |
-| Left with a reason (to-do T-20261126-1e71) | `cache_care.tidy_database` (10: page counts, incremental vacuum, `VACUUM`, which no transaction may hold), `api.py`'s `/api/ready` probe (1, read-only), `workers/local_seams.py`, `workers/local_analysis.py` (1 each, read-only, `work.sqlite`, not the library), `engine_store/library.py` (3: the stamp and file name the store is found by) |
+| Left with a reason (to-do T-20261126-1e71) | `cache_care.tidy_database` (10: page counts, incremental vacuum, `VACUUM`, which no transaction may hold), `api.py`'s `/api/ready` probe (1, read-only), `workers/local_seams.py`, `workers/local_analysis.py` (1 each, read-only, `work.sqlite`, not the library), `engine_store/library.py` (4: the stamp and file name the store is found by, asked once per `db.connect` connection, and whether every adopted table is whole) |

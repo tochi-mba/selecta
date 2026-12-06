@@ -8,9 +8,11 @@ deletes anything):
 - Crash leftovers: half-written `.part` and `.tmp` files, a stem window whose separation never
   finished, and a seam folder with no record in it. Anything younger than `CRASH_GRACE_S` is left,
   since another process may still be writing it.
-- Orphans: feature files for songs no longer in the library, seams for songs that have gone or
-  rendered by an older engine (their keys can never be asked for again), and stem windows whose
-  source file has gone or changed since.
+- Orphans: feature files for songs no longer in the library, features the engine store keeps
+  by content that no analysed song can ask for any more (its song removed, its file changed, or
+  measured by an older analysis), seams for songs that have gone or rendered by an older engine
+  (their keys can never be asked for again), and stem windows whose source file has gone or
+  changed since.
 - Covers: the song files' own pictures kept for a file version no song has any more, and
   pictures no kept file names (ADR-0478; reading them again is cheap and automatic).
 - Age: stem windows nobody has used for `STEM_MAX_AGE_S`. They are the largest thing cached
@@ -268,6 +270,7 @@ def _orphans(
         for path in settings.features_dir.glob("*.npz"):
             if path.stem.isdigit() and int(path.stem) not in songs:
                 _remove(path, "features of a removed song", swept)
+    _stored_features(settings, conn, now, swept)
     seams = settings.renders_dir / "seams"
     if seams.is_dir():
         for meta in seams.glob("*/seam.json"):
@@ -312,6 +315,50 @@ def _orphans(
                     _remove(folder, "stems of a changed file", swept)
             except OSError:
                 continue
+
+
+def _stored_features(
+    settings: Settings, conn: sqlite3.Connection, now: float, swept: Swept
+) -> None:
+    """Features the engine store keeps by content in the home's `artifacts` (T-20261125-e103):
+    one folder per key (`engine_store.songs.features_key` and `audio_features_key`), named by a
+    hash of what it was made from, so the folders still wanted are worked out from the library's
+    rows: each analysed song's file hash and audio id at its analysis version. While an analysed
+    song's hash and audio id are both unknown (its file changed, the hash job not yet back) it
+    could ask for any of them, so nothing goes until they are known. A folder younger than
+    `CRASH_GRACE_S` stays: an analysis publishes its features before it writes the row."""
+    from selecta.engine_store import library, library_rows
+    from selecta.engine_store.songs import FEATURES_KIND, audio_features_key, features_key
+    from selecta.persistence import LOCAL_WORKSPACE
+
+    root = library.artifacts_for(settings).root / "w" / LOCAL_WORKSPACE / FEATURES_KIND
+    if not root.is_dir():
+        return
+    with library_rows.reading(conn) as source:
+        columns = {row[1] for row in source.execute("PRAGMA table_info(songs)")}
+        if "content_hash" not in columns:
+            return  # a file never stamped by the engine store has stored nothing by content
+        audio = "s.audio_id" if "audio_id" in columns else "NULL"
+        analysed = source.execute(
+            f"SELECT s.content_hash, {audio}, a.version FROM songs AS s "  # noqa: S608
+            "JOIN analysis AS a ON a.song_id = s.id WHERE a.version IS NOT NULL"
+        ).fetchall()
+    wanted: set[str] = set()
+    for content_hash, audio_id, version in analysed:
+        if not content_hash and not audio_id:
+            return
+        if audio_id:
+            wanted.add(audio_features_key(LOCAL_WORKSPACE, str(audio_id), int(version)))
+        if content_hash:
+            wanted.add(features_key(LOCAL_WORKSPACE, str(content_hash), int(version)))
+    # a key is w/{workspace}/{kind}/{hash}/attempts/{attempt}/{name}: its folder is the hash
+    keep = {key.split("/")[3] for key in wanted}
+    for folder in root.iterdir():
+        if folder.name in keep or not folder.is_dir() or not _within(root, folder):
+            continue
+        if any(_age(path, now) <= CRASH_GRACE_S for path in (folder, *folder.rglob("*"))):
+            continue
+        _remove(folder, "stored features no song asks for", swept)
 
 
 def _song_orphans(settings: Settings, songs: set[int], swept: Swept) -> None:
