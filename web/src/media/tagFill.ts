@@ -74,3 +74,28 @@ export async function fillTags(request: Request, store: MediaStore, folderId: st
   }
   return read;
 }
+
+/** A song read by an older tag reader that is not in a watched folder (a loose file, a plain
+ * folder pick) can only be read again when its file is open on this device anyway: when it plays.
+ * Its tags are read from the file already open and the genre and year it carries are sent the
+ * same fill-only way. Quiet: a failure leaves it for its next play. */
+export async function fillTagsFromFile(request: Request, store: MediaStore, songId: number, file: File): Promise<boolean> {
+  const song = await store.get(songId);
+  if (!song || (song.tagsRead ?? 0) >= TAGS_READ) return false;
+  try {
+    const tags = await readFileTags(file);
+    if (tags?.genre || tags?.year) {
+      const payload = { songs: [{
+        content_sha256: song.identity.content_sha256, title: song.identity.title, artist: song.identity.artist,
+        ...(tags.genre ? { genre: tags.genre } : {}), ...(tags.year ? { release_year: tags.year } : {}), fill_only: true as const,
+      } satisfies Filled] };
+      assertNoPath(payload);
+      await postJson(request, '/api/local-media/songs', payload);
+    }
+    const now = await store.get(songId);
+    if (now) await store.put({ ...now, tagsRead: TAGS_READ });
+    return true;
+  } catch {
+    return false;
+  }
+}

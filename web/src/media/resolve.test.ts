@@ -4,6 +4,7 @@ import { MediaStore } from './store';
 import { fileSha256 } from './identity';
 import type { StoredSong } from './store';
 import { bytesFile, fakeHandle } from './testFixtures';
+import { TAGS_READ } from './tags';
 
 const noCache = async () => null;
 
@@ -33,6 +34,19 @@ describe('makeResolver', () => {
     expect(track).not.toBeNull();
     expect(track?.id).toBe(1);
     expect(new TextDecoder().decode(await track!.data())).toBe('abc');
+  });
+
+  it('tells the tag filler once a loose file plays as itself, only while its tags are unread (a8fa)', async () => {
+    const file = bytesFile('abc', 'b.mp3');
+    const song = handleSong(2, fakeHandle(file));
+    song.identity.content_sha256 = await fileSha256(file);
+    const opened = vi.fn();
+    const resolve = makeResolver(await storeWith(song, { ...song, songId: 3, tagsRead: TAGS_READ }), noCache, undefined, { onFileOpened: opened });
+    await (await resolve(2))!.data();
+    expect(opened).toHaveBeenCalledWith(2, file);
+    opened.mockClear();
+    await (await resolve(3))!.data();
+    expect(opened).not.toHaveBeenCalled();
   });
 
   it('returns null for a revoked handle, so the engine shows unavailable_here', async () => {

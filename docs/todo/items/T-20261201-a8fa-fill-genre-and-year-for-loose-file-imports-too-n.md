@@ -2,7 +2,7 @@
 id: T-20261201-a8fa
 title: Fill genre and year for loose-file imports too, not only watched folders
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-01
