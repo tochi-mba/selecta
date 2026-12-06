@@ -27,6 +27,8 @@ depends on a cron somebody forgot:
 | `autoscale` | 30 s | Size each worker pool and tell the launcher (`work.autoscale_leader`) |
 | `dmca_renewal` | 24 h | Owner alert as the DMCA agent's renewal nears (`admin.dmca`) |
 | `emails` | 60 s | Long-job and over-quota emails, each once (`notify.emails`) |
+| `lapsed_originals` | 1 h | Uploads of Free accounts a year over the limit, after warnings |
+| `lucy_retention` | 24 h | Lucy conversations unused for 24 months (`maintain_hosted`) |
 | `business.zone_clock` | 30 s | Each venue zone's next opening or closing change |
 | `business.zone_autoplan` | 60 s | Each live zone's music planned ahead from its dayparts |
 | `business.billing` | 15 min | Business dunning and the VAT recheck before renewal |
@@ -366,15 +368,19 @@ def _dmca(engine: Engine, env: Mapping[str, str], plan: Plan) -> None:
 
 
 def _emails(engine: Engine, env: Mapping[str, str], plan: Plan) -> None:
-    """Long-job and over-quota emails (`notify.emails`), once a provider is set up."""
+    """Long-job and over-quota emails (`notify.emails`), once a provider is set up, and the
+    lapsed-account retention job, which warns by email before it deletes anything."""
+    from selecta.billing import lapsed_originals
     from selecta.notify import emails, mail
 
     missing = mail.configured(env)
     if missing is not None:
         plan.disabled["emails"] = missing
+        plan.disabled[lapsed_originals.TASK_NAME] = missing
         return
     sender = mail.sender_from_environment(env)
     plan.tasks.append(Task("emails", emails.EVERY_S, emails.task(engine, env, sender)))
+    plan.tasks.append(lapsed_originals.task(engine, env, sender))
 
 
 def _business_hours(engine: Engine, plan: Plan) -> None:

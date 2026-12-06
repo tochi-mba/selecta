@@ -38,11 +38,11 @@ export const PRIVACY_NOTICE_DRAFT: NoticeSection[] = [
   {
     heading: 'How long we keep it',
     paragraphs: [
-      'Original files: until you delete them [to be confirmed: the design also says 12 months after a lapsed account stays over its storage limit, with warnings first, and no job deletes them at that point].',
+      'Original files: until you delete them [to be confirmed: the design also says 12 months after a lapsed account stays over its storage limit, with warnings 60, 30 and 7 days first; the job that does it (billing.lapsed_originals) is built and switched off, and this may say so only once it is on].',
       'Details of music on a device: until you remove the song or delete your account.',
       'What you play and skip: 90 days. Favourite songs: until you take the heart off or delete your account.',
       'Derived data (playback files, transitions, analysis): removed when space is needed and made again on demand.',
-      'Exports: for the time your plan states. Lucy conversations: until you delete them [to be confirmed: the design says 24 months without use as well, and no job removes them at that point].',
+      'Exports: for the time your plan states. Lucy conversations: until you delete them [to be confirmed: the design says 24 months without use as well; the job that does it (lucy.conversation_retention) is built and switched off, and this may say so only once it is on].',
       'Rooms guest data: 30 days after the room ends; the room’s summary in numbers stays with its host. The record of a free first room: until the account is deleted. Deleted accounts: recoverable for 30 days, then erased, and gone from every backup within 60 days.',
       'Audit records: 2 years. Database backups: nightly copies kept for 35 days [to be confirmed: the design notes say 30 days, the backup setup keeps 35]. A list of the ids of deleted items is kept so a restored backup cannot bring them back; it holds no content.',
     ],

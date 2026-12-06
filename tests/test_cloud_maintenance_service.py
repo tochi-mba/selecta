@@ -74,6 +74,7 @@ def test_every_core_cloud_task_runs_cleanly_and_missing_secrets_are_named(sqlite
         "lost_jobs",
         "operator_alerts",
         "service_health",
+        "lucy_retention",
     }
     assert set(plan.disabled) == {
         "derived_gc",
@@ -93,6 +94,7 @@ def test_every_core_cloud_task_runs_cleanly_and_missing_secrets_are_named(sqlite
         "backup_freshness",
         "dmca_renewal",
         "emails",
+        "lapsed_originals",
     }
     assert "SELECTA_EMAIL_PROVIDER" in plan.disabled["emails"]
     assert "SELECTA_DMCA_AGENT_REGISTERED_ON" in plan.disabled["dmca_renewal"]
@@ -146,6 +148,8 @@ def test_secrets_switch_the_external_tasks_on(sqlite_engine, monkeypatch):
         "dmca_renewal",
         "price_drift",
         "catalog_lookups",
+        "lapsed_originals",
+        "lucy_retention",
     } <= {task.name for task in plan.tasks}
 
 

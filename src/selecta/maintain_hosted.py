@@ -20,6 +20,9 @@
 - `price_drift` (every 5 minutes): a `billing.price_drift` platform alert once the plan price
   drift line (`billing.live_prices.drift_line`) has stood for an hour, at most once a day
   (`billing.price_drift`). Needs the Stripe key and `SELECTA_STRIPE_PRICES`.
+- `lucy_retention` (daily): Lucy conversations unused for 24 months, removed while
+  `lucy.conversation_retention` is on and only counted while it is off
+  (`lucy.conversation_retention`).
 - `catalog_lookups` (every 15 seconds): the `catalog.lookup` jobs, which need the database and
   the server's storage and so are never a fleet worker's (`catalog.server_lookups`), a bounded
   run in a thread of its own. Needs the R2 settings, where the covers are kept.
@@ -46,6 +49,9 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
 
     plan.tasks.append(operator_alerts.task(engine, env))
     plan.tasks.append(service_health_rules.task(engine))
+    from selecta.lucy import conversation_retention
+
+    plan.tasks.append(conversation_retention.task(engine))
     from selecta.billing.stripe_sync import load_price_map
 
     if env.get("SELECTA_STRIPE_SECRET_KEY", "").strip() and load_price_map():

@@ -82,6 +82,16 @@
       "scope": "workspace",
       "kind": "release",
       "owner": "billing"
+    },
+    "billing.lapsed_originals": {
+      "label": "Delete uploads of lapsed accounts over their limit",
+      "about": "An account on Free whose uploads stay over Free's storage limit for 12 months is emailed 60, 30 and 7 days ahead, then its uploaded songs are deleted through the normal deletion with its 30-day recovery copy (billing/lapsed_originals.py, task lapsed_originals, which needs the email provider). The deletion day is 60 days after the first warning, never earlier than a year over the limit; an owner who cannot be emailed is never deleted from; freeing space or choosing a plan that fits stops it. Each warning and deletion is in the audit log. Ships off because it deletes data: off, the task runs dry, sends and deletes nothing, and only logs how many accounts it would warn and songs it would delete.",
+      "default": false,
+      "modes": ["cloud"],
+      "kind": "ops",
+      "owner": "billing",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A maintenance task and its emails; nothing on a Cloud screen changes"
     }
   }
 }

@@ -2,7 +2,7 @@
 id: T-20261129-ef04
 title: Two retention periods in the privacy text have no job behind them
 area: legal
-status: open
+status: doing
 priority: high
 who: either
 created: 2026-11-29

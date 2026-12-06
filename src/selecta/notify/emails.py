@@ -23,9 +23,11 @@ stream carries it; the outbox keeps rows seven days, longer than every look-back
   (`lucy_usage_state.notice_sent_at`), because a switch is set further ahead than the outbox
   remembers.
 
-Storage deletion warnings and silent-zone alerts have their words (`templates`) and go through
-`send_once`, but nothing schedules them yet: the retention deletion they warn of and the silent
-zone detector are not built, and an email must never promise something the code won't do.
+Storage deletion warnings are sent by the retention job they warn of
+(`billing.lapsed_originals`), which keeps its own lasting record of each in the audit log, only
+while that job may delete. Silent-zone alerts have their words (`templates`), but nothing
+schedules them yet: the silent zone detector is not built, and an email must never promise
+something the code won't do.
 
 Only verified addresses of people who are not deleted get mail. A send the provider refuses for
 good (a bad or suppressed address) is remembered as sent, so it is not retried every minute; one
@@ -91,7 +93,8 @@ def _address(conn: Connection, user_id: str | None) -> str | None:
     return row.email if valid_address(row.email) else None
 
 
-def _owner(conn: Connection, workspace_id: str) -> str | None:
+def owner_address(conn: Connection, workspace_id: str) -> str | None:
+    """The workspace owner's verified address, or None when they may not be mailed."""
     owner = conn.execute(
         sa.select(workspaces.c.owner_user_id).where(workspaces.c.id == workspace_id)
     ).scalar_one_or_none()
@@ -138,7 +141,7 @@ def due_quota_emails(conn: Connection, now: float, site_url: str) -> list[Messag
     )
     due = []
     for row in rows:
-        to = _owner(conn, row.workspace_id)
+        to = owner_address(conn, row.workspace_id)
         if to:
             due.append(templates.over_quota(
                 to=to, key=f"over_quota:{row.workspace_id}:{int(float(row.over_since))}",
@@ -226,6 +229,7 @@ __all__ = [
     "RunResult",
     "due_job_emails",
     "due_quota_emails",
+    "owner_address",
     "run",
     "send_once",
     "sent_keys",
