@@ -78,9 +78,12 @@ AUDIT_ON = ("audit.entry_before_shaping",)
 read before a shaped exit (T-20261204-ce7f), which changes which seams pass, so it keys them."""
 
 
-MEASURED_ON = ("render.device_stretch", "render.limit_span_everywhere", "render.pocket_reach")
-"""Turned on by default on 6 Dec 2026 with measured evidence in each flag's about, after the
-cached seams were made, so they key new seams too."""
+MEASURED_ON = (
+    "render.device_stretch", "render.limit_span_everywhere", "render.pocket_reach",
+    "planner.mix_variety", "planner.drop_lift",
+)
+"""Turned on by default on 6 Dec 2026 with measured evidence in each flag's about (the planner
+pair after T-20261204-5237), after the cached seams were made, so they key new seams too."""
 
 
 AS_RECORDED = dict(SEAM_BASELINE)
@@ -112,7 +115,7 @@ def _duck() -> LowDuck:
 def test_the_craft_flags_ship_as_the_listening_left_them():
     shipped = flags.resolve("")
     for flag_id in CRAFT:
-        assert shipped[flag_id].on is (flag_id in SHIPPED_ON), flag_id
+        assert shipped[flag_id].on is (flag_id in (*SHIPPED_ON, *MEASURED_ON)), flag_id
 
 
 def test_all_recipes_leaves_out_moves_turned_off_but_always_keeps_the_cut(as_recorded):
