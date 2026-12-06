@@ -1,6 +1,7 @@
 import { LoginRequiredError, useAuth } from '@workos-inc/authkit-react';
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyPage as lazy } from '../ui/staleBuild';
+import { withPageFeel } from '../ui/pageFeelLoad';
 import { PLAYBACK_COMMAND_EVENT } from '../devices/playbackWire';
 import { START_ANSWER_EVENT, START_ASK_EVENT } from '../devices/playOn';
 import { CURRENT_MIX_EVENT } from './currentMix';
@@ -39,10 +40,11 @@ import '../business/business.css';
 const AdminArea = lazy(() => import('../admin/AdminArea'));
 // The unified Cloud shell (ADR-0462/0463). Here only for a page opened with no connection; signed
 // in, it arrives with CloudSignedIn, which imports it.
-const CloudShell = lazy(() => import('./CloudShell').then((module) => ({ default: module.CloudShell })));
+// Both come with the feel system's page sheets (ui/pageFeelLoad.ts).
+const CloudShell = lazy(() => withPageFeel(() => import('./CloudShell')).then((module) => ({ default: module.CloudShell })));
 // Everything drawn for someone signed in with an account: the shell and the account places. Its
 // own download, so the sign-in page does not fetch the account pages, uploads, Rooms or devices.
-const CloudSignedIn = lazy(() => import('./CloudSignedIn').then((module) => ({ default: module.CloudSignedIn })));
+const CloudSignedIn = lazy(() => withPageFeel(() => import('./CloudSignedIn')).then((module) => ({ default: module.CloudSignedIn })));
 // SelectaDJ for Business (ADR-0453 D2): the workspace at `/b/{org}` and the invitation page are
 // their own chunks (the switcher is CloudSignedIn's), fetched only for an account with `business.workspaces` on.
 const BusinessApp = lazy(() => import('../business/BusinessApp'));

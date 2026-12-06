@@ -31,11 +31,11 @@ overlap or a new breakpoint fails the test until it is given an owner here.
 | `styles/feel-components.css` | the feel system applied to the shared components: fields, checks, switches, menus, tooltips, tabs, dialogs, sheets, toasts, skeletons, meters, lists and empty states (ADR-0477) | `main.tsx` |
 | `styles/feel-shell.css` | the feel system applied to the Shell: rail, phone tab bar, context bar, mini player, command palette, banners (ADR-0477) | `main.tsx` |
 | `styles/feel-entry.css` | the feel system applied to boot, Welcome, the sign-in screens and onboarding (ADR-0477) | `main.tsx` |
-| `styles/feel-listen.css` | the feel system applied to Make a Mix and Listen: build moment, hero, transport, strip, live blend, queue, Stage (ADR-0477) | `main.tsx` |
-| `styles/feel-library.css` | the feel system applied to My Mixes, Library, import, song details, the editor and Studio (ADR-0477) | `main.tsx` |
-| `styles/feel-rooms.css` | the feel system applied to hosting a room, requests, the devices list and the remote (ADR-0477) | `main.tsx` |
-| `styles/feel-account.css` | the feel system applied to Workspace, Account, Plan and billing, Discover and the hosted pages (ADR-0477) | `main.tsx` |
-| `styles/feel-local.css` | the feel system applied to the local app only: first scan, export, Workspace jobs, errors and the not-found page (ADR-0477) | `main.tsx` |
+| `styles/feel-listen.css` | the feel system applied to Make a Mix and Listen: build moment, hero, transport, strip, live blend, queue, Stage (ADR-0477) | `styles/pageFeel.ts` |
+| `styles/feel-library.css` | the feel system applied to My Mixes, Library, import, song details, the editor and Studio (ADR-0477) | `styles/pageFeel.ts` |
+| `styles/feel-rooms.css` | the feel system applied to hosting a room, requests, the devices list and the remote (ADR-0477) | `styles/pageFeel.ts` |
+| `styles/feel-account.css` | the feel system applied to Workspace, Account, Plan and billing, Discover and the hosted pages (ADR-0477) | `styles/pageFeel.ts` |
+| `styles/feel-local.css` | the feel system applied to the local app only: first scan, export, Workspace jobs, errors and the not-found page (ADR-0477) | `styles/pageFeel.ts` |
 | `styles/typography.css` | type roles applied where an earlier rule left a gap, wrapping, tabular numbers (ADR-275) | `main.tsx`, last |
 | `styles/lucy.css` | Lucy conversation, proposals, approval and history | `views/Lucy.tsx` (loaded with the Lucy page) |
 | `styles/match-deck.css` | the Match Deck card on Harmonic matches: covers, titles, keys and tempos, the shared bars, chord pills, Hear blend and the Yes, Skip and No bar | `views/MatchDeck.tsx` |
@@ -77,7 +77,7 @@ Feature-local sheets live beside the one component that imports them and style n
 | `views/mixRecap.css` | the recap after a set or a room (listen.mix_recap): the still band of dots, the title and the facts | `views/MixRecapCard.tsx` |
 
 Load order (`web/src/main.tsx`): tokens, boot, style.css, shell, polish, foundation, cloud-ui, cloud-shell, listening, creation,
-operations, music-objects, glossary, palette, icons, depth, feel, feel-scene, feel-music, feel-parts, feel-components, feel-shell, feel-entry, feel-listen, feel-library, feel-rooms, feel-account, feel-local, typography. Later files refine earlier
+operations, music-objects, glossary, palette, icons, depth, feel, feel-scene, feel-music, feel-parts, feel-components, feel-shell, feel-entry, typography. Later files refine earlier
 ones; feature files come after the legacy sheet so they win at equal specificity. New work goes into
 the file that owns the feature; `style.css` only shrinks.
 
