@@ -2,7 +2,7 @@
 id: T-20261125-6d59
 title: Shared Meter track barely shows on raised cards
 area: shell
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25

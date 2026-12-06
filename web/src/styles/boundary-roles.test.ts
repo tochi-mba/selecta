@@ -110,3 +110,21 @@ describe('the brand lime in Light (FP-0264-04)', () => {
     expect(resolve(dark, 'var(--surface-control)')).not.toBe(resolve(dark, 'var(--surface-raised)'));
   });
 });
+
+describe('the bar track (T-20261125-6d59)', () => {
+  for (const [name, theme] of [['Dark', dark], ['Light', light]] as const) {
+    it(`${name}: a Meter's track reaches 3:1 on every surface a Meter sits on`, () => {
+      const track = resolve(theme, 'var(--edge-track)');
+      for (const surface of ['--surface-base', '--surface-raised', '--surface-control', '--surface-overlay', '--surface-selected']) {
+        expect(contrast(track, resolve(theme, `var(${surface})`)), `${name} track on ${surface}`).toBeGreaterThanOrEqual(3);
+      }
+    });
+  }
+
+  it('is the one track: the Meter draws its length in --edge-track and nothing else', () => {
+    const foundation = fs.readFileSync(`${SOURCE}styles/foundation.css`, 'utf8');
+    const rule = foundation.match(/\.meter-track \{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/border: 1px solid var\(--edge-track\);/);
+    expect(rule).not.toMatch(/background/);
+  });
+});
