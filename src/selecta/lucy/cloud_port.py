@@ -262,14 +262,21 @@ def _in_front(order: list[int], added: Iterable[int], now: MixSong | None,
 
 _UNREAD: Any = object()
 
+REQUESTS_FLAG = "rooms.lucy_requests"
+"""The plan flag Lucy asks before reading a room's requests (`billing.plans.ROOM_FEATURE_FLAGS`)."""
+
 
 class CloudData:
     """One turn's view of one account. Not thread-safe: operations run one at a time."""
 
     def __init__(self, ctx: CloudCtx, *,
                  measured: Mapping[int, Mapping[str, Any]] | None = None,
-                 facts: Any = None, tags: bool = False) -> None:
+                 facts: Any = None, tags: bool = False, room_requests: bool = True) -> None:
         self.ctx = ctx
+        self.room_requests = room_requests
+        """Whether the account's plan lets Lucy read its open room's requests
+        (`REQUESTS_FLAG`, Pro rooms from plan catalogue v3; v1 and v2 keep it). Off, `room`
+        reads nothing and answers None."""
         self.tags = tags
         """Whether songs carry their genre, style family and year (`lucy.cloud_tags`)."""
         self.facts = facts
@@ -534,8 +541,12 @@ class CloudData:
 
     def room(self) -> Any:
         """The open room's waiting requests and vibe (`cloud_requests.RoomView`), read once per
-        turn; None when the account has no open room, or the page named one that is not its."""
+        turn; None when the account has no open room, the page named one that is not its, or
+        its plan does not let Lucy weave room requests (`room_requests`)."""
         if self._room is _UNREAD:
+            if not self.room_requests:
+                self._room = None  # the plan has no Lucy request weaving: nothing is read
+                return self._room
             from selecta.lucy import cloud_requests
 
             self._room = cloud_requests.read(self.ctx.engine, self.ctx.workspace_id,

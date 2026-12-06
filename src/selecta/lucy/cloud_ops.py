@@ -148,6 +148,8 @@ ROOM_SLICE = "rooms"
 SLICES = {ROOM_SLICE: ROOM_ONLY}
 """The page slices of this bundle (`core.routing`): a surface, and the operations only it adds."""
 NO_ROOM = Said("No room is open, so there are no requests.", "You have no room open.")
+NOT_ON_PLAN = Said("This plan's rooms do not let Lucy read their requests, so none were read.",
+                     "Lucy weaving in room requests comes with Pro rooms.")
 
 PROPOSED = value(object_schema({"songs": integer_schema(), "minutes": integer_schema(),
                                 "kind": string_schema()}))
@@ -227,7 +229,7 @@ def _mixes(run: Any) -> list[Mix]:
 def _requests(run: Any) -> list[RoomRequest]:
     view = run.ctx.data.room()
     if view is None:
-        _notice(run, NO_ROOM)
+        _notice(run, NO_ROOM if run.ctx.data.room_requests else NOT_ON_PLAN)
         return []
     if not view.requests:
         _notice(run, Said("No songs are waiting in the room.",

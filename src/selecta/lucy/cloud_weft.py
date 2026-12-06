@@ -848,7 +848,9 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
     kept.results = runtime.store
     turn = PlanTurn(
         job=job, events=events, stopped=stopped,
-        data=cloud_port.CloudData(ctx, measured=measured, facts=facts, tags=tags), bundle=bundle,
+        data=cloud_port.CloudData(ctx, measured=measured, facts=facts, tags=tags,
+                                  room_requests=decided(cloud_port.REQUESTS_FLAG)),
+        bundle=bundle,
         runtime=runtime, binding=pinned_tool,
         notes=notes, session=job.turn_id, facts=facts, allowance=allowance,
         plan_steps=PLAN_STEPS[tier], turn_steps=TURN_STEPS[tier], plans=kept,
