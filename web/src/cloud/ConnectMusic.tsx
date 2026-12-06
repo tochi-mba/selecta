@@ -290,7 +290,8 @@ export const ConnectMusic = forwardRef<ConnectMusicHandle, {
   );
   const progress = running && (
     // the feel (ADR-0477): the import card rises into place when the import starts
-    <section className="lw-import" aria-label="Adding your music" data-arrive="">
+    // and the banner's chip, opened with See progress, grows into it (data-vt, sceneTransition.ts)
+    <section className="lw-import" aria-label="Adding your music" data-arrive="" data-vt="import-card">
       <div className="lw-import-head">
         <span className="lw-import-mark" aria-hidden="true"><Icon name="music" /></span>
         <div>

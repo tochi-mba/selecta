@@ -2,7 +2,7 @@
 id: T-20261125-7a7a
 title: Import chip expands into the import card
 area: library
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-25

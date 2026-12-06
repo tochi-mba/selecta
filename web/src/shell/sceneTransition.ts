@@ -35,7 +35,7 @@ export type SceneOptions = {
 export const READY_WAIT_MS = 150;
 
 /** The names a destination may give an element with `data-vt` (feel-scene.css maps each one). */
-export const SHARED_NAMES = ['mix-art', 'song-art', 'page-title', 'player-art', 'brand-mark', 'palette', 'seam-diagram', 'song-title'] as const;
+export const SHARED_NAMES = ['mix-art', 'song-art', 'page-title', 'player-art', 'brand-mark', 'palette', 'seam-diagram', 'song-title', 'import-card'] as const;
 
 type TransitionLike = {
   finished?: Promise<unknown>;

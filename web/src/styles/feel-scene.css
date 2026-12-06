@@ -25,6 +25,8 @@
   :root[data-nav]:not([data-motion='still']):not([data-low-power]) [data-vt='player-art'] { view-transition-name: player-art; }
   :root[data-nav]:not([data-motion='still']):not([data-low-power]) [data-vt='brand-mark'] { view-transition-name: brand-mark; }
   :root[data-nav]:not([data-motion='still']):not([data-low-power]) [data-vt='palette'] { view-transition-name: palette; }
+  /* the banner's import chip grows into the import card on More > This device (T-20261125-7a7a) */
+  :root[data-nav]:not([data-motion='still']):not([data-low-power]) [data-vt='import-card'] { view-transition-name: import-card; }
 
   /* Which way the new page arrives from: deeper pages from the right, Back from the left, the rail's
      neighbours from below or above. A jump only fades. */
