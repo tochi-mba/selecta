@@ -2,7 +2,7 @@
 id: T-20261130-a76c
 title: Upload plan and complete repeat quota reads per file and hash each file twice
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-30

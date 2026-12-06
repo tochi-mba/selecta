@@ -54,6 +54,11 @@ class Duplicates:
         self.asked.append((workspace_id, sha256))
         return self.known.get(sha256)
 
+    def find_by_sha256s(self, conn, workspace_id: str, sha256s) -> dict[str, str]:
+        self.batches = getattr(self, "batches", 0) + 1
+        found = {sha: self.find_by_sha256(conn, workspace_id, sha) for sha in sha256s}
+        return {sha: known for sha, known in found.items() if known}
+
 
 @pytest.fixture
 def fake() -> FakeS3:
@@ -517,6 +522,8 @@ def test_a_song_over_the_plans_duration_is_rejected_and_released(
     outcome = call(cloud_engine, uploads.accept, session.id, probe(100, duration_s=1201))
     assert outcome.status is Status.REJECTED
     assert outcome.error == "This song is 20 minutes long, over your plan's 20 minutes limit."
+    # a stable code, so Upload music groups these songs in their own card (T-20261130-cf49)
+    assert outcome.session.refusal_code == "plan_duration"
     assert quota.released == [session.reservation_id]
     assert (STAGING, session.staging_key) not in fake.objects
 

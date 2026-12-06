@@ -81,7 +81,7 @@ def _audio(data: bytes, tmp_path) -> str:
     return found
 
 
-def _probe(path):
+def _probe(path, _known=None):
     return Probe("mp3", 200.0, 44_100, 2, _sha(path.read_bytes()), path.stat().st_size)
 
 

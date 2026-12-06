@@ -98,7 +98,7 @@ def _app(tmp_path, objects, *, context_workspace="workspace-a"):
         current_claims=claims,
         principal_for=principal,
         object_client_factory=lambda: objects,
-        probe=lambda path: Probe(
+        probe=lambda path, _known=None: Probe(
             "mp3",
             90.0,
             44_100,
@@ -186,7 +186,7 @@ class ClosingS3(FakeS3):
         self.closed += 1
 
 
-def _good_probe(path):
+def _good_probe(path, _known=None):
     return Probe(
         "mp3", 90.0, 44_100, 2, hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_size
     )
@@ -463,7 +463,7 @@ def test_completing_with_nothing_sent_returns_the_aborted_outcome(cloud_engine):
 
 
 def test_a_file_that_cannot_be_read_as_audio_is_rejected(cloud_engine):
-    def unreadable(_path):
+    def unreadable(_path, _known=None):
         raise ValueError("corrupt")
 
     objects = ClosingS3()

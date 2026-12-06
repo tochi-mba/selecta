@@ -44,6 +44,15 @@ class Quota:
         self.reserved[reservation] = size
         return reservation
 
+    def reserve_many(self, conn, workspace_id: str, wanted) -> list:
+        found: list = []
+        for session_id, size in wanted:
+            try:
+                found.append(self.reserve(conn, workspace_id, size, session_id))
+            except QuotaExceeded as exc:
+                found.append(exc)
+        return found
+
     def commit(self, conn, reservation_id: str) -> None:
         self.committed += self.reserved.pop(reservation_id)
 

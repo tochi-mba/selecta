@@ -2,7 +2,7 @@
 id: T-20261130-df71
 title: A long song paused for two days mid-send loses its upload and is sent again from the start
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-30

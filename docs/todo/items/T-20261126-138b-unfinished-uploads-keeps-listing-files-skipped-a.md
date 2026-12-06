@@ -2,7 +2,7 @@
 id: T-20261126-138b
 title: Unfinished uploads keeps listing files skipped as duplicates
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-26

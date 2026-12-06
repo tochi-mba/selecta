@@ -1,5 +1,5 @@
 {
-  "//": "R2 bucket lifecycle rules as code (ADR-0397 SC-0397-05, docs/saas/05-storage-uploads-playback.md 5.1), in OpenTofu JSON syntax for the Cloudflare provider. Staging: abort incomplete multipart uploads after 1 day, delete objects after 2. Exports: delete after 90 days, the longest plan's retention; R2 lifecycle rules match by prefix only, so the shorter Free (7 days) and Plus (30 days) retention needs an app-side export sweep (not built: Cloud exports have no table yet) and this rule is the backstop. Originals and derived artifacts never expire by rule (deletion and eviction are app workflows). tests/test_cloud_r2_lifecycle.py checks these numbers against the plan catalogue.",
+  "//": "R2 bucket lifecycle rules as code (ADR-0397 SC-0397-05, docs/saas/05-storage-uploads-playback.md 5.1), in OpenTofu JSON syntax for the Cloudflare provider. Staging: abort incomplete multipart uploads after 7 days, R2's own default, so a long song paused part way can carry on (the app ends a session nobody touched for 2 days itself and aborts its upload; this rule is the backstop, storage/uploads.py UNFINISHED_LIFETIME), and delete objects after 9, past the longest an unfinished upload lives plus the 2 days a finished one waits for its check. Exports: delete after 90 days, the longest plan's retention; R2 lifecycle rules match by prefix only, so the shorter Free (7 days) and Plus (30 days) retention needs an app-side export sweep (not built: Cloud exports have no table yet) and this rule is the backstop. Originals and derived artifacts never expire by rule (deletion and eviction are app workflows). tests/test_cloud_r2_lifecycle.py checks these numbers against the plan catalogue.",
   "variable": {
     "cloudflare_account_id": {"type": "string"},
     "bucket_originals": {"type": "string", "default": "sel-originals"},
@@ -56,16 +56,16 @@
         "bucket_name": "${var.bucket_staging}",
         "rules": [
           {
-            "id": "abort-multipart-after-1-day",
+            "id": "abort-multipart-after-7-days",
             "enabled": true,
             "conditions": {"prefix": "s/"},
-            "abort_multipart_uploads_transition": {"condition": {"type": "Age", "max_age": 86400}}
+            "abort_multipart_uploads_transition": {"condition": {"type": "Age", "max_age": 604800}}
           },
           {
-            "id": "delete-staged-after-2-days",
+            "id": "delete-staged-after-9-days",
             "enabled": true,
             "conditions": {"prefix": "s/"},
-            "delete_objects_transition": {"condition": {"type": "Age", "max_age": 172800}}
+            "delete_objects_transition": {"condition": {"type": "Age", "max_age": 777600}}
           }
         ]
       }

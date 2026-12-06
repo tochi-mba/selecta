@@ -2,7 +2,7 @@
 id: T-20261130-cf49
 title: Give the plan-length upload refusal a stable code so Upload music can group it
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-30

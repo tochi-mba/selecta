@@ -41,10 +41,11 @@ function ProblemCard({ problem, scope, links, hold, running }: { problem: Proble
   const titleId = useId();
   const count = problem.items.length;
   const one = count === 1;
-  const showsWhy = problem.kind === 'retry' || problem.kind === 'other' || problem.kind === 'no_room';
+  const showsWhy = problem.kind === 'retry' || problem.kind === 'other' || problem.kind === 'no_room' || problem.kind === 'plan_length';
   let action: ReactNode = null;
   if (problem.kind === 'retry') action = <button type="button" className="primary" disabled={Boolean(hold)} onClick={() => retryFailed(scope)}>{one ? 'Try it again' : 'Try them again'}</button>;
   else if (problem.kind === 'no_room') action = links ? <LinkIfThere to={MANAGE_STORAGE_PATH} className="button">Manage storage</LinkIfThere> : null;
+  else if (problem.kind === 'plan_length') action = links ? <LinkIfThere to="/account/billing" className="button">See plans</LinkIfThere> : null;
   else if (problem.kind === 'not_analysed') action = links ? <LinkIfThere to="/library" className="button">Open your Library</LinkIfThere> : null;
   // Every card can be dismissed. It only takes the songs out of this list: one never sent lets go
   // of any storage held for it, and one already in the library stays there.

@@ -16,8 +16,10 @@ same outcome:
    good one is copied into the originals bucket, becomes an asset and its reservation becomes
    committed usage; a bad one is deleted, its reservation released, and the reason kept.
 
-`expire_sessions` cleans up sessions nobody finished within two days, matching the staging
-bucket's lifecycle. Session statuses: planned (no multipart upload yet: R2 was unreachable while
+`expire_sessions` cleans up sessions nobody touched for two days: asking for parts (`keep_alive`)
+moves a session's expiry and its storage hold on, never past the week the staging bucket keeps an
+unfinished multipart upload (`UNFINISHED_LIFETIME`), so a long song paused part way carries on
+from its last part. Session statuses: planned (no multipart upload yet: R2 was unreachable while
 planning; `start` retries), uploading, completing, completed, checking (a worker is checking the
 file, `storage.upload_checks`), then accepted, rejected, aborted or expired.
 
@@ -59,11 +61,21 @@ from selecta.storage.schema import assets, upload_sessions
 log = logging.getLogger(__name__)
 
 SESSION_TTL = 2 * 24 * 3600
+# What the staging bucket keeps of an unfinished multipart upload (infra/r2/lifecycle.tf.json;
+# tests/test_cloud_r2_lifecycle.py holds the two equal). A session still taking parts is never
+# promised longer than its parts live, less an hour so it ends before R2 drops them.
+UNFINISHED_LIFETIME = 7 * 24 * 3600
+UNFINISHED_MARGIN = 3600
+# `keep_alive` writes only when it moves an expiry on by at least this much, not on every ask.
+KEEP_ALIVE_STEP = 3600
 PART_URL_TTL = MAX_URL_TTL
 MAX_BATCH = 500
 MAX_PRESIGN_BATCH = 100
 MAX_ERROR_LENGTH = 500
+# The refusal code of a song longer than the plan takes (stable: Upload music groups by it).
+PLAN_DURATION = "plan_duration"
 EXPIRED_REASON = "This upload took too long and expired; please upload the file again."
+ALREADY_STORED = "This file is already in your library."
 # R2 errors at completion that mean the parts themselves are wrong, not that R2 is unwell.
 BAD_PARTS = frozenset({"InvalidPart", "InvalidPartOrder", "EntityTooSmall", "EntityTooLarge"})
 FORMAT_TYPES = {
@@ -287,7 +299,6 @@ class Uploads:
         limits = self.limits.limits(conn, workspace_id)
         now = db_now(conn)
         results: list[PlannedFile] = []
-        in_batch: dict[str, str] = {}
         for index, spec in enumerate(files):
             name = display_name(spec.name)
             refusal = self._refusal(spec.size, limits)
@@ -295,7 +306,7 @@ class Uploads:
                 results.append(PlannedFile(index, name, refused=refusal))
                 continue
             sha = sha256_hex(spec.sha256)
-            duplicate_of = same_as = song_id = None
+            duplicate_of = song_id = None
             if spec.song_id is not None and identity.on():
                 song_id = identity.plan_song(conn, workspace_id, spec.song_id, sha,
                                              identity.clean_audio_id(spec.audio_id))
@@ -304,10 +315,6 @@ class Uploads:
                                                refusal_code=identity.MISMATCH))
                     continue
                 duplicate_of = identity.cloud_copy(conn, workspace_id, song_id)
-            if sha:
-                if self.duplicates is not None and duplicate_of is None:
-                    duplicate_of = self.duplicates.find_by_sha256(conn, workspace_id, sha)
-                same_as = in_batch.get(sha) or self._live_session_with(conn, workspace_id, sha)
             session_id = new_id()
             session = UploadSession(
                 id=session_id,
@@ -328,31 +335,75 @@ class Uploads:
                 expires_at=now + SESSION_TTL,
                 song_id=song_id,
             )
-            try:
-                # A savepoint per file: a refused reservation undoes just this file's session.
-                with conn.begin_nested():
-                    row = {f: getattr(session, f) for f in UploadSession.__dataclass_fields__}
-                    conn.execute(sa.insert(upload_sessions).values(**row))
-                    reservation = self.quota.reserve(conn, workspace_id, spec.size, session_id)
-                    conn.execute(
-                        sa.update(upload_sessions)
-                        .where(upload_sessions.c.id == session_id)
-                        .values(reservation_id=reservation, uploaded_by=uploaded_by,
-                                venue_id=venue_id)
-                    )
-            except QuotaExceeded as exc:
-                # the code lets the page say "no room" in its own words and offer the way out
-                results.append(PlannedFile(index, name, refused=str(exc), refusal_code="quota"))
-                continue
+            results.append(PlannedFile(index, name, session, None, duplicate_of))
+        results = self._flag_duplicates(conn, workspace_id, results)
+        results = self._reserve_all(conn, workspace_id, results)
+        kept = [r.session for r in results if r.session is not None]
+        live = self._live_sessions_with(conn, workspace_id, {s.sha256 for s in kept if s.sha256})
+        in_batch: dict[str, str] = {}
+        for position, result in enumerate(results):
+            sha = result.session.sha256 if result.session is not None else None
             if sha:
-                in_batch.setdefault(sha, session_id)
-            session = replace(session, reservation_id=reservation)
-            results.append(PlannedFile(index, name, session, None, duplicate_of, same_as))
-        started = self._start_all(conn, [r.session for r in results if r.session is not None])
-        return [
-            replace(r, session=started.get(r.session.id, r.session)) if r.session else r
-            for r in results
-        ]
+                # another live upload of the same bytes: an earlier file of this batch first
+                same_as = in_batch.get(sha) or live.get(sha)
+                in_batch.setdefault(sha, result.session.id)
+                results[position] = replace(result, same_as=same_as)
+        # R2 first, then every session in one insert at the status it ended up at: no update
+        # per file (2026-12-06; a plan was eleven statements a file before)
+        started = self._start_all(kept)
+        rows = []
+        for position, result in enumerate(results):
+            if result.session is not None:
+                session = started.get(result.session.id, result.session)
+                results[position] = replace(result, session=session)
+                rows.append({f: getattr(session, f) for f in UploadSession.__dataclass_fields__}
+                            | {"uploaded_by": uploaded_by, "venue_id": venue_id})
+        if rows:
+            conn.execute(sa.insert(upload_sessions), rows)
+        return results
+
+    def _flag_duplicates(
+        self, conn: Connection, workspace_id: str, results: list[PlannedFile]
+    ) -> list[PlannedFile]:
+        """Name what the workspace already has with each file's bytes, for "skip or keep both",
+        asking once for the whole plan."""
+        asking = [r.session.sha256 for r in results
+                  if r.session is not None and r.session.sha256 and r.duplicate_of is None]
+        if self.duplicates is None or not asking:
+            return results
+        known = self.duplicates.find_by_sha256s(conn, workspace_id, asking)
+        flagged: list[PlannedFile] = []
+        for result in results:
+            found = known.get(result.session.sha256 or "") if result.session else None
+            if found and result.duplicate_of is None:
+                result = replace(result, duplicate_of=found,
+                                 session=replace(result.session, duplicate_of=found))
+            flagged.append(result)
+        return flagged
+
+    def _reserve_all(
+        self, conn: Connection, workspace_id: str, results: list[PlannedFile]
+    ) -> list[PlannedFile]:
+        """Hold every planned file's bytes under one quota lock, in order. A file that no longer
+        fits is refused with the code `quota`, so the page says "no room" in its own words and
+        offers the way out; the rest carry their reservation."""
+        wanted = [(r.session.id, r.session.declared_size) for r in results if r.session]
+        if not wanted:
+            return results
+        held = iter(self.quota.reserve_many(conn, workspace_id, wanted))
+        answered: list[PlannedFile] = []
+        for result in results:
+            if result.session is None:
+                answered.append(result)
+                continue
+            reservation = next(held)
+            if isinstance(reservation, QuotaExceeded):
+                answered.append(PlannedFile(result.index, result.name, refused=str(reservation),
+                                            refusal_code="quota"))
+            else:
+                answered.append(replace(
+                    result, session=replace(result.session, reservation_id=reservation)))
+        return answered
 
     def start(
         self, conn: Connection, session_id: str, *, workspace_id: str | None = None
@@ -369,6 +420,27 @@ class Uploads:
         return self._update(conn, session, status=Status.UPLOADING, upload_id=upload_id)
 
     # -- 2. transfer ------------------------------------------------------------------------
+
+    def keep_alive(self, conn: Connection, session: UploadSession) -> UploadSession:
+        """A session still being sent stays alive: asking for its parts moves its expiry, and
+        its storage hold with it, to two days from now. Never past what the staging bucket keeps
+        of an unfinished upload (counted from the session's start, which is no later than its
+        multipart upload's), so carrying on days later sends only what is missing. Before
+        2026-12-06 only the last byte extended a session, and a long song paused for two days
+        was sent again from the start. A session already past its expiry is left to end."""
+        if session.status is not Status.UPLOADING:
+            return session
+        now = db_now(conn)
+        if session.expires_at <= now:
+            return session
+        until = min(now + SESSION_TTL,
+                    session.created_at + UNFINISHED_LIFETIME - UNFINISHED_MARGIN)
+        if until < session.expires_at + KEEP_ALIVE_STEP:
+            return session
+        session = self._update(conn, session, now=now, expires_at=until)
+        if session.reservation_id:
+            self.quota.renew(conn, session.reservation_id, until)
+        return session
 
     def presign_parts(
         self, session: UploadSession, part_numbers: Sequence[int], *, ttl: int = PART_URL_TTL
@@ -506,7 +578,7 @@ class Uploads:
                 f"This song is {_minutes_text(probe.duration_s)} long, over your plan's "
                 f"{_minutes_text(limits.max_duration_s)} limit."
             )
-            return self._finish(conn, session, Status.REJECTED, reason)
+            return self._finish(conn, session, Status.REJECTED, reason, code=PLAN_DURATION)
         if session.song_id is not None and identity.on():
             reason = identity.accept_refusal(
                 conn, session.workspace_id, session.song_id, probe.sha256, audio_id)
@@ -561,7 +633,23 @@ class Uploads:
             self.quota.commit(conn, session.reservation_id)
         session = self._update(conn, session, now=now, status=Status.ACCEPTED, error=None)
         self._delete_staged(session)
+        self._end_superseded(conn, session, probe.sha256)
         return Outcome(session, asset_id=asset_id)
+
+    def _end_superseded(self, conn: Connection, kept: UploadSession, sha: str) -> None:
+        """Other uploads of these same bytes in the workspace that are still taking parts could
+        only send again what is now stored: they end, their storage holds go back, and Unfinished
+        uploads stops listing a song that is already in the library (2026-11-25 walkthrough). A
+        session another transaction holds is skipped and ends with its expiry instead."""
+        rows = conn.execute(lock_rows(
+            sa.select(upload_sessions)
+            .where(upload_sessions.c.workspace_id == kept.workspace_id)
+            .where(upload_sessions.c.sha256 == sha)
+            .where(upload_sessions.c.id != kept.id)
+            .where(upload_sessions.c.status.in_([Status.PLANNED.value, Status.UPLOADING.value]))
+        )).mappings().all()
+        for row in rows:
+            self._finish(conn, UploadSession.from_row(row), Status.ABORTED, ALREADY_STORED)
 
     def _copy_to_originals(self, session: UploadSession, key: str, probe: Probe) -> bool:
         """Copy the staged file to `key`. False if neither the staged file nor an earlier copy
@@ -667,21 +755,30 @@ class Uploads:
             return f"This file is {_size_text(size)}, over the {_size_text(cap)} limit per file."
         return None
 
-    def _live_session_with(self, conn: Connection, workspace_id: str, sha: str) -> str | None:
+    @staticmethod
+    def _live_sessions_with(
+        conn: Connection, workspace_id: str, shas: set[str]
+    ) -> dict[str, str]:
+        """A live upload session for each of these file hashes that has one (the oldest), in one
+        read for the whole plan."""
+        if not shas:
+            return {}
         query = (
-            sa.select(upload_sessions.c.id)
+            sa.select(upload_sessions.c.sha256, upload_sessions.c.id)
             .where(upload_sessions.c.workspace_id == workspace_id)
-            .where(upload_sessions.c.sha256 == sha)
+            .where(upload_sessions.c.sha256.in_(sorted(shas)))
             .where(upload_sessions.c.status.in_([status.value for status in ACTIVE]))
-            .limit(1)
+            .order_by(upload_sessions.c.created_at, upload_sessions.c.id)
         )
-        return conn.execute(query).scalar_one_or_none()
+        found: dict[str, str] = {}
+        for sha, session_id in conn.execute(query):
+            found.setdefault(sha, session_id)
+        return found
 
-    def _start_all(
-        self, conn: Connection, sessions: list[UploadSession]
-    ) -> dict[str, UploadSession]:
-        """Create multipart uploads for planned sessions, several at once. A session R2 couldn't
-        start stays planned; `start` tries again when the browser asks for its parts."""
+    def _start_all(self, sessions: list[UploadSession]) -> dict[str, UploadSession]:
+        """Create multipart uploads for planned sessions, several at once, before they are
+        written. A session R2 couldn't start stays planned; `start` tries again when the browser
+        asks for its parts."""
         pending = [session for session in sessions if session.status is Status.PLANNED]
         if not pending:
             return {}
@@ -702,14 +799,11 @@ class Uploads:
         else:
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 upload_ids = list(pool.map(create, pending))
-        now = db_now(conn)
-        started: dict[str, UploadSession] = {}
-        for session, upload_id in zip(pending, upload_ids, strict=True):
-            if upload_id:
-                started[session.id] = self._update(
-                    conn, session, now=now, status=Status.UPLOADING, upload_id=upload_id
-                )
-        return started
+        return {
+            session.id: replace(session, status=Status.UPLOADING, upload_id=upload_id)
+            for session, upload_id in zip(pending, upload_ids, strict=True)
+            if upload_id
+        }
 
     def _finish(
         self, conn: Connection, session: UploadSession, status: Status, reason: str,
@@ -727,7 +821,7 @@ class Uploads:
 
     def _discard(self, session: UploadSession) -> None:
         """Abort the multipart upload and delete the staged object. Best effort: if R2 is down,
-        the staging bucket's lifecycle rules remove both within two days."""
+        the staging bucket's lifecycle rules remove both within days (`UNFINISHED_LIFETIME`)."""
         if not session.upload_id:
             return
         bucket, key = self.buckets.staging, session.staging_key

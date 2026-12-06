@@ -261,11 +261,14 @@ def _tags(value: object) -> dict[str, str] | None:
 
 
 def probe_in_sandbox(
-    path: Path, limits: Limits = DEFAULT_LIMITS, *, command: Sequence[str] | None = None
+    path: Path, limits: Limits = DEFAULT_LIMITS, *, command: Sequence[str] | None = None,
+    known: tuple[int, str] | None = None,
 ) -> Probe:
-    """The `Probe` for a staged upload, or `Rejected` with the reason."""
+    """The `Probe` for a staged upload, or `Rejected` with the reason. `known` is the file's
+    size and SHA-256 when the caller hashed it as it wrote it (the API's download does), so the
+    file isn't read a second time just to hash it."""
     path = Path(path)
-    size, digest = file_sha256(path)
+    size, digest = known if known is not None else file_sha256(path)
     if size == 0:
         raise Rejected(EMPTY)
     if size > limits.max_file_bytes:

@@ -41,7 +41,7 @@ from selecta.workers.upload_check import check_upload
 WORKSPACE = "workspace-a"
 
 
-def _never(_path):
+def _never(_path, _known=None):
     raise AssertionError("the API must not check the file itself")
 
 
