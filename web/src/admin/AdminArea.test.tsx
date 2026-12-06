@@ -3,6 +3,7 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setFlags } from '../flags';
 import AdminArea, { adminPageFor, PAGES } from './AdminArea';
 import { libraryWords } from './CustomersPage';
 import { paramsFor } from './FlagsPage';
@@ -52,6 +53,11 @@ function answer(method: string, path: string): [number, unknown] {
   if (path.startsWith('/api/admin/lookup')) return [200, { results: [{ kind: 'customer', id: 'u2', label: 'new@example.test' }] }];
   if (path === '/api/admin/staff') return [200, { staff: [{ user_id: 'me', email: 'me@example.test', suspended: false, last_session: 100, mfa: 'policy', roles: [{ id: 'r1', role: 'owner', scope: 'platform:*', expires_at: null, reason: 'founder', since: 1, active: true }] }], sessions: [] }];
   if (path === '/api/admin/staff/roles') return [201, { id: 'r2' }];
+  if (path === '/api/admin/staff/workos') return [200, { connected: true, organization_id: 'org_staff', no_role: 0, invitations: [], mfa: { staff: 1, with_factor: 1, policy: 'Set in the WorkOS dashboard.' },
+    members: [{ id: 'om_1', user_id: 'user_me', email: 'me@example.test', status: 'active', role: 'member', created_at: 1, selecta_user_id: 'me', roles: ['owner'], staff: true, you: true, mfa: { factors: 1, types: ['totp'] } }],
+    missing: [{ user_id: 'u3', email: 'cover@example.test', roles: ['support'] }] }];
+  if (path === '/api/admin/staff/workos/members') return [201, { member: true, membership_id: 'om_2', changed: true }];
+  if (path === '/api/admin/staff/workos/invitations') return [201, { id: 'invitation_1', email: 'later@example.test', state: 'pending' }];
   if (path === '/api/admin/flags') return [200, { flags: [{ id: 'rooms', area: 'Cloud services', label: 'Rooms', about: 'Request rooms.', core: false, targetable: true, build_on: true, kind: 'release', requires: [], rules: [] },
     { id: 'core.library', area: 'Library', label: 'Library', about: 'Your songs.', core: true, targetable: false, build_on: true, kind: 'release', requires: [], rules: [] }] }];
   if (path.startsWith('/api/admin/flags/history')) return [200, { versions: [{ version: 4, flag_id: 'rooms', change: 'rules', author: 'me', reason: 'earlier', created_at: 50, rules: [{ kind: 'kill_switch', params: {}, enabled: true }] }] }];
@@ -231,6 +237,33 @@ describe('staff and security', () => {
     await new Promise((resolve) => setTimeout(resolve, 520));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Give Support to new@example.test' }));
     await waitFor(() => expect(last('/api/admin/staff/roles')?.body).toMatchObject({ user_id: 'u2', role: 'support', scope: 'platform:*', confirm: 'new@example.test' }));
+  });
+
+  it('reads the WorkOS staff organization: MFA, who is outside it, and invitations', async () => {
+    await enter('/admin/security/staff');
+    const staffTable = await screen.findByRole('table', { name: 'Staff' });
+    expect(await within(staffTable).findByText('Authenticator app')).toBeInTheDocument();
+    expect(screen.getByText('1 of 1 staff have a second factor')).toBeInTheDocument();
+    expect(screen.getByText(/Giving a role also adds them to the WorkOS staff organization/)).toBeInTheDocument();
+    expect(screen.queryByText(/That is done in WorkOS, not in this console/)).not.toBeInTheDocument();
+    await makeChanges();
+    await new Promise((resolve) => setTimeout(resolve, 520));
+    await userEvent.click(screen.getByRole('button', { name: 'Add cover@example.test to the staff organization' }));
+    await waitFor(() => expect(last('/api/admin/staff/workos/members')?.body).toMatchObject({ user_id: 'u3' }));
+    await userEvent.type(screen.getByLabelText('Invite someone without a SelectaDJ account'), 'later@example.test');
+    await userEvent.click(screen.getByRole('button', { name: 'Send the invitation' }));
+    await waitFor(() => expect(last('/api/admin/staff/workos/invitations')?.body).toMatchObject({ email: 'later@example.test' }));
+  });
+
+  it('gives the WorkOS dashboard steps with the staff organization switched off', async () => {
+    setFlags({ 'admin.workos_staff': false });
+    try {
+      await enter('/admin/security/staff');
+      await screen.findByRole('table', { name: 'Staff' });
+      expect(screen.getByText(/That is done in WorkOS, not in this console/)).toBeInTheDocument();
+      expect(screen.queryByText(/staff have a second factor/)).not.toBeInTheDocument();
+      expect(calls.some((c) => c.path === '/api/admin/staff/workos')).toBe(false);
+    } finally { setFlags(null); }
   });
 
   it('generates the role matrix from the code registry and searches it', async () => {

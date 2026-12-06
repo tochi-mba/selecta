@@ -534,16 +534,21 @@ def install_routes(app: FastAPI, *, engine: Engine,
         return run(request, claims, lambda conn, actor: workos_staff.invite(
             conn, actor, staff_org(), body.email, reason=body.reason, intent=body.intent()))
 
-    def invitation_route(verb: str) -> None:
-        @app.post(f"/api/admin/staff/workos/invitations/{{invitation_id}}/{verb}",
-                  name=f"admin_staff_workos_invitation_{verb}")
-        def change(invitation_id: str, body: Guarded, request: Request, claims: SignedIn):
-            return run(request, claims, lambda conn, actor: workos_staff.change_invitation(
-                conn, actor, staff_org(), invitation_id, verb, reason=body.reason,
-                intent=body.intent()))
+    def invitation(request: Request, claims: Claims, invitation_id: str, verb: str,
+                   body: Guarded) -> Any:
+        return run(request, claims, lambda conn, actor: workos_staff.change_invitation(
+            conn, actor, staff_org(), invitation_id, verb, reason=body.reason,
+            intent=body.intent()))
 
-    invitation_route("resend")
-    invitation_route("revoke")
+    @app.post("/api/admin/staff/workos/invitations/{invitation_id}/resend")
+    def admin_staff_workos_resend(invitation_id: str, body: Guarded, request: Request,
+                                  claims: SignedIn):
+        return invitation(request, claims, invitation_id, "resend", body)
+
+    @app.post("/api/admin/staff/workos/invitations/{invitation_id}/revoke")
+    def admin_staff_workos_revoke(invitation_id: str, body: Guarded, request: Request,
+                                  claims: SignedIn):
+        return invitation(request, claims, invitation_id, "revoke", body)
 
     @app.post("/api/admin/staff/owners", status_code=202)
     def admin_staff_owner(body: OwnerBody, request: Request, claims: SignedIn):
