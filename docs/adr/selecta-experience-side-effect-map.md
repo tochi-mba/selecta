@@ -265,6 +265,10 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `POST /api/lucy-cloud/messages/{message}/rating` | Keeps the person's thumbs up or down on one of Lucy's answers, for Lucy's evaluation; the latest press wins |
 | `POST /api/lucy-cloud/hooks` | Starts a contextual Cloud Lucy action from an inline page hook |
 | `POST /api/lucy-cloud/plans/{plan}/rerun` | Re-runs a saved Cloud Lucy plan card without calling the model |
+| `POST /api/lucy-cloud/actions/{action}/accept` | Runs one of Lucy's action cards the person accepted (flag `lucy.actions`): claims the card once per idempotency key, resumes the waiting step, which re-checks and makes its change, and tells every open device's card (`action.updated`) |
+| `POST /api/lucy-cloud/actions/{action}/decline` | Marks an action card declined ("Not now") and records the decision; nothing runs |
+| `POST /api/lucy-cloud/actions/{action}/undo` | Runs an applied action's inverse while it can still be undone, once per idempotency key, and marks the card undone |
+| `POST /api/lucy-cloud/actions/{action}/done` | Records on its card how an action the page carried out went (applied or failed) |
 | `POST /api/account/connection-report` | Records browser connection-outage telemetry episodes for the workspace |
 | `PUT /api/billing/storage-addon` | Adds or updates a Cloud Storage add-on pack on a hosted subscription |
 | `DELETE /api/billing/storage-addon` | Removes a Cloud Storage add-on pack from a hosted subscription |
@@ -366,6 +370,7 @@ Metadata only: no audio leaves the member's devices. Dark in the build until `cl
 | `POST /api/planning/order` | None: plans a mix's order from the account's measured songs; nothing is stored |
 | `POST /api/planning/suggest` | None: ranks candidate songs for a mix slot from the account's measured songs; nothing is stored |
 | `POST /api/planning/ideas` | None: the idea cards the account's measured songs support; nothing is stored |
+| `POST /api/planning/edits` | None: the planner's edit of one song between its seams (flag `planner.song_edits`), as spans of its own seconds; reads one song, stores nothing |
 | `POST /api/local-media/recipes` | Saves a new portable recipe (a mix over catalogue songs) as its first immutable revision |
 | `POST /api/local-media/recipes/{mix_id}/revisions` | Saves the next immutable revision of a recipe, refused when made from a stale one |
 | `POST /api/local-media/recipes/{mix_id}/duplicate` | Copies the latest recipe revision into a new recipe with a fresh identity |
