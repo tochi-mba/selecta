@@ -357,3 +357,31 @@ def test_the_settings_routes_return_the_generated_list_and_switch_with_the_flag(
     assert "tempo" not in by_id["unmeasured"]["label"]
     assert "genre (as tagged)" in by_id["catalogue"]["label"]
     assert "genre" not in by_id["unmeasured"]["label"]
+
+
+def test_the_house_rules_are_listed_as_sent_exactly_while_lucy_keeps_them(cloud):  # noqa: F811
+    """What Lucy remembers in Cloud is the house rules kept on its card; every plan-path turn
+    carries them while `learning.lucy_memory` is on (`cloud_seeds.house_rules`), so the list
+    of what the AI provider is sent says so then, and only then (T-20261129-457a)."""
+    assert all(item["id"] != "memory" for item in cloud_cansee.for_account().data_classes())
+    kept = cloud_cansee.for_account(memory=True).data_classes()
+    assert {"id": "memory", "sent": True, "label": cloud_cansee._MEMORY} in kept
+    assert "What Lucy remembers" in cloud_cansee.STATIC_TEXT
+
+    flags.use(f"{PLAN_PATH} +{cloud_cansee.MEMORY_FLAG}")
+    try:
+        status, account, memory = lists(cloud, CAROL)
+    finally:
+        flags.use(None)
+    assert status == account
+    assert {item["id"]: item["sent"] for item in status}["memory"] is True
+    assert cloud_cansee._MEMORY in memory
+    for off in (f"{PLAN_PATH} -{cloud_cansee.MEMORY_FLAG}",
+                f"-lucy.cloud_plans +{cloud_cansee.MEMORY_FLAG}"):
+        flags.use(off)
+        try:
+            status, _account, memory = lists(cloud, CAROL)
+        finally:
+            flags.use(None)
+        assert "memory" not in {item["id"] for item in status}, off
+        assert cloud_cansee._MEMORY not in memory

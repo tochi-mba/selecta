@@ -2,7 +2,7 @@
 id: T-20261129-457a
 title: Cloud Lucy: wire memory, lyric snippets and the listening summary, then bring their settings rows back
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-29
