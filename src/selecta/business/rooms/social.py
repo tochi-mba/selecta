@@ -46,6 +46,9 @@ DEFAULTS: dict[str, Any] = {
     "screen_reactions": True,
     "screen_dedications": True,
     "screen_recap": True,
+    # T-20261125-1b96: a venue's screen shows catalogue covers only once the venue says so
+    # (`rooms.display_covers`): a wrong match or an explicit sleeve would face a whole room.
+    "screen_covers": False,
 }
 NUMBERS = {"round_seconds": (30, 120), "round_every_songs": (0, 10)}
 SHOWN_STATES = ("open", "music_paused")
@@ -110,6 +113,9 @@ class SocialMixin:
                 lines.VENUE)],
             "screens": self.screens(conn, room, self.clock()),
             "display_on": self.flag_on("business.rooms.display"),
+            # T-20261125-1b96: covers on the patron screen, off until the venue says so
+            "covers_on": self.flag_on("business.rooms.display")
+            and self.flag_on("rooms.display_covers"),
         }
 
     def update_social(self, conn: Connection, actor: BusinessActor, zone_id: str,

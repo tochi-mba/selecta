@@ -177,3 +177,12 @@ body.d-idle .d-controls:not(:focus-within) { opacity: 0.14; }
 
 /* rooms.vibe_pulse: the room's lean beside the hearts, plain words that name nobody */
 .d-vibe { font-variant-numeric: tabular-nums; }
+
+/* rooms.display_covers: the playing song's catalogue cover, large, in place of the colour tile */
+.d-cover { flex: none; width: 6em; height: 6em; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface-raised); animation: d-arrive calc(var(--motion-slow) * 2) var(--motion-ease) backwards; }
+/* rooms.screen_care (T-20261125-1b96): a TV left on for days. A five percent margin on every side
+   keeps the QR and the room code clear of an overscanning set, and a room with no music for ten
+   minutes dims, slowly, until a song plays again. */
+body.d-care main { padding: max(5dvh, 48px) max(5vw, 48px); }
+body.d-care .d-room { transition: opacity calc(var(--motion-slow) * 8) var(--motion-ease); }
+body.d-rest .d-room { opacity: 0.55; }
