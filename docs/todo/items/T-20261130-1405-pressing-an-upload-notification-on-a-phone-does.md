@@ -2,7 +2,7 @@
 id: T-20261130-1405
 title: Pressing an upload notification on a phone does not open Upload music
 area: storage
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-30
