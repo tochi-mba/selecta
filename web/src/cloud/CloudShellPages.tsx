@@ -24,6 +24,7 @@ import { CloudLibrary } from './CloudLibrary';
 import type { CloudStorageFacts } from './cloudStorageFacts';
 import { UploadEverything } from './uploadEntry';
 import { CannotPlayHere, ListenEmpty, MixesEmpty, NotOnThisAccount, OnlyOnYourComputer, PageNotFound } from './DeviceMusicEmpty';
+import { MeasuringFindings } from './MeasuringFindings';
 import type { useLocalFirstPlayer } from './deviceMusicPlayer';
 import { BROWSER_MIX_NEEDS } from './deviceMusicMixes';
 import { EMPTY_MIX, type mediaRequest } from './deviceMusicRequest';
@@ -238,7 +239,9 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
           places={bothPlaces}
         />
       );
-      return <>{mixer}{cloudAnalysis}{localExport}</>; }
+      // T-20261129-50b5: what this device has measured so far, while it is still measuring
+      const measuring = devicesHere ? <MeasuringFindings workspaceId={workspaceId} cloud={cloud} during page /> : null;
+      return <>{mixer}{measuring}{cloudAnalysis}{localExport}</>; }
     case 'listen':
       // something is playing on another device and this one does not hold that mix: the remote
       if (remote) return <RemoteListen remote={remote} playableHere={status?.counts.ready ?? 0} ways={playWays} refusal={playback.error} speakerSongs={holdings.speakerSongs} notice={where.notice} onDismissNotice={where.clearNotice} speaker={at.speakerLine} />;

@@ -2,7 +2,7 @@
 id: T-20261129-50b5
 title: Cloud first run: show the findings list where measuring happens, with the account's lyric links and harmonic matches
 area: shell
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-29

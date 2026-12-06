@@ -12,6 +12,7 @@ import { preloadImportCode } from '../../media/importer';
 import { AudioSession, defaultDeps, SpineDeps } from './deps';
 import { FRESH, loadState, previousStep, saveState, settleVerifyLater, SpineState, STEP_TITLES, StepId, StepOutcome, STEPS } from './state';
 import { CapabilityStep, ConnectStep, KeepAwakeStep, OutputStep, RemoteStep, SoundcheckStep, StartStep, StepProps, VerifyStep } from './steps';
+import { MeasuringFindings } from '../MeasuringFindings';
 
 /** A folder handle, as opposed to a list of picked files. */
 const isFolder = (source: ImportSource): source is DirectoryHandleLike => (source as { kind?: string }).kind === 'directory';
@@ -167,6 +168,8 @@ export function OnboardingSpine({ request, workspaceId, onDone, deps: given, upl
           <button type="button" className="primary" onClick={onDone}>Open SelectaDJ</button>
           <button type="button" onClick={() => setRestarting(true)}>Go through it again</button>
         </div>
+        {/* T-20261129-50b5: measuring starts once the import is done, so its first finds land here */}
+        <MeasuringFindings workspaceId={workspaceId} />
         {restarting && (
           <ConfirmDialog
             title="Go through set-up again?"
