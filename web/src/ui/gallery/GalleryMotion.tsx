@@ -79,12 +79,15 @@ function MotionLevel({ motion, ring }: { motion: Motion; ring: (element: HTMLEle
     setMomentWords(moment && performance.now() - moment.at < 50 ? 'Held back: at most one celebration every 8 seconds, and only in Expressive.' : 'Played once.');
     setMoment(null);
   };
+  // the level is in the name of each control that shares its words with the specimens above, so a
+  // screen reader, and a test looking for the one Primary or Save, can tell them apart
+  const at = <span className="visually-hidden">at {name}</span>;
   return (
     <div className="gallery-motion-level" data-motion-preview={motion}>
       <h4>{name}</h4>
       <div className="row wrap">
-        <button type="button">Press me</button>
-        <button type="button" className="primary">Primary</button>
+        <button type="button">Press me {at}</button>
+        <button type="button" className="primary">Primary {at}</button>
       </div>
       <article className="card" data-lift data-glow><h3>Lifting card</h3><p className="soft">Hover or focus inside to lift it.</p><button type="button">Card action</button></article>
       <IndicatorTabs label={`${name} example tabs`} />
@@ -106,8 +109,8 @@ function MotionLevel({ motion, ring }: { motion: Motion; ring: (element: HTMLEle
         <button type="button" onClick={() => setTick((now) => now + 1)}>Draw the tick again</button>
       </p>
       <div className="row wrap">
-        <Action run={() => new Promise<void>((resolve) => window.setTimeout(resolve, 600))} working="Saving…">Save</Action>
-        <Action run={() => new Promise<void>((_, reject) => window.setTimeout(() => reject(new Error('Example: this one always fails.')), 600))} working="Saving…">Fail</Action>
+        <Action run={() => new Promise<void>((resolve) => window.setTimeout(resolve, 600))} working="Saving…">Save {at}</Action>
+        <Action run={() => new Promise<void>((_, reject) => window.setTimeout(() => reject(new Error('Example: this one always fails.')), 600))} working="Saving…">Fail {at}</Action>
       </div>
       <div className="gallery-motion-stage">
         <span ref={ring} className="gallery-motion-ring" aria-hidden="true" />
