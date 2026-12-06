@@ -63,3 +63,5 @@ Accepted by the owner on 2026-11-17: grandfather all who uploaded, never force m
 ## Amendment (2026-11-29): Durable Migration & Recovery Instead of Indefinite Coexistence
 
 Indefinite split-mode coexistence is superseded by one active workspace storage mode (`device` or `cloud`), with both copies remaining accessible during durable migration and recovery (`workspace_storage_migrations`, `workspace_storage_migration_items`). Switching `cloud -> device` never auto-deletes cloud originals, reconnects existing files on the chosen destination before downloading missing originals with SHA-256 verification, and provides an archive-download + reconnect fallback for browsers without File System Access.
+
+Note (2026-12-06, T-20261129-39ab): only a switch to `device` starts a migration. A switch to `cloud` starts none: songs on the member's devices stay there until they are uploaded, and nothing uploads them by itself, so a migration for it would count songs no upload ever moved. Such a migration left from before this note is not reported (`music_storage.describe`).

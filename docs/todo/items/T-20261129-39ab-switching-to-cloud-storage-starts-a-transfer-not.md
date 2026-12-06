@@ -2,7 +2,7 @@
 id: T-20261129-39ab
 title: Switching to Cloud storage starts a transfer nothing carries out
 area: storage
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-11-29
