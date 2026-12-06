@@ -57,6 +57,7 @@ import { plainMessage } from './resilientRequest';
 import { useAccountMix } from './useAccountMix';
 import { setTabBusy } from './accountTabs';
 import { useWhereToPlay } from '../devices/useWhereToPlay';
+import { useShellPreviews } from '../devices/useShellPreviews';
 import { footerWords } from './hosted/hostedWords';
 import { browserFlags } from './browserFlags';
 import { sendingOn } from './accountFacts';
@@ -799,6 +800,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   const controls = useServerFreeControls({ places, player: shellPlayer, now, hasMix: data.mix.length > 0, hasNext: data.mix.length > now.position + 1 });
   const currentMix = useCallback(() => data.mix, [data.mix]);
   // F47: media keys and the lock screen belong to the tab making the sound, never another tab
+  // ADR-0475 F44: previews and the mix share one sound across this device's tabs (useShellPreviews.ts)
+  useShellPreviews({ player: shellPlayer, speaking: playback.isSpeaker, playing: playback.isSpeaker() && now.phase === 'playing' });
   useMediaKeys({ on: on('listen.media_keys') && !playback.otherTab && !playback.carryOn, player: shellPlayer, getMix: currentMix, mixName: data.name, now });
   // The spine must import into the same index instance this shell reads (memory mirror and
   // session files are per-instance), or freshly connected songs read as on another device

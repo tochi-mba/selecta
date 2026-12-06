@@ -77,7 +77,7 @@ export function takeAudio(next: AudioOwner) {
     }
   }
   // a preview here shouldn't play over the mix in another tab either
-  sayThisTabIsPlaying();
+  sayThisTabIsPlaying('preview');
   changed();
 }
 
