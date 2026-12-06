@@ -140,9 +140,11 @@ test('mini-player and overlay geometry stay actionable on a narrow phone', async
   await opener.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  // The panel slides up 8px as it appears (overlay-appear); measure where it comes to rest.
+  // The panel slides up 8px as it appears (overlay-appear); measure where it comes to rest. Its
+  // scrolling body's edge fade runs on its scroll position, not the clock (animation-timeline:
+  // scroll(), 66d1c7fb), so waiting would never finish it.
   await dialog.evaluate((element) => Promise.all(
-    element.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    element.getAnimations({ subtree: true }).filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished),
   ));
   const box = await dialog.boundingBox();
   expect(box).not.toBeNull();

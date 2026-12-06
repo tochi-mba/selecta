@@ -26,9 +26,12 @@ async function openStudio(page: Page) {
   await page.getByRole('button', { name: 'Change', exact: true }).first().click();
   await page.getByRole('tab', { name: 'Studio' }).click();
   await page.getByRole('button', { name: 'Open the Studio' }).click();
-  await expect(page.locator('.studio-cell').first()).toBeVisible({ timeout: 60_000 });
-  const grid = page.getByRole('group', { name: 'Studio editor mode' }).getByRole('button', { name: 'Detailed grid' });
-  if (await grid.count()) await grid.click();
+  // A phone opens the Studio on Shape, the guided view, which draws no squares (85ea484c), so the
+  // squares are waited for once the detailed grid is chosen.
+  const modes = page.getByRole('group', { name: 'Studio editor mode' });
+  await expect(modes).toBeVisible({ timeout: 60_000 });
+  await modes.getByRole('button', { name: 'Detailed grid' }).click();
+  await expect(page.locator('.studio-cell').first()).toBeVisible();
 }
 
 test.beforeEach(async ({ request }) => resetMix(request, [1, 2, 3]));
