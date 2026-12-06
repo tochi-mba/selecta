@@ -1,5 +1,5 @@
 import { flagListed, flagOn, Gate, gateOpen } from '../flags';
-import { copyPlace, words } from '../copy';
+import { copyPlace, musicHome, words } from '../copy';
 
 /** Music and Selecta words, in plain language, with what each one changes and how to take it back.
  * Every claim here is about what this app really does. Nothing in it starts sound, changes a mix or
@@ -384,7 +384,7 @@ const TERM_FLAGS: Record<string, Gate> = {
   priority: { flag: 'library.priority' },
 };
 
-const termOn = (entry: GlossaryTerm) => !TERM_FLAGS[entry.id] || gateOpen(TERM_FLAGS[entry.id]);
+const termOn = (entry: GlossaryTerm) => (!TERM_FLAGS[entry.id] || gateOpen(TERM_FLAGS[entry.id])) && !(inCloud() && NOT_IN_CLOUD[entry.id]?.());
 
 /** How a term reads in a build without a feature it mentions. The term itself stays, because what
  * it explains is still true, but it says nothing about the feature that's gone. */
@@ -398,8 +398,68 @@ const TERM_WITHOUT: Record<string, { gate: Gate; reads: Partial<GlossaryTerm> }[
   }],
 };
 
-const asBuilt = (entry: GlossaryTerm): GlossaryTerm =>
-  (TERM_WITHOUT[entry.id] ?? []).reduce((term, { gate, reads }) => (gateOpen(gate) ? term : { ...term, ...reads }), entry);
+/** The entries above are the computer app's, which renders each transition ahead and keeps it. In
+ * Cloud (T-20261129-3eee) the browser works most transitions out as the mix plays, a song is one
+ * recording however many files of it there are, and requests wait for Add next: these say what is
+ * true there, for every home (copy.test.ts). A field set to undefined says nothing there. The
+ * entries that differ by where the music lives read copy.ts (`words()`) instead. */
+const CORRECTED_IN_CLOUD = 'Once a song has been measured, you can correct it in its details if it’s wrong, and clear your correction later.';
+const IN_CLOUD: Record<string, Partial<GlossaryTerm>> = {
+  song: {
+    plain: 'One recording in your library, however many files of it you have: a file with the same title and artist and about the same length is another version of the same song, and SelectaDJ plays a version it can reach. Each song has a number, its recording ID, so two songs with the same title and artist can be told apart. Where titles repeat, SelectaDJ adds the number, like “(song 42)”.',
+  },
+  transition: {
+    plain: 'The stretch where one song becomes the next. SelectaDJ calls the join between two songs a seam. Your browser plays each one as the mix gets there, working it out as it plays unless it was prepared ahead.',
+    effect: undefined,
+  },
+  move: { effect: 'Choosing a move changes that one transition in that mix, and it is worked out again with that move.' },
+  cue: { effect: 'Choosing a cue changes that transition, and it is worked out again with it.' },
+  requested: {
+    plain: 'For a transition, what you asked for: the move, length or cues you picked, or SelectaDJ’s choice if you left it. Asking makes no audio: the transition is made from it when the mix gets there, or ahead of time where it can be. (A song request is different: see Request.)',
+  },
+  planned: {
+    aka: ['plan', 'not made yet', 'browser blend', 'preparing'],
+    plain: 'Part of the mix’s order and settings, but not made into audio yet. Until the mix gets there, a transition shows the move SelectaDJ plans for it, like “Browser blend”, or that it is being prepared ahead. What plays can still change.',
+  },
+  heard: {
+    plain: 'What actually comes out of the speakers: the transition your browser plays when the mix gets there. If it can’t be made as planned, a simpler one plays instead, and the page says what was played and why.',
+  },
+  fallback: {
+    plain: 'What happens when a transition can’t be made as planned. Your browser plays a simpler one, like a shorter blend, or fades the next song in, so the music doesn’t stop, and the page says what was played and why.',
+  },
+  render: { effect: 'Making a transition never changes your music files.' },
+  request: {
+    plain: 'A song you ask for while a mix plays. It waits in Requests, with no promised play time or queue order: Add next plays it right after the song that is playing, and Dismiss lets it go.',
+    reversible: 'Dismiss it any time before it joins. Once it has joined, Undo takes it back.',
+  },
+  'set-aside': {
+    plain: 'A song you marked as not music in its details, so SelectaDJ leaves it out of the mixes it makes. Nothing is moved or deleted.',
+    reversible: 'Choose This is music in its details.',
+  },
+  priority: { plain: 'Songs on the priority list are measured first on this device, before the others still waiting.' },
+  bpm: { reversible: CORRECTED_IN_CLOUD },
+  key: { reversible: CORRECTED_IN_CLOUD },
+  undo: {
+    plain: 'Undo takes back the newest change in one mix. The current mix and each draft have their own. Activity lists recent changes made in this tab and keeps their Undo, so it isn’t lost when a message fades.',
+  },
+};
+
+/** Entries Cloud leaves out where nothing on screen uses the word: Prioritize is offered for a
+ * song this device has yet to measure (views/Library.tsx), and only the member's own mark in a
+ * song's details sets one aside there. */
+const NOT_IN_CLOUD: Record<string, () => boolean> = {
+  priority: () => musicHome() === 'cloud_library' || !flagListed('cloud.browser_harmonic'),
+  'set-aside': () => !flagOn('library.corrections'),
+};
+
+function inCloud(): boolean {
+  return copyPlace() === 'cloud';
+}
+
+const asBuilt = (entry: GlossaryTerm): GlossaryTerm => {
+  const built = (TERM_WITHOUT[entry.id] ?? []).reduce((term, { gate, reads }) => (gateOpen(gate) ? term : { ...term, ...reads }), entry);
+  return inCloud() && IN_CLOUD[entry.id] ? { ...built, ...IN_CLOUD[entry.id] } : built;
+};
 
 /** The terms this build has, as this build says them. */
 export function glossaryOn(): GlossaryTerm[] {

@@ -2,7 +2,7 @@
 id: T-20261129-3eee
 title: Music terms (the glossary) says computer-app things in Cloud: give each entry Cloud words or leave it out there
 area: shell
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-11-29
