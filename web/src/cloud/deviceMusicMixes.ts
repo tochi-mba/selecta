@@ -514,7 +514,8 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
             const expected = orderHeader(init);
             if (expected !== null) {
               const recipe = await store.read(id).catch(() => null);
-              if (recipe && expected !== recipe.songs.map((song) => song.song_id).join(',')) {
+              // T-20261124-0bde: the order the editor sent is of songs, not versions
+              if (recipe && expected !== recipe.songs.map((song) => currentGrouping().primaryOf(song.song_id)).join(',')) {
                 throw refuse('The mix changed under this press, so nothing was cleared. It has been redrawn.', 'mix_changed', 409);
               }
             }
