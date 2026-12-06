@@ -143,6 +143,16 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Reports a browser sends on its own; it adds no page, control or word"
     },
+    "cloud.cloudflare_visitor_address": {
+      "label": "The visitor's address is believed only from Cloudflare",
+      "about": "The API's rate limits, Rooms' guest and join limits and kiosks key on the visitor's address, which Cloudflare sends in the header SELECTA_CLIENT_IP_HEADER names (cf-connecting-ip in the Blueprint). On: that header is believed only when the request reached the platform from Cloudflare, that is when the nearest public address on its path (the socket peer, else the rightmost public X-Forwarded-For entry the platform's proxies added) is in Cloudflare's published ranges, kept in src/selecta/visitor_address.py with their source and date. Any other public address is the visitor itself, so a caller who reaches the bare onrender.com address cannot choose their bucket or empty someone else's. A request with no public address on its path came from inside the platform and is treated as before; each process logs the first request of each kind, without addresses. Off: the header is believed from anyone, as before (T-20261124-18b2).",
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Changes which address a request is counted against; it adds no page, control or word"
+    },
     "cloud.data_saver": {
       "label": "Data saver on phone plans",
       "about": "On mobile data or a slow connection, or when the member chooses it under Settings, the songs next to a cloud library transition and the transition itself play from compressed copies, Opus at 160 kb/s in Ogg, about 1.2 MB a minute, rather than their lossless files, about 12 MB a minute (selecta.hosted_lite, web/src/cloud/dataSaver.ts). Each copy is made once by a short play.lite job on the cpu-light pool and kept like a playback file; it keeps its source's sample positions (its pre-skip and exact length are in the stream, tests/test_hosted_lite.py), and a browser that does not decode it to the right length plays lossless instead (web/src/cloud/liteProbe.ts). Exports are always made from the lossless files. Off until it has been heard on a real iPhone and Android phone (T-20261125-5dc9): every transition and song plays from its lossless file, as before.",

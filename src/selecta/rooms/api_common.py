@@ -6,7 +6,6 @@ receives names the host: a room is its name, its status and its songs.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Iterable
 from typing import Any
 
@@ -18,6 +17,7 @@ from selecta.rooms.limits import Limited
 from selecta.rooms.ports import SongSummary
 from selecta.rooms.views import MyRequest, UpcomingItem
 from selecta.roomsocial import dedications as dedication_lines
+from selecta.visitor_address import CLIENT_IP_HEADER, client_ip
 
 STATUS = {
     Refusal.NOT_PREMIUM: 403,
@@ -58,11 +58,6 @@ STATUS = {
     Refusal.MONTHLY_ROOMS_USED: 403,
 }
 
-# A deployment behind a proxy names the header carrying the visitor's address, for example
-# `cf-connecting-ip` behind Cloudflare. Without it, the socket's address is used.
-CLIENT_IP_HEADER = "SELECTA_CLIENT_IP_HEADER"
-
-
 def refusal(error: RoomError) -> HTTPException:
     detail: dict[str, Any] = {"code": error.code, "message": error.message}
     headers = None
@@ -94,15 +89,6 @@ def too_many(error: Limited) -> HTTPException:
         },
         headers={"Retry-After": str(seconds)},
     )
-
-
-def client_ip(request: Request) -> str:
-    header = os.environ.get(CLIENT_IP_HEADER, "").strip().lower()
-    if header:
-        value = request.headers.get(header, "").split(",")[0].strip()
-        if value:
-            return value
-    return request.client.host if request.client else "unknown"
 
 
 def check_origin(request: Request, allowed: Iterable[str]) -> None:
@@ -161,6 +147,7 @@ def join_path(code: str | None) -> str | None:
 
 
 __all__ = [
+    "CLIENT_IP_HEADER",
     "check_origin",
     "client_ip",
     "item_json",

@@ -9,8 +9,9 @@ even at N = 4 they stay far below what hurts the service, and Cloudflare's WAF r
 the API (an owner setting) cap the total. A process restart forgets the counts, which only ever
 lets a caller through sooner.
 
-**Who is counted.** Every `/api/` request counts against its IP (the address in the header named
-by `SELECTA_CLIENT_IP_HEADER`, such as `cf-connecting-ip`, else the socket's). A request with a
+**Who is counted.** Every `/api/` request counts against its IP (`visitor_address.client_ip`: the
+address in the header named by `SELECTA_CLIENT_IP_HEADER`, such as `cf-connecting-ip`, believed
+only from Cloudflare under `cloud.cloudflare_visitor_address`, else the socket's). A request with a
 bearer token also counts against the account named in the token, but only once the request was
 not refused as unauthenticated: a forged token naming someone else is refused with 401 before it
 costs that person anything, so nobody can empty another account's bucket.
@@ -27,7 +28,6 @@ from __future__ import annotations
 import base64
 import json
 import math
-import os
 import re
 import threading
 import time
@@ -38,8 +38,9 @@ from dataclasses import dataclass
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from selecta.visitor_address import client_ip
+
 FLAG = "cloud.rate_limits"
-CLIENT_IP_HEADER = "SELECTA_CLIENT_IP_HEADER"
 MAX_KEYS = 100_000
 """Buckets kept per process; the least recently used go first, so memory stays bounded."""
 
@@ -172,15 +173,6 @@ class Buckets:
             self._kept.move_to_end(key)
             while len(self._kept) > self._max:
                 self._kept.popitem(last=False)
-
-
-def client_ip(request: Request) -> str:
-    header = os.environ.get(CLIENT_IP_HEADER, "").strip().lower()
-    if header:
-        value = request.headers.get(header, "").split(",")[0].strip()
-        if value:
-            return value
-    return request.client.host if request.client else "unknown"
 
 
 def claimed_subject(request: Request) -> str | None:
