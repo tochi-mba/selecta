@@ -11,7 +11,11 @@ T-20261201-beac). With the flag on, `one_at_a_time`:
   wins, as a second press means the first plan is no longer wanted; the stopped plan answers 409
   `plan_replaced` if its browser still waits;
 - stops a plan `PLAN_MOST_S` after it started, when its browser has given up on it. It answers
-  503 `planning_too_long`, which is counted as the server's failure.
+  503 `planning_too_long`, which is counted as the server's failure;
+- runs `PLANS_AT_ONCE` plans at a time in the process, whoever asks: a plan from another account
+  waits its turn (still stopped if it is replaced or its browser gives up while it waits). Two
+  big plans side by side on half a CPU each take twice as long, so both missed the browser's
+  wait, and every other request slowed for both (T-20261201-beac).
 
 The planner stops between songs (`planner_core.stop`), within one song's work. A plan is not
 stopped the moment its browser closes: Starlette's `request.is_disconnected()` never sees a client
@@ -35,8 +39,22 @@ FLAG = "cloud.one_plan_at_a_time"
 PLAN_MOST_S = 45.0
 """As long as the browser waits for a plan (ORDER_WITHIN_MS; test_plan_runs keeps them equal)."""
 
+PLANS_AT_ONCE = 1
+"""Plans the process runs at a time; the rest wait their turn (the API has half a CPU)."""
+WAIT_SLICE_S = 0.1
+"""How often a waiting plan looks whether it was replaced or its browser gave up."""
+
 _lock = threading.Lock()
 _running: dict[str, plan_stop.Stop] = {}
+_turns = threading.BoundedSemaphore(PLANS_AT_ONCE)
+
+
+def _wait_for_a_turn(stop: plan_stop.Stop) -> None:
+    """Wait until no other plan holds the process's turn. `stop.check()` raises `PlanStopped`
+    once this plan is replaced or past its deadline, so a waiting plan ends as a running one
+    would."""
+    while not _turns.acquire(timeout=WAIT_SLICE_S):
+        stop.check()
 
 
 @contextmanager
@@ -56,12 +74,18 @@ def one_at_a_time(account: str, most_s: float = PLAN_MOST_S) -> Iterator[plan_st
         _running[account] = stop
     if earlier is not None:
         earlier.ask(plan_stop.REPLACED)
+    turn = False
     try:
+        _wait_for_a_turn(stop)
+        turn = True
+        stop.check()  # replaced or out of time in the moment its turn came
         with plan_stop.watching(stop):
             yield stop
     except plan_stop.PlanStopped as stopped:
         raise _answer(stopped.reason) from None
     finally:
+        if turn:
+            _turns.release()
         with _lock:
             if _running.get(account) is stop:
                 del _running[account]

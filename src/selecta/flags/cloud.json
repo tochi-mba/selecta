@@ -444,7 +444,7 @@
     },
     "cloud.one_plan_at_a_time": {
       "label": "One mix plan at a time per account",
-      "about": "The Cloud API plans one mix at a time for each account (POST /api/planning/order): a new plan asks the account's plan already running to stop, which answers 409 plan_replaced, and a plan stops 45 seconds after it started, when the browser has given up waiting (503 planning_too_long). The planner stops between songs (cloud_brain.plan_runs). A big plan is tens of seconds of CPU on a small instance, and before this each Try again planned beside the plans already abandoned, slowing every request. Off: every plan runs to its end, however many there are and whether or not anyone still waits.",
+      "about": "The Cloud API plans one mix at a time for each account (POST /api/planning/order): a new plan asks the account's plan already running to stop, which answers 409 plan_replaced, and a plan stops 45 seconds after it started, when the browser has given up waiting (503 planning_too_long). The planner stops between songs (cloud_brain.plan_runs). The process also runs one plan at a time, whoever asks: another account's plan waits its turn inside the same 45 seconds, so two big plans no longer share half a CPU and both miss the browser's wait. A big plan is tens of seconds of CPU on a small instance, and before this each Try again planned beside the plans already abandoned, slowing every request. Off: every plan runs to its end, however many there are and whether or not anyone still waits.",
       "requires": ["cloud.brain"],
       "modes": ["cloud"],
       "default": true,
