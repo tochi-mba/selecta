@@ -31,12 +31,12 @@ from selecta.lucy import (
 from selecta.lucy.cloud_words import (
     CUT_OFF,
     LAST_ROUND,
-    TURN_CAP_WORDS,
     _count_of,
     _error_of,
     _note,
     _right_now,
     _tell,
+    cap_words,
 )
 from selecta.lucy.providers import ProviderError, TurnResult
 from selecta.persistence import db_now, new_id, transaction
@@ -328,8 +328,8 @@ async def _model_turns(
         if cycles >= limits.max_cycles:
             events.emit("run.limit", {"limit": "cycles", "used": cycles, "max": limits.max_cycles,
                                       "text": "Lucy reached its limit of work rounds."})
-            await writer.write("\n\n(I stopped after a few rounds of work, my limit for one "
-                               "message. Say \"continue\" to keep going.)")
+            await writer.paragraph("(I stopped after a few rounds of work, my limit for one "
+                                   "message. Say \"continue\" to keep going.)")
             break
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -354,7 +354,7 @@ async def _model_turns(
                                   "tokens_out": usage["tokens_out"], "cost_usd": spent,
                                   "estimated": False})
         if result.stop == "refusal":
-            await writer.write("\n\n(I can't help with that one.)")
+            await writer.paragraph("(I can't help with that one.)")
             break
         if not result.calls:
             if result.stop == "max_tokens" and not cut_once and cycles < limits.max_cycles:
@@ -364,16 +364,16 @@ async def _model_turns(
                 _tell(messages, CUT_OFF)
                 continue
             if result.stop == "max_tokens":
-                await writer.write("\n\n(That answer got too long; ask me for the rest.)")
+                await writer.paragraph("(That answer got too long; ask me for the rest.)")
             break
         if spent >= limits.max_cost_usd:
             events.emit("run.limit", {"limit": "spend", "used": spent,
                                       "max": limits.max_cost_usd,
                                       "text": "Lucy reached the cost limit for one message."})
             job.capped = True
-            await writer.write(TURN_CAP_WORDS if plan.enforced else
-                               "\n\n(I stopped here: that was as much work as one message "
-                               "allows.)")
+            # this round's calls never run and its words were working notes (Round), so the
+            # reply may have nothing in it yet: the note then stands alone
+            await writer.paragraph(cap_words(plan.enforced, writer.text()))
             break
         events.state("running_tools", cycles, steps)
         outputs = []

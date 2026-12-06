@@ -200,9 +200,23 @@ def follow_ups(ctx: cloud_tools.CloudCtx, notes: list[str]) -> list[str]:
     return []
 
 
-TURN_CAP_WORDS = ("\n\n(I stopped here: one message can only do so much work, and this one "
+TURN_CAP_WORDS = ("(I stopped here: one message can only do so much work, and this one "
                   "reached that limit. The reply so far stands; send another message and I'll "
                   "carry on from it.)")
+"""The note after the reply so far when a message reaches the most work one message may do."""
+TURN_CAP_ALONE = ("(I stopped here: one message can only do so much work, and this one "
+                  "reached that limit. Send another message and I'll carry on.)")
+"""The same note when nothing was said yet: a round that calls a tool writes no reply (its
+words are working notes), so there is no reply so far to promise."""
+OLD_TURN_CAP = "(I stopped here: that was as much work as one message allows.)"
+"""The note for an account still measured by the month (ADR-0484 rule 4)."""
+
+
+def cap_words(enforced: bool, said: str) -> str:
+    """The note a message ends with at its cap, given what the reply has said so far."""
+    if not enforced:
+        return OLD_TURN_CAP
+    return TURN_CAP_WORDS if said.strip() else TURN_CAP_ALONE
 
 
 def tier_words(tier: str) -> str:

@@ -20,7 +20,7 @@ from test_lucy_cloud_usage_enforced import limit_of, say, windows  # noqa: F401
 from selecta.ai import allowance, usage_units
 from selecta.ai.registry import RequestClass, Tier
 from selecta.ai.schema import ai_runs, ai_usage
-from selecta.lucy import cloud_limits
+from selecta.lucy import cloud_limits, cloud_words
 from selecta.persistence import db_now, transaction
 
 pytest_plugins = ("cloud_party",)
@@ -112,8 +112,14 @@ def test_a_message_that_reaches_the_per_turn_cap_says_so_with_its_own_note(windo
     turn = heavy(windows, CAROL)
 
     words = turn["message"]["content"]
-    assert words.startswith("Looking.") and "never said" not in words  # the reply so far stands
-    assert TURN_CAP in words and "send another message" in words
+    # What the model writes beside a tool call is a working note, never the reply (622c906c),
+    # so "Looking." is not shown. The reply so far is what the host says the plan found; on the
+    # plain tools the capped round's calls never run, so the note stands alone, promising none.
+    assert words == lucy_cloud_paths.either(
+        plain=cloud_words.TURN_CAP_ALONE,
+        plans=f'I found no songs for "x" in your library.\n\n{cloud_words.TURN_CAP_WORDS}')
+    assert "Looking." not in words and "never said" not in words
+    assert TURN_CAP in words and "send another message" in words.lower()
     assert "turn" not in words.lower() and "month" not in words.lower()
     assert limit_of(turn) == {"cause": "turn", "resets_at": None, "back_words": None,
                               "next": []}

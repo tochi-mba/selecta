@@ -73,11 +73,11 @@ from selecta.lucy.cloud_turns import Round, Stopped, _model_history
 from selecta.lucy.cloud_words import (
     CUT_OFF,
     LAST_ROUND,
-    TURN_CAP_WORDS,
     StepDone,
     _right_now,
     _tell,
     builtin_why,
+    cap_words,
     plan_already_ran,
     plan_follow_ups,
     plan_host_words,
@@ -627,10 +627,8 @@ class PlanTurn:
             job.capped = True
             said = plan_host_words(done)
             if said:
-                await writer.write(("\n\n" if writer.text() else "") + said)
-            await writer.write(TURN_CAP_WORDS if plan.enforced else
-                               "\n\n(I stopped here: that was as much work as one message "
-                               "allows.)")
+                await writer.paragraph(said)
+            await writer.paragraph(cap_words(plan.enforced, writer.text()))
 
         while True:
             if writer.stopped():
@@ -639,8 +637,8 @@ class PlanTurn:
                 events.emit("run.limit", {"limit": "cycles", "used": cycles,
                                           "max": limits.max_cycles,
                                           "text": "Lucy reached its limit of work rounds."})
-                await writer.write("\n\n(I stopped after a few rounds of work, my limit for "
-                                   "one message. Say \"continue\" to keep going.)")
+                await writer.paragraph("(I stopped after a few rounds of work, my limit for "
+                                       "one message. Say \"continue\" to keep going.)")
                 break
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -673,7 +671,7 @@ class PlanTurn:
                                       "tokens_out": usage["tokens_out"], "cost_usd": spent,
                                       "estimated": False})
             if result.stop == "refusal":
-                await writer.write("\n\n(I can't help with that one.)")
+                await writer.paragraph("(I can't help with that one.)")
                 break
             if not result.calls:
                 if result.stop == "max_tokens" and not cut_once and cycles < limits.max_cycles:
@@ -681,7 +679,7 @@ class PlanTurn:
                     _tell(messages, CUT_OFF)
                     continue
                 if result.stop == "max_tokens":
-                    await writer.write("\n\n(That answer got too long; ask me for the rest.)")
+                    await writer.paragraph("(That answer got too long; ask me for the rest.)")
                 break
             events.state("running_tools", cycles, self.steps_run)
             before = len(self.ran)

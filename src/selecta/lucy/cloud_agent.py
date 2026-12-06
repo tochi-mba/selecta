@@ -294,6 +294,12 @@ class Writer:
     def text(self) -> str:
         return self.content + self.buffer
 
+    async def paragraph(self, words: str) -> None:
+        """Words of the host's as a paragraph of their own: after a blank line when the reply
+        has text, with nothing before them when it has none (a reply never opens with blank
+        lines)."""
+        await self.write(("\n\n" if self.text().strip() else "") + words)
+
 
 async def run_turn(job: Job) -> None:
     plan = job.plan
