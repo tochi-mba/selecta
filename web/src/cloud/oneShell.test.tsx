@@ -149,13 +149,14 @@ describe('with cloud.one_shell on, every account opens the Cloud shell', () => {
 });
 
 describe('the cloud-only profile', () => {
-  it('never sweeps this device or watches folders, and uses Connect music pointing to upload', async () => {
+  it('never sweeps this device or watches folders, and offers Upload music', async () => {
     account = member({ device: false, cloud: true, workspace: 'ws-cloud' });
     window.history.replaceState({}, '', '/library');
     render(<CloudApp />);
-    expect(await screen.findByRole('heading', { name: 'Connect music to your cloud library' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Upload your first songs' })).toBeInTheDocument();
     const main = screen.getByRole('main');
-    expect(within(main).getByRole('link', { name: 'Connect music' })).toHaveAttribute('href', '/upload');
+    expect(within(main).getByRole('link', { name: 'Upload music' })).toHaveAttribute('href', '/upload');
+    expect(within(main).queryByRole('link', { name: 'Connect music' })).toBeNull();
     await settle();
     expect(screen.queryByText(/Choose (a|your music) folder/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Onboarding' })).toBeNull();
@@ -182,7 +183,7 @@ describe('the cloud-only profile', () => {
     expect(screen.queryByTestId('library-here')).toBeNull();
     expect(screen.queryByRole('button', { name: 'On this device' })).toBeNull();
     expect(screen.queryByText(/on this device/i)).toBeNull();
-    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Connect music' })).toHaveAttribute('href', '/upload');
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Upload music' })).toHaveAttribute('href', '/upload');
   });
 
   it('says to upload on an empty Make a Mix and Listen, never to connect a folder', async () => {
