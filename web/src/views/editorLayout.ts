@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { copyPlace } from '../copy';
 import { useFlag } from '../flags';
 import { above, below } from '../styles/breakpoints';
 
@@ -6,10 +7,12 @@ import { above, below } from '../styles/breakpoints';
  *  - `sheet`: one column; an opened song or transition rises from the bottom (a phone, up to 640px)
  *  - `panes`: the list and the opened song or transition side by side (wider than 640px, or a phone
  *    on its side, under 500px tall)
- *  - `classic`: the editor as it was: the flag is off, or the transition inspector is on (the local
- *    app, which renders every transition and keeps its Arrange, Story and Detail views, its inspector,
- *    Studio and their small-screen promises at every size)
- * Decided by the window's size alone, never by which device it is (window size classes). */
+ *  - `classic`: the editor as it was: the flag is off, or the transition inspector is on. The local
+ *    app keeps it at every size: it renders every transition and keeps its Arrange, Story and Detail
+ *    views, its inspector, Studio and their small-screen promises (a narrow window, 400% zoom). A
+ *    browser mix (Cloud) has the inspector once this device has made transitions
+ *    (cloud/browserFlags.ts), and still gets the sheet when upright, so its songs stay above the fold.
+ * Decided by the window's size and the app it is in, never by which device it is. */
 export type EditorLayout = 'sheet' | 'panes' | 'classic';
 
 export const COMPACT = `${below('phone')} and (min-height: 500px)`;
@@ -22,9 +25,10 @@ function matches(query: string): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
 }
 
-export function layoutFor(inspector: boolean): EditorLayout {
-  // Upright phones always get the bottom-sheet PhoneEditor so songs stay visible above the fold.
-  if (matches(COMPACT)) return 'sheet';
+export function layoutFor(inspector: boolean, cloud = copyPlace() === 'cloud'): EditorLayout {
+  // A browser mix on an upright phone gets the bottom-sheet PhoneEditor so its songs stay above the
+  // fold (37d4c559), inspector or not; the local app's classic editor keeps every action there.
+  if (matches(COMPACT) && (cloud || !inspector)) return 'sheet';
   if (inspector) return 'classic';
   // Each layout needs its own query to say yes, so no answer at all (a test page, an old browser, a
   // stub that answers no to everything) keeps the editor as it was.
