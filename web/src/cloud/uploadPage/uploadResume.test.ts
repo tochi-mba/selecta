@@ -93,6 +93,8 @@ function server() {
   let made = 0;
   /** Puts for these songs wait until let through (a tab closed mid-song leaves them so). */
   const held = new Map<string, Promise<void>>();
+  /** Songs the library already has a copy of. */
+  const duplicates = new Set<string>();
   const api = (async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     if (path === '/uploads') {
@@ -103,7 +105,7 @@ function server() {
       return { uploads: files.map((file, index) => {
         const id = `up-${made++}`;
         sessions.set(id, { name: file.name, size: file.size, sha: file.sha256, parts: new Set(), status: 'uploading' });
-        return { index, name: file.name, refused: null, duplicate_of: null, same_as: null, session: { id, name: file.name, size: file.size, sha256: file.sha256, part_size: PART, part_count: Math.ceil(file.size / PART), status: 'uploading' } };
+        return { index, name: file.name, refused: null, duplicate_of: duplicates.has(file.name) ? 'asset-old' : null, same_as: null, session: { id, name: file.name, size: file.size, sha256: file.sha256, part_size: PART, part_count: Math.ceil(file.size / PART), status: 'uploading' } };
       }) };
     }
     const found = /^\/uploads\/([^/]+)(\/parts|\/complete)?$/.exec(path);
@@ -126,7 +128,7 @@ function server() {
     onProgress(body.size);
     return { ok: true, status: 200 };
   };
-  return { api, put, sent, sessions, held };
+  return { api, put, sent, sessions, held, duplicates };
 }
 
 const song = (name: string, lastModified = 7) => new File(['0123456789'], name, { type: 'audio/mpeg', lastModified });
@@ -306,6 +308,29 @@ describe('copies on the device, where the browser keeps no handles', () => {
     expect(fake.sent).toEqual(['a.mp3#1', 'a.mp3#2', 'a.mp3#3']);
     expect(page.state.snapshotOf(SCOPE).items[0].resumed).toBe(true);
     await vi.waitFor(() => expect([...device.folders.values()].every((files) => files.size === 0)).toBe(true));
+  });
+
+  it('keeps the copy of a song set aside as already in the library, so keeping it after a reload needs no choosing', async () => {
+    // T-20261130-772c: the reload dropped its copy, and "Upload a copy anyway" asked for the file
+    let page = await visit();
+    const fake = server();
+    fake.duplicates.add('a.mp3');
+    page.engine.UPLOAD_TUNING.put = fake.put;
+    page.run.bindUploads(SCOPE, { api: fake.api, workspaceId: 'ws' });
+    await page.run.addSongs(SCOPE, [plain('a.mp3')]);
+    page.run.startUploads(SCOPE);
+    await vi.waitFor(() => expect(keptRows()[0]).toMatchObject({ state: 'already', held: true }));
+    await vi.waitFor(() => expect([...device.folders.values()][0]?.size).toBe(1));
+
+    page = await visit();
+    page.engine.UPLOAD_TUNING.put = fake.put;
+    page.run.bindUploads(SCOPE, { api: fake.api, workspaceId: 'ws' });
+    await vi.waitFor(() => expect(page.state.snapshotOf(SCOPE).items[0]).toMatchObject({ state: 'already', held: true, keep: 'copy' }));
+    expect([...device.folders.values()][0]?.size).toBe(1);
+    page.run.answerDuplicates(SCOPE, 'keep');
+    await vi.waitFor(() => expect(page.state.snapshotOf(SCOPE).tally.added).toBe(1));
+    expect(page.state.snapshotOf(SCOPE).items[0].away).toBeUndefined();
+    expect(fake.sent).toEqual(['a.mp3#1', 'a.mp3#2', 'a.mp3#3']);
   });
 
   it('copies the next songs the room holds, names the rest, and copies more as earlier ones finish', async () => {
