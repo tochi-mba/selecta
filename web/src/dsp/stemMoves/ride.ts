@@ -16,7 +16,6 @@ import {
   barPins,
   beatIndexAt,
   gate,
-  HANDOVER_SECONDS,
   KEY_NOT_CHECKED,
   leaveAfter,
   medianPeriod,

@@ -98,8 +98,6 @@ export const SIGN_IN_TIMING = { waits: [1500, 3000, 6000], patienceMs: 30_000, o
  * kept account on screen is asked again by itself: first after `firstMs`, doubling to `maxMs`. */
 export const ACCOUNT_RETRY = { firstMs: 5_000, maxMs: 60_000 };
 
-const PATHS: Record<Page, string> = { home: '/', listen: '/listen', library: '/library', uploads: '/upload', billing: '/account/billing', settings: '/account' };
-
 export function CloudApp() {
   const { isLoading, user, getAccessToken, signIn, signUp, signOut: authSignOut } = useAuth();
   // Every way out (sign out, sign out everywhere, delete, sign in again) forgets the account kept
@@ -614,11 +612,6 @@ export function CloudApp() {
       />
     </Suspense>
   );
-}
-
-/** Who makes SelectaDJ, shown once at the foot of Cloud pages. */
-export function CloudCredit() {
-  return <span className="cloud-credit">SelectaDJ is a REX Technologies product. © {new Date().getFullYear()} REX Technologies</span>;
 }
 
 function normalizedJoin(path: string) {

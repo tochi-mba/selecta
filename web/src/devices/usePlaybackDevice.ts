@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { browserName, capabilities, currentFacts, deviceKind } from './deviceInfo';
 import { followPlaying, holdWakeLock, WakeLockHold } from './wakeLock';
-import { flagOn } from '../flags';
 import { isOnline, onReconnect } from '../cloud/connection';
 import { audioTab, tabLog } from './audioTab';
 import { soundAllowedHere } from './playOn';
@@ -30,10 +29,10 @@ export * from './playbackWire';
 /** The browser says this page has had no press since it loaded (where it can say at all). */
 const soundKnownBlocked = () => typeof navigator !== 'undefined' && 'userActivation' in navigator && !soundAllowedHere();
 export const RELOADED_WORDS = 'The music paused when this page reloaded. Press Play to carry on.';
-import { couldNotReach, extrapolate, LOCAL_PRESSES, MAX_PROGRAMME, MOVES_TRACK, neverReached, newKey, NO_SPEAKER_WORDS, offlinePlaybackOn, openEnvelope, outputReport, RETRY_CODES, SPEAKER_COMMANDS, commandStillValid, DEVICE_REGISTERED, HEARTBEAT_MS, SPEAKER_POLL_MS, REMOTE_POLL_MS, FADE_MS, DEFAULT_VOLUME, VOLUME_RISE_MS, levelOf, START_DELAY_MS, TAKEN_OVER_WHILE_OFFLINE, PLAYBACK_COMMAND_EVENT } from './playbackWire';
+import { couldNotReach, extrapolate, LOCAL_PRESSES, MAX_PROGRAMME, MOVES_TRACK, neverReached, newKey, NO_SPEAKER_WORDS, offlinePlaybackOn, openEnvelope, outputReport, RETRY_CODES, SPEAKER_COMMANDS, commandStillValid, DEVICE_REGISTERED, HEARTBEAT_MS, SPEAKER_POLL_MS, REMOTE_POLL_MS, FADE_MS, VOLUME_RISE_MS, levelOf, START_DELAY_MS, TAKEN_OVER_WHILE_OFFLINE, PLAYBACK_COMMAND_EVENT } from './playbackWire';
 import { changeWords } from './ChangedFromLine';
 import { awaitSpeaker, CONFIRMED_PRESSES, LATE_MS, pressFailedWords, unansweredWords, type Unconfirmed } from './pressConfirm';
-import type { AckResult, Api, CommandEvent, Device, Position, SessionState, SessionView, Speaker, StartAt } from './playbackWire';
+import type { AckResult, Api, CommandEvent, Device, SessionState, SessionView, Speaker, StartAt } from './playbackWire';
 
 const storedKey = (workspaceId: string) => `selecta.device.${workspaceId}`;
 function stored(workspaceId: string): string | null {

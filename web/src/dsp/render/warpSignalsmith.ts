@@ -157,8 +157,3 @@ export function loadWarpStretcher(load: () => Promise<VendoredModule> = () => im
   })();
   return loading;
 }
-
-/** Forget a loaded stretcher (tests). */
-export function forgetWarpStretcher(): void {
-  loading = null;
-}

@@ -1,5 +1,5 @@
 import { makeSeam, type HeardSpans, type MadeSeam, type MakerRender, type MakerStems, type NoSeam, type RankedOption } from '../dsp/render/seamMaker';
-import { POCKET_REACH, POCKET_REACH_WIDE, RENDER_IMPLEMENTATION, rendererId, SIGNALSMITH_WARP_ID } from '../dsp/render/ids';
+import { POCKET_REACH, POCKET_REACH_WIDE, rendererId, SIGNALSMITH_WARP_ID } from '../dsp/render/ids';
 import { SAMPLE_RATE } from '../dsp/render/script';
 import { RenderSpeedGate } from '../dsp/render/speedGate';
 import { optionFromJson, MAX_REPAIRS } from '../dsp/render/repair';
@@ -70,8 +70,6 @@ export type Asker = 'requests' | 'inspector';
 /** With the flag named on by the server, and planning from the account on. */
 export const deviceRenderOn = (): boolean => flagListed('cloud.device_render') && planningOn();
 
-/** The renderer's ids together, as a made clip names them (render/ids.ts). */
-export const STUDIO_IMPLEMENTATION = `${RENDER_IMPLEMENTATION}+${STRETCH_IMPLEMENTATION}`;
 /** The same with the warp stretcher in use now: Signalsmith Stretch's id with
  * `render.device_stretch` named on (warpSignalsmith.ts), so a clip kept with one stretcher is never
  * served as the other's. */

@@ -7,7 +7,7 @@ import { RemoteQueue } from './RemoteQueue';
 import { RemoteMove } from './RemoteMove';
 import type { Remote } from './useRemote';
 import { askWords, stillAsking, type AskState } from './playOn';
-import { bestHolder, notOn, type DeviceHolding } from './controller';
+import { bestHolder, type DeviceHolding } from './controller';
 import { holdingWords } from './ControllerListen';
 import { levelOf, NO_SPEAKER_WORDS } from './usePlaybackDevice';
 import { countOf } from '../ui/format';

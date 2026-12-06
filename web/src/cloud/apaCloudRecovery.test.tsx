@@ -1,5 +1,4 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { createRef } from 'react';
+import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FADE_MS, Speaker, usePlaybackDevice } from '../devices/usePlaybackDevice';
 import type { Api } from './api';

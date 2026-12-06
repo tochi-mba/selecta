@@ -67,14 +67,6 @@ def _file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def _audio_digest(audio_id: str | None) -> str | None:
-    if not audio_id or not isinstance(audio_id, str):
-        return None
-    if audio_id.startswith("a1:") and len(audio_id) == 67:
-        return audio_id[3:].lower()
-    return None
-
-
 def publish_verified_analysis(
     conn: Connection,
     objects: ObjectClient,

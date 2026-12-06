@@ -213,5 +213,3 @@ export function createCommandQueue(options: CommandQueueOptions) {
     },
   };
 }
-
-export type CommandQueue = ReturnType<typeof createCommandQueue>;

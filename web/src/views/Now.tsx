@@ -1,4 +1,4 @@
-import { KeyboardEvent, PointerEvent, ReactElement, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ReactElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, MixData, SongDetail, SongGrid } from '../api';
 import { useApi } from '../requestContext';
 import { useFlags } from '../flags';
@@ -7,9 +7,8 @@ import { cleanMoveName, clock } from '../lib';
 import { VolumeControl } from '../shell/Shell';
 import { playLabel, SEAM_LABEL, songArtist, songTitle, transportClock } from '../audio/transportWords';
 import { orderOf } from '../state/readiness';
-import { Action, announce, Problem, Skeleton, Status, Tooltip } from '../ui/controls';
+import { Action, Problem, Skeleton, Status, Tooltip } from '../ui/controls';
 import { useShownTheme } from '../state/prefs';
-import { useRevealed } from '../ui/Skeleton';
 import { TermHint } from '../ui/Glossary';
 import { Icon } from '../ui/Icon';
 import { useReducedMotion } from '../ui/useReducedMotion';

@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from 'react';
-
 // One Cloud player (ADR-0419, flag `cloud.single_audio_owner`).
 //
 // Who holds the sound on this device, kept outside React so any source can reach it without
@@ -25,11 +23,9 @@ export type TransportState = {
 const EMPTY: TransportState = { focus: null, notice: '' };
 let state: TransportState = EMPTY;
 let holder: FocusHolder | null = null;
-const listeners = new Set<() => void>();
 
 function set(next: Partial<TransportState>) {
   state = { ...state, ...next };
-  for (const listener of listeners) listener();
 }
 
 const NOTICES: Record<'library' | 'device', string> = {
@@ -65,18 +61,8 @@ export function clearNotice() {
 export function resetTransport() {
   holder = null;
   state = EMPTY;
-  for (const listener of listeners) listener();
 }
 
 export function transportState(): TransportState {
   return state;
-}
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-};
-
-export function useTransport(): TransportState {
-  return useSyncExternalStore(subscribe, transportState, transportState);
 }

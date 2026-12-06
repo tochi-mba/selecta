@@ -9,11 +9,10 @@ import { analyseInWorker, spawnAnalysisWorker } from '../dsp/workers/spawn';
  * page thread (BS.1770 integrated loudness and sample peak, dsp/loudness.ts), and answers with
  * the same gain as a linear factor.
  *
- * It is the lightweight measurement of this device's own decode, under its own id, and is never
- * presented as the Python engine's number (ADR-0459). A song that cannot be measured plays at 1.
+ * It is the lightweight measurement of this device's own decode, and is never presented as the
+ * Python engine's number (ADR-0459). A song that cannot be measured plays at 1.
  */
 
-export const LEVEL_IMPLEMENTATION = 'song-level-bs1770-samplepeak-v1';
 /** `TARGET_LUFS` and `PEAK_CEILING_DB` in src/selecta/analysis/song.py. */
 export const TARGET_LUFS = -14;
 export const PEAK_CEILING_DB = -1;

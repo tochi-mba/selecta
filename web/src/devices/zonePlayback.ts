@@ -136,8 +136,6 @@ export function fetchApi(fetchImpl: typeof fetch, base = '/api', headers: Record
   };
 }
 
-export type ZonePlayback = ReturnType<typeof zonePlayback>;
-
 /** The zone playback calls for one organisation workspace. Every refusal is a ZonePlaybackError. */
 export function zonePlayback(api: Api, workspaceId: string) {
   const call = async <T,>(path: string, body?: unknown): Promise<T> => {

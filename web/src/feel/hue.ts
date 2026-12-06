@@ -55,7 +55,6 @@ function root(): HTMLElement | null {
  * fight over one transform. With the aurora off the sheet hides them and the layer draws its one
  * wash, exactly as before. */
 export const AMBIENT_POOLS = ['low', 'mid', 'high'] as const;
-export type AmbientPool = (typeof AMBIENT_POOLS)[number];
 
 /** A decorative, fixed layer, with its three pools inside. */
 function makeLayer(): HTMLElement {

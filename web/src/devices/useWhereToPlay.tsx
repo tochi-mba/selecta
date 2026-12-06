@@ -66,7 +66,6 @@ export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay,
   const [asking, setAsking] = useState<Extract<Choice, { kind: 'ask' }> | null>(null);
   // D30: closing the room while the picker is open closes the picker
   useEffect(() => onRoomClosed(() => setAsking(null)), []);
-  const said = useRef(new Set<string>());
   // A1: devices that did not answer an ask this visit, left out until the next press
   const silent = useRef(new Set<string>());
   const started = useRef<string | null>(null);

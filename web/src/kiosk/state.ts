@@ -89,8 +89,3 @@ export function kioskScreen(view: KioskView, facts: KioskFacts): KioskScreen {
   }
   return { kind: 'starting' };
 }
-
-/** The word the health report sends for a screen (ADR-0445 health `state`). */
-export function healthState(screen: KioskScreen): string {
-  return screen.kind === 'playing' && screen.saved ? 'playing_saved' : screen.kind;
-}

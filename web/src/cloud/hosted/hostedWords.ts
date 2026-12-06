@@ -1,5 +1,4 @@
-import { CLEAN_MOVE_NAMES, cleanMoveName } from '../../lib';
-import { displayNames } from '../../media/importer';
+import { cleanMoveName } from '../../lib';
 
 // What the hosted card says (cloud.hosted_render): the server's song and mix answers turned into
 // plain words, kept apart from the card so each rule has a test. Both shapes of the songs answer
@@ -46,16 +45,6 @@ export function totalsOf(status: SongsStatus): Totals {
   return { waiting: queued + notStarted, running, done: ready, failed, total: status.total };
 }
 
-/** Title and artist as the Library shows them: the server's words when it sends them, else the
- * file name read the way an import reads it ("001. Morgan Wallen - Last Night.mp3" is Last Night
- * by Morgan Wallen). */
-export function songNames(song: { name?: string | null; title?: string | null; artist?: string | null } | undefined): { title: string; artist: string } {
-  if (!song) return { title: 'A song', artist: '' };
-  const fromName = displayNames({}, song.name || 'Untitled');
-  const artist = song.artist || (fromName.artist === 'Unknown artist' ? '' : fromName.artist);
-  return { title: song.title || fromName.title || 'Untitled', artist };
-}
-
 export function minutes(seconds: number): string {
   if (seconds < 60) return 'less than a minute';
   const whole = Math.round(seconds / 60);
@@ -98,8 +87,6 @@ export function songsMoving(status: SongsStatus, lastProgressAt: number, now: nu
 
 /** No song finished for this long: the time left is no longer shown. */
 export const STALL_MS = 5 * 60 * 1000;
-
-export const MOVE_NAMES: Record<string, string> = CLEAN_MOVE_NAMES;
 
 export function moveName(move: string | null | undefined): string {
   return cleanMoveName(move);
@@ -186,51 +173,11 @@ export function downloadWords(state: ExportState, phone: boolean): { label: stri
 /** From this size a phone is told to use Wi-Fi first. */
 export const LARGE_DOWNLOAD = 100e6;
 
-/** Songs analysed, and how many different recordings they are: the planner keeps one copy of each
- * recording (`same_recording_as`, `same_file_as`), so a mix can have fewer songs than uploads. */
-export function recordingsOf(songs: readonly HostedSong[]): { done: number; recordings: number } {
-  const done = songs.filter((song) => songState(song).state === 'done');
-  const seen = new Set<string>();
-  let recordings = 0;
-  for (const song of done) {
-    if (seen.has(song.asset_id)) continue;
-    recordings += 1;
-    for (const id of [song.asset_id, ...(song.same_recording_as ?? []), ...(song.same_file_as ?? [])]) seen.add(id);
-  }
-  return { done: done.length, recordings };
-}
-
-/** "5 songs analysed, 4 different recordings; 1 could not be." */
-export function analysedWords(done: number, recordings: number, failed: number): string {
-  const head = done === 1 ? '1 song analysed' : `${done} songs analysed`;
-  const copies = recordings < done ? `, ${recordings === 1 ? '1 recording' : `${recordings} different recordings`} (a mix plays each recording once)` : '';
-  return `${head}${copies}${failed ? `; ${failed} could not be` : ''}.`;
-}
-
-/** A plan chooses from at most 60 recordings; a larger library is sampled at random for each plan
- * (`considered` of `analysed` from `/hosted/mixes/plan`). Said only when it was sampled. */
-export function poolWords(pool: { considered?: number; analysed?: number } | null | undefined): string | null {
-  if (!pool?.considered || !pool.analysed || pool.considered >= pool.analysed) return null;
-  return `Planned from ${pool.considered} of your ${pool.analysed} analysed songs, picked at random. Make another mix picks again.`;
-}
-
 /** "About 3 minutes left.", only for a real estimate. */
 function leftWords(estimate: number | null | undefined): string | null {
   if (typeof estimate !== 'number' || !Number.isFinite(estimate) || estimate <= 0) return null;
   const left = minutes(estimate);
   return `${left[0].toUpperCase()}${left.slice(1)} left.`;
-}
-
-/** Under the transitions' bar while they render: a time only when the server gives one, and
- * when it gives none, why (`estimate_why`: no worker, a job overrunning, servers busy). An older
- * server sends only `worker_seen`. */
-export function renderDetail(mix: { worker_seen?: boolean; estimate_s?: number | null; estimate_why?: string | null }): string {
-  const opens = 'Play opens when every part is ready.';
-  if (mix.estimate_why === 'no_worker' || (mix.estimate_why === undefined && mix.worker_seen === false)) return stillWords('worker');
-  if (mix.estimate_why === 'overrunning') return `Taking longer than usual, and still going. ${opens}`;
-  if (mix.estimate_why === 'busy') return `SelectaDJ’s servers are busy with other mixes; yours is in line. ${opens}`;
-  const left = leftWords(mix.estimate_s);
-  return left ? `${left} ${opens}` : opens;
 }
 
 /** The footer's promise about where music lives: a hosted account keeps its uploads with SelectaDJ.

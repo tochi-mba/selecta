@@ -126,7 +126,7 @@ describe('the landing page for a signed-out visitor', () => {
     const yours = within(screen.getByRole('region', { name: YOURS_TITLE }));
     expect(YOURS_TITLE).toBe('Your files. No platform can switch them off.');
     expect(yours.getByText(YOURS_KEEPS)).toBeInTheDocument();
-    // the same promise the Library and the glossary make (cloud/DeviceMusicEmpty.tsx, copy.ts): details
+    // the same promise the Library and the glossary make (cloud/ConnectMusic.tsx, copy.ts): details
     // and measurements and a fingerprint are kept, the audio never
     expect(YOURS_KEEPS).toContain('each song’s details and measurements, such as title, artist, length, tempo and key, and a fingerprint, never the audio');
     expect(YOURS_KEEPS).not.toMatch(/keeps (only )?each song’s title, artist and a fingerprint/);

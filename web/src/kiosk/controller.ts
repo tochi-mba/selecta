@@ -35,7 +35,6 @@ export const HEARTBEAT_MS = 5_000;
 export const HEALTH_MS = 60_000;
 export const VIEW_MS = 15_000;
 export const HORIZON_MS = 60_000;
-export const PAIR_POLL_MS = 3_000;
 export const UPDATE_CHECK_MS = 30 * 60_000;
 /** The volume used when time is unknown and staff tapped to start (a cautious level). */
 export const UNTRUSTED_VOLUME = 40;
@@ -511,5 +510,3 @@ export function createController(deps: ControllerDeps) {
     state: () => ({ paired, online, started, tapped, autoplay, speaker, updatingSince, permitProblem }),
   };
 }
-
-export type KioskController = ReturnType<typeof createController>;

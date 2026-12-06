@@ -550,39 +550,6 @@ button.build-moment-node:focus-visible .build-moment-cover {
   margin-inline-start: var(--space-2);
 }
 
-/* ---------- Dock transport (views/DockTransport.tsx) ---------- */
-:where(:root[data-feel~='depth']) .dock-transport {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  max-inline-size: calc(var(--space-6) * 15);
-}
-:where(:root[data-feel~='depth']) .dock-transport-play {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  inline-size: var(--control-height);
-  block-size: var(--control-height);
-  padding: 0;
-  border-radius: var(--radius-pill);
-}
-:where(:root[data-feel~='depth']) .dock-transport-play .play-morph {
-  margin: 0;
-}
-:where(:root[data-feel~='depth']) .dock-transport-seek {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  accent-color: var(--playing);
-}
-:where(:root[data-feel~='depth']) .dock-transport-time {
-  flex: none;
-  color: var(--text-soft);
-  font: var(--type-counter);
-  white-space: nowrap;
-}
-
 /* ---------- Stage: the hero fills the screen (views/stageTravel.ts) ----------
    On Stage the whole screen takes the playing song's colour, behind everything (the page is its own
    layer so the wash stays under its words). With motion on it fades in as the cover grows out to

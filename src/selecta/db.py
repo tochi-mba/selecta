@@ -345,11 +345,6 @@ def _song_columns(conn: sqlite3.Connection) -> set[str]:
     return {row[1] for row in conn.execute("PRAGMA table_info(songs)")}
 
 
-def _hashes_songs(conn: sqlite3.Connection) -> bool:
-    """Whether this library has `songs.content_hash`, added by the engine store's migration."""
-    return "content_hash" in _hash_columns(conn)
-
-
 def _hash_columns(conn: sqlite3.Connection) -> set[str]:
     """Which of the engine store's per-file hashes this library has (`lib0003songs`,
     `lib0004audioid`): each describes the bytes, so each goes when the file changes."""

@@ -22,7 +22,6 @@ import './rooms.css';
 // room request by its id. A new row slides in; a row that is being dealt with says so.
 
 type Row = { request: RequestRow; stage: Stage };
-const LEAVE_MS = 4000;
 /** The waits before each re-ask for the browser's list while an accepted request has no row in it. */
 export const MISSING_WAITS_MS = [0, 2000, 4000, 4000, 8000, 16000, 30000];
 /** After this many re-asks (ten seconds) a row stops saying "Getting ready". */

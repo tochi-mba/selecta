@@ -9,25 +9,16 @@ export const FIRST_KEPT = 500;
 
 let first: number[] = [];
 let waiting: number[] = [];
-const listeners = new Set<() => void>();
-const tell = () => { for (const listener of listeners) listener(); };
-
-export function onMeasuringControl(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
 
 /** Measure this song before the others still waiting (after the one being measured now). */
 export function measureFirst(songId: number): void {
   first = [songId, ...first.filter((id) => id !== songId)].slice(0, FIRST_KEPT);
-  tell();
 }
 
 /** The song goes back to its place among the others. */
 export function measureInTurn(songId: number): void {
   if (!first.includes(songId)) return;
   first = first.filter((id) => id !== songId);
-  tell();
 }
 
 export const isFirst = (songId: number): boolean => first.includes(songId);
@@ -38,7 +29,6 @@ export const firstAsked = (): readonly number[] => first;
 export function setWaiting(ids: readonly number[], measured?: number): void {
   waiting = [...ids];
   if (measured !== undefined) first = first.filter((id) => id !== measured);
-  tell();
 }
 export const waitingSongs = (): readonly number[] => waiting;
 
@@ -64,5 +54,4 @@ export function setMeasuringPaused(paused: boolean): void {
     if (paused) window.localStorage.setItem(PAUSED_KEY, '1');
     else window.localStorage.removeItem(PAUSED_KEY);
   } catch { /* paused for this visit only */ }
-  tell();
 }
