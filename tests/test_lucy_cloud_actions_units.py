@@ -167,9 +167,12 @@ def test_a_kept_seed_resolves_to_the_approved_input_exactly(monkeypatch):
 
     from weftai import create_memory_plan_store, create_memory_store
 
-    track = {"id": 7, "title": "Ye", "artist": "Burna Boy", "album": None, "minutes": 4.0,
-             "never_play": False, "where": None, "bpm": 120.0, "key": "8A", "energy": 3,
-             "genre": None, "family": None, "year": None}
+    from selecta.lucy.cloud_port import Track
+
+    # The approval request records every field of the song, as the model dumps it: a field
+    # added to Track (b6ec6cb3 added blendable, intro_bars and outro_bars) is in both sides.
+    track = Track(id=7, title="Ye", artist="Burna Boy", minutes=4.0, bpm=120.0, key="8A",
+                  energy=3).model_dump()
     request = {"id": "r1", "stepId": "next", "operation": "mix.playNext",
                "input": {"song": {"type": "tracks", "count": 1, "items": [track]}},
                "requestedAt": int(time.time() * 1000)}
