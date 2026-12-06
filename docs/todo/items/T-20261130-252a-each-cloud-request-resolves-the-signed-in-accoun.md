@@ -2,7 +2,7 @@
 id: T-20261130-252a
 title: Each Cloud request resolves the signed-in account two or three times
 area: infra
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-11-30

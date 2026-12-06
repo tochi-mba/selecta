@@ -29,14 +29,12 @@ import shutil
 import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import soundfile as sf
 
 from selecta import audio
-from selecta.analysis.features import waveform_peaks
-from selecta.analysis.pipeline import Analysers, Earlier, analyse_audio
 from selecta.analysis.song import SongInfo
 from selecta.config import (
     ANALYSIS_KEY_VERSION,
@@ -53,6 +51,11 @@ from selecta.workers.analysis_file import (  # noqa: F401 - this module's public
 )
 from selecta.workers.context import Handler, InputInvalid, JobContext, run_tool
 from selecta.workers.export_join import EXPORT_VERSION, render_export  # noqa: F401 - re-exported
+
+if TYPE_CHECKING:
+    # The pipeline loads torch, librosa and the beat model: only `analyse.song` runs it, so
+    # it is imported there and an export or seam worker never pays for it (T-20261130-3b7b).
+    from selecta.analysis.pipeline import Analysers, Earlier
 
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -174,6 +177,7 @@ def _audio_id(path: Path) -> str | None:
 def default_analysers() -> Analysers:
     """The pinned beat model from the image; key falls back to chroma (S-KEY isn't pinned)."""
     from selecta.analysis.beats import BeatTracker
+    from selecta.analysis.pipeline import Analysers
 
     return Analysers(beats=BeatTracker("small0"), key=None)
 
@@ -241,6 +245,8 @@ def analyse(
         raise InputInvalid("The original could not be decoded.") from error
     ctx.progress(1, 3)
     ctx.check_in()
+    from selecta.analysis.pipeline import Analysers, analyse_audio
+
     if earlier is None:
         tools = analysers()
         checkpoint = str(getattr(tools.beats, "checkpoint", "small0"))
@@ -316,7 +322,7 @@ def analyse(
         energy_bars=features.energy_bars.astype(np.float16),
         rms_db_bars=features.rms_db_bars.astype(np.float16),
         low_share_bars=features.low_share_bars.astype(np.float16),
-        peaks=waveform_peaks(stereo.mean(axis=1)),
+        peaks=_waveform_peaks(stereo.mean(axis=1)),
         summary=np.array(json.dumps(summary)),
     )
     input_hash = _hash({"source_sha256": source.sha256, "analysis": ANALYSIS_KEY_VERSION})
@@ -346,6 +352,12 @@ def analyse(
     return found
 
 
+def _waveform_peaks(mono: np.ndarray):
+    from selecta.analysis.features import waveform_peaks
+
+    return waveform_peaks(mono)
+
+
 def _earlier(ctx: JobContext, ref: Any) -> tuple[Earlier, str] | None:
     """The raw beats of the song's older hosted analysis, named in a refresh job as
     `{"key": analysis object key}`, and the beat model it says found them; None for a first
@@ -365,6 +377,8 @@ def _earlier(ctx: JobContext, ref: Any) -> tuple[Earlier, str] | None:
     if beats.ndim != 1 or downbeats.ndim != 1 or beats.size < 2:
         raise InputInvalid("The older analysis holds no beats to keep.")
     model = ref.get("beats") if isinstance(ref.get("beats"), str) else "small0"
+    from selecta.analysis.pipeline import Earlier
+
     return Earlier(beats, downbeats, None), model
 
 
