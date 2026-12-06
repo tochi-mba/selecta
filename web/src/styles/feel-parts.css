@@ -67,6 +67,9 @@
   transform: translateY(calc(var(--digit) * -10%));
 }
 .number-roll-strip > span { block-size: 1.2em; }
+/* drawn, not written: the strips' digits and marks are no part of the page's text (feel/numberRoll.tsx) */
+.number-roll-strip > span::before { content: attr(data-digit); }
+.number-roll-mark::before { content: attr(data-mark); }
 :where(:root[data-feel~='motion']) .number-roll-strip {
   transition: transform var(--motion-spring-snappy) var(--spring-snappy);
 }
