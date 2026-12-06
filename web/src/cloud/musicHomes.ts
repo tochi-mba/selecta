@@ -48,12 +48,6 @@ export function oneShellOpen(): boolean {
   return open !== null && flagListed('cloud.one_shell');
 }
 
-/** The shared mixer and both of its files for cloud library songs: every account in the one
- * shell (cloud.one_shell), which has no other Make a Mix; with it off, cloud.one_mixer. */
-export function oneMixerOn(): boolean {
-  return flagListed('cloud.one_mixer') || oneShellOpen();
-}
-
 /** The one shell is open for an account with a cloud library: its songs may play from there, so
  * a count of songs that can play is never said to be "on this device". */
 export function cloudLibraryInShell(): boolean {

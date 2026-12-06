@@ -65,7 +65,7 @@ export function ExportPanel(props: {
   const passed = (index: number) => feel && reached > index;
   const [celebrating, celebrated] = useReachedMoment(!!file);
   const [pressed, setPressed] = useState<string | null>(null);
-  // a shell's other way to make the file (cloud.one_mixer); recommended, Save it steps back
+  // a shell's other way to make the file (Cloud's cloud library file); recommended, Save it steps back
   const Elsewhere = useContext(ExportElsewhere);
   const [elsewhereFirst, setElsewhereFirst] = useState(false);
 

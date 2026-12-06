@@ -8,7 +8,7 @@ import { assertNoPath } from '../media/identity';
 import type { Api } from './api';
 import { cloudOnlyResolver, NOT_IN_CLOUD_LIBRARY, useCloudShellMedia } from './cloudShellMedia';
 import { CloudSongProblems } from './CloudSongProblems';
-import { cloudOnlyOpen, musicHomesFor, oneMixerOn, oneShellOpen, oneShellFor, setShellHomes } from './musicHomes';
+import { cloudOnlyOpen, musicHomesFor, oneShellOpen, oneShellFor, setShellHomes } from './musicHomes';
 import type { RecipeStore } from './recipeStore';
 import type { TonalStore } from './tonalProfiles';
 
@@ -155,22 +155,17 @@ describe('music homes', () => {
     expect(musicHomesFor({ experience: { local_first: true, hosted: false } }, true)).toEqual({ device: true, cloud: false });
   });
 
-  it('gives the shared mixer to every account in the one shell, and with it off only with cloud.one_mixer', () => {
+  it('opens the cloud-only profile only for an account with no music on its devices, and only with cloud.one_shell', () => {
     setAccountFeatures({ 'cloud.one_shell': true });
     setShellHomes({ device: false, cloud: true });
     expect(cloudOnlyOpen()).toBe(true);
-    expect(oneMixerOn()).toBe(true);
-    // songs in both places: the same mixer, never the separate cloud library card
+    // songs in both places: the one shell, not cloud only
     setShellHomes({ device: true, cloud: true });
     expect(cloudOnlyOpen()).toBe(false);
     expect(oneShellOpen()).toBe(true);
-    expect(oneMixerOn()).toBe(true);
-    // the way back: cloud.one_shell off, and the card returns unless cloud.one_mixer is on
+    // the way back: cloud.one_shell off
     setAccountFeatures({ 'cloud.one_shell': false });
     expect(oneShellOpen()).toBe(false);
-    expect(oneMixerOn()).toBe(false);
-    setAccountFeatures({ 'cloud.one_shell': false, 'cloud.one_mixer': true });
-    expect(oneMixerOn()).toBe(true);
     // never on a guess: a server that does not name cloud.one_shell leaves the profile shut
     setAccountFeatures({});
     setShellHomes({ device: false, cloud: true });

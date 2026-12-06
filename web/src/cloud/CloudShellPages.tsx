@@ -37,7 +37,7 @@ import { QueueSources } from './QueueSources';
 import { ListenQueue } from './ListenQueue';
 import { onboardingFinished } from './onboarding/state';
 import type { useImportShellView } from './importSession';
-import { oneMixerOn, oneShellOpen } from './musicHomes';
+import { oneShellOpen } from './musicHomes';
 import { deviceSongs } from './libraryPlaces';
 import { navigate } from '../router';
 import { CloudSongsAnalysis } from './CloudSongsAnalysis';
@@ -140,12 +140,10 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
   const { remote, playWays, holdings, where, followsHere, newest, songOrder, playOn } = at;
   // music on this device unless the shell says there is none (cloud.one_shell, cloud only)
   const devicesHere = at.devicesHere !== false;
-  // cloud.one_mixer (and any cloud-only workspace with zero local device files) uses the shared Studio
-  const oneMixer = !devicesHere || oneMixerOn();
   // cloud.one_shell, cloud only: songs come from Upload music, never a folder on this device
   const uploadPlace = devicesHere ? null : moreItems.find((place) => place.id === 'uploads')?.path ?? null;
   const cloudOnly = devicesHere ? undefined : { upload: uploadPlace };
-  const cloudFile = oneMixer && coexisting && cloudFileOn();
+  const cloudFile = coexisting && cloudFileOn();
   // cloud.one_shell: where the cloud studio is with the uploaded songs, which the older card said
   const uploadsPlace = moreItems?.find((place) => place.id === 'uploads') ?? null;
   // library.places, music on this device and a cloud library: how many songs kept on devices
@@ -259,7 +257,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
       return (
         <>
           {refusal && <div className="page"><CannotPlayHere reason={refusal} /></div>}
-          {data.mix.length ? <Now {...shared} now={devicesHere || now.notice !== NOTHING_PLAYABLE_NOTICE ? shared.now : { ...shared.now, notice: '' }} listenQueue={<>{oneMixer && <TransitionsGettingReady workspaceId={workspaceId} />}<ListenQueue mix={data.mix} now={now} player={shellPlayer} /></>} noticeAction={<>{at.speakerLine}{output?.state === 'output_unverified' && <SoundCheck />}{on('cloud.local_media') && <QueueSources mix={data.mix} book={book} problemsOnly={!coexisting || !devicesHere} nothingPlays={now.notice === NOTHING_PLAYABLE_NOTICE} cloudOnly={cloudOnly} />}</>} /> : mixProblem ? <MixProblem onRetry={refreshMix} /> : <ListenEmpty connected={connected} playable={status?.counts.ready ?? 0} saved={savedMixes} cloudOnly={cloudOnly} places={bothPlaces} />}
+          {data.mix.length ? <Now {...shared} now={devicesHere || now.notice !== NOTHING_PLAYABLE_NOTICE ? shared.now : { ...shared.now, notice: '' }} listenQueue={<><TransitionsGettingReady workspaceId={workspaceId} /><ListenQueue mix={data.mix} now={now} player={shellPlayer} /></>} noticeAction={<>{at.speakerLine}{output?.state === 'output_unverified' && <SoundCheck />}{on('cloud.local_media') && <QueueSources mix={data.mix} book={book} problemsOnly={!coexisting || !devicesHere} nothingPlays={now.notice === NOTHING_PLAYABLE_NOTICE} cloudOnly={cloudOnly} />}</>} /> : mixProblem ? <MixProblem onRetry={refreshMix} /> : <ListenEmpty connected={connected} playable={status?.counts.ready ?? 0} saved={savedMixes} cloudOnly={cloudOnly} places={bothPlaces} />}
         </>
       );
     case 'edit':
@@ -268,7 +266,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
       if (route.draft !== null && drafts) return <AccountDraftEditor draftId={route.draft} shared={shared} request={request} actions={drafts} />;
       if (route.draft !== null) return <OnlyOnYourComputer title="Editing a saved draft" nearest={{ label: 'My Mixes', path: '/mixes/mine' }} />;
       if (mixProblem && !data.mix.length) return <MixProblem onRetry={refreshMix} />;
-      // cloud.one_mixer: the Export panel may also make the file in the cloud library
+      // the Export panel may also make the file in the cloud library
       return <ExportElsewhere.Provider value={cloudFile ? CloudFileOffer : null}><Mix {...shared} {...(drafts ?? {})} key="current" /></ExportElsewhere.Provider>;
     case 'missing':
       return <PageNotFound />;

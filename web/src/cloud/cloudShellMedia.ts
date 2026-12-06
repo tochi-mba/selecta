@@ -48,7 +48,7 @@ export function useCloudShellMedia({ api, cloud, workspaceId, on, coexisting: gr
   const whereHeld = useRef<WhereHeld | null>(null);
   // ADR-0475 R8: songs the device R1 would choose holds now, which a mix made here may use
   const mixableIds = useRef<ReadonlySet<number> | null>(null);
-  // cloud.one_mixer: a saved file reads songs through the player's resolver (set below)
+  // a saved file reads songs through the player's resolver (set below)
   const resolveNow = useRef<(() => Promise<MediaResolver>) | null>(null);
   const coexisting = granted || places;
   const sources = useMemo<AvailabilitySources>(() => ({

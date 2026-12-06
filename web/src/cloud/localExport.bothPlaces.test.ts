@@ -4,17 +4,17 @@ import type { exportFile } from '../engine/export';
 import { setFlags } from '../flags';
 import type { MediaResolver, ResolvedTrack } from '../media';
 import type { DeviceStudio } from './deviceStudio';
-import { exportFamily, forgetExports, NOT_HERE, ON_DEVICE, TOO_FEW, type ExportDeps } from './localExport';
+import { exportFamily, forgetExports, ON_DEVICE, TOO_FEW, type ExportDeps } from './localExport';
 import { NOT_IN_CLOUD, ownCloudCopies } from './cloudFileExport';
 import type { CatalogueSong } from './deviceMusicRequest';
 import { groupVersions } from './songVersions';
 
-// Phase 4 (cloud.one_mixer): a mix with songs on this device and in the cloud library saves as a
-// file here, reading the cloud songs to this device through the player's resolver; a song only
-// on another device is left out by name; and a mix whose every song is in the cloud library is
-// offered "Make the file in your cloud library".
+// Phase 4, every account's since T-20261126-73f9: a mix with songs on this device and in the
+// cloud library saves as a file here, reading the cloud songs to this device through the player's
+// resolver; a song only on another device is left out by name; and a mix whose every song is in
+// the cloud library is offered "Make the file in your cloud library".
 
-const ON = { 'cloud.local_export': true, 'cloud.device_render': true, 'cloud.brain': true, 'cloud.device_analysis': true, 'cloud.one_mixer': true, 'cloud.hosted_render': true };
+const ON = { 'cloud.local_export': true, 'cloud.device_render': true, 'cloud.brain': true, 'cloud.device_analysis': true, 'cloud.hosted_render': true };
 const item = (song_id: number, position: number): MixItem => ({ position, song_id, artist: 'Rex', title: `Song ${song_id}`, duration: 120, bpm: null, key: null, locked: false, seam: position ? { settings: {}, state: { status: 'none', key: `k${position}` } } : null });
 const MIX: MixData = { mix: [item(1, 0), item(2, 1), item(3, 2)], name: 'Friday', can_undo: false };
 const sha = (n: number) => n.toString(16).padStart(64, '0');
@@ -60,7 +60,7 @@ afterEach(() => {
   setFlags(null);
 });
 
-describe('a file from songs in both places (cloud.one_mixer)', () => {
+describe('a file from songs in both places', () => {
   it('saves a mixed mix, reading the cloud song to this device and asking nothing of the account', async () => {
     const { ask, jobs, written, read, cloud, studio } = rig();
     await ask('POST', '/exports/jobs', '', { 'x-mix-order': '1,2,3' });
@@ -94,15 +94,6 @@ describe('a file from songs in both places (cloud.one_mixer)', () => {
     await vi.waitFor(async () => expect((await jobs())[0]).toMatchObject({ state: 'failed', error: `${ON_DEVICE('Song 2', 'Laptop')} ${ON_DEVICE('Song 3', 'Phone')} ${TOO_FEW}` }));
     expect(written).toHaveLength(0);
   });
-
-  it('with the flag off, refuses a song not on this device exactly as before', async () => {
-    setFlags({ ...ON, 'cloud.one_mixer': false });
-    const { ask, jobs, written, read } = rig();
-    await ask('POST', '/exports/jobs');
-    await vi.waitFor(async () => expect((await jobs())[0]).toMatchObject({ state: 'failed', error: NOT_HERE('Song 2') }));
-    expect(written).toHaveLength(0);
-    expect(read).toEqual([]);
-  });
 });
 
 describe('Make the file in your cloud library', () => {
@@ -121,12 +112,12 @@ describe('Make the file in your cloud library', () => {
     expect(cloud).toHaveBeenLastCalledWith('/hosted/exports/job-1');
   });
 
-  it('refuses a mix with a song outside the cloud library, a changed mix, and the flag off', async () => {
+  it('refuses a mix with a song outside the cloud library, a changed mix, and without the cloud studio', async () => {
     const { ask, cloud } = rig({ inCloud: [1, 3] });
     await expect(ask('POST', '/exports/cloud')).rejects.toMatchObject({ code: 'not_in_cloud', message: NOT_IN_CLOUD('Song 2') });
     await expect(rig({ inCloud: [1, 2, 3] }).ask('POST', '/exports/cloud', '', { 'x-mix-order': '3,2,1' })).rejects.toMatchObject({ code: 'mix_changed' });
     expect(cloud).not.toHaveBeenCalled();
-    setFlags({ ...ON, 'cloud.one_mixer': false });
+    setFlags({ ...ON, 'cloud.hosted_render': false });
     await expect(rig({ inCloud: [1, 2, 3] }).ask('GET', '/exports/cloud')).rejects.toMatchObject({ code: 'flag_off' });
   });
 

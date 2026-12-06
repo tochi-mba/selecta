@@ -1,10 +1,9 @@
 import { ApiError, type MixData, type Request } from '../api';
 import { flagListed } from '../flags';
-import { oneMixerOn } from './musicHomes';
 import type { CatalogueSong } from './deviceMusicRequest';
 import type { ExportState } from './hosted/hostedWords';
 
-/** "Make the file in your cloud library" (cloud.one_mixer). When every song of a mix is in the
+/** "Make the file in your cloud library". When every song of a mix is in the
  * cloud library, its file can be made there rather than on this device: the export the cloud
  * studio makes (`POST /api/hosted/mixes/export`, with the songs named by catalogue id, each played
  * from its cloud copy). The requests carry catalogue song ids and an export's id, nothing more: no
@@ -16,8 +15,9 @@ import type { ExportState } from './hosted/hostedWords';
  *   are being made moves them along, as playing it would);
  * - `GET /exports/cloud/{job}`: how far the file has got. */
 
-/** With `cloud.one_mixer` (or the cloud-only shell, musicHomes.ts) and the cloud studio named on. */
-export const cloudFileOn = (): boolean => oneMixerOn() && flagListed('cloud.hosted_render');
+/** With the cloud studio named on. Every account has the one mixer, so `cloud.one_mixer` is no
+ * longer read (T-20261126-73f9). */
+export const cloudFileOn = (): boolean => flagListed('cloud.hosted_render');
 
 /** The server's answer: an export's state, or `preparing` with the mix's counts. */
 export type CloudFileState = ExportState & {

@@ -54,7 +54,7 @@ function member({ device, cloud, localFirst = device, oneShell = true, workspace
       'cloud.local_first': localFirst, 'cloud.hosted_media': cloud, 'cloud.hosted_shell': true,
       'library.places': true, 'cloud.account_mixes': true, 'cloud.one_shell': oneShell,
       // what the server decides off with cloud.local_first off (each needs it)
-      ...(localFirst ? {} : { 'cloud.workspace': false, 'cloud.offline_shell': false, 'cloud.mix_outbox': false, 'tools.listening_room': false, 'cloud.one_mixer': false }),
+      ...(localFirst ? {} : { 'cloud.workspace': false, 'cloud.offline_shell': false, 'cloud.mix_outbox': false, 'tools.listening_room': false }),
     },
   };
 }
