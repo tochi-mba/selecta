@@ -2,7 +2,7 @@
 id: T-20261126-9d4d
 title: Hosted card and Workers page: show the new server fields
 area: admin
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-26

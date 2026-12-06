@@ -19,7 +19,12 @@ export type SongsStatus = {
   moving?: boolean;
   waiting_for?: 'worker' | 'retry' | null;
   estimate_s: number | null; worker_seen?: boolean; seconds_each: number; total: number;
+  /** Today's analysis allowance is used, so the waiting songs start after it resets. */
+  allowance_used?: AllowanceUsed | null;
 };
+
+/** A daily cloud-studio allowance that is used up (hosted_caps.used_up): `why` is the server's sentence. */
+export type AllowanceUsed = { kind: string; limit: number; used: number; resets_at: number; why: string };
 
 export type SongState = { state: 'waiting' | 'running' | 'done' | 'failed'; reason: string | null; canRetry: boolean };
 
@@ -71,6 +76,11 @@ export function timeLeft(estimate: number | null | undefined, moving: boolean): 
   if (!moving || estimate === null || estimate === undefined) return null;
   const left = minutes(estimate);
   return `${left[0].toUpperCase()}${left.slice(1)} left`;
+}
+
+/** A used allowance in plain words: the server's sentence and when it resets. */
+export function allowanceWords(used: AllowanceUsed, reset: (epochSeconds: number) => string): string {
+  return `${used.why} ${reset(used.resets_at)}.`;
 }
 
 /** Why nothing is moving, in the customer's words. */

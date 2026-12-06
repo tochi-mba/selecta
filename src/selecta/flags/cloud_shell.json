@@ -186,6 +186,16 @@
       "default": true,
       "kind": "release",
       "owner": "platform"
+    },
+    "cloud.library_downloads": {
+      "label": "Take your files with you from the Library",
+      "about": "In the Library, a song in the cloud library has Download original in its menu (a short-lived signed link to the uploaded file, GET /api/assets/{id}/playback-url?download=true), and the mix files the cloud studio finished for the account are listed under the songs with a download link each until their plan's retention ends them (GET /api/stored/exports). Both belong to stored media, so they stay when the account's cloud studio grant is switched off (T-20261125-d37b). Off: neither is shown, and finished exports are reached only from the mixer while the grant lasts, as before.",
+      "requires": ["library.places", "cloud.stored_media"],
+      "surfaces": ["cloud.library"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
     }
   }
 }

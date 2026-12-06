@@ -111,4 +111,23 @@ describe('without library.places', () => {
     expect(within(chips).queryByRole('button', { name: 'In your cloud library' })).toBeNull();
     expect(screen.queryByTestId('library-cloud')).toBeNull();
   });
+
+  it('cloud.library_downloads: a cloud song downloads its original, and the mix files show under the list', async () => {
+    const downloadOriginal = vi.fn(async () => undefined);
+    shown('/library?show=cloud', chrome({ downloadOriginal, exports: <section aria-label="Mix files you made" /> }));
+    await screen.findByText('Big One');
+    expect(screen.getByRole('region', { name: 'Mix files you made' })).toBeInTheDocument();
+    const more = screen.getAllByRole('button').find((button) => button.textContent?.includes('More actions for') && button.textContent.includes('Big One'));
+    fireEvent.click(more!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Download original' }));
+    await waitFor(() => expect(downloadOriginal).toHaveBeenCalledWith('a'));
+  });
+
+  it('cloud.library_downloads off: no Download original', async () => {
+    shown('/library?show=cloud');
+    await screen.findByText('Big One');
+    const more = screen.getAllByRole('button').find((button) => button.textContent?.includes('More actions for') && button.textContent.includes('Big One'));
+    fireEvent.click(more!);
+    expect(screen.queryByRole('menuitem', { name: 'Download original' })).toBeNull();
+  });
 });

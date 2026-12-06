@@ -201,6 +201,9 @@ export const LibraryRow = memo(function LibraryRow({
                   <Icon name="trash" size="compact" /> Remove from cloud library
                 </button>
               )}
+              {placesChrome?.downloadOriginal && song.places?.cloud && (
+                <Action role="menuitem" working="Getting the file…" run={() => placesChrome.downloadOriginal!(song.places!.cloud!.asset_id)}>Download original</Action>
+              )}
               {placesChrome && isKeptNowhere(song) && actions.removeUnbacked && (
                 <button type="button" role="menuitem" onClick={() => actions.removeUnbacked?.(song)}>
                   <Icon name="trash" size="compact" /> Remove from library

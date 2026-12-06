@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { PageLink } from '../shell/PageLink';
 import { Meter } from '../ui/Meter';
-import type { Api } from './api';
+import { resetWords, type Api } from './api';
 import { LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
-import { songsMoving, stillWords, timeLeft, totalsOf, type SongsStatus } from './hosted/hostedWords';
+import { allowanceWords, songsMoving, stillWords, timeLeft, totalsOf, type SongsStatus } from './hosted/hostedWords';
 
 /** cloud.one_shell: where the cloud studio is with this account's uploaded songs, under the
  * shared mixer on Make a Mix, as the older Make a Mix card said it. It asks once for anything not
@@ -56,6 +56,8 @@ export function CloudSongsAnalysis({ api, workspaceId, upload }: {
   const analysing = totals.running + totals.waiting;
   if (totals.total === 0 || (analysing === 0 && totals.failed === 0)) return null;
   const moving = songsMoving(songs, progress.current.at, Date.now());
+  // today's analysis allowance is used: the waiting songs start after it resets, nothing is lost
+  const allowance = songs.allowance_used ? allowanceWords(songs.allowance_used, (at) => resetWords(at, 'day')) : null;
   return (
     <div className="page cloud-songs-analysis">
       <section className="boxed stack" aria-labelledby="cloud-songs-analysis-title">
@@ -67,8 +69,9 @@ export function CloudSongsAnalysis({ api, workspaceId, upload }: {
               value={totals.done + totals.failed}
               max={totals.total}
               valueText={`${totals.done} of ${totals.total} songs`}
-              detail={timeLeft(songs.estimate_s, moving) ?? stillWords(songs.waiting_for)}
+              detail={allowance ? undefined : timeLeft(songs.estimate_s, moving) ?? stillWords(songs.waiting_for)}
             />
+            {allowance && <p className="hint" role="status">{allowance}</p>}
             <p className="hint">{PLAYS_MEANWHILE}</p>
           </>
         )}

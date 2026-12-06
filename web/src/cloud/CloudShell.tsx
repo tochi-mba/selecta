@@ -825,6 +825,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     offline: servedFrom !== null || offlineReadOnly, otherDevices: !!holdings.devices?.some((one) => one.device_id !== playback.device?.id),
     // cloud.move_to_cloud: a song's details offer "Upload to your cloud library"
     fromDevice: uploadsFromHere ? { request: media, openStore } : null,
+    downloads: on('cloud.library_downloads'),
   });
 
   // cloud.status_line: ongoing work as chips in the top bar, notices floating over the page (StatusNotes.tsx)
