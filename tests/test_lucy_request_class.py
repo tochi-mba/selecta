@@ -208,3 +208,41 @@ def test_every_class_a_message_can_get_counts_against_an_allowance_the_plan_has(
     only because of how it was read."""
     bucket = allowance.bucket_for(tier, request_class(words))
     assert allowance.ALLOWANCES[tier].get(bucket, 0) > 0
+
+
+@pytest.mark.parametrize(("words", "kind"), [
+    # Spanish, French, Portuguese, German and Italian (to-do T-20261125-0eb4)
+    ("hazme una mezcla de afrobeats", P),
+    ("crea una lista para el gimnasio", P),
+    ("fais-moi une playlist pour ce soir", P),
+    ("crée un mix pour la soirée", P),
+    ("faz uma playlist de amapiano", P),
+    ("mach mir eine Playlist für heute Abend", P),
+    ("erstelle einen Mix", P),
+    ("fammi una scaletta per stasera", P),
+    ("90 minutos de salsa", P),
+    ("45 Minuten Soul", P),
+    ("una mezcla de 3 horas", D),
+    ("un mix de 2 heures", D),
+    ("eine Playlist für 2 Stunden, bitte mach sie", D),
+    ("prepara una lista para mi boda", D),
+    ("crée un set pour toute la nuit", D),
+    ("¿Qué suena ahora?", Q),
+    ("¿Quién canta esta?", Q),
+    ("Quel est ce morceau ?", Q),
+    ("c'est quoi cette chanson", Q),
+    ("O que está tocando?", Q),
+    ("Quem canta essa?", Q),
+    ("Was läuft gerade?", Q),
+    ("Wer singt das?", Q),
+    ("Wie lange dauert der Mix?", Q),
+    ("Chi canta questa?", Q),
+    ("Cosa suona adesso?", Q),
+    # requests stay everyday, however they open
+    ("que suene algo de Rema", E),
+    ("pon algo más tranquilo", E),
+    ("mets quelque chose de calme", E),
+    ("spiel was Ruhiges", E),
+])
+def test_other_languages_are_classed_like_english(words, kind):
+    assert request_class(words) is kind

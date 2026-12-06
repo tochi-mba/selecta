@@ -2,7 +2,7 @@
 id: T-20261125-0eb4
 title: Lucy only recognises a mix request, a length or a quick question in English
 area: lucy
-status: open
+status: doing
 priority: later
 who: either
 created: 2026-11-25
