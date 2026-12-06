@@ -29,6 +29,7 @@ const NOT_SHOWN: Record<string, string> = {
   CONFIRM_COPY: 'the default words; every ConfirmDialog specimen without its own labels shows them',
   // ui/controls.tsx
   ACTION_LIMIT_MS: 'how long an action button waits for an answer', TOO_LONG: 'the words it then shows',
+  keepMenuInWindow: 'places the Menu shown here inside the window', keepTipInWindow: 'places the Tooltip shown here inside the window',
   // ui/keycaps.ts: keycaps light while held inside an open dialog (ADR-0477), started once by the app
   keyNames: 'key name matching', capNames: 'key name matching', startKeycaps: 'document listeners started once by the app',
   // ui/sheetDrag.ts: drag a phone sheet down to close it (ADR-0477); behaviour on sheets, no look of its own

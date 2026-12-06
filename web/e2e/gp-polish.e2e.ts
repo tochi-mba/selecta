@@ -47,10 +47,16 @@ async function listen(page: Page, title: string) {
   await page.waitForTimeout(150);
 }
 
+/** Where Play and the seek bar are on the page, not in the window. Pressing a display toggle the
+ * window has to scroll to reach moves the window, never the transport: since the reason under Up
+ * Next stays open for the first blends (554cb5b9) and Ask Lucy has its row (928d777d), the DJ
+ * controls' toggles start below the fold at 1440x900 (T-20261201-d19a). */
 async function geometry(page: Page) {
+  const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+  const onPage = (box: Box | null) => box && round({ ...box, x: box.x + scroll.x, y: box.y + scroll.y });
   return {
-    play: round(await page.locator('.now .transport .primary').boundingBox()),
-    seek: round(await page.getByRole('slider', { name: 'Where in the song' }).boundingBox()),
+    play: onPage(await page.locator('.now .transport .primary').boundingBox()),
+    seek: onPage(await page.getByRole('slider', { name: 'Where in the song' }).boundingBox()),
   };
 }
 
