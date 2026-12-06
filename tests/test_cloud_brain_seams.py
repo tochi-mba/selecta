@@ -141,6 +141,22 @@ def test_a_reported_variation_is_what_the_members_rating_teaches(cloud):
     assert odd.status_code == 422
 
 
+def test_a_report_keeps_the_audits_unjudged_measures(cloud):
+    """T-20261201-4fff: the device's audit measures kick lag and switch step, as a Desktop does,
+    and the record keeps them so ratings can be read against them."""
+    client, (a, b, *_rest) = cloud["client"], cloud["ids"]
+    measures = {"kick lag ms": 4.2, "switch step lu": -0.7}
+    body = _report(a, b, _device(client, ALICE), measures=measures)
+    key, answer = _put(client, ALICE, body)
+    assert answer.status_code == 200, answer.text
+    store = EngineStore(cloud["engine"], _workspace(cloud))
+    record = next(one for one in stored.records(store) if one["key"] == key)
+    assert record["measures"] == measures
+    for odd in ({"loudness": 1.0}, {"kick lag ms": 5000.0}):
+        refused = _put(client, ALICE, {**body, "option": 1, "measures": odd})[1]
+        assert refused.status_code == 422
+
+
 def test_a_report_is_refused_when_it_names_what_it_must_not(cloud):
     client, (a, b, *_rest) = cloud["client"], cloud["ids"]
     device = _device(client, ALICE)

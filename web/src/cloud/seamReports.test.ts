@@ -38,3 +38,21 @@ describe('the report names the variation the clip was made with (T-20261204-9482
     expect(await seamReport(made(), { a: 1, b: 2 }, answer, 'device-1')).not.toHaveProperty('variation');
   });
 });
+
+describe('the report carries the audit’s unjudged measures (T-20261201-4fff)', () => {
+  const made = (measures?: Record<string, number>) => ({
+    status: 'clip',
+    rendered: { channels: [new Float32Array(48)], sampleRate: 48_000, aStartSample: 0, bEndSample: 48 },
+    move: 'bass_swap_blend', option: 0, facts: { passed: true, failures: [] }, passed: true, nearMiss: false,
+    fellBack: false, beatsAligned: true, attempts: [], tookMs: 1, implementation: 'device-render-1',
+    ...(measures ? { measures } : {}),
+  }) as unknown as MadeSeam;
+  const answer = { fingerprint: 'c'.repeat(64), options: [{ index: 0, option: { move: 'bass_swap_blend', bars: 8, exit_cue: [8, 16, 'phrase', 1, 0], entry_cue: [4, 8, 'phrase', 1, 0] } }] } as unknown as CandidatesAnswer;
+
+  it('sends kick lag and switch step as the account keeps them, and nothing when there are none', async () => {
+    const measures = { 'kick lag ms': 4.2, 'switch step lu': -0.7 };
+    expect((await seamReport(made(measures), { a: 1, b: 2 }, answer, 'device-1')).measures).toEqual(measures);
+    expect(await seamReport(made({}), { a: 1, b: 2 }, answer, 'device-1')).not.toHaveProperty('measures');
+    expect(await seamReport(made(), { a: 1, b: 2 }, answer, 'device-1')).not.toHaveProperty('measures');
+  });
+});

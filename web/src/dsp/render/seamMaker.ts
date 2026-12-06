@@ -130,13 +130,16 @@ export type MadeSeam = {
    * planner_core/variations): the account learns the member's Good and Bad by it. None for a
    * move without variations. */
   variation?: string;
+  /** The audit's unjudged numbers (`AuditReport.measures`): kick lag and switch step. A clip kept
+   * from before they were measured has none. */
+  measures?: Record<string, number>;
   attempts: TakeRecord[];
   tookMs: number;
   implementation: string;
 };
 export type NoSeam = { status: 'none'; reason: string; attempts: TakeRecord[]; tookMs: number; implementation: string };
 
-type Ready = { kind: 'ready'; script: TransitionScript; clip: Float32Array[]; facts: AuditFacts; implementation: string; tightened: boolean };
+type Ready = { kind: 'ready'; script: TransitionScript; clip: Float32Array[]; facts: AuditFacts; measures?: Record<string, number>; implementation: string; tightened: boolean };
 type Take = Ready | { kind: 'skipped'; reason: string } | { kind: 'stopped'; reason: string };
 type Split = { kind: 'split'; voices: SplitVoices };
 
@@ -379,14 +382,14 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
     const first = await renderOnce(script, voices);
     if (first.status === 'stopped') return { kind: 'stopped', reason: first.reason };
     if (first.status !== 'ready') return { kind: 'skipped', reason: `it could not be made here: ${first.reason}` };
-    const kept: Ready = { kind: 'ready', script, clip: first.clip, facts: first.facts, implementation: first.implementation, tightened: false };
+    const kept: Ready = { kind: 'ready', script, clip: first.clip, facts: first.facts, measures: first.report.measures, implementation: first.implementation, tightened: false };
     if (takeStep(first.facts).action !== TIGHTEN || first.beatOffset === null) return kept;
     const again = tightened(script, first.beatOffset);
     const second = await renderOnce(again, voices);
     if (second.status === 'stopped') return second.reason === 'it was no longer wanted' ? { kind: 'stopped', reason: second.reason } : kept;
     if (second.status !== 'ready') return kept;
     return takeStep(first.facts, second.facts).take === 1
-      ? { kind: 'ready', script: again, clip: second.clip, facts: second.facts, implementation: second.implementation, tightened: true }
+      ? { kind: 'ready', script: again, clip: second.clip, facts: second.facts, measures: second.report.measures, implementation: second.implementation, tightened: true }
       : kept;
   };
 
@@ -416,6 +419,7 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
       status: 'clip', rendered, move, option, facts: made.facts, passed: made.facts.passed,
       nearMiss: !made.facts.passed && goodEnough(made.facts), fellBack, beatsAligned: script.expectsBeatsAligned, techniques: listedTechniques(script.meta.techniques),
       ...(variationOf(script.meta, move) ? { variation: variationOf(script.meta, move) } : {}),
+      ...(made.measures ? { measures: made.measures } : {}),
       attempts, tookMs: now() - started, implementation: made.implementation,
     };
   };
