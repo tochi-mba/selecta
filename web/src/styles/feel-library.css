@@ -382,3 +382,13 @@
   mark.feel-match { background: Mark; color: MarkText; box-shadow: none; }
   .feel-row-bars { display: none; }
 }
+/* the editor's own name field (T-20261125-1935): its frame fades in around the name, as a row's does */
+:where(:root[data-feel~='motion']) .editor-rename .rename-draft input {
+  transition: border-color var(--motion-reveal) var(--motion-ease), background-color var(--motion-reveal) var(--motion-ease);
+}
+@starting-style {
+  :where(:root[data-feel~='motion']) .editor-rename .rename-draft input {
+    border-color: transparent;
+    background-color: transparent;
+  }
+}

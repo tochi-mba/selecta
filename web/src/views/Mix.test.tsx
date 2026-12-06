@@ -379,6 +379,9 @@ describe('a draft on the Edit page', () => {
     const { renamedDraft } = open(waiting(), {}, { 'POST /drafts/7/name': { id: 7, name: 'Sunday' } });
     await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
     const input = screen.getByRole('textbox', { name: 'Name this draft' });
+    // T-20261125-1935: the field takes the name's own place in the header, not a form below it
+    expect(input.closest('.mix-head')).not.toBeNull();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     await userEvent.clear(input);
     await userEvent.type(input, 'Sunday{Enter}');
     await waitFor(() => expect(renamedDraft).toHaveBeenCalledWith('Sunday'));

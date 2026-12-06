@@ -686,3 +686,6 @@ button.icon-button.listen-hero-tool {
 @media (max-width: 760px) {
   .now.stage { padding-bottom: calc(var(--space-4) * 2 + var(--space-7) + var(--safe-bottom)); }
 }
+/* T-20261125-1935: the editor's name opens for typing in its own place and type (EditorHeader) */
+.editor-rename .rename-draft { margin: 0 0 var(--space-2); }
+.editor-rename .rename-draft input { font: var(--type-page); letter-spacing: -.025em; min-height: var(--control-height); }

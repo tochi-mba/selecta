@@ -668,7 +668,7 @@ function MixView(props: ViewProps) {
       <main className="page mix" id="main">
         <MixSwitcher draftId={draftId} openDraft={openDraft} closeDraft={backToCurrent} />
         <p className="eyebrow">Draft</p>
-        <h1 className="display small">{mixName}</h1>
+        {renameForm ? <div className="editor-rename">{renameForm}</div> : <h1 className="display small">{mixName}</h1>}
         <p className="lede">Add the first song. Nothing here touches what’s playing.</p>
         <div className="row wrap">
           <button onClick={() => setAdding('start')}>Add a song</button>
@@ -676,7 +676,6 @@ function MixView(props: ViewProps) {
           <button onClick={() => setConfirmDelete(true)}>Delete</button>
           <button onClick={backToCurrent}>Back to current mix</button>
         </div>
-        {renameForm}
         {deleteConfirmation}
         {problem && <p className="warn" role="alert">{problem}</p>}
         {adding === 'start' && adder('start')}
@@ -849,9 +848,9 @@ function MixView(props: ViewProps) {
         view={<ViewSwitch mode={mode} onChange={chooseMode} />}
         viewName={EDITOR_MODES.find((option) => option.id === mode)?.label}
         saving={movingKey !== null}
+        renaming={renameForm || null}
       />
       {reviewNotice}
-      {renameForm}
       {deleteConfirmation}
       {clearConfirmation}
       {namingForm}
