@@ -257,8 +257,9 @@ def test_the_migration_meets_an_existing_column_and_runs_once(home):
     assert {row["workspace_id"] for table in FACTS for row in after[table]} == {"local"}
     assert _hashes(home.db_path) == {1: "kept", 2: None, 3: None}
     # every column the library migrations add is new and empty (lib0005 adds provenance,
-    # lib0012 the set-aside mark)
-    added = ("workspace_id", "content_hash", "audio_id", "implementation", "source")
+    # lib0012 the set-aside mark, lib0013 the earlier audio id)
+    added = ("workspace_id", "content_hash", "audio_id", "audio_id_was", "implementation", "source")
+    assert {row["audio_id_was"] for row in after["songs"]} == {None}
     assert {row.get("source") for row in after["analysis"]} == {None}
     assert {row.get("implementation") for row in after["analysis"]} == {None}
     now = _rows(home.db_path, added)

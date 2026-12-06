@@ -313,7 +313,17 @@ def upsert_song(conn: sqlite3.Connection, song: dict[str, Any]) -> None:
     columns = list(song)
     placeholders = ", ".join(f":{c}" for c in columns)
     updates = ", ".join(f"{c}=excluded.{c}" for c in columns if c != "path")
-    hashed = _hash_columns(conn) if {"size", "mtime"} <= set(song) else set()
+    named = _song_columns(conn) if {"size", "mtime"} <= set(song) else set()
+    hashed = named & {"content_hash", "audio_id"}
+    if "audio_id" in hashed - set(song) and "audio_id_was" in named - set(song):
+        # the audio id the changed file had, kept for the hash job to compare (lib0013audiowas);
+        # assigned before audio_id below, and SQLite reads every value from the row as it was
+        updates += (
+            ", audio_id_was=CASE WHEN songs.size IS NOT excluded.size "
+            "OR songs.mtime IS NOT excluded.mtime "
+            "THEN coalesce(nullif(songs.audio_id, ''), songs.audio_id_was) "
+            "ELSE songs.audio_id_was END"
+        )
     for column in sorted(hashed - set(song)):
         # a file that changed is other bytes, so the hash it had (core.engine_store) goes; the
         # hash job or the next analysis fills it again. Kept even with the flag off, so a hash
@@ -329,6 +339,10 @@ def upsert_song(conn: sqlite3.Connection, song: dict[str, Any]) -> None:
         f"ON CONFLICT(path) DO UPDATE SET {updates}",
         song,
     )
+
+
+def _song_columns(conn: sqlite3.Connection) -> set[str]:
+    return {row[1] for row in conn.execute("PRAGMA table_info(songs)")}
 
 
 def _hashes_songs(conn: sqlite3.Connection) -> bool:

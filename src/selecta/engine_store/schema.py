@@ -472,6 +472,9 @@ songs = sa.Table(
     # A hash of the audio alone (`library.audio_identity`, docs/engineering/audio-identity.md):
     # the same after a tag edit. Filled beside `content_hash`; null for a format it can't place.
     sa.Column("audio_id", sa.String(67), nullable=True),
+    # the audio id the file had before the scan saw it change (`lib0013audiowas`): the hash job
+    # compares it with the new one, and different audio marks the analysis stale
+    sa.Column("audio_id_was", sa.String(67), nullable=True),
     # another file of an earlier song: a version, never a song of its own (`requests` skips it)
     sa.Column("duplicate_of", sa.Integer, nullable=True),
 )

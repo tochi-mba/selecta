@@ -177,8 +177,16 @@ that key, then `features_key` (file hash), then `features/{song_id}.npz`; nothin
 Neither the job nor analysis's hash reads a file the system marks as not on this computer
 (Windows offline or recall attributes, macOS dataless); any read error skips the song for a later
 pass. A moved file is not matched automatically (to-do item "Re-point a moved song by its audio
-id"), and a file whose audio changed in place keeps its old analysis, as before (to-do item "A
-Desktop file whose audio changed keeps its old analysis").
+id").
+
+A file whose audio changed in place (same path, other audio) is analysed again. When the scan sees
+a file's size or time change it keeps the audio id the file had in `songs.audio_id_was`
+(migration `lib0013audiowas`) as it clears `audio_id`. The hash job compares the id it reads with
+that one: the same id (a tag edit) keeps everything; a different one deletes the song's analysis
+row in the same write, so analysis runs again from the start. An empty id ("", a file it can't
+place) says nothing about the audio, so nothing goes. Corrections in `song_overrides` stay as
+they are. With `library.audio_identity` off the earlier id waits, and the job compares once the
+flag is on; analysis that records a new id clears it.
 
 ## Cloud: the same song with new bytes
 

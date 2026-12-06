@@ -64,6 +64,11 @@ def _upsert_statement(names: tuple[str, ...]) -> Any:
             songs.c.size.is_not(statement.excluded.size),
             songs.c.mtime.is_not(statement.excluded.mtime),
         )
+        if "audio_id" not in names and "audio_id_was" not in names:
+            # the audio id the changed file had, for the hash job to compare (lib0013audiowas);
+            # SQLite reads every value here from the row as it was before this update
+            earlier = sa.func.coalesce(sa.func.nullif(songs.c.audio_id, ""), songs.c.audio_id_was)
+            changing["audio_id_was"] = sa.case((moved, earlier), else_=songs.c.audio_id_was)
         for column in sorted(set(HASHES) - set(names)):
             changing[column] = sa.case((moved, sa.null()), else_=songs.c[column])
     return statement.on_conflict_do_update(index_elements=["path"], set_=changing)
@@ -226,7 +231,8 @@ def save_analysis(
             content_hash, audio_id = hashes
             change: dict[str, Any] = {"content_hash": content_hash}
             if audio_id is not None:
-                change["audio_id"] = audio_id
+                # measured from this audio now, so the earlier id has nothing left to compare
+                change.update(audio_id=audio_id, audio_id_was=None)
             connection.execute(
                 sa.update(songs).where(store.mine(songs), songs.c.id == song_id).values(**change)
             )

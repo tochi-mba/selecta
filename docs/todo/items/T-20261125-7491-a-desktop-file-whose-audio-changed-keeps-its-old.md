@@ -2,7 +2,7 @@
 id: T-20261125-7491
 title: A Desktop file whose audio changed keeps its old analysis
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25
