@@ -85,6 +85,18 @@ def test_asking_twice_makes_one_job_raised_to_the_more_urgent_need(store):
     assert store.job(first[0].job_id).lane == "interactive", "a later, calmer need never lowers it"
 
 
+def test_every_playback_file_is_made_at_44_1_khz_whatever_the_uploads_rate(store):
+    """T-20261125-9144: seams and cue points are at 44.1 kHz, and a 48 kHz upload's playback file
+    was made at 48 kHz, which the browser and the export each resampled their own way."""
+    made = proxies.prepare(store, WS, ["song-1", "song-2"], need="preview")
+    rows = {row.input_ref["objects"][0]: row for row in proxy_rows(store)}
+    for name, prepared in zip(("song-1", "song-2"), made, strict=True):
+        ref = rows[f"w/{WS}/a/{name}"].input_ref
+        assert ref["sample_rate"] == 44_100
+        assert prepared.input_hash == ref["output"]["input_hash"]
+        assert prepared.input_hash == proxies.identity(ref["source_sha256"], 44_100)[1]
+
+
 def test_the_producer_and_the_worker_agree_on_the_files_identity():
     provenance, digest = proxies.identity("a" * 64, 48_000)
     from selecta.workers import audio_handlers

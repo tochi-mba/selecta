@@ -12,6 +12,11 @@ part meets the one before (`join`, C10); and a planner-core seam's context carri
 stems mark (`{"stems": 1}`, `cloud.hosted_stems`, on since Spleeter was signed), so its two seam
 digests changed, and the jobs list, sorted by key, swapped their order. The plain recording's
 jobs, hashes and charges are unchanged.
+
+Re-recorded again, on purpose (2026-12-06, T-20261125-9144): every playback file is made at
+44.1 kHz whatever the upload's rate, so each `play.proxy` job asks for 44100 (these uploads are
+48 kHz), its input hash and the playback file addresses changed, and the jobs list, sorted by
+key, changed order. Nothing else did.
 """
 
 from __future__ import annotations
@@ -129,7 +134,7 @@ def played(engine, *names: str) -> None:
     """Each song's lossless playback file made."""
     with transaction(engine, WS) as conn:
         for name in names:
-            _, digest = proxies.identity(sha(name), 48_000)
+            _, digest = proxies.identity(sha(name), proxies.PLAYBACK_RATE)
             _artifact(conn, "playback", digest, "playback.flac", f"{name}" * 64)
 
 
@@ -327,7 +332,8 @@ def test_a_ready_pair_answers_its_clip_levels_and_lossless_files(pair):
     assert answer["levels"] == {"a_gain_db": -4.25, "b_gain_db": -1.5}
     for side in "ab":
         file = answer["files"][side]
-        assert file["sha256"] == side * 64 and file["sample_rate"] == 48_000
+        # a 48 kHz upload's playback file is made at 44.1 kHz, as the clip is (T-20261125-9144)
+        assert file["sha256"] == side * 64 and file["sample_rate"] == 44_100
         assert "/playback/" in file["url"] and file["seconds"] == 200.0
     assert "row" not in answer and "index" not in answer
 

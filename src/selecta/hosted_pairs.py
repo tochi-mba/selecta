@@ -547,8 +547,9 @@ def _file(workspace_id, song, playback, client, buckets) -> dict[str, Any] | Non
     url = hosted_render._sign(client, buckets, key, workspace_id) if key else None
     if not url or not song.get("file_sha256"):
         return None
-    # a playback file keeps its original's rate (`play.proxy`); the clip is made at 44.1 kHz
-    return {"url": url, "sha256": song["file_sha256"], "sample_rate": song["sample_rate"],
+    # a playback file is made at 44.1 kHz (`proxies.PLAYBACK_RATE`), and one that plays as it is
+    # already is, like the clip
+    return {"url": url, "sha256": song["file_sha256"], "sample_rate": SAMPLE_RATE,
             "seconds": song["duration_s"]}
 
 

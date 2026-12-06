@@ -1,7 +1,8 @@
 """Cloud playback proxy and upload check handlers; inputs are downloaded only through the gateway.
 
 ``play.proxy`` input_ref requires ``source_sha256`` and ``sample_rate`` (the analysis
-PCM rate). Input URL slot zero must be the matching original. No paths or URLs from
+PCM rate: every producer asks for 44.1 kHz, `proxies.PLAYBACK_RATE`). Input URL slot zero must
+be the matching original. No paths or URLs from
 input_ref are passed to ffmpeg. Outputs are 24-bit lossless FLAC.
 """
 

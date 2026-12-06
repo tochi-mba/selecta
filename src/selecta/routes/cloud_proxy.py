@@ -57,15 +57,15 @@ def install_routes(
                     or not re.fullmatch(r"[0-9a-f]{64}", source_hash)
                     or not isinstance(rate, int) or not 8000 <= rate <= 192000):
                 raise HTTPException(409, detail={"code": "playback_metadata_unavailable"})
-            # This is the worker's versioned PCM conversion identity. Before analysis exists,
-            # use the original sample rate; a future analysis producer must pin its own rate.
-            _, input_hash = proxies.identity(source_hash, rate)
+            # the worker's versioned PCM conversion identity, at the engine's rate whatever the
+            # upload's (proxies.PLAYBACK_RATE, T-20261125-9144)
+            _, input_hash = proxies.identity(source_hash, proxies.PLAYBACK_RATE)
             artifact = artifacts.find(conn, workspace_id, "playback", input_hash, db_now(conn))
             recent = conn.execute(select(jobs.c.id, jobs.c.state).where(
                 jobs.c.workspace_id == workspace_id, jobs.c.type == "play.proxy",
                 jobs.c.idempotency_key == input_hash,
             ).order_by(jobs.c.created_at.desc(), jobs.c.id.desc()).limit(1)).mappings().first()
-        base = {"sample_rate": rate, "input_hash": input_hash}
+        base = {"sample_rate": proxies.PLAYBACK_RATE, "input_hash": input_hash}
         if artifact is not None:
             keys = artifact.keys if isinstance(artifact.keys, list) else [artifact.keys]
             if len(keys) != 1 or not isinstance(keys[0], str):
@@ -103,7 +103,8 @@ def install_routes(
         spec = JobSpec(
             workspace_id=workspace_id, type="play.proxy", idempotency_key=input_hash,
             lane=Lane.INTERACTIVE, created_by=principal.user.id,
-            input_ref={"objects": [key], "source_sha256": source_hash, "sample_rate": rate,
+            input_ref={"objects": [key], "source_sha256": source_hash,
+                       "sample_rate": proxies.PLAYBACK_RATE,
                        "output": {"kind": "playback", "input_hash": input_hash}},
         )
         admission = store.admit(spec)

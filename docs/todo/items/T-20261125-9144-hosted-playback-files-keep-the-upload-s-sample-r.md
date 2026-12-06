@@ -2,7 +2,7 @@
 id: T-20261125-9144
 title: Hosted playback files keep the upload's sample rate, so a 48 kHz song is resampled by the browser and by the export differently
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25

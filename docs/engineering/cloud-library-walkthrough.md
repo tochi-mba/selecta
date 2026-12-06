@@ -568,9 +568,10 @@ same loudness. The browser plays each song's own file at exactly that level, so
 clip seconds) and `b_warp` (B's warp from clip seconds to its own, up to 2,000 points). Older
 seams answer null for both, and the player assumes a linear warp of B across the clip.
 
-**Sample rates.** The clip is made at 44.1 kHz. A playback file keeps its original's rate
-(`play.proxy`), which `files.*.sample_rate` says, so the browser decodes both at the clip's
-rate before it lines up samples.
+**Sample rates.** The clip is made at 44.1 kHz, and so is every playback file since 2026-12-06
+(`proxies.PLAYBACK_RATE`, T-20261125-9144; before then a playback file kept its original's rate),
+which `files.*.sample_rate` says. The player and the export then read the same samples; the
+browser still decodes both at the clip's rate before it lines up samples.
 
 **Wording.** A seam in an account mix whose record has a worker attestation says "Prepared in your
 cloud library." instead of "Worked out in your browser as the mix plays."
