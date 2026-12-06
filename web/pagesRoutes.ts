@@ -2,7 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const PAGE_ENTRIES = ['index.html', 'guest.html', 'display.html', 'kiosk.html'] as const;
+// help/kiosk-setup.html: the kiosk setup guide, made from its Markdown (helpPages.vite.ts)
+const PAGE_ENTRIES = ['index.html', 'guest.html', 'display.html', 'kiosk.html', 'help/kiosk-setup.html'] as const;
 // Pages canonicalises every page.html to /page with a redirect. So a rewrite whose target ends in
 // .html never arrives: for /r/:code it drops the room code, and for /display or /kiosk it loops
 // forever (ERR_TOO_MANY_REDIRECTS), because Pages already serves those two at their clean paths.

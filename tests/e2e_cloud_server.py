@@ -733,6 +733,9 @@ def build(port: int):
         built = built_files(dist)
         if path in built:
             return FileResponse(built[path])
+        # a page at its clean address, as Cloudflare Pages serves it (help/kiosk-setup.html)
+        if f"{path.rstrip('/')}.html" in built:
+            return FileResponse(built[f"{path.rstrip('/')}.html"])
         return FileResponse(dist / "index.html", headers={"Cache-Control": "no-store"})
 
     return app

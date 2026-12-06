@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -44,7 +44,8 @@ describe('Cloudflare Pages dedicated entry-point routes', () => {
   it('fails missing publish assets, and accepts a complete output directory', () => {
     const directory = mkdtempSync(join(tmpdir(), 'selecta-pages-'));
     try {
-      for (const entry of ['index.html', 'guest.html', 'display.html', 'kiosk.html']) {
+      mkdirSync(join(directory, 'help'));
+      for (const entry of ['index.html', 'guest.html', 'display.html', 'kiosk.html', 'help/kiosk-setup.html']) {
         writeFileSync(join(directory, entry), '<!doctype html>');
       }
       expect(validateCloudflarePagesBuild(directory)).toContain('Missing published Cloudflare _redirects');

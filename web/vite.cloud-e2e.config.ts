@@ -1,7 +1,9 @@
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { slimFlagRegistry } from './flags.vite.ts';
 import { roomPages } from './rooms.vite.ts';
+import { helpPages } from './helpPages.vite.ts';
 
 // Test only: the Cloud site as the cloud browser tests run it (playwright.cloud.config.ts,
 // served by tests/e2e_cloud_server.py). It is the real build, with the Rooms guest page and
@@ -11,7 +13,7 @@ process.env.SELECTA_CLOUD_E2E = '1';
 const fake = new URL('./e2e-cloud/fakeAuthKit.tsx', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 
 export default defineConfig({
-  plugins: [react(), slimFlagRegistry(), roomPages(import.meta.dirname)],
+  plugins: [react(), slimFlagRegistry(), roomPages(import.meta.dirname), helpPages(resolve(import.meta.dirname, '..'))],
   resolve: { alias: { '@workos-inc/authkit-react': fake } },
   define: {
     'import.meta.env.VITE_WORKOS_CLIENT_ID': JSON.stringify('client_e2e'),
