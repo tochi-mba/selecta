@@ -2,7 +2,7 @@
 id: T-20261201-5d60
 title: Lucy actions: Undo for playback.moveTo (move the music back)
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-01

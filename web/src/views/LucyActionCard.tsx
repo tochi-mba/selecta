@@ -192,7 +192,9 @@ export function ActionCard({ action, handlers, inBooth = false }: { action: Chat
   };
   const undo = async () => {
     setLocal({ state: 'sending', op: 'undo' });
-    settle(await sendUndo(action), 'undo');
+    const undoing = settle(await sendUndo(action), 'undo');
+    // a move back: this page asks the device that was playing to take the music again
+    if (undoing && needsPage(undoing)) await finish(undoing);
   };
   const again = async () => {
     if (local?.state !== 'lost') return;

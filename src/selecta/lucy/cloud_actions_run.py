@@ -880,19 +880,54 @@ def device_named(env: Env, name: str) -> Any:
     return row, speaker
 
 
+def _device_name(env: Env, device_id: str) -> str | None:
+    """The name of one of this person's signed-in devices, or None."""
+    from selecta.playback.schema import devices
+
+    with transaction(env.engine, env.workspace_id) as conn:
+        name = conn.execute(
+            sa.select(devices.c.name).where(
+                devices.c.workspace_id == env.workspace_id, devices.c.user_id == env.user_id,
+                devices.c.id == device_id, devices.c.signed_out_at.is_(None))
+        ).scalar()
+    return policy.clean_text(name, 60) if name else None
+
+
+def _move_page(device_id: str, name: str, *, back: bool = False) -> dict[str, Any]:
+    """The page's part of a move (`run_on_page`); `undo` marks the move back of an Undo."""
+    args: dict[str, Any] = {"device_id": device_id, "device_name": name, "move": True}
+    if back:
+        args["undo"] = True
+    return {"kind": "playback.moveTo", "args": args}
+
+
 def move_to(env: Env, args: dict[str, Any]) -> dict[str, Any]:
     """`playback.moveTo`: the page asks that device to take the music over (the existing move
     offer, `POST /api/playback/start-asks` with `move`): only a device can make itself the
-    speaker (ADR-0461), so the card's page does it and reports back (`/done`)."""
+    speaker (ADR-0461), so the card's page does it and reports back (`/done`). The device that
+    was playing is kept for Undo, which moves the music back to it the same way."""
     row, speaker = device_named(env, str(args["device"]))
     if env.base is not None and (speaker or "") != env.base:
         raise Refusal("The music moved since Lucy asked. Ask Lucy to redo it.", stale=True)
     if speaker == row.id:
         raise Refusal(f"The music is already playing on {policy.clean_text(row.name, 60)}.")
     name = policy.clean_text(row.name, 60)
-    return {"message": f"Moving the music to {name}.", "next_up": None, "undo": None,
-            "run_on_page": {"kind": "playback.moveTo",
-                            "args": {"device_id": row.id, "device_name": name, "move": True}}}
+    was = _device_name(env, speaker) if speaker else None
+    back = {"device_id": speaker, "device_name": was} if speaker and was else None
+    return {"message": f"Moving the music to {name}.", "next_up": None, "undo": back,
+            "run_on_page": _move_page(row.id, name)}
+
+
+def undo_move(env: Env, data: dict[str, Any]) -> dict[str, Any]:
+    """Undo of `playback.moveTo`: the page asks the device that was playing to take the music
+    back (`run_on_page` marked `undo`), and says how it went through `/done`."""
+    device = str(data.get("device_id") or "")
+    name = _device_name(env, device) if device else None
+    if not name:
+        raise Refusal("The device that was playing isn't signed in any more, so the music "
+                      "can't go back to it.")
+    return {"message": f"Moving the music back to {name}.", "run_on_page": _move_page(
+        device, name, back=True)}
 
 
 DO = {
@@ -907,7 +942,7 @@ UNDO = {
     "mix.apply": undo_mix, "mix.playNew": undo_mix, "mix.saveDraft": undo_draft,
     "mix.playNext": undo_mix, "mix.steer": undo_mix, "mix.transition": undo_mix,
     "mix.lock": undo_mix, "songs.neverPlay": undo_never, "songs.favourite": undo_favourite,
-    "transitions.rate": undo_rate, "room.open": undo_room,
+    "transitions.rate": undo_rate, "room.open": undo_room, "playback.moveTo": undo_move,
 }
 """How each kind is undone. A kind not here has no Undo (`cloud_cards.NO_UNDO` says why)."""
 

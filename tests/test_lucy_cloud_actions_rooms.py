@@ -127,6 +127,37 @@ def test_moving_the_music_is_carried_out_by_the_page_which_says_how_it_went(lucy
     assert late.status_code == 409 and late.json()["detail"]["code"] == "not_waiting"
 
 
+def test_undo_moves_the_music_back_through_the_page_to_the_device_that_played(lucy):
+    """The device that was playing is kept for Undo (T-20261201-5d60): Undo answers a move back
+    for the page to carry out, and its /done ends the card undone, or leaves it applied with
+    the device's own words when the music could not go back."""
+    laptop = lucy.speaker_on(ALICE)
+    lucy.register(ALICE, "Kitchen")
+    for outcome in ("applied", "failed"):
+        turn, talk = _turn(lucy)
+        _plan(turn, [{"id": "move", "op": "playback.moveTo", "input": {"device": "kitchen"}}])
+        (card,) = _cards(lucy, talk)
+        assert _press(lucy, card["id"], "accept", idempotency_key="k1").status_code == 200
+        moved = _press(lucy, card["id"], "done", outcome="applied").json()
+        assert moved["status"] == "applied" and moved["undo"] == {"available": True}
+        back = _press(lucy, card["id"], "undo", idempotency_key="u1")
+        assert back.status_code == 200, back.text
+        assert back.json()["status"] == "applying"
+        page = back.json()["run_on_page"]
+        assert page["kind"] == "playback.moveTo" and page["args"]["device_id"] == laptop
+        assert page["args"]["undo"] is True and page["args"]["move"] is True
+        said = "Speaker didn't answer." if outcome == "failed" else "The music is on Speaker now."
+        ended = _press(lucy, card["id"], "done", outcome=outcome, message=said)
+        assert ended.status_code == 200, ended.text
+        if outcome == "applied":
+            assert ended.json()["status"] == "undone"
+            assert ended.json()["result"]["message"] == said
+        else:
+            assert ended.json()["status"] == "applied"
+            assert ended.json()["undo"] == {"available": False, "reason": said}
+        assert ended.json()["run_on_page"] is None
+
+
 def test_only_a_page_run_action_takes_a_report_from_the_page(lucy):
     turn, talk = _turn(lucy)
     _plan(turn, [{"id": "open", "op": "room.open", "input": {"name": "Later"}}])

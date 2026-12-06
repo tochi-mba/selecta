@@ -28,6 +28,12 @@ None of it removes or renames a field.
 - **Undo** answers 409 `stale` with the reason in `message` when the change can't be undone any
   more (the mix moved on, or a later change replaced it). The action's `undo` then reads
   `{"available": false, "reason": ...}`, and an `action.updated` event says so.
+- **Undo of a move.** `playback.moveTo` keeps the device that was playing; its Undo answers
+  `applying` with `run_on_page` `{"kind": "playback.moveTo", "args": {"device_id",
+  "device_name", "move": true, "undo": true}}`, and the page moves the music back as it moved
+  it. `/done` with `applied` makes the action `undone`; with `failed` it stays `applied`, its
+  `undo` reading `{"available": false, "reason": <the page's words>}`. With nothing playing
+  elsewhere before the move, there is no Undo and `undo.reason` says why.
 - **A later mix change ends an earlier one's Undo.** When a mix action is applied, any earlier
   applied mix action's `undo` becomes `{"available": false, "reason": "A later change replaced
   this one, so it can't be undone here."}`, each with its own `action.updated`.
