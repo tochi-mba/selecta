@@ -2,7 +2,7 @@
 id: T-20261125-2813
 title: Hosted timeline: a seam part's seconds is 1 to 2 samples longer than its clip file
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25

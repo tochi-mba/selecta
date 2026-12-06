@@ -114,6 +114,8 @@ def test_a_seam_renders_from_two_analysis_artifacts(library):
     with store.open_input(result["keys"][0]) as path:
         audio, rate = sf.read(path)
     assert rate == SR and audio.shape[1] == 2 and np.max(np.abs(audio)) > 0.05
+    # the clip's own length in samples, which the hosted timeline lays later parts from
+    assert output.provenance["settings"]["cues"]["frames"] == audio.shape[0]
 
 
 def test_an_export_joins_the_parts_of_the_mix_as_flac(library):

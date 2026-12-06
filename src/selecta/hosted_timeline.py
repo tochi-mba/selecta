@@ -11,6 +11,12 @@ here without touching the rest of the mix's state.
 The helpers it reads (`_cues`, `gain_db`, `_sign`, `_first_key`) stay in `hosted_render`, read
 through the module when the timeline is made.
 
+A seam clip's part is as long as the clip itself, in whole samples (`clip_seconds`): the worker
+records the clip's own length (`cues.frames`, T-20261125-2813), so the parts after it start
+where it really ends. A clip made before that has only its length to 4 decimals, which can be 2
+samples longer than the clip; the player and the export never play past a file's last sample,
+so nothing is heard either way.
+
 In the export's timeline (`files`), each part after the first says how it meets the one before
 (`join`), for the export's worker
 (`workers.export_join`), which joins exactly as the browser plays: `"seam"` between a song and a
@@ -32,11 +38,12 @@ once per timeline, and only when an edit is asked.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from selecta import flags, hosted_render
 from selecta.analysis.song import SongInfo
+from selecta.config import SAMPLE_RATE
 from selecta.planner_core import song_edits
 from selecta.render.edited_native import FADE_RAMP_SECONDS as FADE
 
@@ -46,6 +53,21 @@ TOO_SOON = ("This transition would start before the one into this song ends, so 
 """Why a made seam that starts inside the previous one is not played (C1); the worker's own words
 for one it can't make (`workers.engine_core.TOO_SOON`)."""
 NO_FIT = "This transition's timing doesn't fit the song, so the two songs play straight through."
+
+
+def clip_seconds(row, seconds: float) -> float:
+    """A seam clip's length: its own whole samples where the worker recorded them (`frames`, at
+    `config.SAMPLE_RATE`), else the 4-decimal `seconds` an older clip was given (module notes)."""
+    try:
+        provenance = row["provenance"] if row is not None else None
+    except (KeyError, TypeError):  # a row read without its provenance
+        provenance = None
+    settings = provenance.get("settings") if isinstance(provenance, Mapping) else None
+    cues = settings.get("cues") if isinstance(settings, Mapping) else None
+    frames = cues.get("frames") if isinstance(cues, Mapping) else None
+    if isinstance(frames, int) and not isinstance(frames, bool) and frames > 0:
+        return frames / SAMPLE_RATE
+    return round(seconds, 4)
 
 
 def edit_facts(engine, workspace_id: str, songs, client, buckets
@@ -135,7 +157,7 @@ def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=Fal
         if cues is not None:
             key = _first_key(seam["row"]["keys"])
             parts.append({"kind": "seam", "index": index, "from_s": 0.0,
-                          "seconds": round(cues[2], 4), "move": seam.get("move"),
+                          "seconds": clip_seconds(seam["row"], cues[2]), "move": seam.get("move"),
                           "url": _sign(client, buckets, key, workspace_id) if key else None})
             if files:
                 parts[-1].update(join="seam", _file={"key": key, "sha256": seam["row"]["checksum"]})
@@ -162,4 +184,4 @@ def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=Fal
     }
 
 
-__all__ = ["edit_facts", "timeline"]
+__all__ = ["clip_seconds", "edit_facts", "timeline"]

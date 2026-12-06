@@ -547,6 +547,9 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
         "a_source_start": round(take.rendered.script.a_source_start, 4),
         "b_source_end": round(take.rendered.script.b_source_end, 4),
         "seconds": round(take.rendered.seconds, 4),
+        # the clip's own length in samples: 4 decimals of seconds can be 2 samples out, and the
+        # hosted timeline starts the parts after it here (hosted_timeline.clip_seconds)
+        "frames": int(take.rendered.audio.shape[0]),
     }
     checks_payload = [
         {
