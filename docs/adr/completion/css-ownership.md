@@ -160,7 +160,8 @@ wins, and the row says which.
 | `max-width: 620px` | `styles/match-deck.css` | the Match Deck card stacks its two songs with the shared bars between them, and its answer bar puts the question above Yes, Skip and No |
 | `max-width: 620px` | `styles/operations.css` | Library rows stack actions under readiness |
 | `max-width: 620px` | `styles/polish.css` | vibe skeleton one column |
-| `min-width: 621px` | `styles/polish.css` | vibe skeleton in the two-column band (621 to 1040px) stands as tall as the real cards, whose words wrap more there (P0032); pairs with the 620px rule above |
+| `min-width: 621px` | `styles/polish.css` | vibe skeleton in the two-column band (621 to 1040px): a placeholder card under 300px wide stands as tall as a real card that narrow, whose words wrap more, read from the placeholder's own width because the side bar changes it (P0032); pairs with the 620px rule above |
+| `min-width: 1041px` | `styles/polish.css` | vibe skeleton in the three-column band: the same narrow-card height, and two-line Play and Shape first under 250px, read from the placeholder's own width (P0032); pairs with the 1040px rule above |
 | `max-width: 560px` | `style.css` | Listen handoff countdown stacks |
 | `max-width: 560px` | `styles/polish.css` | skeleton rows stack their name and details at phone widths |
 | `max-width: 560px` | `styles/shell.css` | job list one column, phone seam indent |

@@ -2,7 +2,7 @@
 id: T-20261206-53ce
 title: Edge shard 3 on the to-do branch fails 21 tests in 12 files that are not on main's list
 area: ci
-status: open
+status: doing
 priority: now
 who: claude
 created: 2026-12-06

@@ -343,7 +343,9 @@ button.icon-button.listen-hero-tool {
      player, at whatever height this phone happens to be. The space above the words is a floor, a
      little under the real thing, because a longer title only pushes things further down. */
   .now:not(.stage) { --above-lyrics: 432px; }
-  .now:not(.stage) .lyrics:not(.focus) { min-height: clamp(9.5rem, calc(100svh - 36px - var(--above-lyrics)), 24rem); }
+  /* No ceiling: held at 24rem (85ea484c), the box ended short of the screen's foot on a phone 853 to
+     940px tall, so the button to read them all sat half behind the player (pages.e2e.ts). */
+  .now:not(.stage) .lyrics:not(.focus) { min-height: max(9.5rem, calc(100svh - 36px - var(--above-lyrics))); }
   /* The words are the first screen, so the button to read them all sits at the bottom of their space,
      with everything else below the screen, instead of wherever the words happen to end. */
   .now:not(.stage) .lyrics:not(.focus) { display: flex; flex-direction: column; }

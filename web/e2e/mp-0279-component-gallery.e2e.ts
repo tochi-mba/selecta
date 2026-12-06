@@ -172,7 +172,9 @@ test('MP-0279-03 disabled, busy, error and retry states keep the controls’ ali
   for (const item of firstLine) expect(Math.abs(item.top - heights[0].top), `${item.name}: off the line`).toBeLessThanOrEqual(0.5);
 
   // busy: the Save action keeps its box while it works, then returns
-  const save = gallery.locator('section').first().locator('button:has(> .action-labels)'); // found by shape, as its name changes while it works (the problem's Try again is the other one)
+  // found by shape, as its name changes while it works (the problem's Try again is the other one, and
+  // the CopyButton of 91506d32 holds its two words the same way)
+  const save = gallery.locator('section').first().locator('button:has(> .action-labels):not(.copy-button)');
   const rest = await snapshot(save);
   await save.click();
   await expect(save).toHaveAttribute('aria-busy', 'true');
@@ -320,7 +322,8 @@ test('MP-0279-07 reduced and still motion keep every state’s feedback without 
     await page.keyboard.press('Enter');
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Enter');
-    const save = gallery.locator('section').first().locator('button:has(> .action-labels)'); // found by shape, as its name changes while it works (the problem's Try again is the other one)
+    // found by shape, as its name changes while it works (the CopyButton of 91506d32 holds its words the same way)
+    const save = gallery.locator('section').first().locator('button:has(> .action-labels):not(.copy-button)');
     await save.click();
     await expect(save).toHaveAttribute('aria-busy', 'true');
     await expect(gallery.getByText('Saved locally for this demonstration.')).toBeVisible();
