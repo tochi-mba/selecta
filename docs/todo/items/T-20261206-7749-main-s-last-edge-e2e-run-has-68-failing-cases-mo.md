@@ -2,7 +2,7 @@
 id: T-20261206-7749
 title: Main's last Edge E2E run has 68 failing cases, most with no item
 area: ci
-status: open
+status: doing
 priority: now
 who: claude
 created: 2026-12-06
