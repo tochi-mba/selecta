@@ -37,7 +37,12 @@ async function openStudio(page: Page, width = 1440, height = 900) {
   await page.getByRole('button', { name: 'Change', exact: true }).first().click();
   await page.getByRole('tab', { name: 'Studio' }).click();
   await page.getByRole('button', { name: 'Open the Studio' }).click();
-  await expect(page.locator('.studio-cell').first()).toBeVisible({ timeout: 60_000 });
+  // A phone (640px wide or less, breakpoints.ts) opens the Studio on Shape, the guided view, so its
+  // squares only show in a detailed mode (85ea484c); anything wider opens on the detailed grid.
+  const modes = page.getByRole('group', { name: 'Studio editor mode' });
+  await expect(modes).toBeVisible({ timeout: 60_000 });
+  await expect(modes.getByRole('button', { name: width <= 640 ? 'Shape' : 'Detailed grid' })).toHaveAttribute('aria-pressed', 'true');
+  if (width > 640) await expect(page.locator('.studio-cell').first()).toBeVisible();
 }
 
 async function gridMode(page: Page) {
