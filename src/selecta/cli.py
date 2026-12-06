@@ -360,7 +360,7 @@ def mix(
 
     from selecta.analysis.song import load_song
     from selecta.config import SAMPLE_RATE
-    from selecta.planner.choose import choose_transition
+    from selecta.planner.choose import choose_transition, heard_seam
     from selecta.render.engine import SongCache, in_context
 
     settings, conn = _open()
@@ -395,7 +395,7 @@ def mix(
     heard, clip_at = in_context(choice.rendered, before, after, cache)
     output.parent.mkdir(parents=True, exist_ok=True)
     sf.write(output, heard, SAMPLE_RATE, subtype="PCM_16")
-    seam = clip_at + choice.rendered.script.overlap[0]
+    seam = clip_at + heard_seam(choice.rendered.script)
     console.print(f"Wrote {output}. The seam is at {seam:.1f} s.")
 
 

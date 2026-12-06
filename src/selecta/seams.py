@@ -30,7 +30,7 @@ from selecta.config import SAMPLE_RATE, Settings
 from selecta.engine_store.discovery import local_chord_answers
 from selecta.eta import JobClock, combine
 from selecta.lyrics.align import Aligner
-from selecta.planner.choose import choose_transition
+from selecta.planner.choose import choose_transition, heard_seam
 from selecta.planner.memory import RULES_VERSION, SeamMemory
 from selecta.planner.wordreel import CannotTrust, modes_for, ride_lines
 from selecta.render.engine import Rendered, SongCache, in_context
@@ -973,7 +973,7 @@ class SeamStore:
             "b_source_end": float(script.b_source_end),
             "duration": float(script.duration),
             "switch_at": _switch_at(rendered),
-            "preview_seam": float(clip_at + script.overlap[0]),
+            "preview_seam": float(clip_at + heard_seam(script)),
             "bars": int(script.meta.get("bars", 0) or 0),
             "passed": report.passed,
             "near_miss": not report.passed and good_enough(report),

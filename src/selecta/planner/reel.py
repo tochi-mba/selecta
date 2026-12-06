@@ -22,7 +22,13 @@ from selecta.analysis.song import SongInfo, load_song
 from selecta.audit.deep import sung_overlap
 from selecta.config import SAMPLE_RATE, Settings
 from selecta.lyrics.lrclib import clean_artist
-from selecta.planner.choose import Choice, choose_transition, enumerate_candidates, tempo_gap
+from selecta.planner.choose import (
+    Choice,
+    choose_transition,
+    enumerate_candidates,
+    heard_seam,
+    tempo_gap,
+)
 from selecta.planner.fit import MAX_FOLDED_GAP, TimbreSpace, folded_gap
 from selecta.planner.wordreel import WordTake
 from selecta.render.engine import SongCache, in_context
@@ -190,13 +196,14 @@ def word_entry(number: int, take: WordTake, out_dir: Path, cache: SongCache) -> 
     name = f"{number:02d}_{script.style}.flac"
     sf.write(out_dir / name, heard, SAMPLE_RATE, subtype="PCM_16")
     a, b = script.a.song, script.b.song
+    seam = heard_seam(script)
     return ReelEntry(
         file=name,
         style=script.style,
         a=a.name,
         b=b.name,
         why=f"“{take.link.line_a.text}” into “{take.link.line_b.text}”",
-        seam_at=round(clip_at + script.overlap[0], 2),
+        seam_at=round(clip_at + seam, 2),
         seconds=round(heard.shape[0] / SAMPLE_RATE, 1),
         tempo_gap=round(tempo_gap(a, b) * 100, 1),
         keys=f"{a.camelot} to {b.camelot}",
@@ -205,7 +212,7 @@ def word_entry(number: int, take: WordTake, out_dir: Path, cache: SongCache) -> 
         drift_ms=take.rendered.drift_ms,
         a_id=a.id,
         b_id=b.id,
-        exit_bar=a.bar_at(float(script.a.warp.source_at(script.overlap[0]))),
+        exit_bar=a.bar_at(float(script.a.warp.source_at(seam))),
         entry_bar=b.bar_at(float(script.b.warp.source_at(script.overlap[1]))),
     )
 
@@ -216,7 +223,7 @@ def _entry(number: int, choice: Choice, out_dir: Path, cache: SongCache) -> Reel
     name = f"{number:02d}_{script.style}.flac"
     sf.write(out_dir / name, heard, SAMPLE_RATE, subtype="PCM_16")
     a, b = script.a.song, script.b.song
-    seam = clip_at + script.overlap[0]
+    seam = clip_at + heard_seam(script)
     return ReelEntry(
         file=name,
         style=script.style,

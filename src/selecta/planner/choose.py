@@ -40,6 +40,7 @@ from selecta.planner_core.choose import (
     tempo_gap,
 )
 from selecta.planner_core.chord_answers import Lined
+from selecta.planner_core.heard import heard_seam
 from selecta.planner_core.repair import (
     ACCEPT,
     MAX_REPAIRS,
@@ -81,6 +82,7 @@ __all__ = [
     "choose_transition",
     "enumerate_candidates",
     "fallback_candidate",
+    "heard_seam",
     "styles_for_language",
     "tempo_gap",
     "too_soon",
