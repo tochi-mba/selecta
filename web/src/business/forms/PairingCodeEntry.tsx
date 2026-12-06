@@ -23,12 +23,14 @@ function Tablet() {
   return <svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true" focusable="false"><rect x="14" y="2" width="36" height="36" rx="4" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="32" cy="33" r="1.6" fill="currentColor" /></svg>;
 }
 
-export function PairingCodeEntry({ zones, onPair, isReady }: {
+export function PairingCodeEntry({ zones, onPair, isReady, initialCode }: {
   zones: Zone[];
+  /** T-20261129-50ea: the code a player's QR carried (/pair?code=), filled in */
+  initialCode?: string | null;
   onPair: (code: string, zoneId: string, name: string) => Promise<Device>;
   isReady?: (deviceId: string) => boolean;
 }) {
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => (initialCode && codeOk(initialCode) ? cleanCode(initialCode) : ''));
   const [zoneId, setZoneId] = useState(zones[0]?.id ?? '');
   const zoneName = zones.find((zone) => zone.id === zoneId)?.name ?? '';
   const [name, setName] = useState('');
@@ -42,8 +44,9 @@ export function PairingCodeEntry({ zones, onPair, isReady }: {
     try {
       setPaired(await onPair(cleanCode(code), zoneId, shownName));
       setCode('');
-    } catch {
-      setError(PAIR_COPY.failed);
+    } catch (problem) {
+      // the server says plainly when the code ran out or was used (kiosk.py no_such_pairing)
+      setError((problem as { code?: string } | null)?.code === 'no_such_pairing' ? PAIR_COPY.expired : PAIR_COPY.failed);
     }
   };
 
@@ -55,7 +58,7 @@ export function PairingCodeEntry({ zones, onPair, isReady }: {
       <li><TvBox /><span>{PAIR_COPY.tvBox}</span></li>
       <li><Tablet /><span>{PAIR_COPY.tablet}</span></li>
     </ul>
-    <p>{PAIR_COPY.how}</p>
+    <p>{initialCode && codeOk(initialCode) && !paired ? PAIR_COPY.fromPlayer : PAIR_COPY.how}</p>
     <p><a href={KIOSK_GUIDE_URL} target="_blank" rel="noreferrer">{PAIR_COPY.guide}</a> <span className="biz-quiet">{PAIR_COPY.guideHelp}</span></p>
     {!zones.length ? <p className="biz-quiet">{PAIR_COPY.noZones}</p> : <div className="bzf-form">
       <TextField label={PAIR_COPY.code} help={PAIR_COPY.codeHelp} value={code} onChange={(value) => setCode(value.toUpperCase())} error={error} />

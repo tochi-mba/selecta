@@ -48,6 +48,7 @@ const CloudSignedIn = lazy(() => withPageFeel(() => import('./CloudSignedIn')).t
 // SelectaDJ for Business (ADR-0453 D2): the workspace at `/b/{org}` and the invitation page are
 // their own chunks (the switcher is CloudSignedIn's), fetched only for an account with `business.workspaces` on.
 const BusinessApp = lazy(() => import('../business/BusinessApp'));
+const PairStart = lazy(() => import('../business/PairStart'));
 const JoinOrganisation = lazy(() => import('../business/JoinOrganisation'));
 const StartPage = lazy(() => import('../business/start/StartPage'));
 // The business price list (BZ-0441-05), only for an account `business.signups` reaches.
@@ -577,6 +578,13 @@ export function CloudApp() {
   // sign-up is on; only with `business.start` on.
   if (account && account.features['business.start'] === true && path.replace(/\/+$/, '') === '/business/start') {
     return <Suspense fallback={<GateLoading label="Opening business setup…" />}><StartPage api={api} signups={account.features['business.signups'] === true} onOpen={openPath} /></Suspense>;
+  }
+  // T-20261129-50ea: the address a kiosk player's QR opens (business.pair_page); off, SelectaDJ itself
+  if (account && path.replace(/\/+$/, '') === '/pair') {
+    if (businessShown(account) && account.features['business.pair_page'] === true) {
+      return <Suspense fallback={<GateLoading label="Finding your venues…" />}><PairStart api={api} onOpen={openPath} /></Suspense>;
+    }
+    window.history.replaceState({}, '', '/');
   }
   if (account && businessShown(account) && isBusinessPath(path)) {
     const leaveBusiness = () => openPath('/');
