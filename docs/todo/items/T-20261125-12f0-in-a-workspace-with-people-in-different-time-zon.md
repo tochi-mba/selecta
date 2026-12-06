@@ -2,7 +2,7 @@
 id: T-20261125-12f0
 title: In a workspace with people in different time zones, Lucy's month differs by person at a month end
 area: lucy
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-25

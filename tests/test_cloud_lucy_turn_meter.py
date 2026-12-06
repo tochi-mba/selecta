@@ -401,3 +401,26 @@ def test_month_helpers_accept_any_time_zone_name(zone):
     assert allowance.month_resets_at("2026-11", zone) == dt.datetime(
         2026, 12, 1, tzinfo=dt.UTC
     ).timestamp()
+
+
+def test_lucys_month_is_the_workspaces_whoever_sends_or_looks(frozen, clock):
+    """To-do T-20261125-12f0: admission and the meter both count in the workspace's one zone
+    (its owner's, `usage_units.lucy_zone`), so a member elsewhere sees the same month."""
+    from selecta.ai import usage_units
+    from selecta.identity.schema import users, workspaces
+
+    with transaction(frozen) as conn:
+        for user, zone in (("owner", "Pacific/Auckland"), ("member", "America/Los_Angeles")):
+            conn.execute(users.insert().values(
+                id=user, auth_subject=f"auth-{user}", email_verified=True, timezone=zone,
+                age_confirmed=True, created_at=1))
+        conn.execute(workspaces.insert().values(
+            id="w", name="Ours", kind="personal", owner_user_id="owner", created_at=1))
+        assert usage_units.lucy_zone(conn, "w") == "Pacific/Auckland"
+        assert usage_units.lucy_zone(conn, "nobody") == "UTC"
+    at(clock, "2026-11-30T23:30:00")  # December in Auckland, November in Los Angeles
+    with transaction(frozen, "w") as conn:
+        zone = usage_units.lucy_zone(conn, "w")
+    started = turn(frozen, timezone=zone)
+    assert started.month == "2026-12"
+    assert meter(frozen, timezone=zone)["used"] == 1

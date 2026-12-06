@@ -391,3 +391,30 @@ def test_on_the_turn_model_an_organisation_still_uses_its_monthly_venue_pool(wor
                         ent.local_month(org.time_zone, now), 600, now)
     refused = plan_turn(world, rules=None, request_class=RequestClass.PLANNING)
     assert refused.is_builtin and refused.limited == "allowance"
+
+
+def test_the_turns_meter_of_an_organisation_is_its_venue_pool(world):
+    """To-do T-20261125-e38a: an organisation's turns count against its venues' pool, so the
+    meter Lucy's settings and Plan and billing read is the pool's lines and reset, not the
+    personal plan's with nothing used; a personal workspace keeps its plan's lines."""
+    from selecta.business import entitlement_gates
+    from selecta.usage import meters
+
+    engine, crown = world["engine"], world["crown"]
+    plan = plans.plan_for("free")
+    with transaction(engine, crown) as conn:
+        now = db_now(conn)
+        org = entitlement_gates.org_for(conn, crown)
+        ent.take_lucy_turn(conn, org, crown, "everyday", now)
+        shown = meters.lucy_turns(conn, crown, plan, "UTC")
+        pools = ent.lucy_pools(conn, org, now)
+    assert shown["pool"] == "venues"
+    assert {line["purpose"]: (line["used"], line["limit"]) for line in shown["classes"]} == {
+        name: (pool.used, pool.limit) for name, pool in pools.items()}
+    assert shown["classes"][0]["used"] == 1 and shown["used"] == 1
+    assert shown["limit"] == sum(pool.limit for pool in pools.values()) > 0
+    assert shown["resets_at"] == pools["quick"].resets_at
+    with transaction(engine, "solo") as conn:
+        mine = meters.lucy_turns(conn, "solo", plan, "UTC")
+    assert "pool" not in mine and [line["purpose"] for line in mine["classes"]] == [
+        turns.purpose for turns in plan.lucy]

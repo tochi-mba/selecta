@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 
-from selecta.ai import gateway
+from selecta.ai import gateway, usage_units
 from selecta.authz.roles import WorkspaceAction
 from selecta.identity.tokens import Claims
 from selecta.lucy import (
@@ -427,10 +427,12 @@ def install_routes(
         try:
             with transaction(engine, ws) as conn:
                 device, device_name = device_of(conn, principal, device_id)
+                # Lucy's month is the workspace's, whoever sends (`usage_units.lucy_zone`)
+                zone = usage_units.lucy_zone(conn, ws)
                 # the person's own setting, read once above: it decides which operations the
                 # plan tool holds, so admission pins the tool the turn is really given
                 plan = cloud_agent.admit(
-                    conn, ws, conversation_id, text, timezone=principal.user.timezone,
+                    conn, ws, conversation_id, text, timezone=zone,
                     rules=getattr(app.state, "flag_rules", None),
                     proposals_on=bool(choices["phases"]["proposals"]), page=page,
                 )
@@ -460,7 +462,7 @@ def install_routes(
             conversation_id=conversation_id, turn_id=turn["id"], text=text, plan=plan,
             device_id=device, page=page, selection=selection if expected else None,
             expected_revision=expected,
-            timezone=principal.user.timezone, proposals_on=choices["phases"]["proposals"],
+            timezone=zone, proposals_on=choices["phases"]["proposals"],
             rules=getattr(app.state, "flag_rules", None),
             provider_factory=getattr(app.state, "lucy_cloud_provider", None)
             or cloud_agent.default_provider,

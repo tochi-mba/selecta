@@ -135,6 +135,21 @@ def _anchor(conn: Connection, workspace_id: str, now: float) -> windows.Anchor:
     return windows.anchor_for(float(found.created_at), zone)
 
 
+def lucy_zone(conn: Connection, workspace_id: str) -> str:
+    """The one time zone Lucy's month is counted in for a workspace, whoever sends or looks:
+    its organisation's for a business venue pool, else its owner's (as `_anchor`). Admission
+    and the meter both use it, so two members in different zones never see different months
+    at a month end. UTC when the workspace or its owner has none."""
+    found = conn.execute(
+        sa.select(users.c.timezone)
+        .select_from(workspaces.join(users, workspaces.c.owner_user_id == users.c.id))
+        .where(workspaces.c.id == workspace_id)
+    ).first()
+    org = _venue_organisation(conn, workspace_id)
+    zone = org.time_zone if org is not None else (found.timezone if found else None)
+    return zone or "UTC"
+
+
 def _row(conn: Connection, workspace_id: str) -> sa.Row | None:
     return conn.execute(sa.select(_state).where(_state.c.workspace_id == workspace_id)).first()
 
@@ -793,6 +808,7 @@ __all__ = [
     "charge_for",
     "ensure_state",
     "export",
+    "lucy_zone",
     "open_session",
     "read_model",
     "record_shadow",
