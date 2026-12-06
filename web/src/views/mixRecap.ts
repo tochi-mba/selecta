@@ -77,3 +77,40 @@ export function mixRecapOf(mix: readonly MixItem[], heard: readonly HeardBlend[]
     tempos,
   };
 }
+
+/** Where each room's blends sit in this visit's heard list (views/firstListen.ts blendsThisVisit),
+ * marked when this visit first sees the room open and when it sees it close (cloud/CloudShell.tsx,
+ * from the shell's room session), so the room's recap counts only what was heard while it was
+ * open (T-20261130-60e7). A room this visit never saw open has nothing counted. */
+const roomSpans = new Map<string, { from: number; to?: number }>();
+let lastClosed: string | null = null;
+
+/** The room is open: its blends begin at `heardSoFar`, unless this visit already marked them. */
+export function noteRoomOpen(roomId: string, heardSoFar: number): void {
+  const span = roomSpans.get(roomId);
+  if (!span) roomSpans.set(roomId, { from: heardSoFar });
+  else delete span.to;
+}
+
+/** The room has closed, or this visit stopped watching it: its blends end at `heardSoFar`. */
+export function noteRoomClosed(roomId: string, heardSoFar: number): void {
+  const span = roomSpans.get(roomId);
+  if (!span) return;
+  span.to = heardSoFar;
+  lastClosed = roomId;
+}
+
+/** The room this visit last saw close, for its recap on the Rooms page. */
+export const lastRoomClosed = (): string | null => lastClosed;
+
+/** The blends heard while this room was open, from the visit's heard list. */
+export function blendsInRoom(roomId: string, heard: readonly HeardBlend[]): readonly HeardBlend[] {
+  const span = roomSpans.get(roomId);
+  return span ? heard.slice(span.from, span.to) : [];
+}
+
+/** For tests: forget every room's marks. */
+export function forgetRoomSpans(): void {
+  roomSpans.clear();
+  lastClosed = null;
+}

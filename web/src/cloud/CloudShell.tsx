@@ -75,6 +75,8 @@ import { StatusNotes, useStatusLine } from './StatusNotes';
 import type { NoticeGroups } from './NoticeStack';
 import { useCloudUploadQueue } from './uploadQueueWiring';
 import { CLOUD_ONLY_FOOTER, NOT_WITHOUT_DEVICE_MUSIC, setShellHomes, type MusicHomes } from './musicHomes';
+import { blendsThisVisit } from '../views/firstListen';
+import { noteRoomClosed, noteRoomOpen } from '../views/mixRecap';
 
 /** Local-first personal Cloud on the shared shell (ADR-0462, ADR-0463).
  *
@@ -748,6 +750,13 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     }, requestsOn ? { label: 'Open requests', run: () => setRequesting(true) } : openRoom] });
   }, [api, workspaceId, request, setMixData, roomsPlace, requestsOn]);
   const room = useRoomSession({ api, workspaceId, enabled: roomsOn || roomKept, idle: roomsOn, onAsked });
+  // the room's recap counts the blends heard here while it was open (T-20261130-60e7)
+  const roomId = room?.id ?? null;
+  useEffect(() => {
+    if (!roomId) return undefined;
+    noteRoomOpen(roomId, blendsThisVisit().length);
+    return () => noteRoomClosed(roomId, blendsThisVisit().length);
+  }, [roomId]);
   useRoomRounds({ api, workspaceId, roomId: room?.id, enabled: roomsOn && accountFlagOn('rooms.rounds', account.features), isSpeaker: () => playback.isSpeaker(), playing: roomPlayback, request });
   const roomWaiting = room ? room.toApprove : 0;
   // R12: what a sign-out in any tab of this browser would stop, answered from here

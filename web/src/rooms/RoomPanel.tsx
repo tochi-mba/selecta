@@ -14,6 +14,9 @@ import { RoomRequests, type RoomRequestsMix } from './RoomRequests';
 import { RoomSettings, SettingsSection, type RoomSettingsValue, type SettingsGroup } from './RoomSettings';
 import { CopyLink, RoomQrScreen, RoomShare } from './RoomShare';
 import { RoomRecap } from './RoomRecap';
+import { blendsThisVisit } from '../views/firstListen';
+import { MixRecapCard } from '../views/MixRecapCard';
+import { blendsInRoom, lastRoomClosed } from '../views/mixRecap';
 import { RoomSocial, type SocialSettings } from './RoomSocial';
 import { flagOn } from '../flags';
 import { RoomStart, type FreeRoom, type RoomTier } from './RoomStart';
@@ -247,10 +250,14 @@ export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesO
     // the free room is used: its totals stay, and the form that would open another gives way
     // to the plain line about it
     const start = used || <RoomStart api={api} workspaceId={workspaceId} offline={offline ?? ''} free={first?.state === 'available' ? first : null} tier={tier} open={(name, roomSettings) => act('/rooms', { method: 'POST', body: JSON.stringify({ name, settings: roomSettings ?? {} }) }, opened(name)).then((ok) => { if (ok) setJustOpened(true); return ok; })} />;
+    // T-20261130-60e7 (listen.mix_recap): the room that ended in this visit, in the blends heard
+    // here while it was open, with the measurements of the mix that played them
+    const ended = lastRoom.current || lastRoomClosed();
+    const played = ended ? <MixRecapCard kind="room" mix={requests?.playback?.mix ?? []} heard={blendsInRoom(ended, blendsThisVisit())} /> : null;
     // ADR-0488: the rooms this account has hosted leave their totals above the form for the next
     // (read again when a room has just ended here)
-    if (!flagOn('rooms.recap')) return start;
-    return <><RoomRecap key={lastRoom.current} api={api} workspaceId={workspaceId} tell={tell} />{start}</>;
+    if (!flagOn('rooms.recap')) return <>{played}{start}</>;
+    return <><RoomRecap key={lastRoom.current} api={api} workspaceId={workspaceId} tell={tell} />{played}{start}</>;
   }
 
   const room = panel.room;
