@@ -95,3 +95,8 @@
 .play-on-foot a { display: inline-flex; align-items: center; min-height: var(--control-height); }
 .play-on-default { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); font: var(--type-meta); }
 .play-on-default input { width: var(--space-5); height: var(--space-5); margin: 0; }
+/* devices.sleep_timer: the sleep timer under the list, while music plays */
+.play-on-sleep { display: grid; gap: var(--space-1); }
+.play-on-sleep label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-height); font: var(--type-meta); }
+.play-on-sleep select { min-height: var(--control-height); }
+.play-on-sleep p { margin: 0; }

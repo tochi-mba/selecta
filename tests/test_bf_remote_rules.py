@@ -20,6 +20,7 @@ from selecta.playback.model import (
     LEASE_SECONDS,
     MAX_SIGNED_IN_DEVICES,
     DeviceSignedOut,
+    InvalidCommand,
     NotYourMusic,
     PlayState,
     Position,
@@ -146,6 +147,34 @@ def test_stop_for_an_away_speaker_is_applied_not_held(engine, clock):
     stopped = _press(engine, phone, "stop", key="stop-away")
     assert stopped.status is CommandStatus.APPLIED
     assert session.session_view(engine, WORKSPACE, phone.id).speaker is session.SpeakerStatus.NONE
+
+
+
+def test_a_sleep_timer_is_kept_on_the_session_until_pause_clears_it(engine, clock):
+    """G2 (64): any device sets the deadline; the last one chosen stands; Pause clears it."""
+    laptop, phone = _device(engine, "Laptop"), _device(engine, "Phone")
+    session.take_over(engine, WORKSPACE, laptop.id)
+    _press(engine, laptop, "play", key="play-1")
+    base = session.get_session(engine, WORKSPACE).seq
+    set_ = _press(engine, phone, "set_sleep", {"minutes": 30}, key="sleep-1", based_on=base)
+    assert set_.status is CommandStatus.APPLIED
+    sleep_at = session.get_session(engine, WORKSPACE).sleep_at
+    assert sleep_at == pytest.approx(clock.now + 30 * 60, abs=1)
+    # a second choice from an older look still stands: the timer is a level, like volume
+    later = _press(engine, laptop, "set_sleep", {"minutes": 15}, key="sleep-2", based_on=base)
+    assert later.status is CommandStatus.APPLIED
+    assert session.get_session(engine, WORKSPACE).sleep_at == pytest.approx(clock.now + 15 * 60, abs=1)
+    _press(engine, phone, "pause", key="pause-1")
+    assert session.get_session(engine, WORKSPACE).sleep_at is None
+
+
+@pytest.mark.parametrize("minutes", [0, 241, -5, True, "30"])
+def test_a_sleep_timer_is_one_to_two_hundred_and_forty_minutes(minutes):
+    with pytest.raises(InvalidCommand):
+        commands.validate("set_sleep", {"minutes": minutes})
+    assert commands.validate("set_sleep", {"minutes": None}) == (
+        commands.Command.SET_SLEEP, {"minutes": None}
+    )
 
 
 # ---- audit: an eleventh device never signs out the speaker or, while others can go, the default

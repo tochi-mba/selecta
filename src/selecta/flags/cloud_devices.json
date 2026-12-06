@@ -48,6 +48,16 @@
       "kind": "release",
       "owner": "playback"
     },
+    "devices.sleep_timer": {
+      "label": "A sleep timer for the music",
+      "about": "Play on offers a sleep timer while music plays: Off, or 15 minutes to 2 hours. The deadline is kept on the playback session, so every device shows it and any device can change it; the speaker fades the music out and pauses when it passes, and Pause or Stop clears it. Off: Play on has no sleep timer and nothing pauses on its own.",
+      "requires": ["devices.speaker_picker"],
+      "surfaces": ["cloud.listen"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "playback"
+    },
     "devices.speaker_picker": {
       "label": "Choose where the music plays",
       "about": "One control on Listen and in the mini player names the device making the sound and opens Play on: every device, with how much of this mix it can play or why it can't, and one tap moves the music there from the same place in the song, with Move back after. The other-tab lines and the remote's Move the music list fold into it. Off: those lines and that list, as before.",

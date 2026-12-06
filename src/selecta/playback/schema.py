@@ -90,6 +90,8 @@ playback_sessions = sa.Table(
     # {"device_id", "status", "verified_at"}. Shown to controllers only while that device
     # still holds the lease, and downgraded to "uncertain" when the lease lapses.
     sa.Column("speaker_output", sa.JSON, nullable=True),
+    # ADR-0475 G2 (64): when the sleep timer fades the music out and pauses it; empty for none.
+    sa.Column("sleep_at", Epoch, nullable=True),
     sa.Column("updated_at", Epoch, nullable=False),
     sa.CheckConstraint(_one_of("state", PLAY_STATES), name="state"),
     sa.CheckConstraint("volume IS NULL OR (volume >= 0 AND volume <= 100)", name="volume"),

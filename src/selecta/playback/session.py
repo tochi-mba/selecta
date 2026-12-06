@@ -506,8 +506,11 @@ def submit_command_in(
     elif expires_at <= now:
         status = CommandStatus.EXPIRED
     # ADR-0475 G1: a volume is a level, not a step from where things were: the last one sent
-    # wins, so a slider dragged on two devices at once settles on one value, never "try again"
-    elif based_on_seq != session.seq and name is not commands.Command.SET_VOLUME:
+    # wins, so a slider dragged on two devices at once settles on one value, never "try again".
+    # A sleep timer is the same: the last one chosen is the one that stands (G2 64).
+    elif based_on_seq != session.seq and name not in (
+        commands.Command.SET_VOLUME, commands.Command.SET_SLEEP,
+    ):
         status = CommandStatus.STALE
     elif (
         name is commands.Command.PLAY

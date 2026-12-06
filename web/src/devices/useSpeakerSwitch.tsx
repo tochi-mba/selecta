@@ -41,7 +41,7 @@ const thisKind = (): DeviceKind => (typeof navigator === 'undefined' ? 'laptop' 
  * rule 4). It then offers Make this my default, and may carry a note (the default isn't open). */
 type Choosing = { note: string | null };
 
-export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, playableHere, hereSongs = 0, musicHere, mixAnywhere, asking, serverNow, devicesPath, refresh, act, onChose }: {
+export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, playableHere, hereSongs = 0, musicHere, mixAnywhere, asking, serverNow, devicesPath, refresh, act, onChose, extra = null }: {
   enabled: boolean;
   facts: SpeakerFacts;
   thisDeviceId: string | null;
@@ -60,6 +60,8 @@ export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, play
   /** a device was pressed in the list Play opened to choose (`choose`), with or without Make this
    * my default (useWhereToPlay saves it and may offer to make it usual) */
   onChose?: (device: Device, makeDefault: boolean) => void;
+  /** more choices for the music under way, shown in Play on when it was not opened by Play */
+  extra?: ReactNode;
 }): { on: boolean; now: SpeakerNow; chip: (variant: 'mini' | 'page') => ReactNode; sheet: ReactNode; choose: (note?: string | null) => void } {
   const kind = useMemo(thisKind, []);
   // an iPhone makes sound only with its screen on: said before it is chosen, not after
@@ -152,7 +154,7 @@ export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, play
   const sheet = enabled && open ? (
     <PlayOnSheet list={list} words={chipWords(now, here)} underWay={underWay} asking={asking} startingHere={facts.starting}
       hereKind={kind} hereWarning={warning} devicesPath={devicesPath} onPress={press} onClose={close}
-      choosing={choosing ? { note: choosing.note, makeDefault, setMakeDefault } : null} />
+      choosing={choosing ? { note: choosing.note, makeDefault, setMakeDefault } : null} extra={choosing ? null : extra} />
   ) : null;
   return { on: enabled, now, chip, sheet, choose };
 }
