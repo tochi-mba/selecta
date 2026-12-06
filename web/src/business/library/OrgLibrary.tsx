@@ -1,3 +1,4 @@
+import { LoadFailed } from '../components/LoadFailed';
 import { useBusiness } from '../context';
 import { LIBRARY_COPY } from '../copy/shell';
 import { useLoad } from '../venue/useVenue';
@@ -12,7 +13,7 @@ export function OrgLibrary() {
   return <section className="biz biz-stack"><h1>{LIBRARY_COPY.title(org.name)}</h1>
     <p>{LIBRARY_COPY.intro}</p>
     {library.loading && !library.data && <p role="status">{LIBRARY_COPY.loading}</p>}
-    {Boolean(library.error) && <p role="alert">{LIBRARY_COPY.loadFailed} <button type="button" onClick={() => { void library.reload(); }}>{LIBRARY_COPY.retry}</button></p>}
+    {Boolean(library.error) && <LoadFailed retry={library.reload} retryLabel={LIBRARY_COPY.retry}>{LIBRARY_COPY.loadFailed}</LoadFailed>}
     {!library.loading && !library.data?.length && <p>{LIBRARY_COPY.empty}</p>}
     {canCopy && <CopyFromPersonal api={api} personalWorkspaceId={personalWorkspaceId} onCopied={() => { void library.reload(); }} />}
     {library.data && <section className="biz-card">

@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { Action } from '../../ui/controls';
 import { Select, TextField } from '../../ui/formControls';
 import { showToast } from '../../ui/toasts';
+import { LoadFailed } from '../components/LoadFailed';
 import { businessOn, useBusiness } from '../context';
 import type { Venue, Zone } from '../types';
 import { useLoad } from '../venue/useVenue';
@@ -66,7 +67,7 @@ function ZoneRoom({ zone, rooms, disabled }: { zone: Zone; rooms: RoomsClient; d
     try { room.set(await rooms.change(zone.id, body)); if (done) showToast(done); }
     catch (problem) { setError(words(problem, "That setting couldn't be saved. Try again.")); }
   };
-  if (room.error && !room.data) return <p role="alert">Couldn't read the {zone.name} room. <button type="button" onClick={() => { void room.reload(); }}>Retry</button></p>;
+  if (room.error && !room.data) return <LoadFailed retry={room.reload}>Couldn't read the {zone.name} room.</LoadFailed>;
   if (!room.data) return <p role="status">Reading the {zone.name} room</p>;
   const view = room.data;
   return <section className="biz-stack" aria-label={`${zone.name} requests`}>
