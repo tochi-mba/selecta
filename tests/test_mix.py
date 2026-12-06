@@ -575,9 +575,17 @@ def test_journey_candidates_are_split_by_musical_family(tmp_path):
     afro = candidates["slow_burn__afro"]
     assert afro.name == "Afrobeats & amapiano · Slow burn"
     assert {song.family for song in eligible(afro, songs, traits)} == {"afro"}
-    assert "slow_burn" not in candidates
     resolved = resolve_vibe("slow_burn__afro")
     assert resolved is not None and (resolved.key, resolved.family) == (afro.key, afro.family)
+    # A library of several families keeps the journey across the whole library beside the family
+    # ones, so songs outside every family card are never shut out of it (1fb3fee4).
+    assert len({song.family for song in eligible(candidates["slow_burn"], songs, traits)}) > 1
+
+    # A library of one family offers only that family's journey: the whole library's would be the
+    # same songs under a second name.
+    afro_only = [song for song in songs if song.family == "afro"]
+    keys = {vibe.key for vibe in candidate_vibes(afro_only, traits)}
+    assert "slow_burn__afro" in keys and "slow_burn" not in keys
 
 
 def test_family_candidate_rejects_an_unrelated_start_or_destination(tmp_path):

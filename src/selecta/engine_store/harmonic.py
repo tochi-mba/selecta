@@ -51,6 +51,7 @@ from selecta.engine_store import EngineStore, upsert
 from selecta.engine_store.chord_index_schema import song_chord_signatures
 from selecta.engine_store.schema import analysis, discovery_swept, seam_book, song_overrides
 from selecta.local_media.schema import local_songs
+from selecta.local_media.versions import listed_songs
 from selecta.storage.artifacts import ArtifactStore
 
 VERSION = 3
@@ -103,8 +104,10 @@ def _ready_query(store: EngineStore) -> sa.Select:
             analysis.c.workspace_id == local_songs.c.workspace_id,
         ),
     ).outerjoin(song_overrides, aside)
+    # the songs a person sees (`listed_songs`: live, one row per song), measured and kept as music
     return (
-        sa.select(
+        listed_songs(
+            store.workspace_id,
             local_songs.c.id,
             local_songs.c.artist,
             local_songs.c.duration_s.label("duration"),
@@ -115,9 +118,6 @@ def _ready_query(store: EngineStore) -> sa.Select:
         )
         .select_from(joined)
         .where(
-            store.mine(local_songs),
-            local_songs.c.deleted_at.is_(None),
-            local_songs.c.duplicate_of.is_(None),
             local_songs.c.duration_s.is_not(None),
             analysis.c.error.is_(None),
             sa.or_(song_overrides.c.is_music.is_(None), song_overrides.c.is_music.is_not(False)),
@@ -318,11 +318,7 @@ def _artists(store: EngineStore) -> dict[int, str]:
 
     with store.read() as connection:
         rows = connection.execute(
-            sa.select(local_songs.c.id, local_songs.c.artist).where(
-                store.mine(local_songs),
-                local_songs.c.deleted_at.is_(None),
-                local_songs.c.duplicate_of.is_(None),
-            )
+            listed_songs(store.workspace_id, local_songs.c.id, local_songs.c.artist)
         ).all()
     return {int(row[0]): clean_artist(row[1]).casefold() for row in rows}
 

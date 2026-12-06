@@ -238,6 +238,15 @@ READS_BY_ID_OR_HASH = {
     "src/selecta/identity/music_storage.py": (
         "a storage-mode move's inventory: every file, a song's other versions too, on purpose"
     ),
+    # named since the guard was written (c5d10f0e, 6e468bb2, 2753568b, cd232455, 0274894c)
+    "src/selecta/engine_store/chord_index_schema.py": "foreign key from a song's chord signature",
+    "src/selecta/engine_store/harmonic.py": "the songs to compare, through listed_songs",
+    "src/selecta/hosted_ready.py": "uploaded songs' names, by content hash",
+    "src/selecta/lucy/cloud_actions_preview.py": "the songs an approval card names, by id",
+    "src/selecta/lucy/cloud_actions_run.py": "the songs a Never play card changes, by id",
+    "src/selecta/storage/name_from_tags.py": "uploads still unnamed, by content hash, and by id",
+    "src/selecta/taste/favourites.py": "which of the given songs are the workspace's own, by id",
+    "src/selecta/taste/schema.py": "foreign keys from favourites and listening events",
 }
 
 
