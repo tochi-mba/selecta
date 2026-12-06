@@ -146,3 +146,29 @@ def _record(a=1, b=2, style="vocal_ride", passed=True, rating=None, **more):
         "request": {"a": a, "b": b, "move": style},
         **more,
     }
+
+
+def fake_separator(monkeypatch) -> list[str]:
+    """Stand in for Demucs: the seam's fallback order is under test, not the separation model.
+
+    A synthetic song has no singer, so its vocal stem is silence and the band is split evenly
+    over drums, bass and other; the four still sum to the excerpt. Returns the excerpts asked."""
+    import soundfile as sf
+
+    from selecta import stems
+
+    asked: list[str] = []
+
+    def separate(wav, out_dir):
+        asked.append(wav.name)
+        audio, rate = sf.read(wav, dtype="float32")
+        produced = out_dir / "htdemucs" / wav.stem
+        produced.mkdir(parents=True, exist_ok=True)
+        sf.write(produced / "vocals.wav", audio * 0.0, rate, subtype="FLOAT")
+        for name in ("drums", "bass", "other"):
+            sf.write(produced / f"{name}.wav", audio / 3.0, rate, subtype="FLOAT")
+        return produced
+
+    monkeypatch.setattr(stems, "run_demucs", separate)
+    monkeypatch.setattr(stems, "spleeter_here", lambda: False)
+    return asked

@@ -1,6 +1,7 @@
 import { LoginRequiredError, useAuth } from '@workos-inc/authkit-react';
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyPage as lazy } from '../ui/staleBuild';
+import { withPageFeel } from '../ui/pageFeelLoad';
 import { PLAYBACK_COMMAND_EVENT } from '../devices/playbackWire';
 import { START_ANSWER_EVENT, START_ASK_EVENT } from '../devices/playOn';
 import { CURRENT_MIX_EVENT } from './currentMix';
@@ -11,7 +12,7 @@ import { CATALOGUE_CHANGED_EVENT, LUCY_TURNS_EVENT, LUCY_USAGE_EVENT, ROOM_REQUE
 import { accountFlagOn, flagOn, setAccountFeatures, useFlags } from '../flags';
 import { AccountProblem, accountProblem } from './accountStates';
 import { musicHomeOf, setMusicHome, setUploadsFromDevice } from '../copy';
-import { Account, apiOrigin, CloudError, withIdempotencyKey, messageOf, statusWords, Page } from './api';
+import { Account, apiOrigin, CloudError, holdsHostedStorage, withIdempotencyKey, messageOf, statusWords, Page } from './api';
 import { noteAuthProblem, sessionEnded } from './authTrail';
 import { BlockedCode, blockedCode, callbackProblem, refusalMessage, withoutCallbackError } from './authConfig';
 import { consentVersionFor, useCheckoutReturn } from './checkout';
@@ -39,10 +40,11 @@ import '../business/business.css';
 const AdminArea = lazy(() => import('../admin/AdminArea'));
 // The unified Cloud shell (ADR-0462/0463). Here only for a page opened with no connection; signed
 // in, it arrives with CloudSignedIn, which imports it.
-const CloudShell = lazy(() => import('./CloudShell').then((module) => ({ default: module.CloudShell })));
+// Both come with the feel system's page sheets (ui/pageFeelLoad.ts).
+const CloudShell = lazy(() => withPageFeel(() => import('./CloudShell')).then((module) => ({ default: module.CloudShell })));
 // Everything drawn for someone signed in with an account: the shell and the account places. Its
 // own download, so the sign-in page does not fetch the account pages, uploads, Rooms or devices.
-const CloudSignedIn = lazy(() => import('./CloudSignedIn').then((module) => ({ default: module.CloudSignedIn })));
+const CloudSignedIn = lazy(() => withPageFeel(() => import('./CloudSignedIn')).then((module) => ({ default: module.CloudSignedIn })));
 // SelectaDJ for Business (ADR-0453 D2): the workspace at `/b/{org}` and the invitation page are
 // their own chunks (the switcher is CloudSignedIn's), fetched only for an account with `business.workspaces` on.
 const BusinessApp = lazy(() => import('../business/BusinessApp'));
@@ -108,8 +110,10 @@ export function CloudApp() {
     return (authSignOut as (...given: unknown[]) => unknown)(...args);
   }) as typeof authSignOut, [authSignOut]);
   const [account, setAccount] = useState<Account | null>(null);
-  // The shared pages' words follow where this account's music lives (copy.ts).
-  const home = musicHomeOf(deviceMusicDecided(account), account?.experience?.hosted !== false);
+  // The shared pages' words follow where this account's music lives (copy.ts): its cloud library
+  // counts while it keeps songs there, uploads on or not, so an account switched to On this device
+  // with songs still uploaded is never told its audio stays on this device (T-20261129-5d34)
+  const home = musicHomeOf(deviceMusicDecided(account), account ? holdsHostedStorage(account) : true);
   const uploadsFromDevice = account?.features?.['cloud.move_to_cloud'] === true;
   useEffect(() => {
     setMusicHome(home === 'none' ? 'cloud_library' : home);
@@ -550,7 +554,7 @@ export function CloudApp() {
   if (!user) return <Suspense fallback={<GateLoading label="Opening SelectaDJ…" />}><Welcome problem={signInProblem} onSignIn={startSignIn} onSignUp={() => signUp({ state: { returnTo: `${window.location.pathname}${window.location.search}` } })} /></Suspense>;
   if (signInAgain) return <SignInAgain onSignIn={signInAgainPressed} />;
   if (blocked) return <BlockedAccount code={blocked} distinct={exact} email={user.email} onSignOut={() => restartSignIn()} />;
-  if (!user.emailVerified) return <VerifyEmail email={user.email} onSignOut={() => signOut({ returnTo: window.location.origin })} />;
+  if (!user.emailVerified) return <VerifyEmail email={user.email} onSignOut={() => signOut({ returnTo: window.location.origin })} resend={() => api<{ retry_after_s: number }>('/account/verification-email', { method: 'POST' })} />;
   if (needsOnboarding) return <WorkspaceCheck email={user.email} confirmed={ageConfirmed} onConfirmed={setAgeConfirmed} busy={busy('onboarding')} error={error} onSubmit={(event) => void completeOnboarding(event)} onSignOut={() => signOut({ returnTo: window.location.origin })} />;
 
   // No account could be read at all: say why, instead of an empty workspace (AV-0420-03).

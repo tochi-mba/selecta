@@ -309,6 +309,7 @@ class _Background:
         self.looking = threading.Lock()
         self.settling = threading.Lock()
         self.analysis: subprocess.Popen | None = None
+        self.refreshing: subprocess.Popen | None = None
         self.asked: list[int] = []
         self.asking: threading.Thread | None = None
         self.lock = threading.Lock()
@@ -324,6 +325,20 @@ class _Background:
             stderr=subprocess.DEVNULL,
             env={**os.environ, "SELECTA_HOME": str(self.home)},
         )
+
+    def refresh_features(self) -> None:
+        """Older songs' bar features measured again in spare time (`analysis.refresh`), in one
+        process of its own that loads no models and stops when the app does."""
+        with self.lock:
+            if self.refreshing is not None and self.refreshing.poll() is None:
+                return
+            self.refreshing = subprocess.Popen(
+                [sys.executable, "-m", "selecta.analysis.refresh"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env={**os.environ, "SELECTA_HOME": str(self.home)},
+            )
 
     def ask_for(self, song_id: int) -> list[int]:
         """Songs a person wants now wait in one line, however many they ask for. Each analysis

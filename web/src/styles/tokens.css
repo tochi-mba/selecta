@@ -86,6 +86,9 @@
   --edge-focus: var(--focus);
   /* an overlay's own edge: it has to be seen against the scrim in Dark, where its shadow can't */
   --edge-overlay: color-mix(in srgb, var(--soft) 40%, var(--line));
+  /* the whole length of a bar, such as a Meter's track: 3:1 on every surface a bar sits on (base, raised,
+     control, overlay and selected, in both themes), so an empty bar still shows how far it can go */
+  --edge-track: color-mix(in srgb, var(--border-strong) 65%, var(--border));
   --text: var(--ink);
   --text-soft: var(--soft);
   --focus: var(--accent);

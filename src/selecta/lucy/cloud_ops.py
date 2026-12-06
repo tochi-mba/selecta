@@ -63,12 +63,12 @@ _TRACK_FIELDS = {
     "bpm": FieldSpec("bpm", lambda t: t.bpm, aliases=("tempo",)),
     "key": FieldSpec("key", lambda t: t.key),
     "energy": FieldSpec("energy", lambda t: t.energy, aliases=("intensity",)),
+    "blendable": FieldSpec("blendable", lambda t: t.blendable, aliases=("steady",)),
+    "intro_bars": FieldSpec("intro_bars", lambda t: t.intro_bars, aliases=("intro",)),
+    "outro_bars": FieldSpec("outro_bars", lambda t: t.outro_bars, aliases=("outro",)),
     "genre": FieldSpec("genre", lambda t: t.genre, aliases=("style",)),
     "family": FieldSpec("family", lambda t: t.family, aliases=("genre_family",)),
     "year": FieldSpec("year", lambda t: t.year, aliases=("release_year",)),
-    "blendable": FieldSpec("blendable", lambda t: t.blendable),
-    "intro_bars": FieldSpec("intro_bars", lambda t: t.intro_bars),
-    "outro_bars": FieldSpec("outro_bars", lambda t: t.outro_bars),
 }
 _MIX_MEASURED = ("bpm", "key", "energy")
 """A mix song's measured fields: present exactly when the catalogue's songs have them."""
@@ -148,6 +148,8 @@ ROOM_SLICE = "rooms"
 SLICES = {ROOM_SLICE: ROOM_ONLY}
 """The page slices of this bundle (`core.routing`): a surface, and the operations only it adds."""
 NO_ROOM = Said("No room is open, so there are no requests.", "You have no room open.")
+NOT_ON_PLAN = Said("This plan's rooms do not let Lucy read their requests, so none were read.",
+                     "Lucy weaving in room requests comes with Pro rooms.")
 
 PROPOSED = value(object_schema({"songs": integer_schema(), "minutes": integer_schema(),
                                 "kind": string_schema()}))
@@ -227,7 +229,7 @@ def _mixes(run: Any) -> list[Mix]:
 def _requests(run: Any) -> list[RoomRequest]:
     view = run.ctx.data.room()
     if view is None:
-        _notice(run, NO_ROOM)
+        _notice(run, NO_ROOM if run.ctx.data.room_requests else NOT_ON_PLAN)
         return []
     if not view.requests:
         _notice(run, Said("No songs are waiting in the room.",
@@ -673,7 +675,8 @@ def _build() -> Bundle:
         "its words in their title, artist, album or genre tag. `queries` runs up to 8 such "
         "searches at once, one name each, and joins them. Give neither for the whole library. "
         "Fields: title, artist, album, minutes, never_play, where (device or cloud; not "
-        "recorded means no open device has it now), bpm and key only where they were "
+        "recorded means no open device has it now), bpm, key, energy, blendable (a beat "
+        "steady enough to beatmatch), intro_bars and outro_bars only where they were "
         "measured, and genre, family (afro, hiphop, latin, rnb, dance, rock or pop) and year "
         "only where the file's own tags say. For a style, filter family, or genre with op "
         "contains. An empty result for a name means it is not in the library: say so, never "
@@ -701,10 +704,9 @@ def _build() -> Bundle:
     )
     b.define(
         "tracks.mixableWith",
-        "Find library songs that transition cleanly with a seed song (tempo lock, half/double "
-        "time, Camelot harmony, energy, and predicted move). Give `song` (one track or mix song), "
-        "optional `from` pool, `direction` (next or prev), `mode` (seamless, energy_lift, "
-        "creative, cooldown), and `limit` (1 to 25).",
+        "Library songs that transition cleanly with one song (tempo lock, half or double time, "
+        "Camelot harmony, energy and the predicted move), best first. Give `song`, or "
+        "`from_song` for a song of the mix; `from` narrows the pool; `limit` is 1 to 25.",
         object_schema({
             "song": ref(Tracks).optional(),
             "from_song": ref(MixSongs).optional(),
@@ -718,11 +720,9 @@ def _build() -> Bundle:
     )
     b.define(
         "mix.sequence",
-        "Order a set of songs (2 to 200) for the smoothest, most creative transitions using "
-        "tempo/key/energy-arc optimization, minimizing rough jumps and cuts. Returns the reordered "
-        "songs ready to preview or build into a mix. Optional `arc` (wave, build, peak, chill, "
-        "journey), `feel` (balanced, seamless, punchy, creative), and optional pinned `start` / "
-        "`end` song.",
+        "Order 2 to 200 songs for the smoothest, most creative transitions by tempo, key and "
+        "an energy `arc`, avoiding rough jumps and cuts. Returns them in that order, ready to "
+        "preview or propose. `start` and `end` pin the first and last song.",
         object_schema({
             "from": ref(Tracks),
             "arc": enum_schema("wave", "build", "peak", "chill", "journey").optional(),
@@ -749,11 +749,11 @@ def _build() -> Bundle:
     )
     b.define(
         "proposals.new",
-        "Propose a new mix of these songs (2 to 200). Set `auto_order: true` (or run mix.sequence "
-        "first) so Selecta orders them for smooth, varied transitions instead of accidental tempo "
-        "or key cliffs, unless the person asked for an exact song order. Leave never_play songs "
-        "out unless the person named them. The person sees it in the Your mix pane; nothing "
-        "is saved until they press Save.",
+        "Propose a new mix of these songs (2 to 200). Set `auto_order: true` (or run "
+        "mix.sequence first) so Selecta orders them for smooth, varied transitions, unless the "
+        "person asked for an exact song order. Leave never_play songs out unless the person "
+        "named them. The person sees it in the Your mix pane; nothing is saved until they press "
+        "Save.",
         object_schema({
             "from": ref(Tracks),
             "name": string_schema(),

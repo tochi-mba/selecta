@@ -67,8 +67,9 @@
 }
 /* The height a row not drawn yet stands in at, as a whole row (border box). Re-measured on 2026-12-06
    after both densities' motifs sit beside the title (37d4c559) and compact rows put facts and readiness
-   on one line: list rows are 80/123/175px comfortable and 61/86/130px compact (24 to 30% shorter), cards
-   208/216/212px and 200/208/204px (over 1024px, to 621px, 620px and under). First measured in Edge on
+   on one line: list rows are 80/123/175px comfortable and 61/86/130px compact (24 to 30% shorter). Cards
+   were re-measured the same day on the to-do branch (T-20261201-dbaf), as they are drawn since their two
+   empty grid rows went: 208/216/212px comfortable and 200/208/204px compact. First measured in Edge on
    2026-11-12 (the median row of tests/e2e_server.py's library, e2e/library-row-estimate.e2e.ts) at each
    breakpoint the row's layout changes (four columns over 1024px, name and actions side by side to 621px,
    everything stacked at 620px and under), in both densities and both layouts. An estimate
@@ -101,8 +102,11 @@
 :root[data-density='compact'] .library-rows:not(.library-cards) button.song-open .song-motif { width: 20px; height: 20px; }
 /* Compact is clearly denser than Comfortable now that both keep the motif beside the title
    (e2e/library-row-estimate.e2e.ts, 20% or more): a compact row puts its facts and readiness on one
-   line where the row stacks, and its artist line is set tighter. */
-:root[data-density='compact'] .library-rows:not(.library-cards) .song-name > span { line-height: 1.25; }
+   line where the row stacks, and its artist line is set tighter, held to one line so the tight
+   leading never stacks wrapped lines (sf0202ReadingRhythm.test.ts). */
+:root[data-density='compact'] .library-rows:not(.library-cards) .song-name > span {
+  line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 @media (max-width: 1024px) {
   :root[data-density='compact'] .library-rows:not(.library-cards) .song-row {
     grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;

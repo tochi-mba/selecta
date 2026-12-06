@@ -5,11 +5,13 @@ import pedalboard
 from helpers import song_from_track
 from synth import SR, make_track
 
+from selecta import flags
 from selecta.analysis.song import Cue
 from selecta.audit import checks
 from selecta.lyrics.lrclib import Line
 from selecta.planner.choose import choose_transition, enumerate_candidates
 from selecta.planner.fit import TimbreSpace, folded_gap, level_step
+from selecta.planner_core.shaping import shape_for
 from selecta.render import dsp
 from selecta.render.engine import render
 from selecta.styles.blend import bass_swap_blend, tempo_ramp
@@ -54,15 +56,26 @@ def test_echo_tail_shrinks_when_the_incoming_vocal_arrives_early(tmp_path):
 
 
 def test_bass_swap_waits_longer_for_a_bass_heavy_incoming_section(tmp_path):
+    """Re-baselined on purpose (T-20261204-a4f4): since move shaping (`planner.move_shaping`,
+    b6ec6cb3, heard as good in the DJ craft reels of 2026-12-04) a shaped blend of 8 bars or more
+    trades the bass on a 4-bar phrase line, so the drums change hands where a phrase turns. An
+    8-bar overlap's only inner line is its bar 4, so it trades in the middle whatever the lean.
+    The lean itself still holds: the shape waits, and so does a blend with a later line near it."""
     a = song_from_track(tmp_path, "a", make_track(bpm=120, bars=48, seed=1))
     b = song_from_track(tmp_path, "b", make_track(bpm=120, bars=48, seed=2))
     a.low_share_bars[:] = 0.1
     b.low_share_bars[:] = 0.8
     a.energy_bars[:] = 0.2
     b.energy_bars[:] = 0.8
-    script = bass_swap_blend(a, b, _cue(a, 32), _cue(b, 8), bars=8)
-    assert script is not None
-    assert script.meta["swap_at"] > 0.5
+    exit_cue, entry_cue = _cue(a, 40), _cue(b, 8)
+    assert shape_for(a, b, exit_cue, entry_cue, 32, "bass_swap_blend").swap_at > 0.5
+    long = bass_swap_blend(a, b, exit_cue, entry_cue, bars=32)
+    assert long is not None and long.meta["swap_at"] > 0.5
+    short = bass_swap_blend(a, b, _cue(a, 32), _cue(b, 8), bars=8)
+    assert short is not None and short.meta["swap_at"] == 0.5
+    with flags.bound({"planner.move_shaping": False}):
+        unshaped = bass_swap_blend(a, b, _cue(a, 32), _cue(b, 8), bars=8)
+    assert unshaped is not None and unshaped.meta["swap_at"] > 0.5
 
 
 def test_delay_and_reverb_tails_leave_room_for_b_s_next_vocal(tmp_path):
@@ -128,7 +141,11 @@ def test_reverb_rings_with_less_pitch_than_the_comb_reverb_it_replaced():
 
 
 def test_big_tempo_gaps_refuse_tempo_free_moves_but_still_play(tmp_path):
-    """Reel 1 #09 cut across 32% into a ballad. The fallback keeps a set from going silent."""
+    """Reel 1 #09 cut across 32% into a ballad. The fallback keeps a set from going silent.
+
+    Smart routing (b6ec6cb3) had turned this refusal into a penalty, so a delay throw was offered
+    across the gap again; it refuses once more (T-20261204-a4f4), and its fallback brakes A down
+    into B rather than cutting dry."""
     a = song_from_track(tmp_path, "a", make_track(bpm=127, bars=48, seed=1))
     b = song_from_track(tmp_path, "b", make_track(bpm=96, bars=48, seed=2))
     assert folded_gap(a, b) > 0.3
@@ -136,6 +153,7 @@ def test_big_tempo_gaps_refuse_tempo_free_moves_but_still_play(tmp_path):
     choice = choose_transition(a, b, max_repairs=0)
     assert choice.fell_back
     assert choice.rendered.seconds > 0
+    assert choice.candidate.recipe.name == "vinyl_brake"
 
 
 def test_half_time_counts_as_a_near_tempo(tmp_path):
@@ -146,6 +164,8 @@ def test_half_time_counts_as_a_near_tempo(tmp_path):
 
 
 def test_tempo_free_moves_refuse_to_land_on_a_cold_intro(tmp_path):
+    """Cold intros sank reel 1 #06, #08 and #09. Smart routing (b6ec6cb3) had only scaled such a
+    landing down, which left it able to outscore a real one; it refuses again (T-20261204-a4f4)."""
     a = _levels(song_from_track(tmp_path, "a", make_track(bpm=120, bars=48, seed=1)), 10.0)
     b = _levels(song_from_track(tmp_path, "b", make_track(bpm=120, bars=48, seed=2)), 10.0)
     b.rms_db_bars[:8] = 0.0

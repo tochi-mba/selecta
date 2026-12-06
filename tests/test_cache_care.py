@@ -15,7 +15,10 @@ import pytest
 import soundfile as sf
 
 from selecta import cache_care, db, flags, stems
-from selecta.config import Settings
+from selecta.config import ANALYSIS_VERSION, Settings
+from selecta.engine_store import library
+from selecta.engine_store.songs import audio_features_key, features_key
+from selecta.persistence import LOCAL_WORKSPACE
 from selecta.seams import SeamRequest
 
 DAY = 24 * 60 * 60
@@ -175,6 +178,76 @@ def test_orphans_go_and_everything_still_reachable_stays(settings, tmp_path):
     assert swept.removed["seam from an older engine"] == 1
     assert swept.removed["features of a removed song"] == 1
     assert swept.freed_bytes > 0
+
+
+def _stored(settings: Settings, key: str, tmp_path: Path) -> Path:
+    """A features file the engine store keeps by content, and the folder its key names."""
+    made = tmp_path / "features.npz"
+    np.savez_compressed(made, beats=np.arange(4))
+    artifacts = library.artifacts_for(settings)
+    artifacts.publish(key, made)
+    return artifacts.path_for(key).parents[2]
+
+
+def _analysed(settings: Settings, rows: list[tuple[int, str | None, str | None]]) -> None:
+    """Songs with their file hash and audio id, each analysed at today's version."""
+    conn = sqlite3.connect(settings.db_path)
+    for song_id, content_hash, audio_id in rows:
+        conn.execute(
+            "UPDATE songs SET content_hash=?, audio_id=? WHERE id=?",
+            (content_hash, audio_id, song_id),
+        )
+        conn.execute(
+            "INSERT INTO analysis(song_id,version,bpm,camelot) VALUES(?,?,120.0,'8A')",
+            (song_id, ANALYSIS_VERSION),
+        )
+    conn.commit()
+    conn.close()
+
+
+@pytest.fixture
+def stamped(settings):
+    flags.use("+core.engine_store")  # a library the engine store has stamped, so it keeps keys
+    _library(settings, [1, 2])
+    yield settings
+    library.forget(settings.db_path)
+
+
+def test_stored_features_no_song_asks_for_go(stamped, tmp_path):
+    """T-20261125-e103: with core.engine_store on, analysis also keeps each song's features by
+    content under artifacts/, and nothing swept them once their song had gone."""
+    settings, version = stamped, ANALYSIS_VERSION
+    audio = "a1:" + "b" * 64
+    _analysed(settings, [(1, "a" * 64, None), (2, "c" * 64, audio)])
+    wanted = [
+        _stored(settings, features_key(LOCAL_WORKSPACE, "a" * 64, version), tmp_path),
+        _stored(settings, audio_features_key(LOCAL_WORKSPACE, audio, version), tmp_path),
+        # read when the audio key has nothing (analysed before audio ids)
+        _stored(settings, features_key(LOCAL_WORKSPACE, "c" * 64, version), tmp_path),
+    ]
+    removed_song = _stored(settings, features_key(LOCAL_WORKSPACE, "d" * 64, version), tmp_path)
+    older = _stored(settings, features_key(LOCAL_WORKSPACE, "a" * 64, version - 1), tmp_path)
+    for folder in (*wanted, removed_song, older):
+        _age(folder, 2 * cache_care.CRASH_GRACE_S)
+    # published by an analysis that has not written its row yet
+    fresh = _stored(settings, features_key(LOCAL_WORKSPACE, "e" * 64, version), tmp_path)
+
+    swept = cache_care.tidy(settings)
+
+    assert all(folder.is_dir() for folder in wanted)
+    assert not removed_song.exists() and not older.exists()
+    assert fresh.is_dir()
+    assert swept.removed["stored features no song asks for"] == 2
+
+
+def test_stored_features_stay_while_an_analysed_songs_hash_is_unknown(stamped, tmp_path):
+    settings = stamped
+    _analysed(settings, [(1, "a" * 64, None), (2, None, None)])  # song 2's file just changed
+    folder = _stored(settings, features_key(LOCAL_WORKSPACE, "d" * 64, ANALYSIS_VERSION), tmp_path)
+    _age(folder, 2 * cache_care.CRASH_GRACE_S)
+    swept = cache_care.tidy(settings)
+    assert folder.is_dir()
+    assert "stored features no song asks for" not in swept.removed
 
 
 def test_stems_nobody_used_for_two_weeks_go(settings, tmp_path):

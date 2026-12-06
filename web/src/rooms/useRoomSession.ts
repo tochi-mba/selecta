@@ -166,11 +166,16 @@ const OPEN_MS = 8_000;
 const IDLE_MS = 60_000;
 const SOON_MS = 250;
 
-export function useRoomSession({ api, workspaceId, enabled, onAsked }: {
+export function useRoomSession({ api, workspaceId, enabled, idle = true, onAsked }: {
   api: Api;
   workspaceId: string;
-  /** The `rooms` flag is on for this account and Rooms is not locked to another plan. */
+  /** The `rooms` flag is on for this account and Rooms is not locked to another plan, or the
+   * plan locks Rooms and a room may still be open from before (T-20261129-2b49). */
   enabled: boolean;
+  /** Read again every minute while no room is open, for one opened on another device. False for
+   * a plan without Rooms, which cannot open one: the room is read once, then only while it is
+   * open (a host who downgraded mid-party), and again when this page says a room changed. */
+  idle?: boolean;
   onAsked?: (ask: RoomAsk, kind: AskKind, roomId: string) => void;
 }): RoomSession | null {
   const [session, setSession] = useState<RoomSession | null>(null);
@@ -241,7 +246,7 @@ export function useRoomSession({ api, workspaceId, enabled, onAsked }: {
         reading = false;
         if (live) {
           if (again) { again = false; void read(); }
-          else timer = window.setTimeout(() => void read(), open ? OPEN_MS : IDLE_MS);
+          else if (open || idle) timer = window.setTimeout(() => void read(), open ? OPEN_MS : IDLE_MS);
         }
       }
     };
@@ -251,9 +256,12 @@ export function useRoomSession({ api, workspaceId, enabled, onAsked }: {
       window.clearTimeout(soon);
       soon = window.setTimeout(() => void read(), SOON_MS);
     };
-    const back = () => { if (document.visibilityState === 'visible') changed(); };
+    // without the idle reads, coming back only reads a room that was open
+    const awake = () => idle || seen === null || seen.room !== '';
+    const back = () => { if (document.visibilityState === 'visible' && awake()) changed(); };
+    const online = () => { if (awake()) changed(); };
     window.addEventListener(ROOM_EVENT, changed);
-    window.addEventListener('online', changed);
+    window.addEventListener('online', online);
     document.addEventListener('visibilitychange', back);
     void read();
     return () => {
@@ -262,10 +270,10 @@ export function useRoomSession({ api, workspaceId, enabled, onAsked }: {
       window.clearTimeout(timer);
       window.clearTimeout(soon);
       window.removeEventListener(ROOM_EVENT, changed);
-      window.removeEventListener('online', changed);
+      window.removeEventListener('online', online);
       document.removeEventListener('visibilitychange', back);
     };
-  }, [api, workspaceId, enabled]);
+  }, [api, workspaceId, enabled, idle]);
 
   // the line and every list count from the same read of the room, whichever page made it
   const shown = useRoomLive();

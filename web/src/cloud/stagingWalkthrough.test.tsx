@@ -23,15 +23,15 @@ describe('where songs live, and why counts change', () => {
 describe('the note for an account with Cloud storage', () => {
   it('tells a newly granted account Cloud storage is on, and keeps that note after an upload', () => {
     const { unmount } = render(<CutoverNotice accountId="u1" storedBytes={0} />);
-    expect(screen.getByRole('heading', { name: 'Cloud storage is on for your account' })).toBeTruthy();
+    expect(screen.getByRole('status')).toHaveTextContent('Cloud storage is on for your account.');
     unmount();
     render(<CutoverNotice accountId="u1" storedBytes={5_000_000} />);
-    expect(screen.getByRole('heading', { name: 'Cloud storage is on for your account' })).toBeTruthy();
+    expect(screen.getByRole('status')).toHaveTextContent('Cloud storage is on for your account.');
   });
 
   it('keeps the original note for an account that already held hosted music', () => {
     render(<CutoverNotice accountId="u2" storedBytes={5_000_000} />);
-    expect(screen.getByRole('heading', { name: 'Nothing has changed for you' })).toBeTruthy();
+    expect(screen.getByRole('status')).toHaveTextContent('Your cloud library, your mixes and your plan are all still here.');
   });
 });
 

@@ -216,11 +216,22 @@ button[aria-disabled='true'] { cursor: progress; }
 .skeleton-vibe .skeleton-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-1); }
 .skeleton-vibe .skeleton-action { width: 100%; height: var(--control-height); margin-top: 0; }
 .skeleton-vibe .skeleton-action-quiet { grid-column: 1 / -1; width: 96px; height: var(--control-height); background: none; }
-/* two columns are narrower than three, so the real cards' words wrap more and they stand taller */
+/* A card under 300px wide wraps its words more and stands taller (501 to 544px against 427 to 481px),
+   and under 250px Play and Shape first wrap to two lines. How wide a card is depends on the side bar
+   too (collapsed by default on a tablet, open when chosen), so the placeholder reads its own width,
+   in the 1, 2 or 3 tracks the cards take at this window width. */
+.skeleton-vibes { container: skeleton-vibes / inline-size; }
+@media (max-width: 620px) {
+  @container skeleton-vibes (max-width: 299px) { .skeleton-vibes .skeleton-vibe { min-height: 532px; } }
+  @container skeleton-vibes (max-width: 249px) { .skeleton-vibe .skeleton-action { height: 66px; } }
+}
 @media (min-width: 621px) and (max-width: 1040px) {
-  .skeleton-vibes .skeleton-vibe { min-height: 536px; }
-  /* at this width the real Play and Shape first labels wrap to two lines, so the buttons are taller */
-  .skeleton-vibe .skeleton-action { height: 66px; }
+  @container skeleton-vibes (max-width: 611px) { .skeleton-vibes .skeleton-vibe { min-height: 532px; } }
+  @container skeleton-vibes (max-width: 511px) { .skeleton-vibe .skeleton-action { height: 66px; } }
+}
+@media (min-width: 1041px) {
+  @container skeleton-vibes (max-width: 923px) { .skeleton-vibes .skeleton-vibe { min-height: 532px; } }
+  @container skeleton-vibes (max-width: 773px) { .skeleton-vibe .skeleton-action { height: 66px; } }
 }
 /* the Quick Play pick's facts line, held at one line of its text until the facts arrive */
 .skeleton-facts i { display: block; max-width: 100%; height: 1lh; border-radius: var(--radius-mark); background: var(--surface-control); }
@@ -253,6 +264,8 @@ button[aria-disabled='true'] { cursor: progress; }
 .discoveries > .skeleton-pairs { padding-block: var(--space-snug) 0; }
 .discoveries > .skeleton-pairs .skeleton-content { grid-template-columns: minmax(0, 1fr); }
 .discoveries > .skeleton-pairs .skeleton-unit { padding: var(--space-3); min-height: 200px; }
+/* on a phone the Match Deck card (match-deck.css) stacks its two songs, so it stands 412 to 494px tall */
+@media (max-width: 620px) { .discoveries > .skeleton-pairs .skeleton-unit { min-height: 440px; } }
 /* P0036: Workshop lists. A row is a label and a status at .job-list's tracks (shell.css). */
 .skeleton-rows { padding-block: 0; }
 /* the real lists sit flush under their heading (.job-list, .library-health), so the rows do too */

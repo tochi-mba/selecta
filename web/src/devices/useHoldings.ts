@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DeviceHolding, Holdings } from './controller';
 import { onReconnect } from '../cloud/connection';
+import { QUIET_HOLDINGS_MS, useQuietPolls } from '../cloud/quietPolls';
 
 // ADR-0475 holdings as this device sees them: the person's signed-in devices with how many songs
 // each can open and whether it is here now, and the catalogue ids the speaker can open. Read from
@@ -53,6 +54,7 @@ export function useHoldings(cloud: Request, enabled: boolean, speakerId: string 
   const [ids, setIds] = useState<ReadonlyMap<string, ReadonlySet<number>>>(NO_IDS);
   const [defaultId, setDefaultId] = useState<string | null>(null);
   const [asked, setAsked] = useState(0);
+  const quiet = useQuietPolls();
   // the report each kept set came from, so an unchanged set is not read again
   const kept = useRef(new Map<string, { reportedAt: number; songs: ReadonlySet<number> }>());
 
@@ -84,11 +86,13 @@ export function useHoldings(cloud: Request, enabled: boolean, speakerId: string 
       }
     };
     void read();
+    // cloud.quiet_polls: devices.holdings and the default speaker say when to read again, so the
+    // look is slow while the stream that brings them is live (T-20261130-8c24)
     const timer = window.setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') void read();
-    }, HOLDINGS_EVERY_MS);
+    }, quiet ? QUIET_HOLDINGS_MS : HOLDINGS_EVERY_MS);
     return () => { live = false; window.clearInterval(timer); };
-  }, [cloud, enabled, asked]);
+  }, [cloud, enabled, asked, quiet]);
 
   // a speaker that has reported nothing is unknown, not empty: it answers for itself
   const speakerSongs = speakerId ? ids.get(speakerId) ?? null : null;

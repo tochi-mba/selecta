@@ -27,8 +27,14 @@ const NOT_SHOWN: Record<string, string> = {
   AudioPreview: 'plays a real song preview; the gallery holds no audio, so it is inspected on Links and Requests',
   // ui/ConfirmDialog.tsx
   CONFIRM_COPY: 'the default words; every ConfirmDialog specimen without its own labels shows them',
+  // ui/densityMorph.ts
+  chooseDensity: 'changes the rows preference; the compact rows it leads to are shown here through data-density',
+  withPageFeel: 'loads the app roots with the feel page sheets; it draws nothing',
+  // ui/CopyButton.tsx
+  COPIED_MS: 'how long the copy button shown here says Copied', COPY_REFUSED: 'the words it says when a browser refuses',
   // ui/controls.tsx
   ACTION_LIMIT_MS: 'how long an action button waits for an answer', TOO_LONG: 'the words it then shows',
+  keepMenuInWindow: 'places the Menu shown here inside the window', keepTipInWindow: 'places the Tooltip shown here inside the window',
   // ui/keycaps.ts: keycaps light while held inside an open dialog (ADR-0477), started once by the app
   keyNames: 'key name matching', capNames: 'key name matching', startKeycaps: 'document listeners started once by the app',
   // ui/sheetDrag.ts: drag a phone sheet down to close it (ADR-0477); behaviour on sheets, no look of its own

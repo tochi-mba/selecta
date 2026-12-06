@@ -167,6 +167,20 @@
 .gate-check:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .gate-check input { flex: none; inline-size: 18px; block-size: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--selected); }
 .gate-actions { display: flex; flex-wrap: wrap; gap: var(--space-snug); margin-top: var(--space-2); }
+/* Resend email on the verify-email gate (T-20261125-5557): when it was sent, and a ring in the
+   button that empties over exactly the wait the server gave before the next; none under Still */
+.gate-card p.gate-sent { font: var(--type-meta); color: var(--text); }
+.gate-button:has(.cooldown-ring) { display: inline-flex; align-items: center; gap: var(--space-2); }
+.cooldown-ring { flex: none; inline-size: 18px; block-size: 18px; transform: rotate(-90deg); }
+.cooldown-ring circle { fill: none; stroke-width: 2.5; }
+.cooldown-ring-track { stroke: var(--edge-decorative); }
+.cooldown-ring-left {
+  stroke: var(--text-soft);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: cooldown-ring-empty var(--cooldown-ms) linear forwards;
+}
+@keyframes cooldown-ring-empty { to { stroke-dashoffset: 100; } }
 .gate-button {
   min-height: 44px;
   padding: var(--space-2) var(--space-4);

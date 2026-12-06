@@ -2,12 +2,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FADE_MS, Speaker, usePlaybackDevice } from '../devices/usePlaybackDevice';
-import type { Api, Asset } from './api';
+import type { Api } from './api';
 import { recoveringSpeaker } from './recoveringSpeaker';
-import { useCloudPlayer } from './useCloudPlayer';
 
 // AV-0419-05: lease transfer to another device, and media failure recovery with an honest
-// message, for both the session speaker and the Library player.
+// message, for the session speaker. (The legacy Library player and its own recovery were
+// retired with useCloudPlayer.ts, T-20261126-73f9.)
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -102,38 +102,6 @@ describe('the speaker recovers from media failure (AV-0419-05)', () => {
     speaker.dispose?.();
     await fail();
     expect(made).toHaveLength(1);
-  });
-});
-
-describe('the Library player skips a song that cannot be played (AV-0419-05)', () => {
-  const songs: Asset[] = ['A', 'B'].map((name, at) => ({ id: name.toLowerCase(), name: `Song ${name}.wav`, size: 1, sha256: null, format: 'wav', duration_seconds: 60, sample_rate: null, channels: null, created_at: at }));
-  const api = (async (path: string) => ({ status: 'ready', url: `https://r2.test${path}?v=${Math.random()}` })) as Api;
-
-  const play = (skipOnFailure: boolean) => {
-    const errors: string[] = [];
-    const audio = createRef<HTMLAudioElement>() as { current: HTMLAudioElement | null };
-    audio.current = document.createElement('audio');
-    const hook = renderHook(() => useCloudPlayer({ api, workspaceId: 'ws', audio, setError: (text) => { if (text) errors.push(text); }, skipOnFailure }));
-    return { hook, errors };
-  };
-
-  it('with the flag on: one refresh, then the next song and an honest message', async () => {
-    const { hook, errors } = play(true);
-    await act(async () => { await hook.result.current.start(songs, 0); });
-    await act(async () => { await hook.result.current.refreshUrl(); });
-    expect(hook.result.current.track?.id).toBe('a');
-    await act(async () => { await hook.result.current.refreshUrl(); });
-    await waitFor(() => expect(hook.result.current.track?.id).toBe('b'));
-    await waitFor(() => expect(errors).toContain('Song A.wav could not be played, so the next song is playing.'));
-  });
-
-  it('with the flag off: it stops and asks for Listen again, exactly as before', async () => {
-    const { hook, errors } = play(false);
-    await act(async () => { await hook.result.current.start(songs, 0); });
-    await act(async () => { await hook.result.current.refreshUrl(); });
-    await act(async () => { await hook.result.current.refreshUrl(); });
-    expect(hook.result.current.track?.id).toBe('a');
-    expect(errors).toEqual(['This playback link could not be refreshed. Try Listen again.']);
   });
 });
 

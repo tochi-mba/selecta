@@ -2,7 +2,8 @@ import { CSSProperties, useCallback, useEffect, useState } from 'react';
 import { FLAG_IDS, flagOn } from '../flags';
 import { storageSpace, type MediaStore, type StorageSpace } from '../media';
 import { ENGINE_VERSION, probeCapability, type ProbeResult } from '../engine/probe';
-import { Action, announce, Skeleton } from '../ui/controls';
+import { Action, Skeleton } from '../ui/controls';
+import { CopyButton } from '../ui/CopyButton';
 import { Icon } from '../ui/Icon';
 import { bytes } from './api';
 import { readPersistState, type PersistState } from './persistence';
@@ -88,10 +89,8 @@ const SAID = { ok: 'Working', note: 'Worth knowing', problem: 'Problem' } as con
 export function BrowserDiagnostics({ openStore, playback }: { openStore: () => Promise<MediaStore>; playback: PlaybackFacts }) {
   const [probe, setProbe] = useState<ProbeResult | null>(null);
   const [gathered, setGathered] = useState<Gathered | null>(null);
-  const [copied, setCopied] = useState(false);
   const load = useCallback(async () => {
     setGathered(await gather(openStore, playback, probe));
-    setCopied(false);
   }, [openStore, playback.refusal, playback.speaker, playback.phase, probe]);
   useEffect(() => { void load(); }, [load]);
   const runCheck = async () => {
@@ -128,11 +127,7 @@ export function BrowserDiagnostics({ openStore, playback }: { openStore: () => P
           </p>
         </div>
         <div className="lw-health-actions">
-          {canCopy && (
-            <Action className="primary" run={async () => { await navigator.clipboard.writeText(text); setCopied(true); announce('Details copied.'); }}>
-              {copied ? <><Icon name="check" size="toolbar" />Copied</> : 'Copy details for support'}
-            </Action>
-          )}
+          {canCopy && <CopyButton className="primary" text={text} said="Details copied.">Copy details for support</CopyButton>}
           <Action run={runCheck} working="Checking…">{probe ? 'Run the audio check again' : 'Run the audio check'}</Action>
           <Action className="quiet" run={load} working="Checking…">Check again</Action>
         </div>

@@ -247,6 +247,29 @@ def test_context_is_sample_identical_to_native_away_from_the_seams(pair):
     assert abs(clip_at - 3.0) < 0.01
 
 
+def test_with_the_limiter_span_everywhere_a_preview_is_the_join_the_player_makes(pair):
+    """`render.limit_span_everywhere` (T-20261204-49de): nothing is limited again, so the song
+    before the clip is the song as the player plays it and the clip is the clip as rendered."""
+    from dataclasses import replace
+
+    a, b = pair
+    # A declared 6 dB quieter than it is, so it plays hot and the limiter has work to do
+    a = replace(a, lufs=a.lufs - 6.0, peak_db=a.peak_db - 6.0)
+    script = cut_on_one(a, b, _cue(a, 24), _cue(b, 8))
+    rendered = render(script)
+    native = audio_io.decode(a.path) * 10 ** (a.gain_db / 20)
+    start = int(round(script.a_source_start * SR)) - int(3.0 * SR)
+    seam = int(0.03 * SR)
+    limited, _ = in_context(rendered, 3.0, 3.0)
+    flags.use("render.limit_span_everywhere")
+    heard, clip_at = in_context(rendered, 3.0, 3.0)
+    at, clip = int(round(clip_at * SR)), rendered.audio
+    assert np.max(np.abs(heard[:at] - native[start : start + at])) < 1e-6
+    assert np.array_equal(heard[at + seam : at + clip.shape[0] - seam], clip[seam:-seam])
+    # limited whole, the preview turned the song's own peaks down before the clip
+    assert np.max(np.abs(limited[:at])) < np.max(np.abs(heard[:at]))
+
+
 def test_audit_catches_two_singers_and_a_mid_line_cut(tmp_path):
     a = song_from_track(tmp_path, "a", make_track(bars=48, seed=1))
     b = song_from_track(tmp_path, "b", make_track(bars=48, seed=2))

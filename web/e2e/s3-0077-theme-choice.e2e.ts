@@ -32,7 +32,7 @@ test('header, Workspace and palette choose the theme and all show the same curre
 
   // Workspace radio group
   await group.getByRole('radio', { name: 'Light' }).check();
-  expect(await shown(page)).toBe('light');
+  await expect.poll(() => shown(page)).toBe('light');
   expect(await headerChecked(page)).toEqual(['Light']);
 
   // header menu, from the keyboard
@@ -40,7 +40,8 @@ test('header, Workspace and palette choose the theme and all show the same curre
   await page.keyboard.press('Enter');
   await page.getByRole('menuitemradio', { name: 'Dark' }).focus();
   await page.keyboard.press('Enter');
-  expect(await shown(page)).toBe('dark');
+  // the theme reveal (ADR-0477) holds the press for a frame and replays it inside a view transition
+  await expect.poll(() => shown(page)).toBe('dark');
   await expect(group.getByRole('radio', { name: 'Dark' })).toBeChecked();
 
   // command palette: the current choice is offered as already in use, another one applies
@@ -50,13 +51,13 @@ test('header, Workspace and palette choose the theme and all show the same curre
   await expect(page.getByRole('option', { name: /^Action: Theme: dark/ })).toHaveAttribute('aria-disabled', 'true');
   await box.fill('Theme: light');
   await page.getByRole('option', { name: /^Action: Theme: light/ }).click();
-  expect(await shown(page)).toBe('light');
+  await expect.poll(() => shown(page)).toBe('light');
   await expect(group.getByRole('radio', { name: 'Light' })).toBeChecked();
   expect(await headerChecked(page)).toEqual(['Light']);
 
   // it stays chosen
   await page.reload();
-  expect(await shown(page)).toBe('light');
+  await expect.poll(() => shown(page)).toBe('light');
   await expect(page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' })).toBeChecked();
   await page.evaluate(() => localStorage.removeItem('selecta.prefs'));
 });

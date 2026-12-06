@@ -6,7 +6,8 @@ import { useArtIndex } from './artIndex';
 import type { NowState } from '../player';
 import { BytesContext, noBytesHere, RequestContext } from '../requestContext';
 import { navigate, parseRoute, useLocationText } from '../router';
-import { describeRoute, destinationsFor, moreDestinationsFor, moreRouteOf, type MoreDestinationId, type ShellRoute } from '../shell/manifest';
+import { warmRouteChunks } from '../routeChunks';
+import { describeRoute, destinationsFor, lockedMoreDestinations, moreDestinationsFor, moreRouteOf, type MoreDestinationId, type ShellRoute } from '../shell/manifest';
 import { Shell } from '../shell/Shell';
 import { useMediaKeys } from '../shell/useMediaKeys';
 import { setJobsSource } from '../state/jobs';
@@ -74,6 +75,8 @@ import { StatusNotes, useStatusLine } from './StatusNotes';
 import type { NoticeGroups } from './NoticeStack';
 import { useCloudUploadQueue } from './uploadQueueWiring';
 import { CLOUD_ONLY_FOOTER, NOT_WITHOUT_DEVICE_MUSIC, setShellHomes, type MusicHomes } from './musicHomes';
+import { blendsThisVisit } from '../views/firstListen';
+import { noteRoomClosed, noteRoomOpen } from '../views/mixRecap';
 
 /** Local-first personal Cloud on the shared shell (ADR-0462, ADR-0463).
  *
@@ -132,6 +135,9 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // said while drawing, as Lucy's transport is, so request code reads the same profile
   setShellHomes(musicHomes ?? null);
   useEffect(() => () => setShellHomes(null), []);
+  // the editor and My Mixes are their own downloads (T-20261130-78ca), fetched once the first page
+  // has painted and the browser is idle, so opening them is as quick as before
+  useEffect(() => warmRouteChunks(['mix', 'myMixes']), []);
   const experience = musicHomes ? { local_first: musicHomes.device, hosted: account.experience?.hosted === true } : account.experience ?? null;
   const cloud = useCallback(<T,>(path: string, init?: RequestInit) => api<T>(path, init, workspaceId), [api, workspaceId]) as Request;
   // One song index per workspace (ADR-0469): a different account in this browser opens its own.
@@ -144,8 +150,9 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // Device first, hosted fallback (ADR-0465): only a grandfathered account with stored media
   // readable gets the hosted path; every answer lands in the source book the queue shows.
   const book = useMemo(() => makeSourceBook(), []);
-  // (cloud only: the cloud library is the account's one place, so its songs always play from it)
-  const coexisting = (devicesHere ? isHostedAccount(account) : musicHomes?.cloud === true) && on('cloud.stored_media');
+  // (cloud only: the cloud library is the account's one place, so its songs always play from it).
+  // Songs kept in the cloud library play from it, uploads on or not (T-20261129-5d34).
+  const coexisting = (devicesHere ? holdsHostedStorage(account) : musicHomes?.cloud === true) && on('cloud.stored_media');
   // library.places: the Library says where songs are kept, for an account with a cloud library
   // (the grant, or songs still stored after it was taken away); nothing new for anyone else
   const placesOn = on('library.places') && on('cloud.stored_media') && holdsHostedStorage(account);
@@ -504,6 +511,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   const moreRoute = moreRouteOf(path);
   const route: ShellRoute = (moreRoute && !(workspacePage && moreRoute.id === 'workspace') ? moreRoute : null) ?? parseRoute(path);
   const moreItems = moreDestinationsFor({ mode: 'cloud', feature: on, experience }).filter((place) => !(workspacePage && place.id === 'workspace'));
+  // out of More, still opened by address: Rooms on a plan without them (T-20261129-2b49)
+  const lockedPlaces = lockedMoreDestinations({ mode: 'cloud', feature: on, experience }, (flag) => !!account.feature_locks[flag]);
   const connected = status?.counts.music ?? 0;
   // library.places: what Workspace says about this account's Cloud storage, beside this browser's
   const cloudStorage = placesOn ? cloudStorageFacts(account, moreItems.find((place) => place.id === 'uploads')?.path ?? null) : null;
@@ -585,7 +594,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     onAsk: (ask) => startAskedMix(ask, false),
   });
   // lucy.actions: Lucy's "move the music to {device}", once its card is accepted, moves it as Move does
-  useLucyMoves({ enabled: on('lucy.actions') && on('devices.remote_control'), devices: () => holdings.devices ?? [], ask: playOn.ask });
+  useLucyMoves({ enabled: on('lucy.actions') && on('devices.remote_control'), devices: () => holdings.devices ?? [], ask: playOn.ask, state: playOn.state });
   // the other device is the speaker now: what was said while asking has done its job
   const resetAsk = playOn.reset;
   const speakerHereNow = remote?.view.speaker === 'elsewhere';
@@ -642,8 +651,11 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     ownDevice: () => playback.device?.id ?? null,
     playing: () => player.playingSong(),
   });
-  // ADR-0475: with nobody playing elsewhere, the one rule decides where Play makes the sound
+  // ADR-0475: with nobody playing elsewhere, the one rule decides where Play makes the sound; when
+  // the person must choose, Play on opens to choose (T-20261130-8953; set once the control exists)
+  const choosePlayOn = useRef<((note: string | null) => void) | null>(null);
   const where = useWhereToPlay({
+    openPlayOn: (note) => { const open = choosePlayOn.current; if (!open) return false; open(note); return true; },
     enabled: on('devices.remote_control') && !speakerElsewhere,
     // until this device's own report is in, the server would count none of its songs: play here, as before
     situation: holdings.devices && !((status?.counts.ready ?? 0) > 0 && !holdings.devices.find((one) => one.device_id === playback.device?.id)?.reported_at) ? {
@@ -658,7 +670,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     asking: playOn.state, playHereInstead: () => { playOn.reset(); void player.playHereInstead(); }, playingOn: playback.view?.speaker === 'elsewhere' ? playback.view.speaker_device_id : null, playableHere: followsHere, speakingHere: playback.view?.speaker === 'here',
   });
   // devices.speaker_picker: the one control that says where the music plays and moves it (shellSpeaker.ts)
-  const speakerSwitch = useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpose, holdings, cloudSongs, remote, remoteMix, data, setMixData, songOrder, newest, playOn, currentMixId: recipes.current, followsHere, hereSongs, devicesPath: moreItems.find((place) => place.id === 'devices')?.path ?? null });
+  const speakerSwitch = useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpose, holdings, cloudSongs, remote, remoteMix, data, setMixData, songOrder, newest, playOn, currentMixId: recipes.current, followsHere, hereSongs, devicesPath: moreItems.find((place) => place.id === 'devices')?.path ?? null, onChose: where.chose });
+  choosePlayOn.current = speakerSwitch.on ? speakerSwitch.choose : null;
   soundElsewhere.current = !on('devices.remote_control') ? null
     : speakerElsewhere ? () => { accountMix.offerLater(speakerElsewhere); return true; }
       : where.decide;
@@ -690,8 +703,11 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   }, [on]);
   // The host's room session (flag `rooms`): the open room is read here, on every page, so the
   // room stays live and the host hears about each request wherever they are (useRoomSession).
-  const roomsPlace = moreItems.find((place) => place.id === 'rooms');
+  const roomsPlace = [...moreItems, ...lockedPlaces].find((place) => place.id === 'rooms');
   const roomsOn = on('rooms') && !!roomsPlace && !account.feature_locks.rooms && !offlineReadOnly;
+  // a plan without Rooms keeps a room still open after a downgrade (T-20261129-2b49): read once,
+  // then only while it is open, with the line that leads back to it
+  const roomKept = !roomsOn && !offlineReadOnly && lockedPlaces.some((place) => place.id === 'rooms');
   const roomPlayback = useRef({ mix: data.mix, player: shellPlayer });
   roomPlayback.current = { mix: data.mix, player: shellPlayer };
   const requestsOn = on('requests');
@@ -737,7 +753,14 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
       },
     }, requestsOn ? { label: 'Open requests', run: () => setRequesting(true) } : openRoom] });
   }, [api, workspaceId, request, setMixData, roomsPlace, requestsOn]);
-  const room = useRoomSession({ api, workspaceId, enabled: roomsOn, onAsked });
+  const room = useRoomSession({ api, workspaceId, enabled: roomsOn || roomKept, idle: roomsOn, onAsked });
+  // the room's recap counts the blends heard here while it was open (T-20261130-60e7)
+  const roomId = room?.id ?? null;
+  useEffect(() => {
+    if (!roomId) return undefined;
+    noteRoomOpen(roomId, blendsThisVisit().length);
+    return () => noteRoomClosed(roomId, blendsThisVisit().length);
+  }, [roomId]);
   useRoomRounds({ api, workspaceId, roomId: room?.id, enabled: roomsOn && accountFlagOn('rooms.rounds', account.features), isSpeaker: () => playback.isSpeaker(), playing: roomPlayback, request });
   const roomWaiting = room ? room.toApprove : 0;
   // R12: what a sign-out in any tab of this browser would stop, answered from here
@@ -841,10 +864,10 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
       >
         {/* one page's render error stays inside that page, as in the hosted shell */}
         <HolderContext.Provider value={holderValue}><LibraryPlacesContext.Provider value={libraryPlaces}><Section key={route.page === 'more' ? `more-${route.id}` : route.page} name={describeRoute(route).title}><Suspense fallback={<main className="page" id="main" aria-busy="true"><h1 className="display small">{describeRoute(route).title}</h1><Skeleton variant={route.page === 'edit' ? 'timeline' : route.page === 'mixes' ? (route.tab === 'browse' ? 'vibes' : 'cards') : route.page === 'library' ? 'library' : route.page === 'listen' ? 'listen' : route.page === 'discover' ? 'pairs' : 'rows'} lines={route.page === 'mixes' && route.tab === 'browse' ? 3 : route.page === 'library' ? 6 : 4} label={`Opening ${describeRoute(route).title}`} /><SlowToArrive /></main>}><CloudShellPages at={{
-          api, cloud, request, media, workspaceId, on, route, moreItems, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix,
+          api, cloud, request, media, workspaceId, on, route, moreItems, lockedPlaces, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix,
           data, mixProblem, setMixData, shellPlayer, now, playback, refusal, output, notify, openStore, connect, sweepLapsed, stems, recipes, deviceTrack, resolveTrack, book,
           lucyHere, offlineShell, browserHarmonic, workspacePage, coexisting, newMember, spineDeps, setSpine, setSpineAsked, savedMixes, fileCheck, connected, mixReady, localExport, importLive,
-          remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere, cloudStorage, speakerLine: speakerSwitch.chip('page'),
+          remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere, cloudStorage, speakerLine: speakerSwitch.chip('page'), canUploadNow: isHostedAccount(account),
         }} /></Suspense></Section></LibraryPlacesContext.Provider></HolderContext.Provider>
         <footer className="cloud-footer">{devicesHere ? footerWords(coexisting || placesOn, uploadsFromHere && flagListed('cloud.move_to_cloud')) : CLOUD_ONLY_FOOTER}</footer>
       </Shell>

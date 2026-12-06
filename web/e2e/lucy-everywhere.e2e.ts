@@ -3,7 +3,7 @@
  * Runs against the made-up library from tests/e2e_server.py; no AI service is called and nothing is
  * sent to Lucy. Playback is real and muted. */
 import { expect, Page, test } from '@playwright/test';
-import { audioClock, PAGES, resetMix, soundsStarted, spyOnAudio } from './helpers';
+import { audioClock, PAGES, resetMix, soundsRestarted, soundsStarted, spyOnAudio } from './helpers';
 
 test.beforeEach(async ({ request }) => {
   await resetMix(request);
@@ -53,7 +53,8 @@ test('opening Lucy keeps the music playing and the player reachable', async ({ p
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page).toHaveURL(/\/library$/);
   const contexts = (await audioClock(page)).length;
-  const started = await soundsStarted(page);
+  // restarts only: a transition rendered meanwhile schedules its clip and the next song ahead
+  const restarted = await soundsRestarted(page);
 
   await pill(page).click();
   const drawer = page.getByRole('dialog', { name: 'Lucy' });
@@ -71,7 +72,7 @@ test('opening Lucy keeps the music playing and the player reachable', async ({ p
   await page.waitForTimeout(1200);
   expect((await audioClock(page))[0]).toBeGreaterThan(clock);
   expect((await audioClock(page)).length).toBe(contexts);
-  expect(await soundsStarted(page)).toBe(started);
+  expect(await soundsRestarted(page)).toBe(restarted);
 
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();

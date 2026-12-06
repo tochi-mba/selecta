@@ -93,6 +93,17 @@ describe('problems, one card a reason', () => {
     expect(problemsOf([added('fine')], known)).toEqual([]);
   });
 
+  it('puts songs longer than the plan takes in their own card, by the server code (T-20261130-cf49)', () => {
+    const long = (minutes: number) => item({ state: 'skipped', sent: 100, code: 'plan_duration', detail: `This song is ${minutes} minutes long, over your plan's 20 minutes limit.` });
+    const items = [long(25), long(31), item({ state: 'skipped', sent: 100, code: 'not_audio' })];
+    const problems = problemsOf(items, null);
+    expect(problems.map((problem) => [problem.kind, problem.items.length])).toEqual([['not_audio', 1], ['plan_length', 2]]);
+    expect(problems[1].title).toBe('2 songs are longer than your plan allows');
+    expect(problems[1].lead).toBe('They were not added and use none of your Cloud storage. A plan that takes longer songs can add them.');
+    // one song says its own length and the plan's
+    expect(problemsOf([long(25)], null)[0].lead).toBe("This song is 25 minutes long, over your plan's 20 minutes limit.");
+  });
+
   it('makes songs the library had one card, apart from songs listed twice', () => {
     const items = [item({ state: 'already', held: true }), item({ state: 'already' }), item({ state: 'already', detail: SAME_IN_LIST })];
     const found = duplicatesOf(items);

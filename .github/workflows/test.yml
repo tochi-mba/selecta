@@ -133,16 +133,17 @@ jobs:
         run: python3 tools/check_no_user_agent_gates.py
 
   python:
-    # Every pytest case is assigned to exactly one isolated Windows runner. Three shards: with
-    # coverage, two shards of the suite outgrew 60 minutes each (cut off at about 90%).
-    name: Python / tests (shard ${{ matrix.shard }}/3)
+    # Every pytest case is assigned to exactly one isolated Windows runner. Four shards: with
+    # coverage, two shards of the suite outgrew 60 minutes each (cut off at about 90%), and by
+    # 6 Dec 2026 two of three shards were cut off at about 95% (run 47630801928).
+    name: Python / tests (shard ${{ matrix.shard }}/4)
     needs: [lint]
     runs-on: windows-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -165,7 +166,7 @@ jobs:
       - run: uv sync --locked
       - name: Run full assigned pytest shard with coverage
         env:
-          SELECTA_TEST_SHARD: ${{ matrix.shard }}/3
+          SELECTA_TEST_SHARD: ${{ matrix.shard }}/4
         run: uv run pytest --cov=selecta --cov-report=term-missing --cov-fail-under=0
       - name: Rename per-runner coverage
         run: Rename-Item .coverage ".coverage.${{ matrix.shard }}"

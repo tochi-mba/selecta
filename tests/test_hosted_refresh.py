@@ -346,3 +346,86 @@ def test_the_worker_builds_its_core_song_with_the_tone_bars(tmp_path):
     older = _analysis_file(tmp_path / "older.npz", 1, tone=False)
     with flags.bound({"render.tone_match": True}):
         assert engine_core.song_from_facts(older, Path("one.flac"), 1, side).tone(0, 8) is None
+
+
+# --- T-20261203-2e7b: the smaller cloud library gaps ---------------------------------------------
+
+
+def test_a_song_rebuilt_from_its_analysis_keeps_the_arrays_its_facts_give(tmp_path):
+    from selecta.workers import engine_core
+    from selecta.workers.analysis_file import song_from_analysis
+
+    path = _analysis_file(tmp_path / "one.npz", 1, tone=True)
+    side = {"title": "Song 1", "artist": "Artist 1"}
+    with flags.bound({"render.tone_match": True}):
+        built = song_from_analysis(path, Path("one.flac"), 1, side)
+        facts = engine_core.song_from_facts(path, Path("one.flac"), 1, side)
+    assert built.tone(0, 8) == pytest.approx((6.0, -14.0)) == facts.tone(0, 8)
+    off = {
+        "render.tone_match": False,
+        "planner.smart_routing": False,
+        "planner.move_shaping": False,
+    }
+    with flags.bound(off):
+        assert song_from_analysis(path, Path("one.flac"), 1, side).tone_low_bars is None
+
+
+def test_a_shared_analysis_hit_keeps_the_songs_audio_id(tmp_path):
+    import hashlib
+
+    from selecta.workers import engine_handlers
+
+    shared = _analysis_file(tmp_path / "shared.npz", 1, tone=True)
+    audio_id = "a1:" + "ab" * 32
+    hit = {
+        "shared_key": "shared/analysis/k",
+        "blob_sha256": hashlib.sha256(shared.read_bytes()).hexdigest(),
+        "audio_id": audio_id,
+    }
+    song = {"id": "asset7", "sha256": sha_for(7), "duration_s": 200.0}
+    spec = hosted_render._analysis_spec("ws1", song, None, shared_hit=hit)
+    assert spec.input_ref["shared_analysis"]["audio_id"] == audio_id
+    plain = hosted_render._analysis_spec("ws1", song, None, shared_hit={**hit, "audio_id": None})
+    assert "audio_id" not in plain.input_ref["shared_analysis"]
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+
+    class Opened:
+        def __enter__(self):
+            return shared
+
+        def __exit__(self, *_):
+            return False
+
+    ctx = SimpleNamespace(
+        scratch=scratch,
+        check_in=lambda: None,
+        progress=lambda *_: None,
+        open_input=lambda _key: Opened(),
+        publish=lambda *_args, **_kwargs: SimpleNamespace(keys=["k"], checksum="c"),
+    )
+    tools = SimpleNamespace(beats=SimpleNamespace(checkpoint="small0"))
+    found = engine_handlers.analyse(
+        SimpleNamespace(input_ref=spec.input_ref), ctx, analysers=lambda: tools
+    )
+    assert found["reused_shared_analysis"] is True and found["audio_id"] == audio_id
+    # which a plan reads as an analysis of the song's own file would give it
+    assert hosted_refresh.result_of({"result": found}).get("audio_id") == audio_id
+
+
+def test_the_older_seam_path_stops_trying_moves_once_its_budget_is_spent(monkeypatch):
+    from selecta.planner import choose
+    from selecta.workers import engine_seams
+
+    def never(*_args):
+        raise AssertionError("no move is tried past the deadline")
+
+    cut = SimpleNamespace(
+        rendered="cut", report=SimpleNamespace(passed=True), candidate=SimpleNamespace(reasons=())
+    )
+    monkeypatch.setattr(engine_seams, "_render_move", never)
+    monkeypatch.setattr(choose, "choose_transition", lambda *_args, **_kwargs: cut)
+    a, b = SimpleNamespace(id=1), SimpleNamespace(id=2)
+    take = engine_seams.best_seam(a, b, deadline=time.monotonic() - 1.0)
+    assert take.move == "cut_on_one" and take.rendered == "cut" and take.fell_back
+    assert take.tried and {attempt["why"] for attempt in take.tried} == {engine_seams.OUT_OF_TIME}

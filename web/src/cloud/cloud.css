@@ -505,9 +505,7 @@
 .cloud-spine-failures li { display: grid; gap: var(--space-hair); overflow-wrap: anywhere; }
 .cloud-spine-failures span { color: var(--text-soft); font-size: var(--text-sm); }
 
-/* the one cutover notice and the reconciliation report (ADR-0465) */
-.cloud-cutover { display: grid; gap: var(--space-2); }
-.cloud-cutover p { margin: 0; }
+/* the reconciliation report (ADR-0465) */
 .cloud-reconcile { display: grid; gap: var(--space-3); }
 .cloud-reconcile-group h3 { margin: 0 0 var(--space-2); font-size: var(--text-md); }
 .cloud-reconcile-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }

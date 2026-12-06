@@ -4,7 +4,7 @@ import type { TonalProfile } from '../dsp/analysis/tonalProfile';
 import { setFlags } from '../flags';
 import type { StoredSong } from '../media';
 import { findingWords } from '../views/findings';
-import { clearDeviceFindings, deviceFindings, noteSongMeasured } from './findingsFeed';
+import { clearDeviceFindings, deviceFindings, noteAccountMatches, noteSongMeasured } from './findingsFeed';
 import type { ProfileRecord } from './tonalProfiles';
 
 const sha = (id: number) => String(id).padStart(64, '0');
@@ -79,5 +79,36 @@ describe('what this device just measured (T-20261126-7a23, cloud)', () => {
     await noteSongMeasured('w1', stored(1, 'Night Drive'), { records: async () => { asked += 1; return new Map(); } }, none);
     expect(asked).toBe(0);
     expect(lines()).toEqual([]);
+  });
+});
+
+describe('the account’s harmonic matches in the list (T-20261129-50b5)', () => {
+  const rows = [
+    { id: 7, title_a: 'Night Drive', title_b: 'Ocean', status: 'new' },
+    { id: 8, title_a: 'Blue', title_b: 'Moon', status: 'rejected' },
+    { id: 9, title_a: 'Lift', title_b: 'Peak', status: 'approved' },
+    { id: 10, title_a: 'Third', title_b: 'One' },
+  ];
+
+  it('reads what the account found once a visit, with a GET that starts no sweep, and lists two', async () => {
+    const asked: string[] = [];
+    const read = async (path: string) => { asked.push(path); return rows; };
+    await noteAccountMatches('w1', read);
+    await noteAccountMatches('w1', read);
+    expect(asked).toEqual(['/discoveries?limit=3']);
+    expect(lines()).toEqual(['harmonic: Night Drive and Ocean may share chords', 'harmonic: Lift and Peak may share chords']);
+    // a song measured afterwards joins the same list
+    await noteSongMeasured('w1', stored(1, 'Night Drive'), profiles({ 1: { sha: sha(1), implementation: 't', profile: profile('8A') } }), none);
+    expect(lines()[0]).toBe('song: Night Drive: key 8A');
+  });
+
+  it('adds nothing with library.live_findings off, or when the read fails', async () => {
+    setFlags({ 'library.live_findings': false });
+    const asked: string[] = [];
+    await noteAccountMatches('w1', async (path) => { asked.push(path); return rows; });
+    expect(asked).toEqual([]);
+    setFlags(null);
+    await noteAccountMatches('w2', async () => { throw new Error('offline'); });
+    expect(lines('w2')).toEqual([]);
   });
 });

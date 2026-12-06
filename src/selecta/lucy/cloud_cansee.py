@@ -15,8 +15,9 @@ the structured list the settings routes return. Every field needs words in `WORD
 added to a collection with none makes `see` raise, and one with words changes the text, so the
 words cannot fall behind the data (tests/test_lucy_cloud_cansee.py).
 
-Tempo, key and energy are switched on by the flag `lucy.cloud_measured`; a song's genre, style
-family and year by `lucy.cloud_tags`. Both are on by default.
+Tempo, key, energy, a steady-beat mark and the intro and outro lengths are switched on by the
+flag `lucy.cloud_measured`; a song's genre, style family and year by `lucy.cloud_tags`. Both are
+on by default.
 `measured_for(engine, workspace_id, features)` is what a turn calls: None when the flag is off
 for the account, else the account's measurements to pass to `CloudData`; `tags_for(features)`
 says whether to pass `tags=True`.
@@ -25,7 +26,7 @@ says whether to pass `tags=True`.
 from __future__ import annotations
 
 from collections.abc import Callable, Container, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from sqlalchemy.engine import Engine
@@ -34,11 +35,14 @@ from selecta import flags
 from selecta.lucy import cloud_port
 
 MEASURED_FLAG = "lucy.cloud_measured"
-"""On for an account: its turns read measured tempo, key and energy (`measured_for`)."""
+"""On for an account: its turns read what analysis measured of its songs (`measured_for`)."""
 TAGS_FLAG = "lucy.cloud_tags"
 """On for an account: its songs carry their genre, style family and year from the tags."""
 PLANS_FLAG = "lucy.cloud_plans"
 """The plan path (ADR-0490). Tempo and key travel only on it, so both flags must be on."""
+MEMORY_FLAG = "learning.lucy_memory"
+"""On for an account: every turn carries the house rules kept in What Lucy remembers
+(`cloud_seeds.house_rules`), so the settings list says they are sent."""
 
 TRACKS, MIX_SONGS, MIXES, REQUESTS = "tracks", "mixSongs", "mixes", "requests"
 WORDS: Mapping[str, Mapping[str, str]] = {
@@ -48,6 +52,8 @@ WORDS: Mapping[str, Mapping[str, str]] = {
         "where": "where it is kept (an open device or the cloud library)",
         "bpm": "tempo (BPM)", "key": "musical key",
         "energy": "energy (1 calmest to 10 most intense, within the library)",
+        "blendable": "steady-beat mark (whether it can be beatmatched)",
+        "intro_bars": "intro length in bars", "outro_bars": "outro length in bars",
         "genre": "genre (as tagged)",
         "family": "style family (afro, hiphop, latin, rnb, dance, rock or pop)",
         "year": "release year",
@@ -67,6 +73,9 @@ NOT_PERSONAL = ("plans",)
 
 ASKED = {"tempo": "bpm", "key": "key", "energy": "energy"}
 """What people ask of a song that has to be measured, and the field that would carry it."""
+MEASURED_WORDS = {"blendable": "steady beat", "intro_bars": "intro", "outro_bars": "outro"}
+"""Short words for the other measured fields (`cloud_port.MEASURED_FIELDS`), for the note that
+says which of a song's fields are there only where SelectaDJ measured them."""
 LABELS = ("genre", "year", "mood")
 """What people ask of a song that a tag would carry. Unreadable while no field has the name."""
 NEVER_SENT: Mapping[str, tuple[str, tuple[str, ...]]] = {
@@ -118,12 +127,13 @@ _SONGS_MEASURED = "Your songs' {words}, where SelectaDJ measured them"
 _SONGS_NOT = "Your songs' {words}"
 _MIXES = "Your current mix's songs in order ({mix_songs}) and your saved mixes ({mixes})"
 _NOW = "With every message: {words}"
+_MEMORY = "With every message: the house rules you keep in What Lucy remembers, in your own words"
 
 STATIC_TEXT = "\n".join([
     _CONVERSATION, _SEE, _MEASURED, _CANNOT, _SONGS, _SONGS_MEASURED, _SONGS_NOT, _MIXES,
-    _NOW, *(label for label, _words in NEVER_SENT.values()), *(part.words for part in NOW),
+    _NOW, _MEMORY, *(label for label, _words in NEVER_SENT.values()), *(part.words for part in NOW),
     *(words for fields in WORDS.values() for words in fields.values()),
-    *ASKED, *LABELS, *NEVER,
+    *ASKED, *MEASURED_WORDS.values(), *LABELS, *NEVER,
 ])
 """Every word typed by hand here, for the test that no price, plan name or count is among it."""
 
@@ -150,6 +160,8 @@ class CanSee:
     """Whether the "Right now" block tells of the person's devices."""
     rooms: bool = True
     """Whether it tells of an open room's waiting songs."""
+    memory: bool = False
+    """Whether every message carries the house rules kept in What Lucy remembers."""
 
     def has(self, field: str) -> bool:
         """Whether a song has this field in this request."""
@@ -158,6 +170,12 @@ class CanSee:
     def measured(self) -> list[str]:
         """Of tempo, key and energy: the ones a song has here."""
         return [name for name, field in ASKED.items() if field in self.tracks]
+
+    def measured_named(self) -> list[str]:
+        """Every measured field a song has here, in short words: tempo, key and energy as
+        people ask for them, then the steady beat and the intro and outro."""
+        short = {field: ask for ask, field in ASKED.items()} | MEASURED_WORDS
+        return [short[name] for name in self.tracks if name in cloud_port.MEASURED_FIELDS]
 
     def unmeasured(self) -> list[str]:
         """Of tempo, key and energy: the ones no song has here."""
@@ -176,12 +194,11 @@ class CanSee:
 
     def paragraph(self) -> str:
         """The prompt's words: what she can see in this request, and what she cannot."""
-        asked = set(ASKED.values())
         seen = self._words(TRACKS, self.tracks)
+        named = self.measured_named()
         text = _SEE.format(
             songs=listed(seen),
-            measured=_MEASURED.format(named=listed(self.measured())) if asked & set(self.tracks)
-            else "",
+            measured=_MEASURED.format(named=listed(named)) if named else "",
             mix_songs=", ".join(self._words(MIX_SONGS, self.mix_songs)),
             mixes=", ".join(self._words(MIXES, self.mixes)),
             now="; ".join(part.words.format(whose="their") for part in self._now()),
@@ -192,7 +209,7 @@ class CanSee:
     def data_classes(self) -> list[dict[str, Any]]:
         """The settings page's list: what SelectaDJ's AI provider is sent, and what it is not.
         Each entry is `{"id", "label", "sent"}`."""
-        asked = set(ASKED.values())
+        asked = set(cloud_port.MEASURED_FIELDS)
         base = tuple(name for name in self.tracks if name not in asked)
         found: list[dict[str, Any]] = [
             {"id": "conversation", "label": _CONVERSATION, "sent": True},
@@ -206,6 +223,8 @@ class CanSee:
         found.append({"id": "mixes", "sent": True, "label": _MIXES.format(
             mix_songs=", ".join(self._words(MIX_SONGS, self.mix_songs)),
             mixes=", ".join(self._words(MIXES, self.mixes)))})
+        if self.memory:
+            found.append({"id": "memory", "sent": True, "label": _MEMORY})
         shown = {part.id for part in self._now()}
         for part in NOW:
             found.append({"id": part.id, "sent": part.id in shown, "label": _NOW.format(
@@ -284,17 +303,21 @@ def for_turn(data: Any, facts: Any = None) -> CanSee:
 
 
 def for_account(facts: Any = None, *, measured: bool = False, tags: bool = False,
-                devices: bool | None = None, rooms: bool | None = None) -> CanSee:
+                devices: bool | None = None, rooms: bool | None = None,
+                memory: bool = False) -> CanSee:
     """With no turn at hand: the plain tool path, and the settings routes. `measured` true
-    means tempo, key and energy may be sent for this account, whether or not a song has one
-    yet; `tags` the same for genre, style family and year."""
+    means every measured field (tempo, key, energy, the steady beat, the intro and outro) may
+    be sent for this account, whether or not a song has one yet; `tags` the same for genre,
+    style family and year. `memory` true means the house rules of What Lucy remembers go with
+    every message."""
     names = (cloud_port.BASE_FIELDS + (cloud_port.TAG_FIELDS if tags else ())
              + (cloud_port.MEASURED_FIELDS if measured else ()))
-    return see(
+    seen = see(
         _Ctx(_Fields(names)),
         devices=getattr(facts, "devices_on", True) if devices is None else devices,
         rooms=getattr(facts, "rooms_on", True) if rooms is None else rooms,
     )
+    return replace(seen, memory=memory)
 
 
 Features = Mapping[str, bool] | Container[str] | Callable[[str], bool] | None
@@ -320,7 +343,7 @@ def measured_for(engine: Engine, workspace_id: str,
                  features: Features = None) -> dict[int, dict[str, Any]] | None:
     """What a plan-path turn passes to `CloudData(ctx, measured=...)`: None when
     `lucy.cloud_measured` is off for the account (nothing measured is read or sent), else its
-    measured tempo and key by song id. `features` is how the turn knows its flags (`flag_on`)."""
+    measured facts by song id. `features` is how the turn knows its flags (`flag_on`)."""
     if not flag_on(features, MEASURED_FLAG):
         return None
     return cloud_port.read_measured(engine, workspace_id)
@@ -334,9 +357,10 @@ def tags_for(features: Features = None) -> bool:
 def account_view(conn: Any, principal: Any, rules: Any = None) -> CanSee:
     """What this person's Lucy may be given, for the settings routes, inside the caller's
     transaction. Devices and Rooms are decided as a turn decides them (`cloud_facts.read`).
-    Tempo, key and energy count as sent when both the plan path and `lucy.cloud_measured` are
+    The measured fields count as sent when both the plan path and `lucy.cloud_measured` are
     on for the account, whether or not one of its songs has been measured yet; genre, style
-    family and year likewise with `lucy.cloud_tags`."""
+    family and year likewise with `lucy.cloud_tags`; the house rules with `learning.lucy_memory`
+    (only the plan path sends them, `cloud_seeds.house_rules`)."""
     from selecta.billing import live_prices
     from selecta.flags import cloud_gate
     from selecta.flags.rules import RulesCache
@@ -347,7 +371,7 @@ def account_view(conn: Any, principal: Any, rules: Any = None) -> CanSee:
         conn, principal.workspace.id, db_now(conn), user_id=principal.user.id, rules=rules,
         prices=live_prices.catalogue(),  # no price is said here, so none is fetched
     )
-    wanted = [flag_id for flag_id in (MEASURED_FLAG, TAGS_FLAG, PLANS_FLAG)
+    wanted = [flag_id for flag_id in (MEASURED_FLAG, TAGS_FLAG, PLANS_FLAG, MEMORY_FLAG)
               if flag_id in flags.registry()]
     if isinstance(rules, RulesCache):
         answers = cloud_gate.decide_many(conn, principal, wanted, rules)
@@ -355,11 +379,12 @@ def account_view(conn: Any, principal: Any, rules: Any = None) -> CanSee:
         answers = {flag_id: flag_on(None, flag_id) for flag_id in wanted}
     plans = bool(answers.get(PLANS_FLAG))
     return for_account(facts, measured=bool(answers.get(MEASURED_FLAG)) and plans,
-                       tags=bool(answers.get(TAGS_FLAG)) and plans)
+                       tags=bool(answers.get(TAGS_FLAG)) and plans,
+                       memory=bool(answers.get(MEMORY_FLAG)) and plans)
 
 
-__all__ = ["ASKED", "LABELS", "MEASURED_FLAG", "NEVER", "NEVER_SENT", "NOT_PERSONAL", "NOW",
-           "PLANS_FLAG", "STATIC_TEXT", "TAGS_FLAG", "WORDS", "CanSee", "account_view",
-           "collections",
-           "fields_of", "flag_on", "for_account", "for_turn", "listed", "measured_for", "see",
-           "tags_for"]
+__all__ = ["ASKED", "LABELS", "MEASURED_FLAG", "MEASURED_WORDS", "MEMORY_FLAG", "NEVER",
+           "NEVER_SENT",
+           "NOT_PERSONAL", "NOW", "PLANS_FLAG", "STATIC_TEXT", "TAGS_FLAG", "WORDS", "CanSee",
+           "account_view", "collections", "fields_of", "flag_on", "for_account", "for_turn",
+           "listed", "measured_for", "see", "tags_for"]

@@ -73,6 +73,9 @@ def _asset_json(row: Any) -> dict[str, Any]:
         "sample_rate": row.sample_rate,
         "channels": row.channels,
         "created_at": row.created_at,
+        # the device song this upload was made from (ADR-0489, `storage.upload_identity`), so
+        # the reconciliation report can tell it from a file added with Add music; null for those
+        "from_device_song": row.song_id,
     }
 
 
@@ -130,6 +133,7 @@ def install_routes(
                 assets.c.channels,
                 assets.c.created_at,
                 upload_sessions.c.display_name,
+                upload_sessions.c.song_id,
             )
             .select_from(
                 assets.outerjoin(
@@ -183,6 +187,7 @@ def install_routes(
                 assets.c.channels,
                 assets.c.created_at,
                 upload_sessions.c.display_name,
+                upload_sessions.c.song_id,
             )
             .select_from(
                 assets.outerjoin(

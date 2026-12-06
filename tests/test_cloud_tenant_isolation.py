@@ -119,6 +119,8 @@ SELF_ONLY = {
     ("POST", "/api/account/sign-out-everywhere"),
     # a log line and a count about the caller's own page; reads no workspace
     ("POST", "/api/account/problem-report"),
+    # asks WorkOS to send the caller's own verification email again; there is no account yet
+    ("POST", "/api/account/verification-email"),
     ("DELETE", "/api/account"),
     # ADR-0453 S1: emails REX Technologies sales from the signed-in person; reads no workspace.
     ("POST", "/api/business/pilot-interest"),

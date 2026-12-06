@@ -331,11 +331,75 @@ def test_a_part_at_another_rate_is_resampled_with_padding_and_keeps_its_length(t
     ([{"kind": "song"}, {"kind": "song", "join": "seam"}], "transition's crossfade"),
     ([{"kind": "song"}, {"kind": "song", "sha256": "b" * 64, "join": "edit"}], "same song"),
     ([{"kind": "song"}, {"kind": "song", "join": "loop"}], "meets the one before"),
+    ([{"kind": "song"}, {"kind": "seam", "join": "fade"}], "fade joins two songs"),
 ])
 def test_a_join_that_cannot_be_is_refused_in_plain_words(bad, words):
     base = {"key": "k", "sha256": "a" * 64, "from_s": 0.0, "seconds": 1.0, "gain_db": 0.0}
     with pytest.raises(InputInvalid, match=words):
         export_join.check_timeline([{**base, **part} for part in bad])
+
+
+def test_a_failed_hand_off_fades_as_the_player_does(tmp_path):
+    """T-20261204-d395: the two songs around a hand-off that failed meet in the player's
+    three-second equal-power fade, A's last seconds under B's first, never butt-joined."""
+    world = World(tmp_path)
+    a, b = _steps(8 * RATE, 7), _steps(8 * RATE, 8)
+    timeline = [
+        {"kind": "song", **world.add("a", a), "from_s": 0.0, "seconds": 6.5, "gain_db": 0.0},
+        {"kind": "song", **world.add("b", b), "from_s": 1.5, "seconds": 6.5, "gain_db": 0.0,
+         "join": "fade"},
+    ]
+    result, out = world.export(timeline)
+    n = edited_native.fade_samples(RATE)
+    assert n == 3 * RATE and out.shape[0] == 13 * RATE and result["songs"] == 2
+    first, second = (x.astype(np.float64) / (1 << 23) for x in (a, b))
+    down, up = edited_native.equal_power(n)
+    # A alone until its last three seconds, then B from its first sample under them
+    assert np.allclose(out[: 5 * RATE], first[: 5 * RATE], atol=2e-7)
+    for k in (0, n // 3, n - 1):
+        expected = first[5 * RATE + k] * down[k] + second[k] * up[k]
+        assert np.allclose(out[5 * RATE + k], expected, atol=3e-7)
+    assert np.allclose(out[8 * RATE:], second[3 * RATE:], atol=2e-7)
+
+
+def test_the_export_timeline_asks_and_fades_as_playback_does(monkeypatch):
+    """T-20261204-d395: in the export's timeline a failed hand-off is the player's fade, and each
+    song's edit is asked as playback asks it: after a failed hand-off from the end of the fade in,
+    before one up to where the fade out begins. The timeline the page reads is unchanged."""
+    from selecta import hosted_render, hosted_timeline
+
+    monkeypatch.setattr(hosted_render, "_cues", lambda row: row["cues"])
+    monkeypatch.setattr(hosted_render, "_sign", lambda *_a: "https://objects.test/x")
+    asked = []
+
+    def ask(_self, _song, key, entered, leave):
+        asked.append((key, entered, leave))
+        return None
+
+    monkeypatch.setattr(song_edits.Recent, "ask", ask)
+    songs = [{"id": f"s{n}", "display_name": f"Song {n}", "duration_s": 200.0,
+              "loudness": (-14.0, -3.0), "sha256": f"{n}" * 64} for n in range(4)]
+
+    def seams():
+        ready = {"state": "ready", "move": "blend",
+                 "row": {"cues": (150.0, 30.0, 16.0), "keys": ["k"], "checksum": "c"}}
+        return [ready, {"state": "failed", "move": "blend"}, {**ready}]
+
+    exported = hosted_timeline.timeline("ws", songs, seams(), {}, None, None, files=True,
+                                        facts=lambda song: _song())
+    assert asked == [("s0", 0.0, 150.0), ("s1", 30.0, 197.0), ("s2", 3.0, 150.0)]
+    cut = [(p["kind"], p["from_s"], p["seconds"], p.get("join")) for p in exported["parts"]]
+    assert cut == [
+        ("song", 0.0, 150.0, None), ("seam", 0.0, 16.0, "seam"),
+        ("song", 30.0, 168.5, "seam"),  # to 1.5 s before its end: the fade reads on to it
+        ("song", 1.5, 148.5, "fade"),  # from 1.5 s in: the fade reads its first seconds
+        ("seam", 0.0, 16.0, "seam"), ("song", 30.0, 170.0, "seam"),
+    ]
+    played = hosted_timeline.timeline("ws", songs, seams(), {}, None, None)
+    assert [(p["kind"], p["from_s"], p["seconds"], p.get("join")) for p in played["parts"]] == [
+        ("song", 0.0, 150.0, None), ("seam", 0.0, 16.0, None), ("song", 30.0, 170.0, None),
+        ("song", 0.0, 150.0, None), ("seam", 0.0, 16.0, None), ("song", 30.0, 170.0, None),
+    ]
 
 
 def test_the_export_hash_says_how_parts_join_and_the_version_moved():

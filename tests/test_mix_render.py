@@ -16,6 +16,7 @@ from mix_helpers import (  # noqa: F401
     _takes,
     _two_songs,
     _vibe_library,
+    fake_separator,
 )
 
 from selecta.config import Settings
@@ -547,6 +548,7 @@ def test_a_render_is_remembered(tmp_path, monkeypatch):
     store = SeamStore(Settings(tmp_path))
     a, b = _two_songs(tmp_path)
     monkeypatch.setattr("selecta.seams.load_song", lambda _c, _s, song: {1: a, 2: b}[song])
+    fake_separator(monkeypatch)
     state = store.render_now(None, SeamRequest(a=1, b=2, move="vocal_ride", soft=True))
     known = store.remembered(fresh=True)
     assert (1, 2, "vocal_ride") in known.failed, "these songs have no lyrics to ride on"

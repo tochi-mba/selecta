@@ -16,6 +16,7 @@ from fastapi import HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from selecta import db, flags
+from selecta.analysis import refresh as features_refresh
 from selecta.api_common import (
     CAMELOT,
     FIRST_LOOK_SECONDS,
@@ -301,10 +302,14 @@ def add_routes(app, ctx) -> None:
     def carry_on_analysing() -> None:
         """Songs left to analyse get analysed, at low priority, whether they arrived a moment ago or
         were left over from last time, unless someone has paused it. A pause lasts until they
-        press start, even across a restart."""
+        press start, even across a restart. With none left, older songs' bar features are
+        measured again in spare time (`analysis.refresh`)."""
         with connect() as conn:
             background.paused = bool(db.preference(conn, "analysis_paused", False))
             counts = _counts(conn)
+            refresh = features_refresh.due(conn)
+        if refresh:
+            background.refresh_features()
         if background.paused or counts["music"] <= counts["analysed"]:
             return
         with background.lock:

@@ -63,6 +63,10 @@ def _deviates(curve: Curve, value: float, first: float, last: float) -> tuple[fl
 
 
 def _echo_seconds(part: Part) -> float:
+    """How long the echo rings past its send: `dsp.echo_tail` stops at the same 1%, each repeat
+    exactly a delay later, so this is the tail itself. Measured on the rendered tails, the span
+    ends 47 to 49 ms past the last sample within 100 dB of the tail's peak: `PAD`, less the
+    zero-phase filters' ringing (tests/test_limit_span_tails.py; T-20261204-2b28)."""
     echo = part.echo
     if echo is None:
         return 0.0

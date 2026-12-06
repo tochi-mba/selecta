@@ -41,7 +41,7 @@ what is playing. Each row names the CSS that makes it so.
 
 | Situation | What yields | What stays | Made so by |
 |---|---|---|---|
-| Software keyboard + player + tab bar (phone) | tab bar and mini-player hide; notices hide | the focused field, its dialog and its actions | `:root[data-keyboard='open'] .nav, :root[data-keyboard='open'] .mini { display: none; }` |
+| Software keyboard + player + tab bar (phone) | tab bar and mini-player hide; notices move to the top (next row) | the focused field, its dialog and its actions | `:root[data-keyboard='open'] .nav, :root[data-keyboard='open'] .mini { display: none; }` |
 | Software keyboard + notices | notices float above the header instead of sitting behind the keyboard | the field being typed in and any validation/status toast | `:root[data-keyboard='open'] .toasts {` |
 | Software keyboard + bottom chrome reservations | the reserved tab-bar and player heights drop to zero | the page's own scroll room | `:root[data-keyboard='open'] { --nav-bottom: 0px; --player-height: 0px; }` |
 | Software keyboard + dialog (phone) | the dialog pads itself above the keyboard | the dialog's body scrolls; title and actions stay | `padding-bottom: max(var(--keyboard-inset), var(--safe-bottom));` |
@@ -51,6 +51,6 @@ what is playing. Each row names the CSS that makes it so.
 | Dialog in short landscape | the dialog panel caps at the viewport and scrolls its body | title and actions | `.overlay-dialog .overlay-panel { max-height: calc(100dvh - 2 * var(--space-4)); }` |
 | Menu or popover + player | menus open above the player and tab bar (sheet > player > nav) | the menu's items | `.menu-list` and `.popover-panel` on `--layer-sheet` |
 
-Hiding the mini-player or the notices is visual only: no layer in this table pauses, seeks, resumes or
+Hiding the mini-player or the notices, or moving the notices, is visual only: no layer in this table pauses, seeks, resumes or
 changes the audio owner. That is proven in a browser by `web/e2e/overlay-arbitration.e2e.ts` (dialog,
 toast and keyboard geometry) and `web/e2e/finishing.e2e.ts` (focus never covered on every page).

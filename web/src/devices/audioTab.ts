@@ -27,6 +27,9 @@ export function tabLog(...words: unknown[]): void {
  * the sound from the browser mix beside it) is not "another tab". */
 const PAGE = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
+/** How recent a 'released' message must be to explain the lock coming free. */
+const RELEASED_WITHIN_MS = 10_000;
+
 export type AudioTab = {
   /** Make this the audio tab. `takeOver`: the person pressed here, so another tab is asked to
    * stop first; otherwise only a free lock is taken. True when this tab may make sound. */
@@ -40,6 +43,9 @@ export type AudioTab = {
   /** Called when another player took the sound: stop now, synchronously. `here` is true when the
    * player that took it is on this same page (not another tab). */
   onTaken: (stop: (here: boolean) => void) => void;
+  /** T-20261125-13c6: the tab that held the sound last said it let go on purpose (it stopped
+   * playing), rather than closing; false when it closed, crashed or was discarded. */
+  stoppedThere: () => boolean;
   close: () => void;
 };
 
@@ -56,10 +62,16 @@ export function audioTab(workspaceId: string, deps: { locks?: Locks | null; chan
   // requests gets the lock first
   let pressWaiting: ((held: boolean) => void) | null = null;
 
-  const release = () => { const free = letGo; letGo = null; free?.(); };
+  // T-20261125-13c6: when another tab last said it let go on purpose (ms), so the one that
+  // carries on can say it stopped rather than closed
+  let releasedAt = 0;
+  const free = () => { const go = letGo; letGo = null; go?.(); };
+  // an ordinary let-go is said first, so a tab waiting for the sound knows it was not a close
+  const release = () => { if (letGo) channel?.postMessage({ kind: 'released', from: page }); free(); };
   channel?.addEventListener('message', (event) => {
     tabLog('message received', JSON.stringify(event.data), 'holding:', !!letGo);
     const data = event.data as { kind?: string; from?: string } | null;
+    if (data?.kind === 'released' && data.from !== page) { releasedAt = Date.now(); return; }
     if (data?.kind !== 'take' || !letGo) return;
     // stop the sound before the lock is free, so the new tab can never overlap this one
     stopHere(data.from === page);
@@ -112,7 +124,8 @@ export function audioTab(workspaceId: string, deps: { locks?: Locks | null; chan
         .catch(() => granted(false));
     }),
     onTaken: (stop) => { stopHere = stop; },
-    close: () => { release(); channel?.close(); },
+    stoppedThere: () => Date.now() - releasedAt < RELEASED_WITHIN_MS,
+    close: () => { free(); channel?.close(); },
   };
 }
 

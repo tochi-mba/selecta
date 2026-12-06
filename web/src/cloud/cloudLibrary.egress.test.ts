@@ -15,13 +15,14 @@ import { cloudExportParts } from './cloudExport';
 // routes listed here, and no body carries audio, a file or folder name, or a path. Extend ALLOWED
 // with each new request a cloud library feature makes, and a case that makes it.
 //
-// cloud.one_mixer (Phase 4): saving a mix with cloud songs as a file here asks the account for
-// nothing (the songs are read through the player's resolver, which this file stands in for); "Make
-// the file in your cloud library" asks for the export by catalogue song id, then its state.
+// Saving a mix with cloud songs as a file here (Phase 4, every account's since T-20261126-73f9)
+// asks the account for nothing (the songs are read through the player's resolver, which this file
+// stands in for); "Make the file in your cloud library" asks for the export by catalogue song id,
+// then its state.
 
 /** Every request the cloud library code here may make of the account, and nothing else. */
 const ALLOWED: ReadonlyArray<[string, RegExp]> = [
-  // cloud.one_mixer: the export by catalogue song ids, and the job it made by its id
+  // making the file in the cloud library: the export by catalogue song ids, and the job by its id
   ['POST', /^\/hosted\/mixes\/export$/],
   ['GET', /^\/hosted\/exports\/[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/],
   // cloud.catalogue_play: the catalogue by page, the uploads by page (only when the server does
@@ -32,13 +33,14 @@ const ALLOWED: ReadonlyArray<[string, RegExp]> = [
   // library.places: removing songs from the cloud library, by catalogue song ids alone
   ['POST', /^\/assets\/remove$/],
   // cloud.studio_seams: one transition by its two catalogue song ids, its planned move and a lane
+  // (and, with cloud.data_saver, `lite: true`: compressed copies wanted, nothing of this device)
   ['POST', /^\/hosted\/seams$/],
 ];
 
 /** The body keys each request may carry, and nothing else. */
-const BODY_KEYS: Record<string, string[]> = { '/assets/remove': ['song_ids'], '/hosted/seams': ['a', 'b', 'move', 'lane', 'used_moves', 'recent_moves', 'shape', 'played', 'at', 'leave_after'] };
+const BODY_KEYS: Record<string, string[]> = { '/assets/remove': ['song_ids'], '/hosted/seams': ['a', 'b', 'move', 'lane', 'used_moves', 'recent_moves', 'shape', 'played', 'at', 'leave_after', 'lite'] };
 
-const FLAGS = { 'cloud.local_export': true, 'cloud.one_mixer': true, 'cloud.hosted_render': true, 'cloud.device_render': false };
+const FLAGS = { 'cloud.local_export': true, 'cloud.hosted_render': true, 'cloud.device_render': false };
 const item = (song_id: number, position: number): MixItem => ({ position, song_id, artist: 'Rex', title: `Song ${song_id}`, duration: 120, bpm: null, key: null, locked: false, seam: null });
 const MIX: MixData = { mix: [item(1, 0), item(2, 1), item(3, 2)], name: 'C:\\Users\\rex\\Music\\Friday', can_undo: false };
 
@@ -73,7 +75,7 @@ afterEach(() => {
   setFlags(null);
 });
 
-describe('the cloud library’s requests (cloud.one_mixer)', () => {
+describe('the cloud library’s requests (saving a mix as a file)', () => {
   it('saving a mix with cloud songs as a file here asks the account for nothing', async () => {
     const { sent, cloud } = watched();
     const resolver: MediaResolver = async (songId) => ({ id: songId, source: 'hosted', data: async () => new ArrayBuffer(16) });
@@ -105,11 +107,11 @@ describe('the cloud library’s requests (cloud.one_mixer)', () => {
     heldTo(sent);
   });
 
-  it('asks for nothing when a song is outside the cloud library, or with the flag off', async () => {
+  it('asks for nothing when a song is outside the cloud library, or without the cloud studio', async () => {
     const { sent, cloud } = watched();
     const family = exportFamily({ workspaceId: 'ws-1', cloud, mix: async () => MIX, inCloud: async () => new Set([1, 3]) });
     await expect(family.answer('POST', '/exports/cloud', new URLSearchParams(), { method: 'POST' })).rejects.toMatchObject({ code: 'not_in_cloud' });
-    setFlags({ ...FLAGS, 'cloud.one_mixer': false });
+    setFlags({ ...FLAGS, 'cloud.hosted_render': false });
     await expect(family.answer('POST', '/exports/cloud', new URLSearchParams(), { method: 'POST' })).rejects.toMatchObject({ code: 'flag_off' });
     expect(sent).toEqual([]);
   });

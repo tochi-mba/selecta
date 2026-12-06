@@ -189,6 +189,8 @@ test('MP-0276-04 pure lime only marks a main action, focus, selection, playing o
     '.now .display', '.chord-strip .now', '.studio-ruler .now', '.studio-cell.now', '.rendering', '.queued', '.status-working',
     '.status-needs-action', '.request-attention', '.attention', '.current-word', '.mini-progress', '.seam-mark', '.handoff.active',
     '.handoff-progress', '.beat-pips', '.countdown-track', '.skip-link', '.setup-steps [aria-current]', '.wanted', '.pending-line',
+    // a theme card's small drawing of the main button, in that theme's own main-action fill (66d1c7fb)
+    '.ic-pane-button',
   ].join(', ');
   const readings = [];
   for (const theme of THEMES) {

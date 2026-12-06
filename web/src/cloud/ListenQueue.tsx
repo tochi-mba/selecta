@@ -10,12 +10,17 @@ import { Icon } from '../ui/Icon';
 import { CoverArt } from '../views/CoverArt';
 import { useFeelPart } from '../views/feelBits';
 import { sendCoverToHero } from '../views/coverToHero';
+import { songEditsOn } from './songEdits';
 
 /** How many later songs show before "Show all". */
 const SHORT = 4;
 
 /** Listen's queue after the next song: what plays later, each one a press away. The next song
- * itself, with its transition, is Listen's own Up Next card above this. */
+ * itself, with its transition, is Listen's own Up Next card above this.
+ *
+ * Each time is the whole song. With song edits (planner.song_edits) a song's edit is asked only as
+ * its own transition out is planned, so a later song's edit is not known here: the queue says its
+ * times are the songs as recorded instead of showing a length it can't promise (T-20261204-6ddf). */
 export function ListenQueue({ mix, now, player }: { mix: readonly MixItem[]; now: Pick<NowState, 'position'>; player: Pick<PlayerLike, 'playFrom'> }) {
   const id = useId();
   const [all, setAll] = useState(false);
@@ -54,6 +59,7 @@ export function ListenQueue({ mix, now, player }: { mix: readonly MixItem[]; now
   return (
     <section className="listen-queue" aria-labelledby={id}>
       <h2 className="eyebrow" id={id}>Later <span className="soft">· {countOf(later.length, 'song')}</span></h2>
+      {songEditsOn() && <p className="hint">Times are each song as recorded. An edit can make a song play shorter or longer.</p>}
       <ol ref={list}>
         {shown.map((item, offset) => {
           const place = first + offset;

@@ -41,7 +41,16 @@ async function openStudio(page: Page) {
   await openInspector(page);
   await page.getByRole('tab', { name: 'Studio' }).click();
   await page.getByRole('button', { name: 'Open the Studio' }).click();
-  await expect(page.locator('.studio-cell').first()).toBeVisible({ timeout: 60_000 });
+  await detailedGrid(page);
+}
+
+/** A phone opens the Studio on Shape, the guided view, which draws no squares (85ea484c), so the
+ * squares are waited for once the detailed grid is chosen. */
+async function detailedGrid(page: Page) {
+  const modes = page.getByRole('group', { name: 'Studio editor mode' });
+  await expect(modes).toBeVisible({ timeout: 60_000 });
+  await modes.getByRole('button', { name: 'Detailed grid' }).click();
+  await expect(page.locator('.studio-cell').first()).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -271,7 +280,7 @@ test('MP-0274-06 the context bar, editor scope, inspector and Studio ruler never
     }
     await page.getByRole('tab', { name: 'Studio' }).click();
     await page.getByRole('button', { name: 'Open the Studio' }).click();
-    await expect(page.locator('.studio-cell').first()).toBeVisible({ timeout: 60_000 });
+    await detailedGrid(page);
     const studio = await page.evaluate(chrome);
     expect(studio.ruler!.top, `ruler under the Studio head at ${width}px`).toBeGreaterThanOrEqual(studio.studioHead!.bottom);
     // the ruler's sticky name holds the grid's left edge as the bars scroll past it

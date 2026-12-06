@@ -1,3 +1,4 @@
+import { flagOn } from '../flags';
 import type { PlayerLike } from '../playerContract';
 import { prefs } from '../state/prefs';
 import { createFeatureTracker, createFrameSource, MAX_FLASHES_PER_SECOND, type BeatGrid, type Features } from './musicFeatures';
@@ -14,8 +15,11 @@ import { feelOn, onFeelChange } from './root';
  *
  * It reads the same frames and runs the same feature tracker as the Listen visualizer
  * (feel/musicFeatures.ts), through the player's read-only taps or spectrum. Where the player has
- * none (the hosted dock's audio element, or the music playing on another device) the bus stays
- * idle and only the ambient hue is shown (feel/hue.ts).
+ * none (the hosted dock's audio element, or the music playing on another device) it runs on the
+ * song clock instead (flag `app.feel_ambient_clock`, T-20261203-e377): the ambient layer drifts at
+ * a steady pace set by the song's analysed energy, and on each beat of the song's analysed grid,
+ * when the Listen page has given it one, the chrome pulses and the layer swells. No beat is made
+ * up: without a grid nothing pulses, and with the music stopped everything holds still.
  *
  * The global CSS switch for reduced motion does not reach script animations, so the bus gates
  * itself: it runs only while `feelOn('music')` (which is off under Still, reduced motion and both
@@ -132,6 +136,14 @@ let lastEnergy = -Infinity;
 let offFeel: (() => void) | null = null;
 
 let ambientPhase = 0;
+
+/** The song clock, for a player with nothing to measure (`clockFrame`). */
+const CLOCK_LEVEL = 0.4;
+/** How long the layer's swell on a grid beat lasts. */
+const CLOCK_SWELL_MS = 250;
+let songEnergy: number | null = null;
+let clockAt: number | null = null;
+let clockBeat = -Infinity;
 
 /** The ambient layers, as a live list: a layer feel/hue.ts adds for a hand-over is in it at once,
  * so it drifts in step with the one under it instead of sitting still until a cache expires. */
@@ -258,6 +270,8 @@ function halt() {
   lastEvent = -Infinity;
   gaps.length = 0;
   beatCount = 0;
+  clockAt = null;
+  clockBeat = -Infinity;
 }
 
 function schedule(delay = 0) {
@@ -317,6 +331,11 @@ function play(target: Target, level: number, duration: number, bands: readonly n
 function pulse(features: Features, now: number) {
   const level = beatOf(features);
   if (level === null) return;
+  pulseAt(level, features.bands, now);
+}
+
+/** One beat of `level` (0 to 1) on every registered target, under the three-a-second cap. */
+function pulseAt(level: number, bands: readonly number[], now: number) {
   if (Number.isFinite(lastEvent)) {
     const gap = now - lastEvent;
     if (gap > 200 && gap < 2000) {
@@ -336,7 +355,7 @@ function pulse(features: Features, now: number) {
     if (subtle && !PLAYER_KINDS.includes(target.kind)) continue;
     const longest = MUSIC_MOTIONS[target.kind].maxMs;
     const duration = Math.round(beatMs !== null ? Math.min(longest, beatMs * BEAT_SHARE) : longest);
-    play(target, level, duration, features.bands, now);
+    play(target, level, duration, bands, now);
   }
   // the aurora's low pool answers the same beat, under the same three-a-second cap; Subtle keeps
   // only the player's own targets, so it leaves the pool to drift
@@ -345,7 +364,7 @@ function pulse(features: Features, now: number) {
   }
 }
 
-function energy(features: Features, now: number) {
+function energy(features: PoolInput, now: number) {
   if (now - lastEnergy < ENERGY_MS) return;
   lastEnergy = now;
   const value = fixed(Math.round(features.loudness * 100) / 100);
@@ -398,12 +417,20 @@ function tick(timestamp: number) {
   const started = performance.now();
   const input = source.read(started, grid);
   if (!input) {
-    // nothing measurable (the analyser is not running yet, or the music is elsewhere): stay still
+    // nothing measurable (the hosted dock's audio element, or the music elsewhere): the song clock
     tracker.reset();
     lastPhase = null;
+    if (flagOn('app.feel_ambient_clock')) {
+      clockFrame(started);
+      // a grid's beats are caught on the next frame; without one, the drift needs no more than this
+      if (grid) schedule();
+      else schedule(ENERGY_MS);
+      return;
+    }
     schedule(IDLE_MS);
     return;
   }
+  clockAt = null;
   const features = tracker.update(input);
   if (!features.silent) {
     pulse(features, started);
@@ -486,6 +513,50 @@ export function registerBeatTarget(element: HTMLElement, kind: BeatKind): () => 
   };
 }
 
+/** The first index in a sorted list whose value is above `after`. */
+function firstAfter(sorted: readonly number[], after: number): number {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sorted[middle] > after) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+/** One frame on the song clock, for a player with nothing to measure: the layer drifts at the
+ * song's own steady level, and a beat of the analysed grid passed since the last frame (never
+ * across a seek) pulses the chrome and swells the layer for a moment. */
+function clockFrame(now: number) {
+  const time = player?.state.songTime;
+  const known = typeof time === 'number' && Number.isFinite(time);
+  const from = clockAt;
+  clockAt = known ? time : null;
+  const level = songEnergy === null ? CLOCK_LEVEL : 0.25 + 0.35 * songEnergy;
+  let beat: number | null = null;
+  if (grid && known && from !== null && time > from && time - from < 1) {
+    const index = firstAfter(grid.beats, from);
+    const at = grid.beats[index];
+    if (at !== undefined && at <= time) {
+      const downbeat = grid.bars.some((bar) => Math.abs(bar - at) < 0.02);
+      beat = downbeat ? 1 : 0.7;
+    }
+  }
+  if (beat !== null) clockBeat = now;
+  const swell = Number.isFinite(clockBeat) ? Math.max(0, 1 - (now - clockBeat) / CLOCK_SWELL_MS) : 0;
+  const loudness = clamp01(level + 0.25 * swell);
+  const bands = [loudness, loudness, level, level, level * 0.8, level * 0.6];
+  if (beat !== null) pulseAt(beat, bands, now);
+  energy({ loudness, bands }, now);
+}
+
+/** The playing song's analysed energy (0 to 1), which sets how fast the layer drifts on the song
+ * clock; null when it is not known. */
+export function setSongEnergy(next: number | null | undefined) {
+  songEnergy = typeof next === 'number' && Number.isFinite(next) ? clamp01(next) : null;
+}
+
 /** The analysed beat grid of the song on screen (the Listen page knows it), or null. Used only once
  * the tracker reports it is locked to the playing position. */
 export function setBeatGrid(next: BeatGrid | null) {
@@ -531,6 +602,8 @@ export function resetBeatBus() {
   waiting.clear();
   displaced.length = 0;
   grid = null;
+  songEnergy = null;
+  ambientPhase = 0;
   interval = FRAME_MS;
   cost = 0;
   costFrames = 0;

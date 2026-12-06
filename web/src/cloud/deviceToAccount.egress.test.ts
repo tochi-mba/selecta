@@ -214,7 +214,7 @@ describe('the seam report', () => {
     const channels = [new Float32Array(441_000).fill(0.25), new Float32Array(441_000).fill(-0.25)];
     const made = {
       status: 'clip', move: 'bass_swap_blend', option: 2, passed: true, nearMiss: false, fellBack: false, beatsAligned: true,
-      facts: { passed: true, failures: [] }, attempts: [], tookMs: 900, implementation: 'web-render-1+wsola-stretch-v1',
+      facts: { passed: true, failures: [] }, attempts: [], tookMs: 900, implementation: 'web-render-1+wsola-stretch-v1', variation: 'standard',
       rendered: { channels, sampleRate: 44_100, aStartSample: 4_410_000, bEndSample: 441_000, levels: { a: 1, b: 1 }, switchAt: 5, bWarp: { output: [0], source: [0] }, implementation: 'web-render-1+wsola-stretch-v1' },
     } as unknown as MadeSeam;
     const option = { move: 'bass_swap_blend', bars: 8, exit_cue: [64, 120, 'phrase', 1, 0], entry_cue: [8, 15, 'phrase', 1, 0] } as const;
@@ -233,7 +233,7 @@ describe('the seam report', () => {
     const body = calls[0].body as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual([
       'a', 'a_source_start', 'audit', 'b', 'b_source_end', 'bars', 'clip_seconds', 'clip_sha256', 'device_id', 'entry_bar', 'exit_bar',
-      'fell_back', 'fingerprint', 'implementation', 'move', 'near_miss', 'option', 'passed', 'tried',
+      'fell_back', 'fingerprint', 'implementation', 'move', 'near_miss', 'option', 'passed', 'tried', 'variation',
     ]);
     expect(body.clip_seconds).toBe(10);
     expect(body.clip_sha256).toMatch(/^[0-9a-f]{64}$/);

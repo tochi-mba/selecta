@@ -438,11 +438,18 @@ def path_ran(rows: list[dict]) -> str:
 
 
 def path_versions(asked: str) -> tuple[str, str]:
-    """The prompt and tool schema versions this checkout pins on the path asked for."""
-    from selecta.lucy import cloud_prompt, cloud_tools, cloud_weft
+    """The prompt and tool schema versions this checkout pins on the path asked for, with the
+    page jobs and the memory operations bound as this build's flags say (`cloud_jobs`), as a
+    turn binds them."""
+    from selecta import flags
+    from selecta.lucy import cloud_jobs, cloud_prompt, cloud_tools, cloud_weft
 
     if asked == PLANS:
-        return cloud_weft.prompt_version(), cloud_weft.binding(proposals_on=True).version
+        states = flags.effective()
+        jobs = cloud_jobs.FLAG in states and states[cloud_jobs.FLAG].on
+        memory = jobs and cloud_jobs.MEMORY_FLAG in states and states[cloud_jobs.MEMORY_FLAG].on
+        return cloud_weft.prompt_version(), cloud_weft.binding(
+            proposals_on=True, jobs=jobs, memory=memory).version
     return cloud_prompt.PROMPT_VERSION, cloud_tools.TOOL_SCHEMA_VERSION
 
 

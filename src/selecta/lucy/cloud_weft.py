@@ -73,11 +73,11 @@ from selecta.lucy.cloud_turns import Round, Stopped, _model_history
 from selecta.lucy.cloud_words import (
     CUT_OFF,
     LAST_ROUND,
-    TURN_CAP_WORDS,
     StepDone,
     _right_now,
     _tell,
     builtin_why,
+    cap_words,
     plan_already_ran,
     plan_follow_ups,
     plan_host_words,
@@ -218,6 +218,9 @@ class Binding:
     """Whether the memory operations are offered (`cloud_memory_ops`)."""
     actions: bool = False
     """Whether Lucy's one-click actions are offered (`lucy.actions`, `cloud_actions`)."""
+    account: bool = True
+    """With the actions offered, whether those that need the account mix are too
+    (`cloud_actions.ACCOUNT_KINDS`); always True with the actions off."""
 
     @property
     def version(self) -> str:
@@ -227,21 +230,24 @@ class Binding:
 
 def binding(*, proposals_on: bool, dialect: str | None = None, ops: str | None = None,
             slice: str = "", jobs: bool = False, memory: bool = False,
-            actions: bool = False) -> Binding:
+            actions: bool = False, account: bool = True) -> Binding:
     """The tool for these choices; left out, the dialect and the operation set come from the
     environment (`SELECTA_LUCY_PLAN_DIALECT`, `SELECTA_LUCY_PLAN_OPS`), else the defaults.
     `slice` adds a page's own operations (`cloud_jobs.slices`); "" offers the common ones only,
     the tool every turn had before page slices. `jobs` offers each page's jobs on its page and
     `memory` the memory operations on every page; with both off the tool is exactly the one
     before phase 5. `actions` offers the one-click actions (`cloud_actions`), only with
-    proposals on; off, the tool is exactly the one before them."""
+    proposals on; off, the tool is exactly the one before them. `account` False (no account
+    mix) offers only the actions that leave the mix alone."""
     dialect = dialect if dialect in DIALECTS else _asked(DIALECT_ENV, DIALECTS)
     ops = ops if ops in OPS else _asked(OPS_ENV, OPS)
     slice = slice if slice in cloud_jobs.slices(jobs) else ""
     actions = actions and proposals_on
+    account = account or not actions
     allowed, variant = cloud_ops.include_for(proposals_on=proposals_on)
     sliced = cloud_actions.include_for(
-        cloud_jobs.include_for(allowed, slice=slice, jobs=jobs, memory=memory), actions=actions)
+        cloud_jobs.include_for(allowed, slice=slice, jobs=jobs, memory=memory), actions=actions,
+        account=account)
 
     def include(operation: Any) -> bool:
         if ops == "trimmed" and operation.name in TRIMMED_OUT:
@@ -249,10 +255,12 @@ def binding(*, proposals_on: bool, dialect: str | None = None, ops: str | None =
         return sliced(operation)
 
     named = (f"{variant}-{ops}" + ("-jobs" if jobs else "") + ("-memory" if memory else "")
-             + (f"-{slice}" if slice else "") + ("-actions" if actions else ""))
+             + (f"-{slice}" if slice else "") + ("-actions" if actions else "")
+             + ("" if account else "-own"))
     text = cloud_ops.bundle().bound(include=include, variant=named, dialect=dialect,
                                     name=TOOL_NAME)
-    return Binding(dialect, ops, proposals_on, include, text, slice, jobs, memory, actions)
+    return Binding(dialect, ops, proposals_on, include, text, slice, jobs, memory, actions,
+                   account)
 
 
 def binding_for(version: str, proposals_on: bool) -> Binding:
@@ -262,7 +270,7 @@ def binding_for(version: str, proposals_on: bool) -> Binding:
     first = binding(proposals_on=proposals_on)
     if first.version == version:
         return first
-    for actions in (False, True):
+    for actions, account in ((False, True), (True, True), (True, False)):
         for jobs in (False, True):
             for memory in (False, True):
                 for slice in ("", *cloud_jobs.slices(jobs)):
@@ -270,7 +278,7 @@ def binding_for(version: str, proposals_on: bool) -> Binding:
                         for ops in OPS:
                             other = binding(proposals_on=proposals_on, dialect=dialect,
                                             ops=ops, slice=slice, jobs=jobs, memory=memory,
-                                            actions=actions)
+                                            actions=actions, account=account)
                             if other.version == version:
                                 return other
     log.warning("Cloud Lucy: no tool text matches the pinned version %s; using today's", version)
@@ -282,19 +290,25 @@ def pinned(plan: gateway.TurnPlan) -> bool:
     return (plan.tool_schema_version or "").startswith(VERSION_PREFIX)
 
 
-def prompt_version(actions: bool = False) -> str:
-    """The prompt version pinned for a plan-path turn: its own with the actions offered."""
-    return cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS if actions else cloud_prompt.PLAN_PROMPT_VERSION
+def prompt_version(actions: bool = False, account: bool = True) -> str:
+    """The prompt version pinned for a plan-path turn: its own with the actions offered, and
+    its own again with only those that leave the mix alone (no account mix)."""
+    if not actions:
+        return cloud_prompt.PLAN_PROMPT_VERSION
+    return (cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS if account
+            else cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS_OWN)
 
 
 def versions(conn: Connection, workspace_id: str, conversation_id: str | None,
              proposals_on: bool | None = None, slice: str = "", jobs: bool = False,
-             memory: bool = False, actions: bool = False) -> tuple[str, str]:
+             memory: bool = False, actions: bool = False,
+             account: bool = True) -> tuple[str, str]:
     """The prompt and tool schema versions to pin for a plan-path turn. `proposals_on` is the
     person's own choice; left out, it is read for the conversation's owner. `slice` is the
     page slice routing chose (`cloud_route`); `jobs` and `memory` say whether the page jobs and
     the memory operations are on for the account (`cloud_jobs`); `actions` whether
-    `lucy.actions` is, which also needs the person's proposals and saving on."""
+    `lucy.actions` is, which also needs the person's proposals and saving on; `account`
+    whether the account mix is in use (`cloud_actions.account_on`)."""
     user = None
     if proposals_on is None or actions:
         user = None if conversation_id is None else conn.scalar(
@@ -307,8 +321,9 @@ def versions(conn: Connection, workspace_id: str, conversation_id: str | None,
     if actions and phases is not None:
         actions = bool(phases["commit"])
     actions = actions and bool(proposals_on)
-    return prompt_version(actions), binding(proposals_on=proposals_on, slice=slice, jobs=jobs,
-                                            memory=memory, actions=actions).version
+    return prompt_version(actions, account), binding(
+        proposals_on=proposals_on, slice=slice, jobs=jobs, memory=memory, actions=actions,
+        account=account).version
 
 
 # One turn --------------------------------------------------------------------------------
@@ -587,6 +602,7 @@ class PlanTurn:
         return [
             cloud_prompt.plan_instructions(facts, cloud_cansee.for_turn(self.data, facts),
                                            actions=self.binding.actions,
+                                           account=self.binding.account,
                                            auto_apply=self.auto_apply),
             cloud_prompt.dynamic(self.data.library(),
                                  dt.datetime.now(dt.UTC).strftime("%A %d %B %Y"),
@@ -627,10 +643,8 @@ class PlanTurn:
             job.capped = True
             said = plan_host_words(done)
             if said:
-                await writer.write(("\n\n" if writer.text() else "") + said)
-            await writer.write(TURN_CAP_WORDS if plan.enforced else
-                               "\n\n(I stopped here: that was as much work as one message "
-                               "allows.)")
+                await writer.paragraph(said)
+            await writer.paragraph(cap_words(plan.enforced, writer.text()))
 
         while True:
             if writer.stopped():
@@ -639,8 +653,8 @@ class PlanTurn:
                 events.emit("run.limit", {"limit": "cycles", "used": cycles,
                                           "max": limits.max_cycles,
                                           "text": "Lucy reached its limit of work rounds."})
-                await writer.write("\n\n(I stopped after a few rounds of work, my limit for "
-                                   "one message. Say \"continue\" to keep going.)")
+                await writer.paragraph("(I stopped after a few rounds of work, my limit for "
+                                       "one message. Say \"continue\" to keep going.)")
                 break
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -673,7 +687,7 @@ class PlanTurn:
                                       "tokens_out": usage["tokens_out"], "cost_usd": spent,
                                       "estimated": False})
             if result.stop == "refusal":
-                await writer.write("\n\n(I can't help with that one.)")
+                await writer.paragraph("(I can't help with that one.)")
                 break
             if not result.calls:
                 if result.stop == "max_tokens" and not cut_once and cycles < limits.max_cycles:
@@ -681,7 +695,7 @@ class PlanTurn:
                     _tell(messages, CUT_OFF)
                     continue
                 if result.stop == "max_tokens":
-                    await writer.write("\n\n(That answer got too long; ask me for the rest.)")
+                    await writer.paragraph("(That answer got too long; ask me for the rest.)")
                 break
             events.state("running_tools", cycles, self.steps_run)
             before = len(self.ran)
@@ -835,7 +849,7 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
     pinned_tool = binding_for(plan.tool_schema_version, job.proposals_on)
     # with the actions pinned at admission, Lucy reads and changes the account mix that plays
     # (`cloud.account_mixes`); else the browser's recipes, as before
-    ctx.account = pinned_tool.actions and all(
+    ctx.account = pinned_tool.actions and pinned_tool.account and all(
         decided(flag_id) for flag_id in cloud_actions.ACCOUNT_FLAGS)
     kept = cloud_plans.TurnPlans(job.engine, job.workspace_id, job.conversation_id, job.turn_id,
                                  keep=decided(cloud_plans.FLAG))
@@ -848,7 +862,9 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
     kept.results = runtime.store
     turn = PlanTurn(
         job=job, events=events, stopped=stopped,
-        data=cloud_port.CloudData(ctx, measured=measured, facts=facts, tags=tags), bundle=bundle,
+        data=cloud_port.CloudData(ctx, measured=measured, facts=facts, tags=tags,
+                                  room_requests=decided(cloud_port.REQUESTS_FLAG)),
+        bundle=bundle,
         runtime=runtime, binding=pinned_tool,
         notes=notes, session=job.turn_id, facts=facts, allowance=allowance,
         plan_steps=PLAN_STEPS[tier], turn_steps=TURN_STEPS[tier], plans=kept,

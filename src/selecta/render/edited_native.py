@@ -16,7 +16,9 @@ is the edit that was heard.
 hosted export's worker, `workers.export_join`, streams the same rule): each part already carries
 the samples its join overlaps, and each join crossfades the last `n` samples of one part with the
 first `n` of the next, linearly for a rendered seam (the player's `renderedJoins`, `trunc(0.03 *
-rate)` samples from `linspace(1, 0, n)`) or equal-power for an edit.
+rate)` samples from `linspace(1, 0, n)`) or equal-power for an edit, and for a hand-off whose
+render failed: the player's three-second fallback fade (`fade_samples`), the next song starting
+from its first sample as the one before plays its last three seconds.
 """
 
 from __future__ import annotations
@@ -28,6 +30,10 @@ import numpy as np
 
 EDIT_RAMP_SECONDS = 0.01
 SEAM_RAMP_SECONDS = 0.03
+FADE_RAMP_SECONDS = 3.0
+"""The player's fallback fade where a hand-off failed (`web/src/dsp/crossfade.ts`
+`FALLBACK_FADE_SECONDS`, played by `engine/scheduler.ts fadeInto`): the next song starts this long
+before the one before it ends, one rising and the other falling, equal-power."""
 LINEAR = "linear"
 EQUAL_POWER = "equal_power"
 
@@ -45,6 +51,11 @@ def ramp_samples(rate: int) -> int:
 def seam_samples(rate: int) -> int:
     """Samples in one rendered seam's join: 1,323 at 44.1 kHz (renderedSeam.ts `joinSamples`)."""
     return math.trunc(SEAM_RAMP_SECONDS * rate)
+
+
+def fade_samples(rate: int) -> int:
+    """Samples in one failed hand-off's fade: 132,300 at 44.1 kHz."""
+    return js_round(FADE_RAMP_SECONDS * rate)
 
 
 def equal_power(count: int) -> tuple[np.ndarray, np.ndarray]:
@@ -144,10 +155,12 @@ def overlap_join(
 __all__ = [
     "EDIT_RAMP_SECONDS",
     "EQUAL_POWER",
+    "FADE_RAMP_SECONDS",
     "LINEAR",
     "SEAM_RAMP_SECONDS",
     "edited",
     "equal_power",
+    "fade_samples",
     "js_round",
     "linear",
     "overlap_join",

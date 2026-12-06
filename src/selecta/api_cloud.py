@@ -293,7 +293,7 @@ _SELF_ONLY_ROUTES = frozenset({
     ("POST", "/api/onboarding/complete"), ("POST", "/api/account/sign-out-everywhere"),
     ("POST", "/api/account/problem-report"), ("DELETE", "/api/account"),
     ("POST", "/api/business/pilot-interest"), ("POST", "/api/admin/session"),
-    ("GET", "/api/business/pricing"),
+    ("GET", "/api/business/pricing"), ("POST", "/api/account/verification-email"),
 })
 _principal = identity_routes.principal_or_refusal
 

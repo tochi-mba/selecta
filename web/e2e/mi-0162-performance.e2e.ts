@@ -1,5 +1,5 @@
 import { APIRequestContext, BrowserContext, expect, Page, test } from '@playwright/test';
-import { resetMix, rewriteJson } from './helpers';
+import { JUMP, resetMix, rewriteJson } from './helpers';
 import { browserLine, frameWindow, installProbe, interactionsSince, mark, type FrameWindow } from './perf-probe';
 
 /**
@@ -288,7 +288,7 @@ test('MI-0162-03 a seam stays contiguous on the audio clock with a busy main thr
   const wallBegun = Date.now();
   const [clockBegun] = await page.evaluate(() => window.mi0162Audio.contexts.map((context) => context.currentTime));
   const earlier = await page.evaluate(() => window.mi0162Audio.sources.length);
-  await page.getByRole('button', { name: 'Jump to the transition' }).click();
+  await page.getByRole('button', { name: JUMP }).click();
   await expect(page.getByText('Jumped to just before the seam.')).toBeVisible();
   await go(page, '/library');
   const search = page.getByRole('searchbox', { name: 'Search your library' }).or(page.getByRole('textbox', { name: 'Search your library' })).first();

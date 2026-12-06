@@ -17,6 +17,7 @@ from test_cloud_storage_fakes import FakeS3, Limits, Quota, r2_would_accept
 from selecta.persistence import transaction
 from selecta.storage.objects import GiB, MiB, ObjectHead, Part, R2Error, R2NotFound
 from selecta.storage.parts import MAX_PARTS, PART_SIZE, check_parts
+from selecta.storage.ports import QuotaExceeded
 from selecta.storage.schema import upload_sessions
 from selecta.storage.uploads import (
     SESSION_TTL,
@@ -386,6 +387,14 @@ def test_property_completion_succeeds_exactly_when_the_r2_rules_hold_and_the_tot
 class RealQuota:
     def reserve(self, conn, workspace_id, size, session_id):
         return real_quota.reserve(conn, workspace_id, size, session_id).id
+
+    def reserve_many(self, conn, workspace_id, wanted):
+        return [
+            QuotaExceeded(workspace_id, size, found.usage.available_bytes, str(found))
+            if isinstance(found, real_quota.QuotaExceeded) else found.id
+            for found, (_session, size) in zip(
+                real_quota.reserve_many(conn, workspace_id, wanted), wanted, strict=True)
+        ]
 
     def commit(self, conn, reservation_id):
         real_quota.commit(conn, reservation_id)

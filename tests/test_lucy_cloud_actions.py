@@ -76,6 +76,12 @@ def _actions(cloud, talk: str, token: str = ALICE) -> list[dict]:
     return got.json()["actions"]
 
 
+def _read_only(cloud, talk: str, token: str = ALICE) -> dict[str, str]:
+    got = cloud["client"].get(f"/api/lucy-cloud/conversations/{talk}", headers=_auth(token))
+    assert got.status_code == 200, got.text
+    return got.json()["actions_read_only"]
+
+
 def _press(cloud, action: str, what: str, token: str = ALICE, **body: Any):
     return cloud["client"].post(f"/api/lucy-cloud/actions/{action}/{what}",
                                 headers=_auth(token), json=body or None)
@@ -378,9 +384,13 @@ def test_the_kind_permission_lucy_off_and_the_flag_each_refuse(lucy, monkeypatch
     _plan(_turn(lucy, talk), [{"id": "cut", "op": "proposals.change",
                                "input": {"remove": "$mix[3]"}}])
     (card,) = _actions(lucy, talk)
+    assert _read_only(lucy, talk) == {}
     monkeypatch.setitem(cloud_actions.PERMISSIONS, "mix.apply", "members.nothing")
+    # the snapshot says so before any press, in the words a press would get
+    assert _read_only(lucy, talk) == {"mix.apply": cloud_actions.NOT_ALLOWED_WORDS}
     refused = _press(lucy, card["id"], "accept", idempotency_key="k1")
     assert refused.status_code == 403 and refused.json()["detail"]["code"] == "not_allowed"
+    assert refused.json()["detail"]["message"] == cloud_actions.NOT_ALLOWED_WORDS
     monkeypatch.undo()
     off = lucy["client"].put("/api/lucy-cloud/settings", headers=_auth(ALICE),
                              json={"enabled": False})
@@ -392,6 +402,7 @@ def test_the_kind_permission_lucy_off_and_the_flag_each_refuse(lucy, monkeypatch
     refused = _press(lucy, card["id"], "accept", idempotency_key="k1")
     assert refused.status_code == 403 and refused.json()["code"] == "flag_off"
     assert _actions(lucy, talk) == []  # the snapshot carries no cards with the flag off
+    assert _read_only(lucy, talk) == {}
     assert _mix(lucy) == [a, b, c]
 
 

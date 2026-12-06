@@ -118,8 +118,8 @@ Four workflows live in `.github/workflows/`. `test.yml` runs on every pull reque
 | Lint (Linux) | Ruff, the file-length rule, and no live credential in any tracked file | |
 | Checklist evidence (Linux) | No ticked checklist box without `Evidence:` | |
 | Web (Linux) | Vitest and the production build | |
-| Cloud / PostgreSQL (Linux, 3 shards) | Cloud tests on SQLite and PostgreSQL with branch coverage; `verify` combines the shards and runs the coverage gate | Lint |
-| Python shards (Windows) | Every test on SQLite, 70% repository coverage | Lint |
+| Cloud / PostgreSQL (Linux, 4 shards) | Cloud tests on SQLite and PostgreSQL with branch coverage; `verify` combines the shards and runs the coverage gate | Lint |
+| Python shards (Windows, 4 shards) | Every test on SQLite, 70% repository coverage | Lint |
 | Edge E2E and Flags (Windows) | Playwright on Edge, and the flag reflow sweep | Lint, Web |
 | Cloud E2E (Linux) | Every cloud browser test, on Edge, against the one cloud test server (`pnpm e2e:cloud`) | Lint, Web |
 

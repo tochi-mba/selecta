@@ -84,6 +84,10 @@ class RoomEntitlement:
     # for this month are used, say) and the words that name the plan or pass that opens more.
     refusal: str | None = None
     message: str | None = None
+    # T-20261130-b4c0: the Rooms flags the room opens with (its plan's, a pass's or the free
+    # room's). They are copied into the room's settings and kept until it ends, whatever
+    # happens to the plan meanwhile (`rooms.keep_opening_features`).
+    room_flags: frozenset[str] = frozenset()
 
 
 class PlanPort(Protocol):

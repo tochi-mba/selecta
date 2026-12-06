@@ -25,7 +25,7 @@ from test_cloud_upload_api import (
     _send,
     _the_api_checks_uploads,  # noqa: F401 (autouse)
 )
-from upload_hostile_files import GOOD, HOSTILE, flac, has_ffmpeg, m4a
+from upload_hostile_files import GOOD, HOSTILE, READ_AS, flac, has_ffmpeg, m4a, opus
 
 from selecta.storage import api as upload_api
 from selecta.storage import audio_check
@@ -55,13 +55,32 @@ def test_each_hostile_file_is_refused_with_its_code_within_the_limits(tmp_path, 
     assert time.monotonic() - started < min(SLOW_START, DEFAULT_LIMITS.timeout_s)
 
 
-@pytest.mark.parametrize("fmt", list(GOOD))
-def test_real_files_of_every_format_are_kept(tmp_path, fmt):
-    path = GOOD[fmt](tmp_path / "song.bin")
+@pytest.mark.parametrize("name", list(GOOD))
+def test_real_files_of_every_format_are_kept(tmp_path, name):
+    path = GOOD[name](tmp_path / "song.bin")
     found = probe_in_sandbox(path)
+    fmt, rate = READ_AS.get(name, (name, 44_100))
     assert found.format == fmt
     assert found.duration_s == pytest.approx(3.0, abs=0.1)
-    assert found.sample_rate == 44_100 and found.size == path.stat().st_size
+    assert found.sample_rate == rate and found.size == path.stat().st_size
+
+
+@pytest.mark.parametrize("rate", [8_000, 16_000, 24_000])
+def test_opus_is_read_at_48_khz_whatever_rate_it_was_made_from(tmp_path, rate):
+    # mutagen gives Opus no sample rate, so every Opus upload was refused as bad_header until
+    # 2026-12-06. libsndfile decodes at the encoder's input rate when Opus can run at it, and
+    # the decode is still counted in full against a 48 kHz budget.
+    found = probe_in_sandbox(opus(tmp_path / "voice.opus", rate))
+    assert (found.format, found.sample_rate) == ("ogg", 48_000)
+    assert found.duration_s == pytest.approx(3.0, abs=0.1)
+
+
+def test_only_opus_may_decode_at_another_rate_than_its_header(tmp_path):
+    path = GOOD["ogg"](tmp_path / "song.ogg")  # Vorbis at 44.1 kHz
+    budget = audio_check._Budget(path.stat().st_size, 3.0, 48_000, 1, DEFAULT_LIMITS)
+    with pytest.raises(Rejected) as refused:
+        audio_check._decode_soundfile(str(path), budget)
+    assert refused.value.code == "format_mismatch"
 
 
 @pytest.mark.skipif(not has_ffmpeg(), reason="needs ffmpeg to make and decode AAC")
@@ -290,10 +309,12 @@ def test_each_hostile_file_is_refused_by_the_checks_themselves(tmp_path, name):
     assert refused.value.code == code
 
 
-@pytest.mark.parametrize("fmt", list(GOOD))
-def test_the_checks_keep_real_files(tmp_path, fmt):
-    found = audio_check.inspect(str(GOOD[fmt](tmp_path / "song.bin")), DEFAULT_LIMITS)
+@pytest.mark.parametrize("name", list(GOOD))
+def test_the_checks_keep_real_files(tmp_path, name):
+    found = audio_check.inspect(str(GOOD[name](tmp_path / "song.bin")), DEFAULT_LIMITS)
+    fmt, rate = READ_AS.get(name, (name, 44_100))
     assert found["format"] == fmt and found["duration_s"] == pytest.approx(3.0, abs=0.1)
+    assert found["sample_rate"] == rate
 
 
 @pytest.mark.skipif(not has_ffmpeg(), reason="needs ffmpeg to make and decode AAC")

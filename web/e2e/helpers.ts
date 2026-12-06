@@ -59,6 +59,10 @@ export async function spyOnAudio(page: Page) {
   });
 }
 
+/** Listen's jump button. Someone who has heard no blend yet, as every fresh test home has, sees it
+ * as "Jump to your first blend" (mixes.first_peak, T-20261129-0765); after that it reads "Jump to
+ * the transition". */
+export const JUMP = /^Jump to (the transition|your first blend)$/;
 export const soundsStarted = (page: Page) => page.evaluate(() => window.audioSpy.started.length);
 /** Sounds started straight away: a song (re)starting, never a transition the player has queued
  * up ahead of its cue. A rendered seam is planned as soon as it is ready (its clip and the next song

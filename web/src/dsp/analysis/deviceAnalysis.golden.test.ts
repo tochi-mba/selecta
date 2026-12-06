@@ -20,6 +20,7 @@ type Features = {
   chromaBars: number[][]; mfccBars: number[][]; energyBars: number[]; rmsDbBars: number[]; lowShareBars: number[];
   onsetDensityBars: number[]; timbre: number[]; energy: number; sections: Section[];
   toneLowBars: number[]; toneHighBars: number[];
+  patternBars: number[]; swingBars: number[];
 };
 type Frames = {
   frames: number; tuning: number; sampleFrames: number[]; powerSum: number[]; logMel: number[][]; mfcc: number[][];
@@ -77,6 +78,10 @@ const rows = (flat: ArrayLike<number>, width: number) =>
   Array.from({ length: flat.length / width }, (_, row) => Array.from(flat).slice(row * width, row * width + width));
 
 const SLOW = 120_000;
+/** Measured 2.2e-6 at most: the pattern steps are onset peaks over their bar's strongest. */
+const PATTERN_TOLERANCE = 1e-5;
+/** Measured 4.7e-10 at most. */
+const SWING_TOLERANCE = 1e-6;
 
 describe('the golden fixtures', () => {
   it('cover the songs the generator wrote, at both rates, with and without a beat', () => {
@@ -187,6 +192,9 @@ describe.each(fixtures.map((fixture) => [fixture.song.name, fixture] as const))(
     expect(maxAbs(features.toneLowBars!, ref.toneLowBars)).toBeLessThan(1e-3);
     expect(maxAbs(features.toneHighBars!, ref.toneHighBars)).toBeLessThan(1e-3);
     expect(Array.from(facts.arrays!.tone_low_bars!)).toEqual(Array.from(features.toneLowBars!));
+    // the drum pattern and swing (T-20261126-14ff)
+    expect(maxAbs(features.patternBars!, ref.patternBars)).toBeLessThan(PATTERN_TOLERANCE);
+    expect(maxAbs(features.swingBars!, ref.swingBars)).toBeLessThan(SWING_TOLERANCE);
     rows(features.chromaBars, 12).forEach((bar, k) => expect(cosine(bar, ref.chromaBars[k])).toBeGreaterThanOrEqual(0.99999));
     expect(maxAbs(features.mfccBars, ref.mfccBars.flat())).toBeLessThan(1e-2);
     expect(maxAbs(features.timbre.subarray(0, 26), ref.timbre.slice(0, 26))).toBeLessThan(1e-2);
@@ -278,4 +286,36 @@ describe('the interim beat source', () => {
     expect(facts.row).toBeNull();
     expect(facts.error).toBe('no steady beat found');
   }, SLOW);
+});
+
+/** planner_core/fit.py: the planner's gates, set from Desktop-measured seams. */
+const STEADY_GRID = 0.8;
+const CLOSE_TEMPO = 0.045;
+
+describe('the planner’s gates read device facts as they read the Desktop’s (T-20261126-e99d)', () => {
+  // the steady-grid gate (grid confidence 0.8) and the close-tempo gate (4.5 percent) on every
+  // fixture and every pair of them, from this device's row against the Desktop's soxr row:
+  // measured, every verdict agrees (the nearest confidence to its gate, live-drift's 0.766, sits
+  // 0.034 under it against the 0.02 the grids may differ by), so no per-implementation scale
+  const rowsOf = () => fixtures.filter((fixture) => fixture.desktop.row).map((fixture) => ({
+    name: fixture.song.name,
+    device: measured(fixture).facts.row!,
+    desktop: fixture.desktop.row as Record<string, number>,
+  }));
+
+  it('gives every song the same steady-grid verdict', () => {
+    for (const { name, device, desktop } of rowsOf()) {
+      expect(device.grid_confidence >= STEADY_GRID, name).toBe(desktop.grid_confidence >= STEADY_GRID);
+    }
+  }, SLOW * 4);
+
+  it('gives every pair the same close-tempo verdict', () => {
+    const rows = rowsOf();
+    for (const a of rows) {
+      for (const b of rows) {
+        if (a === b) continue;
+        expect(Math.abs(a.device.bpm / b.device.bpm - 1) <= CLOSE_TEMPO, `${a.name} > ${b.name}`).toBe(Math.abs(a.desktop.bpm / b.desktop.bpm - 1) <= CLOSE_TEMPO);
+      }
+    }
+  }, SLOW * 4);
 });

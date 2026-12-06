@@ -3,7 +3,7 @@ import type { MixItem } from '../api';
 import { coverHueForSong } from '../media/coverLadder';
 import type { NowState } from '../player';
 import type { PlayerLike } from '../playerContract';
-import { beatBusSync, startBeatBus } from './beatBus';
+import { beatBusSync, setSongEnergy, startBeatBus } from './beatBus';
 import { artHue, endTravel, handoverProgress, publishAmbientHue, travelAmbient } from './hue';
 import { outputDelayMs, readOutputDelay, watchOutputDelay } from './outputDelay';
 import { feelOn, onFeelChange } from './root';
@@ -49,6 +49,10 @@ export function useMusicFeel({ player, now, song, next }: {
     if (phase === 'playing') readOutputDelay(player);
     beatBusSync();
   }, [phase, player]);
+
+  // where nothing can be measured the bus runs on the song clock, at this song's own pace (e377)
+  const songEnergy = song?.energy ?? null;
+  useEffect(() => { setSongEnergy(songEnergy); }, [songEnergy]);
 
   const songId = song?.song_id ?? null;
   const nextId = next?.song_id ?? null;

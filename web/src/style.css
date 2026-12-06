@@ -615,7 +615,9 @@ a.draft-open { color: var(--ink); text-decoration: none; }
    and ensure every interactive target clears the 44px touch floor at any viewport width. */
 @media (pointer: coarse) {
   :is(input, select, textarea) { font-size: var(--text-md); min-height: var(--control-height); }
-  :is(button, a.button, summary, .seam-actions button, .seam-move select, .moves button, .request-cancel, .request-preview button) { min-height: var(--control-height); }
+  /* every button is already here; the Requests buttons set their own floor in listening.css, so no
+     view class is named in this frame rule (MP-0278-05) */
+  :is(button, a.button, summary, .seam-actions button, .seam-move select, .moves button) { min-height: var(--control-height); }
   .seam-move select { font-size: var(--text-md); }
   input[type='range'] { min-height: var(--control-height); }
 }

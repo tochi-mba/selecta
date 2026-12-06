@@ -10,6 +10,11 @@ One active storage mode per workspace:
 A ``NULL`` value in ``workspaces.music_storage_mode`` preserves grandfathered accounts by deriving
 ``cloud`` when ``cloud.hosted_media`` is granted and ``device`` otherwise. Temporary upload
 outages, quota limits, kill switches, or expiring staff previews never mutate the persisted mode.
+
+Only a switch to ``device`` starts a migration: one item for every song with a cloud original,
+each verified as a device saves or finds its copy (RestoreCloudLibrary reports them). A switch to
+``cloud`` starts none: songs on the member's devices stay there until they are uploaded, and
+nothing uploads them by itself, so a count of them would never move (T-20261129-39ab).
 """
 
 from __future__ import annotations
@@ -27,7 +32,7 @@ from selecta.identity.storage_mode_schema import (
 )
 from selecta.local_media.schema import local_songs
 from selecta.persistence import db_now, new_id
-from selecta.storage.schema import assets, upload_sessions
+from selecta.storage.schema import upload_sessions
 from selecta.work import flag_gates, outbox
 from selecta.work.model import Job, JobState
 from selecta.work.schema import jobs
@@ -161,13 +166,17 @@ def describe(
     mode, revision, explicit = effective_mode(
         conn, workspace_id, hosted_media_granted=hosted_media_granted
     )
+    migration = migration_summary(conn, workspace_id, revision)
+    # a switch to Cloud storage made before 2026-12-06 kept a migration that nothing carries out
+    if migration is not None and migration["target_mode"] == CLOUD:
+        migration = None
     return {
         "mode": mode,
         "explicit_mode": explicit,
         "revision": revision,
         "can_use_cloud": hosted_media_granted,
         "cloud_active": mode == CLOUD and hosted_media_granted,
-        "migration": migration_summary(conn, workspace_id, revision),
+        "migration": migration,
     }
 
 
@@ -219,20 +228,14 @@ def _inventory_items(
     conn: Connection,
     workspace_id: str,
     mode_revision: int,
-    target_mode: str,
     now: float,
 ) -> int:
-    """Create per-song migration tracking rows, reusing already-verified copies immediately."""
-    live_assets_by_sha = {
-        str(row.sha256).lower(): str(row.id)
-        for row in conn.execute(
-            sa.select(assets.c.id, assets.c.sha256).where(
-                assets.c.workspace_id == workspace_id,
-                assets.c.deleted_at.is_(None),
-            )
-        ).all()
-        if row.sha256
-    }
+    """One item for every song of a switch to ``device``: pending where a cloud original is to be
+    saved or found on a device, verified where the song never went to the cloud. A song's cloud
+    original is its copy as the rest of the account finds it (`store.cloud_copies`): an upload of
+    its own file or of one of its other known files, never a venue's (T-20261129-744e)."""
+    from selecta.local_media import store
+
     song_rows = conn.execute(
         sa.select(
             local_songs.c.id,
@@ -243,15 +246,14 @@ def _inventory_items(
             local_songs.c.deleted_at.is_(None),
         )
     ).all()
+    copies = store.cloud_copies(conn, workspace_id, [int(row.id) for row in song_rows])
     created = 0
     for row in song_rows:
         sha = str(row.content_sha256).lower()
-        asset_id = live_assets_by_sha.get(sha)
-        if target_mode == CLOUD:
-            state = "verified" if asset_id is not None else "pending"
-        else:
-            # Cloud -> Device: songs without a cloud original don't need restoring from cloud.
-            state = "pending" if asset_id is not None else "verified"
+        copy = copies.get(int(row.id))
+        asset_id = str(copy["asset_id"]) if copy is not None else None
+        # songs without a cloud original don't need restoring from cloud
+        state = "pending" if asset_id is not None else "verified"
         conn.execute(
             sa.insert(workspace_storage_migration_items).values(
                 id=new_id(),
@@ -334,13 +336,41 @@ def switch_mode(
     fenced = {"aborted_uploads": 0, "fenced_jobs": 0}
     if target_mode == DEVICE:
         fenced = fence_device_mode(conn, workspace_id, now)
+        _start_restore(conn, workspace_id, next_rev, actor_user_id, approval_kind, now)
+    # a switch to Cloud storage starts no transfer (module docstring, T-20261129-39ab)
+    outbox.emit(
+        conn,
+        TOPIC,
+        workspace_id,
+        {
+            "mode": target_mode,
+            "previous_mode": current_mode,
+            "revision": next_rev,
+        },
+        now=now,
+    )
+    return {
+        **describe(conn, workspace_id, hosted_media_granted=hosted_media_granted),
+        "fenced": fenced,
+    }
+
+
+def _start_restore(
+    conn: Connection,
+    workspace_id: str,
+    next_rev: int,
+    actor_user_id: str | None,
+    approval_kind: str,
+    now: float,
+) -> None:
+    """The migration of a switch to ``device``, complete at once when nothing is to be saved."""
     mig_id = new_id()
     conn.execute(
         sa.insert(workspace_storage_migrations).values(
             id=mig_id,
             workspace_id=workspace_id,
             mode_revision=next_rev,
-            target_mode=target_mode,
+            target_mode=DEVICE,
             status="active",
             requested_by=actor_user_id,
             approval_kind=approval_kind,
@@ -348,7 +378,7 @@ def switch_mode(
             updated_at=now,
         )
     )
-    total = _inventory_items(conn, workspace_id, next_rev, target_mode, now)
+    total = _inventory_items(conn, workspace_id, next_rev, now)
     # Mark completed immediately if every item is already verified (rapid switch-back or empty).
     pending_left = int(
         conn.execute(
@@ -367,21 +397,6 @@ def switch_mode(
             .where(workspace_storage_migrations.c.id == mig_id)
             .values(status="completed", completed_at=now, updated_at=now)
         )
-    outbox.emit(
-        conn,
-        TOPIC,
-        workspace_id,
-        {
-            "mode": target_mode,
-            "previous_mode": current_mode,
-            "revision": next_rev,
-        },
-        now=now,
-    )
-    return {
-        **describe(conn, workspace_id, hosted_media_granted=hosted_media_granted),
-        "fenced": fenced,
-    }
 
 
 def lease_items(
@@ -394,7 +409,9 @@ def lease_items(
     limit: int = 25,
     lease_ttl_s: float = 300.0,
 ) -> list[dict[str, Any]]:
-    """Claim pending or expired migration items for one device (multi-device handoff)."""
+    """Claim pending or expired migration items for one device (multi-device handoff). A device
+    claims again at once the items it holds itself, so a run it stopped part way carries on
+    without waiting for its own leases to run out; another device waits for them."""
     _stored, current_rev = stored_state(conn, workspace_id)
     if mode_revision != current_rev:
         raise StorageModeError("mode_revision_stale", "This transfer was superseded.", 409)
@@ -403,7 +420,10 @@ def lease_items(
         workspace_storage_migration_items.c.state == "pending",
         sa.and_(
             workspace_storage_migration_items.c.state.in_(("leased", "uploading", "downloading")),
-            workspace_storage_migration_items.c.lease_expires_at < now,
+            sa.or_(
+                workspace_storage_migration_items.c.lease_expires_at < now,
+                workspace_storage_migration_items.c.owner_device_id == device_id,
+            ),
         ),
     )
     query = (

@@ -41,9 +41,14 @@ type ConnectProps = Omit<Parameters<typeof ConnectMusic>[0], 'variant' | 'ref'>;
  * in the same place, wherever it was started from. */
 /** Where this account's songs live, said once at the top of the Library (staging walkthrough
  * item 4): on this device, in Cloud storage, or both, and which button adds to which. */
-export function whereWords(cloudStorage: boolean): string | null {
+export function whereWords(cloudStorage: boolean, uploads = true): string | null {
   if (!cloudStorage) return null;
-  return 'Your songs live in two places. Songs from your music folder stay on this device: Connect music adds them. Songs you upload are kept in Cloud storage and play on any of your devices: Add music uploads them.';
+  const device = 'Your songs live in two places. Songs from your music folder stay on this device: Connect music adds them.';
+  // an account switched to On this device keeps the songs it uploaded, and they play, but it
+  // uploads no more, so nothing says Add music uploads (T-20261129-5d34)
+  return uploads
+    ? `${device} Songs you upload are kept in Cloud storage and play on any of your devices: Add music uploads them.`
+    : `${device} Songs kept in Cloud storage play on any of your devices.`;
 }
 
 /** Why fewer songs can play here than a moment ago (staging walkthrough item 15): the songs
@@ -73,13 +78,15 @@ export function giveMusicWords(playable: number, wanted: number, inCloud: number
   return { title, body };
 }
 
-export function CloudLibrary({ shared, connected, connect, cloudStorage = false }: {
+export function CloudLibrary({ shared, connected, connect, cloudStorage = false, uploads = true }: {
   shared: ViewProps;
   /** how many songs the library lists */
   connected: number;
   connect: ConnectProps;
   /** this account also keeps songs in Cloud storage (hosted media) */
   cloudStorage?: boolean;
+  /** it can upload now; false for one switched to On this device that still keeps songs */
+  uploads?: boolean;
 }) {
   const handle = useRef<ConnectMusicHandle>(null);
   // only the phase and the result: the whole Library re-rendered on every file of an import
@@ -172,7 +179,7 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false 
     <Library {...shared} browser={{ action }} lead={(
       <div className="lw-lead">
         {places ? <PlacesNote accountId={places.accountId} />
-          : whereWords(cloudStorage) && <p className="lw-remote-line" data-testid="library-where-line"><Icon name="music" size="toolbar" /><span>{whereWords(cloudStorage)}</span></p>}
+          : whereWords(cloudStorage, uploads) && <p className="lw-remote-line" data-testid="library-where-line"><Icon name="music" size="toolbar" /><span>{whereWords(cloudStorage, uploads)}</span></p>}
         {needsFolder && fresh && holder && (
           // ADR-0475 R6: another device has the music, so this one is its remote; connecting
           // music here is a choice, not the way forward

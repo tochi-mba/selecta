@@ -1,5 +1,6 @@
 import { flagListed } from '../../flags';
 import { browserPacing } from '../cloudUploadPacing';
+import type { CopyAnswer, CopyRequest } from './uploadCopyWorker';
 import { everyRun, existingRun, patch, publish, subscribeRuns, type Entry, type Run, type UploadItem } from './uploadRunState';
 
 // The copy each song keeps on the device (`cloud.upload_resume`), so a reload carries on with no
@@ -17,8 +18,9 @@ import { everyRun, existingRun, patch, publish, subscribeRuns, type Entry, type 
 //   taken out of the list, the list cleared, or on sign-out. A list that comes back after a reload
 //   reads its copies (uploadKeep.ts), and anything in its folder that no song names is removed then.
 // - Which browsers: those that can write that storage from the page (`createWritable`: Chrome and
-//   Edge 86, Firefox 111, Safari 26). Elsewhere nothing is copied and a reload asks for the songs
-//   again, as before.
+//   Edge 86, Firefox 111, Safari 26), and Safari from 15.2, where a small module worker writes each
+//   copy with a sync access handle (uploadCopyWorker.ts, T-20261130-d667). Elsewhere, or where that
+//   worker cannot write, nothing is copied and a reload asks for the songs again, as before.
 // - `persist()` is not asked for: a copy lives minutes to hours, Chrome and Safari give the same
 //   room either way, and Firefox would put a prompt in front of the member for it.
 
@@ -77,13 +79,71 @@ async function folderHandle(folder: string | null, create: boolean): Promise<Opf
   }
 }
 
-/** Whether this browser can write a copy from the page: its private storage, and a writable
- * stream for a file in it (Safari before 26 has only the one a worker gets). */
+/** Whether the page itself has a writable stream for a file in its private storage. */
+function pageWrites(): boolean {
+  const handle = (globalThis as { FileSystemFileHandle?: { prototype: object } }).FileSystemFileHandle;
+  return Boolean(handle && 'createWritable' in handle.prototype);
+}
+
+/** Whether this browser can write a copy: its private storage, and a writable stream for a file in
+ * it from the page, or else (Safari before 26) the worker's sync access handle, until it fails. */
 function opfsWritable(): boolean {
   if (typeof navigator === 'undefined' || typeof window === 'undefined' || !window.isSecureContext) return false;
   const storage = navigator.storage as (StorageManager & { getDirectory?: unknown }) | undefined;
-  const handle = (globalThis as { FileSystemFileHandle?: { prototype: object } }).FileSystemFileHandle;
-  return typeof storage?.getDirectory === 'function' && Boolean(handle && 'createWritable' in handle.prototype);
+  if (typeof storage?.getDirectory !== 'function') return false;
+  return pageWrites() || (workerWrites && typeof Worker === 'function');
+}
+
+// --- Safari before 26: a worker writes the copy ---------------------------------------------------
+
+/** Whether the worker may still write copies this visit: it stops for good once it cannot. */
+let workerWrites = true;
+let copyWorker: Worker | null = null;
+let nextCopy = 1;
+
+function spawnCopyWorker(): Worker | null {
+  if (copyWorker || !workerWrites) return copyWorker;
+  try {
+    copyWorker = new Worker(new URL('./uploadCopyWorker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    workerWrites = false;
+  }
+  return copyWorker;
+}
+
+/** Write one copy through the worker, or throw as the page's own write does. */
+function writeInWorker(folder: string, name: string, file: Blob, signal: AbortSignal): Promise<void> {
+  const worker = spawnCopyWorker();
+  if (!worker) return Promise.reject(new DOMException('This browser cannot write its private storage here.', 'NotSupportedError'));
+  const id = nextCopy++;
+  return new Promise((resolve, reject) => {
+    const done = () => {
+      worker.removeEventListener('message', heard);
+      worker.removeEventListener('error', broke);
+      signal.removeEventListener('abort', stop);
+    };
+    const heard = (event: MessageEvent<CopyAnswer>) => {
+      if (event.data?.id !== id) return;
+      done();
+      if (event.data.ok) { resolve(); return; }
+      // no sync access handle here: no more copies this visit, and the page says what a reload does
+      if (event.data.name === 'NotSupportedError') workerWrites = false;
+      reject(new DOMException(event.data.message, event.data.name));
+    };
+    const broke = () => {
+      done();
+      // a worker that will not start (or fell over) makes no more copies this visit
+      workerWrites = false;
+      worker.terminate();
+      if (copyWorker === worker) copyWorker = null;
+      reject(new DOMException('The copy could not be written.', 'NotSupportedError'));
+    };
+    const stop = () => worker.postMessage({ id, stop: true } satisfies CopyRequest);
+    worker.addEventListener('message', heard);
+    worker.addEventListener('error', broke);
+    signal.addEventListener('abort', stop, { once: true });
+    worker.postMessage({ id, folder, name, file, chunk: COPY_TUNING.chunk } satisfies CopyRequest);
+  });
 }
 
 const opfsStore: CopyStore = {
@@ -104,6 +164,7 @@ const opfsStore: CopyStore = {
     return found;
   },
   write: async (folder, name, file, signal) => {
+    if (!pageWrites()) return writeInWorker(folder, name, file, signal);
     const dir = await folderHandle(folder, true);
     if (!dir) throw new Error('This browser keeps no private storage here.');
     const handle = await dir.getFileHandle(name, { create: true });

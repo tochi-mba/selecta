@@ -4,7 +4,7 @@ import type { MixItem, Request } from '../api';
 import { RequestContext } from '../requestContext';
 import { CLOUD_FILE, CloudFileOffer } from './CloudFileOffer';
 
-// "Make the file in your cloud library" in the Export panel (cloud.one_mixer): shown only when the
+// "Make the file in your cloud library" in the Export panel: shown only when the
 // adapter says every song is in the cloud library, recommended on a phone, and the file followed
 // to its download link.
 

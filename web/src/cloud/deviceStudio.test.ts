@@ -273,6 +273,26 @@ describe('the device fixes in the studio (engine audit D2, D9, D10, D16, C1)', (
     studio.dispose();
   });
 
+  it('renders a blend stretching over a minute of a song only when the worker is asked for Signalsmith Stretch (T-20261126-afe7)', async () => {
+    const long = (a: number, b: number): CandidatesAnswer => ({
+      max_repairs: 4, fingerprint: FINGERPRINT,
+      options: [{ index: 0, option: { move: 'bass_swap_blend', bars: 32, exit_cue: [40, 80, 'phrase', 0.8, 0], entry_cue: [0, 0, 'phrase', 0.8, 0] }, script: JSON.parse(scriptText({ a, b, bRate: 1.05, duration: 70 })), has_script: true }],
+      fallback: null,
+    });
+    const decoded = new Map([[0, song(1, 120).audio as unknown as AudioBuffer], [1, song(2, 120).audio as unknown as AudioBuffer]]);
+    // WSOLA takes a minute of song at most, so the blend is stepped over; Signalsmith takes it
+    for (const [named, renders] of [[ON, 0], [{ ...ON, 'render.device_stretch': true }, 1]] as const) {
+      setFlags(named);
+      const { deps } = rig([1, 2]);
+      let rendered = 0;
+      const render: StudioDeps['render'] = (script) => { rendered += 1; return Promise.resolve(ready(script, PASSED)); };
+      const studio = new DeviceStudio({ ...deps, candidates: vi.fn(async (a: number, b: number) => long(a, b)), render, speed: null });
+      expect(await studio.clipFor(pair(decoded), 5_000)).toMatchObject({ status: renders ? 'clip' : 'none' });
+      expect(rendered).toBe(renders);
+      studio.dispose();
+    }
+  });
+
   it('lets go of clip audio over the memory bound and makes the seam again when asked (D9)', async () => {
     const { deps, decoded } = rig([1, 2]);
     let renders = 0;

@@ -1,3 +1,4 @@
+import type { DeviceKind } from './deviceInfo';
 import { createContext } from 'react';
 
 // ADR-0475, every device a controller. A device that is not the speaker still sees and steers
@@ -21,7 +22,8 @@ export type ControllerLink = {
 };
 
 /** A device as the holdings route lists it: what it can open, and whether it is here now. */
-export type DeviceHolding = { device_id: string; name: string; last_seen_at: number; online: boolean; songs: number; reported_at: number | null };
+/** `kind` (devices.speaker_picker, T-20261130-d2d9): what sort of device it is, for its mark. */
+export type DeviceHolding = { device_id: string; name: string; last_seen_at: number; online: boolean; songs: number; reported_at: number | null; kind?: DeviceKind };
 export type Holdings = { devices: DeviceHolding[]; server_time: number; device_id?: string; song_ids?: number[]; default_speaker_id?: string | null };
 
 /** ADR-0475 R6: another of the person's devices that holds music, for the pages that say where a

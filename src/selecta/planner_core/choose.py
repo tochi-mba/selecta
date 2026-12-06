@@ -10,7 +10,7 @@ Rendering and auditing live in `selecta.planner.choose`.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -42,6 +42,7 @@ from selecta.planner_core.fit import (
     Gates,
     fold_ratio,
     folded_gap,
+    gates_in_use,
     ishizaki_tempo_comfort,
     level_step,
     relative_level,
@@ -224,14 +225,19 @@ def _tempo_free_landing(
     """Rules for moves with no overlap to hide in, or None if the landing can't work.
 
     Returns how good the entry is and how well the vocals hand over. Under `planner.smart_routing`,
-    wide tempo gaps, level steps, or cold intros penalize quality smoothly rather than hard-dropping
+    level steps and an unintended energy drop penalize quality smoothly rather than hard-dropping
     every musical FX move (which previously emptied the pool and forced a raw `cut_on_one`).
+
+    A tempo gap past the tempo-free gate and a cold intro refuse the move in either mode: the
+    listener's first-reel lesson (a tempo-free move needs a close tempo and a real landing, not an
+    intro; the delay throw across 32% into a ballad's intro was "horrible"). Smart routing once only
+    scaled them down, which let a penalized move outscore a real landing. With nothing else left,
+    the smart fallback (`fallback_candidate`) still plays a musical exit, a brake across a big
+    slowdown, so the lesson costs no dry cut.
     """
     penalty = 1.0
     if gap > gates.tempo and folded_gap(a, b) > gates.tempo_free_gap:
-        if not smart:
-            return None
-        penalty *= 0.65
+        return None
     step = level_step(a, b, exit_cue.bar, entry_cue.bar)
     if step is not None and abs(step) > gates.level_step:
         if not smart:
@@ -245,9 +251,7 @@ def _tempo_free_landing(
         and entry_level < COLD_ENTRY_DB
         and exit_level >= COLD_ENTRY_DB
     ):
-        if not smart:
-            return None
-        penalty *= 0.60
+        return None
     if flags.on("planner.energy_intent") and entry_cue.kind != "chorus":
         # a hot exit into a much colder landing is an unintended drop, not a transition
         before = a.energy_bars[max(exit_cue.bar - 4, 0) : exit_cue.bar]
@@ -298,6 +302,21 @@ def _lengths_for(recipe: Recipe, a: SongInfo, b: SongInfo) -> tuple[int, ...]:
         return tuple(length for length in recipe.lengths if length in preferred)
     preferred = set(_BLEND_BARS_BY_FAMILY[a.family]) | set(_BLEND_BARS_BY_FAMILY[b.family])
     return tuple(length for length in recipe.lengths if length in preferred)
+
+
+def _heard_length(
+    chords: Lined | None, recipe: Recipe, lengths: tuple[int, ...]
+) -> tuple[int, ...]:
+    """The overlap the member heard on Harmonic matches (the shared bars alone), when the pair's
+    usual blend lengths leave it out: a family that blends longer still gets the blend they said
+    yes to, and a key-moved one is never moved over bars they did not hear (T-20261204-7673).
+    Only that blend may use it, and never where a playbook keeps songs apart (no lengths)."""
+    if chords is None or not chords.can_overlap or not lengths:
+        return ()
+    if not recipe.beatmatched or recipe.room is not None:
+        return ()
+    bars = chords.bars
+    return (bars,) if bars in recipe.lengths and bars not in lengths else ()
 
 
 SHORT_OVERLAP_BARS = 4
@@ -366,7 +385,7 @@ def enumerate_candidates(
     (`cloud.key_moved_blend`, `recipes.key_move`)."""
     from selecta.planner_core.recipes.key_move import keyed
 
-    gates = gates or DEFAULT_GATES
+    gates = gates or gates_in_use()  # the Desktop's calibration, where it has one applied
     recipes = recipes or all_recipes()
     gap = tempo_gap(a, b)
     # beat-locking folds half and double time: an 87 and a 174 BPM song share one pulse
@@ -389,6 +408,7 @@ def enumerate_candidates(
     full_grid = a.grid_confidence >= gates.grid and b.grid_confidence >= gates.grid
 
     candidates: list[Candidate] = []
+    own: list[float] = []  # each candidate's own score, before the deltas below (`_bridge_first`)
     avoid = avoid_moves or frozenset()
     preferred = preferred_moves or frozenset()
     used = used_moves or {}
@@ -412,7 +432,9 @@ def enumerate_candidates(
             continue
         if recipe.needs_vocal_info and not a.vocals_known:
             continue
-        for bars in _lengths_for(recipe, a, b):
+        lengths = _lengths_for(recipe, a, b)
+        heard = _heard_length(chords, recipe, lengths)
+        for bars in (*lengths, *heard):
             if recipe.beatmatched:
                 effective = gap if recipe.max_gap is not None else blend_gap
                 max_allowed_gap = recipe.max_gap or (0.055 if smart else gates.tempo)
@@ -436,7 +458,7 @@ def enumerate_candidates(
                         entry_cue,
                         bars,
                     )
-                    if not lined_up and (exit_cue in added or entry_cue in added):
+                    if not lined_up and (exit_cue in added or entry_cue in added or bars in heard):
                         continue
                     if (
                         recipe.beatmatched
@@ -458,6 +480,7 @@ def enumerate_candidates(
                         recipe, a, b, exit_cue, entry_cue, bars, gap, blend_gap, gates, moved
                     )
                     if candidate is not None:
+                        own.append(candidate.score)
                         delta = 0.0
                         if recipe.name in preferred:
                             delta += 0.12
@@ -490,9 +513,38 @@ def enumerate_candidates(
                                 key_move=moved,
                             )
                         candidates.append(candidate)
+    if style is None:
+        candidates = _bridge_first(candidates, own)
     if style is None and any(c.recipe.name == "loop_room" for c in candidates):
         candidates = _without_needless_loops(candidates)
     return sorted(candidates, key=lambda c: -c.score)
+
+
+BRIDGE_FIRST_MARGIN = 0.001
+
+
+def _bridge_first(candidates: list[Candidate], own: Sequence[float]) -> list[Candidate]:
+    """A pair the tempo bridge can carry gets the bridge ahead of tempo-free punctuation: sixteen
+    bars of blend where the listener liked 8-bar-or-longer overlaps 16 times in 19, and called an
+    echo out "probably the worst" and a delay throw "horrible" (transition-craft-2.md section 5:
+    the bridge ranked first on its 6% design pair). Its fit kept it there until 9896ef60 raised
+    every tempo-free move's own fit past it (T-20261201-2f11), so it is a rule now.
+
+    Each move is held to its own score (`own`, in the order of `candidates`), before the mix's
+    variety, the member's preferred moves and the shared chords, so a mix that has just bridged
+    can still turn to an echo."""
+    pairs = list(zip(candidates, own, strict=True))
+    bridges = [score for candidate, score in pairs if candidate.recipe.name == "tempo_bridge"]
+    if not bridges:
+        return candidates
+    ceiling = max(bridges) - BRIDGE_FIRST_MARGIN
+    held = []
+    for candidate, score in pairs:
+        if candidate.recipe.beatmatched or score <= ceiling:
+            held.append(candidate)
+        else:
+            held.append(replace(candidate, score=round(candidate.score - (score - ceiling), 4)))
+    return held
 
 
 def _without_needless_loops(candidates: list[Candidate]) -> list[Candidate]:

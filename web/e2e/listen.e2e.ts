@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { allRendered, audioClock, audioStates, resetMix, shownTime, soundsStarted, spyOnAudio } from './helpers';
+import { allRendered, audioClock, audioStates, JUMP, resetMix, shownTime, soundsStarted, spyOnAudio } from './helpers';
 
 const title = (page: Page) => page.locator('h1.display');
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Pause', exact: true });
@@ -107,7 +107,7 @@ test('a transition takes over exactly where it was planned, with no gap', async 
   await expect.poll(() => soundsStarted(page), { timeout: 30_000 }).toBe(3);
   // what's started from the jump on is this transition. The next one may get scheduled straight after
   const earlier = await soundsStarted(page);
-  await page.getByRole('button', { name: 'Jump to the transition' }).click();
+  await page.getByRole('button', { name: JUMP }).click();
   await expect(page.getByText('Jumped to just before the seam.')).toBeVisible();
   await expect(title(page)).toHaveText('Slow Tide', { timeout: 150_000 });
   await page.getByText('DJ controls', { exact: true }).click();

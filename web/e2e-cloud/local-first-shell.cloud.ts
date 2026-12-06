@@ -32,7 +32,7 @@ test('a local-first account sees the shared music destinations', async ({ page, 
   await expect(page.getByRole('menuitem', { name: 'Choose songs' })).toBeVisible();
   await page.keyboard.press('Escape');
   // nobody meets an upload surface they were not granted
-  await expect(page.getByText(/upload tracks/i)).toHaveCount(0);
+  await expect(page.getByText(/upload songs/i)).toHaveCount(0);
 });
 
 test('a local-first account finds its account places in the side bar account menu, and no dead button', async ({ page, request }) => {

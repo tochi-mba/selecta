@@ -62,7 +62,9 @@ async function iconGaps(page: Page) {
       let words: DOMRect | null = null;
       let lines = 0;
       while (node && !words) {
-        const hidden = node instanceof HTMLElement && (node.classList.contains('visually-hidden') || !node.getBoundingClientRect().width);
+        // words kept for screen readers only are clipped to one pixel, as the collapsed rail's names
+        // are on a portrait tablet since it collapses there by itself (85ea484c): not words on screen
+        const hidden = node instanceof HTMLElement && (node.classList.contains('visually-hidden') || node.getBoundingClientRect().width <= 1);
         if (!hidden && (node.textContent ?? '').trim()) {
           const range = document.createRange();
           range.selectNodeContents(node);

@@ -42,6 +42,7 @@ describe('where the music is, from this tab', () => {
   it('this browser is the speaker but another tab plays, or that tab closed', () => {
     expect(speakerNow(facts({ view: view('here'), otherTab: true }))).toEqual({ kind: 'other_tab' });
     expect(speakerNow(facts({ view: view('here'), carryOn: true, otherTab: true }))).toEqual({ kind: 'carry_on' });
+    expect(speakerNow(facts({ view: view('here'), carryOn: true, carryOnStopped: true }))).toEqual({ kind: 'carry_on', stopped: true });
   });
 
   it('another device plays, is paused, or stopped answering; nothing plays; not known yet', () => {
@@ -60,6 +61,8 @@ describe('where the music is, from this tab', () => {
     expect(chipWords({ kind: 'offline', deviceId: 'laptop', name: 'Tochi’s laptop' }, 'This phone')).toMatchObject({ sentence: 'Tochi’s laptop isn’t answering', tone: 'attention' });
     expect(chipWords({ kind: 'other_tab' }, 'This phone')?.sentence).toBe('Playing in another tab of this browser');
     expect(chipWords({ kind: 'carry_on' }, 'This phone')?.sentence).toBe('The tab that was playing closed. Carry on here');
+    // T-20261125-13c6: the other tab only stopped
+    expect(chipWords({ kind: 'carry_on', stopped: true }, 'This phone')?.sentence).toBe('The other tab stopped playing. Carry on here');
     expect(chipWords({ kind: 'none' }, 'This phone')?.sentence).toBe('Nothing is playing');
     expect(chipWords({ kind: 'connecting' }, 'This phone')).toBeNull();
     expect(chipWords({ kind: 'here', paused: false }, 'This phone', 'Tochi’s laptop')?.sentence).toBe('Moving the music to Tochi’s laptop…');

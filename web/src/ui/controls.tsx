@@ -39,11 +39,14 @@ export function Action({
   waiting,
   busy: workingElsewhere,
   limit = ACTION_LIMIT_MS,
+  tick = true,
   children,
   ...rest
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
   run: () => Promise<unknown> | unknown;
-  working?: ReactNode;
+  /** Words only. While idle they are drawn by CSS from data-label to hold their room, so no busy
+   * words sit in the page while nothing is busy; a node would have to stay in the page, hidden. */
+  working?: string;
   failed?: string;
   waiting?: boolean;
   /** Its work is going on somewhere else, such as a confirmation it opened (MI-0138-08). */
@@ -51,6 +54,8 @@ export function Action({
   /** How long, in ms, before a press that has not finished frees the button and says it took too
    * long. 0 (or Infinity) for work that is legitimately long, such as an export or an analysis. */
   limit?: number;
+  /** false when the control shows its own success, as CopyButton's mark turns into a tick */
+  tick?: boolean;
 }) {
   const [pressed, setBusy] = useState(false);
   const [ending, setEnding] = useState<'done' | 'failed' | null>(null);
@@ -108,10 +113,11 @@ export function Action({
     }
     if (!gaveUp) end(how);
   };
-  const done = ending === 'done' && !busy;
+  const done = tick && ending === 'done' && !busy;
   // Both labels keep one slot so the width never changes, but only the one that is true is text:
   // a words-only label that is not true is drawn by CSS from `data-label` (with empty alternative
-  // text), so no accessible name or page text ever carries "Saving…" while nothing is saving.
+  // text), so no accessible name or page text ever carries "Saving…" while nothing is saving. The
+  // busy label is always words; the idle label may hold an icon, and stays hidden while busy.
   const idle = (text: ReactNode, shown: boolean) => (shown ? text : typeof text === 'string' ? '' : text);
   const reserve = (text: ReactNode, shown: boolean) => (!shown && typeof text === 'string' ? text : undefined);
   const labels = working ? <span className="action-labels"><span aria-hidden={busy || undefined} data-label={reserve(children, !busy)} style={{ visibility: busy ? 'hidden' : undefined }}>{idle(children, !busy)}</span><span aria-hidden={!busy || undefined} data-label={reserve(working, busy)} style={{ visibility: busy ? undefined : 'hidden' }}>{idle(working, busy)}</span></span> : children;
@@ -435,6 +441,72 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
   return <Overlay kind="sheet" {...props} />;
 }
 
+/** How close to the window's edge a menu or a tooltip may come. */
+const WINDOW_EDGE = 8;
+
+/** The window's width without a classic scrollbar, which nothing can be drawn under. */
+function windowRoom() {
+  return Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth);
+}
+
+/** A menu's list hangs under its button from the button's right edge, as the stylesheet puts it, and
+ * moves along only as far as keeps all of it inside the window. Flipping it to the button's left
+ * edge instead ran it off the other side when the button sat near the middle of a 320 px screen
+ * (T-20261201-bd41). It opens upwards when there is no room below. Measured with offsets, which
+ * leave out the opening animation's scale. */
+export function keepMenuInWindow(list: HTMLElement, holder: HTMLElement) {
+  for (const side of ['left', 'right', 'top', 'bottom', 'marginTop', 'marginBottom', 'minWidth', 'maxWidth'] as const) list.style[side] = '';
+  if (!list.offsetWidth || !list.offsetHeight) return;
+  const room = windowRoom();
+  if (list.offsetWidth > room - WINDOW_EDGE * 2) {
+    list.style.minWidth = '0';
+    list.style.maxWidth = `${room - WINDOW_EDGE * 2}px`;
+  }
+  const base = holder.getBoundingClientRect();
+  const left = base.left + list.offsetLeft;
+  const fitted = Math.max(WINDOW_EDGE, Math.min(left, room - WINDOW_EDGE - list.offsetWidth));
+  if (Math.abs(fitted - left) >= 0.5) {
+    list.style.right = 'auto';
+    list.style.left = `${fitted - base.left}px`;
+  }
+  const top = base.top + list.offsetTop;
+  if (top + list.offsetHeight > window.innerHeight - 16 && top > list.offsetHeight) {
+    list.style.top = 'auto';
+    list.style.bottom = '100%';
+    list.style.marginTop = '0';
+    list.style.marginBottom = 'var(--space-1)';
+  }
+}
+
+/** A tooltip starts at its control's left edge and above it, as the stylesheet puts it, and moves
+ * along (or under the control) only as far as keeps all of it inside the window: the Next button's
+ * ran 111 px off a 320 px screen (T-20261201-b1a1). Measured as it will be drawn, so it is right
+ * even before the hover or focus that shows it has been applied. */
+export function keepTipInWindow(tip: HTMLElement) {
+  const anchor = tip.parentElement;
+  if (!anchor) return;
+  tip.style.left = '';
+  tip.style.top = '';
+  tip.style.bottom = '';
+  if (tip.hidden) return;
+  const display = tip.style.display;
+  tip.style.visibility = 'hidden';
+  tip.style.display = 'block';
+  const width = tip.offsetWidth;
+  const height = tip.offsetHeight;
+  tip.style.display = display;
+  tip.style.visibility = '';
+  if (!width) return;
+  const place = anchor.getBoundingClientRect();
+  const fitted = Math.max(WINDOW_EDGE, Math.min(place.left, windowRoom() - WINDOW_EDGE - width));
+  if (Math.abs(fitted - place.left) >= 0.5) tip.style.left = `${fitted - place.left}px`;
+  // the 6 px between the control and the tooltip are the stylesheet's (styles/shell.css .tooltip)
+  if (place.top - height - 6 < WINDOW_EDGE && place.bottom + height + 6 <= window.innerHeight - WINDOW_EDGE) {
+    tip.style.bottom = 'auto';
+    tip.style.top = 'calc(100% + 6px)';
+  }
+}
+
 /** A small list of actions behind one button, usable with the keyboard. */
 export function Menu({ label, children, className, title }: { label: ReactNode; children: ReactNode; className?: string; title?: string }) {
   const [open, setOpen] = useState(false);
@@ -449,30 +521,7 @@ export function Menu({ label, children, className, title }: { label: ReactNode; 
   useLayoutEffect(() => {
     if (!open) return;
     const list = shown.ref.current;
-    if (list && typeof window !== 'undefined') {
-      list.style.left = '';
-      list.style.right = '';
-      list.style.top = '';
-      list.style.bottom = '';
-      list.style.marginTop = '';
-      list.style.marginBottom = '';
-      const rect = list.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        if (rect.left < 8) {
-          list.style.right = 'auto';
-          list.style.left = '0';
-        } else if (rect.right > window.innerWidth - 8) {
-          list.style.left = 'auto';
-          list.style.right = '0';
-        }
-        if (rect.bottom > window.innerHeight - 16 && rect.top > rect.height) {
-          list.style.top = 'auto';
-          list.style.bottom = '100%';
-          list.style.marginTop = '0';
-          list.style.marginBottom = 'var(--space-1)';
-        }
-      }
-    }
+    if (list && holder.current && typeof window !== 'undefined') keepMenuInWindow(list, holder.current);
     growFrom(list, opener.current);
     if (!openedBefore.current) staggerIn(list);
     openedBefore.current = true;
@@ -482,10 +531,16 @@ export function Menu({ label, children, className, title }: { label: ReactNode; 
     const away = (event: MouseEvent) => {
       if (!holder.current?.contains(event.target as Node)) setOpen(false);
     };
+    // a window that changes size under an open menu keeps it inside
+    const again = () => { if (shown.ref.current && holder.current) keepMenuInWindow(shown.ref.current, holder.current); };
+    window.addEventListener('resize', again);
     document.addEventListener('mousedown', away);
     const items = holder.current?.querySelectorAll<HTMLElement>('[role="menu"] button:not([disabled])');
     if (items?.length) items[firstOnOpen.current === 'last' ? items.length - 1 : 0].focus();
-    return () => document.removeEventListener('mousedown', away);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      window.removeEventListener('resize', again);
+    };
   }, [open]);
   const keys = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
@@ -574,11 +629,25 @@ export function Tooltip({ text, children }: { text: string; children: ReactEleme
   // with the feel's motion on the first tooltip waits a moment (styles/feel-components.css) and a
   // neighbour reached soon after shows at once
   const [warm, setWarm] = useState(false);
+  // kept inside the window whenever it is about to show, and when the window changes size under it
+  const place = () => { if (shown.ref.current) keepTipInWindow(shown.ref.current); };
+  useEffect(() => {
+    const again = () => {
+      const anchor = shown.ref.current?.parentElement;
+      if (anchor?.matches(':hover, :focus-within')) place();
+    };
+    window.addEventListener('resize', again);
+    return () => window.removeEventListener('resize', again);
+  }, []);
   return (
     <span
       className="tooltip-anchor"
       data-warm={warm || undefined}
-      onMouseEnter={() => setWarm(feelOn('motion') && Date.now() - tooltipLeftAt < TOOLTIP_WARM_MS)}
+      onMouseEnter={() => {
+        setWarm(feelOn('motion') && Date.now() - tooltipLeftAt < TOOLTIP_WARM_MS);
+        place();
+      }}
+      onFocus={place}
       onMouseLeave={() => {
         tooltipLeftAt = Date.now();
         setWarm(false);

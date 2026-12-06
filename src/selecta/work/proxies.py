@@ -48,6 +48,12 @@ NEEDS = ("mix", "preview", "request")
 PROXY_VERSION = 2
 DIRECT_FORMATS = frozenset({"flac", "wav"})
 ANALYSIS_RATE = 44_100
+# Every playback file is made at the engine's rate, whatever the upload's (T-20261125-9144): seams
+# and cue points are at 44.1 kHz, so the player and the export (workers/export_join.py) read the
+# same samples rather than each resampling a 48 kHz file its own way. The rate is one of the
+# file's hashed inputs (`identity`), so a file already at 44.1 kHz keeps its key and is not made
+# again, and one made at another rate is simply never asked for again: no PROXY_VERSION bump.
+PLAYBACK_RATE = ANALYSIS_RATE
 
 
 class ProxyRefused(ValueError):
@@ -147,7 +153,7 @@ def prepare(
         if plays_directly(asset):
             prepared.append(Prepared(asset_id, "direct"))
             continue
-        _, input_hash = identity(asset.sha256, asset.sample_rate)
+        _, input_hash = identity(asset.sha256, PLAYBACK_RATE)
         found = store.find_artifact(workspace_id, "playback", input_hash)
         if found is not None:
             prepared.append(Prepared(asset_id, "ready", input_hash, keys=found.keys))
@@ -159,7 +165,7 @@ def prepare(
             max_run_s=proxy_run_s(getattr(asset, "duration_s", None)),
             input_ref={
                 "objects": [original_key(workspace_id, asset_id)],
-                "source_sha256": asset.sha256, "sample_rate": asset.sample_rate,
+                "source_sha256": asset.sha256, "sample_rate": PLAYBACK_RATE,
                 "output": {"kind": "playback", "input_hash": input_hash}, "need": need,
             },
         )
@@ -172,4 +178,6 @@ def prepare(
     return prepared
 
 
-__all__ = ["NEEDS", "Prepared", "ProxyRefused", "identity", "plays_directly", "prepare"]
+__all__ = [
+    "NEEDS", "PLAYBACK_RATE", "Prepared", "ProxyRefused", "identity", "plays_directly", "prepare",
+]

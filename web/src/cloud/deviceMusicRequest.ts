@@ -106,7 +106,7 @@ export type AvailabilitySources = {
   /** cloud.catalogue_play: the upload in the cloud library that is a song, from its rows (best
    * version first) and the whole list; null when it has none. */
   cloudCopy?: (rows: readonly CatalogueSong[], all: readonly CatalogueSong[]) => Promise<string | null>;
-  /** cloud.one_mixer: the player's resolver, so a saved file reads cloud songs as playback does. */
+  /** the player's resolver, so a saved file reads cloud songs as playback does */
   resolver?: () => Promise<import('../media').MediaResolver | null>;
   /** library.places: the Library filters, sorts and counts by where songs are kept, and each
    * row says its places (libraryPlaces.ts). Off or left out: as before. */
@@ -534,7 +534,7 @@ export function deviceMusicRequest(cloud: Request, sources: AvailabilitySources 
     cloud,
     studio: exportStudio(sources.workspaceId, cloud),
     mix: (draft) => adapted<MixData>(draft === null ? '/mix' : `/mix?draft=${draft}`),
-    // cloud.one_mixer: cloud songs read as the player reads them, the device holding a song
+    // cloud songs read as the player reads them, the device holding a song
     // left out by name, and which songs have their OWN cloud copy (never a row's union of
     // versions: the server's export reads exactly that song)
     resolve: sources.resolver,

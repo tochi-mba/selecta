@@ -1,4 +1,5 @@
 import type { Recipe, RecipeSeam, RecipeSong, RecipeStore, RecipeSummary } from './recipeStore';
+import { currentGrouping } from './songVersions';
 import { flagOn } from '../flags';
 import { isOnline, onReconnect } from './connection';
 import { canHeal, classify } from './resilientRequest';
@@ -188,6 +189,11 @@ export const isLocalMix = (mixId: string) => mixId.startsWith('local-');
 function songFor(id: number, before: readonly RecipeSong[], known: readonly KnownSong[]): RecipeSong {
   const kept = before.find((song) => song.song_id === id);
   if (kept) return kept;
+  // T-20261124-0bde: the editor sends songs (ADR-0469 amendment 2); a recipe made before grouping
+  // may hold another version's id, which keeps its details and is written back as the song
+  const songOf = currentGrouping().primaryOf;
+  const version = before.find((song) => songOf(song.song_id) === id);
+  if (version) return { ...version, song_id: id };
   const info = known.find((song) => song.id === id);
   return { song_id: id, id: String(id), title: info?.title ?? 'A song from your library', artist: info?.artist ?? null, duration: info?.duration ?? null, sha256: null, in_library: true, available_on: 1 };
 }
@@ -204,7 +210,9 @@ export function applyChange(recipe: Recipe, change: RecipeChange, known: readonl
     seams = songs.slice(1).map((song, at) => {
       const into = at + 1;
       const before = songs[at].song_id;
-      const was = recipe.seams.find((seam) => recipe.songs[seam.into]?.song_id === song.song_id && recipe.songs[seam.into - 1]?.song_id === before);
+      const songOf = currentGrouping().primaryOf;
+      const same = (one: RecipeSong | undefined, id: number) => one !== undefined && songOf(one.song_id) === songOf(id);
+      const was = recipe.seams.find((seam) => same(recipe.songs[seam.into], song.song_id) && same(recipe.songs[seam.into - 1], before));
       return was ? { ...was, into } : plainSeam(into);
     });
   }

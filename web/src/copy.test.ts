@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { copy, copyPlace, musicHomeOf, setCopyPlace, setMusicHome, words, type MusicHome } from './copy';
 import { setFlags } from './flags';
-import { GLOSSARY } from './ui/glossaryTerms';
+import { GLOSSARY, glossaryOn, type GlossaryTerm } from './ui/glossaryTerms';
 import { THEMES } from './ui/ThemeChoice';
 
 const MACHINE_WORDS = /this PC|this computer|File Explorer|Restart SelectaDJ/i;
@@ -106,5 +106,55 @@ describe('the copy layer', () => {
         expect(text).toMatch(/never the audio/);
       }
     }
+  });
+});
+
+describe('Music terms in Cloud (T-20261129-3eee)', () => {
+  /** The computer app's claims that are untrue in Cloud, where the browser works most transitions
+   * out as the mix plays, a song is one recording, and a request waits for Add next. */
+  const COMPUTER_APP_ONLY = /rendered again|Not rendered yet|“In line”|can’t move around|finished piece|cleared to save space|only adds it once|One audio file|in this window|stems are kept|Let SelectaDJ decide|isn’t analysed or mixed/;
+  const said = (term: GlossaryTerm) => [term.term, term.plain, term.effect ?? '', term.reversible ?? ''].join(' ');
+  const shown = () => new Map(glossaryOn().map((term) => [term.id, term]));
+  afterEach(() => setFlags(null));
+
+  it('says only what is true in Cloud, wherever the music lives', () => {
+    setFlags({ 'cloud.browser_harmonic': true });
+    setCopyPlace('cloud');
+    for (const home of HOMES) {
+      setMusicHome(home);
+      const terms = glossaryOn();
+      expect(terms.length).toBeGreaterThan(30);
+      for (const term of terms) expect([term.id, said(term)]).not.toEqual([term.id, expect.stringMatching(COMPUTER_APP_ONLY)]);
+      for (const term of terms) expect([term.id, said(term)]).not.toEqual([term.id, expect.stringMatching(MACHINE_WORDS)]);
+      const words = shown();
+      expect(words.get('transition')!.effect).toBeUndefined();
+      expect(words.get('request')!.plain).toMatch(/Add next plays it right after/);
+      expect(words.get('song')!.plain).toMatch(/however many files of it you have/);
+    }
+  });
+
+  it('keeps Priority where this device measures songs, and Set aside where a song can be marked', () => {
+    setCopyPlace('cloud');
+    setFlags({ 'cloud.browser_harmonic': true, 'library.corrections': true });
+    setMusicHome('device');
+    expect(shown().get('priority')!.plain).toBe('Songs on the priority list are measured first on this device, before the others still waiting.');
+    expect(shown().get('set-aside')!.reversible).toBe('Choose This is music in its details.');
+    setMusicHome('both');
+    expect(shown().has('priority')).toBe(true);
+    // a cloud library is measured by SelectaDJ Cloud, and without the browser's measuring nothing offers it
+    setMusicHome('cloud_library');
+    expect(shown().has('priority')).toBe(false);
+    setMusicHome('device');
+    setFlags({ 'cloud.browser_harmonic': false, 'library.corrections': false });
+    expect(shown().has('priority')).toBe(false);
+    expect(shown().has('set-aside')).toBe(false);
+  });
+
+  it('leaves the computer app’s entries word for word', () => {
+    setFlags({ 'cloud.browser_harmonic': true, 'library.corrections': true });
+    const desktop = new Map(GLOSSARY.map((term) => [term.id, said(term)]));
+    for (const term of glossaryOn()) expect(said(term)).toBe(desktop.get(term.id));
+    expect(shown().get('transition')!.effect).toMatch(/plays as one finished piece/);
+    expect(shown().get('set-aside')!.reversible).toMatch(/Let SelectaDJ decide again/);
   });
 });

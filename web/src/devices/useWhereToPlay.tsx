@@ -7,7 +7,7 @@ import { showToast } from '../ui/toasts';
 import { navigate } from '../router';
 import type { DeviceHolding } from './controller';
 import { SpeakerPicker } from './SpeakerPicker';
-import { becauseWords, NOBODY_OPEN, playsHere, whereToPlay, type Choice, type Situation } from './whereToPlay';
+import { becauseWords, defaultAwayWords, NOBODY_OPEN, playsHere, whereToPlay, type Choice, type Situation } from './whereToPlay';
 
 // ADR-0475: what a press of Play does when nothing is playing elsewhere, by the one rule
 // (whereToPlay.ts). Every way of starting music in the local-first shell goes through the
@@ -38,7 +38,7 @@ export function nobodyOpenWrong(playableHere: boolean, speakingHere: boolean): b
 /** A5: after this long unseen, the default speaker's note offers to forget it. */
 export const GHOST_AFTER_SECONDS = 30 * 24 * 3600;
 
-export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay, refreshHoldings, asking: told, playingOn = null, playHereInstead, playableHere = false, speakingHere = false }: {
+export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay, refreshHoldings, asking: told, playingOn = null, playHereInstead, playableHere = false, speakingHere = false, openPlayOn }: {
   enabled: boolean;
   /** null until the holdings are read (then the press plays here, as before) */
   situation: Situation | null;
@@ -59,7 +59,10 @@ export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay,
   playableHere?: boolean;
   /** This device is the session's speaker: its own tab makes the sound. */
   speakingHere?: boolean;
-}): { decide: () => boolean; picker: ReactNode; choice: Choice | null; notice: PlayNotice | null; clearNotice: () => void; say: (deviceId: string | null, text: string) => void } {
+  /** devices.speaker_picker (T-20261130-8953): open Play on to choose, with Make this my default,
+   * in place of the older dialog; false when it can't be opened (the dialog is used then). */
+  openPlayOn?: (note: string | null) => boolean;
+}): { decide: () => boolean; picker: ReactNode; choice: Choice | null; notice: PlayNotice | null; clearNotice: () => void; say: (deviceId: string | null, text: string) => void; chose: (device: Device, makeDefault: boolean) => void } {
   const [asking, setAsking] = useState<Extract<Choice, { kind: 'ask' }> | null>(null);
   // D30: closing the room while the picker is open closes the picker
   useEffect(() => onRoomClosed(() => setAsking(null)), []);
@@ -70,8 +73,13 @@ export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay,
   // one state, one message: the latest replaces any earlier one (shown on Listen's status line)
   const [notice, setNotice] = useState<PlayNotice | null>(null);
   const choice = enabled && situation ? whereToPlay(situation) : null;
-  const latest = useRef({ choice, situation, playableHere });
-  latest.current = { choice, situation, playableHere };
+  const latest = useRef({ choice, situation, playableHere, openPlayOn });
+  latest.current = { choice, situation, playableHere, openPlayOn };
+  /** Rule 4: the person chooses, in Play on when it is on, else in the older dialog. */
+  const askToChoose = useCallback((now: Extract<Choice, { kind: 'ask' }>) => {
+    if (latest.current.openPlayOn?.(now.defaultAway ? defaultAwayWords(now.defaultAway.name) : null)) return;
+    setAsking(now);
+  }, []);
 
   const saveDefault = useCallback(async (deviceId: string) => {
     try {
@@ -129,7 +137,7 @@ export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay,
       startOn(now.device, note, forgetGhost(now.defaultAway));
       return true;
     }
-    if (now.kind === 'ask') { setAsking(now); return true; }
+    if (now.kind === 'ask') { askToChoose(now); return true; }
     // the server's report can lag this device's own music: never say none is open from here, nor
     // when this device can play the mix's songs in the cloud library
     const seen = latest.current.situation;
@@ -137,7 +145,7 @@ export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay,
     if (nobodyOpenWrong(latest.current.playableHere || cloudHere, false)) return false;
     setNotice({ deviceId: null, text: NOBODY_OPEN, actions: [{ label: 'Connect music here', run: () => navigate('/library') }] });
     return true;
-  }, [forgetGhost, startOn]);
+  }, [askToChoose, forgetGhost, startOn]);
 
   // A1: the device asked did not answer: say so once, with Try again and Choose another device
   const phase = told?.phase;
@@ -151,13 +159,13 @@ export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay,
     const others = latest.current.situation ? { ...latest.current.situation, devices: latest.current.situation.devices.map((one) => (silent.current.has(one.device_id) ? { ...one, online: false } : one)) } : null;
     const next = others ? whereToPlay(others) : null;
     const choose = next && next.kind !== 'speaker' && next.kind !== 'none'
-      ? [{ label: 'Choose another device', run: () => { setNotice(null); if (next.kind === 'ask') setAsking(next); else startOn(next.device, next.kind === 'only' && next.defaultAway ? becauseWords(next.device.name, next.defaultAway.name) : undefined); } }] : [];
+      ? [{ label: 'Choose another device', run: () => { setNotice(null); if (next.kind === 'ask') askToChoose(next); else startOn(next.device, next.kind === 'only' && next.defaultAway ? becauseWords(next.device.name, next.defaultAway.name) : undefined); } }] : [];
     setNotice({
       deviceId: toldId,
       text: phase === 'offline' ? `${name} isn’t open. Open SelectaDJ there, or play somewhere else.` : `${name} didn’t answer. It may be asleep; try again, or play somewhere else.`,
       actions: [{ label: 'Try again', run: () => { setNotice(null); silent.current.delete(toldId); const again = latest.current.situation?.devices.find((one) => one.device_id === toldId); if (again) startOn(again); } }, ...choose],
     });
-  }, [phase, toldId, startOn]);
+  }, [askToChoose, phase, toldId, startOn]);
 
   // "none of your devices with music is open" is wrong once this tab can play or is playing
   const nobodyWrong = notice?.text === NOBODY_OPEN && nobodyOpenWrong(playableHere, speakingHere);
@@ -169,6 +177,17 @@ export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay,
     if (notice?.deviceId && playingThere === notice.deviceId && notice.text.startsWith('Starting on')) setNotice(null);
   }, [notice, playingThere]);
 
+  /** A device was chosen (in the dialog, or in Play on opened to choose): save it as the default
+   * when asked, else (B16) once on this device, with no default yet, offer to make it usual. */
+  const chose = useCallback((device: Device, makeDefault: boolean) => {
+    if (makeDefault) { void saveDefault(device.device_id); return; }
+    if (!latest.current.situation?.defaultId && onceOnly('usual-speaker')) {
+      setNotice({ deviceId: null, text: `Make ${device.name} your usual speaker?`, actions: [
+        { label: 'Make it usual', run: () => { setNotice(null); void saveDefault(device.device_id); } },
+        { label: 'Not now', run: () => setNotice(null) },
+      ] });
+    }
+  }, [saveDefault]);
   const live = choice?.kind === 'ask' ? choice : asking;
   const picker = asking && live && situation ? (
     <SpeakerPicker
@@ -177,19 +196,12 @@ export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay,
       onCancel={() => setAsking(null)}
       onChoose={(device, makeDefault) => {
         setAsking(null);
-        if (makeDefault) void saveDefault(device.device_id);
         startOn(device);
-        // B16: with no default yet, once on this device: offer to make the chosen one usual
-        if (!makeDefault && !latest.current.situation?.defaultId && onceOnly('usual-speaker')) {
-          setNotice({ deviceId: null, text: `Make ${device.name} your usual speaker?`, actions: [
-            { label: 'Make it usual', run: () => { setNotice(null); void saveDefault(device.device_id); } },
-            { label: 'Not now', run: () => setNotice(null) },
-          ] });
-        }
+        chose(device, makeDefault);
       }}
     />
   ) : null;
   /** B7: one line from elsewhere on the page ("Carrying on from {old} on {new}."), replacing any other. */
   const say = useCallback((deviceId: string | null, text: string) => setNotice({ deviceId, text, actions: [] }), []);
-  return { decide, picker, choice, notice, say, clearNotice: useCallback(() => setNotice(null), []) };
+  return { decide, picker, choice, notice, say, chose, clearNotice: useCallback(() => setNotice(null), []) };
 }

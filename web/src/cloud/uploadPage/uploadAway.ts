@@ -93,10 +93,16 @@ export async function answerNotifications(yes: boolean): Promise<void> {
 
 const UPLOAD_PATH = '/upload';
 
+/** The notification about `scope`'s uploads. A member's own opens Upload music when pressed: in
+ * the page, or on a phone through the service worker, which reads `data.open` (cloud-sw.js). */
+export function uploadNotice(body: string, scope: string): NotificationOptions & { data?: { open: string } } {
+  return { body, tag: `selecta-upload-${scope}`, icon: '/icons/selecta-192.png', ...(scope.includes('/') ? {} : { data: { open: UPLOAD_PATH } }) };
+}
+
 function tell(body: string, scope: string): void {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const options = { body, tag: `selecta-upload-${scope}`, icon: '/icons/selecta-192.png' };
-  const open = () => { window.focus(); if (!scope.includes('/')) navigate(UPLOAD_PATH); };
+  const options = uploadNotice(body, scope);
+  const open = () => { window.focus(); if (options.data) navigate(options.data.open); };
   try {
     const shown = new Notification('SelectaDJ', options);
     shown.onclick = () => { open(); shown.close(); };
@@ -107,6 +113,20 @@ function tell(body: string, scope: string): void {
       .catch(() => undefined);
   }
 }
+
+/** A notification pressed on a phone reaches the page through the service worker (cloud-sw.js),
+ * which asks the tab to open the page it names: the page moves itself, so an upload going on in
+ * it carries on, and says so, or the worker loads the page there instead (T-20261130-1405). */
+export function openFromWorker(event: Pick<MessageEvent, 'data' | 'ports'>): void {
+  const data = event.data as { type?: unknown; path?: unknown } | null;
+  if (data?.type !== 'cloud-open' || typeof data.path !== 'string' || !/^\/(?![/\\])/.test(data.path)) return;
+  // the worker has brought the tab forward already
+  navigate(data.path);
+  event.ports?.[0]?.postMessage('opened');
+}
+
+type WorkerMessages = { addEventListener(type: 'message', listener: (event: MessageEvent) => void): void; removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void };
+const workerMessages = (): WorkerMessages | null => (typeof navigator !== 'undefined' && navigator.serviceWorker ? navigator.serviceWorker : null);
 
 // --- following every run -----------------------------------------------------------------------------
 
@@ -173,10 +193,12 @@ export function watchAway(): () => void {
   if (stopWatching || typeof document === 'undefined') return stopWatching ?? (() => undefined);
   const unhear = subscribeRuns(update);
   document.addEventListener('visibilitychange', update);
+  workerMessages()?.addEventListener('message', openFromWorker);
   update();
   stopWatching = () => {
     unhear();
     document.removeEventListener('visibilitychange', update);
+    workerMessages()?.removeEventListener('message', openFromWorker);
     if (looker !== null) window.clearInterval(looker);
     looker = null;
     stopWatching = null;

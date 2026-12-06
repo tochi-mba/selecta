@@ -28,6 +28,16 @@ None of it removes or renames a field.
 - **Undo** answers 409 `stale` with the reason in `message` when the change can't be undone any
   more (the mix moved on, or a later change replaced it). The action's `undo` then reads
   `{"available": false, "reason": ...}`, and an `action.updated` event says so.
+- **Undo of a move.** `playback.moveTo` keeps the device that was playing; its Undo answers
+  `applying` with `run_on_page` `{"kind": "playback.moveTo", "args": {"device_id",
+  "device_name", "move": true, "undo": true}}`, and the page moves the music back as it moved
+  it. `/done` with `applied` makes the action `undone`; with `failed` it stays `applied`, its
+  `undo` reading `{"available": false, "reason": <the page's words>}`. With nothing playing
+  elsewhere before the move, there is no Undo and `undo.reason` says why.
+- **Undo of guest requests.** `room.requests` keeps each answered request and what it was
+  before; its Undo puts each one back (`rooms.requesting.take_back`: a taken song leaves the
+  planner, a turned-down one waits again) while the room is open and the song has not played.
+  When none can be put back, Undo is refused with the reason.
 - **A later mix change ends an earlier one's Undo.** When a mix action is applied, any earlier
   applied mix action's `undo` becomes `{"available": false, "reason": "A later change replaced
   this one, so it can't be undone here."}`, each with its own `action.updated`.
@@ -36,7 +46,10 @@ None of it removes or renames a field.
 - **Page-run kinds.** Only `playback.moveTo` uses `run_on_page`
   (`{"kind": "playback.moveTo", "args": {"device_id", "device_name", "move": true}}`): Accept
   answers `applying` with it, and the page asks that device to take the music over
-  (`POST /api/playback/start-asks` with `move`), then reports through `/done`. `mix.skipTo` is
+  (`POST /api/playback/start-asks` with `move`), then reports the device's own answer through
+  `/done` (waiting at most 15 seconds): `applied` when it starts or takes over, `failed` in the
+  speaker picker's words when it declines, needs a tap, needs its music folder or does not
+  answer. `mix.skipTo` is
   queued on the account's playback session by the server (the channel remotes use), so it has no
   `run_on_page`. `/done` on any other kind answers 409 `not_waiting`.
 - **Kinds.** `room.requests` is still the action's `kind`; inside Lucy's tool its operation is
@@ -45,6 +58,13 @@ None of it removes or renames a field.
   mix in use (`cloud.brain` and `cloud.account_mixes`), and only while the person's proposals and
   saving are on in Lucy's settings. Otherwise the snapshot's `actions` is `[]` and no action
   event is sent.
+  Without the account mix, `lucy.actions_own` (off by default) offers only the kinds that leave
+  the mix alone: `songs.neverPlay`, `songs.favourite`, `room.open`, `room.end`,
+  `room.requests` and `playback.moveTo` (`cloud_actions.ACCOUNT_KINDS` are the rest).
+- **Read-only from the start.** The snapshot's `actions_read_only` maps each kind this member
+  may not act on to the words its card shows instead of buttons (no edit rights, or saving off
+  for a mix kind): the same checks, and words, as the 403 `not_allowed` and `lucy_off`
+  answers, which stay the fallback. `{}` with the flag off or nothing shut.
 
 ## Additions outside the action JSON
 

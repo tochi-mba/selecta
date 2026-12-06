@@ -16,7 +16,8 @@ the other into a single 24-bit FLAC, cutting and levelling exactly as the player
 - the samples are decoded to float exactly as the browser decodes them (24-bit integer / 2^23),
   so the only difference from what the player sends to the speakers is the 24-bit rounding of
   each levelled sample (at most half a step, about 6e-8);
-- a hand-off whose render failed is simply two song parts back to back, as it plays.
+- a hand-off whose render failed is the player's fallback fade between the two songs (`"fade"`
+  below), as it plays.
 
 Version 3 joins the parts as the player does (`render.edited_native` holds the rule on whole
 arrays; `writer` streams it). A part's `join` says how it meets the part before:
@@ -29,6 +30,11 @@ arrays; `writer` streams it). A part's `join` says how it meets the part before:
 - `"edit"`, two spans of one song (`planner.song_edits`): the 10 ms equal-power crossfade
   centred on the downbeat (`web/src/engine/playMap.ts`), the earlier span carrying on `n - h`
   samples and the later one starting `h` samples early.
+- `"fade"`, two songs where the hand-off between them failed: the player's three-second
+  equal-power fallback fade (`web/src/engine/scheduler.ts fadeInto`, `edited_native.fade_samples`),
+  centred on the cut as an edit's join is, so the song before plays to its end while the song
+  after rises from its first sample (T-20261204-d395: such songs were once butt-joined, a click
+  and three seconds the player never plays).
 - none: straight after, as before.
 
 Either way every part keeps its own length: the joined file is exactly as long as the parts laid
@@ -68,6 +74,7 @@ from selecta.render.edited_native import (
     EQUAL_POWER,
     LINEAR,
     equal_power,
+    fade_samples,
     linear,
     ramp_samples,
     seam_samples,
@@ -86,8 +93,8 @@ BLOCK_FRAMES = 1 << 16
 FETCH_AHEAD = 3
 FULL_SCALE = float(1 << 23)
 KINDS = ("song", "seam")
-SEAM_JOIN, EDIT_JOIN = "seam", "edit"
-JOINS = (SEAM_JOIN, EDIT_JOIN)
+SEAM_JOIN, EDIT_JOIN, FADE_JOIN = "seam", "edit", "fade"
+JOINS = (SEAM_JOIN, EDIT_JOIN, FADE_JOIN)
 PAD_SECONDS = 0.05
 SHA256_CHARS = frozenset("0123456789abcdef")
 OLD_INPUT = ("This export was asked for before exports were joined from the mix as it plays. "
@@ -146,6 +153,8 @@ def check_timeline(raw: Any) -> list[dict[str, Any]]:
         if how == EDIT_JOIN and not (part["kind"] == parts[-1]["kind"] == "song"
                                      and part["sha256"] == parts[-1]["sha256"]):
             raise InputInvalid("An edit joins two stretches of the same song.")
+        if how == FADE_JOIN and not part["kind"] == parts[-1]["kind"] == "song":
+            raise InputInvalid("A fade joins two songs whose transition failed.")
         parts.append({"kind": part["kind"], "key": part["key"], "sha256": part["sha256"],
                       "from_s": float(from_s), "seconds": float(seconds), "gain_db": float(gain),
                       **({"join": how} if how else {})})
@@ -163,8 +172,8 @@ def overlap(earlier: Mapping[str, Any], later: Mapping[str, Any],
     if how == SEAM_JOIN:
         n = seam_samples(rate)
         shape = (n, n, 0, LINEAR) if earlier["kind"] == "song" else (n, 0, n, LINEAR)
-    elif how == EDIT_JOIN:
-        n = ramp_samples(rate)
+    elif how in (EDIT_JOIN, FADE_JOIN):
+        n = ramp_samples(rate) if how == EDIT_JOIN else fade_samples(rate)
         shape = (n, n - n // 2, n // 2, EQUAL_POWER)
     else:
         return None

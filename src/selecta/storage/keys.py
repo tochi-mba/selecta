@@ -2,14 +2,28 @@
 
 A key never holds a file name, a tag or anything else a person typed, so a listing of a bucket
 reveals nothing about anyone's music and a crafted name can't climb out of its folder. There are
-four layouts, one per bucket:
+four layouts, one per bucket, and two content-addressed ones in the derived bucket that no
+workspace owns (verified shared work, ADR-0469; `workspace_of` is None for them):
 
 | Bucket | Key |
 |---|---|
 | originals | `w/{workspace}/a/{asset_id}` |
 | derived | `w/{workspace}/{kind}/{input_hash}/attempts/{attempt_id}/{name}` |
+| derived | `shared/analysis/{spec_version}/{content_hash}.npz`, `shared/seams/{cache_key}.flac` |
 | exports | `w/{workspace}/x/{export_id}.flac` |
 | staging | `s/{upload_session_id}/object` |
+
+Catalogue covers (ADR-0478) are the one other family: `catalog/v1/art/{art_id}/500.{ext}` in
+the derived bucket (`CATALOG_ART_PREFIX`; `catalog.service` writes and serves them). They are
+public cover art, fetched once and shared by every account, named by an id the catalogue made.
+They are kept outside the layouts on purpose: `validate_key` refuses them, so no workspace
+store, worker input or output, signing route or derived-files sweep can read, sign or delete
+one, and only the catalogue's own route serves them (a hidden one answers 404). Nothing deletes
+them by accident: every sweep is bounded to a workspace's prefix (`workspace_prefix`: account
+deletion, the derived-files collector, eviction and song deletion through `artifacts` rows) or
+to `shared/seams/` (the shared seam cache), and the derived bucket's only lifecycle rule aborts
+unfinished multipart uploads (`infra/r2/lifecycle.tf.json`). Nothing deletes a catalogue cover
+row either; staff hide one instead. `tests/test_catalog_cover_keys.py` holds each of these.
 
 Derived files are written under an attempt folder, so two workers finishing the same job never
 overwrite each other; a manifest row elsewhere says which attempt won. The derived folder is
@@ -29,6 +43,8 @@ from typing import Any
 
 MAX_KEY_LENGTH = 512
 HASH_FORMAT = "selecta.artifact/1"
+CATALOG_ART_PREFIX = "catalog/v1/art/"
+"""Where catalogue covers live in the derived bucket, outside the layouts (module notes)."""
 
 _ID = r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
 # At least two characters, so a kind can never be `a` (originals) or `x` (exports).
@@ -149,6 +165,18 @@ def workspace_of(key: str) -> str | None:
     if validate_key(key) is Bucket.STAGING or key.startswith("shared/"):
         return None
     return key.split("/", 2)[1]
+
+
+def is_workspace_derived(key: object, workspace_id: str) -> bool:
+    """Whether `key` is one of this workspace's own derived files: the only kind a sweep of the
+    workspace deletes (eviction, export expiry, a song's deletion). A shared file, a catalogue
+    cover, another workspace's file or a key outside the layouts never is, so a bad row can never
+    widen a sweep."""
+    try:
+        return (isinstance(key, str) and validate_key(key) is Bucket.DERIVED
+                and workspace_of(key) == workspace_id)
+    except UnsafeKey:
+        return False
 
 
 def input_hash(workspace_id: str, kind: str, inputs: Mapping[str, Any]) -> str:

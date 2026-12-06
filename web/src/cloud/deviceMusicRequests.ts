@@ -8,6 +8,7 @@ import { flagListed } from '../flags';
 import { ROOM_REQUEST_EVENT } from './eventNames';
 import { cloudOnlyOpen } from './musicHomes';
 import { addedOnReturn, comingUp, notHereWords, notOnSpeaker, playsOn, programmeWithNext, speakerHolds, type ControllerLink, type WhereHeld } from '../devices/controller';
+import { QUIET_ROOM_REQUESTS_MS, quietPolls } from './quietPolls';
 
 /** The requests route family of the local-first adapter (ADR-0462 "one adapter per route family"):
  * `/requests`, `/requests/consider`, `/requests/insert` and `/requests/{id}/add` as the shared
@@ -146,7 +147,9 @@ export function requestsFamily({ cloud, workspaceId, songs, send, rooms: hasRoom
 
   const roomRequests = (): Promise<RoomRequest[]> => {
     if (hasRooms === false) return Promise.resolve([]);
-    if (!rooms || roomsVersion !== roomVersion || performance.now() - roomsAt > ROOM_REFRESH_MS) {
+    // cloud.quiet_polls: read on each requests.room event, otherwise once a minute (T-20261130-8c24)
+    const refreshMs = quietPolls() ? QUIET_ROOM_REQUESTS_MS : ROOM_REFRESH_MS;
+    if (!rooms || roomsVersion !== roomVersion || performance.now() - roomsAt > refreshMs) {
       roomsVersion = roomVersion;
       roomsAt = performance.now();
       // no Rooms here (off for this account, or not set up) is an empty list, not a broken panel

@@ -7,6 +7,8 @@ The passes run in a fixed order, each only with its flag on:
 1. `tone_match` (`render.tone_match`): B's bass and treble eased toward A's through the overlap.
 2. `drop_lift` (`planner.drop_lift`): the low end killed before B's drop and slammed back on it.
 3. `low_duck` (`render.low_duck`): A's low end ducked under each of B's kicks.
+4. `shaped_exit` (`audit.entry_before_shaping`): where a filter drop, drop swap or loop roll
+   starts to thin A, written down so the entry level check reads A before it. No sound changes.
 
 A pass multiplies a curve the recipe drew (`render.script.product`) and never replaces it, so the
 recipe's own shape and every earlier pass are kept. A pass that adds an effect an engine has to
@@ -29,7 +31,7 @@ from typing import Any
 
 from selecta import flags
 from selecta.analysis.song import SongInfo
-from selecta.planner_core import drop_lift, low_duck, tone_match
+from selecta.planner_core import drop_lift, low_duck, shaped_exit, tone_match
 from selecta.planner_core.techniques import Recent
 from selecta.render.script import TransitionScript
 
@@ -37,6 +39,7 @@ PASSES = (
     ("render.tone_match", tone_match),
     ("planner.drop_lift", drop_lift),
     ("render.low_duck", low_duck),
+    ("audit.entry_before_shaping", shaped_exit),
 )
 """Each pass's flag and module, in the order they run. A module's `apply(script, a, b)` returns
 the finished script."""

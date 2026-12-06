@@ -5,7 +5,7 @@ import type { exportFile } from '../engine/export';
 import { setFlags } from '../flags';
 import { browserFlags } from './browserFlags';
 import type { DeviceStudio, StudioSong } from './deviceStudio';
-import { exportFamily, fileName, forgetExports, NOT_HERE, type ExportDeps } from './localExport';
+import { exportFamily, fileName, forgetExports, NOWHERE, type ExportDeps } from './localExport';
 
 // T-20261126-96d3: a mix saved as a file in the browser is written with the transitions playback
 // plays: the clip made ahead (or made now) at each boundary, the crossfade where there is none.
@@ -82,11 +82,13 @@ describe('saving a mix as a file here', () => {
     expect(await written[0].joins!(0, fakeBuffer(1), fakeBuffer(2), { a: 1, b: 1 })).toBeNull();
   });
 
-  it('says which song is not on this device, and makes no file', async () => {
+  it('leaves out a song this device cannot read, says which, and saves the rest', async () => {
+    // every account has the one mixer (cloud.one_mixer is no longer read, T-20261126-73f9), so a
+    // song neither here nor in the cloud library no longer stops the whole file
     const { ask, jobs, written } = rig({ songOf: async (songId) => (songId === 2 ? null : { song: { songId, sha: sha(songId) }, data: async () => new ArrayBuffer(1) }) });
     await ask('POST', '/exports/jobs');
-    await vi.waitFor(async () => expect((await jobs())[0]).toMatchObject({ state: 'failed', error: NOT_HERE('Song 2') }));
-    expect(written).toHaveLength(0);
+    await vi.waitFor(async () => expect((await jobs())[0]).toMatchObject({ state: 'ready', error: NOWHERE('Song 2'), seams_total: 1 }));
+    expect(written[0].tracks.map((track) => track.id)).toEqual([1, 3]);
   });
 
   it('cancels, leaving no file', async () => {

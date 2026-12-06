@@ -128,12 +128,12 @@ export function runBytesOf(items: readonly UploadItem[]): { added: number; toCom
 
 // --- problems -------------------------------------------------------------------------------------
 
-export type ProblemKind = 'retry' | 'no_room' | 'not_audio' | 'too_big' | 'too_long' | 'over_limit' | 'not_analysed' | 'other';
+export type ProblemKind = 'retry' | 'no_room' | 'not_audio' | 'too_big' | 'too_long' | 'plan_length' | 'over_limit' | 'not_analysed' | 'other';
 export type Problem = { kind: ProblemKind; items: UploadItem[]; title: string; lead: string };
 
 /** `audio_check`'s codes for a file that is not audio SelectaDJ can read. */
 const NOT_AUDIO_CODES: ReadonlySet<string> = new Set(['not_audio', 'unsupported_format', 'format_mismatch', 'bad_header', 'corrupt', 'truncated', 'decode_bomb', 'empty_file']);
-const ORDER: readonly ProblemKind[] = ['retry', 'no_room', 'not_audio', 'too_big', 'too_long', 'over_limit', 'not_analysed', 'other'];
+const ORDER: readonly ProblemKind[] = ['retry', 'no_room', 'not_audio', 'too_big', 'too_long', 'plan_length', 'over_limit', 'not_analysed', 'other'];
 
 /** Which card a song's trouble goes in, or null for a song with none. */
 export function problemOf(item: UploadItem, book: ReadyBook | null): ProblemKind | null {
@@ -143,6 +143,8 @@ export function problemOf(item: UploadItem, book: ReadyBook | null): ProblemKind
     if (NOT_AUDIO_CODES.has(code)) return 'not_audio';
     if (code === 'file_too_large') return 'too_big';
     if (code === 'too_long') return 'too_long';
+    // longer than the member's plan takes (storage/uploads.py PLAN_DURATION): a bigger plan takes it
+    if (code === 'plan_duration') return 'plan_length';
     return 'other';
   }
   if (item.state === 'added' && item.asset) {
@@ -178,6 +180,10 @@ function wordsFor(kind: ProblemKind, items: readonly UploadItem[]): { title: str
     case 'too_long': return {
       title: them(count, '1 song is longer than an upload may be', `${n} songs are longer than an upload may be`),
       lead: `${them(count, 'It was', 'They were')} not added and use none of your Cloud storage.`,
+    };
+    case 'plan_length': return {
+      title: them(count, '1 song is longer than your plan allows', `${n} songs are longer than your plan allows`),
+      lead: count === 1 && items[0].detail ? memberWords(items[0].detail)! : 'They were not added and use none of your Cloud storage. A plan that takes longer songs can add them.',
     };
     case 'over_limit': return {
       title: them(count, '1 song is over 30 minutes', `${n} songs are over 30 minutes`),

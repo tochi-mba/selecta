@@ -15,10 +15,10 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from selecta import db, stems
+from selecta import db, flags, stems
 from selecta.analysis import pipeline
 from selecta.analysis.pipeline import features_path, load_features
-from selecta.analysis.song import SONG_ARRAYS, load_song
+from selecta.analysis.song import SONG_ARRAYS, load_song, song_arrays
 from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.lyrics.lrclib import Line
@@ -194,9 +194,16 @@ def test_load_song_never_reads_the_waveform_or_raw_beats(settings, conn, monkeyp
 
     monkeypatch.setattr(stored, "read_features", reading)
     song = load_song(conn, settings, 1)
-    assert asked == [SONG_ARRAYS]
-    assert not {"peaks", "raw_beats", "raw_downbeats"} & set(SONG_ARRAYS)
+    # the arrays this build's SongInfo is made from: SONG_ARRAYS, with the drum pattern and swing
+    # (56c43764) and the extra bar facts (31b9da73) when the flags that read them are on
+    assert asked == [song_arrays()]
+    assert not {"peaks", "raw_beats", "raw_downbeats"} & set(song_arrays())
     assert song.bar_times.size == 32 and song.mfcc_bars.shape == (32, 20)
+    # with every flag that reads more turned off, SONG_ARRAYS alone
+    flags.use("-planner.rhythm_fit -planner.smart_routing -planner.move_shaping -render.tone_match")
+    asked.clear()
+    load_song(conn, settings, 1)
+    assert asked == [SONG_ARRAYS]
 
 
 def test_a_line_finds_its_words_once():

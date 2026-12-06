@@ -19,7 +19,7 @@ import asyncio
 import hashlib
 import json
 from collections.abc import Callable
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import sqlalchemy as sa
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -53,6 +53,10 @@ def device_seam_key(a: int, b: int, fingerprint: str, option: int | str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
 
 
+Measure = Annotated[float, Field(ge=-1000, le=1000, allow_inf_nan=False)]
+"""A kick lag in ms (within 80 either way) or a switch step in LU."""
+
+
 class SeamReport(BaseModel):
     """One seam a device rendered and kept, as `PUT /api/seams/{key}` takes it."""
 
@@ -77,6 +81,12 @@ class SeamReport(BaseModel):
     implementation: str = Field(max_length=64, pattern=DEVICE_IMPLEMENTATION)
     clip_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     clip_seconds: float = Field(gt=0, le=MAX_CLIP_SECONDS)
+    variation: str | None = Field(default=None, max_length=160, pattern=r"^[a-z0-9_-]+$")
+    """The variation of its move the clip was made with (`variations.recorded_name`), which the
+    memory learns the member's ratings by; a device from before this sends none."""
+    measures: dict[Literal["kick lag ms", "switch step lu"], Measure] | None = None
+    """The audit's numbers no check judges yet (`AuditReport.measures`), kept on the record as a
+    Desktop seam keeps them; a device from before this sends none (T-20261201-4fff)."""
 
     @model_validator(mode="after")
     def sensible(self) -> SeamReport:
@@ -120,6 +130,8 @@ def record_of_report(key: str, body: SeamReport) -> dict[str, Any]:
         "option": body.option,
         "takes": body.tried,
         "implementation": body.implementation,
+        **({"variations": {body.move: {"name": body.variation}}} if body.variation else {}),
+        **({"measures": dict(body.measures)} if body.measures else {}),
     }
 
 

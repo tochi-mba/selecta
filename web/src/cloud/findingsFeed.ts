@@ -90,9 +90,32 @@ export async function noteSongMeasured(workspaceId: string, song: StoredSong, pr
   publish(mergeFindings(showing, fit ? [fit, finding] : [finding]));
 }
 
+/** The account's harmonic matches, read once a visit for the list (T-20261129-50b5), with
+ * `accountDiscoveriesOn`: `GET /discoveries` only lists what the account has found, so a passive
+ * list never starts a sweep (Harmonic matches asks for those while it is open). Lyric links are
+ * not read here: word links wait on the lyric licence (discover.word_links). */
+type AccountMatch = { id?: unknown; title_a?: unknown; title_b?: unknown; status?: unknown };
+const matchesRead = new Set<string>();
+export async function noteAccountMatches(workspaceId: string, read: (path: string) => Promise<unknown>): Promise<void> {
+  if (!flagOn('library.live_findings') || matchesRead.has(workspaceId)) return;
+  matchesRead.add(workspaceId);
+  const rows = await read('/discoveries?limit=3').catch(() => null);
+  const found: Finding[] = (Array.isArray(rows) ? rows as AccountMatch[] : [])
+    .filter((row) => Number.isSafeInteger(row?.id) && typeof row.title_a === 'string' && !!row.title_a && typeof row.title_b === 'string' && !!row.title_b && row.status !== 'rejected')
+    .map((row) => ({ kind: 'harmonic', key: `harmonic:account:${String(row.id)}`, from: row.title_a as string, into: row.title_b as string }));
+  if (!found.length) return;
+  if (owner !== workspaceId) {
+    owner = workspaceId;
+    showing = NONE;
+    recent = [];
+  }
+  publish(mergeFindings(showing, found.slice(0, 2)));
+}
+
 /** Forget the list (the shell closed, or a test starts over). */
 export function clearDeviceFindings(): void {
   owner = null;
   recent = [];
+  matchesRead.clear();
   publish(NONE);
 }

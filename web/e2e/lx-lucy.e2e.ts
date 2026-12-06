@@ -83,8 +83,9 @@ test('LX-0353-04 and LX-0354-05 a feeling opens Lucy with editable words; nothin
   await expect(page).toHaveURL(/\/mixes\/lucy(\?|$)/);
   await expect(composer(page)).toHaveValue(new RegExp(`the ${name} feeling`));
   await expect(page).not.toHaveURL(/prompt=/);
-  // the words can be edited before anything is sent
-  await composer(page).press('End');
+  // the words can be edited before anything is sent. They wrap in the box (it is about 480px wide
+  // beside the proposal), and in a box that wraps End is the end of a line: Control+End is the end
+  await composer(page).press('Control+End');
   await composer(page).type(' Keep it short.');
   await expect(composer(page)).toHaveValue(/Keep it short\.$/);
   await page.waitForTimeout(1500);
@@ -133,7 +134,7 @@ test('LX-0355-01, -03, -05 and LX-0356-01 panes split only when both stay readab
     const width = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().width ?? 0;
     return { chat: width('.lucy-chat'), side: width('.lucy-side'), history: width('.lucy-history-col') };
   });
-  // the conversation list gets its own column only when the page itself is at least 1280px wide
+  // the conversation list gets its own column only when the page itself is at least 1160px wide
   await page.setViewportSize({ width: 1700, height: 900 });
   await page.goto(`/mixes/lucy/${id}`);
   await expect(page.locator('main.lucy')).toHaveClass(/is-split/);
@@ -160,15 +161,19 @@ test('LX-0355-01, -03, -05 and LX-0356-01 panes split only when both stay readab
     return { width: node.getBoundingClientRect().width, limit };
   });
   expect(measure.width).toBeLessThanOrEqual(measure.limit + 1);
-  // The rule is the page's own width (Lucy.tsx: split from 1100px, a history column from 1280px), so
-  // a wide rail or a zoomed page gets the stacked layout rather than two cramped panes.
+  // The rule is the page's own width inside its padding (Lucy.tsx's SPLIT_AT 900 and HISTORY_AT 1160,
+  // lowered from 1100 and 1280 in 0d77d4be), so a wide rail or a zoomed page gets the stacked layout
+  // rather than two cramped panes.
   for (const width of [1500, 1300, 1100, 900, 640]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(150);
-    const room = await page.locator('main.lucy').evaluate((node) => node.clientWidth);
-    const split = room >= 1100;
+    const room = await page.locator('main.lucy').evaluate((node) => {
+      const style = getComputedStyle(node);
+      return node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    });
+    const split = room >= 900;
     await expect(page.locator('main.lucy')).toHaveClass(split ? /is-split/ : /is-stacked/);
-    await expect(page.locator('.lucy-history-col')).toHaveCount(room >= 1280 ? 1 : 0);
+    await expect(page.locator('.lucy-history-col')).toHaveCount(room >= 1160 ? 1 : 0);
     seen = await widths();
     if (split) {
       expect(seen.chat, `chat at ${width}px`).toBeGreaterThanOrEqual(320);
@@ -177,7 +182,7 @@ test('LX-0355-01, -03, -05 and LX-0356-01 panes split only when both stay readab
       await expect(page.getByRole('tab', { name: 'Chat' })).toBeVisible();
     }
     expect(await stickingOut(page, `Lucy at ${width}px`)).toEqual([]);
-    if (room < 1280 && width === 1100) {
+    if (room < 1160 && width === 1100) {
       // the conversation list opens over the page, can be searched and closed, and never narrows a pane
       await page.getByRole('button', { name: 'Conversations', exact: true }).click();
       const sheet = page.getByRole('dialog', { name: 'Conversations' });
@@ -202,15 +207,27 @@ test('LX-0356-05 someone reading back up is not pulled down; a count of new mess
   await expect(page.locator('.lucy-msg')).toHaveCount(6);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(300);
+  // what the conversation held when it opened is not new (it once counted all ten of its parts)
+  await expect(page.getByRole('button', { name: /^New messages/ })).toHaveCount(0);
   const sent = await request.post(`/api/lucy/conversations/${id}/turns`, {
     data: { client_id: `lx-later-${Date.now()}`, text: 'how many songs?', expected_revision: null },
   });
   expect(sent.ok()).toBe(true);
   const fresh = page.getByRole('button', { name: /^New messages \(\d+\)$/ });
   await expect(fresh).toBeVisible({ timeout: 30_000 });
+  // only this turn's parts: the question, Lucy's steps and her answer
+  expect(Number(/\d+/.exec((await fresh.textContent()) ?? '')?.[0])).toBeLessThanOrEqual(3);
   expect(await page.evaluate(() => window.scrollY)).toBeLessThan(50);
   await fresh.click();
-  await expect.poll(() => page.evaluate(() => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 130)).toBe(true);
+  // The button follows again and shows the newest part, its end just above the composer (from its
+  // start when it is taller than the view): chatScroll's `jump` since cdf3729f. The page's own end
+  // lies further down (the composer's place, then --page-end), so it is no longer the measure.
+  await expect(fresh).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => {
+    const newest = document.querySelector('.lucy-log > li:last-child')!.getBoundingClientRect();
+    const dock = document.querySelector('.lucy-dock')!.getBoundingClientRect();
+    return { below: window.scrollY > 0, start: newest.top >= 0, end: newest.bottom <= dock.top + 1 && newest.bottom > dock.top - 60 };
+  })).toEqual({ below: true, start: true, end: true });
 });
 
 test('LX-0355-07 and LX-0364-05 on a phone the player and nav never cover the composer, and controls are big enough to press', async ({ page, request }) => {

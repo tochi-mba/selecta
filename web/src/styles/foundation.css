@@ -91,11 +91,13 @@ input[aria-invalid='true'], select[aria-invalid='true'], textarea[aria-invalid='
 
 /* Meter (ui/Meter.tsx): the one progress and quantity bar. Its words always say what the colour
    says; data-status picks the fill from the status tokens, data-indeterminate slides a short bar
-   when the length is unknown. */
+   when the length is unknown. The track is an outline in --edge-track, 3:1 on every surface, with
+   the surface showing inside it: a filled track in --surface-control was under 1.5:1 on a card, and
+   a filled track dark enough to show would have hidden the ready and warning fills inside it. */
 .meter { display: grid; gap: var(--field-gap); min-width: 0; }
 .meter-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-hair) var(--space-3); font: var(--type-meta); color: var(--text); }
 .meter-value { color: var(--text-soft); font-variant-numeric: tabular-nums; }
-.meter-track { position: relative; block-size: var(--space-2); overflow: hidden; border-radius: var(--radius-pill); background: var(--surface-control); }
+.meter-track { position: relative; block-size: var(--space-2); overflow: hidden; border: 1px solid var(--edge-track); border-radius: var(--radius-pill); }
 .meter-fill { display: block; block-size: 100%; border-radius: inherit; background: var(--status-working); transition: inline-size var(--motion-reveal) var(--motion-ease); }
 .meter[data-status='ready'] .meter-fill { background: var(--status-ready); }
 .meter[data-status='warning'] .meter-fill { background: var(--status-warning); }

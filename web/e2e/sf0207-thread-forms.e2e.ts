@@ -29,10 +29,12 @@ for (const width of WIDTHS) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const files: string[] = [];
 
-    // Player: the expanded song mark beside the title
+    // Player: the expanded song mark is the hero cover tile's; the small mark that used to sit beside
+    // the title is hidden while the tile shows, so it is not said twice (37d4c559)
     await page.goto('/listen');
     const title = page.locator('.listen-identity .track-title');
-    await expect(title.locator('svg.song-motif.large')).toBeVisible();
+    await expect(page.locator('.listen-identity > .cover-art[data-size="hero"] svg.song-motif')).toBeVisible();
+    await expect(title.locator('svg.song-motif')).toBeHidden();
     expect(await stickingOut(page, `listen at ${width}px`)).toEqual([]);
     await keep(page.locator('.listen-identity'), `${width}-player`, files);
 

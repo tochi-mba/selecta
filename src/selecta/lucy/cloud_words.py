@@ -33,11 +33,22 @@ LAST_ROUND = ("\n(This is your last round of work for this message: answer now, 
               "proposal if you have the songs for it.)")
 NOTE_CHARS = 700
 # A length is a number and a unit that ends there: "2 hours", "90min", "2h30", never "2 house
-# tracks" or "10 minor-key songs" (the unit must not run on into another word).
-_HOURS = r"(?:hours?|hrs?|h)(?![a-z])"
-_MINUTES = r"(?:minutes?|mins?)(?![a-z])"
+# tracks" or "10 minor-key songs" (the unit must not run on into another word). The words are
+# English and, for the languages people most often write to Lucy in besides it, Spanish, French,
+# Portuguese, German and Italian (to-do T-20261125-0eb4); in any other language a turn is an
+# everyday one, which never refuses anyone (a used-up allowance steps down).
+_HOURS = r"(?:hours?|hrs?|h|horas?|heures?|stunden?|std|ore|ora)(?![^\W\d_])"
+_MINUTES = r"(?:minutes?|mins?|minutos?|minuten?|minuti)(?![^\W\d_])"
+_MAKE = (r"make|build|create|plan|start"
+         r"|haz|hazme|hacer|crea|créame|creame|arma|ármame|armame|prepara|prepárame|preparame"
+         r"|fais|faire|crée|créer|prépare|préparer|planifie"
+         r"|faz|faça|faca|fazer|cria|crie|criar|monta|monte|montar|prepare"
+         r"|mach|mache|machen|erstell|erstelle|erstellen|bau|baue|plane"
+         r"|fai|fammi|creami|preparami|pianifica")
+_MIX = (r"mix|set|playlist|mezcla|sesión|sesion|lista|mélange|melange|liste|sessão|sessao"
+        r"|mistura|mischung|scaletta")
 PLANNING = re.compile(
-    r"\b(make|build|create|plan|start)\b.{0,40}\b(mix|set|playlist)\b"
+    rf"\b(?:{_MAKE})\b.{{0,40}}\b(?:{_MIX})\b"
     rf"|\b\d+(?:\.\d+)?[\s-]*(?:{_HOURS}|{_MINUTES})",
     re.IGNORECASE,
 )
@@ -48,13 +59,20 @@ ASKED_HOURS = re.compile(
 ASKED_MINUTES = re.compile(rf"\b(\d+(?:\.\d+)?)[\s-]*{_MINUTES}", re.IGNORECASE)
 LONG_EVENT = re.compile(
     r"\b(all[\s-]night(?:er)?|all[\s-]day|(?:whole|entire) (?:night|evening|day|party|event)"
-    r"|wedding|festival)\b",
+    r"|wedding|festival|boda|mariage|casamento|hochzeit|matrimonio|toda la noche"
+    r"|toute la nuit|noite toda|noite inteira|ganze nacht|tutta la notte)\b",
     re.IGNORECASE,
 )
 DEEP_PLAN_MINUTES = 120
 """A whole new mix this long or longer, or for a named long event, is a deep plan."""
 QUESTION = re.compile(
-    r"^\W*(?:what|whats|who|whos|whose|which|when|where|how\s+(?:long|many|much))\b",
+    r"^\W*(?:what|whats|who|whos|whose|which|when|where|how\s+(?:long|many|much)"
+    # a word that only opens a question (an unaccented "que" or "cuando" also opens requests)
+    r"|qué|quién|cuál|cuándo|dónde|cuánt[oa]s?"
+    r"|quoi|qui|quel(?:le)?s?|quand|où|combien|c'est\s+quoi|qu'est-ce"
+    r"|o\s+que|qual|quais|quem|quando|onde|quant[oa]s?"
+    r"|was\s+(?:ist|läuft|kommt|spielt)|wer|welche[rsnm]?|wann|wo|wie\s+(?:lange|viele?)"
+    r"|cosa|che\s+cosa|chi|qual[ei]|dove)(?!\w)",
     re.IGNORECASE,
 )
 QUICK_WORDS = 8
@@ -200,9 +218,23 @@ def follow_ups(ctx: cloud_tools.CloudCtx, notes: list[str]) -> list[str]:
     return []
 
 
-TURN_CAP_WORDS = ("\n\n(I stopped here: one message can only do so much work, and this one "
+TURN_CAP_WORDS = ("(I stopped here: one message can only do so much work, and this one "
                   "reached that limit. The reply so far stands; send another message and I'll "
                   "carry on from it.)")
+"""The note after the reply so far when a message reaches the most work one message may do."""
+TURN_CAP_ALONE = ("(I stopped here: one message can only do so much work, and this one "
+                  "reached that limit. Send another message and I'll carry on.)")
+"""The same note when nothing was said yet: a round that calls a tool writes no reply (its
+words are working notes), so there is no reply so far to promise."""
+OLD_TURN_CAP = "(I stopped here: that was as much work as one message allows.)"
+"""The note for an account still measured by the month (ADR-0484 rule 4)."""
+
+
+def cap_words(enforced: bool, said: str) -> str:
+    """The note a message ends with at its cap, given what the reply has said so far."""
+    if not enforced:
+        return OLD_TURN_CAP
+    return TURN_CAP_WORDS if said.strip() else TURN_CAP_ALONE
 
 
 def tier_words(tier: str) -> str:

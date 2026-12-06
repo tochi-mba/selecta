@@ -40,6 +40,24 @@ function fakeBus() {
 const settle = async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); };
 
 describe('one audio tab per browser', () => {
+  it('a tab that lets go on purpose says so; one that closes does not (T-20261125-13c6)', async () => {
+    const locks = fakeLocks();
+    const bus = fakeBus();
+    const one = audioTab('ws', { locks, channel: bus(), page: 'one' });
+    const two = audioTab('ws', { locks, channel: bus(), page: 'two' });
+    expect(await one.claim(false)).toBe(true);
+    expect(two.stoppedThere()).toBe(false);
+    one.release();
+    expect(two.stoppedThere()).toBe(true);
+    // a tab never says it stopped to itself, and a close says nothing
+    expect(one.stoppedThere()).toBe(false);
+    const three = audioTab('ws', { locks, channel: bus(), page: 'three' });
+    await settle();
+    expect(await two.claim(false)).toBe(true);
+    two.close();
+    expect(three.stoppedThere()).toBe(false);
+  });
+
   it('a tab that would start by itself does not while another plays', async () => {
     const locks = fakeLocks();
     const bus = fakeBus();

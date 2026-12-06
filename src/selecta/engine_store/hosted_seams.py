@@ -42,9 +42,11 @@ def record_worker_seam(
     exit_bar: int | None = None,
     entry_bar: int | None = None,
     bars: int | None = None,
+    variations: Mapping[str, Any] | None = None,
 ) -> str | None:
     """Keep a hosted seam as this workspace's: the record the first time, and the worker's
-    attestation, preserving full Transition Inspector metadata."""
+    attestation, preserving full Transition Inspector metadata. `variations`: what the worker's
+    script recorded it was made with, which the memory learns ratings by."""
     from selecta.planner_core.memory import RULES_VERSION
 
     a, b = song_with_hash(store, a_sha256), song_with_hash(store, b_sha256)
@@ -65,6 +67,8 @@ def record_worker_seam(
         **({"exit_bar": int(exit_bar)} if exit_bar is not None else {}),
         **({"entry_bar": int(entry_bar)} if entry_bar is not None else {}),
         **({"bars": int(bars)} if bars is not None else {}),
+        **({"variations": dict(variations)} if isinstance(variations, Mapping) and variations
+           else {}),
         "rules": RULES_VERSION,
         "a_source_start": float(cues["a_source_start"]),
         "b_source_end": float(cues["b_source_end"]),

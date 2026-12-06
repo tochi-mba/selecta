@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { buildMark } from '../support';
+import { CopyButton } from '../ui/CopyButton';
 import { answerOf, comparisonWords, LABELS, levelWords, playedWords, REASONS, resultsJson, resultsText, sessionVariants, tally, VERDICTS, type Session } from './session';
 
 /** The reveal (tools.listening_room): only here is it said which of A and B was which, what each
@@ -11,14 +12,6 @@ export function RevealScreen({ session, onBack, onNew }: { session: Session; onB
   const build = buildMark();
   const name = (id: string) => variants.find((variant) => variant.id === id)?.name ?? id;
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(resultsText(session, { build }));
-      setSaid('Results copied.');
-    } catch {
-      setSaid('This browser would not copy. Download the file instead.');
-    }
-  };
   const download = () => {
     const blob = new Blob([JSON.stringify(resultsJson(session, { build }), null, 2)], { type: 'application/json' });
     const link = document.createElement('a');
@@ -72,7 +65,7 @@ export function RevealScreen({ session, onBack, onNew }: { session: Session; onB
       </ol>
 
       <div className="lr-start-actions">
-        <button type="button" className="primary" onClick={() => void copy()}>Copy the results</button>
+        <CopyButton className="primary" text={() => resultsText(session, { build })} said="Results copied." refused="This browser would not copy. Download the file instead.">Copy the results</CopyButton>
         <button type="button" onClick={download}>Download the results</button>
         <button type="button" className="lr-quiet" onClick={onBack}>Back to the last transition</button>
         <button type="button" className="lr-quiet" onClick={onNew}>Start a new session</button>

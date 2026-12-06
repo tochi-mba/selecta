@@ -114,7 +114,35 @@ def stem_audio(song: dict, stem: str) -> np.ndarray:
     return GOLDEN.render({**song, "events": events})
 
 
-def song_info(song: dict, lufs: float, peak: float, beat_shift: float = 0.0, lines=()) -> SongInfo:
+_LOUDNESS: dict[int, tuple[float, float]] = {}
+
+
+def measured_loudness(song: dict) -> tuple[float, float]:
+    """The song's integrated loudness (LUFS) and sample peak (dBFS), measured on its synthetic mix
+    by the analysis's own `features.loudness` and rounded as the pipeline stores them. A kit that
+    declared other numbers gained each side by the wrong amount and failed almost every blend's
+    entry level by about 3 dB (T-20261204-a652)."""
+    if song["id"] not in _LOUDNESS:
+        from selecta.analysis.features import loudness
+
+        lufs, peak = loudness(GOLDEN.render(song), SAMPLE_RATE)
+        _LOUDNESS[song["id"]] = (round(lufs, 2), round(peak, 2))
+    return _LOUDNESS[song["id"]]
+
+
+def song_info(
+    song: dict,
+    lufs: float | None = None,
+    peak: float | None = None,
+    beat_shift: float = 0.0,
+    lines=(),
+) -> SongInfo:
+    """The song's facts as analysis would store them. Loudness and peak are the measured ones
+    (`measured_loudness`) unless a case names others on purpose: a side made hot to drive the
+    limiter, or a song held at its peak."""
+    measured_lufs, measured_peak = measured_loudness(song)
+    lufs = measured_lufs if lufs is None else lufs
+    peak = measured_peak if peak is None else peak
     beats = np.asarray(song["beats"], dtype=np.float64) + beat_shift
     bars = beats.size // 4
     return SongInfo(

@@ -119,8 +119,9 @@ for (const theme of ['light', 'dark'] as const) {
     expect(new Set(statuses.map((item) => item.text)).size, `${theme}: two statuses share words`).toBe(statuses.length);
     for (const item of statuses) expect(item.icon && item.text.length > 0, `${theme}: ${item.text} has no mark or words`).toBe(true);
 
-    // success after work: Save goes busy and comes back with a confirmation
-    const save = gallery.locator('section').first().locator('button:has(> .action-labels)');
+    // success after work: Save goes busy and comes back with a confirmation. Found by shape, as its name
+    // changes while it works; the gallery's CopyButton (91506d32) holds its two words the same way.
+    const save = gallery.locator('section').first().locator('button:has(> .action-labels):not(.copy-button)');
     const saveRest = await look(save);
     await save.click();
     await expect(save).toHaveAttribute('aria-busy', 'true');
@@ -137,7 +138,7 @@ for (const theme of ['light', 'dark'] as const) {
         tab: [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent?.includes('A longer third tab'))!,
         badge: [...root.querySelectorAll<HTMLElement>('.pill')].find((pill) => pill.textContent?.includes('A longer badge label'))!,
         song: pick('.song-row .song-name'),
-        save: pick('section button:has(> .action-labels)'),
+        save: pick('section button:has(> .action-labels):not(.copy-button)'),
       };
       return {
         overflow: document.documentElement.scrollWidth - room,
@@ -155,7 +156,7 @@ for (const theme of ['light', 'dark'] as const) {
       if (part.name !== 'save') expect(part.cut, `${theme}: ${part.name} words cut off`).toBeLessThanOrEqual(1);
     }
     // the Save action's longer working label never changes its box
-    const save = gallery.locator('section').first().locator('button:has(> .action-labels)');
+    const save = gallery.locator('section').first().locator('button:has(> .action-labels):not(.copy-button)');
     const before = await look(save);
     await save.click();
     await expect(save).toHaveAttribute('aria-busy', 'true');

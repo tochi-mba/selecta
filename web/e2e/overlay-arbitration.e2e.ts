@@ -55,7 +55,21 @@ for (const viewport of [
   });
 }
 
-test('software keyboard makes notification chrome yield without removing notices or the mini-player', async ({ page }) => {
+/** Where the notice sits and whether anything covers it: the row's top and bottom, the window's
+ * height, and whether the row is what the eye meets at its own centre. */
+async function noticePlace(page: Page) {
+  return page.evaluate(() => {
+    const row = [...document.querySelectorAll<HTMLElement>('.toast-row')].find((each) => each.textContent?.includes('Something to notice.'));
+    if (!row) return null;
+    const bounds = row.getBoundingClientRect();
+    const top = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+    return { top: bounds.top, bottom: bounds.bottom, height: innerHeight, uncovered: top === row || row.contains(top) };
+  });
+}
+
+// Notices no longer hide while a keyboard is up: they float to the top, under the header, so a
+// validation error or a confirmation stays readable instead of sitting behind the keyboard (85ea484c).
+test('software keyboard moves notices clear of it and hides the mini-player, removing neither', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   // A mini-player is present only when playback is active and the user leaves Listen.
   await page.goto('/listen');
@@ -67,9 +81,20 @@ test('software keyboard makes notification chrome yield without removing notices
   await showNotice(page);
   await page.evaluate(() => { document.documentElement.dataset.keyboard = 'open'; });
   await expect(page.locator('.mini')).toBeHidden();
-  await expect(page.locator('.toasts')).toHaveCSS('visibility', 'hidden');
   await expect(page.locator('.toasts')).toHaveCount(1);
+  await expect(page.locator('.toasts')).toHaveCSS('visibility', 'visible');
+  // A phone keyboard covers the lower part of the screen, so the notice reads in the top half.
+  await expect.poll(async () => {
+    const place = await noticePlace(page);
+    return place !== null && place.uncovered && place.top >= 0 && place.bottom <= place.height / 2;
+  }).toBe(true);
   await page.evaluate(() => { delete document.documentElement.dataset.keyboard; });
   await expect(page.locator('.mini')).toBeVisible();
   await expect(page.locator('.toasts')).toHaveCSS('visibility', 'visible');
+  // With the keyboard gone the notice goes back to the foot of the screen, above the mini-player.
+  const mini = await page.locator('.mini').boundingBox();
+  await expect.poll(async () => {
+    const place = await noticePlace(page);
+    return place !== null && place.uncovered && place.top > place.height / 2 && mini !== null && place.bottom <= mini.y;
+  }).toBe(true);
 });

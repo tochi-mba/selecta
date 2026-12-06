@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Action } from '../ui/controls';
+import { CopyButton } from '../ui/CopyButton';
 
 // Tonight in numbers, for the host (ADR-0488, flag `rooms.recap`): the totals of the rooms this
 // account has hosted, above the form that opens the next one. The newest is open; older ones
@@ -38,9 +39,6 @@ function drawImage(lines: readonly string[]): string {
 const nameOf = (lines: readonly string[]) => (lines[0] ?? '').replace(/: tonight in numbers$/, '');
 
 function Numbers({ lines, tell }: { lines: string[]; tell: Tell }) {
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(lines.join('\n')); tell('Copied.'); } catch { tell('Couldn’t copy here. Select the lines and copy them.', true); }
-  };
   const saveImage = async () => {
     const url = drawImage(lines);
     if (!url) { tell('This browser can’t draw the image.', true); return; }
@@ -53,7 +51,7 @@ function Numbers({ lines, tell }: { lines: string[]; tell: Tell }) {
     <>
       <ul className="room-list">{lines.slice(1).map((line) => <li key={line}>{line}</li>)}</ul>
       <div className="room-open-row">
-        <Action type="button" run={copy}>Copy as text</Action>
+        <CopyButton type="button" text={() => lines.join('\n')} said="Tonight in numbers copied." refused="Couldn’t copy here. Select the lines and copy them.">Copy as text</CopyButton>
         <Action type="button" className="quiet" run={saveImage}>Save image</Action>
       </div>
     </>

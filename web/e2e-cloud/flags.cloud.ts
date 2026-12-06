@@ -387,7 +387,7 @@ test('hosted media is an account grant: revoking it hides uploads but keeps stor
   await expect(menu.getByRole('button', { name: 'Add music' })).toHaveCount(0, { timeout: 10_000 });
   await page.goto('/library');
   await expect(page.getByRole('heading', { name: 'Your library', exact: true })).toBeVisible();
-  await expect(page.getByText(/upload tracks|add music/i)).toHaveCount(0);
+  await expect(page.getByText(/upload songs|add music/i)).toHaveCount(0);
 
   await switchOff(request, user, []);
   await expect(menu.getByRole('button', { name: 'Add music' })).toBeVisible({ timeout: 10_000 });
@@ -416,7 +416,7 @@ type Mark = { text?: RegExp; role?: { role: 'navigation' | 'heading' | 'button' 
 
 /** Each BF flag: the `cloud.*` pages it must name in the registry, and its marks on them. */
 const BF: Record<string, { surfaces: string[]; marks: Mark[]; ships: boolean }> = {
-  'cloud.hosted_media': { surfaces: ['cloud.uploads'], ships: true, marks: [{ role: { role: 'button', name: 'Add music' } }, { text: /upload tracks/i }] },
+  'cloud.hosted_media': { surfaces: ['cloud.uploads'], ships: true, marks: [{ role: { role: 'button', name: 'Add music' } }, { text: /upload songs/i }] },
   'cloud.stored_media': { surfaces: ['cloud.library', 'cloud.listen'], ships: true, marks: [{ role: { role: 'button', name: 'Library' } }] },
   'cloud.local_first': { surfaces: ['cloud.home', 'cloud.listen', 'cloud.library', 'cloud.settings'], ships: true, marks: [{ role: { role: 'navigation', name: 'Main' } }, { role: { role: 'link', name: 'Make a Mix' } }] },
   'cloud.local_media': { surfaces: ['cloud.library'], ships: true, marks: [{ role: { role: 'button', name: 'Connect music' } }, { text: /Local song \d/ }] },
@@ -465,7 +465,7 @@ test('each Browser-first mark is real: shown with its flag on', async ({ page, r
   const menu = page.getByRole('navigation', { name: 'Cloud workspace' });
   await expect(menu.getByRole('button', { name: 'Add music' })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Library' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Upload tracks' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload songs' })).toBeVisible();
 
   await page.route('**/api/account', (route) => rewriteJson(route, (account) => ({
     ...account,

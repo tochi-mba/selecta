@@ -114,6 +114,8 @@ def test_a_seam_renders_from_two_analysis_artifacts(library):
     with store.open_input(result["keys"][0]) as path:
         audio, rate = sf.read(path)
     assert rate == SR and audio.shape[1] == 2 and np.max(np.abs(audio)) > 0.05
+    # the clip's own length in samples, which the hosted timeline lays later parts from
+    assert output.provenance["settings"]["cues"]["frames"] == audio.shape[0]
 
 
 def test_an_export_joins_the_parts_of_the_mix_as_flac(library):
@@ -181,8 +183,11 @@ def test_a_file_that_is_not_audio_fails_as_bad_input(tmp_path):
 
 
 def test_each_pool_registers_only_its_own_handlers():
-    # upload checks run on the light pool too (workers/cloud.py, workers/upload_check.py)
-    assert set(cloud.handlers_for("cpu-light", "ffmpeg")) == {"play.proxy", "upload.check"}
+    # upload checks run on the light pool too (workers/cloud.py, workers/upload_check.py), and
+    # so do the compressed copies for phones (`cloud.data_saver`, hosted_lite) and the reads of
+    # older uploads' tags (`storage.name_from_tags`)
+    assert set(cloud.handlers_for("cpu-light", "ffmpeg")) == {
+        "play.proxy", "play.lite", "song.tags", "upload.check"}
     # the cloud stem studio's sessions are heavy work too (work.catalogue, cloud.hosted_media)
     assert set(cloud.handlers_for("cpu-heavy", "ffmpeg")) == {
         "analyse.song", "seam.render", "studio.session",

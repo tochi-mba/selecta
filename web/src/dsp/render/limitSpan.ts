@@ -43,6 +43,9 @@ function deviates(curve: Curve, value: number, first: number, last: number): Str
   return end > start ? [start, end] : null;
 }
 
+/** How long the echo rings past its send: the repeats above 1% times the delay, which is the tail
+ * itself (`echo_tail` stops at the same 1%); measured, the span ends the pad past the tail's last
+ * sound (limitSpan.test.ts, tests/test_limit_span_tails.py; T-20261204-2b28). */
 function echoSeconds(part: Part): number {
   if (!part.echo) return 0;
   let repeats = 0;

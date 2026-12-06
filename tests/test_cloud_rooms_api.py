@@ -192,8 +192,9 @@ def test_guest_votes_follow_the_hosts_own_flag_decision_not_the_build(party):
 
     # without the one free room (rooms.first_free): while it is unused, a workspace on a plan
     # with no Rooms keeps the Rooms flags (rooms/first_free.py), so dropping to Free would not
-    # take votes away
-    flags.use("-rooms.first_free")
+    # take votes away. Without rooms.keep_opening_features too: with it on, the running room
+    # keeps what it opened with (the test below).
+    flags.use("-rooms.first_free,-rooms.keep_opening_features")
     opened = party.open_room(ALICE)
     room_id, code = opened["room"]["id"], opened["code"]
     guest, _ = join(party, code)
@@ -208,3 +209,38 @@ def test_guest_votes_follow_the_hosts_own_flag_decision_not_the_build(party):
     assert guest.get(f"/api/guest/rooms/{room_id}").json()["votes_on"] is False
     refused = guest.post(f"/api/guest/rooms/{room_id}/requests/{request_id}/vote")
     assert refused.status_code == 403 and refused.json()["detail"]["code"] == "flag_off"
+
+
+def test_a_running_room_keeps_its_opening_features_when_the_plan_drops(party):
+    """T-20261130-b4c0 and T-20261129-fc5c: a room opened on a paid plan keeps its opening
+    features until it ends, even if the plan drops to Free mid-room; the next room opens on
+    the plan as it is then."""
+    import sqlalchemy as sa
+
+    from selecta import flags
+    from selecta.billing.schema import entitlement_overrides
+    from selecta.persistence import transaction
+
+    flags.use("-rooms.first_free")
+    opened = party.open_room(ALICE)
+    room_id, code = opened["room"]["id"], opened["code"]
+    guest, _ = join(party, code)
+    asked = guest.post(f"/api/guest/rooms/{room_id}/requests", json={"song_id": 5})
+    request_id = asked.json()["request_id"]
+    with transaction(party.engine) as conn:
+        conn.execute(sa.update(entitlement_overrides)
+                     .where(entitlement_overrides.c.workspace_id == party.workspaces[ALICE])
+                     .values(expires_at=1.0))
+    # the room still votes: the host's flags keep what it opened with
+    assert guest.get(f"/api/guest/rooms/{room_id}").json()["votes_on"] is True
+    voted = guest.post(f"/api/guest/rooms/{room_id}/requests/{request_id}/vote")
+    assert voted.status_code == 200, voted.text
+    # what the room opened with is the server's, never shown to or taken from the host
+    host = party.client.get(f"/api/rooms/{room_id}", headers=auth(ALICE))
+    if host.status_code == 200:
+        assert "opened_with" not in str(host.json())
+    ended = party.client.post(f"/api/rooms/{room_id}/end", headers=auth(ALICE))
+    assert ended.status_code == 200, ended.text
+    # once it ends the plan decides again: a Free host opens nothing
+    again = party.client.post("/api/rooms", headers=auth(ALICE), json={"name": "Again"})
+    assert again.status_code != 201

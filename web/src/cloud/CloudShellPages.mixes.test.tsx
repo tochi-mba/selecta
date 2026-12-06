@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import type { StudioActivity } from './deviceStudio';
 
-// Phase 4 (cloud.one_mixer): Make a Mix is the shared mixer for every Cloud account, so the mix it
-// makes is the current mix; the separate cloud library card stays only with the flag off. The
-// mixers themselves are stood in by markers, so this file tests only which one the page draws.
+// Phase 4: Make a Mix is the shared mixer for every Cloud account, so the mix it makes is the
+// current mix. The separate cloud library card is gone (c1c56d7b) and cloud.one_mixer is no longer
+// read (T-20261126-73f9). The mixers themselves are stood in by markers, so this file tests only
+// which one the page draws.
 
 vi.mock('../views/Mixes', () => ({ Mixes: () => <section aria-label="Shared mixer" /> }));
 vi.mock('../views/Mix', async () => {
@@ -40,29 +41,26 @@ afterEach(() => {
 
 describe('Make a Mix for an account with songs in both places', () => {
   it('draws the shared mixer for every account', () => {
-    setFlags({ 'cloud.one_mixer': true, 'cloud.hosted_render': true });
+    setFlags({ 'cloud.hosted_render': true });
     page({ page: 'mixes', tab: 'browse' });
     expect(screen.getByRole('region', { name: 'Shared mixer' })).toBeInTheDocument();
   });
 
-  it('draws the shared mixer for an account without the cloud studio, whatever the flag', () => {
-    for (const on of [false, true]) {
-      setFlags({ 'cloud.one_mixer': on, 'cloud.hosted_render': false });
-      page({ page: 'mixes', tab: 'browse' }, { hostedRender: false });
-      expect(screen.getByRole('region', { name: 'Shared mixer' })).toBeInTheDocument();
-      cleanup();
-    }
+  it('draws the shared mixer for an account without the cloud studio', () => {
+    setFlags({ 'cloud.hosted_render': false });
+    page({ page: 'mixes', tab: 'browse' }, { hostedRender: false });
+    expect(screen.getByRole('region', { name: 'Shared mixer' })).toBeInTheDocument();
   });
 
-  it('offers the cloud file in the editor’s Export panel only with the flag, the cloud studio and both places', async () => {
-    setFlags({ 'cloud.one_mixer': true, 'cloud.hosted_render': true });
+  it('offers the cloud file in the editor’s Export panel only with the cloud studio and both places', async () => {
+    setFlags({ 'cloud.hosted_render': true });
     page({ page: 'edit', draft: null });
     expect(await screen.findByText('Export offers the cloud file')).toBeInTheDocument();
     cleanup();
     page({ page: 'edit', draft: null }, { coexisting: false });
     expect(await screen.findByText('Export as before')).toBeInTheDocument();
     cleanup();
-    setFlags({ 'cloud.one_mixer': false, 'cloud.hosted_render': true });
+    setFlags({ 'cloud.hosted_render': false });
     page({ page: 'edit', draft: null });
     expect(await screen.findByText('Export as before')).toBeInTheDocument();
   });
@@ -71,8 +69,8 @@ describe('Make a Mix for an account with songs in both places', () => {
 describe('Make a Mix in the one shell (cloud.one_shell)', () => {
   afterEach(() => setShellHomes(null));
 
-  it('draws the shared mixer for an account with songs in both places, whatever cloud.one_mixer says', async () => {
-    setFlags({ 'cloud.one_shell': true, 'cloud.one_mixer': false, 'cloud.hosted_render': true });
+  it('draws the shared mixer for an account with songs in both places', async () => {
+    setFlags({ 'cloud.one_shell': true, 'cloud.hosted_render': true });
     setShellHomes({ device: true, cloud: true });
     page({ page: 'mixes', tab: 'browse' });
     expect(screen.getByRole('region', { name: 'Shared mixer' })).toBeInTheDocument();
@@ -84,7 +82,7 @@ describe('Make a Mix in the one shell (cloud.one_shell)', () => {
   });
 
   it('says where the cloud studio is with the uploaded songs, under the mixer, and that a mix does not wait', async () => {
-    setFlags({ 'cloud.one_shell': true, 'cloud.one_mixer': false, 'cloud.hosted_render': true });
+    setFlags({ 'cloud.one_shell': true, 'cloud.hosted_render': true });
     setShellHomes({ device: true, cloud: true });
     const api = vi.fn(async () => ({ songs: [], totals: { waiting: 2, running: 0, done: 0, failed: 0, total: 2 }, estimate_s: null, waiting_for: 'worker', worker_seen: false, moving: false }));
     page({ page: 'mixes', tab: 'browse' }, { api });
@@ -110,7 +108,7 @@ describe('Make a Mix in the one shell (cloud.one_shell)', () => {
     setShellHomes({ device: true, cloud: false });
     page({ page: 'mixes', tab: 'browse' }, { api, coexisting: false });
     setShellHomes(null);
-    setFlags({ 'cloud.one_shell': false, 'cloud.one_mixer': true, 'cloud.hosted_render': true });
+    setFlags({ 'cloud.one_shell': false, 'cloud.hosted_render': true });
     page({ page: 'mixes', tab: 'browse' }, { api });
     expect(api).not.toHaveBeenCalled();
   });

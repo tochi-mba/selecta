@@ -533,6 +533,10 @@ def analyse(stereo: np.ndarray, rate: int, song: dict, resampler) -> dict:
         # the tone bars (`features.tone_bars`), float32 as stored
         "toneLowBars": f32(features.tone_low_bars),
         "toneHighBars": f32(features.tone_high_bars),
+        # the drum pattern and swing (`features.rhythm_bars`): each bar's 16 steps, low band then
+        # high, flattened bar by bar as features.ts keeps them, and its swing (T-20261126-14ff)
+        "patternBars": f32(np.asarray(features.pattern_bars).ravel()),
+        "swingBars": f32(features.swing_bars),
     }
     # the analysis row exactly as pipeline.analyse_song stores it, with the chroma key as the
     # key (S-KEY is not available in Cloud; pipeline.analyse_audio's own fallback)

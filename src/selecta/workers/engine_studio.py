@@ -207,6 +207,7 @@ def render_studio_seam(job, ctx, *, ffmpeg: str = "ffmpeg") -> dict:
         "a_source_start": round(rendered.script.a_source_start, 4),
         "b_source_end": round(rendered.script.b_source_end, 4),
         "seconds": round(rendered.seconds, 4),
+        "frames": int(rendered.audio.shape[0]),  # the clip's own length (hosted_timeline)
     }
     checks = [
         {"name": c.name, "passed": bool(c.passed), "value": round(float(c.value), 3),

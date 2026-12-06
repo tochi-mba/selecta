@@ -96,14 +96,14 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
 
             if not flag_on(conn, ws, rules(), cloud_actions.FLAG):
                 raise _refused(403, "flag_off", "Lucy's actions are turned off here.")
+            kept.sweep_stuck(conn, ws, action_id=action_id)  # a stopped claim is Try again
             row = kept.load(conn, ws, action_id)
         if row is None or row.user_id != principal.user.id:
             raise _missing()
         if not principal.can(cloud_actions.PERMISSIONS.get(row.kind, WorkspaceAction.MIXES_EDIT)):
-            raise _refused(403, "not_allowed", "Only someone who can change this account's "
-                                               "music can do this.")
+            raise _refused(403, "not_allowed", cloud_actions.NOT_ALLOWED_WORDS)
         if row.kind.startswith("mix.") and not choices["phases"]["commit"]:
-            raise _refused(403, "lucy_off", "Saving is turned off in Lucy's settings.")
+            raise _refused(403, "lucy_off", cloud_actions.SAVING_OFF_WORDS)
         return principal, row
 
     def answer(ws: str, action_id: str) -> dict[str, Any]:
@@ -255,6 +255,14 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
         result = {"message": done["message"]}
         if done.get("next_up"):
             result["next_up"] = done["next_up"]
+        if isinstance(done.get("run_on_page"), dict):
+            # the page carries the Undo out (a move back) and says how it went through /done
+            with transaction(engine, ws) as conn:
+                kept.update(conn, ws, row.id, status="applying", result=result,
+                            run_on_page=done["run_on_page"],
+                            undo={**held, "available": False, "reason": done["message"]})
+                kept.tell(conn, ws, kept.load(conn, ws, row.id))
+            return answer(ws, row.id)
         with transaction(engine, ws) as conn:
             kept.update(conn, ws, row.id, status="undone", result=result,
                         undo={"available": False, "reason": "Undone.", "data": None})
@@ -268,13 +276,25 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
         ws = principal.workspace.id
         if row.kind not in cloud_actions.PAGE_KINDS:
             raise _refused(409, "not_waiting", "The page doesn't carry this one out.")
-        if row.status == body.outcome and row.run_on_page is None:
+        back = (row.undo or {}) if isinstance(row.undo, dict) else {}
+        if row.run_on_page is None and (row.status == body.outcome or (
+                row.status == "undone" and body.outcome == "applied")):
             return kept.action_json(row)
         if row.status != "applying":
             raise _refused(409, "not_waiting", ANSWERED)
         said = (row.result or {}).get("message") if isinstance(row.result, dict) else None
+        page = row.run_on_page if isinstance(row.run_on_page, dict) else {}
         values: dict[str, Any] = {"status": body.outcome, "run_on_page": None}
-        if body.outcome == "applied":
+        if (page.get("args") or {}).get("undo"):
+            # the move back of an Undo: done, or the music stays where it went
+            if body.outcome == "applied":
+                values.update(status="undone", result={"message": body.message or said or "Done."},
+                              undo={"available": False, "reason": "Undone.", "data": None})
+            else:
+                values.update(status="applied", error=None, undo={
+                    **back, "available": False,
+                    "reason": body.message or "The device didn't take the music back."})
+        elif body.outcome == "applied":
             values["result"] = {"message": body.message or said or "Done."}
         else:
             values["error"] = body.message or "The device didn't take the music."

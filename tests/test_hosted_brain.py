@@ -199,9 +199,12 @@ def test_with_the_flag_on_a_seam_job_is_marked_and_hashed_as_the_worker_hashes_i
     spec = hosted_render._seam_spec(WORKSPACE, A, B, None, Lane.STANDARD, None, pair)
     ref = spec.input_ref
     assert ref["brain"] == engine_core.MARK
+    # the worker hashes with the craft and tone the job carries (engine_handlers), and the job
+    # carries a tone whenever `render.tone_match` is on
     worker = _worker_hash({"a": "a" * 64, "b": "b" * 64, "style": None,
                            "analysis": ANALYSIS_KEY_VERSION, "render": RENDER_VERSION,
-                           **engine_core.hash_part(ref["a"], ref["b"])})
+                           **engine_core.hash_part(ref["a"], ref["b"], None,
+                                                   ref.get("craft", ""), ref.get("tone", ""))})
     assert ref["output"]["input_hash"] == worker == hosted_render.seam_hash(
         "a" * 64, "b" * 64, None, core)
     # a new correction is a new seam

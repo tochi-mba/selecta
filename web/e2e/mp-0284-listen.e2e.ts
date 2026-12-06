@@ -41,7 +41,11 @@ test('MP-0284-01 eyebrow, motif and title, artist and time read in that order an
         const box = element.getBoundingClientRect();
         return { left: box.left, top: box.top, bottom: box.bottom, size: parseFloat(getComputedStyle(element).fontSize), weight: Number(getComputedStyle(element).fontWeight), height: box.height };
       };
-      return { eyebrow: at('.listen-identity .eyebrow'), title: at('.listen-identity h1'), motif: at('.listen-identity h1 svg'), artist: at('.listen-identity .artist'), time: at('.strip .time') };
+      const shown = (selector: string) => { const element = document.querySelector(selector); return !!element && element.getBoundingClientRect().width > 0; };
+      return {
+        eyebrow: at('.listen-identity .eyebrow'), title: at('.listen-identity h1'), artist: at('.listen-identity .artist'), time: at('.strip .time'),
+        titleMotif: shown('.listen-identity h1 svg'), tileMotif: shown('.listen-identity > .cover-art[data-size="hero"] svg.song-motif'),
+      };
     });
     const where = `${width}px`;
     expect(read.eyebrow.bottom, `${where}: eyebrow above title`).toBeLessThanOrEqual(read.title.top + 1);
@@ -51,10 +55,10 @@ test('MP-0284-01 eyebrow, motif and title, artist and time read in that order an
     expect(read.time.size, `${where}: the clock is a detail`).toBeLessThanOrEqual(read.artist.size);
     expect(Math.abs(read.eyebrow.left - read.title.left), `${where}: eyebrow edge`).toBeLessThanOrEqual(1);
     expect(Math.abs(read.artist.left - read.title.left), `${where}: artist edge`).toBeLessThanOrEqual(1);
-    // the motif opens the title's first line, inside it
-    expect(Math.abs(read.motif.left - read.title.left), `${where}: motif starts the title`).toBeLessThanOrEqual(2);
-    expect(read.motif.top, `${where}: motif in the first line`).toBeGreaterThanOrEqual(read.title.top - 1);
-    expect(read.motif.height, `${where}: motif no taller than a line`).toBeLessThanOrEqual(read.title.size * 1.5);
+    // the song's motif is the hero cover tile's; the copy that opened the title's first line is hidden
+    // while the tile shows, so the mark is not said twice (37d4c559)
+    expect(read.tileMotif, `${where}: the cover tile carries the motif`).toBe(true);
+    expect(read.titleMotif, `${where}: a second motif in the title`).toBe(false);
   }
 });
 

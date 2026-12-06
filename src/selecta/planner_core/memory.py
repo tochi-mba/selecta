@@ -9,6 +9,7 @@ each starts from what's already known rather than finding it out again.
 
 from __future__ import annotations
 
+import contextlib
 import json
 from collections import Counter
 from collections.abc import Iterable, Mapping
@@ -16,6 +17,7 @@ from dataclasses import dataclass, field
 
 from selecta.analysis.key import camelot_distance
 from selecta.analysis.song import SongInfo
+from selecta.planner_core import variations
 from selecta.planner_core.chord_answers import Lined, lined_from
 from selecta.planner_core.fit import folded_gap
 
@@ -24,6 +26,11 @@ SHAPED_MOVES = {"stem_studio", "stem_arrange"}
 """Raise this when rendering changes enough that past failures no longer say what would happen now.
 Ratings always count, since a person's opinion of a hand-over doesn't go out of date."""
 WORD_TIMED_MOVES = {"word_blend", "word_exchange", "phrase_roll", "word_cut"}
+VARIATION_SHARE = 0.5
+"""How much of a rating of a seam made with a named variation (its record's `variations`) counts
+toward its move. The whole of it counts toward the variation (`variation_taste`), so a disliked
+variation is leant away from before the move is: a dragged backspin the listener disliked costs
+dragged backspins twice what it costs every backspin."""
 
 Attempt = tuple[int, int, str]
 
@@ -58,6 +65,12 @@ class SeamMemory:
     clean_songs: Counter[int] = field(default_factory=Counter)
     good_moves: Counter[str] = field(default_factory=Counter)
     bad_moves: Counter[str] = field(default_factory=Counter)
+    # ratings of seams whose record names the variation of their move, by (move, variation name);
+    # `good_moves` and `bad_moves` count them too
+    good_variations: Counter[tuple[str, str]] = field(default_factory=Counter)
+    bad_variations: Counter[tuple[str, str]] = field(default_factory=Counter)
+    varied_good: Counter[str] = field(default_factory=Counter)
+    varied_bad: Counter[str] = field(default_factory=Counter)
     crowd_good_moves: Counter[str] = field(default_factory=Counter)
     crowd_loved_pairs: dict[tuple[int, int], int] = field(default_factory=dict)
     # Unified Taste Graph per-song bounded priors (favourites, single-song crowd marks, affinity)
@@ -122,12 +135,19 @@ class SeamMemory:
                 state["entry_bar"],
                 state.get("placed_bars") or 0,
             )
+        varied = variations.recorded_name(state.get(variations.META_KEY), style)
         if state.get("rating") == "good":
             self.liked.add(attempt)
             self.good_moves[style] += 1
+            if varied is not None:
+                self.good_variations[(style, varied)] += 1
+                self.varied_good[style] += 1
         elif state.get("rating") == "bad":
             self.disliked.add(attempt)
             self.bad_moves[style] += 1
+            if varied is not None:
+                self.bad_variations[(style, varied)] += 1
+                self.varied_bad[style] += 1
         if style in SHAPED_MOVES:
             self._learn_shape(a, b, state)
 
@@ -238,11 +258,28 @@ class SeamMemory:
 
     def taste(self, move: str) -> float:
         """How much the listener's ratings (and opt-in room guest reactions) favour this move,
-        around 1."""
+        around 1. A rating of a seam made with a named variation counts `VARIATION_SHARE` of a
+        rating here; the rest is the variation's (`variation_taste`)."""
+        held = 1.0 - VARIATION_SHARE
+        good = self.good_moves[move] - held * self.varied_good[move]
         return _taste(
-            self.good_moves[move] + 0.5 * self.crowd_good_moves[move],
-            self.bad_moves[move],
+            good + 0.5 * self.crowd_good_moves[move],
+            self.bad_moves[move] - held * self.varied_bad[move],
         )
+
+    def variation_taste(self, move: str, name: str) -> float:
+        """How much the listener's ratings favour this variation of `move`, around 1."""
+        return _taste(self.good_variations[(move, name)], self.bad_variations[(move, name)])
+
+    def variation_tastes(self) -> dict[tuple[str, str], float]:
+        """Every rated variation's taste, by (move, variation name)."""
+        rated = sorted(set(self.good_variations) | set(self.bad_variations))
+        return {key: round(self.variation_taste(*key), 4) for key in rated}
+
+    def tasting(self) -> contextlib.AbstractContextManager[None]:
+        """Inside it, the planner chooses each move's variation leaning by these ratings
+        (`variations.tasting`): a studio sets it around the scripts it makes."""
+        return variations.tasting(self.variation_tastes())
 
     def taste_map(self) -> dict[str, float]:
         """Learned move-preference multipliers for every move this account has feedback on."""

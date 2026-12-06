@@ -11,10 +11,11 @@ export function CloudOnlyLibrary({ shared, connected, upload }: {
   shared: ViewProps;
   /** how many songs the library lists */
   connected: number;
-  /** the address for connecting/uploading music to the cloud library, or null when unavailable */
+  /** the address of Upload music, or null when this account cannot upload; "connect" is what a
+   * device's folder does, and nothing is connected here (owner decision T-20261129-efe8) */
   upload: string | null;
 }) {
-  const add = upload ? <PageLink to={upload} className="button primary"><Icon name="cloud" size="toolbar" />Connect music</PageLink> : null;
+  const add = upload ? <PageLink to={upload} className="button primary"><Icon name="cloud" size="toolbar" />Upload music</PageLink> : null;
   if (connected === 0) {
     return (
       <main className="page library library-browser" id="main">
@@ -26,7 +27,7 @@ export function CloudOnlyLibrary({ shared, connected, upload }: {
         </header>
         <section className="empty-state boxed lw-hero" aria-labelledby="library-upload-first">
           <span className="empty-state-icon" aria-hidden="true"><Icon name="cloud" /></span>
-          <h2 id="library-upload-first">{add ? 'Connect music to your cloud library' : 'Your cloud library is empty'}</h2>
+          <h2 id="library-upload-first">{add ? 'Upload your first songs' : 'Your cloud library is empty'}</h2>
           <p>{add ? 'Selected files upload to your cloud library and play on all your signed-in devices.' : 'No songs are kept in your cloud library.'}</p>
           {add}
         </section>

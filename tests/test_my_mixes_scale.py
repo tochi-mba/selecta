@@ -56,14 +56,11 @@ def statements(monkeypatch):
     seen: list[str] = []
     real = db.connect
 
-    def kept(sql: str) -> None:
-        # the store's routing probes on the caller's connection are left out (T-20261126-3582)
-        if sql != "PRAGMA database_list" and "engine_version" not in sql:
-            seen.append(sql)
-
     def traced(path):
         conn = real(path)
-        conn.set_trace_callback(kept)
+        # the connection already knows its file and stamp, so the store's routing asks neither
+        # again (T-20261126-3582): what is counted is data statements only
+        conn.set_trace_callback(seen.append)
         return conn
 
     monkeypatch.setattr(db, "connect", traced)

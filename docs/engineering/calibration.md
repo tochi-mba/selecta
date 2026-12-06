@@ -64,10 +64,12 @@ nothing; `--apply --yes` writes `calibration.json` in the home with the date, th
 seams and their dates, and for each moved gate its old value, its new one and the full evidence.
 Only gates whose verdict is "move" are written. `selecta calibrate --reset` removes the file.
 
-The planner core never reads the file. `selecta.calibration.desktop_gates` loads it for the
-Desktop's seam planning (`seam_making`: the move a seam request plans, and whether a move is
-offered) and passes it to `enumerate_candidates(gates=...)`, and only with the
-`planner.calibrated_gates` flag on; with the flag off it reads no file. `Gates.with_overrides`
+The planner core never reads the file. `selecta.calibration.desktop_gates` loads it, only with
+the `planner.calibrated_gates` flag on (with the flag off it reads no file), and the module names
+it as the planner core's gates in use (`fit.gates_from`): every `enumerate_candidates` whose
+caller names no gates applies it, so the Desktop's set planner (`beam.py`), its reels and its
+seam planning (`seam_making`: the move a seam request plans, and whether a move is offered) all
+do. `Gates.with_overrides`
 holds every value inside the range in the table above, whatever the file says, and ignores a
 name or value it doesn't know. Cloud planning passes no gates. With the flag off or no file,
 every gate is exactly today's constant.
@@ -78,7 +80,7 @@ every gate is exactly today's constant.
   `choose._style_fit`, the score weights and the vocal-clash allowance: they are not limits on
   one fact, and the ratings don't isolate them.
 - The audit's limits (`audit/checks.py`): they judge a render, not a pair.
-- The roll limits and the word rules (`vibes.py`, `wordreel.py`), the stem gates and the set
-  planner (`beam.py`) keep the hand-set values even with a calibration applied (to-do item).
+- The roll limits and the word rules (`vibes.py`, `wordreel.py`) and the stem gates: none of their
+  values is one the fit moves, so they keep the hand-set values with a calibration applied.
 - The one-drummer rule's threshold (`planner_core/rhythm.py`): no seam has its rhythm in its
   record yet.

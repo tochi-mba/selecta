@@ -68,7 +68,9 @@ test('UF-0377-07 song details keep focus and leave the player usable at 320px (4
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+  // the details' own entrance comes to rest; their scrolling body's edge fade runs on its scroll
+  // position, not the clock (animation-timeline: scroll(), 66d1c7fb), so it never finishes by waiting
+  await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished)));
   // focus moved into the details, and Tab stays inside them
   expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
   for (let step = 0; step < 6; step += 1) {

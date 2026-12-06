@@ -37,7 +37,11 @@ type Moving = { to: string; toName: string; from: { id: string; name: string; he
 const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 const thisKind = (): DeviceKind => (typeof navigator === 'undefined' ? 'laptop' : deviceKind(currentFacts()));
 
-export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, playableHere, hereSongs = 0, musicHere, mixAnywhere, asking, serverNow, devicesPath, refresh, act }: {
+/** T-20261130-8953: Play opened the list because the rule asks the person to choose (ADR-0475
+ * rule 4). It then offers Make this my default, and may carry a note (the default isn't open). */
+type Choosing = { note: string | null };
+
+export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, playableHere, hereSongs = 0, musicHere, mixAnywhere, asking, serverNow, devicesPath, refresh, act, onChose }: {
   enabled: boolean;
   facts: SpeakerFacts;
   thisDeviceId: string | null;
@@ -53,17 +57,22 @@ export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, play
   /** read the devices again (the list was just opened) */
   refresh?: () => void;
   act: SpeakerActions;
-}): { on: boolean; now: SpeakerNow; chip: (variant: 'mini' | 'page') => ReactNode; sheet: ReactNode } {
+  /** a device was pressed in the list Play opened to choose (`choose`), with or without Make this
+   * my default (useWhereToPlay saves it and may offer to make it usual) */
+  onChose?: (device: Device, makeDefault: boolean) => void;
+}): { on: boolean; now: SpeakerNow; chip: (variant: 'mini' | 'page') => ReactNode; sheet: ReactNode; choose: (note?: string | null) => void } {
   const kind = useMemo(thisKind, []);
   // an iPhone makes sound only with its screen on: said before it is chosen, not after
   const warning = useMemo(() => (typeof navigator === 'undefined' ? null : speakerWarning(kind, capabilities(currentFacts()))), [kind]);
   const here = hereLabel(kind);
   const now = speakerNow(facts);
   const [open, setOpen] = useState(false);
+  const [choosing, setChoosing] = useState<Choosing | null>(null);
+  const [makeDefault, setMakeDefault] = useState(false);
   const [moving, setMoving] = useState<Moving | null>(null);
   const list = playOnRows({ now, situation, thisDeviceId, here, playableHere, hereSongs, musicHere, mixAnywhere, serverNow: serverNow() });
-  const latest = useRef({ now, act, open });
-  latest.current = { now, act, open };
+  const latest = useRef({ now, act, open, choosing, makeDefault, onChose });
+  latest.current = { now, act, open, choosing, makeDefault, onChose };
 
   const nameOf = (id: string | null): string | null => {
     if (!id) return null;
@@ -85,6 +94,8 @@ export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, play
       kind: what.kind === 'this_tab' ? 'tab' : what.kind === 'start_here' || what.kind === 'start_on' ? 'start' : 'move',
       at: Date.now(),
     });
+    // chosen from the list Play opened: said back to the rule's own hook (the default, the offer)
+    if (latest.current.choosing && row.deviceId) latest.current.onChose?.({ device_id: row.deviceId, name: row.here ? lowerFirst(here) : row.name }, latest.current.makeDefault);
     const doing = latest.current.act;
     if (what.kind === 'this_tab') doing.thisTab();
     else if (what.kind === 'move_here') doing.moveHere();
@@ -101,6 +112,7 @@ export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, play
     if (!moving || playingOn !== moving.to) return;
     setMoving(null);
     setOpen(false);
+    setChoosing(null);
     const back = moving.from;
     const said = moving.kind === 'tab' ? 'Now playing in this tab.' : moving.kind === 'start' ? startedWords(moving.toName) : movedWords(moving.toName);
     showToast(said, {
@@ -132,11 +144,15 @@ export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, play
   const goingTo = moving && moving.kind !== 'tab' && moving.to !== thisDeviceId ? moving.toName : null;
   const words = enabled ? chipWords(now, here, goingTo) : null;
   const underWay = musicUnderWay(now);
-  const openList = () => { setOpen(true); refresh?.(); };
+  const openList = () => { setChoosing(null); setOpen(true); refresh?.(); };
+  // T-20261130-8953: Play asks the person to choose, in this same list
+  const choose = (note: string | null = null) => { setChoosing({ note }); setMakeDefault(false); setOpen(true); refresh?.(); };
+  const close = () => { setOpen(false); setChoosing(null); };
   const chip = (variant: 'mini' | 'page') => (words ? <SpeakerChip words={words} variant={variant} open={open} underWay={underWay} onOpen={openList} /> : null);
   const sheet = enabled && open ? (
     <PlayOnSheet list={list} words={chipWords(now, here)} underWay={underWay} asking={asking} startingHere={facts.starting}
-      hereKind={kind} hereWarning={warning} devicesPath={devicesPath} onPress={press} onClose={() => setOpen(false)} />
+      hereKind={kind} hereWarning={warning} devicesPath={devicesPath} onPress={press} onClose={close}
+      choosing={choosing ? { note: choosing.note, makeDefault, setMakeDefault } : null} />
   ) : null;
-  return { on: enabled, now, chip, sheet };
+  return { on: enabled, now, chip, sheet, choose };
 }

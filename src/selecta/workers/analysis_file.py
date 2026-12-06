@@ -17,7 +17,14 @@ from typing import Any
 
 import numpy as np
 
-from selecta.analysis.song import SongInfo, genre_family, refine_sections
+from selecta.analysis.song import (
+    SongInfo,
+    _extra_bars,
+    _rhythm,
+    genre_family,
+    refine_sections,
+    song_arrays,
+)
 from selecta.workers.context import InputInvalid
 
 SUMMARY_FIELDS = (
@@ -39,7 +46,10 @@ SUMMARY_FIELDS = (
 def song_from_analysis(
     analysis: Path, audio_path: Path, song_id: int, side: Mapping[str, Any]
 ) -> SongInfo:
-    """A `SongInfo` built from an analysis artifact, as `load_song` builds one from the library."""
+    """A `SongInfo` built from an analysis artifact, as `load_song` builds one from the library:
+    with the drum pattern, the voice and tone arrays where the file has them and the flags that
+    read them are on (`song_arrays`), so a hosted mix plans with what the song's facts plan with
+    (T-20261203-2e7b)."""
     try:
         with np.load(analysis) as data:
             arrays = {name: data[name] for name in data.files}
@@ -50,6 +60,7 @@ def song_from_analysis(
     if missing or "beats" not in arrays or "bar_starts" not in arrays:
         raise InputInvalid("An analysis file is incomplete.")
     beats, bar_starts = arrays["beats"], arrays["bar_starts"]
+    read = {name: arrays[name] for name in song_arrays() if name in arrays}
     genre = side.get("genre") if isinstance(side.get("genre"), str) else None
     return SongInfo(
         id=song_id,
@@ -79,6 +90,8 @@ def song_from_analysis(
         chroma_bars=arrays["chroma_bars"].astype(np.float32),
         rms_db_bars=arrays["rms_db_bars"].astype(np.float32),
         mfcc_bars=arrays["mfcc_bars"].astype(np.float32),
+        **_rhythm(read, bar_starts.size),
+        **_extra_bars(read, bar_starts.size),
     )
 
 

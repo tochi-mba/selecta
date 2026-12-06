@@ -8,6 +8,7 @@ storage change it goes with: a reservation and its upload session commit togethe
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -44,6 +45,13 @@ class QuotaPort(Protocol):
 
     def reserve(self, conn: Connection, workspace_id: str, size: int, session_id: str) -> str:
         """Hold `size` bytes for an upload session; returns the reservation id."""
+        ...
+
+    def reserve_many(
+        self, conn: Connection, workspace_id: str, wanted: Sequence[tuple[str, int]]
+    ) -> list[str | QuotaExceeded]:
+        """`reserve` for a whole plan, `(session id, size)` each in order, taking the lock once:
+        each answer is the reservation id, or the `QuotaExceeded` for one that didn't fit."""
         ...
 
     def commit(self, conn: Connection, reservation_id: str) -> None:
@@ -90,3 +98,9 @@ class DuplicatePort(Protocol):
     song: skip or keep both". Returns its id, or None."""
 
     def find_by_sha256(self, conn: Connection, workspace_id: str, sha256: str) -> str | None: ...
+
+    def find_by_sha256s(
+        self, conn: Connection, workspace_id: str, sha256s: Sequence[str]
+    ) -> dict[str, str]:
+        """`find_by_sha256` for a whole plan in a few reads: each hash that has something."""
+        ...

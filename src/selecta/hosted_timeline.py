@@ -11,28 +11,41 @@ here without touching the rest of the mix's state.
 The helpers it reads (`_cues`, `gain_db`, `_sign`, `_first_key`) stay in `hosted_render`, read
 through the module when the timeline is made.
 
+A seam clip's part is as long as the clip itself, in whole samples (`clip_seconds`): the worker
+records the clip's own length (`cues.frames`, T-20261125-2813), so the parts after it start
+where it really ends. A clip made before that has only its length to 4 decimals, which can be 2
+samples longer than the clip; the player and the export never play past a file's last sample,
+so nothing is heard either way.
+
 In the export's timeline (`files`), each part after the first says how it meets the one before
 (`join`), for the export's worker
 (`workers.export_join`), which joins exactly as the browser plays: `"seam"` between a song and a
 ready seam's clip (the player's 30 ms linear crossfade, the song carrying on past its cue or
-starting before it by the join's samples), `"edit"` between two spans of one song, and none
-between two songs back to back (a hand-off that failed).
+starting before it by the join's samples), `"edit"` between two spans of one song, and `"fade"`
+between two songs whose hand-off failed: the player's three-second fallback fade
+(`engine/scheduler.ts fadeInto`), centred on the cut, so the song before ends `FADE / 2` early
+and the song after starts `FADE / 2` in, each read on through the fade (T-20261204-d395).
 
 With `planner.song_edits` (and `cloud.brain`, whose song facts it reads) the export's timeline
-(`files`) plays each song that leaves through a ready seam as its edit: one song part per span,
+(`files`) plays each song that leaves the mix's next song as its edit: one song part per span,
 asked of `planner_core.song_edits` with the same song facts, cues and earlier songs' lengths the
 browser asks `POST /api/planning/edits` with as it plays the mix, so the export is the mix as it
-was heard. `edit_facts` reads those facts once per timeline, and only when an edit is asked.
+was heard. As playback asks (`engine/schedulerEdits.ts askEdit` and `settledAt`), a song that
+came in through a failed hand-off is asked from the end of the fade into it, and one that leaves
+through a failed hand-off up to where the fade out of it begins. `edit_facts` reads those facts
+once per timeline, and only when an edit is asked.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from selecta import flags, hosted_render
 from selecta.analysis.song import SongInfo
+from selecta.config import SAMPLE_RATE
 from selecta.planner_core import song_edits
+from selecta.render.edited_native import FADE_RAMP_SECONDS as FADE
 
 BRAIN = "cloud.brain"
 TOO_SOON = ("This transition would start before the one into this song ends, so the two songs "
@@ -40,6 +53,21 @@ TOO_SOON = ("This transition would start before the one into this song ends, so 
 """Why a made seam that starts inside the previous one is not played (C1); the worker's own words
 for one it can't make (`workers.engine_core.TOO_SOON`)."""
 NO_FIT = "This transition's timing doesn't fit the song, so the two songs play straight through."
+
+
+def clip_seconds(row, seconds: float) -> float:
+    """A seam clip's length: its own whole samples where the worker recorded them (`frames`, at
+    `config.SAMPLE_RATE`), else the 4-decimal `seconds` an older clip was given (module notes)."""
+    try:
+        provenance = row["provenance"] if row is not None else None
+    except (KeyError, TypeError):  # a row read without its provenance
+        provenance = None
+    settings = provenance.get("settings") if isinstance(provenance, Mapping) else None
+    cues = settings.get("cues") if isinstance(settings, Mapping) else None
+    frames = cues.get("frames") if isinstance(cues, Mapping) else None
+    if isinstance(frames, int) and not isinstance(frames, bool) and frames > 0:
+        return frames / SAMPLE_RATE
+    return round(seconds, 4)
 
 
 def edit_facts(engine, workspace_id: str, songs, client, buckets
@@ -88,6 +116,7 @@ def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=Fal
     gain_db = hosted_render.gain_db
     parts: list[dict[str, Any]] = []
     start = 0.0
+    faded = False  # the export's: the hand-off into this song failed, so it fades in
     recent = song_edits.Recent()
     for index, song in enumerate(songs):
         file_key = file_of(workspace_id, song["id"], playback.get(song["id"]))
@@ -102,14 +131,21 @@ def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=Fal
                 # ready while the player drops it (C1)
                 seam.update(state="failed", why=TOO_SOON if cues[0] <= start else NO_FIT)
             cues = None
-        # the browser asks for a song's edit as it plans the seam out of it (song_edits.Recent)
-        found = facts(song) if facts is not None and files and cues is not None else None
-        edit = recent.ask(found, str(song["id"]), start, end) if found is not None else None
-        spans = edit.spans if edit is not None else ((start, end),)
+        # in the export, a failed hand-off is the player's fade, centred on the cut (module notes)
+        fades_out = files and cues is None and index + 1 < len(songs)
+        first, last = (FADE / 2 if faded else start), (end - FADE / 2 if fades_out else end)
+        # the browser asks for a song's edit as it plans the hand-off out of it, from where the way
+        # in stopped touching it to where the way out begins (song_edits.Recent)
+        asked = facts is not None and files and (cues is not None or fades_out)
+        found = facts(song) if asked else None
+        entered, leave = (FADE if faded else start), (end - FADE if fades_out else end)
+        edit = recent.ask(found, str(song["id"]), entered, leave) if found is not None else None
+        spans = edit.spans if edit is not None else ((first, last),)
         url = _sign(client, buckets, file_key, workspace_id) if file_key else None
         for number, (lo, hi) in enumerate(spans):
-            lo, hi = (start if number == 0 else lo), (end if number == len(spans) - 1 else hi)
+            lo, hi = (first if number == 0 else lo), (last if number == len(spans) - 1 else hi)
             joined = "edit" if number else "seam" if parts and parts[-1]["kind"] == "seam" else None
+            joined = joined or ("fade" if faded else None)
             joined = joined if files else None
             parts.append({"kind": "song", "asset_id": song["id"], "name": song["display_name"],
                           "from_s": round(lo, 4), "seconds": round(max(0.0, hi - lo), 4),
@@ -121,13 +157,14 @@ def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=Fal
         if cues is not None:
             key = _first_key(seam["row"]["keys"])
             parts.append({"kind": "seam", "index": index, "from_s": 0.0,
-                          "seconds": round(cues[2], 4), "move": seam.get("move"),
+                          "seconds": clip_seconds(seam["row"], cues[2]), "move": seam.get("move"),
                           "url": _sign(client, buckets, key, workspace_id) if key else None})
             if files:
                 parts[-1].update(join="seam", _file={"key": key, "sha256": seam["row"]["checksum"]})
             start = cues[1]
         else:
             start = 0.0
+        faded = fades_out
     public = [{k: v for k, v in seam.items() if k != "row"} for seam in seams]
     ready = sum(1 for seam in seams if seam["state"] == "ready")
     analysed = sum(1 for song in songs if song.get("analysis_key"))
@@ -147,4 +184,4 @@ def timeline(workspace_id, songs, seams, playback, client, buckets, *, files=Fal
     }
 
 
-__all__ = ["edit_facts", "timeline"]
+__all__ = ["clip_seconds", "edit_facts", "timeline"]

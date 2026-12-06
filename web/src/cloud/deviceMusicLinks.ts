@@ -1,3 +1,4 @@
+import { currentGrouping } from './songVersions';
 import { ApiError, Link, LinkList, MixData, Request } from '../api';
 import { flagOn } from '../flags';
 import { browserMovesOn, defaultBrowserMove } from './browserMoves';
@@ -116,7 +117,10 @@ export function linksFamily(cloud: Request, store: RecipeStore | undefined, song
       return { ...asMixData(made), can_undo: true };
     }
     const recipe = await store.read(id);
-    const ids = recipe.songs.map((song) => song.song_id);
+    // T-20261124-0bde: compared and written back as songs, as the editor shows them (ADR-0469
+    // amendment 2), even when the recipe was made with another version's id
+    const songOf = currentGrouping().primaryOf;
+    const ids = recipe.songs.map((song) => songOf(song.song_id));
     if (expected !== null && expected !== ids.join(',')) {
       throw refuse('The mix changed under this press, so nothing happened. It has been redrawn.', 'mix_changed', 409);
     }
@@ -131,7 +135,8 @@ export function linksFamily(cloud: Request, store: RecipeStore | undefined, song
     const id = store?.current() ?? null;
     if (!store || !last || !id || last.mixId !== id) throw refuse('There’s nothing here to undo.', 'nothing_to_undo', 409);
     const recipe = await store.read(id);
-    const now = recipe.songs.map((song) => song.song_id).join(',');
+    const songOf = currentGrouping().primaryOf;
+    const now = recipe.songs.map((song) => songOf(song.song_id)).join(',');
     const expected = orderHeader(init);
     if (now !== last.after || (expected !== null && expected !== now)) {
       last = null;

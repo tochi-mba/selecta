@@ -15,3 +15,5 @@ devices/useHoldings.ts stores the answer of /api/local-media/holdings every 15 s
 2026-12-06: Triage 2026-12-06: first half is done: sameDevices in web/src/devices/useHoldings.ts:34 ignores last_seen_at ticks (85ea484c). The second half, CloudShell.tsx handing one new large context object to CloudShellPages on every draw (CloudShell.tsx:843), is still open.
 
 2026-12-06: Triage 2026-12-06: a web code change; nothing here needs the owner.
+
+2026-12-06: Lane ui, 2026-12-06, looked and left: memoising the at object alone would not stop a single page draw, because CloudShell.tsx rebuilds many of its fields on every draw: moreItems (a .filter), cloudStorage, shared (an object from status), playWays, connect (a new ConnectMusic element), speakerLine (speakerSwitch.chip('page')), plus whatever useRemote, usePlayOn, useWhereToPlay and useShellSpeaker return. The fix is to make each of those stable (useMemo on its own inputs, or move the derived ones into CloudShellPages), then memo(CloudShellPages) with the memoised at, and prove it with a jsdom harness that draws the whole shell (none exists; the idle-rest test draws only the player hook).

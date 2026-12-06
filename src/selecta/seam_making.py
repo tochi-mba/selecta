@@ -40,6 +40,9 @@ from selecta.planner.wordreel import (
     ride_lines,
 )
 from selecta.planner_core.choose import exits_after
+from selecta.planner_core.chord_answers import Lined, leaving_after, on_the_chords
+from selecta.planner_core.recipes import Recipe
+from selecta.planner_core.recipes.key_move import keyed
 from selecta.planner_core.repair import TIGHTEN, closer, take_step
 from selecta.render.engine import Rendered, SongCache, render
 from selecta.render.intertwine import can_intertwine, intertwine_windows, render_intertwined
@@ -263,14 +266,19 @@ def _bar_cue_tries(
     a: SongInfo,
     b: SongInfo,
     worked_before: tuple[int, int, int] | None = None,
+    chords: Lined | None = None,
 ) -> list[tuple[Cue, Cue, int, str]]:
-    """Where to try the move, best first: (exit cue, entry cue, bars, why)."""
+    """Where to try the move, best first: (exit cue, entry cue, bars, why). `chords` are the bars
+    A and B share when the member said their chords line up (`SeamMemory.chords_line_up`), as
+    `leaving_after` left them: the blend on them is offered and put ahead."""
     recipe = all_recipes().get(request.move)
     if recipe is None:
         raise CannotRender(f"{MOVES.get(request.move, (request.move,))[0]} is turned off.")
     # the owner's applied calibration, when `planner.calibrated_gates` is on; else today's gates
     exits = _exits_after(a, request.leave_after)
-    pool = enumerate_candidates(a, b, request.move, exits=exits, gates=desktop_gates())
+    pool = enumerate_candidates(
+        a, b, request.move, exits=exits, gates=desktop_gates(), chords=chords
+    )
     if request.bars is not None and recipe.beatmatched:
         narrowed = [c for c in pool if c.bars == request.bars]
         pool = narrowed or pool
@@ -308,6 +316,27 @@ def _bar_cue_tries(
     return tries
 
 
+def _played_as(
+    recipe: Recipe,
+    chords: Lined | None,
+    a: SongInfo,
+    b: SongInfo,
+    exit_cue: Cue,
+    entry_cue: Cue,
+    bars: int,
+) -> Recipe:
+    """`recipe`, with B moved to meet A (`recipes.key_move`) where this placement lays A's shared
+    bars over B's and only a key move lines them up, as the chooser weighed it
+    (`choose.enumerate_candidates`)."""
+    if chords is None or not chords.moves_key:
+        return recipe
+    if not on_the_chords(
+        chords, a, b, recipe.beatmatched, recipe.room is not None, exit_cue, entry_cue, bars
+    ):
+        return recipe
+    return keyed(recipe, chords.semitones)
+
+
 def _bar_cue_render(
     request: SeamRequest,
     a: SongInfo,
@@ -315,15 +344,21 @@ def _bar_cue_render(
     cache: SongCache,
     worked_before: tuple[int, int, int] | None = None,
     take: RenderTake | None = None,
+    chords: Lined | None = None,
 ) -> tuple[Rendered, AuditReport, str]:
     """The move from bar cues: each placement in turn until one passes, else the closest.
-    `take` renders and checks one script; the plain render with its beats tightened if None."""
-    tries = _bar_cue_tries(request, a, b, worked_before)
+    `take` renders and checks one script; the plain render with its beats tightened if None.
+    `chords` are the bars the member said line up (`_bar_cue_tries`): the blend on them goes
+    first, with B moved to meet A where that is what lines them up (`discover.key_moved_blend`
+    on this computer)."""
+    chords = leaving_after(chords, a, request.leave_after)
+    tries = _bar_cue_tries(request, a, b, worked_before, chords)
     recipe = all_recipes()[request.move]
     best = None
     placed = 0
     for exit_cue, entry_cue, bars, why in tries:
-        script = recipe.make(a, b, exit_cue, entry_cue, bars)
+        made = _played_as(recipe, chords, a, b, exit_cue, entry_cue, bars)
+        script = made.make(a, b, exit_cue, entry_cue, bars)
         if script is None or _too_soon(script, request):
             continue
         if placed == PLACEMENTS_TO_TRY:
