@@ -2,7 +2,7 @@
 id: T-20261204-2b28
 title: The echo tail length the limiter span uses is an estimate
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-04

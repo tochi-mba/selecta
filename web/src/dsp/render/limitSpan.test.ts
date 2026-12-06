@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { inContext, type Rendered, type SourceProvider } from './engine';
+import { inContext, type Rendered, renderScript, type SourceProvider } from './engine';
 import { governed, holdSamples, joinSamples, limitSamples, limitSpan } from './limitSpan';
 import { limit, limitMeasured, truePeaks } from './peakLimit';
 import { SAMPLE_RATE } from './script';
 import { scriptFromJson } from './scriptJson';
+import { wsolaStretcher } from './warpStretch';
 
 // The clip limiter acts only where a clip mixes (audit C12): src/selecta/render/limit_span.py,
 // whose tests (tests/test_drop_lift.py) read the same two scripts and expect the same spans.
@@ -113,5 +114,25 @@ describe('the clip in context (render.limit_span_everywhere, T-20261204-49de)', 
     // limited whole, as before, the songs' own peaks come down
     const whole = inContext(rendered, 3, 3, provider);
     expect(largest(whole.audio[0], 0, at)).toBeLessThan(largest(played.audio[0], 0, at));
+  }, 60_000);
+});
+
+describe('the span reaches past the echo tail, measured (T-20261204-2b28)', () => {
+  it('ends the pad past the last repeat, as tests/test_limit_span_tails.py measures in Python', () => {
+    const songs = loudTone(40);
+    const provider: SourceProvider = { samples: () => ({ channels: songs, sampleRate: SAMPLE_RATE }) };
+    const echo = script(ECHO);
+    const seen: { tails?: Float32Array[] } = {};
+    const result = renderScript(echo, provider, wsolaStretcher, { onStage: (name, audio) => { if (name === 'tails_a') seen.tails = audio; } });
+    expect(result.status).toBe('ready');
+    const [left, right] = seen.tails!;
+    const level = left.map((value, index) => Math.max(Math.abs(value), Math.abs(right[index])));
+    const floor = level.reduce((most, value) => Math.max(most, value), 0) * 10 ** (-100 / 20);
+    let last = -1;
+    level.forEach((value, index) => { if (value > floor) last = index; });
+    // the repeats above 1% times the delay are the tail itself; the 50 ms pad covers the ringing
+    const [, end] = limitSamples(echo, level.length);
+    expect(last).toBeLessThan(end);
+    expect((end - last) / SAMPLE_RATE).toBeCloseTo(0.05, 2);
   }, 60_000);
 });

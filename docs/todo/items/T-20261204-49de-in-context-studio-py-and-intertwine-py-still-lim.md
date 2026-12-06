@@ -2,7 +2,7 @@
 id: T-20261204-49de
 title: in_context, studio.py and intertwine.py still limit whole clips
 area: library
-status: doing
+status: open
 priority: normal
 who: owner
 created: 2026-12-04

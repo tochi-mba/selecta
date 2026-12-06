@@ -124,7 +124,9 @@ from the script alone: the overlap; where two parts' heard warps meet; where a p
 gain, low, mid or high curve away from 1, a filter, a key move, a duck, any extra layer, the vinyl
 brake); and from an echo or wash send's first point to where its tail dies (the echo's repeats
 above 1% times its delay; 1.5 times the wash's decay plus 15 ms); widened by 50 ms each side and
-rounded half to even into samples. `needed` is 1 outside the span; after the filters the gain is
+rounded half to even into samples. Measured on the rendered tails (T-20261204-2b28), an echo's span
+ends 47 to 49 ms past the last sample within 100 dB of its peak, so the count is the tail itself
+and the pad covers the filters' ringing; a wash's ends about 0.1 s past it. `needed` is 1 outside the span; after the filters the gain is
 exactly 1 from one window (3,529 samples) beyond the span, and `1 - (1 - gain) * ease` near the
 ends, where `ease = clip(min(i - 1323, n - 1 - 1323 - i) / 3529, 0, 1)` in float64, rounded to
 float32 (kept as it is where `ease` is 1), so the first and last 1,323 samples are the songs.
