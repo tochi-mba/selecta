@@ -2,7 +2,7 @@
 id: T-20261206-a9b6
 title: Check every blind except and text-built SQL kept with noqa, and move server prints to logging
 area: security
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-12-06

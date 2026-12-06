@@ -2,7 +2,7 @@
 id: T-20261206-ad0a
 title: One SQL check builder instead of 18 copies of _one_of in the schema modules
 area: infra
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-12-06

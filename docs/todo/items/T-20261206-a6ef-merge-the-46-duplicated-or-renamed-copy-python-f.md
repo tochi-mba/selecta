@@ -2,7 +2,7 @@
 id: T-20261206-a6ef
 title: Merge the 46 duplicated or renamed-copy Python functions the smell scan found
 area: infra
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-12-06

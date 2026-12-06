@@ -2,7 +2,7 @@
 id: T-20261206-6b90
 title: Guards so the smells the 6 Dec scan found do not come back
 area: ci
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-06

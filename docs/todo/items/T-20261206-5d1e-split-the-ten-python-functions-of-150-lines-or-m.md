@@ -2,7 +2,7 @@
 id: T-20261206-5d1e
 title: Split the ten Python functions of 150 lines or more
 area: infra
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-06
