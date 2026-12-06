@@ -400,6 +400,29 @@ def songs_needing_analysis(
         ).fetchall()
 
 
+def anything_to_analyse(conn: sqlite3.Connection, version: int) -> bool:
+    """Whether `songs_needing_analysis` would find a song, without listing them all."""
+    query = (
+        "SELECT 1 FROM songs s LEFT JOIN analysis a ON a.song_id = s.id "
+        "WHERE s.is_music = 1 AND s.duplicate_of IS NULL "
+        "AND (a.song_id IS NULL OR a.version < ?) LIMIT 1"
+    )
+    with library_rows.reading(conn) as source:
+        return source.execute(query, (version,)).fetchone() is not None
+
+
+def songs_analysed(conn: sqlite3.Connection, version: int) -> list[sqlite3.Row]:
+    """The library's songs analysed at `version` or later without an error, in the order the
+    library analyses them (`songs_needing_analysis`)."""
+    query = (
+        "SELECT s.* FROM songs s JOIN analysis a ON a.song_id = s.id "
+        "WHERE s.is_music = 1 AND s.duplicate_of IS NULL AND a.version >= ? "
+        "AND a.error IS NULL ORDER BY s.processing_priority DESC, s.id"
+    )
+    with library_rows.reading(conn) as source:
+        return source.execute(query, (version,)).fetchall()
+
+
 def is_analysed(conn: sqlite3.Connection, song_id: int, version: int) -> bool:
     with library_rows.reading(conn) as source:
         found = source.execute(

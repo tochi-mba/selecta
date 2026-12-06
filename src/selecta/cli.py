@@ -158,21 +158,17 @@ def analyse(
     seed: int = typer.Option(7, help="Random seed used with --sample."),
     beat_model: str = typer.Option(None, help="Beat model checkpoint, such as final0."),
     low_priority: bool = typer.Option(True, help="Run below normal priority."),
-    refresh: bool = typer.Option(False, help="Only update songs analysed by an older version."),
+    refresh: bool = typer.Option(False, help="Only update older analyses and older bar features."),
     song: list[int] = typer.Option(None, help="Analyse just these song ids."),
     from_app: bool = typer.Option(False, hidden=True, help="Stop when the app stops."),
 ) -> None:
     """Run fast analysis on songs that don't have it yet. Safe to stop and resume."""
+    from selecta import jobs
     from selecta.analysis.pipeline import Analysers, analyse_song
-    from selecta.jobs import (
-        lower_priority,
-        lowest_priority,
-        stop_when_app_stops,
-        wait_while_mix_renders,
-    )
+    from selecta.analysis.refresh import on_demand
 
     if from_app:
-        stop_when_app_stops()
+        jobs.stop_when_app_stops()
     settings, conn = _open()
     if song:
         rows = [db.song_by_id(conn, song_id) for song_id in dict.fromkeys(song)]
@@ -187,6 +183,7 @@ def analyse(
         ]
     else:
         songs = db.songs_needing_analysis(conn, ANALYSIS_VERSION, folder, refresh)
+        songs += on_demand(conn, settings, folder) if refresh else []
     if sample:
         random.Random(seed).shuffle(songs)
     if limit:
@@ -196,7 +193,7 @@ def analyse(
         return
     if low_priority:
         # a song someone asked for by name doesn't sit behind everything else on the PC
-        (lowest_priority if from_app and not song else lower_priority)()
+        (jobs.lowest_priority if from_app and not song else jobs.lower_priority)()
 
     started = time.perf_counter()
     analysers = Analysers.load(settings, beat_model)
@@ -206,7 +203,7 @@ def analyse(
     with progress_bar(console, "Analysing", len(songs)) as moved:
         for number, item in enumerate(songs, 1):
             if from_app and not song:
-                wait_while_mix_renders(settings.home)
+                jobs.wait_while_mix_renders(settings.home)
             if db.is_analysed(conn, item["id"], ANALYSIS_VERSION) and not refresh:
                 # someone asked for it by name while this was working through the list
                 moved(number, len(songs))

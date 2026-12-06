@@ -60,8 +60,9 @@ SONG_ARRAYS = (
 )
 RHYTHM_ARRAYS = ("pattern_bars", "swing_bars")
 """Each bar's drum pattern and swing (`features.rhythm_bars`). Songs analysed before these
-existed don't have them, and nothing re-analyses a library for them: an absent pattern is no
-opinion on rhythm. Read only with `planner.rhythm_fit` on, so with it off nothing more is read."""
+existed don't have them until they are measured again in spare time (`analysis.refresh`): an
+absent pattern is no opinion on rhythm. Read only with `planner.rhythm_fit` on, so with it off
+nothing more is read."""
 
 EXTRA_BAR_ARRAYS = (
     "vocal_bars",
@@ -73,7 +74,8 @@ EXTRA_BAR_ARRAYS = (
 )
 """Optional per-bar vocal activity, tonal clarity, brightness, sub-bass share and tone (bass and
 treble against the middle, in dB: `features.tone_bars`) arrays. A song analysed before one of
-them existed simply lacks it, which its reader takes as no opinion."""
+them existed lacks it, which its reader takes as no opinion, until it is measured again in spare
+time (`analysis.refresh`)."""
 
 EXTRA_BAR_FLAGS = ("planner.smart_routing", "planner.move_shaping", "render.tone_match")
 """The flags that read `EXTRA_BAR_ARRAYS`; with all of them off, none is read."""
