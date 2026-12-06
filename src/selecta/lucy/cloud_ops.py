@@ -66,9 +66,6 @@ _TRACK_FIELDS = {
     "genre": FieldSpec("genre", lambda t: t.genre, aliases=("style",)),
     "family": FieldSpec("family", lambda t: t.family, aliases=("genre_family",)),
     "year": FieldSpec("year", lambda t: t.year, aliases=("release_year",)),
-    "blendable": FieldSpec("blendable", lambda t: t.blendable),
-    "intro_bars": FieldSpec("intro_bars", lambda t: t.intro_bars),
-    "outro_bars": FieldSpec("outro_bars", lambda t: t.outro_bars),
 }
 _MIX_MEASURED = ("bpm", "key", "energy")
 """A mix song's measured fields: present exactly when the catalogue's songs have them."""

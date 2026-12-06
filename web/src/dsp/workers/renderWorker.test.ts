@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import cloud from '../../../../src/selecta/flags/cloud.json' with { type: 'json' };
+import cloudDevices from '../../../../src/selecta/flags/cloud_devices.json' with { type: 'json' };
 import { REGISTRY, setFlags } from '../../flags';
 import { neededWindows, renderScript } from '../render/engine';
 import { type GoldenSong, goldenProvider } from '../render/goldenSupport';
@@ -175,7 +175,7 @@ describe('the page side of the render worker', () => {
 describe('the cloud.device_render flag', () => {
   it('is registered, on by default, and needs the device measurements', () => {
     expect(REGISTRY['cloud.device_render']).toBeDefined();
-    const spec = (cloud.flags as unknown as Record<string, { default: boolean; requires?: string[]; modes?: string[] }>)['cloud.device_render'];
+    const spec = (cloudDevices.flags as unknown as Record<string, { default: boolean; requires?: string[]; modes?: string[] }>)['cloud.device_render'];
     expect(spec.default).toBe(true);
     expect(spec.requires).toContain('cloud.device_analysis');
     expect(spec.modes).toEqual(['cloud']);

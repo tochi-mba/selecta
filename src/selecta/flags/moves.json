@@ -181,13 +181,13 @@
     },
     "vary.delay_throw": {
       "label": "Delay throw variations",
-      "about": "Each delay throw is shaped to the two songs: its time follows the tempo, few repeats when the next song sings soon and many when it waits, and it can catch the last two words. Off: every one is the same. On since the owner rated both clips of reel move-variations-2 good (2026-12-04).",
+      "about": "Each delay throw is shaped to the two songs: its time follows the tempo, few repeats when the next song starts singing early and many when it waits, and it can catch the last two words. Off: every one is the same. On since the owner rated both clips of reel move-variations-2 good (2026-12-04).",
       "requires": ["move.delay_throw"],
       "default": true
     },
     "vary.reverb_wash": {
       "label": "Reverb wash variations",
-      "about": "Each wash is shaped to the moment: a small room when the next song sings soon, a big hall across a big change, a longer or shorter send, and a darker room after a bright song. Off: every one is the same. On since reel move-variations-2 (2026-12-04): the big hall was rated good; a small room washing only the last beat, brighter, was rated bad and is no longer chosen.",
+      "about": "Each wash is shaped to the moment: a small room when the next song starts singing early, a big hall across a big change, a longer or shorter send, and a darker room after a bright song. Off: every one is the same. On since reel move-variations-2 (2026-12-04): the big hall was rated good; a small room washing only the last beat, brighter, was rated bad and is no longer chosen.",
       "requires": ["move.reverb_wash"],
       "default": true
     },
