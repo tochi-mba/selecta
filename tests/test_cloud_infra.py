@@ -163,6 +163,20 @@ def test_every_variable_a_service_reads_at_start_is_declared_in_the_blueprint(na
         assert sorted(needed - declared) == [], (name, command)
 
 
+RENDER_PLAN_MB = {"starter": 512, "standard": 2048, "pro": 4096}
+
+
+@pytest.mark.parametrize("name", ENVIRONMENTS)
+def test_the_api_measures_memory_against_its_own_plan(name):
+    """Service health's 85% alert is of SELECTA_MEMORY_LIMIT_MB, so it must be the plan's
+    memory, not the 512 MB fallback (T-20261130-dac9)."""
+    from selecta.observability.service_health import MEMORY_LIMIT_ENV
+
+    service = render_service(environments()[name], "web")
+    limit = render_values(environments()[name], "web")[MEMORY_LIMIT_ENV]
+    assert int(limit) == RENDER_PLAN_MB[service["plan"]]
+
+
 @pytest.mark.parametrize("name", ENVIRONMENTS)
 def test_render_health_probe_hosts_are_allowed(name):
     env = environments()[name]
