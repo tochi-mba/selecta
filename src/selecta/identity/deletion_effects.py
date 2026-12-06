@@ -526,9 +526,18 @@ class AccountDeletionEffects(DeletionEffects):
             .values(user_id=ANONYMIZED_ID, ip_hash=None)
         )
 
+        from selecta.admin.settings_schema import (
+            account_limits,
+            platform_settings,
+            staff_segments,
+        )
+
         for table, columns in (
             (entitlement_overrides, ("actor", "revoked_by")),
             (flag_rule_versions, ("author",)),
+            (account_limits, ("actor", "ended_by")),
+            (platform_settings, ("actor",)),
+            (staff_segments, ("actor",)),
         ):
             for column_name in columns:
                 column = table.c[column_name]

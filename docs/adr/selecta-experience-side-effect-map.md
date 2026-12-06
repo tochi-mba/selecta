@@ -448,6 +448,7 @@ Metadata only: no audio leaves the member's devices. Dark in the build until `cl
 | `POST /api/admin/customers/{user_id}/{command}` | Suspends or restores a customer's account |
 | `PUT /api/admin/customers/{user_id}/storage-mode` | Sets a customer's storage mode (local-first or hosted) and refreshes flag rules |
 | `PUT /api/admin/customers/{user_id}/flags/{flag_id}` | Sets one flag for one customer's account and refreshes flag rules |
+| `PUT /api/admin/customers/{user_id}/limits/{kind}` | Sets or clears one customer's own storage or allowance limit (`account_limits`), applying a storage limit at once |
 | `POST /api/admin/customers/{user_id}/stripe/subscriptions/{sub_id}/cancel-at-period-end` | Sets or clears cancel at period end on the customer's Stripe subscription |
 | `POST /api/admin/customers/{user_id}/stripe/subscriptions/{sub_id}/cancel-now` | Cancels the customer's Stripe subscription now |
 | `POST /api/admin/customers/{user_id}/stripe/invoices/{invoice_id}/retry` | Asks Stripe to collect an open invoice again |

@@ -93,6 +93,8 @@ _ACTIONS: tuple[ActionSpec, ...] = (
                per_hour=20, reverse="account.storage_mode"),
     ActionSpec("account.flag", "flags.user_override", Tier.CAREFUL, "Switch a feature",
                per_hour=50, reverse="account.flag"),
+    ActionSpec("account.limit", "accounts.configure", Tier.CAREFUL, "Set an account's limit",
+               per_hour=50, reverse="account.limit"),
     ActionSpec("subscription.resync", "billing.subscriptions.reconcile", Tier.SAFE,
                "Re-sync from Stripe"),
     ActionSpec("subscription.cancel_at_period_end", "billing.subscriptions.manage", Tier.CAREFUL,

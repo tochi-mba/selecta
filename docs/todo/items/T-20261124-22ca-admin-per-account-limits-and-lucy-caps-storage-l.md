@@ -2,7 +2,7 @@
 id: T-20261124-22ca
 title: Admin: per-account limits and Lucy caps (storage, Lucy turns, devices, rooms, model tier)
 area: admin
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-24

@@ -106,6 +106,11 @@ class SwitchBody(Guarded):
     value: str = Field(min_length=1, max_length=16)
 
 
+class LimitBody(Guarded):
+    # None clears the account's own number, so its plan's applies again
+    value: float | None = Field(default=None, ge=0)
+
+
 def _invalidate_rules(app: FastAPI) -> None:
     """This process sees a flag rule change at once; others within the rule cache's age."""
     cache = getattr(app.state, "flag_rules", None) or getattr(app.state, "rule_cache", None)
@@ -271,6 +276,24 @@ def install_routes(app: FastAPI, *, engine: Engine,
             intent=body.intent()))
         _invalidate_rules(app)
         return out
+
+    # --- one account's own limits (admin.account_limits) -------------------------------------
+
+    @app.get("/api/admin/customers/{user_id}/limits")
+    def admin_account_limits(user_id: str, request: Request, claims: SignedIn):
+        from selecta.admin import account_limits
+
+        return run(request, claims,
+                   lambda conn, actor: account_limits.limits(conn, actor, user_id))
+
+    @app.put("/api/admin/customers/{user_id}/limits/{kind}")
+    def admin_set_account_limit(user_id: str, kind: str, body: LimitBody, request: Request,
+                                claims: SignedIn):
+        from selecta.admin import account_limits
+
+        return run(request, claims, lambda conn, actor: account_limits.set_limit(
+            conn, actor, user_id, kind, value=body.value, reason=body.reason,
+            intent=body.intent()))
 
     # --- Stripe, live (admin.stripe_admin) ---------------------------------------------------
 

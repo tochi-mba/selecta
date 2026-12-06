@@ -145,6 +145,15 @@ def _period(kind: str, period: Period | str | None) -> Period:
     raise KeyError(f"{kind!r} isn't a known allowance; say whether it's daily or monthly.")
 
 
+def _own_limit(connection: Connection, workspace_id: str, kind: str,
+               limit: float | None) -> float | None:
+    """Staff's own number for this account when it has one (`admin.account_limits`), so every
+    caller and every meter counts against the same limit; else the plan's `limit`."""
+    from selecta.admin import account_limits
+
+    return account_limits.effective_limit(connection, workspace_id, kind, limit)
+
+
 def _check_limit(limit: float | None) -> None:
     if limit is not None and (not math.isfinite(limit) or limit < 0):
         raise ValueError("An allowance limit is a number, 0 or more, or None for fair use.")
@@ -174,6 +183,7 @@ def try_consume(
         raise ValueError(f"Allowance kinds can't start {RETURNED!r}; give_back keeps those.")
     if not math.isfinite(amount) or amount <= 0:
         raise ValueError("Consume an amount above 0.")
+    limit = _own_limit(connection, workspace_id, kind, limit)
     _check_limit(limit)
     which = _period(kind, period)
     now = persistence.db_now(connection)
@@ -274,6 +284,7 @@ def remaining(
     period: Period | str | None = None,
 ) -> Allowance:
     """This period's allowance as it stands, for the meters. Reads without locking."""
+    limit = _own_limit(connection, workspace_id, kind, limit)
     _check_limit(limit)
     which = _period(kind, period)
     key, _start, end = period_window(which, timezone, persistence.db_now(connection))

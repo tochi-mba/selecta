@@ -75,6 +75,7 @@ STAFF_ONLY = {
     ("GET", "/api/admin/checklist"),
     ("GET", "/api/admin/customers/{user_id}"),
     ("GET", "/api/admin/customers/{user_id}/flags"),
+    ("GET", "/api/admin/customers/{user_id}/limits"),
     ("GET", "/api/admin/customers/{user_id}/sign-ins"),
     ("GET", "/api/admin/customers/{user_id}/storage-mode"),
     ("GET", "/api/admin/customers/{user_id}/stripe"),
@@ -102,6 +103,7 @@ STAFF_ONLY = {
     ("POST", "/api/admin/staff/roles/{assignment_id}/revoke"),
     ("POST", "/api/admin/staff/sessions/{session_id}/end"),
     ("PUT", "/api/admin/customers/{user_id}/flags/{flag_id}"),
+    ("PUT", "/api/admin/customers/{user_id}/limits/{kind}"),
     ("PUT", "/api/admin/customers/{user_id}/storage-mode"),
     ("PUT", "/api/admin/me/preferences/{key}"),
     # The Workers page (admin/routes_workers.py): platform-wide counts and controls through the

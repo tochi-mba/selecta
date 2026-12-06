@@ -164,6 +164,19 @@
       "default": true,
       "kind": "ops",
       "owner": "platform"
+    },
+    "admin.account_limits": {
+      "label": "Staff console: one account's own limits",
+      "about": "Staff can give one account its own cloud library storage, song analyses a day, transition rendering a day, work done ahead a day or mix files a month, with a reason, on the customer record's Configuration tab; clearing it puts the plan's number back. Every allowance check and meter counts against the account's own number (usage.allowances), and a storage limit applies at once (billing.offers.apply_storage_limit); lowering storage below what is stored makes uploads read-only, nothing is deleted. Each change is Careful and in the audit log as account.limit, and every row is kept as history. Lucy's allowance is set per account by its own factor on the same tab. Off: every account has its plan's numbers, the list is not shown and the rows stay.",
+      "requires": ["admin.console"],
+      "routes": [
+        "GET /api/admin/customers/{user_id}/limits",
+        "PUT /api/admin/customers/{user_id}/limits/{kind}"
+      ],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "billing"
     }
   }
 }

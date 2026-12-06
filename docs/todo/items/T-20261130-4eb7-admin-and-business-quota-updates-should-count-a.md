@@ -2,7 +2,7 @@
 id: T-20261130-4eb7
 title: Admin and business quota updates should count a v3 storage add-on
 area: billing
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-30
