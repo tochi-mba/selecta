@@ -135,6 +135,51 @@ def save_scanned(
                 _upsert_song(connection, store, song)
 
 
+def save_moved(
+    store: EngineStore,
+    records: Sequence[dict[str, Any]],
+    moves: Mapping[str, Any],
+    settle: Callable[[dict[str, Any], int | None], None],
+) -> set[str]:
+    """Songs whose file moved (`library.moved_files`): each row takes its new path in the same
+    write that saves the new file's record onto it, `SCAN_BATCH` per write. A row this scan already
+    saved for the new file goes first; when something points at it, or the song's row changed
+    since the move was found, that move is not made and the record is saved as a new song.
+    Returns the old paths moved, which the scan then doesn't forget."""
+    moved: set[str] = set()
+    for start in range(0, len(records), SCAN_BATCH):
+        batch = records[start : start + SCAN_BATCH]
+        with library_rows.write(store) as connection:
+            for record in batch:
+                move = moves[record["path"]]
+                if _repoint(connection, store, record["path"], move):
+                    moved.add(move.old)
+            overrides = music_overrides(connection, store, [song["path"] for song in batch])
+            for record in batch:
+                settle(record, overrides.get(record["path"]))
+                _upsert_song(connection, store, record)
+    return moved
+
+
+def _repoint(connection: Connection, store: EngineStore, new: str, move: Any) -> bool:
+    try:
+        with connection.begin_nested():
+            connection.execute(
+                sa.delete(songs).where(
+                    store.mine(songs), songs.c.path == new, songs.c.id != move.song_id
+                )
+            )
+    except sa.exc.IntegrityError:
+        return False
+    return bool(
+        connection.execute(
+            sa.update(songs)
+            .where(store.mine(songs), songs.c.id == move.song_id, songs.c.path == move.old)
+            .values(path=new)
+        ).rowcount
+    )
+
+
 def _forget(connection: Connection, store: EngineStore, path: str) -> None:
     """`scan._forget_song` through the store: the song leaves the mix, closing the gap, and its
     skips go; anything else still pointing at it keeps it, set aside as gone."""
@@ -398,6 +443,7 @@ __all__ = [
     "put_preference",
     "save_analysis",
     "save_lyrics",
+    "save_moved",
     "save_scanned",
     "scanned_rows",
     "set_preference",

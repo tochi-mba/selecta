@@ -132,6 +132,15 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Song identity underneath the library; it adds no page or control of its own."
     },
+    "library.moved_files": {
+      "label": "Moved files stay the same song",
+      "about": "On Desktop, a file moved or renamed inside a library folder keeps its song: when a scan finds a new file whose audio id matches exactly one song whose file has gone from that folder, that song takes the new path, with its analysis, corrections and ratings (docs/engineering/audio-identity.md). Never when the old file is still there, two songs share the audio, or two new files do. Off: a moved file is a new song and the old one is forgotten, as before.",
+      "requires": ["library.audio_identity"],
+      "kind": "release",
+      "owner": "library",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A Desktop scan rule underneath the library; it adds no page or control of its own."
+    },
     "library.places": {
       "label": "Where each song is kept",
       "about": "For an account with a cloud library, the Library says where each song is kept: on this device, in your cloud library, or both, with a filter for each, its size in your cloud library and a way to remove it from there. Adding music offers keeping songs on this device or uploading them. On by default since 2026-11-29, with the one Cloud shell that needs it (cloud.one_shell). Off: the Library is as before, and the one Cloud shell is off with it. An account without a cloud library sees nothing new.",

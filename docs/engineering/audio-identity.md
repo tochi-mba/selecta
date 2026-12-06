@@ -176,8 +176,17 @@ that key, then `features_key` (file hash), then `features/{song_id}.npz`; nothin
 
 Neither the job nor analysis's hash reads a file the system marks as not on this computer
 (Windows offline or recall attributes, macOS dataless); any read error skips the song for a later
-pass. A moved file is not matched automatically (to-do item "Re-point a moved song by its audio
-id").
+pass.
+
+A file moved or renamed inside a library folder stays the same song (`library.moved_files`,
+`library/moved.py`). When a scan finds new files and misses others, it reads each new file that
+could be one of the missing songs (the same kind of file, within 1.5 s of its length) for its audio
+id and file hash. A new file whose audio id matches exactly one song the scan was about to forget
+takes that song's row, in the write that saves the new file's record, so its analysis,
+corrections and ratings follow it. Never when the old file is there again, when another row of
+the library has the same audio id, when two new files have it, or for a song of another folder
+or one held back as a drive that's away; then the new file is a new song, as before. A scan that
+misses nothing reads nothing more.
 
 A file whose audio changed in place (same path, other audio) is analysed again. When the scan sees
 a file's size or time change it keeps the audio id the file had in `songs.audio_id_was`
