@@ -54,6 +54,12 @@ BRAIN_SCOPED: dict[tuple[str, str], dict | None] = {
     # on for accounts with the cloud library, which the matrix's accounts have
     ("PUT", "/api/mix/order"): {"song_ids": []},
     ("POST", "/api/mix/render-review/ack"): {},
+    # the Cloud Stem Studio (cloud_brain.studio_routes, stem_studio): one hand-off of the
+    # caller's own mix, and its stem files read by key inside the caller's workspace only
+    ("POST", "/api/mix/{position}/studio"): None,
+    ("POST", "/api/mix/{position}/studio/tune"): {},
+    ("POST", "/api/mix/{position}/studio/use"): {"shape": {}},
+    ("GET", "/api/studio/{key}/{side}/{lane}"): None,
     # the account's song requests (cloud_brain.requests_routes, the same flags)
     ("GET", "/api/requests"): None,
     ("POST", "/api/requests"): {"song_id": 1},

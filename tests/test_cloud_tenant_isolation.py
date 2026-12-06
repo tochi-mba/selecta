@@ -744,6 +744,8 @@ def world(tmp_path, monkeypatch):
                 "message": new_id(),
                 "draft": 1,
                 "position": 1,
+                "side": "a",
+                "lane": "drums",
                 "discovery_id": 1,
                 "memory_id": new_id(),
                 "preset_id": new_id(),

@@ -3,8 +3,8 @@ id: T-20261129-bb39
 title: Redeploy the staging Modal workers and set SELECTA_MODAL_ENVIRONMENT so workers start on their own
 area: infra
 status: open
-priority: now
-who: owner
+priority: high
+who: either
 created: 2026-11-29
 source: autoscaler fix, 2026-11-29 (staging: 0 of 36 analysed)
 commit:
@@ -26,3 +26,5 @@ Owner steps, in this order:
 Good looks like: uploads on staging are analysed without anyone starting a worker, and Modal shows no running containers when nothing is queued.
 
 **2026-11-29, done on staging by Claude through the owner's browser and the Modal login on this PC:** `SELECTA_MODAL_ENVIRONMENT=staging` was already set by the Blueprint; the Modal app was redeployed from main with `python -m modal deploy infra/modal/selecta_workers.py --env staging` (modal 1.6.4; the first try failed on the gpu image, fixed by deploying no gpu function while stems are not allowed); the gateway, API and maintenance service were redeployed in Render on the image built from 9f2fcb92. Result: within about a minute of the maintenance leader starting, Modal showed cpu_heavy with 2 containers and 4 inputs, and Make a Mix on the owner's staging account went from 0 of 36 analysed to 5, then 7, with "About 5 minutes left". Step 7 (the credential broker, so CI deploys the app) is still open, so this item stays open for that alone. Not checked: that the workers end by themselves five minutes after the queue empties.
+
+2026-12-06: Triage 2026-12-06: merged in the older items T-20261124-8d51 (decide whether staging gets workers: decided, they run) and T-20261125-5a1a (the maintenance autoscaler registers only when SELECTA_MODAL_TOKEN_ID, SELECTA_MODAL_TOKEN_SECRET and SELECTA_MODAL_APP are set on selecta-maintain-staging; production's maintenance service shows Failed service and needs the same values before launch). Staging redeploys the Render services and the Modal workers on every merge through the staging_hooks job in .github/workflows/deploy.yml (74033ae7), which covers step 7 for staging; only a production broker or equivalent remains. What is left: check the workers end by themselves five minutes after the queue empties (Claude can do this on staging), and the production Modal settings.

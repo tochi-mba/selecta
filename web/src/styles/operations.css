@@ -65,9 +65,10 @@
      estimate (style.css .song-row: 1px border-bottom) */
   contain-intrinsic-size: auto calc(var(--library-row-estimate) - 2 * var(--row-pad) - 1px);
 }
-/* The height a row not drawn yet stands in at, as a whole row (border box). Compact list rows were
-   re-measured after their motif moved beside the title (87/130/174px against 125/168/220px comfortable,
-   22 to 30% shorter). Measured in Edge on
+/* The height a row not drawn yet stands in at, as a whole row (border box). Re-measured on 2026-12-06
+   after both densities' motifs sit beside the title (37d4c559) and compact rows put facts and readiness
+   on one line: list rows are 80/123/175px comfortable and 61/86/130px compact (24 to 30% shorter), cards
+   235/227px at 620px and under. First measured in Edge on
    2026-11-12 (the median row of tests/e2e_server.py's library, e2e/library-row-estimate.e2e.ts) at each
    breakpoint the row's layout changes (four columns over 1024px, name and actions side by side to 621px,
    everything stacked at 620px and under), in both densities and both layouts. An estimate
@@ -75,21 +76,21 @@
    `auto` keeps a drawn row's real size once it has been seen, so only rows never drawn use these.
    Specificity: the compact and card selectors outrank the plain one, and the narrower media blocks come
    later, so each pair below wins only where it should. */
-.library-rows, .skeleton-library { --library-row-estimate: 84px; }
-:root[data-density='compact'] :is(.library-rows, .skeleton-library) { --library-row-estimate: 72px; }
+.library-rows, .skeleton-library { --library-row-estimate: 80px; }
+:root[data-density='compact'] :is(.library-rows, .skeleton-library) { --library-row-estimate: 61px; }
 .library-rows.library-cards { --library-row-estimate: 229px; }
 :root[data-density='compact'] .library-rows.library-cards { --library-row-estimate: 221px; }
 @media (max-width: 1024px) {
-  .library-rows, .skeleton-library { --library-row-estimate: 168px; }
-  :root[data-density='compact'] :is(.library-rows, .skeleton-library) { --library-row-estimate: 130px; }
+  .library-rows, .skeleton-library { --library-row-estimate: 123px; }
+  :root[data-density='compact'] :is(.library-rows, .skeleton-library) { --library-row-estimate: 86px; }
   .library-rows.library-cards { --library-row-estimate: 237px; }
   :root[data-density='compact'] .library-rows.library-cards { --library-row-estimate: 229px; }
 }
 @media (max-width: 620px) {
-  .library-rows, .skeleton-library { --library-row-estimate: 220px; }
-  :root[data-density='compact'] :is(.library-rows, .skeleton-library) { --library-row-estimate: 174px; }
-  .library-rows.library-cards { --library-row-estimate: 233px; }
-  :root[data-density='compact'] .library-rows.library-cards { --library-row-estimate: 225px; }
+  .library-rows, .skeleton-library { --library-row-estimate: 175px; }
+  :root[data-density='compact'] :is(.library-rows, .skeleton-library) { --library-row-estimate: 130px; }
+  .library-rows.library-cards { --library-row-estimate: 235px; }
+  :root[data-density='compact'] .library-rows.library-cards { --library-row-estimate: 227px; }
 }
 /* Keep the song's cover/motif inline beside its title in both Comfortable and Compact list views,
    so rows stay scannable (~78px) instead of stacking 145px tall. */
@@ -98,6 +99,22 @@
 .library-rows:not(.library-cards) button.song-open b { min-width: 0; }
 :root[data-density='compact'] .library-rows:not(.library-cards) button.song-open { gap: var(--space-1); }
 :root[data-density='compact'] .library-rows:not(.library-cards) button.song-open .song-motif { width: 20px; height: 20px; }
+/* Compact is clearly denser than Comfortable now that both keep the motif beside the title
+   (e2e/library-row-estimate.e2e.ts, 20% or more): a compact row puts its facts and readiness on one
+   line where the row stacks, and its artist line is set tighter. */
+:root[data-density='compact'] .library-rows:not(.library-cards) .song-name > span { line-height: 1.25; }
+@media (max-width: 1024px) {
+  :root[data-density='compact'] .library-rows:not(.library-cards) .song-row {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+    grid-template-areas: 'name name actions' 'facts readiness actions';
+  }
+}
+@media (max-width: 620px) {
+  :root[data-density='compact'] .library-rows:not(.library-cards) .song-row {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-areas: 'name name' 'facts readiness' 'actions actions';
+  }
+}
 /* The compact density shrinks gaps, never the reachable touch targets of a song or its actions. */
 @media (pointer: coarse) {
   .library-rows .song-row button.song-open,
@@ -265,7 +282,8 @@
 .library-rows .song-name:has(.library-batch-check) > :not(.library-batch-check) { grid-column: 2; min-width: 0; }
 .library-rows .library-batch-check {
   grid-column: 1;
-  grid-row: 1 / span 4;
+  /* beside the title and artist; spanning four rows left two empty rows (19px) in every row */
+  grid-row: 1 / span 2;
   display: grid;
   place-items: center;
   align-self: center;

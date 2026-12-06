@@ -64,8 +64,8 @@ const STATES: Driver[] = [
     id: 'stage', mp: 'fx.stage', root: 'body', clock: true,
     async drive(page) {
       await play(page);
-      await openAncestors(page, '[data-stage-launcher]');
-      await page.locator('[data-stage-launcher]').click();
+      await openAncestors(page, '[data-stage-launcher="hero"]');
+      await page.locator('[data-stage-launcher="hero"]').click();
       await expect(page.locator('.stage-controls')).toBeVisible();
     },
   },

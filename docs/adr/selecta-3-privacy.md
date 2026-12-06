@@ -78,6 +78,8 @@ Audit on 2026-11-10: two runtime dependencies have been added since, both by the
 
 Audit on 2026-11-19: `onnxruntime-web` 1.31.1 (MIT) runs the browser stem splitter (ADR-0459 Tier 3). `web/src/dsp/stems/runtime.ts` imports it dynamically only when a song is split into stems, which needs the `cloud.browser_stems` flag (off) and a published splitter file (none yet), so no page loads it today. It runs on this device, single-threaded, and is given only the downloaded model and the song audio already in the browser; it sends nothing anywhere.
 
+Audit on 2026-12-06: `agent-robot-avatar` 0.5.2 (MIT, CX ArtLab, no dependencies of its own) draws Lucy's face as the custom element `<agent-robot-avatar>` (added in 3114e10c). `web/src/lucy/face/LucyFace.tsx` imports it dynamically only once the face wakes, since a sleeping face is a static SVG, so it ships as a chunk of its own. It draws SVG on this device and makes no request: the only address in its source is the SVG namespace, and it has no fetch, XMLHttpRequest or WebSocket call (checked on the installed 0.5.2).
+
 There's no Content Security Policy header today. Nothing here needs external sources, so one could be added later without changing the app, as its own reviewed change.
 
 ## Diagnostics and shared material

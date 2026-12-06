@@ -36,6 +36,12 @@ describe('FL-0477-06 NumberRoll', () => {
     expect(screen.queryByText('1,234 songs')).toBeNull();
   });
 
+  it('puts the final value in the page text once, with no digit strips (T-20261125-bb31)', () => {
+    const { container } = render(<p><NumberRoll value={2} format={(value) => `${value} songs.`} /></p>);
+    expect(container.querySelector('.number-roll-digits')).not.toBeNull();
+    expect(container.textContent).toBe('2 songs.');
+  });
+
   it('gives the element holding it the final value as its accessible name, with no digit noise', () => {
     const { rerender } = render(<button type="button"><NumberRoll value={1234} format={words} /></button>);
     expect(screen.getByRole('button')).toHaveAccessibleName('1,234 songs');

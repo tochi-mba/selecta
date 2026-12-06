@@ -18,6 +18,8 @@ Keys ending in `<...>` are prefixes: one key per workspace, conversation, room, 
 | `selecta.dsp.stems.model` | local | `web/src/dsp/stems/model.ts` | Which stem splitter file this browser downloaded and checked (implementation, checksum, size, when), so a ready splitter is not downloaded again; removed when the member removes the splitter | This device |
 | `selecta.dsp.stems.crashGuard` | local | `web/src/dsp/stems/gate.ts` | Written just before a stem split runs and removed after, so a page that loads with it still present knows the last split stopped the page | This device |
 | `selecta.dsp.stems.crashTripped` | local | `web/src/dsp/stems/gate.ts` | That a stem split stopped the page here, so stems stay off on this device until the member chooses to try again | This device |
+| `selecta.dsp.stems.deviceId` | local | `web/src/dsp/stems/deviceGate.ts` | A random identity for this browser (`stems-` and a UUID), so the stem benchmark and the stem gate are kept per device; it names no person and is never sent | This device |
+| `selecta.render.speed.<renderer>` | local | `web/src/dsp/render/speedGate.ts` | How long this device took to render a transition, per renderer (the last 8 takes and when), so made-ahead transitions turn off on a device too slow to have them ready in time; re-measured after 30 days | This device |
 | `selecta.dsp.stems.calibration.` | local | `web/src/dsp/stems/gate.ts` | This device's stem-splitting benchmark (one entry per device identity), re-measured when missing or 30 days old | This device |
 | `selecta.dsp.beats.model` | local | `web/src/dsp/analysis/beatThis/model.ts` | Which neural beat tracker file this browser downloaded and checked (checksum and size), so a ready file is not downloaded again | This device |
 | `selecta.dsp.beats.calibration` | local | `web/src/dsp/analysis/beatThis/gate.ts` | This device's beat tracker benchmark (work per second of audio, which file, when), re-measured when missing or 30 days old | This device |
@@ -47,6 +49,7 @@ Keys ending in `<...>` are prefixes: one key per workspace, conversation, room, 
 | `selecta.lucy.history` | local | `web/src/views/Lucy.tsx` | Whether Lucy keeps conversation history | Lucy |
 | `selecta.lucy.unsent.<conversation>` | local | `web/src/lucy/unsent.ts` | A message typed but not sent | Lucy |
 | `selecta.lucy.commit` | session | `web/src/views/LucyApprove.tsx` | A Lucy change waiting for approval in this tab | Lucy |
+| `selecta.lucy.actions` | session | `web/src/lucy/actions.ts` | Each action card press (Accept or Undo) not yet answered, with its idempotency key and what the page already did for it, so a lost reply is sent again under the same key and nothing happens twice (`lucy.actions`) | Lucy |
 | `selecta.study.<study>` | session | `web/src/views/Listening.tsx` | Progress through a blind listening study in this tab | Learning |
 | `selecta-full-motion` | session | `web/src/ui/lowPower.ts` | That the low-power motion notice was dismissed in this tab | Shared foundation |
 | `selecta.workspace.<user>` | local | `web/src/business/workspace.ts` | Last chosen workspace for each signed-in account, restored only for that account | Cloud workspace switcher |
@@ -89,6 +92,7 @@ Keys ending in `<...>` are prefixes: one key per workspace, conversation, room, 
 | `selecta.once.<offer>` | local | `web/src/devices/useWhereToPlay.tsx` | `1` once a one-time offer or note (for example "Make {device} your usual speaker?") has been shown on this device, so it is never shown again (ADR-0475 B16) | This device |
 | `selecta.fingerprint.bytesPerMs` | local | `web/src/media/fingerprintLog.ts` | This browser's hashing speed from its last import that read files, a number only, for the time-saved estimate | This device |
 | `selecta-cloud-dev:login` | session | `web/src/devcloud/authkit.tsx` (development builds only, `vite.cloud-dev.config.ts`) | The PKCE verifier, CSRF state and return path of a sign-in in flight; removed when the code comes back | Cloud (local dev stack) |
+| `selecta.upload.notify-asked` | local | `web/src/cloud/uploadPage/uploadAway.ts` | The member's answer to "tell me when the upload finishes" (`asked` or `no`), so the offer is not shown again; the browser's own notification permission is kept by the browser (Cloud, Upload music) | Library |
 | `selecta.uploads.other-devices.<workspace>` | local | `web/src/cloud/cloudOnly.ts` | This device's one answer (`cloud_only` or `keep`) to "N songs on this device are now in your cloud library. Play them from your cloud library only?", so it is asked once; removed when the workspace is forgotten on this device (Cloud, `cloud.move_to_cloud`) | Library |
 
 IndexedDB databases added for interruption-safe Cloud (not localStorage keys, so not rows above): `selecta-mix-outbox` (`web/src/cloud/outbox.ts`, mix creates and edits made offline, sent on reconnect, `cloud.mix_outbox`), `selecta-media-catalogue-<workspace>` (`web/src/cloud/offlineCache.ts`, the last catalogue answer for the offline Library, `cloud.offline_shell`) and the import journal `selecta-media-journal-ws-<workspace>` (`web/src/media/importJournal.ts`, files already checked by an import, `cloud.resilient_import`).
@@ -261,6 +265,10 @@ Every route that changes something. GET routes only read and are not listed. Pat
 | `POST /api/lucy-cloud/messages/{message}/rating` | Keeps the person's thumbs up or down on one of Lucy's answers, for Lucy's evaluation; the latest press wins |
 | `POST /api/lucy-cloud/hooks` | Starts a contextual Cloud Lucy action from an inline page hook |
 | `POST /api/lucy-cloud/plans/{plan}/rerun` | Re-runs a saved Cloud Lucy plan card without calling the model |
+| `POST /api/lucy-cloud/actions/{action}/accept` | Runs one of Lucy's action cards the person accepted (flag `lucy.actions`): claims the card once per idempotency key, resumes the waiting step, which re-checks and makes its change, and tells every open device's card (`action.updated`) |
+| `POST /api/lucy-cloud/actions/{action}/decline` | Marks an action card declined ("Not now") and records the decision; nothing runs |
+| `POST /api/lucy-cloud/actions/{action}/undo` | Runs an applied action's inverse while it can still be undone, once per idempotency key, and marks the card undone |
+| `POST /api/lucy-cloud/actions/{action}/done` | Records on its card how an action the page carried out went (applied or failed) |
 | `POST /api/account/connection-report` | Records browser connection-outage telemetry episodes for the workspace |
 | `PUT /api/billing/storage-addon` | Adds or updates a Cloud Storage add-on pack on a hosted subscription |
 | `DELETE /api/billing/storage-addon` | Removes a Cloud Storage add-on pack from a hosted subscription |
@@ -362,6 +370,7 @@ Metadata only: no audio leaves the member's devices. Dark in the build until `cl
 | `POST /api/planning/order` | None: plans a mix's order from the account's measured songs; nothing is stored |
 | `POST /api/planning/suggest` | None: ranks candidate songs for a mix slot from the account's measured songs; nothing is stored |
 | `POST /api/planning/ideas` | None: the idea cards the account's measured songs support; nothing is stored |
+| `POST /api/planning/edits` | None: the planner's edit of one song between its seams (flag `planner.song_edits`), as spans of its own seconds; reads one song, stores nothing |
 | `POST /api/local-media/recipes` | Saves a new portable recipe (a mix over catalogue songs) as its first immutable revision |
 | `POST /api/local-media/recipes/{mix_id}/revisions` | Saves the next immutable revision of a recipe, refused when made from a stale one |
 | `POST /api/local-media/recipes/{mix_id}/duplicate` | Copies the latest recipe revision into a new recipe with a fresh identity |

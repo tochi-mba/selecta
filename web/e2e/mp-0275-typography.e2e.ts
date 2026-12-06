@@ -101,7 +101,8 @@ test('MP-0275-01 display, page, section, song title, metadata and caption are di
   expect(roles.meta.size).toBeGreaterThan(roles.caption.size);
   expect(roles.label.weight).toBeGreaterThan(roles.caption.weight);
   expect(roles.counter.family).not.toBe(roles.meta.family);
-  expect(roles.display.line).toBeCloseTo(1.08, 2); // the .display owner (MP-0275-02) uses this token
+  // the .display owner (MP-0275-02) uses this token; 1.06 since Space Grotesk replaced Arial Black (37d4c559)
+  expect(roles.display.line).toBeCloseTo(1.06, 2);
   const tuples = Object.values(roles).map((role) => `${role.size}/${role.weight}/${role.family}`);
   expect(new Set(tuples).size, tuples.join(' ')).toBe(tuples.length);
 

@@ -1,7 +1,7 @@
 /** Spleeter's 4-stem separation around one ONNX call per segment (ADR-0459 Tier 3).
  *
  * Spleeter (Deezer, MIT) is an STFT-mask model, so unlike htdemucs it never sees audio: this file
- * does what `selecta.separator.spleeter` does in Python, around the network that
+ * does what the Python separator (src/selecta/separator/spleeter.py) does, around the network that
  * `tools/spleeter_onnx_export.py` exports.
  *
  * 1. STFT: a 4096-sample periodic Hann window every 1024 samples, with one frame of zeros in front.

@@ -149,7 +149,7 @@ test("dynamic 'fx.listen.playing', 'fx.handoff.mini' and 'fx.stage'", async ({ p
   });
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  const launcher = page.locator('[data-stage-launcher]');
+  const launcher = page.locator('[data-stage-launcher="hero"]');
   await launcher.evaluate((button) => { for (let up = button.parentElement; up; up = up.parentElement) if (up.tagName === 'DETAILS') (up as HTMLDetailsElement).open = true; });
   await launcher.click();
   await expect(page.locator('.stage-controls')).toBeVisible();

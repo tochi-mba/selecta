@@ -521,16 +521,21 @@ export function Now(props: ViewProps) {
   }, [steerFocus, djControlsOpen]);
   const page = useRef<HTMLElement>(null);
   const stageWasOpen = useRef(stage);
+  // which launcher opened the Stage: the hero's icon or the display options' "Fullscreen lyrics"
+  const launchedFrom = useRef<'hero' | 'view'>('hero');
+  const launchStage = (from: 'hero' | 'view') => () => { launchedFrom.current = from; toggleStage(); };
   // Stage removes the launching button while fullscreen. Put focus on a
   // stable landmark while entering, then restore the recreated launcher on
-  // exit so a keyboard listener doesn't restart at the top of the page.
+  // exit so a keyboard listener doesn't restart at the top of the page:
+  // the one that was pressed, else whichever launcher is showing.
   useEffect(() => {
     if (stage) {
       page.current?.focus({ preventScroll: true });
     } else if (stageWasOpen.current) {
-      const launcher = page.current?.querySelector<HTMLButtonElement>('[data-stage-launcher]');
-      const visible = launcher && launcher.offsetParent !== null ? launcher : null;
-      (visible ?? page.current)?.focus({ preventScroll: true });
+      const launchers = [...(page.current?.querySelectorAll<HTMLButtonElement>('[data-stage-launcher]') ?? [])]
+        .filter((launcher) => launcher.offsetParent !== null);
+      const pressed = launchers.find((launcher) => launcher.dataset.stageLauncher === launchedFrom.current);
+      (pressed ?? launchers[0] ?? page.current)?.focus({ preventScroll: true });
     }
     stageWasOpen.current = stage;
   }, [stage]);
@@ -751,10 +756,10 @@ export function Now(props: ViewProps) {
         <button
           type="button"
           className="icon-button listen-hero-tool"
-          data-stage-launcher=""
+          data-stage-launcher="hero"
           aria-label="Open fullscreen stage"
           title={keys ? undefined : 'Fullscreen stage'}
-          onClick={toggleStage}
+          onClick={launchStage('hero')}
         >
           <Icon name="expand" size="toolbar" />
         </button>
@@ -941,7 +946,7 @@ export function Now(props: ViewProps) {
                 )}
                 {on('listen.stage') && (
                   <div className="listen-view-footer">
-                    {withKey('Shortcut: F', <button type="button" className="quiet" data-stage-launcher onClick={toggleStage}>Fullscreen lyrics</button>)}
+                    {withKey('Shortcut: F', <button type="button" className="quiet" data-stage-launcher="view" onClick={launchStage('view')}>Fullscreen lyrics</button>)}
                   </div>
                 )}
               </fieldset>
