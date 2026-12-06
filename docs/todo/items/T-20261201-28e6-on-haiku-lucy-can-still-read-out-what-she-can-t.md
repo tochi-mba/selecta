@@ -2,7 +2,7 @@
 id: T-20261201-28e6
 title: On Haiku, Lucy can still read out what she can't do when asked what she can do
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-01

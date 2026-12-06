@@ -817,3 +817,14 @@ def test_the_turns_product_facts_reach_the_facts_operations(lucy):
     assert [card["payload"]["op"] for card in of(found, "step.completed")] == [
         "plans.list", "account.me"]
     assert of(found, "plan.completed")[0]["payload"]["ok"] is True
+
+
+def test_asked_what_she_can_do_lucy_is_shown_an_answer_that_names_only_what_she_can(lucy):
+    """To-do T-20261201-28e6, with the scripted model: the turn's instructions carry the worked
+    answer, and the model's reply reaches the person as written."""
+    provider = script(lucy, [{"chunks": ["I can make you a mix from your library. Want one?"]}])
+    talk = converse(lucy, ALICE)
+    send(lucy, ALICE, talk, "what can you do?")
+    system = provider.systems[0][0]
+    assert "Asked what you can do" in system and "Name nothing you can't do." in system
+    assert "I can make you a mix from your library" in system
