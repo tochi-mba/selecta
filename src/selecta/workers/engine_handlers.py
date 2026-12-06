@@ -224,6 +224,12 @@ def analyse(
                 "peak_db": summary.get("peak_db"),
                 "checksum": artifact.checksum,
                 "reused_shared_analysis": True,
+                # the song's audio id, as an analysis of its own file would say (T-20261203-2e7b)
+                **(
+                    {"audio_id": shared_hit["audio_id"]}
+                    if isinstance(shared_hit.get("audio_id"), str) and shared_hit["audio_id"]
+                    else {}
+                ),
             }
     source = _CheckedSource(ctx, ref, "source", ffmpeg, identify=True)
     # a refresh (`hosted_render.prepare_songs`): the beats the song's older analysis found, so
@@ -524,7 +530,8 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
     else:
         # The local app's own move choice (engine_seams): blends and effects placed and
         # beat-tightened as the local app places them, falling back to a clean cut.
-        take, engine_name = engine_seams.best_seam(a, b, style), engine_seams.ENGINE
+        take = engine_seams.best_seam(a, b, style, deadline=deadline)
+        engine_name = engine_seams.ENGINE
     ctx.check_in()
     output = ctx.scratch / "seam.flac"
     sf.write(output, take.rendered.audio, SAMPLE_RATE, subtype="PCM_24")

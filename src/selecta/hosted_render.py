@@ -291,9 +291,13 @@ def _analysis_spec(
     if shared_hit and shared_hit.get("shared_key") and shared_hit.get("blob_sha256"):
         shared_key = str(shared_hit["shared_key"])
         objects.append(shared_key)
+        audio_id = shared_hit.get("audio_id")
         input_ref["shared_analysis"] = {
             "shared_key": shared_key,
             "blob_sha256": str(shared_hit["blob_sha256"]),
+            # the shared copy's audio id is this song's: a hit is the same bytes, or the same
+            # audio proved by that id (`hosted_analysis_cache.lookup`), so the song keeps it
+            **({"audio_id": audio_id} if isinstance(audio_id, str) and audio_id else {}),
         }
     return JobSpec(
         workspace_id=workspace_id, type=ANALYSE, idempotency_key=analysis_hash(song["sha256"]),
