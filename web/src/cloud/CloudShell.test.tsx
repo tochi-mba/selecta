@@ -546,6 +546,24 @@ describe('the account chrome in the local-first shell (hosted frame parity)', ()
     expect(container.querySelector('.cloud-footer')).toHaveTextContent('Songs you upload are kept privately in your cloud library; music you connect on a device stays there.');
   });
 
+  it('plays the songs an account switched to On this device still keeps, and offers it no upload (T-20261129-5d34)', async () => {
+    // switched to On this device with 4.2 GB still uploaded: it keeps those songs and they play,
+    // but every upload is refused now
+    // (library.places off, so the Library shows its long line about where songs live)
+    account = localFirst({ 'cloud.stored_media': true, 'cloud.move_to_cloud': true, 'cloud.workspace': true, 'library.places': false });
+    songs = [{ id: 1, title: 'Blue', artist: 'Moon', available_on: 1 }];
+    window.history.replaceState({}, '', '/library');
+    const library = render(<CloudApp />);
+    const line = await screen.findByTestId('library-where-line');
+    expect(line).toHaveTextContent('Songs kept in Cloud storage play on any of your devices.');
+    expect(line).not.toHaveTextContent(/Add music uploads|Songs you upload/);
+    library.unmount();
+    window.history.replaceState({}, '', '/workshop/sources');
+    render(<CloudApp />);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Workspace' })).toBeVisible());
+    expect(screen.queryByRole('button', { name: 'Upload everything on this device' })).toBeNull();
+  }, 30_000);
+
   it('the footer says every file stays on your devices only to an account with nothing uploaded', async () => {
     account = localFirst({}, {}, cloudAccount({ used: 0 }));
     songs = [{ id: 1, title: 'Blue', artist: 'Moon', available_on: 1 }];

@@ -39,7 +39,8 @@ const EM_DASH = String.fromCharCode(0x2014);
 
 type Options = { features?: Record<string, boolean>; local?: boolean; plan?: string; locks?: Record<string, string>; standing?: BillingStanding; rooms?: Account['rooms'] };
 function account({ features = {}, local = false, plan = 'free', locks = {}, standing, rooms }: Options = {}): Account {
-  const base = cloudAccount({ plan });
+  // a local-first account keeps no songs in a cloud library
+  const base = cloudAccount({ plan, ...(local ? { used: 0 } : {}) });
   return {
     ...base,
     features,

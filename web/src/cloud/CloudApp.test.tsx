@@ -164,6 +164,16 @@ describe('the Cloud app', () => {
     expect(container.querySelector('.cloud-footer')).not.toHaveTextContent('cloud library');
   });
 
+  it('never tells an account switched to On this device with songs still uploaded that its audio stays on this device (T-20261129-5d34)', async () => {
+    const copyWords = await import('../copy');
+    account = { ...cloudAccount(), features: { 'cloud.local_first': true, 'cloud.stored_media': true }, experience: { local_first: true, hosted: false } };
+    render(<CloudApp />);
+    await screen.findByRole('navigation', { name: 'Main' });
+    // its uploaded songs are still kept in its cloud library: both places, not this device alone
+    await waitFor(() => expect(copyWords.musicHome()).toBe('both'));
+    expect(copyWords.words().startAudioStays).not.toBe('Your audio stays on this device.');
+  });
+
   it('shows "You were signed out" when the event stream says the sign-in was revoked', async () => {
     events = 'event: selecta\ndata: {"topic":"session.revoked","payload":{}}\n\n';
     revokedFromCall = 2;

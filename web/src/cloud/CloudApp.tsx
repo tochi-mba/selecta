@@ -11,7 +11,7 @@ import { CATALOGUE_CHANGED_EVENT, LUCY_TURNS_EVENT, LUCY_USAGE_EVENT, ROOM_REQUE
 import { accountFlagOn, flagOn, setAccountFeatures, useFlags } from '../flags';
 import { AccountProblem, accountProblem } from './accountStates';
 import { musicHomeOf, setMusicHome, setUploadsFromDevice } from '../copy';
-import { Account, apiOrigin, CloudError, withIdempotencyKey, messageOf, statusWords, Page } from './api';
+import { Account, apiOrigin, CloudError, holdsHostedStorage, withIdempotencyKey, messageOf, statusWords, Page } from './api';
 import { noteAuthProblem, sessionEnded } from './authTrail';
 import { BlockedCode, blockedCode, callbackProblem, refusalMessage, withoutCallbackError } from './authConfig';
 import { consentVersionFor, useCheckoutReturn } from './checkout';
@@ -108,8 +108,10 @@ export function CloudApp() {
     return (authSignOut as (...given: unknown[]) => unknown)(...args);
   }) as typeof authSignOut, [authSignOut]);
   const [account, setAccount] = useState<Account | null>(null);
-  // The shared pages' words follow where this account's music lives (copy.ts).
-  const home = musicHomeOf(deviceMusicDecided(account), account?.experience?.hosted !== false);
+  // The shared pages' words follow where this account's music lives (copy.ts): its cloud library
+  // counts while it keeps songs there, uploads on or not, so an account switched to On this device
+  // with songs still uploaded is never told its audio stays on this device (T-20261129-5d34)
+  const home = musicHomeOf(deviceMusicDecided(account), account ? holdsHostedStorage(account) : true);
   const uploadsFromDevice = account?.features?.['cloud.move_to_cloud'] === true;
   useEffect(() => {
     setMusicHome(home === 'none' ? 'cloud_library' : home);

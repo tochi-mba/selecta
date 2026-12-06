@@ -125,6 +125,10 @@ export type CloudShellPagesContext = {
   cloudStorage: CloudStorageFacts | null;
   /** devices.speaker_picker: the line on Listen that says where the music plays; null when off */
   speakerLine?: ReactNode;
+  /** This account can upload now (Cloud storage on). Not `coexisting`: an account switched to On
+   * this device still keeps its uploaded songs, and they play, but every upload is refused, so
+   * nothing offers one (T-20261129-5d34). */
+  canUploadNow?: boolean;
 };
 
 /** The page CloudShell shows for its route. Moved out of CloudShell.tsx unchanged, so the shell
@@ -212,7 +216,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
         playback={{ refusal, speaker: playback.view?.speaker ?? null, phase: now.phase }}
         cloudStorage={at.cloudStorage}
         // cloud.move_to_cloud: draws nothing while the flag is off or no upload queue can run
-        uploadAll={on('cloud.move_to_cloud') && coexisting ? <UploadEverything request={media} openStore={openStore} songsHere={shared.status.counts.ready ?? null} /> : undefined}
+        uploadAll={on('cloud.move_to_cloud') && coexisting && at.canUploadNow !== false ? <UploadEverything request={media} openStore={openStore} songsHere={shared.status.counts.ready ?? null} /> : undefined}
       />
     );
   }
@@ -220,7 +224,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
     case 'library':
       // I84: on a remote, the Library's Play next follows the speaker's music, not this device's
       if (!devicesHere) return <CloudOnlyLibrary shared={remote ? { ...shared, now: remote.now } : shared} connected={connected} upload={uploadPlace} />;
-      return <CloudLibrary shared={remote ? { ...shared, now: remote.now } : shared} connected={connected} cloudStorage={coexisting} connect={{ request: media, workspaceId, openStore, onAvailabilityChanged: () => sweepLapsed(true) }} />;
+      return <CloudLibrary shared={remote ? { ...shared, now: remote.now } : shared} connected={connected} cloudStorage={coexisting} uploads={at.canUploadNow !== false} connect={{ request: media, workspaceId, openStore, onAvailabilityChanged: () => sweepLapsed(true) }} />;
     case 'mixes':
       if (route.tab === 'mine' && drafts) return <><MyMixes {...shared} {...drafts} />{localExport}</>;
       if (route.tab === 'mine') return <><MyMixes {...shared} suppressDrafts>{on('drafts') && <SavedBrowserMixes workspaceId={workspaceId} recipes={recipes} request={request} setMixData={setMixData} refreshStatus={refreshStatus} player={shellPlayer} notify={notify} phase={playback.view?.speaker === 'here' || !on('devices.remote_control') ? now.phase : 'idle'} currentSeconds={runningTime(data.mix)} />}</MyMixes>{localExport}</>;

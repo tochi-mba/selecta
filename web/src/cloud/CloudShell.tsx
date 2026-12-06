@@ -144,8 +144,9 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // Device first, hosted fallback (ADR-0465): only a grandfathered account with stored media
   // readable gets the hosted path; every answer lands in the source book the queue shows.
   const book = useMemo(() => makeSourceBook(), []);
-  // (cloud only: the cloud library is the account's one place, so its songs always play from it)
-  const coexisting = (devicesHere ? isHostedAccount(account) : musicHomes?.cloud === true) && on('cloud.stored_media');
+  // (cloud only: the cloud library is the account's one place, so its songs always play from it).
+  // Songs kept in the cloud library play from it, uploads on or not (T-20261129-5d34).
+  const coexisting = (devicesHere ? holdsHostedStorage(account) : musicHomes?.cloud === true) && on('cloud.stored_media');
   // library.places: the Library says where songs are kept, for an account with a cloud library
   // (the grant, or songs still stored after it was taken away); nothing new for anyone else
   const placesOn = on('library.places') && on('cloud.stored_media') && holdsHostedStorage(account);
@@ -844,7 +845,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
           api, cloud, request, media, workspaceId, on, route, moreItems, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix,
           data, mixProblem, setMixData, shellPlayer, now, playback, refusal, output, notify, openStore, connect, sweepLapsed, stems, recipes, deviceTrack, resolveTrack, book,
           lucyHere, offlineShell, browserHarmonic, workspacePage, coexisting, newMember, spineDeps, setSpine, setSpineAsked, savedMixes, fileCheck, connected, mixReady, localExport, importLive,
-          remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere, cloudStorage, speakerLine: speakerSwitch.chip('page'),
+          remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere, cloudStorage, speakerLine: speakerSwitch.chip('page'), canUploadNow: isHostedAccount(account),
         }} /></Suspense></Section></LibraryPlacesContext.Provider></HolderContext.Provider>
         <footer className="cloud-footer">{devicesHere ? footerWords(coexisting || placesOn, uploadsFromHere && flagListed('cloud.move_to_cloud')) : CLOUD_ONLY_FOOTER}</footer>
       </Shell>

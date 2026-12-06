@@ -247,7 +247,7 @@ describe('Plan & billing with a way to change plan switched off', () => {
 
 describe('Plan & billing for a local-first account (BF-0464-03)', () => {
   const localFirst = (features: Record<string, boolean> = {}, locks: Record<string, string> = {}) =>
-    ({ ...cloudAccount(), experience: { local_first: true, hosted: false }, features, feature_locks: locks });
+    ({ ...cloudAccount({ used: 0 }), experience: { local_first: true, hosted: false }, features, feature_locks: locks });
 
   it('sells Rooms, Lucy, devices and discovery with no storage headline, at the same prices', async () => {
     // pins the prices as sentences with the feel off; with motion on each price rolls (ADR-0477)
@@ -278,6 +278,14 @@ describe('Plan & billing for a local-first account (BF-0464-03)', () => {
     expect(planCard('Standard')).toHaveTextContent('50 GB');
   });
 
+  it('keeps Cloud storage on the cards for an account switched to On this device with songs still uploaded (T-20261129-5d34)', () => {
+    // it cannot upload now, but its songs are still kept, still play, and still count
+    const switched = { ...cloudAccount(), experience: { local_first: true, hosted: false } };
+    render(<Billing account={switched} busy={false} phase="idle" consentVersion="v1" onCheckout={noop} onPortal={noop} />);
+    expect(planCard('Standard')).toHaveTextContent('50 GB');
+    expect(screen.getAllByText(/4\.2 GB/).length).toBeGreaterThan(0);
+  });
+
   it('an explicit localFirst prop wins over the account read', () => {
     render(<Billing account={cloudAccount()} localFirst busy={false} phase="idle" consentVersion="v1" onCheckout={noop} onPortal={noop} />);
     expect(planCard('Standard')).not.toHaveTextContent('50 GB');
@@ -292,7 +300,7 @@ describe('Plan & billing for a local-first account (BF-0464-03)', () => {
   });
 
   it('does not tie a paid downgrade or a pause to library size', () => {
-    render(<Billing account={{ ...localFirst(), entitlement: { ...cloudAccount({ plan: 'standard' }).entitlement } }} blocked busy={false} phase="idle" consentVersion="v1" onCheckout={noop} onPortal={noop} />);
+    render(<Billing account={{ ...localFirst(), entitlement: { ...cloudAccount({ plan: 'standard', used: 0 }).entitlement } }} blocked busy={false} phase="idle" consentVersion="v1" onCheckout={noop} onPortal={noop} />);
     expect(document.body.textContent).not.toMatch(/bigger than the new plan|lifts the pause on uploads/);
   });
 });
@@ -302,7 +310,7 @@ describe('Lucy on the plan cards with the usage read model (ADR-0484 rule 4, ADR
   /** The page's markup without the ids React makes up afresh for each render. */
   const sameAs = (html: string) => html.replace(/\b(id|for|name|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/g, '');
   const lucyLine = (card: HTMLElement) => [...card.querySelectorAll('li')].find((line) => line.querySelector('b')?.textContent === 'Lucy') as HTMLElement;
-  const local = (plan: string, lucyWindows?: typeof LUCY_WINDOWS) => ({ ...cloudAccount({ plan, lucyWindows }), experience: { local_first: true, hosted: false } });
+  const local = (plan: string, lucyWindows?: typeof LUCY_WINDOWS) => ({ ...cloudAccount({ plan, lucyWindows, used: 0 }), experience: { local_first: true, hosted: false } });
   const show = (account: ReturnType<typeof local>) => render(<Billing account={account} busy={false} phase="idle" consentVersion="v1" onCheckout={noop} onPortal={noop} />);
 
   it('describes Lucy by level, with no turns, counts or model names, while the server does not send the new figures', () => {

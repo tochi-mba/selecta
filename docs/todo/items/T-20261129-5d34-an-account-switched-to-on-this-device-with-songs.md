@@ -2,7 +2,7 @@
 id: T-20261129-5d34
 title: An account switched to On this device with songs still uploaded is half treated as device only
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-29

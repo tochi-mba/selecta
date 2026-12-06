@@ -142,9 +142,12 @@ function copyFor(plan: Paid, account: Account): PlanCopy {
 /** Whether the server sent the usage read model, so the cards describe Lucy by level. */
 const lucyByLevel = (account: Account) => Boolean(account.usage?.lucy_windows);
 
-/** Whether this account's Cloud experience is local-first only, so storage is no part of its plan. */
-export function sellsLocalFirst(account: Pick<Account, 'experience'>) {
-  return account.experience?.local_first === true && account.experience?.hosted !== true;
+/** Whether this account's Cloud experience is local-first only, so storage is no part of its plan.
+ * One that keeps songs in its cloud library is not, uploads on or not: switched to On this device
+ * with songs still uploaded, its cards still say Cloud storage, as the meter beside them shows it
+ * in use (T-20261129-5d34). */
+export function sellsLocalFirst(account: Account) {
+  return account.experience?.local_first === true && !holdsHostedStorage(account);
 }
 
 /** Whether this account can see Rooms on a plan card: on for it, or a plan-locked teaser. */
