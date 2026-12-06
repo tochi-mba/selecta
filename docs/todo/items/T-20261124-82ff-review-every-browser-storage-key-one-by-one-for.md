@@ -2,7 +2,7 @@
 id: T-20261124-82ff
 title: Review every browser storage key one by one for its default and scope
 area: docs
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-24

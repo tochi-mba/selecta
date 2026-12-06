@@ -60,7 +60,8 @@ export function selectedInEditor(player: ViewProps['player'], scope: string): Se
 /** Above this, rows skip being drawn until they're scrolled near. Everything stays in the page, so
  * focus, find-in-page and screen readers all carry on working, which virtualizing the list would break. */
 const LONG_MIX = 40;
-const RECENT_DRAFT_KEY = 'selecta.recentDraft';
+/** The draft last edited and its order, for My Mixes' way back; the one name for both pages. */
+export const RECENT_DRAFT_KEY = 'selecta.recentDraft';
 
 function FragmentRow({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
