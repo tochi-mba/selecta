@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Request } from '../api';
 import { setFlags } from '../flags';
 import { forgetAccountMeasured } from './accountFacts';
-import { accountOrderPlanner, mergeOrder, ORDER_NEEDS, orderBody, type OrderPlanner } from './accountOrder';
+import { accountOrderPlanner, measuredVersions, mergeOrder, ORDER_NEEDS, orderBody, type OrderPlanner } from './accountOrder';
 import { CloudError } from './api';
+import type { CatalogueSong } from './deviceMusicRequest';
+import { groupVersions, rememberGrouping } from './songVersions';
 import { mixFamily, type PlayableSong } from './deviceMusicMixes';
 import { DEFAULT_STEERING, recipeStore } from './recipeStore';
 
@@ -71,6 +73,27 @@ describe('the order from the account', () => {
     const order = await accountOrderPlanner(account.request, 'ws-1')(ids, { start: 1, end: 8, steering });
     expect(order).toEqual([1, 7, 5, 2, 6, 4, 3, 8]);
     expect(account.orders()[0].body).toMatchObject({ songs: [1, 2, 4, 5, 6, 7, 8], start: 1, end: 8 });
+  });
+
+  it('asks as the version the account measured and answers under the ids in the mix (T-20261126-71c5)', async () => {
+    // song 3 is one row in the mix under its primary id; a device measured its other file, 30
+    const files = [...ids.map((id) => ({ id })), { id: 30, duplicate_of: 3 }] as CatalogueSong[];
+    rememberGrouping('ws-versions', groupVersions(files));
+    const account = fakeAccount([1, 2, 30, 4, 5, 6, 7, 8], () => ({
+      order: [30, 7, 5, 2, 6, 4, 1], steps: [{ from: 30, to: 7, score: 0.8 }],
+    }));
+    const loved = new Map([[3, 2]]);
+    const order = await accountOrderPlanner(account.request, 'ws-versions')(ids, { start: 3, end: 8, steering, loved });
+    expect(account.orders()[0].body).toMatchObject({ songs: [1, 2, 30, 4, 5, 6, 7, 8], start: 30, end: 8, loved: { 30: 2 } });
+    expect(order).toEqual([3, 7, 5, 2, 6, 4, 1, 8]);
+  });
+
+  it('leaves out a song none of whose versions is measured, and asks once for a song', () => {
+    const versionsOf = (id: number) => (id === 3 ? [3, 30, 31] : [id]);
+    const found = measuredVersions([1, 3, 9], new Map([[1, {}], [30, {}], [31, {}]]), versionsOf);
+    expect(found.asked).toEqual([1, 30]);
+    expect([found.askedFor(3), found.askedFor(9), found.mixId(30), found.mixId(31)]).toEqual([30, null, 3, 31]);
+    expect(measuredVersions([3], new Map([[30, {}]]), versionsOf, new Set([3])).asked).toEqual([]);
   });
 
   it('leaves a Never play start out of the request, and keeps it first', async () => {
