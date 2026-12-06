@@ -28,6 +28,15 @@ Rules:
 
 The built-in amounts match `STRIPE_TEST_CATALOG` in `setup_cloud_catalog.py` (what `setup_cloud.py`
 creates in Stripe) and `web/src/cloud/prices.ts`; tests hold the three together.
+
+**The extras** (T-20261130-f0dc): the storage add-ons and the Party Night Pass whose price ids
+`SELECTA_STRIPE_OFFER_PRICES` names, and the Lucy packs `SELECTA_STRIPE_PACK_PRICES` names (a pack
+counts when its label is one of `offers.LUCY_PACK_OFFERS`), are read in the same pass once the plan
+prices passed. Each is checked as a plan price is (active, GBP, one whole amount; an add-on at the
+interval the setting says, a pass or pack a one-off payment). One that passes is shown at Stripe's
+amount (`extra_pence`, `public()["extras"]`); one that does not keeps its built-in amount and is
+named in `drift_line`, as is any amount that differs from the built-in one. With neither setting
+set, nothing is read and the built-in amounts stand. An extra never takes the plan prices down.
 """
 
 from __future__ import annotations
@@ -38,7 +47,7 @@ import os
 import threading
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any
 
@@ -137,9 +146,18 @@ class PriceList:
     price: str | None = None
     """The price the reason is about ("Standard yearly (price_123)"), for staff. Never public."""
     read_at: float = 0.0
+    extras: Mapping[str, int] = field(default_factory=dict)
+    """The extras read from Stripe that passed, by key (`storage_100.month`, `party_pass`,
+    `pack.boost`): pence."""
+    extra_problems: tuple[tuple[str, str], ...] = ()
+    """(the extra named with its price id, a `REASON_WORDS` key) for each that did not pass."""
 
     def pence(self, plan_id: str, interval: str = "month") -> int:
         return int(self.amounts[plan_id][interval])
+
+    def extra_pence(self, key: str) -> int | None:
+        """What an extra costs now: Stripe's amount when read, else the built-in one."""
+        return self.extras.get(key, extras_built_in().get(key))
 
     def public(self) -> dict[str, Any]:
         """What anyone may read: the amounts, where they came from and the VAT answer."""
@@ -158,6 +176,8 @@ class PriceList:
                 }
                 for plan_id in PLAN_ORDER
             ],
+            # only the extras read from Stripe; the pages keep their built-in amount for the rest
+            "extras": dict(self.extras),
         }
 
 
@@ -228,13 +248,103 @@ def read(client: Any, wanted: Mapping[tuple[str, str], str], now: float) -> Pric
     return PriceList("stripe", frozen, includes_vat=inclusive, read_at=now)
 
 
+# The extras ---------------------------------------------------------------------------------
+
+
+def extras_built_in() -> dict[str, int]:
+    """Every extra's built-in amount in pence, by key."""
+    from selecta.billing import offers
+
+    found = {f"{addon.id}.{interval}": addon.pence(interval)
+             for addon in offers.STORAGE_ADDONS for interval in INTERVALS}
+    found[offers.PARTY_PASS.id] = offers.PARTY_PASS.pence
+    found.update({f"pack.{pack.id}": pack.pence for pack in offers.LUCY_PACK_OFFERS})
+    return found
+
+
+@dataclass(frozen=True)
+class Extra:
+    key: str
+    price_id: str
+    named: str
+    interval: str | None  # month or year for an add-on; None for a one-off payment
+
+
+def extras_configured(environ: Mapping[str, str] | None = None) -> list[Extra]:
+    """The extras on sale with the Stripe price each is sold at; empty when neither setting is
+    set (then the built-in amounts stand)."""
+    from selecta.billing import lucy_packs, offers
+
+    found: list[Extra] = []
+    for price_id, price in offers.offer_prices(environ).items():
+        if price.offer == offers.PARTY_PASS.id:
+            found.append(Extra(price.offer, price_id, offers.PARTY_PASS.label, None))
+        elif price.offer in offers.ADDONS_BY_ID and price.interval:
+            label = offers.ADDONS_BY_ID[price.offer].label
+            found.append(Extra(f"{price.offer}.{price.interval}", price_id,
+                               f"{label} add-on {price.interval}ly", price.interval))
+    for price_id, pack in lucy_packs.catalogue(environ).items():
+        key = pack_key(pack.label)
+        if key is not None:
+            found.append(Extra(key, price_id, f"the {pack.label} pack", None))
+    return found
+
+
+def extra_now(key: str) -> int | None:
+    """What an extra costs now, for Plan and billing: Stripe's amount when this process has read
+    it (never waiting on Stripe), else the built-in one; None for no such extra."""
+    return current().extra_pence(key)
+
+
+def pack_key(label: str) -> str | None:
+    """A pack's extra key (`pack.boost`) from its label in the pack catalogue, or None."""
+    from selecta.billing import offers
+
+    wanted = label.strip().lower()
+    return next((f"pack.{pack.id}" for pack in offers.LUCY_PACK_OFFERS
+                 if pack.label.lower() == wanted), None)
+
+
+def read_extras(client: Any, wanted: list[Extra]) -> tuple[dict[str, int], list[tuple[str, str]]]:
+    """Read each extra's price from Stripe and check it; one that fails is a problem, never an
+    error, so the plan prices stand whatever an extra's price says."""
+    amounts: dict[str, int] = {}
+    problems: list[tuple[str, str]] = []
+    for extra in wanted:
+        named = f"{extra.named} ({extra.price_id})"
+        try:
+            price = client._get(f"/v1/prices/{extra.price_id}", [])
+        except StripeRefused:
+            problems.append((named, "stripe_refused"))
+            continue
+        except StripeUnavailable:
+            problems.append((named, "stripe_unavailable"))
+            continue
+        if not isinstance(price, Mapping):
+            problems.append((named, "missing"))
+            continue
+        recurring = price.get("recurring")
+        recurring = recurring if isinstance(recurring, Mapping) else None
+        amount = price.get("unit_amount")
+        if price.get("active") is not True:
+            problems.append((named, "inactive"))
+        elif str(price.get("currency") or "").lower() != CURRENCY:
+            problems.append((named, "currency"))
+        elif (extra.interval is None) != (recurring is None) or (
+                recurring is not None and (recurring.get("interval") != extra.interval
+                                           or recurring.get("interval_count", 1) != 1)):
+            problems.append((named, "interval"))
+        elif isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
+            problems.append((named, "amount"))
+        else:
+            amounts[extra.key] = amount
+    return amounts, problems
+
+
 def _flag_on() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def _stripe_client() -> Any | None:
@@ -340,13 +450,15 @@ class LivePrices:
         if client is None or not wanted:
             return catalogue("not_configured")
         try:
-            return read(client, wanted, self.clock())
+            found = read(client, wanted, self.clock())
         except Unusable as problem:
             return catalogue(problem.reason, problem.price)
         except StripeRefused:
             return catalogue("stripe_refused")
         except StripeUnavailable:
             return catalogue("stripe_unavailable")
+        extras, problems = read_extras(client, extras_configured())
+        return replace(found, extras=MappingProxyType(extras), extra_problems=tuple(problems))
 
 
 _live = LivePrices()
@@ -395,13 +507,22 @@ def drift_line(prices: PriceList | None = None) -> str | None:
         for interval in INTERVALS
         if prices.pence(plan_id, interval) != built_in()[plan_id][interval]
     ]
-    if not changed:
-        return None
-    return (
-        "Stripe's prices differ from the built-in ones, and the site shows Stripe's: "
-        + "; ".join(changed)
-        + ". Update the built-in prices to match."
-    )
+    built = extras_built_in()
+    names = {extra.key: extra.named for extra in extras_configured()}
+    changed += [
+        f"{names.get(key, key)} is {money(pence)} in Stripe, {money(built[key])} built in"
+        for key, pence in sorted(prices.extras.items()) if built.get(key) != pence
+    ]
+    lines = []
+    if changed:
+        lines.append("Stripe's prices differ from the built-in ones, and the site shows "
+                     "Stripe's: " + "; ".join(changed) + ". Update the built-in prices to match.")
+    if prices.extra_problems:
+        lines.append("Shown at the built-in amount: " + "; ".join(
+            reason_words(reason, named) if "{price}" in REASON_WORDS.get(reason, "")
+            else f"{named}: {reason_words(reason)}"
+            for named, reason in prices.extra_problems) + ".")
+    return " ".join(lines) or None
 
 
 def install_routes(app: Any) -> None:
@@ -418,8 +539,9 @@ def install_routes(app: Any) -> None:
 
 
 __all__ = [
-    "CATALOGUE", "CATALOGUE_V3", "FLAG", "LivePrices", "PriceList", "catalogue", "configured",
-    "current",
+    "CATALOGUE", "CATALOGUE_V3", "FLAG", "Extra", "LivePrices", "PriceList",
+    "catalogue", "configured", "current", "extra_now", "extras_built_in", "extras_configured",
+    "pack_key", "read_extras",
     "drift_line", "install_routes", "invalidate", "money", "on_stripe_event", "read",
     "reason_words", "built_in", "use",
 ]

@@ -40,7 +40,8 @@ function answer(method: string, path: string): [number, unknown] {
   if (path === '/api/admin/overview') return [200, { now: 105, refreshed: fresh, emergency: [], alerts: [{ id: 'a1', kind: 'flags.kill_switch', summary: 'Kill switch on rooms', created_at: 90, acknowledged_at: null }],
     metrics: [{ name: 'jobs.failed_24h', labels: {}, ...fresh }, { name: 'health.modal', labels: {}, value: null, as_of: null, age_s: null, state: 'unknown' }, { name: 'health.postgres', labels: {}, value: 1, as_of: 100, age_s: 5, state: 'fresh' }],
     business: { as_of: 105, source: 'Our copy of Stripe.', signups: { today: 2, '7d': 9, '30d': 30 }, paying: 4, past_due: 1, disputes_lost: 0, mrr_minor: { gbp: 3996 }, churn_30d: 0.2, stuck_stripe_events: 0, waiting_actions: 0, open_alerts: 1 },
-    headline: { level: 'problem', text: '3 failed jobs today; 1 open alerts.', unknown: ['modal'] } }];
+    headline: { level: 'problem', text: '3 failed jobs today; 1 open alerts.', unknown: ['modal'] },
+    price_note: 'Stripe’s prices differ from the built-in ones, and the site shows Stripe’s: Standard monthly is GBP 7.99 in Stripe, GBP 6.99 built in.' }];
   if (path === '/api/admin/checklist') return [200, { items: [{ id: 'mfa', label: 'Turn on two-factor sign-in', link: 'help:mfa', done: false, checked_by: 'you' }] }];
   if (path.startsWith('/api/admin/alerts')) return [200, { alerts: [] }];
   if (path === '/api/admin/actions') return [200, { actions: [] }];
@@ -160,6 +161,11 @@ describe('the Overview', () => {
     expect(screen.queryByText('health.postgres')).toBeNull();
     expect(screen.getByText(/Reported by the worker autoscaler/)).toBeInTheDocument();
     expect(await screen.findByText('Turn on two-factor sign-in')).toBeInTheDocument();
+  });
+
+  it('says when the plan prices differ from the built-in ones (T-20261129-91ed)', async () => {
+    await enter();
+    expect(await screen.findByTestId('overview-price-note')).toHaveTextContent('Plan prices Stripe’s prices differ from the built-in ones');
   });
 });
 

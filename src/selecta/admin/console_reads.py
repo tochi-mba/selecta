@@ -177,6 +177,7 @@ def report_own_health(conn: Connection) -> None:
 
 def overview_extra(conn: Connection, metrics: list[dict]) -> dict[str, Any]:
     from selecta.admin import storage_checks
+    from selecta.billing import price_drift
 
     biz = business(conn)
     storage = storage_checks.cached(conn)
@@ -188,7 +189,8 @@ def overview_extra(conn: Connection, metrics: list[dict]) -> dict[str, Any]:
         head = {"level": "problem", "unknown": head["unknown"],
                 "text": " ".join(problems[:2]) + (" " + head["text"]
                                                   if head["level"] == "problem" else "")}
-    return {"business": biz, "headline": head, "storage": storage}
+    return {"business": biz, "headline": head, "storage": storage,
+            "price_note": price_drift.overview_line()}
 
 
 # --- billing -----------------------------------------------------------------------------------

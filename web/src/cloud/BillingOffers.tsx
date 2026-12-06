@@ -36,7 +36,8 @@ type PacksView = {
   available: boolean;
   reason: string | null;
   consent_version: string | null;
-  catalogue: { price_id: string; units: number; label: string }[];
+  /** `price`: Stripe's amount once the service read it, else the built-in one (T-20261130-f0dc). */
+  catalogue: { price_id: string; units: number; label: string; price?: number | null }[];
 };
 
 /** Read one offer's state once; null until read, and null for good when it cannot be read. */
@@ -177,9 +178,11 @@ export function PartyPassCard({ account, api, workspaceId, offline }: { account:
   );
 }
 
-/** The price Plan and billing prints for a pack, by its name in the server's catalogue. */
-function packPrice(label: string): number | null {
-  return LUCY_PACK_OFFERS.find((offer) => offer.label.toLowerCase() === label.trim().toLowerCase())?.pence ?? null;
+/** The price Plan and billing prints for a pack: the server's (Stripe's once read), else the
+ * built-in one by its name in the server's catalogue. */
+function packPrice(pack: { label: string; price?: number | null }): number | null {
+  if (typeof pack.price === 'number' && Number.isInteger(pack.price) && pack.price > 0) return pack.price;
+  return LUCY_PACK_OFFERS.find((offer) => offer.label.toLowerCase() === pack.label.trim().toLowerCase())?.pence ?? null;
 }
 
 export function LucyPacksCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
@@ -191,7 +194,7 @@ export function LucyPacksCard({ account, api, workspaceId, offline }: { account:
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   // only packs whose whole price this page can say are offered, so no amount is left unsaid
-  const priced = (view?.catalogue ?? []).filter((pack) => packPrice(pack.label) !== null);
+  const priced = (view?.catalogue ?? []).filter((pack) => packPrice(pack) !== null);
   if (!view || view.reason === 'packs_not_configured' || priced.length === 0) return null;
   const pick = priced.find((pack) => pack.price_id === chosen) ?? priced[0];
   const buy = async () => {
@@ -214,7 +217,7 @@ export function LucyPacksCard({ account, api, workspaceId, offline }: { account:
           <label key={pack.price_id} data-chosen={pick.price_id === pack.price_id || undefined}>
             <input type="radio" name="cloud-lucy-pack" value={pack.price_id} checked={pick.price_id === pack.price_id} onChange={() => setChosen(pack.price_id)} disabled={!view.available} />
             <b>{pack.label}</b>
-            <p className="cloud-offer-price">{`${formatPence(packPrice(pack.label)!)} once`}</p>
+            <p className="cloud-offer-price">{`${formatPence(packPrice(pack)!)} once`}</p>
           </label>
         ))}
       </div>
@@ -226,7 +229,7 @@ export function LucyPacksCard({ account, api, workspaceId, offline }: { account:
             <label><input type="checkbox" checked={expiry} onChange={(event) => setExpiry(event.target.checked)} /> I understand a pack lasts 12 months, isn’t refunded if I cancel my plan, and can be refunded within 14 days if none of it is used.</label>
           </fieldset>
           <div className="cloud-offer-foot">
-            <p role="status">{problem || `${pick.label}, ${formatPence(packPrice(pick.label)!)} once. Payment is taken by Stripe.`}</p>
+            <p role="status">{problem || `${pick.label}, ${formatPence(packPrice(pick)!)} once. Payment is taken by Stripe.`}</p>
             <button type="button" className="primary" disabled={!terms || !expiry || busy || !!offline} aria-busy={busy || undefined} onClick={() => void buy()}>{busy ? 'Opening checkout…' : `Buy ${pick.label}`}</button>
           </div>
         </>

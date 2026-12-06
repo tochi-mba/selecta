@@ -93,6 +93,14 @@ def _stripe_key() -> str:
     return os.environ.get("SELECTA_STRIPE_SECRET_KEY", "").strip()
 
 
+def _pack_price(label: str) -> int | None:
+    """A pack's price in pence for Plan and billing, by its label (`offers.LUCY_PACK_OFFERS`)."""
+    from selecta.billing import live_prices
+
+    key = live_prices.pack_key(label)
+    return None if key is None else live_prices.extra_now(key)
+
+
 def _refuse(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": message})
 
@@ -139,7 +147,10 @@ def install_routes(
                 "reason": reason,
                 "consent_version": lucy_packs.consent_version(),
                 "catalogue": [
-                    {"price_id": pack.price_id, "units": pack.units, "label": pack.label}
+                    {"price_id": pack.price_id, "units": pack.units, "label": pack.label,
+                     # Stripe's amount once read (billing.live_prices), else the built-in one;
+                     # None for a pack this build has no amount for
+                     "price": _pack_price(pack.label)}
                     for pack in lucy_packs.catalogue().values()
                 ],
                 "month": {

@@ -1,10 +1,10 @@
 import { useId, useState } from 'react';
 import { Icon, IconName } from '../../ui/Icon';
 import { V3_JOBS } from '../billingPlans';
-import { usePriceList } from '../livePrices';
+import { addonsAt, extraPence, usePriceList } from '../livePrices';
 import {
   formatPence, PARTY_PASS, PLAN_ORDER, perDayWords, PRICES_INCLUDE_VAT, STORAGE_ADDONS, TRIAL_LOCKER, yearlySavingPence,
-  type PlanId, type PlanPrice, type PlanPrices, type StorageAddonId,
+  type PlanId, type PlanPrice, type PlanPrices, type StorageAddon, type StorageAddonId,
 } from '../prices';
 import './landing.css';
 
@@ -159,9 +159,10 @@ export function perDayOver(pence: number, period: Period): string | null {
   return day > 0 ? `about ${formatPence(day)} a day` : null;
 }
 
-/** A paid plan with a storage add-on, for the period shown: the two real prices added together. */
-export function withAddon(price: PlanPrice, addonId: StorageAddonId, period: Period): { name: string; total: string } {
-  const addon = STORAGE_ADDONS.find((one) => one.id === addonId) ?? STORAGE_ADDONS[0];
+/** A paid plan with a storage add-on, for the period shown: the two real prices added together.
+ * `addons` are the add-ons at the amounts shown (Stripe's once read, livePrices.ts). */
+export function withAddon(price: PlanPrice, addonId: StorageAddonId, period: Period, addons: readonly StorageAddon[] = STORAGE_ADDONS): { name: string; total: string } {
+  const addon = addons.find((one) => one.id === addonId) ?? addons[0];
   const total = period === 'month' ? price.monthPence + addon.monthPence : price.yearPence + addon.yearPence;
   return { name: `${price.name} with ${addon.label}`, total: `${formatPence(total)} a ${period}` };
 }
@@ -181,17 +182,17 @@ function PlanPriceLine({ price, period }: { price: PlanPrice; period: Period }) 
 
 /** The optional second track: Cloud storage on top of Plus or Pro (cloud.welcome_storage_addons).
  * Choosing a size only shows what it comes to; nothing is bought here. */
-function StorageTrack({ prices, period }: { prices: PlanPrices; period: Period }) {
+function StorageTrack({ prices, addons, period }: { prices: PlanPrices; addons: readonly StorageAddon[]; period: Period }) {
   const name = useId();
-  const [chosen, setChosen] = useState<StorageAddonId>(STORAGE_ADDONS[0].id);
-  const plus = withAddon(prices.standard, chosen, period);
-  const pro = withAddon(prices.premium, chosen, period);
+  const [chosen, setChosen] = useState<StorageAddonId>(addons[0].id);
+  const plus = withAddon(prices.standard, chosen, period, addons);
+  const pro = withAddon(prices.premium, chosen, period, addons);
   return (
     <fieldset className="welcome-addon">
       <legend>Cloud storage, if you want it</legend>
       <p className="welcome-section-lead">Every plan plays the music on your own devices. Plus and Pro also have a {TRIAL_LOCKER.gb} GB trial locker in SelectaDJ’s cloud; for more room, add storage to either plan.</p>
       <div className="welcome-addon-sizes">
-        {STORAGE_ADDONS.map((one) => (
+        {addons.map((one) => (
           <label key={one.id} data-chosen={one.id === chosen || undefined}>
             <input type="radio" name={name} value={one.id} checked={one.id === chosen} onChange={() => setChosen(one.id)} />
             <b>{one.label}</b>
@@ -205,12 +206,12 @@ function StorageTrack({ prices, period }: { prices: PlanPrices; period: Period }
 }
 
 /** One night on Pro's terms for a host on Free or Plus (cloud.welcome_party_pass). */
-function PassCallout() {
+function PassCallout({ pence }: { pence: number }) {
   const title = useId();
   return (
     <aside className="welcome-pass" aria-labelledby={title}>
       <span className="welcome-pass-mark" aria-hidden="true"><Icon name="users" /></span>
-      <h3 id={title}>Party Night Pass, {formatPence(PARTY_PASS.pence)} once</h3>
+      <h3 id={title}>Party Night Pass, {formatPence(pence)} once</h3>
       <p>One room on Pro’s terms for a night, for a host on Free or Plus: up to {PARTY_PASS.guests} guests for up to {PARTY_PASS.roomHours} hours. Open it within {PARTY_PASS.hours} hours of buying; once open, it runs its full length.</p>
     </aside>
   );
@@ -223,7 +224,8 @@ function PassCallout() {
  * countdown; Monthly shows first.
  * The second track, Cloud storage, and the Party Night Pass each have a flag of their own. */
 export function PlansDual({ storage, pass }: { storage: boolean; pass: boolean }) {
-  const { prices, includeVat } = usePriceList(3);
+  const list = usePriceList(3);
+  const { prices, includeVat } = list;
   const [period, setPeriod] = useState<Period>('month');
   const best = bestYearlyPercent(prices);
   return (
@@ -245,8 +247,8 @@ export function PlansDual({ storage, pass }: { storage: boolean; pass: boolean }
         ))}
       </ul>
       <p className="welcome-plans-every">{EVERY_PLAN}{includeVat && <>{' '}<span data-testid="prices-include-vat">{PRICES_INCLUDE_VAT}</span></>}</p>
-      {storage && <StorageTrack prices={prices} period={period} />}
-      {pass && <PassCallout />}
+      {storage && <StorageTrack prices={prices} addons={addonsAt(list)} period={period} />}
+      {pass && <PassCallout pence={extraPence(list, 'party_pass')} />}
     </section>
   );
 }

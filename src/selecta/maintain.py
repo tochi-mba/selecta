@@ -23,6 +23,7 @@ depends on a cron somebody forgot:
 | `export_expiry` | 1 h | Exports past their plan's retention (`storage.export_expiry`) |
 | `derived_gc` | 1 h | Unused derived files and idle playback files (`maintain_hosted`) |
 | `operator_alerts` | 1 min | Operator alert mail (`notify.operator_alerts`, `maintain_hosted`) |
+| `price_drift` | 5 min | An alert when the plan price line stands an hour (`billing.price_drift`) |
 | `autoscale` | 30 s | Size each worker pool and tell the launcher (`work.autoscale_leader`) |
 | `dmca_renewal` | 24 h | Owner alert as the DMCA agent's renewal nears (`admin.dmca`) |
 | `emails` | 60 s | Long-job and over-quota emails, each once (`notify.emails`) |

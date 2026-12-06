@@ -85,6 +85,16 @@ describe('the dual-track plans on the landing page', () => {
     expect(screen.getByRole('complementary', { name: `Party Night Pass, ${formatPence(PARTY_PASS.pence)} once` })).toHaveTextContent(`up to ${PARTY_PASS.guests} guests`);
   });
 
+  it('shows the add-on and pass amounts Stripe has once the service read them (T-20261130-f0dc)', () => {
+    setLivePrices({ prices: PLAN_PRICES_V3, includeVat: false, source: 'stripe', version: 3, extras: { party_pass: 599, 'storage_100.month': 549 } });
+    open({ 'billing.live_prices': true });
+    const addon = screen.getByRole('group', { name: 'Cloud storage, if you want it' });
+    expect(addon).toHaveTextContent('£5.49 / month');
+    expect(addon).toHaveTextContent(`${formatPence(STORAGE_ADDONS[1].monthPence)} / month`);
+    expect(addon).toHaveTextContent(`comes to ${formatPence(PLAN_PRICES_V3.standard.monthPence + 549)} a month`);
+    expect(screen.getByRole('complementary', { name: 'Party Night Pass, £5.99 once' })).toBeInTheDocument();
+  });
+
   it('never shows a was price, a countdown or a percent-off line', () => {
     const { container } = open({});
     fireEvent.click(screen.getByRole('button', { name: /^Yearly/ }));

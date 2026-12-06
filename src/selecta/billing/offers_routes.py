@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
-from selecta.billing import offers, party_pass, plans, stripe_sync
+from selecta.billing import live_prices, offers, party_pass, plans, stripe_sync
 from selecta.billing.api import _misconfigured, _stripe_idempotency
 from selecta.billing.lucy_packs_routes import PackStripeClient
 from selecta.billing.schema import insert_ignore, stripe_customers, subscriptions
@@ -187,6 +187,10 @@ def install_routes(
             reason = addon_why_not(conn, workspace_id, plan)
             catalogue = offers.public_catalogue()["storage_addons"]
             for entry in catalogue:
+                # Stripe's amounts once read (billing.live_prices), else the built-in ones
+                for interval in offers.INTERVALS:
+                    entry[interval] = live_prices.extra_now(f"{entry['id']}.{interval}")
+                entry["yearly_saving"] = offers.yearly_saving_pence(entry["month"], entry["year"])
                 entry["on_sale"] = {
                     interval: offers.price_id_for(entry["id"], interval, prices) is not None
                     for interval in offers.INTERVALS
@@ -336,7 +340,7 @@ def install_routes(
                 "available": reason is None,
                 "reason": reason,
                 "consent_version": os.environ.get("SELECTA_CHECKOUT_CONSENT_VERSION", "").strip(),
-                "price": offers.PARTY_PASS.pence,
+                "price": live_prices.extra_now(offers.PARTY_PASS.id),
                 "hours": offers.PARTY_PASS.hours,
                 "room": {
                     "max_guests": plans.plan_for(offers.PARTY_PASS.room_plan).rooms.max_guests,

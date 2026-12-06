@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
-import { askLivePrices, BUILT_IN_PRICES, readPriceList, setLivePrices, usePriceList } from './livePrices';
+import { addonsAt, askLivePrices, BUILT_IN_PRICES, extraPence, readPriceList, setLivePrices, usePriceList } from './livePrices';
 import { PLAN_PRICES } from './prices';
 import { setLandingFlags } from './welcome/landingFlags';
 
@@ -70,6 +70,21 @@ describe('reading the service’s answer', () => {
   it('only says VAT is included when the service says exactly true', () => {
     expect(readPriceList({ ...LIVE, prices_include_vat: 'yes' })!.includeVat).toBe(false);
     expect(readPriceList({ ...LIVE, prices_include_vat: undefined })!.includeVat).toBe(false);
+  });
+});
+
+describe('the add-on, pass and pack amounts (T-20261130-f0dc)', () => {
+  it('keeps only known extras with a whole amount that differs from the built-in one', () => {
+    const list = readPriceList({ ...SAME, extras: { party_pass: 599, 'storage_100.month': 499, 'pack.boost': 3.5, unknown: 100 } });
+    expect(list?.extras).toEqual({ party_pass: 599 });
+    expect(extraPence(list!, 'party_pass')).toBe(599);
+    expect(extraPence(list!, 'pack.boost')).toBe(399);
+    expect(addonsAt(list!)[0]).toMatchObject({ id: 'storage_100', monthPence: 499, yearPence: 4900 });
+  });
+
+  it('is still the built-in list when Stripe has every built-in amount', () => {
+    expect(readPriceList({ ...SAME, extras: { party_pass: 499 } })).toBe(BUILT_IN_PRICES);
+    expect(extraPence(BUILT_IN_PRICES, 'storage_500.year')).toBe(17900);
   });
 });
 

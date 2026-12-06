@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { apiOrigin } from './api';
-import { builtInPrices, PLAN_PRICES, PLAN_PRICES_V3, planPrices, type PaidPlanId, type PlanPrices } from './prices';
+import { builtInPrices, LUCY_PACK_OFFERS, PARTY_PASS, PLAN_PRICES, PLAN_PRICES_V3, planPrices, STORAGE_ADDONS, type PaidPlanId, type PlanPrices, type StorageAddon } from './prices';
 import { useLandingFlags } from './welcome/landingFlags';
 
 /** The plan prices Stripe has now, for the landing page strip and the plan cards
@@ -25,7 +25,27 @@ export type PriceList = {
   source: 'catalogue' | 'stripe';
   /** The plan catalogue the amounts belong to (`billing.plans_v3`); left out, v2. */
   version?: number;
+  /** The add-on, pass and pack amounts Stripe has (`storage_100.month`, `party_pass`,
+   * `pack.boost`), only those the service read; the rest keep their built-in amount. */
+  extras?: Readonly<Record<string, number>>;
 };
+
+/** Every extra's built-in amount in pence, by the key the service uses. */
+export const EXTRAS_BUILT_IN: Readonly<Record<string, number>> = Object.fromEntries([
+  ...STORAGE_ADDONS.flatMap((addon) => [[`${addon.id}.month`, addon.monthPence], [`${addon.id}.year`, addon.yearPence]]),
+  ['party_pass', PARTY_PASS.pence],
+  ...LUCY_PACK_OFFERS.map((pack) => [`pack.${pack.id}`, pack.pence]),
+]);
+
+/** What an extra costs: Stripe's amount when the service read it, else the built-in one. */
+export function extraPence(list: PriceList, key: string): number {
+  return list.extras?.[key] ?? EXTRAS_BUILT_IN[key];
+}
+
+/** The storage add-ons at the amounts to show. */
+export function addonsAt(list: PriceList): StorageAddon[] {
+  return STORAGE_ADDONS.map((addon) => ({ ...addon, monthPence: extraPence(list, `${addon.id}.month`), yearPence: extraPence(list, `${addon.id}.year`) }));
+}
 
 export const BUILT_IN_PRICES: PriceList = { prices: PLAN_PRICES, includeVat: false, source: 'catalogue' };
 export const BUILT_IN_PRICES_V3: PriceList = { prices: PLAN_PRICES_V3, includeVat: false, source: 'catalogue', version: 3 };
@@ -68,9 +88,14 @@ export function readPriceList(said: unknown): PriceList | null {
     pence[id] = { month: found.month, year: found.year };
   }
   const includeVat = answer.prices_include_vat === true;
+  // only known extras with a whole amount that differs from the built-in one are kept
+  const told = (said as { extras?: unknown }).extras;
+  const extras = Object.fromEntries(Object.entries(told && typeof told === 'object' ? told as Record<string, unknown> : {})
+    .filter(([key, value]) => key in EXTRAS_BUILT_IN && wholePence(value) && value !== EXTRAS_BUILT_IN[key])) as Record<string, number>;
+  const moved = Object.keys(extras).length > 0;
   const same = PAID.every((id) => pence[id].month === base[id].monthPence && pence[id].year === base[id].yearPence);
-  if (same && !includeVat) return builtInList(version);
-  const list: PriceList = { prices: same ? base : planPrices(pence, base), includeVat, source: 'stripe' };
+  if (same && !includeVat && !moved) return builtInList(version);
+  const list: PriceList = { prices: same ? base : planPrices(pence, base), includeVat, source: 'stripe', ...(moved ? { extras } : {}) };
   return version === 3 ? { ...list, version } : list;
 }
 

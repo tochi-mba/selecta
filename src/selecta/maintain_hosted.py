@@ -17,6 +17,9 @@
 - `name_from_tags` (every 10 minutes): queues a `song.tags` job for each song uploaded before its
   tags were read, at most 200 a run, while `storage.name_from_tags` is on
   (`storage.name_from_tags`). Needs the R2 settings, where the originals are.
+- `price_drift` (every 5 minutes): a `billing.price_drift` platform alert once the plan price
+  drift line (`billing.live_prices.drift_line`) has stood for an hour, at most once a day
+  (`billing.price_drift`). Needs the Stripe key and `SELECTA_STRIPE_PRICES`.
 - `catalog_lookups` (every 15 seconds): the `catalog.lookup` jobs, which need the database and
   the server's storage and so are never a fleet worker's (`catalog.server_lookups`), a bounded
   run in a thread of its own. Needs the R2 settings, where the covers are kept.
@@ -43,6 +46,12 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
 
     plan.tasks.append(operator_alerts.task(engine, env))
     plan.tasks.append(service_health_rules.task(engine))
+    if env.get("SELECTA_STRIPE_SECRET_KEY", "").strip() and env.get("SELECTA_STRIPE_PRICES", ""):
+        from selecta.billing import price_drift
+
+        plan.tasks.append(price_drift.task(engine))
+    else:
+        plan.disabled["price_drift"] = "set SELECTA_STRIPE_SECRET_KEY and SELECTA_STRIPE_PRICES"
     if not all(env.get(name, "").strip() for name in R2_ENV):
         for name in ("derived_gc", "upload_checks", "harmonic_sweep", "name_from_tags",
                      "catalog_lookups"):
