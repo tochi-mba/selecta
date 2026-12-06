@@ -58,8 +58,11 @@ def head() -> str | None:
 
 
 def current(engine: Engine) -> str | None:
-    """The migration a database is at, or None before the first one."""
-    with engine.connect() as connection:
+    """The migration a database is at, or None before the first one. A deferred read on SQLite,
+    so Render's health check never queues for the write lock behind a busy import."""
+    from selecta.persistence import DEFERRED_READ
+
+    with engine.execution_options(**{DEFERRED_READ: True}).connect() as connection:
         return MigrationContext.configure(connection).get_current_revision()
 
 

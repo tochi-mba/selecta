@@ -33,7 +33,7 @@ from pydantic import BaseModel
 from sqlalchemy.engine import Engine
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from selecta import cloud_brain, flags, ratelimit
+from selecta import cloud_brain, database_busy, flags, ratelimit
 from selecta.admin import guard as admin_guard
 from selecta.admin import wiring as admin_wiring
 from selecta.admin.state import EmergencyCache
@@ -210,21 +210,7 @@ class LabPreference(BaseModel):
     enabled: bool
 
 
-class RequestMethodMiddleware:
-    """Record the request's HTTP method for the account check (see `identity.routes`)."""
-
-    def __init__(self, app) -> None:
-        self.app = app
-
-    async def __call__(self, scope, receive, send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-        token = identity_routes.REQUEST_METHOD.set(scope["method"])
-        try:
-            await self.app(scope, receive, send)
-        finally:
-            identity_routes.REQUEST_METHOD.reset(token)
+RequestMethodMiddleware = request_scope.RequestMethodMiddleware
 
 
 def _csv(name: str) -> tuple[str, ...]:
@@ -466,6 +452,7 @@ def create_cloud_app(
         emergency_cache.listen(listener)
     admin_guard.install(app, emergency_cache)
     ratelimit.install_guards(app)  # rate limits (§12.1), then replayed keyed writes
+    database_busy.install(app)  # SQLite's whole-database lock answers 503, not a crash
     app.add_middleware(RequestMethodMiddleware)
     # One server span per request; job spans link to it (ADR-0410).
     tracing.install(app, "api")

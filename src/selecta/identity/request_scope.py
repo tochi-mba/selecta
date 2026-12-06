@@ -24,7 +24,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
-# The HTTP method of the request being handled, set by `api_cloud.RequestMethodMiddleware`.
+# The HTTP method of the request being handled, set by `RequestMethodMiddleware` below.
 REQUEST_METHOD: ContextVar[str | None] = ContextVar("selecta_request_method", default=None)
 # Methods that only read. A suspended account may use these and nothing else.
 SAFE_METHODS = frozenset({"GET", "HEAD"})
@@ -35,6 +35,23 @@ _PRINCIPAL: ContextVar[tuple[Any, str | None, Any] | None] = ContextVar(
 _ACCOUNT_READ: ContextVar[tuple[tuple[str, str], Any] | None] = ContextVar(
     "selecta_request_account_read", default=None
 )
+
+
+class RequestMethodMiddleware:
+    """Record the request's HTTP method for the account check (see `identity.routes`)."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        token = REQUEST_METHOD.set(scope["method"])
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            REQUEST_METHOD.reset(token)
 
 
 def request_method() -> str | None:
@@ -97,6 +114,7 @@ def account_read_for(principal: Any) -> Any:
 __all__ = [
     "REQUEST_METHOD",
     "SAFE_METHODS",
+    "RequestMethodMiddleware",
     "account_read_for",
     "kept",
     "principal_for",
