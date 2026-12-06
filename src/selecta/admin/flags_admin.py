@@ -432,28 +432,33 @@ def explain_user(conn: Connection, actor: Actor, user_id: str) -> dict[str, Any]
     if found is None:
         raise LookupError(f"There's no account {user_id!r}.")
     snapshot = flag_rules.load_snapshot(conn)
-    entitled = plans.entitled_flags(found.plan, found.plan_version)
+    plan_flags = plans.entitled_flags(found.plan, found.plan_version)
     prefs = flag_rules.user_preferences(conn, user_id)
+    now = db_now(conn)
+    inputs = {
+        "build_states": flags.effective(),
+        "rules": snapshot,
+        "entitled": plan_flags,
+        "plan_gated": plans.plan_gated_flags(),
+        "user_prefs": prefs,
+        "now": now,
+    }
+    # The member's own pages add the Rooms flags of a free room still theirs (rooms.first_free,
+    # flags/cloud_gate.py); the console decides with the same entitlement, so it never calls
+    # Rooms plan-locked for an account whose pages have them on.
+    entitled, free_room = _with_free_room(conn, found, inputs)
     out = []
     for flag_id in flags.registry():
-        why = targeting.explain(
-            flag_id,
-            found,
-            build_states=flags.effective(),
-            rules=snapshot,
-            entitled=entitled,
-            plan_gated=plans.plan_gated_flags(),
-            user_prefs=prefs,
-            now=db_now(conn),
-        )
-        out.append(
-            {
-                "flag_id": flag_id,
-                "on": why.decision.on,
-                "reason": why.decision.reason,
-                "steps": [vars(step) | {"layer": str(step.layer)} for step in why.steps],
-            }
-        )
+        why = targeting.explain(flag_id, found, **{**inputs, "entitled": entitled})
+        item = {
+            "flag_id": flag_id,
+            "on": why.decision.on,
+            "reason": why.decision.reason,
+            "steps": [vars(step) | {"layer": str(step.layer)} for step in why.steps],
+        }
+        if free_room is not None and flag_id in entitled and flag_id not in plan_flags:
+            item["free_room"] = free_room["words"]
+        out.append(item)
     decisions = {item["flag_id"]: item for item in out}
     local_first = decisions.get("cloud.local_first")
     hosted_media = decisions.get("cloud.hosted_media")
@@ -480,7 +485,40 @@ def explain_user(conn: Connection, actor: Actor, user_id: str) -> dict[str, Any]
             ),
         },
         "flags": out,
+        "free_room": free_room,
     }
+
+
+FREE_ROOM_WORDS = {
+    "available": "Their plan has no Rooms; this is on because their one free room is still"
+    " available to open.",
+    "in_use": "Their plan has no Rooms; this is on because their one free room is open now.",
+    "used": "Their plan has no Rooms; this is on because their free room ended {ago} and its host"
+    " keeps Rooms for a day after.",
+}
+
+
+def _with_free_room(
+    conn: Connection, found: Context, inputs: dict
+) -> tuple[frozenset[str], dict[str, Any] | None]:
+    """What the account is entitled to as its own pages decide it, and, when a free room adds
+    the Rooms flags, where that room stands in words for the console."""
+    from selecta.flags import cloud_gate
+
+    try:
+        plan = plans.plan_for(found.plan, found.plan_version)
+    except plans.UnknownPlan:
+        return inputs["entitled"], None
+    entitled, room = cloud_gate.entitled_with_first_room(conn, found, plan, inputs)
+    if room is None or entitled == inputs["entitled"]:
+        return entitled, None
+    ago = ""
+    if room.ended_at is not None:
+        minutes = max(0, int((inputs["now"] - room.ended_at) // 60))
+        ago = f"{minutes // 60} h {minutes % 60} min ago" if minutes >= 60 else f"{minutes} min ago"
+    words = FREE_ROOM_WORDS.get(room.state, FREE_ROOM_WORDS["available"]).format(ago=ago)
+    return entitled, {"state": room.state, "room_id": room.room_id, "ended_at": room.ended_at,
+                      "words": words}
 
 
 def contexts_for(conn: Connection, user_id: str) -> list[Context]:

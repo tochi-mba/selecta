@@ -155,6 +155,13 @@ def _with_first_room(
     return plan.flags | extra, found
 
 
+def entitled_with_first_room(
+    conn: Connection, context: Context, plan: plans.Plan, inputs: dict
+) -> tuple[frozenset[str], first_free.FirstRoom | None]:
+    """`_with_first_room` for readers outside this module (the staff console's "why")."""
+    return _with_first_room(conn, context, plan, inputs)
+
+
 def _offered(context: Context, plan: plans.Plan, inputs: dict) -> bool:
     """Whether Rooms would be on for this account if its plan had them: the build, the rules
     and the person's own choice all allow it. When they don't, nothing is said of a free room

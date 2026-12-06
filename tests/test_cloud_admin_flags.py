@@ -155,3 +155,17 @@ def test_preview_on_my_account_is_for_the_staff_member_only(world):
         snapshot = flag_rules.load_snapshot(conn)
         assert snapshot.previewing(FLAG, world.users["support"], time.time())
         assert not snapshot.previewing(FLAG, world.users["customer"], time.time())
+
+
+def test_the_trace_says_rooms_come_from_the_free_room(world):
+    """A Free account with its free room still available has the Rooms flags on its own pages
+    (rooms.first_free, flags/cloud_gate.py); the console says so instead of plan-locked."""
+    trace = world.get(f"/api/admin/flags/explain/{world.users['customer']}").json()
+    assert trace["plan"] == "free"
+    assert trace["free_room"]["state"] == "available"
+    assert "free room is still available" in trace["free_room"]["words"]
+    rooms = next(item for item in trace["flags"] if item["flag_id"] == FLAG)
+    assert rooms["on"] is True
+    assert rooms["free_room"] == trace["free_room"]["words"]
+    plain = next(item for item in trace["flags"] if item["flag_id"] == "cloud.status_banner")
+    assert "free_room" not in plain

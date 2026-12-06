@@ -2,7 +2,7 @@
 id: T-20261129-b375
 title: The staff console explains Rooms as plan-locked for an account that has its free room
 area: admin
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-29
