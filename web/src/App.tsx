@@ -321,7 +321,7 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
     }
     return activateDraft(id, from, order);
   }, [activateDraft, data.name, player]);
-  const requests = useRequests({ mix, player, onMix: setMixData }, notify, request);
+  const requests = useRequests({ mix, player, onMix: setMixData, audible: true }, notify, request);
   const foundAt = useRef<number | null>(null);
   useEffect(() => {
     const found = status?.new_songs;

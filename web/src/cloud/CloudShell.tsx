@@ -686,7 +686,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
       <button onClick={() => { const ask = askedToPlay; setAskedToPlay(null); void playOn.answer(ask, 'declined'); }}>Not now</button>
     </p>
   );
-  const requestsPlayback = useMemo(() => (remote ? { mix: remoteMix, player: remote.player, onMix: NOT_THIS_MIX } : { mix: data.mix, player: shellPlayer, onMix: setMixData }), [data.mix, remote?.player, remoteMix, setMixData, shellPlayer, !!remote]);
+  const requestsPlayback = useMemo(() => (remote ? { mix: remoteMix, player: remote.player, onMix: NOT_THIS_MIX } : { mix: data.mix, player: shellPlayer, onMix: setMixData, audible: true }), [data.mix, remote?.player, remoteMix, setMixData, shellPlayer, !!remote]);
   const songRequests = useRequests(requestsPlayback, notify, request);
   const [requesting, setRequesting] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);

@@ -24,7 +24,17 @@ export type RequestRow = {
   room_name?: string; asked_by?: string | null; room_request_id?: string; joined_words?: string; // ADR-0488: said when the room's pick joins
 };
 
-export type Playback = { mix: MixItem[]; player: PlayerLike; onMix: (data: MixData) => void };
+export type Playback = {
+  mix: MixItem[]; player: PlayerLike; onMix: (data: MixData) => void;
+  /** T-20261125-4891: this tab's own player makes the sound (not a remote for another speaker). */
+  audible?: boolean;
+};
+
+/** T-20261125-4891: a hidden tab may join a ready request only while it is the tab people hear:
+ * its own player, playing (`requests.join_while_hidden`). A remote or a paused tab waits. */
+export function mayJoinWhileHidden(playback: Playback | undefined, flagged: boolean): boolean {
+  return flagged && Boolean(playback?.audible) && playback?.player.state.phase === 'playing';
+}
 
 // what needs you comes first, then what's closest to happening
 export const GROUP_ORDER: Record<Stage, number> = {

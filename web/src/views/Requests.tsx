@@ -15,7 +15,7 @@ import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { BrowserRequests, useRoomLive, waitingCount as countWaiting } from './BrowserRequests';
 import { QUIET_REQUESTS_MS, useQuietPolls } from '../cloud/quietPolls';
 import {
-  EXTRA_WORDS, GROUP_ORDER, GROUP_WORDS, groupOf, playingNow, requestWords, stageOf, waitingRequestCount,
+  EXTRA_WORDS, GROUP_ORDER, GROUP_WORDS, groupOf, mayJoinWhileHidden, playingNow, requestWords, stageOf, waitingRequestCount,
   type Playback, type RequestRow, type Stage, type Transition,
 } from './requestWords';
 
@@ -139,8 +139,9 @@ export function useRequests(playback?: Playback, notify?: Notify, override?: Req
     let again = false;
     const consider = async () => {
       // A hidden tab is not the active listener. It must not autonomously
-      // change the current mix based on an audio position no one can hear.
-      if (document.visibilityState === 'hidden') return;
+      // change the current mix based on an audio position no one can hear, unless it is the
+      // tab making the sound (T-20261125-4891): then the room's pick joins without the host.
+      if (document.visibilityState === 'hidden' && !mayJoinWhileHidden(latest.current, flagOn('requests.join_while_hidden'))) return;
       // a check already under way was for how things were, so one more follows it
       if (working) { again = true; return; }
       const body = playbackBody();

@@ -26,6 +26,12 @@
       ],
       "surfaces": ["overlay.requests"],
       "words": ["Find a bridge"]
+    },
+    "requests.join_while_hidden": {
+      "label": "Requests join from the tab making the sound",
+      "about": "A ready request (a guest's, or the song a room voted for) joins the mix while the tab is in the background, as long as that tab is the one playing the music, so an unattended party does not wait for the host to come back (T-20261125-4891). A tab that is only a remote for another speaker, or is paused, still never changes the mix while hidden. Off, every hidden tab waits as before.",
+      "requires": ["requests"],
+      "surfaces": ["overlay.requests"]
     }
   }
 }
