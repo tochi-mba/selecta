@@ -14,6 +14,7 @@ import { orderOf } from '../state/readiness';
 import { TermHint } from '../ui/Glossary';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { BrowserRequests, useRoomLive, waitingCount as countWaiting } from './BrowserRequests';
+import { QUIET_REQUESTS_MS, useQuietPolls } from '../cloud/quietPolls';
 
 export type Stage =
   | 'adding' | 'unavailable' | 'never' | 'in_mix' | 'analysing' | 'no_cues' | 'no_mix'
@@ -346,7 +347,9 @@ export function useRequests(playback?: Playback, notify?: Notify, override?: Req
     return () => { mounted.current = false; };
   }, [on]);
   // the saved list only; looking for a spot above stays its own, already visibility-aware loop
-  useVisiblePoll(refreshList, 4000, on);
+  // (cloud.quiet_polls: a slow look while Cloud's event stream is live, T-20261130-8c24)
+  const quiet = useQuietPolls();
+  useVisiblePoll(refreshList, quiet ? QUIET_REQUESTS_MS : 4000, on);
 
   /** Take a row away for now, and be able to put it back where it was. */
   const removing = (request: RequestRow) => {

@@ -2,6 +2,9 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceHolding, Holdings } from './controller';
 import { HOLDINGS_EVERY_MS, sameDevices, useHoldings } from './useHoldings';
+import { setFlags } from '../flags';
+import { QUIET_HOLDINGS_MS, setStreamLive } from '../cloud/quietPolls';
+import { HOLDINGS_EVENT } from './useHoldings';
 
 const device = (overrides: Partial<DeviceHolding> = {}): DeviceHolding => ({
   device_id: 'dev-1',
@@ -82,3 +85,43 @@ describe('useHoldings (T-20261130-ec66)', () => {
     unmount();
   });
 });
+
+describe('holdings while the event stream is live (cloud.quiet_polls, T-20261130-8c24)', () => {
+  afterEach(() => { setStreamLive(false); setFlags(null); vi.useRealTimers(); });
+
+  it('reads once a minute and on devices.holdings, and at the old pace with the stream down or the flag off', async () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    const cloud = async <T,>(path: string): Promise<T> => { calls.push(path); return { devices: [], server_time: 1 } as T; };
+    const reads = () => calls.filter((path) => path === '/local-media/holdings').length;
+    const step = async (ms: number) => { await act(async () => { vi.advanceTimersByTime(ms); await Promise.resolve(); await Promise.resolve(); }); };
+
+    setFlags({ 'cloud.quiet_polls': true });
+    setStreamLive(true);
+    const quiet = renderHook(() => useHoldings(cloud, true, null));
+    await step(0);
+    expect(reads()).toBe(1);
+    await step(HOLDINGS_EVERY_MS * 3);
+    expect(reads()).toBe(1);
+    await step(QUIET_HOLDINGS_MS - HOLDINGS_EVERY_MS * 3);
+    expect(reads()).toBe(2);
+    // a device reported its songs: read now
+    await act(async () => { window.dispatchEvent(new Event(HOLDINGS_EVENT)); await Promise.resolve(); await Promise.resolve(); });
+    expect(reads()).toBe(3);
+    // the stream drops: the old pace again (read once as it changes)
+    await act(async () => { setStreamLive(false); await Promise.resolve(); });
+    const before = reads();
+    await step(HOLDINGS_EVERY_MS);
+    expect(reads()).toBe(before + 1);
+    quiet.unmount();
+
+    calls.length = 0;
+    setFlags({ 'cloud.quiet_polls': false });
+    setStreamLive(true);
+    renderHook(() => useHoldings(cloud, true, null));
+    await step(0);
+    await step(HOLDINGS_EVERY_MS);
+    expect(reads()).toBe(2);
+  });
+});
+

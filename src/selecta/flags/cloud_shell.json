@@ -142,6 +142,16 @@
       "default": false,
       "kind": "release",
       "owner": "playback"
+    },
+    "cloud.quiet_polls": {
+      "label": "Lists read when the server says they changed",
+      "about": "While the live update stream is connected, a room's accepted requests and which of the member's devices hold which songs are read when the stream says they changed (requests.room, devices.holdings, devices.default_speaker), and otherwise once a minute instead of every 6 and 15 seconds; the member's own Requests list is read every 30 seconds instead of every 4. Each is read at once when the tab is looked at again. With the stream down they are read as often as before, and the playback session keeps its own pace. An idle page asked the server about 57 times a minute, most of it these lists (T-20261130-8c24). Off: every list is read on its old timer.",
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "platform",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Changes how often lists are read, not what any page shows or offers"
     }
   }
 }
