@@ -17,14 +17,14 @@ from selecta import db
 from selecta.admin.cli import admin_app as _admin_app
 from selecta.cli_calibrate import calibrate as _calibrate
 from selecta.cli_console import printable_streams as _printable_streams
+from selecta.cli_database import cloud_database_engine as _cloud_database_engine
+from selecta.cli_database import database_app
 from selecta.cli_progress import progress_bar
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE, load_settings
 from selecta.engine_store import library_rows
-from selecta.persistence import make_engine
 from selecta.storage_cli import storage_app as _storage_app
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
-database_app = typer.Typer(no_args_is_help=True, add_completion=False)
 app.add_typer(database_app, name="db", help="Cloud database schema operations.")
 app.add_typer(_admin_app, name="admin", help="Staff console operations, such as the first Owner.")
 app.add_typer(_storage_app, name="storage", help="Cloud storage upkeep (derived files).")
@@ -32,43 +32,6 @@ app.command("calibrate")(_calibrate)
 console = Console()
 DEFAULT_MIX_OUTPUT = Path("out/mix.flac")
 DEFAULT_REEL_OUTPUT = Path("reels/reel-1")
-
-
-def _cloud_database_engine():
-    """Cloud database commands must never fall back to the user's local music database."""
-    url = os.environ.get("SELECTA_DATABASE_URL", "").strip()
-    if not url.startswith(("postgresql://", "postgresql+psycopg://")):
-        raise typer.BadParameter(
-            "Set SELECTA_DATABASE_URL to the Cloud PostgreSQL database; local SQLite is not "
-            "upgraded by this command."
-        )
-    return make_engine(url)
-
-
-@database_app.command("upgrade")
-def database_upgrade() -> None:
-    """Apply the checked-in Alembic migrations to the configured Cloud PostgreSQL database."""
-    from selecta.persistence.migrate import current, head, upgrade
-
-    engine = _cloud_database_engine()
-    try:
-        before = current(engine)
-        upgrade(engine)
-        console.print(f"Cloud database schema: {before or 'empty'} → {head()}.")
-    finally:
-        engine.dispose()
-
-
-@database_app.command("current")
-def database_current() -> None:
-    """Show the configured Cloud database revision and the revision expected by this checkout."""
-    from selecta.persistence.migrate import current, head
-
-    engine = _cloud_database_engine()
-    try:
-        console.print(f"Database: {current(engine) or 'empty'}; code: {head() or 'empty'}.")
-    finally:
-        engine.dispose()
 
 
 def _open():
