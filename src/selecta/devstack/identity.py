@@ -44,6 +44,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from jwt.algorithms import RSAAlgorithm
 
 from selecta.devstack import guard
+from selecta.devstack.identity_staff import add_staff_routes
 from selecta.devstack.identity_store import MIN_PASSWORD, IdentityStore, Person, iso
 from selecta.devstack.pages import page
 from selecta.devstack.redirects import site_target
@@ -613,6 +614,9 @@ verified test identity.</p>
             return JSONResponse({"message": "Session not found"}, status_code=404)
         store.end_session(session_id)
         return Response(status_code=204)
+
+    # the staff organization's memberships, invitations and MFA factors (admin.workos_staff)
+    add_staff_routes(app, store, authorised, refused)
 
     @app.get("/sso/jwks/{client_id}")
     def jwks(client_id: str):

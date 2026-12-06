@@ -2,7 +2,7 @@
 id: T-20261124-911c
 title: Admin: WorkOS staff-organization membership, invitations and MFA state from the console
 area: admin
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-11-24

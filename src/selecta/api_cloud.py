@@ -326,6 +326,8 @@ def create_cloud_app(
     app.state.database_engine = engine
     app.state.token_verifier = verifier
     app.state.workos = workos
+    # the staff console reads the WorkOS staff organization's members (admin.workos_staff)
+    app.state.staff_organization_id = settings.staff_organization_id
     rule_cache = RulesCache(engine, max_age=5.0)
     app.state.flag_rules = rule_cache
     app.state.event_fanout = fanout

@@ -235,7 +235,7 @@ def revoke_role(conn: Connection, actor: Actor, assignment_id: str, *, reason: s
     safety.record(conn, actor, "role.revoke", resource_type="role_assignment",
                   resource_id=found.user_id, workspace_id=None, reason=reason,
                   assignment_id=assignment_id, role=found.role.value)
-    return {"id": done.id, "revoked_at": done.revoked_at}
+    return {"id": done.id, "user_id": found.user_id, "revoked_at": done.revoked_at}
 
 
 def propose_owner(conn: Connection, actor: Actor, *, user_id: str, reason: str,

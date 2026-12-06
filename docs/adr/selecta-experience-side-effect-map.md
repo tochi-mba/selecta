@@ -464,8 +464,13 @@ Metadata only: no audio leaves the member's devices. Dark in the build until `cl
 | `PUT /api/admin/ai/workspaces/{workspace_id}/cutover` | Switches a workspace to the session and week Lucy allowance now, or takes the switch away (audited, ADR-0487) |
 | `POST /api/admin/customers/{user_id}/sign-ins/{session_id}/revoke` | Revokes one of the customer's WorkOS sessions |
 | `POST /api/admin/overrides/mass/dry-run` | Changes nothing: counts what a mass override would do (audited) |
-| `POST /api/admin/staff/roles` | Assigns a staff role (raises an escalation alert) |
-| `POST /api/admin/staff/roles/{assignment_id}/revoke` | Revokes a staff role |
+| `POST /api/admin/staff/roles` | Assigns a staff role (raises an escalation alert); with `admin.workos_staff` on, also adds or reactivates their WorkOS staff organization membership |
+| `POST /api/admin/staff/roles/{assignment_id}/revoke` | Revokes a staff role; with `admin.workos_staff` on, revoking their last role deactivates their WorkOS staff organization membership |
+| `POST /api/admin/staff/workos/members` | Adds a staff member to the WorkOS staff organization (a new membership or the old one reactivated) |
+| `POST /api/admin/staff/workos/members/{membership_id}/remove` | Deactivates a WorkOS staff organization membership whose person holds no staff role |
+| `POST /api/admin/staff/workos/invitations` | Sends a WorkOS invitation to the staff organization |
+| `POST /api/admin/staff/workos/invitations/{invitation_id}/resend` | Resends an open WorkOS staff organization invitation |
+| `POST /api/admin/staff/workos/invitations/{invitation_id}/revoke` | Revokes an open WorkOS staff organization invitation |
 | `POST /api/admin/staff/owners` | Proposes a new Owner as a delayed two-person action |
 | `POST /api/admin/staff/sessions/{session_id}/end` | Ends a staff member's console session |
 | `POST /api/admin/alerts/{alert_id}/acknowledge` | Marks a platform alert acknowledged |

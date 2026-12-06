@@ -30,6 +30,7 @@ from selecta.admin import (
     safety,
     stripe_admin,
     workos_admin,
+    workos_staff,
 )
 from selecta.admin import staff_console as staff
 from selecta.authz.check import Actor
@@ -123,6 +124,14 @@ class SettingBody(Guarded):
 
 class RollBackBody(Guarded):
     to: str = Field(min_length=1, max_length=64)
+
+
+class StaffMemberBody(Guarded):
+    user_id: str = Field(min_length=1, max_length=64)
+
+
+class InviteBody(Guarded):
+    email: str = Field(min_length=3, max_length=254)
 
 
 class LimitBody(Guarded):
@@ -474,19 +483,67 @@ def install_routes(app: FastAPI, *, engine: Engine,
 
         return run(request, claims, read)
 
+    def staff_org() -> workos_staff.Org:
+        return workos_staff.Org(getattr(app.state, "workos", None),
+                                getattr(app.state, "staff_organization_id", "") or "")
+
     @app.post("/api/admin/staff/roles", status_code=201)
     def admin_staff_assign(body: RoleBody, request: Request, claims: SignedIn):
-        return run(request, claims, lambda conn, actor: staff.assign_role(
-            conn, actor, user_id=body.user_id, role=body.role, scope=body.scope,
-            reason=body.reason, expires_at=body.expires_at, intent=body.intent()),
-            self_kind=alerts.ESCALATION)
+        def assign(conn: Connection, actor: Actor) -> dict:
+            made = staff.assign_role(
+                conn, actor, user_id=body.user_id, role=body.role, scope=body.scope,
+                reason=body.reason, expires_at=body.expires_at, intent=body.intent())
+            # admin.workos_staff: giving a role also adds them to the WorkOS staff organization
+            return {**made, "workos": workos_staff.after_assign(
+                conn, actor, staff_org(), body.user_id, body.reason)}
+
+        return run(request, claims, assign, self_kind=alerts.ESCALATION)
 
     @app.post("/api/admin/staff/roles/{assignment_id}/revoke")
     def admin_staff_revoke(assignment_id: str, body: Guarded, request: Request,
                            claims: SignedIn):
-        return run(request, claims, lambda conn, actor: staff.revoke_role(
-            conn, actor, assignment_id, reason=body.reason, intent=body.intent()),
-            self_kind=alerts.ESCALATION)
+        def revoke(conn: Connection, actor: Actor) -> dict:
+            done = staff.revoke_role(conn, actor, assignment_id, reason=body.reason,
+                                     intent=body.intent())
+            # admin.workos_staff: their last role going takes them out of the organization
+            return {**done, "workos": workos_staff.after_revoke(
+                conn, actor, staff_org(), done["user_id"], body.reason)}
+
+        return run(request, claims, revoke, self_kind=alerts.ESCALATION)
+
+    # --- the WorkOS staff organization (admin.workos_staff) -----------------------------------
+
+    @app.get("/api/admin/staff/workos")
+    def admin_staff_workos(request: Request, claims: SignedIn):
+        return run(request, claims,
+                   lambda conn, actor: workos_staff.organization(conn, actor, staff_org()))
+
+    @app.post("/api/admin/staff/workos/members", status_code=201)
+    def admin_staff_workos_add(body: StaffMemberBody, request: Request, claims: SignedIn):
+        return run(request, claims, lambda conn, actor: workos_staff.add_member(
+            conn, actor, staff_org(), body.user_id, reason=body.reason, intent=body.intent()))
+
+    @app.post("/api/admin/staff/workos/members/{membership_id}/remove")
+    def admin_staff_workos_remove(membership_id: str, body: Guarded, request: Request,
+                                  claims: SignedIn):
+        return run(request, claims, lambda conn, actor: workos_staff.remove_member(
+            conn, actor, staff_org(), membership_id, reason=body.reason, intent=body.intent()))
+
+    @app.post("/api/admin/staff/workos/invitations", status_code=201)
+    def admin_staff_workos_invite(body: InviteBody, request: Request, claims: SignedIn):
+        return run(request, claims, lambda conn, actor: workos_staff.invite(
+            conn, actor, staff_org(), body.email, reason=body.reason, intent=body.intent()))
+
+    def invitation_route(verb: str) -> None:
+        @app.post(f"/api/admin/staff/workos/invitations/{{invitation_id}}/{verb}",
+                  name=f"admin_staff_workos_invitation_{verb}")
+        def change(invitation_id: str, body: Guarded, request: Request, claims: SignedIn):
+            return run(request, claims, lambda conn, actor: workos_staff.change_invitation(
+                conn, actor, staff_org(), invitation_id, verb, reason=body.reason,
+                intent=body.intent()))
+
+    invitation_route("resend")
+    invitation_route("revoke")
 
     @app.post("/api/admin/staff/owners", status_code=202)
     def admin_staff_owner(body: OwnerBody, request: Request, claims: SignedIn):

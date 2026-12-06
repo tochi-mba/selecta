@@ -208,6 +208,23 @@
       "default": true,
       "kind": "ops",
       "owner": "platform"
+    },
+    "admin.workos_staff": {
+      "label": "Staff console: the WorkOS staff organization",
+      "about": "Staff and security, Staff reads the WorkOS staff organization live: each membership with its SelectaDJ account and roles, each member's MFA factors (type and date only, never a secret), open invitations (never their token or accept link), and who is out of step (a role but no membership, so they can't enter the console; a membership but no role). Giving a role adds the person to the organization (a new membership or the old one reactivated); revoking their last role deactivates it; neither ever fails the role change. Staff add a staff member, remove a member who holds no role, and send, resend or revoke an invitation; each is Careful (security.roles.assign) and audited. System says how many staff have a second factor. The organization's MFA policy is set in the WorkOS dashboard; WorkOS's API has no call for it. Needs SELECTA_WORKOS_API_KEY and SELECTA_STAFF_ORGANIZATION_ID. Off: the routes are gone, the Staff page gives the manual WorkOS dashboard steps, and giving or revoking a role touches only SelectaDJ.",
+      "requires": ["admin.console"],
+      "routes": [
+        "GET /api/admin/staff/workos",
+        "POST /api/admin/staff/workos/members",
+        "POST /api/admin/staff/workos/members/{membership_id}/remove",
+        "POST /api/admin/staff/workos/invitations",
+        "POST /api/admin/staff/workos/invitations/{invitation_id}/resend",
+        "POST /api/admin/staff/workos/invitations/{invitation_id}/revoke"
+      ],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
     }
   }
 }

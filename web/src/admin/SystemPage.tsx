@@ -1,6 +1,7 @@
 import { flagOn } from '../flags';
 import { useLoad } from './parts';
 import { PlatformSettings } from './PlatformSettings';
+import { StaffMfaLine } from './StaffOrganization';
 import { useConsole } from './safety';
 import { Badge, CopyId, Problem, Section, Skeleton, words } from './ui';
 
@@ -34,6 +35,7 @@ export function SystemPage() {
         <ul className="admin-health">{s.settings.map((x) => <li key={x.name}><code>{x.name}</code><span>{x.for}</span>{x.set ? <Badge tone="ok">Set</Badge> : <Badge tone="bad">Missing</Badge>}</li>)}</ul>
       </Section>
       {flagOn('admin.platform_settings') && <PlatformSettings api={api} can={can} changing={changesUntil !== null} />}
+      {flagOn('admin.workos_staff') && <StaffMfaLine />}
       <Section title="File storage" help="Checked by the API against each bucket it uses: it exists, the API can write to it, and (for uploads) its CORS allows the app. Rechecked every five minutes.">
         {!s.storage?.configured ? <p className="admin-warning">Not configured. {s.storage?.how}</p>
           : s.storage.local ? <p className="admin-soft">{s.storage.how}</p>

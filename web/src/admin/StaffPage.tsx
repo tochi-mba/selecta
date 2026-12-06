@@ -3,6 +3,7 @@ import { pressKey, when } from './adminApi';
 import { useLoad } from './parts';
 import { AdminRoute, adminPath, go, setQuery } from './route';
 import { ActionButton, careful, REASONS, useConsole, write } from './safety';
+import { MANUAL_STEPS, Member, mfaWords, StaffOrganization, useStaffOrg } from './StaffOrganization';
 import { AdminTable, Badge, Empty, Problem, Section, Time, words } from './ui';
 
 type Person = { user_id: string; email: string | null; suspended: boolean; last_session: number | null; mfa: string;
@@ -43,32 +44,52 @@ export function StaffPage({ route }: { route: AdminRoute }) {
   );
 }
 
+type WorkOSAnswer = { member?: boolean; error?: string; connected?: boolean } | null;
+
+/** What WorkOS did after a role change, for the toast (admin.workos_staff). */
+export function orgWords(answer: WorkOSAnswer | undefined, email: string, joined: boolean): { text: string; tone: 'ok' | 'bad' } | null {
+  if (!answer || answer.connected === false) return null;
+  if (answer.error) return { text: `${answer.error} ${joined ? `Add ${email} to the staff organization from the list below.` : `Remove ${email} from the staff organization from the list below.`}`, tone: 'bad' };
+  return joined ? { text: `${email} is in the WorkOS staff organization.`, tone: 'ok' } : answer.member === false ? { text: `${email} left the WorkOS staff organization.`, tone: 'ok' } : null;
+}
+
 function Staff() {
   const ctx = useConsole();
   const data = useLoad(() => ctx.api<{ staff: Person[]; sessions: Session[] }>('/admin/staff'), [ctx.api]);
+  const org = useStaffOrg();
+  const live = org.data && org.data.connected && org.data.error === undefined ? org.data : null;
+  const byUser = new Map<string, Member>((live?.members ?? []).filter((m) => m.selecta_user_id && m.status === 'active').map((m) => [m.selecta_user_id as string, m]));
   const revoke = (person: Person, role: Person['roles'][number]) => ctx.ask({
     action: 'role.revoke', title: `Take ${words(role.role)} from ${person.email}`, button: `Revoke ${words(role.role)} from ${person.email}`,
     consequences: [`${person.email} loses every power of ${words(role.role)} at once.`, 'Their admin sessions end now.', 'Their own customer account is not touched.'],
     confirmText: person.email ?? person.user_id, confirmLabel: `Type ${person.email} to confirm`, reasons: REASONS.staff, irreversible: false,
-    run: async (reason, confirm) => { await write(ctx.api, { path: `/admin/staff/roles/${role.id}/revoke`, body: { reason, confirm } }); ctx.toast({ text: `${words(role.role)} revoked from ${person.email}.`, tone: 'ok' }); await data.reload(); },
+    run: async (reason, confirm) => {
+      const done = await write<{ workos?: WorkOSAnswer }>(ctx.api, { path: `/admin/staff/roles/${role.id}/revoke`, body: { reason, confirm } });
+      ctx.toast({ text: `${words(role.role)} revoked from ${person.email}.`, tone: 'ok' });
+      const said = orgWords(done?.workos, person.email ?? person.user_id, false);
+      if (said) ctx.toast(said);
+      await data.reload(); void org.reload();
+    },
     done: 'Revoked.',
   });
   return (
     <>
       <Problem error={data.error} onRetry={() => void data.reload()} />
-      <Section title="Staff" tour="staff-list" help="Everyone with a staff role. MFA is required by the WorkOS staff organization's sign-in policy; check it there until the WorkOS connection reads it live.">
+      <Section title="Staff" tour="staff-list" help={live ? 'Everyone with a staff role. MFA is each person’s second factors, read live from WorkOS; the staff organization’s sign-in policy requires one.' : 'Everyone with a staff role. MFA is required by the WorkOS staff organization’s sign-in policy; check it there until the WorkOS connection reads it live.'}>
         <AdminTable caption="Staff" rows={data.data?.staff ?? []} rowKey={(p) => p.user_id} loading={!data.data}
           empty={<Empty title="No staff yet.">Run selecta admin bootstrap-owner once to make the first Owner.</Empty>}
           cols={[{ key: 'email', label: 'Person', sort: (p) => p.email ?? '', render: (p) => <>{p.email}{p.suspended && <> <Badge tone="bad">Customer account suspended</Badge></>}</> },
             { key: 'roles', label: 'Roles', render: (p) => <ul className="admin-plain">{p.roles.map((r) => <li key={r.id}><Badge tone={r.active ? 'ok' : 'neutral'}>{words(r.role)}</Badge> {r.scope !== 'platform:*' && r.scope}{r.expires_at ? <> until <Time at={r.expires_at} /></> : ''} <ActionButton permission={r.role === 'owner' ? 'security.owners.assign' : 'security.roles.assign'} danger onPress={() => revoke(p, r)} label={`Revoke ${r.role} from ${p.email}`}>Revoke…</ActionButton></li>)}</ul> },
+            ...(live ? [{ key: 'mfa', label: 'MFA', render: (p: Person) => { const member = byUser.get(p.user_id); if (!member) return <Badge tone="bad">Not in the staff organization</Badge>; const said = mfaWords(member.mfa); return <Badge tone={said.tone}>{said.text}</Badge>; } }] : []),
             { key: 'last_session', label: 'Last in the console', render: (p) => <Time at={p.last_session} /> }]} />
       </Section>
-      {ctx.can('security.roles.assign') && <AddStaff onDone={() => void data.reload()} />}
+      <StaffOrganization org={org} onChange={() => void data.reload()} />
+      {ctx.can('security.roles.assign') && <AddStaff connected={live !== null} onDone={() => { void data.reload(); void org.reload(); }} />}
     </>
   );
 }
 
-function AddStaff({ onDone }: { onDone: () => void }) {
+function AddStaff({ onDone, connected }: { onDone: () => void; connected: boolean }) {
   const ctx = useConsole();
   const [email, setEmail] = useState('');
   const [found, setFound] = useState<{ id: string; label: string } | null>(null);
@@ -83,7 +104,7 @@ function AddStaff({ onDone }: { onDone: () => void }) {
     try {
       const answer = await ctx.api<{ results: { kind: string; id: string; label: string }[] }>(`/admin/lookup?q=${encodeURIComponent(email.trim())}`);
       const person = answer.results.find((r) => r.kind === 'customer');
-      if (!person) setError('No SelectaDJ account uses that email. Ask them to sign in once first, then search again.');
+      if (!person) setError(`No SelectaDJ account uses that email. Ask them to sign in once first${connected ? ', or invite them to the staff organization above' : ''}, then search again.`);
       else setFound({ id: person.id, label: person.label });
     } catch (problem) { setError((problem as Error).message); }
   };
@@ -92,11 +113,14 @@ function AddStaff({ onDone }: { onDone: () => void }) {
     const title = ctx.me.role_matrix?.[role]?.title ?? role;
     ctx.ask({
       action: 'role.assign', title: `Give ${found.label} the ${title} role`, button: `Give ${title} to ${found.label}`,
-      consequences: [ctx.me.role_matrix?.[role]?.purpose ?? '', days ? `It ends by itself in ${days} days.` : 'It lasts until someone revokes it.', 'They must also be in the WorkOS staff organization to enter the console.'],
+      consequences: [ctx.me.role_matrix?.[role]?.purpose ?? '', days ? `It ends by itself in ${days} days.` : 'It lasts until someone revokes it.', connected ? 'It also adds them to the WorkOS staff organization, so they can enter the console.' : 'They must also be in the WorkOS staff organization to enter the console.'],
       confirmText: found.label, confirmLabel: `Type ${found.label} to confirm`, reasons: REASONS.staff, irreversible: false,
       run: async (reason, confirm) => {
-        await ctx.api('/admin/staff/roles', { method: 'POST', headers: { 'Idempotency-Key': pressKey() }, body: JSON.stringify({ user_id: found.id, role, scope, reason, confirm, expires_at: days ? Date.now() / 1000 + Number(days) * 86_400 : null }) });
-        ctx.toast({ text: `${found.label} is now ${title}. Revoke undoes it.`, tone: 'ok' }); setFound(null); setEmail(''); onDone();
+        const made = await ctx.api<{ workos?: WorkOSAnswer }>('/admin/staff/roles', { method: 'POST', headers: { 'Idempotency-Key': pressKey() }, body: JSON.stringify({ user_id: found.id, role, scope, reason, confirm, expires_at: days ? Date.now() / 1000 + Number(days) * 86_400 : null }) });
+        ctx.toast({ text: `${found.label} is now ${title}. Revoke undoes it.`, tone: 'ok' });
+        const said = orgWords(made?.workos, found.label, true);
+        if (said) ctx.toast(said);
+        setFound(null); setEmail(''); onDone();
       },
       done: 'Given.',
     });
@@ -108,7 +132,7 @@ function AddStaff({ onDone }: { onDone: () => void }) {
         <button>Find</button>
       </form>
       {error && <p className="admin-error" role="alert">{error}</p>}
-      <p className="admin-soft">To enter the console they must also be a member of the WorkOS staff organization. That is done in WorkOS, not in this console: WorkOS dashboard, Organizations, the staff organization, Members, Add member, their email. Check there that the organization requires MFA.</p>
+      <p className="admin-soft">{connected ? 'Giving a role also adds them to the WorkOS staff organization; revoking their last role removes them.' : MANUAL_STEPS}</p>
       {found && <>
         <p>Found <strong>{found.label}</strong>. Choose a role:</p>
         <div className="admin-role-cards" role="radiogroup" aria-label="Role">
