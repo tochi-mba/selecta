@@ -42,6 +42,9 @@ DEFAULT_ADD = 3
 """Songs added for an artist or a word when the person gave no number."""
 LONG_WORDS = 45
 """A message with more words than this is too long for the rules to read safely."""
+SEARCH_WORDS = 6
+"""A message the rules cannot read, with at most this many words, is looked for in the library
+before the help sentence: "Burna Boy" on its own, or "something by Sade for tonight"."""
 SHOWN_LINES = 5
 MIX_LINES = 10
 UNKNOWN_MINUTES = 4.0
@@ -210,7 +213,8 @@ class Ask:
     called: str = ""
     about: str = ""
     """For "mix": "songs", "length" or "next". For "have": "play" when they asked to play.
-    For "help": "feel" when the message depends on tempo, key, energy, genre or mood."""
+    For "help": "feel" when the message depends on tempo, key, energy, genre or mood, and
+    "search" when a short message no rule reads may be a name (`names`) to look for."""
     everything: bool = False
 
 
@@ -387,7 +391,18 @@ def read(text: str | None) -> Ask:
     sized = asked_minutes(words) is not None or asked_songs(words) is not None
     if sized or (MAKE.search(words) and MIX_WORD.search(words)):
         return _read_make(words)
-    return Ask("help")
+    return _unread(words)
+
+
+def _unread(words: str) -> Ask:
+    """A message no rule reads. A short one may still be a name ("Burna Boy", "something by
+    Sade for tonight"): its names come along, so the help sentence can follow what the library
+    has for them. A mix word or a longer message names nothing to look for."""
+    if len(words.split()) > SEARCH_WORDS or MIX_WORD.search(words) or PLAY_SOME.match(words):
+        return Ask("help")  # "play it" named nothing to look for
+    named = NAMED.search(words)
+    names, phrase = _names(OCCASION.sub("", named.group(1) if named else words))
+    return Ask("help", names=names, phrase=phrase, about="search") if names else Ask("help")
 
 
 # Choosing songs --------------------------------------------------------------------------
@@ -862,7 +877,18 @@ async def _long(turn: _Turn) -> None:
 
 
 async def _help(turn: _Turn) -> None:
-    feel = turn.ask.about == "feel"
+    ask = turn.ask
+    if ask.about == "search" and ask.names:
+        # the same plan step "do I have" uses; a match is said first, nothing found says nothing
+        given, _found = _search_input(turn.data, ask)
+        result = await turn.run_plan({"steps": [{"id": "found", "op": "tracks.search",
+                                                "input": given}]})
+        matched = [] if _refusal(result) is not None else _items(result, "found")
+        if matched:
+            await turn.write(f"You have {_count_words(len(matched))} matching {_quoted(ask)}:\n"
+                             f"{_lines(matched)}\n\n{HELP}")
+            return
+    feel = ask.about == "feel"
     await turn.write((CANNOT_FEEL + " " if feel else "") + HELP)
 
 

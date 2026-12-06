@@ -2,7 +2,7 @@
 id: T-20261129-ad68
 title: Past its allowance, Lucy in Cloud no longer looks for a message's words when she cannot read it
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-29
