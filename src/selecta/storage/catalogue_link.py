@@ -40,6 +40,22 @@ def clean_leading_track(value: str) -> str:
     return cleaned or value.strip()
 
 
+def tidy_title(title: str, artist: str) -> str:
+    """A tagged title without the file's track number or a repeat of its own artist:
+    "019 - Tiesto - Beautiful Places" by Tiesto is "Beautiful Places" (T-20261201-cb91). A title
+    that is only the artist, or only a number, is kept as it was."""
+    original = title.strip()
+    cleaned = clean_leading_track(original)
+    name = (artist or "").strip()
+    if name and name != UNKNOWN_ARTIST:
+        for sep in (" - ", " \u2013 ", " \u2014 "):
+            head, found, rest = cleaned.partition(sep)
+            if found and head.strip().casefold() == name.casefold() and rest.strip():
+                cleaned = rest.strip()
+                break
+    return cleaned or original
+
+
 def title_and_artist(file_name: str) -> tuple[str, str]:
     """("Call on Me", "Adekunle Gold") from "015. Adekunle Gold - Call on Me.mp3"."""
     stem = _EXTENSION.sub("", file_name.strip()).strip() or "Untitled"
@@ -59,6 +75,7 @@ def named(file_name: str, tags: dict[str, str] | None) -> dict[str, object]:
         title = tags["title"][:512]
     if tags.get("artist"):
         artist = tags["artist"][:512]
+    title = tidy_title(title, artist)
     found: dict[str, object] = {"title": title, "artist": artist}
     if tags.get("album"):
         found["album"] = tags["album"][:512]

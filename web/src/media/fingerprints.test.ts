@@ -127,4 +127,10 @@ describe('names from an Artist - Title file', () => {
     expect(displayNames({ title: 'Ocean', artist: 'Ella Vos' }, '001 - Someone Else - Other.mp3')).toEqual({ title: 'Ocean', artist: 'Ella Vos' });
     expect(displayNames({}, 'untitled.mp3')).toEqual({ title: 'untitled', artist: 'Unknown artist' });
   });
+
+  it('drops a track number and a repeat of the artist from a tagged title (cb91)', () => {
+    expect(displayNames({ title: '019 - Tiesto - Beautiful Places', artist: 'Tiesto' }, 'x.mp3')).toEqual({ title: 'Beautiful Places', artist: 'Tiesto' });
+    expect(displayNames({ title: '21 Questions', artist: '50 Cent' }, 'x.mp3')).toEqual({ title: '21 Questions', artist: '50 Cent' });
+    expect(displayNames({ title: 'Other - Song', artist: 'Tiesto' }, 'x.mp3')).toEqual({ title: 'Other - Song', artist: 'Tiesto' });
+  });
 });

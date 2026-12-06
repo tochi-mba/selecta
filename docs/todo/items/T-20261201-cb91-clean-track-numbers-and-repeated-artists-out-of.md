@@ -2,7 +2,7 @@
 id: T-20261201-cb91
 title: Clean track numbers and repeated artists out of imported song titles
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-01

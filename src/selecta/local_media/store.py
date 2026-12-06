@@ -25,6 +25,7 @@ from selecta.local_media import versions
 from selecta.local_media.hashes_schema import local_song_hashes
 from selecta.local_media.schema import local_song_availability, local_songs
 from selecta.persistence import db_now
+from selecta.storage.catalogue_link import tidy_title
 
 # The metadata a registration may carry, besides the required identity fields.
 OPTIONAL_FIELDS = ("album", "genre", "release_year", "duration_s", "codec", "sample_rate")
@@ -117,7 +118,9 @@ def register_songs(
                         name: sa.func.coalesce(local_songs.c[name], value)
                         for name, value in given.items()}))
             continue
-        title, artist = str(song["title"]), str(song["artist"])
+        artist = str(song["artist"])
+        # "019 - Tiesto - Beautiful Places" by Tiesto is stored as "Beautiful Places"
+        title = tidy_title(str(song["title"]), artist)
         fields = {name: song.get(name) for name in OPTIONAL_FIELDS}
         audio = (song.get("audio_id") or None) if audio_ids else None
         existing = _by_hash(conn, workspace_id, sha)

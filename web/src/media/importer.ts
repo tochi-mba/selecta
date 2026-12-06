@@ -179,6 +179,24 @@ export function namesFromFilename(name: string): { artist: string; title: string
     : { artist: 'Unknown artist', title };
 }
 
+/** A tagged title without the file's track number or a repeat of its own artist: "019 - Tiesto -
+ * Beautiful Places" by Tiesto is "Beautiful Places" (the server's catalogue_link.tidy_title does
+ * the same for older devices and uploads). A title that is only a number or the artist stays. */
+export function tidyTitle(title: string, artist: string): string {
+  const original = title.trim();
+  let cleaned = original.replace(/^(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-\u2013]\s+))+/, '').trim();
+  const name = artist.trim().toLowerCase();
+  for (const sep of [' - ', ' \u2013 ', ' \u2014 ']) {
+    const at = cleaned.indexOf(sep);
+    const rest = at >= 0 ? cleaned.slice(at + sep.length).trim() : '';
+    if (at >= 0 && cleaned.slice(0, at).trim().toLowerCase() === name && rest) {
+      cleaned = rest;
+      break;
+    }
+  }
+  return cleaned || original;
+}
+
 /** An artist tag that names nobody: written by rippers and players when they did not know. */
 const PLACEHOLDER_ARTIST = /^\s*(?:<?unknown(?:\s+artist)?>?|various(?:\s+artists?)?|artist|none|n\/a|-)?\s*$/i;
 
@@ -189,7 +207,7 @@ const PLACEHOLDER_ARTIST = /^\s*(?:<?unknown(?:\s+artist)?>?|various(?:\s+artist
 export function displayNames(tags: { title?: string; artist?: string }, fileName: string): { title: string; artist: string } {
   const fromName = namesFromFilename(fileName);
   const tagArtist = tags.artist && !PLACEHOLDER_ARTIST.test(tags.artist) ? tags.artist : undefined;
-  if (tagArtist) return { title: tags.title ?? fromName.title, artist: tagArtist };
+  if (tagArtist) return { title: tags.title ? tidyTitle(tags.title, tagArtist) : fromName.title, artist: tagArtist };
   // the title tag itself may be "Artist - Title" (a tag copied from the file name)
   const fromTitle = tags.title ? namesFromFilename(`${tags.title}.tag`) : null;
   if (fromTitle && fromTitle.artist !== 'Unknown artist') return fromTitle;
