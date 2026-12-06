@@ -18,8 +18,9 @@ if TYPE_CHECKING:
     from selecta.planner_core.playbooks import Playbook
 
 # Moves that make their own room, waiting on the owner's ears: each sits below a natural
-# 8-bar blend (0.95 within 3 percent tempo, where every loop is) and above an echo or a cut
-# (0.45). Provisional until their reels are rated.
+# 8-bar blend (0.95 within 3 percent tempo, where every loop is). The loop's fit also keeps it
+# above every tempo-free move's own fit (0.62 to 0.79 since 9896ef60); the bridge's no longer
+# does, so a rule keeps it ahead of them (`choose._bridge_first`). Provisional until rated.
 LOOP_ROOM_FIT = 0.85
 TEMPO_BRIDGE_FIT = 0.6
 RAP_BLEND_COST = 0.3

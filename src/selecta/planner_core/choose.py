@@ -10,7 +10,7 @@ Rendering and auditing live in `selecta.planner.choose`.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -392,6 +392,7 @@ def enumerate_candidates(
     full_grid = a.grid_confidence >= gates.grid and b.grid_confidence >= gates.grid
 
     candidates: list[Candidate] = []
+    own: list[float] = []  # each candidate's own score, before the deltas below (`_bridge_first`)
     avoid = avoid_moves or frozenset()
     preferred = preferred_moves or frozenset()
     used = used_moves or {}
@@ -461,6 +462,7 @@ def enumerate_candidates(
                         recipe, a, b, exit_cue, entry_cue, bars, gap, blend_gap, gates, moved
                     )
                     if candidate is not None:
+                        own.append(candidate.score)
                         delta = 0.0
                         if recipe.name in preferred:
                             delta += 0.12
@@ -493,9 +495,38 @@ def enumerate_candidates(
                                 key_move=moved,
                             )
                         candidates.append(candidate)
+    if style is None:
+        candidates = _bridge_first(candidates, own)
     if style is None and any(c.recipe.name == "loop_room" for c in candidates):
         candidates = _without_needless_loops(candidates)
     return sorted(candidates, key=lambda c: -c.score)
+
+
+BRIDGE_FIRST_MARGIN = 0.001
+
+
+def _bridge_first(candidates: list[Candidate], own: Sequence[float]) -> list[Candidate]:
+    """A pair the tempo bridge can carry gets the bridge ahead of tempo-free punctuation: sixteen
+    bars of blend where the listener liked 8-bar-or-longer overlaps 16 times in 19, and called an
+    echo out "probably the worst" and a delay throw "horrible" (transition-craft-2.md section 5:
+    the bridge ranked first on its 6% design pair). Its fit kept it there until 9896ef60 raised
+    every tempo-free move's own fit past it (T-20261201-2f11), so it is a rule now.
+
+    Each move is held to its own score (`own`, in the order of `candidates`), before the mix's
+    variety, the member's preferred moves and the shared chords, so a mix that has just bridged
+    can still turn to an echo."""
+    pairs = list(zip(candidates, own, strict=True))
+    bridges = [score for candidate, score in pairs if candidate.recipe.name == "tempo_bridge"]
+    if not bridges:
+        return candidates
+    ceiling = max(bridges) - BRIDGE_FIRST_MARGIN
+    held = []
+    for candidate, score in pairs:
+        if candidate.recipe.beatmatched or score <= ceiling:
+            held.append(candidate)
+        else:
+            held.append(replace(candidate, score=round(candidate.score - (score - ceiling), 4)))
+    return held
 
 
 def _without_needless_loops(candidates: list[Candidate]) -> list[Candidate]:

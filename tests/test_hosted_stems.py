@@ -55,9 +55,11 @@ def test_a_core_seam_is_marked_only_with_hosted_stems_on_and_both_sides_hash_it_
     spec = hosted_render._seam_spec(WORKSPACE, A, B, None, Lane.STANDARD, None, pair, ctx)
     ref = spec.input_ref
     assert ref["mix_context"] == ctx
+    # the worker hashes with the craft and tone the job carries (engine_handlers)
     worker = _worker_hash({"a": "a" * 64, "b": "b" * 64, "style": None,
                            "analysis": ANALYSIS_KEY_VERSION, "render": RENDER_VERSION,
-                           **engine_core.hash_part(ref["a"], ref["b"], ref["mix_context"])})
+                           **engine_core.hash_part(ref["a"], ref["b"], ref["mix_context"],
+                                                   ref.get("craft", ""), ref.get("tone", ""))})
     assert ref["output"]["input_hash"] == worker == hosted_render.seam_hash(
         "a" * 64, "b" * 64, None, core)
     # a seam made with stems never shares a hash with one made without

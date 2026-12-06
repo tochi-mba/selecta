@@ -2,7 +2,7 @@
 id: T-20261201-2f11
 title: Tempo-free punctuation outranks the 16-bar tempo bridge on a 6 percent pair
 area: editor
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-12-01
