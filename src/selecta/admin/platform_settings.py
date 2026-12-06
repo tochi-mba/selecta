@@ -82,10 +82,7 @@ def registry() -> dict[str, Setting]:
 def enabled() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def _default(key: str) -> Any:

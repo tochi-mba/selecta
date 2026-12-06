@@ -53,10 +53,7 @@ KINDS: dict[str, dict[str, Any]] = {
 def enabled() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def _live(conn: Connection, workspace_id: str, kind: str | None = None):
