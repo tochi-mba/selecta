@@ -420,9 +420,25 @@ describe('choosing songs again', () => {
     vi.stubGlobal('DataTransferItem', Item);
     try {
       const transfer = { items: [new Item(song('from-an-app.mp3'))] } as unknown as DataTransfer;
-      expect(await handlesFromDrop(transfer, true)).toMatchObject([{ path: 'from-an-app.mp3' }]);
+      expect(await handlesFromDrop(transfer, true)).toMatchObject({ chosen: [{ path: 'from-an-app.mp3' }], skipped: 0 });
       // as before with the flag off: nothing without a handle
-      expect(await handlesFromDrop(transfer, false)).toEqual([]);
+      expect(await handlesFromDrop(transfer, false)).toEqual({ chosen: [], skipped: 0 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('counts what a dropped folder left out, without reading it (T-20261130-1e0a)', async () => {
+    await visit();
+    const { handlesFromDrop } = await import('./uploadHandles');
+    const read: string[] = [];
+    const file = (name: string) => ({ kind: 'file', name, getFile: async () => { read.push(name); return song(name); } });
+    const folder = { kind: 'directory', name: 'Crates', values: async function* () { yield file('a.mp3'); yield file('cover.jpg'); yield file('notes.txt'); } };
+    class Item { kind = 'file'; getAsFileSystemHandle() { return Promise.resolve(folder); } getAsFile() { return null; } }
+    vi.stubGlobal('DataTransferItem', Item);
+    try {
+      expect(await handlesFromDrop({ items: [new Item()] } as unknown as DataTransfer, true)).toMatchObject({ chosen: [{ path: 'Crates/a.mp3' }], skipped: 2 });
+      expect(read).toEqual(['a.mp3']);
     } finally {
       vi.unstubAllGlobals();
     }

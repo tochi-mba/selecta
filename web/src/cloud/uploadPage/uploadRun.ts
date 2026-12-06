@@ -107,10 +107,11 @@ export function addFiles(scope: string, files: readonly File[]): Added {
 }
 
 /** Songs chosen on the page (`cloud.upload_keeps_going`): this tab takes the list first, so only
- * one tab of the browser has it. Nothing is added while another tab has it. */
-export async function addSongs(scope: string, chosen: readonly Chosen[]): Promise<Added> {
+ * one tab of the browser has it. Nothing is added while another tab has it. `skipped`: files a
+ * folder walk passed over unread because they are not music, said as left out like any other. */
+export async function addSongs(scope: string, chosen: readonly Chosen[], skipped = 0): Promise<Added> {
   if (keepsGoing() && !(await keepList(scope))) return { added: 0, ignored: 0, overflow: 0, elsewhere: true };
-  return addChosen(scope, chosen, 0);
+  return addChosen(scope, chosen, skipped);
 }
 
 const nameKey = (name: string, size: number) => `${name}\u0000${size}`;

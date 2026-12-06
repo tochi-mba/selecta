@@ -2,7 +2,7 @@
 id: T-20261130-1e0a
 title: A folder chosen with Chrome's picker does not say how many files were left out
 area: storage
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-30

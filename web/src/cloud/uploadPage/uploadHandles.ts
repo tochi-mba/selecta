@@ -23,6 +23,10 @@ export type Chosen = {
   root?: RootHandleLike;
 };
 
+/** What one choice gave: the files to list, and how many files in its folders were left out
+ * unread because they are not music, so the page can say so as it does for the plain picker. */
+export type Picked = { chosen: Chosen[]; skipped: number };
+
 type DirectoryLike = RootHandleLike & { kind: 'directory'; values: () => AsyncIterable<FileHandleLike | DirectoryLike> };
 
 type PickerWindow = Window & {
@@ -70,9 +74,11 @@ async function fromFileHandles(handles: readonly FileHandleLike[]): Promise<Chos
   });
 }
 
-/** Every file in a folder, all the way down, with its place in it. */
-async function walk(folder: DirectoryLike): Promise<{ handle: FileHandleLike; path: string }[]> {
+/** Every music file in a folder, all the way down, with its place in it, and how many other files
+ * were passed over (T-20261130-1e0a). */
+async function walk(folder: DirectoryLike): Promise<{ found: { handle: FileHandleLike; path: string }[]; skipped: number }> {
   const found: { handle: FileHandleLike; path: string }[] = [];
+  let skipped = 0;
   const waiting: { folder: DirectoryLike; path: string }[] = [{ folder, path: folder.name }];
   let seen = 0;
   while (waiting.length && seen < WALK_LIMIT) {
@@ -85,17 +91,19 @@ async function walk(folder: DirectoryLike): Promise<{ handle: FileHandleLike; pa
         if (child.kind === 'directory') waiting.push({ folder: child as DirectoryLike, path });
         // only music is read: a folder of artwork and notes costs nothing
         else if (isAudioFile({ name: child.name })) found.push({ handle: child as FileHandleLike, path });
+        else skipped += 1;
       }
     } catch {
       // a folder that cannot be read is left out; the rest are still listed
     }
   }
-  return found;
+  return { found, skipped };
 }
 
-async function fromFolder(folder: DirectoryLike): Promise<Chosen[]> {
-  const found = await walk(folder);
-  return inTurns(found, async ({ handle, path }) => ({ file: await handle.getFile(), path, handle, root: folder }));
+async function fromFolder(folder: DirectoryLike): Promise<Picked> {
+  const { found, skipped } = await walk(folder);
+  const chosen = await inTurns(found, async ({ handle, path }) => ({ file: await handle.getFile(), path, handle, root: folder }));
+  return { chosen, skipped };
 }
 
 /** How a picker is opened. `bare`: with none of the optional choices (where it starts, its memory
@@ -104,12 +112,13 @@ type PickHow = { bare?: boolean };
 
 /** Files chosen with the browser's own picker. Null when the person closed it; throws when the
  * browser refused it, so the plain picker can be used instead. */
-export async function pickFiles(how: PickHow = {}): Promise<Chosen[] | null> {
+export async function pickFiles(how: PickHow = {}): Promise<Picked | null> {
   const open = picker()?.showOpenFilePicker;
   if (!open) throw new Error('No file picker here.');
   try {
     const handles = await open(how.bare ? { multiple: true } : { multiple: true, id: PICKER_ID, startIn: 'music', types: [{ description: 'Music', accept: ACCEPT }] });
-    return await fromFileHandles(handles);
+    // anything chosen that is not music is left out, and counted, where the list takes it
+    return { chosen: await fromFileHandles(handles), skipped: 0 };
   } catch (problem) {
     if (isAbort(problem)) return null;
     throw problem;
@@ -117,7 +126,7 @@ export async function pickFiles(how: PickHow = {}): Promise<Chosen[] | null> {
 }
 
 /** A folder chosen with the browser's own picker, read all the way down. */
-export async function pickFolder(how: PickHow = {}): Promise<Chosen[] | null> {
+export async function pickFolder(how: PickHow = {}): Promise<Picked | null> {
   const open = picker()?.showDirectoryPicker;
   if (!open) throw new Error('No folder picker here.');
   try {
@@ -132,7 +141,7 @@ export async function pickFolder(how: PickHow = {}): Promise<Chosen[] | null> {
  * it ends). Null where the browser gives none, so the drop is read the plain way. `orFiles`
  * (`cloud.upload_resume`): an item the browser gives no handle for (a file dragged from another
  * app or a download bar) is still taken, as a plain file, rather than dropped without a word. */
-export function handlesFromDrop(transfer: DataTransfer | null, orFiles = false): Promise<Chosen[]> | null {
+export function handlesFromDrop(transfer: DataTransfer | null, orFiles = false): Promise<Picked> | null {
   if (!transfer || typeof DataTransferItem === 'undefined' || !('getAsFileSystemHandle' in DataTransferItem.prototype)) return null;
   const items = Array.from(transfer.items ?? []).filter((item) => item.kind === 'file');
   const asked = items.map((item) => (item as DataTransferItem & { getAsFileSystemHandle: () => Promise<unknown> }).getAsFileSystemHandle().catch(() => null));
@@ -150,11 +159,15 @@ export function handlesFromDrop(transfer: DataTransfer | null, orFiles = false):
       if (kind === 'file') loose.push(handle as FileHandleLike);
       else if (plain[at]) chosen.push({ file: plain[at]!, path: plain[at]!.name });
     });
+    let skipped = 0;
     for (const handle of handles) {
-      if ((handle as { kind?: string } | null)?.kind === 'directory') chosen.push(...await fromFolder(handle as DirectoryLike));
+      if ((handle as { kind?: string } | null)?.kind !== 'directory') continue;
+      const folder = await fromFolder(handle as DirectoryLike);
+      chosen.push(...folder.chosen);
+      skipped += folder.skipped;
     }
     chosen.push(...await fromFileHandles(loose));
-    return chosen;
+    return { chosen, skipped };
   })();
 }
 

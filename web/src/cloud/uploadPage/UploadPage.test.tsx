@@ -256,6 +256,32 @@ describe('carrying on after a reload (cloud.upload_resume)', () => {
     expect(opened).toHaveBeenCalledTimes(2);
     expect(plainClick).not.toHaveBeenCalled();
   });
+
+  it('says how many files a folder chosen with the browser’s own picker left out (T-20261130-1e0a)', async () => {
+    const read = vi.fn();
+    const file = (name: string) => ({ kind: 'file', name, getFile: async () => { read(name); return song(name); } });
+    const art = { kind: 'directory', name: 'Art', values: async function* () { yield file('cover.jpg'); yield file('b.flac'); } };
+    const crates = { kind: 'directory', name: 'Crates', values: async function* () { yield file('a.mp3'); yield file('notes.txt'); yield art; } };
+    vi.stubGlobal('showOpenFilePicker', vi.fn());
+    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => crates));
+    render(panel(fakeApi().api));
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
+    await screen.findByRole('heading', { name: '2 songs ready to upload' });
+    expect(screen.getByText(/^2 files were left out: SelectaDJ takes /)).toBeInTheDocument();
+    // what is not music is counted, never read
+    expect(read.mock.calls.map(([name]) => name).sort()).toEqual(['a.mp3', 'b.flac']);
+  });
+
+  it('says what a folder of no music left out, with nothing listed', async () => {
+    const file = (name: string) => ({ kind: 'file', name, getFile: async () => song(name) });
+    const art = { kind: 'directory', name: 'Art', values: async function* () { yield file('cover.jpg'); yield file('back.png'); yield file('notes.txt'); } };
+    vi.stubGlobal('showOpenFilePicker', vi.fn());
+    vi.stubGlobal('showDirectoryPicker', vi.fn(async () => art));
+    render(panel(fakeApi().api));
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
+    expect(await screen.findByText(/^3 files were left out: SelectaDJ takes /)).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Songs in this upload' })).toBeNull();
+  });
 });
 
 describe('songs on their way in (cloud.upload_pipeline)', () => {

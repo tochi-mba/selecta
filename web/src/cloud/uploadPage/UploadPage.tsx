@@ -140,8 +140,8 @@ export function UploadPage({ api, workspaceId, venueId, blocked, onAccepted, acc
   const [refused, setRefused] = useState(false);
   // what choosing songs again found in a kept list, said until the next choice (cloud.upload_resume)
   const [found, setFound] = useState('');
-  const add = useCallback((chosen: Chosen[]) => {
-    void addSongs(scope, chosen).then((added) => {
+  const add = useCallback((chosen: Chosen[], skipped = 0) => {
+    void addSongs(scope, chosen, skipped).then((added) => {
       setRefused(Boolean(added.elsewhere));
       setFound(resumes() && added.found ? foundWords(added.found, added.left ?? 0) : '');
     });
