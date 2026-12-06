@@ -340,10 +340,10 @@
     },
     "cloud.page_layout": {
       "label": "Cloud pages fill the frame",
-      "about": "Every Cloud page uses the full width of the frame, with text kept to a readable line length; account, billing and onboarding pages stay narrow and centred; Add music shows its storage beside the uploads on wide screens. Notices above the page show one at a time, with the rest folded into one line. Off, pages are drawn as before.",
+      "about": "Every Cloud page uses the full width of the frame, with text kept to a readable line length; account, billing and onboarding pages stay narrow and centred; Add music shows its storage beside the uploads on wide screens. Notices above the page show one at a time, with the rest folded into one line. Off, pages are drawn as before. On by default since 6 Dec 2026: built, and swept on and off at every width in the Cloud layout sweeps (e2e-cloud/layout-sweep*.cloud.ts).",
       "surfaces": ["cloud.home", "cloud.listen", "cloud.library", "cloud.settings"],
       "modes": ["cloud"],
-      "default": false,
+      "default": true,
       "kind": "release",
       "owner": "playback"
     },
@@ -368,11 +368,11 @@
     },
     "cloud.catalogue_play": {
       "label": "Phones and other devices play cloud songs",
-      "about": "A song in your cloud library plays on any device you are signed in on: it is found by the song itself, never by this device's own files or by its name, and its link is signed again when it runs out. Choosing where the music plays counts those songs as on every signed-in device, so a phone with no music of its own can play them here. Off, songs in the cloud library are matched as before.",
+      "about": "A song in your cloud library plays on any device you are signed in on: it is found by the song itself, never by this device's own files or by its name, and its link is signed again when it runs out. Choosing where the music plays counts those songs as on every signed-in device, so a phone with no music of its own can play them here. Off, songs in the cloud library are matched as before. On by default since 6 Dec 2026: the one shell (cloud.one_shell, on) already finds cloud songs this way for every account (CloudShell.tsx), so the flag now says what a default build does.",
       "requires": ["cloud.stored_media"],
       "surfaces": ["cloud.listen", "cloud.library"],
       "modes": ["cloud"],
-      "default": false,
+      "default": true,
       "kind": "release",
       "owner": "playback"
     },
