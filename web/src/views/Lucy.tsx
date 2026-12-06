@@ -71,18 +71,25 @@ function scopeWords(scope: ConversationScope): string {
 
 const safeReturn = (from: string | null) => (from && from.startsWith('/') && !from.startsWith('//') ? from : null);
 
+/** The page's content-box width, what its panes share: the same measure as ResizeObserver's
+ * `contentRect`, so the first look and every later one judge the split by one rule. */
+function contentWidth(element: HTMLElement): number {
+  const style = getComputedStyle(element);
+  return Math.round(element.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0));
+}
+
 function useWidth(target: RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const element = target.current;
     if (!element) return;
-    setWidth(element.clientWidth);
+    setWidth(contentWidth(element));
     if (typeof ResizeObserver === 'undefined') {
-      const resized = () => setWidth(element.clientWidth);
+      const resized = () => setWidth(contentWidth(element));
       window.addEventListener('resize', resized);
       return () => window.removeEventListener('resize', resized);
     }
-    const observer = new ResizeObserver((entries) => setWidth(Math.round(entries[0]?.contentRect.width ?? element.clientWidth)));
+    const observer = new ResizeObserver((entries) => setWidth(Math.round(entries[0]?.contentRect.width ?? contentWidth(element))));
     observer.observe(element);
     return () => observer.disconnect();
   }, [target]);
@@ -218,7 +225,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
   const transcriptRef = useCallback((node: HTMLElement | null) => { transcriptRoot.current = node; }, []);
   const theTranscript = useCallback(() => transcriptRoot.current, []);
   const thePage = useCallback(() => null, []);
-  const sticky = useChatScroll({ scroller: thePage, log: theTranscript, contentKey, active: split || tab === 'chat', scope: conversation, ongoing });
+  const sticky = useChatScroll({ scroller: thePage, log: theTranscript, contentKey, active: split || tab === 'chat', scope: conversation, ongoing, loaded: view.loaded });
   const sentRecently = useRef(sticky.recentlySent);
   sentRecently.current = sticky.recentlySent;
 

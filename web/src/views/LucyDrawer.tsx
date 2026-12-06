@@ -38,6 +38,7 @@ export function LucyDrawer() {
   const scroll = useChatScroll({
     scroller: theStream, log: theTranscript, contentKey: contentKeyOf(host.view, host.sending ? 'sending' : undefined),
     active: open && tab === 'chat', scope: host.conversationId ?? null, openAt: 'latest', ongoing: host.running,
+    loaded: host.view.loaded,
   });
 
   if (!open) return null;

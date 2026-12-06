@@ -125,6 +125,38 @@ describe('UF-0387-07 sending keeps what matters in view, and streaming never tak
     expect(world.top()).toBe(0);
   });
 
+  it('counts nothing a conversation held when it opened, only what arrives after its messages are in', () => {
+    // the page draws the transcript empty first, then the conversation's messages arrive all at once
+    const world = chat([]);
+    const hook = renderHook(({ contentKey, loaded }) => {
+      const scroll = useChatScroll({ scroller: () => world.box, log: () => world.root, contentKey, active: true, scope: 'c1', loaded });
+      scroll.spacerRef(world.spacer);
+      return scroll;
+    }, { initialProps: { contentKey: 'empty', loaded: false } });
+    for (const [className, height] of [['lucy-msg is-user', 50], ['lucy-log-plan', 200], ['lucy-msg is-assistant', 900]] as const) world.add(className, height);
+    hook.rerender({ contentKey: 'opened', loaded: true });
+    expect(hook.result.current.fresh).toBe(0);
+    world.add('lucy-msg is-user', 50);
+    hook.rerender({ contentKey: 'later', loaded: true });
+    expect(hook.result.current.fresh).toBe(1);
+  });
+
+  it('counts nothing of another conversation opened in its place', () => {
+    const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900]]);
+    const hook = renderHook(({ contentKey, loaded, scope }) => {
+      const scroll = useChatScroll({ scroller: () => world.box, log: () => world.root, contentKey, active: true, scope, loaded });
+      scroll.spacerRef(world.spacer);
+      return scroll;
+    }, { initialProps: { contentKey: 'one', loaded: true, scope: 'c1' } });
+    // the page asks for c2: one render still shows c1, then the view empties, then c2 arrives
+    hook.rerender({ contentKey: 'one', loaded: true, scope: 'c2' });
+    world.root.querySelectorAll('.lucy-log > li').forEach((item) => item.remove());
+    hook.rerender({ contentKey: 'empty', loaded: false, scope: 'c2' });
+    for (const [className, height] of [['lucy-msg is-user', 50], ['lucy-log-plan', 200], ['lucy-msg is-assistant', 900]] as const) world.add(className, height);
+    hook.rerender({ contentKey: 'two', loaded: true, scope: 'c2' });
+    expect(hook.result.current.fresh).toBe(0);
+  });
+
   it('leaves you where you are once you scroll up, counts what is new, and takes you to it only when asked', () => {
     const world = chat([['lucy-msg is-user', 50], ['lucy-msg is-assistant', 900]]);
     const view = follow(world, { ongoing: true });

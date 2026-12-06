@@ -2,7 +2,7 @@
 id: T-20261201-b66a
 title: Three Lucy page browser tests fail: a feeling's words, the history pane split, and the new-messages count
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-01

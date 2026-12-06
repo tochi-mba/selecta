@@ -413,11 +413,13 @@
   padding: 0;
   pointer-events: none;
 }
+/* Placed with `translate`, never `transform`: a pressed button's transform is reset (polish.css), so
+   the button jumped off the pointer while held down and its click never landed. */
 .lucy-new {
   position: absolute;
   top: calc(-1 * var(--space-1));
   left: 50%;
-  transform: translate(-50%, -100%);
+  translate: -50% -100%;
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-raised);
 }

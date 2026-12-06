@@ -109,7 +109,7 @@ export function spacerFor(sentTop: number, contentBottom: number, view: { top: n
   return Math.max(0, Math.round(view.bottom - view.top - peek - (contentBottom - sentTop)));
 }
 
-export function useChatScroll({ scroller, log, contentKey, active, scope, openAt = 'page', ongoing = false }: {
+export function useChatScroll({ scroller, log, contentKey, active, scope, openAt = 'page', ongoing = false, loaded = true }: {
   /** The element that scrolls, or null when the window does (the full Lucy page). */
   scroller: () => HTMLElement | null;
   /** The transcript's own element (`Transcript`'s `rootRef`). */
@@ -124,6 +124,9 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
   openAt?: 'page' | 'latest';
   /** Still going when it opened: follow it from the start. */
   ongoing?: boolean;
+  /** The conversation's own messages are in (`LucyView.loaded`). Nothing is counted as new until
+   * they are, so a conversation that opens finished never offers its whole self as new messages. */
+  loaded?: boolean;
 }) {
   const mode = useRef<Mode>(ongoing ? 'following' : 'reading');
   const intentUntil = useRef(0);
@@ -208,13 +211,19 @@ export function useChatScroll({ scroller, log, contentKey, active, scope, openAt
   // the transcript changed: settle, and count what arrived out of sight
   useLayoutEffect(() => { settle(); }, [contentKey, settle]);
   useEffect(() => {
+    // what a conversation already held when it opened is never new: while it is not in (opening,
+    // or switching to another) nothing is counted, and the count starts again once it is
+    if (!loaded) {
+      seen.current = -1;
+      return;
+    }
     const list = log();
     const count = list ? partsOf(list).count : 0;
     const added = seen.current < 0 ? 0 : count - seen.current;
     seen.current = count;
     if (added > 0 && mode.current === 'reading') setFresh((was) => was + added);
     if (added < 0) setFresh(0);
-  }, [contentKey, log, scope]);
+  }, [contentKey, log, scope, loaded]);
 
   // anything that changes size (a step opening, the card arriving, the window, the keyboard)
   useEffect(() => {
