@@ -287,3 +287,35 @@ describe('the interim beat source', () => {
     expect(facts.error).toBe('no steady beat found');
   }, SLOW);
 });
+
+/** planner_core/fit.py: the planner's gates, set from Desktop-measured seams. */
+const STEADY_GRID = 0.8;
+const CLOSE_TEMPO = 0.045;
+
+describe('the planner’s gates read device facts as they read the Desktop’s (T-20261126-e99d)', () => {
+  // the steady-grid gate (grid confidence 0.8) and the close-tempo gate (4.5 percent) on every
+  // fixture and every pair of them, from this device's row against the Desktop's soxr row:
+  // measured, every verdict agrees (the nearest confidence to its gate, live-drift's 0.766, sits
+  // 0.034 under it against the 0.02 the grids may differ by), so no per-implementation scale
+  const rowsOf = () => fixtures.filter((fixture) => fixture.desktop.row).map((fixture) => ({
+    name: fixture.song.name,
+    device: measured(fixture).facts.row!,
+    desktop: fixture.desktop.row as Record<string, number>,
+  }));
+
+  it('gives every song the same steady-grid verdict', () => {
+    for (const { name, device, desktop } of rowsOf()) {
+      expect(device.grid_confidence >= STEADY_GRID, name).toBe(desktop.grid_confidence >= STEADY_GRID);
+    }
+  }, SLOW * 4);
+
+  it('gives every pair the same close-tempo verdict', () => {
+    const rows = rowsOf();
+    for (const a of rows) {
+      for (const b of rows) {
+        if (a === b) continue;
+        expect(Math.abs(a.device.bpm / b.device.bpm - 1) <= CLOSE_TEMPO, `${a.name} > ${b.name}`).toBe(Math.abs(a.desktop.bpm / b.desktop.bpm - 1) <= CLOSE_TEMPO);
+      }
+    }
+  }, SLOW * 4);
+});
