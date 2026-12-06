@@ -78,6 +78,10 @@ them existed simply lacks it, which its reader takes as no opinion."""
 EXTRA_BAR_FLAGS = ("planner.smart_routing", "planner.move_shaping", "render.tone_match")
 """The flags that read `EXTRA_BAR_ARRAYS`; with all of them off, none is read."""
 
+CORRECTED_BAR_ARRAYS = (*SONG_ARRAYS[2:], *EXTRA_BAR_ARRAYS)
+"""Every per-bar array a tempo correction to half or double moves with the bars
+(`_at_corrected_tempo`). The drum pattern and swing (`RHYTHM_ARRAYS`) are dropped instead."""
+
 TONE_QUIET_DB = 30.0
 """A bar this far below the song's loudest bar (`rms_db_bars`) is too quiet to say its tone."""
 
@@ -602,16 +606,24 @@ def refine_sections(sections: list[dict], lines: list[Line], bar_times: np.ndarr
 
 def _at_corrected_tempo(features: dict, sections: list[dict], found: float, right: float):
     """When analysis heard a song at half or double its real speed, the beats and bars have to
-    change with it, or it would be mixed as if it were still at the wrong speed. A correction that
-    isn't half or double only changes what the tempo is called, since there's no way to know where
-    those beats would fall."""
+    change with it, or it would be mixed as if it were still at the wrong speed. Every per-bar
+    array changes with the bars (`CORRECTED_BAR_ARRAYS`), so none is left a different length from
+    the song's bars and dropped as unreadable. A correction that isn't half or double only changes
+    what the tempo is called, since there's no way to know where those beats would fall."""
     ratio = right / found if found else 1.0
     if abs(ratio - 2.0) < 0.1 or abs(ratio - 0.5) < 0.05:
         # a bar's 16 steps don't survive halving or doubling the bar, so the corrected song's
-        # rhythm is unknown rather than wrong
-        features = {k: v for k, v in features.items() if k not in RHYTHM_ARRAYS}
+        # rhythm is unknown rather than wrong; an optional array that never fitted the song's
+        # bars was never read (`_extra_bars`) and isn't made to fit now
+        bars = features["bar_starts"].size
+        features = {
+            k: v
+            for k, v in features.items()
+            if k not in RHYTHM_ARRAYS
+            and (k not in EXTRA_BAR_ARRAYS or getattr(v, "shape", None) == (bars,))
+        }
     beats = features["beats"]
-    bar_arrays = ("energy_bars", "low_share_bars", "chroma_bars", "rms_db_bars", "mfcc_bars")
+    bar_arrays = CORRECTED_BAR_ARRAYS
     if abs(ratio - 2.0) < 0.1:
         doubled = np.empty(beats.size * 2 - 1, dtype=beats.dtype)
         doubled[::2] = beats

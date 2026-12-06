@@ -16,7 +16,7 @@ from starlette.applications import Starlette
 from starlette.routing import Mount
 
 from selecta import db, mix
-from selecta.analysis.song import _at_corrected_tempo
+from selecta.analysis.song import EXTRA_BAR_ARRAYS, _at_corrected_tempo, _extra_bars
 from selecta.api import FreshFiles, create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.planner import reel
@@ -414,6 +414,28 @@ def test_half_time_means_half_the_beats_and_every_bar_still_exists():
     assert changed["bar_starts"].max() < changed["beats"].size
     assert changed["energy_bars"].shape[0] == changed["bar_starts"].size
     assert sections[0]["end_bar"] == 2
+
+
+def test_a_corrected_tempo_moves_every_bar_array_with_the_bars_so_the_song_keeps_them():
+    """T-20261204-5e2a: vocals, keyness, brightness, sub-bass and tone used to keep the old bar
+    count, so the song dropped them as unreadable."""
+    features = _features(beats=17)
+    bars = features["bar_starts"].size
+    for name in EXTRA_BAR_ARRAYS:
+        features[name] = np.arange(bars, dtype=float) + 10
+    features["rms_db_bars"] = np.zeros(bars)
+    features["tone_low_bars"] = np.zeros(bars + 1)  # never fitted the bars: dropped, not stretched
+    kept = set(EXTRA_BAR_ARRAYS) - {"tone_low_bars"}
+    doubled, _ = _at_corrected_tempo(features, [], 80.0, 160.0)
+    halved, _ = _at_corrected_tempo(features, [], 160.0, 80.0)
+    for changed in (doubled, halved):
+        count = changed["bar_starts"].size
+        assert count != bars
+        assert changed["rms_db_bars"].shape == (count,)
+        assert set(_extra_bars(changed, count)) == kept
+        assert "tone_low_bars" not in changed
+    assert list(doubled["vocal_bars"][:4]) == [10, 10, 11, 11]
+    assert list(halved["vocal_bars"]) == [10, 12, 14]
 
 
 def test_any_other_correction_only_changes_what_the_tempo_is_called():

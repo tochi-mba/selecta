@@ -2,7 +2,7 @@
 id: T-20261204-5e2a
 title: _at_corrected_tempo drops the extra bar arrays
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-04
