@@ -29,6 +29,7 @@ const NOT_SHOWN: Record<string, string> = {
   CONFIRM_COPY: 'the default words; every ConfirmDialog specimen without its own labels shows them',
   // ui/densityMorph.ts
   chooseDensity: 'changes the rows preference; the compact rows it leads to are shown here through data-density',
+  withPageFeel: 'loads the app roots with the feel page sheets; it draws nothing',
   // ui/CopyButton.tsx
   COPIED_MS: 'how long the copy button shown here says Copied', COPY_REFUSED: 'the words it says when a browser refuses',
   // ui/controls.tsx
