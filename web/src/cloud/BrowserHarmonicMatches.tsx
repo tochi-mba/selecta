@@ -16,7 +16,7 @@ import type { AccountProgress, BrowserAudition, BrowserDiscovery, ChordAudition,
 import { chordSteps, makeChordAudition } from './harmonicAudition';
 import { accountWords, elsewhereWords, emptyWords, introWords } from './harmonicWords';
 import { PageLink } from '../shell/PageLink';
-import { RestingPair, useFeelAlive } from '../views/Links';
+import { RestingPair, useFeelAlive, usePairsInLine } from '../views/Links';
 import { LucyHookButton } from '../views/LucyHookButton';
 import { AnswerBar, ChordPills, MatchDeckHead, signedShift } from '../views/MatchDeck';
 
@@ -116,15 +116,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home, upload =
   useVisiblePoll(catchUp, CATCH_UP_MS, whole && comparing && !background);
 
   // the pair being looked at stays put until it is answered or skipped
-  const showing = useRef<number | undefined>(undefined);
-  const before = showing.current !== undefined && !skipped.includes(showing.current) ? showing.current : undefined;
-  const waiting = items
-    .filter((row) => row.status === 'new')
-    .sort((a, b) => Number(skipped.includes(a.id)) - Number(skipped.includes(b.id)) || Number(b.id === before) - Number(a.id === before));
-  const answered = items.filter((row) => row.status !== 'new');
-  const item = waiting[0];
-  showing.current = item?.id;
-  const following = waiting[1];
+  const { waiting, answered, item, following, showing } = usePairsInLine(items, skipped);
   // an account pair is a chord match: with cloud.harmonic_matches it is heard as the Desktop's is
   const fromAccount = item?.payload.method === 'chord_sequence_account';
   const chordsHere = !!item && fromAccount && whole;

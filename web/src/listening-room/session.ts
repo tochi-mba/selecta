@@ -11,6 +11,8 @@
  * browser engine plays the transition on this device with the options the variant names.
  */
 
+import { seededRandom } from '../random';
+
 export const SESSION_SCHEMA = 1;
 export const RESULTS_SCHEMA = 'selectadj.listening-room.results/1';
 /** At most this many transitions in one session. */
@@ -129,18 +131,6 @@ export type Session = {
   flags: Record<string, boolean>;
 };
 
-/** A small seeded generator (mulberry32): the same seed always deals the same labels. */
-export function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** Fisher-Yates with the seeded generator: stable for a seed, a real shuffle across seeds. */
 export function shuffled<T>(items: readonly T[], random: () => number): T[] {
   const out = [...items];
@@ -153,7 +143,7 @@ export function shuffled<T>(items: readonly T[], random: () => number): T[] {
 
 /** Which variant each label plays for every trial, dealt from one seed in trial order. */
 export function dealLabels(seed: number, variantIds: readonly (readonly [string, string])[]): Record<Label, string>[] {
-  const random = seeded(seed);
+  const random = seededRandom(seed);
   return variantIds.map((pair) => {
     const [a, b] = shuffled(pair, random);
     return { A: a, B: b };

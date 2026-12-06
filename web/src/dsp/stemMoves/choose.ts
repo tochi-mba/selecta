@@ -9,6 +9,7 @@
  * as often as it would against them in local mode.
  */
 
+import { seededRandom } from '../../random';
 import { stemArrange } from './arrange';
 import { stemIntertwine } from './intertwine';
 import { vocalRide } from './ride';
@@ -76,18 +77,6 @@ export interface StemChoice {
   weights: Array<{ move: string; weight: number }>;
   /** Why each stem move was left out. */
   refusals: Array<{ move: StemMoveName; reason: string }>;
-}
-
-/** mulberry32: a small seeded generator, uniform in [0, 1). */
-export function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /** Local weights for each stem move under this steering, before the mix's history. */

@@ -84,18 +84,7 @@ export function HarmonicDiscoveries({ secondsToPrepare }: { onListen?: () => voi
   // new pairs turn up in spare time; a hidden tab doesn't ask, and asks at once when it's back
   useVisiblePoll(loadDiscoveries, 15000);
 
-  // A background refresh can bring new pairs in ahead of the one being looked at; that one stays put
-  // until it's answered or skipped, so nobody loses their place (P0099).
-  const pairShowing = useRef<number | undefined>(undefined);
-  const shownBefore = pairShowing.current !== undefined && !skipped.includes(pairShowing.current) ? pairShowing.current : undefined;
-  const waiting = items
-    .filter((item) => item.status === 'new')
-    .sort((a, b) => Number(skipped.includes(a.id)) - Number(skipped.includes(b.id))
-      || Number(b.id === shownBefore) - Number(a.id === shownBefore));
-  const answered = items.filter((item) => item.status !== 'new');
-  const item = waiting[0];
-  pairShowing.current = item?.id;
-  const following = waiting[1];
+  const { waiting, answered, item, following, showing: pairShowing } = usePairsInLine(items, skipped);
 
   const steps = item
     ? [
@@ -652,6 +641,21 @@ function LinksView({ mix, setMixData, setView, notify, status, analysisAvailable
 
 /** Whether any part of the feel is on; Discover's covers, lifts and resting drawing appear only
  * then, so with every app.feel_* flag off the page is exactly as it was. */
+/** The pairs waiting for an answer, the one being looked at first. A background refresh can bring
+ * new pairs in ahead of it; it stays put until it is answered or skipped, so nobody loses their
+ * place (P0099), and skipped pairs go last. `showing` holds the id of the pair on show. Used here
+ * and by the cloud's harmonic matches (cloud/BrowserHarmonicMatches.tsx). */
+export function usePairsInLine<T extends { id: number; status: string }>(items: readonly T[], skipped: readonly number[]) {
+  const showing = useRef<number | undefined>(undefined);
+  const before = showing.current !== undefined && !skipped.includes(showing.current) ? showing.current : undefined;
+  const waiting = items
+    .filter((row) => row.status === 'new')
+    .sort((a, b) => Number(skipped.includes(a.id)) - Number(skipped.includes(b.id)) || Number(b.id === before) - Number(a.id === before));
+  const answered = items.filter((row) => row.status !== 'new');
+  showing.current = waiting[0]?.id;
+  return { waiting, answered, item: waiting[0], following: waiting[1], showing };
+}
+
 export function useFeelAlive(): boolean {
   return useSyncExternalStore(onFeelChange, () => feelParts().length > 0, () => false);
 }

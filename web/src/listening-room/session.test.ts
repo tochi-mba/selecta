@@ -3,8 +3,9 @@ import { playedFrom, scheduledSpan } from './audition';
 import {
   AFTER, allowedVerdicts, answerOf, BEFORE, chooseTransitions, chooseVerdict, countReplay, createSession, dealLabels, goTo, leaveSession,
   loadSession, nextOpen, outcomeOf, playedWords, recordFailure, recordPlayed, resultsJson, resultsText, RESULTS_SCHEMA, saveSession,
-  seeded, sessionKey, setNote, shuffled, tally, toggleReason, type MixSong, type Session, type StorageLike,
+  sessionKey, setNote, shuffled, tally, toggleReason, type MixSong, type Session, type StorageLike,
 } from './session';
+import { seededRandom as seeded } from '../random';
 
 const song = (id: number): MixSong => ({ song_id: id, title: `Song ${id}`, artist: `Artist ${id}`, duration: 200 });
 const mixOf = (count: number) => Array.from({ length: count }, (_, index) => song(index + 1));

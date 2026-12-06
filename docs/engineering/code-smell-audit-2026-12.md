@@ -130,6 +130,31 @@ Guards so these do not come back are part of T-20261206-6b90: a test that fails 
 - `ui/Icon.tsx` and `views/WorkshopPanels.tsx`: 1
 - `business/copy/console.ts` and `business/copy/hours.ts`: 1
 
+#### What became of each pair (to-do clear, 6 Dec 2026, T-20261206-6984)
+
+Shared where the copies meant the same thing:
+
+- `media/derived.ts` and `media/store.ts` (and a third copy in `media/artStore.ts`): the IndexedDB wrappers `settled` and `committed` live once in `media/idb.ts`.
+- `App.tsx` and `cloud/serverFreeControls.tsx`: one keyboard shortcuts dialog, `shell/ShortcutsDialog.tsx`.
+- `dsp/stemMoves/arrange.ts` and `dsp/stemMoves/intertwine.ts`: the hand-over to native playback is `windowPlayback` in `dsp/stemMoves/types.ts`, beside one `isRefusal` for every move and the chooser.
+- `cloud/uploadPage/uploadKeep.ts` and `cloud/uploadPage/uploadRun.ts`: reading songs again is `waitingToRead` and `takeReadBack` in `cloud/uploadPage/uploadHandles.ts`.
+- `business/library/OrgLibrary.tsx` and `business/venue/VenueActivity.tsx`: a failed read with Retry is `business/components/LoadFailed.tsx`, used by four more business pages that drew it by hand.
+- `cloud/deviceMusicDiscoveries.ts` and `dsp/stemMoves/choose.ts`: the seeded generator (mulberry32), which the rerun also found in `listening-room/session.ts`, is `random.ts`.
+- Found on the rerun: `cloud/BrowserHarmonicMatches.tsx` and `views/Links.tsx` (12) share `usePairsInLine` in `views/Links.tsx`.
+- `lucy/types.ts`: `payload` is `EventPayload` (`Record<string, unknown> | null`), not `any`.
+
+Left as they are, because the copies differ on purpose or only look alike once names and strings are masked:
+
+- `business/shell/pages.tsx` with `cloud/CloudSignedIn.tsx`, `views/LucyOverlays.tsx` and `cloud/CloudShellPages.tsx`: one line per page, `lazy(() => import(...).then((m) => ({ default: m.X })))`. The shared part (retry, the updated panel, preloading) is already `lazyPage` in `ui/staleBuild.tsx`.
+- `media/importer.ts` and `media/journalledImport.ts`: the plain and the journalled import (flag `cloud.resilient_import`) land a batch alike but save it differently and say different words; a comment in `importer.ts` says so.
+- Word and status tables: `cloud/browserMoves.ts`, `views/LucyActionCard.tsx`, `lucy/words.ts`, `dsp/seamScript.ts`, `views/ExportJobs.tsx`, `cloud/onboarding/OnboardingSpine.tsx`, `state/readiness.ts`, `state/workState.ts` (itself filed as T-20261206-9028), `ui/controls.tsx`, and the copy files `business/copy/shell.ts`, `venue.ts`, `staff.ts`, `console.ts`, `hours.ts` and `copy.ts`. Each table says different things.
+- Registers: `state/pollingPolicy.ts` with `state/shortcuts.ts` and `views/spectrumVisuals.ts`.
+- Number and path tables: `dsp/analysis/beatThis/spectrogram.ts` with `rooms/qr.ts`, and `ui/Icon.tsx` with `views/WorkshopPanels.tsx`.
+- `business/console/BillingPage.tsx` and `business/console/UsagePage.tsx`: two tables with different columns.
+- Import blocks only: `business/content/ContentTools.tsx` with `business/rooms/RoomSettings.tsx`, and `business/onboarding/OnboardingPage.tsx` with `views/Workshop.tsx`.
+- `admin/BulkGrant.tsx` with `admin/Segments.tsx`, and `admin/CustomersPage.tsx` with `admin/StaffOrganization.tsx`: new admin pages from the same day with the same dry-run flow and table shape but different routes, columns and words; left to the admin work.
+- No longer sharing a window on the rerun: `cloud/deviceMusicRequest.ts` with `cloud/deviceMusicRequests.ts`, `listening-room/session.ts` with `state/pollingPolicy.ts`, and the `views/LibraryRow.tsx`, `cloud/Gate.tsx` and `cloud/CloudApp.tsx` pairs.
+
 ### Web exports used nowhere
 
 - `cloud/accountOrder.ts` ORDER_MOST
