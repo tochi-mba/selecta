@@ -225,6 +225,16 @@
       "default": true,
       "kind": "ops",
       "owner": "platform"
+    },
+    "admin.todo_page": {
+      "label": "Staff console: the To-do page",
+      "about": "A To-do page in the console lists the repo's to-do items (docs/todo/items, one Markdown file each), read only: filtered by status (every item not done or dropped by default), area and who, with a search over the id, title and text, each item's fields and its words. Adding, closing and editing items stays in the repo (scripts/todo.py). The service image copies the items in, so the page shows the list as it was when the running build was made; the files are read at most once a minute. Needs platform.dashboard.read. Off: the page and its route are gone.",
+      "requires": ["admin.console"],
+      "routes": ["GET /api/admin/todo"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
     }
   }
 }

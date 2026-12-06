@@ -56,6 +56,8 @@ function answer(method: string, path: string): [number, unknown] {
   if (path === '/api/admin/staff/workos') return [200, { connected: true, organization_id: 'org_staff', no_role: 0, invitations: [], mfa: { staff: 1, with_factor: 1, policy: 'Set in the WorkOS dashboard.' },
     members: [{ id: 'om_1', user_id: 'user_me', email: 'me@example.test', status: 'active', role: 'member', created_at: 1, selecta_user_id: 'me', roles: ['owner'], staff: true, you: true, mfa: { factors: 1, types: ['totp'] } }],
     missing: [{ user_id: 'u3', email: 'cover@example.test', roles: ['support'] }] }];
+  if (path.startsWith('/api/admin/todo')) return [200, { found: true, total: 1, areas: ['admin', 'billing'], counts: { open: 1, doing: 0, blocked: 0, done: 4, dropped: 1 },
+    items: [{ id: 'T-20261124-6448', title: 'A read-only To-do page', area: 'admin', status: 'open', priority: 'later', who: 'claude', created: '2026-11-24', source: 'doc 07b', commit: '', body: 'The owner asked for it.', cut: false }] }];
   if (path === '/api/admin/staff/workos/members') return [201, { member: true, membership_id: 'om_2', changed: true }];
   if (path === '/api/admin/staff/workos/invitations') return [201, { id: 'invitation_1', email: 'later@example.test', state: 'pending' }];
   if (path === '/api/admin/flags') return [200, { flags: [{ id: 'rooms', area: 'Cloud services', label: 'Rooms', about: 'Request rooms.', core: false, targetable: true, build_on: true, kind: 'release', requires: [], rules: [] },
@@ -120,12 +122,12 @@ describe('entering the console', () => {
   it('shows only the pages the roles can read, and hides a page whose flag is off', async () => {
     permissions = ['platform.dashboard.read', 'jobs.read', 'accounts.list', 'flags.read', 'business.pilots.create'];
     const nav = await enter('/admin', { 'business.pilots': false });
-    expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Customers', 'Must-have survey', 'Jobs', 'Workers', 'Service health', 'Flags', 'Emergency', 'Communications', 'System']);
+    expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Customers', 'Must-have survey', 'Jobs', 'Workers', 'Service health', 'Flags', 'Emergency', 'Communications', 'System', 'To-do']);
   });
 
   it('hides Workers when its flag is off and the rest of the sidebar closes up', async () => {
     permissions = ['platform.dashboard.read', 'jobs.read', 'flags.read'];
-    const nav = await enter('/admin', { 'admin.workers': false, 'admin.service_health': false });
+    const nav = await enter('/admin', { 'admin.workers': false, 'admin.service_health': false, 'admin.todo_page': false });
     expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Must-have survey', 'Jobs', 'Flags', 'Emergency', 'Communications', 'System']);
   });
 
@@ -271,6 +273,20 @@ describe('staff and security', () => {
     const table = await screen.findByRole('region', { name: 'Role matrix' });
     expect(within(table).getByText('Suspend an account.')).toBeInTheDocument();
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Power', 'Owner', 'Admin', 'Support', 'Billing']);
+  });
+});
+
+describe('the To-do page', () => {
+  it('lists the repo’s items read only, with the filters in the address', async () => {
+    const nav = await enter('/admin/todo');
+    expect(nav.getByRole('link', { name: 'To-do' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByText('A read-only To-do page')).toBeInTheDocument();
+    expect(screen.getByText(/1 not done yet: 1 open, 0 doing, 0 blocked\. 4 done, 1 dropped\./)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Area'), 'admin');
+    await waitFor(() => expect(window.location.search).toBe('?area=admin'));
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/admin/todo?area=admin')).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Make changes' })).toBeInTheDocument();
+    expect(writes()).toEqual([]);
   });
 });
 

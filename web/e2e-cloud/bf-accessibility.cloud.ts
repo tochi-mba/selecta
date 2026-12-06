@@ -199,6 +199,8 @@ test('the staff console pages pass WCAG AA', async ({ page, request }) => {
     ['site.admin.covers', 'Catalogue covers'],
     ['site.admin.emergency', 'Emergency'], ['site.admin.security', 'Staff and security'],
     ['site.admin.communications', 'Communications'], ['site.admin.system', 'System'],
+    // admin.todo_page is on by default: the repo's to-do list, read only (T-20261124-6448)
+    ['site.admin.todo', 'To-do'],
   ] as const) {
     await nav.getByRole('link', { name: label, exact: true }).click();
     await expect(nav.getByRole('link', { name: label, exact: true })).toHaveAttribute('aria-current', 'page');

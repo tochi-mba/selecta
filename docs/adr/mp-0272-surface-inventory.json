@@ -429,6 +429,19 @@
    "gap": "The business pilot controls require a seeded privileged admin session; automated axe coverage is still pending."
   },
   {
+   "id": "site.admin.todo",
+   "site": "admin",
+   "path": "/admin/todo",
+   "owner": [
+    "web/src/admin/TodoPage.tsx"
+   ],
+   "states": [
+    "initial"
+   ],
+   "denominator": 1,
+   "axe": "web/e2e-cloud/bf-accessibility.cloud.ts"
+  },
+  {
    "id": "site.business.harness",
    "site": "business",
    "path": "/business-harness.html",

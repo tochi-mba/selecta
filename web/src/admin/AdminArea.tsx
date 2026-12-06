@@ -19,10 +19,11 @@ import { StaffPage } from './StaffPage';
 import { SurveyPage } from './SurveyPage';
 import { ServiceHealthPage } from './ServiceHealthPage';
 import { SystemPage } from './SystemPage';
+import { TodoPage } from './TodoPage';
 import { WorkersPage } from './WorkersPage';
 import './admin.css';
 
-export type AdminPage = 'overview' | 'customers' | 'billing' | 'survey' | 'jobs' | 'workers' | 'health' | 'ai' | 'flags' | 'content' | 'covers' | 'emergency' | 'security' | 'communications' | 'system' | 'pilots';
+export type AdminPage = 'overview' | 'customers' | 'billing' | 'survey' | 'jobs' | 'workers' | 'health' | 'ai' | 'flags' | 'content' | 'covers' | 'emergency' | 'security' | 'communications' | 'system' | 'pilots' | 'todo';
 
 /** The pages (doc 07b §7B.4), each shown only to roles that can read it and when its flag is on. */
 export const PAGES: { id: AdminPage; label: string; needs: string; flag?: string }[] = [
@@ -50,6 +51,8 @@ export const PAGES: { id: AdminPage; label: string; needs: string; flag?: string
   { id: 'communications', label: 'Communications', needs: 'platform.dashboard.read' },
   { id: 'system', label: 'System', needs: 'platform.dashboard.read' },
   { id: 'pilots', label: 'Business pilots', needs: 'business.pilots.create', flag: 'business.pilots' },
+  // The repo's to-do list, read only (admin.todo_page).
+  { id: 'todo', label: 'To-do', needs: 'platform.dashboard.read', flag: 'admin.todo_page' },
 ];
 
 export function adminPageFor(pathname: string): AdminPage {
@@ -209,6 +212,7 @@ export default function AdminArea({ token, onLeave, origin, email, features, onS
             {current?.id === 'communications' && <CommsPage />}
             {current?.id === 'system' && <SystemPage />}
             {current?.id === 'pilots' && <PilotsPage api={api} />}
+            {current?.id === 'todo' && <TodoPage route={location} />}
           </main>
         </div>
         {overlay === 'help' && current && <HelpPanel page={current.id} onClose={() => setOverlay(null)} onTour={() => setOverlay('tour')} onWelcome={() => { setOverlay(null); setWelcome(true); }} />}

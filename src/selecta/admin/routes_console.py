@@ -29,6 +29,7 @@ from selecta.admin import (
     http,
     safety,
     stripe_admin,
+    todo_list,
     workos_admin,
     workos_staff,
 )
@@ -472,6 +473,16 @@ def install_routes(app: FastAPI, *, engine: Engine,
     @app.get("/api/admin/system")
     def admin_system(request: Request, claims: SignedIn):
         return run(request, claims, console_reads.system)
+
+    @app.get("/api/admin/todo")
+    def admin_todo(request: Request, claims: SignedIn,
+                   status: str = Query(default="", max_length=16),
+                   area: str = Query(default="", max_length=32),
+                   who: str = Query(default="", max_length=16),
+                   q: str = Query(default="", max_length=200)):
+        # admin.todo_page: the repo's docs/todo items, read only
+        return run(request, claims, lambda conn, actor: todo_list.todo(
+            conn, actor, status=status, area=area, who=who, q=q))
 
     # --- staff ---------------------------------------------------------------------------------
 

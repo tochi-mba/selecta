@@ -84,6 +84,7 @@ STAFF_ONLY = {
     ("GET", "/api/admin/settings"),
     ("GET", "/api/admin/staff"),
     ("GET", "/api/admin/staff/workos"),
+    ("GET", "/api/admin/todo"),
     ("GET", "/api/admin/system"),
     ("POST", "/api/admin/alerts/{alert_id}/acknowledge"),
     ("POST", "/api/admin/audit-export"),
