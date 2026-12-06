@@ -2,7 +2,7 @@
 id: T-20261130-507d
 title: Cloud harmonic audition: both at once for matches in different keys
 area: library
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-30

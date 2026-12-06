@@ -247,6 +247,16 @@
       "default": true,
       "kind": "release",
       "owner": "library"
+    },
+    "cloud.harmonic_both_keys": {
+      "label": "Both at once for chord matches in two keys",
+      "about": "Hearing one of the account's chord matches in the browser offers its fourth stage, both songs at once, for a match in two keys too: the second song is fitted to the first's length and moved to the first one's key by the browser's own pitch shifter (the render's key move, every beat kept where it was), as SelectaDJ on a computer does. All of it happens on this device. Where the shifter can't load, the stage is left out. Off: both at once only when the two keys already match, as before.",
+      "requires": ["cloud.harmonic_matches"],
+      "surfaces": ["discover.harmonic"],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
     }
   }
 }
