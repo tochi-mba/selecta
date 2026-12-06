@@ -2,7 +2,7 @@
 id: T-20261125-48ce
 title: Re-point a moved song by its audio id
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25
