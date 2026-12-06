@@ -14,6 +14,7 @@
 import { ApiError, call, h, Song, songLine } from '../../rooms/dom';
 import { icon } from '../parts';
 import { VIBE_ORDER, VIBE_WORDS, type VibeDirection, type VibePulse } from '../../rooms/vibeWords';
+import { recapTitle } from '../../rooms/recapTitle';
 import * as keeps from './keeps';
 
 export type Features = { keeps?: boolean; reactions?: boolean; rounds?: boolean; dedications?: boolean; recap?: boolean; vibe?: boolean };
@@ -423,8 +424,9 @@ export function round(view: RoomView): HTMLElement | null {
 /** The room's totals as a card: the first line is its title, the rest are the numbers. */
 export function recapCard(lines: readonly string[]): HTMLElement | null {
   if (lines.length < 2) return null;
-  return h('section', { className: 'g-section g-recap', 'aria-label': 'Tonight in numbers', 'data-key': 'recap' },
-    h('h2', {}, 'Tonight in numbers'),
+  const title = recapTitle(lines);
+  return h('section', { className: 'g-section g-recap', 'aria-label': title, 'data-key': 'recap' },
+    h('h2', {}, title),
     h('ul', { className: 'g-list g-recap-list' }, ...lines.slice(1).map((line, index) => h('li', { 'data-key': `recap-${index}` }, line))));
 }
 

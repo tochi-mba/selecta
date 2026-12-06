@@ -10,6 +10,7 @@
 
 import { h } from '../rooms/dom';
 import { vibeLine } from '../rooms/vibeWords';
+import { recapTitle } from '../rooms/recapTitle';
 import type { Pulse, Round } from '../guest/social/social';
 
 const SPACE = 'http://www.w3.org/2000/svg';
@@ -54,7 +55,7 @@ export function line(pulse: Pulse | undefined): HTMLElement | null {
 export function recap(roomName: string | null, lines: readonly string[], brand: HTMLElement): HTMLElement {
   return h('section', { className: 'd-pair d-recap', id: 'd-recap' },
     brand,
-    h('h1', {}, 'Tonight in numbers'),
+    h('h1', {}, recapTitle(lines)),
     h('p', { className: 'd-lede' }, roomName ? `${roomName} has ended. Thanks for coming.` : 'Thanks for coming.'),
     h('ul', { className: 'd-recap-list' }, ...lines.slice(1).map((one) => h('li', {}, one))));
 }

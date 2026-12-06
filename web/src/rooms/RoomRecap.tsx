@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Action } from '../ui/controls';
 import { CopyButton } from '../ui/CopyButton';
+import { recapTitle } from './recapTitle';
 
 // Tonight in numbers, for the host (ADR-0488, flag `rooms.recap`): the totals of the rooms this
 // account has hosted, above the form that opens the next one. The newest is open; older ones
@@ -36,7 +37,7 @@ function drawImage(lines: readonly string[]): string {
   return canvas.toDataURL('image/png');
 }
 
-const nameOf = (lines: readonly string[]) => (lines[0] ?? '').replace(/: tonight in numbers$/, '');
+const nameOf = (lines: readonly string[]) => (lines[0] ?? '').replace(/: (tonight|the party) in numbers$/, '');
 
 function Numbers({ lines, tell }: { lines: string[]; tell: Tell }) {
   const saveImage = async () => {
@@ -44,14 +45,14 @@ function Numbers({ lines, tell }: { lines: string[]; tell: Tell }) {
     if (!url) { tell('This browser can’t draw the image.', true); return; }
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'tonight-in-numbers.png';
+    link.download = recapTitle(lines) === 'Tonight in numbers' ? 'tonight-in-numbers.png' : 'the-party-in-numbers.png';
     link.click();
   };
   return (
     <>
       <ul className="room-list">{lines.slice(1).map((line) => <li key={line}>{line}</li>)}</ul>
       <div className="room-open-row">
-        <CopyButton type="button" text={() => lines.join('\n')} said="Tonight in numbers copied." refused="Couldn’t copy here. Select the lines and copy them.">Copy as text</CopyButton>
+        <CopyButton type="button" text={() => lines.join('\n')} said={`${recapTitle(lines)} copied.`} refused="Couldn’t copy here. Select the lines and copy them.">Copy as text</CopyButton>
         <Action type="button" className="quiet" run={saveImage}>Save image</Action>
       </div>
     </>
@@ -73,7 +74,7 @@ export function RoomRecap({ api, workspaceId, tell }: { api: Api; workspaceId: s
   const [newest, ...older] = kept;
   return (
     <section className="room-card room-recap" aria-labelledby="recap-title" data-testid="room-recap">
-      <h3 id="recap-title">Tonight in numbers</h3>
+      <h3 id="recap-title">{recapTitle(newest.lines)}</h3>
       <p className="room-help">{nameOf(newest.lines)} has ended. These are its totals; no guest is named.</p>
       <Numbers lines={newest.lines} tell={tell} />
       {older.map((one) => (
