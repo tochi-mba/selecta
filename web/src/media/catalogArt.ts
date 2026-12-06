@@ -51,7 +51,7 @@ const GATHER_MS = 120;
 const PENDING_AGAIN_MS = 20_000;
 const PENDING_TRIES = 3;
 /** An answer is read again after this: half the hour the server lets a browser keep an image. */
-const ANSWER_TTL_MS = 30 * 60_000;
+export const ANSWER_TTL_MS = 30 * 60_000;
 /** A failed read is tried again after this, doubling each time up to `RETRY_MAX_MS`. */
 const RETRY_BASE_MS = 5_000;
 const RETRY_MAX_MS = 10 * 60_000;
@@ -168,6 +168,19 @@ function tell(book: Book, songId: number): void {
   for (const listener of book.listeners.get(songId) ?? []) {
     try { listener(); } catch { /* one cover never stops the others */ }
   }
+  if (book !== lastBook) return;
+  for (const listener of [...changeListeners]) {
+    try { listener(songId); } catch { /* the lock screen never stops a cover */ }
+  }
+}
+
+/** Told of every song whose answer changed in the book the page's covers ask through, so the lock
+ * screen (outside React) drops a cover staff hid while its song plays (T-20261125-cb9d). */
+const changeListeners = new Set<(songId: number) => void>();
+
+export function onCatalogCoverChange(listener: (songId: number) => void): () => void {
+  changeListeners.add(listener);
+  return () => { changeListeners.delete(listener); };
 }
 
 function keep(book: Book, song: CatalogSong): void {
@@ -290,6 +303,14 @@ const matchedCover = (song: CatalogSong | undefined): { url: string; hue: number
   const url = song?.state === 'matched' ? catalogImageUrl(song.art?.url) : null;
   return url ? { url, hue: song?.art?.hue ?? null } : null;
 };
+
+/** The catalogue's cover for a song as known now, without asking: undefined when nothing is known
+ * (or still being looked up), null when the catalogue has no cover to show for it. */
+export function peekCatalogCover(songId: number): { url: string; hue: number | null } | null | undefined {
+  const song = lastBook?.songs.get(songId);
+  if (!song || song.state === 'pending') return undefined;
+  return matchedCover(song);
+}
 
 /** The catalogue's cover for a song outside React, by the same rule as useCatalogArt. It resolves
  * once the answer is known, or with what is known after `waitMs`; null while the flag is off, in
