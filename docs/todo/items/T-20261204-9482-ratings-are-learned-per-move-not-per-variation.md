@@ -2,7 +2,7 @@
 id: T-20261204-9482
 title: Ratings are learned per move, not per variation
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-04

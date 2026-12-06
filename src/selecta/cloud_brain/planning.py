@@ -21,6 +21,7 @@ its planner reads none of them.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 from collections.abc import Sequence
@@ -110,17 +111,18 @@ def pool(
     if move is not None and move not in all_recipes():
         raise PlanningRefused("unknown_move", "That isn't a move SelectaDJ can plan.")
     chords = memory.chords_line_up(a.id, b.id) if memory is not None else None
-    ranked = enumerate_candidates(
-        a,
-        b,
-        move,
-        exits=exits_after(a, leave_after),
-        used_moves=used_moves,
-        recent_moves=recent_moves,
-        avoid_moves=frozenset(avoid_moves) if avoid_moves else None,
-        preferred_moves=frozenset(preferred_moves) if preferred_moves else None,
-        chords=leaving_after(chords, a, leave_after),
-    )
+    with _tasting(memory):
+        ranked = enumerate_candidates(
+            a,
+            b,
+            move,
+            exits=exits_after(a, leave_after),
+            used_moves=used_moves,
+            recent_moves=recent_moves,
+            avoid_moves=frozenset(avoid_moves) if avoid_moves else None,
+            preferred_moves=frozenset(preferred_moves) if preferred_moves else None,
+            chords=leaving_after(chords, a, leave_after),
+        )
     allowed = styles_for_language(language) if move is None and language else None
     if allowed is not None:
         ranked = [one for one in ranked if one.recipe.name in allowed] or ranked
@@ -169,6 +171,13 @@ def fingerprint(options: Sequence[Option]) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _tasting(memory: SeamMemory | None) -> contextlib.AbstractContextManager[None]:
+    """Variations chosen leaning by the workspace's ratings of them (`SeamMemory.tasting`), as
+    the Desktop's studio chooses them, so a script sent to a device plays the variation the
+    member's ratings lean to."""
+    return memory.tasting() if memory is not None else contextlib.nullcontext()
+
+
 def _entry(
     index: int,
     candidate: Candidate,
@@ -176,6 +185,7 @@ def _entry(
     b: SongInfo,
     scripted: bool,
     leave_after: float | None = None,
+    memory: SeamMemory | None = None,
 ) -> dict:
     entry: dict[str, Any] = {
         "index": index,
@@ -184,7 +194,8 @@ def _entry(
         "reasons": list(candidate.reasons),
     }
     if scripted:
-        script = script_of(candidate, a, b, leave_after)
+        with _tasting(memory):
+            script = script_of(candidate, a, b, leave_after)
         entry["script"] = script
         entry["has_script"] = script is not None
     return entry
@@ -230,10 +241,10 @@ def candidates(
         "fingerprint": fingerprint(options),
         "scripted": min(scripts, len(ranked)),
         "options": [
-            _entry(index, candidate, a, b, index < scripts, leave_after)
+            _entry(index, candidate, a, b, index < scripts, leave_after, memory)
             for index, candidate in enumerate(ranked)
         ],
-        "fallback": _entry(-1, safe, a, b, True, leave_after),
+        "fallback": _entry(-1, safe, a, b, True, leave_after, memory),
     }
 
 
@@ -271,7 +282,7 @@ def one_script(
         )
     if not 0 <= index < len(ranked):
         raise PlanningRefused("no_such_option", "There's no option at that place in the list.")
-    return _entry(index, ranked[index], a, b, True, leave_after)
+    return _entry(index, ranked[index], a, b, True, leave_after, memory)
 
 
 def _traits(songs: list[SongInfo], years: dict[int, int] | None = None):
@@ -308,20 +319,21 @@ def order(
             suits=[song.id for song in fits],
         )
     try:
-        planned, seams = build_vibe(
-            vibe,
-            songs,
-            traits,
-            phrases or {},
-            min(int(count), MAX_COUNT),
-            start,
-            seed=seed,
-            memory=(memory or SeamMemory()).read_taste(songs),
-            mix_language=language if language != "balanced" else None,
-            end_id=end,
-            stems=stems,
-            energy_arc=energy_arc,
-        )
+        with _tasting(memory):
+            planned, seams = build_vibe(
+                vibe,
+                songs,
+                traits,
+                phrases or {},
+                min(int(count), MAX_COUNT),
+                start,
+                seed=seed,
+                memory=(memory or SeamMemory()).read_taste(songs),
+                mix_language=language if language != "balanced" else None,
+                end_id=end,
+                stems=stems,
+                energy_arc=energy_arc,
+            )
     except ValueError as problem:
         raise PlanningRefused("cannot_plan", str(problem)) from problem
     # how the planner rates each hand-off it planned (first_listen.py), for the first-listen recap

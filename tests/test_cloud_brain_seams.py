@@ -23,6 +23,7 @@ from selecta import flags
 from selecta.cloud_brain.seams_routes import device_seam_key
 from selecta.engine_store import EngineStore
 from selecta.engine_store import seams as stored
+from selecta.planner_core.memory import SeamMemory
 
 FINGERPRINT = "c" * 64
 
@@ -126,6 +127,20 @@ def test_a_reported_seam_is_kept_seen_rated_and_learned_from(cloud):
     assert order.status_code == 200, order.text
 
 
+def test_a_reported_variation_is_what_the_members_rating_teaches(cloud):
+    """T-20261204-9482: a device names the variation its clip was made with."""
+    client, (a, b, *_rest) = cloud["client"], cloud["ids"]
+    body = _report(a, b, _device(client, ALICE), move="backspin", variation="one-gentle-dragged")
+    key, answer = _put(client, ALICE, body)
+    assert answer.status_code == 200, answer.text
+    client.post(f"/api/seams/{key}/rate", headers=_auth(ALICE), json={"rating": "bad"})
+    store = EngineStore(cloud["engine"], _workspace(cloud))
+    memory = SeamMemory.from_states(stored.records(store))
+    assert memory.variation_tastes() == {("backspin", "one-gentle-dragged"): pytest.approx(0.8)}
+    odd = _put(client, ALICE, {**body, "option": 1, "variation": "Not A Name"})[1]
+    assert odd.status_code == 422
+
+
 def test_a_report_is_refused_when_it_names_what_it_must_not(cloud):
     client, (a, b, *_rest) = cloud["client"], cloud["ids"]
     device = _device(client, ALICE)
@@ -205,11 +220,16 @@ def test_the_hosted_adapter_keeps_a_cloud_studio_seam_as_the_workers(cloud):
         worker_id="worker-1",
         implementation="python-render-2",
         passed=True,
+        variations={"echo_out": {"name": "tempo-long", "words": "rings on"}},
     )
     assert kept is not None
     (row,) = stored.known(store, wanted=[kept])
     assert row["source"] == "worker" and row["attestations"][0]["studio"] == "worker"
     assert row["song_a"] == cloud["ids"][0] and row["duration"] == 20.0
+    # its ratings are learned by the variation it was made with (T-20261204-9482)
+    stored.rate(store, kept, "bad", rated_by="someone")
+    memory = SeamMemory.from_states(stored.records(store))
+    assert memory.variation_tastes() == {("echo_out", "tempo-long"): pytest.approx(0.8)}
     missing = record_worker_seam(
         store,
         a_sha256="0" * 64,

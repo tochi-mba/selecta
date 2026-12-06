@@ -92,6 +92,8 @@ export async function seamReport(made: MadeSeam, pair: Pair, answer: CandidatesA
     implementation: made.implementation,
     clip_sha256: await clipHash(made.rendered.channels),
     clip_seconds: seconds,
+    // the variation it was made with, which the account learns the member's ratings by
+    ...(made.variation ? { variation: made.variation } : {}),
   };
 }
 

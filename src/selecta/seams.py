@@ -740,7 +740,8 @@ class SeamStore:
             splitting_before = seconds_separating()
             self._quote = None
             try:
-                self.render_now(conn, request)
+                with self.memory.tasting():  # a variation the listener disliked gives way first
+                    self.render_now(conn, request)
                 if request.move != STUDIO_SESSION:
                     # the move's own work, since splitting stems is timed and quoted separately
                     total = time.monotonic() - started
@@ -969,6 +970,7 @@ class SeamStore:
             "placed_bars": script.meta.get("placed_bars"),
             "shape_used": script.meta.get("shape"),
             "arc": script.meta.get("arc"),
+            "variations": script.meta.get("variations") or {},  # what the memory learns by
             "a_source_start": float(script.a_source_start),
             "b_source_end": float(script.b_source_end),
             "duration": float(script.duration),

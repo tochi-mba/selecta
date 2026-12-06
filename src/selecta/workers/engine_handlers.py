@@ -563,6 +563,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
             "why": take.why[:300], "tried": take.tried[:8], "checks": checks_payload,
             **_played(take.rendered.script),
             "techniques": _techniques(take),
+            "variations": _variations(take),
         },
     )
     artifact = ctx.publish("seam", input_hash, output, "seam.flac", provenance=provenance)
@@ -593,6 +594,18 @@ def _techniques(take) -> list[str]:
 
     meta = getattr(take.rendered.script, "meta", None)
     return list(techniques_of(str(take.move), meta if isinstance(meta, Mapping) else None))[:16]
+
+
+def _variations(take) -> dict[str, Any]:
+    """The variations the seam was made with, as its script records them (`variations.META_KEY`):
+    the account's memory learns its ratings by them (`SeamMemory.learn`)."""
+    from selecta.planner_core.variations import META_KEY
+
+    meta = getattr(take.rendered.script, "meta", None)
+    listed = meta.get(META_KEY) if isinstance(meta, Mapping) else None
+    if not isinstance(listed, Mapping):
+        return {}
+    return {str(move): dict(entry) for move, entry in listed.items() if isinstance(entry, Mapping)}
 
 
 def handlers(

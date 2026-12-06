@@ -77,6 +77,9 @@ class SeamReport(BaseModel):
     implementation: str = Field(max_length=64, pattern=DEVICE_IMPLEMENTATION)
     clip_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     clip_seconds: float = Field(gt=0, le=MAX_CLIP_SECONDS)
+    variation: str | None = Field(default=None, max_length=160, pattern=r"^[a-z0-9_-]+$")
+    """The variation of its move the clip was made with (`variations.recorded_name`), which the
+    memory learns the member's ratings by; a device from before this sends none."""
 
     @model_validator(mode="after")
     def sensible(self) -> SeamReport:
@@ -120,6 +123,7 @@ def record_of_report(key: str, body: SeamReport) -> dict[str, Any]:
         "option": body.option,
         "takes": body.tried,
         "implementation": body.implementation,
+        **({"variations": {body.move: {"name": body.variation}}} if body.variation else {}),
     }
 
 

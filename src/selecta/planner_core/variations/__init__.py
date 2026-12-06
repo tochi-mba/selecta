@@ -18,13 +18,20 @@ sound.
 - The planner counts how well the variation fits (`scoring_bonus`, beside the move's context
   bonus in `choose._score`), so a move whose best variation fits well climbs and one whose best
   variation fits badly drops; its plain words join the transition's reasons.
+- The member's Good and Bad on seams made with a variation lean the choice (`tasting`, which a
+  studio sets from `memory.SeamMemory.tasting`): a disliked variation gives way to the next best
+  one before the planner leans away from the move itself, and a liked one is kept.
 
 Pure: reads only `SongInfo` facts, like the rest of the planner core.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+import contextlib
+import contextvars
+import itertools
+import math
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -45,6 +52,12 @@ VARIATION_WEIGHT = 0.1
 either way, less than a playbook's preference (0.06)."""
 STANDARD_FIT = BASE_FIT + HEAD_START
 """Every dimension on today's choice with no evidence either way: a bonus of exactly 0."""
+TASTE_EVIDENCE = 1.0
+"""How far the member's ratings move a variation (`tasting`): this much evidence per unit of the
+log of its taste (`memory.SeamMemory.variation_taste`), so one Bad leans about a good reason
+(`exits.CLEAR`) away from it, two about a fact that decides (`exits.STRONG`) and more, and a Good
+as far toward it, shared among what set it apart from today's shape (`_tasted`). Leaning, never
+forbidding: a variation the pair's facts call for strongly enough stays until more Bads say so."""
 
 FLAGS: Mapping[str, str] = {
     "backspin": "vary.backspin",
@@ -117,22 +130,111 @@ def pick(choices: Sequence[Choice]) -> Choice:
     return best
 
 
+_TASTE: contextvars.ContextVar[Mapping[tuple[str, str], float] | None] = contextvars.ContextVar(
+    "variation_taste", default=None
+)
+
+
+@contextlib.contextmanager
+def tasting(taste: Mapping[tuple[str, str], float]) -> Iterator[None]:
+    """Choose variations leaning by the member's ratings while inside: `taste` holds each rated
+    (move, variation name)'s taste, around 1 (`memory.SeamMemory.variation_tastes`)."""
+    token = _TASTE.set(dict(taste))
+    try:
+        yield
+    finally:
+        _TASTE.reset(token)
+
+
+def taste_of(move: str) -> dict[str, float]:
+    """The rated variations of `move` the member leans away from or toward, by name."""
+    return {
+        name: float(factor)
+        for (rated, name), factor in (_TASTE.get() or {}).items()
+        if rated == move and factor > 0 and abs(factor - 1.0) > 1e-9
+    }
+
+
+def _named(chosen: Sequence[Choice]) -> tuple[str, str]:
+    """A variation's name and words from its choices: the words list the choices that are not
+    today's, and a variation with none is the standard one."""
+    changed = [c.words for c in chosen if not c.standard and c.words]
+    name = "-".join(c.key for c in chosen)
+    return (name if changed else "standard"), ", ".join(changed)
+
+
+def _parsed(name: str, dimensions: Sequence[Sequence[Choice]]) -> list[Choice] | None:
+    """The choices, one per dimension, a variation of these dimensions named `name` was made of,
+    or None when no variation of them has that name (one rated before the move changed)."""
+    if name == "standard":
+        return [next((c for c in choices if c.standard), choices[0]) for choices in dimensions]
+    found: list[Choice] = []
+    rest = name
+    for index, choices in enumerate(dimensions):
+        last = index == len(dimensions) - 1
+        match = next(
+            (
+                choice
+                for choice in sorted(choices, key=lambda c: -len(c.key))
+                if (rest == choice.key if last else rest.startswith(choice.key + "-"))
+            ),
+            None,
+        )
+        if match is None:
+            return None
+        found.append(match)
+        rest = rest[len(match.key) + 1 :]
+    return found
+
+
+def _changes(chosen: Sequence[Choice]) -> frozenset[tuple[int, str]]:
+    """What sets a variation apart from today's shape: its choices that are not today's."""
+    return frozenset((i, c.key) for i, c in enumerate(chosen) if not c.standard and c.words)
+
+
+def _tasted(dimensions: Sequence[Sequence[Choice]], leaning: Mapping[str, float]) -> list[Choice]:
+    """Each dimension's choice where the member's ratings lean: every way of setting the
+    dimensions weighed together. A rated variation's taste moves each way by `TASTE_EVIDENCE` per
+    unit of its log, times the share of what set the rated one apart from today's shape that this
+    way shares (all of it for the very same variation; for today's shape, only today's shape), so
+    a disliked dragged spin leans away from dragging, not only from that one variation. The first
+    of equals, as `pick`, so with nothing rated this is each dimension's best choice."""
+    rated = []
+    for name, factor in leaning.items():
+        made = _parsed(name, dimensions)
+        if made is not None:
+            rated.append((_changes(made), TASTE_EVIDENCE * math.log(factor)))
+    best: tuple[Choice, ...] = ()
+    best_weight = -math.inf
+    for chosen in itertools.product(*dimensions):
+        weight = sum(c.weight for c in chosen)
+        changes = _changes(chosen)
+        for apart, lean in rated:
+            if apart:
+                weight += lean * len(changes & apart) / len(apart)
+            elif not changes:
+                weight += lean
+        if weight > best_weight + 1e-9:
+            best, best_weight = chosen, weight
+    return list(best)
+
+
 def compose(move: str, dimensions: Sequence[Sequence[Choice]], noun: str) -> Variation:
-    """The variation made of each dimension's best choice. Its fit is `BASE_FIT` plus the mean
-    weight of the chosen choices; its words list the choices that are not today's, or say it is
-    the standard `noun`."""
-    chosen = [pick(choices) for choices in dimensions if choices]
+    """The variation made of each dimension's best choice, leaning by the member's ratings of
+    `move`'s variations inside `tasting`. Its fit is `BASE_FIT` plus the mean weight of the chosen
+    choices; its words list the choices that are not today's, or say it is the standard `noun`."""
+    listed = [choices for choices in dimensions if choices]
+    leaning = taste_of(move)
+    chosen = _tasted(listed, leaning) if leaning else [pick(choices) for choices in listed]
     params: dict[str, Any] = {}
     for choice in chosen:
         params.update(choice.params)
     fit = BASE_FIT + (sum(c.weight for c in chosen) / len(chosen) if chosen else HEAD_START)
     fit = min(max(fit, 0.0), 1.0)
-    changed = [c.words for c in chosen if not c.standard and c.words]
-    words = ", ".join(changed)
-    name = "-".join(c.key for c in chosen)
+    name, words = _named(chosen)
     return Variation(
         move=move,
-        name=name if changed else "standard",
+        name=name,
         params=params,
         fit=round(fit, 4),
         words=words,
@@ -179,14 +281,15 @@ def choose(
     or its flag is off (the recipe then builds today's shape). The planner asks for every
     candidate and the recipe again for the one it makes, so answers are kept, holding both songs
     and the flag answers they were made under, so a kept answer is only reused for the very same
-    songs and flags."""
+    songs and flags, and the same ratings of the move's variations (`tasting`)."""
     if not vary_on(move):
         return None
     chooser = _choosers().get(move)
     if chooser is None:
         return None
     states, answers = flags.effective(), flags.bound_answers()
-    key = (move, id(a), id(b), a.id, b.id, exit_cue, entry_cue, int(bars))
+    leaning = tuple(sorted(taste_of(move).items()))
+    key = (move, id(a), id(b), a.id, b.id, exit_cue, entry_cue, int(bars), leaning)
     kept = _CACHE.get(key)
     if (
         kept is not None
@@ -214,6 +317,14 @@ def scoring_bonus(
     return round(VARIATION_WEIGHT * (found.fit - STANDARD_FIT), 4), found.words
 
 
+def recorded_name(listed: object, move: str) -> str | None:
+    """The name of the variation of `move` a script's `META_KEY` entry (or a seam record's copy
+    of it) lists, or None when it lists none."""
+    entry = listed.get(move) if isinstance(listed, Mapping) else None
+    name = entry.get("name") if isinstance(entry, Mapping) else entry
+    return name if isinstance(name, str) and name else None
+
+
 def recorded(meta: Mapping[str, Any], variation: Variation | None) -> dict[str, Any]:
     """`meta` with the variation recorded under `META_KEY`, or `meta` as it was without one."""
     if variation is None:
@@ -230,6 +341,7 @@ __all__ = [
     "HEAD_START",
     "META_KEY",
     "STANDARD_FIT",
+    "TASTE_EVIDENCE",
     "VARIATION_WEIGHT",
     "Choice",
     "Moment",
@@ -239,6 +351,9 @@ __all__ = [
     "moment_for",
     "pick",
     "recorded",
+    "recorded_name",
     "scoring_bonus",
+    "taste_of",
+    "tasting",
     "vary_on",
 ]
