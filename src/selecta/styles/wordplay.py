@@ -32,7 +32,7 @@ from selecta.planner_core.finish import finished
 # pulse and felt_bpm are song facts the planner core plans with; they stay importable from here
 from selecta.planner_core.fit import _HALF_TIME_ABOVE_BPM, felt_bpm, fold_ratio, pulse  # noqa: F401
 from selecta.planner_core.recipes.blend import _low_curves
-from selecta.planner_core.recipes.timing import beat_lock
+from selecta.planner_core.recipes.timing import BlendTiming, beat_lock
 from selecta.render.script import Curve, Echo, Part, TransitionScript, Warp, fade_in, sweep
 
 _LEAD_SECONDS = 6.0
@@ -230,30 +230,9 @@ def _ride(
     bar = a.beats_per_bar
     enter_b = first_word_b.start - _PAD
     word_end = last_word_a.end
-    fold = _fold(a, b)
-    shift, handoff_beat = _handoff_shift(a, b, word_end, first_word_b.start, fold)
-    a_word_beat = float(np.interp(word_end, a.beats, np.arange(a.beats.size)))
-    latest = max(handoff_beat, a_word_beat) + 0.5
-    later_bars = a.bar_starts[a.bar_starts >= latest]
-    if later_bars.size == 0:
-        return None
-    a_end = int(later_bars[0])
-    a_start = a_end - bars * bar
-    if fold == 1.0:
-        timing = beat_lock(a, b, a_start, a_end, a_start + shift)
-    else:
-        # B walks `fold` of its beats for each of A's, the folded lock bar-cue blends use
-        timing = beat_lock(a, b, a_start, a_end, fold * a_start + shift, fold=fold)
+    timing = _ride_timing(a, b, word_end, first_word_b, band_b, bars, tail_seconds)
     if timing is None:
         return None
-    if not _reaches(band_b, float(timing.b_warp.source[0])):
-        return None
-    if tail_seconds > 0:
-        timing.b_warp = Warp(
-            np.append(timing.b_warp.output, timing.b_warp.output[-1] + tail_seconds),
-            np.append(timing.b_warp.source, timing.b_warp.source[-1] + tail_seconds),
-        )
-        timing.duration += tail_seconds
 
     start = timing.overlap_start
     handoff = float(timing.b_warp.output_at(enter_b))
@@ -285,9 +264,7 @@ def _ride(
 
     beat = timing.master_period
     echo_room_beats = max((handoff - voice_end) / beat, 0.0)
-    echo_room = float(np.clip(echo_room_beats / 2.0, 0.0, 1.0))
-    echo_feedback = 0.15 + 0.25 * echo_room
-    echo_wet = 0.1 + 0.18 * echo_room
+    echo = _ring_echo(echo_room_beats, beat)
     swap = start + max(round(bars * _BAND_LEAVES), 1) * bar * beat
     a_low, b_low = _low_curves(swap, beat)
     rise = fade_in(start, band_gone)
@@ -307,13 +284,7 @@ def _ride(
                 (voice_end + _CROSSFADE, 0.0),
             ]
         ),
-        echo=Echo(
-            delay_seconds=beat,
-            feedback=echo_feedback,
-            wet=echo_wet,
-            return_highpass_hz=220.0,
-            damp_lowpass_hz=6500.0,
-        ),
+        echo=echo,
         echo_send=Curve(
             [
                 (last_word - 0.01, 0.0),
@@ -374,9 +345,57 @@ def _ride(
             "voice_end": voice_end,
             "beat_limit_ms": _RIDE_BEAT_LIMIT_MS,
             "echo_room_beats": echo_room_beats,
-            "echo_feedback": echo_feedback,
-            "echo_wet": echo_wet,
+            "echo_feedback": echo.feedback,
+            "echo_wet": echo.wet,
         },
+    )
+
+
+def _ride_timing(
+    a: SongInfo, b: SongInfo, word_end: float, first_word_b: Word, band_b: Stem, bars: int,
+    tail_seconds: float,
+) -> BlendTiming | None:
+    """The beat lock a ride plays on (a step of `_ride`): `bars` of A ending on the first bar
+    after both A's last word and the hand-off, with B placed so its first word follows A's; None
+    when there is no such bar or B's band stem does not reach back far enough."""
+    bar = a.beats_per_bar
+    fold = _fold(a, b)
+    shift, handoff_beat = _handoff_shift(a, b, word_end, first_word_b.start, fold)
+    a_word_beat = float(np.interp(word_end, a.beats, np.arange(a.beats.size)))
+    latest = max(handoff_beat, a_word_beat) + 0.5
+    later_bars = a.bar_starts[a.bar_starts >= latest]
+    if later_bars.size == 0:
+        return None
+    a_end = int(later_bars[0])
+    a_start = a_end - bars * bar
+    if fold == 1.0:
+        timing = beat_lock(a, b, a_start, a_end, a_start + shift)
+    else:
+        # B walks `fold` of its beats for each of A's, the folded lock bar-cue blends use
+        timing = beat_lock(a, b, a_start, a_end, fold * a_start + shift, fold=fold)
+    if timing is None:
+        return None
+    if not _reaches(band_b, float(timing.b_warp.source[0])):
+        return None
+    if tail_seconds > 0:
+        timing.b_warp = Warp(
+            np.append(timing.b_warp.output, timing.b_warp.output[-1] + tail_seconds),
+            np.append(timing.b_warp.source, timing.b_warp.source[-1] + tail_seconds),
+        )
+        timing.duration += tail_seconds
+    return timing
+
+
+def _ring_echo(room_beats: float, beat: float) -> Echo:
+    """The echo a last word rings on with: longer and wetter the more beats of room there are
+    before the next voice, at most from two beats on."""
+    room = float(np.clip(room_beats / 2.0, 0.0, 1.0))
+    return Echo(
+        delay_seconds=beat,
+        feedback=0.15 + 0.25 * room,
+        wet=0.1 + 0.18 * room,
+        return_highpass_hz=220.0,
+        damp_lowpass_hz=6500.0,
     )
 
 
@@ -555,44 +574,12 @@ def phrase_roll(
     fast = grid[-shape.fast_hits :]
     roll_start = to_output(float(following[0]))
 
-    hits: list[Part] = []
-    now = roll_start
-    if shape.phrase_loops:
-        length = end_song - start_song
-        spacing = shape.phrase_pulses * pulse(a)
-        for _ in range(shape.phrase_loops):
-            hits.append(_hit(a, voice_a, now, start_song, min(length, spacing)))
-            now += spacing
-
-    word_length = end_song - word_start
-    word_stage = now
-    a_step = a.period if a.period < _SLOW_BEAT else a.period / 2
-    b_step = 2.0 * float(np.median(np.diff(fast)))
-    progress = np.linspace(0.0, 1.0, shape.word_hits)
-    for spacing in a_step + (b_step - a_step) * progress**shape.acceleration:
-        hits.append(_hit(a, voice_a, now, word_start, min(word_length, float(spacing))))
-        now += float(spacing)
-
-    fast_stage = now
-    landing = now + (enter_b - float(fast[0]))
-    for i, song_time in enumerate(fast):
-        at = landing - (enter_b - float(song_time))
-        next_at = landing - (enter_b - float(fast[i + 1])) if i + 1 < fast.size else landing
-        rising = _FAST_START_LEVEL + (_VOICE_LEVEL - _FAST_START_LEVEL) * i / max(fast.size - 1, 1)
-        room = (next_at - at) * (_LAST_HIT_SHARE if i + 1 == fast.size else 1.0)
-        hits.append(_hit(a, voice_a, at, word_start, min(word_length, room), rising))
+    hits, word_stage, fast_stage, landing = _roll_hits(
+        a, voice_a, shape, start_song, end_song, word_start, enter_b, roll_start, fast
+    )
     ring = hits[-1]
     echo_room_beats = max((landing - ring.gain.times[-1]) / b.period, 0.0)
-    echo_room = float(np.clip(echo_room_beats / 2.0, 0.0, 1.0))
-    echo_feedback = 0.15 + 0.25 * echo_room
-    echo_wet = 0.1 + 0.18 * echo_room
-    ring.echo = Echo(
-        delay_seconds=b.period,
-        feedback=echo_feedback,
-        wet=echo_wet,
-        return_highpass_hz=220.0,
-        damp_lowpass_hz=6500.0,
-    )
+    ring.echo = _ring_echo(echo_room_beats, b.period)
     ring.echo_send = Curve.constant(1.0)
 
     bed = landing - word_stage
@@ -668,10 +655,44 @@ def phrase_roll(
             "bass_midpoint": round(shape.bass_midpoint, 3),
             "bass_mid_level": round(shape.bass_mid_level, 3),
             "echo_room_beats": echo_room_beats,
-            "echo_feedback": echo_feedback,
-            "echo_wet": echo_wet,
+            "echo_feedback": ring.echo.feedback,
+            "echo_wet": ring.echo.wet,
         },
     )
+
+
+def _roll_hits(
+    a: SongInfo, voice_a: Stem, shape: RollShape, start_song: float, end_song: float,
+    word_start: float, enter_b: float, roll_start: float, fast: np.ndarray,
+) -> tuple[list[Part], float, float, float]:
+    """A roll's repeats of A's voice (a step of `phrase_roll`): the whole phrase, then its last
+    word speeding up from A's beat to B's, then the fast hits on B's grid. With the times the word
+    stage and the fast stage start and B lands."""
+    hits: list[Part] = []
+    now = roll_start
+    if shape.phrase_loops:
+        length = end_song - start_song
+        spacing = shape.phrase_pulses * pulse(a)
+        for _ in range(shape.phrase_loops):
+            hits.append(_hit(a, voice_a, now, start_song, min(length, spacing)))
+            now += spacing
+    word_length = end_song - word_start
+    word_stage = now
+    a_step = a.period if a.period < _SLOW_BEAT else a.period / 2
+    b_step = 2.0 * float(np.median(np.diff(fast)))
+    progress = np.linspace(0.0, 1.0, shape.word_hits)
+    for spacing in a_step + (b_step - a_step) * progress**shape.acceleration:
+        hits.append(_hit(a, voice_a, now, word_start, min(word_length, float(spacing))))
+        now += float(spacing)
+    fast_stage = now
+    landing = now + (enter_b - float(fast[0]))
+    for i, song_time in enumerate(fast):
+        at = landing - (enter_b - float(song_time))
+        next_at = landing - (enter_b - float(fast[i + 1])) if i + 1 < fast.size else landing
+        rising = _FAST_START_LEVEL + (_VOICE_LEVEL - _FAST_START_LEVEL) * i / max(fast.size - 1, 1)
+        room = (next_at - at) * (_LAST_HIT_SHARE if i + 1 == fast.size else 1.0)
+        hits.append(_hit(a, voice_a, at, word_start, min(word_length, room), rising))
+    return hits, word_stage, fast_stage, landing
 
 
 def _answer_gaps(b: SongInfo, after: float, length: float) -> list[float]:
@@ -741,19 +762,10 @@ def word_exchange(
         if next_line is not None
         else 2.0
     )
-    room = float(np.clip(room_beats / 2.0, 0.0, 1.0))
-    echo_feedback = 0.15 + 0.25 * room
-    echo_wet = 0.1 + 0.18 * room
-    last.echo = Echo(
-        delay_seconds=b.period,
-        feedback=echo_feedback,
-        wet=echo_wet,
-        return_highpass_hz=220.0,
-        damp_lowpass_hz=6500.0,
-    )
+    last.echo = _ring_echo(room_beats, b.period)
     last.echo_send = Curve.constant(1.0)
     script.meta["calls"] = len(gaps)
     script.meta["echo_room_beats"] = room_beats
-    script.meta["echo_feedback"] = echo_feedback
-    script.meta["echo_wet"] = echo_wet
+    script.meta["echo_feedback"] = last.echo.feedback
+    script.meta["echo_wet"] = last.echo.wet
     return script

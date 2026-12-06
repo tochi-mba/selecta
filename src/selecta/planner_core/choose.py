@@ -61,7 +61,7 @@ from selecta.planner_core.move_fit import (  # noqa: F401  kept importable from 
 )
 from selecta.planner_core.moves import move_on, sense_on
 from selecta.planner_core.playbooks import Playbook, pair_playbook
-from selecta.planner_core.recipes import Recipe, all_recipes
+from selecta.planner_core.recipes import Recipe, Room, all_recipes
 from selecta.planner_core.repair import MAX_REPAIRS  # noqa: F401  the loop's default, kept here
 from selecta.planner_core.rhythm import (
     DRUM_CLASH_COST,
@@ -361,6 +361,25 @@ def _safe_outro_intro_blend(
     )
 
 
+def _unheard_long_blend(
+    recipe: Recipe, a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int,
+    smart: bool, lined_up: bool,
+) -> bool:
+    """A long beat-matched overlap with neither lyrics nor ears to say the vocals stay apart:
+    `enumerate_candidates` keeps those to outro-into-intro zones, except the shared-chords
+    overlap, which the audition offered the member by ear ("both at once") before they said yes
+    to it."""
+    return (
+        recipe.beatmatched
+        and not (a.vocals_known and b.vocals_known)
+        and not (smart and a.has_vocal_signal() and b.has_vocal_signal())
+        and bars > 4
+        and not sense_on()
+        and not lined_up
+        and not _safe_outro_intro_blend(a, b, exit_cue, entry_cue, bars, smart=smart)
+    )
+
+
 def enumerate_candidates(
     a: SongInfo,
     b: SongInfo,
@@ -449,31 +468,15 @@ def enumerate_candidates(
                     continue
                 for entry_cue in entries:
                     lined_up = on_the_chords(
-                        chords,
-                        a,
-                        b,
-                        recipe.beatmatched,
-                        recipe.room is not None,
-                        exit_cue,
-                        entry_cue,
-                        bars,
+                        chords, a, b, recipe.beatmatched, recipe.room is not None, exit_cue,
+                        entry_cue, bars,
                     )
                     if not lined_up and (exit_cue in added or entry_cue in added or bars in heard):
                         continue
-                    if (
-                        recipe.beatmatched
-                        and not (a.vocals_known and b.vocals_known)
-                        and not (smart and a.has_vocal_signal() and b.has_vocal_signal())
-                        and bars > 4
-                        and not sense_on()
-                        and not lined_up
-                        and not _safe_outro_intro_blend(
-                            a, b, exit_cue, entry_cue, bars, smart=smart
-                        )
-                    ):
-                        # without lyrics or ears, restrict long overlaps to outro->intro zones;
-                        # except the shared-chords overlap, which the audition offered the member
-                        # by ear ("both at once") before they said yes to it
+                    unheard = _unheard_long_blend(
+                        recipe, a, b, exit_cue, entry_cue, bars, smart, lined_up
+                    )
+                    if unheard:
                         continue
                     moved = moves if lined_up else 0
                     candidate = _score(
@@ -675,85 +678,21 @@ def _score(
             reasons.append("vocals take turns")
         share = _hook_in_fade(a, b, entry_cue, together)
         vocal_term *= 1.0 - HOOK_IN_FADE_PENALTY * share
-    phrase_term = 1.0
-    placing = flags.on("planner.phrase_offsets")
-    if recipe.beatmatched:
-        # B walks `fold` of its own bars for each of A's, so the landing bar scales with it
-        landing = entry_cue.bar + round(together * fold_ratio(a, b))
-        if landing in b.chorus_start_bars():
-            entry_quality = min(1.0, entry_quality + 0.25)
-            reasons.append("B's chorus lands as A leaves")
-        elif flags.on("planner.breakdown_swap") and landing in b.drop_start_bars():
-            # the breakdown swap: B's run-in plays under A, and B's drop is the one that lands
-            entry_quality = min(1.0, entry_quality + 0.25)
-            reasons.append("B's drop lands as A leaves")
-        if placing:
-            if _peak_into_intro(a, b, exit_cue.bar, landing):
-                if not smart:
-                    return None
-                # Short tracks ending on a chorus or songs with long intros (e.g. 24-32 bars)
-                # should rank below chorus-landing blends rather than emptying the blend pool.
-                phrase_term *= 0.65
-            b_enters = exit_cue.bar - bars if room is None else room.b_enters_bar
-            same_pulse = fold_ratio(a, b) == 1
-            fit = phrase_offset_fit(a, b, b_enters, entry_cue.bar) if same_pulse else None
-            if fit is not None:
-                phrase_term = 1.0 - PHRASE_OFFSET_WEIGHT * (1.0 - fit)
-                if fit == 1.0:
-                    reasons.append("the two songs' phrases line up")
-    elif (
-        placing
-        and recipe.name != "cut_on_one"
-        and _peak_into_intro(a, b, exit_cue.bar, entry_cue.bar)
-    ):
-        if not smart:
-            return None
-        # Penalize peak-into-intro FX exits smoothly rather than deleting every FX move and
-        # leaving cut_on_one as the sole survivor.
-        phrase_term *= 0.72
+    placed = _placement(
+        recipe, a, b, exit_cue, entry_cue, bars, room, together, smart, entry_quality, reasons
+    )
+    if placed is None:
+        return None
+    entry_quality, phrase_term = placed
     motivation = 1.0
     if not recipe.beatmatched:
-        landing = _tempo_free_landing(a, b, exit_cue, entry_cue, gap, gates, smart=smart)
-        if landing is None:
+        free = _tempo_free_terms(recipe, a, b, exit_cue, entry_cue, gap, gates, smart, reasons)
+        if free is None:
             return None
-        entry_quality, vocal_term = landing
-        if vocal_term > 0.9:
-            reasons.append("one voice hands straight to the next")
-        if flags.on("planner.motivated_punctuation") and recipe.name != "delay_throw":
-            # punctuation needs an audible reason: a thought just finished, or the song's own
-            # structure turned. Without one, a cut or echo reads as a mistake, not a moment.
-            # (delay_throw already demands a line ending at the exit.)
-            structural = exit_cue.kind in {"after chorus", "after section", "outro"}
-            line_done = (
-                a.vocals_known
-                and not a.instrumental
-                and a.vocal_free_before(exit_cue.time) <= 2.0 * a.period
-            )
-            if structural or line_done:
-                reasons.append("a moment worth marking")
-            else:
-                motivation = 0.35
-        # Move-specific failure-mode guards (DJ craft):
-        # 1. Never hype a drop_swap or loop_roll_build into a quiet cold intro
-        if recipe.name in {"drop_swap", "loop_roll_build"}:
-            entry_is_hype = entry_cue.kind in {"chorus", "drop", "hook"} or b.energy >= a.energy
-            if not entry_is_hype:
-                motivation *= 0.65
-        # 2. Don't turntable-brake over active singing (sounds goofy on vocals; shines on beats)
-        if recipe.name == "vinyl_brake" and a.vocals_known and not a.instrumental:
-            brake_vocals = a.vocal_seconds(max(0.0, exit_cue.time - a.period * 2.0), exit_cue.time)
-            if brake_vocals > 0.35:
-                motivation *= 0.55
-
+        entry_quality, vocal_term, motivation = free
     pb = pair_playbook(a, b) if smart else None
     key_penalty = _key_penalty(
-        a,
-        b,
-        together,
-        b_key,
-        exit_bar=exit_cue.bar,
-        entry_bar=entry_cue.bar,
-        playbook=pb,
+        a, b, together, b_key, exit_bar=exit_cue.bar, entry_bar=entry_cue.bar, playbook=pb,
         smart=smart,
     )
     if key_penalty >= 0.75:
@@ -775,19 +714,10 @@ def _score(
         rhythm_severity = clash_severity(rhythm_fit(a, b, exit_cue.bar, entry_cue.bar, bars))
     if smart:
         # Gated 9-term psychoacoustic composite (Smooth Mixes Lock Beat, Phrase and Bass)
-        s_struct = 0.55 * exit_quality + 0.45 * entry_quality
-        s_timbre = timbre_window_similarity(a, b, exit_cue.bar, entry_cue.bar, together)
-        s_tempo = (
-            ishizaki_tempo_comfort(a, b)
-            if recipe.beatmatched
-            else max(0.35, 1.0 - min(gap, 0.25) * 2.0)
+        base = _smart_base(
+            recipe, a, b, exit_cue, entry_cue, together, gap, exit_quality, entry_quality,
+            vocal_term, rhythm_severity, key_penalty, energy_term
         )
-        s_rhythm = max(0.0, 1.0 - rhythm_severity)
-        s_harm = 1.0 - key_penalty
-        s_loud = _level_term(a, b, exit_cue, entry_cue, together)
-        a_cent = a.centroid_mean(max(exit_cue.bar - 4, 0), exit_cue.bar)
-        b_cent = b.centroid_mean(entry_cue.bar, entry_cue.bar + 4)
-        s_spec = max(0.0, 1.0 - abs(a_cent - b_cent) / 3000.0)
         pb_bonus = 0.06 if (pb is not None and recipe.name in pb.preferred_moves) else 0.0
         # Context-driven move boost: reward signature moves for the exact musical moment
         context_bonus = _context_move_bonus(
@@ -800,17 +730,6 @@ def _score(
         )
         if variation_words:
             reasons.append(variation_words)
-        base = (
-            0.22 * s_struct
-            + 0.20 * s_timbre
-            + 0.12 * vocal_term
-            + 0.12 * s_tempo
-            + 0.10 * s_rhythm
-            + 0.10 * s_harm
-            + 0.07 * energy_term
-            + 0.04 * s_loud
-            + 0.03 * s_spec
-        )
         score = (
             (0.72 * base + 0.28 * fit + pb_bonus + context_bonus + variation_bonus)
             * motivation
@@ -849,6 +768,126 @@ def _score(
             score *= 1.0 - (ONE_DRUMMER_COST if hidden else DRUM_CLASH_COST) * rhythm_severity
             reasons.append("one song's drums at a time" if hidden else "the drum patterns fight")
     return Candidate(recipe, exit_cue, entry_cue, bars, round(score, 4), tuple(reasons))
+
+
+def _placement(
+    recipe: Recipe, a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int,
+    room: Room | None, together: int, smart: bool, entry_quality: float, reasons: list[str],
+) -> tuple[float, float] | None:
+    """Where B lands against A's phrases (a step of `_score`): B's entry quality, lifted when
+    its chorus or drop lands as A leaves, and the phrase term; None when A's peak runs into B's
+    intro without smart routing. Adds its reasons to `reasons`."""
+    phrase_term = 1.0
+    placing = flags.on("planner.phrase_offsets")
+    if recipe.beatmatched:
+        # B walks `fold` of its own bars for each of A's, so the landing bar scales with it
+        landing = entry_cue.bar + round(together * fold_ratio(a, b))
+        if landing in b.chorus_start_bars():
+            entry_quality = min(1.0, entry_quality + 0.25)
+            reasons.append("B's chorus lands as A leaves")
+        elif flags.on("planner.breakdown_swap") and landing in b.drop_start_bars():
+            # the breakdown swap: B's run-in plays under A, and B's drop is the one that lands
+            entry_quality = min(1.0, entry_quality + 0.25)
+            reasons.append("B's drop lands as A leaves")
+        if placing:
+            if _peak_into_intro(a, b, exit_cue.bar, landing):
+                if not smart:
+                    return None
+                # Short tracks ending on a chorus or songs with long intros (e.g. 24-32 bars)
+                # should rank below chorus-landing blends rather than emptying the blend pool.
+                phrase_term *= 0.65
+            b_enters = exit_cue.bar - bars if room is None else room.b_enters_bar
+            same_pulse = fold_ratio(a, b) == 1
+            fit = phrase_offset_fit(a, b, b_enters, entry_cue.bar) if same_pulse else None
+            if fit is not None:
+                phrase_term = 1.0 - PHRASE_OFFSET_WEIGHT * (1.0 - fit)
+                if fit == 1.0:
+                    reasons.append("the two songs' phrases line up")
+    elif (
+        placing
+        and recipe.name != "cut_on_one"
+        and _peak_into_intro(a, b, exit_cue.bar, entry_cue.bar)
+    ):
+        if not smart:
+            return None
+        # Penalize peak-into-intro FX exits smoothly rather than deleting every FX move and
+        # leaving cut_on_one as the sole survivor.
+        phrase_term *= 0.72
+    return entry_quality, phrase_term
+
+
+def _tempo_free_terms(
+    recipe: Recipe, a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, gap: float,
+    gates: Gates, smart: bool, reasons: list[str],
+) -> tuple[float, float, float] | None:
+    """A move without beat-matching (a step of `_score`): B's entry quality, the vocal term
+    and how motivated the move is here; None when B has nowhere clean to land. Adds its reasons
+    to `reasons`."""
+    motivation = 1.0
+    landing = _tempo_free_landing(a, b, exit_cue, entry_cue, gap, gates, smart=smart)
+    if landing is None:
+        return None
+    entry_quality, vocal_term = landing
+    if vocal_term > 0.9:
+        reasons.append("one voice hands straight to the next")
+    if flags.on("planner.motivated_punctuation") and recipe.name != "delay_throw":
+        # punctuation needs an audible reason: a thought just finished, or the song's own
+        # structure turned. Without one, a cut or echo reads as a mistake, not a moment.
+        # (delay_throw already demands a line ending at the exit.)
+        structural = exit_cue.kind in {"after chorus", "after section", "outro"}
+        line_done = (
+            a.vocals_known
+            and not a.instrumental
+            and a.vocal_free_before(exit_cue.time) <= 2.0 * a.period
+        )
+        if structural or line_done:
+            reasons.append("a moment worth marking")
+        else:
+            motivation = 0.35
+    # Move-specific failure-mode guards (DJ craft):
+    # 1. Never hype a drop_swap or loop_roll_build into a quiet cold intro
+    if recipe.name in {"drop_swap", "loop_roll_build"}:
+        entry_is_hype = entry_cue.kind in {"chorus", "drop", "hook"} or b.energy >= a.energy
+        if not entry_is_hype:
+            motivation *= 0.65
+    # 2. Don't turntable-brake over active singing (sounds goofy on vocals; shines on beats)
+    if recipe.name == "vinyl_brake" and a.vocals_known and not a.instrumental:
+        brake_vocals = a.vocal_seconds(max(0.0, exit_cue.time - a.period * 2.0), exit_cue.time)
+        if brake_vocals > 0.35:
+            motivation *= 0.55
+    return entry_quality, vocal_term, motivation
+
+
+def _smart_base(
+    recipe: Recipe, a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, together: int,
+    gap: float, exit_quality: float, entry_quality: float, vocal_term: float,
+    rhythm_severity: float, key_penalty: float, energy_term: float,
+) -> float:
+    """The gated 9-term psychoacoustic composite of smart routing (a step of `_score`)."""
+    s_struct = 0.55 * exit_quality + 0.45 * entry_quality
+    s_timbre = timbre_window_similarity(a, b, exit_cue.bar, entry_cue.bar, together)
+    s_tempo = (
+        ishizaki_tempo_comfort(a, b)
+        if recipe.beatmatched
+        else max(0.35, 1.0 - min(gap, 0.25) * 2.0)
+    )
+    s_rhythm = max(0.0, 1.0 - rhythm_severity)
+    s_harm = 1.0 - key_penalty
+    s_loud = _level_term(a, b, exit_cue, entry_cue, together)
+    a_cent = a.centroid_mean(max(exit_cue.bar - 4, 0), exit_cue.bar)
+    b_cent = b.centroid_mean(entry_cue.bar, entry_cue.bar + 4)
+    s_spec = max(0.0, 1.0 - abs(a_cent - b_cent) / 3000.0)
+    return (
+        0.22 * s_struct
+        + 0.20 * s_timbre
+        + 0.12 * vocal_term
+        + 0.12 * s_tempo
+        + 0.10 * s_rhythm
+        + 0.10 * s_harm
+        + 0.07 * energy_term
+        + 0.04 * s_loud
+        + 0.03 * s_spec
+    )
 
 
 def _level_term(a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int) -> float:
