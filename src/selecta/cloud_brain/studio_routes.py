@@ -210,9 +210,11 @@ def install(
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
     ) -> Response:
+        # The workspace is checked first, so naming another account's workspace is refused the
+        # same way on every route (tests/test_cloud_tenant_isolation.py).
+        found = _principal(request, claims, WorkspaceAction.MIXES_READ)
         if not _KEY.fullmatch(key) or side not in SIDES or lane not in LANES:
             raise HTTPException(404)
-        found = _principal(request, claims, WorkspaceAction.MIXES_READ)
         client = object_client_factory()
         try:
             data = hosted_studio.read_stem_bytes(

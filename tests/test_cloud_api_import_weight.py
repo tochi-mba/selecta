@@ -90,6 +90,10 @@ WORKER_ONLY = (
     ("selecta.render.dsp", "limit"),
     ("selecta.render.dsp", "correct_drift"),
     ("selecta.stems", "_spleeter_window"),  # Spleeter on a stems window: a seam worker in Cloud
+    # The Cloud Stem Studio's job handlers, called only from workers.engine_handlers on a
+    # cpu-heavy worker; the API loads engine_studio for its names and hashes alone.
+    ("selecta.workers.engine_studio", "prepare_studio"),
+    ("selecta.workers.engine_studio", "render_studio_seam"),
 )
 """The functions in API-loaded modules that may import an analysis library when they run."""
 

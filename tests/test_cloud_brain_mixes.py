@@ -93,7 +93,8 @@ def test_a_seam_the_cloud_studio_made_shows_ready_in_the_mix(cloud):
     assert answer.status_code == 200, answer.text
     state = answer.json()["mix"][1]["seam"]["state"]
     assert state == {
-        "status": "ready", "key": kept, "style": "echo_out", "label": "echo_out",
+        # the label is the move's display name (seam_kinds.MOVES) since 1fb3fee4
+        "status": "ready", "key": kept, "style": "echo_out", "label": "Echo out",
         "why": "Both songs sit in 8A.",
     }
     assert answer.json()["mix"][2]["seam"]["state"]["status"] == "none"

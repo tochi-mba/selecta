@@ -246,8 +246,11 @@ def test_transport_and_routes_each_have_one_owner() -> None:
         "the main player, the Studio preview engine and the Cloud browser runtime"
     )
     # cloud/venue/probeSuite.ts makes a detached element only to ask canPlayType; it never plays.
+    # devices/backgroundPlay.ts loops a silent track beside the mix (devices.background_play) so
+    # a phone shows its lock-screen controls and keeps the mix going; it never plays music.
     assert elements == ["audio/focus.ts", "cloud/venue/probeSuite.ts",
-                        "devices/useZoneSpeaker.ts", "kiosk/player.ts"], (
+                        "devices/backgroundPlay.ts", "devices/useZoneSpeaker.ts",
+                        "kiosk/player.ts"], (
         "every preview shares the one element audio focus owns"
     )
     # everything that can make its own sound asks audio focus first
