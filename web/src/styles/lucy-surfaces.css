@@ -6,7 +6,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 36px;
+  /* the header row's own target height, so the pill lines up with Requests, Theme and Help
+     (MP-0280-03), 44px on a phone */
+  min-height: var(--control-height);
   padding: var(--space-hair) var(--space-3) var(--space-hair) var(--space-1);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);

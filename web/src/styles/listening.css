@@ -626,7 +626,9 @@ button.icon-button.listen-hero-tool {
 /* MP-0285-01: the lyric timing note is a caption, not a lyric line. Set as one (on Listen and on Stage,
    where `.stage .lyrics p` would otherwise blow it up to lyric size) so it never pushes the current line
    below the fold. */
-.now .lyrics p.lyric-confidence { font: 400 var(--text-xs) / 1.4 var(--body); letter-spacing: normal; color: var(--soft); margin: 0 0 var(--space-2); }
+/* a div holding the timing tip since 37d4c559, so the rule names the class alone, or the tip met the
+   Read all lyrics button edge to edge (MP-0274-05) */
+.now .lyrics .lyric-confidence { font: 400 var(--text-xs) / 1.4 var(--body); letter-spacing: normal; color: var(--soft); margin: 0 0 var(--space-2); }
 /* Short Stage windows (a laptop at 1280x600, a phone held sideways, 320x568): the heading, visualiser and
    countdown give up height so the current lyric still fits above the fold, with even gutters kept. */
 @media (max-height: 760px) {

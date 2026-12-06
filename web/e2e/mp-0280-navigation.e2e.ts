@@ -183,7 +183,9 @@ test('MP-0280-04 deep crumbs and a long draft name stay whole and readable at na
           };
           const items = [...crumbs.querySelectorAll<HTMLElement>('li')].filter((item) => item.getClientRects().length > 0).map((item) => ({ text: item.textContent, clipped: item.scrollWidth > item.clientWidth + 1, splitsWord: splitsWord(item), right: item.getBoundingClientRect().right, top: item.getBoundingClientRect().top, bottom: item.getBoundingClientRect().bottom, size: parseFloat(getComputedStyle(item).fontSize) }));
           const heading = document.querySelector<HTMLElement>('main#main h1');
-          return { items, actionsLeft: actions.left, actionsTop: actions.top, actionsBottom: actions.bottom, overflow: document.documentElement.scrollWidth - window.innerWidth, heading: heading ? { text: heading.textContent, clipped: heading.scrollWidth > heading.clientWidth + 1 || heading.scrollHeight > heading.clientHeight + 1 } : null };
+          // Space Grotesk's descenders reach 2px under its tight lines (37d4c559): a heading that lets
+          // them show is not cut, so a taller-than-its-box reading only counts where it hides them
+          return { items, actionsLeft: actions.left, actionsTop: actions.top, actionsBottom: actions.bottom, overflow: document.documentElement.scrollWidth - window.innerWidth, heading: heading ? { text: heading.textContent, clipped: heading.scrollWidth > heading.clientWidth + 1 || (heading.scrollHeight > heading.clientHeight + 1 && getComputedStyle(heading).overflowY !== 'visible') } : null };
         });
         expect(found.overflow, `${where}: scrolls sideways`).toBeLessThanOrEqual(0);
         expect(found.items.length, `${where}: crumbs`).toBeGreaterThanOrEqual(1);
