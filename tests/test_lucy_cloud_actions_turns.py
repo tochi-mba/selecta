@@ -130,7 +130,8 @@ def test_a_proposed_change_in_a_turn_gets_its_apply_card(lucy):
 @pytest.mark.parametrize("off", ["-lucy.actions", "no account mix"])
 def test_with_actions_off_or_no_account_mix_the_turn_is_the_one_before(party, monkeypatch, off):
     if off == "no account mix":
-        _use(party, monkeypatch)  # no cloud library granted: no account mix
+        # no cloud library granted: no account mix, and without lucy.actions_own (on by default)
+        _use(party, monkeypatch, "-lucy.actions_own")
     else:
         grant_hosted_media(party.engine, party.app)
         _use(party, monkeypatch, "-lucy.actions")

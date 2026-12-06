@@ -50,9 +50,10 @@ def test_the_old_reach_misses_a_gap_past_it():
 
 
 def test_the_flag_sets_the_reach():
-    assert engine.pocket_reach() == engine.POCKET_REACH
-    flags.use("render.pocket_reach")
+    # on by default since 6 Dec 2026 (T-20261204-d98f)
     assert engine.pocket_reach() == engine.POCKET_REACH_WIDE
+    flags.use("-render.pocket_reach")
+    assert engine.pocket_reach() == engine.POCKET_REACH
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +75,7 @@ def blend():
 
 def _nudge(blend, late: float, on: bool) -> float:
     script, resolver = blend
-    flags.use("-vary.*,render.pocket_reach" if on else "-vary.*")
+    flags.use("-vary.*,render.pocket_reach" if on else "-vary.*,-render.pocket_reach")
     moved = replace(
         script, b=replace(script.b, warp=Warp(script.b.warp.output, script.b.warp.source - late))
     )

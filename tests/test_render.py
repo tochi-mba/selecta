@@ -260,6 +260,7 @@ def test_with_the_limiter_span_everywhere_a_preview_is_the_join_the_player_makes
     native = audio_io.decode(a.path) * 10 ** (a.gain_db / 20)
     start = int(round(script.a_source_start * SR)) - int(3.0 * SR)
     seam = int(0.03 * SR)
+    flags.use("-render.limit_span_everywhere")
     limited, _ = in_context(rendered, 3.0, 3.0)
     flags.use("render.limit_span_everywhere")
     heard, clip_at = in_context(rendered, 3.0, 3.0)
