@@ -193,11 +193,16 @@ h1:focus { outline: none; }
 /* three bars that say music is playing; low and soft when it is paused or nothing is on */
 .g-eq { display: inline-flex; align-items: flex-end; gap: var(--space-hair); height: 0.9em; }
 .g-eq i { width: 3px; height: 100%; border-radius: var(--radius-hair); background: currentColor; transform-origin: bottom; transform: scaleY(0.45); }
-/* While music plays the bars stand at three heights and stay still: the room feed carries no tempo
-   or beat, and nothing musical may move on a timer (ADR-0477 rule 4). */
+/* While music plays the bars stand at three heights. Nothing musical may move on a timer
+   (ADR-0477 rule 4), so they move only when the room's pulse carries the playing song's measured
+   tempo (rooms.feed_tempo, rooms/beat.ts): then each pulses at it, at most three times a second,
+   anchored to the play's start; the period and offset are the song's, not design durations. */
 .g-eq[data-on] i:nth-child(1) { transform: scaleY(0.6); }
 .g-eq[data-on] i:nth-child(2) { transform: scaleY(1); }
 .g-eq[data-on] i:nth-child(3) { transform: scaleY(0.8); }
+.g-eq[data-on][data-beat] i { animation: g-beat var(--beat-period) cubic-bezier(0.2, 0.7, 0.2, 1) var(--beat-delay) infinite; }
+.g-eq[data-on][data-beat] i:nth-child(2) { animation-delay: calc(var(--beat-delay) - var(--beat-period) / 6); }
+@keyframes g-beat { 0% { transform: scaleY(1); } 100% { transform: scaleY(0.45); } }
 
 /* Lists: a tile, two lines, then one control */
 .g-list { list-style: none; margin: 0; padding: 0; }

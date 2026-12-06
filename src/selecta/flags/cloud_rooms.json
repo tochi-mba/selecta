@@ -209,6 +209,15 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "It changes only the paired TV page (/display), which has no Cloud shell surface; nothing in the app shows it."
     },
+    "rooms.feed_tempo": {
+      "label": "Playing marks move at the song's tempo",
+      "about": "The room's pulse carries the playing song's measured tempo (a steady, confident grid, or the host's correction), so the playing marks on the room screen and the guest page pulse at it, at most three times a second and never under reduced motion (ADR-0477 rule 4: only measured music moves). A song without a confident tempo leaves them still. Off, the marks stand still as before.",
+      "requires": ["rooms"],
+      "surfaces": ["cloud.listen"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms"
+    },
     "rooms.guest_invite": {
       "label": "Host your own night link",
       "about": "After a guest's request has been accepted, their page shows one small link to SelectaDJ. It collects nothing and carries no tracking, and the host can take it off their room.",

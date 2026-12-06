@@ -16,6 +16,7 @@ import type { Pulse } from '../guest/social/social';
 import * as social from './social';
 import { paintAmbient, songHue } from './ambient';
 import { careFor, safeCoverUrl, type ScreenCare } from './care';
+import { beatStyle, beatTiming } from '../rooms/beat';
 import './display.css';
 
 type Item = { request_id: string; song: Song | null; votes: number; nickname: string | null };
@@ -252,6 +253,8 @@ function drawRoom(view: View): void {
   // ADR-0477: the whole screen takes the playing song's colour
   paintAmbient(now, view.music_paused);
   const cover = safeCoverUrl(view.cover_url);
+  // rooms.feed_tempo: the bars pulse at the playing song's measured tempo, on the server's clock
+  const beat = playing && view.pulse ? beatStyle(beatTiming(view.pulse.beat, view.pulse.now)) : undefined;
   applyCare(view.screen, playing);
   const accentCss = safeAccentStyle(view.branding);
   const logoUrl = safeLogoUrl(view.branding?.logo_url);
@@ -261,7 +264,7 @@ function drawRoom(view: View): void {
       h('h1', { className: accentCss ? 'd-accented' : undefined, style: accentCss || undefined }, view.room_name ?? 'Room'),
       view.branding?.welcome ? h('p', { className: 'd-muted' }, view.branding.welcome) : null),
     h('div', { className: 'd-playing', 'data-key': 'playing', 'data-on': playing },
-      h('h2', { 'data-key': 'now-title' }, h('span', { className: 'd-eq', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), waitingOn ? (view.music === 'reconnecting' ? 'Paused' : 'Waiting') : now && view.music_paused ? 'Paused' : 'Now playing'),
+      h('h2', { 'data-key': 'now-title' }, h('span', { className: 'd-eq', 'aria-hidden': 'true', 'data-beat': beat ? '' : undefined, style: beat }, h('i'), h('i'), h('i')), waitingOn ? (view.music === 'reconnecting' ? 'Paused' : 'Waiting') : now && view.music_paused ? 'Paused' : 'Now playing'),
       h('div', { className: 'd-now-row', 'data-key': `now-row-${now?.song_id ?? view.music ?? 'none'}` },
         now && cover ? h('img', { className: 'd-cover', src: cover, alt: '', 'data-key': `cover-${cover}` }) : null,
         now && !cover ? h('span', { className: 'd-art', 'aria-hidden': 'true', style: `--art-hue:${songHue(now.song_id)}` }) : null,

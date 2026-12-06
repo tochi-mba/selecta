@@ -15,6 +15,7 @@ import { ApiError, call, h, Song, songLine } from '../../rooms/dom';
 import { icon } from '../parts';
 import { VIBE_ORDER, VIBE_WORDS, type VibeDirection, type VibePulse } from '../../rooms/vibeWords';
 import { recapTitle } from '../../rooms/recapTitle';
+import type { Beat } from '../../rooms/beat';
 import * as keeps from './keeps';
 
 export type Features = { keeps?: boolean; reactions?: boolean; rounds?: boolean; dedications?: boolean; recap?: boolean; vibe?: boolean };
@@ -30,6 +31,8 @@ export type Pulse = {
   dedication?: { request_id: string; line: string; words: string; from: string | null } | null;
   /** rooms.vibe_pulse: which way the room leans over the last ten minutes */
   vibe_pulse?: VibePulse | null;
+  /** rooms.feed_tempo: the playing song's measured tempo and when its play started. */
+  beat?: Beat | null;
 };
 export type Line = { id: string; words: string };
 /** One of this guest's requests, as far as a dedication needs to know it. */

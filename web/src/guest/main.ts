@@ -22,6 +22,7 @@
 import { ApiError, call, h, patch, replace, Song, songLine, store } from '../rooms/dom';
 import { art, bars, chip, empty, icon, IconName, outlineRow, songText, Tone } from './parts';
 import * as social from './social/social';
+import { beatStyle, beatTiming } from '../rooms/beat';
 import { placeLine, placeOf, rollPlace, sentMark, type Place } from './sent';
 import './guest.css';
 
@@ -416,7 +417,7 @@ function nowPlaying(v: View): HTMLElement {
     h('div', { className: 'g-hero-now' },
       art(song, 'lg'),
       h('div', { className: 'g-hero-text' },
-        h('h2', {}, bars(playing), song && v.music_paused ? 'Paused' : 'Now playing'),
+        h('h2', {}, bars(playing, beatStyle(beatTiming(social.currentPulse()?.beat, social.serverNow()))), song && v.music_paused ? 'Paused' : 'Now playing'),
         h('p', { className: song ? 'g-now' : 'g-now g-muted' }, song ? song.title : 'Nothing playing yet'),
         h('p', { className: 'g-now-by' }, song ? song.artist : 'Ask for a song and the host adds it to the mix.'))),
     social.hero(v),

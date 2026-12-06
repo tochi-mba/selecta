@@ -103,3 +103,53 @@ def test_a_venue_screen_shows_covers_only_once_the_venue_says_so():
     assert venue_social.DEFAULTS["screen_covers"] is False
     turned = venue_social.clean_settings({}, {"screen_covers": True})
     assert turned["screen_covers"] is True
+
+
+# T-20261125-3a03: the playing song's measured tempo in the pulse ----------------------------
+
+
+def _analysed(party, song_id: int, **values) -> None:
+    from selecta.engine_store.schema import analysis
+
+    workspace_id = party.workspaces[ALICE]
+    with transaction(party.engine, workspace_id) as conn:
+        conn.execute(analysis.insert().values(song_id=song_id, workspace_id=workspace_id,
+                                              version=1, **values))
+
+
+def test_only_a_steady_confident_or_corrected_tempo_is_said(party):
+    from selecta.engine_store.schema import song_overrides
+    from selecta.rooms import tempo
+
+    workspace_id = party.workspaces[ALICE]
+    steady, unsure, wandering, corrected = (_song(party, catalogued=False) for _ in range(4))
+    _analysed(party, steady, bpm=124.0, constant_tempo=1, grid_confidence=0.9)
+    _analysed(party, unsure, bpm=124.0, constant_tempo=1, grid_confidence=0.2)
+    _analysed(party, wandering, bpm=124.0, constant_tempo=0, grid_confidence=0.9)
+    _analysed(party, corrected, bpm=62.0, constant_tempo=0, grid_confidence=0.1)
+    with transaction(party.engine, workspace_id) as conn:
+        conn.execute(song_overrides.insert().values(song_id=corrected, workspace_id=workspace_id,
+                                                    bpm=124.0))
+        said = {song: tempo.measured_bpm(conn, workspace_id, song)
+                for song in (steady, unsure, wandering, corrected)}
+    assert said == {steady: 124.0, unsure: None, wandering: None, corrected: 124.0}
+
+
+def test_the_pulse_carries_the_beat_only_with_the_flag_and_a_playing_song(party):
+    from types import SimpleNamespace
+
+    from selecta.rooms import tempo
+
+    workspace_id = party.workspaces[ALICE]
+    song_id = _song(party, catalogued=False)
+    _analysed(party, song_id, bpm=128.0, constant_tempo=1, grid_confidence=0.8)
+    room = SimpleNamespace(workspace_id=workspace_id)
+    play = SimpleNamespace(song_id=song_id, started_at=1000.0)
+    pulse = SimpleNamespace(play=play, paused=False, live=True)
+    with transaction(party.engine, workspace_id) as conn:
+        on = tempo.extra(lambda _ws: {tempo.FLAG: True})
+        off = tempo.extra(lambda _ws: {})
+        assert on(conn, room, pulse) == {"beat": {"bpm": 128.0, "since": 1000.0}}
+        assert off(conn, room, pulse) == {}
+        assert on(conn, room, SimpleNamespace(play=play, paused=True, live=True)) == {}
+        assert on(conn, room, SimpleNamespace(play=None, paused=False, live=True)) == {}
