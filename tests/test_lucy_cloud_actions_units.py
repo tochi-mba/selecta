@@ -134,6 +134,36 @@ def test_the_prompt_says_an_action_waits_for_the_click_and_is_unchanged_when_off
     assert "—" not in cloud_prompt.STATIC_TEXT
 
 
+def test_without_the_account_mix_only_the_actions_that_leave_the_mix_alone_are_offered():
+    every = cloud_weft.binding(proposals_on=True, actions=True)
+    own = cloud_weft.binding(proposals_on=True, actions=True, account=False)
+    assert own.actions and not own.account and own.version != every.version
+    registry = cloud_ops.bundle().registry()
+    shown = {kind for kind in cloud_actions.KINDS
+             if own.include(registry.get(cloud_actions.OP_OF.get(kind, kind)))}
+    assert shown == {"songs.neverPlay", "songs.favourite", "room.open", "room.end",
+                     "room.requests", "playback.moveTo"}
+    assert not shown & cloud_actions.ACCOUNT_KINDS
+    # the reads and proposals are those of the tool with every action
+    for operation in cloud_ops.bundle().operations:
+        if cloud_ops.bundle().tier_of(operation.name) != "ask":
+            assert own.include(operation) == every.include(operation), operation.name
+    found = cloud_weft.binding_for(own.version, True)
+    assert found.actions and not found.account
+    # with the actions off, `account` changes nothing
+    assert cloud_weft.binding(proposals_on=True, account=False).version == (
+        cloud_weft.binding(proposals_on=True).version)
+    facts = cloud_facts.defaults()
+    words = cloud_prompt.plan_instructions(facts, actions=True, account=False, auto_apply=True)
+    assert "ask with an action" in words and "move the music to another device" in words
+    for mix_words in ("skip to a song", "steer the rest", "apply mix changes without asking",
+                      "Play after this song", "gets a card in this chat to apply it"):
+        assert mix_words not in words, mix_words
+    assert cloud_weft.prompt_version(True, False) == (
+        cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS_OWN)
+    assert "—" not in words
+
+
 def test_the_auto_apply_setting_is_off_by_default_and_says_what_always_asks():
     assert "auto_apply" in cloud_settings.PHASES
     assert cloud_settings.DEFAULTS["phases"]["auto_apply"] is False

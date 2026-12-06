@@ -59,6 +59,8 @@ log = logging.getLogger("selecta.lucy.cloud")
 FLAG = "lucy.actions"
 ACCOUNT_FLAGS = ("cloud.brain", "cloud.account_mixes")
 """With these on, Lucy reads and changes the account mix that plays (`run.account`)."""
+OWN_FLAG = "lucy.actions_own"
+"""Without the account mix, the actions that leave the mix alone are offered (`ACCOUNT_KINDS`)."""
 TTL_MS = 24 * 60 * 60 * 1000
 """How long an action waits for the person before Accept is refused as expired."""
 SESSION = "action"
@@ -73,6 +75,11 @@ KIND_OF: Mapping[str, str] = {op: kind for kind, op in OP_OF.items()}
 def kind_of(operation: str) -> str:
     """The action kind an operation is, by its name (`OP_OF`)."""
     return KIND_OF.get(operation, operation)
+ACCOUNT_KINDS = frozenset({kind for kind in KINDS if kind.startswith("mix.")}
+                          | {"transitions.rate"})
+"""The kinds that need the account mix (`ACCOUNT_FLAGS`): they change it, or rate a transition
+the cloud prepared. An account without it is offered the rest (song marks, rooms, moving the
+music), and its mix changes stay proposals, as before."""
 HOST_KINDS = frozenset({"mix.apply", "mix.playNew"})
 """Written by the host after a proposal; never offered to the model."""
 AUTO_KINDS = frozenset({"mix.apply", "mix.playNext", "mix.saveDraft", "mix.steer",
@@ -331,24 +338,36 @@ def register(b: Any) -> None:
 
 def on_for(conn: Any, workspace_id: str, rules: Any) -> bool:
     """Whether this account's turns are offered the actions: `lucy.actions` on, with the
-    account mix in use (`ACCOUNT_FLAGS`), since the mix actions change the mix that plays. An
-    account without it keeps the recipe path exactly as it was, with no action cards."""
+    account mix in use (`account_on`) or `lucy.actions_own` on. Which ones is `account_on`'s:
+    all of them with the account mix, else only those that leave the mix alone."""
     from selecta.lucy.cloud_weft import flag_on
 
-    return all(flag_on(conn, workspace_id, rules, flag_id)
-               for flag_id in (FLAG, *ACCOUNT_FLAGS))
+    return flag_on(conn, workspace_id, rules, FLAG) and (
+        account_on(conn, workspace_id, rules) or flag_on(conn, workspace_id, rules, OWN_FLAG))
 
 
-def include_for(allowed: Callable[[Any], bool], *, actions: bool) -> Callable[[Any], bool]:
+def account_on(conn: Any, workspace_id: str, rules: Any) -> bool:
+    """Whether the account mix is in use (`ACCOUNT_FLAGS`), so the mix actions
+    (`ACCOUNT_KINDS`) can be offered: they change the mix that plays."""
+    from selecta.lucy.cloud_weft import flag_on
+
+    return all(flag_on(conn, workspace_id, rules, flag_id) for flag_id in ACCOUNT_FLAGS)
+
+
+def include_for(allowed: Callable[[Any], bool], *, actions: bool,
+                account: bool = True) -> Callable[[Any], bool]:
     """Which operations a turn is offered: an action only with `lucy.actions` on for the
-    account (and never one the host writes); everything else as `allowed` says."""
+    account (and never one the host writes), one that needs the account mix only with it
+    (`account`); everything else as `allowed` says."""
     from selecta.lucy import cloud_ops
 
     bundle = cloud_ops.bundle()
 
     def include(operation: Any) -> bool:
         if bundle.tier_of(operation.name) == "ask":
-            return actions and operation.name not in HOST_KINDS
+            kind = kind_of(operation.name)
+            return (actions and operation.name not in HOST_KINDS
+                    and (account or kind not in ACCOUNT_KINDS))
         return allowed(operation)
 
     return include
@@ -631,8 +650,8 @@ async def _follow_proposal(turn: Any, before: int) -> str:
     return ""
 
 
-__all__ = ["ACCOUNT_FLAGS", "AUTO_KINDS", "ActionCtx", "DEFINITIONS", "FLAG", "HOST_KINDS",
-           "KINDS", "KIND_OF", "NOT_ALLOWED_WORDS", "OP_OF", "PAGE_KINDS", "PERMISSIONS",
-           "Resumed", "SAVING_OFF_WORDS", "SESSION", "TTL_MS", "after_plan", "include_for",
-           "keep_step", "kind_of", "normalise", "on_for", "read_only", "register", "resume",
-           "resume_record", "undo_of"]
+__all__ = ["ACCOUNT_FLAGS", "ACCOUNT_KINDS", "AUTO_KINDS", "ActionCtx", "DEFINITIONS", "FLAG",
+           "HOST_KINDS", "KINDS", "KIND_OF", "NOT_ALLOWED_WORDS", "OP_OF", "OWN_FLAG", "PAGE_KINDS",
+           "PERMISSIONS", "Resumed", "SAVING_OFF_WORDS", "SESSION", "TTL_MS", "account_on",
+           "after_plan", "include_for", "keep_step", "kind_of", "normalise", "on_for",
+           "read_only", "register", "resume", "resume_record", "undo_of"]

@@ -58,6 +58,9 @@ None of it removes or renames a field.
   mix in use (`cloud.brain` and `cloud.account_mixes`), and only while the person's proposals and
   saving are on in Lucy's settings. Otherwise the snapshot's `actions` is `[]` and no action
   event is sent.
+  Without the account mix, `lucy.actions_own` (off by default) offers only the kinds that leave
+  the mix alone: `songs.neverPlay`, `songs.favourite`, `room.open`, `room.end`,
+  `room.requests` and `playback.moveTo` (`cloud_actions.ACCOUNT_KINDS` are the rest).
 - **Read-only from the start.** The snapshot's `actions_read_only` maps each kind this member
   may not act on to the words its card shows instead of buttons (no edit rights, or saving off
   for a mix kind): the same checks, and words, as the 403 `not_allowed` and `lucy_off`

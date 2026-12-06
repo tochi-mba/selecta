@@ -2,7 +2,7 @@
 id: T-20261201-f3ea
 title: Lucy actions without the account mix (device-music accounts)
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-01

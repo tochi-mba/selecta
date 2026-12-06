@@ -197,3 +197,29 @@ def test_an_action_left_applying_by_a_stopped_process_offers_try_again(lucy):
                              json={"idempotency_key": "k2"})
     assert again.status_code == 200, again.text
     assert again.json()["status"] == "applied"
+
+
+def test_without_the_account_mix_lucy_actions_own_offers_the_actions_that_leave_it_alone(
+        party, monkeypatch):
+    _use(party, monkeypatch, "+lucy.actions_own")  # no cloud library granted: no account mix
+    try:
+        songs(party, ALICE, LIBRARY)
+        provider = script(party, [
+            plan({"steps": [{"id": "found", "op": "tracks.search", "input": {"text": "Wizkid"}},
+                            {"id": "love", "op": "songs.favourite",
+                             "input": {"songs": "$found[1]"}}]}),
+            {"chunks": ["I asked to favourite Essence; it waits for your click."]}])
+        talk = converse(party, ALICE)
+        send(party, ALICE, talk, "Favourite Essence")
+        [run] = runs(party)
+        own = cloud_weft.binding(proposals_on=True, actions=True, account=False, memory=True)
+        assert run["tool_schema_version"] == own.version
+        assert run["prompt_version"] == cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS_OWN
+        offered = provider.tools[0][0]["description"]
+        assert "songs.favourite" in offered and "mix.playNext" not in offered
+        assert "ask with an action" in provider.systems[0][0]
+        (card,) = _snapshot(party, talk)["actions"]
+        assert card["kind"] == "songs.favourite" and card["status"] == "pending"
+    finally:
+        cloud_agent.RUNNER.wait()
+        flags.use(None)

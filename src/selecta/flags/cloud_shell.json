@@ -163,6 +163,19 @@
       "owner": "storage",
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "A background pass over stored songs; it adds no page, control or word of its own"
+    },
+    "lucy.actions_own": {
+      "label": "Lucy's actions without the account mix",
+      "about": "An account without the account mix (cloud.brain or cloud.account_mixes off, so its music plays from its devices) is offered Lucy's one-click actions that leave the mix alone: marking songs never play or favourite, opening or ending a room, taking or turning down guests' requests, and moving the music to another open device. The mix actions and rating a transition still need the account mix, and her mix changes stay proposals the person saves, as before (cloud_actions.ACCOUNT_KINDS). Her instructions name only the actions she has. Off: such an account gets no action cards at all, as before.",
+      "requires": ["lucy.actions"],
+      "surfaces": ["lucy"],
+      "modes": ["cloud"],
+      "scope": "workspace",
+      "default": false,
+      "kind": "release",
+      "owner": "lucy",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "The same action cards inside Lucy's existing chat, drawer and booth; no page of its own"
     }
   }
 }

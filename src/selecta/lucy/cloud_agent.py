@@ -144,7 +144,8 @@ def admit(
         prompt_version, tool_version = cloud_weft.versions(
             conn, workspace_id, conversation_id, proposals_on, slice=route.slice, jobs=jobs,
             memory=jobs and cloud_jobs.memory_on(conn, workspace_id, rules),
-            actions=cloud_actions.on_for(conn, workspace_id, rules))
+            actions=cloud_actions.on_for(conn, workspace_id, rules),
+            account=cloud_actions.account_on(conn, workspace_id, rules))
     return gateway.plan_turn(
         conn, workspace_id=workspace_id, tier=tier or tier_of(conn, workspace_id),
         request_class=asked, prompt_version=prompt_version,
