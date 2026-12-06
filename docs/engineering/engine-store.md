@@ -82,7 +82,10 @@ local schema 3, with no DDL. The rule:
    (it must be on local schema 3 or newer) and runs the library chain to head.
 3. `local_upgrade.upgrade_needed` is the one answer to "does this file need upgrading": its
    `user_version` is behind, or, with the flag on, its engine stamp is missing or older than
-   head. The backup, `db.connect`'s fast path and the migration all ask it.
+   head, or a table the chain adopted (`library.ADOPTED`) is gone or was made again by the
+   hand-made schema without its `workspace_id`. The backup, `db.connect`'s fast path and the
+   migration all ask it. `bring_forward` adopts such a table again by running the whole chain
+   once more from the baseline: every revision adds only what is missing.
 
 A stamp this app doesn't know belongs to a newer app and is left alone. `user_version` stays until
 every slice has moved; after that the engine chain is the only version.

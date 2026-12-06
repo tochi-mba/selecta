@@ -24,7 +24,7 @@ from selecta.backup import (
     validate_backup,
 )
 from selecta.config import Settings
-from selecta.engine_store import library
+from selecta.engine_store import facts_store, library
 from selecta.engine_store import ratings as stored
 from selecta.eval.ratings import results, save_rating
 
@@ -188,6 +188,58 @@ def test_a_newer_apps_stamp_is_left_alone(home):
     assert not local_upgrade.upgrade_needed(conn)
     conn.close()
     assert library.bring_forward(home.db_path) == "lib9999future"
+
+
+def test_every_table_the_chain_adopts_is_named(home):
+    _library(home.db_path)
+    flags.use(FLAG_ON)
+    _start(home.db_path)
+    conn = sqlite3.connect(home.db_path)
+    try:
+        adopted = [
+            row[0]
+            for row in conn.execute(
+                "SELECT m.name FROM sqlite_master AS m WHERE m.type = 'table' AND EXISTS "
+                "(SELECT 1 FROM pragma_table_info(m.name) AS c WHERE c.name = 'workspace_id')"
+            )
+        ]
+    finally:
+        conn.close()
+    assert sorted(library.ADOPTED) == sorted(adopted)
+
+
+@pytest.mark.parametrize("table", ["song_overrides", "seam_verdicts", "song_requests"])
+def test_a_table_a_stamped_file_lost_is_adopted_again_on_the_next_start(home, table):
+    """T-20261126-6a7f: a stamped file loses a table, by hand or by damage. The hand-made schema
+    makes `song_overrides` again with its own columns alone, and nothing makes the other two.
+    Either way the next start backs the file up first, adopts the table again and the store
+    reads it, where every read used to fail on the missing `workspace_id`."""
+    _library(home.db_path)
+    flags.use(FLAG_ON)
+    _start(home.db_path)
+    schema, rows = _schema(home.db_path), _rows(home.db_path)
+    conn = sqlite3.connect(home.db_path)
+    try:
+        conn.execute(f"DROP TABLE {table}")
+        conn.commit()
+        assert local_upgrade.upgrade_needed(conn)
+    finally:
+        conn.close()
+    _start(home.db_path)
+    assert _schema(home.db_path) == schema
+    assert _rows(home.db_path) == rows
+    assert len(list((home.home / local_upgrade.FOLDER).glob("*"))) == 2
+    conn = sqlite3.connect(home.db_path)
+    try:
+        assert library.stamp_of(conn) == library.head()
+        assert not local_upgrade.upgrade_needed(conn)
+    finally:
+        conn.close()
+    store = library.store_for(home.db_path)
+    with store.read() as connection:
+        mine = f"SELECT COUNT(*) FROM {table} WHERE workspace_id = ?"  # noqa: S608
+        assert connection.exec_driver_sql(mine, (store.workspace_id,)).scalar_one() == 0
+    assert facts_store.set_aside(store) == set()
 
 
 def _export(settings: Settings) -> bytes:

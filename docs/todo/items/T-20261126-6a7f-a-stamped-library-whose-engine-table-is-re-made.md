@@ -2,7 +2,7 @@
 id: T-20261126-6a7f
 title: A stamped library whose engine table is re-made by the hand-made schema fails every store read
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-26
