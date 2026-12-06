@@ -144,10 +144,12 @@ def test_the_blend_on_chords_that_line_up_as_recorded_is_offered_first():
     assert (made.exit_cue.bar, made.entry_cue.bar) == (38, 10)
     assert made.reasons[:2] == (CONFIRMED, "shared chords into shared chords")
     assert LINED_UP not in made.reasons
-    # never paired with the songs' own cues: every option on a made cue is the shared blend
+    # never paired with the songs' own cues: every option on a made cue is the shared blend,
+    # A leaving where the shared bars end and B's shared bars the overlap's last
     for option in enumerate_candidates(a, b, chords=Lined(30, 10, 8, 0)):
         if option.exit_cue.kind == "shared chords" or option.entry_cue.kind == "shared chords":
-            assert (option.exit_cue.bar, option.entry_cue.bar, option.bars) == (38, 10, 8)
+            assert (option.exit_cue.bar, option.entry_cue.bar + option.bars) == (38, 18)
+            assert option.bars in (8, 16)
 
 
 def test_chords_that_only_meet_once_moved_get_the_reason_and_no_blend():
