@@ -13,16 +13,16 @@ import { describeRoute, shownRoute } from './shell/manifest';
 import { PageLink, Shell, whenShown } from './shell/Shell';
 import { markNewestUndone } from './state/activity';
 import { keepIfSame, keepUnchangedMix } from './state/keepUnchanged';
-import { prefs, readFlagFromAddress, setPrefs, usePrefs } from './state/prefs';
+import { prefs, readFlagFromAddress, usePrefs } from './state/prefs';
 import { Links, Mix, MyMixes, warmRouteChunks, Workshop } from './routeChunks';
 import { watchLowPower } from './ui/lowPower';
 import { orderOf } from './state/readiness';
 import { shortcutFor, shortcutsOn } from './state/shortcuts';
-import { openGlossary } from './state/glossaryRequests';
 import { sayThisTabIsPlaying, whenAnotherTabPlays } from './state/tabs';
 import { ActivityPanel } from './ui/ActivityPanel';
 import { CommandPalette } from './ui/CommandPalette';
 import { Action, announce, Dialog, Drawer, LiveRegion, Section, Skeleton } from './ui/controls';
+import { ShortcutsDialog } from './shell/ShortcutsDialog';
 import { GlossaryHost } from './ui/Glossary';
 import { setToastsQuiet, showProblem, showToast, Toaster } from './ui/toasts';
 import { useVisiblePoll } from './ui/useVisiblePoll';
@@ -842,30 +842,7 @@ function samePlayerApartFromTime(a: NowState, b: NowState): boolean {
         </Drawer>
       )}
       {commanding && on('app.command_palette') && <CommandPalette commands={commands} onClose={() => setCommanding(false)} />}
-      {helping && on('app.shortcuts') && (
-        <Dialog title="Keyboard shortcuts" onClose={() => setHelping(false)} footer={<>{on('app.glossary') && <button onClick={() => openGlossary()}>Music terms</button>}<button autoFocus data-autofocus onClick={() => setHelping(false)}>Close</button></>}>
-          <dl className="keys">
-            {shortcutsOn().filter((shortcut) => shortcut.id !== 'palette' || preferences.palette).map((shortcut) => (
-              <div key={shortcut.id}>
-                <dt><kbd>{shortcut.keys}</kbd></dt>
-                <dd>{shortcut.label}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="row wrap">
-            {on('app.command_palette') && (
-              <label className="choice">
-                <input type="checkbox" checked={preferences.palette} onChange={(event) => setPrefs({ palette: event.target.checked })} />
-                Use Ctrl K for search and commands
-              </label>
-            )}
-            <label className="choice">
-              <input type="checkbox" checked={preferences.singleKeys} onChange={(event) => setPrefs({ singleKeys: event.target.checked })} />
-              Use single-key shortcuts
-            </label>
-          </div>
-        </Dialog>
-      )}
+      {helping && on('app.shortcuts') && <ShortcutsDialog shortcuts={shortcutsOn().filter((shortcut) => shortcut.id !== 'palette' || preferences.palette)} onClose={() => setHelping(false)} />}
       {on('app.glossary') && <GlossaryHost />}
       <LucyOverlays />
     </LucyHostProvider>

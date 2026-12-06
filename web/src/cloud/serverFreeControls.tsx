@@ -3,11 +3,10 @@ import { useFlags } from '../flags';
 import type { NowState } from '../player';
 import type { PlayerLike } from '../playerContract';
 import { buildServerFreeCommands, SERVER_FREE_SHORTCUTS, type CommandPlace } from '../shell/commands';
-import { openGlossary } from '../state/glossaryRequests';
-import { prefs, setPrefs, usePrefs } from '../state/prefs';
+import { prefs, usePrefs } from '../state/prefs';
 import { shortcutFor, shortcutsOn, type ShortcutId } from '../state/shortcuts';
 import { CommandPalette } from '../ui/CommandPalette';
-import { Dialog } from '../ui/controls';
+import { ShortcutsDialog } from '../shell/ShortcutsDialog';
 import { GlossaryHost } from '../ui/Glossary';
 
 /** The command palette, the keyboard shortcuts and their help list for a Cloud shell with no
@@ -92,30 +91,7 @@ export function useServerFreeControls({ places, player, now, hasMix, hasNext }: 
   const overlays = (
     <>
       {commanding && on('app.command_palette') && <CommandPalette commands={commands} searchSongs={false} onClose={() => setCommanding(false)} />}
-      {helping && on('app.shortcuts') && (
-        <Dialog title="Keyboard shortcuts" onClose={() => setHelping(false)} footer={<>{on('app.glossary') && <button onClick={() => openGlossary()}>Music terms</button>}<button autoFocus data-autofocus onClick={() => setHelping(false)}>Close</button></>}>
-          <dl className="keys">
-            {listed.map((shortcut) => (
-              <div key={shortcut.id}>
-                <dt><kbd>{shortcut.keys}</kbd></dt>
-                <dd>{shortcut.label}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="row wrap">
-            {on('app.command_palette') && (
-              <label className="choice">
-                <input type="checkbox" checked={preferences.palette} onChange={(event) => setPrefs({ palette: event.target.checked })} />
-                Use Ctrl K for search and commands
-              </label>
-            )}
-            <label className="choice">
-              <input type="checkbox" checked={preferences.singleKeys} onChange={(event) => setPrefs({ singleKeys: event.target.checked })} />
-              Use single-key shortcuts
-            </label>
-          </div>
-        </Dialog>
-      )}
+      {helping && on('app.shortcuts') && <ShortcutsDialog shortcuts={listed} onClose={() => setHelping(false)} />}
       {on('app.glossary') && <GlossaryHost />}
     </>
   );

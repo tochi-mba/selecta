@@ -328,6 +328,10 @@ export type Selection = { occurrence?: string; seam?: [string, string] };
 export type TurnBody = { client_id: string; text: string; expected_revision: string | null; selection?: Selection; page_context?: Record<string, unknown> };
 export type TurnAccepted = { turn: { id: string; seq: number; status: string }; new: boolean; run: string | null };
 
+/** A Lucy event's body: an object whose fields depend on the event's `type`, so each field is
+ * checked where it is read. `null` when the server sent none. */
+export type EventPayload = Record<string, unknown> | null;
+
 export type LucyEvent = {
   id: number;
   v: number;
@@ -337,9 +341,8 @@ export type LucyEvent = {
   run: string | null;
   plan: string | null;
   step: string | null;
-  /** Its shape depends on `type`; the reducer reads each one defensively. */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  payload: any;
+  /** Its shape depends on `type`; the reducer reads each one defensively, field by field. */
+  payload: EventPayload;
   at: string;
 };
 

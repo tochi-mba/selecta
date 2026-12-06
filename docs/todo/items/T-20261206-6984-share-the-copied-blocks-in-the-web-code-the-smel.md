@@ -2,7 +2,7 @@
 id: T-20261206-6984
 title: Share the copied blocks in the web code the smell scan found
 area: shell
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-12-06

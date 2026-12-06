@@ -277,6 +277,18 @@ export function nativeGains(start: number, end: number): StemSeamPlan['native'] 
   };
 }
 
+/** How a move that holds both songs' stems from `start` to `end` hands to and from the full mixes,
+ * with B's stems warped through `bWarp`: the same for arrange and intertwine. */
+export function windowPlayback(pair: StemPair, bWarp: StemSeamPlan['bWarp'], start: number, end: number): Pick<StemSeamPlan, 'native' | 'bStartSourceAt' | 'bSourcePerSecond' | 'bWarp' | 'handoverToNative'> {
+  return {
+    native: nativeGains(start, end),
+    bStartSourceAt: warpAt(bWarp, start),
+    bSourcePerSecond: pair.a.tempo.bpm / pair.b.tempo.bpm,
+    bWarp,
+    handoverToNative: { at: end + HANDOVER_SECONDS, startAt: end - HANDOVER_SECONDS, bSourceAt: warpAt(bWarp, end - HANDOVER_SECONDS), crossfadeSeconds: 2 * HANDOVER_SECONDS },
+  };
+}
+
 /** Per-bar pins from A's grid onto B's, B beat `j` sitting on A beat `j - shift`. */
 export function barPins(pair: StemPair, fromABeat: number, toABeat: number, shift: number): Array<readonly [number, number]> {
   const perBar = pair.beatsPerBar?.a ?? 4;
