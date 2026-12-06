@@ -62,6 +62,29 @@ class BatchRequest(BaseModel):
     entries: list[BatchEntry] = Field(min_length=1, max_length=200)
 
 
+def _page_marker(after: str, *, numeric: bool) -> tuple[object, int]:
+    """The [sort value, song id] a library page carries on from (`library_page`). The endpoint
+    makes these itself; a malformed or wrong-sort marker is refused instead of allowing a 500, a
+    database binding error, or the wrong section of the library to show."""
+    try:
+        marker = json.loads(after) if len(after) <= 1024 else None
+    except ValueError as problem:
+        raise HTTPException(400, "That page marker isn't valid.") from problem
+    if not isinstance(marker, list) or len(marker) != 2:
+        raise HTTPException(400, "That page marker isn't valid.")
+    value, last = marker
+    if (
+        isinstance(last, bool)
+        or not isinstance(last, int)
+        or last <= 0
+        or (numeric and (isinstance(value, bool) or not isinstance(value, (int, float))))
+        or (not numeric and not isinstance(value, str))
+        or (isinstance(value, float) and not math.isfinite(value))
+    ):
+        raise HTTPException(400, "That page marker isn't valid.")
+    return value, last
+
+
 def add_routes(app, ctx) -> None:
     analysed_or_404 = ctx.analysed_or_404
     background = ctx.background
@@ -622,28 +645,8 @@ def add_routes(app, ctx) -> None:
             # keeps SQLite walking the sort-order index and stopping after one page instead.
             page_where = where.replace("s.is_music=1", "+s.is_music=1")
             if after:
-                # Cursor values are made by this endpoint: [sort value, stable song ID].
-                # Reject malformed or wrong-sort markers instead of allowing a 500, a
-                # database binding error, or the wrong section of the library to show.
-                try:
-                    marker = json.loads(after) if len(after) <= 1024 else None
-                except ValueError as problem:
-                    raise HTTPException(400, "That page marker isn't valid.") from problem
-                if not isinstance(marker, list) or len(marker) != 2:
-                    raise HTTPException(400, "That page marker isn't valid.")
-                value, last = marker
                 numeric = sort in {"tempo", "recent"} or (bool(q) and sort == "title")
-                if (
-                    isinstance(last, bool)
-                    or not isinstance(last, int)
-                    or last <= 0
-                    or (
-                        numeric and (isinstance(value, bool) or not isinstance(value, (int, float)))
-                    )
-                    or (not numeric and not isinstance(value, str))
-                    or (isinstance(value, float) and not math.isfinite(value))
-                ):
-                    raise HTTPException(400, "That page marker isn't valid.")
+                value, last = _page_marker(after, numeric=numeric)
                 # The same as ({order}, s.id) > (value, last), written so SQLite can seek the
                 # sort-order index to the marker instead of scanning every earlier song.
                 page_where += f" AND {order} >= ? AND ({order} > ? OR s.id > ?)"

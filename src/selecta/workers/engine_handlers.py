@@ -182,6 +182,62 @@ def default_analysers() -> Analysers:
     return Analysers(beats=BeatTracker("small0"), key=None)
 
 
+def _reuse_shared(
+    ctx: JobContext, ref: Mapping, analysers: Callable[[], Analysers]
+) -> dict | None:
+    """The answer of `analyse` from a shared analysis of the same file, when the job names one
+    and its bytes check out; None to analyse the file itself."""
+    shared_hit = ref.get("shared_analysis")
+    if not (
+        isinstance(shared_hit, Mapping)
+        and shared_hit.get("shared_key")
+        and shared_hit.get("blob_sha256")
+    ):
+        return None
+    cached_path = ctx.scratch / "shared_analysis.npz"
+    try:
+        with ctx.open_input(str(shared_hit["shared_key"])) as local_shared:
+            if _sha256_of(local_shared, ctx) == str(shared_hit["blob_sha256"]):
+                cached_path.write_bytes(local_shared.read_bytes())
+    except Exception:
+        # a shared copy that can't be read or checked is analysed afresh, never trusted
+        cached_path.unlink(missing_ok=True)
+    if cached_path.is_file():
+        with np.load(cached_path) as data:
+            summary = json.loads(str(data["summary"]))
+        source_sha = _source_hash(ref, "song 'source'")
+        input_hash = _hash({"source_sha256": source_sha, "analysis": ANALYSIS_KEY_VERSION})
+        provenance = build_provenance(
+            inputs={"source": source_sha},
+            # the shared copy was made at this very spec (`hosted_analysis_cache`), which
+            # names the analysis version and the features revision
+            versions={"analysis": ANALYSIS_VERSION, "features": FEATURES_REVISION,
+                      "cache": "shared_verified"},
+            models={"beats": getattr(analysers().beats, "checkpoint", "small0")},
+        )
+        artifact = ctx.publish(
+            "analysis", input_hash, cached_path, "analysis.npz", provenance=provenance
+        )
+        ctx.progress(3, 3)
+        return {
+            "input_hash": input_hash,
+            "keys": artifact.keys,
+            "bpm": summary.get("bpm"),
+            "camelot": summary.get("camelot"),
+            "lufs": summary.get("lufs"),
+            "peak_db": summary.get("peak_db"),
+            "checksum": artifact.checksum,
+            "reused_shared_analysis": True,
+            # the song's audio id, as an analysis of its own file would say (T-20261203-2e7b)
+            **(
+                {"audio_id": shared_hit["audio_id"]}
+                if isinstance(shared_hit.get("audio_id"), str) and shared_hit["audio_id"]
+                else {}
+            ),
+        }
+    return None
+
+
 def analyse(
     job: Job, ctx: JobContext, *, analysers: Callable[[], Analysers], ffmpeg: str = "ffmpeg"
 ) -> dict:
@@ -189,52 +245,9 @@ def analyse(
     if not isinstance(ref, Mapping):
         raise InputInvalid("Analysis input must be an object.")
     ctx.check_in()
-    shared_hit = ref.get("shared_analysis")
-    if (
-        isinstance(shared_hit, Mapping)
-        and shared_hit.get("shared_key")
-        and shared_hit.get("blob_sha256")
-    ):
-        cached_path = ctx.scratch / "shared_analysis.npz"
-        try:
-            with ctx.open_input(str(shared_hit["shared_key"])) as local_shared:
-                if _sha256_of(local_shared, ctx) == str(shared_hit["blob_sha256"]):
-                    cached_path.write_bytes(local_shared.read_bytes())
-        except Exception:
-            cached_path.unlink(missing_ok=True)
-        if cached_path.is_file():
-            with np.load(cached_path) as data:
-                summary = json.loads(str(data["summary"]))
-            source_sha = _source_hash(ref, "song 'source'")
-            input_hash = _hash({"source_sha256": source_sha, "analysis": ANALYSIS_KEY_VERSION})
-            provenance = build_provenance(
-                inputs={"source": source_sha},
-                # the shared copy was made at this very spec (`hosted_analysis_cache`), which
-                # names the analysis version and the features revision
-                versions={"analysis": ANALYSIS_VERSION, "features": FEATURES_REVISION,
-                          "cache": "shared_verified"},
-                models={"beats": getattr(analysers().beats, "checkpoint", "small0")},
-            )
-            artifact = ctx.publish(
-                "analysis", input_hash, cached_path, "analysis.npz", provenance=provenance
-            )
-            ctx.progress(3, 3)
-            return {
-                "input_hash": input_hash,
-                "keys": artifact.keys,
-                "bpm": summary.get("bpm"),
-                "camelot": summary.get("camelot"),
-                "lufs": summary.get("lufs"),
-                "peak_db": summary.get("peak_db"),
-                "checksum": artifact.checksum,
-                "reused_shared_analysis": True,
-                # the song's audio id, as an analysis of its own file would say (T-20261203-2e7b)
-                **(
-                    {"audio_id": shared_hit["audio_id"]}
-                    if isinstance(shared_hit.get("audio_id"), str) and shared_hit["audio_id"]
-                    else {}
-                ),
-            }
+    reused = _reuse_shared(ctx, ref, analysers)
+    if reused is not None:
+        return reused
     source = _CheckedSource(ctx, ref, "source", ffmpeg, identify=True)
     # a refresh (`hosted_render.prepare_songs`): the beats the song's older analysis found, so
     # only the bar features, key and loudness are measured again and Beat This never runs

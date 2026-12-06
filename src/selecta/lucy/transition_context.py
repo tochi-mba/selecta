@@ -272,6 +272,42 @@ def _pick_predicted_moves(
     return ordered[0], tuple(ordered[1:3])
 
 
+def _tempo_score(
+    gap: float | None, a_bpm: float | None, b_bpm: float | None, half_double: bool
+) -> float:
+    """Ishizaki's asymmetric tempo score: speeding up hurts less than slowing down."""
+    if gap is None:
+        return 0.55
+    slowing = bool(a_bpm and b_bpm and b_bpm < a_bpm and not half_double)
+    scale = 0.11 if slowing else 0.15
+    tempo_score = max(0.0, 1.0 - gap / scale)
+    if gap <= 0.03:
+        tempo_score = max(tempo_score, 0.94)
+    elif gap <= 0.055:
+        tempo_score = max(tempo_score, 0.80)
+    elif gap <= 0.085:
+        tempo_score = max(tempo_score, 0.62)
+    return tempo_score
+
+
+_FX_TIER_MOVES = frozenset(
+    {"drop_swap", "hp_tension_cut", "echo_out", "reverb_wash", "vinyl_brake", "loop_roll_build"}
+)
+
+
+def _tier(said_yes: bool, compat: int, blendable: bool, gap: float | None, move: str) -> str:
+    """The pair's tier, classified honestly."""
+    if said_yes or (compat >= 82 and blendable and (gap is None or gap <= 0.045)):
+        return "golden"
+    if compat >= 68 and (gap is None or gap <= 0.085):
+        return "smooth"
+    if move in _FX_TIER_MOVES and compat >= 48:
+        return "creative_fx"
+    if move == "cut_on_one" or compat < 36:
+        return "cut_risk"
+    return "rough"
+
+
 def predict_transition(
     a_id: int,
     b_id: int,
@@ -327,19 +363,7 @@ def predict_transition(
             reasons=("tempo and key not measured yet",),
         )
 
-    # Ishizaki asymmetric tempo score (speeding up hurts less than slowing down)
-    if gap is None:
-        tempo_score = 0.55
-    else:
-        slowing = bool(a_bpm and b_bpm and b_bpm < a_bpm and not half_double)
-        scale = 0.11 if slowing else 0.15
-        tempo_score = max(0.0, 1.0 - gap / scale)
-        if gap <= 0.03:
-            tempo_score = max(tempo_score, 0.94)
-        elif gap <= 0.055:
-            tempo_score = max(tempo_score, 0.80)
-        elif gap <= 0.085:
-            tempo_score = max(tempo_score, 0.62)
+    tempo_score = _tempo_score(gap, a_bpm, b_bpm, half_double)
 
     energy_score = max(0.25, 1.0 - abs(energy_delta) * 1.4)
     grid_score = 1.0 if blendable else 0.50
@@ -364,17 +388,8 @@ def predict_transition(
     compat = max(0, min(100, round(raw_score * 100)))
 
     move, alts = _pick_predicted_moves(
-        fa,
-        fb,
-        gap,
-        steps,
-        harm_label,
-        half_double,
-        energy_delta,
-        blendable,
-        feel=feel,
-        recent_moves=recent_moves,
-        used_moves=used_moves,
+        fa, fb, gap, steps, harm_label, half_double, energy_delta, blendable, feel=feel,
+        recent_moves=recent_moves, used_moves=used_moves,
     )
 
     reasons: list[str] = []
@@ -402,29 +417,7 @@ def predict_transition(
     elif energy_delta <= -0.14:
         reasons.append("smooth energy cool-down")
 
-    # Classify tier honestly
-    if p in rated_yes or (compat >= 82 and blendable and (gap is None or gap <= 0.045)):
-        tier = "golden"
-    elif compat >= 68 and (gap is None or gap <= 0.085):
-        tier = "smooth"
-    elif (
-        move
-        in {
-            "drop_swap",
-            "hp_tension_cut",
-            "echo_out",
-            "reverb_wash",
-            "vinyl_brake",
-            "loop_roll_build",
-        }
-        and compat >= 48
-    ):
-        tier = "creative_fx"
-    elif move == "cut_on_one" or compat < 36:
-        tier = "cut_risk"
-    else:
-        tier = "rough"
-
+    tier = _tier(p in rated_yes, compat, blendable, gap, move)
     return SeamPrediction(
         from_id=a_id,
         to_id=b_id,

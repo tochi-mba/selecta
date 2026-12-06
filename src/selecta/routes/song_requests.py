@@ -28,6 +28,18 @@ from selecta.seams import MOVES, SeamRequest, request_from
 from selecta.session import get_steering
 
 
+def _route(song_ids: list[int], songs: list) -> list[dict]:
+    """The songs a request's route plays on its way in, by title and artist."""
+    return [
+        {
+            "id": sid,
+            "title": next((s.title for s in songs if s.id == sid), "Song"),
+            "artist": next((s.artist for s in songs if s.id == sid), None),
+        }
+        for sid in song_ids
+    ]
+
+
 def add_routes(app, ctx) -> None:
     analysed_or_404 = ctx.analysed_or_404
     background = ctx.background
@@ -126,6 +138,24 @@ def add_routes(app, ctx) -> None:
             }
             for request in seams
         ]
+
+    def seconds_ahead(renders: list, counted: set[str], ahead: list, by_id: dict) -> int:
+        """How long until these renders are done, behind everything `ahead` already counts
+        (a step of `consider_requests`). Each render is counted once across the requests, in
+        `counted`, and those still to do join `ahead`, with the stem windows they need."""
+        unfinished = {"none", "queued", "rendering"}
+        for request in renders:
+            if request.key in counted:
+                continue
+            counted.add(request.key)
+            if store.status(request.key)["status"] not in unfinished:
+                continue
+            ahead.append(store.clock.estimate(request.move))
+            a, b = by_id.get(request.a), by_id.get(request.b)
+            if a is not None and b is not None:
+                windows = store.windows_left(request, a, b)
+                ahead += [store.clock.estimate("stem_window")] * windows
+        return round(combine(ahead).seconds)
 
     @app.post("/api/requests/consider")
     def consider_requests(body: RequestPlayback) -> dict:
@@ -243,19 +273,8 @@ def add_routes(app, ctx) -> None:
                 row["after_id"] = items[plan["position"] - 1][0]
                 row["after"] = next((s.title for s in songs if s.id == row["after_id"]), None)
                 if approved and not ready:
-                    unfinished = {"none", "queued", "rendering"}
-                    for request in [*played_first, *seam_requests]:
-                        if request.key in counted:
-                            continue
-                        counted.add(request.key)
-                        if store.status(request.key)["status"] not in unfinished:
-                            continue
-                        ahead.append(store.clock.estimate(request.move))
-                        a, b = by_id.get(request.a), by_id.get(request.b)
-                        if a is not None and b is not None:
-                            windows = store.windows_left(request, a, b)
-                            ahead += [store.clock.estimate("stem_window")] * windows
-                    row["seconds"] = round(combine(ahead).seconds)
+                    renders = [*played_first, *seam_requests]
+                    row["seconds"] = seconds_ahead(renders, counted, ahead, by_id)
                 signature = hashlib.sha256(
                     json.dumps([items, row["id"], plan], sort_keys=True).encode()
                 ).hexdigest()
@@ -263,14 +282,7 @@ def add_routes(app, ctx) -> None:
                     offer=signature,
                     ready=ready,
                     needs_approval=not approved,
-                    route=[
-                        {
-                            "id": sid,
-                            "title": next((s.title for s in songs if s.id == sid), "Song"),
-                            "artist": next((s.artist for s in songs if s.id == sid), None),
-                        }
-                        for sid in plan["songs"]
-                    ],
+                    route=_route(plan["songs"], songs),
                 )
                 request_offers[signature] = dict(
                     request_id=row["id"],
