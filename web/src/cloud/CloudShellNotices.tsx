@@ -74,7 +74,7 @@ export function CloudShellNotices({ account, workspaceId, on, playback, deviceNa
   const uploading = deviceMusic && on('cloud.move_to_cloud') && <UploadChip workspaceId={workspaceId} />;
   const layout = on('cloud.page_layout');
   const otherTab = tabsFolded ? null : otherTabNote(playback, onPlayHere);
-  const cutover = deviceMusic && isHostedAccount(account) && <CutoverNotice accountId={account.user.id} storedBytes={account.entitlement.storage_used_bytes} line={layout} />;
+  const cutover = deviceMusic && isHostedAccount(account) && <CutoverNotice accountId={account.user.id} storedBytes={account.entitlement.storage_used_bytes} />;
   const progress = <>{importing}{uploading}{accountNotices?.progress}</>;
   // cloud.status_line: ongoing work is drawn in the top bar (part 'progress'), the rest floats
   if (part === 'progress') return progress;

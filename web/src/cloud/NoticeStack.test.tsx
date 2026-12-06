@@ -56,10 +56,10 @@ describe('notice stack (cloud.page_layout)', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('the cutover note is one line, dismissed for good in the same place as the card', async () => {
-    render(<CutoverNotice accountId="acct-1" line />);
+  it('the cutover note is one line, dismissed for good in the same place as the card was', async () => {
+    render(<CutoverNotice accountId="acct-1" />);
     expect(screen.queryByRole('region')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('Your cloud library and mixes work as before.');
+    expect(screen.getByRole('status')).toHaveTextContent('Your cloud library, your mixes and your plan are all still here.');
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(localStorage.getItem(`${CUTOVER_NOTICE_PREFIX}acct-1`)).toBe('dismissed');
     expect(screen.queryByRole('status')).toBeNull();
