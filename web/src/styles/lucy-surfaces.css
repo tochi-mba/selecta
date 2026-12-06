@@ -138,7 +138,13 @@
   .lucy-drawer-overlay .overlay-panel { height: min(92dvh, 100%); max-height: 92dvh; }
   /* the head, tabs and composer take most of a phone's sheet: tighter, so the chat keeps room */
   .lucy-drawer { gap: var(--space-2); }
-  .lucy-drawer-head { padding-bottom: var(--space-2); gap: var(--space-2); }
+  .lucy-drawer-head { padding-bottom: var(--space-2); gap: var(--space-2); flex-wrap: nowrap; }
+  /* one row: who and how she is on the left, the tools on the right (to-do T-20261201-4e46) */
+  .lucy-drawer-identity { flex: 1 1 auto; gap: var(--space-2); }
+  .lucy-drawer-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lucy-drawer-tools { flex-wrap: nowrap; flex: none; }
+  .lucy-drawer-tools button { padding-inline: var(--space-2); }
+  .lucy-drawer-tabs { padding-bottom: var(--space-1); }
   .lucy-drawer-chat, .lucy-drawer-mix { gap: var(--space-2); }
 }
 

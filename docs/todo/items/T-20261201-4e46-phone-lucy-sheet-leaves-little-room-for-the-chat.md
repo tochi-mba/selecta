@@ -2,7 +2,7 @@
 id: T-20261201-4e46
 title: Phone Lucy sheet leaves little room for the chat
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-01
