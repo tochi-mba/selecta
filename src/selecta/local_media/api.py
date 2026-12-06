@@ -307,6 +307,9 @@ def install_routes(
         if not principal.can(WorkspaceAction.LIBRARY_READ):
             raise HTTPException(status_code=403, detail={"code": "not_allowed"})
         workspace_id = principal.workspace.id
+        from selecta import flags
+
+        with_kind = flags.on("devices.speaker_picker")
         with transaction(engine, workspace_id) as conn:
             now = db_now(conn)
             mine = conn.execute(
@@ -328,6 +331,8 @@ def install_routes(
                         or row["id"] == hidden_speaker,
                         "songs": counts.get(row["id"], {}).get("songs", 0),
                         "reported_at": counts.get(row["id"], {}).get("reported_at"),
+                        # T-20261130-d2d9: Play on draws each device's own mark
+                        **({"kind": row["kind"]} if with_kind else {}),
                     }
                     for row in mine
                 ],

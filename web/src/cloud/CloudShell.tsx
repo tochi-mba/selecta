@@ -651,8 +651,11 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     ownDevice: () => playback.device?.id ?? null,
     playing: () => player.playingSong(),
   });
-  // ADR-0475: with nobody playing elsewhere, the one rule decides where Play makes the sound
+  // ADR-0475: with nobody playing elsewhere, the one rule decides where Play makes the sound; when
+  // the person must choose, Play on opens to choose (T-20261130-8953; set once the control exists)
+  const choosePlayOn = useRef<((note: string | null) => void) | null>(null);
   const where = useWhereToPlay({
+    openPlayOn: (note) => { const open = choosePlayOn.current; if (!open) return false; open(note); return true; },
     enabled: on('devices.remote_control') && !speakerElsewhere,
     // until this device's own report is in, the server would count none of its songs: play here, as before
     situation: holdings.devices && !((status?.counts.ready ?? 0) > 0 && !holdings.devices.find((one) => one.device_id === playback.device?.id)?.reported_at) ? {
@@ -667,7 +670,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     asking: playOn.state, playHereInstead: () => { playOn.reset(); void player.playHereInstead(); }, playingOn: playback.view?.speaker === 'elsewhere' ? playback.view.speaker_device_id : null, playableHere: followsHere, speakingHere: playback.view?.speaker === 'here',
   });
   // devices.speaker_picker: the one control that says where the music plays and moves it (shellSpeaker.ts)
-  const speakerSwitch = useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpose, holdings, cloudSongs, remote, remoteMix, data, setMixData, songOrder, newest, playOn, currentMixId: recipes.current, followsHere, hereSongs, devicesPath: moreItems.find((place) => place.id === 'devices')?.path ?? null });
+  const speakerSwitch = useShellSpeaker({ on, playback, player, shellPlayer, hereOnPurpose, holdings, cloudSongs, remote, remoteMix, data, setMixData, songOrder, newest, playOn, currentMixId: recipes.current, followsHere, hereSongs, devicesPath: moreItems.find((place) => place.id === 'devices')?.path ?? null, onChose: where.chose });
+  choosePlayOn.current = speakerSwitch.on ? speakerSwitch.choose : null;
   soundElsewhere.current = !on('devices.remote_control') ? null
     : speakerElsewhere ? () => { accountMix.offerLater(speakerElsewhere); return true; }
       : where.decide;

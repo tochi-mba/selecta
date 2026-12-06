@@ -217,3 +217,18 @@ def test_with_no_device_open_the_account_songs_still_let_a_room_open(party, on):
     _holds(party, laptop, [one, two])
     assert catalog.songs_waiting_for_a_speaker(workspace, None) == 0
     assert catalog.count_requestable(workspace, None) == 2
+
+
+def test_holdings_name_each_devices_kind_with_play_on(party):
+    """T-20261130-d2d9: Play on draws each device's own mark, so the holdings say its kind."""
+    flags.use("+cloud.local_media,+devices,+devices.remote_control,+devices.speaker_picker")
+    try:
+        party.register(ALICE, "Kitchen", kind="tablet")
+        party.register(ALICE, "Laptop")
+        held = party.client.get("/api/local-media/holdings", headers=auth(ALICE)).json()
+        assert sorted(device["kind"] for device in held["devices"]) == ["laptop", "tablet"]
+        flags.use("+cloud.local_media,+devices,+devices.remote_control,-devices.speaker_picker")
+        held = party.client.get("/api/local-media/holdings", headers=auth(ALICE)).json()
+        assert all("kind" not in device for device in held["devices"])
+    finally:
+        flags.use(None)

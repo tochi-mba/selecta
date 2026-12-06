@@ -109,3 +109,53 @@ describe('Play on, from the control to the music moving', () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+// T-20261130-8953: Play opens this same list to choose where the music plays (ADR-0475 rule 4),
+// with Make this my default, in place of the older Where should the music play? dialog
+function Choosing({ act: doing, onChose, note = null }: { act: SpeakerActions; onChose: (device: { device_id: string; name: string }, makeDefault: boolean) => void; note?: string | null }) {
+  const speaker = useSpeakerSwitch({
+    enabled: true, facts: { view: view('none', null, null), speakingHere: false, starting: false, otherTab: false, carryOn: false },
+    thisDeviceId: 'phone', situation: { ...situation, devices: situation.devices.map((device) => (device.device_id === 'laptop' ? { ...device, kind: 'laptop' as const } : device)) },
+    playableHere: true, musicHere: true, asking: null, serverNow: () => NOW, devicesPath: null, act: doing, onChose,
+  });
+  return <><button type="button" onClick={() => speaker.choose(note)}>Play</button>{speaker.sheet}</>;
+}
+
+describe('Play opens Play on to choose', () => {
+  it('offers Make this my default, starts the music on the device pressed and says what was chosen', () => {
+    const doing = actions();
+    const onChose = vi.fn();
+    render(<Choosing act={doing} onChose={onChose} note="Your default speaker, Kitchen, isn’t open. Choose another for now." />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(screen.getByRole('dialog', { name: 'Play on' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Where should the music play?' })).toBeNull();
+    expect(screen.getByTestId('play-on-choose')).toHaveTextContent('Kitchen, isn’t open');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Make this my default' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Play there: Tochi’s laptop/ }));
+    expect(doing.startOn).toHaveBeenCalledWith({ device_id: 'laptop', name: 'Tochi’s laptop' });
+    expect(onChose).toHaveBeenCalledWith({ device_id: 'laptop', name: 'Tochi’s laptop' }, true);
+  });
+
+  it('a list opened from the control is not a choice: no default offer, nothing said back', () => {
+    const onChose = vi.fn();
+    function Plain() {
+      const speaker = useSpeakerSwitch({
+        enabled: true, facts: { view: view('none', null, null), speakingHere: false, starting: false, otherTab: false, carryOn: false },
+        thisDeviceId: 'phone', situation, playableHere: true, musicHere: true, asking: null, serverNow: () => NOW, devicesPath: null, act: actions(), onChose,
+      });
+      return <>{speaker.chip('mini')}{speaker.sheet}</>;
+    }
+    render(<Plain />);
+    fireEvent.click(screen.getByTestId('speaker-chip'));
+    expect(screen.queryByTestId('play-on-default')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Play there: Tochi’s laptop/ }));
+    expect(onChose).not.toHaveBeenCalled();
+  });
+
+  it('draws each device by its own kind (T-20261130-d2d9)', () => {
+    render(<Choosing act={actions()} onChose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    const marks = Array.from(document.querySelectorAll('.play-on-mark')).map((mark) => mark.getAttribute('data-kind'));
+    expect(marks).toEqual(['phone', 'laptop']);
+  });
+});

@@ -20,7 +20,7 @@ type Playback = ReturnType<typeof useLocalFirstPlayer>['device'];
 /** ADR-0475 F: another tab of this browser makes the sound; null when none does. With
  * cloud.page_layout it shows only on Listen and in the mini player. */
 export function otherTabNote(playback: Playback, onPlayHere: () => void): ReactNode {
-  return (playback.otherTab || playback.carryOn) ? <OtherTabLine gone={playback.carryOn} onPlayHere={onPlayHere} /> : null;
+  return (playback.otherTab || playback.carryOn) ? <OtherTabLine gone={playback.carryOn} stopped={playback.carryOnStopped} onPlayHere={onPlayHere} /> : null;
 }
 
 /** Everything CloudShell shows above the page: playback lines, the connection, the account's own
