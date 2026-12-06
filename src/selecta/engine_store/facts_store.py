@@ -24,9 +24,11 @@ from typing import Any
 import numpy as np
 import sqlalchemy as sa
 
+from selecta.config import ANALYSIS_VERSION
 from selecta.engine_store import EngineStore, upsert
 from selecta.engine_store.facts import (
     CAMELOT,
+    DEVICE_IMPLEMENTATIONS,
     EXTRA_OPTIONAL_ARRAY_TYPES,
     WORKER,
     FactsRefused,
@@ -160,6 +162,22 @@ def _one_save_at_a_time(store: EngineStore, connection: sa.Connection, song_id: 
         )
 
 
+def superseded_keys(
+    workspace_id: str, content_sha256: str, audio_ids: set[str], keep: int
+) -> list[str]:
+    """Where every facts version but `keep` would keep a song's arrays: each device port's
+    (`DEVICE_IMPLEMENTATIONS`, web-dsp-1 among them) and each Python analysis's, under the file's
+    hash and under each audio id. A measurement that replaces another leaves these unread."""
+    from selecta.engine_store.songs import audio_features_key
+
+    versions = {*DEVICE_IMPLEMENTATIONS.values(), *range(1, ANALYSIS_VERSION + 1)} - {keep}
+    keys = []
+    for old in sorted(versions):
+        keys.append(features_key(workspace_id, content_sha256, old))
+        keys += [audio_features_key(workspace_id, one, old) for one in sorted(audio_ids)]
+    return keys
+
+
 def _publish(artifacts: ArtifactStore, key: str, facts: SongFacts) -> None:
     with tempfile.TemporaryDirectory(prefix="selecta-facts-") as folder:
         path = Path(folder) / "features.npz"
@@ -231,13 +249,19 @@ def save(
 
         mark_due(connection, store.workspace_id, db_now(connection))
     replaced = old is not None
-    if replaced and old["version"] is not None and int(old["version"]) != version:
-        # the older measurement's arrays sit under another key; nothing reads them any more
-        stale = features_key(store.workspace_id, song["content_sha256"], int(old["version"]))
-        try:
-            artifacts.delete(stale)
-        except Exception:  # noqa: BLE001  (account deletion removes the whole prefix anyway)
-            pass
+    if replaced:
+        # every other measurement's arrays sit under other keys, by hash and by audio id; nothing
+        # reads them any more (T-20261126-9716)
+        for stale in superseded_keys(
+            store.workspace_id,
+            song["content_sha256"],
+            {str(one) for one in (song.get("audio_id"), resolved_audio_id) if one},
+            version,
+        ):
+            try:
+                artifacts.delete(stale)
+            except Exception:  # noqa: BLE001  (account deletion removes the whole prefix anyway)
+                pass
     return {
         "song_id": song_id,
         "implementation": facts.implementation,

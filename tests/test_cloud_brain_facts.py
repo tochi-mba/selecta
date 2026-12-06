@@ -517,3 +517,34 @@ def test_a_workers_hosted_analysis_becomes_the_same_songs_facts(world, tmp_path)
         world["store"], world["artifacts"], sha_for(9), path
     )
     assert missing is None
+
+
+def test_a_newer_port_prunes_every_older_measurements_arrays(world, tmp_path):
+    """T-20261126-9716: web-dsp-1 arrays, and any kept under an audio id, go when a newer
+    measurement replaces them; the song's own arrays stay."""
+    from selecta.engine_store.songs import audio_features_key, features_key
+
+    facts, sha, _ = _facts(1)
+    old = dataclasses.replace(facts, implementation="web-dsp-1", source="device")
+    _save(world, old, sha)
+    artifacts, workspace = world["artifacts"], world["workspace"]
+    old_key = features_key(workspace, sha, song_facts.DEVICE_IMPLEMENTATIONS["web-dsp-1"])
+    assert artifacts.exists(old_key)
+    # an older port's copy under an audio id, as a song with one keeps its arrays
+    stray = audio_features_key(workspace, "audio-1", 1002)
+    planted = tmp_path / "stray.npz"
+    planted.write_bytes(b"old")
+    artifacts.publish(stray, planted)
+    with world["store"].write() as connection:
+        from selecta.local_media.schema import local_songs
+
+        mine = local_songs.c.id == world["song_id"]
+        connection.execute(local_songs.update().where(mine).values(audio_id="audio-1"))
+    port = "web-dsp-2+web-beatthis-small0-1"
+    new = dataclasses.replace(facts, implementation=port, source="device")
+    assert _save(world, new, sha)["replaced"] is True
+    keep = song_facts.DEVICE_IMPLEMENTATIONS[port]
+    assert not artifacts.exists(old_key)
+    assert not artifacts.exists(stray)
+    assert artifacts.exists(features_key(workspace, sha, keep))
+    assert artifacts.exists(audio_features_key(workspace, "audio-1", keep))
