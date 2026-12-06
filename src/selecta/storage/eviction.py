@@ -21,8 +21,10 @@ artifact is protected when:
 workspace's artifact rows in least-recently-used order (`last_used_at`, which every reuse
 updates), skips the protected ones, and deletes rows until the total fits. The objects go after
 the rows have committed: a crash in between leaves an orphaned object for the garbage collector,
-never a row pointing at nothing. A playback file evicted this way is made again by `play.proxy`
-the next time a song needs it (`work/proxies.py`).
+never a row pointing at nothing. Only the workspace's own derived files are deleted
+(`keys.is_workspace_derived`): a row naming anything else (a shared file, a catalogue cover) loses
+its row and keeps the object. A playback file evicted this way is made again by `play.proxy` the
+next time a song needs it (`work/proxies.py`).
 
 Exports are not derived data: a kept export counts against the plan's storage (ADR-0402), not
 this budget, and leaves only through plan expiry (`storage.export_expiry`), which tombstones it
@@ -31,6 +33,7 @@ and gives its bytes back. So `evict` and `over_budget` leave `export` rows out e
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -40,8 +43,11 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta import persistence
 from selecta.playback.schema import playback_sessions
+from selecta.storage.keys import is_workspace_derived
 from selecta.usage import quota
 from selecta.work.schema import artifacts, revision_artifacts
+
+log = logging.getLogger(__name__)
 
 DERIVED_SHARE = 0.15
 """A workspace's derived data may use this share of its plan's storage (§5.1)..."""
@@ -245,7 +251,10 @@ def evict(
             )
         protected = sum(int(row.size_bytes or 0) for row in rows if row.id in keep)
     for key in keys:
-        store.delete(key)
+        if is_workspace_derived(key, workspace_id):
+            store.delete(key)
+        else:
+            log.warning("eviction kept %r: not a derived file of workspace %s", key, workspace_id)
     return Evicted(workspace_id, budget, before, total, tuple(removed), protected)
 
 

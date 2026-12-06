@@ -2,7 +2,7 @@
 id: T-20261125-cc4b
 title: Check catalogue cover keys against storage layouts and lifecycle rules
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25
