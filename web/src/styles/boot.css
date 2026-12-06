@@ -178,7 +178,7 @@
   stroke: var(--text-soft);
   stroke-dasharray: 100;
   stroke-dashoffset: 0;
-  animation: cooldown-ring-empty var(--cooldown-ms, 60000ms) linear forwards;
+  animation: cooldown-ring-empty var(--cooldown-ms) linear forwards;
 }
 @keyframes cooldown-ring-empty { to { stroke-dashoffset: 100; } }
 .gate-button {

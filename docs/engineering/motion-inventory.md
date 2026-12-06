@@ -164,6 +164,7 @@ is still going, or follows the player clock. Their lengths are named tokens in `
 
 - `button-working` 0.9s, `skeleton-breathe` 1.4s, `lucy-slide` 1.6s, `request-pulse` 1.8s, `pending-flow` 2.4s: loops, longer than any token by design.
 - `blend-head`, `blend-skip`, `blend-ring`, `blend-tag` 8s (`--motion-loop-blend`): one slow pass of the playhead over the blend drawing. Decoration that shows what a blend is; it never claims to follow real audio.
+- `cooldown-ring-empty` (Resend on the verify-email gate, `cloud/Gate.tsx`): runs once, linear, over exactly the wait the server gave before the next email, which the page sets as `--cooldown-ms`. It follows a clock, so no token fits, and the sheet holds no raw duration. Under Still and reduced motion the ring is not drawn; the button's words say when it can send again.
 - `.handoff-progress i` transform 70ms linear: smooths the gap between clock ticks on the compositor; a token would lag the music.
 - The beat bus's pulses (220 to 320ms) are script animations, not stylesheet durations; their lengths live in `MUSIC_MOTIONS` in `web/src/feel/beatBus.ts`, which may touch only transform, translate, scale and opacity.
 
@@ -179,7 +180,7 @@ is the beat bus alone.
 | `styles/foundation.css` | `lucy-slide` (waiting) |
 | `styles/shell.css` | `skeleton-breathe` (waiting), `button-working` (waiting) |
 | `styles/polish.css` | `feeling-reveal`, `skeleton-reveal`, `toast-appear`, `route-reveal` (arrives); `overlay-appear`, `drawer-appear`, `pop-appear`, `fade-exit`, `dialog-exit`, `drawer-exit`, `toast-exit` (answers you) |
-| `styles/boot.css` | `rise-in` (arrives); `blend-head`, `blend-skip`, `blend-ring`, `blend-tag` (waiting) |
+| `styles/boot.css` | `rise-in` (arrives); `blend-head`, `blend-skip`, `blend-ring`, `blend-tag`, `cooldown-ring-empty` (waiting) |
 | `styles/cloud-ui.css` | `cloud-spin` (waiting); `cloud-arrive`, `meter-fill` (arrives) |
 | `styles/feel.css` | `feel-arrive`, `feel-flash` (arrives); `feel-pop`, `feel-draw`, `feel-collapse` (answers you) |
 | `styles/feel-parts.css` | `feel-tick-draw` (answers you); `feel-moment-ray` (arrives) |
