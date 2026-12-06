@@ -41,7 +41,7 @@ def home(tmp_path, monkeypatch):
 
 def _synthetic(path: Path) -> None:
     """Today's library with requests in every state, made by today's old path."""
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(path)
     for song in range(1, 13):
         conn.execute(
@@ -144,7 +144,7 @@ def _every_operation(conn) -> list:
 def test_flag_off_request_operations_leave_the_schema_as_it_was_and_no_stamp(home):
     _synthetic(home.db_path)
     before = _schema(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(home.db_path)
     _every_operation(conn)
     conn.close()
@@ -181,7 +181,7 @@ def test_every_request_operation_through_the_store_matches_the_old_path(home, tm
     _synthetic(home.db_path)
     old = tmp_path / "old.sqlite"
     shutil.copy(home.db_path, old)
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(old)
     said_old = _every_operation(conn)
     conn.close()

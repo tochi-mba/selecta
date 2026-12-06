@@ -45,7 +45,7 @@ def home(tmp_path, monkeypatch):
 
 
 def _library(settings: Settings, songs: int = 12) -> None:
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(settings.db_path)
     for song_id in range(1, songs + 1):
         conn.execute(
@@ -219,7 +219,7 @@ def _dump(store) -> dict:
 def test_flag_off_leaves_the_library_exactly_as_it_was(home):
     _library(home)
     before = home.db_path.read_bytes()
-    flags.use("")
+    flags.use("-core.engine_store")
     db.connect(home.db_path).close()
     _write(home.home / "seam-history" / "k1.json", _ready("k1", 1, 2))
     assert seam_import  # imported, never run with the flag off
@@ -329,7 +329,7 @@ def test_the_seam_store_writes_both_and_every_reader_answers_the_same(home):
 
     _library(home)
     _synthetic_home(home)
-    flags.use("")
+    flags.use("-core.engine_store")
     files_store = SeamStore(home)
     files_memory = files_store.remembered(fresh=True).summary()
     files_rated = rated_seams(home.home)
@@ -367,7 +367,7 @@ def test_the_seam_store_writes_both_and_every_reader_answers_the_same(home):
     edges, counts = ready_inventory(seams, songs)
     keys = {edge.key for found in edges.values() for edge in found}
     assert keys == {key}  # the synthetic records' made-up keys never match their requests
-    flags.use("")
+    flags.use("-core.engine_store")
     file_edges, _ = ready_inventory(SeamStore(home), songs)
     assert {edge.key for found in file_edges.values() for edge in found} == keys
     flags.use(FLAG_ON)

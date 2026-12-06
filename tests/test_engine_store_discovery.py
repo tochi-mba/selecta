@@ -67,7 +67,7 @@ def _songs(count: int = 7) -> list[SimpleNamespace]:
 
 def _synthetic(path: Path) -> None:
     """Today's library with links of every kind and compared pairs, made by the old path."""
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(path)
     for song in range(1, 9):
         conn.execute(
@@ -172,7 +172,7 @@ def test_the_migration_makes_the_comparisons_table_as_the_sweep_does():
 def test_flag_off_discovery_leaves_the_schema_as_it_was_and_no_stamp(home):
     _synthetic(home.db_path)
     before = _schema(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(home.db_path)
     _every_operation(conn, through_store=False)
     conn.close()
@@ -189,7 +189,7 @@ def test_flag_off_discovery_leaves_the_schema_as_it_was_and_no_stamp(home):
 
 def test_the_migration_keeps_every_row_and_adopts_in_place(home):
     _synthetic(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     db.connect(home.db_path).close()  # the start-up step renames the legacy kinds
     before = _rows(home.db_path)
     assert {row[3] for row in before["links"]} >= {"tonal_profile_cousin", "exact_word"}
@@ -230,7 +230,7 @@ def test_every_discovery_operation_through_the_store_matches_the_old_path(home, 
     _synthetic(home.db_path)
     old = tmp_path / "old.sqlite"
     shutil.copy(home.db_path, old)
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(old)
     said_old = _every_operation(conn, through_store=False)
     conn.close()

@@ -144,7 +144,7 @@ def _ctx(conn, conversation: str, run: str | None):
 
 def _synthetic(path: Path) -> None:
     """Today's library holding Lucy's tables in several states, made by the old path."""
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = schema.ensure(db.connect(path))
     for song in range(1, 7):
         conn.execute(
@@ -297,7 +297,7 @@ def _every_operation(conn) -> list:
 
 
 def test_the_migration_makes_the_tables_as_ensure_does(tmp_path):
-    flags.use("")
+    flags.use("-core.engine_store")
     one, two = sqlite3.connect(tmp_path / "a.sqlite"), sqlite3.connect(tmp_path / "b.sqlite")
     schema.ensure(one)
     for statement in lib0011lucy.SCHEMA.split(";"):
@@ -313,7 +313,7 @@ def test_the_migration_makes_the_tables_as_ensure_does(tmp_path):
 def test_flag_off_lucy_leaves_the_schema_as_it_was(home, one_clock):
     _synthetic(home.db_path)
     before = _schema(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     _reset(one_clock)
     conn = schema.ensure(db.connect(home.db_path))
     assert backing.store_of(conn) is None
@@ -348,7 +348,7 @@ def test_every_lucy_operation_through_the_store_matches_the_old_path(home, tmp_p
     _synthetic(home.db_path)
     old = tmp_path / "old.sqlite"
     shutil.copy(home.db_path, old)
-    flags.use("")
+    flags.use("-core.engine_store")
     _reset(one_clock)
     conn = schema.ensure(db.connect(old))
     said_old = _every_operation(conn)

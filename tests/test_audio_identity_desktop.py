@@ -53,7 +53,7 @@ def home(tmp_path, monkeypatch):
 
 def _song(settings: Settings, fixture: str, song_id: int = 1) -> Path:
     """A library with one analysed, corrected song whose file is a copy of `fixture`."""
-    flags.use("")
+    flags.use("-core.engine_store")
     settings.features_dir.mkdir(parents=True, exist_ok=True)
     music = settings.home / "music"
     music.mkdir(exist_ok=True)
@@ -263,19 +263,19 @@ def test_a_retagged_file_keeps_its_analysis_and_finds_its_features(home):
     assert np.array_equal(load_features(home, 1, ("peaks",))["peaks"], np.arange(5))
 
 
-@pytest.mark.parametrize("asked", ["", NO_AUDIO])
+@pytest.mark.parametrize("asked", ["-core.engine_store", NO_AUDIO])
 def test_with_either_flag_off_a_retag_is_as_before(home, asked):
     file = _song(home, "mp3-a-id3.mp3")
     flags.use(asked)
     _start(home)
-    if asked:
+    if asked == NO_AUDIO:
         assert song_hashes.fill_all(library.store_for(home.db_path)) == 1
         assert _row(home)["audio_id"] is None
     _retag(home, file, "mp3-a-retitled.mp3")
     row = _row(home)
     assert row["title"] == "New" and row.get("audio_id") is None
     assert _kept(home) == ({"bpm": 120.0, "camelot": "8A"}, {"bpm": 124.0, "camelot": "9A"}, [])
-    if not asked:
+    if asked != NO_AUDIO:
         assert "audio_id" not in row and "content_hash" not in row
 
 

@@ -51,7 +51,7 @@ def _songs(conn: sqlite3.Connection, count: int = 8) -> None:
 
 def _synthetic(path: Path) -> None:
     """Today's library: a current mix, drafts of every kind, and a legacy saved mix."""
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(path)
     _songs(conn)
     mix.write_order(conn, [(1, None, 0), (2, json.dumps({"move": "echo_out"}), 1), (3, None, 0)])
@@ -147,7 +147,7 @@ def _every_operation(conn) -> list:
 def test_flag_off_mix_edits_leave_the_schema_as_it_was_and_no_stamp(home):
     _synthetic(home.db_path)
     before = _schema(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(home.db_path)
     _every_operation(conn)
     conn.close()
@@ -164,7 +164,7 @@ def test_flag_off_mix_edits_leave_the_schema_as_it_was_and_no_stamp(home):
 
 def test_flag_off_every_operation_is_the_old_path(home):
     _synthetic(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(home.db_path)
     with opened(conn, write=True) as mixes:
         assert isinstance(mixes, SqliteMixes)
@@ -201,7 +201,7 @@ def test_every_operation_through_the_store_matches_the_old_path(home, tmp_path, 
     monkeypatch.setattr("selecta.engine_store.mixes.now", lambda: "2099-01-01 00:00:00")
     old = tmp_path / "old.sqlite"
     shutil.copy(home.db_path, old)
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(old)
     said_old = _every_operation(conn)
     conn.close()
@@ -293,7 +293,7 @@ def test_request_tables_come_from_the_migration_and_no_ddl_runs_with_the_flag_on
 
     assert lib0008requests.DDL == song_requests.DDL  # the migration pins today's statements
     _synthetic(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(home.db_path)
     song_requests.add_request(conn, 1)  # the old path makes its tables on first use
     conn.close()

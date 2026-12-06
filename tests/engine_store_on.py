@@ -1,10 +1,10 @@
 """Run the tests with `core.engine_store` on, and count store calls against the old path.
 
-Set `SELECTA_TEST_ENGINE_STORE=1` (conftest registers this plugin) to prove the store under the
-existing tests before the flag's default changes. Every flag setting a test makes still applies:
-`+core.engine_store` is added after it, unless the test names the flag itself, so a test that
-turns the store off keeps it off, and so does `flags.use("")`, which the store's own proofs use
-for the flag off.
+Set `SELECTA_TEST_ENGINE_STORE=1` (conftest registers this plugin) to count the store's calls
+under the existing tests. The flag has been on by default since 6 Dec 2026 (T-20261206-2036), so
+the store is on without the plugin too; the store's own proofs name `-core.engine_store` for the
+flag off. Every flag setting a test makes still applies: `+core.engine_store` is added after it,
+unless the test names the flag itself, so a test that turns the store off keeps it off.
 
 The summary says how many store transactions ran (`EngineStore.read` and `write`) and how many
 statements Selecta's own modules ran on a raw `sqlite3` connection outside the modules that stay
@@ -53,7 +53,7 @@ def wanted() -> bool:
 
 def with_store(text: str | None, *, asked: bool = False) -> str:
     """`text` with the store on. A test's explicit empty setting (`flags.use("")`) asks for the
-    build exactly; the store's own proofs use it for "flag off", so it is left alone."""
+    build exactly, so it is left alone."""
     text = text or ""
     if FLAG in text or (asked and not text.strip()):
         return text

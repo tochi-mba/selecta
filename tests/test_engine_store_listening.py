@@ -65,7 +65,7 @@ def _tone(path: Path, pitch: float) -> None:
 
 def _synthetic(path: Path) -> None:
     """Today's library with a study in every state, made by the old path."""
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(path)
     first, second = listening.create_trials(
         conn, "old", [{"pair": "1-2", "conditions": ["seamkeyaa", "seamkeybb"]},
@@ -138,7 +138,7 @@ def _every_operation(conn, settings, tmp: Path, counted) -> list:
 
 def test_the_migration_makes_the_tables_as_initialise_does(tmp_path):
     one, two = sqlite3.connect(tmp_path / "a.sqlite"), sqlite3.connect(tmp_path / "b.sqlite")
-    flags.use("")
+    flags.use("-core.engine_store")
     listening.initialise(one)
     for statement in lib0010listening.DDL:
         two.execute(statement)
@@ -151,7 +151,7 @@ def test_the_migration_makes_the_tables_as_initialise_does(tmp_path):
 def test_flag_off_the_study_leaves_the_schema_as_it_was(home, tmp_path, counted_ids):
     _synthetic(home.db_path)
     before = _schema(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(home.db_path)
     _every_operation(conn, home, tmp_path, counted_ids)
     conn.close()
@@ -189,7 +189,7 @@ def test_every_study_operation_through_the_store_matches_the_old_path(
     shutil.copy(home.db_path, old)
     old_home = Settings(tmp_path / "old-home")
     old_home.home.mkdir()
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(old)
     said_old = _every_operation(conn, old_home, tmp_path, counted_ids)
     conn.close()

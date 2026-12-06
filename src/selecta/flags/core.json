@@ -23,8 +23,8 @@
     },
     "core.engine_store": {
       "label": "Engine store",
-      "about": "The engine's tables (ratings first) read and written through one storage layer that Desktop and Cloud share, with each account's flags bound to its own requests and jobs. Off by default because it changes how the Desktop database is opened: it stays off until its backup and restore round trip has been proved on a copy of a real library.",
-      "default": false,
+      "about": "The engine's tables (ratings first) read and written through one storage layer that Desktop and Cloud share, with each account's flags bound to its own requests and jobs. On since its backup and restore round trip was proved on a copy of the owner's library (6 Dec 2026, T-20261206-2036: 2,499 songs, 90 analysed, 178 seam records): the first start made one upgrade backup identical to the file, kept all 25 tables' rows the same as the flag-off copy and imported 178 seams and 124 verdicts; a backup restored with the flag on and with it off gave back the backed-up file exactly, and all 279 pages read and 90 songs' arrays matched the flag-off copy.",
+      "default": true,
       "kind": "release",
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "Storage underneath existing features; it adds no page of its own to the Cloud site."

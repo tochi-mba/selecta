@@ -71,7 +71,7 @@ def _arrays(seed: int) -> dict[str, np.ndarray]:
 
 def _library(settings: Settings) -> None:
     """Today's library, made with the flag off: three analysed songs, lyrics and corrections."""
-    flags.use("")
+    flags.use("-core.engine_store")
     settings.features_dir.mkdir(parents=True, exist_ok=True)
     music = settings.home / "music"
     music.mkdir()
@@ -185,7 +185,7 @@ def _same(a: SongInfo, b: SongInfo) -> None:
 def test_flag_off_loading_a_song_leaves_the_library_as_it_was(home):
     _library(home)
     before = _schema(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     song = _loaded(home)[1]
     assert song.lines and song.camelot == "8A"
     assert "peaks" in load_features(home, 1, ("peaks",))

@@ -43,7 +43,7 @@ def home(tmp_path, monkeypatch):
 
 def _library(path: Path) -> None:
     """Today's library, made with the flag off, with two songs and three ratings."""
-    flags.use("")
+    flags.use("-core.engine_store")
     conn = db.connect(path)
     for song_id in (1, 2):
         conn.execute(
@@ -96,7 +96,7 @@ def _start(path: Path) -> None:
 def test_flag_off_starting_and_rating_leave_the_schema_exactly_as_it_was(home):
     _library(home.db_path)
     before = _schema(home.db_path)
-    flags.use("")
+    flags.use("-core.engine_store")
     _start(home.db_path)
     conn = db.connect(home.db_path)
     save_rating(conn, 1, 2, "blend", 3, ["late"])

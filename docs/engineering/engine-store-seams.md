@@ -2,7 +2,7 @@
 
 ADR-0479, Phase 7 step 1. Each rendered transition's record, who rendered its clip, its history
 and the listener's Good and Bad move from files and process memory into the engine store, on the
-Desktop (SQLite, behind `core.engine_store`, off by default) and in Cloud (PostgreSQL, behind
+Desktop (SQLite, behind `core.engine_store`, on by default since 6 Dec 2026) and in Cloud (PostgreSQL, behind
 `cloud.brain`). Code: `engine_store/seams.py` (the slice), `engine_store/seam_import.py` (the
 file import), `seam_mirror.py` (Desktop's second writer), `cloud_brain/seams_routes.py`,
 `engine_store/hosted_seams.py`. Migrations: `lib0006seams` (library chain), `es0479seam01`

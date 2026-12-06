@@ -3,7 +3,7 @@
 ADR-0479, Phase 7 step 5. The code that scans music folders, writes and updates song rows,
 relinks a moved folder, serves the Library routes and looks after caches, and the single library
 reads scattered through routes, analysis, planning and the command line, move onto the engine
-store on the Desktop (SQLite, behind `core.engine_store`, off by default). With the flag off every
+store on the Desktop (SQLite, behind `core.engine_store`, on by default since 6 Dec 2026). With the flag off every
 statement is the one it was. Code: `engine_store/library_writes.py` (the song writes, Core),
 `engine_store/library_reads.py` (small named reads, Core), `engine_store/library_rows.py` (the
 library's own statements on a store connection). The store's rules are in
