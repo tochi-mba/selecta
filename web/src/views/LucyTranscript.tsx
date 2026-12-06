@@ -6,8 +6,8 @@ import { limitSteps, type LucyView } from '../lucy/reducer';
 import type { CardStatus, ChatAction, LimitNotice, Message } from '../lucy/types';
 import { humanize } from '../lucy/words';
 import { Action } from '../ui/controls';
+import { CopyButton } from '../ui/CopyButton';
 import { Icon } from '../ui/Icon';
-import { showProblem } from '../ui/toasts';
 import { ActionCard, type ActionHandlers } from './LucyActionCard';
 import { PermissionCard, PlanGroupView } from './LucyCards';
 import { LucyLimitStep, type ExtraOutcome } from './LucyLimitStep';
@@ -193,27 +193,11 @@ function RateAnswer({ id, rated, onRate }: { id: string; rated: 'up' | 'down' | 
   );
 }
 
-/** Copy one answer's text; says so for a moment, and politely for a screen reader. */
+/** Copy one answer's text; says so for a moment, and once for a screen reader (ui/CopyButton). */
 function CopyAnswer({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 2000);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {
-      // the browser refused: say so, rather than a press that does nothing
-      showProblem('Your browser didn’t let SelectaDJ copy that. Select the answer and copy it yourself.');
-    }
-  };
   return (
-    <button type="button" className="quiet" onClick={() => void copy()} aria-label={copied ? 'Copied' : 'Copy this answer'}>
-      <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
-    </button>
+    <CopyButton className="quiet" text={text} aria-label="Copy this answer" said="Answer copied."
+      refused="Your browser didn’t let SelectaDJ copy that. Select the answer and copy it yourself.">Copy</CopyButton>
   );
 }
 

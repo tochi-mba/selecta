@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Skeleton } from '../../ui/controls';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
+import { CopyButton } from '../../ui/CopyButton';
 import { useBusiness } from '../context';
 import { roleWords } from '../copy/venue';
 import { useLoad } from './useVenue';
@@ -99,7 +100,7 @@ export function PeoplePage({ venueId }: { venueId?: string }) {
     {link && <section className="biz-card" aria-label="Invitation link">
       <p role="status">{link.emailed ? `We emailed ${link.email} an invitation. You can also send them this link.` : `We couldn't email ${link.email}. Send them this link yourself.`} They sign in with that email address to join.</p>
       <p><input readOnly aria-label="Invitation link" value={link.url} onFocus={(event) => event.currentTarget.select()} /></p>
-      <button type="button" onClick={() => { void navigator.clipboard?.writeText(link.url); }}>Copy link</button>
+      <CopyButton text={link.url} said="Invitation link copied.">Copy link</CopyButton>
     </section>}
     {!canInvite && <p className="biz-quiet">People can be managed by an owner, an admin or this venue's manager while online.</p>}
     {error && <p role="alert">{error}</p>}

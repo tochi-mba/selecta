@@ -17,6 +17,8 @@ const paths = {
   edit: 'm14 5 5 5M4 20l5-1L21 7l-5-5L4 14Z',
   close: 'm6 6 12 12M18 6 6 18',
   check: 'm5 12 4 4L19 6',
+  // two sheets, the front one whole: what a copy button offers, until it turns into the tick above
+  copy: 'M9 9h11v11H9ZM15 9V4H4v11h5',
   warning: 'm12 3 10 18H2ZM12 9v5M12 17v.1',
   clock: 'M12 8v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
   minus: 'M5 12h14',

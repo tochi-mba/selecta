@@ -12,7 +12,7 @@ import { groupGuests, guestPresence, presenceChanges, screenPresence } from './p
 import type { LimitBounds } from './RoomLimits';
 import { RoomRequests, type RoomRequestsMix } from './RoomRequests';
 import { RoomSettings, SettingsSection, type RoomSettingsValue, type SettingsGroup } from './RoomSettings';
-import { CopyWords, RoomQrScreen, RoomShare, useCopyLink } from './RoomShare';
+import { CopyLink, RoomQrScreen, RoomShare } from './RoomShare';
 import { RoomRecap } from './RoomRecap';
 import { RoomSocial, type SocialSettings } from './RoomSocial';
 import { flagOn } from '../flags';
@@ -184,7 +184,6 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   };
 
   const link = panel?.join_path ? `${origin}${panel.join_path}` : '';
-  const { copied, copy } = useCopyLink(link, showProblem);
 
   // The free room's one line: shown on the first visit to that room on this device, and for
   // the whole of that visit, so it never leaves while it is being read. A browser that keeps
@@ -355,7 +354,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
           </p>
         </div>
         <div className="room-head-actions">
-          <Action type="button" run={copy}><CopyWords copied={copied}>Copy link</CopyWords></Action>
+          <CopyLink link={link}>Copy link</CopyLink>
           <button type="button" onClick={() => { setQrFrom(null); setQrOpen(true); }}><Icon name="expand" size="toolbar" /> Show QR<span className="room-qr-more"> full screen</span></button>
           <Menu className="room-menu" title="Room options" label={<><Icon name="more" /><VisuallyHidden>Room options</VisuallyHidden></>}>
             <MenuItem onClick={() => void lock()}>{isLocked ? 'Unlock room' : 'Lock room'}</MenuItem>
@@ -376,7 +375,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
 
       <div className="room-grid">
         <div className="room-side">
-          <RoomShare name={room.name} code={panel.code} link={link} copied={copied} copy={copy} onFullScreen={(from) => { setQrFrom(from ?? null); setQrOpen(true); }} arriving={justOpened} />
+          <RoomShare name={room.name} code={panel.code} link={link} onFullScreen={(from) => { setQrFrom(from ?? null); setQrOpen(true); }} arriving={justOpened} />
           <section className="room-card room-guests" aria-labelledby="guests-title">
             <header className="room-card-head">
               <h3 id="guests-title" data-testid="room-guests-heading">Guests</h3>
@@ -416,7 +415,7 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
                 <Icon name="request" size="hero" />
                 <p><b>No requests yet</b></p>
                 <p>Songs your guests ask for appear here, ready to add to your mix.</p>
-                <Action type="button" run={copy}><CopyWords copied={copied}>Copy invite link</CopyWords></Action>
+                <CopyLink link={link}>Copy invite link</CopyLink>
               </div>
             )}
           />

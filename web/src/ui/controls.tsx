@@ -39,6 +39,7 @@ export function Action({
   waiting,
   busy: workingElsewhere,
   limit = ACTION_LIMIT_MS,
+  tick = true,
   children,
   ...rest
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
@@ -53,6 +54,8 @@ export function Action({
   /** How long, in ms, before a press that has not finished frees the button and says it took too
    * long. 0 (or Infinity) for work that is legitimately long, such as an export or an analysis. */
   limit?: number;
+  /** false when the control shows its own success, as CopyButton's mark turns into a tick */
+  tick?: boolean;
 }) {
   const [pressed, setBusy] = useState(false);
   const [ending, setEnding] = useState<'done' | 'failed' | null>(null);
@@ -110,7 +113,7 @@ export function Action({
     }
     if (!gaveUp) end(how);
   };
-  const done = ending === 'done' && !busy;
+  const done = tick && ending === 'done' && !busy;
   // Both labels keep one slot so the width never changes, but only the one that is true is text:
   // a words-only label that is not true is drawn by CSS from `data-label` (with empty alternative
   // text), so no accessible name or page text ever carries "Saving…" while nothing is saving. The

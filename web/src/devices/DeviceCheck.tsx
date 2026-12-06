@@ -1,5 +1,5 @@
 import { SettingsCard } from '../cloud/AccountLayout';
-import { showToast } from '../ui/toasts';
+import { CopyButton } from '../ui/CopyButton';
 import { useMemo, useState } from 'react';
 import { browserName, capabilities, currentFacts, deviceKind, speakerWarning, type BrowserFacts } from './deviceInfo';
 
@@ -61,7 +61,7 @@ export function DeviceCheck({ facts, now = () => new Date() }: { facts?: CheckFa
       className="cloud-device-check"
       title="Check this device"
       about="For the checks only a person can do on a real device. Mark each one as you go, then copy the record."
-      actions={<button type="button" onClick={() => { void navigator.clipboard?.writeText(record); showToast('Record copied.'); }}>Copy record</button>}
+      actions={<CopyButton text={record} said="Record copied.">Copy record</CopyButton>}
     >
       <ol>
         {DEVICE_CHECK_STEPS.map((step) => (
