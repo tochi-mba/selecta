@@ -23,8 +23,10 @@ import type { PcmChunk } from './wav';
  * With `joins` and `level` (T-20261126-96d3), the mix is written the way the browser plays it: each
  * song at its own level, and a boundary that has a transition made ahead plays native A, the clip
  * and native B, joined exactly as the scheduler joins them (renderedSeam.ts renderedJoins, checked
- * by renderedProblem first). A boundary without one, or whose clip does not fit, keeps the
- * crossfade.
+ * by renderedProblem first). A boundary without one, or whose clip does not fit, plays the fallback
+ * fade playback plays there (scheduler.ts `fadeInto`): B from its first sample FALLBACK_FADE_SECONDS
+ * before A ends, both equal-power (T-20261204-d395; it was the short crossfade, so the file ran
+ * three seconds longer at each such boundary than the mix as heard).
  *
  * With `edits` (planner.song_edits), each song with a way out plays the edit playback plays: asked
  * of the same provider through the same rule (schedulerEdits.ts `editBetween`), with where the way
@@ -297,9 +299,12 @@ async function renderInside(options: RenderOptions): Promise<RenderResult> {
       held.push(joined.clip);
       placed = { index, buffer, ...joined.next, end: joined.next.start + buffer.duration - joined.next.offset };
     } else {
-      const start = from ? Math.max(0, layoutEnd - crossfade) : 0;
-      const fade = from && crossfade > 0 ? crossfade : 0;
-      if (from && fade) from.fadeOut = { kind: 'power', at: from.end - fade, length: fade };
+      // with transitions made ahead, playback fades here as fadeInto does: B rises over
+      // FALLBACK_FADE_SECONDS (half B at most) from that long before A ends, as A falls to its end
+      const back = joining ? FALLBACK_FADE_SECONDS : crossfade;
+      const start = from ? Math.max(0, layoutEnd - back) : 0;
+      const fade = from && back > 0 ? (joining ? Math.min(back, buffer.duration / 2) : back) : 0;
+      if (from && fade) from.fadeOut = { kind: 'power', at: start, length: Math.min(fade, from.end - start) };
       // the first song settles where it starts; one faded in, after the fallback fade, as playback counts it
       placed = { index, buffer, start, end: start + buffer.duration, offset: 0, level, fadeIn: fade ? { kind: 'power', at: start, length: fade } : null, fadeOut: null, enteredUntil: start + fade, settled: from ? FALLBACK_FADE_SECONDS : 0 };
     }
@@ -377,7 +382,7 @@ async function renderInside(options: RenderOptions): Promise<RenderResult> {
     // Decode until the layout covers this chunk or the set is fully placed.
     // with transitions made ahead, a song's way out is known before any of it is written
     // and with edits, a song's edit is asked when its way out is known, the same moment
-    while (nextTrack < tracks.length && (layoutEnd - crossfade < t1 || ((joining || editing) && lastStarts() < t1))) await decodeNext();
+    while (nextTrack < tracks.length && (layoutEnd - (joining ? Math.max(crossfade, FALLBACK_FADE_SECONDS) : crossfade) < t1 || ((joining || editing) && lastStarts() < t1))) await decodeNext();
     const allPlaced = nextTrack >= tracks.length;
     if (allPlaced) t1 = Math.min(t1, layoutEnd);
     if (t1 <= t0) break;

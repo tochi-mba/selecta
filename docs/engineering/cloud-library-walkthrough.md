@@ -338,7 +338,7 @@ So nine tenths of the time was choosing and rendering transitions the customer h
 
 - a part starts at sample `round(from_s x rate)` and runs `round(seconds x rate)` samples, rounding half up like JavaScript's `Math.round`, never past the file's last sample (`partReader.ts`);
 - samples are decoded as the browser decodes them (the 24-bit integer / 2^23, exact in float32), a song part is multiplied by the float32 gain `10 ** (gain_db / 20)` (the GainNode), a seam clip by 1;
-- a hand-off whose render failed is already two song parts back to back in the timeline, so it exports as the straight change it plays as;
+- a hand-off whose render failed was two song parts back to back in the timeline, the straight change the hosted player played; the one mixer plays its three-second fallback fade there, so the export's timeline now joins those two songs with that fade (`"fade"`, T-20261204-d395);
 - a mono playback file is put on both channels (Web Audio plays a mono buffer on both speakers).
 
 **Measured** (`measure_new_export.py`, scratchpad): 5 real chart songs as `play.proxy` makes them (24-bit FLAC, 4096-sample frames) and 4 clips of 16.0123 s, a 9:07 timeline with fractional cue points and levels from -4.1 to 0 dB: **7.3 s** on this machine, from local files, about 75 times faster than real time. On a worker add the downloads: about 40 MB per song from R2, fetched three at a time while the writer works. The file was 107 MB (24-bit FLAC, about 11.7 MB a minute), so a 12-song mix of about 45 minutes is about 530 MB; the old export wrote 16-bit, about half that, but 16-bit is not what played.

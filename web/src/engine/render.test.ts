@@ -369,7 +369,7 @@ describe('writing the transitions made ahead (T-20261126-96d3)', () => {
     if (result.ok) expect(result.durationSeconds).toBeCloseTo(tailAt + 40 - (5 * RATE - seam) / RATE, 2);
   });
 
-  it('keeps the crossfade where a clip does not fit these songs at these levels', async () => {
+  it('plays the fallback fade playback plays where a clip does not fit these songs at these levels', async () => {
     const made: Made[] = [];
     const result = await renderMix({
       tracks: tracksOf(40, 40), decode, chunkSeconds: 200, createOfflineContext: capture(made), clipBuffer,
@@ -377,7 +377,26 @@ describe('writing the transitions made ahead (T-20261126-96d3)', () => {
       joins: async () => clipOf({ a: 1, b: 0.25 }),
     });
     expect(result.ok).toBe(true);
+    const [a, b] = made[0].context.madeSources;
     expect(made[0].context.madeSources).toHaveLength(2);
+    // B from its first sample three seconds before A ends, as scheduler.ts fadeInto starts it
+    expect(b.started[0].when).toBeCloseTo(40 - FALLBACK_FADE_SECONDS, 6);
+    expect(b.started[0].offset).toBe(0);
+    expect(a.started[0]).toMatchObject({ when: 0, offset: 0 });
+    // A falls to nothing at its end as B reaches its level, each over the three seconds
+    const [aGain, bGain] = made[0].context.madeGains;
+    const at = (gain: typeof aGain, time: number) => gain.events.filter((event) => event.type !== 'cancel' && event.at <= time + 1e-9).at(-1)?.value;
+    expect(at(aGain, 40 - FALLBACK_FADE_SECONDS)).toBeCloseTo(1, 6);
+    expect(at(aGain, 40)).toBeCloseTo(0, 6);
+    expect(at(bGain, 40 - FALLBACK_FADE_SECONDS)).toBeCloseTo(0, 6);
+    expect(at(bGain, 40)).toBeCloseTo(1, 6);
+    if (result.ok) expect(result.durationSeconds).toBeCloseTo(80 - FALLBACK_FADE_SECONDS, 2);
+  });
+
+  it('keeps the short crossfade where no transitions are made ahead, as gapless playback does', async () => {
+    const made: Made[] = [];
+    const result = await renderMix({ tracks: tracksOf(40, 40), decode, chunkSeconds: 200, createOfflineContext: capture(made) });
+    expect(result.ok).toBe(true);
     if (result.ok) expect(result.durationSeconds).toBeCloseTo(80 - 0.03, 2);
   });
 
