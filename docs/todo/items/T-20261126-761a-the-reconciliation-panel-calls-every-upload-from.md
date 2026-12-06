@@ -2,7 +2,7 @@
 id: T-20261126-761a
 title: The reconciliation panel calls every upload from this device Matched on your device
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-26

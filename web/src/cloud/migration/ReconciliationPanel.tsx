@@ -8,6 +8,11 @@ import { EmptyState } from '../DeviceMusicEmpty';
  * with the songs added on their devices, matched by content hash and nothing else (ADR-0458:
  * identity is the hash or nothing; title and artist never merge two songs).
  *
+ * An upload made from a device song (ADR-0489) names that song, so it is the same song in both
+ * places, or played from the cloud library only once no device lists it (T-20261126-761a). The
+ * catalogue lists every upload as a song (storage.catalogue_link), so a song counts as on a device
+ * only while a device lists it (`available_on`).
+ *
  * It only reads. It sends GET requests and nothing else: no deletion, no upload, no write of any
  * kind. A hosted original stays in hosted storage whatever the report says. */
 
@@ -15,11 +20,19 @@ import { EmptyState } from '../DeviceMusicEmpty';
  * paths below start at the route (`/assets`, `/local-media/songs`). */
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
-export type CloudLibraryAsset = { id: string; name: string; sha256: string | null; size?: number };
-export type LocalSong = { id: number; content_sha256: string; title: string; artist: string; duplicate_of?: number | null };
+/** `from_device_song`: the device song the upload was made from (ADR-0489); null for a file added
+ * with Add music. */
+export type CloudLibraryAsset = { id: string; name: string; sha256: string | null; size?: number; from_device_song?: number | null };
+/** `available_on`: how many of the account's devices list the song now. */
+export type LocalSong = { id: number; content_sha256: string; title: string; artist: string; duplicate_of?: number | null; available_on?: number };
 
 export type ReconciledRow =
+  /** A file added to the cloud library whose audio is a song on a device. */
   | { kind: 'matched'; asset: CloudLibraryAsset; song: LocalSong; reason: string }
+  /** Uploaded from a device that still lists it: one song in both places. */
+  | { kind: 'both'; asset: CloudLibraryAsset; song: LocalSong; reason: string }
+  /** Uploaded from a device, and no device lists it now: played from the cloud library only. */
+  | { kind: 'cloud_only'; asset: CloudLibraryAsset; song: LocalSong; reason: string }
   | { kind: 'hosted_only'; asset: CloudLibraryAsset; reason: string }
   | { kind: 'device_only'; song: LocalSong; reason: string };
 
@@ -29,6 +42,8 @@ const PAGE = 100;
 
 const REASONS = {
   matched: 'The same audio is on your device, matched by its contents. Mixes that use it can play it from there.',
+  both: 'Uploaded from your device: one song, in your cloud library and on your device. It plays from either, with the same mixes and ratings.',
+  cloudOnly: 'Uploaded from your device, and now played from your cloud library only. Its file on the device was not touched, and Play from this device again lists it there again.',
   noFingerprint: 'SelectaDJ has no fingerprint for this upload, so it can’t be matched. It stays in your cloud library and plays from there.',
   notOnDevice: 'Not on a device yet. It stays in your cloud library and plays from there.',
   differentAudio: 'A song with a similar name is on your device, but its audio is different (perhaps another encoding), so the two are kept apart. Each mix keeps using the one it already uses.',
@@ -37,20 +52,35 @@ const REASONS = {
 
 const normal = (text: string) => text.toLowerCase().replace(/\.[a-z0-9]{2,5}$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Match hosted assets to local songs by content hash. Pure, so it can be tested on its own. */
+/** Whether a device lists the song now. A server that does not say is taken to mean yes. */
+const onADevice = (song: LocalSong) => song.available_on === undefined || song.available_on > 0;
+
+/** Match hosted assets to local songs by content hash, or by the song an upload was made from.
+ * Pure, so it can be tested on its own. */
 export function reconcile(assets: CloudLibraryAsset[], songs: LocalSong[]): ReconciledRow[] {
   const byHash = new Map<string, LocalSong>();
+  const byId = new Map<number, LocalSong>();
   for (const song of songs) {
+    byId.set(song.id, song);
     const hash = song.content_sha256.toLowerCase();
     if (!byHash.has(hash)) byHash.set(hash, song);
   }
   const used = new Set<number>();
   const rows: ReconciledRow[] = [];
   for (const asset of assets) {
-    const song = asset.sha256 ? byHash.get(asset.sha256.toLowerCase()) : undefined;
+    // the server checked the upload is one of that song's files, whichever of its hashes it has
+    const madeFrom = asset.from_device_song != null ? byId.get(asset.from_device_song) : undefined;
+    const song = madeFrom ?? (asset.sha256 ? byHash.get(asset.sha256.toLowerCase()) : undefined);
     if (song) {
       used.add(song.id);
-      rows.push({ kind: 'matched', asset, song, reason: REASONS.matched });
+      if (madeFrom) {
+        rows.push(onADevice(song) ? { kind: 'both', asset, song, reason: REASONS.both } : { kind: 'cloud_only', asset, song, reason: REASONS.cloudOnly });
+      } else if (onADevice(song)) {
+        rows.push({ kind: 'matched', asset, song, reason: REASONS.matched });
+      } else {
+        // the upload's own catalogue song, on no device: nothing on a device to match
+        rows.push({ kind: 'hosted_only', asset, reason: REASONS.notOnDevice });
+      }
       continue;
     }
     if (!asset.sha256) {
@@ -157,7 +187,9 @@ export function ReconciliationPanel({ request }: { request: Request }) {
 }
 
 function Report({ rows, truncated, onRefresh }: { rows: ReconciledRow[]; truncated: boolean; onRefresh: () => void }) {
+  const both = rows.filter((row) => row.kind === 'both');
   const matched = rows.filter((row) => row.kind === 'matched');
+  const cloudOnly = rows.filter((row) => row.kind === 'cloud_only');
   const hosted = rows.filter((row) => row.kind === 'hosted_only');
   const device = rows.filter((row) => row.kind === 'device_only');
   if (!rows.length && truncated) {
@@ -181,10 +213,19 @@ function Report({ rows, truncated, onRefresh }: { rows: ReconciledRow[]; truncat
   return (
     <>
       {truncated && <p role="status">This report reached the 10,000-item safety limit. It may not include every item; narrow your library or ask support for a full reconciliation.</p>}
-      <p role="status">{matched.length} matched · {hosted.length} only in your cloud library · {device.length} only on your devices</p>
+      <p role="status">{[
+        // songs uploaded from a device are counted only when there are some
+        ...(both.length ? [`${both.length} in both places`] : []),
+        `${matched.length} matched`,
+        ...(cloudOnly.length ? [`${cloudOnly.length} played from your cloud library only`] : []),
+        `${hosted.length} only in your cloud library`,
+        `${device.length} only on your devices`,
+      ].join(' · ')}</p>
+      {!!both.length && <Group title="In both places" rows={both} />}
       {!!matched.length && (
         <Group title="Matched" rows={matched} />
       )}
+      {!!cloudOnly.length && <Group title="Played from your cloud library only" rows={cloudOnly} />}
       {!!hosted.length && <Group title="Only in your cloud library" rows={hosted} />}
       {!!device.length && <Group title="Only on your devices" rows={device} />}
       <button type="button" onClick={onRefresh}>Check again</button>
@@ -207,9 +248,11 @@ function Group({ title, rows }: { title: string; rows: ReconciledRow[] }) {
             <li key={key}>
               <Truncate className="cloud-reconcile-name" text={name} />
               {row.kind === 'matched' && <Status kind="ready">Matched</Status>}
+              {row.kind === 'both' && <Status kind="ready">In both places</Status>}
+              {row.kind === 'cloud_only' && <Status kind="ready">From your cloud library</Status>}
               {row.kind === 'hosted_only' && <Status kind="unavailable">Cloud library only</Status>}
               {row.kind === 'device_only' && <Status kind="planned">On your device</Status>}
-              <small>{row.kind === 'matched' ? `${row.reason} On your device as ${row.song.title} · ${row.song.artist}.` : row.reason}</small>
+              <small>{row.kind === 'matched' || row.kind === 'both' ? `${row.reason} On your device as ${row.song.title} · ${row.song.artist}.` : row.reason}</small>
             </li>
           );
         })}
