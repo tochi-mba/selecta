@@ -95,7 +95,7 @@ def _gone_rows(source: Any, gone: list[str]) -> list[dict]:
     try:
         for start in range(0, len(gone), 500):
             part = gone[start : start + 500]
-            marks = ",".join("?" for _ in part)
+            marks = ",".join("?" for _ in part)  # S608 below: only these `?` go into the text
             found += [
                 {"id": row[0], "path": row[1], "audio_id": row[2], "duration": row[3]}
                 for row in source.execute(
@@ -114,7 +114,7 @@ def _holders(source: Any, ids: list[str]) -> dict[str, int]:
     counts: dict[str, int] = {}
     for start in range(0, len(ids), 500):
         part = ids[start : start + 500]
-        marks = ",".join("?" for _ in part)
+        marks = ",".join("?" for _ in part)  # S608 below: only these `?` go into the text
         rows = source.execute(
             f"SELECT audio_id, count(*) FROM songs WHERE audio_id IN ({marks}) "  # noqa: S608
             "GROUP BY audio_id",
