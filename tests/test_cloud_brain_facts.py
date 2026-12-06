@@ -105,6 +105,57 @@ def test_saved_facts_load_as_the_song_the_desktop_builds_from_the_same_numbers(w
     _same_song(found[0], direct)
 
 
+def test_a_songs_arrays_are_read_once_for_each_measurement(world, monkeypatch):
+    # T-20261126-358b: Cloud's planning routes load the same songs for every build and search
+    facts, sha, _ = _facts(1)
+    _save(world, facts, sha)
+    stored.KEPT.clear()
+    reads: list = []
+    real = stored.read_features
+
+    def counted(path, names=None):
+        reads.append(path)
+        return real(path, names)
+
+    monkeypatch.setattr(stored, "read_features", counted)
+
+    def load():
+        found, missing = stored.load_songs(world["store"], world["artifacts"], [world["song_id"]])
+        assert missing == []
+        return found[0]
+
+    first = load()
+    first.energy_bars[:] = 0.0  # a caller changing its copy never changes the next
+    again = load()
+    assert len(reads) == 1 and len(stored.KEPT) == 1
+    _same_song(again, song_info(world["song_id"], 1, title="Song 1", artist="Artist 1"))
+    # a correction is read with the row every time, and needs no new read of the arrays
+    facts_store.set_correction(world["store"], world["song_id"], None, "10A")
+    assert load().camelot == "10A" and len(reads) == 1
+    # a new measurement under the same version is read afresh
+    louder = dataclasses.replace(
+        facts, arrays={**facts.arrays, "energy_bars": facts.arrays["energy_bars"] * 0.5}
+    )
+    _save(world, louder, sha)
+    assert np.allclose(load().energy_bars, facts.arrays["energy_bars"] * 0.5)
+    assert len(reads) == 2
+    # another workspace never reads what this one kept
+    other = EngineStore(world["engine"], new_id())
+    assert stored.load_songs(other, world["artifacts"], [world["song_id"]]) == (
+        [], [world["song_id"]]
+    )
+
+
+def test_kept_arrays_are_bounded_least_recently_used_first():
+    kept = stored.KeptArrays(most=2)
+    one = {"beats": np.arange(3.0)}
+    for song in (1, 2, 3):
+        kept.put((0, "w", song), ("m",), one)
+    assert len(kept) == 2 and kept.get((0, "w", 1), ("m",)) is None
+    assert kept.get((0, "w", 2), ("other",)) is None  # another measurement
+    assert np.array_equal(kept.get((0, "w", 3), ("m",))["beats"], one["beats"])
+
+
 def test_the_measured_list_names_each_song_once_with_who_measured_it(world):
     facts, sha, _ = _facts(1)
     facts_store.save(world["store"], world["artifacts"], world["song_id"], facts,
