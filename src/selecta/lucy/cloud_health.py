@@ -24,6 +24,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Engine
 
+from selecta.ai import federation
 from selecta.persistence import db_now, transaction
 
 log = logging.getLogger("selecta.lucy.cloud")
@@ -43,7 +44,9 @@ def explain(status: int | None, detail: str, model: str | None) -> tuple[str, st
     if status == 400 and "header" in text:
         return ("a required header is missing", f"the provider said: {detail[:120]}")
     if status == 401:
-        return ("the API key was refused", "replace ANTHROPIC_API_KEY with a valid key")
+        return ("the API key or federated token was refused",
+                "replace ANTHROPIC_API_KEY with a valid key, or check the federation rule's "
+                "issuer, subject and audience in the Claude Console")
     if status == 403:
         return (f"this key may not use {model or 'the model'}",
                 "give the key access to the model, or route the tier to another deployment")
@@ -107,8 +110,8 @@ def _probe(deployment: Any, key: str) -> tuple[bool, str, str]:
 
     workspace = os.environ.get("ANTHROPIC_WORKSPACE_ID", "").strip()
     client = anthropic.Anthropic(
-        api_key=key, base_url=deployment.base_url or None, max_retries=1, timeout=15.0,
-        default_headers={"anthropic-workspace-id": workspace} if workspace else None,
+        base_url=deployment.base_url or None, max_retries=1, timeout=15.0,
+        **federation.client_args(key, workspace),
     )
     try:
         client.messages.count_tokens(
@@ -146,11 +149,11 @@ def check(engine: Engine) -> list[TierCheck]:
                                    "check the AI registry's deployments and routing"))
             continue
         if deployment.id not in probed:
-            key = gateway.env_secrets(deployment.secret_ref) if deployment.secret_ref else None
+            key = federation.secret(deployment.secret_ref, gateway.env_secrets)
             if deployment.provider is not Provider.ANTHROPIC:
                 probed[deployment.id] = (bool(key), "not an Anthropic deployment; not probed", "")
             elif not key:
-                probed[deployment.id] = (False, "no API key is set",
+                probed[deployment.id] = (False, "no API key or federation settings are set",
                                          f"set {deployment.secret_ref.partition(':')[2]}")
             else:
                 probed[deployment.id] = _probe(deployment, key)

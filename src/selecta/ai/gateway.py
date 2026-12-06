@@ -29,7 +29,7 @@ from urllib.parse import urlsplit
 from sqlalchemy.engine import Connection
 
 from selecta.admin import state as emergency_state
-from selecta.ai import usage_extra, usage_mode, usage_units, usage_windows
+from selecta.ai import federation, usage_extra, usage_mode, usage_units, usage_windows
 from selecta.ai.allowance import (
     bucket_for,
     classes_from,
@@ -504,7 +504,7 @@ def provider_settings_for(plan: TurnPlan, secrets: SecretLookup = env_secrets) -
                     "remote": False}
         return ProviderSettings(provider, budgets)
     remote = _remote(deployment)
-    key = secrets(deployment.secret_ref) if deployment.secret_ref else None
+    key = federation.secret(deployment.secret_ref, secrets)
     if not key and (remote or deployment.provider is Provider.ANTHROPIC):
         raise GatewayError("secret_missing", f"No key found for deployment {deployment.id}.")
     provider = {

@@ -173,11 +173,12 @@ class ProviderSubject:
 
 def provider_for(deployment: Deployment, secrets: Callable[[str], str | None] | None = None):
     """Lucy's provider for a hosted deployment, keyed from its secret reference."""
+    from selecta.ai import federation
     from selecta.ai.gateway import env_secrets
     from selecta.lucy.providers import AnthropicProvider, OpenAICompatibleProvider
 
     lookup = secrets or env_secrets
-    key = lookup(deployment.secret_ref) if deployment.secret_ref else None
+    key = federation.secret(deployment.secret_ref, lookup)
     if deployment.provider is Provider.ANTHROPIC:
         if not key:
             raise ValueError(f"No key found for deployment {deployment.id}.")

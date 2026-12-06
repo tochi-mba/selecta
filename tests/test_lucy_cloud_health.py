@@ -134,7 +134,7 @@ def test_a_busy_provider_logs_but_raises_no_alert(lucy, caplog):
 
 
 @pytest.mark.parametrize(("status", "words", "reason"), [
-    (401, "invalid x-api-key", "the API key was refused"),
+    (401, "invalid x-api-key", "the API key or federated token was refused"),
     (403, "no access", "this key may not use claude-x"),
     (404, "model not found", "the model claude-x isn't available"),
 ])
@@ -199,7 +199,8 @@ def test_the_self_check_reports_each_tier_and_says_ready_or_why(lucy, monkeypatc
 def test_the_self_check_says_when_no_key_is_set(lucy, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     results = cloud_health.check(lucy.engine)
-    assert all(not r.ok and r.reason == "no API key is set" for r in results)
+    assert all(not r.ok and r.reason == "no API key or federation settings are set"
+               for r in results)
     assert results[0].fix == "set ANTHROPIC_API_KEY"
 
 

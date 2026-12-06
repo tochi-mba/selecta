@@ -41,7 +41,7 @@ REQUIRED_SETTINGS = (
     ("SELECTA_STRIPE_PRICES", "the plan price map"),
     ("SELECTA_R2_ACCOUNT_ID", "object storage (R2)"),
     ("SELECTA_SUPPORT_EMAIL", "the support address customers see"),
-    ("ANTHROPIC_API_KEY", "Lucy (AI)"),
+    ("ANTHROPIC_API_KEY", "Lucy (AI), or the Anthropic federation settings (Render OIDC)"),
 )
 
 
@@ -253,6 +253,14 @@ def billing(conn: Connection, actor: Actor, *, view: str = "reconciliation",
 # --- system ------------------------------------------------------------------------------------
 
 
+def _setting_present(name: str) -> bool:
+    if name == "ANTHROPIC_API_KEY":
+        from selecta.ai import federation
+
+        return federation.configured()
+    return bool(os.environ.get(name, "").strip())
+
+
 def system(conn: Connection, actor: Actor) -> dict[str, Any]:
     authorize(conn, actor, "platform.dashboard.read")
     from selecta.persistence.migrate import head
@@ -261,7 +269,7 @@ def system(conn: Connection, actor: Actor) -> dict[str, Any]:
         current = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalars().all()
     except sa.exc.DBAPIError:
         current = []
-    settings = [{"name": name, "for": purpose, "set": bool(os.environ.get(name, "").strip())}
+    settings = [{"name": name, "for": purpose, "set": _setting_present(name)}
                 for name, purpose in REQUIRED_SETTINGS]
     return {
         "environment": environment(),
