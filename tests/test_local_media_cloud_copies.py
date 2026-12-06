@@ -153,3 +153,22 @@ def test_ten_thousand_songs_answer_quickly(engine):
     assert len(found) == count // 2
     # ten pages of a thousand ids; one query per song would take far longer than this
     assert took < 5, f"cloud_copies took {took:.2f} s for {count} songs"
+
+
+def test_lucy_never_says_a_cloud_library_song_waits_for_a_device(engine):
+    """The plain tools' `mark_where` (to-do T-20261129-f5e6): in a mixed library, a song on an
+    open device and a song kept in the cloud library both play; only a song in neither is
+    marked as waiting for a device that has it."""
+    from selecta.local_media.schema import local_song_availability
+    from selecta.lucy.cloud_tools import CloudCtx
+
+    with transaction(engine) as conn:
+        on_device, in_cloud, nowhere = (_song(conn, ME, n) for n in (1, 2, 3))
+        _asset(conn, ME, "asset-2", 2)
+        conn.execute(local_song_availability.insert().values(
+            workspace_id=ME, song_id=on_device, device_id="dev-1", present=True,
+            reported_at=time.time()))
+    ctx = CloudCtx(engine, ME, "user-me", None, "turn-1")
+    lines = [{"id": on_device}, {"id": in_cloud}, {"id": nowhere}]
+    ctx.mark_where(lines)
+    assert [line.get("not_on_an_open_device", False) for line in lines] == [False, False, True]

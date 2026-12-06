@@ -98,7 +98,9 @@ class CloudCtx:
 
     def mark_where(self, lines: list[dict[str, Any]]) -> None:
         """ADR-0475: a song no open device of the person's holds right now can still go in a
-        mix, but won't play until one that has it is open. Said only once any device reports."""
+        mix, but won't play until one that has it is open. Said only once any device reports,
+        and never of a song with a copy in the cloud library, which plays from there (as the
+        plan path's `where` says "cloud", `cloud_port.CloudData._place`)."""
         ids = [line["id"] for line in lines]
         if not ids:
             return
@@ -114,9 +116,14 @@ class CloudCtx:
             members = {member for group in groups.values() for member in group}
             held = store.availability_counts(conn, self.workspace_id, members)
             counts = {song: sum(held.get(m, 0) for m in groups.get(song, [song])) for song in ids}
+            unheld = [song for song in ids if not counts.get(song)]
+            members = {m for song in unheld for m in groups.get(song, [song])} | set(unheld)
+            copies = store.cloud_copies(conn, self.workspace_id, members) if unheld else {}
         for line in lines:
-            if not counts.get(line["id"]):
-                line["not_on_an_open_device"] = True
+            song = line["id"]
+            if counts.get(song) or any(m in copies for m in groups.get(song, [song])):
+                continue
+            line["not_on_an_open_device"] = True
 
     def by_id(self) -> dict[int, dict[str, Any]]:
         return {song["id"]: song for song in self.songs()}

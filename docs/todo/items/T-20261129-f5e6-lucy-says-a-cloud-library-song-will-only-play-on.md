@@ -2,7 +2,7 @@
 id: T-20261129-f5e6
 title: Lucy says a cloud library song will only play once a device that has it is open
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-29
