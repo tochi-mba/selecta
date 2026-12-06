@@ -340,6 +340,7 @@ def _stored_features(
             return  # a file never stamped by the engine store has stored nothing by content
         audio = "s.audio_id" if "audio_id" in columns else "NULL"
         analysed = source.execute(
+            # S608: `audio` is one of two fixed column expressions chosen above
             f"SELECT s.content_hash, {audio}, a.version FROM songs AS s "  # noqa: S608
             "JOIN analysis AS a ON a.song_id = s.id WHERE a.version IS NOT NULL"
         ).fetchall()

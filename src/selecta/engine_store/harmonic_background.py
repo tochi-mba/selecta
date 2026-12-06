@@ -163,7 +163,7 @@ def run_once(
             log.exception("The harmonic sweep of one account failed")
             try:
                 _visited(engine, workspace_id)
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - marking it visited is best effort; the sweep goes on
                 pass
             continue
         visited += 1

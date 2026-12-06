@@ -145,7 +145,7 @@ def stamp_of(conn: sqlite3.Connection) -> str | None:
     ).fetchone()
     if has_table is None:
         return None
-    row = conn.execute(f"SELECT version_num FROM {VERSION_TABLE}").fetchone()  # noqa: S608
+    row = conn.execute(f"SELECT version_num FROM {VERSION_TABLE}").fetchone()  # noqa: S608 - a constant
     stamp = None if row is None else str(row[0])
     if stamp is not None and stamp == head():
         _keep(conn, "engine_stamp", stamp)

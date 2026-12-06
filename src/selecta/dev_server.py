@@ -6,7 +6,20 @@ Keep this module lightweight so progress appears before importing audio/ML code.
 from __future__ import annotations
 
 import faulthandler
+import os
 import time
+
+
+def tracing() -> bool:
+    """Whether the development launcher asked for its start-up trace (`SELECTA_DEV_STARTUP=1`)."""
+    return os.environ.get("SELECTA_DEV_STARTUP") == "1"
+
+
+def say(line: str) -> None:
+    """One line of the development console's trace ([BOOT], [STATUS], [MEMORY], [SEAMS]; see the
+    README). The launcher streams this process's stdout, so the trace is printed, here only; the
+    server's own messages go to its module loggers."""
+    print(line, flush=True)
 
 
 def application():

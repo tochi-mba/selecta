@@ -250,7 +250,7 @@ def _rated_sets(data: cloud_port.CloudData) -> tuple[set[tuple[int, int]], set[t
 
     try:
         taste = data.taste()
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no taste to read means no rated pairs, not a failed turn
         return set(), set()
     return (
         {pair_key(*one) for one in getattr(taste, "harmonic_no", ())},

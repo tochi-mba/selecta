@@ -615,6 +615,7 @@ def add_routes(app, ctx) -> None:
                 if state in {"ready", "not_yet", "attention"}
                 else (f"FROM songs s {search_join}")
             )
+            # S608: joins and conditions are fixed text from this function; values are bound
             total = conn.execute(f"SELECT COUNT(*) {counted} WHERE {where}", params).fetchone()[0]  # noqa: S608
             page_params = list(params)
             # Nearly every song is music, so the is_music index narrows nothing; the unary plus
@@ -647,6 +648,7 @@ def add_routes(app, ctx) -> None:
                 # sort-order index to the marker instead of scanning every earlier song.
                 page_where += f" AND {order} >= ? AND ({order} > ? OR s.id > ?)"
                 page_params += [value, value, last]
+            # S608: `order` comes from SORTS and `ranking` is fixed text; values are bound
             rows = conn.execute(
                 "SELECT s.id,s.artist,s.title,s.genre,s.album,s.year,s.duration,s.is_music,"  # noqa: S608
                 "s.set_aside_reason,"

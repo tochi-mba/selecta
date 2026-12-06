@@ -12,13 +12,12 @@ written here is seen at once: `_remember` moves the revision on, so the next rea
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 import threading
 import time
 from pathlib import Path
 
-from selecta import seam_mirror
+from selecta import dev_server, seam_mirror
 from selecta.config import Settings
 from selecta.engine_store.discovery import local_chord_answers
 from selecta.planner.memory import SeamMemory
@@ -138,9 +137,9 @@ class SeamRecall:
             history_before = self._current_history_stamp()
             scan_started = time.monotonic()
             last_report = scan_started
-            dev = os.environ.get("SELECTA_DEV_STARTUP") == "1"
+            dev = dev_server.tracing()
             if dev:
-                print("[MEMORY] Indexing saved transitions in the background...", flush=True)
+                dev_server.say("[MEMORY] Indexing saved transitions in the background...")
             states: dict[str, dict] = {}
             records: dict[Path, tuple[tuple[int, int], dict]] = {}
             histories = (self.settings.home / "seam-history").glob("*.json")
@@ -163,7 +162,7 @@ class SeamRecall:
                 states.setdefault(state.get("key", str(meta)), state)
                 if dev and time.monotonic() - last_report >= 10:
                     elapsed = time.monotonic() - scan_started
-                    print(f"[MEMORY] Indexed {len(records)} files in {elapsed:.0f}s...", flush=True)
+                    dev_server.say(f"[MEMORY] Indexed {len(records)} files in {elapsed:.0f}s...")
                     last_report = time.monotonic()
             memory = SeamMemory.from_states(states.values() if mirrored is None else mirrored)
             memory.learn_chord_answers(local_chord_answers(self.settings))
@@ -180,10 +179,9 @@ class SeamRecall:
             self._remembered = (stamp, memory)
             if dev:
                 elapsed = time.monotonic() - scan_started
-                print(
+                dev_server.say(
                     f"[MEMORY] Indexed {len(records)} files; {len(memory.clean)} clean "
-                    f"transitions in {elapsed:.1f}s.",
-                    flush=True,
+                    f"transitions in {elapsed:.1f}s."
                 )
             return memory
 

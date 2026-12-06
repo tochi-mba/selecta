@@ -21,7 +21,6 @@ truth and the fallback. The rule (docs/engineering/engine-store-seams.md):
 from __future__ import annotations
 
 import logging
-import os
 import threading
 import time
 from collections.abc import Callable
@@ -29,6 +28,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from selecta import dev_server
 from selecta.engine_store import EngineStore
 from selecta.engine_store import seams as stored
 from selecta.storage.r2 import file_sha256
@@ -182,8 +182,8 @@ def start_in_background(db_path: Path, home: Path) -> threading.Thread:
             # the usual open first: the upgrade backup and the migration that makes the tables
             db.connect(db_path).close()
             result = import_home(library.store_for(db_path), home, pause=PAUSE_S)
-            if os.environ.get("SELECTA_DEV_STARTUP") == "1":
-                print(f"[SEAMS] imported seam records: {result.as_dict()}", flush=True)
+            if dev_server.tracing():
+                dev_server.say(f"[SEAMS] imported seam records: {result.as_dict()}")
         except Exception:
             log.exception("Importing seam records into the library failed")
 

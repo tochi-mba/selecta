@@ -49,6 +49,7 @@ def _analysed_count(home: Path) -> int:
 
 
 def _has_table(conn: sqlite3.Connection, schema: str, table: str) -> bool:
+    # S608: `schema` is "main" or "old", named by this module; the table name is bound
     query = f"SELECT 1 FROM {schema}.sqlite_master WHERE type='table' AND name=?"  # noqa: S608
     return conn.execute(query, (table,)).fetchone() is not None
 
@@ -59,6 +60,7 @@ def _copy_table(conn: sqlite3.Connection, table: str) -> int:
     there = {row[1] for row in conn.execute(f"PRAGMA old.table_info({table})")}
     columns = ",".join(column for column in wanted if column in there)
     before = conn.total_changes
+    # S608: `table` is named by this module, and `columns` only names this app's own columns
     conn.execute(
         f"INSERT OR IGNORE INTO main.{table}({columns}) "  # noqa: S608
         f"SELECT {columns} FROM old.{table}"

@@ -525,6 +525,7 @@ def analysis_line_left(conn: sqlite3.Connection, line: list[int]) -> dict[int, i
         durations = {
             row["id"]: row["duration"]
             for row in source.execute(
+                # S608: only `?` placeholders go into the text; the ids are bound
                 f"SELECT id,duration FROM songs WHERE id IN ({','.join('?' * len(line))})",  # noqa: S608
                 line,
             )

@@ -90,7 +90,7 @@ def column(conn: sqlite3.Connection, conversation: str, name: str) -> Any:
             row = stored.row(tx, conversation)
         return None if row is None else row[name]
     row = conn.execute(
-        f"SELECT {name} FROM lucy_conversations WHERE id=?", (conversation,)  # noqa: S608
+        f"SELECT {name} FROM lucy_conversations WHERE id=?", (conversation,)  # noqa: S608 - in COLUMNS
     ).fetchone()
     return None if row is None else row[name]
 
@@ -262,6 +262,7 @@ def message_by_id(conn: sqlite3.Connection, message: str) -> dict:
 
 
 def _message(row: sqlite3.Row) -> dict:
+    # a message's fields; events._shape shares only the shape, for an event's fields
     return {
         "id": row["id"],
         "seq": row["seq"],

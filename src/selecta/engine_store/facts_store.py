@@ -232,7 +232,7 @@ def save(
                     audio_features_key(store.workspace_id, str(resolved_audio_id), version),
                     facts,
                 )
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - the audio-id copy is a cache; the facts are saved
                 pass
         upsert(
             connection,

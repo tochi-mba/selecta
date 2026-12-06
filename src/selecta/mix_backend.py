@@ -63,6 +63,7 @@ class SqliteMixes(Mixes):
         for start in range(0, len(wanted), IN_CHUNK):
             chunk = wanted[start : start + IN_CHUNK]
             marks = ",".join("?" * len(chunk))
+            # S608: a constant and `?` placeholders; the ids are bound
             for row in self.conn.execute(f"{SONG_COLUMNS}({marks})", chunk):  # noqa: S608
                 known[row["id"]] = row
         return known
@@ -138,15 +139,18 @@ class SqliteMixes(Mixes):
 
     def listed_drafts(self) -> list:
         # read in that order straight from the drafts_listed index
+        # S608: LISTED and LISTED_ORDER are constants of this module
         return self.conn.execute(f"SELECT {LISTED} FROM drafts {LISTED_ORDER}").fetchall()  # noqa: S608
 
     def draft_names(self) -> list:
+        # S608: LISTED_ORDER is a constant of this module
         return self.conn.execute(f"SELECT id, name FROM drafts {LISTED_ORDER}").fetchall()  # noqa: S608
 
     def names(self) -> list[tuple[int, str]]:
         return [(row["id"], row["name"]) for row in self.conn.execute("SELECT id,name FROM drafts")]
 
     def empty_draft(self) -> int | None:
+        # S608: LISTED_ORDER is a constant of this module
         row = self.conn.execute(
             f"SELECT id FROM drafts WHERE json_array_length(items)=0 {LISTED_ORDER} LIMIT 1"  # noqa: S608
         ).fetchone()

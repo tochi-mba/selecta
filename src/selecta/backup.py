@@ -94,6 +94,7 @@ def _check_database(path: Path) -> dict[str, int]:
             # a library that has had core.engine_store on carries its seam tables too
             for table in ("seams", "seam_verdicts"):
                 if table in tables:
+                    # S608: `table` is one of the two names in the loop above, never input
                     counts[table] = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # noqa: S608
             return counts
         finally:
