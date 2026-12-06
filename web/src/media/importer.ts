@@ -431,6 +431,8 @@ export async function runImport(options: ImportOptions): Promise<ImportSummary> 
     // A full store stops the batch, but what was recorded before it is still reported as
     // present on this device, so Cloud's availability matches the local index.
     let stopped: unknown = null;
+    // the journalled path (journalledImport.ts) lands its batch the same way but saves through its
+    // journal first, with its own words, so each keeps its loop
     for (const item of sending) {
       const song = byHash.get(item.entry.content_sha256);
       fingerprints?.landed(item.entry.content_sha256, song?.song_id ?? null, song?.duplicate_of !== undefined);
@@ -523,11 +525,11 @@ export function settleFingerprints(fingerprints: ImportFingerprints | null, summ
   if (!fingerprints) return;
   summary.reuse = fingerprints.reuse();
   fingerprints.finish();
-  void fingerprints.sampleCheck(store).catch(() => undefined);
+  void fingerprints.sampleCheck(store).catch(() => undefined); // the sample check only keeps the fingerprint memo honest; the import is done
 }
 
 /** Starts loading the fingerprinting code now, so an import begun later (or carried on while
  * offline) never waits on a network fetch for it. Safe to call any number of times. */
 export function preloadImportCode(): void {
-  void import('@noble/hashes/sha2.js').catch(() => undefined);
+  void import('@noble/hashes/sha2.js').catch(() => undefined); // a fetch that fails here is made again when an import needs the code
 }

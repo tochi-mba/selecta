@@ -172,7 +172,7 @@ export const ConnectMusic = forwardRef<ConnectMusicHandle, {
   }, [marker, workspaceId]);
   useEffect(() => {
     if (live.phase === 'finished' || live.phase === 'paused') {
-      void openStore().then((store) => setDegraded(store.degraded)).catch(() => undefined);
+      void openStore().then((store) => setDegraded(store.degraded)).catch(() => undefined); // a store that will not open shows no degraded notice here; this only reads that flag
     }
   }, [live.phase, openStore]);
 

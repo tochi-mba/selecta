@@ -341,7 +341,7 @@ export function startImportSession(options: {
   const running = (async () => {
     let unhook = () => {};
     if (resilient) {
-      if (prior) await prior.catch(() => undefined);
+      if (prior) await prior.catch(() => undefined); // the run before this one has already said how it ended
       const claim = await claimImport(owner.workspaceId);
       if (!claim) {
         // another tab is importing for this workspace: follow it, never start a second run
@@ -383,7 +383,7 @@ export function startImportSession(options: {
       owner.claim?.release();
     }
   })();
-  running.catch(() => {});
+  running.catch(() => { /* the session has published the failure above, and callers get running itself */ });
   lastRun = running;
   return running;
 }

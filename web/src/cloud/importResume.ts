@@ -191,7 +191,7 @@ export async function checkForInterruptedImport(parts: RunnerParts): Promise<voi
     setOffer(parts.workspaceId, { kind: 'repick', folder: marker.folder, marker });
     return;
   }
-  const handle = await recallFolder(parts.workspaceId).catch(() => null);
+  const handle = await recallFolder(parts.workspaceId).catch(() => null); // no folder kept: the offer below asks for it to be chosen again
   if (registered !== parts || importRunningHere()) return;
   if (!handle) {
     setOffer(parts.workspaceId, { kind: 'repick', folder: marker.folder, marker });

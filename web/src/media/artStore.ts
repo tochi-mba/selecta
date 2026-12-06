@@ -1,3 +1,4 @@
+import { committed, settled } from './idb';
 import { isQuotaError } from './store';
 import type { ArtSize, MadeArt } from './artWorker';
 
@@ -41,21 +42,6 @@ const rows = new Map<string, ArtRow>();
 const missing = new Set<string>();
 const urls = new Map<string, ArtImage>();
 const listeners = new Set<(sha: string | null) => void>();
-
-function settled<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
-  });
-}
-
-function committed(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB transaction failed'));
-    transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'));
-  });
-}
 
 function release(): void {
   try { db?.close(); } catch { /* already closed */ }

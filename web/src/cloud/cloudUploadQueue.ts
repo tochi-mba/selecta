@@ -540,7 +540,7 @@ function lapsed(row: UploadRow, now = Date.now()): boolean {
 
 /** Let go of a session and its storage hold; best effort, the server lets it lapse anyway. */
 function forget(own: UploadQueueParts, sessionId: string): void {
-  void own.api(`/uploads/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, own.workspaceId).catch(() => undefined);
+  void own.api(`/uploads/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, own.workspaceId).catch(() => undefined); // best effort, as above: the server lets the session lapse anyway
 }
 
 /** Back to waiting, to be planned afresh; refused after PLAN_AGAIN_MAX tries. */
@@ -620,7 +620,7 @@ async function completed(own: UploadQueueParts, j: UploadJournal, row: UploadRow
       const now = j.get(songId);
       if (!now || now.state === 'done' || now.sessionId !== sessionId) return;
       await completed(own, j, now, answer);
-    }).catch(() => undefined).finally(() => { checking.delete(songId); }));
+    }).catch(() => undefined).finally(() => { checking.delete(songId); })); // a check that cannot be read leaves the row unsettled in the journal, so the next pass asks again
     return;
   }
   if (done.status === 'accepted') {
@@ -714,6 +714,7 @@ async function finish(own: UploadQueueParts, j: UploadJournal): Promise<void> {
 
 function reportSoon(own: UploadQueueParts): void {
   if (reportTimer) return;
+  // availability is told again with the next change
   reportTimer = setTimeout(() => { reportTimer = null; void Promise.resolve(own.onAvailabilityChanged?.()).catch(() => undefined); }, REPORT_EVERY_MS);
 }
 
@@ -721,7 +722,7 @@ function reportNow(own: UploadQueueParts): void {
   if (!reportTimer) return;
   clearTimeout(reportTimer);
   reportTimer = null;
-  void Promise.resolve(own.onAvailabilityChanged?.()).catch(() => undefined);
+  void Promise.resolve(own.onAvailabilityChanged?.()).catch(() => undefined); // availability is told again with the next change
 }
 
 // --- what the member does -------------------------------------------------------------------
@@ -843,7 +844,7 @@ export async function chooseFilesAgain(files: readonly File[]): Promise<{ matche
     const row = waiting.find((one) => !taken.has(one.songId) && one.fileName === file.name && (one.size === null || one.size === file.size));
     if (!row) { answer.unmatched += 1; continue; }
     taken.add(row.songId);
-    const sha = await (own.hash ?? fileSha256)(file).catch(() => null);
+    const sha = await (own.hash ?? fileSha256)(file).catch(() => null); // a file that will not hash does not match, just below
     if (sha !== row.sha) {
       answer.changed += 1;
       await settle(own, j, row, 'changed', null);
@@ -939,7 +940,7 @@ export async function endUploadQueue(): Promise<void> {
   stopFollowing();
   if (own) reportNow(own);
   if (shareTimer) { clearTimeout(shareTimer); shareTimer = null; }
-  await claiming?.catch(() => undefined);
+  await claiming?.catch(() => undefined); // teardown only waits for the claim to finish; its own failure was handled where it was made
   // If another workspace bound while teardown awaited `claiming`, close only the old journal
   // and leave the newly bound workspace's queue intact.
   if (gen !== bindGeneration) {

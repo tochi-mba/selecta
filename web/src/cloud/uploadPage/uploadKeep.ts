@@ -3,9 +3,8 @@ import { browserPacing, heldElsewhere } from '../cloudUploadPacing';
 import { dropCopies, dropEveryCopy, readCopies, resumes, watchCopies } from './uploadCopies';
 import { forgetEveryKept, forgetKept, readKept, writeKept, type KeptList, type KeptRow } from './uploadKeepStore';
 import { folderOf } from './uploadFiles';
-import { allAllowed, readAgain } from './uploadHandles';
-import { MOVED } from './uploadPageWords';
-import { attachFile, existingRun, forgetRun, newId, publish, runFor, subscribeRuns, type Elsewhere, type Entry, type FileState, type Run, type UploadItem } from './uploadRunState';
+import { allAllowed, readAgain, takeReadBack, waitingToRead } from './uploadHandles';
+import { existingRun, forgetRun, newId, publish, runFor, subscribeRuns, type Elsewhere, type Entry, type FileState, type Run, type UploadItem } from './uploadRunState';
 
 // The upload list outlives the tab (`cloud.upload_keeps_going`).
 //
@@ -398,16 +397,9 @@ export async function restoreKept(scope: string): Promise<boolean> {
   }
   // every song the browser still allows reading comes back now, with no prompt, however long ago
   // the list stopped: the rest wait for one press (the browser asks once for all of them)
-  const asked = [...run.entries].filter(([id, entry]) => !entry.file && entry.handle && run.items.get(id)?.away === 'ask');
+  const asked = waitingToRead(run);
   if (asked.length) {
-    const back = await readAgain(asked.map(([, entry]) => entry), false);
-    for (const [id, entry] of asked) {
-      const answer = back.get(entry);
-      const item = run.items.get(id);
-      if (!answer || !item || run.entries.get(id) !== entry) continue;
-      if (answer.file) attachFile(run, id, answer.file, { keep: 'handle' });
-      else if (answer.why === 'gone') run.items.set(id, { ...item, away: 'choose', detail: MOVED });
-    }
+    takeReadBack(run, asked, await readAgain(asked.map(([, entry]) => entry), false));
     publish(run);
   }
   // a list that was uploading carries on by itself with every song that came back

@@ -57,16 +57,16 @@ export function measuredHue(image: CanvasImageSource): number | null {
 }
 
 async function deviceCover(songId: number, withImage: boolean): Promise<LadderCover | null> {
-  const sha = await songKeyFor(songId).catch(() => null);
+  const sha = await songKeyFor(songId).catch(() => null); // no key: the next rung of the ladder is tried
   if (!sha) return null;
   if (!withImage) {
-    const hue = await getArtHue(sha).catch(() => null);
+    const hue = await getArtHue(sha).catch(() => null); // no hue: the next rung of the ladder is tried
     // only a picture that is really kept has a hue worth using
     return hue === null ? null : { src: '', sha, hue };
   }
-  const image = await getArtImage(sha, 'large').catch(() => null);
+  const image = await getArtImage(sha, 'large').catch(() => null); // no picture: the next rung of the ladder is tried
   if (!image) return null;
-  return { src: image.src, type: image.type, sha, hue: await getArtHue(sha).catch(() => null) };
+  return { src: image.src, type: image.type, sha, hue: await getArtHue(sha).catch(() => null) }; // the picture shows without its hue
 }
 
 async function servedCover(songId: number): Promise<LadderCover | null> {
