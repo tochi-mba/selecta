@@ -203,15 +203,25 @@ def _check(setting: Setting, value: Any) -> Any:
     return number
 
 
+def _allowed(conn: Connection, actor: Actor, key: str) -> Setting:
+    """The setting, once the actor may change it. A key that doesn't exist is refused against
+    every setting's permission first, so only staff who may change settings learn it's missing."""
+    known = registry()
+    setting = known.get(key)
+    if setting is None:
+        for permission in sorted({one.permission for one in known.values()}):
+            authorize(conn, actor, permission)
+        raise LookupError(f"There's no setting {key!r}.")
+    authorize(conn, actor, setting.permission)
+    return setting
+
+
 def set_setting(conn: Connection, actor: Actor, key: str, *, value: Any, reason: str,
                 intent: safety.Intent, rolled_back_from: str | None = None) -> dict[str, Any]:
     """Write a new value (None hands back to the variable or default), audited."""
-    setting = registry().get(key)
-    if setting is None:
-        raise LookupError(f"There's no setting {key!r}.")
+    setting = _allowed(conn, actor, key)
     if not reason.strip():
         raise ValueError("Every admin command needs a reason.")
-    authorize(conn, actor, setting.permission)
     checked = _check(setting, value)
     newest = _newest(conn).get(key)
     safety.guard(conn, actor, setting.action, intent,
@@ -230,6 +240,7 @@ def set_setting(conn: Connection, actor: Actor, key: str, *, value: Any, reason:
 def roll_back(conn: Connection, actor: Actor, key: str, *, to: str, reason: str,
               intent: safety.Intent) -> dict[str, Any]:
     """Write the value an earlier row had as the newest value."""
+    _allowed(conn, actor, key)
     row = conn.execute(sa.select(platform_settings).where(
         platform_settings.c.id == to, platform_settings.c.key == key)).mappings().first()
     if row is None:

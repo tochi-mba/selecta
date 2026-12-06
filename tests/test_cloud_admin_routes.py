@@ -124,12 +124,19 @@ def test_every_installed_admin_route_is_owned_by_the_admin_flag(admin_world):
         for method in route.methods - {"HEAD"}
     }
     assert routes
-    # Three console pages have a flag of their own, each of which needs admin.console: Workers,
-    # the Must-have survey and Service health. Every other admin route belongs to admin.console.
+    # Some console pages have a flag of their own, each of which needs admin.console: Workers,
+    # the Must-have survey, Service health, Lucy's staff trace, Segments, Settings, a customer's
+    # limits, the WorkOS staff organization and To-do. Every other admin route belongs to
+    # admin.console.
     own_page = {" /api/admin/hosted/": "admin.workers",
                 " /api/admin/survey/": "admin.must_have_survey",
                 " /api/admin/health": "admin.service_health",
-                " /api/admin/lucy/traces/": "lucy.staff_trace"}
+                " /api/admin/lucy/traces/": "lucy.staff_trace",
+                " /api/admin/segments": "admin.segments",
+                " /api/admin/settings": "admin.platform_settings",
+                " /api/admin/customers/{user_id}/limits": "admin.account_limits",
+                " /api/admin/staff/workos": "admin.workos_staff",
+                " /api/admin/todo": "admin.todo_page"}
 
     def expected(route: str) -> str:
         return next((flag for prefix, flag in own_page.items() if prefix in route), "admin.console")
@@ -298,6 +305,11 @@ EVERY_FIELD = {
     "invoice_terms": "net 30",
     "multiplier_milli": 1000,  # the Lucy usage multiplier and cutover (ADR-0477 to ADR-0484)
     "when": "cancel",
+    "name": "Permission sweep segment",  # segments, settings and the WorkOS staff organization
+    "definition": {"all": []},
+    "flag_id": "requests",
+    "to": "row-none",
+    "email": "sweep@example.test",
     # the redesigned console (doc 07b)
     "body": "A staff note",
     "text": "A status banner",

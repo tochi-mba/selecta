@@ -53,9 +53,9 @@ def test_the_overview_carries_the_line(cloud_engine):
 
 
 @pytest.mark.parametrize("env, registered", [
-    ({}, False),
-    ({"SELECTA_STRIPE_SECRET_KEY": "x", "SELECTA_STRIPE_PRICES": "{}"}, True)])
-def test_the_task_needs_stripe(cloud_engine, env, registered):
+    ({}, False), ({"SELECTA_STRIPE_SECRET_KEY": "x"}, True)])
+def test_the_task_needs_stripe(cloud_engine, env, registered, monkeypatch):
+    monkeypatch.setattr("selecta.billing.stripe_sync.load_price_map", lambda: {"price": "x"})
     plan = SimpleNamespace(tasks=[], disabled={})
     maintain_hosted.add_tasks(cloud_engine, env, plan)
     names = [task.name for task in plan.tasks]

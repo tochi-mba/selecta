@@ -136,8 +136,9 @@ class InviteBody(Guarded):
 
 
 class LimitBody(Guarded):
-    # None clears the account's own number, so its plan's applies again
-    value: float | None = Field(default=None, ge=0)
+    # None clears the account's own number, so its plan's applies again; a number sent as text
+    # is read after the permission check (account_limits.set_limit), which also checks the range
+    value: float | str | None = None
 
 
 def _invalidate_rules(app: FastAPI) -> None:

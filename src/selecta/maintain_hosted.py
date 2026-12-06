@@ -46,7 +46,9 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
 
     plan.tasks.append(operator_alerts.task(engine, env))
     plan.tasks.append(service_health_rules.task(engine))
-    if env.get("SELECTA_STRIPE_SECRET_KEY", "").strip() and env.get("SELECTA_STRIPE_PRICES", ""):
+    from selecta.billing.stripe_sync import load_price_map
+
+    if env.get("SELECTA_STRIPE_SECRET_KEY", "").strip() and load_price_map():
         from selecta.billing import price_drift
 
         plan.tasks.append(price_drift.task(engine))

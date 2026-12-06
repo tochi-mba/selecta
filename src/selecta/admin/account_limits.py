@@ -143,17 +143,21 @@ def _after(conn: Connection, workspace_id: str, kind: str) -> None:
         offers.apply_storage_limit(conn, workspace_id)
 
 
-def set_limit(conn: Connection, actor: Actor, user_id: str, kind: str, *, value: float | None,
-              reason: str, intent: safety.Intent) -> dict[str, Any]:
+def set_limit(conn: Connection, actor: Actor, user_id: str, kind: str, *,
+              value: float | str | None, reason: str, intent: safety.Intent) -> dict[str, Any]:
     """Give the account its own number for `kind`, or clear it (`value` None) so the plan's
-    number applies again."""
+    number applies again. The permission is checked before anything else is looked at."""
+    resource = _account_resource(conn, actor, user_id, PERMISSION)
     if kind not in KINDS:
         raise ValueError(f"A limit is one of {', '.join(KINDS)}.")
     if not reason.strip():
         raise ValueError("Every admin command needs a reason.")
+    try:
+        value = None if value is None else float(value)
+    except ValueError:
+        raise ValueError(f"{KINDS[kind]['label']} is a number.") from None
     if value is not None and not (0 <= value <= KINDS[kind]["most"]):
         raise ValueError(f"{KINDS[kind]['label']} is between 0 and {KINDS[kind]['most']:,}.")
-    resource = _account_resource(conn, actor, user_id, PERMISSION)
     workspace_id = resource.workspace_id
     if workspace_id is None:
         raise LookupError("This account has no personal workspace.")
