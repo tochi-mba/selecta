@@ -112,3 +112,54 @@ def test_with_the_flag_off_nothing_is_due(cloud_engine, owner, monkeypatch):
     sender = RecordingSender()
     emails.run(cloud_engine, sender)
     assert sender.sent == []
+
+
+def saved_export(engine, workspace, made, number=1):
+    """A kept export, shaped as the export job writes one (tests/test_cloud_export_expiry.py)."""
+    import hashlib
+
+    from selecta.work.provenance import build
+    from selecta.work.schema import artifacts
+
+    export_id = f"export-{number}"
+    digest = hashlib.sha256(export_id.encode()).hexdigest()
+    with transaction(engine) as conn:
+        conn.execute(artifacts.insert().values(
+            id=export_id, workspace_id=workspace, kind="export", input_hash=digest,
+            keys=[f"w/{workspace}/export/{digest}/attempts/{export_id}/mix.flac"],
+            checksum="c" * 64, size_bytes=10,
+            provenance=build({"songs": ["a" * 64]}, {"export": 1}),
+            created_at=made, last_used_at=made))
+
+
+def test_the_drop_to_free_names_saved_mix_files_and_when_they_go(cloud_engine, owner):
+    """T-20261129-b076: exports are removed once Free's 7 days run from the drop."""
+    from selecta import flags
+
+    now = time.time()
+    store(cloud_engine, owner, subscription(workspace=owner, period_end=now + 30 * DAY),
+          now - 40 * DAY)
+    saved_export(cloud_engine, owner, now - 20 * DAY)
+    saved_export(cloud_engine, owner, now - 2 * DAY, number=2)
+    store(cloud_engine, owner, subscription(workspace=owner, status="canceled",
+                                            period_end=now - 1), now)
+    message = due(cloud_engine, now)["billing_plan_ended"]
+    gone = billing_mail.day_in(now + 7 * DAY, "Pacific/Auckland")
+    assert f"the 2 mix files you made in the cloud studio will be removed on {gone}" in message.text
+    assert "Apart from the mix files below, anything over Free's limits" in message.text
+    flags.use("-cloud.export_expiry")
+    try:
+        quiet = due(cloud_engine, now)["billing_plan_ended"]
+    finally:
+        flags.use(None)
+    assert "mix file" not in quiet.text and "Anything over Free's limits" in quiet.text
+
+
+def test_an_account_with_no_saved_exports_gets_no_such_line(cloud_engine, owner):
+    now = time.time()
+    store(cloud_engine, owner, subscription(workspace=owner, period_end=now + 30 * DAY),
+          now - 40 * DAY)
+    store(cloud_engine, owner, subscription(workspace=owner, status="canceled",
+                                            period_end=now - 1), now)
+    message = due(cloud_engine, now)["billing_plan_ended"]
+    assert "mix file" not in message.text and "Anything over Free's limits" in message.text
