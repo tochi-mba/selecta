@@ -2,7 +2,7 @@
 id: T-20261201-c5be
 title: Lucy actions: sweep actions stuck at applying
 area: lucy
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-12-01

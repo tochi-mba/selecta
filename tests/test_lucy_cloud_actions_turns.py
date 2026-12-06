@@ -154,3 +154,46 @@ def test_with_actions_off_or_no_account_mix_the_turn_is_the_one_before(party, mo
     finally:
         cloud_agent.RUNNER.wait()
         flags.use(None)
+
+
+def test_an_action_left_applying_by_a_stopped_process_offers_try_again(lucy):
+    """Accept claims the row (applying) before it runs. A claim older than a minute that never
+    ended (its process stopped) is failed in plain words when the card is next read or pressed,
+    so Try again works (T-20261201-c5be); a page-run kind is left to its page."""
+    import sqlalchemy as sa
+
+    from selecta.lucy import cloud_actions, cloud_actions_store
+    from selecta.lucy.cloud_action_schema import lucy_cloud_actions as actions
+    from selecta.persistence import transaction
+
+    assert cloud_actions_store.PAGE_RUN_KINDS == cloud_actions.PAGE_KINDS
+    ye, last, _essence, rain = songs(lucy, ALICE, LIBRARY)
+    _mix_of(lucy, [ye, last, rain])
+    script(lucy, [plan({"steps": [{"id": "found", "op": "tracks.search",
+                                   "input": {"text": "Wizkid"}},
+                                  {"id": "next", "op": "mix.playNext",
+                                   "input": {"song": "$found[1]"}}]}),
+                  {"chunks": ["It waits for your click."]}])
+    talk = converse(lucy, ALICE)
+    send(lucy, ALICE, talk, "Play Essence next")
+    (card,) = _snapshot(lucy, talk)["actions"]
+    ws = lucy.workspaces[ALICE]
+
+    def claim(age: float) -> None:
+        with transaction(lucy.engine, ws) as conn:
+            conn.execute(actions.update().where(actions.c.id == card["id"]).values(
+                status="applying", accept_key="lost",
+                updated_at=sa.select(actions.c.created_at).where(
+                    actions.c.id == card["id"]).scalar_subquery() - age))
+
+    claim(5)  # a claim still in its first minute is left running
+    assert _snapshot(lucy, talk)["actions"][0]["status"] == "applying"
+    claim(cloud_actions_store.STUCK_AFTER_S + 30)
+    (stuck,) = _snapshot(lucy, talk)["actions"]
+    assert (stuck["status"], stuck["error"]) == ("failed", cloud_actions_store.STUCK_WORDS)
+    assert any(one["payload"]["action"]["status"] == "failed"
+               for one in of(events(lucy, ALICE, talk), "action.updated"))
+    again = lucy.client.post(f"{BASE}/actions/{card['id']}/accept", headers=auth(ALICE),
+                             json={"idempotency_key": "k2"})
+    assert again.status_code == 200, again.text
+    assert again.json()["status"] == "applied"

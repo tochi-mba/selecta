@@ -96,6 +96,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
 
             if not flag_on(conn, ws, rules(), cloud_actions.FLAG):
                 raise _refused(403, "flag_off", "Lucy's actions are turned off here.")
+            kept.sweep_stuck(conn, ws, action_id=action_id)  # a stopped claim is Try again
             row = kept.load(conn, ws, action_id)
         if row is None or row.user_id != principal.user.id:
             raise _missing()

@@ -34,6 +34,11 @@ MIX_KINDS = frozenset({"mix.apply", "mix.playNew", "mix.playNext", "mix.steer",
 TOLD_SINCE = ("applied", "declined", "undone", "failed", "stale")
 """What Lucy's next turn is told about (`since_words`)."""
 TOLD_MOST = 6
+STUCK_AFTER_S = 60.0
+"""An action still applying this long after its claim was left by a process that stopped."""
+STUCK_WORDS = "This stopped before it finished, so it may not have happened. Try again."
+PAGE_RUN_KINDS = frozenset({"playback.moveTo"})
+"""Kinds a page finishes (`cloud_actions.PAGE_KINDS`): applying while the page runs them."""
 
 
 def _undo_view(undo: Any) -> dict[str, Any]:
@@ -149,9 +154,38 @@ def end_earlier_undo(conn: Connection, workspace_id: str, kind: str, keep: str) 
     return ended
 
 
+def sweep_stuck(conn: Connection, workspace_id: str, *, conversation_id: str | None = None,
+                action_id: str | None = None) -> list[Any]:
+    """Accept claims an action (applying) before it runs. A process that stops between the
+    claim and the end would leave it applying for ever, so one applying for longer than
+    `STUCK_AFTER_S` is marked failed with plain words, which Accept takes again (Try again).
+    A kind a page finishes is left alone, and so is one handed to a page (`run_on_page`).
+    Returns the rows it changed, told to their conversation."""
+    found = sa.select(actions.c.id, actions.c.run_on_page).where(
+        actions.c.workspace_id == workspace_id, actions.c.status == "applying",
+        actions.c.kind.not_in(sorted(PAGE_RUN_KINDS)),
+        actions.c.updated_at < db_now(conn) - STUCK_AFTER_S)
+    if conversation_id is not None:
+        found = found.where(actions.c.conversation_id == conversation_id)
+    if action_id is not None:
+        found = found.where(actions.c.id == str(action_id)[:64])
+    swept = []
+    for one, page in conn.execute(found).all():
+        if page:
+            continue
+        if update(conn, workspace_id, one, when_status=("applying",), status="failed",
+                  error=STUCK_WORDS):
+            row = load(conn, workspace_id, one)
+            tell(conn, workspace_id, row)
+            swept.append(row)
+    return swept
+
+
 def for_conversation(conn: Connection, workspace_id: str,
                      conversation_id: str) -> list[dict[str, Any]]:
-    """The conversation's actions for its snapshot, oldest first (the newest `SHOWN`)."""
+    """The conversation's actions for its snapshot, oldest first (the newest `SHOWN`). One
+    stuck at applying is failed first (`sweep_stuck`), so its card offers Try again."""
+    sweep_stuck(conn, workspace_id, conversation_id=conversation_id)
     rows = conn.execute(
         sa.select(actions).where(actions.c.workspace_id == workspace_id,
                                  actions.c.conversation_id == conversation_id)
