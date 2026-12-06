@@ -75,7 +75,8 @@ def test_a_turn_asks_with_a_card_the_model_is_told_it_waits_and_the_next_turn_le
     talk = converse(lucy, ALICE)
     send(lucy, ALICE, talk, "Play Essence next")
     [run] = runs(lucy)
-    acting = cloud_weft.binding(proposals_on=True, actions=True)
+    # What Lucy remembers is on by default (learning.lucy_memory): her memory tools are bound too
+    acting = cloud_weft.binding(proposals_on=True, actions=True, memory=True)
     assert run["tool_schema_version"] == acting.version
     assert run["prompt_version"] == cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS
     assert "mix.playNext" in provider.tools[0][0]["description"]
@@ -143,7 +144,8 @@ def test_with_actions_off_or_no_account_mix_the_turn_is_the_one_before(party, mo
         talk = converse(party, ALICE)
         send(party, ALICE, talk, "Play Essence next")
         [run] = runs(party)
-        assert run["tool_schema_version"] == cloud_weft.binding(proposals_on=True).version
+        assert run["tool_schema_version"] == cloud_weft.binding(proposals_on=True,
+                                                                memory=True).version
         assert run["prompt_version"] == cloud_prompt.PLAN_PROMPT_VERSION
         assert "mix.playNext" not in provider.tools[0][0]["description"]
         assert "ask with an action" not in provider.systems[0][0]

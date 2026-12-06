@@ -441,7 +441,8 @@ def test_a_step_down_mid_turn_makes_one_proposal_and_keeps_the_same_tool(lucy):
     # the tool was bound once, at admission: both models read the very same text
     assert first.tools[0] == second.tools[0]
     [run] = runs(lucy)
-    assert run["tool_schema_version"] == cloud_weft.binding(proposals_on=True).version
+    # What Lucy remembers is on by default (learning.lucy_memory): her memory tools are bound too
+    assert run["tool_schema_version"] == cloud_weft.binding(proposals_on=True, memory=True).version
 
 
 # The cost cap -----------------------------------------------------------------------------
@@ -517,7 +518,8 @@ def test_stop_pressed_while_a_plan_runs_cancels_the_steps_that_had_not_started(
 
 def test_the_tool_and_prompt_versions_are_pinned_at_admission(lucy, monkeypatch):
     songs(lucy, CAROL, LIBRARY)
-    loose = cloud_weft.binding(proposals_on=True)
+    # What Lucy remembers is on by default (learning.lucy_memory): her memory tools are bound too
+    loose = cloud_weft.binding(proposals_on=True, memory=True)
     assert loose.dialect == "loose" and loose.ops == "trimmed"
     assert re.fullmatch(r"plans-[0-9a-f]{16}", loose.version)
     provider = script(lucy, [{"chunks": ["Hello."]}])
@@ -559,7 +561,8 @@ def test_with_proposals_off_the_proposal_operations_are_hidden_and_refused(lucy)
             "payload"]["duration_ms"]}
     assert not of(found, "step.started")
     # the version pinned at admission is the one for the tool she was really given
-    assert runs(lucy)[0]["tool_schema_version"] == cloud_weft.binding(proposals_on=False).version
+    assert runs(lucy)[0]["tool_schema_version"] == cloud_weft.binding(
+        proposals_on=False, memory=True).version
 
 
 def test_a_proposal_made_by_a_plan_is_saved_once_through_the_same_approval(lucy):
