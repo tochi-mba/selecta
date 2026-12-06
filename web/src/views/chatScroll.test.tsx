@@ -294,3 +294,31 @@ describe('a box that has grown to hold the whole chat', () => {
     expect(world.spacerHeight()).toBeLessThanOrEqual(window.innerHeight);
   });
 });
+
+describe('holding a reader’s place where the browser cannot (Safari before 27)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const reading = () => {
+    const world = chat([['lucy-msg is-user', 300], ['lucy-msg is-assistant', 300], ['lucy-msg is-user', 300], ['lucy-msg is-assistant', 900]]);
+    const view = follow(world);
+    yourScroll(world, 700);
+    return { world, view };
+  };
+
+  it('puts the place back when a part above it grows', () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    const { world, view } = reading();
+    // the second part (above the view's top) opens 200px taller
+    (world.root.querySelectorAll('li')[1] as HTMLElement).dataset.h = '500';
+    act(() => view.changed());
+    expect(world.top()).toBe(900);
+  });
+
+  it('leaves it to a browser that anchors scrolling itself', () => {
+    vi.stubGlobal('CSS', { supports: (rule: string) => rule === 'overflow-anchor: auto' });
+    const { world, view } = reading();
+    (world.root.querySelectorAll('li')[1] as HTMLElement).dataset.h = '500';
+    act(() => view.changed());
+    expect(world.top()).toBe(700);
+  });
+});
