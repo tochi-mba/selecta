@@ -42,6 +42,7 @@ from selecta.planner_core.fit import (
     Gates,
     fold_ratio,
     folded_gap,
+    gates_in_use,
     ishizaki_tempo_comfort,
     level_step,
     relative_level,
@@ -384,7 +385,7 @@ def enumerate_candidates(
     (`cloud.key_moved_blend`, `recipes.key_move`)."""
     from selecta.planner_core.recipes.key_move import keyed
 
-    gates = gates or DEFAULT_GATES
+    gates = gates or gates_in_use()  # the Desktop's calibration, where it has one applied
     recipes = recipes or all_recipes()
     gap = tempo_gap(a, b)
     # beat-locking folds half and double time: an 87 and a 174 BPM song share one pulse

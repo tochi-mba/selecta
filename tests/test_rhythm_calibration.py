@@ -540,6 +540,34 @@ def test_apply_with_the_flag_on_moves_exactly_that_gate_within_bounds_and_reset_
         assert as_before(a, b, GATES_ON, gates=calibration.desktop_gates(home)) == kept
 
 
+def test_every_planner_applies_the_calibration_where_no_gates_are_named(tmp_path, monkeypatch):
+    # T-20261126-3138: the set planner (beam), the reels and the seam chooser alike, through
+    # `fit.gates_in_use`, which the Desktop's calibration module names
+    from selecta.planner_core import fit
+
+    home = _applied(tmp_path, 0.06)
+    monkeypatch.setattr(fit, "_GATES_IN_USE", lambda: calibration.desktop_gates(home))
+    a, b = pairs()["four into four, 5 percent"]
+    kept = json.loads(BASELINE.read_text("utf-8"))["four into four, 5 percent"]
+    assert as_before(a, b) == kept  # the flag off: today's gates, no file read
+    with flags.bound(GATES_ON):
+        assert fit.gates_in_use() == Gates(tempo=0.06)
+        def options(**gates):
+            return [(c.recipe.name, c.bars, c.score) for c in enumerate_candidates(a, b, **gates)]
+
+        assert options() == options(gates=Gates(tempo=0.06)) != options(gates=fit.DEFAULT_GATES)
+        assert calibration.reset(home)
+        assert fit.gates_in_use() == fit.DEFAULT_GATES
+    monkeypatch.setattr(fit, "_GATES_IN_USE", None)
+    assert fit.gates_in_use() == fit.DEFAULT_GATES
+
+
+def test_the_desktop_names_its_calibration_as_the_gates_in_use():
+    from selecta.planner_core import fit
+
+    assert fit._GATES_IN_USE is calibration.desktop_gates
+
+
 def test_the_planner_core_is_still_pure():
     done = subprocess.run(
         [sys.executable, str(ROOT / "tools" / "planner_core_pure.py")],
