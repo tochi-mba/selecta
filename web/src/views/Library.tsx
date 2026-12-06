@@ -27,6 +27,7 @@ import { chooseDensity } from '../ui/densityMorph';
 import { INDICATOR_CLASS, useSlidingIndicator } from '../feel/indicator';
 import { RollingCount, useArrivalFlash, useFeelOn, visibleRows } from './feelPieces';
 import { cascadeTicks, openFromRow, useRowSwipe } from './feelLibrary';
+import { localPreview, RowPreviewProvider } from './rowPreview';
 import { LucyPageHooks } from './LucyHookButton';
 
 /** How many songs the list shows, in the words the count line has always used. */
@@ -887,6 +888,8 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
           <span>{browser ? '' : 'Actions'}</span>
         </div>
       )}
+      {/* library.row_preview: local mode plays from this computer; Cloud passes a device file reader */}
+      <RowPreviewProvider source={browser ? browser.preview ?? null : localPreview}>
       <ul ref={listRef} className={`rows library-rows ${cardLayout ? 'library-cards' : ''}`} aria-busy={searching}>
         {committedRows?.map((song) => (
           <LibraryRow key={song.id} song={song} page={pageBySong.current.get(song.id) ?? 0} actions={rowActions}
@@ -900,6 +903,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
             art={on('library.art_embedded')} mark={marking && query ? query : ''} />
         ))}
       </ul>
+      </RowPreviewProvider>
       {pageProblem && <p role="alert" className="warn">{pageProblem}</p>}
       {next && <Action className="library-more" disabled={searching} working="Loading…" run={more}>{pageProblem ? 'Retry showing more songs' : 'Show more songs'}</Action>}
       {songAsked !== null && songWanted === null && (

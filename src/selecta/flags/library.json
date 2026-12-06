@@ -157,6 +157,14 @@
       "default": true,
       "kind": "release",
       "owner": "library"
+    },
+    "library.row_preview": {
+      "label": "Preview a song from its row",
+      "about": "Play over a Library row's cover plays 15 seconds from a third of the way into the song, with bars over the cover that move with the preview's own measured level. It takes the sound like every other preview: the mix pauses and carries on when the preview ends, and any other preview stops. In the local app it plays an analysed song from this computer; in Cloud it plays a song whose file is on this device, read on the device and never uploaded. Off: rows have no Play over the cover, as before.",
+      "surfaces": ["library", "cloud.library"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
     }
   }
 }

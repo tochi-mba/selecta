@@ -14,6 +14,7 @@ import { DrawnTick, PlayingBars, useReadyPop } from './feelPieces';
 import { Matched } from './feelLibrary';
 import { isKeptNowhere, LibraryPlacesContext } from './LibraryPlaces';
 import { PlaceChip } from './PlaceChip';
+import { PreviewButton } from './rowPreview';
 
 /** What a Library row asks its page to do. The page passes one stable object, so a poll that leaves a
  * song's own facts alone does not re-render its row (MI-0162-04). */
@@ -161,6 +162,8 @@ export const LibraryRow = memo(function LibraryRow({
             aria-disabled={failed || undefined}
             onChange={(event) => { if (!failed) actions.toggle(song.id, (event.nativeEvent as MouseEvent).shiftKey === true); }} />
         </label>}
+        {/* a song whose file is on this device; the cloud copy and other devices are not previewed */}
+        {art && song.availability === 'here' && <PreviewButton songId={song.id} duration={song.duration} name={`${title} by ${artist}`} />}
         <button className="link song-open lw-open" onClick={() => actions.open(song.id)} aria-label={`Details for ${name} ${artist}${albumYear ? ` · ${albumYear}` : ''}${searched && song.match ? ` · ${song.match}` : ''}`} data-focus-key={`song-details-${song.id}`}>
           {face}
           <span className="lw-song">
@@ -227,6 +230,8 @@ export const LibraryRow = memo(function LibraryRow({
             aria-disabled={failed || undefined}
             onChange={(event) => { if (!failed) actions.toggle(song.id, (event.nativeEvent as MouseEvent).shiftKey === true); }} />
         </label>}
+        {/* the local server plays a song once it is analysed */}
+        {art && song.detected_bpm !== null && <PreviewButton songId={song.id} duration={song.duration} name={spoken} />}
         <button className="link song-open" onClick={() => actions.open(song.id)} aria-label={`Details for ${spoken}`} data-focus-key={`song-details-${song.id}`}>
           {face}<b dir="auto" title={title}><Matched text={title} mark={mark} /></b>
         </button>

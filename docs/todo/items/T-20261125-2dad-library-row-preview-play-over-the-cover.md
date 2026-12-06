@@ -2,7 +2,7 @@
 id: T-20261125-2dad
 title: Library row preview Play over the cover
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25
