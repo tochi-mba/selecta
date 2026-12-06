@@ -2,7 +2,7 @@
 id: T-20261125-8934
 title: ADR-0404's Decision still describes Lucy routing from before the one-model-per-plan change
 area: docs
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-25
