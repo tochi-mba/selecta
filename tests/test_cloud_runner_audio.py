@@ -240,7 +240,8 @@ def test_the_cloud_worker_enrolls_serves_until_stopped_and_closes(monkeypatch, t
     monkeypatch.setattr(cloud.WorkerRunner, "serve", serve)
     cloud.main()
     assert seen["caps"].pool == "cpu-light" and seen["caps"].engine_version == 3
-    assert seen["caps"].job_types == frozenset({"play.proxy", "play.lite", "upload.check"})
+    assert seen["caps"].job_types == frozenset(
+        {"play.proxy", "play.lite", "song.tags", "upload.check"})
     assert seen["hosts"] == ("files.test", "cdn.test")
     assert (seen["scratch"] is None) == (scratch is None)
     assert Client.closed is True

@@ -182,9 +182,10 @@ def test_a_file_that_is_not_audio_fails_as_bad_input(tmp_path):
 
 def test_each_pool_registers_only_its_own_handlers():
     # upload checks run on the light pool too (workers/cloud.py, workers/upload_check.py), and
-    # so do the compressed copies for phones (`cloud.data_saver`, hosted_lite)
+    # so do the compressed copies for phones (`cloud.data_saver`, hosted_lite) and the reads of
+    # older uploads' tags (`storage.name_from_tags`)
     assert set(cloud.handlers_for("cpu-light", "ffmpeg")) == {
-        "play.proxy", "play.lite", "upload.check"}
+        "play.proxy", "play.lite", "song.tags", "upload.check"}
     # the cloud stem studio's sessions are heavy work too (work.catalogue, cloud.hosted_media)
     assert set(cloud.handlers_for("cpu-heavy", "ffmpeg")) == {
         "analyse.song", "seam.render", "studio.session",

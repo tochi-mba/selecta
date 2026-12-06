@@ -14,6 +14,9 @@
 - `harmonic_sweep` (every 20 seconds): the accounts' harmonic sweeps, a bounded run in a thread of
   its own (`engine_store.harmonic_background`, `cloud.harmonic_background`). Needs the R2
   settings, where the songs' measured arrays are kept.
+- `name_from_tags` (every 10 minutes): queues a `song.tags` job for each song uploaded before its
+  tags were read, at most 200 a run, while `storage.name_from_tags` is on
+  (`storage.name_from_tags`). Needs the R2 settings, where the originals are.
 """
 
 from __future__ import annotations
@@ -41,7 +44,7 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
     plan.tasks.append(operator_alerts.task(engine, env))
     plan.tasks.append(service_health_rules.task(engine))
     if not all(env.get(name, "").strip() for name in R2_ENV):
-        for name in ("derived_gc", "upload_checks", "harmonic_sweep"):
+        for name in ("derived_gc", "upload_checks", "harmonic_sweep", "name_from_tags"):
             plan.disabled[name] = "set " + ", ".join(R2_ENV)
         return
     from selecta.engine_store import harmonic_background
@@ -57,7 +60,7 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
 
     stores: list = []
 
-    def analyse(workspace_id: str, asset_id: str) -> None:
+    def store():
         if not stores:
             from selecta.admin.state import DbWorkControls
             from selecta.business.weight import business_policy
@@ -67,7 +70,10 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
             stores.append(JobStore(engine, business_policy(),
                                    entitlements=CloudJobEntitlements(engine),
                                    controls=DbWorkControls()))
-        upload_checks.analyse_accepted(engine, stores[0], workspace_id, asset_id)
+        return stores[0]
+
+    def analyse(workspace_id: str, asset_id: str) -> None:
+        upload_checks.analyse_accepted(engine, store(), workspace_id, asset_id)
 
     def settle_checks(_fence) -> object:
         client = storage_api.r2_client()
@@ -78,6 +84,10 @@ def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:
             getattr(client, "close", lambda: None)()
 
     plan.tasks.append(Task("upload_checks", 60.0, settle_checks))
+    from selecta.storage import name_from_tags
+
+    plan.tasks.append(Task("name_from_tags", name_from_tags.EVERY_S, lambda _fence: (
+        name_from_tags.ask(engine, store()) if _flag_on(name_from_tags.FLAG) else 0)))
     plan.tasks.append(harmonic_background.task(
         engine, lambda: R2ArtifactStore(storage_api.r2_client(), storage_api.buckets())))
 

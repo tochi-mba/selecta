@@ -32,15 +32,17 @@ class GatewayConfigurationError(RuntimeError):
 
 
 def register_upload_checks(engine: Engine, store: JobStore) -> None:
-    """Apply `upload.check` results in the transaction that marks the job succeeded."""
+    """Apply `upload.check` results in the transaction that marks the job succeeded, and the
+    `song.tags` results that name songs uploaded before tags were read (`name_from_tags`)."""
     from selecta.storage import api as storage_api
-    from selecta.storage import upload_checks
+    from selecta.storage import name_from_tags, upload_checks
 
     def uploads():
         client = storage_api._r2_client()
         return storage_api.uploads_for(client), client
 
     store.register_applier(upload_checks.JOB_TYPE, upload_checks.applier(engine, store, uploads))
+    store.register_applier(name_from_tags.JOB_TYPE, name_from_tags.applier(engine))
 
 
 def _csv(name: str) -> tuple[str, ...]:

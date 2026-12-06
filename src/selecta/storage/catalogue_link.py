@@ -12,13 +12,16 @@ hashes and its audio id (`storage.upload_identity`).
 The title, artist, album, genre and year come from the file's own tags, read when the upload is
 checked (`audio_check._song_tags`). A file without a title or artist tag is named from its file
 name: "Artist - Title.mp3" is split at the first " - "; anything else is the title with the
-artist unknown.
+artist unknown. Songs uploaded before tags were read are named from their stored files' tags by
+`name_from_tags`. `names_of` answers what the catalogue calls each stored file's song, for the
+hosted card (`hosted_render.songs_status`).
 """
 
 from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterable
 
 from sqlalchemy.engine import Connection
 
@@ -141,4 +144,52 @@ def register_upload(
     return int(answers[0]["song_id"]) if answers else None
 
 
-__all__ = ["UNKNOWN_ARTIST", "named", "register_upload", "title_and_artist"]
+HASHES_AT_ONCE = 500
+
+
+def names_of(conn: Connection, workspace_id: str,
+             shas: Iterable[str]) -> dict[str, dict[str, str | None]]:
+    """What the catalogue calls the song each file hash names: {sha: {"title", "artist"}}, the
+    artist None while it is unknown. A hash names a song as `upload_identity` reads it: the
+    song's own hash first, then another hash known for it; a removed song names nothing. A few
+    reads for the whole list, not one a song."""
+    import sqlalchemy as sa
+
+    from selecta.local_media.hashes_schema import local_song_hashes
+    from selecta.local_media.schema import local_songs
+
+    def words(row) -> dict[str, str | None]:
+        return {"title": row.title, "artist": None if row.artist == UNKNOWN_ARTIST else row.artist}
+
+    found: dict[str, dict[str, str | None]] = {}
+    wanted = sorted({sha.lower() for sha in shas if sha})
+    for start in range(0, len(wanted), HASHES_AT_ONCE):
+        batch = wanted[start : start + HASHES_AT_ONCE]
+        owned: set[str] = set()
+        for row in conn.execute(
+            sa.select(local_songs.c.content_sha256, local_songs.c.title, local_songs.c.artist,
+                      local_songs.c.deleted_at)
+            .where(local_songs.c.workspace_id == workspace_id,
+                   local_songs.c.content_sha256.in_(batch))
+        ):
+            owned.add(row.content_sha256)
+            if row.deleted_at is None:
+                found[row.content_sha256] = words(row)
+        others = [sha for sha in batch if sha not in owned]
+        if not others:
+            continue
+        for row in conn.execute(
+            sa.select(local_song_hashes.c.content_sha256, local_songs.c.title,
+                      local_songs.c.artist)
+            .select_from(local_song_hashes.join(local_songs, sa.and_(
+                local_songs.c.workspace_id == local_song_hashes.c.workspace_id,
+                local_songs.c.id == local_song_hashes.c.song_id)))
+            .where(local_song_hashes.c.workspace_id == workspace_id,
+                   local_song_hashes.c.content_sha256.in_(others),
+                   local_songs.c.deleted_at.is_(None))
+        ):
+            found[row.content_sha256] = words(row)
+    return found
+
+
+__all__ = ["UNKNOWN_ARTIST", "named", "names_of", "register_upload", "title_and_artist"]

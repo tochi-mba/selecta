@@ -188,10 +188,15 @@ def _kill(process: subprocess.Popen[bytes]) -> None:
         process.kill()
 
 
-def run_child(path: Path, limits: Limits, command: Sequence[str] | None = None) -> dict:
-    """Run one check in a child and return its answer; `Rejected` if it misbehaved."""
+def run_child(path: Path, limits: Limits, command: Sequence[str] | None = None, *,
+              tags_only: bool = False) -> dict:
+    """Run one check in a child and return its answer; `Rejected` if it misbehaved. With
+    `tags_only` the child reads only the file's own names (`audio_check.read_tags`)."""
     command = list(command) if command else [sys.executable, *CHILD]
-    request = json.dumps({"path": str(path), "limits": limits.to_json()}).encode()
+    asked: dict[str, object] = {"path": str(path), "limits": limits.to_json()}
+    if tags_only:
+        asked["tags_only"] = True
+    request = json.dumps(asked).encode()
     process = _start(command, path.parent)
     assert process.stdin is not None and process.stdout is not None
     captured: list[bytes] = []
@@ -294,6 +299,19 @@ def probe_in_sandbox(
         raise Rejected(FAILED) from error
 
 
+def tags_in_sandbox(path: Path, limits: Limits = DEFAULT_LIMITS, *,
+                    command: Sequence[str] | None = None) -> dict[str, str] | None:
+    """A stored song's own names, read by the same sandboxed child and limits as an upload's
+    check, without decoding it (`storage.name_from_tags`): None when it has none, `Rejected`
+    when the child refused the file or misbehaved, `Busy` when no check slot came free."""
+    with check_slot():
+        answer = run_child(Path(path), limits, command, tags_only=True)
+    if not answer.get("ok"):
+        code = answer.get("code")
+        raise Rejected(code if code in MESSAGES else FAILED)
+    return _tags(answer.get("tags"))
+
+
 __all__ = [
     "Busy",
     "DEFAULT_LIMITS",
@@ -303,4 +321,5 @@ __all__ = [
     "checks_at_once",
     "probe_in_sandbox",
     "run_child",
+    "tags_in_sandbox",
 ]

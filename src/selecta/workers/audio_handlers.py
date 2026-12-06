@@ -8,6 +8,9 @@ input_ref are passed to ffmpeg. Outputs are 24-bit lossless FLAC.
 ``play.lite`` (`cloud.data_saver`, `hosted_lite`) makes a compressed copy of input slot zero (a
 song's original or a clip, matching ``source_sha256``): Opus at 160 kb/s in Ogg, at 48 kHz, its
 pre-skip and exact length recorded in the stream so a copy keeps its source's sample positions.
+
+``song.tags`` (`storage.name_from_tags`) reads a stored original's own names in the upload
+sandbox, for a song uploaded before tags were read; the gateway names the song from them.
 """
 
 from __future__ import annotations
@@ -16,10 +19,11 @@ import hashlib
 import json
 import re
 from collections.abc import Mapping
+from pathlib import Path
 
 from selecta.work.model import Job
 from selecta.work.provenance import build as build_provenance
-from selecta.workers.context import Handler, InputInvalid, JobContext, run_tool
+from selecta.workers.context import Handler, InputInvalid, JobContext, TransientError, run_tool
 
 PROXY_VERSION = 2  # equals work/proxies.py; 2 is fixed 4096-sample frames (see there)
 
@@ -70,8 +74,9 @@ def playback_proxy(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict
             "size_bytes": artifact.size_bytes, "checksum": artifact.checksum}
 
 
-def _source(job: Job, ctx: JobContext, what: str):
-    """Input slot zero, checked against the job's `source_sha256`."""
+def _source(job: Job, ctx: JobContext, what: str, folder: Path | None = None):
+    """Input slot zero, checked against the job's `source_sha256`, in `folder` (the scratch
+    folder unless named)."""
     ref = job.input_ref
     if not isinstance(ref, Mapping):
         raise InputInvalid(f"{what} input must be an object.")
@@ -79,7 +84,7 @@ def _source(job: Job, ctx: JobContext, what: str):
     if not isinstance(source_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", source_hash):
         raise InputInvalid(f"{what} requires the source's SHA-256.")
     ctx.check_in()
-    source = ctx.download_input(0, ctx.scratch / "source.audio")
+    source = ctx.download_input(0, (folder or ctx.scratch) / "source.audio")
     digest = hashlib.sha256()
     with source.open("rb") as stream:
         while chunk := stream.read(1024 * 1024):
@@ -117,6 +122,31 @@ def playback_lite(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
             "checksum": artifact.checksum}
 
 
+def song_tags(job: Job, ctx: JobContext) -> dict:
+    """A stored song's own title, artist, album, genre and year (`storage.name_from_tags`), read
+    by the upload sandbox's child without decoding the file. A file the child refuses has no
+    names to give: the answer is empty and the song keeps its name. A sandbox that cannot start
+    fails the job, so the file is not taken as read."""
+    from selecta.storage.sandbox import Busy, Rejected, tags_in_sandbox
+
+    ref = job.input_ref
+    song_id = ref.get("song_id") if isinstance(ref, Mapping) else None
+    if isinstance(song_id, bool) or not isinstance(song_id, int):
+        raise InputInvalid("A song's tags job names its song.")
+    # its own folder: the sandbox's child runs in the file's folder and sees nothing else
+    folder = ctx.scratch / "tags"
+    folder.mkdir(parents=True, exist_ok=True)
+    source, _ = _source(job, ctx, "A song's tags", folder)
+    try:
+        tags = tags_in_sandbox(source)
+    except Busy as busy:
+        raise TransientError(str(busy)) from busy
+    except Rejected:
+        tags = None  # refused or too much for the child: no names to give
+    ctx.progress(1, 1)
+    return {"tags": tags or {}}
+
+
 def _check_upload(job: Job, ctx: JobContext) -> dict:
     # imported on its first job, so a worker starts as light as it did
     from selecta.workers.upload_check import check_upload
@@ -129,6 +159,8 @@ def handlers(*, ffmpeg: str = "ffmpeg") -> dict[str, Handler]:
         "play.proxy": lambda job, ctx: playback_proxy(job, ctx, ffmpeg=ffmpeg),
         # a compressed copy for phones (`cloud.data_saver`): claimed only while its flag is on
         "play.lite": lambda job, ctx: playback_lite(job, ctx, ffmpeg=ffmpeg),
+        # names for a song uploaded before tags were read (`storage.name_from_tags`)
+        "song.tags": song_tags,
         # an uploaded file's check (`storage.upload_checks`): the sandbox finds ffmpeg itself
         "upload.check": _check_upload,
     }

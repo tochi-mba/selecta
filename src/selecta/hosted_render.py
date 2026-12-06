@@ -44,6 +44,7 @@ from selecta.config import ANALYSIS_KEY_VERSION
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
+from selecta.storage import catalogue_link
 from selecta.storage.keys import Bucket, original_key, validate_key, workspace_of
 from selecta.storage.schema import assets, upload_sessions
 from selecta.work.enqueue import JobSpec
@@ -465,7 +466,7 @@ def songs_status(engine: Engine, workspace_id: str) -> dict[str, Any]:
 
     Answers::
 
-        {"songs": [{"asset_id", "name", "duration_s",
+        {"songs": [{"asset_id", "name", "title", "artist", "duration_s",
                     "status": {"state": "waiting" | "running" | "done" | "failed",
                                "reason": str | None, "job_id": str | None,
                                "can_retry": bool},
@@ -478,8 +479,11 @@ def songs_status(engine: Engine, workspace_id: str) -> dict[str, Any]:
          "counts": {"ready", "running", "queued", "failed", "not_started"},
          "estimate_s": int | None, "seconds_each": float, "worker_seen": bool, "total": int}
 
-    `status` and `totals` are the current shape; `analysis` and `counts` are the first one,
-    kept for pages that read it. `reason` is written for the customer (a failure's cause in
+    `name` is the upload's file name; `title` and `artist` are what the catalogue calls the song
+    (its file's own tags, or what the member typed), null where the catalogue has no song for the
+    file and `artist` null while it is unknown (`catalogue_link.names_of`). `status` and `totals`
+    are the current shape; `analysis` and `counts` are the first one, kept for pages that read
+    it. `reason` is written for the customer (a failure's cause in
     plain words, or what a waiting song waits for), never a worker's traceback. `estimate_s` is
     null whenever nothing is moving: no worker of the analysis pool checked in within
     `WORKER_SEEN_S` (`waiting_for` "worker"), or every unfinished song waits on a retry's
@@ -498,6 +502,7 @@ def songs_status(engine: Engine, workspace_id: str) -> dict[str, Any]:
         each = _measured(conn, workspace_id, ANALYSE)
         # today's analysis allowance used up: songs with no job yet say so (hosted_caps)
         paused = hosted_caps.used_up(conn, workspace_id, hosted_caps.ANALYSIS)
+        names = catalogue_link.names_of(conn, workspace_id, [song["sha256"] for song in songs])
         out, by_digest = [], {}
         for song, digest in zip(songs, digests, strict=True):
             found = art_by.get(digest)
@@ -514,7 +519,9 @@ def songs_status(engine: Engine, workspace_id: str) -> dict[str, Any]:
                 status = {"state": "failed", "reason": long_why, "job_id": None,
                           "can_retry": False}
                 state = {"state": "failed", "why": long_why}
+            known = names.get(song["sha256"].lower(), {})
             entry = {"asset_id": song["id"], "name": song["display_name"] or "Untitled",
+                     "title": known.get("title"), "artist": known.get("artist"),
                      "duration_s": song["duration_s"], "status": status, "analysis": state}
             by_digest.setdefault(digest, []).append(entry)
             out.append(entry)

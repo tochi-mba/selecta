@@ -398,6 +398,21 @@ def inspect(path: str, limits: Limits) -> dict[str, Any]:
     }
 
 
+def read_tags(path: str) -> dict[str, Any]:
+    """Only a stored song's names from its own tags (`storage.name_from_tags`): sniffed as a check
+    sniffs, never decoded, so a song named from its file name before tags were read is named
+    without the member uploading it again."""
+    size = os.path.getsize(path)
+    if size == 0:
+        raise Rejected(EMPTY)
+    with open(path, "rb") as handle:
+        head = read_head(handle, size)
+    sniffed = sniff(head)
+    if sniffed is None:
+        raise Rejected(NOT_AUDIO)
+    return {"format": sniffed, "tags": _song_tags(path, sniffed)}
+
+
 SONG_TAGS = {"title": ("title",), "artist": ("artist", "albumartist"), "album": ("album",),
              "genre": ("genre",), "year": ("date", "year", "originaldate")}
 """What a song is called in its own file: each name, and the tags it is read from in order."""
@@ -500,7 +515,10 @@ def main() -> int:
         limits = Limits.from_json(request.get("limits") or {})
         applied = apply_limits(limits)
         answer: dict[str, Any] = {"ok": True, "rlimits": applied}
-        answer.update(inspect(str(request["path"]), limits))
+        if request.get("tags_only") is True:
+            answer.update(read_tags(str(request["path"])))
+        else:
+            answer.update(inspect(str(request["path"]), limits))
     except Rejected as rejected:
         answer = {"ok": False, "code": rejected.code}
     except MemoryError:

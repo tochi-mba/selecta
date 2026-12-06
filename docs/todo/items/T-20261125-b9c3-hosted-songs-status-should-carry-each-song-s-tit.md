@@ -2,7 +2,7 @@
 id: T-20261125-b9c3
 title: Hosted songs status should carry each song's title and artist from its tags
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25

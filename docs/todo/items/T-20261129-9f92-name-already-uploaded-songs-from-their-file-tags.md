@@ -2,7 +2,7 @@
 id: T-20261129-9f92
 title: Name already uploaded songs from their file tags
 area: storage
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-11-29
