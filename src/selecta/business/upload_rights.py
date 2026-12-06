@@ -36,10 +36,7 @@ class AttestationRequired(Exception):
 
 
 def _on() -> bool:
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def is_business(conn: Connection, workspace_id: str) -> bool:

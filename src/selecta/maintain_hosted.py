@@ -34,10 +34,7 @@ R2_ENV = ("SELECTA_R2_ACCOUNT_ID", "SELECTA_R2_ACCESS_KEY_ID", "SELECTA_R2_SECRE
 def _flag_on(flag_id: str) -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(flag_id)
-    except KeyError:
-        return False
+    return flags.on_if_known(flag_id)
 
 
 def add_tasks(engine: Engine, env: Mapping[str, str], plan) -> None:

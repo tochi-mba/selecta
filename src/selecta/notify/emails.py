@@ -181,10 +181,7 @@ def _business_billing_on() -> bool:
     only while one of their flags is on."""
     from selecta import flags
 
-    try:
-        return flags.on("business.billing") or flags.on("business.licensing")
-    except KeyError:
-        return False
+    return flags.on_if_known("business.billing") or flags.on_if_known("business.licensing")
 
 
 def run(engine: Engine, sender: Sender, site_url: str = "", fence=None) -> RunResult:

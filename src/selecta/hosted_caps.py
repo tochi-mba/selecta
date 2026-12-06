@@ -143,10 +143,7 @@ NOT_COUNTED = object()
 def enabled() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def take(engine: Engine, workspace_id: str, kind: str, amount: float):

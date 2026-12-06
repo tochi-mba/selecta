@@ -31,10 +31,7 @@ NAMES = (PLAYING, SELECTED, SELECTED_SEAM)
 def _on() -> bool:
     from selecta import flags
 
-    try:
-        return bool(flags.effective()[FLAG].on)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG, build_only=True)
 
 
 def _store(store: Any, session: str, name: str, items: list[Any], notice: str) -> bool:

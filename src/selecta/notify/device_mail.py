@@ -77,10 +77,7 @@ def due(conn: Connection, now: float, site_url: str = "") -> list[Message]:
 def on() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 __all__ = ["FLAG", "LOOKBACK_S", "due", "new_device", "on"]

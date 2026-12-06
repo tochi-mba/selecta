@@ -68,10 +68,7 @@ def lrclib_lookup(artist: str, title: str, album: str | None, duration: float) -
 def lookup_allowed() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on("lyrics.lookup")
-    except KeyError:
-        return False
+    return flags.on_if_known("lyrics.lookup")
 
 
 def answer_of(found: dict | None) -> tuple[str, str | None]:

@@ -54,10 +54,7 @@ STILL_TRIES = 3
 def on() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def mark_due(connection: Connection, workspace_id: str | None, now: float) -> None:

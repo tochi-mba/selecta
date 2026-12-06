@@ -68,10 +68,7 @@ def lrclib_lyrics(song: SongFacts) -> tuple[str | None, str | None]:
     """LRCLIB's lyrics for the song, while `lyrics.lookup` is on; (None, None) otherwise."""
     from selecta import flags
 
-    try:
-        if not flags.on("lyrics.lookup"):
-            return None, None
-    except KeyError:
+    if not flags.on_if_known("lyrics.lookup"):
         return None, None
     import httpx
 

@@ -2,7 +2,7 @@
 id: T-20261206-e698
 title: One flag helper instead of 28 copies of 'flag on, unknown means off'
 area: infra
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-12-06

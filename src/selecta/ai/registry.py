@@ -322,10 +322,7 @@ def hybrid_routing_on() -> bool:
     the build's answer alone (`SELECTA_FLAGS`), read when the starting map is seeded."""
     from selecta import flags
 
-    try:
-        return bool(flags.effective()[HYBRID_FLAG].on)
-    except KeyError:
-        return False
+    return flags.on_if_known(HYBRID_FLAG, build_only=True)
 
 
 def default_routing() -> dict[str, dict[str, list[str]]]:

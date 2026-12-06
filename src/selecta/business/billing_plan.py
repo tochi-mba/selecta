@@ -104,10 +104,7 @@ def install_change_hook(
 
 
 def _flag_on() -> bool:
-    try:
-        return flags.on("business.billing")
-    except KeyError:
-        return False
+    return flags.on_if_known("business.billing")
 
 
 # Downgrade -----------------------------------------------------------------------------------

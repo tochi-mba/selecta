@@ -98,10 +98,7 @@ def _billing_stopped(conn: Connection, zone: ZoneInfo) -> bool:
     """Whether dunning stopped this zone's venue, checked only while `business.billing` is on."""
     from selecta import flags
 
-    try:
-        if not flags.on("business.billing"):
-            return False
-    except KeyError:
+    if not flags.on_if_known("business.billing"):
         return False
     from selecta.business import dunning
 
@@ -119,10 +116,7 @@ def _licence_refuses(conn: Connection, zone: ZoneInfo, now: float) -> str | None
     """Why the venue may not start playing, checked only while `business.licensing` is on."""
     from selecta import flags
 
-    try:
-        if not flags.on("business.licensing"):
-            return None
-    except KeyError:
+    if not flags.on_if_known("business.licensing"):
         return None
     from selecta.business import licensing
 

@@ -132,10 +132,7 @@ def install(app: FastAPI, on: Callable[[], bool] | None = None) -> None:
             return on()
         from selecta import flags
 
-        try:
-            return flags.on(FLAG)
-        except KeyError:
-            return False
+        return flags.on_if_known(FLAG)
 
     @app.middleware("http")
     async def idempotent_writes(request: Request, call_next):

@@ -214,10 +214,7 @@ def _states(conn: Connection) -> dict[str, tuple[float, float]]:
 def _enabled() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def run(engine: Engine, env: Mapping[str, str], sender: Sender | None, *,

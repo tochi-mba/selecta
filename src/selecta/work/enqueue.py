@@ -154,10 +154,7 @@ def _require_mix_exports(connection: Connection, workspace_id: str) -> None:
     from selecta.business.derived_limits import require_mix_exports
 
     def on(flag: str) -> bool:
-        try:
-            return flags.on(flag)
-        except KeyError:
-            return False
+        return flags.on_if_known(flag)
 
     require_mix_exports(connection, workspace_id, on)
 

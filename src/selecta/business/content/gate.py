@@ -14,10 +14,7 @@ ALL = (ENGINE, BULK, LYRICS_HINT)
 
 
 def on(flag_id: str) -> bool:
-    try:
-        return flags.on(flag_id)
-    except KeyError:
-        return False
+    return flags.on_if_known(flag_id)
 
 
 __all__ = ["ALL", "BULK", "ENGINE", "LYRICS_HINT", "on"]

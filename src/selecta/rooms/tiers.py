@@ -66,10 +66,7 @@ def opened_this_month(conn: Connection, workspace_id: str, now: float) -> int:
 
 
 def pass_on() -> bool:
-    try:
-        return flags.on(offers.PASS_FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(offers.PASS_FLAG)
 
 
 def pass_plan() -> plans.Plan:

@@ -185,10 +185,7 @@ def extra_flags(
 def opened_with(conn: Connection, workspace_id: str) -> frozenset[str]:
     """The Rooms flags the workspace's open or locked room opened with, while it runs. Empty
     with `rooms.keep_opening_features` off, or with no room running."""
-    try:
-        if not flags.on(KEEP_FLAG):
-            return frozenset()
-    except KeyError:
+    if not flags.on_if_known(KEEP_FLAG):
         return frozenset()
     raw = conn.execute(
         sa.select(rooms.c.settings).where(

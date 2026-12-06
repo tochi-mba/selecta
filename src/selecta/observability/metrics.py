@@ -112,10 +112,7 @@ def use_provider(provider: otel.MeterProvider | None) -> None:
 
 
 def enabled() -> bool:
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def _instrument(name: str, labels: Mapping[str, str], kind: str):

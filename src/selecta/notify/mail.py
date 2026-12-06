@@ -192,10 +192,7 @@ def sender_from_environment(
 
 
 def enabled() -> bool:
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 __all__ = [

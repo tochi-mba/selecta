@@ -35,10 +35,7 @@ _built: weakref.WeakKeyDictionary[Engine, Any] = weakref.WeakKeyDictionary()
 
 
 def _on(flag_id: str) -> bool:
-    try:
-        return flags.on(flag_id)
-    except KeyError:
-        return False
+    return flags.on_if_known(flag_id)
 
 
 def service(engine: Engine, pepper: bytes):

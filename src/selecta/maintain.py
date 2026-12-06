@@ -310,10 +310,7 @@ def _rooms(engine: Engine, env: Mapping[str, str], plan: Plan) -> None:
 def _flag_on(flag_id: str) -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(flag_id)
-    except KeyError:
-        return False
+    return flags.on_if_known(flag_id)
 
 
 def _export_expiry(engine: Engine, env: Mapping[str, str], plan: Plan) -> None:

@@ -268,10 +268,7 @@ def tick(
 def _flag_on() -> bool:
     from selecta import flags
 
-    try:
-        return flags.on(FLAG)
-    except KeyError:
-        return False
+    return flags.on_if_known(FLAG)
 
 
 def maintenance_task(
