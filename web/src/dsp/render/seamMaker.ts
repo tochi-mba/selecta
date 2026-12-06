@@ -7,9 +7,10 @@
  *   back; ACCEPT plays it, FALLBACK ends on the planner's fallback cut, itself rendered and checked.
  * - A take whose beats missed by a steady amount gets one second take with B moved by the measured
  *   gap (`takeStep` TIGHTEN, then KEEP the closer); only the kept take is counted, as on Desktop.
- * - An option this device cannot render (a stem it cannot split, more than a minute of stretched
- *   song, a move that needs word timing, a plan naming other songs, a plan that never came) is
- *   stepped over as the rule steps over a recipe that built no script: not rendered, not counted.
+ * - An option this device cannot render (a stem it cannot split, more than a minute of song
+ *   stretched by WSOLA, a move that needs word timing, a plan naming other songs, a plan that never
+ *   came) is stepped over as the rule steps over a recipe that built no script: not rendered, not
+ *   counted.
  * - A script that names stem windows (a mashup's voice, vocals out) has them split on this device
  *   first (dsp/stems/named.ts): the voice from the splitter, the band as the song's own window minus
  *   that voice. Its audit hears who sings from those voices; any other script's audit hears it from
@@ -95,6 +96,12 @@ export type MakerInput = {
   stems?: MakerStems | null;
   /** Singing in the stems split ahead: A's last stretch and B's first (`spansFor`). */
   heard?: { a?: HeardSpans | null; b?: HeardSpans | null };
+  /** The warp stretcher the render worker is asked for (renderWorker.ts `stretch`): 'signalsmith'
+   * with `render.device_stretch` named on, which takes any length of song, so a long blend is
+   * rendered; else WSOLA, which takes a minute at most, so an option stretching more is stepped
+   * over before anything is sent. A worker that cannot load Signalsmith stretches with WSOLA and
+   * refuses the longer stretch itself (T-20261126-afe7). */
+  stretch?: 'signalsmith';
   /** Epoch milliseconds by which a clip must be made. */
   deadline: number;
   now?: () => number;
@@ -145,10 +152,23 @@ export function variationOf(meta: TransitionScript['meta'], move: string): strin
 }
 const dbOf = (level: number): number => (level > 0 && Number.isFinite(level) ? 20 * Math.log10(level) : 0);
 
+/** The most seconds of one song any part's warp stretches, with the half second the stretcher reads
+ * either side (`stretchToWarp`); 0 when nothing is stretched. */
+export function longestStretch(script: TransitionScript): number {
+  let longest = 0;
+  for (const part of [script.a, script.b, ...script.extras]) {
+    const warp = heardWarp(part);
+    if (!warp.isIdentity) longest = Math.max(longest, warp.source[warp.source.length - 1] - warp.source[0] + 1);
+  }
+  return longest;
+}
+
 /** Why this device cannot render this script, or null. A stem part plays only from a window this
  * device splits itself, its voice or the band under it; a key move is the renderer's to play or
- * refuse (engine.ts PLAYS). */
-export function cannotRender(script: TransitionScript, move: string, a: SongAudio, b: SongAudio, stems?: MakerStems | null): string | null {
+ * refuse (engine.ts PLAYS). WSOLA stretches a minute of song at most, so a longer stretch is
+ * stepped over unless the render is asked for Signalsmith Stretch, which takes any length
+ * (`MakerInput.stretch`; T-20261126-afe7). */
+export function cannotRender(script: TransitionScript, move: string, a: SongAudio, b: SongAudio, stems?: MakerStems | null, stretch?: MakerInput['stretch']): string | null {
   const parts = [script.a, script.b, ...script.extras];
   const stemParts = parts.filter((part) => part.source.role === 'stem');
   if (stemParts.length) {
@@ -161,12 +181,7 @@ export function cannotRender(script: TransitionScript, move: string, a: SongAudi
   if (script.a.source.song !== a.songId || script.b.source.song !== b.songId || parts.some((part) => part.source.song !== a.songId && part.source.song !== b.songId)) {
     return 'its plan names other songs';
   }
-  for (const part of parts) {
-    const warp = heardWarp(part);
-    if (!warp.isIdentity && warp.source[warp.source.length - 1] - warp.source[0] + 1 > STRETCH_MAX_WINDOW_SECONDS) {
-      return 'it changes the speed of more than a minute of a song';
-    }
-  }
+  if (stretch !== 'signalsmith' && longestStretch(script) > STRETCH_MAX_WINDOW_SECONDS) return 'it changes the speed of more than a minute of a song';
   return null;
 }
 
@@ -351,7 +366,7 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
     } catch {
       return { kind: 'skipped', reason: 'its plan could not be read' };
     }
-    const why = cannotRender(script, move, a, b, input.stems);
+    const why = cannotRender(script, move, a, b, input.stems, input.stretch);
     if (why) return { kind: 'skipped', reason: why };
     script = atLevels(script, a, b);
     let voices: SplitVoices | undefined;

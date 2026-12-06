@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RenderSeamResponse, RenderSeamSource } from '../workers/renderWorker';
 import type { NamedWindow, Voice } from '../stems/named';
-import { makeSeam, type MakerInput, type MakerStems, type RankedOption, spansFor } from './seamMaker';
+import { longestStretch, makeSeam, type MakerInput, type MakerStems, type RankedOption, spansFor } from './seamMaker';
 import { scriptFromJson } from './scriptJson';
 import { failed, option, PASSED, RATE, ready, scriptText, song } from './testScripts';
 
@@ -87,6 +87,21 @@ describe('the seam maker', () => {
       'the planner built no transition there',
     ]);
     expect(made.attempts.slice(0, 4).every((attempt) => attempt.facts === null)).toBe(true);
+  });
+
+  it('renders a stretch of over a minute of a song when the render is asked for Signalsmith Stretch (T-20261126-afe7)', async () => {
+    const long = scriptText({ aStart: 12, bRate: 1.05, duration: 70 });
+    expect(longestStretch(scriptFromJson(long))).toBeCloseTo(74.5, 6);
+    expect(longestStretch(scriptFromJson(scriptText({ aStart: 12 })))).toBe(0);
+    // WSOLA, by default: stepped over before anything is sent, and the fallback cut is made
+    const wsola = rig([(script) => ready(script, PASSED)], { options: [ranked(0, 'bass_swap_blend', 32, 41, long)], a: song(1, 120), b: song(2, 120) });
+    const refused = await makeSeam(wsola.input);
+    expect(refused).toMatchObject({ status: 'clip', fellBack: true });
+    if (refused.status === 'clip') expect(refused.attempts[0].skipped).toBe('it changes the speed of more than a minute of a song');
+    // Signalsmith Stretch takes any length: the blend itself is rendered
+    const signalsmith = rig([(script) => ready(script, PASSED)], { options: [ranked(0, 'bass_swap_blend', 32, 41, long)], a: song(1, 120), b: song(2, 120), stretch: 'signalsmith' });
+    expect(await makeSeam(signalsmith.input)).toMatchObject({ status: 'clip', option: 0, fellBack: false });
+    expect(signalsmith.calls[0].script.b.warp.source[1]).toBeCloseTo(73.5, 6);
   });
 
   it('leaves a key move to the renderer, stepping over the script when the renderer does not play one', async () => {

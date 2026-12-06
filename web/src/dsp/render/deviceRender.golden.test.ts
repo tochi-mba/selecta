@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STRETCH_MAX_WINDOW_SECONDS } from '../stretchLimits';
 import { audit, auditFacts, type AuditReport, type Check, type VocalSpans } from './audit';
 import { inContext, type Rendered, renderScript, type StageName } from './engine';
 import type { Channels } from './filters';
@@ -7,7 +8,9 @@ import { RENDER_IMPLEMENTATION } from './ids';
 import { loadPitchShifter } from './pitchShift';
 import { auditFactsToJson } from './repair';
 import { hasKeyMove } from './scriptFx';
+import { cannotRender, longestStretch } from './seamMaker';
 import { scriptFromDict } from './scriptJson';
+import { song } from './testScripts';
 import { wsolaStretcher } from './warpStretch';
 
 // The device studio's renderer and audit against the Desktop's render() and audit(), on the
@@ -16,6 +19,9 @@ import { wsolaStretcher } from './warpStretch';
 // must match it sample for sample, stage by stage. `desktop` is Python as the Desktop runs.
 // Family "b" stretches: the Desktop uses Rubber Band and the browser WSOLA, so only the audit's
 // verdicts and perceptual measures are compared, with the tolerances measured on these fixtures.
+// A family-b script stretching more than WSOLA's minute of song (long-blend-126) is refused by
+// WSOLA and stepped over by the seam maker; deviceStretch.golden.test.ts holds Signalsmith
+// Stretch to Rubber Band on it (T-20261204-c3e4, T-20261126-afe7).
 
 /** Every family-a stage and the clip: largest sample difference measured 1.2e-7 (float32 rounding
  * in the nudge's sinc and the sweep's bank); the brief allows 1e-4. */
@@ -161,8 +167,11 @@ const nearLimit = (item: Check) => Math.abs(item.value - item.limit) <= 0.1 * sc
  * sides (T-20261204-8246). */
 const KNOWN_APART: Record<string, readonly string[]> = { 'sweep-128': ['beat alignment'] };
 
+/** Family b as WSOLA takes it: a minute of song at most (stretchLimits.ts). */
+const inWsolaWindow = (fixture: Fixture) => longestStretch(scriptFromDict(fixture.script)) <= STRETCH_MAX_WINDOW_SECONDS;
+
 describe('scripts that stretch (family b): WSOLA against Rubber Band, by measurement', () => {
-  for (const fixture of fixtures.filter((entry) => entry.family === 'b')) {
+  for (const fixture of fixtures.filter((entry) => entry.family === 'b' && inWsolaWindow(entry))) {
     describe(fixture.name, () => {
       it('gives every audit verdict Python gives, except checks near their limit', () => {
         const { report } = run(fixture);
@@ -193,5 +202,25 @@ describe('scripts that stretch (family b): WSOLA against Rubber Band, by measure
         expect(run(fixture).rendered.implementation).toBe(`web-render-1+wsola-stretch-v1${moved}`);
       }, SLOW);
     });
+  }
+});
+
+describe('scripts that stretch more than a minute of song (family b): refused by WSOLA, stepped over by the maker', () => {
+  const long = fixtures.filter((entry) => entry.family === 'b' && !inWsolaWindow(entry));
+
+  it('has a case to hold it to (T-20261204-c3e4)', () => {
+    expect(long.map((fixture) => fixture.name)).toContain('long-blend-126');
+  });
+
+  for (const fixture of long) {
+    it(`${fixture.name}: WSOLA refuses it, and the seam maker sends it only to Signalsmith Stretch`, () => {
+      const script = scriptFromDict(fixture.script);
+      const result = renderScript(script, provider, wsolaStretcher, { pitch });
+      expect(result.status).toBe('unsupported_here');
+      if (result.status === 'unsupported_here') expect(result.reason).toContain(`${STRETCH_MAX_WINDOW_SECONDS} seconds`);
+      const [a, b] = [song(Number(script.a.source.song), 0), song(Number(script.b.source.song), 0)];
+      expect(cannotRender(script, script.style, a, b)).toBe('it changes the speed of more than a minute of a song');
+      expect(cannotRender(script, script.style, a, b, null, 'signalsmith')).toBeNull();
+    }, SLOW);
   }
 });

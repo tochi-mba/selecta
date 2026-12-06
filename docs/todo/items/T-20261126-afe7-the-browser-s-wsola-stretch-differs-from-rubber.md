@@ -2,7 +2,7 @@
 id: T-20261126-afe7
 title: The browser's WSOLA stretch differs from Rubber Band enough to move audit numbers, and refuses more than 60 s of source
 area: devices
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-11-26

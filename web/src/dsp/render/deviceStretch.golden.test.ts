@@ -6,7 +6,9 @@ import { type Rendered, renderScript } from './engine';
 import { type GoldenSong, goldenProvider, onsetOffsetsMs, type Perceptual, perceptualMeasures } from './goldenSupport';
 import { RENDER_IMPLEMENTATION, SIGNALSMITH_WARP_ID } from './ids';
 import { loadPitchShifter } from './pitchShift';
+import { STRETCH_MAX_WINDOW_SECONDS } from '../stretchLimits';
 import { hasKeyMove } from './scriptFx';
+import { longestStretch } from './seamMaker';
 import { scriptFromDict } from './scriptJson';
 import { loadWarpStretcher } from './warpSignalsmith';
 import { wsolaStretcher } from './warpStretch';
@@ -14,7 +16,9 @@ import { wsolaStretcher } from './warpStretch';
 // Engine audit D16: Signalsmith Stretch as the device's warp stretcher (render.device_stretch),
 // against the Desktop's Rubber Band on the stretched scripts (family b) of
 // tools/device_render_golden.py, by the same measures WSOLA is held to (deviceRender.golden.test.ts),
-// and against WSOLA itself on the same scripts.
+// and against WSOLA itself on the same scripts. long-blend-126 stretches more than WSOLA's minute
+// of song: Signalsmith, which takes any length, must render it as Rubber Band does, and WSOLA
+// refuses it (T-20261204-c3e4, T-20261126-afe7).
 //
 // The fixtures are read from SELECTA_STRETCH_GOLDEN_DIR when it is set, so the check runs against
 // fixtures made fresh outside the repository:
@@ -102,9 +106,17 @@ describe('scripts that stretch (family b): Signalsmith Stretch against Rubber Ba
       it('places its onsets at least as close to Rubber Band\'s as WSOLA does, give or take a millisecond', () => {
         const reference = fixture.port.perceptual.onsets;
         const mine = onsets(run(fixture, 'signalsmith').rendered.audio, reference);
-        const wsola = onsets(run(fixture, 'wsola').rendered.audio, reference);
+        const ours = `signalsmith share ${mine.share.toFixed(3)} median ${mine.median} ms`;
+        const loudness = `loudness ${perceptualMeasures(run(fixture, 'signalsmith').rendered.audio).lufs_playback_meter.toFixed(2)} vs Rubber Band ${fixture.port.perceptual.lufs_playback_meter.toFixed(2)} LU`;
         // the numbers this measured go in docs/engineering/device-render.md
-        console.info(`[stretch golden] ${fixture.name}: signalsmith share ${mine.share.toFixed(3)} median ${mine.median} ms; wsola share ${wsola.share.toFixed(3)} median ${wsola.median} ms; loudness ${perceptualMeasures(run(fixture, 'signalsmith').rendered.audio).lufs_playback_meter.toFixed(2)} vs Rubber Band ${fixture.port.perceptual.lufs_playback_meter.toFixed(2)} LU`);
+        if (longestStretch(scriptFromDict(fixture.script)) > STRETCH_MAX_WINDOW_SECONDS) {
+          // more than WSOLA's minute of song: WSOLA refuses it, so there is nothing to compare
+          expect(renderScript(scriptFromDict(fixture.script), provider, wsolaStretcher, { pitch }).status).toBe('unsupported_here');
+          console.info(`[stretch golden] ${fixture.name}: ${ours}; wsola refuses it; ${loudness}`);
+          return;
+        }
+        const wsola = onsets(run(fixture, 'wsola').rendered.audio, reference);
+        console.info(`[stretch golden] ${fixture.name}: ${ours}; wsola share ${wsola.share.toFixed(3)} median ${wsola.median} ms; ${loudness}`);
         expect(mine.median).toBeLessThanOrEqual(wsola.median + 1);
       }, SLOW);
 

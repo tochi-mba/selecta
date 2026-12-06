@@ -650,6 +650,8 @@ export class DeviceStudio {
         signal: job.controller.signal,
         stems,
         heard,
+        // the stretcher the render worker is asked for (renderSpawn.ts): Signalsmith takes a long blend
+        ...(flagListed('render.device_stretch') ? { stretch: 'signalsmith' as const } : {}),
       });
       this.log(outcome.status === 'clip'
         ? `[studio] ${job.a.songId} > ${job.b.songId}: ${outcome.move}${outcome.fellBack ? ' (the fallback cut)' : ''}, ${outcome.passed ? 'passed' : outcome.nearMiss ? 'near miss' : 'did not pass'}, ${outcome.attempts.length} tried, ${outcome.tookMs} ms, ${outcome.implementation}`
