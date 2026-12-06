@@ -2,7 +2,7 @@
 id: T-20261201-ef71
 title: Lucy actions: Undo for room.requests (take back an answered guest request)
 area: lucy
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-12-01
