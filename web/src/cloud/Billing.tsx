@@ -47,7 +47,7 @@ function planCards(prices: PlanPrices, v3 = false): PlanCard[] {
     ];
   }
   return [
-    { id: 'standard', name: prices.standard.name, storage: '50 GB', month: prices.standard.month, year: prices.standard.year, about: 'More room for your working library.' },
+    { id: 'standard', name: prices.standard.name, storage: '50 GB', month: prices.standard.month, year: prices.standard.year, about: 'More room in your cloud library.' },
     { id: 'premium', name: prices.premium.name, storage: '100 GB', month: prices.premium.month, year: prices.premium.year, about: 'Priority processing and guest request rooms.', featured: true },
   ];
 }
