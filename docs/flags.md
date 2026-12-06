@@ -247,7 +247,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `learning.taste_graph` | **Unified Taste Graph.** Unifies song favourites, Cloud listening affinity, crowd marks, seam verdicts, and harmonic answers across the planner and Lucy. **Cloud surface:** headless (Workspace preference graph APIs consumed by the planner, the browser's mixes, Library favourites, and Lucy). |  |
 | `learning.favourites` | **Favourite songs.** A heart on Listen and on Library rows marks a song as a favourite, which mixes lean towards, and the Library can show only your favourites. | `learning.taste_graph` |
 | `learning.listening_events` | **Learn from what I play and skip.** The Cloud player notes songs heard to the end and songs skipped in the first 30 seconds, so mixes lean towards what you finish and rest what you skip. A switch in Settings stops it, and the server then keeps and reads none of it. | `learning.taste_graph` |
-| `learning.lucy_memory` | **What Lucy remembers.** Settings lists the house rules Lucy keeps for this workspace: add one in your own words, or forget one, which removes it. Off until Cloud Lucy's turns send the rules (T-20261130-cc14). | `learning.taste_graph` |
+| `learning.lucy_memory` | **What Lucy remembers.** Settings lists the house rules Lucy keeps for this workspace: add one in your own words, or forget one, which removes it. Every Cloud Lucy turn carries the active rules (cloud_seeds.house_rules), and memory.facts and memory.remember read and keep them (T-20261130-cc14, 7953ea18), so it is on by default since 2026-12-06 (T-20261130-c14a). Off: Settings has no rules card and Lucy neither reads nor keeps rules. | `learning.taste_graph` |
 
 ## Workspace
 
