@@ -194,6 +194,17 @@ _checked_lock = threading.Lock()
 JOURNAL_SIZE_LIMIT = 64 * 1024 * 1024
 
 
+class LibraryConnection(sqlite3.Connection):
+    """A library connection `connect` opened. It keeps the file it reads and, once it is at the
+    engine chain's head, the file's engine stamp (`engine_store.library.path_of` and
+    `stamp_of`), so a store call does not ask the file again for either: one ask per
+    connection, where every store call asked twice (T-20261126-3582). A plain `sqlite3`
+    connection keeps nothing and is asked each time."""
+
+    library_path: Path | None = None
+    engine_stamp: str | None = None
+
+
 def _identity(path: Path | str) -> tuple[str, int, int] | None:
     """This exact file. Anything that can't be told apart from another gets the full check."""
     try:
@@ -243,7 +254,8 @@ def _legacy_kinds_renamed(conn: sqlite3.Connection) -> None:
 
 
 def connect(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, factory=LibraryConnection)
+    conn.library_path = Path(os.path.abspath(path))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")

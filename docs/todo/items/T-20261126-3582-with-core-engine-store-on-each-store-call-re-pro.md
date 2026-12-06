@@ -2,7 +2,7 @@
 id: T-20261126-3582
 title: With core.engine_store on, each store call re-probes the connection's file and stamp
 area: storage
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-26

@@ -139,14 +139,29 @@ def includes(stamp: str, revision: str) -> bool:
 
 
 def stamp_of(conn: sqlite3.Connection) -> str | None:
-    """The engine stamp on an open library connection, or None when it has none."""
+    """The engine stamp on an open library connection, or None when it has none. A connection
+    `db.connect` opened keeps it once it is at head (`db.LibraryConnection`), which no app's
+    step ever moves back, so each store call on it does not read it again."""
+    kept = getattr(conn, "engine_stamp", None)
+    if kept is not None:
+        return kept
     has_table = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (VERSION_TABLE,)
     ).fetchone()
     if has_table is None:
         return None
     row = conn.execute(f"SELECT version_num FROM {VERSION_TABLE}").fetchone()  # noqa: S608
-    return None if row is None else str(row[0])
+    stamp = None if row is None else str(row[0])
+    if stamp is not None and stamp == head():
+        _keep(conn, "engine_stamp", stamp)
+    return stamp
+
+
+def _keep(conn: sqlite3.Connection, name: str, value: object) -> None:
+    try:
+        setattr(conn, name, value)
+    except AttributeError:  # a plain sqlite3 connection keeps nothing
+        pass
 
 
 def behind(conn: sqlite3.Connection) -> bool:
@@ -219,10 +234,16 @@ def artifacts_for(settings: Settings) -> LocalArtifactStore:
 
 
 def path_of(conn: sqlite3.Connection) -> Path:
-    """The file an open library connection reads, so a slice can reach the same file's store."""
+    """The file an open library connection reads, so a slice can reach the same file's store.
+    A connection `db.connect` opened knows it already."""
+    kept = getattr(conn, "library_path", None)
+    if kept is not None:
+        return kept
     for row in conn.execute("PRAGMA database_list"):
         if row[1] == "main" and row[2]:
-            return Path(row[2])
+            path = Path(row[2])
+            _keep(conn, "library_path", path)
+            return path
     raise LibraryNotReady("This connection is not to a library file.")
 
 

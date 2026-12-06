@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from selecta import db, flags, local_upgrade
+from selecta import db, flags, local_upgrade, requests
 from selecta.backup import (
     BackupError,
     activate_pending_restore,
@@ -24,7 +24,7 @@ from selecta.backup import (
     validate_backup,
 )
 from selecta.config import Settings
-from selecta.engine_store import facts_store, library
+from selecta.engine_store import facts_store, library, library_rows
 from selecta.engine_store import ratings as stored
 from selecta.eval.ratings import results, save_rating
 
@@ -206,6 +206,38 @@ def test_every_table_the_chain_adopts_is_named(home):
     finally:
         conn.close()
     assert sorted(library.ADOPTED) == sorted(adopted)
+
+
+def test_a_connection_is_asked_its_file_and_stamp_once(home):
+    """T-20261126-3582: every store call asked the caller's connection for its file and stamp
+    again (`PRAGMA database_list` and two `engine_version` reads). A connection `db.connect`
+    opened keeps both, so the store's routing on it runs no statement at all."""
+    _library(home.db_path)
+    flags.use(FLAG_ON)
+    _start(home.db_path)
+    store = library.store_for(home.db_path)
+    conn = db.connect(home.db_path)
+    seen: list[str] = []
+    conn.set_trace_callback(seen.append)
+    try:
+        for _ in range(3):
+            assert library.stamp_of(conn) == library.head()
+            assert library.store_of(conn) is store
+            assert library_rows.store_path(conn) is store
+            assert requests._made_by_the_migration(conn)
+    finally:
+        conn.close()
+    assert seen == []
+    plain = sqlite3.connect(home.db_path)  # keeps nothing, so it is asked each time
+    plain.set_trace_callback(seen.append)
+    try:
+        for _ in range(2):
+            assert library.stamp_of(plain) == library.head()
+            assert library.store_of(plain) is store
+    finally:
+        plain.close()
+    assert sum("engine_version" in sql for sql in seen) == 4
+    assert seen.count("PRAGMA database_list") == 2
 
 
 @pytest.mark.parametrize("table", ["song_overrides", "seam_verdicts", "song_requests"])
