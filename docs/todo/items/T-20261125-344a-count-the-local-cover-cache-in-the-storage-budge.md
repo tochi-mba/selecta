@@ -2,7 +2,7 @@
 id: T-20261125-344a
 title: Count the local cover cache in the storage budget
 area: library
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-25

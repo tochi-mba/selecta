@@ -243,10 +243,10 @@ export function StoragePanel() {
       <p className="hint">Your music files aren’t counted here, because SelectaDJ doesn’t copy them, and nothing here ever touches them.</p>
       <label className="limit">
         <span>
-          Keep up to <b>{limit.toFixed(1)} GB</b> of vocals and seams
+          Keep up to <b>{limit.toFixed(1)} GB</b> of vocals, seams and covers
         </span>
         <Slider
-          label={`Keep up to ${limit.toFixed(1)} GB of vocals and seams`}
+          label={`Keep up to ${limit.toFixed(1)} GB of vocals, seams and covers`}
           valueText={`${limit.toFixed(1)} gigabytes`}
           min={smallest}
           max={largest}
@@ -260,7 +260,7 @@ export function StoragePanel() {
       {pending !== null && (
         <div className="stack storage-preview" role="group" aria-label="Before anything is removed">
           <p>
-            A limit of {pending.toFixed(1)} GB removes up to {gb(storage.cache_bytes - pending * GB)} of vocals and seams, oldest first.
+            A limit of {pending.toFixed(1)} GB removes up to {gb(storage.cache_bytes - pending * GB)} of vocals, seams and covers, least recently used first.
             Priority songs’ stems stay. Anything removed is made again when it’s needed, and your music is never touched.
           </p>
           <div className="row wrap">

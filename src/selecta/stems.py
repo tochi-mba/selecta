@@ -9,6 +9,7 @@ Spleeter window has a key of its own. A window is keyed by the song file's bytes
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -145,13 +146,44 @@ def mark_used(path: Path) -> None:
         pass
 
 
+def _covers(settings: Settings) -> tuple[list[tuple[Path, int, float]], int]:
+    """The song files' own covers (`<home>/art/v1/`, T-20261125-344a): each picture with its size
+    and when it was last shown, and the bytes of the small per-file markers. A picture is its own
+    item in the cache's least-recently-used trim, since a cover read again from its file is
+    whole on its own; the markers are only counted (cache_care tidies them)."""
+    from selecta.library import art
+
+    root = settings.home / "art" / art.VERSION
+    pictures: list[tuple[Path, int, float]] = []
+    markers = 0
+    for place, evictable in ((root / "pictures", True), (root / "files", False)):
+        try:
+            entries = list(os.scandir(place))
+        except OSError:
+            continue
+        for entry in entries:
+            try:
+                if not entry.is_file(follow_symlinks=False):
+                    continue
+                stat = entry.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            if evictable:
+                pictures.append((Path(entry.path), stat.st_size, max(stat.st_atime, stat.st_mtime)))
+            else:
+                markers += stat.st_size
+    return pictures, markers
+
+
 def _prune(
     root: Path | list[Path],
     cap: int,
     keep: set[str] | None = None,
     protect: set[str] | None = None,
+    covers: tuple[list[tuple[Path, int, float]], int] = ([], 0),
 ) -> None:
-    """Delete whole windows, oldest first, since one missing stem makes the rest useless.
+    """Delete whole windows, oldest first, since one missing stem makes the rest useless, and
+    single cover pictures (`covers`) in the same least-recently-used order.
 
     Active windows named in `keep` survive this trim. Priority windows named in `protect` are
     never evicted; the cache can temporarily exceed its target if those alone exceed the budget.
@@ -160,14 +192,25 @@ def _prune(
     protect = protect or set()
     roots = [root] if isinstance(root, Path) else root
     windows = [window for place in roots if place.is_dir() for window in _window_dirs(place)]
-    total = sum(size for _, size, _ in windows)
-    ordered = sorted(windows, key=lambda w: (w[0].name in keep or w[0].name in protect, w[2]))
-    for folder, size, _ in ordered:
+    pictures, fixed = covers
+    items = [(*window, False) for window in windows] + [(*picture, True) for picture in pictures]
+    total = sum(size for _, size, _, _ in items) + fixed
+
+    def held(path: Path, picture: bool) -> bool:
+        return not picture and (path.name in keep or path.name in protect)
+
+    ordered = sorted(items, key=lambda item: (held(item[0], item[3]), item[2]))
+    for path, size, _, picture in ordered:
         if total <= cap:
             break
-        if folder.name in keep or folder.name in protect:
+        if held(path, picture):
             continue
-        shutil.rmtree(folder, ignore_errors=True)
+        if picture:
+            # read again from its own file the next time it is shown (library/art.py cover_for)
+            with contextlib.suppress(OSError):
+                path.unlink()
+        else:
+            shutil.rmtree(path, ignore_errors=True)
         total -= size
 
 
@@ -183,12 +226,13 @@ def cache_roots(settings: Settings) -> list[Path]:
 
 
 def cache_bytes(settings: Settings) -> int:
+    pictures, markers = _covers(settings)
     return sum(
         size
         for place in cache_roots(settings)
         if place.is_dir()
         for _, size, _ in _window_dirs(place)
-    )
+    ) + sum(size for _, size, _ in pictures) + markers
 
 
 def largest_cache_bytes(settings: Settings) -> int:
@@ -238,7 +282,7 @@ def prune_cache(settings: Settings, keep: set[str] | None = None) -> None:
 
     cap = min(settings.effective_cache_cap_bytes, largest_cache_bytes(settings))
     kept = set(keep or ()) | held_windows() | cache_care.protected_keys(settings)
-    _prune(cache_roots(settings), cap, kept, _priority_window_names(settings))
+    _prune(cache_roots(settings), cap, kept, _priority_window_names(settings), _covers(settings))
 
 
 def run_demucs(wav: Path, out_dir: Path) -> Path:
