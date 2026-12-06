@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import type { PlayerLike } from '../playerContract';
 import { reloadPrefs, setPrefs } from '../state/prefs';
-import { auroraPools, BAR_REST, MUSIC_MOTIONS, registerBeatTarget, resetBeatBus, startBeatBus, type BeatKind } from './beatBus';
+import { auroraPools, BAR_REST, MUSIC_MOTIONS, registerBeatTarget, resetBeatBus, setBeatGrid, setSongEnergy, startBeatBus, type BeatKind } from './beatBus';
 import type { Features } from './musicFeatures';
 import { readOutputDelay, resetOutputDelay } from './outputDelay';
 import { resetFeel, startFeel } from './root';
@@ -44,7 +44,7 @@ let animations: FakeAnimation[] = [];
 let lasting = false;
 let pending: FrameRequestCallback | null = null;
 let clock = 0;
-let player: { state: { phase: string } };
+let player: { state: { phase: string; songTime?: number } };
 let stops: (() => void)[] = [];
 
 /** Deliver one animation frame at `at` ms, with the tracker measuring `features`. */
@@ -222,7 +222,8 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
     expect(animations).toHaveLength(0);
   });
 
-  it('with nothing to measure it stays still and looks again only after a long wait', () => {
+  it('with nothing to measure and the song clock off, it stays still and looks again only after a long wait', () => {
+    setFlags({ 'app.feel_ambient_clock': false });
     fake.input = false;
     stops.push(registerBeatTarget(target('ring'), 'ring'));
     start();
@@ -233,6 +234,73 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
     expect(pending).toBeNull();
     vi.advanceTimersByTime(1);
     expect(pending).not.toBeNull();
+  });
+});
+
+function washLayer(): HTMLElement {
+  setFlags({ 'app.feel_ambient_aurora': false });
+  const layer = document.createElement('div');
+  layer.className = 'ambient-layer';
+  document.body.append(layer);
+  return layer;
+}
+
+describe('app.feel_ambient_clock with nothing to measure, the song clock (T-20261203-e377)', () => {
+  it('drifts the layer at the song’s own steady pace while it plays, and pulses nothing without a grid', () => {
+    fake.input = false;
+    const layer = washLayer();
+    const ring = target('ring');
+    stops.push(registerBeatTarget(ring, 'ring'));
+    player.state.songTime = 10;
+    start();
+    frame(1000);
+    // the steady level 0.4: bass and mids at 0.4, as the drift reads them
+    const phase = 0.045 + 0.4 * 0.14 + 0.4 * 0.08;
+    expect(layer.style.getPropertyValue('--ambient-x')).toBe(`${(Math.sin(phase) * (3.5 + 0.4 * 4.5)).toFixed(2)}vw`);
+    expect(animations).toHaveLength(0);
+    // a song with more energy drifts faster; the next look is one energy write away, not a frame
+    setSongEnergy(1);
+    expect(pending).toBeNull();
+    clock = 1080;
+    vi.advanceTimersByTime(80);
+    frame(1080);
+    const faster = phase + 0.045 + 0.6 * 0.14 + 0.6 * 0.08;
+    expect(layer.style.getPropertyValue('--ambient-x')).toBe(`${(Math.sin(faster) * (3.5 + 0.6 * 4.5)).toFixed(2)}vw`);
+    expect(animations).toHaveLength(0);
+  });
+
+  it('pulses the chrome on each beat of the analysed grid as the clock passes it, a downbeat strongest, never across a seek', () => {
+    fake.input = false;
+    const ring = target('ring');
+    // resting dim, so a downbeat's brighter peak shows against an ordinary beat's
+    ring.style.opacity = '0.2';
+    stops.push(registerBeatTarget(ring, 'ring'));
+    setBeatGrid({ beats: [10.5, 11, 11.5, 12], bars: [10.5, 12.5], sections: [], beatsPerBar: 4 });
+    player.state.songTime = 10.4;
+    start();
+    frame(1000);
+    expect(animations).toHaveLength(0);
+    player.state.songTime = 10.55;
+    frame(1150);
+    expect(on(ring)).toHaveLength(1);
+    const downbeat = Number(on(ring)[0].keyframes[0].opacity);
+    player.state.songTime = 11.05;
+    frame(1650);
+    expect(on(ring)).toHaveLength(2);
+    expect(Number(on(ring)[1].keyframes[0].opacity)).toBeLessThan(downbeat);
+    // a seek far ahead passes no beat
+    player.state.songTime = 40;
+    frame(2400);
+    expect(on(ring)).toHaveLength(2);
+  });
+
+  it('holds still with the music paused', () => {
+    fake.input = false;
+    const layer = washLayer();
+    player.state = { phase: 'paused', songTime: 10 };
+    start();
+    expect(requestAnimationFrame).not.toHaveBeenCalled();
+    expect(layer.style.getPropertyValue('--ambient-x')).toBe('');
   });
 });
 
