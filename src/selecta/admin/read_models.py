@@ -331,12 +331,12 @@ def search_accounts(conn: Connection, actor: Actor, *, query: str = "",
     since = db_now(conn) - 86_400
     from selecta.admin.account_config import workspaces_with_hosted
     from selecta.authz.schema import role_assignments
+    from selecta.local_media.versions import listed_songs
     from selecta.persistence import metadata
 
     hosted = set(workspaces_with_hosted(conn))
     staff = set(conn.execute(sa.select(role_assignments.c.user_id).where(
         role_assignments.c.revoked_at.is_(None))).scalars())
-    songs_t = metadata.tables.get("local_songs")
     avail_t = metadata.tables.get("local_song_availability")
     out = []
     for row in rows:
@@ -346,10 +346,8 @@ def search_accounts(conn: Connection, actor: Actor, *, query: str = "",
             failures = conn.execute(sa.select(sa.func.count()).where(
                 jobs.c.workspace_id == workspace_id, jobs.c.state == "failed",
                 jobs.c.finished_at >= since)).scalar_one()
-            if songs_t is not None:
-                songs = conn.execute(sa.select(sa.func.count()).select_from(songs_t).where(
-                    songs_t.c.workspace_id == workspace_id, songs_t.c.deleted_at.is_(None))
-                ).scalar_one()
+            # songs, not files: a song kept in two folders is one song (ADR-0469 amendment 2)
+            songs = conn.execute(listed_songs(workspace_id, sa.func.count())).scalar_one()
             if avail_t is not None:
                 devices = conn.execute(sa.select(sa.func.count(sa.distinct(avail_t.c.device_id)))
                                        .where(avail_t.c.workspace_id == workspace_id,

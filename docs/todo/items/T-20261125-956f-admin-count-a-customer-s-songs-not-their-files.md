@@ -2,7 +2,7 @@
 id: T-20261125-956f
 title: Admin: count a customer's songs, not their files
 area: admin
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25
