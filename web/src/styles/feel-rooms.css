@@ -7,7 +7,8 @@
 /* The QR code comes in as a diagonal wave: rooms/qr.ts draws it in ten bands, top-left first, each
    with its place in --i. Only opacity moves, so every module is where it will be from the start and
    the finished code scans exactly as the plain one. The delay stops growing after the tenth band. */
-:where(:root[data-feel~='moments']) .room-qr[data-qr-wave] path {
+/* The onboarding Remote step's QR (cloud/onboarding/steps.tsx, T-20261125-6b8d) arrives the same way. */
+:where(:root[data-feel~='moments']) :is(.room-qr, .onboarding-remote-qr)[data-qr-wave] path {
   animation: feel-qr-wave var(--motion-spring-snappy) var(--motion-ease) both;
   animation-delay: calc(min(var(--i, 0), 10) * var(--motion-stagger) * 2);
 }

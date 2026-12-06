@@ -562,3 +562,8 @@
   .cloud-plan-card,
   .cloud-upload-panel { padding: var(--space-4); }
 }
+/* The onboarding Remote step's QR (devices.remote_qr): light behind the code so a camera reads it */
+.onboarding-remote { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.onboarding-remote p { flex: 1 1 16rem; margin: 0; }
+.onboarding-remote-qr { display: block; width: min(100%, 10rem); background: var(--surface-scan); border-radius: var(--radius); padding: var(--space-2); }
+.onboarding-remote-qr svg { display: block; width: 100%; height: auto; }
