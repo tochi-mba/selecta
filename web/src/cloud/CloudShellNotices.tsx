@@ -11,6 +11,7 @@ import type { Account } from './api';
 import { ConnectionBanner } from './ConnectionBanner';
 import { isHostedAccount } from './deviceMusicGate';
 import type { useLocalFirstPlayer } from './deviceMusicPlayer';
+import { FolderPermissionLine } from './FolderPermissionLine';
 import { ImportChip } from './ImportChip';
 import { CutoverNotice } from './migration/CutoverNotice';
 import { NoticeStack, type NoticeGroups } from './NoticeStack';
@@ -81,6 +82,8 @@ export function CloudShellNotices({ account, workspaceId, on, playback, deviceNa
   const importing = deviceMusic && on('cloud.progressive_import') && <ImportChip workspaceId={workspaceId} onView={openImportCard} />;
   // cloud.move_to_cloud: the upload queue's chip sits beside the import chip
   const uploading = deviceMusic && on('cloud.move_to_cloud') && <UploadChip workspaceId={workspaceId} />;
+  // cloud.music_folders: a watched folder the browser stopped letting SelectaDJ read is said on every page
+  const folders = deviceMusic && on('cloud.music_folders') && <FolderPermissionLine workspaceId={workspaceId} />;
   const layout = on('cloud.page_layout');
   const otherTab = tabsFolded ? null : otherTabNote(playback, onPlayHere);
   const cutover = deviceMusic && isHostedAccount(account) && <CutoverNotice accountId={account.user.id} storedBytes={account.entitlement.storage_used_bytes} />;
@@ -91,7 +94,7 @@ export function CloudShellNotices({ account, workspaceId, on, playback, deviceNa
   const progress = <>{importing}{uploading}{accountNotices?.progress}</>;
   // cloud.status_line: ongoing work is drawn in the top bar (part 'progress'), the rest floats
   if (part === 'progress') return progress;
-  if (!layout && !line) return <>{staffLine}{changedFrom}{asked}{accountMix}{where.picker}{playNotice}{otherTab}{connection}{notices}{takeover}{controller}{importing}{uploading}{cutover}{feedback}</>;
+  if (!layout && !line) return <>{staffLine}{changedFrom}{asked}{accountMix}{where.picker}{playNotice}{otherTab}{connection}{notices}{takeover}{controller}{importing}{uploading}{folders}{cutover}{feedback}</>;
   // the picker answers a press of Play, so it is never folded away
   return (
     <>
@@ -101,7 +104,7 @@ export function CloudShellNotices({ account, workspaceId, on, playback, deviceNa
         blocking={<>{incident && staffLine}{accountNotices?.blocking}</>}
         playback={<>{asked}{changedFrom}{accountMix}{playNotice}{(onListen || !layout) && otherTab}{connection}{accountNotices?.playback}{takeover}{controller}</>}
         progress={line ? null : progress}
-        info={<>{!incident && staffLine}{cutover}{accountNotices?.info}{feedback}</>}
+        info={<>{!incident && staffLine}{folders}{cutover}{accountNotices?.info}{feedback}</>}
       />
     </>
   );

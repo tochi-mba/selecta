@@ -2,7 +2,7 @@
 id: T-20261125-1343
 title: The browser stops watching folders without saying so when permission lapses
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25
