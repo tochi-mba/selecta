@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Action } from './controls';
 import { ActivityPanel } from './ActivityPanel';
 import { ControlGallery } from './ControlGallery';
+import { Icon } from './Icon';
 import { Field, LinkTabs, Tabs } from './primitives';
 import { clearToasts, showToast, Toaster } from './toasts';
 import { activityEntries, clearActivity } from '../state/activity';
@@ -81,6 +82,15 @@ describe('P0023 busy actions keep their geometry', () => {
     expect(labels[0]).toHaveAttribute('aria-hidden', 'true');
     expect((labels[1] as HTMLElement).style.visibility).toBe('');
     act(() => finish());
+  });
+
+  it('keeps the busy words out of the page while idle, holding their room from data-label (T-20261125-4d6e)', () => {
+    render(<Action run={() => undefined} working="Saving this longer label…"><Icon name="check" size="toolbar" /> Save</Action>);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button.textContent).not.toContain('Saving');
+    const busy = button.querySelectorAll('.action-labels > span')[1] as HTMLElement;
+    expect(busy.dataset.label).toBe('Saving this longer label…');
+    expect(busy.childNodes).toHaveLength(0);
   });
 });
 

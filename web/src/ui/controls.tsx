@@ -43,7 +43,9 @@ export function Action({
   ...rest
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
   run: () => Promise<unknown> | unknown;
-  working?: ReactNode;
+  /** Words only. While idle they are drawn by CSS from data-label to hold their room, so no busy
+   * words sit in the page while nothing is busy; a node would have to stay in the page, hidden. */
+  working?: string;
   failed?: string;
   waiting?: boolean;
   /** Its work is going on somewhere else, such as a confirmation it opened (MI-0138-08). */
@@ -111,7 +113,8 @@ export function Action({
   const done = ending === 'done' && !busy;
   // Both labels keep one slot so the width never changes, but only the one that is true is text:
   // a words-only label that is not true is drawn by CSS from `data-label` (with empty alternative
-  // text), so no accessible name or page text ever carries "Saving…" while nothing is saving.
+  // text), so no accessible name or page text ever carries "Saving…" while nothing is saving. The
+  // busy label is always words; the idle label may hold an icon, and stays hidden while busy.
   const idle = (text: ReactNode, shown: boolean) => (shown ? text : typeof text === 'string' ? '' : text);
   const reserve = (text: ReactNode, shown: boolean) => (!shown && typeof text === 'string' ? text : undefined);
   const labels = working ? <span className="action-labels"><span aria-hidden={busy || undefined} data-label={reserve(children, !busy)} style={{ visibility: busy ? 'hidden' : undefined }}>{idle(children, !busy)}</span><span aria-hidden={!busy || undefined} data-label={reserve(working, busy)} style={{ visibility: busy ? undefined : 'hidden' }}>{idle(working, busy)}</span></span> : children;

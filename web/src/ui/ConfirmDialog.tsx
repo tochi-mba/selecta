@@ -32,8 +32,8 @@ export type ConfirmDialogProps = {
   undo?: () => Promise<unknown> | void;
   /** the Undo toast's words, default "Removed. You can undo this for a few seconds." */
   undoMessage?: string;
-  /** the busy label on the confirm button while `onConfirm` runs */
-  working?: ReactNode;
+  /** the busy label on the confirm button while `onConfirm` runs, words only (see Action) */
+  working?: string;
   /** what the problem toast says when `onConfirm` fails, if its error has no message of its own */
   failed?: string;
 };
