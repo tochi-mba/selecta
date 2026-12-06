@@ -182,23 +182,45 @@ test('MP-0296-05 rapid close, seek and route changes leave no stale animation be
   for (let index = 0; index < 6; index += 1) await page.keyboard.press(index % 2 ? 'ArrowLeft' : 'ArrowRight');
   await page.getByRole('link', { name: 'Make a Mix', exact: true }).first().click();
   await page.waitForTimeout(800);
-  const left = await page.evaluate(() => ({
-    overlays: document.querySelectorAll('.overlay').length,
-    // finite animations still running long after they should have finished, or on detached nodes
-    stale: document.getAnimations().filter((animation) => {
-      const effect = animation.effect as KeyframeEffect | null;
-      const timing = effect?.getComputedTiming();
-      const target = effect?.target as Element | null;
-      if (animation.playState !== 'running') return false;
-      if (timing && timing.iterations === Infinity) return false;
-      return !target?.isConnected || Number(timing?.endTime ?? 0) < 1000;
-    }).map((animation) => (animation as CSSAnimation).animationName ?? 'transition'),
-    opacity: getComputedStyle(document.querySelector('main#main')!).opacity,
-  }));
+  const left = await page.evaluate(leftBehind);
   expect(left.overlays, 'a closed overlay is still in the page').toBe(0);
   expect(left.stale).toEqual([]);
   expect(left.opacity).toBe('1');
+  // The song is still playing in the mini-player, and the music's own motion is new on every kick or
+  // frame by design, so it is told apart above; with the song paused, that stops too and nothing at
+  // all is left running.
+  const pause = page.locator('.mini-play button');
+  await expect(pause).toHaveAttribute('aria-label', 'Pause');
+  await pause.click();
+  await expect(pause).toHaveAttribute('aria-label', 'Resume');
+  await page.waitForTimeout(800);
+  const still = await page.evaluate(leftBehind);
+  expect(still.stale).toEqual([]);
+  expect(still.music, 'the music keeps moving the page after a pause').toEqual([]);
 });
+
+/** What the page has left running: closed overlays, finite animations still running long after they
+ * should have finished or on detached nodes, and the music's own motion. The beat bus pulses the
+ * chrome marked `data-beat` and the playing bars on every kick (595548d0), and the aurora's pools
+ * glide to a new place about every 100ms and punch on kicks (7bb8c94a): while a song plays they are
+ * always fresh, never left behind, so they are listed apart. Their own rule is to stop with the music. */
+function leftBehind() {
+  const music = '[data-beat], [data-playing-bars] > i, .ambient-layer, .ambient-layer *';
+  const running = document.getAnimations().filter((animation) => {
+    const timing = (animation.effect as KeyframeEffect | null)?.getComputedTiming();
+    return animation.playState === 'running' && !(timing && timing.iterations === Infinity);
+  });
+  const target = (animation: Animation) => (animation.effect as KeyframeEffect | null)?.target as Element | null;
+  const ofMusic = (animation: Animation) => !!target(animation)?.isConnected && target(animation)!.matches(music);
+  const name = (animation: Animation) => (animation as CSSAnimation).animationName ?? 'transition';
+  return {
+    overlays: document.querySelectorAll('.overlay').length,
+    stale: running.filter((animation) => !ofMusic(animation) && (!target(animation)?.isConnected
+      || Number((animation.effect as KeyframeEffect | null)?.getComputedTiming().endTime ?? 0) < 1000)).map(name),
+    music: running.filter(ofMusic).map(name),
+    opacity: getComputedStyle(document.querySelector('main#main')!).opacity,
+  };
+}
 
 test('MP-0296-06 Still and reduced motion remove decorative movement while the music data keeps updating', async ({ page }) => {
   await countDraws(page);
