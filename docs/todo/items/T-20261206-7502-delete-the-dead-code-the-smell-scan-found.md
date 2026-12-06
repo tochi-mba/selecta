@@ -2,7 +2,7 @@
 id: T-20261206-7502
 title: Delete the dead code the smell scan found
 area: shell
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-12-06
