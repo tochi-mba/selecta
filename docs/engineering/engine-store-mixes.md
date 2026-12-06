@@ -118,6 +118,12 @@ latest revision becomes a draft (same name, numbered when taken; a chosen move k
 `mix_imports` records each, so it runs once per recipe and a deleted draft stays deleted. No
 recipe is changed or removed; the recipe API and the browser's own storage stay as they were.
 
+`mix_import.import_cloud_mixes` does the same for each `/cloud-mixes` mix (uploaded music): its
+latest version becomes a draft, and its earlier versions become the draft's earlier revisions,
+oldest first, so the editor's Undo steps back through them (up to `mix.UNDO_DEPTH`) where the
+older Make a Mix page offered Restore version (T-20261126-6080). A draft imported before that has
+its versions put under its own revisions once (`mix_imports` source `cloud_versions`).
+
 The browser (`accountMixes.ts`) answers the shell's mix and draft calls from these routes only
 when `flagListed('cloud.brain')` and `flagListed('cloud.account_mixes')`, so an older server
 never switches it on. A new mix from Make a Mix is `PUT /mix/order` (or a new draft and its

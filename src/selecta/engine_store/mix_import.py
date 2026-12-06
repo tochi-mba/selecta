@@ -8,7 +8,12 @@ Two older Cloud mix models fold into the Desktop's model, one way:
   (`local_current_mix`) becomes the current mix, once, and only when the current mix is empty.
 - **Cloud mixes** (`cloud_mixes`, `/cloud-mixes`, uploaded music): each one's latest revision
   becomes a draft whose songs are the catalogue songs with the same content hash, on the first
-  use of the account mix routes, as recipes are.
+  use of the account mix routes, as recipes are. Its earlier versions become the draft's earlier
+  revisions, oldest first (`drafts.history`, what the editor's Undo steps back through), so the
+  older Make a Mix page's Restore version has a place now that page is gone (T-20261126-6080).
+  The editor keeps `mix.UNDO_DEPTH` revisions, so a mix with more versions brings in its latest
+  ones; a draft imported before this has its versions put under its own revisions once
+  (`cloud_versions`).
 
 The rule: `mix_imports` records each source once, so running again changes nothing, and a draft
 that was deleted is never brought back. Nothing here changes or deletes a recipe or a Cloud mix
@@ -29,6 +34,8 @@ from selecta.engine_store.mixes import StoreMixes, now
 from selecta.engine_store.schema import mix_imports, queue
 
 RECIPE, CLOUD_MIX, CURRENT = "recipe", "cloud_mix", "current"
+# a Cloud mix whose earlier versions are in its draft's revisions (source is at most 16 characters)
+CLOUD_VERSIONS = "cloud_versions"
 UNNAMED = "Imported mix"
 
 
@@ -247,48 +254,105 @@ def _current_from_recipe(connection: Connection, store: EngineStore, mixes: Stor
     _record(connection, store, CURRENT, pointer or "none", None)
 
 
-def import_cloud_mixes(store: EngineStore) -> dict[str, int]:
-    """Bring each Cloud mix (`/cloud-mixes`) not yet imported in as a draft. Its songs are
-    uploaded files (`assets`); each becomes the catalogue song with the same content hash, and a
-    file with none is left out and counted. The account mix routes call it on each use
-    (`cloud_brain.mixes_routes`, behind `cloud.account_mixes`): cheap when there is nothing
-    new, one look and no write."""
-    from selecta import cloud_mixes
+def _catalogue_ids(connection: Connection, store: EngineStore, contracts: list) -> dict[str, int]:
+    """The catalogue song for each content hash these revisions use."""
     from selecta.local_media.schema import local_songs
+
+    hashes = sorted(
+        {song.sha256 for contract in contracts for song in contract.songs if song.sha256}
+    )
+    return {
+        row.content_sha256: row.id
+        for row in connection.execute(
+            sa.select(local_songs.c.id, local_songs.c.content_sha256).where(
+                store.mine(local_songs),
+                local_songs.c.content_sha256.in_(hashes or [""]),
+                local_songs.c.deleted_at.is_(None),
+            )
+        )
+    }
+
+
+def _items(contract: Any, by_hash: dict[str, int]) -> list[list]:
+    return [[by_hash[s.sha256], None, 0] for s in contract.songs if s.sha256 in by_hash]
+
+
+def _put_versions_under(mixes: StoreMixes, draft: int, earlier: list, by_hash: dict[str, int]):
+    """A Cloud mix's earlier versions as the draft's oldest revisions, under any it has, so Undo
+    reaches them after the draft's own changes; the editor keeps `mix.UNDO_DEPTH`."""
+    from selecta import mix
+
+    name = mixes.draft_name(draft)
+    versions = [
+        {"label": f"the changes after version {contract.number}", "name": name,
+         "items": _items(contract, by_hash)}
+        for contract in earlier
+    ]
+    had = json.loads(mixes.draft_row(draft).get("history") or "[]")
+    mixes.set_draft_history(draft, json.dumps((versions + had)[-mix.UNDO_DEPTH:]))
+
+
+def _imported_draft(connection: Connection, store: EngineStore, mix_id: str) -> int | None:
+    row = connection.execute(
+        sa.select(mix_imports.c.draft_id).where(
+            store.mine(mix_imports), mix_imports.c.source == CLOUD_MIX,
+            mix_imports.c.source_id == mix_id,
+        )
+    ).first()
+    return None if row is None or row.draft_id is None else int(row.draft_id)
+
+
+def import_cloud_mixes(store: EngineStore) -> dict[str, int]:
+    """Bring each Cloud mix (`/cloud-mixes`) not yet imported in as a draft, its earlier versions
+    as the draft's earlier revisions. Its songs are uploaded files (`assets`); each becomes the
+    catalogue song with the same content hash, and a file with none is left out and counted. The
+    account mix routes call it on each use (`cloud_brain.mixes_routes`, behind
+    `cloud.account_mixes`): cheap when there is nothing new, one look and no write."""
+    from selecta import cloud_mixes
 
     with store.read() as connection:
         known = _imported(connection, store, CLOUD_MIX)
+        versioned = _imported(connection, store, CLOUD_VERSIONS)
         revisions = cloud_mixes._all_revisions(connection, store.workspace_id)
         held_ids = {contract.mix_id for contract, _at in revisions}
-    if held_ids <= known:
+    if held_ids <= known and held_ids <= versioned:
         return {"drafts": 0, "songs_left_out": 0}
     made = skipped = 0
     with store.write() as connection:
         mixes = StoreMixes(connection, store)
         known = _imported(connection, store, CLOUD_MIX)
+        versioned = _imported(connection, store, CLOUD_VERSIONS)
         latest: dict[str, tuple[Any, float]] = {}
+        chains: dict[str, list] = {}
         for contract, at in cloud_mixes._all_revisions(connection, store.workspace_id):
+            chains.setdefault(contract.mix_id, []).append(contract)
             held = latest.get(contract.mix_id)
             if held is None or contract.number > held[0].number:
                 latest[contract.mix_id] = (contract, at)
         for contract, _at in sorted(latest.values(), key=lambda p: (p[1], p[0].mix_id)):
-            if contract.mix_id in known:
+            if contract.mix_id in known and contract.mix_id in versioned:
                 continue
-            hashes = [song.sha256 for song in contract.songs if song.sha256]
-            by_hash = {
-                row.content_sha256: row.id
-                for row in connection.execute(
-                    sa.select(local_songs.c.id, local_songs.c.content_sha256).where(
-                        store.mine(local_songs),
-                        local_songs.c.content_sha256.in_(hashes or [""]),
-                        local_songs.c.deleted_at.is_(None),
-                    )
-                )
-            }
-            items = [[by_hash[s.sha256], None, 0] for s in contract.songs if s.sha256 in by_hash]
+            earlier = sorted(
+                (c for c in chains[contract.mix_id] if c.number < contract.number),
+                key=lambda c: (c.number, c.revision),
+            )
+            by_hash = _catalogue_ids(connection, store, [contract, *earlier])
+            if contract.mix_id in known:
+                # imported before its versions came along: put them under its own revisions once
+                draft = _imported_draft(connection, store, contract.mix_id)
+                if draft is not None and mixes.items_of(draft) is None:
+                    draft = None  # deleted since, and never brought back
+                if draft is not None and earlier:
+                    _put_versions_under(mixes, draft, earlier, by_hash)
+                _record(connection, store, CLOUD_VERSIONS, contract.mix_id, draft)
+                continue
+            items = _items(contract, by_hash)
             skipped += len(contract.songs) - len(items)
             draft = _draft_from(mixes, contract.name, items)
+            if earlier:
+                _put_versions_under(mixes, draft, earlier, by_hash)
             _record(connection, store, CLOUD_MIX, contract.mix_id, draft)
+            _record(connection, store, CLOUD_VERSIONS, contract.mix_id, draft)
             made += 1
     return {"drafts": made, "songs_left_out": skipped}
 
