@@ -2,7 +2,7 @@
 id: T-20261124-9a69
 title: Admin: per-account feature switches on the customer page
 area: admin
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-24

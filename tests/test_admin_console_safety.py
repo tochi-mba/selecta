@@ -232,7 +232,8 @@ def test_one_accounts_feature_switch_round_trips_with_its_version(world):
     assert rooms["value"] == "default" and rooms["version"] and rooms["about"]
     path = f"/api/admin/customers/{target}/flags/rooms"
     on = world.http.put(path, headers=world.headers("owner"),
-                        json={"value": "off", "reason": "support case", "version": rooms["version"]})
+                        json={"value": "off", "reason": "support case",
+                              "version": rooms["version"]})
     assert on.status_code == 200, on.text
     assert on.json()["value"] == "off"
     stale = world.http.put(path, headers=world.headers("owner"),
