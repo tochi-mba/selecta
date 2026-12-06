@@ -35,6 +35,7 @@ import { forgetAccountMeasured } from './accountFacts';
 import { resetTransport } from './cloudTransport';
 import { connectTaste } from './taste';
 import { ListeningSwitch, LucyRemembers } from './TasteSettings';
+import { DataSaverSetting } from './DataSaverSetting';
 import { announceSignedOut, signOutWarning, whatTabsAreDoing } from './accountTabs';
 import { businessShown, showsAdmin, type Operation } from './CloudApp';
 import { CloudShell } from './CloudShell';
@@ -195,6 +196,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
       localFirst && flagOn('cloud.local_media') && !flagOn('cloud.workspace') && <DeviceDataCard workspaceId={account.workspace.id} onCleared={() => window.location.reload()} />,
       flagOn('library.art_lookup') && <CatalogLookups request={workspaceRequest} />,
       <ListeningSwitch />,
+      <DataSaverSetting />,
       showsPrivacyDraft(account.features) && <PrivacyNoticeDraft />,
     ]}
     advanced={[

@@ -37,7 +37,8 @@ workspace's deletions are recorded as one `storage.derived_gc` audit event (coun
 the attempt folders emptied), and the run's totals go to the console's read model
 (`storage.derived_gc` metrics), which the Workers page can read.
 
-`expire_idle_playback` also removes lossless playback files (`play.proxy`, kind `playback`)
+`expire_idle_playback` also removes lossless playback files (`play.proxy`, kind `playback`), and
+their compressed copies for phones (`play.lite`, kind `playback_lite`, `hosted_lite`), that
 nobody has used for `PLAYBACK_IDLE_DAYS`: they are about 40 MB a song, are remade on demand by
 `work.proxies.prepare` the next time a mix needs them (15 to 35 s of cpu-light, about $0.0005),
 and are never touched while a playing or frozen revision, a kiosk horizon or a live job uses them
@@ -74,6 +75,8 @@ GC_AGE_S = 6 * 3_600.0
 PLAYBACK_IDLE_DAYS = 30
 """A playback file unused this long is deleted and remade on demand (module notes)."""
 PLAYBACK_KIND = "playback"
+PLAYBACK_KINDS = (PLAYBACK_KIND, "playback_lite")
+"""Remade on demand, so deleted once idle (`expire_idle_playback`)."""
 DAY_S = 86_400.0
 MAX_DELETE = 1_000
 MAX_LIST = 20_000
@@ -365,17 +368,17 @@ def expire_idle_playback(engine: Engine, objects: ObjectClient | None, bucket: s
     cutoff = now - PLAYBACK_IDLE_DAYS * DAY_S
     with persistence.transaction(engine) as conn:
         spaces = sorted(conn.execute(sa.select(artifacts.c.workspace_id).distinct().where(
-            artifacts.c.kind == PLAYBACK_KIND, artifacts.c.last_used_at < cutoff)).scalars())
+            artifacts.c.kind.in_(PLAYBACK_KINDS), artifacts.c.last_used_at < cutoff)).scalars())
     for workspace_id in spaces:
         if report.playback_expired >= limit:
             report.stopped = report.stopped or "delete"
             return
         with persistence.transaction(engine, workspace_id) as conn:
             rows = conn.execute(
-                sa.select(artifacts.c.id, artifacts.c["keys"], artifacts.c.size_bytes,
-                          artifacts.c.attempt_id)
+                sa.select(artifacts.c.id, artifacts.c.kind, artifacts.c["keys"],
+                          artifacts.c.size_bytes, artifacts.c.attempt_id)
                 .where(artifacts.c.workspace_id == workspace_id,
-                       artifacts.c.kind == PLAYBACK_KIND, artifacts.c.last_used_at < cutoff)
+                       artifacts.c.kind.in_(PLAYBACK_KINDS), artifacts.c.last_used_at < cutoff)
                 .order_by(artifacts.c.last_used_at, artifacts.c.id)
                 .limit(limit - report.playback_expired)
                 .with_for_update()).all()
@@ -392,7 +395,7 @@ def expire_idle_playback(engine: Engine, objects: ObjectClient | None, bucket: s
                     artifacts.c.workspace_id == workspace_id, artifacts.c.id.in_(ids)))
         if not chosen:
             continue
-        items = [_Listed(key, PLAYBACK_KIND, "", str(row.attempt_id or ""),
+        items = [_Listed(key, str(row.kind), "", str(row.attempt_id or ""),
                          int(row.size_bytes or 0), None)
                  for row in chosen for key in _strings(row._mapping["keys"])
                  if _parse(key, workspace_id, workspace_prefix(workspace_id))]

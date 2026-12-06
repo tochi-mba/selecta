@@ -4,6 +4,10 @@
 PCM rate: every producer asks for 44.1 kHz, `proxies.PLAYBACK_RATE`). Input URL slot zero must
 be the matching original. No paths or URLs from
 input_ref are passed to ffmpeg. Outputs are 24-bit lossless FLAC.
+
+``play.lite`` (`cloud.data_saver`, `hosted_lite`) makes a compressed copy of input slot zero (a
+song's original or a clip, matching ``source_sha256``): Opus at 160 kb/s in Ogg, at 48 kHz, its
+pre-skip and exact length recorded in the stream so a copy keeps its source's sample positions.
 """
 
 from __future__ import annotations
@@ -66,6 +70,53 @@ def playback_proxy(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict
             "size_bytes": artifact.size_bytes, "checksum": artifact.checksum}
 
 
+def _source(job: Job, ctx: JobContext, what: str):
+    """Input slot zero, checked against the job's `source_sha256`."""
+    ref = job.input_ref
+    if not isinstance(ref, Mapping):
+        raise InputInvalid(f"{what} input must be an object.")
+    source_hash = ref.get("source_sha256")
+    if not isinstance(source_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", source_hash):
+        raise InputInvalid(f"{what} requires the source's SHA-256.")
+    ctx.check_in()
+    source = ctx.download_input(0, ctx.scratch / "source.audio")
+    digest = hashlib.sha256()
+    with source.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            ctx.check_in()
+            digest.update(chunk)
+    if digest.hexdigest() != source_hash:
+        raise InputInvalid(f"{what} source checksum does not match the job.")
+    return source, source_hash
+
+
+def playback_lite(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
+    """A compressed copy to play on a phone plan (`hosted_lite`, module notes above)."""
+    from selecta import hosted_lite
+
+    source, source_hash = _source(job, ctx, "A compressed copy")
+    output = ctx.scratch / hosted_lite.NAME
+    # Local-file protocols only, as for play.proxy. Stereo at Opus's own 48 kHz: ffmpeg's Ogg
+    # muxer writes the encoder's pre-skip and the last page's exact granule position, so a decoder
+    # gives back exactly the source's samples (tests/test_hosted_lite.py decodes one back).
+    command = [
+        ffmpeg, "-nostdin", "-v", "error", "-y", "-protocol_whitelist", "file,pipe",
+        "-format_whitelist", "wav,flac,mp3,mov,ogg,aac,aiff,ape,wv",
+        "-i", str(source), "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1",
+        "-ac", "2", "-ar", str(hosted_lite.RATE), "-c:a", "libopus",
+        "-b:a", str(hosted_lite.BITRATE), "-vbr", "on", "-application", "audio",
+        "-threads", "1", "-f", "ogg", str(output),
+    ]
+    run_tool(command, ctx, "The source could not be decoded into a compressed copy.")
+    ctx.check_in()
+    made, input_hash = hosted_lite.identity(source_hash)
+    artifact = ctx.publish_artifact(hosted_lite.KIND, input_hash, output, hosted_lite.NAME,
+                                    provenance=made)
+    ctx.progress(1, 1)
+    return {"input_hash": input_hash, "keys": artifact.keys, "size_bytes": artifact.size_bytes,
+            "checksum": artifact.checksum}
+
+
 def _check_upload(job: Job, ctx: JobContext) -> dict:
     # imported on its first job, so a worker starts as light as it did
     from selecta.workers.upload_check import check_upload
@@ -76,6 +127,8 @@ def _check_upload(job: Job, ctx: JobContext) -> dict:
 def handlers(*, ffmpeg: str = "ffmpeg") -> dict[str, Handler]:
     return {
         "play.proxy": lambda job, ctx: playback_proxy(job, ctx, ffmpeg=ffmpeg),
+        # a compressed copy for phones (`cloud.data_saver`): claimed only while its flag is on
+        "play.lite": lambda job, ctx: playback_lite(job, ctx, ffmpeg=ffmpeg),
         # an uploaded file's check (`storage.upload_checks`): the sandbox finds ffmpeg itself
         "upload.check": _check_upload,
     }

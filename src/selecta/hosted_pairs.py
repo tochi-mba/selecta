@@ -397,7 +397,7 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
                shape: dict[str, Any] | str | None = None,
                leave_after: float | None = None,
                played: Sequence[Mapping[str, Any]] | None = None,
-               at: float | None = None) -> dict[str, Any]:
+               at: float | None = None, lite: bool = False) -> dict[str, Any]:
     """Ask for the hand-off from song `a` to song `b` and say where it stands (module notes).
 
     `leave_after` is where the seam into song `a` hands over (its `b_source_end`), as the
@@ -410,7 +410,8 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
     and, when refused, `code`: `allowance_used` or `not_admitted`), `planned_move`, `move`,
     `passed`, `fell_back`, `checks`, `files` ({a, b}, each `{url, sha256, sample_rate,
     seconds}` or null while preparing), `levels` when ready, queued or running (each song's
-    loudness known) and, only when ready, `clip`.
+    loudness known) and, only when ready, `clip`. With `lite` (`cloud.data_saver`) each file and
+    the clip also name a compressed copy for a phone plan (`hosted_lite.add`).
     """
     from selecta import hosted_estimate
 
@@ -489,6 +490,7 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
     keep_in_store(engine, workspace_id, analysed, [rendered] if rendered else [], read_object,
                   client, buckets)
     paused = None
+    copies = _copies(work, workspace_id, lane, created_by, client, buckets) if lite else None
     if move == "stem_studio" and shape is not None:
         if studio_wanted:
             try:
@@ -501,7 +503,7 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
                 seam["state"] = "queued"
             except LookupError:
                 seam.update(state="failed", why="Open the Studio to prepare stems first.")
-        return _answer(workspace_id, songs, seam, playback, client, buckets, paused)
+        return _answer(workspace_id, songs, seam, playback, client, buckets, paused, copies)
     if wanted is not None:
         refused, by_allowance = make(engine, work, workspace_id, wanted, lane, created_by,
                                      durations)
@@ -512,10 +514,23 @@ def pair_state(engine: Engine, work, workspace_id: str, a_song_id: int, b_song_i
             with transaction(engine, workspace_id) as conn:
                 paused = hosted_caps.used_up(conn, workspace_id, hosted_caps.TRANSITIONS,
                                              refused=True)
-    return _answer(workspace_id, songs, seam, playback, client, buckets, paused)
+    return _answer(workspace_id, songs, seam, playback, client, buckets, paused, copies)
 
 
-def _answer(workspace_id, songs, seam, playback, client, buckets, paused) -> dict[str, Any]:
+def _copies(work, workspace_id, lane, created_by, client, buckets):
+    """cloud.data_saver: what names each compressed copy in an answer (`hosted_lite.add`), or None
+    with the flag off, when the answer is exactly as before."""
+    from selecta import hosted_lite
+
+    if not hosted_lite.on():
+        return None
+    return lambda answer, songs, row: hosted_lite.add(
+        answer, songs, row, work=work, workspace_id=workspace_id, lane=lane,
+        created_by=created_by, client=client, buckets=buckets)
+
+
+def _answer(workspace_id, songs, seam, playback, client, buckets, paused,
+            copies=None) -> dict[str, Any]:
     row = seam.pop("row")
     seam.pop("index")
     answer: dict[str, Any] = {
@@ -539,6 +554,8 @@ def _answer(workspace_id, songs, seam, playback, client, buckets, paused) -> dic
         answer["levels"] = _song_levels(*songs)
     if paused:
         answer["allowance_used"] = paused
+    if copies is not None:
+        copies(answer, songs, row if answer["clip"] is not None else None)
     return answer
 
 

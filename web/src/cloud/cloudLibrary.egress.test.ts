@@ -33,11 +33,12 @@ const ALLOWED: ReadonlyArray<[string, RegExp]> = [
   // library.places: removing songs from the cloud library, by catalogue song ids alone
   ['POST', /^\/assets\/remove$/],
   // cloud.studio_seams: one transition by its two catalogue song ids, its planned move and a lane
+  // (and, with cloud.data_saver, `lite: true`: compressed copies wanted, nothing of this device)
   ['POST', /^\/hosted\/seams$/],
 ];
 
 /** The body keys each request may carry, and nothing else. */
-const BODY_KEYS: Record<string, string[]> = { '/assets/remove': ['song_ids'], '/hosted/seams': ['a', 'b', 'move', 'lane', 'used_moves', 'recent_moves', 'shape', 'played', 'at', 'leave_after'] };
+const BODY_KEYS: Record<string, string[]> = { '/assets/remove': ['song_ids'], '/hosted/seams': ['a', 'b', 'move', 'lane', 'used_moves', 'recent_moves', 'shape', 'played', 'at', 'leave_after', 'lite'] };
 
 const FLAGS = { 'cloud.local_export': true, 'cloud.hosted_render': true, 'cloud.device_render': false };
 const item = (song_id: number, position: number): MixItem => ({ position, song_id, artist: 'Rex', title: `Song ${song_id}`, duration: 120, bpm: null, key: null, locked: false, seam: null });

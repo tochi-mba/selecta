@@ -3,6 +3,8 @@ import type { RenderedClip, SeamSchedule, TrackTiming } from '../dsp/seams';
 import { RECENT_MOVES } from '../dsp/seamScript';
 import { flagListed } from '../flags';
 import { bytesSha256 } from '../media/identity';
+import { dataSaverNow } from './dataSaver';
+import { playsLite } from './liteProbe';
 import type { ResolvedTrack } from '../media/resolve';
 import type { Request } from './accountFacts';
 import { LATE_GUARD_SECONDS, type AccountSeamAnswer, type AccountSeamAsk } from './accountSeams';
@@ -23,7 +25,12 @@ import { playedKey, type CloudPrepared } from '../views/liveTransitions';
  * clip as a rendered seam, waiting at most the device studio's render wait; anything else (not
  * ready in time, refused, the day's allowance used up, no cloud copy) is a reason, and the seam
  * plays live. Nothing from this device is sent: catalogue ids, a move and a lane, and the bytes
- * come down from signed links (cloudLibrary.egress.test.ts). */
+ * come down from signed links (cloudLibrary.egress.test.ts).
+ *
+ * cloud.data_saver (dataSaver.ts): on a phone plan the route is asked with `lite`, and each song
+ * and clip with a compressed copy plays from it (hosted_lite.py), when this browser decodes the
+ * copies at their sources' sample positions (liteProbe.ts); a file with no copy yet plays
+ * lossless. A song plays only next to a clip made from it, from either file. */
 
 export const cloudSeamsOn = (): boolean => flagListed('cloud.studio_seams');
 /** planner.mix_variety: each hand-off is asked with the mix so far, as a hosted mix asks
@@ -56,7 +63,9 @@ const MARGIN_SECONDS = 4;
 const LENGTH_SLACK_S = 0.05;
 
 export type Lane = 'interactive' | 'standard';
-export type FileLink = { url: string; sha256: string; sample_rate: number; seconds: number };
+/** A file's compressed copy for a phone plan (cloud.data_saver), or null while it is being made. */
+export type LiteLink = { url: string; sha256: string };
+export type FileLink = { url: string; sha256: string; sample_rate: number; seconds: number; lite?: LiteLink | null };
 /** `key_move`: the clip is the key-moved blend (cloud.key_moved_blend, hosted_pairs._key_move):
  * how far B moved, and what that did, in words the seam info shows. Absent or null otherwise. */
 export type ClipLink = {
@@ -66,6 +75,7 @@ export type ClipLink = {
   /** What the seam used, as its worker recorded it (`settings.techniques`), when the route says;
    * the mix so far then names its move alone (`settledOf`). */
   techniques?: string[] | null;
+  lite?: LiteLink | null;
 };
 
 /** What the seam info says of a transition made in the cloud: where it was made and, for the
@@ -92,8 +102,9 @@ type Ready = SeamAnswer & { clip: ClipLink; levels: Levels; files: { a: FileLink
 export type CloudPair = { a: number; b: number; move: string | null; shape?: string | null; at?: number };
 export const pairKey = (pair: CloudPair): string => `${pair.a}>${pair.b}|${pair.move ?? ''}${pair.shape ? `|${pair.shape}` : ''}`;
 
-/** The clip's bytes with the answer they belong to, or why there is none. */
-export type Asked = { ready: Ready; bytes: ArrayBuffer } | { declined: string };
+/** The clip's bytes with the answer they belong to and the hash of the file they are (its
+ * compressed copy's, with cloud.data_saver), or why there is none. */
+export type Asked = { ready: Ready; bytes: ArrayBuffer; sha256: string } | { declined: string };
 type Decoded = { length?: number; duration: number; sampleRate: number; numberOfChannels: number; getChannelData(channel: number): Float32Array };
 
 export type AskDeps = {
@@ -102,6 +113,8 @@ export type AskDeps = {
   sha256?: (bytes: ArrayBuffer) => Promise<string>;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+  /** cloud.data_saver: ask for compressed copies and play them where there are any. */
+  lite?: () => boolean;
 };
 
 /** The linear gain of a level in dB: one expression for the clip and its songs, so they match. */
@@ -143,6 +156,7 @@ export function askOnce(deps: AskDeps, pair: CloudPair, lane: Lane, variety?: Mi
     if (variety.at !== undefined) payload.at = variety.at;
   }
   if (variety?.leave_after !== undefined) payload.leave_after = variety.leave_after;
+  if (deps.lite?.()) payload.lite = true;
   return deps.request<SeamAnswer>('/hosted/seams', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
@@ -181,9 +195,10 @@ export async function askPair(pair: CloudPair, lane: Lane, deps: AskDeps, signal
         }
       }
       if (isReady(answer)) {
-        const bytes = await (deps.fetchBytes ?? plainFetch)(answer.clip.url);
-        if (await (deps.sha256 ?? bytesSha256)(bytes) !== answer.clip.sha256) return { declined: 'the transition from your cloud library did not arrive whole' };
-        return { ready: answer, bytes };
+        const file = (deps.lite?.() ? answer.clip.lite : null) ?? answer.clip;
+        const bytes = await (deps.fetchBytes ?? plainFetch)(file.url);
+        if (await (deps.sha256 ?? bytesSha256)(bytes) !== file.sha256) return { declined: 'the transition from your cloud library did not arrive whole' };
+        return { ready: answer, bytes, sha256: file.sha256 };
       }
       if (answer.state === 'ready') return { declined: 'the transition from your cloud library came without a song’s file' };
       if (answer.state === 'refused') return { declined: answer.code === 'allowance_used' ? ALLOWANCE_USED_LINE : `the cloud library could not take it on: ${answer.why ?? 'it was busy'}` };
@@ -316,6 +331,9 @@ export type CloudSeamsDeps = AskDeps & {
   heard?(): { index: number; seconds: number } | null;
   /** Whether the flag is on now. */
   on?(): boolean;
+  /** Whether this browser decodes the compressed copies at their sources' sample positions
+   * (liteProbe.ts, on `decode`). */
+  canPlayLite?(): Promise<boolean>;
 };
 
 export class CloudSeams {
@@ -340,9 +358,29 @@ export class CloudSeams {
   private readonly now: () => number;
   private readonly listeners = new Set<() => void>();
   private shown: Readonly<Record<string, CloudPrepared>> = {};
+  /** cloud.data_saver: whether this browser plays the copies, once checked (liteProbe.ts). */
+  private liteChecked: Promise<boolean> | null = null;
+  private litePlays = false;
+  /** The route's deps, asking for copies while they are wanted and this browser plays them. */
+  private readonly asking: CloudSeamsDeps;
 
   constructor(private readonly deps: CloudSeamsDeps) {
     this.now = deps.now ?? Date.now;
+    this.asking = { ...deps, lite: () => this.litePlays && this.liteWanted() };
+  }
+
+  private liteWanted(): boolean {
+    return (this.deps.lite ?? dataSaverNow)();
+  }
+
+  /** Whether songs and clips play from their copies now: wanted, and this browser plays them
+   * (checked once, the first time they are wanted). */
+  private async lite(): Promise<boolean> {
+    if (!this.liteWanted()) return false;
+    this.liteChecked ??= (this.deps.canPlayLite ?? (() => playsLite(this.deps.decode)))()
+      .catch(() => false)
+      .then((plays) => (this.litePlays = plays));
+    return this.liteChecked;
   }
 
   private on(): boolean {
@@ -468,16 +506,17 @@ export class CloudSeams {
       this.changed();
     };
     const leave: LeaveRule = { end: () => this.endBefore(index, job), asked: (variety) => { job.variety = variety; } };
-    job.outcome = this.contextFor(index, job).then((variety) => {
+    job.outcome = this.contextFor(index, job).then(async (variety) => {
       job.variety = variety;
-      return askPair(pair, 'interactive', this.deps, control.signal, told, variety, leave);
+      await this.lite();
+      return askPair(pair, 'interactive', this.asking, control.signal, told, variety, leave);
     }).finally(() => {
       const seam = settledOf(job.latest, pair);
       if (seam) this.answersIn.set(index, { key, seam });
       settle();
     }).then(async (asked): Promise<Made> => {
       if ('declined' in asked) return asked;
-      const sha = asked.ready.clip.sha256;
+      const sha = asked.sha256;
       const cached = this.decodedCache.get(sha);
       if (cached) {
         this.decodedCache.delete(sha);
@@ -531,22 +570,26 @@ export class CloudSeams {
     if (!usable()) await within(Promise.race(sides.map(({ job }) => job.answered)), waitMs - (this.now() - began));
     if (!usable()) await within(Promise.all(sides.map(({ job }) => job.answered)), waitMs - (this.now() - began));
     const found = usable();
-    return found ? this.track(found.job, found.side, original) : null;
+    return found ? this.track(found.job, found.side, original, await this.lite()) : null;
   }
 
-  private track(job: Job, side: 'a' | 'b', original: () => Promise<ResolvedTrack | null>): CloudTrack {
+  private track(job: Job, side: 'a' | 'b', original: () => Promise<ResolvedTrack | null>, lite: boolean): CloudTrack {
     const answer = job.latest!;
-    const file = answer.files![side]!;
+    const lossless = answer.files![side]!;
+    // cloud.data_saver: its compressed copy when it has one, else its lossless file
+    const copy = lite ? lossless.lite ?? null : null;
+    const file = copy ?? lossless;
+    const urlOf = (asked: SeamAnswer | null | undefined) => (copy ? asked?.files?.[side]?.lite?.url : asked?.files?.[side]?.url);
     const db = side === 'a' ? answer.levels!.a_gain_db : answer.levels!.b_gain_db;
     const id = `cloud:${file.sha256}`;
     const fetchBytes = this.deps.fetchBytes ?? plainFetch;
     const link = async (again: boolean): Promise<string> => {
-      if (!again && this.now() - job.answeredAt < LINK_FRESH_MS) return job.latest?.files?.[side]?.url ?? file.url;
+      if (!again && this.now() - job.answeredAt < LINK_FRESH_MS) return urlOf(job.latest) ?? file.url;
       // signed again (a long pause, a seek, a song that starts after its link ran out)
-      const fresh = await askOnce(this.deps, job.pair, 'interactive', job.variety);
+      const fresh = await askOnce(this.asking, job.pair, 'interactive', job.variety);
       job.latest = fresh;
       job.answeredAt = this.now();
-      return fresh.files?.[side]?.url ?? file.url;
+      return urlOf(fresh) ?? file.url;
     };
     return {
       id,
@@ -595,7 +638,10 @@ export class CloudSeams {
     if (!made) return { declined: 'the transition from your cloud library was not ready in time' };
     if ('declined' in made) return { declined: made.declined };
     const { ready, audio } = made;
-    if (!ask.from || !ask.to || this.files.get(ask.from) !== ready.files.a.sha256 || this.files.get(ask.to) !== ready.files.b.sha256) {
+    // each song from its lossless file or its compressed copy (cloud.data_saver): both are made
+    // from the same source, at the same sample positions
+    const madeFrom = (file: FileLink, sha: string | undefined) => sha !== undefined && (sha === file.sha256 || sha === file.lite?.sha256);
+    if (!ask.from || !ask.to || !madeFrom(ready.files.a, this.files.get(ask.from)) || !madeFrom(ready.files.b, this.files.get(ask.to))) {
       return { declined: 'a song is not playing from its file in your cloud library' };
     }
     const clip = clipFrom(audio, ready);
