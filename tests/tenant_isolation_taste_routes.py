@@ -19,7 +19,7 @@ TASTE_SCOPED: dict[tuple[str, str], dict | None] = {
     },
     ("GET", "/api/taste/settings"): None,
     ("PUT", "/api/taste/settings"): {"learn_from_listening": False},
-    # What Lucy remembers (learning.lucy_memory) is on by default; `world` turns it on for this matrix either way
+    # What Lucy remembers (learning.lucy_memory) is on by default; `world` turns it on anyway
     ("GET", "/api/taste/memory"): None,
     ("POST", "/api/taste/memory"): {"value": "No explicit songs before 9pm"},
     ("DELETE", "/api/taste/memory/{memory_id}"): None,

@@ -101,8 +101,11 @@
 :root[data-density='compact'] .library-rows:not(.library-cards) button.song-open .song-motif { width: 20px; height: 20px; }
 /* Compact is clearly denser than Comfortable now that both keep the motif beside the title
    (e2e/library-row-estimate.e2e.ts, 20% or more): a compact row puts its facts and readiness on one
-   line where the row stacks, and its artist line is set tighter. */
-:root[data-density='compact'] .library-rows:not(.library-cards) .song-name > span { line-height: 1.25; }
+   line where the row stacks, and its artist line is set tighter, held to one line so the tight
+   leading never stacks wrapped lines (sf0202ReadingRhythm.test.ts). */
+:root[data-density='compact'] .library-rows:not(.library-cards) .song-name > span {
+  line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 @media (max-width: 1024px) {
   :root[data-density='compact'] .library-rows:not(.library-cards) .song-row {
     grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
