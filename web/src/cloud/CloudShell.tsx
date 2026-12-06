@@ -7,7 +7,7 @@ import type { NowState } from '../player';
 import { BytesContext, noBytesHere, RequestContext } from '../requestContext';
 import { navigate, parseRoute, useLocationText } from '../router';
 import { warmRouteChunks } from '../routeChunks';
-import { describeRoute, destinationsFor, moreDestinationsFor, moreRouteOf, type MoreDestinationId, type ShellRoute } from '../shell/manifest';
+import { describeRoute, destinationsFor, lockedMoreDestinations, moreDestinationsFor, moreRouteOf, type MoreDestinationId, type ShellRoute } from '../shell/manifest';
 import { Shell } from '../shell/Shell';
 import { useMediaKeys } from '../shell/useMediaKeys';
 import { setJobsSource } from '../state/jobs';
@@ -509,6 +509,8 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   const moreRoute = moreRouteOf(path);
   const route: ShellRoute = (moreRoute && !(workspacePage && moreRoute.id === 'workspace') ? moreRoute : null) ?? parseRoute(path);
   const moreItems = moreDestinationsFor({ mode: 'cloud', feature: on, experience }).filter((place) => !(workspacePage && place.id === 'workspace'));
+  // out of More, still opened by address: Rooms on a plan without them (T-20261129-2b49)
+  const lockedPlaces = lockedMoreDestinations({ mode: 'cloud', feature: on, experience }, (flag) => !!account.feature_locks[flag]);
   const connected = status?.counts.music ?? 0;
   // library.places: what Workspace says about this account's Cloud storage, beside this browser's
   const cloudStorage = placesOn ? cloudStorageFacts(account, moreItems.find((place) => place.id === 'uploads')?.path ?? null) : null;
@@ -695,8 +697,11 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   }, [on]);
   // The host's room session (flag `rooms`): the open room is read here, on every page, so the
   // room stays live and the host hears about each request wherever they are (useRoomSession).
-  const roomsPlace = moreItems.find((place) => place.id === 'rooms');
+  const roomsPlace = [...moreItems, ...lockedPlaces].find((place) => place.id === 'rooms');
   const roomsOn = on('rooms') && !!roomsPlace && !account.feature_locks.rooms && !offlineReadOnly;
+  // a plan without Rooms keeps a room still open after a downgrade (T-20261129-2b49): read once,
+  // then only while it is open, with the line that leads back to it
+  const roomKept = !roomsOn && !offlineReadOnly && lockedPlaces.some((place) => place.id === 'rooms');
   const roomPlayback = useRef({ mix: data.mix, player: shellPlayer });
   roomPlayback.current = { mix: data.mix, player: shellPlayer };
   const requestsOn = on('requests');
@@ -742,7 +747,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
       },
     }, requestsOn ? { label: 'Open requests', run: () => setRequesting(true) } : openRoom] });
   }, [api, workspaceId, request, setMixData, roomsPlace, requestsOn]);
-  const room = useRoomSession({ api, workspaceId, enabled: roomsOn, onAsked });
+  const room = useRoomSession({ api, workspaceId, enabled: roomsOn || roomKept, idle: roomsOn, onAsked });
   useRoomRounds({ api, workspaceId, roomId: room?.id, enabled: roomsOn && accountFlagOn('rooms.rounds', account.features), isSpeaker: () => playback.isSpeaker(), playing: roomPlayback, request });
   const roomWaiting = room ? room.toApprove : 0;
   // R12: what a sign-out in any tab of this browser would stop, answered from here
@@ -846,7 +851,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
       >
         {/* one page's render error stays inside that page, as in the hosted shell */}
         <HolderContext.Provider value={holderValue}><LibraryPlacesContext.Provider value={libraryPlaces}><Section key={route.page === 'more' ? `more-${route.id}` : route.page} name={describeRoute(route).title}><Suspense fallback={<main className="page" id="main" aria-busy="true"><h1 className="display small">{describeRoute(route).title}</h1><Skeleton variant={route.page === 'edit' ? 'timeline' : route.page === 'mixes' ? (route.tab === 'browse' ? 'vibes' : 'cards') : route.page === 'library' ? 'library' : route.page === 'listen' ? 'listen' : route.page === 'discover' ? 'pairs' : 'rows'} lines={route.page === 'mixes' && route.tab === 'browse' ? 3 : route.page === 'library' ? 6 : 4} label={`Opening ${describeRoute(route).title}`} /><SlowToArrive /></main>}><CloudShellPages at={{
-          api, cloud, request, media, workspaceId, on, route, moreItems, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix,
+          api, cloud, request, media, workspaceId, on, route, moreItems, lockedPlaces, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix,
           data, mixProblem, setMixData, shellPlayer, now, playback, refusal, output, notify, openStore, connect, sweepLapsed, stems, recipes, deviceTrack, resolveTrack, book,
           lucyHere, offlineShell, browserHarmonic, workspacePage, coexisting, newMember, spineDeps, setSpine, setSpineAsked, savedMixes, fileCheck, connected, mixReady, localExport, importLive,
           remote, playWays, holdings, where, followsHere, newest, songOrder, playOn, devicesHere, cloudStorage, speakerLine: speakerSwitch.chip('page'), canUploadNow: isHostedAccount(account),

@@ -41,6 +41,8 @@ await import('./CloudSignedIn');
 
 let account: Account;
 let songs: { id: number; title: string; artist: string; available_on: number }[] = [];
+/** The host's open room, as GET /api/rooms/current answers it; null when none is open. */
+let roomNow: unknown = null;
 
 const withExperience = (local_first: boolean, hosted: boolean, flag: boolean): Account => ({
   ...cloudAccount(),
@@ -50,9 +52,11 @@ const withExperience = (local_first: boolean, hosted: boolean, flag: boolean): A
 
 beforeEach(() => {
   songs = [];
+  roomNow = null;
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     if (url === '/api/account') return json(account);
+    if (url === '/api/rooms/current') return json({ room: roomNow });
     if (url === '/api/events') throw new TypeError('blocked');
     if (url.startsWith('/api/local-media/songs')) return json({ songs });
     if (url.startsWith('/api/uploads')) return json({ uploads: [] });
@@ -531,6 +535,31 @@ describe('the account chrome in the local-first shell (hosted frame parity)', ()
     window.history.replaceState({}, '', '/account');
     render(<CloudApp />);
     expect(await screen.findByRole('button', { name: 'Explore Premium' })).toBeVisible();
+  });
+
+  it('keeps /rooms for a plan without Rooms, out of the side bar, and a room still open after a downgrade (T-20261129-2b49)', async () => {
+    account = { ...localFirst({ rooms: false, 'rooms.recap': false }), feature_locks: { rooms: 'premium', 'rooms.recap': 'premium' } };
+    window.history.replaceState({}, '', '/rooms');
+    const teaser = render(<CloudApp />);
+    expect(await screen.findByText(/Rooms are part of Premium/)).toBeVisible();
+    expect(screen.queryByText('That page isn’t part of your account')).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Main' }).querySelector('a[href="/rooms"]')).toBeNull();
+    teaser.unmount();
+    // the room the host opened before the downgrade: the line on every page leads back to it
+    roomNow = { room: { id: 'room-1', name: 'Friday', status: 'open' }, code: 'ABCD-EFGH', guests: [], inbox: [], coming_up: [] };
+    window.history.replaceState({}, '', '/library');
+    render(<CloudApp />);
+    const line = await screen.findByTestId('room-open-line');
+    expect(line).toHaveTextContent('Room open: ABCD-EFGH');
+    expect(line).toHaveAttribute('href', '/rooms');
+  });
+
+  it('still says a page is not on the account where Rooms are off for another reason', async () => {
+    account = localFirst({ rooms: false });
+    window.history.replaceState({}, '', '/rooms');
+    render(<CloudApp />);
+    expect(await screen.findByText('That page isn’t part of your account')).toBeVisible();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).not.toContain('/api/rooms/current');
   });
 
   it('carries the suspended, over-quota and paused-updates notices in its banner, and a truthful footer', async () => {

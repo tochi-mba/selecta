@@ -70,6 +70,8 @@ export type CloudShellPagesContext = {
   on: (id: FlagId) => boolean;
   route: ShellRoute;
   moreItems: MoreDestination[];
+  /** Places More leaves out that their address still opens (`lockedMoreDestinations`) */
+  lockedPlaces: MoreDestination[];
   more: (id: MoreDestinationId) => ReactNode;
   shared: ViewProps | null;
   status: Status | null;
@@ -133,7 +135,7 @@ export type CloudShellPagesContext = {
 /** The page CloudShell shows for its route. Moved out of CloudShell.tsx unchanged, so the shell
  * stays under the file-length cap; every branch draws what it drew there. */
 export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNode {
-  const { api, cloud, request, media, workspaceId, on, route, moreItems, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix } = at;
+  const { api, cloud, request, media, workspaceId, on, route, moreItems, lockedPlaces, more, shared, status, statusProblem, setStatusProblem, refreshStatus, refreshMix } = at;
   const { data, mixProblem, setMixData, shellPlayer, now, playback, refusal, output, notify, openStore, connect, sweepLapsed, stems, recipes, deviceTrack, book } = at;
   const { lucyHere, offlineShell, browserHarmonic, workspacePage, coexisting, newMember, spineDeps, setSpine, setSpineAsked, savedMixes, fileCheck, connected, mixReady, localExport, importLive } = at;
   const { remote, playWays, holdings, where, followsHere, newest, songOrder, playOn } = at;
@@ -163,7 +165,7 @@ export function CloudShellPages({ at }: { at: CloudShellPagesContext }): ReactNo
     );
   }
   if (route.page === 'more') {
-    const item = moreItems.find((place) => place.id === route.id);
+    const item = moreItems.find((place) => place.id === route.id) ?? lockedPlaces.find((place) => place.id === route.id);
     if (!item) return <NotOnThisAccount />;
     if (item.id === 'workspace') return <ThisDevice openStore={openStore}>{connect}<StemsCard enabled={stems.enabled} store={stems.store} /></ThisDevice>;
     if (item.id === 'listening_room') {

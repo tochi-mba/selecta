@@ -2,7 +2,7 @@
 id: T-20261129-2b49
 title: In the one shell the Rooms page vanishes for a plan without Rooms, even with a room open
 area: shell
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-29

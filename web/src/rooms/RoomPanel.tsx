@@ -82,8 +82,11 @@ const SAID_MS = 2500;
 /** How recently a guest joined, in seconds, for their mark to pop in as they appear. */
 const JUST_JOINED_S = 15;
 
-export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn = true, playHereOn = true, freshOnly = false, origin = window.location.origin, onPlans }: {
+export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesOn = true, displayOn = true, playHereOn = true, freshOnly = false, origin = window.location.origin, onPlans }: {
   api: Api; workspaceId: string; locked?: string; votesOn?: boolean; displayOn?: boolean; playHereOn?: boolean; origin?: string;
+  /** A plan without Rooms keeps the totals of the rooms it hosted (T-20261129-2b49): true when
+   * `rooms.recap` is off only because the plan locks Rooms (the account names its plan). */
+  pastRecaps?: boolean;
   /** ADR-0422 (rooms.nickname_confirm): a poll that overlapped one of the host's own changes is dropped. */
   freshOnly?: boolean;
   /** Opens Plan & billing, where this shell can: the used free room then offers the way there. */
@@ -211,13 +214,18 @@ export function RoomPanel({ api, workspaceId, locked, votesOn = true, displayOn 
   );
 
   if (locked && !panel) {
-    if (used) return used;
+    // the rooms this account hosted before keep their totals, above the line about the plan
+    const recaps = pastRecaps && <RoomRecap api={api} workspaceId={workspaceId} tell={tell} />;
+    if (used) return <>{recaps}{used}</>;
     const plan = `${locked[0]?.toUpperCase()}${locked.slice(1)}`;
     return (
-      <section className="room-panel room-card room-invite" aria-labelledby="room-title">
-        <h2 id="room-title">Rooms <span className="room-plan">{plan}</span></h2>
-        <p className="room-lede">Share a QR code at a party and let guests ask for songs from your library, from their own phones. Rooms are part of {plan}.</p>
-      </section>
+      <>
+        {recaps}
+        <section className="room-panel room-card room-invite" aria-labelledby="room-title">
+          <h2 id="room-title">Rooms <span className="room-plan">{plan}</span></h2>
+          <p className="room-lede">Share a QR code at a party and let guests ask for songs from your library, from their own phones. Rooms are part of {plan}.</p>
+        </section>
+      </>
     );
   }
 

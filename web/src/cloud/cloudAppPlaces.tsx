@@ -42,7 +42,7 @@ export function morePanelFor({ account, api, settingsPanel, billing, uploads, pl
       case 'account': return settingsPanel;
       case 'billing': return billing;
       case 'devices': return <SettingsLayout current="devices" places={places}><DevicesPanel api={api} workspaceId={account.workspace.id} titled={false} /></SettingsLayout>;
-      case 'rooms': return <RoomPanel api={api} workspaceId={account.workspace.id} locked={account.feature_locks.rooms} votesOn={flagOn('rooms.votes')} displayOn={flagOn('rooms.display')} playHereOn={flagOn('devices')} freshOnly={account.features['rooms.nickname_confirm'] === true} onPlans={() => navigate('/account/billing')} />;
+      case 'rooms': return <RoomPanel api={api} workspaceId={account.workspace.id} locked={account.feature_locks.rooms} pastRecaps={!!account.feature_locks['rooms.recap']} votesOn={flagOn('rooms.votes')} displayOn={flagOn('rooms.display')} playHereOn={flagOn('devices')} freshOnly={account.features['rooms.nickname_confirm'] === true} onPlans={() => navigate('/account/billing')} />;
       case 'uploads': return uploads;
       case 'workspace':
       case 'listening_room': return null;
