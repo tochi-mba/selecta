@@ -114,6 +114,10 @@ class RoomSettings:
     # Unticked for a new room (T-20261129-20f7); `host_features.learns_from_guests` reads it, and
     # with `rooms.learn_from_guests` off rooms learn as they always did.
     learn_from_guests: bool = False
+    # T-20261130-b4c0: the Rooms flags this room opened with, set from the plan at opening
+    # (`within`) and never by the host (`keeping_limits_of` keeps them). While the room runs the
+    # host keeps them even if the plan drops (`rooms.keep_opening_features`).
+    opened_with: tuple[str, ...] = ()
 
     @property
     def crate(self) -> frozenset[int] | None:
@@ -125,6 +129,7 @@ class RoomSettings:
         raw["request_mode"] = self.request_mode.value
         raw["crate_song_ids"] = None if self.crate_song_ids is None else list(self.crate_song_ids)
         raw["dedications_hidden"] = list(self.dedications_hidden)
+        raw["opened_with"] = list(self.opened_with)
         return raw
 
     @classmethod
@@ -153,6 +158,12 @@ class RoomSettings:
                 # Ids this list does not have are dropped, so a line retired later never
                 # leaves a setting nobody can clear.
                 values[field.name] = dedications.known_ids(value)
+            elif field.name == "opened_with":
+                if not isinstance(value, (list, tuple)) or not all(
+                    isinstance(item, str) for item in value
+                ):
+                    raise ValueError("opened_with must be a list of flag ids")
+                values[field.name] = tuple(sorted(set(value)))
             else:
                 values[field.name] = _number(field.name, value, float_ok=field.name == "max_hours")
         return cls(**values).checked()
@@ -177,6 +188,7 @@ class RoomSettings:
             max_guests=min(self.max_guests, entitlement.max_guests),
             max_hours=min(self.max_hours, entitlement.max_hours),
             renders_per_hour=min(self.renders_per_hour, entitlement.renders_per_hour),
+            opened_with=tuple(sorted(entitlement.room_flags)),
         ).checked()
 
     def keeping_limits_of(self, current: RoomSettings) -> RoomSettings:
@@ -187,6 +199,7 @@ class RoomSettings:
             max_guests=min(self.max_guests, current.max_guests),
             max_hours=min(self.max_hours, current.max_hours),
             renders_per_hour=min(self.renders_per_hour, current.renders_per_hour),
+            opened_with=current.opened_with,
         ).checked()
 
 

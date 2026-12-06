@@ -179,6 +179,16 @@
       "cloud_surface_kind": "headless",
       "cloud_surface_reason": "A server-side record read when a free room is claimed; no page shows it or changes with it."
     },
+    "rooms.keep_opening_features": {
+      "label": "A running room keeps the features it opened with",
+      "about": "A room keeps the Rooms features of the plan, pass or free room it opened with until it ends, even if the host's plan drops (to Plus, or to Free) while it runs. Ending the room ends them; the next room opens on the plan as it is then. Owner decision delegated 6 Dec 2026 (T-20261129-fc5c). Off, a plan change takes the features away mid-room as before.",
+      "requires": ["rooms"],
+      "modes": ["cloud"],
+      "kind": "release",
+      "owner": "rooms",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A server-side rule in the flag gate: no page shows it; the room's existing features simply stay."
+    },
     "rooms.guest_invite": {
       "label": "Host your own night link",
       "about": "After a guest's request has been accepted, their page shows one small link to SelectaDJ. It collects nothing and carries no tracking, and the host can take it off their room.",

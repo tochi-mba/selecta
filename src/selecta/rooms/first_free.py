@@ -60,6 +60,7 @@ from selecta.rooms.schema import LIVE_ROOM_STATUSES, room_free_grants, room_free
 
 FLAG = "rooms.first_free"
 MEMORY_FLAG = "rooms.first_free_memory"
+KEEP_FLAG = "rooms.keep_opening_features"
 AVAILABLE, IN_USE, USED = "available", "in_use", "used"
 # How long after the free room ends its host keeps the Rooms flags, to read how the night went.
 AFTERGLOW_SECONDS = 24 * 3600.0
@@ -159,13 +160,19 @@ def extra_flags(
 
     Two more come with them, whatever the free room says: flags an older plan version never
     gated (`plans.grandfathered_flags`, so v2 Premium keeps what v3 gives only to Pro), and
-    Pro's room flags while a Party Night Pass is live (`tiers.pass_flags`).
+    Pro's room flags while a Party Night Pass is live (`tiers.pass_flags`), and the Rooms
+    flags the workspace's running room opened with (`opened_with`), so a plan that drops while
+    a room runs takes nothing from that room until it ends (T-20261130-b4c0).
 
     `flag_on` says whether `rooms.first_free` is on for this account; it is only asked when the
     plan has no Rooms, and the ledger is only read when it says yes."""
     from selecta.rooms import tiers
 
-    kept = plans.grandfathered_flags(plan) | tiers.pass_flags(conn, workspace_id, plan, now)
+    kept = (
+        plans.grandfathered_flags(plan)
+        | tiers.pass_flags(conn, workspace_id, plan, now)
+        | opened_with(conn, workspace_id)
+    )
     if includes_rooms(plan) or not flag_on():
         return kept, None
     found = look(conn, workspace_id)
@@ -173,6 +180,25 @@ def extra_flags(
         return kept, None
     granted = found.state in (AVAILABLE, IN_USE) or found.glowing(now)
     return (kept | room_flags(plan.version) if granted else kept), found
+
+
+def opened_with(conn: Connection, workspace_id: str) -> frozenset[str]:
+    """The Rooms flags the workspace's open or locked room opened with, while it runs. Empty
+    with `rooms.keep_opening_features` off, or with no room running."""
+    try:
+        if not flags.on(KEEP_FLAG):
+            return frozenset()
+    except KeyError:
+        return frozenset()
+    raw = conn.execute(
+        sa.select(rooms.c.settings).where(
+            rooms.c.workspace_id == workspace_id, rooms.c.status.in_(LIVE_ROOM_STATUSES)
+        )
+    ).scalar()
+    found = (raw or {}).get("opened_with") if isinstance(raw, dict) else None
+    if not isinstance(found, list):
+        return frozenset()
+    return frozenset(f for f in found if isinstance(f, str) and concerns(f))
 
 
 def free_terms(own: plans.Plan | None = None) -> plans.RoomsAllowance | None:
@@ -203,6 +229,7 @@ def entitlement(
         renders_per_hour=allowance.request_renders_per_hour,
         first_free=True,
         first_free_state=AVAILABLE,
+        room_flags=room_flags(None if own is None else own.version),
     )
 
 

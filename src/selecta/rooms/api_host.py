@@ -54,6 +54,8 @@ class PairBody(BaseModel):
 
 def settings_json(settings: RoomSettings) -> dict[str, Any]:
     raw = settings.to_json()
+    # what the room opened with is the server's to keep, not a setting the host sees or sends
+    raw.pop("opened_with", None)
     if not flags.on("rooms.votes"):
         raw["votes"] = False
     # ADR-0488: a feature this build has switched off reads as off in the room's settings
