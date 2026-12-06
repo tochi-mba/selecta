@@ -2,7 +2,7 @@
 id: T-20261125-1749
 title: Read the Discogs API terms before considering it as an art or details source
 area: legal
-status: open
+status: doing
 priority: later
 who: claude
 created: 2026-11-25
