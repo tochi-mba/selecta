@@ -163,7 +163,8 @@ def test_a_sleep_timer_is_kept_on_the_session_until_pause_clears_it(engine, cloc
     # a second choice from an older look still stands: the timer is a level, like volume
     later = _press(engine, laptop, "set_sleep", {"minutes": 15}, key="sleep-2", based_on=base)
     assert later.status is CommandStatus.APPLIED
-    assert session.get_session(engine, WORKSPACE).sleep_at == pytest.approx(clock.now + 15 * 60, abs=1)
+    assert session.get_session(engine, WORKSPACE).sleep_at == pytest.approx(
+        clock.now + 15 * 60, abs=1)
     _press(engine, phone, "pause", key="pause-1")
     assert session.get_session(engine, WORKSPACE).sleep_at is None
 
