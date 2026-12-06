@@ -4,7 +4,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@te
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
-import AdminArea, { adminPageFor, PAGES } from './AdminArea';
+import AdminArea, { PAGES } from './AdminArea';
 import { libraryWords } from './CustomersPage';
 import { paramsFor } from './FlagsPage';
 import { HELP, PLAYBOOKS, TOURS } from './help';
@@ -133,9 +133,9 @@ describe('entering the console', () => {
   });
 
   it('reads the page, record and filters from the address', () => {
-    expect(adminPageFor('/admin/flags')).toBe('flags');
-    expect(adminPageFor('/admin/accounts')).toBe('customers');
-    expect(adminPageFor('/admin/nonsense')).toBe('overview');
+    expect(parseAdmin('/admin/flags').page).toBe('flags');
+    expect(parseAdmin('/admin/accounts').page).toBe('customers');
+    expect(parseAdmin('/admin/nonsense').page).toBe('overview');
     const route = parseAdmin('/admin/customers/u1/billing', '?q=jo');
     expect(route).toMatchObject({ page: 'customers', rest: ['u1', 'billing'] });
     expect(route.query.get('q')).toBe('jo');

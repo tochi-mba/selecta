@@ -55,10 +55,6 @@ export const PAGES: { id: AdminPage; label: string; needs: string; flag?: string
   { id: 'todo', label: 'To-do', needs: 'platform.dashboard.read', flag: 'admin.todo_page' },
 ];
 
-export function adminPageFor(pathname: string): AdminPage {
-  return parseAdmin(pathname).page;
-}
-
 const ENV_NAMES: Record<string, string> = { production: 'Production', staging: 'Staging', development: 'Local' };
 
 /**

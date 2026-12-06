@@ -4,7 +4,7 @@ import { useMediaQuery } from '../ui/useMediaQuery';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { Meter } from '../ui/Meter';
 import { RollingCount, useFeelOn } from '../views/feelPieces';
-import { AdminError, bytes, Reading } from './adminApi';
+import { AdminError, bytes } from './adminApi';
 import { Workers } from './JobsPage';
 import { adminPath, go } from './route';
 import { useConsole } from './safety';
