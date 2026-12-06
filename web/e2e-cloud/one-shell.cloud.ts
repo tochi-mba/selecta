@@ -119,10 +119,15 @@ test('an account with a cloud library walks the same Make a Mix, Listen, the Lib
   await nav.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Details for Song 1 / })).toBeVisible();
-  // adding music: uploading, from the side bar
-  await nav.getByRole('link', { name: 'Upload music', exact: true }).click();
+  // adding music: uploading, from the Library's Add music; with library.places on, Upload music
+  // keeps its address but has no place in the side bar (a83848cf)
+  await expect(nav.getByRole('link', { name: 'Upload music', exact: true })).toHaveCount(0);
+  await page.getByRole('main').getByRole('button', { name: 'Add music', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Upload to your cloud library' }).click();
   await expect(page).toHaveURL(/\/upload$/);
-  await expect(page.getByRole('button', { name: 'Start upload' })).toBeVisible();
+  // the Upload music page (cloud.upload_page, a5ec44fb) starts with choosing files, not Start upload
+  await expect(page.getByRole('heading', { name: 'Upload music', level: 1 })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: 'Choose files' })).toBeVisible();
 });
 
 test('a cloud library account with music on its devices switched off gets the same Make a Mix, cloud only', async ({ page, request }) => {
@@ -142,5 +147,10 @@ test('a cloud library account with music on its devices switched off gets the sa
   await shot(page, 'make-a-mix-cloud-only');
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(nav.getByRole('link', { name: 'This device', exact: true })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'Upload music', exact: true })).toBeVisible();
+  // Upload music has no side bar place (a83848cf): with no device music the Library's header links
+  // to it, as the only way music arrives
+  await expect(nav.getByRole('link', { name: 'Upload music', exact: true })).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Library', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Upload music', exact: true }).click();
+  await expect(page).toHaveURL(/\/upload$/);
 });
