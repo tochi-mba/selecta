@@ -385,6 +385,37 @@ def test_the_host_can_not_decide_on_an_unknown_request(rooms):
     _refused(Refusal.NO_SUCH_REQUEST, rooms.pass_request, HOST, opened.room.id, "nope")
 
 
+def test_taking_back_an_approval_puts_the_request_back_and_out_of_the_planner(rooms):
+    opened, guest = _room(rooms, request_mode="approve")
+    asked = rooms.request(guest.guest_token, 5).request
+    approved = rooms.approve(HOST, opened.room.id, asked.id)
+    back = rooms.take_back(HOST, opened.room.id, asked.id, "sent")
+    assert (back.status, back.approved_at, back.song_request_id) == (
+        RequestStatus.SENT, None, None)
+    assert rooms.planner.withdrawn == [approved.song_request_id]
+    # already as it was: nothing more happens
+    assert rooms.take_back(HOST, opened.room.id, asked.id, "sent") == back
+
+
+def test_taking_back_a_pass_lets_the_host_answer_again(rooms):
+    opened, guest = _room(rooms)
+    asked = rooms.request(guest.guest_token, 5).request
+    rooms.pass_request(HOST, opened.room.id, asked.id)
+    back = rooms.take_back(HOST, opened.room.id, asked.id, "accepted")
+    assert (back.status, back.reason) == (RequestStatus.ACCEPTED, None)
+    assert back.song_request_id, "handed to the planner again"
+    mine = rooms.guest_view(guest.guest_token).my_requests[0]
+    assert mine.text != "The host passed on this one"
+
+
+def test_a_played_request_can_not_be_taken_back(rooms):
+    opened, guest = _room(rooms)
+    asked = rooms.request(guest.guest_token, 5).request
+    play(rooms, asked.song_request_id)
+    _refused(Refusal.NOT_ALLOWED, rooms.take_back, HOST, opened.room.id, asked.id, "sent")
+    _refused(Refusal.NOT_ALLOWED, rooms.take_back, HOST, opened.room.id, asked.id, "played")
+
+
 # ---- what the planner and the library report back
 
 

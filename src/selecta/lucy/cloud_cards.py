@@ -177,7 +177,6 @@ REPLACED_UNDO = "A later change replaced this one, so it can't be undone here."
 NO_UNDO: dict[str, str] = {
     "mix.skipTo": "Skipping can't be undone; ask Lucy to go back to a song.",
     "room.end": "An ended room can't be opened again; open a new one.",
-    "room.requests": "A guest's song once answered can't be taken back here.",
     "playback.moveTo": "Nothing was playing on another device, so there is nowhere to move "
                        "the music back to.",
 }

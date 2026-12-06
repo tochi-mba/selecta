@@ -34,6 +34,10 @@ None of it removes or renames a field.
   it. `/done` with `applied` makes the action `undone`; with `failed` it stays `applied`, its
   `undo` reading `{"available": false, "reason": <the page's words>}`. With nothing playing
   elsewhere before the move, there is no Undo and `undo.reason` says why.
+- **Undo of guest requests.** `room.requests` keeps each answered request and what it was
+  before; its Undo puts each one back (`rooms.requesting.take_back`: a taken song leaves the
+  planner, a turned-down one waits again) while the room is open and the song has not played.
+  When none can be put back, Undo is refused with the reason.
 - **A later mix change ends an earlier one's Undo.** When a mix action is applied, any earlier
   applied mix action's `undo` becomes `{"available": false, "reason": "A later change replaced
   this one, so it can't be undone here."}`, each with its own `action.updated`.

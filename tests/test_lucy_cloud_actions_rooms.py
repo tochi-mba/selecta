@@ -165,3 +165,33 @@ def test_only_a_page_run_action_takes_a_report_from_the_page(lucy):
     refused = _press(lucy, card["id"], "done", outcome="applied")
     assert refused.status_code == 409 and refused.json()["detail"]["code"] == "not_waiting"
     assert _cards(lucy, talk)[0]["status"] == "pending"
+
+
+def test_undo_on_a_guest_request_card_puts_the_answer_back(lucy):
+    from selecta.lucy import cloud_actions_run as run
+
+    opened = lucy.open_room(ALICE)
+    room_id = opened["room"]["id"]
+    guest = lucy.guest_client()
+    assert guest.post("/api/guest/join", json={"code": opened["code"]}).status_code == 201
+    asked = guest.post(f"/api/guest/rooms/{room_id}/requests", json={"song_id": 5})
+    assert asked.status_code == 201, asked.text
+    request_id = asked.json()["request_id"]
+    ws = lucy.workspaces[ALICE]
+    env = run.Env(lucy.engine, ws, _user(lucy, ALICE), rooms=lambda: lucy.app.state.rooms)
+    done = run.room_requests(env, {"songs": [5], "decision": "decline"})
+    assert done["message"] == "Turned down 1 request."
+    assert done["undo"] == {"room_id": room_id, "requests": [[request_id, "accepted"]]}
+
+    def mine() -> dict:
+        view = guest.get(f"/api/guest/rooms/{room_id}").json()
+        return next(one for one in view["my_requests"] if one["request_id"] == request_id)
+
+    assert mine()["status"] == "passed"
+    back = run.UNDO["room.requests"](env, done["undo"])
+    assert back["message"] == "1 request is waiting for your answer again."
+    assert mine()["status"] == "accepted"
+    # once the room has ended there is nothing to take back
+    lucy.client.post(f"/api/rooms/{room_id}/end", headers=auth(ALICE))
+    with pytest.raises(run.Refusal):
+        run.UNDO["room.requests"](env, done["undo"])

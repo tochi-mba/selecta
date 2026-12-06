@@ -827,29 +827,52 @@ def room_requests(env: Env, args: dict[str, Any]) -> dict[str, Any]:
     songs = [int(one) for one in args["songs"]]
     with transaction(env.engine, env.workspace_id) as conn:
         found = conn.execute(
-            sa.select(table.c.id).where(table.c.workspace_id == env.workspace_id,
-                                        table.c.room_id == room.id,
-                                        table.c.song_id.in_(songs or [-1]),
-                                        table.c.status.in_(WAITING_REQUEST_STATUSES))
-        ).scalars().all()
+            sa.select(table.c.id, table.c.status).where(
+                table.c.workspace_id == env.workspace_id, table.c.room_id == room.id,
+                table.c.song_id.in_(songs or [-1]),
+                table.c.status.in_(WAITING_REQUEST_STATUSES))
+        ).all()
     if not found:
         raise Refusal("Those requests aren't waiting any more.", stale=True)
     take = args.get("decision") != "decline"
-    done = 0
-    for request_id in found:
+    answered: list[list[str]] = []
+    for request_id, was in found:
         try:
             if take:
                 service.approve(env.workspace_id, room.id, str(request_id))
             else:
                 service.pass_request(env.workspace_id, room.id, str(request_id))
-            done += 1
+            answered.append([str(request_id), str(was)])
         except RoomError as refused:
             log.info("Cloud Lucy: a room request was not answered: %s", refused)
-    if not done:
+    if not answered:
         raise Refusal("Those requests can't be answered just now.")
-    said = "1 request" if done == 1 else f"{done} requests"
+    said = "1 request" if len(answered) == 1 else f"{len(answered)} requests"
     return {"message": f"{'Took' if take else 'Turned down'} {said}.", "next_up": None,
-            "undo": None}
+            "undo": {"room_id": room.id, "requests": answered}}
+
+
+def undo_requests(env: Env, data: dict[str, Any]) -> dict[str, Any]:
+    """Undo of `room.requests`: each answered request goes back to what it was before
+    (`rooms.requesting.take_back`), while the room is open and the song has not played."""
+    from selecta.rooms.errors import RoomError
+
+    service = _rooms(env)
+    room = _open_room(env, service)
+    if str(data.get("room_id") or "") != str(room.id):
+        raise Refusal("That room has ended, so its requests can't be taken back.")
+    back = 0
+    for request_id, was in data.get("requests") or []:
+        try:
+            service.take_back(env.workspace_id, room.id, str(request_id), str(was))
+            back += 1
+        except RoomError as refused:
+            log.info("Cloud Lucy: a room request was not taken back: %s", refused)
+    if not back:
+        raise Refusal("Those requests were answered again or played since, so they can't be "
+                      "taken back.")
+    said = "1 request is" if back == 1 else f"{back} requests are"
+    return {"message": f"{said.capitalize()} waiting for your answer again."}
 
 
 # Playback ----------------------------------------------------------------------------------------
@@ -943,6 +966,7 @@ UNDO = {
     "mix.playNext": undo_mix, "mix.steer": undo_mix, "mix.transition": undo_mix,
     "mix.lock": undo_mix, "songs.neverPlay": undo_never, "songs.favourite": undo_favourite,
     "transitions.rate": undo_rate, "room.open": undo_room, "playback.moveTo": undo_move,
+    "room.requests": undo_requests,
 }
 """How each kind is undone. A kind not here has no Undo (`cloud_cards.NO_UNDO` says why)."""
 
