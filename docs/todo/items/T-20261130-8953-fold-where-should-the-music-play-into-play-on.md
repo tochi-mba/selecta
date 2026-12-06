@@ -2,7 +2,7 @@
 id: T-20261130-8953
 title: Fold Where should the music play? into Play on
 area: devices
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-30
