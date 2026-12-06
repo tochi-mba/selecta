@@ -52,6 +52,25 @@ Id = sa.String(36)
 Epoch = sa.Float(precision=53)
 
 
+def row_by_id(conn: Connection, table: sa.Table, row_id: str,
+              workspace_id: str | None = None) -> sa.RowMapping | None:
+    """The row of `table` with this `id`, only inside `workspace_id` when one is given; None
+    when there is none."""
+    inside = [] if workspace_id is None else [table.c.workspace_id == workspace_id]
+    query = sa.select(table).where(*inside, table.c.id == row_id)
+    return conn.execute(query).mappings().first()
+
+
+def update_in_workspace(conn: Connection, table: sa.Table, workspace_id: str, row_id: str,
+                        **values) -> None:
+    """Set `values` on the row of `table` with this `id` in `workspace_id` (none elsewhere)."""
+    conn.execute(
+        table.update()
+        .where(table.c.workspace_id == workspace_id, table.c.id == row_id)
+        .values(**values)
+    )
+
+
 def cascade_id(name: str, target: str) -> sa.Column:
     """A required, indexed id column that belongs to the row at `target` (`"table.id"`) and is
     deleted with it."""

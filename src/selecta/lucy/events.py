@@ -129,6 +129,7 @@ def announce(conversation: str, event_id: int) -> None:
 
 
 def _shape(row: sqlite3.Row) -> dict[str, Any]:
+    # an event's fields; conversations._message shares only the shape, for a message's
     return {
         "id": row["id"],
         "v": row["v"],

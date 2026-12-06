@@ -17,6 +17,8 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 
 from selecta.authz.roles import WorkspaceAction
+from selecta.coded_error import refusal
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.local_media import current_mix, recipes
 from selecta.mix_contract import MAX_SONGS, NAME_LIMIT
@@ -56,13 +58,6 @@ class RecipeDuplicate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=NAME_LIMIT)
 
 
-def _refused(error: recipes.RecipeError) -> HTTPException:
-    return HTTPException(
-        status_code=error.status,
-        detail={"code": error.code, "message": error.message, **error.extra},
-    )
-
-
 def install_routes(
     app: FastAPI,
     *,
@@ -71,9 +66,7 @@ def install_routes(
     principal_for: Callable[..., Any],
 ) -> None:
     def member(request: Request, claims: Claims, action: WorkspaceAction) -> tuple[str, str]:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims, action)
         return principal.workspace.id, principal.user.id
 
     @app.get("/api/local-media/recipes")
@@ -103,7 +96,7 @@ def install_routes(
                     )
                 }
         except recipes.RecipeError as error:
-            raise _refused(error) from error
+            raise refusal(error) from error
         except IntegrityError:
             # two sends with the same key at once: the other one made it first
             if key is None:
@@ -125,7 +118,7 @@ def install_routes(
             with transaction(engine, workspace_id) as conn:
                 return recipes.read(conn, workspace_id, mix_id)
         except recipes.RecipeError as error:
-            raise _refused(error) from error
+            raise refusal(error) from error
 
     @app.post("/api/local-media/recipes/{mix_id}/revisions")
     def edit_recipe(
@@ -149,7 +142,7 @@ def install_routes(
                 )
                 return {"mix": mix}
         except recipes.RecipeError as error:
-            raise _refused(error) from error
+            raise refusal(error) from error
 
     @app.post("/api/local-media/recipes/{mix_id}/duplicate")
     def duplicate_recipe(
@@ -167,7 +160,7 @@ def install_routes(
                     )
                 }
         except recipes.RecipeError as error:
-            raise _refused(error) from error
+            raise refusal(error) from error
 
     @app.delete("/api/local-media/recipes/{mix_id}", status_code=204)
     def delete_recipe(
@@ -182,7 +175,7 @@ def install_routes(
                 # ADR-0475 R8: a deleted mix is no longer current on any device
                 current_mix.forget_deleted(conn, workspace_id, mix_id)
         except recipes.RecipeError as error:
-            raise _refused(error) from error
+            raise refusal(error) from error
 
     # ADR-0475 R8: the account's current mix, the same on every device
     @app.get("/api/local-media/current")

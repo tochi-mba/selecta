@@ -636,6 +636,7 @@ def rename_draft(conn: Conn, draft: int, name: str) -> str:
 
 
 def _as_saved(row) -> dict:
+    # a saved mix's fields; business.orgs._org shares only the shape, for an organisation's
     return {
         "id": row["id"],
         "name": row["name"],

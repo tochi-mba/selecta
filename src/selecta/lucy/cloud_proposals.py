@@ -26,6 +26,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.coded_error import CodedError
 from selecta.local_media import current_mix, recipes, store
 from selecta.lucy.cloud_schema import lucy_cloud_proposals as proposals
 from selecta.persistence import db_now, new_id
@@ -33,12 +34,8 @@ from selecta.persistence import db_now, new_id
 APPROVAL_SECONDS = 300
 
 
-class ProposalError(Exception):
-    def __init__(self, code: str, message: str, status: int = 400) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.status = status
+class ProposalError(CodedError):
+    pass
 
 
 def _iso(epoch: float) -> str:

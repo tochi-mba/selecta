@@ -35,7 +35,7 @@ from selecta.authz.schema import role_assignments
 from selecta.authz.scopes import ResourceRef, Scope
 from selecta.identity.accounts import revoke_sessions
 from selecta.identity.schema import users
-from selecta.persistence import db_now, new_id
+from selecta.persistence import db_now, new_id, row_by_id
 
 BOOTSTRAP_ISSUER = "bootstrap"
 
@@ -92,11 +92,7 @@ def _refuse_above_own(conn: Connection, actor: Actor, role: StaffRole, user_id: 
 
 
 def get_assignment(conn: Connection, assignment_id: str) -> Assignment:
-    row = (
-        conn.execute(sa.select(role_assignments).where(role_assignments.c.id == assignment_id))
-        .mappings()
-        .first()
-    )
+    row = row_by_id(conn, role_assignments, assignment_id)
     if row is None:
         raise ActionNotFound(f"no role assignment {assignment_id}")
     return Assignment.from_row(row)

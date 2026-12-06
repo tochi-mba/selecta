@@ -17,6 +17,7 @@ closing instant through `hours_hook`, while `business.schedules` is on.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from typing import Any
@@ -77,6 +78,16 @@ class StayLateIn(BaseModel):
 
 def staff_role(_engine: Engine, _claims: Claims, _workspace_id: str, _venue_id: str) -> str:
     return "staff"
+
+
+def scoped_workspace(engine: Engine, principal_for: Callable[..., Any], request: Request,
+                     claims: Claims) -> str:
+    """The request's organisation workspace, with the caller's user id kept on the request for
+    the audit trail. The hours and zone routes both start here."""
+    principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+    user = getattr(getattr(principal, "user", None), "id", None)
+    request.state.user_id = user or user_id_of(engine, claims)
+    return principal.workspace.id
 
 
 def user_id_of(engine: Engine, claims: Claims) -> str:
@@ -228,11 +239,7 @@ def install_routes(
 ) -> None:
     hours_hook.set_next_closing_at(next_closing_at)
 
-    def scope(request: Request, claims: Claims) -> str:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        user = getattr(getattr(principal, "user", None), "id", None)
-        request.state.user_id = user or user_id_of(engine, claims)
-        return principal.workspace.id
+    scope = functools.partial(scoped_workspace, engine, principal_for)
 
     def manager(claims: Claims, workspace_id: str, venue_id: str) -> str:
         role = role_for(engine, claims, workspace_id, venue_id)

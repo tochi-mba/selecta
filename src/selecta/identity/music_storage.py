@@ -24,6 +24,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.coded_error import CodedError
 from selecta.identity.schema import workspaces
 from selecta.identity.storage_mode_schema import (
     ITEM_STATES,
@@ -53,12 +54,8 @@ HOSTED_JOB_TYPES = ("analyse.song", "seam.render", "export.render")
 TOPIC = "workspace.storage_mode_changed"
 
 
-class StorageModeError(ValueError):
-    def __init__(self, code: str, message: str, status: int = 400) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.status = status
+class StorageModeError(CodedError, ValueError):
+    pass
 
 
 def stored_state(conn: Connection, workspace_id: str) -> tuple[str | None, int]:

@@ -324,6 +324,17 @@ def recount_votes(conn: Connection, request_ids: Iterable[str]) -> None:
     conn.execute(sa.update(room_requests).where(room_requests.c.id.in_(ids)).values(votes=count))
 
 
+def in_room(table: sa.Table, room: Room) -> tuple:
+    """The where-clause of one room's rows in `table`: its workspace and its room."""
+    return (table.c.workspace_id == room.workspace_id, table.c.room_id == room.id)
+
+
+def row_in_room(conn: Connection, table: sa.Table, room: Room, row_id: str):
+    """The row of `table` with this id in `room`, or None."""
+    query = sa.select(table).where(*in_room(table, room), table.c.id == row_id)
+    return conn.execute(query).mappings().first()
+
+
 def passes_unique(conn: Connection, statement: sa.Executable) -> bool:
     """Run a write in a savepoint. False if a unique rule refused it; the transaction lives on."""
     try:

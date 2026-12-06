@@ -49,7 +49,7 @@ from selecta.authz.errors import (
 from selecta.authz.schema import dangerous_actions
 from selecta.authz.scopes import PLATFORM_RESOURCE, ResourceRef
 from selecta.identity.schema import session_revocations, users
-from selecta.persistence import db_now, lock_rows, new_id
+from selecta.persistence import db_now, lock_rows, new_id, row_by_id
 
 DELAY_SECONDS = 15 * 60
 EXPIRY_SECONDS = 24 * 3600
@@ -241,11 +241,7 @@ def two_person_mode(conn: Connection, now: float | None = None) -> bool:
 
 
 def get(conn: Connection, action_id: str) -> DangerousAction:
-    row = (
-        conn.execute(sa.select(dangerous_actions).where(dangerous_actions.c.id == action_id))
-        .mappings()
-        .first()
-    )
+    row = row_by_id(conn, dangerous_actions, action_id)
     if row is None:
         raise ActionNotFound(f"no dangerous action {action_id}")
     return DangerousAction.from_row(row)

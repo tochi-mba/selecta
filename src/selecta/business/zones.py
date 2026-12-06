@@ -14,7 +14,7 @@ from sqlalchemy.engine import Connection
 from selecta.business import venues as venue_store
 from selecta.business.errors import NameTaken, NotFound
 from selecta.business.schema import venues, zones
-from selecta.persistence import new_id
+from selecta.persistence import new_id, row_by_id, update_in_workspace
 
 ARCHIVE_WHEN = ("now", "closing")
 
@@ -27,6 +27,7 @@ def _name(name: str) -> str:
 
 
 def _zone(row) -> dict:
+    # a zone's own fields; venues._venue shares only the shape, for a venue's fields
     return {
         "id": row["id"],
         "workspace_id": row["workspace_id"],
@@ -79,13 +80,7 @@ def create(conn: Connection, workspace_id: str, venue_id: str, *, name: str, now
 
 def get(conn: Connection, workspace_id: str, zone_id: str) -> dict:
     """The zone (archived ones included), or NotFound when missing or in another workspace."""
-    row = (
-        conn.execute(
-            sa.select(zones).where(zones.c.workspace_id == workspace_id, zones.c.id == zone_id)
-        )
-        .mappings()
-        .first()
-    )
+    row = row_by_id(conn, zones, zone_id, workspace_id)
     if row is None:
         raise NotFound("zone not found")
     return _zone(row)
@@ -107,11 +102,7 @@ def list_zones(
 
 
 def _update(conn: Connection, workspace_id: str, zone_id: str, **values) -> dict:
-    conn.execute(
-        zones.update()
-        .where(zones.c.workspace_id == workspace_id, zones.c.id == zone_id)
-        .values(**values)
-    )
+    update_in_workspace(conn, zones, workspace_id, zone_id, **values)
     return get(conn, workspace_id, zone_id)
 
 

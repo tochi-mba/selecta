@@ -12,6 +12,7 @@ the planned move into each), so the same songs always mean the same rendered sea
 
 from __future__ import annotations
 
+import functools
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -26,6 +27,7 @@ from selecta.admin.state import DbWorkControls
 from selecta.authz.roles import WorkspaceAction
 from selecta.business.weight import business_policy
 from selecta.hosted_context import RECENT_MOVES
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.scheduling.policy import Lane
 from selecta.storage.artifacts import Buckets, R2ArtifactStore
@@ -130,11 +132,7 @@ def install_routes(
         controls=DbWorkControls(),
     ))
 
-    def principal(request: Request, claims: Claims, action: WorkspaceAction):
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not found.can(action):
-            raise HTTPException(403, detail={"code": "not_allowed"})
-        return found
+    principal = functools.partial(allowed_principal, principal_for, engine)
 
     def read_object(key: str, destination: Path) -> Path:
         client = object_client_factory()

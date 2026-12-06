@@ -147,7 +147,9 @@ class StaticZones:
         )
 
 
-def _bz1_tables() -> tuple[sa.Table | None, sa.Table | None]:
+def org_tables() -> tuple[sa.Table | None, sa.Table | None]:
+    """BZ-1's `venues` and `zones` tables, (None, None) in a build without them. Shared with
+    `business.access.directory`."""
     try:
         from selecta.business import schema as org_schema  # BZ-1
     except ImportError:
@@ -155,7 +157,8 @@ def _bz1_tables() -> tuple[sa.Table | None, sa.Table | None]:
     return getattr(org_schema, "venues", None), getattr(org_schema, "zones", None)
 
 
-def _first(table: sa.Table, *names: str) -> sa.Column | None:
+def first_column(table: sa.Table, *names: str) -> sa.Column | None:
+    """The first of these columns the table has, or None."""
     for name in names:
         if name in table.c:
             return table.c[name]
@@ -181,14 +184,14 @@ class SqlZones:
     zone is open and BZ-5's rules for a volume cap and scope, when those exist."""
 
     def _query(self, conn: Connection, where) -> list[ZoneInfo]:
-        venues, zones = _bz1_tables()
+        venues, zones = org_tables()
         if venues is None or zones is None:
             return []
-        tz = _first(venues, "timezone", "time_zone", "tz")
-        status = _first(zones, "status")
-        venue_status = _first(venues, "status")
-        home = _first(zones, "home_device_id")
-        standby = _first(zones, "standby_device_id")
+        tz = first_column(venues, "timezone", "time_zone", "tz")
+        status = first_column(zones, "status")
+        venue_status = first_column(venues, "status")
+        home = first_column(zones, "home_device_id")
+        standby = first_column(zones, "standby_device_id")
         columns = [
             zones.c.id.label("zone_id"),
             zones.c.workspace_id.label("workspace_id"),
@@ -290,7 +293,7 @@ class SqlZones:
         home_device_id: str | None,
         standby_device_id: str | None,
     ) -> None:
-        _venues, zones = _bz1_tables()
+        _venues, zones = org_tables()
         if zones is None:
             return
         values = {}

@@ -28,6 +28,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.coded_error import CodedError
 from selecta.local_media import store
 from selecta.local_media.recipe_schema import local_recipes
 from selecta.mix_contract import (
@@ -65,13 +66,8 @@ Pair = tuple[str, str]
 _KEYED = uuid.UUID("5b1c2f0e-6a7d-4c2e-9f3a-0d8e7b6a5c41")
 
 
-class RecipeError(Exception):
-    def __init__(self, code: str, message: str, status: int = 400, **extra: Any) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.status = status
-        self.extra = extra
+class RecipeError(CodedError):
+    pass
 
 
 def _songs(conn: Connection, workspace_id: str, song_ids: Sequence[int]) -> list[SongRef]:

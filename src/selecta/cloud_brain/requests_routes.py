@@ -19,19 +19,19 @@ ahead renders on the Desktop's server, so Cloud has no route for it: the device 
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from typing import Any
 
-import numpy as np
 import sqlalchemy as sa
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import Field
 
-from selecta import mix
+from selecta import mix, route_answers
 from selecta import requests as song_requests
 from selecta.authz.roles import WorkspaceAction
 from selecta.cloud_brain import request_planning
-from selecta.cloud_brain.mixes_routes import FLAGS, MOST_SONGS, SongId, _Open, _Strict, payload
+from selecta.cloud_brain.mixes_routes import MOST_SONGS, SongId, _Open, _Strict, mix_store, payload
 from selecta.engine_store import EngineStore
 from selecta.engine_store.mixes import StoreMixes
 from selecta.engine_store.requests import StoreRequests
@@ -102,19 +102,6 @@ def _number(request_id: str) -> int:
     return int(request_id)
 
 
-def _snapshot(mixes: StoreMixes, body: PlaybackBody) -> tuple[list[tuple], int]:
-    """routes/song_requests.request_snapshot, word for word."""
-    items = mix._items(mixes)
-    order = [item[0] for item in items]
-    if order != body.order or not 0 <= body.position < len(order):
-        raise HTTPException(409, "The mix changed. Reconsidering requests.")
-    if body.phase not in {"playing", "paused"}:
-        raise HTTPException(409, "Requests wait until a mix is playing or paused.")
-    if not np.isfinite(body.seconds_left) or body.seconds_left < 8:
-        raise HTTPException(409, "The next handover is too close. Waiting for a safe place.")
-    return items, min(body.position + 1, len(order) - 1)
-
-
 def install(
     app: FastAPI,
     *,
@@ -125,24 +112,8 @@ def install(
     rules: Any = None,
 ) -> None:
     """Mount the request routes for Cloud accounts."""
-    from selecta.engine_store import mix_import
 
-    def store_for(request: Request, claims: Claims, action: WorkspaceAction) -> EngineStore:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
-        if rules is not None:
-            from selecta.flags import cloud_gate
-            from selecta.persistence import transaction
-
-            with transaction(engine, principal.workspace.id) as connection:
-                for flag_id in FLAGS:
-                    cloud_gate.require(connection, principal, flag_id, rules)
-        store = EngineStore(engine, principal.workspace.id)
-        # the account's mix is the one its mix routes answer with, recipes brought in first
-        mix_import.import_recipes(store)
-        mix_import.import_cloud_mixes(store)
-        return store
+    store_for = functools.partial(mix_store, engine, principal_for, rules)
 
     def writing(request: Request, claims: Claims):
         return _Open(store_for(request, claims, WorkspaceAction.MIXES_EDIT), write=True)
@@ -160,7 +131,7 @@ def install(
             rows = request_rows(mixes)
             if not rows:
                 return [], [], [], 0
-            items, protected = _snapshot(mixes, body)
+            items, protected = route_answers.request_snapshot(mixes, body)
             in_mix = {item[0] for item in items}
             settled = [row for row in rows if row["available"] and row["song_id"] in in_mix]
             if settle:

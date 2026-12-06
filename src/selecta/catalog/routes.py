@@ -39,6 +39,7 @@ from selecta import flags
 from selecta.authz.roles import WorkspaceAction
 from selecta.catalog import service
 from selecta.catalog.schema import catalog_art
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 
@@ -111,9 +112,7 @@ def install_routes(
 
 
     def who(request: Request, claims: Claims, action: WorkspaceAction):
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        principal = allowed_principal(principal_for, engine, request, claims, action)
         return principal.workspace.id, principal.user.id
 
     @app.post("/api/catalog/art")

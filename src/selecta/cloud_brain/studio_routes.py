@@ -24,6 +24,7 @@ from selecta.business.weight import business_policy
 from selecta.cloud_brain.mixes_routes import FLAGS as MIX_FLAGS
 from selecta.cloud_brain.mixes_routes import _check_order, _Open, cloud_state, payload
 from selecta.engine_store import EngineStore
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
 from selecta.storage.artifacts import Buckets
@@ -81,9 +82,7 @@ def install(
         action: WorkspaceAction,
         extra_flags: tuple[str, ...] = ("stem_studio",),
     ):
-        found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not found.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
+        found = allowed_principal(principal_for, engine, request, claims, action)
         if rules is not None:
             from selecta.flags import cloud_gate
 

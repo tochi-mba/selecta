@@ -26,7 +26,7 @@ from sqlalchemy.engine import Connection
 from selecta.persistence import new_id
 from selecta.rooms.ports import NowPlaying
 from selecta.rooms.social_schema import room_plays
-from selecta.rooms.store import Room, passes_unique
+from selecta.rooms.store import Room, in_room, passes_unique, row_in_room
 
 BLEND_WINDOW_SECONDS = 45.0  # how long after a song starts its blend can be loved
 LATE_TAP_SECONDS = 15.0  # a tap for the song that just ended still counts this long
@@ -77,15 +77,11 @@ def _play(conn: Connection, row: Mapping[str, Any]) -> Play:
 
 
 def _mine(room: Room) -> tuple[Any, ...]:
-    return (room_plays.c.workspace_id == room.workspace_id, room_plays.c.room_id == room.id)
+    return in_room(room_plays, room)
 
 
 def load_play(conn: Connection, room: Room, play_id: str) -> Play | None:
-    row = (
-        conn.execute(sa.select(room_plays).where(*_mine(room), room_plays.c.id == play_id))
-        .mappings()
-        .first()
-    )
+    row = row_in_room(conn, room_plays, room, play_id)
     return None if row is None else _play(conn, row)
 
 

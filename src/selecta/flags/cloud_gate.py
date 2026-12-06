@@ -235,6 +235,19 @@ def account_decisions(
     }
 
 
+def gated_workspace(engine, principal_for, rules: RulesCache, request, claims,
+                    gate: str | None = None) -> str:
+    """The request's workspace (`X-Workspace-ID`) for `claims`, refused unless `gate` is on for
+    the account when a gate is named. The Rooms host and social routes both start here."""
+    found = principal_for(engine, claims, request.headers.get("x-workspace-id"))
+    if gate is not None:
+        from selecta.persistence import transaction
+
+        with transaction(engine, found.workspace.id) as conn:
+            require(conn, found, gate, rules)
+    return found.workspace.id
+
+
 def require(conn: Connection, principal, flag_id: str, rules: RulesCache) -> None:
     """Refuse unless this account may use `flag_id` now."""
     _refuse_unless_on(decide(conn, principal, flag_id, rules), flag_id)

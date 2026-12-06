@@ -25,6 +25,7 @@ routes take no account token and are left alone too.
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
 import re
 from collections.abc import Callable
@@ -127,12 +128,9 @@ def _keep(engine: Engine, workspace_id: str, hashed: str, response: Response | N
 
 
 def install(app: FastAPI, on: Callable[[], bool] | None = None) -> None:
-    def enabled() -> bool:
-        if on is not None:
-            return on()
-        from selecta import flags
+    from selecta import flags
 
-        return flags.on_if_known(FLAG)
+    enabled = on if on is not None else functools.partial(flags.on_if_known, FLAG)
 
     @app.middleware("http")
     async def idempotent_writes(request: Request, call_next):

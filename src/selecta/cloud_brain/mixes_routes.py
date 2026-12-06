@@ -20,6 +20,7 @@ open device as `mix.current` (`cloud_brain.mix_current`).
 
 from __future__ import annotations
 
+import functools
 import json
 from collections.abc import Callable
 from typing import Any
@@ -29,11 +30,12 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from selecta import flags, mix
+from selecta import flags, mix, route_answers
 from selecta.authz.roles import WorkspaceAction
 from selecta.cloud_brain import mix_current
 from selecta.engine_store import EngineStore
 from selecta.engine_store.mixes import StoreMixes
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 
 FLAGS = ("cloud.brain", "cloud.account_mixes")
@@ -363,6 +365,29 @@ def reordered(before: list[tuple], songs: list[int]) -> list[tuple]:
     ]
 
 
+def mix_store(engine: Any, principal_for: Callable[..., Any], rules: Any, request: Request,
+              claims: Claims, action: WorkspaceAction) -> EngineStore:
+    """The account's engine store for a mix or request route (`requests_routes` too): the
+    caller allowed `action`, every one of `FLAGS` on for the account when there are flag rules,
+    and its recipes and uploaded-music mixes brought in as drafts first, once."""
+    from selecta.engine_store import mix_import
+
+    principal = allowed_principal(principal_for, engine, request, claims, action)
+    if rules is not None:
+        from selecta.flags import cloud_gate
+        from selecta.persistence import transaction
+
+        with transaction(engine, principal.workspace.id) as connection:
+            for flag_id in FLAGS:
+                cloud_gate.require(connection, principal, flag_id, rules)
+    store = EngineStore(engine, principal.workspace.id)
+    mix_import.import_recipes(store)
+    # an uploaded-music account's /cloud-mixes come in as drafts the same way, once; the Cloud
+    # mix revisions themselves are never changed
+    mix_import.import_cloud_mixes(store)
+    return store
+
+
 def install(
     app: FastAPI,
     *,
@@ -373,14 +398,8 @@ def install(
     **_unused: Any,
 ) -> None:
     """Mount the mix and draft routes for Cloud accounts."""
-    from selecta.engine_store import mix_import
 
-    @app.exception_handler(MixChanged)
-    def mix_changed(_request: Request, _problem: MixChanged) -> JSONResponse:
-        return JSONResponse(
-            {"detail": "This mix has just changed, so nothing was done.", "code": "mix_changed"},
-            status_code=409,
-        )
+    app.add_exception_handler(MixChanged, route_answers.mix_changed)
 
     @app.exception_handler(mix.NoSuchDraft)
     def draft_gone(_request: Request, _problem: mix.NoSuchDraft) -> JSONResponse:
@@ -390,23 +409,7 @@ def install(
     def refused(_request: Request, problem: _Refused) -> JSONResponse:
         return problem.response
 
-    def store_for(request: Request, claims: Claims, action: WorkspaceAction) -> EngineStore:
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
-        if rules is not None:
-            from selecta.flags import cloud_gate
-            from selecta.persistence import transaction
-
-            with transaction(engine, principal.workspace.id) as connection:
-                for flag_id in FLAGS:
-                    cloud_gate.require(connection, principal, flag_id, rules)
-        store = EngineStore(engine, principal.workspace.id)
-        mix_import.import_recipes(store)
-        # an uploaded-music account's /cloud-mixes come in as drafts the same way, once; the
-        # Cloud mix revisions themselves are never changed
-        mix_import.import_cloud_mixes(store)
-        return store
+    store_for = functools.partial(mix_store, engine, principal_for, rules)
 
     def reading(request: Request, claims: Claims):
         return _Open(store_for(request, claims, WorkspaceAction.MIXES_READ), write=False)

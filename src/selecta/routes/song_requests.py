@@ -8,10 +8,9 @@ import sqlite3
 import threading
 import time
 
-import numpy as np
 from fastapi import HTTPException
 
-from selecta import db, mix
+from selecta import db, mix, route_answers
 from selecta import requests as song_requests
 from selecta.api_common import (
     HEARD_BEFORE_A_REQUEST,
@@ -81,17 +80,6 @@ def add_routes(app, ctx) -> None:
                 row["seconds"] = ready_in.get(row["song_id"])
         return rows
 
-    def request_snapshot(conn, body: RequestPlayback):
-        items = mix._items(conn)
-        order = [item[0] for item in items]
-        if order != body.order or not 0 <= body.position < len(order):
-            raise HTTPException(409, "The mix changed. Reconsidering requests.")
-        if body.phase not in {"playing", "paused"}:
-            raise HTTPException(409, "Requests wait until a mix is playing or paused.")
-        if not np.isfinite(body.seconds_left) or body.seconds_left < 8:
-            raise HTTPException(409, "The next handover is too close. Waiting for a safe place.")
-        return items, min(body.position + 1, len(order) - 1)
-
     request_asks: dict[int, set[str]] = {}
 
     request_dead_ends: set[tuple[int, int]] = set()
@@ -149,7 +137,7 @@ def add_routes(app, ctx) -> None:
                 request_asks.clear()
                 only_what_requests_need()
                 return {"requests": []}
-            items, protected = request_snapshot(conn, body)
+            items, protected = route_answers.request_snapshot(conn, body)
             # one that's been put in the mix by hand has got what it wanted
             order = {item[0] for item in items}
             settled = [row for row in rows if row["available"] and row["song_id"] in order]
@@ -460,7 +448,7 @@ def add_routes(app, ctx) -> None:
     @app.post("/api/requests/insert")
     def insert_request(body: RequestOfferAction) -> dict:
         with request_guard, connect() as conn:
-            items, protected = request_snapshot(conn, body)
+            items, protected = route_answers.request_snapshot(conn, body)
             offer = request_offers.get(body.offer)
             if offer is None or offer["expires"] < time.time() or offer["items"] != items:
                 raise HTTPException(409, "The prepared placement changed. Finding another.")

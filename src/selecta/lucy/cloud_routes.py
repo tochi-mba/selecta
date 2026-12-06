@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 
 from selecta.ai import gateway, usage_units
 from selecta.authz.roles import WorkspaceAction
+from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.lucy import (
     cloud_agent,
@@ -241,10 +242,7 @@ def install_routes(
                                        cloud_settings.choices(conn, principal.user.id))
 
     def who(request: Request, claims: Claims, action=WorkspaceAction.MIXES_READ):
-        principal = principal_for(engine, claims, request.headers.get("x-workspace-id"))
-        if not principal.can(action):
-            raise HTTPException(status_code=403, detail={"code": "not_allowed"})
-        return principal
+        return allowed_principal(principal_for, engine, request, claims, action)
 
     def mine(conn, principal, conversation_id: str):
         try:
