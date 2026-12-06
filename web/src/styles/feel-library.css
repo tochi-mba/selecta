@@ -187,8 +187,9 @@
 .library-rows .song-name:has(.library-batch-check) > .lw-preview-at { inset-inline-start: calc(44px + var(--space-2)); }
 :root[data-density='compact'] .library-rows:not(.library-cards) .song-name > .lw-preview-at { inline-size: var(--space-5); }
 .library-rows.library-cards .lw-preview-at { display: none; }
-.library-rows :is(.lw-row, .song-row):is(:hover, :focus-within) .lw-preview-at,
+.library-rows :is(.lw-row, .song-row):focus-within .lw-preview-at,
 .library-rows .lw-preview-at[data-previewing] { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .library-rows :is(.lw-row, .song-row):hover .lw-preview-at { opacity: 1; } }
 @media (hover: none) { .library-rows .lw-preview-at { opacity: 1; } }
 .library-rows .lw-preview {
   display: grid;
@@ -203,7 +204,7 @@
   color: var(--text);
   background: color-mix(in srgb, var(--surface) 55%, transparent);
 }
-.library-rows .lw-preview-bars { display: flex; align-items: flex-end; gap: 2px; block-size: 60%; pointer-events: none; }
+.library-rows .lw-preview-bars { display: flex; align-items: flex-end; gap: var(--space-hair); block-size: 60%; pointer-events: none; }
 .library-rows .lw-preview-bars > i { inline-size: 3px; block-size: 100%; background: var(--motif, currentColor); transform-origin: bottom; transform: scaleY(0.2); }
 .library-rows .lw-preview-at[data-previewing] .lw-preview { background: color-mix(in srgb, var(--surface) 25%, transparent); }
 @media (forced-colors: active) {

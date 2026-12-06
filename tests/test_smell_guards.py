@@ -47,7 +47,11 @@ def _is_flag_read(node: ast.expr) -> bool:
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
         owner = node.func.value
         return node.func.attr == "on" and isinstance(owner, ast.Name) and owner.id == "flags"
-    if isinstance(node, ast.Attribute) and node.attr == "on" and isinstance(node.value, ast.Subscript):
+    if (
+        isinstance(node, ast.Attribute)
+        and node.attr == "on"
+        and isinstance(node.value, ast.Subscript)
+    ):
         call = node.value.value
         return (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
                 and call.func.attr == "effective")

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useVisiblePoll } from '../ui/useVisiblePoll';
 import { apiOrigin } from './api';
 
 /** One banner staff published in the console (GET /api/status-banner, src/selecta/admin). */
@@ -31,18 +32,24 @@ export async function fetchStatusBanner(fetcher: typeof fetch = fetch): Promise<
 }
 
 /** cloud.status_banner: the banner staff publish from the console's Communications page, asked
- * for when the shell opens and every few minutes after. Null when there is none, the flag is off or
- * the service cannot say. */
+ * for when the shell opens and every few minutes after while the page is on screen (useVisiblePoll:
+ * nothing is asked while the tab is hidden, and once at once on return). Null when there is none,
+ * the flag is off or the service cannot say. */
 export function useStatusBanner(on: boolean, fetcher?: typeof fetch): StatusBanner | null {
   const [banner, setBanner] = useState<StatusBanner | null>(null);
+  // false once the flag goes off or the shell closes, so a late answer is dropped
+  const live = useRef(false);
+  const load = useCallback(
+    () => fetchStatusBanner(fetcher).then((next) => { if (live.current) setBanner(next); }),
+    [fetcher],
+  );
   useEffect(() => {
+    live.current = on;
     if (!on) { setBanner(null); return undefined; }
-    let live = true;
-    const load = () => { void fetchStatusBanner(fetcher).then((next) => { if (live) setBanner(next); }); };
-    load();
-    const timer = window.setInterval(load, STATUS_BANNER_POLL_MS);
-    return () => { live = false; window.clearInterval(timer); };
-  }, [on, fetcher]);
+    void load();
+    return () => { live.current = false; };
+  }, [on, load]);
+  useVisiblePoll(load, STATUS_BANNER_POLL_MS, on);
   return banner;
 }
 
