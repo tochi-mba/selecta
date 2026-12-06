@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from selecta import db, flags
 from selecta.analysis import refresh as features_refresh
 from selecta.api_common import (
+    ALBUM_YEAR_SORTS,
     CAMELOT,
     FIRST_LOOK_SECONDS,
     HIGHEST_TEMPO,
@@ -37,6 +38,15 @@ from selecta.library.search_cache import RankedSearches
 
 LYRICS_KEY = "lyrics_lookup_in_progress"
 """library.scan_resume: set while a lyric lookup runs; left after a restart, it is offered again."""
+
+
+def _album_year(row) -> dict:
+    """library.album_year: the album and four-digit year the file's tags gave, else nothing."""
+    if not flags.on("library.album_year"):
+        return {}
+    year = str(row["year"] or "").strip()[:4]
+    return {"album": (row["album"] or "").strip() or None,
+            "year": int(year) if year.isdigit() else None}
 
 
 class BatchEntry(BaseModel):
@@ -539,6 +549,8 @@ def add_routes(app, ctx) -> None:
         q = q.strip()
         if len(q) > 128:
             raise HTTPException(400, "Search must be 128 characters or fewer.")
+        if sort in ALBUM_YEAR_SORTS and not flags.on("library.album_year"):
+            sort = "title"
         order = SORTS.get(sort, SORTS["title"])
         limit = min(max(limit, 1), 200)
         with connect() as raw, library_rows.reading(raw) as conn:
@@ -636,7 +648,8 @@ def add_routes(app, ctx) -> None:
                 page_where += f" AND {order} >= ? AND ({order} > ? OR s.id > ?)"
                 page_params += [value, value, last]
             rows = conn.execute(
-                "SELECT s.id,s.artist,s.title,s.genre,s.duration,s.is_music,s.set_aside_reason,"  # noqa: S608
+                "SELECT s.id,s.artist,s.title,s.genre,s.album,s.year,s.duration,s.is_music,"  # noqa: S608
+                "s.set_aside_reason,"
                 "s.path,s.processing_priority,s.music_override,"
                 "COALESCE(o.bpm,a.bpm) bpm,COALESCE(o.camelot,a.camelot) camelot,"
                 "a.bpm detected_bpm,a.camelot detected_camelot,o.bpm override_bpm,"
@@ -654,6 +667,7 @@ def add_routes(app, ctx) -> None:
                     "artist": row["artist"],
                     "title": row["title"],
                     "genre": row["genre"],
+                    **_album_year(row),
                     "duration": row["duration"],
                     "bpm": row["bpm"],
                     "camelot": row["camelot"],

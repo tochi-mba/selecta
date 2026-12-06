@@ -49,12 +49,16 @@ const FILTERS: ({ name: string; label: string; measures?: true; browserOnly?: tr
   { name: 'favourites', label: 'Favourites', flag: 'learning.favourites', browserOnly: true },
 ];
 
-const SORTS = [
+const ALL_SORTS: ({ name: string; label: string } & Gate)[] = [
   { name: 'title', label: 'Title' },
   { name: 'artist', label: 'Artist' },
+  // library.album_year: from the files' own tags
+  { name: 'album', label: 'Album', flag: 'library.album_year' },
+  { name: 'year', label: 'Year', flag: 'library.album_year' },
   { name: 'tempo', label: 'Tempo' },
   { name: 'recent', label: 'Newest first' },
 ];
+const shownSorts = () => visible(ALL_SORTS);
 
 const PAGE_SIZE = 100;
 // the server's own limit on one page, which keeps refreshing what's on screen cheap
@@ -693,7 +697,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
           filters={placed ? chipsFor(placed) : shownFilters.filter((option) => analysisAvailable || !option.measures).map((option) => ({ name: option.name, label: option.name === 'all' ? 'All' : option.name === 'ready' ? (browser.cloudOnly ? 'Plays here' : 'On this device') : option.label }))}
           pressed={placed ? (name) => chipsFor(placed).some((chip) => chip.name === name && chip.pressed) : undefined}
           filter={filter} onFilter={(name) => setAddressQuery(placed ? { ...pressPlace(placed, name), pages: null } : { show: name === 'all' ? null : name, pages: null }, { push: true })}
-          sorts={placed ? placeSorts(SORTS.filter((option) => option.name !== 'tempo'), placed) : SORTS.filter((option) => analysisAvailable || option.name !== 'tempo')} sort={sort}
+          sorts={placed ? placeSorts(shownSorts().filter((option) => option.name !== 'tempo'), placed) : shownSorts().filter((option) => analysisAvailable || option.name !== 'tempo')} sort={sort}
           onSort={(name) => setAddressQuery({ sort: name === 'title' ? null : name, pages: null }, { push: true })}
           cards={cardLayout} onCards={(cards) => changeLayout(cards ? 'cards' : 'list')} cardsOffered={on('library.card_view')} />
       )}
@@ -702,7 +706,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
         <label className="library-sort">
           Sort by
           <select value={sort} onChange={(event) => setAddressQuery({ sort: event.target.value === 'title' ? null : event.target.value, pages: null }, { push: true })}>
-            {SORTS.map((option) => <option key={option.name} value={option.name}>{option.label}</option>)}
+            {shownSorts().map((option) => <option key={option.name} value={option.name}>{option.label}</option>)}
           </select>
         </label>
         <div className="row library-density" role="group" aria-label="Row size">

@@ -149,6 +149,14 @@
       "surfaces": ["mixes", "workshop.analysis", "cloud.library"],
       "kind": "release",
       "owner": "library"
+    },
+    "library.album_year": {
+      "label": "Sort and filter by album and year",
+      "about": "The Library's Sort menu adds Album and Year (oldest first, songs with no year last), each row in Cloud names its album and year where the file's tags gave them, and a search for a year or an album finds those songs. Album and year come from the files' own tags; nothing is guessed. Off: the Library sorts by title, artist, tempo and newest as before, and rows name no album or year.",
+      "surfaces": ["library", "cloud.library"],
+      "default": true,
+      "kind": "release",
+      "owner": "library"
     }
   }
 }

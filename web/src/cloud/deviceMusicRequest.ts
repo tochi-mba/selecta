@@ -1,4 +1,5 @@
 import { ApiError, LibraryPage, LibrarySong, MixData, Request, SongAvailability, Status, type CloudCopy } from '../api';
+import { flagOn } from '../flags';
 import { cloudBySong, placeCounts, placeMatches, placeSorter, songPlaces } from './libraryPlaces';
 import { accountMeasured, noteCorrection, sendingOn, type Measured } from './accountFacts';
 import { accountMixes, accountMixesOn, fallsBack } from './accountMixes';
@@ -43,6 +44,9 @@ export type CatalogueSong = {
   title: string;
   artist: string;
   album?: string | null;
+  genre?: string | null;
+  /** The release year from the file's own tags (library.album_year sorts and searches by it). */
+  release_year?: number | null;
   duration_s?: number | null;
   /** The file's format, from its name (mp3, flac, m4a...). */
   codec?: string | null;
@@ -215,7 +219,8 @@ export function asLibrarySong(song: CatalogueSong, known: Availability = NO_AVAI
     ...(versions ? { versions } : {}),
     // library.places: where it is kept, each place on its own
     ...(known.cloud ? { places: songPlaces(placesOf(song, known), known.cloud.get(song.id) ?? null) } : {}),
-    id: song.id, artist: song.artist, title: song.title, genre: null,
+    id: song.id, artist: song.artist, title: song.title, genre: song.genre ?? null,
+    ...(flagOn('library.album_year') ? { album: song.album ?? null, year: song.release_year ?? null } : {}),
     duration: song.duration_s ?? 0, ...measuredOf(known.facts?.get(song.id)),
     music_override: song.set_aside ? 0 : null, grid_confidence: null, lyric_status: null,
     // priority: this device measures it before the others (measuringControl.ts)
@@ -249,15 +254,33 @@ function measuredOf(facts: Measured | undefined) {
   };
 }
 
+/** library.album_year: by album (then title), or by year oldest first (then album); a song with
+ * no album or year goes after every one that has one. Null for any other sort. */
+export function albumYearSorter(sort: string): ((one: CatalogueSong, other: CatalogueSong) => number) | null {
+  const byName = (one: CatalogueSong, other: CatalogueSong) => one.title.localeCompare(other.title) || one.id - other.id;
+  const album = (song: CatalogueSong) => (song.album ?? '').trim();
+  const byAlbum = (one: CatalogueSong, other: CatalogueSong) => {
+    const [left, right] = [album(one), album(other)];
+    return left && right ? left.localeCompare(right) : left ? -1 : right ? 1 : 0;
+  };
+  if (sort === 'album') return (one, other) => byAlbum(one, other) || byName(one, other);
+  if (sort === 'year') {
+    return (one, other) => (one.release_year ?? 10000) - (other.release_year ?? 10000) || byAlbum(one, other) || byName(one, other);
+  }
+  return null;
+}
+
 /** The Library page the views ask for, answered from the catalogue. */
 export function libraryPage(songs: CatalogueSong[], search: URLSearchParams, known: Availability = NO_AVAILABILITY): LibraryPage {
   const query = (search.get('q') ?? '').trim().toLowerCase();
   const state = search.get('state') ?? 'all';
-  const sort = search.get('sort') ?? 'title';
+  const albumYear = flagOn('library.album_year');
+  const asked = search.get('sort') ?? 'title';
+  const sort = !albumYear && (asked === 'album' || asked === 'year') ? 'title' : asked;
   const limit = Math.max(1, Number(search.get('limit') ?? PAGE) || PAGE);
   const start = Math.max(0, Number(search.get('after') ?? 0) || 0);
   const matching = songs
-    .filter((song) => !query || `${song.title} ${song.artist} ${song.album ?? ''}`.toLowerCase().includes(query))
+    .filter((song) => !query || `${song.title} ${song.artist} ${song.album ?? ''}${albumYear && song.release_year ? ` ${song.release_year}` : ''}`.toLowerCase().includes(query))
     // the browser's filters are about where a song plays: ready means it plays here (a browser mix
     // works its transitions out as it plays); needing attention is a song this device cannot play
     .filter((song) => {
@@ -276,7 +299,7 @@ export function libraryPage(songs: CatalogueSong[], search: URLSearchParams, kno
       if (state === 'attention') return where === 'reauth' || where === 'reconnect' || where === 'nowhere';
       return state === 'missing' && where === 'nowhere';
     })
-    .sort((known.cloud ? placeSorter(sort, (id) => known.cloud?.get(id) ?? null) : null) ?? ((one, other) => {
+    .sort((known.cloud ? placeSorter(sort, (id) => known.cloud?.get(id) ?? null) : null) ?? albumYearSorter(sort) ?? ((one, other) => {
       const key = sort === 'artist' ? 'artist' : 'title';
       return one[key].localeCompare(other[key]) || one.id - other.id;
     }));

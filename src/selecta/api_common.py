@@ -83,7 +83,12 @@ SORTS = {
     "artist": "lower(coalesce(s.artist,''))",
     "tempo": "coalesce(o.bpm, a.bpm, -1)",
     "recent": "-s.id",
+    # library.album_year: a song with no album or year sorts after every one that has one
+    "album": "coalesce(nullif(lower(trim(s.album)),''),'~~')",
+    "year": "coalesce(nullif(substr(trim(s.year),1,4),''),'9999')",
 }
+# the sorts only library.album_year offers
+ALBUM_YEAR_SORTS = ("album", "year")
 
 
 PAGE_ADDRESSES = re.compile(

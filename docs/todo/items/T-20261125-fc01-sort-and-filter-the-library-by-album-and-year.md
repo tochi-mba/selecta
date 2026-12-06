@@ -2,7 +2,7 @@
 id: T-20261125-fc01
 title: Sort and filter the Library by album and year
 area: library
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-25

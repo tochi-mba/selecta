@@ -432,6 +432,9 @@ export type LibrarySong = {
   artist: string | null;
   title: string | null;
   genre: string | null;
+  /** library.album_year: the album and year the file's tags gave; absent when the flag is off. */
+  album?: string | null;
+  year?: number | null;
   duration: number;
   bpm: number | null;
   camelot: string | null;

@@ -140,6 +140,8 @@ export const LibraryRow = memo(function LibraryRow({
   const queued = linePlace >= 0;
   if (browser) {
     const artist = song.artist ?? 'Unknown artist';
+    // library.album_year: the album and year the file's tags gave (absent when the flag is off)
+    const albumYear = [song.album?.trim(), song.year ? String(song.year) : ''].filter(Boolean).join(' · ');
     const remoteNext = !!holder?.speaking && playing && facts.canAdd && song.availability !== 'here' && song.availability !== 'hosted';
     // I85: the speaker lacks it and another open device has it: the tap offers to move there
     const movesTo = remoteNext && holder?.ids && !holder.ids.has(song.id) ? holder.places?.(song.id).online.find((name) => name !== holder.name) ?? null : null;
@@ -159,12 +161,12 @@ export const LibraryRow = memo(function LibraryRow({
             aria-disabled={failed || undefined}
             onChange={(event) => { if (!failed) actions.toggle(song.id, (event.nativeEvent as MouseEvent).shiftKey === true); }} />
         </label>}
-        <button className="link song-open lw-open" onClick={() => actions.open(song.id)} aria-label={`Details for ${name} ${artist}${searched && song.match ? ` · ${song.match}` : ''}`} data-focus-key={`song-details-${song.id}`}>
+        <button className="link song-open lw-open" onClick={() => actions.open(song.id)} aria-label={`Details for ${name} ${artist}${albumYear ? ` · ${albumYear}` : ''}${searched && song.match ? ` · ${song.match}` : ''}`} data-focus-key={`song-details-${song.id}`}>
           {face}
           <span className="lw-song">
             {/* the name holds every word the row shows (WCAG 2.5.3), so title and artist are two words apart */}
             <b dir="auto" title={title}><Matched text={title} mark={mark} /></b>{' '}
-            <span dir="auto" title={artist}><Matched text={artist} mark={mark} />{searched && song.match ? ` · ${song.match}` : ''}</span>
+            <span dir="auto" title={artist}><Matched text={artist} mark={mark} />{albumYear ? ` · ${albumYear}` : ''}{searched && song.match ? ` · ${song.match}` : ''}</span>
           </span>
         </button>
         <span className="lw-length">{clock(song.duration)}</span>
