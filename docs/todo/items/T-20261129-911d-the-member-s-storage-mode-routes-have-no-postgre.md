@@ -2,7 +2,7 @@
 id: T-20261129-911d
 title: The member's storage-mode routes have no PostgreSQL test
 area: storage
-status: open
+status: doing
 priority: high
 who: claude
 created: 2026-11-29
