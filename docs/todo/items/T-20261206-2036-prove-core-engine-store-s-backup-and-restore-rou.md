@@ -2,12 +2,12 @@
 id: T-20261206-2036
 title: Prove core.engine_store's backup and restore round trip on a copy of the real library, then turn it on
 area: storage
-status: doing
+status: done
 priority: high
 who: claude
 created: 2026-12-06
 source: flag review, lead, 2026-12-06
-commit:
+commit: 72004f5a
 ---
 
 core.engine_store (core.json) is off only until its backup and restore round trip is proved on a copy of a real library. Good: copy ~/.selecta/selecta.sqlite (and the features and artifacts it names) into a temporary home, never the original; run the Desktop with the flag on through an upgrade backup, a restore and a read of ratings, seams and analysis; compare every table and file with the flag-off copy; write the numbers here; then default it on and do T-20261206-00b0.
@@ -21,3 +21,5 @@ core.engine_store (core.json) is off only until its backup and restore round tri
 - Files: features/ and seam-history/ in all three homes byte-identical to the copy; no artifacts written.
 - Start times (create_app plus the seam import): off 0.8 s, on first start 1.9 s, later 1.2 s, after the restore 1.9 s.
 Result: PASS. Defaulted on in core.json with the numbers in its about. The store tests that used flags.use("") for the flag off now name -core.engine_store.
+
+2026-12-06: Proved on a byte copy of the owner's library (numbers above): PASS. core.engine_store defaults on with the evidence in its about. Store tests now name -core.engine_store for the flag off; tests/test_engine_store_*.py, test_local_upgrade, test_local_backup, test_upgrade, test_audio_identity_desktop and test_flags_bound passed (153 tests); test_flags catalogue check waits on the lead's docs/flags.md regeneration.
