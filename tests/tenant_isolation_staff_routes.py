@@ -80,6 +80,7 @@ STAFF_ONLY = {
     ("GET", "/api/admin/customers/{user_id}/storage-mode"),
     ("GET", "/api/admin/customers/{user_id}/stripe"),
     ("GET", "/api/admin/lookup"),
+    ("GET", "/api/admin/settings"),
     ("GET", "/api/admin/staff"),
     ("GET", "/api/admin/system"),
     ("POST", "/api/admin/alerts/{alert_id}/acknowledge"),
@@ -98,6 +99,7 @@ STAFF_ONLY = {
     ("POST", "/api/admin/customers/{user_id}/{command}"),
     ("POST", "/api/admin/overrides/mass/dry-run"),
     ("POST", "/api/admin/session/changes"),
+    ("POST", "/api/admin/settings/{key}/roll-back"),
     ("POST", "/api/admin/staff/owners"),
     ("POST", "/api/admin/staff/roles"),
     ("POST", "/api/admin/staff/roles/{assignment_id}/revoke"),
@@ -106,6 +108,7 @@ STAFF_ONLY = {
     ("PUT", "/api/admin/customers/{user_id}/limits/{kind}"),
     ("PUT", "/api/admin/customers/{user_id}/storage-mode"),
     ("PUT", "/api/admin/me/preferences/{key}"),
+    ("PUT", "/api/admin/settings/{key}"),
     # The Workers page (admin/routes_workers.py): platform-wide counts and controls through the
     # privileged staff session; it names pools and job types, never a customer's workspace
     ("GET", "/api/admin/hosted/status"),

@@ -2,7 +2,7 @@
 id: T-20261124-a859
 title: Admin: settings held in the database (support address, plan limits, Lucy allowances, rate limits, room defaults, session length) with history and roll back
 area: admin
-status: open
+status: doing
 priority: normal
 who: claude
 created: 2026-11-24

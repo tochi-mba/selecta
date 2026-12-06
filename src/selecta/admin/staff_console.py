@@ -132,7 +132,7 @@ def owner_checklist(conn: Connection, actor: Actor) -> list[dict[str, Any]]:
         ("config", "Check the config sanity page", "/admin/system",
          all(settings.values()) or None),
         ("support", "Confirm the support address", "/admin/system",
-         settings.get("SELECTA_SUPPORT_EMAIL") or None),
+         settings.get("SELECTA_SUPPORT_EMAIL") or _support_set(conn) or None),
         ("stripe", "Look at Stripe reconciliation", "/admin/billing/reconciliation", None),
         ("banner", "Write the maintenance banner text", "/admin/communications",
          banner_ever or None),
@@ -295,6 +295,14 @@ def sessions(conn: Connection, actor: Actor) -> list[dict[str, Any]]:
 def _banner_json(row) -> dict[str, Any]:
     return {k: row[k] for k in ("id", "text", "level", "starts_at", "ends_at", "dismissable",
                                 "created_at", "ended_at")}
+
+
+def _support_set(conn: Connection) -> bool:
+    """Staff set the support address in the console (admin.platform_settings)."""
+    from selecta.admin import platform_settings
+
+    return platform_settings.enabled() and platform_settings.SUPPORT_EMAIL in (
+        platform_settings._values(conn))
 
 
 def current_banner(conn: Connection) -> dict[str, Any] | None:

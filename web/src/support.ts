@@ -5,6 +5,29 @@
  * launch (docs/engineering/paying-customer-audit.md). Change it here and nowhere else. */
 export const SUPPORT_EMAIL = 'support@selectadj.app';
 
+let supportAddress = SUPPORT_EMAIL;
+
+/** The support address now: the one staff set in the console (admin.platform_settings, read by
+ * `loadSupportEmail`), else SUPPORT_EMAIL. */
+export function supportEmail(): string {
+  return supportAddress;
+}
+
+/** Ask the service for the support address (GET /api/support-contact), once a Cloud page opens.
+ * Keeps SUPPORT_EMAIL when the answer is missing or not one address. Never throws. */
+export async function loadSupportEmail(fetcher: typeof fetch = fetch, origin = ''): Promise<string> {
+  try {
+    const answer = await fetcher(`${origin}/api/support-contact`);
+    if (answer.ok) {
+      const email = ((await answer.json()) as { email?: unknown }).email;
+      if (typeof email === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) supportAddress = email;
+    }
+  } catch {
+    // the built-in address stays
+  }
+  return supportAddress;
+}
+
 /** The facts about this browser that help support and say nothing about the person: no name,
  * email, account, device, folder or song. Matches what Diagnostics copies for support. */
 export function browserFacts(): Record<string, unknown> {
@@ -50,7 +73,7 @@ export function supportHref(subject: string, reference?: string): string {
     JSON.stringify(browserFacts(), null, 2),
   ].filter((line) => line !== null);
   const query = `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
-  return `mailto:${SUPPORT_EMAIL}?${query}`;
+  return `mailto:${supportEmail()}?${query}`;
 }
 
 type Reporter = (report: { reference: string; kind: 'page_crash' | 'stale_build'; where: string; build: string }) => Promise<unknown>;

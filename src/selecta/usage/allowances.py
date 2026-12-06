@@ -147,11 +147,17 @@ def _period(kind: str, period: Period | str | None) -> Period:
 
 def _own_limit(connection: Connection, workspace_id: str, kind: str,
                limit: float | None) -> float | None:
-    """Staff's own number for this account when it has one (`admin.account_limits`), so every
-    caller and every meter counts against the same limit; else the plan's `limit`."""
-    from selecta.admin import account_limits
+    """Staff's own number for this account when it has one (`admin.account_limits`), else a
+    plan-wide number staff set (`admin.platform_settings`), else the plan's `limit`, so every
+    caller and every meter counts against the same limit."""
+    from selecta.admin import account_limits, platform_settings
 
-    return account_limits.effective_limit(connection, workspace_id, kind, limit)
+    own = account_limits.own_limit(connection, workspace_id, kind)
+    if own is not None:
+        return own
+    # a plan-wide number staff set in the console (admin.platform_settings)
+    plan_wide = platform_settings.plan_allowance(connection, workspace_id, kind)
+    return limit if plan_wide is None else plan_wide
 
 
 def _check_limit(limit: float | None) -> None:

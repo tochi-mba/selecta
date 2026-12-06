@@ -177,6 +177,21 @@
       "default": true,
       "kind": "ops",
       "owner": "billing"
+    },
+    "admin.platform_settings": {
+      "label": "Staff console: settings held in the database",
+      "about": "The System page lists console-wide settings: the support address members see, and each plan's song analyses a day, transition rendering a day, work done ahead a day and mix files a month. Each shows its value, its default, which applies now and why (set here, its environment variable, or the code's default; a value set here wins), and its last changes, with roll back to any earlier value. Every value is a new row, so the history stays; each change is Careful and audited (setting.support needs platform.incidents.manage, setting.plan_limit billing.overrides.approve). The web app reads the support address from GET /api/support-contact; allowance checks read a plan's number after an account's own (usage.allowances), within 30 seconds of a change. Off: the code's defaults and the environment variables apply, the page section is gone, and the rows stay.",
+      "requires": ["admin.console"],
+      "routes": [
+        "GET /api/admin/settings",
+        "PUT /api/admin/settings/{key}",
+        "POST /api/admin/settings/{key}/roll-back",
+        "GET /api/support-contact"
+      ],
+      "modes": ["cloud"],
+      "default": true,
+      "kind": "ops",
+      "owner": "platform"
     }
   }
 }

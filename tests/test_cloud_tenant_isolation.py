@@ -46,6 +46,7 @@ PUBLIC = {
     ("GET", "/api/status"),
     # the status banner every signed-in customer sees; it holds nothing private
     ("GET", "/api/status-banner"),
+    ("GET", "/api/support-contact"),
     ("GET", "/api/ready"),
     ("POST", "/api/webhooks/stripe"),
     ("POST", "/api/webhooks/workos"),

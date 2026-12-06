@@ -106,6 +106,15 @@ class SwitchBody(Guarded):
     value: str = Field(min_length=1, max_length=16)
 
 
+class SettingBody(Guarded):
+    # None hands the setting back to its environment variable or default
+    value: str | float | None = None
+
+
+class RollBackBody(Guarded):
+    to: str = Field(min_length=1, max_length=64)
+
+
 class LimitBody(Guarded):
     # None clears the account's own number, so its plan's applies again
     value: float | None = Field(default=None, ge=0)
@@ -276,6 +285,37 @@ def install_routes(app: FastAPI, *, engine: Engine,
             intent=body.intent()))
         _invalidate_rules(app)
         return out
+
+    # --- settings held in the database (admin.platform_settings) ------------------------------
+
+    @app.get("/api/admin/settings")
+    def admin_settings(request: Request, claims: SignedIn):
+        from selecta.admin import platform_settings
+
+        return run(request, claims, platform_settings.settings)
+
+    @app.put("/api/admin/settings/{key}")
+    def admin_set_setting(key: str, body: SettingBody, request: Request, claims: SignedIn):
+        from selecta.admin import platform_settings
+
+        return run(request, claims, lambda conn, actor: platform_settings.set_setting(
+            conn, actor, key, value=body.value, reason=body.reason, intent=body.intent()))
+
+    @app.post("/api/admin/settings/{key}/roll-back")
+    def admin_roll_back_setting(key: str, body: RollBackBody, request: Request,
+                                claims: SignedIn):
+        from selecta.admin import platform_settings
+
+        return run(request, claims, lambda conn, actor: platform_settings.roll_back(
+            conn, actor, key, to=body.to, reason=body.reason, intent=body.intent()))
+
+    @app.get("/api/support-contact")
+    def support_contact():
+        """The support address members see. Public: it is printed on every help link."""
+        from selecta.admin import platform_settings
+
+        with transaction(engine) as conn:
+            return {"email": platform_settings.support_email(conn)}
 
     # --- one account's own limits (admin.account_limits) -------------------------------------
 

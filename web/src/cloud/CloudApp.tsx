@@ -24,7 +24,7 @@ const Welcome = lazy(() => import('./Welcome').then((m) => ({ default: m.Welcome
 import { CloudEvent, useCloudEvents } from './events';
 import { UPLOAD_CHECKED_EVENT } from './uploadChecks';
 import { LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
-import { setProblemReporter } from '../support';
+import { loadSupportEmail, setProblemReporter } from '../support';
 import { useLocationText } from '../router';
 import { isOnline, onReconnect, reportOk, useConnection } from './connection';
 import { startConnectionReports } from './connectionReports';
@@ -187,6 +187,9 @@ export function CloudApp() {
     });
   }, [rawApi]);
   const connectionNow = useConnection();
+  // admin.platform_settings: the support address staff set in the console, once per load
+  const settingsOn = flagOn('admin.platform_settings');
+  useEffect(() => { if (settingsOn) void loadSupportEmail(fetch, apiOrigin); }, [settingsOn]);
   // A broken page's reference reaches the server log while someone is signed in (observability).
   const signedWorkspace = account?.workspace.id;
   useEffect(() => {
