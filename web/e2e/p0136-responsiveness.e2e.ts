@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { resetMix } from './helpers';
 import { browserLine, installProbe, vitalsSince } from './perf-probe';
+import { traceBreakdown } from './trace-breakdown';
 import { BUDGETS, LAB_KIND, overBudget, type Reading } from './vitals';
 
 /**
@@ -55,7 +56,19 @@ const SURFACES: Surface[] = [
 
 test.beforeEach(async ({ request }) => resetMix(request));
 
-test('P0136 / SF-0235-02 lab INP stays at most 200 ms and CLS at most 0.1 on each surface, reported as lab data', async ({ page }, info) => {
+/** The same keyboard interactions everywhere: the command palette, then a few Tab presses. The
+ * measured pass presses them back to back; the traced pass waits `settle` after each, so every
+ * press's paint lands in its own step. */
+const KEYS = (page: Page, settle = 0) => {
+  const after = () => (settle ? page.waitForTimeout(settle) : Promise.resolve());
+  return [
+    { name: 'Control+K opens the palette', run: async () => { await page.keyboard.press('Control+k'); await expect(page.getByRole('dialog', { name: 'Search and commands' })).toBeVisible(); await after(); } },
+    { name: 'Escape closes it', run: async () => { await page.keyboard.press('Escape'); await after(); } },
+    ...[1, 2, 3].map((tab) => ({ name: `Tab ${tab}`, run: async () => { await page.keyboard.press('Tab'); await after(); } })),
+  ];
+};
+
+test('P0136 / SF-0235-02 lab INP stays at most 200 ms and CLS at most 0.1 on each surface, reported as lab data', async ({ page, browser }, info) => {
   await installProbe(page);
   // how long opening the sound device takes inside the first Play press (PF-21): the browser does it
   // synchronously in `new AudioContext`, so it lands in that interaction's INP
@@ -78,11 +91,7 @@ test('P0136 / SF-0235-02 lab INP stays at most 200 ms and CLS at most 0.1 on eac
     await page.goto(surface.route);
     await surface.ready(page);
     await page.waitForTimeout(500);
-    // the same keyboard interactions everywhere: the command palette, then a few Tab presses
-    await page.keyboard.press('Control+k');
-    await expect(page.getByRole('dialog', { name: 'Search and commands' })).toBeVisible();
-    await page.keyboard.press('Escape');
-    for (let step = 0; step < 3; step += 1) await page.keyboard.press('Tab');
+    for (const step of KEYS(page)) await step.run();
     if (surface.act) await surface.act(page);
     // let the last interaction's entries arrive (Event Timing reports after the next paint)
     await page.waitForTimeout(400);
@@ -99,6 +108,16 @@ test('P0136 / SF-0235-02 lab INP stays at most 200 ms and CLS at most 0.1 on eac
   };
   writeFileSync(info.outputPath('p0136-lab-vitals.json'), JSON.stringify(report, null, 2));
   await info.attach('p0136-lab-vitals', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
+  // a surface over budget runs its key presses again under a trace, so the log says whether the
+  // time went to handlers, style, layout or paint
+  for (const reading of readings.filter((one) => overBudget(one).length)) {
+    const surface = SURFACES.find((one) => one.route === reading.surface)!;
+    await page.goto(surface.route);
+    await surface.ready(page);
+    await page.waitForTimeout(500);
+    const breakdown = await traceBreakdown(browser, page, KEYS(page, 400));
+    console.log(`P0136-TRACE ${JSON.stringify({ surface: surface.route, breakdown })}`);
+  }
   // every surface was really used, so an INP of 0 ms means every interaction was under 16 ms
   for (const reading of readings) expect(reading.inputs, `${reading.surface}: no input reached the page`).toBeGreaterThanOrEqual(4);
   expect(readings.flatMap(overBudget)).toEqual([]);

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { resetMix, rewriteJson } from './helpers';
 import { browserLine, installProbe, interactionsSince, mark } from './perf-probe';
+import { traceBreakdown } from './trace-breakdown';
 
 /**
  * T0265, the browser half: a 120-song Edit (more than 100) and the 64-cell Studio profiled with
@@ -53,7 +54,7 @@ test.afterEach(async ({ request }) => {
   await request.post('/api/test/flags', { data: { flags: '' } });
 });
 
-test('T0265 a 120-song Edit on a slowed CPU during a render: moves stay under 500 ms and focus stays put', async ({ page, request }) => {
+test('T0265 a 120-song Edit on a slowed CPU during a render: moves stay under 500 ms and focus stays put', async ({ page, request, browser }) => {
   test.setTimeout(400_000);
   await installProbe(page);
   await request.post('/api/mix/clear');
@@ -91,7 +92,20 @@ test('T0265 a 120-song Edit on a slowed CPU during a render: moves stay under 50
     long_tasks_ms: moves.longTasks,
   };
   console.log(`T0265-PROFILE ${JSON.stringify({ test: 'edit-120', budget: BUDGET, reading })}`);
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null), 'focus stays on the moved song').toBe(name);
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null);
+  if (reading.move_next_paint_worst_ms > BUDGET.interactionMs) {
+    // over budget: two more moves under a trace, so the log says where a move's time goes
+    const breakdown = await traceBreakdown(browser, page, [0, 1].map((more) => ({
+      name: `move ${more + 1}`,
+      run: async () => {
+        await page.keyboard.press('ArrowUp');
+        await expect(page.locator('.timeline > .song').nth(54 - more).locator('.grip')).toHaveAttribute('aria-label', name);
+        await expect(page.locator('.timeline > .song[aria-busy="true"]')).toHaveCount(0);
+      },
+    })));
+    console.log(`T0265-TRACE ${JSON.stringify({ test: 'edit-120', breakdown })}`);
+  }
+  expect(focused, 'focus stays on the moved song').toBe(name);
   expect(reading.open_ms, 'opening 120 songs on a slow machine').toBeLessThan(20_000);
   expect(reading.move_next_paint_worst_ms, 'slowest move').toBeLessThanOrEqual(BUDGET.interactionMs);
   expect(reading.long_tasks_ms.filter((ms) => ms > BUDGET.longTaskMs), 'long tasks while moving').toEqual([]);

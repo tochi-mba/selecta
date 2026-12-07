@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { audioClock, resetMix, soundsRestarted, spyOnAudio, rewriteJson } from './helpers';
 import { browserLine, installProbe, interactionsSince, mark } from './perf-probe';
+import { traceBreakdown } from './trace-breakdown';
 
 /**
  * S3-0057-08 and S3-0059-08: two lab profiles in Edge on the e2e server's synthetic library, held to the
@@ -106,7 +107,7 @@ async function withStudio(page: Page, cells: number) {
   await page.route('**/api/studio/**', (route) => route.fulfill({ body: stem, contentType: 'audio/flac' }));
 }
 
-test('S3-0059-08 the Studio grid answers within budget during a background render and never remounts its cells', async ({ page, request }) => {
+test('S3-0059-08 the Studio grid answers within budget during a background render and never remounts its cells', async ({ page, request, browser }) => {
   test.setTimeout(300_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await resetMix(request, [1, 2, 3]);
@@ -153,6 +154,13 @@ test('S3-0059-08 the Studio grid answers within budget during a background rende
     cells_remounted: await removed(page),
   };
   console.log(`S3-PROFILE ${JSON.stringify({ test: 'S3-0059-08', budget: BUDGET, reading })}`);
+  if (reading.next_paint_worst_ms > BUDGET.interactionMs) {
+    // over budget: a toggle and a step under a trace, so the log says where a key press's time goes
+    await first.focus();
+    const press = (key: string) => ({ name: key, run: async () => { await page.keyboard.press(key); await page.waitForTimeout(400); } });
+    const breakdown = await traceBreakdown(browser, page, [press('Space'), press('ArrowRight'), press('Space')]);
+    console.log(`S3-TRACE ${JSON.stringify({ test: 'S3-0059-08', breakdown })}`);
+  }
   expect(reading.cells, 'eight lanes of 64 squares').toBe(8 * 64);
   expect(reading.next_paint_worst_ms, `slowest grid interaction (${load.nextPaintWorst})`).toBeLessThanOrEqual(BUDGET.interactionMs);
   expect(reading.long_tasks_ms.filter((ms) => ms > BUDGET.longTaskMs), 'long tasks while editing').toEqual([]);
