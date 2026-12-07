@@ -8,7 +8,7 @@ import { createContext, Fragment, KeyboardEvent, useContext, useEffect, useRef, 
 import { ApiError, SERVER_FAILED_WORDS, MixData, MixItem, Request, SongRow } from '../api';
 import { useApi, useRequest } from '../requestContext';
 import { usePreview } from '../audio/focus';
-import { etaWords } from '../lib';
+import { clock, etaWords } from '../lib';
 import { operationId } from '../state/async';
 import { orderOf } from '../state/readiness';
 import { TermHint } from '../ui/Glossary';
@@ -752,7 +752,7 @@ export function RequestsPanel() {
                 <button className={already === 'Requested' ? 'picked' : ''} disabled={!!already} onClick={() => pick(song)} data-identity={identity}>
                   <span className="request-name">
                     <b>{song.title ?? 'Untitled'}</b>{' '}
-                    <span>{song.artist ?? 'Unknown artist'}{duplicate ? ` · ${song.duration > 0 && !sameLength ? `${Math.floor(song.duration / 60)}:${String(Math.floor(song.duration % 60)).padStart(2, '0')}` : `Song ${song.id}`}` : ''}{song.where ? ` · ${song.where}` : ''}</span>
+                    <span>{song.artist ?? 'Unknown artist'}{duplicate ? ` · ${song.duration > 0 && !sameLength ? clock(song.duration, Math.floor) : `Song ${song.id}`}` : ''}{song.where ? ` · ${song.where}` : ''}</span>
                   </span>{' '}
                   <small>{already === 'Requested' ? <><Icon name="check" size="compact" /> Requested</> : already || <><Icon name="plus" size="compact" /> Request</>}</small>
                 </button>

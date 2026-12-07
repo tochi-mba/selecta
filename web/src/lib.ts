@@ -1,9 +1,11 @@
 import { flagOn } from './flags';
 import { MixItem, Storage } from './api';
 
-export const clock = (seconds: number | null | undefined): string => {
+/** Seconds as m:ss: 192.4 is "3:12". Rounds to the nearest second unless told otherwise: a
+ * playing position rounds down (`Math.floor`), as media players do. */
+export const clock = (seconds: number | null | undefined, round: (value: number) => number = Math.round): string => {
   if (seconds == null || !Number.isFinite(seconds)) return '–:––';
-  const whole = Math.max(0, Math.round(seconds));
+  const whole = Math.max(0, round(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 };
 

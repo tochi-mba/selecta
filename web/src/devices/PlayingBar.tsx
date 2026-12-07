@@ -1,6 +1,7 @@
 import type { Api } from '../cloud/api';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { audioSpeaker } from './audioSpeaker';
+import { clock } from '../lib';
 import { ControllerNotices } from './ControllerNotices';
 import { PlaybackStatus, playbackStatusText } from '../copy';
 import { Action } from '../ui/controls';
@@ -32,11 +33,6 @@ export function speakerOutput(session: SessionState | null): PlaybackStatus | nu
  * past that the press was accepted but never applied (an offline speaker), so the button must
  * stop claiming it. */
 export const OPTIMISTIC_MS = HEARTBEAT_MS + REMOTE_POLL_MS;
-
-function clock(ms: number) {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
 
 /** `remoteControl` off (the `devices.remote_control` flag): play, pause and skip are playback
  * commands, which the server then refuses, so they're gone; the bar still shows where the music
@@ -139,7 +135,7 @@ export function PlayingBar({ api, workspaceId, source, songName, remoteControl =
       <div className="playing-bar-where">
         <strong data-testid="playing-where">{where}</strong>
         {covers && name && session?.state !== 'stopped' && songId !== undefined && <CoverArt seed={songId} songId={songId} size="small" />}
-        {name && session?.state !== 'stopped' && <span className="playing-bar-song">{name} · {clock(position)}</span>}
+        {name && session?.state !== 'stopped' && <span className="playing-bar-song">{name} · {clock(position / 1000, Math.floor)}</span>}
       </div>
       <div className="playing-bar-controls">
         {remote && session && (

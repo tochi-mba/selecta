@@ -118,11 +118,6 @@ export function stateWords(view: SessionView, session: RemoteSession): string | 
   return null;
 }
 
-/** m:ss, for the two ends of the seek bar. */
-export function clock(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
 
 /** The library rows as a book, by song id. */
 export function bookOf(songs: readonly ({ id: number } & SongDetails)[]): Map<number, SongDetails> {

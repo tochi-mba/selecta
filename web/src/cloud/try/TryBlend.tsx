@@ -1,4 +1,5 @@
 import { ChangeEvent, CSSProperties, useEffect, useId, useRef, useState } from 'react';
+import { clock } from '../../lib';
 import { Icon } from '../../ui/Icon';
 import { GateActions, GateButton } from '../Gate';
 import type { BlendWords, TryPlan } from './blendWords';
@@ -37,10 +38,6 @@ export const STEP_WORDS: Record<PrepareStep, string> = {
 };
 const STEPS = Object.keys(STEP_WORDS) as PrepareStep[];
 
-const clock = (seconds: number) => {
-  const whole = Math.max(0, Math.round(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-};
 
 type Stage = 'choosing' | 'working' | 'ready' | 'playing' | 'played';
 

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { clock } from '../lib';
 import { Field } from '../ui/primitives';
 import type { Progress } from './audition';
 import { allowedVerdicts, LABELS, NOTE_LIMIT, REASONS, VERDICTS, type Answer, type Label, type Reason, type Trial, type Verdict } from './session';
@@ -45,10 +46,6 @@ type TrialScreenProps = {
 const KEYS: Record<string, Verdict> = Object.fromEntries(VERDICTS.map((verdict) => [verdict.key.toLowerCase(), verdict.id]));
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ['TEXTAREA', 'INPUT', 'SELECT'].includes(target.tagName));
 const pressable = (target: EventTarget | null) => target instanceof HTMLElement && ['BUTTON', 'A', 'SUMMARY'].includes(target.tagName);
-const clock = (seconds: number) => {
-  const whole = Math.max(0, Math.round(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-};
 
 function PlayButton({ label, listening, disabled, onPress }: { label: Label; listening: Listening; disabled: boolean; onPress(): void }) {
   const mine = listening.label === label;

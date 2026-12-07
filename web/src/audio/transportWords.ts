@@ -1,11 +1,11 @@
+import { clock } from '../lib';
 import type { NowState } from '../player';
 
 /** UF-0373-02: the mini-player and Listen read the one player through these words, so the song, the
  * phase, the time and the transition label can never disagree between screens. A clock rounds down,
  * as every media player does, and a missing or non-finite time reads 0:00, never NaN. */
 export function transportClock(seconds: number): string {
-  const whole = Number.isFinite(seconds) ? Math.max(Math.floor(seconds), 0) : 0;
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+  return clock(Number.isFinite(seconds) ? seconds : 0, Math.floor);
 }
 
 /** Where the song is, out of how long it is; a length the player doesn't know is said, not guessed. */

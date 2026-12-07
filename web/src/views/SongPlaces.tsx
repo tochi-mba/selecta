@@ -1,6 +1,7 @@
 import { useContext } from 'react';
 import type { LibrarySong } from '../api';
 import { cloudOnlyOpen } from '../cloud/musicHomes';
+import { clock } from '../lib';
 import { HolderContext, type MusicHolder } from '../devices/controller';
 import { Action } from '../ui/controls';
 import { relativeTime } from '../ui/format';
@@ -64,7 +65,7 @@ function Versions({ song }: { song: LibrarySong }) {
       <h3>Versions</h3>
       <ul className="song-versions">
         {versions.map((version) => (
-          <li key={version.id}>{version.format?.toUpperCase() ?? 'File'}, {Math.floor(version.length / 60)}:{String(Math.round(version.length % 60)).padStart(2, '0')}{version.here ? ', on this device' : ''}{version.primary ? ' (the one mixes use)' : ''}</li>
+          <li key={version.id}>{version.format?.toUpperCase() ?? 'File'}, {clock(version.length)}{version.here ? ', on this device' : ''}{version.primary ? ' (the one mixes use)' : ''}</li>
         ))}
       </ul>
     </>
