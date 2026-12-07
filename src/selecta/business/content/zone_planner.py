@@ -85,7 +85,7 @@ def content_horizon(conn: Connection, workspace_id: str, zone_id: str,
             zone = directory.zone(conn, zone_id)
     except Exception as error:  # noqa: BLE001 - the horizon still shows, unfiltered
         if not missing_table(error):  # no organisation tables: not a business zone
-            log.warning("zone lookup failed for content horizon %s", zone_id, exc_info=True)
+            log.warning("zone lookup failed for a content horizon", exc_info=True)
         return songs
     if zone is None or zone.workspace_id != workspace_id:
         return songs

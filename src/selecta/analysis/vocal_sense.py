@@ -46,7 +46,7 @@ def singing_spans(
         stems = separate_window(settings, source, start, seconds)
         voice, rate = sf.read(stems.vocals, dtype="float32")
     except Exception:  # noqa: BLE001 - any separation or read fault means no voice spans
-        log.warning("voice separation failed for %s at %.1fs", source.name, start, exc_info=True)
+        log.warning("voice separation failed for a seam window", exc_info=True)
         return None
     return spans_in(voice, rate, start)
 

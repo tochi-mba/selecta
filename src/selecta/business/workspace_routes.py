@@ -147,7 +147,7 @@ def _open_now(conn: Connection, workspace_id: str, venue: dict, zone_id: str, no
     except HoursError:
         return False  # no hours yet reads as closed
     except Exception:  # noqa: BLE001 - a fault reads as closed too, and is logged
-        log.warning("zone clock failed for zone %s", zone_id, exc_info=True)
+        log.warning("zone clock failed while applying a schedule", exc_info=True)
         return False
 
 

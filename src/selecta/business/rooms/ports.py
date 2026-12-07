@@ -165,7 +165,7 @@ class ContentDayparts:
                 snapshot = service.zone_snapshot(conn, zone_id, directory=self.directory, at=at)
         except Exception as error:  # noqa: BLE001 - a room still runs without a daypart
             if not missing_table(error):  # no rules tables: no daypart
-                log.warning("daypart read failed for zone %s", zone_id, exc_info=True)
+                log.warning("daypart read failed for a room's zone", exc_info=True)
             return None
         return daypart_at(snapshot, at)
 

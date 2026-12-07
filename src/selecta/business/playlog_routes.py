@@ -48,7 +48,7 @@ def _managed_venues(conn, workspace_id: str, user_id: str) -> list[str]:
     except BusinessNotFound:
         return []  # not a member: no venues
     except Exception:  # noqa: BLE001 - unknown venue roles mean no venues, never more
-        log.warning("venue roles read failed in workspace %s", workspace_id, exc_info=True)
+        log.warning("venue roles read failed for the play log", exc_info=True)
         return []
     return [venue for venue, role in actor.venue_roles.items() if role == "venue_manager"]
 

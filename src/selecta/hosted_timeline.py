@@ -104,8 +104,7 @@ def _read_facts(engine, workspace_id: str, songs, client, buckets) -> dict[str, 
         by_id = dict(zip([one for one in wanted if one not in set(missing)], found, strict=True))
         return {sha: by_id[song_id] for sha, song_id in ids.items() if song_id in by_id}
     except Exception:  # noqa: BLE001 - an edit is never worth an export: the songs play straight
-        log.warning("song facts for the export's edits failed in workspace %s", workspace_id,
-                    exc_info=True)
+        log.warning("song facts for the export's edits failed", exc_info=True)
         return {}
 
 
