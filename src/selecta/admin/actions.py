@@ -12,7 +12,7 @@ also raises an alert (`admin.http.run`).
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.engine import Connection, Engine
 
@@ -23,11 +23,8 @@ from selecta.authz.errors import ActionStateError, NotReady
 from selecta.authz.scopes import ResourceRef
 from selecta.persistence import transaction
 
-
-class Fence(Protocol):
-    """A maintenance leader's term check (`work.maintenance.TermFence`)."""
-
-    def check(self, connection: Connection) -> None: ...
+if TYPE_CHECKING:
+    from selecta.work.store import TermFence
 
 
 EXECUTORS: Mapping[delayed.ActionKind, delayed.Executor] = {
@@ -105,7 +102,7 @@ def execute(conn: Connection, actor: Actor, action_id: str) -> dict[str, Any]:
     }
 
 
-def run_due(engine: Engine, fence: Fence | None = None) -> list[dict[str, Any]]:
+def run_due(engine: Engine, fence: TermFence | None = None) -> list[dict[str, Any]]:
     """Run every due action and expire stale ones. The maintenance leader calls this on its tick
     (`work.maintenance.MaintenanceLoop`) with its term `fence`, checked first in every
     transaction, so a leader that lost its term stops. An action another transaction holds, or

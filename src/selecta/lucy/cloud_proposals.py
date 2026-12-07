@@ -29,6 +29,7 @@ from sqlalchemy.engine import Connection
 from selecta.coded_error import CodedError
 from selecta.local_media import current_mix, recipes, store
 from selecta.lucy.cloud_schema import lucy_cloud_proposals as proposals
+from selecta.lucy.cloud_store import iso
 from selecta.persistence import db_now, new_id
 
 APPROVAL_SECONDS = 300
@@ -36,12 +37,6 @@ APPROVAL_SECONDS = 300
 
 class ProposalError(CodedError):
     pass
-
-
-def _iso(epoch: float) -> str:
-    from selecta.lucy.cloud_store import iso
-
-    return iso(epoch)
 
 
 def _hash(song_ids: list[int], name: str) -> str:
@@ -255,7 +250,7 @@ def revision_json(conn: Connection, workspace_id: str, row: Any) -> dict[str, An
         "id": row.id, "proposal": row.conversation_id, "number": int(row.number),
         "parent": None, "branch": "main", "kind": "plan" if row.turn_id else "revise",
         "hash": summary_hash, "summary": row.summary, "turn": row.turn_id,
-        "created_at": _iso(row.created_at),
+        "created_at": iso(row.created_at),
         "snapshot": {
             "title": row.name, "ready_only": False, "variant": "",
             "songs": songs, "seams": seams_preview, "constraints": [],
@@ -277,7 +272,7 @@ def readiness(songs: int) -> dict[str, Any]:
     """Nothing is rendered ahead in the browser: every transition is worked out live, so a
     browser mix is playable as soon as its songs are."""
     return {"seams": [], "ready": 0, "needed": 0, "playable_now": songs >= 2,
-            "checked_at": _iso(time.time())}
+            "checked_at": iso(time.time())}
 
 
 def history(conn: Connection, workspace_id: str, conversation_id: str) -> list[dict[str, Any]]:
@@ -285,7 +280,7 @@ def history(conn: Connection, workspace_id: str, conversation_id: str) -> list[d
         {"id": row.id, "number": int(row.number), "parent": None, "branch": "main",
          "kind": "plan" if row.turn_id else "revise",
          "hash": _hash([int(i) for i in row.song_ids], row.name), "summary": row.summary,
-         "created_at": _iso(row.created_at), "songs": len(row.song_ids), "title": row.name,
+         "created_at": iso(row.created_at), "songs": len(row.song_ids), "title": row.name,
          "ready_only": False, "current": bool(row.current)}
         for row in _rows(conn, workspace_id, conversation_id)
     ]

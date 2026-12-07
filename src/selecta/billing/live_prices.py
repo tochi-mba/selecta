@@ -465,6 +465,8 @@ _live = LivePrices()
 
 
 def current(wait: float = 0.0) -> PriceList:
+    """This process's prices. A function, not `_live.current`, so it reads whatever `use` last
+    put in place."""
     return _live.current(wait)
 
 

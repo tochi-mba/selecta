@@ -230,16 +230,6 @@ SUBJECTS = {"tracks": "songs", "seams": "transitions", "proposalSongs": "proposa
 """The noun a card title uses for each collection's standard operations."""
 
 
-def family_of(operation: str) -> str:
-    """The card family for an operation name, registered or not (the bundle's own words)."""
-    return bundle().family_of(operation)
-
-
-def title_of(operation: str) -> str:
-    """The card title for an operation name, registered or not (the bundle's own words)."""
-    return bundle().title_of(operation)
-
-
 def _label(item: Any) -> dict:
     if isinstance(item, Track):
         return {"id": item.id, "title": item.title, "artist": item.artist}
@@ -256,7 +246,7 @@ def _label(item: Any) -> dict:
 
 def visual(operation: str, step_input: Any, result: dict) -> dict:
     """What the card's mini view draws: only fields that exist in the real result."""
-    family = family_of(operation)
+    family = bundle().family_of(operation)
     items = list(result.get("items") or ())
     count = result.get("count")
     data = result.get("data")

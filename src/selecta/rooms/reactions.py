@@ -272,7 +272,7 @@ def forget_guest(conn: Connection, room: Room, guest_id: str) -> None:
         )
 
 
-def loved_songs(conn: Connection, workspace_id: str, limit: int = 500) -> list[dict]:
+def loved_songs(conn: Connection, workspace_id: str) -> list[dict]:
     """The host's crowd marks, most-loved rooms first: what the planner and the library read."""
     rows = conn.execute(
         sa.select(
@@ -284,7 +284,7 @@ def loved_songs(conn: Connection, workspace_id: str, limit: int = 500) -> list[d
         )
         .where(crowd_marks.c.workspace_id == workspace_id, crowd_marks.c.zone_key == "")
         .order_by(crowd_marks.c.rooms.desc(), crowd_marks.c.loves.desc(), crowd_marks.c.id)
-        .limit(limit)
+        .limit(500)
     )
     return [
         {

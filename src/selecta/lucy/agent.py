@@ -301,8 +301,8 @@ async def _run(app: Any, active: Active) -> None:
             {
                 "id": s.get("id"),
                 "op": s.get("op"),
-                "family": tools.family_of(str(s.get("op"))),
-                "title": tools.title_of(str(s.get("op"))),
+                "family": tools.bundle().family_of(str(s.get("op"))),
+                "title": tools.bundle().title_of(str(s.get("op"))),
                 "note": s.get("note"),
             }
             for s in steps

@@ -226,10 +226,6 @@ class SongFacts:
     key_agrees_chroma: bool | None = None
 
 
-def _refuse(code: str, field: str, message: str) -> FactsRefused:
-    return FactsRefused(code, field, message)
-
-
 def decode_arrays(wire: Mapping[str, Any]) -> dict[str, np.ndarray]:
     """The arrays from their wire form: each `{"dtype", "shape", "data"}`, `data` base64 of the
     little-endian values. Only the planner's arrays, each in its one type; the optional rhythm
@@ -241,22 +237,22 @@ def decode_arrays(wire: Mapping[str, Any]) -> dict[str, np.ndarray]:
         - set(EXTRA_OPTIONAL_ARRAY_TYPES)
     )
     if unknown:
-        raise _refuse("unknown_array", unknown[0], "Only the planner's arrays are accepted.")
+        raise FactsRefused("unknown_array", unknown[0], "Only the planner's arrays are accepted.")
     missing = [name for name in ARRAY_TYPES if name not in wire]
     if missing:
-        raise _refuse("missing_array", missing[0], "Every planner array is needed.")
+        raise FactsRefused("missing_array", missing[0], "Every planner array is needed.")
     sent = {name: dtype for name, dtype in OPTIONAL_ARRAY_TYPES.items() if name in wire}
     if sent and len(sent) != len(OPTIONAL_ARRAY_TYPES):
         lacking = next(name for name in OPTIONAL_ARRAY_TYPES if name not in wire)
-        raise _refuse("missing_array", lacking, "The drum pattern and swing come together.")
+        raise FactsRefused("missing_array", lacking, "The drum pattern and swing come together.")
     extra = {name: dtype for name, dtype in EXTRA_OPTIONAL_ARRAY_TYPES.items() if name in wire}
     arrays: dict[str, np.ndarray] = {}
     for name, dtype in {**ARRAY_TYPES, **sent, **extra}.items():
         item = wire[name]
         if not isinstance(item, Mapping) or set(item) != {"dtype", "shape", "data"}:
-            raise _refuse("bad_array", name, "An array is its dtype, shape and data.")
+            raise FactsRefused("bad_array", name, "An array is its dtype, shape and data.")
         if item["dtype"] != dtype:
-            raise _refuse("bad_array", name, f"This array is sent as {dtype}.")
+            raise FactsRefused("bad_array", name, f"This array is sent as {dtype}.")
         shape = item["shape"]
         rank_ok = 2 if name in _RANK_TWO else 1
         if (
@@ -264,15 +260,15 @@ def decode_arrays(wire: Mapping[str, Any]) -> dict[str, np.ndarray]:
             or len(shape) != rank_ok
             or not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in shape)
         ):
-            raise _refuse("bad_array", name, "The array's shape doesn't fit it.")
+            raise FactsRefused("bad_array", name, "The array's shape doesn't fit it.")
         if not isinstance(item["data"], str):
-            raise _refuse("bad_array", name, "Array data is base64 text.")
+            raise FactsRefused("bad_array", name, "Array data is base64 text.")
         try:
             raw = base64.b64decode(item["data"], validate=True)
         except (binascii.Error, ValueError):
-            raise _refuse("bad_array", name, "Array data is base64 text.") from None
+            raise FactsRefused("bad_array", name, "Array data is base64 text.") from None
         if len(raw) != math.prod(shape) * np.dtype(dtype).itemsize:
-            raise _refuse("bad_array", name, "The data doesn't match the declared shape.")
+            raise FactsRefused("bad_array", name, "The data doesn't match the declared shape.")
         arrays[name] = np.frombuffer(raw, dtype=dtype).reshape(shape).astype(dtype[1:])
     return arrays
 
@@ -294,40 +290,42 @@ def encode_array(name: str, values: np.ndarray) -> dict[str, Any]:
 
 def _number(field: str, value: Any, low: float, high: float) -> None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise _refuse("not_a_number", field, "This has to be a number.")
+        raise FactsRefused("not_a_number", field, "This has to be a number.")
     if not math.isfinite(value):
-        raise _refuse("not_finite", field, "Numbers have to be finite.")
+        raise FactsRefused("not_finite", field, "Numbers have to be finite.")
     if not low <= value <= high:
-        raise _refuse("out_of_range", field, f"This has to be from {low:g} to {high:g}.")
+        raise FactsRefused("out_of_range", field, f"This has to be from {low:g} to {high:g}.")
 
 
 def _within(name: str, values: np.ndarray, low: float, high: float) -> None:
     if not np.all(np.isfinite(values)):
-        raise _refuse("not_finite", name, "Numbers have to be finite.")
+        raise FactsRefused("not_finite", name, "Numbers have to be finite.")
     if values.size and (float(values.min()) < low or float(values.max()) > high):
-        raise _refuse("out_of_range", name, f"Values have to be from {low:g} to {high:g}.")
+        raise FactsRefused("out_of_range", name, f"Values have to be from {low:g} to {high:g}.")
 
 
 def _check_arrays(arrays: dict[str, np.ndarray], duration: float) -> int:
     beats, starts = arrays["beats"], arrays["bar_starts"]
     most = int(duration / MIN_BEAT_GAP) + 1
     if not MIN_BEATS <= beats.size <= most:
-        raise _refuse("bad_length", "beats", f"A song this long has {MIN_BEATS} to {most} beats.")
+        raise FactsRefused(
+            "bad_length", "beats", f"A song this long has {MIN_BEATS} to {most} beats."
+        )
     _within("beats", beats, 0.0, duration + 1.0)
     if np.any(np.diff(beats) < MIN_BEAT_GAP):
-        raise _refuse("bad_order", "beats", "Beats rise, at least 0.1 seconds apart.")
+        raise FactsRefused("bad_order", "beats", "Beats rise, at least 0.1 seconds apart.")
     if not 2 <= starts.size <= beats.size:
-        raise _refuse("bad_length", "bar_starts", "Bars number from 2 to the number of beats.")
+        raise FactsRefused("bad_length", "bar_starts", "Bars number from 2 to the number of beats.")
     if int(starts.min()) < 0 or int(starts.max()) >= beats.size or np.any(np.diff(starts) <= 0):
-        raise _refuse("bad_order", "bar_starts", "Bars start on rising beats of this song.")
+        raise FactsRefused("bad_order", "bar_starts", "Bars start on rising beats of this song.")
     bars = int(starts.size)
     for name in BAR_ARRAYS:
         if arrays[name].shape[0] != bars:
-            raise _refuse("bad_length", name, "Every bar array has one entry per bar.")
+            raise FactsRefused("bad_length", name, "Every bar array has one entry per bar.")
     if arrays["chroma_bars"].shape[1] != 12:
-        raise _refuse("bad_array", "chroma_bars", "Twelve pitch classes per bar.")
+        raise FactsRefused("bad_array", "chroma_bars", "Twelve pitch classes per bar.")
     if arrays["mfcc_bars"].shape[1] not in MFCC_WIDTHS:
-        raise _refuse("bad_array", "mfcc_bars", "13 to 20 tone numbers per bar.")
+        raise FactsRefused("bad_array", "mfcc_bars", "13 to 20 tone numbers per bar.")
     for name in ("energy_bars", "low_share_bars", "chroma_bars"):
         _within(name, arrays[name], 0.0, 1.0)
     _within("rms_db_bars", arrays["rms_db_bars"], *RMS_DB_RANGE)
@@ -338,7 +336,7 @@ def _check_arrays(arrays: dict[str, np.ndarray], duration: float) -> int:
         if name not in arrays:
             continue
         if arrays[name].ndim != 1 or arrays[name].shape[0] != bars:
-            raise _refuse("bad_length", name, "Every bar array has one entry per bar.")
+            raise FactsRefused("bad_length", name, "Every bar array has one entry per bar.")
         _within(name, arrays[name], *_RANGES.get(name, (0.0, 1.0)))
     return bars
 
@@ -346,33 +344,33 @@ def _check_arrays(arrays: dict[str, np.ndarray], duration: float) -> int:
 def _check_rhythm(arrays: dict[str, np.ndarray], bars: int) -> None:
     for name in OPTIONAL_ARRAY_TYPES:
         if name not in arrays:
-            raise _refuse("missing_array", name, "The drum pattern and swing come together.")
+            raise FactsRefused("missing_array", name, "The drum pattern and swing come together.")
         if arrays[name].shape[0] != bars:
-            raise _refuse("bad_length", name, "Every bar array has one entry per bar.")
+            raise FactsRefused("bad_length", name, "Every bar array has one entry per bar.")
     if arrays["pattern_bars"].shape[1] != PATTERN_WIDTH:
-        raise _refuse("bad_array", "pattern_bars", "32 pattern steps per bar.")
+        raise FactsRefused("bad_array", "pattern_bars", "32 pattern steps per bar.")
     if arrays["swing_bars"].ndim != 1:
-        raise _refuse("bad_array", "swing_bars", "One swing number per bar.")
+        raise FactsRefused("bad_array", "swing_bars", "One swing number per bar.")
     _within("pattern_bars", arrays["pattern_bars"], 0.0, 1.0)
     _within("swing_bars", arrays["swing_bars"], *SWING_RANGE)
 
 
 def _check_sections(sections: Any, bars: int) -> None:
     if not isinstance(sections, list) or not 1 <= len(sections) <= MAX_SECTIONS:
-        raise _refuse("bad_sections", "sections", f"1 to {MAX_SECTIONS} sections.")
+        raise FactsRefused("bad_sections", "sections", f"1 to {MAX_SECTIONS} sections.")
     shape = {"start_bar", "end_bar", "label", "energy", "group", "chorus_prob"}
     previous_end = 0
     for index, section in enumerate(sections):
         where = f"sections[{index}]"
         if not isinstance(section, dict) or set(section) != shape:
-            raise _refuse("bad_sections", where, "A section is its bars, label and numbers.")
+            raise FactsRefused("bad_sections", where, "A section is its bars, label and numbers.")
         start, end, group = section["start_bar"], section["end_bar"], section["group"]
         if not all(isinstance(n, int) and not isinstance(n, bool) for n in (start, end, group)):
-            raise _refuse("bad_sections", where, "Bars and groups are whole numbers.")
+            raise FactsRefused("bad_sections", where, "Bars and groups are whole numbers.")
         if not previous_end <= start < end <= bars or not 0 <= group <= MAX_SECTIONS:
-            raise _refuse("bad_sections", where, "Sections run in order within the song.")
+            raise FactsRefused("bad_sections", where, "Sections run in order within the song.")
         if section["label"] not in SECTION_LABELS:
-            raise _refuse("bad_sections", where, "That isn't a section label.")
+            raise FactsRefused("bad_sections", where, "That isn't a section label.")
         _number(f"{where}.energy", section["energy"], 0.0, 1.0)
         _number(f"{where}.chorus_prob", section["chorus_prob"], 0.0, 1.0)
         previous_end = end
@@ -381,12 +379,12 @@ def _check_sections(sections: Any, bars: int) -> None:
 def check(facts: SongFacts, duration: float | None) -> None:
     """Refuse facts that don't fit what analysis can measure for a song of this duration."""
     if duration is None:
-        raise _refuse("duration_unknown", "duration_s", "The song's length isn't known yet.")
+        raise FactsRefused("duration_unknown", "duration_s", "The song's length isn't known yet.")
     _number("duration_s", duration, 1.0, MAX_SONG_SECONDS)
     if facts.source not in SOURCES:
-        raise _refuse("bad_source", "source", "Facts come from a device or a worker.")
+        raise FactsRefused("bad_source", "source", "Facts come from a device or a worker.")
     if facts.source == DEVICE and facts.implementation not in DEVICE_IMPLEMENTATIONS:
-        raise _refuse("unknown_implementation", "implementation", "Unknown implementation.")
+        raise FactsRefused("unknown_implementation", "implementation", "Unknown implementation.")
     version_of(facts.implementation, facts.source)
     _number("bpm", facts.bpm, MIN_TEMPO, MAX_TEMPO)
     _number("grid_confidence", facts.grid_confidence, 0.0, 1.0)
@@ -395,13 +393,13 @@ def check(facts: SongFacts, duration: float | None) -> None:
     _number("peak_db", facts.peak_db, *PEAK_RANGE)
     _number("energy", facts.energy, 0.0, 1.0)
     if not isinstance(facts.beats_per_bar, int) or facts.beats_per_bar not in BEATS_PER_BAR:
-        raise _refuse("out_of_range", "beats_per_bar", "2 to 12 beats to a bar.")
+        raise FactsRefused("out_of_range", "beats_per_bar", "2 to 12 beats to a bar.")
     if not isinstance(facts.key, str) or not KEY.fullmatch(facts.key):
-        raise _refuse("bad_key", "key", "A key is like 'A minor'.")
+        raise FactsRefused("bad_key", "key", "A key is like 'A minor'.")
     if not isinstance(facts.camelot, str) or not CAMELOT.fullmatch(facts.camelot):
-        raise _refuse("bad_key", "camelot", "A Camelot code is like 8A.")
+        raise FactsRefused("bad_key", "camelot", "A Camelot code is like 8A.")
     if camelot_of(facts.key) != facts.camelot:
-        raise _refuse("bad_key", "camelot", "The Camelot code doesn't name the same key.")
+        raise FactsRefused("bad_key", "camelot", "The Camelot code doesn't name the same key.")
     bars = _check_arrays(facts.arrays, duration)
     _check_sections(facts.sections, bars)
 
@@ -452,7 +450,7 @@ def version_of(implementation: str, source: str) -> int:
         return DEVICE_IMPLEMENTATIONS[implementation]
     match = re.fullmatch(r"python-beatthis-(\d+)(?:\.(\d+))?", implementation)
     if match is None:
-        raise _refuse("unknown_implementation", "implementation", "Unknown implementation.")
+        raise FactsRefused("unknown_implementation", "implementation", "Unknown implementation.")
     return int(match.group(1))
 
 
