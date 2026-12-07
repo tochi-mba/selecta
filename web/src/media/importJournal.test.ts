@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeIndexedDb, type FakeIndexedDb } from './fakeIndexedDb';
+import { fakeIndexedDb, type FakeIndexedDb } from '../test/fakeIndexedDb';
 import { deleteImportJournal, fileKey, ImportJournal, journalDbName, type JournalRow } from './importJournal';
 import { MEDIA_DB_PREFIX, StorageFullError } from './store';
 

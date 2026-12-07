@@ -6,7 +6,7 @@ import { forgetAccountMeasured } from './accountFacts';
 import { CloudError } from './api';
 import { FACTS_ARRAYS, FACTS_FIELDS } from './factsWire';
 import { BACKOFF_BASE_MS, BETWEEN_SONGS_MS, RESWEEP_MS, startFactsUploader, type SentMemory } from './factsUploader';
-import { heldSong, measuredSong, PRIVATE_WORDS, shaOf } from './testAccountFacts';
+import { heldSong, measuredSong, PRIVATE_WORDS, shaOf } from '../test/accountFacts';
 
 // docs/engineering/device-to-account.md: the uploader sends exactly the schema's fields, skips
 // what the account has, treats 409 outranked as done, never sends twice, backs off, and does

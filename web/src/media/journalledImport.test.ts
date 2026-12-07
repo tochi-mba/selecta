@@ -5,8 +5,8 @@ import type { ImportEvent, ImportWait, RetryPolicy, TagReader } from './importer
 import { fileKey, ImportJournal } from './importJournal';
 import { failureKind, IMPORT_RETRY_NOW, patientRetry } from './journalledImport';
 import { MediaStore } from './store';
-import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from './testFixtures';
-import type { CapturedCall } from './testFixtures';
+import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../test/mediaFixtures';
+import type { CapturedCall } from '../test/mediaFixtures';
 
 // The journalled import (cloud.resilient_import): written down before any network call, a
 // failed send kept and tried again, never re-reading a file an interrupted run already did, and

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertMachineDerived, DerivedStore, resetDerivedStoreForTests } from './derived';
-import { fakeIndexedDb } from './fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { fingerprintRun } from './fingerprintLog';
 import { ImportFingerprints, memoIdentity } from './fingerprints';
 import { fileSha256 } from './identity';

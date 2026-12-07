@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudError } from './api';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { MediaStore, resetLegacyDisposalForTests, type StoredSong } from '../media/store';
-import { bytesFile, fakeHandle } from '../media/testFixtures';
+import { bytesFile, fakeHandle } from '../test/mediaFixtures';
 import type { BatteryLike, ConnectionLike, Pacing } from './cloudUploadPacing';
 import {
   answerMobileData, bindUploadQueue, cancelUploads, chooseFilesAgain, endUploadQueue, PLAN_BATCH, pauseUploads, resumeUploads, startUpload,
   uploadRows, uploadSnapshot, type UploadQueueParts,
 } from './cloudUploadQueue';
-import { fakeUploadServer, type FakeServerOptions } from './testUploadServer';
+import { fakeUploadServer, type FakeServerOptions } from '../test/uploadServer';
 
 // The upload queue (cloud.move_to_cloud, plan 6b and 6d): order, every outcome, the full library,
 // the grant revoked, consent, batches of 100, holds that lapsed, carrying on after a reload, one

@@ -17,7 +17,7 @@ import { useFeelOn } from './views/feelPieces';
 // The player and the audio owner are still imported statically by App (routeChunks.ts), so they are
 // always loaded before any page of the local app is.
 // the feel system's page sheets come with it (ui/pageFeelLoad.ts)
-const App = lazy(() => withPageFeel(() => import('./App')).then((module) => ({ default: module.App })));
+const LocalRoot = lazy(() => withPageFeel(() => import('./LocalRoot')).then((module) => ({ default: module.LocalRoot })));
 const CloudRoot = lazy(() => import('./cloud/CloudRoot').then((module) => ({ default: module.CloudRoot })));
 
 type Mode = 'loading' | 'local' | 'cloud' | 'unavailable';
@@ -33,7 +33,7 @@ let warmed = false;
 function warmLikelyApp() {
   if (warmed) return;
   warmed = true;
-  void (cloudBuild ? CloudRoot : App).preload();
+  void (cloudBuild ? CloudRoot : LocalRoot).preload();
 }
 
 export function RuntimeApp() {
@@ -81,7 +81,7 @@ export function RuntimeApp() {
             setStartupMix(mix);
           }
           // the local app is drawn whole the moment the mode is known, never as a second waiting screen
-          await App.preload();
+          await LocalRoot.preload();
           if (!current) return;
         }
         setTrying(false);
@@ -120,7 +120,7 @@ export function RuntimeApp() {
   }
   if (mode === 'local') {
     // already loaded (above), so this never shows its fallback; it is here because React asks for one
-    return <Suspense fallback={<RuntimeMessage title="Starting SelectaDJ" detail="Connecting to your SelectaDJ service…" />}><App initialMix={startupMix} /></Suspense>;
+    return <Suspense fallback={<RuntimeMessage title="Starting SelectaDJ" detail="Connecting to your SelectaDJ service…" />}><LocalRoot initialMix={startupMix} /></Suspense>;
   }
 
   const clientId = import.meta.env.VITE_WORKOS_CLIENT_ID;

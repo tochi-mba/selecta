@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Status } from '../api';
 import { cloudAccount } from '../test/cloudAccount';
 import { CloudError } from './api';
-import { fakeIndexedDb, type FakeIndexedDb } from '../media/fakeIndexedDb';
+import { fakeIndexedDb, type FakeIndexedDb } from '../test/fakeIndexedDb';
 import { configureConnection } from './connection';
 import { forgetWorkspaceOnDevice } from './deviceData';
 import { deviceMusicRequest, mergeSongs, type CatalogueSong } from './deviceMusicRequest';

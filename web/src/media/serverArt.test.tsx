@@ -2,7 +2,7 @@ import { render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import { resetArtStoreForTests } from './artStore';
-import { fakeIndexedDb } from './fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { bindServerArt, serverArtUrl } from './serverArt';
 import { CoverArt } from '../views/CoverArt';
 

@@ -5,7 +5,7 @@ import { rampSourceSeconds } from '../dsp/stretchLimits';
 import { buildGraph } from './graph';
 import { createScheduler, END_FADE, LoadedTrack, SEAM_FADE, SeamProvider } from './scheduler';
 import { createEngineStore } from './state';
-import { bufferOfSeconds, FakeAudioBuffer, FakeAudioContext, manualTimers, settle } from './testAudio';
+import { bufferOfSeconds, FakeAudioBuffer, FakeAudioContext, manualTimers, settle } from '../test/audio';
 
 /** A scheduler over fakes: tracks[index] seconds each, 'failed' for a bad file, the end past
  * the list. With delayLoads every load waits until the test releases it in call order. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildGraph } from './graph';
-import { FakeAudioContext, FakeCompressorNode, FakeGainNode, FakeNode } from './testAudio';
+import { FakeAudioContext, FakeCompressorNode, FakeGainNode, FakeNode } from '../test/audio';
 
 const build = () => {
   const context = new FakeAudioContext();

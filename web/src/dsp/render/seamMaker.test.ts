@@ -3,7 +3,7 @@ import type { RenderSeamResponse, RenderSeamSource } from '../workers/renderWork
 import type { NamedWindow, Voice } from '../stems/named';
 import { longestStretch, makeSeam, type MakerInput, type MakerStems, type RankedOption, spansFor } from './seamMaker';
 import { scriptFromJson } from './scriptJson';
-import { failed, option, PASSED, RATE, ready, scriptText, song } from './testScripts';
+import { failed, option, PASSED, RATE, ready, scriptText, song } from '../../test/renderScripts';
 
 // The seam maker follows the Desktop's loop (choose_transition, tighten_beats, _best_move) over
 // scripted audit outcomes. The render worker is a double that answers in order.

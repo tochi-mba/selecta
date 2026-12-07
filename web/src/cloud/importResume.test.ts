@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import { MediaStore, rememberFolder, type ImportSummary, type StoredFolderHandle } from '../media';
 import type { ImportOptions, runImport } from '../media/importer';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { ImportJournal } from '../media/importJournal';
 import { allowAndCarryOn, importRunnerFor, useImportCarryOn, useResumeOffer, type ResumeOffer } from './importResume';
 import {

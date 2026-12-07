@@ -1,6 +1,6 @@
-import type { RenderSeamResponse } from '../workers/renderWorker';
-import type { SongAudio } from './seamMaker';
-import type { AuditFacts, Option } from './repair';
+import type { RenderSeamResponse } from '../dsp/workers/renderWorker';
+import type { SongAudio } from '../dsp/render/seamMaker';
+import type { AuditFacts, Option } from '../dsp/render/repair';
 
 /** Test doubles for the seam maker and the device studio: transition scripts as the planner sends
  * them, decoded songs, and a render worker's answers, all small and made by hand. */

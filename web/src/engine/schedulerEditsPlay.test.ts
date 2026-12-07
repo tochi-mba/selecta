@@ -4,7 +4,7 @@ import { buildGraph } from './graph';
 import { createScheduler, type LoadedTrack } from './scheduler';
 import type { EditAsk } from './schedulerEdits';
 import { createEngineStore } from './state';
-import { FakeAudioBuffer, FakeAudioContext, manualTimers, settle } from './testAudio';
+import { FakeAudioBuffer, FakeAudioContext, manualTimers, settle } from '../test/audio';
 
 // The scheduler with song edits (planner.song_edits): it asks for the playing song's edit once
 // the transition out is known, plays the spans, and reads the transition's times on the edited

@@ -29,7 +29,7 @@ import {
 } from './stemMoves';
 import { seededRandom } from '../random';
 import { MAX_WINDOW_SECONDS, type TrackTiming } from './seams';
-import { stemEvents } from './stemMoves/testEvents';
+import { stemEvents } from '../test/stemEvents';
 
 const RATE = 8000;
 

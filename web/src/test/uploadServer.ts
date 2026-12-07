@@ -1,4 +1,4 @@
-import { CloudError, type Api } from './api';
+import { CloudError, type Api } from '../cloud/api';
 
 // A fake of the upload routes for the upload queue's tests (`cloud.move_to_cloud`): preview,
 // plan, the sessions, the presigned part PUTs and completion, with every request captured. Its

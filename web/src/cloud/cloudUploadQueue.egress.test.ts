@@ -1,12 +1,12 @@
 import * as pathOf from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { assertNoPath } from '../media/identity';
 import { MediaStore, resetLegacyDisposalForTests } from '../media/store';
-import { bytesFile, fakeHandle } from '../media/testFixtures';
+import { bytesFile, fakeHandle } from '../test/mediaFixtures';
 import { answerOtherDevices, playFromThisDeviceAgain } from './cloudOnly';
 import { bindUploadQueue, endUploadQueue, startUpload, uploadSnapshot } from './cloudUploadQueue';
-import { fakeUploadServer } from './testUploadServer';
+import { fakeUploadServer } from '../test/uploadServer';
 import { uploadConsentFrom } from './uploadQueueWiring';
 import { fs, SOURCE } from '../test/sheets';
 

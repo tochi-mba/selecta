@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIMITER_IMPLEMENTATION } from '../dsp/limiter';
 import { exportFile, exportFlac, exportWav, localExportFormats } from './export';
 import type { RenderTrack } from './render';
-import { bufferOfSeconds, FakeOfflineAudioContext } from './testAudio';
+import { bufferOfSeconds, FakeOfflineAudioContext } from '../test/audio';
 import { validateWav } from './wav';
 
 const tracksOf = (...seconds: number[]): RenderTrack[] =>

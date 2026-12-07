@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { audit, type AuditReport, type Check, type VocalSpans } from './audit';
 import { type Rendered, renderScript } from './engine';
-import { type GoldenSong, goldenProvider, onsetOffsetsMs, type Perceptual, perceptualMeasures } from './goldenSupport';
+import { type GoldenSong, goldenProvider, onsetOffsetsMs, type Perceptual, perceptualMeasures } from '../../test/renderGolden';
 import { RENDER_IMPLEMENTATION, SIGNALSMITH_WARP_ID } from './ids';
 import { loadPitchShifter } from './pitchShift';
 import { STRETCH_MAX_WINDOW_SECONDS } from '../stretchLimits';

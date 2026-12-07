@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeIndexedDb, type FakeIndexedDb } from './fakeIndexedDb';
+import { fakeIndexedDb, type FakeIndexedDb } from '../test/fakeIndexedDb';
 import { recallFolder, rememberFolder, type StoredFolderHandle } from './folders';
 import { fileSha256 } from './identity';
 import { makeResolver } from './resolve';
@@ -7,7 +7,7 @@ import {
   CACHE_KEY_VERSION, cachedBytesKey, cacheSongBytes, LEGACY_DB_NAME, mediaDbName, MediaStore,
   readSongBytes, resetLegacyDisposalForTests, type StoredSong,
 } from './store';
-import { bytesFile } from './testFixtures';
+import { bytesFile } from '../test/mediaFixtures';
 import { clearEverythingOnDevice, forgetWorkspaceOnDevice } from '../cloud/deviceData';
 import { bindImportWorkspace, importMarkerKey, importSnapshot, startImportSession, clearImportSession } from '../cloud/importSession';
 

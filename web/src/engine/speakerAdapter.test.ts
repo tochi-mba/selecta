@@ -3,7 +3,7 @@ import type { ResolvedTrack } from '../media/resolve';
 import type { ProbeResult } from './probe';
 import { BrowserSpeaker, TrackSource } from './speakerAdapter';
 import { createEngineStore } from './state';
-import { bufferOfSeconds, FakeAudioContext, FakeNode, manualTimers, settle } from './testAudio';
+import { bufferOfSeconds, FakeAudioContext, FakeNode, manualTimers, settle } from '../test/audio';
 
 const passed: ProbeResult = { ok: true, sampleRate: 44100, schedulingMisses: 0, blocks: 32 };
 const failed: ProbeResult = { ok: false, state: 'unsupported_here', reason: 'This browser has no AudioWorklet, so SelectaDJ cannot mix audio here.' };

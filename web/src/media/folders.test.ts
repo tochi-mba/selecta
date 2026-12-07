@@ -3,8 +3,8 @@ import {
   FOLDERS_DB, FOLDERS_VERSION, forgetFolder, legacyFolderId, listWatchedFolders, recallFolder, rememberFolder, removeWatchedFolder, saveWatchedFolder,
 } from './folders';
 import type { StoredFolderHandle, WatchedFolder } from './folders';
-import { fakeIndexedDb } from './fakeIndexedDb';
-import { bytesFile, fakeDirectory, fakeHandle } from './testFixtures';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
+import { bytesFile, fakeDirectory, fakeHandle } from '../test/mediaFixtures';
 
 /** A minimal in-memory IndexedDB: enough of open / upgrade / transaction / get / put / delete
  * for the folders module, recording which databases were opened at which version. */

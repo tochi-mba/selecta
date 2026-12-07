@@ -3,14 +3,14 @@
  * cannot be (tools/device_render_golden.py writes the fixtures; docs/engineering/device-render.md).
  * Nothing here reads or makes real music. */
 
-import { integratedLoudness } from '../loudness';
-import { renderSong, type SynthEvent, type SynthSong } from '../analysis/synth';
-import type { SourceProvider } from './engine';
-import { monoOf, transientEnvelope, ENV_HOP_TIME } from './envelope';
-import { type Channels, filtfilt, HIGH_SPLIT_HZ, LOW_SPLIT_HZ, lowpassSection } from './filters';
-import { f32, roundHalfEven } from './npy';
-import { truePeakDb } from './peakLimit';
-import { SAMPLE_RATE, type SourceRef } from './script';
+import { integratedLoudness } from '../dsp/loudness';
+import { renderSong, type SynthEvent, type SynthSong } from '../dsp/analysis/synth';
+import type { SourceProvider } from '../dsp/render/engine';
+import { monoOf, transientEnvelope, ENV_HOP_TIME } from '../dsp/render/envelope';
+import { type Channels, filtfilt, HIGH_SPLIT_HZ, LOW_SPLIT_HZ, lowpassSection } from '../dsp/render/filters';
+import { f32, roundHalfEven } from '../dsp/render/npy';
+import { truePeakDb } from '../dsp/render/peakLimit';
+import { SAMPLE_RATE, type SourceRef } from '../dsp/render/script';
 
 export type GoldenSong = SynthSong & { id: number; bpm: number; beats: number[] };
 

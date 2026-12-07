@@ -15,7 +15,6 @@ import { markNewestUndone } from './state/activity';
 import { keepIfSame, keepUnchangedMix } from './state/keepUnchanged';
 import { prefs, readFlagFromAddress, usePrefs } from './state/prefs';
 import { Links, Mix, MyMixes, warmRouteChunks, Workshop } from './routeChunks';
-import { watchLowPower } from './ui/lowPower';
 import { orderOf } from './state/readiness';
 import { shortcutFor, shortcutsOn } from './state/shortcuts';
 import { sayThisTabIsPlaying, whenAnotherTabPlays } from './state/tabs';
@@ -40,7 +39,6 @@ import { sceneTransitionsSupported, sceneTransitionsWanted } from './shell/scene
 import { MixScope } from './views/mixScope';
 import { prefetchLibrary } from './views/libraryPrefetch';
 import { takeStartupStatus } from './startupStatus';
-import { bindServerArt } from './media/serverArt';
 import { draftMovesWaiting } from './views/optimisticMove';
 import type { Undo, View } from './views/shared';
 import { LucyHostProvider } from './lucy/LucyHost';
@@ -120,12 +118,6 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
   const [stageFallback, setStageFallback] = useState(false);
   const preferences = usePrefs();
   useEffect(() => readFlagFromAddress(window.location.search), []);
-  // Lower decorative motion on a device that can't keep up (not under unit tests,
-  // where a frame loop would only spin).
-  useEffect(() => (import.meta.env.MODE === 'test' ? undefined : watchLowPower()), []);
-  // ADR-0478 FL-0478-02: this computer reads each song's own cover from its file and serves it, so
-  // the cover ladder asks here (only while library.art_embedded is on). Unit tests draw the tile.
-  useEffect(() => (import.meta.env.MODE === 'test' ? undefined : bindServerArt((songId) => `/api/songs/${songId}/art`)), []);
   const mix = data.mix;
   const mixRef = useRef<MixItem[]>([]);
   mixRef.current = mix;
@@ -281,11 +273,10 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
   }, [player]);
   // PF-21: on the pages with a Play button, open the sound device while the browser is idle, so the
   // first Play only resumes it. Pages that never play never open it. It waits until the mix is on
-  // screen, so opening a slow device never holds back the page's first content. Not under unit
-  // tests, where a stray context would change what each test counts; player-prepare.test.ts covers it.
+  // screen, so opening a slow device never holds back the page's first content.
   const playsHere = (route.page === 'listen' || route.page === 'edit') && mix.length > 0;
   useEffect(() => {
-    if (playsHere && import.meta.env.MODE !== 'test') player.prepare();
+    if (playsHere) player.prepare();
   }, [player, playsHere]);
   const [confirmDraft, setConfirmDraft] = useState<{ id: number; from: number; order: string; replacing: string } | null>(null);
   const activatingDraft = useRef(false);

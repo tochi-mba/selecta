@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import { MediaStore, runImport, saveWatchedFolder, type DirectoryHandleLike, type WatchedFolder } from '../media';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
-import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../media/testFixtures';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
+import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../test/mediaFixtures';
 import { bindWatch, loadFolders } from './folderWatch';
 import { clearImportSession } from './importSession';
 import { MusicFolders, rowWords } from './MusicFolders';

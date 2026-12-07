@@ -3,7 +3,7 @@ import { equalPowerIn, FALLBACK_FADE_SECONDS } from '../dsp/crossfade';
 import type { EditAsk } from './schedulerEdits';
 import { LIMITER_IMPLEMENTATION, limiterCoefficients, process as limit } from '../dsp/limiter';
 import { LIMIT_BLOCK_SECONDS, renderMix, RenderTrack } from './render';
-import { bufferOfSeconds, FakeAudioBuffer, FakeOfflineAudioContext } from './testAudio';
+import { bufferOfSeconds, FakeAudioBuffer, FakeOfflineAudioContext } from '../test/audio';
 import type { RenderedClip } from '../dsp/seams';
 
 /** Tracks of n seconds as n-kilobyte fake files; the fake decode reads that back. */

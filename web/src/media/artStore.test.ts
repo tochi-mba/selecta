@@ -3,7 +3,7 @@ import {
   ART_DB, bindArtIndex, clearArt, getArtHue, getArtImage, getArtUrl, hasArt, peekArtUrl, putArt,
   resetArtStoreForTests, songKeyFor, subscribeArt,
 } from './artStore';
-import { fakeIndexedDb, type FakeIndexedDb } from './fakeIndexedDb';
+import { fakeIndexedDb, type FakeIndexedDb } from '../test/fakeIndexedDb';
 
 /** FL-0478-01: covers made from the person's own files are kept on this device, keyed by the
  * file's content hash, handed out as local blob: URLs, and reached from a song id only through the

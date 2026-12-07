@@ -5,7 +5,7 @@ import { RequestContext } from '../requestContext';
 import { CoverArt } from '../views/CoverArt';
 import { resetArtStoreForTests } from './artStore';
 import { catalogCoverFor, forgetCatalogArt } from './catalogArt';
-import { fakeIndexedDb } from './fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 
 /** Catalogue answers expire and are read again, an image that will not load drops
  * its song to the generated tile at once, and a failed read is retried later with growing waits.

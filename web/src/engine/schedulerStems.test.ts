@@ -7,7 +7,7 @@ import type { StemSet } from '../dsp/stems/cache';
 import { buildGraph } from './graph';
 import { createScheduler, type LoadedTrack, type SeamProvider } from './scheduler';
 import { createEngineStore } from './state';
-import { FakeAudioBuffer, FakeAudioContext, FakeAudioParam, FakeBufferSourceNode, FakeGainNode, FakeNode, manualTimers, settle } from './testAudio';
+import { FakeAudioBuffer, FakeAudioContext, FakeAudioParam, FakeBufferSourceNode, FakeGainNode, FakeNode, manualTimers, settle } from '../test/audio';
 
 const RATE = 8000;
 

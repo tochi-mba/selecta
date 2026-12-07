@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibrarySong, Request } from '../api';
 import { setFlags } from '../flags';
 import { resetArtStoreForTests } from '../media/artStore';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { RequestContext } from '../requestContext';
 import { CoverArt } from './CoverArt';
 import { SongCatalog } from './SongCatalog';

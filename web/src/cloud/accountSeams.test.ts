@@ -9,7 +9,7 @@ import { forgetAccountMeasured } from './accountFacts';
 import { accountSeamPlanner, LATE_GUARD_SECONDS, type AccountSeamAsk } from './accountSeams';
 import { CloudError } from './api';
 import { liveMoveFor, PLANNER_MOVES } from './plannerMoves';
-import { measuredSong, shaOf } from './testAccountFacts';
+import { measuredSong, shaOf } from '../test/accountFacts';
 
 // docs/engineering/device-to-account.md, "Each transition": the planner's best move the live
 // engine plays exactly as planned, on the planner's cue times and the measured grids; anything

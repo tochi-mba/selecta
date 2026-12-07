@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecipeStore } from '../cloud/recipeStore';
-import { fakeIndexedDb, type FakeIndexedDb } from './fakeIndexedDb';
+import { fakeIndexedDb, type FakeIndexedDb } from '../test/fakeIndexedDb';
 import { mediaDbName, type StoredSong } from './store';
 
 // Two tabs after a deploy that upgrades a browser database. An open tab (the old

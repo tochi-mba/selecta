@@ -1,6 +1,6 @@
 import type { Request } from '../api';
-import type { RegisteredSong, SongRegistration } from './importer';
-import type { DirectoryHandleLike, FileHandleLike } from './store';
+import type { RegisteredSong, SongRegistration } from '../media/importer';
+import type { DirectoryHandleLike, FileHandleLike } from '../media/store';
 
 // Small shims for the media tests: files, handles, directories and a capturing request. Kept
 // out of the test files so every suite fakes the same things the same way. Not part of the

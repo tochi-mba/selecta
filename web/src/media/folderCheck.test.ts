@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dropFolderSources, factsOf, planCheck, rebaseSources, relationOf, songsIn, songsOnlyIn, walkFolder, YIELD_EVERY } from './folderCheck';
 import type { StoredFolderHandle } from './folders';
 import { MediaStore, type FileHandleLike, type StoredSong } from './store';
-import { bytesFile, fakeDirectory, fakeHandle } from './testFixtures';
+import { bytesFile, fakeDirectory, fakeHandle } from '../test/mediaFixtures';
 
 // Checking a watched folder (cloud.music_folders): what is new, changed, missing or already known,
 // without reading a known file again; and how a folder being added stands to the ones watched.

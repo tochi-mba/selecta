@@ -3,7 +3,7 @@ import { makeCoexistingResolver, makeResolver, makeSourceBook, NOT_ANYWHERE, NOT
 import { MediaStore } from './store';
 import { fileSha256 } from './identity';
 import type { StoredSong } from './store';
-import { bytesFile, fakeHandle } from './testFixtures';
+import { bytesFile, fakeHandle } from '../test/mediaFixtures';
 import { TAGS_READ } from './tags';
 
 const noCache = async () => null;

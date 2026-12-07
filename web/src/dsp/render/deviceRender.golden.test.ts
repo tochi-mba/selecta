@@ -3,14 +3,14 @@ import { STRETCH_MAX_WINDOW_SECONDS } from '../stretchLimits';
 import { audit, auditFacts, type AuditReport, type Check, type VocalSpans } from './audit';
 import { inContext, type Rendered, renderScript, type StageName } from './engine';
 import type { Channels } from './filters';
-import { compareSummary, type GoldenSong, goldenProvider, onsetOffsetsMs, type Perceptual, perceptualMeasures, type SignalSummary } from './goldenSupport';
+import { compareSummary, type GoldenSong, goldenProvider, onsetOffsetsMs, type Perceptual, perceptualMeasures, type SignalSummary } from '../../test/renderGolden';
 import { RENDER_IMPLEMENTATION } from './ids';
 import { loadPitchShifter } from './pitchShift';
 import { auditFactsToJson } from './repair';
 import { hasKeyMove } from './scriptFx';
 import { cannotRender, longestStretch } from './seamMaker';
 import { scriptFromDict } from './scriptJson';
-import { song } from './testScripts';
+import { song } from '../../test/renderScripts';
 import { wsolaStretcher } from './warpStretch';
 
 // The device studio's renderer and audit against the Desktop's render() and audit(), on the

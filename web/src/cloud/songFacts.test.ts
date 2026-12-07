@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { assertMachineDerived, DerivedStore, resetDerivedStoreForTests } from '../media/derived';
 import { BROWSER_BEATS_IMPLEMENTATION, DEVICE_ANALYSIS_IMPLEMENTATION, DEVICE_RANK, deviceRank, factsVersion, NEURAL_BEATS_IMPLEMENTATION } from '../dsp/analysis/deviceAnalysisIds';
 import type { SongFacts } from '../dsp/analysis/song';

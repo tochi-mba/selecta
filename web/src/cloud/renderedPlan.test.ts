@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MadeSeam } from '../dsp/render/seamMaker';
-import { song } from '../dsp/render/testScripts';
+import { song } from '../test/renderScripts';
 import type { SeamAbilities } from '../dsp/seamScript';
 import { setFlags } from '../flags';
 import { forgetAccountMeasured } from './accountFacts';
 import { accountSeamPlanner, type AccountSeamAsk } from './accountSeams';
 import type { DeviceStudio } from './deviceStudio';
 import { renderWaitMs, settleRendered } from './renderedPlan';
-import { measuredSong, shaOf } from './testAccountFacts';
+import { measuredSong, shaOf } from '../test/accountFacts';
 import { STRETCH_TIMEOUT_MS } from '../dsp/workers/stretchSpawn';
 import type { SeamSchedule } from '../dsp/seams';
 

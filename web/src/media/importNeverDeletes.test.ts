@@ -3,7 +3,7 @@ import { runImport } from './importer';
 import type { TagReader } from './importer';
 import type { DirectoryHandleLike, FileHandleLike } from './store';
 import { MediaStore } from './store';
-import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from './testFixtures';
+import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from '../test/mediaFixtures';
 import { fs, SOURCE } from '../test/sheets';
 
 // BF-0458-06 (ADR-0458): source files are proven untouched. The import path is importer.ts,
@@ -140,7 +140,7 @@ describe('uploading and cloud only never touch a member file', () => {
   it('touches nothing but read members on any handle during a whole upload and its undo', async () => {
     const { bindUploadQueue, endUploadQueue, startUpload, uploadSnapshot } = await import('../cloud/cloudUploadQueue');
     const { playFromThisDeviceAgain } = await import('../cloud/cloudOnly');
-    const { fakeUploadServer } = await import('../cloud/testUploadServer');
+    const { fakeUploadServer } = await import('../test/uploadServer');
     const reached: string[] = [];
     const READ = new Set(['kind', 'name', 'getFile', 'queryPermission', 'requestPermission', 'state', 'then', 'constructor', 'toJSON']);
     const watched = <T extends object>(target: T, label: string): T => new Proxy(target, {

@@ -2,7 +2,7 @@ import { render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import { bindArtIndex, putArt, resetArtStoreForTests } from '../media/artStore';
-import { fakeIndexedDb } from '../media/fakeIndexedDb';
+import { fakeIndexedDb } from '../test/fakeIndexedDb';
 import { CoverArt } from './CoverArt';
 
 /** ADR-0478 "Real or clearly generated": a cover is the file's own picture (or one from our own

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import cloudDevices from '../../../../src/selecta/flags/cloud_devices.json' with { type: 'json' };
 import { REGISTRY, setFlags } from '../../flags';
 import { neededWindows, renderScript } from '../render/engine';
-import { type GoldenSong, goldenProvider } from '../render/goldenSupport';
+import { type GoldenSong, goldenProvider } from '../../test/renderGolden';
 import { POCKET_REACH_WIDE, RENDER_IMPLEMENTATION } from '../render/ids';
 import { scriptFromDict, writeSourceRef } from '../render/scriptJson';
 import { wsolaStretcher } from '../render/warpStretch';

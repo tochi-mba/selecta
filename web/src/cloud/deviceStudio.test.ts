@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { failed, PASSED, ready, scriptText, song } from '../dsp/render/testScripts';
+import { failed, PASSED, ready, scriptText, song } from '../test/renderScripts';
 import { setFlags } from '../flags';
 import type { NamedWindow, Voice } from '../dsp/stems/named';
 import { DeviceStudio, type CandidatesAnswer, type StudioDeps, type StudioSong } from './deviceStudio';
