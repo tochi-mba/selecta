@@ -111,7 +111,7 @@ def load_public_key(text: str) -> ec.EllipticCurvePublicKey:
     """The kiosk's P-256 public key from base64url SPKI DER; ValueError for anything else."""
     try:
         key = serialization.load_der_public_key(_b64url_decode(text))
-    except Exception as error:  # noqa: BLE001 - any parse failure is a bad key
+    except Exception as error:  # any parse failure is a bad key
         raise ValueError("not a public key") from error
     if not isinstance(key, ec.EllipticCurvePublicKey) or key.curve.name != "secp256r1":
         raise ValueError("the device key must be ECDSA P-256")
@@ -340,12 +340,12 @@ def pair(
         actor = _actor(conn, workspace_id, user_id)
         zone = _zone_row(conn, workspace_id, zone_id)
         if zone is None or zone["status"] == "archived":
-            raise BusinessNotFound()
+            raise BusinessNotFound
         business_guard.require(conn, actor, "business.devices.pair", zone_id=zone_id)
         on_zone = _live_kiosks(conn, workspace_id, zone_id)
         if replace_device_id is not None:
             if replace_device_id not in on_zone:
-                raise BusinessNotFound()
+                raise BusinessNotFound
             business_guard.require(conn, actor, "business.devices.unpair", zone_id=zone_id)
         elif len(on_zone) >= MAX_KIOSKS_PER_ZONE:
             raise KioskError(
@@ -634,7 +634,7 @@ def unpair(
             )
         ).first()
         if row is None or row.zone_id is None:
-            raise BusinessNotFound()
+            raise BusinessNotFound
         business_guard.require(conn, actor, "business.devices.unpair", zone_id=row.zone_id)
         _revoke_device(conn, workspace_id, device_id, now, "unpaired")
     return {"id": device_id, "unpaired_at": now}

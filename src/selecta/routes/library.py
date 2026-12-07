@@ -270,7 +270,7 @@ def add_routes(app, ctx) -> None:
                 )
                 .group_by(jobs_table.c.type)
             ).all()
-        counts = {kind: number for kind, number in rows}
+        counts = dict(rows)
         return {"lyrics": bool(counts.get("lyrics.fetch")), "exports": counts.get(EXPORT_JOB, 0)}
 
     @app.post("/api/library/lyrics/again")
@@ -642,7 +642,7 @@ def add_routes(app, ctx) -> None:
                 else (f"FROM songs s {search_join}")
             )
             # S608: joins and conditions are fixed text from this function; values are bound
-            total = conn.execute(f"SELECT COUNT(*) {counted} WHERE {where}", params).fetchone()[0]  # noqa: S608
+            total = conn.execute(f"SELECT COUNT(*) {counted} WHERE {where}", params).fetchone()[0]
             page_params = list(params)
             # Nearly every song is music, so the is_music index narrows nothing; the unary plus
             # keeps SQLite walking the sort-order index and stopping after one page instead.
@@ -656,7 +656,7 @@ def add_routes(app, ctx) -> None:
                 page_params += [value, value, last]
             # S608: `order` comes from SORTS and `ranking` is fixed text; values are bound
             rows = conn.execute(
-                "SELECT s.id,s.artist,s.title,s.genre,s.album,s.year,s.duration,s.is_music,"  # noqa: S608
+                "SELECT s.id,s.artist,s.title,s.genre,s.album,s.year,s.duration,s.is_music,"
                 "s.set_aside_reason,"
                 "s.path,s.processing_priority,s.music_override,"
                 "COALESCE(o.bpm,a.bpm) bpm,COALESCE(o.camelot,a.camelot) camelot,"

@@ -11,7 +11,7 @@ import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
 from helpers import song_from_track
-from mix_helpers import _order, _song, _song_row, _vibe_library  # noqa: F401
+from mix_helpers import _order, _song, _song_row, _vibe_library
 from synth import SR, make_track
 
 from selecta import db, mix

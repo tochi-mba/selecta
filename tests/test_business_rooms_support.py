@@ -67,7 +67,7 @@ class WeekHours:
         if self.is_open(conn, zone_id, at):
             return at
         local = at.astimezone(self.tz)
-        for days in range(0, 8):
+        for days in range(8):
             day = (local + timedelta(days=days)).date()
             candidate = datetime(day.year, day.month, day.day, self.opens, tzinfo=self.tz)
             if candidate > local and candidate.weekday() != self.closed_weekday:

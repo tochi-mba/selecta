@@ -248,7 +248,7 @@ def due(conn: Connection, now: float, site_url: str = "") -> list[Message]:
         elif fresh and before is not None and before.plan_id != "free":
             failed = latest.reason in ("past_due_expired", "unpaid") or (
                 before.reason == "past_due_grace")
-            ended = before.valid_until if before.valid_until else latest.computed_at
+            ended = before.valid_until or latest.computed_at
             if before.reason in ("active", "trialing") and before.valid_until:
                 ended = before.valid_until - RENEWAL_SLACK_SECONDS
             if latest.reason == "paused" and standing.pause_on():

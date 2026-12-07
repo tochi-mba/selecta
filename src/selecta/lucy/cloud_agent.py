@@ -277,7 +277,7 @@ class Writer:
 
     async def write(self, text: str) -> None:
         if self.stopped():
-            raise Stopped()
+            raise Stopped
         if not text:
             return
         self.buffer += text

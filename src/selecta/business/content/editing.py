@@ -167,7 +167,7 @@ def plan_venue_rules(conn: Connection, venue: VenueRef, payload: dict, *,
     zone_rules: dict[str, tuple[dict, list[tuple[str, str | None, list, dict]]]] = {}
     for zone_id, raw in (payload.get("zones") or {}).items():
         if zone_id not in zones:
-            raise NotFound()
+            raise NotFound
         raw = raw or {}
         parts = [(part_id, (part or {}).get("label"), clean_windows((part or {}).get("windows")),
                   clean_rule(part)) for part_id, part in (raw.get("dayparts") or {}).items()]
@@ -175,7 +175,7 @@ def plan_venue_rules(conn: Connection, venue: VenueRef, payload: dict, *,
     volumes = {}
     for zone_id, raw in (payload.get("volume") or {}).items():
         if zone_id not in zones:
-            raise NotFound()
+            raise NotFound
         volumes[zone_id] = _volume(raw)
     return {"zones": zones, "venue": venue_rules, "zone_rules": zone_rules, "volume": volumes}
 
@@ -253,17 +253,17 @@ def scope_venue(conn: Connection, organisation_id: str, scope: str, scope_id: st
     """(venue id, zone id) of a blocklist or rule scope inside the organisation, else 404."""
     if scope == "organisation":
         if scope_id != organisation_id:
-            raise NotFound()
+            raise NotFound
         return None, None
     if scope == "venue":
         venue = directory.venue(conn, scope_id)
         if venue is None or venue.organisation_id != organisation_id:
-            raise NotFound()
+            raise NotFound
         return venue.id, None
     if scope == "zone":
         zone = directory.zone(conn, scope_id)
         if zone is None or zone.organisation_id != organisation_id:
-            raise NotFound()
+            raise NotFound
         return zone.venue_id, zone.id
     raise BusinessInvalid(f"scope must be one of {', '.join(SCOPES)}", code="invalid_scope")
 
@@ -326,7 +326,7 @@ def remove_block(conn: Connection, actor: BusinessActor, *, organisation_id: str
                  workspace_id: str, entry_id: str, now: float | None = None) -> int:
     now = _now(now)
     if store.get_entry(conn, organisation_id, entry_id) is None:
-        raise NotFound()
+        raise NotFound
     store.remove_entry(conn, organisation_id, entry_id, actor.id, now)
     version = store.bump(conn, organisation_id, workspace_id, now)
     audit(conn, actor, "blocklist.remove", organisation_id=organisation_id,
@@ -367,7 +367,7 @@ def end_override(conn: Connection, actor: BusinessActor, zone: ZoneRef, override
     rows = {r["id"] for r in store.live_override_rows(conn, zone.organisation_id, zone.id, now)}
     if override_id not in rows or not store.end_override(
             conn, zone.organisation_id, override_id, now, "Ended by a manager"):
-        raise NotFound()
+        raise NotFound
     version = store.bump(conn, zone.organisation_id, zone.workspace_id, now)
     audit(conn, actor, "override.end", organisation_id=zone.organisation_id,
           workspace_id=zone.workspace_id, venue_id=zone.venue_id, zone_id=zone.id,

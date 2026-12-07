@@ -37,19 +37,19 @@ import sqlalchemy as sa
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from cloud_rehearsal import Rehearsal  # noqa: E402
-from test_cloud_jobs_support import make_store, worker  # noqa: E402
+from cloud_rehearsal import Rehearsal
+from test_cloud_jobs_support import make_store, worker
 
-from selecta import flags  # noqa: E402
-from selecta.flags import rules as flag_rules  # noqa: E402
-from selecta.flags.rules import RulesCache  # noqa: E402
-from selecta.hosted_coexistence.grandfather import build_grandfather_rules  # noqa: E402
-from selecta.persistence import transaction  # noqa: E402
-from selecta.storage import personal_rights  # noqa: E402
-from selecta.work import catalogue  # noqa: E402
-from selecta.work.cloud_ports import CloudJobFlags  # noqa: E402
-from selecta.work.enqueue import JobSpec  # noqa: E402
-from selecta.work.schema import jobs  # noqa: E402
+from selecta import flags
+from selecta.flags import rules as flag_rules
+from selecta.flags.rules import RulesCache
+from selecta.hosted_coexistence.grandfather import build_grandfather_rules
+from selecta.persistence import transaction
+from selecta.storage import personal_rights
+from selecta.work import catalogue
+from selecta.work.cloud_ports import CloudJobFlags
+from selecta.work.enqueue import JobSpec
+from selecta.work.schema import jobs
 
 HOSTED = "cloud.hosted_media"
 DRILL = "revocation-drill"

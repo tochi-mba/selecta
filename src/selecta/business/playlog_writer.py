@@ -122,7 +122,7 @@ def record(conn: Connection, zone: ZoneInfo, before: Session, after: Session,
                 "device_id": play["device_id"],
             }], now=now)
         return done.inserted == 1
-    except Exception:  # noqa: BLE001 - the play log never gets in the way of playback
+    except Exception:  # the play log never gets in the way of playback
         log.exception("Play log entry not written for zone %s", zone.id)
         return False
 

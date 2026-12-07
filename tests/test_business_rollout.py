@@ -27,7 +27,7 @@ SIGNED = """## Decision
 - Signed by: Tochi Mba
 - Date: 2026-12-01
 """
-DONE = {task: "Implemented" for task in rollout.SELLING_PREREQUISITES}
+DONE = dict.fromkeys(rollout.SELLING_PREREQUISITES, "Implemented")
 
 
 def pilot_grant() -> Rule:

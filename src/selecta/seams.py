@@ -772,9 +772,8 @@ class SeamStore(SeamRecall):
                 c.name in {"true peak", "vocal overlap", "quiet time"}
                 or (c.name == "beat alignment" and c.value > c.limit + 20.0)
                 for c in report.failures
-            ):
-                if best_musical is None or _closer(report, best_musical[1]):
-                    best_musical = (rendered, report, why, move)
+            ) and (best_musical is None or _closer(report, best_musical[1])):
+                best_musical = (rendered, report, why, move)
             tried.append({"move": move, "why": _what_failed(report)})
         chords = leaving_after(self.memory.chords_line_up(a.id, b.id), a, leave_after)
         choice = choose_transition(

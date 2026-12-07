@@ -196,7 +196,7 @@ def extract_buckets(
     if starts is not None:
         window_starts = [int(s) for s in starts if 0 <= int(s) <= len(chords) - bars]
     else:
-        window_starts = range(0, len(chords) - bars + 1)
+        window_starts = range(len(chords) - bars + 1)
 
     seen: dict[str, None] = {}
     span = bars - 1
@@ -211,7 +211,7 @@ def extract_buckets(
         seen.setdefault(full_key, None)
         # shorter runs tolerate a bar or two of quantization noise
         for size, prefix in ((SHINGLE_STEPS, "d4"), (SHORT_STEPS, "d3")):
-            for offset in range(0, span - size + 1):
+            for offset in range(span - size + 1):
                 sub = window_steps[offset : offset + size]
                 if any(d != 0 or m0 != m1 for d, m0, m1 in sub):
                     seen.setdefault(_bucket_hash(prefix, sub), None)

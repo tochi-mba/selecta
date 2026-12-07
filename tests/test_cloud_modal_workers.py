@@ -43,7 +43,7 @@ class Call:
             raise TimeoutError
         if isinstance(self.outcome, BaseException):
             raise self.outcome
-        return None
+        return
 
 
 class FakeModal:

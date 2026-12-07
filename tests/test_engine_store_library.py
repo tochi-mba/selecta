@@ -269,7 +269,7 @@ def test_a_table_a_stamped_file_lost_is_adopted_again_on_the_next_start(home, ta
         conn.close()
     store = library.store_for(home.db_path)
     with store.read() as connection:
-        mine = f"SELECT COUNT(*) FROM {table} WHERE workspace_id = ?"  # noqa: S608
+        mine = f"SELECT COUNT(*) FROM {table} WHERE workspace_id = ?"
         assert connection.exec_driver_sql(mine, (store.workspace_id,)).scalar_one() == 0
     assert facts_store.set_aside(store) == set()
 

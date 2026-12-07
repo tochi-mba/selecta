@@ -51,7 +51,7 @@ def install_routes(app: FastAPI, *, engine: Engine, current_claims: Callable[...
     @app.get("/api/admin/hosted/preview")
     def admin_hosted_preview(request: Request, claims: SignedIn,
                              kind: str = Query(default="", max_length=32),
-                             type: str | None = Query(default=None, max_length=64),  # noqa: A002
+                             type: str | None = Query(default=None, max_length=64),
                              hours: float | None = None,
                              pool: str | None = Query(default=None, max_length=32)):
         return run(request, claims, lambda conn, actor: hosted_ops.preview(

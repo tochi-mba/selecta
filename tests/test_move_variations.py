@@ -25,8 +25,8 @@ from selecta.planner_core.variations.moment import Moment
 from selecta.render import engine, script_json
 from selecta.render.script import FX_KEY, needs
 
-ALL_ON = {flag: True for flag in variations.FLAGS.values()}
-ALL_OFF = {flag: False for flag in variations.FLAGS.values()}
+ALL_ON = dict.fromkeys(variations.FLAGS.values(), True)
+ALL_OFF = dict.fromkeys(variations.FLAGS.values(), False)
 MOVES_ON = {"move.backspin": True, "move.reverse_reverb": True}
 
 NEUTRAL = Moment(

@@ -260,7 +260,7 @@ def keep_seams(engine, workspace_id: str, ready: Sequence[dict[str, Any]]) -> in
                     )
                 )
             }
-    except Exception:  # noqa: BLE001 - keeping a seam is extra; the mix plays without it
+    except Exception:  # keeping a seam is extra; the mix plays without it
         log.exception("Could not look up which hosted seams are kept")
         return 0
     for item in new:
@@ -286,7 +286,7 @@ def keep_seams(engine, workspace_id: str, ready: Sequence[dict[str, Any]]) -> in
                 switch_at=settings.get("switch_at"),
                 variations=settings.get("variations"),
             )
-        except Exception:  # noqa: BLE001 - one odd seam never stops the rest
+        except Exception:  # one odd seam never stops the rest
             log.exception("Hosted seam %s was not kept", item["digest"])
             continue
         kept += key is not None

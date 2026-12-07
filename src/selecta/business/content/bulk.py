@@ -116,7 +116,7 @@ def undo(conn: Connection, actor: BusinessActor, *, organisation_id: str, worksp
          batch_id: str, now: float | None = None) -> dict[str, Any]:
     rows = store.undo_rows(conn, organisation_id, batch_id)
     if not rows:
-        raise BusinessNotFound()
+        raise BusinessNotFound
     now = _now(now)
     for row in rows:
         if row["previous_explicit"] is None:

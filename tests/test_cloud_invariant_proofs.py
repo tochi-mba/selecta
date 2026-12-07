@@ -29,7 +29,7 @@ def test_the_registry_covers_exactly_the_invariants_the_database_cannot_show():
     for number in (8, 10):
         assert invariant_proofs.PYTHON[number], number
         specs = [path for path, _ in invariant_proofs.SITE[number]]
-        assert any(path.endswith(".test.tsx") or path.endswith(".test.ts") for path in specs)
+        assert any(path.endswith((".test.tsx", ".test.ts")) for path in specs)
         assert any(path.startswith("e2e/") for path in specs), number
     ids = [node for nodes in invariant_proofs.PYTHON.values() for node in nodes]
     assert len(ids) == len(set(ids)) == len(invariant_proofs.python_ids())

@@ -70,7 +70,7 @@ def upgrade() -> None:
             connection.execute(
                 table.update().where(table.c.id == row.id).values(provenance=_rewritten(value))
             )
-        elif not row.checksum or not isinstance(value, dict) or not SHARED <= set(value):
+        elif not row.checksum or not isinstance(value, dict) or not set(value) >= SHARED:
             unknown += 1
     if unknown:
         raise RuntimeError(

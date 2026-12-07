@@ -27,11 +27,11 @@ import psutil
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from e2e_server import build  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-from scale_server import grow  # noqa: E402
+from e2e_server import build
+from fastapi.testclient import TestClient
+from scale_server import grow
 
-from selecta.api import create_app  # noqa: E402
+from selecta.api import create_app
 
 
 def hardware() -> dict:

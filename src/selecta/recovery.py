@@ -44,7 +44,7 @@ def recover(source: Path, destination: Path) -> dict[str, int]:
                 rows = old.execute(f'SELECT * FROM "{table}"').fetchall()  # noqa: S608
             except sqlite3.DatabaseError:
                 rows = []
-                for rowid in range(0, 10001):
+                for rowid in range(10001):
                     try:
                         row = old.execute(
                             # table names come from the old database's own schema

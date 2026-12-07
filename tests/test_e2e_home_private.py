@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import e2e_home  # noqa: E402
+import e2e_home
 
 
 def _inside(path: Path, parent: Path) -> bool:

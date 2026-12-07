@@ -583,7 +583,7 @@ def test_a_refusal_is_relayed_in_plain_words_and_nothing_is_raised(cloud):
         pass
 
     async def stopped(plan: dict) -> dict:
-        raise Stopped()
+        raise Stopped
 
     with pytest.raises(Stopped):  # the host's own stop passes through, unchanged
         answer("what's in my mix?", stopped)

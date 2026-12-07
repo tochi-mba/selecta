@@ -115,12 +115,12 @@ class LocalWork:
         try:
             self.store.reap_expired()
             self.store.promote_due_retries()
-        except Exception:  # noqa: BLE001 - upkeep is retried on the next tick
+        except Exception:  # upkeep is retried on the next tick
             log.exception("Local job upkeep failed")
         for watch in list(self.watchers):
             try:
                 watch()
-            except Exception:  # noqa: BLE001 - a watcher tries again on the next tick
+            except Exception:  # a watcher tries again on the next tick
                 log.exception("A local job watcher failed")
 
     def _loop(self) -> None:

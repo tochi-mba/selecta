@@ -7,7 +7,7 @@ import shutil
 
 import numpy as np
 import pytest
-from mix_helpers import (  # noqa: F401
+from mix_helpers import (
     _record,
     _report,
     _request,

@@ -140,7 +140,7 @@ def install_routes(
         client, name = objects()
         try:
             data = service.art_bytes(client, name, key)
-        except Exception as error:  # noqa: BLE001 - storage trouble reads as "no image"
+        except Exception as error:  # storage trouble reads as "no image"
             log.warning("Catalogue image %s unreadable: %s", art_id, type(error).__name__)
             raise HTTPException(status_code=404, detail={"code": "no_such_image"}) from error
         return Response(

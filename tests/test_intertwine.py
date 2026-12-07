@@ -53,11 +53,11 @@ def test_intertwine_gate_requires_compatible_tracks_and_sixteen_bars(tmp_path):
     assert not can_intertwine(a, b)
 
     b.beats_per_bar = 4
-    a.exit_cues = lambda: []
+    a.exit_cues = list
     assert not can_intertwine(a, b)
 
     a.exit_cues = lambda: [Cue(32, a.bar_time(32), "phrase", 0.8, 8)]
-    b.entry_cues = lambda: []
+    b.entry_cues = list
     assert not can_intertwine(a, b)
 
 

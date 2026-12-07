@@ -17,7 +17,7 @@ from selecta.scheduling.policy import PolicyConfig
 from selecta.scheduling.simulator import AccountSpec, Demand, Scenario, simulate
 
 UNLIMITED = {"interactive": 1_000, "standard": 1_000, "speculative": 1_000}
-BASE = PolicyConfig(lane_caps={t: UNLIMITED for t in ("free", "standard", "premium")})
+BASE = PolicyConfig(lane_caps=dict.fromkeys(("free", "standard", "premium"), UNLIMITED))
 CONFIG = weight.business_policy(BASE)
 # Isolate account weight fairness from production's deliberate per-business concurrency caps.
 WEIGHT_ONLY = weight.business_policy(

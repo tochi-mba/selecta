@@ -126,12 +126,11 @@ def pair(party, venue, player: Player, **extra):
     started = player.start()
     assert started.status_code == 201, started.text
     code = started.json()["pairing_code"]
-    answer = party.client.post(
+    return party.client.post(
         "/api/kiosk/pair",
         headers=auth(ALICE, venue["org"]),
         json={"code": code, "zone_id": venue["zone"], **extra},
     )
-    return answer
 
 
 def paired(party, venue, machine: str = "machine-one-1234") -> Player:

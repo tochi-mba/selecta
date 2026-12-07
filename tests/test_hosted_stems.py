@@ -171,7 +171,7 @@ def test_in_cloud_mode_a_stems_window_is_split_with_spleeter_never_demucs(tmp_pa
 
     def quarters(audio, *, check_in=None):
         split.append(audio.shape[0])
-        return spleeter.Separation({name: audio / 4 for name in spleeter.STEMS})
+        return spleeter.Separation(dict.fromkeys(spleeter.STEMS, audio / 4))
 
     monkeypatch.setattr(spleeter, "separate", quarters)
     monkeypatch.setattr(stems, "run_demucs", lambda *_: pytest.fail("Demucs ran in Cloud"))

@@ -415,9 +415,12 @@ def create_cloud_app(
             detail = refused.detail if isinstance(refused.detail, dict) else {}
             if refused.status_code == 403 and detail.get("code") in {"flag_off", "plan_required"}:
                 return JSONResponse({"detail": detail}, status_code=403)
-            if refused.status_code == 404 and detail.get("code") == "workspace_not_found":
-                if (request.method, request.url.path) not in _SELF_ONLY_ROUTES:
-                    return JSONResponse({"detail": detail}, status_code=404)
+            if (
+                refused.status_code == 404
+                and detail.get("code") == "workspace_not_found"
+                and (request.method, request.url.path) not in _SELF_ONLY_ROUTES
+            ):
+                return JSONResponse({"detail": detail}, status_code=404)
         with flags.bound(answers), request_scope.kept(**kept):
             return await call_next(request)
 

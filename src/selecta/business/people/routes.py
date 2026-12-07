@@ -170,8 +170,7 @@ def install_routes(
             if "country" in details:
                 details["country"] = details["country"].upper()
             workspace_view.save_setup(conn, actor, details=details, now=now)
-            org = workspace_view.org_view(conn, actor, features=decided(conn, found), now=now)
-        return org
+            return workspace_view.org_view(conn, actor, features=decided(conn, found), now=now)
 
     @app.put("/api/business/orgs/{org_id}/setup")
     def save_setup(

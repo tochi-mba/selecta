@@ -324,7 +324,7 @@ def tick(engine: Engine, source: zone_clock.ZoneSource = zone_clock.default_zone
             with transaction(engine, ref.workspace_id) as conn:
                 done = plan_zone(conn, ref, db_now(conn))
             totals["planned"] += int(done.get("planned", 0))
-        except Exception:  # noqa: BLE001 - one zone never stops the others
+        except Exception:  # one zone never stops the others
             totals["failed"] += 1
             log.exception("Zone %s could not be planned.", ref.zone_id)
     return totals

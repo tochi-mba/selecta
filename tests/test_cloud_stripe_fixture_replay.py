@@ -30,7 +30,7 @@ from selecta.billing.webhooks import verify_signature
 from selecta.persistence import transaction
 
 sys.path.insert(0, str(Path(__file__).parent / "load"))
-import stripe_fixture_replay as tool  # noqa: E402
+import stripe_fixture_replay as tool
 
 CAPTURE = Path(__file__).parent / "fixtures" / "stripe_cli_events.jsonl"
 URL = "/api/webhooks/stripe"
@@ -107,7 +107,7 @@ def test_events_received_during_a_stripe_outage_are_caught_up_by_the_retry_drain
     report = tool.replay(deliveries, url=URL, secret=WEBHOOK_SECRET, post=client.post)
 
     assert report.ok() and report.outcomes["failed"] >= 4
-    assert {status for status in stored(cloud_engine).values()} == {"failed", "ignored"}
+    assert set(stored(cloud_engine).values()) == {"failed", "ignored"}
     stripe.down = False
     result = drain_stripe_events(cloud_engine, stripe, PRICE_MAP)
     assert result.processed == 4 and result.errors == 0

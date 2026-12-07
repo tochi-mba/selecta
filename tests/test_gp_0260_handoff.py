@@ -8,8 +8,8 @@ import json
 
 from test_api_contracts import (  # noqa: F401 - pytest fixtures shared with the contract tests
     _somewhere_for_files,
-    client,  # noqa: F811
-    conn,  # noqa: F811
+    client,
+    conn,
     settings,
 )
 

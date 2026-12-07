@@ -112,7 +112,7 @@ def music_overrides(connection: Connection, store: EngineStore, paths: Sequence[
             store.mine(songs), songs.c.path.in_(list(paths))
         )
     )
-    return {path: override for path, override in rows}
+    return dict(rows)
 
 
 def save_scanned(

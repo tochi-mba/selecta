@@ -396,7 +396,7 @@ def revoke(conn: Connection, actor: BusinessActor, invitation_id: str, *, now: f
         )
     ).mappings().first()
     if row is None or row["accepted_at"] is not None or row["cancelled_at"] is not None:
-        raise BusinessNotFound()
+        raise BusinessNotFound
     if row["org_role"]:
         guard.require(conn, actor, "business.admins.manage")
     else:
@@ -431,11 +431,11 @@ def accept(
         )
     ).mappings().first()
     if row is None or row["cancelled_at"] is not None:
-        raise BusinessNotFound()
+        raise BusinessNotFound
     if row["accepted_at"] is not None:
         if row["accepted_by"] == user_id:
             return {"organisation_id": row["organisation_id"], "workspace_id": row["workspace_id"]}
-        raise BusinessNotFound()
+        raise BusinessNotFound
     if row["expires_at"] <= now:
         raise BusinessConflict("This invitation has expired. Ask for a new one.", code="expired")
     if not email_verified or not (
@@ -574,7 +574,7 @@ def remove(conn: Connection, actor: BusinessActor, user_id: str, *, now: float) 
             conn, user_id=user_id, organisation_id=actor.organisation_id, workspace_id=workspace_id
         )
     except BusinessNotFound:
-        raise BusinessNotFound() from None
+        raise BusinessNotFound from None
     target_role = roles.broadest(target.org_role, *target.venue_roles.values())
     if target.org_role == roles.OWNER and _owners(conn, workspace_id) <= {user_id}:
         raise BusinessConflict(

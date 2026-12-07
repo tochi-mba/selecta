@@ -271,7 +271,7 @@ def test_a_stored_file_s_tags_are_read_in_the_upload_sandbox(tmp_path, monkeypat
         read(job({"source_sha256": digest}), ctx)
 
     def busy(_path):
-        raise Busy()
+        raise Busy
 
     monkeypatch.setattr("selecta.storage.sandbox.tags_in_sandbox", busy)
     with pytest.raises(TransientError):

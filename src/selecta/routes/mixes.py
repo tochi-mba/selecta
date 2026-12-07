@@ -248,7 +248,7 @@ def add_routes(app, ctx) -> None:
             if expected_order is not None and expected_order != ",".join(
                 str(item[0]) for item in mix._items(mixes)
             ):
-                raise ChangedWhileBuilding()
+                raise ChangedWhileBuilding
             mix.remember(mixes, f"changing to {vibe.name}")
             mix.merge_with_locks(mixes, [item.song.id for item in planned], seams)
             mix.set_mix_name(mixes, vibe.name)

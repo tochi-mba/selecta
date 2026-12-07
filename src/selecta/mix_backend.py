@@ -64,7 +64,7 @@ class SqliteMixes(Mixes):
             chunk = wanted[start : start + IN_CHUNK]
             marks = ",".join("?" * len(chunk))
             # S608: a constant and `?` placeholders; the ids are bound
-            for row in self.conn.execute(f"{SONG_COLUMNS}({marks})", chunk):  # noqa: S608
+            for row in self.conn.execute(f"{SONG_COLUMNS}({marks})", chunk):
                 known[row["id"]] = row
         return known
 

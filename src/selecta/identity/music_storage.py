@@ -215,9 +215,10 @@ def fence_device_mode(conn: Connection, workspace_id: str, now: float) -> dict[s
         if job.state in (JobState.QUEUED, JobState.WAITING_DEPS, JobState.RETRY_SCHEDULED):
             flag_gates.park(conn, job, now)
             fenced_jobs += 1
-        elif job.state in (JobState.LEASED, JobState.RUNNING, JobState.VALIDATING):
-            if flag_gates.stop_running(conn, job.id, now):
-                fenced_jobs += 1
+        elif job.state in (
+            JobState.LEASED, JobState.RUNNING, JobState.VALIDATING
+        ) and flag_gates.stop_running(conn, job.id, now):
+            fenced_jobs += 1
     return {"aborted_uploads": int(aborted_uploads), "fenced_jobs": fenced_jobs}
 
 

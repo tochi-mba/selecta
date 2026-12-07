@@ -100,7 +100,7 @@ def verify(models: Sequence[PinnedModel], root: Path) -> None:
 
 
 def _download(url: str) -> BinaryIO:
-    return urllib.request.urlopen(url, timeout=120)  # noqa: S310 - https only, checked above
+    return urllib.request.urlopen(url, timeout=120)  # https only, checked above
 
 
 def fetch(models: Sequence[PinnedModel], root: Path, opener: Opener = _download) -> list[Path]:
@@ -157,7 +157,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not rest:
         print("verify-then-run needs a command after --", file=sys.stderr)  # noqa: T201
         return 2
-    os.execv(rest[0], rest)  # noqa: S606 - the image's own entry point
+    os.execv(rest[0], rest)  # the image's own entry point
     return 0  # pragma: no cover - execv does not return
 
 

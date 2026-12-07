@@ -641,11 +641,12 @@ def _score(
     weighed as it will sound, never as recorded."""
     smart = flags.on("planner.smart_routing")
     b_key = camelot_moved(b.camelot, moved) if moved else b.camelot
-    if camelot_distance(a.camelot, b_key) >= gates.keys:
-        # Under smart routing, key distance never kills 0-2 bar tempo-free FX exits (echo_out,
-        # reverb_wash, drop_swap, hp_tension_cut, vinyl_brake) where harmonic overlap is near zero.
-        if not smart or (recipe.beatmatched and bars > 2):
-            return None
+    # Under smart routing, key distance never kills 0-2 bar tempo-free FX exits (echo_out,
+    # reverb_wash, drop_swap, hp_tension_cut, vinyl_brake) where harmonic overlap is near zero.
+    if camelot_distance(a.camelot, b_key) >= gates.keys and (
+        not smart or (recipe.beatmatched and bars > 2)
+    ):
+        return None
     blend_gap = gap if blend_gap is None else blend_gap
     room = None
     if recipe.room is not None:
@@ -756,17 +757,21 @@ def _score(
     if recipe.beatmatched and short:
         # all six rated overlaps this short were disliked, against 13 of 16 liked at 8 bars or more
         score *= SHORT_OVERLAP_COST
-    if recipe.beatmatched and room is None and flags.on("planner.rhythm_fit"):
-        # two drum patterns that fight: a bass-swap blend or filter sweep lets one song's drums
-        # sound at a time (`recipes.blend`), which hides most of it; any other overlap can't
-        if rhythm_severity > 0.0:
-            hidden = (
-                recipe.name in {"bass_swap_blend", "filter_sweep"}
-                if smart
-                else recipe.name == "bass_swap_blend"
-            )
-            score *= 1.0 - (ONE_DRUMMER_COST if hidden else DRUM_CLASH_COST) * rhythm_severity
-            reasons.append("one song's drums at a time" if hidden else "the drum patterns fight")
+    # two drum patterns that fight: a bass-swap blend or filter sweep lets one song's drums
+    # sound at a time (`recipes.blend`), which hides most of it; any other overlap can't
+    if (
+        recipe.beatmatched
+        and room is None
+        and flags.on("planner.rhythm_fit")
+        and rhythm_severity > 0.0
+    ):
+        hidden = (
+            recipe.name in {"bass_swap_blend", "filter_sweep"}
+            if smart
+            else recipe.name == "bass_swap_blend"
+        )
+        score *= 1.0 - (ONE_DRUMMER_COST if hidden else DRUM_CLASH_COST) * rhythm_severity
+        reasons.append("one song's drums at a time" if hidden else "the drum patterns fight")
     return Candidate(recipe, exit_cue, entry_cue, bars, round(score, 4), tuple(reasons))
 
 

@@ -206,7 +206,7 @@ def run_pass(engine: Engine, hours: HoursSource | None = None) -> dict[str, int]
             totals["organisations"] += 1
             totals["zones"] += done["zones"]
             totals["credits"] += done["credits"]
-        except Exception:  # noqa: BLE001 - one organisation never stops the others
+        except Exception:  # one organisation never stops the others
             totals["failed"] += 1
             log.exception("Business entitlements pass failed for %s.", workspace_id)
     return totals

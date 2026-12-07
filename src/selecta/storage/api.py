@@ -86,9 +86,8 @@ def _own_venue(conn, workspace_id: str, venue_id: str | None) -> str | None:
         return None
     from selecta.business.schema import venues
 
-    found = conn.execute(select(venues.c.id).where(
+    return conn.execute(select(venues.c.id).where(
         venues.c.workspace_id == workspace_id, venues.c.id == venue_id)).scalar()
-    return found
 
 
 class PartsRequest(BaseModel):

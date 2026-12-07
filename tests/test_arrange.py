@@ -905,7 +905,7 @@ def test_a_near_miss_is_not_worth_minutes_of_splitting_stems(tmp_path, monkeypat
 
     def take(_a, _b, move, _tried, _leave_after=None):
         asked.append(move)
-        return None
+        return
 
     monkeypatch.setattr(store, "_take", take)
     near = ("rendered", SimpleNamespace(passed=False), "why", "filter_sweep")

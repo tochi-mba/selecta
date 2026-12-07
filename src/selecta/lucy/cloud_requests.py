@@ -77,7 +77,7 @@ def _vibe(room_id: str) -> dict[str, int]:
         from selecta.rooms.vibe_pulse import VIBE_PULSES
 
         summary = VIBE_PULSES.summary(room_id)
-    except Exception:  # noqa: BLE001 - the vibe is a courtesy; the requests stand
+    except Exception:  # the vibe is a courtesy; the requests stand
         log.exception("Cloud Lucy: the room's vibe could not be read")
         return {}
     return {name: int(summary.get(name) or 0) for name in ("higher", "steady", "chill")}

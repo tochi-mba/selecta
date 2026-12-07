@@ -143,7 +143,7 @@ def test_every_unit_column_is_a_big_integer():
 
 def test_unit_columns_hold_amounts_above_two_to_the_thirty_one(cloud_engine):
     workspace = new_id()
-    state_units = {name: BIG for name in UNIT_COLUMNS["lucy_usage_state"]}
+    state_units = dict.fromkeys(UNIT_COLUMNS["lucy_usage_state"], BIG)
     with transaction(cloud_engine, workspace) as conn:
         conn.execute(sa.insert(lucy_usage_state), [state_row(workspace, **state_units)])
         conn.execute(

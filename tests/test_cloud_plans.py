@@ -270,8 +270,7 @@ def test_a_planned_flag_that_is_now_registered_must_leave_the_planned_list(monke
 
 def broken(**changes) -> list[str]:
     plan = dataclasses.replace(STANDARD_1, **changes)
-    found = plans._plan_problems("standard", plan, flags.registry())
-    return found
+    return plans._plan_problems("standard", plan, flags.registry())
 
 
 @pytest.mark.parametrize(

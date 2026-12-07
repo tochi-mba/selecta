@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 import sqlalchemy as sa
-from test_business_rooms_support import (  # noqa: F401
+from test_business_rooms_support import (
     BAR,
     TERRACE,
     WeekHours,

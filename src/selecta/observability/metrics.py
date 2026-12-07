@@ -151,7 +151,7 @@ def _emit(name: str, kind: str, value: float, labels: Mapping[str, str]) -> None
     try:
         method = {"counter": "add", "histogram": "record", "gauge": "set"}[kind]
         getattr(instrument, method)(value, attributes=dict(labels) or None)
-    except Exception:  # noqa: BLE001 - a metric must never fail the work it describes
+    except Exception:  # a metric must never fail the work it describes
         log.debug("Couldn't record %s", name, exc_info=True)
 
 

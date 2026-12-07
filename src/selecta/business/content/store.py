@@ -212,7 +212,7 @@ def end_override(conn: Connection, organisation_id: str, override_id: str, now: 
 def flags_map(conn: Connection, organisation_id: str) -> dict[str, str]:
     rows = conn.execute(sa.select(t.song_flags.c.song_id, t.song_flags.c.explicit).where(
         t.song_flags.c.organisation_id == organisation_id))
-    return {song_id: explicit for song_id, explicit in rows}
+    return dict(rows)
 
 
 def get_flag(conn: Connection, organisation_id: str, song_id: str) -> dict | None:

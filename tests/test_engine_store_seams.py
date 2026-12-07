@@ -203,7 +203,7 @@ def _dump(store) -> dict:
     with store.read() as connection:
         out = {}
         for table in ("seams", "seam_history", "seam_verdicts", "seam_attestations"):
-            rows = connection.exec_driver_sql(f"SELECT * FROM {table}").fetchall()  # noqa: S608
+            rows = connection.exec_driver_sql(f"SELECT * FROM {table}").fetchall()
             # times of writing aside, the rows themselves
             out[table] = sorted(
                 repr(

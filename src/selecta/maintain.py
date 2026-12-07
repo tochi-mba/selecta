@@ -545,7 +545,7 @@ class Service:
             while not self.stopping.is_set() and (ticks is None or done < ticks):
                 try:
                     self.loop.run_once()
-                except Exception:  # noqa: BLE001 - a database blip mustn't end the service
+                except Exception:  # a database blip mustn't end the service
                     log.exception("A maintenance tick failed")
                 done += 1
                 self.stopping.wait(self.loop.tick_s)

@@ -98,7 +98,7 @@ def install_change_hook(
                 await run_in_threadpool(lambda: sync_now(
                     engine, workspace_id, stripe, facts,
                     zones_added=bool(ZONE_ADDED.match(key))))
-            except Exception:  # noqa: BLE001 - the maintenance pass reconciles the same change
+            except Exception:  # the maintenance pass reconciles the same change
                 log.exception("Billing quantities not updated after %s", key)
         return response
 

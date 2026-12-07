@@ -282,9 +282,9 @@ def create_app(
         if host not in LOCAL_HOSTS:
             return JSONResponse({"detail": "SelectaDJ is local only"}, status_code=403)
         origin = request.headers.get("origin")
-        if request.method not in {"GET", "HEAD", "OPTIONS"} and origin:
-            if urlsplit(origin).hostname not in LOCAL_HOSTS:
-                return JSONResponse({"detail": "SelectaDJ is local only"}, status_code=403)
+        writes = request.method not in {"GET", "HEAD", "OPTIONS"}
+        if writes and origin and urlsplit(origin).hostname not in LOCAL_HOSTS:
+            return JSONResponse({"detail": "SelectaDJ is local only"}, status_code=403)
         return await call_next(request)
 
     if prepare_links:

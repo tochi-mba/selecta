@@ -145,9 +145,9 @@ def is_cacheable(script: TransitionScript, a_sha256: str | None, b_sha256: str |
     if not (_HEX64.match(a_sha256.lower()) and _HEX64.match(b_sha256.lower())):
         return False
     meta = script.meta if isinstance(script.meta, dict) else {}
-    if meta.get("private_asset") or meta.get("non_deterministic") or meta.get("uncacheable"):
-        return False
-    return True
+    return not (
+        meta.get("private_asset") or meta.get("non_deterministic") or meta.get("uncacheable")
+    )
 
 
 def canonical_script(

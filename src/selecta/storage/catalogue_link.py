@@ -106,7 +106,7 @@ def _name_from_tags(conn: Connection, workspace_id: str, song_id: int | None,
                        local_songs.c.artist == UNKNOWN_ARTIST)
                 .values(**named(file_name, tags))
             )
-    except Exception:  # noqa: BLE001 - a naming problem never loses the stored file
+    except Exception:  # a naming problem never loses the stored file
         log.exception("upload.catalogue_link could not name song %s from its tags", song_id)
 
 
@@ -137,7 +137,7 @@ def register_upload(
                                                  song_id=song_id, audio_id=audio_id)
             _name_from_tags(conn, workspace_id, found, file_name, tags)
             return found
-        except Exception:  # noqa: BLE001 - the stored file must not be lost over its listing
+        except Exception:  # the stored file must not be lost over its listing
             log.exception("upload.catalogue_link failed for workspace %s", workspace_id)
             return None
     # already in the catalogue (imported on a device, or uploaded before): keep its own title and
@@ -155,7 +155,7 @@ def register_upload(
     try:
         with conn.begin_nested():
             answers = store.register_songs(conn, workspace_id, [song])
-    except Exception:  # noqa: BLE001 - the stored file must not be lost over its listing
+    except Exception:  # the stored file must not be lost over its listing
         log.exception("upload.catalogue_link failed for workspace %s", workspace_id)
         return None
     return int(answers[0]["song_id"]) if answers else None

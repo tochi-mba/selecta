@@ -212,9 +212,7 @@ def _include(config: dict):
         if not policy.offered(operation):
             return False
         tier = tools.bundle().tier_of(operation.name)
-        if tier == "propose" and not config["phases"]["proposals"]:
-            return False
-        return True
+        return tier != "propose" or bool(config["phases"]["proposals"])
 
     return include
 

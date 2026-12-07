@@ -256,7 +256,7 @@ class MaintenanceLoop:
                 done[task] = work()
             except LostLeadership:
                 raise
-            except Exception as problem:  # noqa: BLE001 - one task's failure mustn't stop the rest
+            except Exception as problem:  # one task's failure mustn't stop the rest
                 log.exception("Maintenance task %s failed", task)
                 done.setdefault("failed", {})[task] = type(problem).__name__  # type: ignore[index]
 
@@ -298,7 +298,7 @@ class MaintenanceLoop:
         while not self._stop.is_set():
             try:
                 self.run_once()
-            except Exception:  # noqa: BLE001 - maintenance must keep going after a bad tick
+            except Exception:  # maintenance must keep going after a bad tick
                 log.exception("A maintenance tick failed")
             self._stop.wait(self.tick_s)
 

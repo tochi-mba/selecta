@@ -150,7 +150,7 @@ def wanted(cfg: dict, tz: ZoneInfo, now: datetime, manual: list[Manual]) -> Want
 # --- HTTP -----------------------------------------------------------------------------------
 
 def _parse_time(text: str) -> datetime:
-    return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(UTC)
+    return datetime.fromisoformat(text).astimezone(UTC)
 
 
 class Http:

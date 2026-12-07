@@ -78,7 +78,7 @@ class CloudCtx:
                         local_songs.c.never_play, local_songs.c.genre, local_songs.c.release_year,
                     ).order_by(local_songs.c.id)
                 ).all()
-                aside_ids = set(
+                aside_ids = {
                     int(sid)
                     for sid in conn.execute(
                         sa.select(song_overrides.c.song_id).where(
@@ -86,7 +86,7 @@ class CloudCtx:
                             song_overrides.c.is_music.is_(False),
                         )
                     ).scalars()
-                )
+                }
             self._songs = [
                 {"id": int(r.id), "title": r.title, "artist": r.artist, "album": r.album,
                  "duration_s": r.duration_s, "never": bool(r.never_play),

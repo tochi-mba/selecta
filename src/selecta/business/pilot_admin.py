@@ -90,7 +90,7 @@ def act(conn: Connection, pilot_id: str, action: str, body: dict[str, Any],
         now: float) -> dict[str, Any]:
     """Extend, change the allowance, convert or end one pilot."""
     row = _get(conn, pilot_id)
-    if row["status"] in ("converted",) or (row["status"] == "ended" and action != "extend"):
+    if row["status"] == "converted" or (row["status"] == "ended" and action != "extend"):
         raise PilotRefused("This pilot is already finished.", "pilot_finished")
     if action == "extend":
         ends_at = float(body.get("ends_at") or 0)

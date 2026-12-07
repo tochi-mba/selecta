@@ -9,7 +9,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 from helpers import song_from_track
-from mix_helpers import (  # noqa: F401
+from mix_helpers import (
     HELPER_WHILE_WAITING,
     _report,
     _request,

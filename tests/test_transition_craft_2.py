@@ -35,7 +35,7 @@ CRAFT_AS_BEFORE = {
     "move.acapella_out": False,
     "move.backspin": False,
     "move.reverse_reverb": False,
-    **{flag: False for flag in variations.FLAGS.values()},
+    **dict.fromkeys(variations.FLAGS.values(), False),
 }
 """The DJ craft moves and their variations, on since the owner's listening reels (2026-12-04)
 and scored by the planner: off, the candidates are the baseline's."""

@@ -98,7 +98,7 @@ def install(
         position: int,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         found = _principal(request, claims, WorkspaceAction.MIXES_EDIT)
         store = EngineStore(engine, found.workspace.id)
@@ -141,7 +141,7 @@ def install(
         body: TuneRequest,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         found = _principal(
             request,
@@ -240,7 +240,7 @@ def install(
         body: StudioShape,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        draft: int | None = Query(default=None, ge=1),  # noqa: B008
+        draft: int | None = Query(default=None, ge=1),
     ) -> dict:
         found = _principal(request, claims, WorkspaceAction.MIXES_EDIT)
         cleaned = clean_shape(body.shape)

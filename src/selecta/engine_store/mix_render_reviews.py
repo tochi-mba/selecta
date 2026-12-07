@@ -251,7 +251,7 @@ def record_for_hosted_seams(
                         record_rendered_transition(conn, workspace_id, mkey, pair_key, checksum)
                         recorded += 1
         return recorded
-    except Exception:  # noqa: BLE001 - review tracking must never block playback
+    except Exception:  # review tracking must never block playback
         log.exception("Could not record mix render reviews for workspace %s", workspace_id)
         return 0
 

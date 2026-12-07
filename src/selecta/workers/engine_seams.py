@@ -104,9 +104,8 @@ def best_seam(
             c.name in {"true peak", "vocal overlap", "quiet time"}
             or (c.name == "beat alignment" and c.value > c.limit + 20.0)
             for c in report.failures
-        ):
-            if best_musical is None or len(report.failures) < len(best_musical[1].failures):
-                best_musical = (rendered, report, why, move)
+        ) and (best_musical is None or len(report.failures) < len(best_musical[1].failures)):
+            best_musical = (rendered, report, why, move)
         tried.append({"move": move, "why": ", ".join(c.name for c in report.failures)})
     choice = choose_transition(a, b, "cut_on_one", cache=cache)
     keep = held or best_musical

@@ -109,7 +109,7 @@ def playing_position(data: CloudData, page: Any) -> int | None:
                 and session.mix_revision_id == mix.revision
                 and 0 <= session.song_index < len(mix.songs)):
             return session.song_index + 1
-    except Exception:  # noqa: BLE001 - the page's word is still checked below
+    except Exception:  # the page's word is still checked below
         log.exception("Cloud Lucy: the playback session could not be read for $playing")
     song = getattr(page, "playing_song_id", None)
     if song is None:
@@ -162,7 +162,7 @@ def playing_words(data: CloudData, page: Any = None) -> str | None:
         if not found:
             return None
         return f"a song that is not in the current mix: {label(found[0].artist, found[0].title)}"
-    except Exception:  # noqa: BLE001 - the block is said without the song, never fails on it
+    except Exception:  # the block is said without the song, never fails on it
         log.exception("Cloud Lucy: the song playing now could not be read for the Right now block")
         return None
 
@@ -335,7 +335,7 @@ def seed(turn: PlanTurn, *, decided: Callable[[str], bool]) -> dict[str, Seeded]
             for one in step():
                 if one is not None:
                     found[one.name] = one
-        except Exception:  # noqa: BLE001 - a turn starts without a seed, never fails on one
+        except Exception:  # a turn starts without a seed, never fails on one
             log.exception("Cloud Lucy: the seed %s could not be read; the turn goes on", name)
     return found
 
@@ -356,7 +356,7 @@ def house_rules(turn: PlanTurn, *, decided: Callable[[str], bool]) -> str:
 
         rules = [policy.clean_text(rule, 300) for rule in turn.data.taste().house_rules]
         rules = [rule for rule in rules if rule][:RULES_SAID]
-    except Exception:  # noqa: BLE001 - a turn starts without the rules, never fails on them
+    except Exception:  # a turn starts without the rules, never fails on them
         log.exception("Cloud Lucy: the house rules could not be read; the turn goes on")
         return ""
     if not rules:
@@ -383,7 +383,7 @@ def auto_apply(turn: PlanTurn) -> bool:
 
         with transaction(job.engine, job.workspace_id) as conn:
             return bool(cloud_settings.choices(conn, job.user_id)["phases"]["auto_apply"])
-    except Exception:  # noqa: BLE001 - off is the safe answer: every action asks
+    except Exception:  # off is the safe answer: every action asks
         log.exception("Cloud Lucy: the auto-apply setting could not be read; every action asks")
         return False
 
@@ -408,7 +408,7 @@ def action_words(turn: PlanTurn) -> str:
                 .order_by(turns.c.seq.desc()).limit(1))
             return cloud_actions_store.since_words(conn, job.workspace_id, job.conversation_id,
                                                    float(since or 0))
-    except Exception:  # noqa: BLE001 - a turn starts without the fact, never fails on it
+    except Exception:  # a turn starts without the fact, never fails on it
         log.exception("Cloud Lucy: what became of the actions could not be read")
         return ""
 

@@ -250,7 +250,7 @@ print(made.bound().hash, made.bound(dialect="anthropic").hash)
 def test_the_hash_is_the_same_in_another_process_whatever_the_hash_seed():
     seen = set()
     for seed in ("0", "4242"):
-        done = subprocess.run(  # noqa: S603
+        done = subprocess.run(
             [sys.executable, "-c", SCRIPT], capture_output=True, text=True, timeout=120,
             env={**os.environ, "PYTHONHASHSEED": seed}, check=False)
         assert done.returncode == 0, done.stderr

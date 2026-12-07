@@ -509,7 +509,7 @@ class _Planner:
         self, row: dict, result: dict, spoken: _Spoken, spots: dict[int, str], planned: set[int]
     ) -> None:
         song_id = row["song_id"]
-        where = dict(locked=self.locked, custom_seams=self.custom)
+        where = {"locked": self.locked, "custom_seams": self.custom}
         slot = None
         picked = tuple(row.get("picked") or ())
         if picked:

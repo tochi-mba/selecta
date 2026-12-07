@@ -103,7 +103,7 @@ class ServerLookups:
         def run() -> None:
             try:
                 self.last = self.drain()
-            except Exception:  # noqa: BLE001 - the next tick starts another run
+            except Exception:  # the next tick starts another run
                 log.exception("Catalogue lookups on the maintenance service failed")
 
         self._thread = threading.Thread(target=run, name="catalog-lookups", daemon=True)

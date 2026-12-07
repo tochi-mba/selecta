@@ -606,7 +606,7 @@ class CloudData:
 
         try:
             return cloud_seeds.playing_position(self, self.page)
-        except Exception:  # noqa: BLE001 - not knowing is said as not knowing
+        except Exception:  # not knowing is said as not knowing
             log.exception("Cloud Lucy: the song playing now could not be placed in the mix")
             return None
 

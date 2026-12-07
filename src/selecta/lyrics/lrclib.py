@@ -29,7 +29,7 @@ from selecta import __version__, db, flags, modes
 from selecta.library.scan import _FEAT_TAIL, _TITLE_NOISE
 
 # the planner core compares artists the same way, from text alone; it stays importable from here
-from selecta.planner_core.names import clean_artist  # noqa: F401
+from selecta.planner_core.names import clean_artist
 
 API = "https://lrclib.net/api"
 USER_AGENT = f"selecta/{__version__} (https://github.com/tochi-mba/selecta)"

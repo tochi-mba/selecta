@@ -285,7 +285,7 @@ class JobClock:
         stored = self._on_disk()  # never a held copy, which another process may have outdated
         stored[VERSION_KEY] = FILE_VERSION
         before = stored.get(kind, [])
-        told = quoted if quoted else self.estimate(kind).seconds
+        told = quoted or self.estimate(kind).seconds
         really = total if quoted and total else seconds
         checks = [*stored.get(CHECKS_KEY, []), round(really / max(told, 0.1), 3)]
         stored[CHECKS_KEY] = checks[-KEEP_CHECKS:]

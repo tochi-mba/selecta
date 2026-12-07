@@ -136,7 +136,7 @@ class _Contention:
 
     def __enter__(self) -> _Contention:
         work = self.work
-        self.render = subprocess.Popen(  # noqa: S603
+        self.render = subprocess.Popen(
             [
                 sys.executable,
                 "-c",
@@ -149,7 +149,7 @@ class _Contention:
         )
         for _ in range(os.cpu_count() or 2):
             self.burners.append(
-                subprocess.Popen([sys.executable, "-c", "while True: pass"])  # noqa: S603
+                subprocess.Popen([sys.executable, "-c", "while True: pass"])
             )
         self.worker = threading.Thread(target=self._analyse, daemon=True)
         self.worker.start()

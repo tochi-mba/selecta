@@ -134,7 +134,7 @@ def write(engine: Any, workspace_id: str, *, turn_id: str, trace: Mapping[str, A
             conn.execute(traces.delete().where(
                 traces.c.workspace_id == workspace_id,
                 traces.c.created_at < now - KEEP_DAYS * 86_400))
-    except Exception:  # noqa: BLE001 - a turn never fails on its staff trace
+    except Exception:  # a turn never fails on its staff trace
         log.exception("Cloud Lucy: a staff trace could not be kept")
 
 

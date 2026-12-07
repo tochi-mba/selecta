@@ -197,7 +197,7 @@ def _rows(path: Path) -> dict[str, list]:
     try:
         found = {}
         for table in (*TABLES, "drafts", "queue", "preferences"):
-            rows = conn.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()  # noqa: S608
+            rows = conn.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
             # the clock SQLite writes for these, never Lucy's: compared by form below
             drop = {"workspace_id", *CLOCKED.get(table, ())}
             found[table] = [{k: row[k] for k in row.keys() if k not in drop} for row in rows]
@@ -338,7 +338,7 @@ def test_the_migration_keeps_every_row(home):
     try:
         assert library.includes(library.stamp_of(conn), "lib0011lucy")
         for table in TABLES:
-            found = {row[0] for row in conn.execute(f"SELECT DISTINCT workspace_id FROM {table}")}  # noqa: S608
+            found = {row[0] for row in conn.execute(f"SELECT DISTINCT workspace_id FROM {table}")}
             assert found <= {"local"}
     finally:
         conn.close()

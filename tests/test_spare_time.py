@@ -24,8 +24,8 @@ def _song(song_id, bpm=120.0, title=None, artist=None, camelot="8A"):
         artist=artist or f"Artist {song_id}",
         bpm=bpm,
         camelot=camelot,
-        exit_cues=lambda: [],
-        entry_cues=lambda: [],
+        exit_cues=list,
+        entry_cues=list,
     )
 
 

@@ -164,4 +164,4 @@ def archive(conn: Connection, workspace_id: str, venue_id: str, *, now: int) -> 
 
 
 # The name the routes call; `list_venues` avoids shadowing the builtin inside this module.
-list = list_venues  # noqa: A001
+list = list_venues

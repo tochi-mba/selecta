@@ -423,7 +423,7 @@ class PlanTurn:
             try:
                 payload = cloud_cards.for_person(payload, refusal=self.refusals.get(step),
                                                  notices=self.said.get(step, ()))
-            except Exception:  # noqa: BLE001 - a card's words never end a turn
+            except Exception:  # a card's words never end a turn
                 log.exception("Cloud Lucy: a step's card could not be worded; shown bare")
                 payload = cloud_cards.bare(payload)
         self.events.emit(type, payload, plan=self.plan_id, step=step)
@@ -476,7 +476,7 @@ class PlanTurn:
         `invalid` added: `{"ok", "text", "steps", "invalid"}`. Raises `Stopped` once the cards
         are written when Stop was pressed while it ran."""
         if self.stopped():
-            raise Stopped()
+            raise Stopped
         # each plan's steps have their own words for the person; a later plan may reuse an id
         self.said.clear()
         self.refusals.clear()
@@ -555,7 +555,7 @@ class PlanTurn:
         self.finished_steps.clear()
         self.plan_id = None
         if self.stopped():
-            raise Stopped()
+            raise Stopped
         return {**result, "invalid": invalid}
 
     def _trace(self, trace: dict) -> None:
@@ -577,7 +577,7 @@ class PlanTurn:
                 request_class=getattr(plan.request_class, "value", None),
                 slice=self.binding.slice, tokens_in=tokens_in - was_in,
                 tokens_out=tokens_out - was_out, cost_usd=cost - was_cost)
-        except Exception:  # noqa: BLE001 - a staff trace never ends a turn
+        except Exception:  # a staff trace never ends a turn
             log.exception("Cloud Lucy: this plan's staff trace could not be written")
 
     # The model's rounds --------------------------------------------------------------------
@@ -645,7 +645,7 @@ class PlanTurn:
 
         while True:
             if writer.stopped():
-                raise Stopped()
+                raise Stopped
             if cycles >= limits.max_cycles:
                 events.emit("run.limit", {"limit": "cycles", "used": cycles,
                                           "max": limits.max_cycles,
@@ -655,7 +655,7 @@ class PlanTurn:
                 break
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise TimeoutError()
+                raise TimeoutError
             if guard.cost_usd >= limits.max_cost_usd:
                 # checked before every model call, so no call starts past the cap
                 await capped([])
@@ -737,7 +737,7 @@ class PlanTurn:
         newest `KEPT_NAMES`, each cut to `KEPT_SONGS`. `$mix` is read fresh every turn."""
         try:
             return self._remembered()
-        except Exception:  # noqa: BLE001 - remembering is a courtesy; the answer stands
+        except Exception:  # remembering is a courtesy; the answer stands
             log.exception("Cloud Lucy: this turn's results could not be read to keep them")
             return {}
 
@@ -874,7 +874,7 @@ def start(job: Job, ctx: cloud_tools.CloudCtx, events: Events, stopped: Callable
     cloud_ops.seed(runtime.store, turn.session, turn.data)
     try:
         _reseed(turn, _kept_before(job))
-    except Exception:  # noqa: BLE001 - a turn starts without earlier names, never fails on them
+    except Exception:  # a turn starts without earlier names, never fails on them
         log.exception("Cloud Lucy: the last answer's results could not be stored again")
     # the page's names last: what the person is looking at now wins over an older name
     turn.seeded = cloud_seeds.seed(turn, decided=decided)

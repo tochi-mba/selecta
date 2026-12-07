@@ -251,7 +251,7 @@ class AnalysisWorker:
         while not stop.is_set():
             try:
                 worked = self.runner.run_once() is not None
-            except Exception:  # noqa: BLE001 - one bad turn must not end the worker
+            except Exception:  # one bad turn must not end the worker
                 log.exception("The analysis worker's turn failed")
                 worked = False
             if worked:

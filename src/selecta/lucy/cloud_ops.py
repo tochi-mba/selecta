@@ -166,7 +166,7 @@ def _for_card(call: Any, kept: str, words: str | None) -> None:
             held.setdefault(call.step.id, []).append(words)
         else:
             held[call.step.id] = words
-    except Exception:  # noqa: BLE001 - the step's own result must stand
+    except Exception:  # the step's own result must stand
         log.exception("Cloud Lucy: a step's words for its card could not be kept")
 
 

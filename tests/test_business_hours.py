@@ -226,7 +226,7 @@ def test_fall_back_repeated_hour_does_not_close_twice():
     second_0130 = datetime(2026, 10, 25, 1, 30, tzinfo=UTC)  # 01:30 GMT
     assert not any(iv.start <= second_0130 < (iv.end or second_0130) for iv in ivs)
     assert h.state_at(ivs, second_0130).state == "closed"
-    instants = [first.start + timedelta(minutes=m) for m in range(0, 20 * 60)]
+    instants = [first.start + timedelta(minutes=m) for m in range(20 * 60)]
     states = [h.state_at(ivs, t).state for t in instants]
     pairs = list(zip(instants[1:], states[:-1], states[1:], strict=True))
     starts = [t for t, a, b in pairs if a != "closing" and b == "closing"]

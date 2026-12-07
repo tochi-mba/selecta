@@ -134,7 +134,7 @@ def parse_time(text: str | None) -> float | None:
     if not text:
         return None
     try:
-        moment = dt.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+        moment = dt.datetime.fromisoformat(str(text))
     except ValueError:
         try:
             moment = parsedate_to_datetime(str(text))
@@ -420,7 +420,7 @@ class Collector:
         self.engine, self.objects, self.bucket = engine, objects, bucket
         self.dry_run = dry_run
         self.clock = clock
-        self.bounds = dict(max_delete=max_delete, max_list=max_list, max_seconds=max_seconds)
+        self.bounds = {"max_delete": max_delete, "max_list": max_list, "max_seconds": max_seconds}
         self.next_after: str = ""
         """The last workspace finished; the next run starts after it."""
 

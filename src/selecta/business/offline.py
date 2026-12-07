@@ -248,9 +248,8 @@ def _drop_reason(cmd: Command, state: Mapping[str, Any], server_now: float) -> s
         target = cmd.payload.get("song_id")
         if target is not None and target != state.get("current_song_id"):
             return "song_already_changed"
-    if cmd.kind == "volume":
-        if float(state.get("volume_changed_at") or 0.0) > cmd.corrected_at:
-            return "superseded"
+    if cmd.kind == "volume" and float(state.get("volume_changed_at") or 0.0) > cmd.corrected_at:
+        return "superseded"
     if cmd.kind in SILENCING_KINDS and state.get("open"):
         if cmd.corrected_at <= last_change:
             return "superseded"

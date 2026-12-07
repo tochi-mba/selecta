@@ -93,7 +93,7 @@ def zone_in_org(directory: Directory, conn: Connection, actor: BusinessActor, zo
     """The zone, 404 (`BusinessNotFound`) when it isn't in the actor's organisation."""
     zone = directory.zone(conn, zone_id)
     if zone is None or zone.organisation_id != actor.organisation_id:
-        raise BusinessNotFound()
+        raise BusinessNotFound
     return zone
 
 
@@ -140,7 +140,7 @@ def install_routes(
     def venue_in_org(conn: Connection, actor: BusinessActor, venue_id: str):
         venue = directory.venue(conn, venue_id)
         if venue is None or venue.organisation_id != actor.organisation_id:
-            raise BusinessNotFound()
+            raise BusinessNotFound
         return venue
 
     in_org_zone = functools.partial(zone_in_org, directory)

@@ -105,7 +105,7 @@ def run_pass(
                 ticked = dunning.tick(conn, org, now=now, hours=hours)
                 report.stopped += ticked.stopped
                 report.warned += [venue for venue, _ in ticked.warnings]
-        except Exception:  # noqa: BLE001 - one organisation must not stop the others
+        except Exception:  # one organisation must not stop the others
             log.exception("Business billing pass failed for %s", organisation_id)
             report.failed.append(organisation_id)
     return report

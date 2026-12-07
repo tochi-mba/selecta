@@ -111,9 +111,9 @@ def breaks(technique: str, recent: Recent, *, now: float | None = None) -> tuple
         window = entries[-(FLASHY_EVERY - 1) :]
         if any(FLASHY.intersection(entry.techniques) for entry in window):
             found.append(f"a flashy move played in the last {FLASHY_EVERY - 1} transitions")
-    if technique in SIGNATURE:
-        if any(technique in entry.techniques for entry in entries[-REPEAT_SPACING:]):
-            found.append(f"the same move played in the last {REPEAT_SPACING} transitions")
+    recent = entries[-REPEAT_SPACING:]
+    if technique in SIGNATURE and any(technique in entry.techniques for entry in recent):
+        found.append(f"the same move played in the last {REPEAT_SPACING} transitions")
     apart = MIN_SECONDS_APART.get(technique)
     if apart is not None:
         for back, entry in enumerate(reversed(entries), start=1):

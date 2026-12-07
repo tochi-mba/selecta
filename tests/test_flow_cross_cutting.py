@@ -27,7 +27,7 @@ SECTIONS = (
 
 
 def cited_paths(text: str) -> set[str]:
-    return {path for path in re.findall(r"`((?:web|src|tests|docs)/[^`\s]+\.[a-z]+)`", text)}
+    return set(re.findall(r"`((?:web|src|tests|docs)/[^`\s]+\.[a-z]+)`", text))
 
 
 def test_every_section_is_there() -> None:

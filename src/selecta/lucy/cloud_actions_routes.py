@@ -168,7 +168,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
             raise _refused(409, "not_waiting", ANSWERED)
         try:
             ended = cloud_actions.resume(ctx_for(principal, row, option), row, "approve")
-        except Exception:  # noqa: BLE001 - the card always ends truthfully
+        except Exception:  # the card always ends truthfully
             log.exception("Cloud Lucy: the action %s could not run", row.kind)
             ended = cloud_actions.Resumed("failed", error=cloud_actions.NOT_DONE)
         status = ended.status if ended.code is None else "stale"
@@ -210,7 +210,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
         try:
             # WeftAI records the decision; a declined write is skipped and nothing runs
             cloud_actions.resume(ctx_for(principal, row, None), row, "decline")
-        except Exception:  # noqa: BLE001 - declining needs nothing more to happen
+        except Exception:  # declining needs nothing more to happen
             log.exception("Cloud Lucy: a declined action could not be recorded")
         return answer(ws, row.id)
 

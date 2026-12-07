@@ -211,7 +211,7 @@ def start_in_background(path: Path) -> threading.Event:
             # the usual open first: the upgrade backup and the migration that adds the column
             db.connect(path).close()
             filled = fill_all(library.store_for(path), stop.is_set, pause)
-        except Exception:  # noqa: BLE001 - a hash is never worth the app; the next start retries
+        except Exception:  # a hash is never worth the app; the next start retries
             log.exception("song hashes stopped")
             return
         if filled:

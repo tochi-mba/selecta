@@ -97,7 +97,7 @@ def _flag_on(flag_id: str) -> bool:
 def preferences(conn: Connection, actor: Actor) -> dict[str, Any]:
     rows = conn.execute(sa.select(staff_preferences.c.key, staff_preferences.c.value)
                         .where(staff_preferences.c.user_id == actor.user_id)).all()
-    return {key: value for key, value in rows}
+    return dict(rows)
 
 
 def set_preference(conn: Connection, actor: Actor, key: str, value: Any) -> dict[str, Any]:

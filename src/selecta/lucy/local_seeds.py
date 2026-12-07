@@ -93,7 +93,7 @@ def seed(store: Any, session: str, ctx: Any, page: Any) -> list[str]:
                                          f"Transition {index}: song {index} into song "
                                          f"{index + 1} of the mix."):
                 said.append(f"$selectedSeam: transition {index}, as its two songs")
-    except Exception:  # noqa: BLE001 - a turn starts without page names, never fails on them
+    except Exception:  # a turn starts without page names, never fails on them
         log.exception("Lucy: the page's names could not be seeded; the turn goes on")
     return said
 

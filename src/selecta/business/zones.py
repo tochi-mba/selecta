@@ -197,4 +197,4 @@ def is_playable(zone_row, venue_row) -> bool:
 
 
 # The name the routes call; `list_zones` avoids shadowing the builtin inside this module.
-list = list_zones  # noqa: A001
+list = list_zones

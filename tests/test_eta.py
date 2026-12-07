@@ -62,7 +62,7 @@ def test_nonsense_times_are_ignored():
 @pytest.mark.parametrize("seed", range(5))
 def test_the_answer_always_sits_inside_its_range(seed):
     rng = random.Random(seed)
-    for count in range(0, 45):
+    for count in range(45):
         samples = [rng.lognormvariate(4, 0.8) for _ in range(count)]
         estimate = estimate_from(samples, 90.0)
         assert 0 < estimate.low <= estimate.seconds <= estimate.high
@@ -106,7 +106,7 @@ def test_a_running_job_counts_down():
 
 def test_a_countdown_only_ever_goes_down():
     estimate = Estimate(100.0, 50.0, 200.0)
-    left = [still_to_go(estimate, float(elapsed)).seconds for elapsed in range(0, 400)]
+    left = [still_to_go(estimate, float(elapsed)).seconds for elapsed in range(400)]
     assert left == sorted(left, reverse=True)
 
 
@@ -283,7 +283,7 @@ def _analysed(conn, song_id, total, duration=200.0, at="2026-01-01 00:00:00", **
     }
     names = ",".join(values)
     marks = ",".join("?" * len(values))
-    conn.execute(f"INSERT INTO analysis({names}) VALUES({marks})", tuple(values.values()))  # noqa: S608
+    conn.execute(f"INSERT INTO analysis({names}) VALUES({marks})", tuple(values.values()))
 
 
 @pytest.fixture

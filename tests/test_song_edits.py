@@ -374,7 +374,7 @@ def test_the_export_timeline_asks_and_fades_as_playback_does(monkeypatch):
 
     def ask(_self, _song, key, entered, leave):
         asked.append((key, entered, leave))
-        return None
+        return
 
     monkeypatch.setattr(song_edits.Recent, "ask", ask)
     songs = [{"id": f"s{n}", "display_name": f"Song {n}", "duration_s": 200.0,

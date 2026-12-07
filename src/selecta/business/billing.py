@@ -461,7 +461,7 @@ def entitled_quantities(conn: Connection, organisation_id: str) -> dict[str, int
     """What the organisation may use now: removals keep working until the period ends."""
     row = subscription_row(conn, organisation_id)
     if row is None:
-        return {item: 0 for item in ITEMS}
+        return dict.fromkeys(ITEMS, 0)
     current = row["quantities"] or {}
     return {
         item: high_water(conn, organisation_id, item, row["current_period_start"],

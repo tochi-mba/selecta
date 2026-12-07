@@ -346,8 +346,7 @@ def _export_chunks(conn: Connection, org: OrgFacts, venue_id: str, start: float,
                   biz_play_log.c.device_seq, biz_play_log.c.id)
     )
     result = conn.execution_options(stream_results=True, yield_per=batch).execute(query)
-    written = 0
-    for r in result.mappings():
+    for written, r in enumerate(result.mappings(), start=1):
         code = fixes[r["track_id"]] if r["track_id"] in fixes else r["isrc"]
         secs = _seconds(r["seconds_played"])
         utc = datetime.fromtimestamp(r["started_at"], UTC).isoformat(timespec="seconds")
@@ -363,7 +362,6 @@ def _export_chunks(conn: Connection, org: OrgFacts, venue_id: str, start: float,
         })
         bucket["plays"] += 1
         bucket["seconds"] += secs
-        written += 1
         if written % batch == 0:
             yield out.getvalue()
             out.seek(0)

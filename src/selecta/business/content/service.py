@@ -49,7 +49,7 @@ def _now(at: datetime | None) -> datetime:
 def zone_ref(conn: Connection, zone_id: str, directory: Directory) -> ZoneRef:
     zone = directory.zone(conn, zone_id)
     if zone is None:
-        raise BusinessNotFound()
+        raise BusinessNotFound
     return zone
 
 

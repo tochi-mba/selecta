@@ -157,9 +157,7 @@ def _is_blendable(fact: Fact) -> bool:
     conf = fact.get("grid_confidence")
     if isinstance(conf, (int, float)) and conf < 0.62:
         return False
-    if steady is False and (conf is None or conf < 0.75):
-        return False
-    return True
+    return not (steady is False and (conf is None or conf < 0.75))
 
 
 def _pick_predicted_moves(

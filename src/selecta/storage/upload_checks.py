@@ -278,7 +278,7 @@ def keep_or_refuse(engine: Engine, store: Any, uploads_for: Callable[[], tuple[U
             if outcome.asset_id is not None:
                 analyse_accepted(engine, store, workspace_id, outcome.asset_id)
         return outcome
-    except Exception:  # noqa: BLE001 - the job's result stays, and the next look applies it
+    except Exception:  # the job's result stays, and the next look applies it
         log.exception("The check of upload %s is not applied yet", session_id)
         return None
     finally:
@@ -393,7 +393,7 @@ def hand_over(engine: Engine, store: Any, uploads: Uploads, workspace_id: str,
                                          on_kept)[session.id]
     try:
         store.enqueue(spec_for(session))
-    except Exception:  # noqa: BLE001 - the API checks the file itself rather than leave it
+    except Exception:  # the API checks the file itself rather than leave it
         log.exception("The check of upload %s could not be queued", session.id)
         return None
     with transaction(engine, workspace_id) as conn:

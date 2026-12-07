@@ -152,7 +152,7 @@ def applier(engine: Engine):
         def named() -> None:
             try:
                 name(engine, workspace_id, song_id, sha256, tags)
-            except Exception:  # noqa: BLE001 - a name is never worth a failed job
+            except Exception:  # a name is never worth a failed job
                 log.exception("song.tags could not name song %s", song_id)
 
         after_commit(conn, named)

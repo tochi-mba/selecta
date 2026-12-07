@@ -32,7 +32,7 @@ def test_a_partly_rendered_mix_waits_and_writes_no_file(client, tmp_path, monkey
 
     def half_ready(_store, key):
         seen.add(key)
-        first = sorted(seen)[0]
+        first = min(seen)
         return {"status": "ready" if key == first else "rendering", "key": key}
 
     monkeypatch.setattr(SeamStore, "status", half_ready)

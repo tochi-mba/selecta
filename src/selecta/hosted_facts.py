@@ -128,7 +128,7 @@ def keep(
     try:
         lacking = unmeasured(store, [sha for sha, _key, _audio in ready])
         lacking.update(outdated(engine, store, [sha for sha, _key, _audio in ready]))
-    except Exception:  # noqa: BLE001 - facts are extra; the plan stands without them
+    except Exception:  # facts are extra; the plan stands without them
         log.exception("Could not look up which uploads have facts")
         return 0
     kept = 0
@@ -147,7 +147,7 @@ def keep(
                 path = read_object(key, Path(folder) / "analysis.npz")
                 if record_worker_analysis(store, artifacts, sha, path, audio_id=audio_id):
                     kept += 1
-        except Exception:  # noqa: BLE001 - one bad file never stops the rest, or the plan
+        except Exception:  # one bad file never stops the rest, or the plan
             log.exception("Facts from the analysis %s were not kept", key)
     return kept
 

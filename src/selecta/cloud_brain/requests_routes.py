@@ -243,7 +243,7 @@ def install(
         body: PlaybackBody,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        device_id: str | None = Query(default=None, pattern=DEVICE),  # noqa: B008
+        device_id: str | None = Query(default=None, pattern=DEVICE),
     ) -> dict:
         """Where each waiting request could join, and which handovers it needs. Ready for the
         device named (`device_id`) once it has reported them."""
@@ -256,7 +256,7 @@ def install(
         body: OfferBody,
         request: Request,
         claims: Claims = Depends(current_claims),  # noqa: B008
-        device_id: str | None = Query(default=None, pattern=DEVICE),  # noqa: B008
+        device_id: str | None = Query(default=None, pattern=DEVICE),
     ) -> dict:
         """Put a ready placement in, against the exact mix it was planned for, once the device
         playing it (`device_id`) has its handovers."""

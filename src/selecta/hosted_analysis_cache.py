@@ -166,9 +166,9 @@ def lookup_verified_analysis(
             cand_dur = payload.get("duration")
             if not isinstance(cand_dur, (int, float)) or cand_dur <= 0:
                 continue
-            if abs(float(cand_dur) - float(decoded_duration_s)) <= TIMING_TOLERANCE_S:
-                if payload.get("shared_key") and payload.get("blob_sha256"):
-                    return {**payload, "match": "verified_audio_id"}
+            close = abs(float(cand_dur) - float(decoded_duration_s)) <= TIMING_TOLERANCE_S
+            if close and payload.get("shared_key") and payload.get("blob_sha256"):
+                return {**payload, "match": "verified_audio_id"}
     return None
 
 

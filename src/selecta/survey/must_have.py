@@ -88,7 +88,7 @@ def _epoch(text: Any) -> float | None:
     if not text:
         return None
     try:
-        parsed = dt.datetime.fromisoformat(str(text).strip().replace("Z", "+00:00"))
+        parsed = dt.datetime.fromisoformat(str(text).strip())
     except ValueError:
         return None
     if parsed.tzinfo is None:

@@ -113,7 +113,7 @@ def archive(out: Path) -> Path:
 
         out.mkdir(parents=True, exist_ok=True)
         partial = target.with_suffix(".partial")
-        with urllib.request.urlopen(RELEASE_URL, timeout=120) as source, partial.open("wb") as sink:  # noqa: S310
+        with urllib.request.urlopen(RELEASE_URL, timeout=120) as source, partial.open("wb") as sink:
             while chunk := source.read(1 << 20):
                 sink.write(chunk)
         os.replace(partial, target)

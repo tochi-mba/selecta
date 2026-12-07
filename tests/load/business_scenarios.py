@@ -30,8 +30,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from business_kiosk_fake import FakeTransport, FakeVenueServer  # noqa: E402
-from business_kiosk_sim import (  # noqa: E402
+from business_kiosk_fake import FakeTransport, FakeVenueServer
+from business_kiosk_sim import (
     Fleet,
     KioskSpec,
     StaffRemote,
@@ -40,8 +40,8 @@ from business_kiosk_sim import (  # noqa: E402
     run_fleet,
 )
 
-from selecta.audit.business_invariants import check_trace  # noqa: E402
-from selecta.audit.business_trace import BusinessTrace, Warning  # noqa: E402
+from selecta.audit.business_invariants import check_trace
+from selecta.audit.business_trace import BusinessTrace, Warning
 
 HOUR = 3600.0
 DAY = 24 * HOUR
@@ -276,7 +276,7 @@ def st3_bulk_schedule(venues: int = 40) -> Report:
         for venue_id in ids[1:1 + concurrent]:
             world.server.set_schedule(venue_id, 2)  # the second admin saves first
         await world.clock.sleep_until(edit_at)
-        expected = {venue_id: 1 for venue_id in ids}
+        expected = dict.fromkeys(ids, 1)
         began = time.perf_counter()
         ledger: dict[str, dict[str, str]] = {}
         first = apply_bulk(world.server, ids, expected, 3, ledger, "apply-1")

@@ -267,7 +267,7 @@ class JobContext:
             self._report(done, total)
         except StaleLease:
             self.signals.stop_for(self.signals.lost, "Its lease ran out.")
-        except Exception:  # noqa: BLE001 - progress is a courtesy; the work goes on
+        except Exception:  # progress is a courtesy; the work goes on
             log.warning("Couldn't record progress for %s", self.attempt_id, exc_info=True)
 
     def should_stop(self) -> bool:

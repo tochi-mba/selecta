@@ -266,7 +266,7 @@ def test_every_command_type_travels_as_metadata_only(engine, laptop, phone):
     for state in events.of(ports.STATE):
         envelope.assert_metadata_only(state)
     for command_id in ids:
-        envelope.assert_metadata_only({k: v for k, v in _row(engine, command_id).items()})
+        envelope.assert_metadata_only(dict(_row(engine, command_id).items()))
     payload = session_payload(_current(engine))
     envelope.assert_metadata_only(payload)
     assert payload["programme"] == [{"song_id": song, "sha256": "a" * 64}]

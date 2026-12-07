@@ -61,9 +61,9 @@ import sqlalchemy as sa
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # its own helpers, however it is loaded
 
-import lucy_eval_gates as gates  # noqa: E402
-import lucy_eval_metrics as metrics  # noqa: E402
-import lucy_eval_report as report  # noqa: E402
+import lucy_eval_gates as gates
+import lucy_eval_metrics as metrics
+import lucy_eval_report as report
 
 ROOT = Path(__file__).resolve().parents[1]
 SET = ROOT / "tests" / "lucy_eval"
@@ -214,7 +214,7 @@ def make_world(plan: str, folder: Path, extra_flags: str = "", provider_factory:
     before = (allowance.ALLOWANCES[tier], spend.TIER_LIMITS[tier])
     # the evaluation is many turns in one month: lift the allowance and the monthly ceiling;
     # the per-turn ceilings stay exactly as the plan has them
-    allowance.ALLOWANCES[tier] = {c: 100_000 for c in RequestClass}
+    allowance.ALLOWANCES[tier] = dict.fromkeys(RequestClass, 100_000)
     spend.TIER_LIMITS[tier] = dataclasses.replace(spend.TIER_LIMITS[tier],
                                                   monthly_cost_ceiling_usd=50.0)
     engine = make_engine(f"sqlite:///{folder / 'eval.sqlite'}")

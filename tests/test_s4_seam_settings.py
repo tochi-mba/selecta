@@ -17,8 +17,8 @@ from synth import make_track
 from test_api_contracts import (  # noqa: F401 - pytest fixtures shared with the contract tests
     _fill,
     _somewhere_for_files,
-    client,  # noqa: F811 - pytest fixtures used by test function parameters
-    conn,  # noqa: F811 - pytest fixtures used by test function parameters
+    client,  # pytest fixtures used by test function parameters
+    conn,  # pytest fixtures used by test function parameters
     settings,
 )
 
@@ -142,7 +142,7 @@ def test_a_setting_outside_the_songs_is_refused_and_changes_nothing(
     client,  # noqa: F811
     conn,  # noqa: F811
     choice,
-    words,  # noqa: F811
+    words,
 ):
     _fill(conn, 1, 2)
     conn.commit()
@@ -157,7 +157,7 @@ def test_a_setting_outside_the_songs_is_refused_and_changes_nothing(
 def test_a_cue_for_a_song_whose_bars_are_unknown_is_kept_for_the_render_to_place(
     client,  # noqa: F811
     conn,  # noqa: F811
-    monkeypatch,  # noqa: F811
+    monkeypatch,
 ):
     _fill(conn, 1, 2)
     conn.commit()

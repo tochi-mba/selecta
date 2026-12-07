@@ -26,7 +26,7 @@ from selecta.scheduling.simulator import (
     simulate,
 )
 
-NO_CAPS = PolicyConfig(lane_caps={tier: UNLIMITED for tier in ("free", "standard", "premium")})
+NO_CAPS = PolicyConfig(lane_caps=dict.fromkeys(("free", "standard", "premium"), UNLIMITED))
 HOUR = 3_600.0
 NIGHTLY = os.environ.get("HYPOTHESIS_PROFILE") == "nightly"
 

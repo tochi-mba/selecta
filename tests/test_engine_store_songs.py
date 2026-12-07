@@ -146,7 +146,7 @@ def _rows(path: Path, drop: tuple[str, ...] = ()) -> dict[str, list[dict]]:
         return {
             table: [
                 {k: row[k] for k in row.keys() if k not in drop}
-                for row in conn.execute(f"SELECT * FROM {table} ORDER BY 1")  # noqa: S608
+                for row in conn.execute(f"SELECT * FROM {table} ORDER BY 1")
             ]
             for table in FACTS
         }

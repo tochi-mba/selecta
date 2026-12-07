@@ -437,7 +437,7 @@ def on_upload_accepted(engine: Engine, work: Work, workspace_id: str, asset_id: 
     """An accepted upload's analysis job. Never raises: an upload is accepted either way."""
     try:
         prepare_songs(engine, work, workspace_id, [asset_id], created_by=created_by)
-    except Exception:  # noqa: BLE001 - the upload stands; Library's prepare picks it up again
+    except Exception:  # the upload stands; Library's prepare picks it up again
         import logging
 
         logging.getLogger(__name__).exception("Hosted analysis for %s not queued", asset_id)
@@ -790,7 +790,7 @@ def _seam_spec(workspace_id: str, a: dict, b: dict, move: str | None, lane, crea
 
     sa_, sb = side(a, a["analysis_key"]), side(b, b["analysis_key"])
     core = None
-    ctx = mix_context if mix_context else None
+    ctx = mix_context or None
     tone = ""
     if facts is not None:
         from selecta.hosted_context import tone_part

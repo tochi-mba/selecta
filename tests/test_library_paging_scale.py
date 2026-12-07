@@ -63,7 +63,7 @@ def test_a_page_seeks_the_sort_order_index_and_never_sorts_the_whole_library(lib
         # the same shape library_page builds for a later page of the whole library
         plan = _plan(
             library,
-            f"SELECT s.id {joins}WHERE s.duplicate_of IS NULL AND +s.is_music=1 "  # noqa: S608
+            f"SELECT s.id {joins}WHERE s.duplicate_of IS NULL AND +s.is_music=1 "
             f"AND {order} >= ? AND ({order} > ? OR s.id > ?) ORDER BY {order}, s.id LIMIT 101",
             ("song 02500", "song 02500", 1),
         )
