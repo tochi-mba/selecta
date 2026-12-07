@@ -212,7 +212,13 @@ function leftBehind() {
   });
   const target = (animation: Animation) => (animation.effect as KeyframeEffect | null)?.target as Element | null;
   const ofMusic = (animation: Animation) => !!target(animation)?.isConnected && target(animation)!.matches(music);
-  const name = (animation: Animation) => (animation as CSSAnimation).animationName ?? 'transition';
+  // a transition is named by its property and element, so a failure says what was left running
+  const name = (animation: Animation) => {
+    if ((animation as CSSAnimation).animationName) return (animation as CSSAnimation).animationName;
+    const on = target(animation);
+    const classes = on ? [...on.classList].join('.') : '';
+    return `transition ${(animation as CSSTransition).transitionProperty ?? ''} on ${on?.tagName.toLowerCase() ?? 'nothing'}${classes ? `.${classes}` : ''}`;
+  };
   return {
     overlays: document.querySelectorAll('.overlay').length,
     stale: running.filter((animation) => !ofMusic(animation) && (!target(animation)?.isConnected
