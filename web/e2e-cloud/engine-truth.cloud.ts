@@ -204,8 +204,10 @@ test.beforeAll(async () => {
       lib: { entry: new URL('./engineProbeEntry.ts', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), formats: ['iife'], name: 'SelectaProbe' },
     },
   });
-  const outputs = (Array.isArray(built) ? built : [built]) as { output: { code?: string }[] }[];
-  probeBundle = outputs[0].output.map((chunk) => chunk.code ?? '').join('\n');
+  const outputs = (Array.isArray(built) ? built : [built]) as { output: { code?: string; isEntry?: boolean }[] }[];
+  probeBundle = outputs[0].output.filter((chunk) => chunk.isEntry).map((chunk) => chunk.code ?? '').join('\n');
+  // only the page's own script: a worker the code pulls in is its own file, and joined into the
+  // tag as module code it stopped the whole tag running
   expect(probeBundle).toContain('probe-report');
 });
 
