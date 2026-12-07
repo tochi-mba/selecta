@@ -242,7 +242,7 @@ def _clock(conn: Connection, workspace_id: str, venue: dict, zone_id: str | None
     except HoursError:
         return False, None, None  # a venue without hours yet reads as closed, not as an error
     except Exception:  # noqa: BLE001 - the page still shows, with the zone closed
-        log.warning("zone clock failed for zone %s", zone_id, exc_info=True)
+        log.warning("zone clock failed for a zone", exc_info=True)
         return False, None, None
     is_open = state.state in OPEN
     change = state.next_change.timestamp() if isinstance(state.next_change, datetime) else None
@@ -256,7 +256,7 @@ def _licence(conn: Connection, venue_id: str) -> dict[str, Any] | None:
         found = licensing.current_licence(conn, venue_id)
     except Exception as error:  # noqa: BLE001 - the page still shows, without the licence
         if not missing_table(error):  # licensing tables may be absent in a partial schema
-            log.warning("licence read failed for venue %s", venue_id, exc_info=True)
+            log.warning("licence read failed for a venue", exc_info=True)
         return None
     if not found:
         return None
@@ -280,7 +280,7 @@ def _volume_cap(conn: Connection, workspace_id: str, venue_id: str, zone_id: str
             cap = zone_volume_cap(conn, workspace_id, venue_id, zone_id, now)
     except Exception as error:  # noqa: BLE001 - the page still shows, without the cap
         if not missing_table(error):  # no content-rule tables: no cap to show
-            log.warning("volume cap read failed for zone %s", zone_id, exc_info=True)
+            log.warning("volume cap read failed for a zone", exc_info=True)
         return {}
     return {} if cap is None else {"volume_cap": cap}
 
