@@ -1,8 +1,8 @@
 import { errorText } from '../errors';
 import { useState } from 'react';
 import { AdminError, AdminFetch, pressKey, when } from './adminApi';
-import { Failure, useLoad } from './parts';
-import { Section } from './ui';
+import { useLoad } from './parts';
+import { Problem, Section } from './ui';
 
 type Change = { id: string; value: string | number | null; reason: string; actor: string; created_at: number };
 type PlatformSetting = {
@@ -45,7 +45,7 @@ export function PlatformSettings({ api, can, changing, ensureChanges }: { api: A
   const data = state.data;
   return (
     <Section title="Settings held here" tour="platform-settings" help="Settings staff change without a deploy. A value set here wins over its environment variable; clearing it hands back to the variable, else the code's default. Every change is kept, and any earlier value can be put back.">
-      <Failure error={state.error || error} />
+      <Problem error={state.error || error} />
       {!data && !state.error && <p className="admin-skeleton" aria-busy="true">Loading settings…</p>}
       {data && <>
         {!data.enabled && <p className="admin-warning" role="note">Settings held here are switched off in this build (admin.platform_settings): the variables and defaults apply.</p>}

@@ -4,10 +4,11 @@
 // only to staff holding `business.pilots.create`; the server checks again and refuses while
 // `business.pilots` is off.
 
+import { Problem } from './ui';
 import { useState } from 'react';
 import { DataTable } from '../ui/DataTable';
 import { AdminFetch, post, when } from './adminApi';
-import { Command, Failure, Panel, useLoad } from './parts';
+import { Command, Panel, useLoad } from './parts';
 
 export type PilotRow = {
   id: string; org_id: string; org_name: string; owner_email: string; venues_used: number; zones_used: number;
@@ -26,7 +27,7 @@ export function PilotsPage({ api }: { api: AdminFetch }) {
     <div className="admin-page">
       <Panel title="Pilot organisations">
         <p className="admin-note">Free pilots made by REX Technologies staff: no card and no charge. Every change needs a reason and is audited.</p>
-        <Failure error={pilots.error} />
+        <Problem error={pilots.error} />
         <DataTable stacked="auto" caption="Pilots" rows={pilots.data?.pilots ?? []} rowKey={(row) => row.id} onPick={(row) => setPicked(row.id)} pickLabel={(row) => `Open ${row.org_name}`}
           empty="No pilots yet."
           columns={[

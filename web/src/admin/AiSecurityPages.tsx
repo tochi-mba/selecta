@@ -1,3 +1,4 @@
+import { Problem } from './ui';
 import { flagOn } from '../flags';
 import { DataTable } from '../ui/DataTable';
 import { ELLIPSIS } from '../ui/format';
@@ -5,7 +6,7 @@ import { AdminFetch } from './adminApi';
 import { EmergencyControls } from './EmergencyPage';
 import { LucyTraceLookup, TRACE_NEEDS } from './LucyTrace';
 import { LucyUsageReport } from './LucyUsage';
-import { Failure, Panel, useLoad } from './parts';
+import { Panel, useLoad } from './parts';
 
 type Deployment = { id: string; provider: string; model_id: string; min_tier: string; status: string; rollout_percent: number; fallback_id: string | null; per_turn_cost_cap_usd: number; emergency_disabled: boolean };
 type Routing = { routing_version: number; map: Record<string, Record<string, string[]>>; lucy_disabled: boolean; deployments: Deployment[] };
@@ -15,7 +16,7 @@ export function AiPage({ api, can }: { api: AdminFetch; can: (permission: string
   const rows = Object.entries(routing.data?.map ?? {}).flatMap(([tier, classes]) => Object.entries(classes).map(([cls, ids]) => ({ tier, cls, ids })));
   return (
     <div className="admin-page">
-      <Failure error={routing.error} />
+      <Problem error={routing.error} />
       {routing.data?.lucy_disabled && <p className="admin-error" role="status">Lucy is switched off by an emergency control.</p>}
       <div data-tour="routing"><Panel title={`Tier routing (version ${routing.data?.routing_version ?? ELLIPSIS})`}>
         <DataTable stacked="auto" caption="Tier to deployment" rows={rows} rowKey={(r) => `${r.tier}/${r.cls}`} empty="No routing."

@@ -349,7 +349,9 @@ export function EnergyOverview({ items, selectedIndex, onSelect, playingIndex = 
 }) {
   const list = useRef<HTMLOListElement>(null);
   const [cursor, setCursor] = useState<number | null>(null);
-  useEffect(() => setCursor(null), [selectedIndex]);
+  // a new selectedIndex resets this during render, without an effect's extra pass
+  const [seenSelectedIndex, setSeenSelectedIndex] = useState(selectedIndex);
+  if (seenSelectedIndex !== selectedIndex) { setSeenSelectedIndex(selectedIndex); setCursor(null); }
   const anchor = selectedIndex >= 0 ? selectedIndex : playingIndex;
   useEffect(() => {
     // A long mix scrolls sideways here. Keep its selected (or playing) song in view without moving the page.

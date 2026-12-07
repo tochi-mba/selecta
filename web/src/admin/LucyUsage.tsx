@@ -1,9 +1,9 @@
 import { useId, useState } from 'react';
 import { DataTable } from '../ui/DataTable';
 import { AdminFetch, when } from './adminApi';
-import { Failure, Panel, useLoad } from './parts';
+import { Panel, useLoad } from './parts';
 import { ActionButton, DangerRequest, REASONS, useConsole, write } from './safety';
-import { words } from './ui';
+import { Problem, words } from './ui';
 
 // Lucy's session and week allowance in the staff console (ADR-0485 rule 7, ADR-0487 rules 6 and
 // 7): one account's factor, Lucy off and back, the switch-over now or cancelled, and the shadow
@@ -130,7 +130,7 @@ export function LucyUsageReport({ api }: { api: AdminFetch }) {
   const rows = Object.entries(report?.plans ?? {}).map(([plan, usage]) => ({ plan, ...usage }));
   return (
     <Panel title="Lucy usage, last 28 days">
-      <Failure error={loaded.error} />
+      <Problem error={loaded.error} />
       {report && <p className="admin-note">Measured in shadow from {when(report.since)} to {when(report.until)}, against catalogue version {report.catalogue_version}. A plan with fewer than 30 turns or no complete week says Insufficient data.</p>}
       <DataTable stacked="auto" caption="Lucy usage by plan" rows={rows} rowKey={(r) => r.plan} empty={report ? 'No plans.' : 'Loading the report.'}
         columns={[{ key: 'plan', label: 'Plan', render: (r) => words(r.plan) }, { key: 'status', label: 'Status', render: (r) => words(r.status) },

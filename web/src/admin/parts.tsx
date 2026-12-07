@@ -109,6 +109,3 @@ export function Panel({ title, children, actions }: { title: string; children: R
   return <section className="admin-panel" aria-label={title}><div className="admin-panel-head"><h2>{title}</h2>{actions}</div>{children}</section>;
 }
 
-export function Failure({ error }: { error: string }) {
-  return error ? <p className="admin-error" role="alert">{error}</p> : null;
-}

@@ -32,7 +32,9 @@ export function ImportChip({ onView, workspaceId }: { onView: (chip?: Element) =
   const [hiddenIn, setHiddenIn] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);
   const waitKey = resilient ? `${live.phase}:${live.waiting?.why ?? ''}:${offer?.kind ?? ''}` : live.phase;
-  useEffect(() => { setHiddenIn(null); }, [waitKey]);
+  // a new waitKey resets this during render, without an effect's extra pass
+  const [seenWaitKey, setSeenWaitKey] = useState(waitKey);
+  if (seenWaitKey !== waitKey) { setSeenWaitKey(waitKey); setHiddenIn(null); }
   // tick the "trying again in" countdown while the service is not answering
   const [, tick] = useState(0);
   const retryAt = resilient && live.waiting?.why === 'server' ? live.waiting.retryAt : null;

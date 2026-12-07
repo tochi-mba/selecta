@@ -484,7 +484,9 @@ function LinksView({ mix, setMixData, setView, notify, status, analysisAvailable
   const [query, setQuery] = useState(addressQuery);
   // The URL is authoritative across reload, Back and Forward. A history
   // navigation must update the search input as well as the result set.
-  useEffect(() => setQuery(addressQuery), [addressQuery]);
+  // a new addressQuery resets this during render, without an effect's extra pass
+  const [seenAddressQuery, setSeenAddressQuery] = useState(addressQuery);
+  if (seenAddressQuery !== addressQuery) { setSeenAddressQuery(addressQuery); setQuery(addressQuery); }
   const [data, setData] = useState<LinkList | null>(null);
   const [failed, setFailed] = useState(false);
   const [drafts, setDrafts] = useState<{ id: number; name: string }[]>([]);

@@ -34,7 +34,9 @@ export function HqConsole({ wall: wallProp = false }: { wall?: boolean }) {
   const tablet = useMediaQuery('(min-width: 768px) and (max-width: 1023px)');
   const polling = health.stream === 'polling';
 
-  useEffect(() => setWall(wallProp), [wallProp]);
+  // a new wallProp resets this during render, without an effect's extra pass
+  const [seenWallProp, setSeenWallProp] = useState(wallProp);
+  if (seenWallProp !== wallProp) { setSeenWallProp(wallProp); setWall(wallProp); }
   useEffect(() => {
     const root = document.documentElement;
     if (wall) root.setAttribute('data-wall', 'on');

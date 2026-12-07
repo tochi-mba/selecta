@@ -1,8 +1,9 @@
+import { Problem } from './ui';
 import { errorText } from '../errors';
 import { useId, useState } from 'react';
 import { DataTable } from '../ui/DataTable';
 import { AdminFetch } from './adminApi';
-import { Failure, Panel } from './parts';
+import { Panel } from './parts';
 
 // One Lucy turn's plans for staff (ADR-0490 LR-0490-09, flag `lucy.staff_trace`): the operations
 // in order, how each ended, the shape of what each was given, counts, timings, the model and what
@@ -70,7 +71,7 @@ export function LucyTraceLookup({ api }: { api: AdminFetch }) {
         <input id={`${ids}-turn`} value={turn} onChange={(event) => setTurn(event.target.value)} maxLength={64} autoComplete="off" spellCheck={false} />
         <button type="submit" className="primary" disabled={busy || !turn.trim()}>{busy ? 'Looking…' : 'Look up'}</button>
       </form>
-      <Failure error={error} />
+      <Problem error={error} />
       {trace && !trace.plans.length && <p role="status">No trace for that turn. Traces are kept 30 days.</p>}
       {trace && trace.plans.length > 0 && <p role="status">{trace.plans.length} {trace.plans.length === 1 ? 'plan' : 'plans'}, ${cost.toFixed(4)} in all.</p>}
       {trace?.plans.map((plan) => (
