@@ -16,11 +16,11 @@ sandbox, for a song uploaded before tags were read; the gateway names the song f
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from collections.abc import Mapping
 from pathlib import Path
 
+from selecta.json_digest import json_digest
 from selecta.work.model import Job
 from selecta.work.provenance import build as build_provenance
 from selecta.workers.context import Handler, InputInvalid, JobContext, TransientError, run_tool
@@ -60,7 +60,7 @@ def playback_proxy(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict
     ctx.check_in()
     hashed = {"source_sha256": source_hash, "sample_rate": rate,
               "proxy_version": PROXY_VERSION, "codec": "flac", "bits": 24}
-    input_hash = hashlib.sha256(json.dumps(hashed, sort_keys=True).encode()).hexdigest()
+    input_hash = json_digest(hashed)
     provenance = build_provenance(
         inputs={"source": source_hash},
         versions={"proxy": PROXY_VERSION},

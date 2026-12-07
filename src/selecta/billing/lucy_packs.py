@@ -18,7 +18,6 @@ that week (rule 3).
 from __future__ import annotations
 
 import datetime as dt
-import json
 import logging
 import os
 from collections.abc import Mapping
@@ -30,7 +29,7 @@ from sqlalchemy.engine import Connection
 
 from selecta.ai.usage_schema import insert_ignore, lucy_usage_packs, lucy_usage_state
 from selecta.billing.schema import stripe_customers
-from selecta.billing.stripe_sync import payment_session_refs
+from selecta.billing.stripe_sync import payment_session_refs, priced_setting
 from selecta.persistence import new_id
 
 log = logging.getLogger(__name__)
@@ -82,15 +81,11 @@ def parse_catalogue(data: Any) -> dict[str, Pack]:
 
 def catalogue(environ: Mapping[str, str] | None = None) -> dict[str, Pack]:
     """The packs on sale. Empty when the variable is unset, empty or does not parse."""
-    # offers.offer_prices reads its own setting the same way, with its own parser and warning
-    raw = (os.environ if environ is None else environ).get(PRICES_ENV, "").strip()
-    if not raw:
-        return {}
-    try:
-        return parse_catalogue(json.loads(raw))
-    except (ValueError, TypeError):
+    found = priced_setting(PRICES_ENV, parse_catalogue, environ)
+    if found is None:
         log.warning("%s does not parse; no pack is on sale.", PRICES_ENV)
         return {}
+    return found
 
 
 def packs_available(environ: Mapping[str, str] | None = None) -> bool:

@@ -27,6 +27,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.billing.schema import insert_ignore
+from selecta.billing.stripe_sync import subscription_items
 from selecta.business import dunning
 from selecta.business.billing_catalogue import (
     INCLUDED_SEATS_PER_VENUE,
@@ -261,10 +262,6 @@ def tax_treatment(country: str, tax_id_status: str | None) -> str:
     return "other"
 
 
-def _items(sub: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    return list((sub.get("items") or {}).get("data") or [])
-
-
 def _price_id(item: Mapping[str, Any]) -> str | None:
     price = item.get("price")
     if isinstance(price, Mapping):
@@ -278,7 +275,7 @@ def stripe_items(
     """{item: {"id", "quantity", "price"}} for known prices, and the unknown price ids."""
     known: dict[str, dict[str, Any]] = {}
     unknown: list[str] = []
-    for item in _items(sub):
+    for item in subscription_items(sub):
         pid = _price_id(item)
         price = price_map.get(pid) if pid else None
         if price is None:
@@ -330,7 +327,7 @@ def store_subscription(
 
 
 def _interval_of(sub: Mapping[str, Any], price_map: BusinessPriceMap) -> str | None:
-    for item in _items(sub):
+    for item in subscription_items(sub):
         price = price_map.get(_price_id(item) or "")
         if price:
             return price.interval

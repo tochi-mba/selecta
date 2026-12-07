@@ -31,6 +31,7 @@ from selecta.billing.api import _misconfigured, _stripe_idempotency
 from selecta.billing.schema import insert_ignore, stripe_customers
 from selecta.billing.stripe_sync import StripeRefused, StripeUnavailable
 from selecta.billing.webhooks import HttpStripeClient
+from selecta.coded_error import refuse
 from selecta.flags import cloud_gate
 from selecta.identity.route_access import allowed_principal, principal_of
 from selecta.identity.tokens import Claims
@@ -110,7 +111,7 @@ class PackStripeClient(HttpStripeClient):
         return payload
 
 
-def _stripe_key() -> str:
+def stripe_key() -> str:
     return os.environ.get("SELECTA_STRIPE_SECRET_KEY", "").strip()
 
 
@@ -121,9 +122,6 @@ def _pack_price(label: str) -> int | None:
     key = live_prices.pack_key(label)
     return None if key is None else live_prices.extra_now(key)
 
-
-def _refuse(status: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status, detail={"code": code, "message": message})
 
 
 def install_routes(
@@ -143,7 +141,7 @@ def install_routes(
 
     def why_not(conn: Any, workspace_id: str, now: float) -> str | None:
         """The code a checkout would be refused with now, or None when one could start."""
-        if not (lucy_packs.packs_available() and lucy_packs.consent_version() and _stripe_key()):
+        if not (lucy_packs.packs_available() and lucy_packs.consent_version() and stripe_key()):
             return "packs_not_configured"
         if stripe_sync.effective_entitlement(conn, workspace_id, now).plan_id == "free":
             return "paid_plan_required"
@@ -190,12 +188,12 @@ def install_routes(
         claims: Claims = Depends(current_claims),  # noqa: B008
     ):
         if body.accepted_terms is not True or body.acknowledged_expiry_and_refunds is not True:
-            raise _refuse(400, "consent_required", "Accept the terms for extra usage first.")
+            raise refuse(400, "consent_required", "Accept the terms for extra usage first.")
         origin = next(
             (item for item in allowed_origins if request.headers.get("origin") == item), None
         )
         if origin is None:
-            raise _refuse(400, "untrusted_origin", "This page may not start a payment.")
+            raise refuse(400, "untrusted_origin", "This page may not start a payment.")
         principal = allowed_principal(
             principal_for, engine, request, claims, WorkspaceAction.BILLING_MANAGE,
             refusal="billing_not_permitted", message="Only the workspace owner can buy this.")
@@ -208,26 +206,26 @@ def install_routes(
             now = db_now(conn)
             wording = lucy_packs.consent_version()
             pack = lucy_packs.catalogue().get(body.price_id)
-            if not (lucy_packs.packs_available() and wording and _stripe_key()):
-                raise _refuse(
+            if not (lucy_packs.packs_available() and wording and stripe_key()):
+                raise refuse(
                     503, "packs_not_configured", "Extra usage isn't on sale on this site."
                 )
             if not hmac.compare_digest(body.consent_version, wording):
-                raise _refuse(409, "consent_version_changed",
+                raise refuse(409, "consent_version_changed",
                               "The terms for extra usage have changed. Read them again.")
             if stripe_sync.effective_entitlement(conn, workspace_id, now).plan_id == "free":
-                raise _refuse(409, "paid_plan_required", "Extra usage is for paid plans.")
+                raise refuse(409, "paid_plan_required", "Extra usage is for paid plans.")
             if pack is None:
-                raise _refuse(404, "pack_not_found", "That pack is not on sale.")
+                raise refuse(404, "pack_not_found", "That pack is not on sale.")
             if lucy_packs.cap_reached(conn, workspace_id, now):
-                raise _refuse(
+                raise refuse(
                     409, "pack_cap_reached",
                     f"This workspace has bought {lucy_packs.PACKS_PER_MONTH} packs this month, "
                     "which is the most allowed. You can buy another next month.",
                 )
             customer_id = conn.execute(customer_of).scalar_one_or_none()
         billing = PackStripeClient(
-            _stripe_key(), api_version=os.environ.get("SELECTA_STRIPE_API_VERSION")
+            stripe_key(), api_version=os.environ.get("SELECTA_STRIPE_API_VERSION")
         )
         # As in the plan checkout, no transaction is held open across a call to Stripe.
         try:
@@ -281,7 +279,7 @@ def install_routes(
             usage_units.roll(conn, workspace_id, plan_id=plan_id, now=now)
             week = usage_units.units_view(conn, workspace_id, now=now)
             if week is None or not lucy_packs.confirm_week(conn, workspace_id, week["week_seq"]):
-                raise _refuse(409, "week_changed", "The week changed. Try again.")
+                raise refuse(409, "week_changed", "The week changed. Try again.")
             return {"confirmed": True, "week_ends_at": week["week_ends_at"]}
 
 

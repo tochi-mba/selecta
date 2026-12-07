@@ -35,7 +35,7 @@ import numpy as np
 from selecta import flags
 from selecta.analysis.song import SongInfo
 from selecta.planner_core import techniques
-from selecta.render.script import Curve, Part, TransitionScript, product
+from selecta.render.script import Curve, Part, TransitionScript, heard_span, product
 
 SLAM_RAMP = 0.007
 """Seconds the low band takes to come back, ending on the drop's downbeat."""
@@ -71,13 +71,8 @@ def _at(curve: Curve, time: float) -> float:
     return float(np.interp(time, curve.times, curve.values))
 
 
-def _heard(part: Part) -> tuple[float, float]:
-    warp = part.heard_warp
-    return float(warp.output[0]), float(warp.output[-1])
-
-
 def _sounds(part: Part, start: float, end: float) -> bool:
-    first, last = _heard(part)
+    first, last = heard_span(part)
     return first < end and last > start
 
 
@@ -141,7 +136,7 @@ def _kill_start(
 def _bass_at(script: TransitionScript, time: float) -> bool:
     """Whether some layer carries bass at `time`."""
     for part in (script.a, script.b, *script.extras):
-        first, last = _heard(part)
+        first, last = heard_span(part)
         if first <= time <= last and _at(part.gain, time) * _at(part.low, time) >= CARRIES:
             return True
     return False

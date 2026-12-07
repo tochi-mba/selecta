@@ -21,11 +21,8 @@ from typing import Any
 
 from selecta.lucy import cloud_actions_run as run
 from selecta.lucy import cloud_cards, policy
+from selecta.numbers import songs_word
 from selecta.persistence import transaction
-
-
-def _songs(count: int) -> str:
-    return "1 song" if count == 1 else f"{count} songs"
 
 
 def _named(words: dict[str, str] | None) -> str:
@@ -84,7 +81,7 @@ def _apply(env: run.Env, args: dict[str, Any]) -> dict[str, Any]:
     removed = sum(1 for one in old if one not in new)
     added = sum(1 for one in new if one not in old)
     summary = policy.clean_text(row.summary, 300) or (
-        f"{_songs(removed)} out, {_songs(added)} in." if removed or added else
+        f"{songs_word(removed)} out, {songs_word(added)} in." if removed or added else
         "The same songs in a new order.")
     early = _in_front(old, new, at)
     if early:
@@ -93,7 +90,7 @@ def _apply(env: run.Env, args: dict[str, Any]) -> dict[str, Any]:
                     f"of the song playing now, so {'it' if early == 1 else 'they'} won't play "
                     "this time through.")
     if locked_out:
-        summary += f" It cuts {_songs(len(locked_out))} you locked."
+        summary += f" It cuts {songs_word(len(locked_out))} you locked."
     card = {"before": len(old), "after": len(new), "removed": removed, "added": added,
             "minutes": minutes}
     if coming:
@@ -115,7 +112,7 @@ def _play_new(env: run.Env, args: dict[str, Any]) -> dict[str, Any]:
         card["next_up"] = first
     return {"title": cloud_cards.action_title("mix.playNew", row.name),
             "summary": policy.clean_text(row.summary, 300)
-            or f"{_songs(len(new))}, about {minutes} minutes. Your mix now becomes a draft.",
+            or f"{songs_word(len(new))}, about {minutes} minutes. Your mix now becomes a draft.",
             "card": card, "base": None, "target": "account"}
 
 
@@ -124,7 +121,7 @@ def _save_draft(env: run.Env, args: dict[str, Any]) -> dict[str, Any]:
     name = args.get("name") or ""
     if songs:
         count = len(songs)
-        what = f"{_songs(count)} as a draft" + (f" called {name}" if name else "")
+        what = f"{songs_word(count)} as a draft" + (f" called {name}" if name else "")
     else:
         items, _order, _at = _mix_state(env)
         count = len(items)
@@ -162,7 +159,7 @@ def _steer(env: run.Env, args: dict[str, Any]) -> dict[str, Any]:
     return {"title": cloud_cards.action_title("mix.steer", direction),
             "summary": (f"Adds songs after the song playing now, about {args['minutes']} "
                         f"minutes of them, that {direction}." if args.get("minutes") else
-                        f"Adds up to {_songs(args['songs'])} after the song playing now that "
+                        f"Adds up to {songs_word(args['songs'])} after the song playing now that "
                         f"{direction}."),
             "card": {"before": len(order)}, "base": run.fingerprint(items),
             "target": "account:steer"}
@@ -204,7 +201,7 @@ def _marks(env: run.Env, args: dict[str, Any], kind: str) -> dict[str, Any]:
     found = {int(row.id): row for row in rows}
     first = found.get(songs[0]) if songs else None
     about = (f"{policy.clean_text(first.artist, 80)} - {policy.clean_text(first.title, 80)}"
-             if first is not None and len(songs) == 1 else _songs(len(songs)))
+             if first is not None and len(songs) == 1 else songs_word(len(songs)))
     if kind == "songs.neverPlay":
         on = args.get("never", True)
         summary = (f"{about}: left out of every mix SelectaDJ makes." if on
@@ -264,7 +261,7 @@ def _requests(env: run.Env, args: dict[str, Any]) -> dict[str, Any]:
     take = args.get("decision") != "decline"
     count = len(args.get("songs") or [])
     return {"title": cloud_cards.action_title(
-                "room.requests", f"{'take' if take else 'turn down'} {_songs(count)}"),
+                "room.requests", f"{'take' if take else 'turn down'} {songs_word(count)}"),
             "summary": ("Takes these guests' songs into your mix." if take
                         else "Turns these guests' songs down."),
             "card": None, "base": room,

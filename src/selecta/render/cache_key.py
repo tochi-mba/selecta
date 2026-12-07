@@ -207,6 +207,7 @@ def seam_cache_key(
             analysis_version=analysis_version,
         ),
     }
+    # its bytes are every stored render cache key: never change the settings
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 

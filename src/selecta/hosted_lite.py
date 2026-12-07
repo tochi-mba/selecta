@@ -21,14 +21,13 @@ original, or a clip), and are deleted unused after the same idle days as playbac
 
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from selecta import flags
 from selecta.hosted_limits import proxy_run_s
+from selecta.json_digest import json_digest
 from selecta.scheduling.policy import DEFAULT_URGENCY, Lane
 from selecta.storage.keys import workspace_of
 from selecta.work import provenance
@@ -55,7 +54,7 @@ def settings() -> dict[str, Any]:
 def identity(source_sha256: str) -> tuple[dict[str, Any], str]:
     """A copy's provenance and its input hash, as `play.lite` computes them."""
     hashed = {"source_sha256": source_sha256, "lite_version": VERSION, **settings()}
-    digest = hashlib.sha256(json.dumps(hashed, sort_keys=True).encode()).hexdigest()
+    digest = json_digest(hashed)
     made = provenance.build(inputs={"source": source_sha256}, versions={"lite": VERSION},
                             settings=settings())
     return made, digest

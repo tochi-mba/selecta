@@ -84,15 +84,11 @@ FLAG = "cloud.move_to_cloud"
 RIGHTS_NEEDED = "rights_needed"
 
 
-def _on() -> bool:
-    return flags.on_if_known(FLAG)
-
-
 def needed(conn: Connection, workspace_id: str) -> bool:
     """Whether an upload plan for this workspace waits for the statement: the flag is on for the
     account, the workspace is personal, and the current wording is not confirmed. With the flag
     off, plans are exactly as before."""
-    if not _on():
+    if not flags.on_if_known(FLAG):
         return False
     from selecta.identity.schema import workspaces
 

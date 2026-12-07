@@ -24,10 +24,11 @@ Input references:
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Mapping
 from typing import Any
+
+from selecta.json_digest import json_digest
 
 SESSION_KIND = "studio_session"
 STEM_KIND = "studio_stem"
@@ -43,23 +44,19 @@ DEMUCS = "demucs.htdemucs"
 """The model row a Cloud build must allow before any stems are separated (ADR-0405)."""
 
 
-def _hash(payload: Mapping[str, Any]) -> str:
-    # the engine's own rule (engine_handlers._hash), so the server finds what a worker published
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-
 
 def session_hash(a_sha256: str, b_sha256: str, exit_bar: int | None = None,
                  entry_bar: int | None = None) -> str:
     """The session for these two songs at these cue bars (None: the Studio's own placement)."""
     from selecta.config import ANALYSIS_VERSION
 
-    return _hash({"studio": STUDIO_VERSION, "a": a_sha256.lower(), "b": b_sha256.lower(),
+    return json_digest({"studio": STUDIO_VERSION, "a": a_sha256.lower(), "b": b_sha256.lower(),
                   "exit_bar": exit_bar, "entry_bar": entry_bar, "analysis": ANALYSIS_VERSION})
 
 
 def stem_hash(session: str, name: str) -> str:
     """One stem's artifact hash within a session."""
-    return _hash({"session": session, "stem": name})
+    return json_digest({"session": session, "stem": name})
 
 
 def clean_shape(raw: Any) -> dict[str, dict[str, list[int]]] | None:
@@ -167,7 +164,7 @@ def render_studio_seam(job, ctx, *, ffmpeg: str = "ffmpeg") -> dict:
     from selecta.audit.checks import audit
     from selecta.config import SAMPLE_RATE
     from selecta.workers.context import InputInvalid
-    from selecta.workers.engine_handlers import _fetch, _hash, _played, _song, _versions
+    from selecta.workers.engine_handlers import _fetch, _played, _song, _versions
 
     ref = job.input_ref
     shape = clean_shape(ref.get("shape"))
@@ -201,7 +198,7 @@ def render_studio_seam(job, ctx, *, ffmpeg: str = "ffmpeg") -> dict:
     output = ctx.scratch / "seam.flac"
     sf.write(output, rendered.audio, SAMPLE_RATE, subtype="PCM_24")
     hashes = {"a": ref["a"]["source_sha256"], "b": ref["b"]["source_sha256"]}
-    input_hash = _hash({**hashes, "style": STUDIO_STYLE, **_versions(),
+    input_hash = json_digest({**hashes, "style": STUDIO_STYLE, **_versions(),
                         **shape_part(shape, session_id)})
     cues = {
         "a_source_start": round(rendered.script.a_source_start, 4),

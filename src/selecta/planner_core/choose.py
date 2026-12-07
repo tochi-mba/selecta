@@ -62,6 +62,7 @@ from selecta.planner_core.move_fit import (  # noqa: F401  kept importable from 
 from selecta.planner_core.moves import move_on, sense_on
 from selecta.planner_core.playbooks import Playbook, pair_playbook
 from selecta.planner_core.recipes import Recipe, Room, all_recipes
+from selecta.planner_core.recipes.timing import tempo_gap
 from selecta.planner_core.repair import MAX_REPAIRS  # noqa: F401  the loop's default, kept here
 from selecta.planner_core.rhythm import (
     DRUM_CLASH_COST,
@@ -100,10 +101,6 @@ class Candidate:
     key_move: int = 0
     """Semitones B plays moved while it is under A (`recipes.key_move`); 0 for every move that
     plays both songs as recorded. Its recipe already makes the moved script."""
-
-
-def tempo_gap(a: SongInfo, b: SongInfo) -> float:
-    return abs(a.bpm / b.bpm - 1.0)
 
 
 def _key_penalty(

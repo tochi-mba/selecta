@@ -74,17 +74,13 @@ def _price(pence: int, per: str) -> str:
     return f"{money(pence)} a {per}" if pence else FREE
 
 
-def _first_room_offered() -> bool:
-    return flags.on_if_known(first_free.FLAG)
-
-
 def _plan_rooms(facts: Facts, plan: PlanFact) -> str:
     """Rooms on one plan, in words. The account's own plan says where its free room stands."""
     if plan.rooms:
         return ROOMS_INCLUDED
     if plan.id == facts.plan_id:
         return FIRST_ROOM.get(facts.first_room or "", ROOMS_NOT_INCLUDED)
-    return (ROOMS_FIRST_FREE if facts.rooms_plan_id and _first_room_offered()
+    return (ROOMS_FIRST_FREE if facts.rooms_plan_id and flags.on_if_known(first_free.FLAG)
             else ROOMS_NOT_INCLUDED)
 
 

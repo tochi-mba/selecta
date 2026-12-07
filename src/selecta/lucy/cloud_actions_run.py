@@ -34,6 +34,7 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 
 from selecta.lucy import cloud_cards, policy
+from selecta.numbers import songs_word
 from selecta.persistence import db_now, new_id, transaction
 
 log = logging.getLogger("selecta.lucy.cloud")
@@ -625,7 +626,7 @@ def never_play(env: Env, args: dict[str, Any]) -> dict[str, Any]:
             raise Refusal(GONE if conflict.missing else cloud_cards.CHANGED_WORDS,
                           stale=True) from conflict
     count = len(changed)
-    songs_said = "1 song" if count == 1 else f"{count} songs"
+    songs_said = songs_word(count)
     message = (f"{songs_said} marked never play." if never
                else f"{songs_said} can play again.") if count else "Nothing needed changing."
     return {"message": message, "next_up": None,
@@ -659,7 +660,7 @@ def favourite(env: Env, args: dict[str, Any]) -> dict[str, Any]:
                    if (favourites.add(conn, env.workspace_id, one, now) if wanted
                        else favourites.remove(conn, env.workspace_id, one))]
     count = len(changed)
-    songs_said = "1 song" if count == 1 else f"{count} songs"
+    songs_said = songs_word(count)
     message = ((f"{songs_said} added to your favourites." if wanted
                 else f"{songs_said} taken out of your favourites.") if count
                else "Nothing needed changing.")

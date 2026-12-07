@@ -27,6 +27,8 @@ from urllib.parse import quote
 
 import httpx
 
+from selecta.identity.tokens import text_or_none
+
 WORKOS_API = "https://api.workos.com"
 PAGE_LIMIT = 100
 MAX_PAGES = 100  # 10,000 sessions; more than that is a bug, not a person
@@ -111,48 +113,45 @@ def epoch(value: Any) -> float | None:
     return parsed.timestamp()
 
 
-def _text(value: Any) -> str | None:
-    return value if isinstance(value, str) and value else None
-
-
 def _user(payload: Any) -> WorkOSUser:
-    if not isinstance(payload, dict) or not _text(payload.get("id")):
+    if not isinstance(payload, dict) or not text_or_none(payload.get("id")):
         raise WorkOSError("WorkOS returned a user without an id.")
     return WorkOSUser(
         id=payload["id"],
-        email=_text(payload.get("email")),
+        email=text_or_none(payload.get("email")),
         email_verified=payload.get("email_verified") is True,
         created_at=epoch(payload.get("created_at")),
     )
 
 
 def _session(payload: Any, user_id: str) -> WorkOSSession | None:
-    if not isinstance(payload, dict) or not _text(payload.get("id")):
+    if not isinstance(payload, dict) or not text_or_none(payload.get("id")):
         return None
     return WorkOSSession(
         id=payload["id"],
-        user_id=_text(payload.get("user_id")) or user_id,
-        status=_text(payload.get("status")),
+        user_id=text_or_none(payload.get("user_id")) or user_id,
+        status=text_or_none(payload.get("status")),
         created_at=epoch(payload.get("created_at")),
     )
 
 
 def _membership(payload: Any) -> dict[str, Any]:
-    if not isinstance(payload, dict) or not _text(payload.get("id")):
+    if not isinstance(payload, dict) or not text_or_none(payload.get("id")):
         raise WorkOSError("WorkOS returned a membership without an id.")
     user = payload.get("user") if isinstance(payload.get("user"), dict) else {}
     role = payload.get("role") if isinstance(payload.get("role"), dict) else {}
-    return {"id": payload["id"], "user_id": _text(payload.get("user_id")),
-            "email": _text(user.get("email")), "status": _text(payload.get("status")),
-            "role": _text(role.get("slug")), "created_at": epoch(payload.get("created_at"))}
+    return {"id": payload["id"], "user_id": text_or_none(payload.get("user_id")),
+            "email": text_or_none(user.get("email")), "status": text_or_none(payload.get("status")),
+            "role": text_or_none(role.get("slug")), "created_at": epoch(payload.get("created_at"))}
 
 
 def _invitation(payload: Any) -> dict[str, Any]:
     """An invitation without its token or accept link: those let anyone join."""
-    if not isinstance(payload, dict) or not _text(payload.get("id")):
+    if not isinstance(payload, dict) or not text_or_none(payload.get("id")):
         raise WorkOSError("WorkOS returned an invitation without an id.")
-    return {"id": payload["id"], "email": _text(payload.get("email")),
-            "state": _text(payload.get("state")), "role": _text(payload.get("role_slug")),
+    return {"id": payload["id"], "email": text_or_none(payload.get("email")),
+            "state": text_or_none(payload.get("state")),
+            "role": text_or_none(payload.get("role_slug")),
             "expires_at": epoch(payload.get("expires_at")),
             "created_at": epoch(payload.get("created_at"))}
 
@@ -261,7 +260,7 @@ class WorkOSClient:
                     seen.add(session.id)
                     sessions.append(session)
             metadata = body.get("list_metadata")
-            cursor = _text(metadata.get("after")) if isinstance(metadata, dict) else None
+            cursor = text_or_none(metadata.get("after")) if isinstance(metadata, dict) else None
             if cursor is None or not data:
                 return sessions
         raise WorkOSError("WorkOS kept returning more session pages than any user should have.")
@@ -292,9 +291,10 @@ class WorkOSClient:
             data = body.get("data") if isinstance(body, dict) else None
             if not isinstance(data, list):
                 raise WorkOSError(f"WorkOS returned a {what} list without data.")
-            items.extend(item for item in data if isinstance(item, dict) and _text(item.get("id")))
+            items.extend(item for item in data
+                         if isinstance(item, dict) and text_or_none(item.get("id")))
             metadata = body.get("list_metadata")
-            cursor = _text(metadata.get("after")) if isinstance(metadata, dict) else None
+            cursor = text_or_none(metadata.get("after")) if isinstance(metadata, dict) else None
             if cursor is None or not data:
                 return items
         raise WorkOSError(f"WorkOS kept returning more {what} pages than expected.")
@@ -358,7 +358,7 @@ class WorkOSClient:
         """A user's MFA factors (`GET /user_management/users/{id}/auth_factors`): only `{id,
         type, created_at}`, never the TOTP secret, QR code or URI the answer carries."""
         path = f"/user_management/users/{_segment(user_id, 'user')}/auth_factors"
-        return [{"id": item["id"], "type": _text(item.get("type")),
+        return [{"id": item["id"], "type": text_or_none(item.get("type")),
                  "created_at": epoch(item.get("created_at"))}
                 for item in self._pages(path, {}, "authentication factor")]
 

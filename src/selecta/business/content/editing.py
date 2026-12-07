@@ -27,6 +27,7 @@ from selecta.business.content.names import credits, normalise
 from selecta.business.content.pool import validate_blocks
 from selecta.business.content.service import build_snapshot
 from selecta.business.content.volume import QuietWindow, minutes_of
+from selecta.persistence import wall_clock
 
 SCOPES = ("organisation", "venue", "zone")
 
@@ -125,13 +126,14 @@ def rule_row(level: str, level_id: str, values: dict, *, daypart_id: str | None 
     )
 
 
-def _now(now: float | None) -> float:
-    return datetime.now(UTC).timestamp() if now is None else now
+def now_or_clock(now: float | None) -> float:
+    """`now` when the caller gave one, else this machine's clock."""
+    return wall_clock() if now is None else now
 
 
 def save_org_rules(conn: Connection, actor: BusinessActor, *, organisation_id: str,
                    workspace_id: str, values: dict, now: float | None = None) -> int:
-    now, clean = _now(now), clean_rule(values)
+    now, clean = now_or_clock(now), clean_rule(values)
     store.save_rule(conn, organisation_id=organisation_id, workspace_id=workspace_id,
                     level="organisation", level_id=organisation_id, values=clean,
                     actor=actor.id, now=now)
@@ -219,7 +221,7 @@ def save_venue_rules(
     directory: Directory, songs: list[SongFacts] | None = None, now: float | None = None,
     confirm: bool = False,
 ) -> dict[str, Any]:
-    now = _now(now)
+    now = now_or_clock(now)
     plan = plan_venue_rules(conn, venue, payload, directory=directory)
     refusals, warnings, blocks = check_venue_rules(conn, venue, plan, songs, now)
     if refusals:
@@ -271,7 +273,7 @@ def scope_venue(conn: Connection, organisation_id: str, scope: str, scope_id: st
 def add_block(conn: Connection, actor: BusinessActor, *, organisation_id: str,
               workspace_id: str, body: dict, directory: Directory,
               now: float | None = None) -> dict[str, Any]:
-    now = _now(now)
+    now = now_or_clock(now)
     kind, scope = body.get("kind"), body.get("scope", "organisation")
     scope_id = body.get("scope_id") or organisation_id
     value = (body.get("value") or "").strip()
@@ -324,7 +326,7 @@ def _end_overrides_for(conn, actor, org, ws, kind, value, scope, scope_id, direc
 
 def remove_block(conn: Connection, actor: BusinessActor, *, organisation_id: str,
                  workspace_id: str, entry_id: str, now: float | None = None) -> int:
-    now = _now(now)
+    now = now_or_clock(now)
     if store.get_entry(conn, organisation_id, entry_id) is None:
         raise NotFound
     store.remove_entry(conn, organisation_id, entry_id, actor.id, now)
@@ -336,7 +338,7 @@ def remove_block(conn: Connection, actor: BusinessActor, *, organisation_id: str
 
 def create_override(conn: Connection, actor: BusinessActor, zone: ZoneRef, body: dict, *,
                     now: float | None = None, clean_only: bool = False) -> dict[str, Any]:
-    now = _now(now)
+    now = now_or_clock(now)
     kind, value = body.get("kind"), (body.get("value") or "").strip()
     reason = (body.get("reason") or "").strip()
     if kind not in ("song", "artist") or not value:
@@ -363,7 +365,7 @@ def create_override(conn: Connection, actor: BusinessActor, zone: ZoneRef, body:
 
 def end_override(conn: Connection, actor: BusinessActor, zone: ZoneRef, override_id: str, *,
                  now: float | None = None) -> int:
-    now = _now(now)
+    now = now_or_clock(now)
     rows = {r["id"] for r in store.live_override_rows(conn, zone.organisation_id, zone.id, now)}
     if override_id not in rows or not store.end_override(
             conn, zone.organisation_id, override_id, now, "Ended by a manager"):
@@ -380,7 +382,7 @@ def set_song_flag(conn: Connection, actor: BusinessActor, *, organisation_id: st
                   now: float | None = None) -> int:
     if explicit not in ("explicit", "clean", "unknown"):
         raise BusinessInvalid("explicit is explicit, clean or unknown", code="invalid_flag")
-    now = _now(now)
+    now = now_or_clock(now)
     previous = store.set_flag(conn, organisation_id=organisation_id, workspace_id=workspace_id,
                               song_id=song_id, explicit=explicit, source="manual",
                               set_by=actor.id, now=now)
@@ -396,7 +398,7 @@ def set_clean_link(conn: Connection, actor: BusinessActor, *, organisation_id: s
                    venue_id: str | None = None, now: float | None = None) -> int:
     if clean_song_id is not None and clean_song_id == song_id:
         raise BusinessInvalid("a song can't be its own clean edit", code="invalid_link")
-    now = _now(now)
+    now = now_or_clock(now)
     store.set_clean_link(conn, organisation_id=organisation_id, workspace_id=workspace_id,
                          song_id=song_id, clean_song_id=clean_song_id, actor=actor.id, now=now)
     version = store.bump(conn, organisation_id, workspace_id, now)

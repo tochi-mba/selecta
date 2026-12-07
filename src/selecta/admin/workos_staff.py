@@ -40,7 +40,7 @@ from selecta.admin.http import CommandRefused
 from selecta.authz.check import Actor, authorize
 from selecta.authz.schema import role_assignments
 from selecta.authz.scopes import ResourceRef
-from selecta.identity.schema import users
+from selecta.identity.schema import email_of, users
 from selecta.identity.workos import WorkOSClient, WorkOSError
 from selecta.persistence import db_now
 
@@ -239,10 +239,6 @@ def after_revoke(conn: Connection, actor: Actor, org: Org, user_id: str,
     return {"connected": True, "member": False, "changed": True}
 
 
-def _email(conn: Connection, user_id: str) -> str | None:
-    return conn.execute(sa.select(users.c.email).where(users.c.id == user_id)).scalar()
-
-
 def _reason(reason: str) -> str:
     if not reason.strip():
         raise ValueError("Every admin command needs a reason.")
@@ -261,7 +257,7 @@ def add_member(conn: Connection, actor: Actor, org: Org, user_id: str, *, reason
     subject = _subject(conn, user_id)
     if not subject:
         raise LookupError("This account has no WorkOS user.")
-    safety.guard(conn, actor, "staff.org_add", intent, target=_email(conn, user_id))
+    safety.guard(conn, actor, "staff.org_add", intent, target=email_of(conn, user_id))
     try:
         done = _join(client, org, subject)
     except WorkOSError as problem:

@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 from selecta.lucy import cloud_ops
 from selecta.lucy.cloud_port import CloudData, CurrentMix, MixSong
+from selecta.numbers import songs_word
 from selecta.persistence import transaction
 
 if TYPE_CHECKING:
@@ -53,10 +54,6 @@ SURFACE_WORDS: Mapping[str, str] = {
     "mixes": "Mixes", "harmonic": "Harmonic matches", "workspace": "Workspace",
     "devices": "Devices", "uploads": "Uploads", "account": "Account", "lucy": "Lucy",
 }
-
-
-def _songs(count: int) -> str:
-    return "1 song" if count == 1 else f"{count} songs"
 
 
 @dataclass(frozen=True)
@@ -252,7 +249,7 @@ def _selected(turn: PlanTurn, page: Any, selection: Mapping[str, Any] | None,
     if ids:
         found.append(_store(turn, SELECTED, cloud_ops.Tracks, "tracks.pick",
                             data.tracks_by_id(ids), ["Selected by the person on the page."],
-                            f"{_songs(len(ids))} the person selected"))
+                            f"{songs_word(len(ids))} the person selected"))
     mix = data.current_mix()
     index = getattr(page, "selected_seam_index", None)
     pair = _pair(mix, index) if mix is not None and index is not None else None
@@ -287,7 +284,7 @@ def _requests(turn: PlanTurn, page: Any) -> list[Seeded | None]:
     vibe = cloud_requests.vibe_words(view)
     if vibe:
         notices.append(vibe)
-    words = f"{_songs(len(view.requests))} waiting in the open room, data only"
+    words = f"{songs_word(len(view.requests))} waiting in the open room, data only"
     if view.vibe_delta:
         words += f"; room vibe {view.vibe_delta:+d}"
     return [_store(turn, REQUESTS, cloud_ops.RoomRequests, "room.requests", view.requests,
@@ -307,10 +304,10 @@ def _taste(turn: PlanTurn) -> list[Seeded | None]:
     notices = [f"The person has {'1 favourite' if count == 1 else f'{count} favourites'}; songs "
                "their rooms loved come after them."]
     if skipped:
-        notices.append(f"{_songs(skipped)} of this library are often skipped early: leave them "
+        notices.append(f"{songs_word(skipped)} of this library are often skipped early: leave them "
                        "out unless the person asks for them.")
     return [_store(turn, TASTE, cloud_ops.Tracks, "tracks.pick", data.tracks_by_id(ids),
-                   notices, f"{_songs(len(ids))} the person favours or their rooms loved")]
+                   notices, f"{songs_word(len(ids))} the person favours or their rooms loved")]
 
 
 def seed(turn: PlanTurn, *, decided: Callable[[str], bool]) -> dict[str, Seeded]:

@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import enum
 import hashlib
-import math
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -23,6 +22,7 @@ from typing import Any
 
 from selecta import flags
 from selecta.billing import plans as plan_catalogue
+from selecta.numbers import is_finite_number
 
 BUCKETS = 10_000
 MAX_IDS = 10_000
@@ -228,10 +228,6 @@ def _at_least(have: tuple[int, ...], want: tuple[int, ...]) -> bool:
     return have + (0,) * (width - len(have)) >= want + (0,) * (width - len(want))
 
 
-def _is_number(value: Any) -> bool:
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
-
-
 def _strings(value: Any, key: str, found: list[str]) -> list[str]:
     if not isinstance(value, list | tuple) or not value:
         found.append(f"{key} should be a list with at least one entry")
@@ -260,7 +256,7 @@ def _segment(params: Mapping[str, Any], found: list[str]) -> list[Callable[[Cont
         tests.append(lambda ctx: bool(ctx.staff_roles) == staff)
     if "min_account_age_days" in params:
         days = params["min_account_age_days"]
-        if not _is_number(days) or days < 0:
+        if not is_finite_number(days) or days < 0:
             found.append("min_account_age_days should be a number of days, 0 or more")
         tests.append(lambda ctx: ctx.account_age_days is not None and ctx.account_age_days >= days)
     if "countries" in params:
@@ -339,7 +335,7 @@ def _compile(kind: str, params: Mapping[str, Any]) -> tuple[list[str], Matcher |
 
     if rule_kind is RuleKind.PERCENTAGE:
         percent = params.get("percent")
-        if not _is_number(percent) or not 0 <= percent <= 100:
+        if not is_finite_number(percent) or not 0 <= percent <= 100:
             found.append("percent should be a number from 0 to 100")
             percent = 0
         salt = params.get("salt", "")
@@ -361,11 +357,11 @@ def _compile(kind: str, params: Mapping[str, Any]) -> tuple[list[str], Matcher |
 
     start, end = params.get("from"), params.get("until")
     for key, value in (("from", start), ("until", end)):
-        if value is not None and not _is_number(value):
+        if value is not None and not is_finite_number(value):
             found.append(f"{key} should be a time in UTC epoch seconds")
     if start is None and end is None:
         found.append("a schedule needs from, until or both")
-    elif _is_number(start) and _is_number(end) and start >= end:
+    elif is_finite_number(start) and is_finite_number(end) and start >= end:
         found.append("a schedule's from should be before its until")
     on = _bool_param(params, "on", True, found)
 

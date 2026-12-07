@@ -31,6 +31,7 @@ from selecta.planner.choose import (
 )
 from selecta.planner.fit import MAX_FOLDED_GAP, TimbreSpace, folded_gap
 from selecta.planner.wordreel import WordTake
+from selecta.planner_core.first_listen import lead_artist
 from selecta.render.engine import SongCache, in_context
 
 DEFAULT_MIX = (
@@ -68,10 +69,6 @@ class ReelEntry:
     exit_bar: int
     entry_bar: int
 
-
-
-def lead_artist(song: SongInfo) -> str:
-    return clean_artist(song.artist).casefold()
 
 
 def _artist_of_name(name: str) -> set[str]:

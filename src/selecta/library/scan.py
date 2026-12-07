@@ -588,18 +588,10 @@ UNCHANGED = "\x00unchanged"
 
 def _music_choices(conn: sqlite3.Connection, paths: list[str]) -> dict[str, int]:
     """The person's music choice for files read again (their rows already exist by path)."""
-    found: dict[str, int] = {}
-    for start in range(0, len(paths), 500):
-        part = paths[start : start + 500]
-        marks = ",".join("?" for _ in part)
-        # S608: only `?` placeholders go into the text; the paths are bound
-        rows = conn.execute(
-            f"SELECT path, music_override FROM songs WHERE path IN ({marks}) "  # noqa: S608
-            "AND music_override IS NOT NULL",
-            part,
-        )
-        found.update({row[0]: int(row[1]) for row in rows})
-    return found
+    rows = moved.rows_where_in(
+        conn, "SELECT path, music_override FROM songs WHERE path IN ({marks}) "
+        "AND music_override IS NOT NULL", paths)
+    return {row[0]: int(row[1]) for row in rows}
 
 
 def _finish_through_store(

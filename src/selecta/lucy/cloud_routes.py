@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 
 from selecta.ai import gateway, usage_units
 from selecta.authz.roles import WorkspaceAction
+from selecta.coded_error import refusal
 from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.lucy import (
@@ -101,11 +102,6 @@ class CommitBody(BaseModel):
 def _missing() -> HTTPException:
     return HTTPException(status_code=404, detail={"code": "not_found",
                                                   "message": "That conversation isn't here."})
-
-
-def _refused(error: ProposalError) -> HTTPException:
-    return HTTPException(status_code=error.status,
-                         detail={"code": error.code, "message": error.message})
 
 
 def busy_words(device: str | None) -> str:
@@ -255,7 +251,7 @@ def install_routes(
         try:
             row = cloud_proposals.row_by_id(conn, principal.workspace.id, revision_id)
         except ProposalError as error:
-            raise _refused(error) from error
+            raise refusal(error) from error
         mine(conn, principal, row.conversation_id)
         return row
 
@@ -562,7 +558,7 @@ def install_routes(
                 return cloud_proposals.edit(conn, principal.workspace.id, row, body.expected,
                                             body.op)
             except ProposalError as error:
-                raise _refused(error) from error
+                raise refusal(error) from error
 
     @app.post("/api/lucy-cloud/proposals/{proposal}/current")
     def make_current(
@@ -591,7 +587,7 @@ def install_routes(
                 return cloud_proposals.approve(conn, principal.workspace.id, row, body.hash,
                                                body.action)
             except ProposalError as error:
-                raise _refused(error) from error
+                raise refusal(error) from error
 
     @app.post("/api/lucy-cloud/commits")
     def commit(
@@ -607,7 +603,7 @@ def install_routes(
                 return cloud_proposals.commit(conn, ws, principal.user.id, body.token,
                                               body.idempotency_key, bool(body.confirm_play))
             except ProposalError as error:
-                raise _refused(error) from error
+                raise refusal(error) from error
 
     @app.get("/api/lucy-cloud/commits/{key}")
     def commit_result(

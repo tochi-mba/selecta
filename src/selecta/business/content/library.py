@@ -24,8 +24,6 @@ Results are cached for a few seconds per workspace, because guest search reads o
 
 from __future__ import annotations
 
-import hashlib
-import json
 import time
 from collections import OrderedDict
 from collections.abc import Iterable
@@ -37,6 +35,7 @@ from sqlalchemy.engine import Connection
 from selecta.business.content import store
 from selecta.business.content.engine import SongFacts
 from selecta.business.content.names import normalise
+from selecta.json_digest import json_digest
 
 LIMIT = 20_000
 CACHE_S = 10.0
@@ -51,11 +50,11 @@ def clear_cache() -> None:
 
 
 def analysis_hash(sha256: str) -> str:
-    """The `analyse.song` worker's input hash for a file (its own rule, see engine_handlers)."""
+    """The `analyse.song` worker's input hash for a file, as `hosted_render.analysis_hash`."""
     from selecta.config import ANALYSIS_KEY_VERSION
 
     payload = {"source_sha256": sha256, "analysis": ANALYSIS_KEY_VERSION}
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    return json_digest(payload)
 
 
 def _number(value) -> float | None:

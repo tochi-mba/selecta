@@ -11,17 +11,12 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from collections.abc import Collection
-from datetime import UTC, datetime
 
 import sqlalchemy as sa
 
 from selecta.engine_store import EngineStore, insert_returning_id
+from selecta.engine_store.mixes import now as sqlite_now
 from selecta.engine_store.schema import ratings
-
-
-def _now() -> str:
-    # the format SQLite's CURRENT_TIMESTAMP gave every older row, so old and new sort together
-    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def save(
@@ -52,7 +47,7 @@ def save(
                     "method": method,
                     "rating": rating,
                     "tags": json.dumps(list(tags)),
-                    "created_at": _now(),
+                    "created_at": sqlite_now(),
                 },
             )
         )

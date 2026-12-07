@@ -22,6 +22,7 @@ from selecta.ai.registry import RequestClass
 from selecta.ai.schema import ai_runs
 from selecta.billing import plans
 from selecta.lucy import cloud_limits, cloud_tools, cloud_world
+from selecta.numbers import songs_word
 from selecta.persistence import db_now, transaction
 
 if TYPE_CHECKING:
@@ -376,14 +377,10 @@ class StepDone:
         return None
 
 
-def _songs_words(count: int | None) -> str:
-    return "1 song" if count == 1 else f"{count or 0} songs"
-
-
 def _things_words(done: StepDone) -> str:
     if done.type == "mixes":
         return "1 mix" if done.count == 1 else f"{done.count or 0} mixes"
-    return _songs_words(done.count)
+    return songs_word(done.count)
 
 
 def plan_note(done: StepDone) -> str | None:
@@ -425,7 +422,7 @@ def plan_host_words(ran: list[StepDone]) -> str:
         what = ("a new mix" if made.get("kind") == NEW_MIX_KIND
                 else "a change to your current mix")
         after = "" if made.get("kind") == NEW_MIX_KIND else ", which would then have"
-        return (f"I proposed {what}{after}: {_songs_words(made.get('songs'))}, about "
+        return (f"I proposed {what}{after}: {songs_word(made.get('songs'))}, about "
                 f"{made.get('minutes')} minutes. It is in the Your mix pane, and nothing is "
                 "saved until you press Save.")
     found = next((done for done in reversed(ran)
@@ -435,7 +432,7 @@ def plan_host_words(ran: list[StepDone]) -> str:
     about = f' for "{found.query}"' if found.query else ""
     if not found.count:
         return f"I found no songs{about} in your library."
-    return f"I found {_songs_words(found.count)}{about} in your library."
+    return f"I found {songs_word(found.count)}{about} in your library."
 
 
 def plan_already_ran(ran: list[StepDone]) -> str:

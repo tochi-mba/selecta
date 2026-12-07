@@ -42,10 +42,6 @@ STAFF_COMMANDS = ("skip", "steer", "play_here")
 log = logging.getLogger(__name__)
 
 
-def _on() -> bool:
-    return flags.on_if_known(FLAG)
-
-
 def ended_play(before: Session, after: Session, now: float) -> dict | None:
     """The play that just ended, as a play-log entry without metadata, or None."""
     moved = (before.song_index != after.song_index
@@ -91,7 +87,7 @@ def source_of(conn: Connection, zone: ZoneInfo, song_id: int, started: float) ->
 def record(conn: Connection, zone: ZoneInfo, before: Session, after: Session,
            now: float) -> bool:
     """Append the play that just ended in a business zone. True when a row was written."""
-    if not _on():
+    if not flags.on_if_known(FLAG):
         return False
     try:
         play = ended_play(before, after, now)

@@ -29,7 +29,6 @@ permission registry, so an out-of-scope venue answers 404 exactly like a missing
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 from collections.abc import Iterable
 from typing import Any
@@ -47,6 +46,7 @@ from selecta.business.access import (
     roles,
 )
 from selecta.business.access import audit as business_audit
+from selecta.business.access.guard import token_hash
 from selecta.business.people.schema import (
     business_invitations,
     business_members,
@@ -54,17 +54,13 @@ from selecta.business.people.schema import (
     business_staff_pins,
     business_venue_roles,
 )
-from selecta.identity.schema import users, workspace_members
+from selecta.identity.schema import email_of, users, workspace_members
 from selecta.persistence import new_id
 
 INVITE_DAYS = 7
 INVITE_SECONDS = INVITE_DAYS * 24 * 3600
 SEATS_PER_VENUE = 3
 BUSINESS_MEMBER = "business_member"
-
-
-def token_hash(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def _email(value: str) -> str:
@@ -597,7 +593,7 @@ def remove(conn: Connection, actor: BusinessActor, user_id: str, *, now: float) 
             business_members.c.user_id == user_id,
         )
     ).mappings().first()
-    email = member["email"] if member else _user_email(conn, user_id)
+    email = member["email"] if member else email_of(conn, user_id)
     if member is None:
         conn.execute(
             business_members.insert().values(
@@ -637,10 +633,6 @@ def remove(conn: Connection, actor: BusinessActor, user_id: str, *, now: float) 
     )
     _emit(conn, "business.people.removed", workspace_id, {"user_id": user_id}, now)
     return {"removed": user_id, "devices_signed_out": signed_out}
-
-
-def _user_email(conn: Connection, user_id: str) -> str | None:
-    return conn.execute(sa.select(users.c.email).where(users.c.id == user_id)).scalar()
 
 
 def _sign_out_devices(conn: Connection, workspace_id: str, user_id: str, now: float) -> int:

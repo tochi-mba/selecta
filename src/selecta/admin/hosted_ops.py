@@ -27,7 +27,7 @@ from sqlalchemy.engine import Connection
 
 from selecta.admin import safety
 from selecta.admin import state as emergency_state
-from selecta.admin.commands import _lanes
+from selecta.admin.commands import _lanes, need_reason
 from selecta.admin.hosted_status import POOLS_SHOWN, paused_from_page
 from selecta.admin.http import CommandRefused
 from selecta.admin.schema import emergency_controls, staff_preferences
@@ -48,12 +48,6 @@ STOP_MAX_S = 24 * 3600.0
 BUDGET_KEY = "workers.budget"
 DRAIN = emergency_state.Control.DRAIN.value
 PLATFORM = PLATFORM_RESOURCE
-
-
-def _reason(reason: str) -> str:
-    if not reason or not reason.strip():
-        raise ValueError("Every admin command needs a reason.")
-    return reason.strip()
 
 
 def _pool(pool: str) -> str:
@@ -125,7 +119,7 @@ def preview(conn: Connection, actor: Actor, *, kind: str, job_type: str | None =
 def retry_failed(conn: Connection, actor: Actor, job_type: str, *, reason: str,
                  intent: safety.Intent) -> dict[str, Any]:
     authorize(conn, actor, "jobs.retry", PLATFORM)
-    reason = _reason(reason)
+    reason = need_reason(reason)
     if job_type not in CATALOGUE:
         raise ValueError("Choose a job type from the list.")
     _lanes(conn)
@@ -149,7 +143,7 @@ def propose_expire(conn: Connection, actor: Actor, *, hours: float, pool: str | 
                    reason: str, intent: safety.Intent) -> delayed.DangerousAction:
     """Queue cancelling jobs queued longer than `hours` (15 minutes, cancellable). The cutoff is
     fixed now, so jobs that start waiting later are never caught by it."""
-    reason = _reason(reason)
+    reason = need_reason(reason)
     found = preview(conn, actor, kind="expire_queued", hours=hours, pool=pool)
     authorize(conn, actor, "jobs.cancel", PLATFORM)
     if not found["count"]:
@@ -188,7 +182,7 @@ def _drain_row(conn: Connection, target: str):
 def pause_pool(conn: Connection, actor: Actor, pool: str, *, reason: str,
                intent: safety.Intent) -> dict[str, Any]:
     authorize(conn, actor, "workers.drain", ResourceRef("emergency_control", f"{DRAIN}:{pool}"))
-    reason = _reason(reason)
+    reason = need_reason(reason)
     pool = _pool(pool)
     safety.guard(conn, actor, "pool.pause", intent)
     if emergency_state.load(conn).drained(pool):
@@ -211,7 +205,7 @@ def pause_pool(conn: Connection, actor: Actor, pool: str, *, reason: str,
 def resume_pool(conn: Connection, actor: Actor, pool: str, *, reason: str,
                 intent: safety.Intent) -> dict[str, Any]:
     authorize(conn, actor, "workers.drain", ResourceRef("emergency_control", f"{DRAIN}:{pool}"))
-    reason = _reason(reason)
+    reason = need_reason(reason)
     pool = _pool(pool)
     safety.guard(conn, actor, "pool.resume", intent)
     state = emergency_state.load(conn)
@@ -256,7 +250,7 @@ def request_scale(conn: Connection, actor: Actor, pool: str, command: str, *, re
     """Ask the autoscaler for one worker for a test hour, none (for up to 24 hours), or to decide
     again by itself (`release`)."""
     authorize(conn, actor, "workers.scale", ResourceRef("pool", pool))
-    reason = _reason(reason)
+    reason = need_reason(reason)
     pool = _pool(pool)
     action = "pool.scale_release" if command == "release" else SCALE_ACTIONS.get(
         command, (None,))[0]
@@ -290,7 +284,7 @@ def set_budget(conn: Connection, actor: Actor, *, monthly_usd: float | None, war
                reason: str, intent: safety.Intent) -> dict[str, Any]:
     from selecta.admin.hosted_status import budget_version
 
-    reason = _reason(reason)
+    reason = need_reason(reason)
     authorize(conn, actor, "billing.subscriptions.manage", PLATFORM)
     if monthly_usd is not None and not 0 < monthly_usd <= 1_000_000:
         raise ValueError("A monthly budget is between $1 and $1,000,000, or none.")

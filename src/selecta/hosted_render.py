@@ -41,6 +41,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from selecta import hosted_brain, hosted_caps, hosted_limits, hosted_refresh, hosted_status
 from selecta.config import ANALYSIS_KEY_VERSION
+from selecta.json_digest import json_digest
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
@@ -62,15 +63,11 @@ URL_TTL_S = 900
 FIRST_GUESS_S = {ANALYSE: 20.0}
 
 
-def _hash(payload: dict[str, Any]) -> str:
-    # The worker's own rule (engine_handlers._hash), so a lookup finds what it published.
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-
 
 def analysis_hash(sha256: str) -> str:
     """A song's hosted analysis, filed under the pinned `ANALYSIS_KEY_VERSION`: a newer analysis
     replaces an older one in place (`prepare_songs`)."""
-    return _hash({"source_sha256": sha256, "analysis": ANALYSIS_KEY_VERSION})
+    return json_digest({"source_sha256": sha256, "analysis": ANALYSIS_KEY_VERSION})
 
 
 def seam_hash(a_sha256: str, b_sha256: str, style: str | None,
@@ -79,7 +76,7 @@ def seam_hash(a_sha256: str, b_sha256: str, style: str | None,
     the hash is exactly the older one, so every seam made before stays found. The analysis is
     named by its pinned key version (`config.ANALYSIS_KEY_VERSION`, the worker's rule too): an
     analysis refreshed in place keeps its beats, so its seams stay right and stay found."""
-    return _hash(
+    return json_digest(
         {"a": a_sha256, "b": b_sha256, "style": style, "analysis": ANALYSIS_KEY_VERSION,
          "render": RENDER_VERSION, **(core or {})}
     )

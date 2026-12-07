@@ -37,7 +37,7 @@ from selecta.business import derived_limits, isrc, licensing, playlog, terms, te
 from selecta.business.commercial_facts import MANAGER_ROLES, FactsSource, SqlFacts
 from selecta.business.commercial_schema import biz_play_log
 from selecta.business.errors import BusinessError
-from selecta.identity.route_access import NOT_FOUND, business_principal
+from selecta.identity.route_access import NOT_FOUND, business_principal, role_name
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
 
@@ -72,11 +72,6 @@ def _flag_on(flag: str) -> bool:
     return flags.on_if_known(flag)
 
 
-def _role(found: Any) -> str:
-    role = found.workspace_role
-    return str(getattr(role, "value", role))
-
-
 def _refuse(error: Exception) -> HTTPException:
     if isinstance(error, HTTPException):
         return error
@@ -97,7 +92,7 @@ def install_routes(
         request: Request, claims: Claims, roles: frozenset[str] = MANAGER_ROLES,
     ) -> Iterator[tuple[Connection, Any, Any, float]]:
         found = business_principal(principal_for, engine, request, claims)
-        if _role(found) not in roles:
+        if role_name(found) not in roles:
             raise HTTPException(status_code=403, detail={"code": "forbidden"})
         try:
             with transaction(engine, found.workspace.id) as conn:
@@ -228,7 +223,7 @@ def install_routes(
         everyone = frozenset({"owner", "admin", "venue_manager", "staff", "viewer"})
         with member(request, claims, everyone) as (conn, org, found, _now):
             answer = terms.access(conn, org.organisation_id).to_dict()
-            answer["can_accept"] = _role(found) in terms.ACCEPTING_ROLES
+            answer["can_accept"] = role_name(found) in terms.ACCEPTING_ROLES
         return answer
 
     @app.post("/api/business/terms/accept")

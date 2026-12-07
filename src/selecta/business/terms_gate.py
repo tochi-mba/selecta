@@ -62,7 +62,7 @@ def install(app: FastAPI, *, engine: Engine) -> None:
     @app.middleware("http")
     async def business_terms(request: Request, call_next):
         workspace_id = request.headers.get("x-workspace-id")
-        if workspace_id and guarded(request.method, request.url.path) and _on():
+        if workspace_id and guarded(request.method, request.url.path) and flags.on_if_known(FLAG):
             try:
                 blocked = await run_in_threadpool(needs_terms, engine, workspace_id)
             except Exception:  # noqa: BLE001 - a bad id is the route's own 404 to give
@@ -71,10 +71,6 @@ def install(app: FastAPI, *, engine: Engine) -> None:
                 return JSONResponse(status_code=403, content={"detail": {
                     "code": "terms_required", "message": MESSAGE}})
         return await call_next(request)
-
-
-def _on() -> bool:
-    return flags.on_if_known(FLAG)
 
 
 __all__ = ["ALWAYS_ALLOWED", "MESSAGE", "guarded", "install", "needs_terms"]

@@ -46,3 +46,9 @@ def business_principal(principal_for: Callable[..., Any], engine: Any, request: 
     if found.workspace.kind != "business":
         raise HTTPException(status_code=404, detail=dict(NOT_FOUND))
     return found
+
+
+def role_name(principal: Any) -> str:
+    """The caller's workspace role as its plain name ("owner", "admin", ...)."""
+    role = principal.workspace_role
+    return str(getattr(role, "value", role))

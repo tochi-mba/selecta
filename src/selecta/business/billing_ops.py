@@ -20,6 +20,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.billing.stripe_sync import stripe_id
 from selecta.business import billing, dunning
 from selecta.business.billing_catalogue import INTERVALS, BusinessPriceMap
 from selecta.business.commercial_audit import audit
@@ -27,12 +28,6 @@ from selecta.business.commercial_facts import OrgFacts
 from selecta.business.commercial_schema import biz_subscriptions
 
 CHECKOUT_KIND = "business_setup"
-
-
-def _id(value: Any) -> str | None:
-    if isinstance(value, Mapping):
-        value = value.get("id")
-    return str(value) if value else None
 
 
 def checkout_metadata(org: OrgFacts, *, interval: str, trial: bool) -> dict[str, str]:
@@ -50,7 +45,7 @@ def complete_checkout(
     if meta.get("kind") != CHECKOUT_KIND or meta.get("organisation_id") != org.organisation_id:
         raise billing.BillingError("That checkout is not this organisation's.")
     row = billing.subscription_row(conn, org.organisation_id) or {}
-    if _id(session.get("customer")) != row.get("stripe_customer_id"):
+    if stripe_id(session.get("customer")) != row.get("stripe_customer_id"):
         raise billing.BillingError("That checkout is not this organisation's.")
     if row.get("stripe_subscription_id"):
         return row
@@ -60,7 +55,8 @@ def complete_checkout(
     if not isinstance(intent, Mapping):
         intent = client.get_checkout_session(str(session.get("id"))) or {}
         intent = intent.get("setup_intent") or {}
-    payment_method = _id(intent.get("payment_method")) if isinstance(intent, Mapping) else None
+    payment_method = (stripe_id(intent.get("payment_method"))
+                      if isinstance(intent, Mapping) else None)
     if not payment_method:
         raise billing.CheckoutIncomplete("Stripe has no card for that checkout.")
     interval = meta.get("interval") if meta.get("interval") in INTERVALS else "month"

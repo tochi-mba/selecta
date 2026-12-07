@@ -31,6 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
+from selecta.coded_error import refuse
 from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.lucy import cloud_actions, cloud_cards, cloud_settings
@@ -62,12 +63,9 @@ class DoneBody(BaseModel):
     message: str | None = Field(default=None, max_length=300)
 
 
-def _refused(status: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status, detail={"code": code, "message": message})
-
 
 def _missing() -> HTTPException:
-    return _refused(404, "not_found", "That action isn't here.")
+    return refuse(404, "not_found", "That action isn't here.")
 
 
 def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claims],
@@ -91,19 +89,19 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
         with transaction(engine, ws) as conn:
             choices = cloud_settings.choices(conn, principal.user.id)
             if not choices["enabled"] or not choices["phases"]["chat"]:
-                raise _refused(403, "lucy_off", "Lucy is turned off in your settings.")
+                raise refuse(403, "lucy_off", "Lucy is turned off in your settings.")
             from selecta.lucy.cloud_weft import flag_on
 
             if not flag_on(conn, ws, rules(), cloud_actions.FLAG):
-                raise _refused(403, "flag_off", "Lucy's actions are turned off here.")
+                raise refuse(403, "flag_off", "Lucy's actions are turned off here.")
             kept.sweep_stuck(conn, ws, action_id=action_id)  # a stopped claim is Try again
             row = kept.load(conn, ws, action_id)
         if row is None or row.user_id != principal.user.id:
             raise _missing()
         if not principal.can(cloud_actions.PERMISSIONS.get(row.kind, WorkspaceAction.MIXES_EDIT)):
-            raise _refused(403, "not_allowed", cloud_actions.NOT_ALLOWED_WORDS)
+            raise refuse(403, "not_allowed", cloud_actions.NOT_ALLOWED_WORDS)
         if row.kind.startswith("mix.") and not choices["phases"]["commit"]:
-            raise _refused(403, "lucy_off", cloud_actions.SAVING_OFF_WORDS)
+            raise refuse(403, "lucy_off", cloud_actions.SAVING_OFF_WORDS)
         return principal, row
 
     def answer(ws: str, action_id: str) -> dict[str, Any]:
@@ -141,9 +139,9 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
         if row.accept_key == body.idempotency_key:
             return kept.action_json(row)  # the same press again: the first answer
         if row.status == "stale":
-            raise _refused(409, "stale", row.error or cloud_cards.STALE_WORDS)
+            raise refuse(409, "stale", row.error or cloud_cards.STALE_WORDS)
         if row.status not in ("pending", "failed"):
-            raise _refused(409, "not_waiting", ANSWERED)
+            raise refuse(409, "not_waiting", ANSWERED)
         if row.kind.startswith("mix.") and not all(
                 decided(ws, flag_id) for flag_id in cloud_actions.ACCOUNT_FLAGS):
             # the mix that plays is the browser's recipe again: this change was for another mix
@@ -151,7 +149,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
                 kept.update(conn, ws, row.id, when_status=("pending", "failed"),
                             status="stale", error=cloud_cards.STALE_WORDS)
                 kept.tell(conn, ws, kept.load(conn, ws, row.id))
-            raise _refused(409, "stale", cloud_cards.STALE_WORDS)
+            raise refuse(409, "stale", cloud_cards.STALE_WORDS)
         option = option_of(row, body.option)
         with transaction(engine, ws) as conn:
             claimed = kept.update(conn, ws, row.id, when_status=("pending", "failed"),
@@ -165,7 +163,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
                 again = kept.load(conn, ws, row.id)
             if again.accept_key == body.idempotency_key:
                 return now
-            raise _refused(409, "not_waiting", ANSWERED)
+            raise refuse(409, "not_waiting", ANSWERED)
         try:
             ended = cloud_actions.resume(ctx_for(principal, row, option), row, "approve")
         except Exception:  # the card always ends truthfully
@@ -186,9 +184,9 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
             for one in [kept.load(conn, ws, row.id), *others]:
                 kept.tell(conn, ws, one)
         if ended.code is not None:
-            raise _refused(409, ended.code, ended.error or ANSWERED)
+            raise refuse(409, ended.code, ended.error or ANSWERED)
         if status == "stale":
-            raise _refused(409, "stale", ended.error or cloud_cards.STALE_WORDS)
+            raise refuse(409, "stale", ended.error or cloud_cards.STALE_WORDS)
         return answer(ws, row.id)
 
     @app.post("/api/lucy-cloud/actions/{action}/decline")
@@ -206,7 +204,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
             now = answer(ws, row.id)
             if now["status"] == "declined":
                 return now
-            raise _refused(409, "not_waiting", ANSWERED)
+            raise refuse(409, "not_waiting", ANSWERED)
         try:
             # WeftAI records the decision; a declined write is skipped and nothing runs
             cloud_actions.resume(ctx_for(principal, row, None), row, "decline")
@@ -222,11 +220,11 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
         if row.undo_key == body.idempotency_key:
             return kept.action_json(row)
         if row.status != "applied":
-            raise _refused(409, "not_waiting", "Only an applied change can be undone.")
+            raise refuse(409, "not_waiting", "Only an applied change can be undone.")
         held = row.undo if isinstance(row.undo, dict) else {}
         undoing = run.UNDO.get(row.kind)
         if not held.get("available") or undoing is None:
-            raise _refused(409, "stale", held.get("reason") or cloud_cards.NO_UNDO.get(
+            raise refuse(409, "stale", held.get("reason") or cloud_cards.NO_UNDO.get(
                 row.kind, "This can't be undone."))
         with transaction(engine, ws) as conn:
             claimed = conn.execute(
@@ -240,7 +238,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
                 again = kept.load(conn, ws, row.id)
             if again.undo_key == body.idempotency_key:
                 return now
-            raise _refused(409, "not_waiting", ANSWERED)
+            raise refuse(409, "not_waiting", ANSWERED)
         env = run.env_of(ctx_for(principal, row, None))
         try:
             done = undoing(env, held.get("data") or {})
@@ -251,7 +249,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
                 kept.update(conn, ws, row.id, undo_key=None,
                             undo={**held, "available": False, "reason": words})
                 kept.tell(conn, ws, kept.load(conn, ws, row.id))
-            raise _refused(409, "stale", words) from None
+            raise refuse(409, "stale", words) from None
         result = {"message": done["message"]}
         if done.get("next_up"):
             result["next_up"] = done["next_up"]
@@ -275,13 +273,13 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
         principal, row = opened(request, claims, action)
         ws = principal.workspace.id
         if row.kind not in cloud_actions.PAGE_KINDS:
-            raise _refused(409, "not_waiting", "The page doesn't carry this one out.")
+            raise refuse(409, "not_waiting", "The page doesn't carry this one out.")
         back = (row.undo or {}) if isinstance(row.undo, dict) else {}
         if row.run_on_page is None and (row.status == body.outcome or (
                 row.status == "undone" and body.outcome == "applied")):
             return kept.action_json(row)
         if row.status != "applying":
-            raise _refused(409, "not_waiting", ANSWERED)
+            raise refuse(409, "not_waiting", ANSWERED)
         said = (row.result or {}).get("message") if isinstance(row.result, dict) else None
         page = row.run_on_page if isinstance(row.run_on_page, dict) else {}
         values: dict[str, Any] = {"status": body.outcome, "run_on_page": None}
@@ -303,7 +301,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
             if claimed:
                 kept.tell(conn, ws, kept.load(conn, ws, row.id))
         if not claimed:
-            raise _refused(409, "not_waiting", ANSWERED)
+            raise refuse(409, "not_waiting", ANSWERED)
         return answer(ws, row.id)
 
 

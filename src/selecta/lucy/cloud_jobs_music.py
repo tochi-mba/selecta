@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from selecta.analysis.key import camelot_distance
+from selecta.lucy.transition_context import pair_key as pair
 
 ROUGH_TEMPO = 0.06
 """A tempo gap above 6% (after half and double time) is rough to beatmatch."""
@@ -27,11 +28,6 @@ BRIDGES = 10
 _CODE = re.compile(r"^(1[0-2]|[1-9])[AB]$")
 
 Fact = Mapping[str, Any]
-
-
-def pair(a: int, b: int) -> tuple[int, int]:
-    """A pair of songs in one order, as the taste graph keeps rated pairs."""
-    return (a, b) if a <= b else (b, a)
 
 
 def tempo_gap(a: float | None, b: float | None) -> float | None:

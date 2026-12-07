@@ -28,6 +28,7 @@ from selecta.admin import alerts
 from selecta.authz import errors
 from selecta.authz.check import Actor
 from selecta.authz.schema import audit_events
+from selecta.coded_error import refuse
 from selecta.flags.rules import RuleError
 from selecta.identity import privileged
 from selecta.identity.routes import principal_or_refusal
@@ -163,40 +164,37 @@ def run[T](
 def refusal(error: Exception) -> HTTPException:
     """The HTTP answer for a refused admin command."""
 
-    def answer(status: int, code: str, message: str, **extra: Any) -> HTTPException:
-        return HTTPException(status_code=status, detail={"code": code, "message": message, **extra})
-
     if isinstance(error, CommandRefused):
-        return answer(error.status, error.code, str(error), **error.extra)
+        return refuse(error.status, error.code, str(error), **error.extra)
     if isinstance(error, errors.StepUpRequired):
-        return answer(
+        return refuse(
             403, "step_up_required", "Confirm MFA again to do this.", max_age=error.max_age
         )
     if isinstance(error, errors.Forbidden):
-        return answer(403, "forbidden", "You don't have permission to do this.",
+        return refuse(403, "forbidden", "You don't have permission to do this.",
                       permission=error.permission)
     if isinstance(error, errors.SelfApproval):
-        return answer(403, "self_approval", str(error))
+        return refuse(403, "self_approval", str(error))
     if isinstance(error, errors.LastOwner):
-        return answer(409, "last_owner", str(error))
+        return refuse(409, "last_owner", str(error))
     if isinstance(error, errors.NotReady):
-        return answer(409, "not_ready", str(error))
+        return refuse(409, "not_ready", str(error))
     if isinstance(error, errors.PayloadMismatch):
-        return answer(409, "payload_mismatch", str(error))
+        return refuse(409, "payload_mismatch", str(error))
     if isinstance(error, errors.ActionStateError):
-        return answer(409, "action_not_pending", str(error))
+        return refuse(409, "action_not_pending", str(error))
     if isinstance(error, errors.DelayedActionRequired):
-        return answer(409, "delayed_action_required", str(error))
+        return refuse(409, "delayed_action_required", str(error))
     if isinstance(error, (errors.ActionNotFound, UnknownJob)):
-        return answer(404, "not_found", "There's no such thing.")
+        return refuse(404, "not_found", "There's no such thing.")
     if isinstance(error, HoldRefused):
-        return answer(409, "hold_refused", str(error))
+        return refuse(409, "hold_refused", str(error))
     if isinstance(error, RuleError):
-        return answer(400, "invalid_rules", str(error), problems=error.problems)
+        return refuse(400, "invalid_rules", str(error), problems=error.problems)
     if isinstance(error, (errors.InvalidScope, errors.UnknownRole, errors.UnknownPermission)):
-        return answer(400, "invalid_request", str(error))
+        return refuse(400, "invalid_request", str(error))
     if isinstance(error, LookupError):
-        return answer(404, "not_found", str(error))
+        return refuse(404, "not_found", str(error))
     if isinstance(error, ValueError):
-        return answer(400, "invalid_request", str(error))
-    return answer(500, "admin_command_failed", "The command failed.")
+        return refuse(400, "invalid_request", str(error))
+    return refuse(500, "admin_command_failed", "The command failed.")

@@ -84,6 +84,7 @@ from selecta.lucy.cloud_words import (
     plan_note,
 )
 from selecta.lucy.core import AbortController, BoundText, cards
+from selecta.numbers import songs_word
 from selecta.persistence import db_now, new_id, transaction
 
 if TYPE_CHECKING:
@@ -585,7 +586,7 @@ class PlanTurn:
     def _results_line(self) -> str:
         """What the model may still refer to by name, for the per-request system block."""
         mix = self.data.current_mix()
-        named = [f"${name} ({'1 song' if count == 1 else f'{count} songs'})"
+        named = [f"${name} ({songs_word(count)})"
                  for name, count in sorted(self.kept.items()) if name not in self.seeded]
         named.append(f"${cloud_ops.SEEDED_MIX} (the current mix, "
                      + ("none yet" if mix is None else f"{len(mix.songs)} songs") + ")")

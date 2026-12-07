@@ -8,7 +8,6 @@ With `business.content_controls` off, every check refuses with `content_controls
 
 from __future__ import annotations
 
-import time
 from collections import OrderedDict
 from collections.abc import Iterable
 from datetime import UTC, datetime
@@ -160,10 +159,6 @@ def volume_status(conn: Connection, zone_id: str, requested: float, at: datetime
             "began_at": quiet[1].timestamp(), "ramp_seconds": vol.RAMP_SECONDS,
         },
     }
-
-
-def wall() -> float:
-    return time.time()
 
 
 __all__ = [

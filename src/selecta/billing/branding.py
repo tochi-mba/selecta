@@ -28,6 +28,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from selecta.billing.standing import pause_on
 from selecta.billing.stripe_sync import StripeRefused
 
 TERMS_URL_ENV = "SELECTA_TERMS_URL"
@@ -38,7 +39,6 @@ CUSTOM_DOMAIN_ENV = "SELECTA_STRIPE_CUSTOM_DOMAIN"
 SITE_URL_ENV = "SELECTA_EMAIL_SITE_URL"
 PORTAL_MARK = "selectadj-portal-v1"
 PAUSE_MONTHS_ENV = "SELECTA_STRIPE_PORTAL_PAUSE_MONTHS"
-PAUSE_FLAG = "billing.pause"
 # How long a pause may be chosen for, in months, unless the setting says otherwise. Parties come
 # in seasons, so a month or a few covers "back for December" without being a quiet cancel.
 DEFAULT_PAUSE_MONTHS = (1, 2, 3)
@@ -97,19 +97,13 @@ def hosted_hosts(default: str, environ: Mapping[str, str] | None = None) -> set[
     return hosts
 
 
-def _pause_flag_on() -> bool:
-    from selecta import flags
-
-    return flags.on_if_known(PAUSE_FLAG)
-
-
 def pause_months(environ: Mapping[str, str] | None = None) -> tuple[int, ...]:
     """The lengths of pause the portal offers, in months, shortest first; empty when pausing is
     not offered: the `billing.pause` flag is off in this build, or the setting says `off`.
 
     `SELECTA_STRIPE_PORTAL_PAUSE_MONTHS` is whole months separated by commas (`1,2,3`). A value
     Stripe would refuse is refused here first, in words the operator can act on."""
-    if not _pause_flag_on():
+    if not pause_on():
         return ()
     raw = _env(environ).get(PAUSE_MONTHS_ENV, "").strip().lower()
     if not raw:

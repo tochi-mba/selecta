@@ -196,7 +196,7 @@ def _stored_anchor(row: sa.Row) -> windows.Anchor:
     return windows.Anchor(row.time_zone, int(row.anchor_weekday), int(row.anchor_hour))
 
 
-def _changed(conn: Connection, statement: sa.Update) -> bool:
+def state_changed(conn: Connection, statement: sa.Update) -> bool:
     return conn.execute(statement.returning(_state.c.id)).first() is not None
 
 
@@ -235,7 +235,7 @@ def _roll_week(conn: Connection, row: sa.Row, plan_id: str, now: float) -> bool:
     """Move to the week that holds `now`. The guard on `week_seq` lets one caller win."""
     start, end = windows.week_bounds(_stored_anchor(row), now)
     target = _week_targets(conn, row, plan_id, start)
-    return _changed(
+    return state_changed(
         conn,
         sa.update(_state)
         .where(
@@ -263,7 +263,7 @@ def _roll_week(conn: Connection, row: sa.Row, plan_id: str, now: float) -> bool:
 
 
 def _close_session(conn: Connection, workspace_id: str, now: float) -> bool:
-    return _changed(
+    return state_changed(
         conn,
         sa.update(_state)
         .where(
@@ -303,7 +303,7 @@ def _raise_limits(conn: Connection, row: sa.Row, plan_id: str, now: float) -> bo
         values["session_limit"] = sa.case(
             (session_low, target.session_limit), else_=_state.c.session_limit
         )
-    return _changed(
+    return state_changed(
         conn,
         sa.update(_state)
         .where(
@@ -341,7 +341,7 @@ def roll(conn: Connection, workspace_id: str, *, plan_id: str, now: float) -> bo
 def open_session(conn: Connection, workspace_id: str, *, now: float) -> None:
     """Open a session when none is open (ADR-0482 rule 2). A row with no session limit, as a
     venue pool has, never opens one."""
-    _changed(
+    state_changed(
         conn,
         sa.update(_state)
         .where(

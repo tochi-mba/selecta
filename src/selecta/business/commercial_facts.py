@@ -10,7 +10,6 @@ Billing quantities are always computed by the server from these facts, never typ
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -27,10 +26,6 @@ BILLING_ROLES = frozenset({"owner", "admin"})
 MANAGER_ROLES = frozenset({"owner", "admin", "venue_manager"})
 
 Clock = Callable[[], float]
-
-
-def wall_clock() -> float:
-    return time.time()
 
 
 @dataclass(frozen=True)

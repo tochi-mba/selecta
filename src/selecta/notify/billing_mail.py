@@ -35,7 +35,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing import plans, standing
+from selecta.billing import standing
 from selecta.billing.schema import entitlement_snapshots
 from selecta.billing.stripe_sync import RENEWAL_SLACK_SECONDS
 from selecta.identity.schema import users, workspaces
@@ -210,10 +210,6 @@ def _latest_two(conn: Connection, workspace_id: str) -> list[sa.Row]:
     ))
 
 
-def _label(plan_id: str, version: int | None) -> str:
-    return plans.plan_for(plan_id, version).label
-
-
 def due(conn: Connection, now: float, site_url: str = "") -> list[Message]:
     """Every billing email due now. The caller sends each once by its key."""
     recent = sa.select(entitlement_snapshots.c.workspace_id).where(
@@ -230,7 +226,7 @@ def due(conn: Connection, now: float, site_url: str = "") -> list[Message]:
         latest, before = rows[0], rows[1] if len(rows) > 1 else None
         fresh = latest.computed_at >= now - LOOKBACK_S
         if latest.plan_id != "free":
-            label = _label(latest.plan_id, latest.plan_version)
+            label = standing.plan_label(latest.plan_id, latest.plan_version)
             if fresh and latest.reason == "past_due_grace" and latest.valid_until:
                 found.append(payment_failed(
                     to=to, key=f"billing_payment_failed:{workspace_id}:{int(latest.valid_until)}",
@@ -254,13 +250,15 @@ def due(conn: Connection, now: float, site_url: str = "") -> list[Message]:
             if latest.reason == "paused" and standing.pause_on():
                 found.append(plan_paused(
                     to=to, key=f"billing_plan_paused:{workspace_id}:{latest.version}",
-                    plan=_label(before.plan_id, before.plan_version), paused=min(ended, now),
+                    plan=standing.plan_label(before.plan_id, before.plan_version),
+                    paused=min(ended, now),
                     timezone=timezone, site_url=site_url,
                     exports=saved_exports(conn, workspace_id)))
                 continue
             found.append(plan_ended(
                 to=to, key=f"billing_plan_ended:{workspace_id}:{latest.version}",
-                plan=_label(before.plan_id, before.plan_version), ended=min(ended, now),
+                plan=standing.plan_label(before.plan_id, before.plan_version),
+                ended=min(ended, now),
                 timezone=timezone, payment_failed=failed, site_url=site_url,
                 exports=saved_exports(conn, workspace_id)))
     return found

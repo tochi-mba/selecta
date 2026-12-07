@@ -73,7 +73,7 @@ def _is_grant(rule: Rule) -> bool:
     )
 
 
-def _is_catch_all_off(rule: Rule) -> bool:
+def is_catch_all_off(rule: Rule) -> bool:
     """A zero-percent percentage rule with no segment conditions: matches every context and
     answers off, so every account the grants did not name gets no hosted media."""
     return (
@@ -138,7 +138,7 @@ def check_flip(
         )
     hosted = flags.registry().get(HOSTED_MEDIA)
     closed_by_default = hosted is not None and not hosted.rules_default
-    if not closed_by_default and (not enabled or not _is_catch_all_off(enabled[-1])):
+    if not closed_by_default and (not enabled or not is_catch_all_off(enabled[-1])):
         refusals.append(
             f"the last enabled rule for {HOSTED_MEDIA} is not a catch-all off rule (a percentage"
             " rule at 0 percent with no segment conditions): unmatched accounts would keep"

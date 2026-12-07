@@ -32,6 +32,7 @@ from selecta.local_media import store, versions
 from selecta.lucy import cloud_proposals, cloud_tools, policy
 from selecta.lucy.cloud_tools import CloudCtx
 from selecta.mix_contract import MAX_SONGS, NAME_LIMIT
+from selecta.numbers import songs_word
 from selecta.persistence import is_postgres, transaction
 
 log = logging.getLogger("selecta.lucy.cloud")
@@ -155,10 +156,6 @@ class CurrentMix:
     @property
     def minutes(self) -> int:
         return round(sum(song.minutes or 0 for song in self.songs))
-
-
-def _songs(count: int) -> str:
-    return "1 song" if count == 1 else f"{count} songs"
 
 
 def label(artist: str, title: str) -> str:
@@ -383,7 +380,7 @@ class CloudData:
             everything = self.songs()
             return everything, [
                 Said(f"The whole library: {len(everything)} songs.",
-                     f"Your whole library: {_songs(len(everything))}.") if everything else
+                     f"Your whole library: {songs_word(len(everything))}.") if everything else
                 Said("The library is empty: the person needs to connect their music first.",
                      "Your library is empty. Connect your music first.")]
         notices: list[str] = []

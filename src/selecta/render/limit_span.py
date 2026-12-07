@@ -27,7 +27,7 @@ import numpy as np
 
 from selecta.config import SAMPLE_RATE
 from selecta.render import dsp
-from selecta.render.script import Curve, Part, TransitionScript
+from selecta.render.script import Curve, Part, TransitionScript, heard_span
 
 PAD = 0.05
 """Seconds added at each end of the stretch for filter ringing and the pocket nudge."""
@@ -83,14 +83,9 @@ def _wash_seconds(part: Part) -> float:
     return 0.0 if wash is None else wash.decay_seconds * 1.5 + _ROOM_PREDELAY
 
 
-def _heard(part: Part) -> tuple[float, float]:
-    warp = part.heard_warp
-    return float(warp.output[0]), float(warp.output[-1])
-
-
 def _changed(part: Part, duration: float) -> list[tuple[float, float]]:
     """Where `part` is not the song as it plays alone."""
-    first, last = _heard(part)
+    first, last = heard_span(part)
     found: list[tuple[float, float]] = []
     for curve in (part.gain, part.low, part.mid, part.high):
         stretch = _deviates(curve, 1.0, first, last)
@@ -119,7 +114,7 @@ def span(script: TransitionScript) -> tuple[float, float] | None:
     plays alone."""
     duration = float(script.duration)
     parts = [script.a, script.b, *script.extras]
-    heard = [_heard(part) for part in parts]
+    heard = [heard_span(part) for part in parts]
     found: list[tuple[float, float]] = []
     start, end = (float(t) for t in script.overlap)
     if end > start:

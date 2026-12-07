@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.business.people.schema import business_pilots
-from selecta.identity.schema import users, workspaces
+from selecta.identity.schema import email_of, workspaces
 from selecta.persistence import new_id
 
 DAY = 24 * 3600
@@ -33,7 +33,7 @@ class PilotRefused(ValueError):
 def record(conn: Connection, *, organisation_id: str, name: str, owner_user_id: str,
            venues: int, zones: int, ends_at: float, created_by: str, now: float) -> str:
     """The pilot's row, when `pilot.create_pilot` makes the organisation."""
-    email = conn.execute(sa.select(users.c.email).where(users.c.id == owner_user_id)).scalar()
+    email = email_of(conn, owner_user_id)
     pilot_id = new_id()
     conn.execute(business_pilots.insert().values(
         id=pilot_id, organisation_id=organisation_id, name=name, owner_email=email or "",

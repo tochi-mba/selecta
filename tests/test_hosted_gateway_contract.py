@@ -39,6 +39,7 @@ from selecta.admin.state import DbWorkControls
 from selecta.business.weight import business_policy
 from selecta.config import ANALYSIS_KEY_VERSION, ANALYSIS_VERSION, FEATURES_REVISION
 from selecta.identity.schema import users, workspaces
+from selecta.json_digest import json_digest
 from selecta.persistence import db_now, make_engine, migrate, new_id, transaction
 from selecta.scheduling.policy import WorkerCaps
 from selecta.seam_kinds import RENDER_VERSION
@@ -213,7 +214,7 @@ def _flac(ctx, name: str, payload: dict, seconds: float = 0.5):
 
 def analyse(job, ctx):
     sha = _checked(ctx, job.input_ref, "source")
-    input_hash = engine_handlers._hash({"source_sha256": sha, "analysis": ANALYSIS_KEY_VERSION})
+    input_hash = json_digest({"source_sha256": sha, "analysis": ANALYSIS_KEY_VERSION})
     made = ctx.publish("analysis", input_hash, _write(ctx, "analysis.npz", {"sha": sha}),
                        "analysis.npz", provenance=build_provenance(
                            inputs={"source": sha},
@@ -238,7 +239,7 @@ def seam(job, ctx):
         tone = ref.get("tone") if isinstance(ref.get("tone"), str) else ""
         extra = engine_core.hash_part(
             ref["a"], ref["b"], ref.get("mix_context") or None, craft, tone)
-    input_hash = engine_handlers._hash(
+    input_hash = json_digest(
         {**hashes, "style": ref.get("style"), "analysis": ANALYSIS_VERSION,
          "render": RENDER_VERSION, **extra})
     cues = {"a_source_start": 150.0, "b_source_end": 20.0, "seconds": 16.0}

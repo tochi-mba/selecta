@@ -27,7 +27,7 @@ B = {"id": "01a21347-0000-7000-8000-00000000000b", "sha256": "b" * 64, "display_
 
 
 def _worker_hash(payload: dict) -> str:
-    # engine_handlers._hash, written out so a change on either side fails here.
+    # json_digest.json_digest, written out so a change on either side fails here.
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 

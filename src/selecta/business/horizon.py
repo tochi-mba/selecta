@@ -22,15 +22,15 @@ mixes use (`workers/engine_handlers.render_seam`):
 
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
 
-from selecta.config import ANALYSIS_KEY_VERSION, ANALYSIS_VERSION
+from selecta.config import ANALYSIS_VERSION
+from selecta.hosted_render import analysis_hash
+from selecta.json_digest import json_digest
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import Lane
 from selecta.seam_kinds import RENDER_VERSION
@@ -44,17 +44,9 @@ TASK_NAME = "business.kiosk_horizons"
 EVERY_S = 60.0
 
 
-def _hash(payload: dict[str, Any]) -> str:
-    # The worker's own rule (engine_handlers._hash), so a lookup finds what it published.
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-
-
-def analysis_hash(sha256: str) -> str:
-    return _hash({"source_sha256": sha256, "analysis": ANALYSIS_KEY_VERSION})
-
 
 def seam_hash(a_sha256: str, b_sha256: str, style: str | None = None) -> str:
-    return _hash(
+    return json_digest(
         {
             "a": a_sha256,
             "b": b_sha256,

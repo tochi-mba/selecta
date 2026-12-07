@@ -93,7 +93,7 @@ def install_change_hook(
         key = f"{request.method} {request.url.path}"
         workspace_id = request.headers.get("x-workspace-id")
         if (response.status_code < 300 and workspace_id
-                and any(p.match(key) for p in CHANGES) and _flag_on()):
+                and any(p.match(key) for p in CHANGES) and flags.on_if_known("business.billing")):
             try:
                 await run_in_threadpool(lambda: sync_now(
                     engine, workspace_id, stripe, facts,
@@ -101,10 +101,6 @@ def install_change_hook(
             except Exception:  # the maintenance pass reconciles the same change
                 log.exception("Billing quantities not updated after %s", key)
         return response
-
-
-def _flag_on() -> bool:
-    return flags.on_if_known("business.billing")
 
 
 # Downgrade -----------------------------------------------------------------------------------

@@ -212,6 +212,7 @@ def canonical_payload(payload: Mapping[str, Any]) -> str:
     """The one JSON text a payload is stored and hashed as."""
     if not isinstance(payload, Mapping):
         raise TypeError("a dangerous action's payload must be a JSON object")
+    # its bytes are the stored payload and its `payload_hash`: never change the settings
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 

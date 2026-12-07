@@ -25,18 +25,13 @@ from sqlalchemy.engine import Engine
 from selecta.business import playlog
 from selecta.business.commercial_audit import audit
 from selecta.business.commercial_facts import FactsSource, SqlFacts
-from selecta.identity.route_access import NOT_FOUND, business_principal
+from selecta.identity.route_access import NOT_FOUND, business_principal, role_name
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 
 FLAG = "business.licensing"
 MAX_DAYS = 366
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
-
-def _role(found: Any) -> str:
-    role = found.workspace_role
-    return str(getattr(role, "value", role))
 
 
 def _managed_venues(conn, workspace_id: str, user_id: str) -> list[str]:
@@ -87,7 +82,7 @@ def install_routes(
         claims: Claims = Depends(current_claims),  # noqa: B008
     ):
         found = business_principal(principal_for, engine, request, claims)
-        role = _role(found)
+        role = role_name(found)
         with transaction(engine, found.workspace.id) as conn:
             org = facts_source.organisation(conn, found.workspace.id)
             venue = org.venue(venue_id) if org else None

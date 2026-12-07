@@ -42,6 +42,7 @@ from selecta.config import (
     FEATURES_REVISION,
     SAMPLE_RATE,
 )
+from selecta.json_digest import json_digest
 from selecta.seam_kinds import RENDER_VERSION
 from selecta.work.model import Job
 from selecta.work.provenance import build as build_provenance
@@ -59,9 +60,6 @@ if TYPE_CHECKING:
 
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
-
-def _hash(payload: Mapping[str, Any]) -> str:
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
 def _sha256_of(path: Path, ctx: JobContext) -> str:
@@ -206,7 +204,7 @@ def _reuse_shared(
         with np.load(cached_path) as data:
             summary = json.loads(str(data["summary"]))
         source_sha = _source_hash(ref, "song 'source'")
-        input_hash = _hash({"source_sha256": source_sha, "analysis": ANALYSIS_KEY_VERSION})
+        input_hash = json_digest({"source_sha256": source_sha, "analysis": ANALYSIS_KEY_VERSION})
         provenance = build_provenance(
             inputs={"source": source_sha},
             # the shared copy was made at this very spec (`hosted_analysis_cache`), which
@@ -338,7 +336,7 @@ def analyse(
         peaks=_waveform_peaks(stereo.mean(axis=1)),
         summary=np.array(json.dumps(summary)),
     )
-    input_hash = _hash({"source_sha256": source.sha256, "analysis": ANALYSIS_KEY_VERSION})
+    input_hash = json_digest({"source_sha256": source.sha256, "analysis": ANALYSIS_KEY_VERSION})
     provenance = build_provenance(
         inputs={"source": source.sha256},
         # the server refreshes an analysis whose versions are older than its own
@@ -567,7 +565,7 @@ def render_seam(job: Job, ctx: JobContext, *, ffmpeg: str = "ffmpeg") -> dict:
     craft = ref.get("craft") if isinstance(ref.get("craft"), str) else ""
     tone = ref.get("tone") if isinstance(ref.get("tone"), str) else ""
     extra = engine_core.hash_part(ref["a"], ref["b"], mix_ctx, craft, tone) if core else {}
-    input_hash = _hash({**hashes, "style": style, **_key_versions(), **extra})
+    input_hash = json_digest({**hashes, "style": style, **_key_versions(), **extra})
     # Where native playback of A hands over to the clip and of B takes over after it, so a
     # player that plays the songs and the clip as separate files can join them (ADR-0446).
     cues = {

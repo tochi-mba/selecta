@@ -83,13 +83,9 @@ def granted(conn: Connection, workspace_id: str, rules: Rules | None, now: float
     return decision.on
 
 
-def _shadow_on() -> bool:
-    return flags.on_if_known(SHADOW_FLAG)
-
-
 def mode_for(conn: Connection, workspace_id: str, rules: Rules | None, now: float) -> str:
     """`LEGACY`, `SHADOW` or `ENFORCED` for this workspace at `now`."""
-    if not _shadow_on():
+    if not flags.on_if_known(SHADOW_FLAG):
         return LEGACY
     if not granted(conn, workspace_id, rules, now):
         return SHADOW

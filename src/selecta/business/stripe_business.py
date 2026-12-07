@@ -10,7 +10,6 @@ that is not a test-mode key, so a live key in the environment can never charge a
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Mapping
 from typing import Any
@@ -19,6 +18,7 @@ import httpx
 
 from selecta.billing.stripe_sync import StripeUnavailable
 from selecta.billing.webhooks import HttpStripeClient
+from selecta.json_digest import json_digest
 
 KEY_ENV = "SELECTA_STRIPE_SECRET_KEY"
 VERSION_ENV = "SELECTA_STRIPE_API_VERSION"
@@ -208,7 +208,7 @@ class HttpBusinessStripe:
         data = form(customer=customer, subscription=subscription,
                     subscription_details=details)
         # A preview changes nothing, so the key only has to be stable for the same question.
-        digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:40]
+        digest = json_digest(data)[:40]
         invoice = self._post("/v1/invoices/create_preview", data, f"bzprev:{digest}")
         return normalise_preview(invoice)
 

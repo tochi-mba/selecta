@@ -161,6 +161,7 @@ def speaker_key(session: Session) -> str | None:
 
 
 def canonical(fields: Mapping[str, Any]) -> str:
+    # its bytes are what the envelope signature (`sign`) covers: never change the settings
     return json.dumps(fields, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 

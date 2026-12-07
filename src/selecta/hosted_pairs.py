@@ -35,6 +35,7 @@ from sqlalchemy.engine import Connection, Engine
 from selecta import hosted_brain, hosted_caps, hosted_refresh, hosted_render, hosted_status
 from selecta.config import SAMPLE_RATE
 from selecta.hosted_context import ask, pair_context
+from selecta.numbers import is_finite_number
 from selecta.persistence import transaction
 from selecta.planner_core import techniques
 from selecta.scheduling.policy import Lane
@@ -582,7 +583,7 @@ def _clip(workspace_id, row, client, buckets) -> dict[str, Any] | None:
             "b_source_end": cues[1], "seconds": cues[2], "sample_rate": SAMPLE_RATE,
             # from the worker's record when it has them (older seams don't): null means the
             # player assumes a linear warp of B across the clip
-            "switch_at": float(switch_at) if _finite(switch_at) else None,
+            "switch_at": float(switch_at) if is_finite_number(switch_at) else None,
             "b_warp": _warp(settings.get("b_warp"))}
     moved = _key_move(settings.get("key_move"))
     if moved is not None:
@@ -622,7 +623,7 @@ def _levels(row, a: dict, b: dict) -> dict[str, float] | None:
     """The level each song was rendered at, in dB: the worker's own record of it when the seam
     has one, else worked out as the worker does (`SongInfo.gain_db`) from the same loudness."""
     said = ((row["provenance"] or {}).get("settings") or {}).get("levels") or {}
-    if isinstance(said, dict) and _finite(said.get("a_gain_db")) and _finite(
+    if isinstance(said, dict) and is_finite_number(said.get("a_gain_db")) and is_finite_number(
             said.get("b_gain_db")):
         return {"a_gain_db": float(said["a_gain_db"]), "b_gain_db": float(said["b_gain_db"])}
     return _song_levels(a, b)
@@ -651,17 +652,12 @@ def worker_gain_db(loudness: tuple[float, float] | None) -> float | None:
     return round(level_db(lufs, peak), 3)
 
 
-def _finite(value: Any) -> bool:
-    return (isinstance(value, int | float) and not isinstance(value, bool)
-            and math.isfinite(value))
-
-
 def _warp(value: Any) -> dict[str, list[float]] | None:
     if not isinstance(value, dict):
         return None
     output, source = value.get("output"), value.get("source")
     if (not isinstance(output, list) or not isinstance(source, list) or len(output) < 2
-            or len(output) != len(source) or not all(map(_finite, [*output, *source]))):
+            or len(output) != len(source) or not all(map(is_finite_number, [*output, *source]))):
         return None
     return {"output": [float(t) for t in output], "source": [float(t) for t in source]}
 

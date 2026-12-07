@@ -33,7 +33,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from selecta import flags
-from selecta.flags.matching import SEGMENT_KEYS, Rule, RuleKind
+from selecta.flags.flip_guard import is_catch_all_off
+from selecta.flags.matching import Rule, RuleKind
 
 SIGNUPS = "business.signups"
 ROOT = Path(__file__).resolve().parents[3]
@@ -295,11 +296,6 @@ def current_phase(
 # --- The selling switch ------------------------------------------------------------------------
 
 
-def _is_catch_all_off(rule: Rule) -> bool:
-    return (rule.enabled and not rule.problems and rule.kind == RuleKind.PERCENTAGE
-            and rule.params.get("percent") == 0 and not (SEGMENT_KEYS & set(rule.params)))
-
-
 def broad_reasons(rules: Sequence[Rule], *, build_on: bool) -> list[str]:
     """How these `business.signups` rules could switch selling on for people who are not a named
     pilot. Empty when only named workspaces or users get it."""
@@ -314,7 +310,7 @@ def broad_reasons(rules: Sequence[Rule], *, build_on: bool) -> list[str]:
             found.append(f"rule {position} switches selling on for a whole segment")
         elif rule.kind == RuleKind.SCHEDULE and rule.params.get("on", True) is True:
             found.append(f"rule {position} switches selling on for everyone on a schedule")
-    if build_on and (not enabled or not _is_catch_all_off(enabled[-1])):
+    if build_on and (not enabled or not is_catch_all_off(enabled[-1])):
         found.append("selling is on in this build and no catch-all off rule (a 0% percentage "
                      "rule with no conditions) closes it for everyone who is not a named pilot")
     return found

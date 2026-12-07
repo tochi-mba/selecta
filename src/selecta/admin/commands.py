@@ -68,7 +68,7 @@ def account_version(conn: Connection, user_id: str, workspace_id: str | None) ->
     return safety.version_of(*parts)
 
 
-def _need_reason(reason: str) -> str:
+def need_reason(reason: str) -> str:
     if not reason or not reason.strip():
         raise ValueError("Every admin command needs a reason.")
     return reason.strip()
@@ -127,7 +127,7 @@ def _lanes(conn: Connection) -> None:
 
 def retry_job(conn: Connection, actor: Actor, job_id: str, *, reason: str,
               intent: safety.Intent = NO_INTENT) -> Job:
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     _lanes(conn)
     job = _job(conn, actor, job_id, "jobs.retry")
     safety.guard(conn, actor, "job.retry", intent, current_version=job_version(job))
@@ -139,7 +139,7 @@ def retry_job(conn: Connection, actor: Actor, job_id: str, *, reason: str,
 
 def cancel_job(conn: Connection, actor: Actor, job_id: str, *, reason: str,
                intent: safety.Intent = NO_INTENT) -> Job:
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     _lanes(conn)
     job = _job(conn, actor, job_id, "jobs.cancel")
     safety.guard(conn, actor, "job.cancel", intent, current_version=job_version(job),
@@ -153,7 +153,7 @@ def cancel_job(conn: Connection, actor: Actor, job_id: str, *, reason: str,
 def quarantine_job(conn: Connection, actor: Actor, job_id: str, *, reason: str,
                    intent: safety.Intent = NO_INTENT) -> Job:
     """Hold a job out of line for inspection (`work.holds.hold_for_staff`)."""
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     _lanes(conn)
     job = _job(conn, actor, job_id, "jobs.cancel")
     safety.guard(conn, actor, "job.quarantine", intent, current_version=job_version(job))
@@ -167,7 +167,7 @@ def quarantine_job(conn: Connection, actor: Actor, job_id: str, *, reason: str,
 def release_job(conn: Connection, actor: Actor, job_id: str, *, reason: str,
                 intent: safety.Intent = NO_INTENT) -> Job:
     """Put a quarantined job back (`work.holds.release_staff_hold`)."""
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     _lanes(conn)
     job = _job(conn, actor, job_id, "jobs.retry")
     safety.guard(conn, actor, "job.release", intent, current_version=job_version(job))
@@ -188,7 +188,7 @@ def hold_worker(
 ) -> dict[str, Any]:
     """Drain (finish running work, claim nothing new) or pause (also ask running work to give
     way) one worker. The hold outlives the worker re-registering."""
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     if hold not in WORKER_HOLDS:
         raise ValueError(f"A worker can be held as {' or '.join(WORKER_HOLDS)}, not {hold!r}.")
     resource = ResourceRef("worker", worker_id)
@@ -219,7 +219,7 @@ def hold_worker(
 
 def resume_worker(conn: Connection, actor: Actor, worker_id: str, *, reason: str,
                   intent: safety.Intent = NO_INTENT) -> dict:
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     resource = ResourceRef("worker", worker_id)
     authorize(conn, actor, "workers.drain", resource)
     safety.guard(conn, actor, "worker.resume", intent)
@@ -261,7 +261,7 @@ def grant_override(
     expires_at: float, intent: safety.Intent = NO_INTENT,
 ) -> dict[str, Any]:
     """One workspace's plan, overridden until `expires_at`, with a reason (never via Stripe)."""
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     resource = ResourceRef("workspace", workspace_id, workspace_id)
     authorize(conn, actor, "billing.overrides.create", resource)
     ensure_not_own_workspace(conn, actor, "billing.overrides.create", [workspace_id])
@@ -285,7 +285,7 @@ def set_lucy_multiplier(
     from selecta.ai import usage_units
     from selecta.ai.usage_schema import lucy_usage_state
 
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     resource = ResourceRef("workspace", workspace_id, workspace_id)
     permission = "billing.overrides.create"
     authorize(conn, actor, permission, resource)
@@ -325,7 +325,7 @@ def set_lucy_cutover(
     (ADR-0487 rules 6 and 7). The workspace still needs the `lucy.usage_windows` grant."""
     from selecta.ai import usage_rollout
 
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     if when not in {"now", "cancel"}:
         raise ValueError("Say 'now' to switch the workspace or 'cancel' to take the switch away.")
     resource = ResourceRef("workspace", workspace_id, workspace_id)
@@ -345,7 +345,7 @@ def set_lucy_cutover(
 
 def revoke_override(conn: Connection, actor: Actor, override_id: str, *, reason: str,
                     intent: safety.Intent = NO_INTENT) -> dict:
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     from selecta.billing.schema import entitlement_overrides as t
 
     workspace_id = conn.execute(sa.select(t.c.workspace_id).where(t.c.id == override_id)).scalar()
@@ -371,7 +371,7 @@ def propose_mass_override(
 ) -> delayed.DangerousAction:
     """Overrides for many workspaces at once are a dangerous action: they wait (§7.4). From the
     console they also need the dry run's digest as the version and the count typed back."""
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     unique = sorted(set(workspace_ids))
     if len(unique) < 2:
         raise ValueError("A mass override names at least two workspaces.")
@@ -483,7 +483,7 @@ def _not_own_account(conn: Connection, actor: Actor, user_id: str, permission: s
 
 def suspend_account(conn: Connection, actor: Actor, user_id: str, *, reason: str,
                     intent: safety.Intent = NO_INTENT) -> dict:
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     resource = _account_resource(conn, actor, user_id, "accounts.suspend")
     _not_own_account(conn, actor, user_id, "accounts.suspend", resource.workspace_id)
     user = accounts.get_user(conn, user_id)
@@ -498,7 +498,7 @@ def suspend_account(conn: Connection, actor: Actor, user_id: str, *, reason: str
 
 def restore_account(conn: Connection, actor: Actor, user_id: str, *, reason: str,
                     intent: safety.Intent = NO_INTENT) -> dict:
-    reason = _need_reason(reason)
+    reason = need_reason(reason)
     resource = _account_resource(conn, actor, user_id, "accounts.restore")
     _not_own_account(conn, actor, user_id, "accounts.restore", resource.workspace_id)
     safety.guard(conn, actor, "account.restore", intent,

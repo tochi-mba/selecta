@@ -369,3 +369,9 @@ def needs(script: TransitionScript) -> frozenset[str]:
         if part.low_duck is not None:
             found.add("low_duck")
     return frozenset(found)
+
+
+def heard_span(part: Part) -> tuple[float, float]:
+    """Where a part starts and ends in heard (output) seconds, by its heard warp."""
+    warp = part.heard_warp
+    return float(warp.output[0]), float(warp.output[-1])

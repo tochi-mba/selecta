@@ -346,13 +346,6 @@ def _song_columns(conn: sqlite3.Connection) -> set[str]:
     return {row[1] for row in conn.execute("PRAGMA table_info(songs)")}
 
 
-def _hash_columns(conn: sqlite3.Connection) -> set[str]:
-    """Which of the engine store's per-file hashes this library has (`lib0003songs`,
-    `lib0004audioid`): each describes the bytes, so each goes when the file changes."""
-    names = {row[1] for row in conn.execute("PRAGMA table_info(songs)")}
-    return names & {"content_hash", "audio_id"}
-
-
 def known_files(conn: sqlite3.Connection) -> dict[str, tuple[int, float]]:
     with library_rows.reading(conn) as source:
         rows = source.execute("SELECT path, size, mtime FROM songs")
