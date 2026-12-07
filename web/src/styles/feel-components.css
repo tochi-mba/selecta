@@ -122,7 +122,7 @@
 }
 @supports (backdrop-filter: blur(var(--blur-glass))) {
   @media (prefers-reduced-transparency: no-preference) {
-    :root[data-feel~='depth']:not([data-low-power]) .overlay {
+    :root[data-feel~='depth']:not([data-low-power], [data-paint='software']) .overlay {
       backdrop-filter: blur(var(--blur-glass));
     }
   }

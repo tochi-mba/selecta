@@ -213,7 +213,7 @@
 
 /* ---- dialogs, drawers and sheets ---- */
 @media (prefers-reduced-transparency: no-preference) {
-  :where(:root[data-cloud='on']:not([data-low-power])) .overlay { backdrop-filter: blur(var(--space-hair)); -webkit-backdrop-filter: blur(var(--space-hair)); }
+  :where(:root[data-cloud='on']:not([data-low-power], [data-paint='software'])) .overlay { backdrop-filter: blur(var(--space-hair)); -webkit-backdrop-filter: blur(var(--space-hair)); }
 }
 :where(:root[data-cloud='on']) .overlay-head { padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5); }
 :where(:root[data-cloud='on']) .overlay-head h2 { font: var(--weight-strong) var(--text-lg) / 1.3 var(--body); }

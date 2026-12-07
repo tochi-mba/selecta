@@ -227,7 +227,7 @@
    power (no blur there), nor when the computer asks for less transparency. */
 @supports (backdrop-filter: blur(var(--blur-glass))) {
   @media (prefers-reduced-transparency: no-preference) {
-    :root[data-feel~='depth']:not([data-low-power]) .shell[data-mode='cloud'] .mini {
+    :root[data-feel~='depth']:not([data-low-power], [data-paint='software']) .shell[data-mode='cloud'] .mini {
       background: color-mix(in oklch, var(--surface-panel) 92%, transparent);
       backdrop-filter: blur(var(--blur-glass));
     }

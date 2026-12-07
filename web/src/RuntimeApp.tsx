@@ -8,6 +8,7 @@ import { startPointerLight } from './feel/pointerLight';
 import { setFlags } from './flags';
 import { handOnStartupStatus } from './startupStatus';
 import { BrandMark } from './ui/BrandMark';
+import { markSoftwarePaint } from './ui/softwarePaint';
 import { cloudShellOpened } from './cloud/offlineShell';
 import { prefetchLibrary } from './views/libraryPrefetch';
 import { useFeelOn } from './views/feelPieces';
@@ -48,6 +49,8 @@ export function RuntimeApp() {
   // every sign-in screen and both Cloud frames get the feel sheets, not only pages inside the Shell
   useEffect(() => startFeel(), []);
   useEffect(() => startPointerLight(), []);
+  // a browser drawing without a graphics card leaves out see-through blurs (ui/softwarePaint.ts)
+  useEffect(() => markSoftwarePaint(), []);
 
   useEffect(() => {
     let current = true;

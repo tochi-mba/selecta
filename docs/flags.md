@@ -282,7 +282,7 @@ anything. `uv run selecta flags` shows what's on in the current shell and why.
 | `app.glossary` | **Music terms.** Plain explanations of the music words SelectaDJ uses, and the small ? beside them. |  |
 | `app.theme_choice` | **Theme choice.** Light, dark or match this computer. |  |
 | `app.motion_choice` | **Motion choice.** Still, subtle or expressive movement. The computer's reduced-motion setting always wins. |  |
-| `app.auto_low_motion` | **Lower motion on a struggling device.** When frames keep arriving late, decorative movement switches to Still for this visit. Nothing is hidden, and Workspace can bring full motion back. |  |
+| `app.auto_low_motion` | **Lower motion on a struggling device.** When frames keep arriving late, decorative movement switches to Still for this visit. Nothing is hidden, and Workspace can bring full motion back. A browser that draws without a graphics card (WebGL refused for a major performance caveat) also leaves out see-through blurs from the start, since each one is drawn by hand there. |  |
 | `app.classic_nav` | **Classic navigation.** The older navigation labels over the same pages, with ?ui=classic as a way back. |  |
 | `app.scene_transitions` | **Page transitions.** With Expressive motion, pages move in the direction you went and shared things travel between them, where the browser supports it; otherwise they change at once. | `app.motion_choice` |
 | `app.feel_motion` | **Expressive feel.** Springy presses and releases, things arriving from where they were asked, and Expressive as the starting motion level (ADR-0477). Off: today's quiet feedback, with Subtle as the starting level. | `app.motion_choice` |
