@@ -181,6 +181,9 @@ test('MP-0296-05 rapid close, seek and route changes leave no stale animation be
   await slider.focus();
   for (let index = 0; index < 6; index += 1) await page.keyboard.press(index % 2 ? 'ArrowLeft' : 'ArrowRight');
   await page.getByRole('link', { name: 'Make a Mix', exact: true }).first().click();
+  // the pointer would rest on the rail link it clicked, whose icon nudges on hover: a slow runner
+  // draws the new page under it late, so that nudge starts late. It is not left behind; move away.
+  await page.mouse.move(100, 520); // the empty rail below its links
   await page.waitForTimeout(800);
   const left = await page.evaluate(leftBehind);
   expect(left.overlays, 'a closed overlay is still in the page').toBe(0);
