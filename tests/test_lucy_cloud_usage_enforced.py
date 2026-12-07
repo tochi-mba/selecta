@@ -162,7 +162,6 @@ def test_state_words_say_shares_and_times_and_never_a_count():
     assert "this week has most of its allowance left, back Thursday 09:00" in words
     digits = words.replace("16:40", "").replace("09:00", "")
     assert not any(ch.isdigit() for ch in digits)
-    assert chr(0x2014) not in words
 
 
 @pytest.mark.parametrize(("left", "share"), [

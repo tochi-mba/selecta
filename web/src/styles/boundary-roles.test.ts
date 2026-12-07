@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, fs, SOURCE } from '../test/sheets';
 
 /**
  * FP-0264-03/04 (ADR-0264): the edge roles are distinct tokens, light mode sets raw colours only in its
  * palette blocks, and the brand lime appears in light only as a filled shape with dark ink and a dark
  * edge, never as a thin line or the only sign of focus or selection on cream.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 const tokens = fs.readFileSync(`${SOURCE}styles/tokens.css`, 'utf8');
 
 /** the custom properties of the first block that starts with `head` */
@@ -75,7 +72,7 @@ describe('semantic edge roles (FP-0264-03)', () => {
   }
 
   it('sets raw light-mode colours only in the palette blocks of tokens.css', () => {
-    const sheets = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css') && name !== 'tokens.css').map((name) => `styles/${name}`)];
+    const sheets = [...APP_SHEETS.filter((name) => name !== 'styles/tokens.css')];
     for (const sheet of sheets) {
       const css = fs.readFileSync(`${SOURCE}${sheet}`, 'utf8');
       for (const match of css.matchAll(/(?:data-theme=['"]light['"]|prefers-color-scheme:\s*light)[^{]*\{([^}]*)\}/g)) {

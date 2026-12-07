@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { audioId, audioIdOfBytes, fileIdentity } from './audioIdentity';
+import { fs, ROOT } from '../test/sheets';
 
 // The shared fixtures (tools/audio_identity_fixtures.py writes them, and checks every expected id
 // against the payload it embedded): the browser must give exactly the ids the Python
 // implementation gives, so a song is the same song on Desktop and in Cloud.
 
 // Same disk access as stretch.test.ts: the app's tsconfig has no Node types. Vitest runs in web/.
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as {
-  readFileSync(path: string, encoding: 'utf8'): string;
-};
-const FOLDER = `${node.cwd()}/../tests/fixtures/audio_identity`;
+const FOLDER = `${ROOT}tests/fixtures/audio_identity`;
 
 type Entry = { file: string; group: string | null; audio_id: string | null; size: number; bytes: string };
 const manifest = JSON.parse(fs.readFileSync(`${FOLDER}/manifest.json`, 'utf8')) as { version: string; files: Entry[] };

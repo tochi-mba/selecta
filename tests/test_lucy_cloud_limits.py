@@ -258,7 +258,6 @@ def test_each_cause_has_its_own_true_words(library, limited, says, never):
     assert "I can't think this one through" in words
     assert "turn" not in words.lower()  # never in turns, whatever the cause (ADR-0484 rule 4)
     assert "Calm Down - Rema" in words and words.endswith(".")
-    assert chr(0x2014) not in words  # the house rule: no em dashes
 
 
 @pytest.mark.parametrize("limited", ["allowance", "spend", "platform", "no_model"])

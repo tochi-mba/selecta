@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fs, ROOT, SOURCE, SOURCE_FILES } from '../test/sheets';
 
 /**
  * ADR-0278 CSS ownership. docs/adr/completion/css-ownership.md is the one CSS ownership page: every
@@ -9,15 +10,11 @@ import { describe, expect, it } from 'vitest';
  * Bleed between views is measured in the browser by web/e2e/mp-0278-css-ownership.e2e.ts.
  */
 // Same loader as spacing-tokens.test.ts: Vitest hands CSS ?raw imports back empty.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 const read = (file: string) => fs.readFileSync(SOURCE + file, 'utf8');
-const doc = fs.readFileSync(`${SOURCE}../../docs/adr/completion/css-ownership.md`, 'utf8');
-const template = fs.readFileSync(`${SOURCE}../../.github/pull_request_template.md`, 'utf8');
+const doc = fs.readFileSync(`${ROOT}docs/adr/completion/css-ownership.md`, 'utf8');
+const template = fs.readFileSync(`${ROOT}.github/pull_request_template.md`, 'utf8');
 
-const ALL_CSS = fs.readdirSync(SOURCE, { recursive: true }).map((name) => name.replace(/\\/g, '/')).filter((name) => name.endsWith('.css')).sort();
+const ALL_CSS = SOURCE_FILES.filter((name) => name.endsWith('.css')).sort();
 const SHARED = ['style.css', ...ALL_CSS.filter((name) => name.startsWith('styles/'))];
 const TOKENS = ['card', 'panel', 'row', 'display', 'count', 'song', 'seam'] as const;
 

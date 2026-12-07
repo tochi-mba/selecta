@@ -203,7 +203,7 @@ def _pick_predicted_moves(
         scored.append((0.82, "tempo_bridge"))
         scored.append((0.79, "tempo_ramp"))
 
-    # Musical FX / energy transitions (always available — key-tolerant!)
+    # Musical FX / energy transitions (always available, key-tolerant)
     if b_has_drop or energy_delta >= 0.10 or harm_label in ("energy boost +2", "power leap +7"):
         scored.append((0.84 if feel in ("punchy", "creative") else 0.78, "drop_swap"))
         scored.append((0.82 if feel in ("punchy", "creative") else 0.76, "hp_tension_cut"))

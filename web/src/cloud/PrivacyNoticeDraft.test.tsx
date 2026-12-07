@@ -35,7 +35,6 @@ describe('the draft privacy notice', () => {
     for (const word of ['(contract)', 'legitimate interests', '12 months', '2 years', '30 days', 'Stripe', 'WorkOS', 'Anthropic', 'International Data Transfer Agreement', 'strictly necessary', 'one month', "Information Commissioner's Office", 'LRCLIB', 'Rooms guest data: 30 days', 'within 60 days', 'hashed IP address']) {
       expect(text).toContain(word);
     }
-    expect(text).not.toContain('\u2014');
     // the provider is named, but its registered details stay placeholders until confirmed
     expect(text).toContain('run by REX Technologies [registered address, to be confirmed; company number, to be confirmed]');
     expect(text).toContain('REX Technologies is the controller');

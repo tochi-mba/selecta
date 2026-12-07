@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { fs, ROOT, SOURCE } from '../test/sheets';
 
 /**
  * FP-0266-01/03: docs/engineering/music-graphics-inventory.md lists every musical graphic state. This keeps
  * it true: each row's source file exists and draws that mark, each CSS rule exists, and every colour in it
  * is a theme token or a forced-colours system colour, so a theme change always repaints it.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; existsSync(path: string): boolean };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const doc = fs.readFileSync(`${SOURCE}../../docs/engineering/music-graphics-inventory.md`, 'utf8');
+const doc = fs.readFileSync(`${ROOT}docs/engineering/music-graphics-inventory.md`, 'utf8');
 const rows = doc.split('\n').filter((line) => line.startsWith('| ') && !line.startsWith('| Graphic') && !line.startsWith('|---'))
   .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()));
 const code = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
@@ -109,7 +106,7 @@ describe('theme-pair mark readability (FP-0266-03)', () => {
     '--status-working': 'rendering seam edge',
     '--status-failed': 'failed seam edge',
   };
-  const doc = fs.readFileSync(`${SOURCE}../../docs/engineering/music-graphics-inventory.md`, 'utf8');
+  const doc = fs.readFileSync(`${ROOT}docs/engineering/music-graphics-inventory.md`, 'utf8');
 
   it('names only marks the inventory actually uses', () => {
     for (const token of Object.keys(MARKS)) expect(doc, token).toContain(`\`${token}\``);

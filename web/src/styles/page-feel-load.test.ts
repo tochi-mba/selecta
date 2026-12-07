@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE } from '../test/sheets';
 
 /**
  * T-20261130-0241: the feel system's page sheets load with the pages (styles/pageFeel.ts through
@@ -8,10 +9,6 @@ import { describe, expect, it } from 'vitest';
  * and no rule of theirs restates a selector of the sheets they now follow, so a tie of equal
  * specificity can never change hands.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 const read = (file: string) => fs.readFileSync(SOURCE + file, 'utf8');
 
 const PAGE_FEEL = ['feel-listen.css', 'feel-library.css', 'feel-rooms.css', 'feel-account.css', 'feel-local.css'];

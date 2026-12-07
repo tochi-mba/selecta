@@ -133,7 +133,6 @@ def test_a_change_that_breaks_a_rule_is_refused_in_a_sentence(before, after, rea
     assert len(refusals) == len(says), refusals
     for refusal, words in zip(refusals, says, strict=True):
         assert words in refusal
-        assert chr(0x2014) not in refusal
 
 
 def test_a_raise_names_the_register_and_both_percentages():

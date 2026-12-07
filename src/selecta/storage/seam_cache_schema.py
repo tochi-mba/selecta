@@ -9,7 +9,7 @@ from selecta.persistence import metadata
 # Possession-proof rule (ADR-0469 + Phase 6): `shared_seam_renders` holds ONLY deterministic
 # machine-rendered transition audio references and raw numeric audit measurements derived from
 # two verified original audio files `(a_sha256, b_sha256)` under a canonical resolved render spec
-# — never anything a person typed, never any workspace_id, never full songs or private mixes.
+# and never anything a person typed, never any workspace_id, never full songs or private mixes.
 # A workspace may only read a row after proving live server-verified possession of BOTH
 # `a_sha256` AND `b_sha256` in its own `assets` table (`render.seam_cache.has_dual_possession`).
 shared_seam_renders = sa.Table(

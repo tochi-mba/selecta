@@ -5,7 +5,7 @@ complete `TransitionScript`. Candidate generation, ranking, variety, and repair 
 read or query this key or any cache state.
 
 Key inputs:
-- Ordered verified source identities `(a_sha256, b_sha256)` — strictly non-commutative
+- Ordered verified source identities `(a_sha256, b_sha256)`, strictly non-commutative
   (`(A, B) != (B, A)`).
 - Full canonical resolved `TransitionScript`: exact source cues, warps, overlap, sample rate,
   gain/EQ/filter/FX curves and settings, per-part `gain_db`, stem window refs (if any),

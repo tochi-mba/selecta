@@ -4,11 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLoaded } from '../state/async';
 import { announce, LiveRegion, Problem } from './controls';
 import { REVEAL_AFTER_MS, Skeleton } from './Skeleton';
+import { fs, SOURCE } from '../test/sheets';
 
 // Vitest hands CSS ?raw imports back empty, so the sheets are read from disk (as spacing-tokens.test.ts does).
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
-const read = (path: string) => fs.readFileSync(`${node.cwd()}/src/${path}`, 'utf8');
+const read = (path: string) => fs.readFileSync(`${SOURCE}${path}`, 'utf8');
 
 /**
  * UI/UX polish ADR-0036.

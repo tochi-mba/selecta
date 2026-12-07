@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { encodeFlac, FlacBits, FlacCancelled, quantise } from './flac';
 import { crc16, crc8 } from './flacBits';
@@ -176,11 +177,9 @@ describe('FLAC encoding never blocks or leaks a partial file', () => {
 
 // Fixtures for tests/test_bf_flac_decode.py, which decodes these files with libsndfile and
 // compares every sample against the raw integers. Written only when that test asks for them.
-const env = (globalThis as unknown as { process?: { env: Record<string, string | undefined>; getBuiltinModule(id: string): unknown } }).process;
-const outDir = env?.env.SELECTA_FLAC_FIXTURE_DIR;
+const outDir = process.env.SELECTA_FLAC_FIXTURE_DIR;
 describe.runIf(Boolean(outDir))('fixtures for the libsndfile cross-check', () => {
   it('writes FLAC files with the integer samples they must decode to', async () => {
-    const fs = env!.getBuiltinModule('node:fs') as { writeFileSync(path: string, data: Uint8Array | string): void };
     const cases: { name: string; channels: number; frames: number; bits: FlacBits; rate: number }[] = [
       { name: 'stereo16', channels: 2, frames: 44100 * 6 + 333, bits: 16, rate: 44100 },
       { name: 'stereo24', channels: 2, frames: 48000 * 4 + 5, bits: 24, rate: 48000 },
@@ -195,10 +194,10 @@ describe.runIf(Boolean(outDir))('fixtures for the libsndfile cross-check', () =>
       for (let frame = 0; frame < item.frames; frame += 1) {
         for (let channel = 0; channel < item.channels; channel += 1) raw[frame * item.channels + channel] = quantise(channels[channel][frame], item.bits);
       }
-      fs.writeFileSync(`${outDir}/${item.name}.flac`, encoded.bytes);
-      fs.writeFileSync(`${outDir}/${item.name}.i32`, new Uint8Array(raw.buffer));
+      writeFileSync(`${outDir}/${item.name}.flac`, encoded.bytes);
+      writeFileSync(`${outDir}/${item.name}.i32`, new Uint8Array(raw.buffer));
       manifest.push({ ...item, md5: encoded.md5, sha256: encoded.sha256 });
     }
-    fs.writeFileSync(`${outDir}/manifest.json`, JSON.stringify(manifest));
+    writeFileSync(`${outDir}/manifest.json`, JSON.stringify(manifest));
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE } from './test/sheets';
 
 /**
  * S4-0111-01: the import direction written in docs/adr/completion/architecture.md is enforced, not
@@ -6,10 +7,6 @@ import { describe, expect, it } from 'vitest';
  * can be rebuilt without a hidden second store or a cycle through a shared control.
  */
 // Same disk access as styles/spacing-tokens.test.ts: the app's tsconfig has no Node types.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 // engine, media and dsp are the browser runtime (ADR-0457/0458/0459): shared by every Cloud
 // surface, so they may never reach up into a page or the app shell either.
 // feel is the feel system's engines (ADR-0477): used by the shell and by every page, so it may

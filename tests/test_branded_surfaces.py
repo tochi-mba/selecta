@@ -27,7 +27,7 @@ def test_checkout_speaks_our_words_and_waits_for_terms_before_asking_for_them():
         "custom_text[terms_of_service_acceptance][message]"
     ]
     for words in plain.values():
-        assert "—" not in words and len(words) <= 1200
+        assert len(words) <= 1200
 
 
 def test_the_portal_configuration_cancels_at_period_end_and_switches_only_our_prices():

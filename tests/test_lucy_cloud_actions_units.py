@@ -131,7 +131,6 @@ def test_the_prompt_says_an_action_waits_for_the_click_and_is_unchanged_when_off
     assert cloud_weft.prompt_version(True) == cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS
     # the plain tools' words never change with it
     assert cloud_prompt.instructions(facts) == cloud_prompt.INSTRUCTIONS
-    assert "—" not in cloud_prompt.STATIC_TEXT
 
 
 def test_without_the_account_mix_only_the_actions_that_leave_the_mix_alone_are_offered():
@@ -161,7 +160,6 @@ def test_without_the_account_mix_only_the_actions_that_leave_the_mix_alone_are_o
         assert mix_words not in words, mix_words
     assert cloud_weft.prompt_version(True, False) == (
         cloud_prompt.PLAN_PROMPT_VERSION_ACTIONS_OWN)
-    assert "—" not in words
 
 
 def test_the_auto_apply_setting_is_off_by_default_and_says_what_always_asks():

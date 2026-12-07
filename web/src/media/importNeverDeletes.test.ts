@@ -4,6 +4,7 @@ import type { TagReader } from './importer';
 import type { DirectoryHandleLike, FileHandleLike } from './store';
 import { MediaStore } from './store';
 import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from './testFixtures';
+import { fs, SOURCE } from '../test/sheets';
 
 // BF-0458-06 (ADR-0458): source files are proven untouched. The import path is importer.ts,
 // identity.ts (hashing), tags.ts (reading display tags) and MediaStore.put; nothing on it may delete, move, rename, truncate or
@@ -11,10 +12,8 @@ import { bytesFile, captureRequest, fakeDirectory, fakeHandle } from './testFixt
 // run time with handles that record every member reached on them during a whole import.
 
 // Same disk access as importBoundaries.test.ts.
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
-const source = (name: string) => fs.readFileSync(`${node.cwd()}/src/media/${name}`, 'utf8');
-const cloudSource = (name: string) => fs.readFileSync(`${node.cwd()}/src/cloud/${name}`, 'utf8');
+const source = (name: string) => fs.readFileSync(`${SOURCE}media/${name}`, 'utf8');
+const cloudSource = (name: string) => fs.readFileSync(`${SOURCE}cloud/${name}`, 'utf8');
 /** Every call that could change or remove a file or directory the member owns. */
 const DESTRUCTIVE = /\b(removeEntry|remove|move|rename|unlink|rm|rmdir|truncate|createWritable|createSyncAccessHandle|write|deleteFile|deleteEntry)\s*\(/g;
 

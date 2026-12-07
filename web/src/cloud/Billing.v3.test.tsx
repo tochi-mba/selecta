@@ -9,6 +9,7 @@ import { StorageAddons } from './BillingOffers';
 import { setLivePrices } from './livePrices';
 import { PLAN_PRICES_V3, STORAGE_ADDONS, yearlySavingPence } from './prices';
 import { setLandingFlags } from './welcome/landingFlags';
+import { fs, ROOT } from '../test/sheets';
 
 // Plan catalogue v3 on Plan and billing (PR #210 Phase 6): Plus and Pro behind billing.plans_v3,
 // the yearly saving worked out from the real prices with no "was" price, Cancel plan that never
@@ -16,9 +17,7 @@ import { setLandingFlags } from './welcome/landingFlags';
 // hosted grant (billing.storage_addons). Each is checked at a phone's width and a desktop's: jsdom
 // lays nothing out, so the page must say the same at both.
 
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
-const repoFile = (path: string) => fs.readFileSync(`${node.cwd()}/../${path}`, 'utf8');
+const repoFile = (path: string) => fs.readFileSync(`${ROOT}${path}`, 'utf8');
 
 afterEach(() => {
   setFlags(null);

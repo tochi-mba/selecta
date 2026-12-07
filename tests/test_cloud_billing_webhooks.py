@@ -8,7 +8,6 @@ snapshot Stripe's final state implies.
 
 from __future__ import annotations
 
-import inspect
 import json
 import secrets as random_tokens
 
@@ -119,11 +118,22 @@ def test_an_empty_signing_secret_never_verifies_anything(configured):
         verify_signature(BODY, forged, configured, now=NOW)
 
 
-def test_signatures_are_compared_in_constant_time():
-    source = inspect.getsource(verify_signature)
+def test_signatures_are_compared_in_constant_time(monkeypatch):
+    compared = []
 
-    assert "hmac.compare_digest(expected, candidate)" in source
-    assert "== candidate" not in source and "expected ==" not in source
+    def compare_digest(expected, candidate):
+        compared.append(candidate)
+        return expected == candidate
+
+    monkeypatch.setattr(webhooks.hmac, "compare_digest", compare_digest)
+    header = sign(BODY)
+    candidate = header.split("v1=")[1]
+
+    assert verify_signature(BODY, header, WEBHOOK_SECRET, now=NOW) == NOW
+    assert compared == [candidate]
+    with pytest.raises(SignatureError):
+        verify_signature(BODY, sign(BODY, "whsec_attacker"), WEBHOOK_SECRET, now=NOW)
+    assert len(compared) == 2
 
 
 def test_the_default_clock_is_the_wall_clock():

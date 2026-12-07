@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, fs, ROOT, SOURCE } from '../test/sheets';
 
 /**
  * MP-0273-01: every margin, padding and gap in the app's own stylesheets is a spacing token
@@ -7,13 +8,9 @@ import { describe, expect, it } from 'vitest';
  */
 // Vitest hands CSS ?raw imports back empty, and the app's tsconfig has no Node types, so the
 // sheets are read from disk through Node's own loader. Vitest runs from web/, so paths are taken from there.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const doc = fs.readFileSync(`${SOURCE}../../docs/engineering/spacing-token-map.md`, 'utf8');
+const doc = fs.readFileSync(`${ROOT}docs/engineering/spacing-token-map.md`, 'utf8');
 // The Cloud, Rooms and Devices sheets are under the same rule (ADR-0462 BF-0462-07).
-const FILES = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css') && name !== 'tokens.css').map((name) => `styles/${name}`), 'cloud/cloud.css', 'rooms/rooms.css', 'devices/devices.css'];
+const FILES = [...APP_SHEETS.filter((name) => name !== 'styles/tokens.css'), 'cloud/cloud.css', 'rooms/rooms.css', 'devices/devices.css'];
 
 /** 0 and a 1px hairline (border compensation) are always allowed. */
 const ALWAYS = new Set(['0px', '1px', '-1px']);

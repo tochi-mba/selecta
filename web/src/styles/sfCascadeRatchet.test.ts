@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, fs, ROOT, SOURCE } from '../test/sheets';
 
 /**
  * SF-0236-04: the CSS consolidation plan in docs/adr/completion/css-ownership.md ("Consolidation plan")
@@ -7,12 +8,8 @@ import { describe, expect, it } from 'vitest';
  * consolidation can only move one way. When a step lands, lower the ceiling there.
  */
 // Same loader as spacing-tokens.test.ts: Vitest hands CSS ?raw imports back empty.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const doc = fs.readFileSync(`${SOURCE}../../docs/adr/completion/css-ownership.md`, 'utf8');
-const SHEETS = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css')).map((name) => `styles/${name}`)];
+const doc = fs.readFileSync(`${ROOT}docs/adr/completion/css-ownership.md`, 'utf8');
+const SHEETS = APP_SHEETS;
 const SYSTEM_COLOUR = /\b(Canvas|CanvasText|Highlight|HighlightText|ButtonText|ButtonFace|LinkText|GrayText|Mark|MarkText)\b/;
 
 type Rule = { sheet: string; selectors: string[]; declarations: string[]; forced: boolean };

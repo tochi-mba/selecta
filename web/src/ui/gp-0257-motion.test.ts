@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ALL_SHEETS, readSheet, readSource } from '../test/sheets';
 
 /** GP-0257-01, motion half (the foreground-message half is in gp-0257-comfort.test.tsx): every
  * animation in the app, counted by how much it asks of the listener. Only waiting indicators may loop,
@@ -145,15 +144,7 @@ const INVENTORY: Record<string, Severity> = {
   'feel-pin-refused': 'answers-you', // a refused PIN's dots, once, in the danger colour; no shake
 };
 
-const SRC = join(process.cwd(), 'src');
-function stylesheets(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return stylesheets(path);
-    return name.endsWith('.css') ? [path] : [];
-  });
-}
-const css = stylesheets(SRC).map((file) => readFileSync(file, 'utf8')).join('\n');
+const css = ALL_SHEETS.map(readSource).join('\n');
 
 describe('GP-0257-01 motion changes, counted by severity', () => {
   const names = [...new Set([...css.matchAll(/@keyframes\s+([\w-]+)/g)].map((found) => found[1]))];
@@ -172,7 +163,7 @@ describe('GP-0257-01 motion changes, counted by severity', () => {
 
   it('never files a CSS keyframe as following the music, and the music sheet has no loop or keyframe', () => {
     expect(Object.entries(INVENTORY).filter(([, kind]) => kind === 'follows-music')).toEqual([]);
-    const music = readFileSync(join(SRC, 'styles', 'feel-music.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const music = readSheet('styles/feel-music.css');
     expect(music).not.toMatch(/@keyframes|\binfinite\b/);
   });
 

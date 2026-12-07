@@ -530,7 +530,7 @@ def test_staff_are_told_what_checkout_would_do_with_a_price_the_site_cannot_show
     break_it(stripe)
     line = live_prices.drift_line(live.current())
     assert line.startswith("The site is showing the built-in plan prices, not Stripe's: ")
-    assert says in line and "—" not in line
+    assert says in line
 
 
 def test_money_is_written_as_lucy_and_staff_are_told_it():

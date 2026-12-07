@@ -2,14 +2,14 @@
 
 Rules enforced here:
 1. Shared binary ``.npz`` files live under tenant-free content-addressed R2 keys
-   (``shared/analysis/{spec_version}/{sha256}.npz``) — never workspace object keys.
+   (``shared/analysis/{spec_version}/{sha256}.npz``), never workspace object keys.
 2. Postgres ``shared_derivations`` rows contain zero workspace/tenant IDs and zero
    user-entered keys, and reads are strictly possession-gated via live server-hashed
    ``assets`` rows in the requesting workspace.
 3. Re-tagged files matching by ``audio_id`` must prove decoded timing compatibility
    (duration within ``TIMING_TOLERANCE_S``) before reusing timing-sensitive beat/bar data.
 4. Corrupt or missing shared blobs transparently return ``None`` so workers recompute.
-5. In ``device`` mode, cache misses never upload audio — this module serves hosted Cloud only.
+5. In ``device`` mode, cache misses never upload audio: this module serves hosted Cloud only.
 """
 
 from __future__ import annotations

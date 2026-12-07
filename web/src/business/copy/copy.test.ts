@@ -1,5 +1,5 @@
-// BZ-0453-21: every business string lives in a copy module, says SelectaDJ, has no em dashes and
-// no exclamation marks. Customer-facing copy (the kiosk) never names a cause; that list is held by
+// BZ-0453-21: every business string lives in a copy module, says SelectaDJ and has no
+// exclamation marks (overhaulBans.test.ts holds the em dash rule for all source). Customer-facing copy (the kiosk) never names a cause; that list is held by
 // customerSeparation.test.ts. The owner's read of the copy deck is still a person step.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,7 +20,6 @@ describe('business copy deck', () => {
   for (const name of modules) {
     const source = readFileSync(join(here, name), 'utf-8');
     const words = strings(source).filter((text) => /[A-Za-z]{3,}\s/.test(text));
-    it(`${name}: no em dashes`, () => expect(source.includes(String.fromCodePoint(0x2014))).toBe(false));
     it(`${name}: no exclamation marks in copy`, () => expect(words.filter((text) => /!(\s|$)/.test(text))).toEqual([]));
     it(`${name}: says SelectaDJ, never Selecta alone`, () => expect(words.filter((text) => /\bSelecta\b(?!DJ)/.test(text))).toEqual([]));
     it(`${name}: no jargon`, () => expect(words.filter((text) => /\b(device principal|cache|lease|tenant|entitlement|SSE)\b/i.test(text))).toEqual([]));

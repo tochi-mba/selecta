@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE, SOURCE_FILES } from './test/sheets';
 
 /**
  * BF-0460-01: capability by measured probe, never identity (ADR-0460). No feature gate may read
@@ -11,13 +12,8 @@ import { describe, expect, it } from 'vitest';
  * engine, media, DSP, the onboarding spine, the local-first player and the venue flow) never
  * import the identity readers, so a label cannot leak into a decision through an import.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 
-const FILES = fs.readdirSync(SOURCE, { recursive: true })
-  .map((file) => file.replace(/\\/g, '/'))
+const FILES = SOURCE_FILES
   .filter((file) => /\.tsx?$/.test(file) && !/\.(test|spec)\.tsx?$/.test(file) && !file.includes('/test/') && !file.includes('__tests__/'));
 
 const READS_IDENTITY = /\buserAgent\b|\buserAgentData\b|\bnavigator\s*\.\s*vendor\b|\bnavigator\s*\.\s*platform\b|\bnav\s*\.\s*platform\b/;

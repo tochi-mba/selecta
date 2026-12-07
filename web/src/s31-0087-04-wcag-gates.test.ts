@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fs, ROOT, WEB } from './test/sheets';
 
 /**
  * ADR-0087 (S31-0087-04), the part that needs no browser: the measuring spec and the verification
@@ -8,11 +9,8 @@ import { describe, expect, it } from 'vitest';
  * each measurement is written to a report. The browser runs are in web/e2e/mp-0298-responsive-and-a11y.e2e.ts.
  */
 
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const spec = fs.readFileSync(`${node.cwd()}/e2e/mp-0298-responsive-and-a11y.e2e.ts`, 'utf8');
-const matrix = fs.readFileSync(`${node.cwd()}/../docs/adr/selecta-3-1-verification-matrix.md`, 'utf8');
+const spec = fs.readFileSync(`${WEB}e2e/mp-0298-responsive-and-a11y.e2e.ts`, 'utf8');
+const matrix = fs.readFileSync(`${ROOT}docs/adr/selecta-3-1-verification-matrix.md`, 'utf8');
 
 describe('S31-0087-04 the WCAG gates measure the right bars', () => {
   it('targets: 24px is the floor, exceptions are named, and 44px applies only to primary touch targets', () => {

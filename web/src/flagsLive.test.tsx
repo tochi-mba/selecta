@@ -1,16 +1,13 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { accountFlagOn, decidedOn, Flag, setAccountFeatures, setFlags, useFlags } from './flags';
+import { fs, SOURCE } from './test/sheets';
 
 // BF-0462-03: one gating interface with two sources, and live reflow in both modes. Local mode's
 // source is /api/status (App's poll hands each answer to setFlags); Cloud's is the account
 // snapshot (CloudApp hands every account read, including the one after each `flags.changed`
 // event, to setAccountFeatures). The same Gate, Flag and useFlags reflow from either.
 
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 const sources = (folder: string) => fs.readdirSync(`${SOURCE}${folder}/`)
   .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
   .map((name) => `${folder}/${name}`);

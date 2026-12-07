@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE } from '../test/sheets';
 
 /** UF-0369-01: every type role the finish names (display, headings, body, metadata, lyrics and
  * numbers) is written down in tokens.css and is what the stylesheets really use. */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const read = (file: string) => fs.readFileSync(`${node.cwd()}/src/${file}`, 'utf8');
+const read = (file: string) => fs.readFileSync(`${SOURCE}${file}`, 'utf8');
 const tokens = read('styles/tokens.css');
 const style = read('style.css');
 

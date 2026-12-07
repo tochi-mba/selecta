@@ -206,7 +206,6 @@ describe('the landing page for a signed-out visitor', () => {
     // nothing has been read from Stripe here
     expect(text).not.toMatch(/VAT/i);
     expect(text).not.toMatch(/coming soon|not yet|limited time|ends in|\bwas £|% off|hurry/i);
-    expect(text).not.toContain('—');
     expect(text).not.toMatch(/\bturns?\b|tokens?|Claude|GPT/);
     // sound is never started by the page: there is no audio element and nothing set to autoplay
     expect(container.querySelector('audio, video, [autoplay]')).toBeNull();

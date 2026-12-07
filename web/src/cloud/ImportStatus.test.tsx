@@ -8,7 +8,7 @@ import { CancelImportButton, checkedWords, offerWords, progressWords } from './I
 import { IMPORT_RETRY_NOW } from '../media/journalledImport';
 
 // The words every import surface shares (cloud.resilient_import): real counts, one next step,
-// and never a raw browser error or an em dash.
+// and never a raw browser error.
 
 const live = (over: Partial<ImportSnapshot> = {}): ImportSnapshot => ({ ...IDLE_IMPORT, phase: 'running', total: 1280, checked: 412, ...over });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -54,11 +54,7 @@ describe('import words', () => {
     expect(allow).toContain('Allow the folder again and SelectaDJ carries on.');
     const repick = offerWords({ kind: 'repick', folder: null, marker: { ...marker, kind: 'files' } });
     expect(repick).toContain('Choose the same songs again and SelectaDJ carries on from there.');
-    const dash = String.fromCharCode(8212);
-    for (const text of [allow, repick]) {
-      expect(text).not.toMatch(/failed to fetch/i);
-      expect(text.includes(dash)).toBe(false);
-    }
+    for (const text of [allow, repick]) expect(text).not.toMatch(/failed to fetch/i);
   });
 });
 

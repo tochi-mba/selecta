@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE, SOURCE_FILES } from './test/sheets';
 
 /**
  * SF-0241-05: during a phased rollout there is still one player and one edit model. A redesigned
@@ -6,13 +7,8 @@ import { describe, expect, it } from 'vitest';
  * previews share one element (audio/focus.ts), the Studio's own preview context is the only other
  * audio context, and every mix change goes through api.ts to the server, which owns the revision.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 
-const files = fs.readdirSync(SOURCE, { recursive: true })
-  .map((name) => name.replace(/\\/g, '/'))
+const files = SOURCE_FILES
   .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && !name.startsWith('cloud/'));
 
 const makers = (pattern: RegExp) => files.filter((name) => pattern.test(fs.readFileSync(`${SOURCE}${name}`, 'utf8'))).sort();

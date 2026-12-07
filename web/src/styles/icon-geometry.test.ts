@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ICON_NAMES, ICON_SLOTS, ICON_STROKES, type IconSize } from '../ui/Icon';
+import { fs, ROOT, SOURCE, SOURCE_FILES } from '../test/sheets';
 
 /**
  * ADR-0277 static checks: the icon inventory, the size slots and their strokes, and the badge and gap
@@ -7,12 +8,8 @@ import { ICON_NAMES, ICON_SLOTS, ICON_STROKES, type IconSize } from '../ui/Icon'
  */
 // Vitest hands CSS ?raw imports back empty and the app's tsconfig has no Node types, so files are read
 // through Node's own loader, from web/ (where vitest runs), as spacing-tokens.test.ts does.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 const read = (path: string) => fs.readFileSync(`${SOURCE}${path}`, 'utf8');
-const inventory = fs.readFileSync(`${SOURCE}../../docs/engineering/icon-inventory.md`, 'utf8');
+const inventory = fs.readFileSync(`${ROOT}docs/engineering/icon-inventory.md`, 'utf8');
 const tokens = read('styles/tokens.css');
 const icons = read('styles/icons.css');
 const SLOTS = Object.keys(ICON_SLOTS) as IconSize[];
@@ -31,7 +28,7 @@ const rows = new Map([...inventory.slice(inventory.indexOf('## Glyphs')).matchAl
 
 /** Every <Icon /> in any web/src component whose name is written out, with the slot it asks for. */
 function drawn() {
-  const files = fs.readdirSync(SOURCE, { recursive: true }).map((file) => file.replace(/\\/g, '/'))
+  const files = SOURCE_FILES
     // every component in web/src, the Cloud, Rooms, devices, admin and business surfaces included (BF overhaul W6)
     .filter((file) => file.endsWith('.tsx') && !file.includes('.test.') && !file.startsWith('test/'));
   const uses: Array<{ file: string; name: string; size: string; raw: string }> = [];

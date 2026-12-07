@@ -105,7 +105,6 @@ def test_the_prompt_is_the_same_words_for_the_same_facts():
     assert cloud_prompt.instructions(DEFAULT) == cloud_prompt.instructions(cloud_facts.defaults())
     assert cloud_prompt.INSTRUCTIONS == cloud_prompt.instructions(DEFAULT)
     assert cloud_prompt.PROMPT_VERSION == "cloud-lucy-11"
-    assert "—" not in cloud_prompt.INSTRUCTIONS
 
 
 # Each fact follows its owner ----------------------------------------------------------------

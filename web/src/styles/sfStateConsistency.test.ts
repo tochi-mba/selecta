@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, fs, SOURCE } from '../test/sheets';
 
 /**
  * SF-0245-05 static guards: the part of "every shared primitive's hover, focus and active states are
  * consistent" a stylesheet can be checked for. The interactive screenshot grid review is a person's job.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const FILES = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css')).map((name) => `styles/${name}`)];
+const FILES = APP_SHEETS;
 const read = (file: string) => fs.readFileSync(SOURCE + file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const rules = FILES.flatMap((file) => [...read(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .map((match) => ({ file, selector: match[1].trim().replace(/\s+/g, ' '), body: match[2] })));

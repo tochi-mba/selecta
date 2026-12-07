@@ -110,7 +110,7 @@ describe('em dashes', () => {
   });
 
   it('none in the docs', () => {
-    const docs = fs.readdirSync(`${ROOT}docs`, { recursive: true }).map((name) => name.replace(/\\/g, '/')).filter((name) => name.endsWith('.md'));
+    const docs = fs.readdirSync(`${ROOT}docs`, { recursive: true, encoding: 'utf8' }).map((name) => name.replace(/\\/g, '/')).filter((name) => name.endsWith('.md'));
     expect(docs.length).toBeGreaterThan(100);
     expect(docs.filter((name) => fs.readFileSync(`${ROOT}docs/${name}`, 'utf8').includes(DASH))).toEqual([]);
   });

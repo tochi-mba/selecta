@@ -2,15 +2,12 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { MixItem } from '../api';
 import { SeamDiagram, SongMotif } from '../ui/MusicObjects';
+import { fs, SOURCE } from '../test/sheets';
 
 /** SF-0207-07: the Thread's song and seam objects are one component contract, reused across every
  * route that shows them, with no state shared between the places they appear. */
 
 // Same disk access as importBoundaries.test.ts: the app's tsconfig has no Node types.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 const read = (file: string) => fs.readFileSync(`${SOURCE}${file}`, 'utf8');
 
 const VIEWS = fs.readdirSync(`${SOURCE}views/`)

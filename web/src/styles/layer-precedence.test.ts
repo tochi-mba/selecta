@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, fs, readSource, ROOT, SOURCE } from '../test/sheets';
 
 /**
  * FP-0270-01/02: docs/engineering/layer-precedence.md is the inventory of every fixed and sticky layer
@@ -6,14 +7,10 @@ import { describe, expect, it } from 'vitest';
  * use the stacking token it names, the tokens must keep their order, and every CSS rule the precedence
  * table cites must still be in the stylesheets.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const doc = fs.readFileSync(`${SOURCE}../../docs/engineering/layer-precedence.md`, 'utf8');
+const doc = fs.readFileSync(`${ROOT}docs/engineering/layer-precedence.md`, 'utf8');
 const sheet = (name: string) => fs.readFileSync(`${SOURCE}styles/${name}`, 'utf8');
 const squash = (text: string) => text.replace(/\s+/g, ' ');
-const allCss = squash([...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css')).map(sheet), fs.readFileSync(`${SOURCE}style.css`, 'utf8')].join('\n'));
+const allCss = squash(APP_SHEETS.map(readSource).join('\n'));
 
 const section = (heading: string) => {
   const start = doc.indexOf(`## ${heading}`);

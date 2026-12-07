@@ -118,7 +118,6 @@ def test_the_email_names_the_date_in_the_owners_zone_and_says_the_price_does_not
     assert "five-hour session" in message.text and "each week" in message.text
     assert "Standard" in message.text
     assert "https://app.example/account" in message.text
-    assert chr(0x2014) not in message.text + message.subject
     assert message.idempotency_key == lucy_usage_mail.key_for(PAID, SWITCH)
 
 

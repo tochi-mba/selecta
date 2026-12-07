@@ -41,9 +41,8 @@ describe('longImport', () => {
 });
 
 describe('words', () => {
-  it('have no em dash and never say "not yet"', () => {
+  it('never say "not yet"', () => {
     for (const words of [AWAY_WORDS, DISCARDED_WORDS]) {
-      expect(words).not.toContain(String.fromCharCode(0x2014));
       expect(words).not.toMatch(/not yet/i);
     }
   });

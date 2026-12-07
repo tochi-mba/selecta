@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE, SOURCE_FILES } from '../test/sheets';
 
 /**
  * S4-0090-09 and S4-0094-09: when Windows forces its own colours, every rule Selecta writes for that
@@ -7,11 +8,7 @@ import { describe, expect, it } from 'vitest';
  * statuses and overlay edges) each have a forced-colours rule. The browser half lives in
  * web/e2e/s4-forced-colours.e2e.ts.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const SHEETS = fs.readdirSync(SOURCE, { recursive: true }).map((file) => file.replace(/\\/g, '/')).filter((file) => file.endsWith('.css'));
+const SHEETS = SOURCE_FILES.filter((file) => file.endsWith('.css'));
 const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** the body of every `@media (forced-colors: active)` block, with the sheet it came from */

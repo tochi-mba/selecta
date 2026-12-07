@@ -37,8 +37,6 @@ FOR_THE_MODEL = re.compile(
     re.IGNORECASE,
 )
 """What a sentence written for the model can hold, and one for a person never does."""
-EM_DASH = chr(0x2014)
-"""Never in anything a person reads."""
 
 
 @dataclass
@@ -160,7 +158,6 @@ def test_the_two_sentences_written_here_are_plain_too():
                   cloud_facts_ops.NO_FACTS_PERSON, cloud_ops.SHOWN.person,
                   cloud_ops.NO_MIX.person):
         assert not FOR_THE_MODEL.search(words), words
-        assert EM_DASH not in words
 
 
 # Every sentence the operations can put on a card ---------------------------------------------
@@ -232,7 +229,6 @@ def test_every_notice_and_refusal_of_the_cloud_operations_has_plain_words_for_th
     for name, made, _raw in seen:
         for words in sentences(made):
             assert not FOR_THE_MODEL.search(words), (name, words)
-            assert EM_DASH not in words
     # the model still gets its own guidance, which the card leaves out
     told = {name: raw for name, _made, raw in seen}
     assert "Use proposals.new to make one." in told["none"]["error"]

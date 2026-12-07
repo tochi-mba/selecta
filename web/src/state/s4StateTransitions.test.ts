@@ -3,16 +3,14 @@ import type { ExportJobState } from '../api';
 import { seamStatusWords } from '../lib';
 import { exportStage } from '../views/ExportJobs';
 import { RequestRow, requestWords } from '../views/Requests';
+import { fs, ROOT } from '../test/sheets';
 
 /**
  * S4-0095-01: docs/engineering/state-transitions.md is the per-domain state table. Every label row
  * there is checked against the code that writes the words, and every state the code knows is in the
  * table, so the document and the site cannot disagree.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const doc = fs.readFileSync(`${node.cwd()}/../docs/engineering/state-transitions.md`, 'utf8');
+const doc = fs.readFileSync(`${ROOT}docs/engineering/state-transitions.md`, 'utf8');
 
 function table(heading: string): Record<string, string> {
   const section = doc.split(`## ${heading}`)[1].split('\n## ')[0];

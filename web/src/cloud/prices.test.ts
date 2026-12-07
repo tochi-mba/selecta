@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { formatPence, perDayPence, perDayWords, PLAN_ORDER, PLAN_PRICES, planPrices } from './prices';
+import { fs, ROOT } from '../test/sheets';
 
 // The app's tsconfig has no Node types, so the catalogue is read through Node's own loader, as the
 // stylesheet checks do. Vitest runs from web/.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const read = (path: string) => (node.getBuiltinModule('node:fs') as Fs).readFileSync(`${node.cwd()}/../${path}`, 'utf8');
+const read = (path: string) => fs.readFileSync(`${ROOT}${path}`, 'utf8');
 
 /** The pence amounts of one plan in `STRIPE_TEST_CATALOG` (setup_cloud_catalog.py). */
 function catalogue(plan: string): { month: number; year: number } {

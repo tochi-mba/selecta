@@ -237,7 +237,7 @@ describe('the words', () => {
       words.NO_ROOM_REST,
       words.MOVED,
     ].join(' ');
-    expect(said).not.toMatch(/\bparts?\b|session|object storage|hosted|offline|—/i);
+    expect(said).not.toMatch(/\bparts?\b|session|object storage|hosted|offline/i);
     expect(words.whenWords(Date.UTC(2026, 10, 30, 9, 0), Date.UTC(2026, 10, 30, 12, 0))).toMatch(/^today at /);
     expect(words.whenWords(Date.UTC(2026, 10, 27, 9, 0), Date.UTC(2026, 10, 30, 12, 0))).toMatch(/^on /);
   });

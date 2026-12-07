@@ -10,6 +10,7 @@ import { persistAfterFirstImport, readPersistState, requestPersist } from './per
 import { MUSIC_NEVER_STORED, PERSIST_COPY, StorageCard } from './StorageCard';
 import type { VenueDeps } from './venue/deps';
 import { VenuePosture } from './venue/VenuePosture';
+import { fs, SOURCE } from '../test/sheets';
 
 // Plan W5b: storage persistence and installing SelectaDJ as an app.
 
@@ -258,13 +259,12 @@ describe('venue flow install (W5b)', () => {
 
 const manifestText = import.meta.glob('../../public/manifest.webmanifest', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 // CSS imports are emptied under vitest, so the tokens are read from disk (as spacing-tokens.test.ts does).
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const readText = (node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string }).readFileSync;
+const readText = fs.readFileSync;
 const iconFiles = import.meta.glob('../../public/icons/*', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 
 describe('web app manifest (W5b)', () => {
   const manifest = JSON.parse(Object.values(manifestText)[0]) as { name: string; short_name: string; display: string; start_url: string; scope: string; theme_color: string; background_color: string; icons: { src: string; sizes: string; type: string; purpose: string }[] };
-  const tokens = readText(`${node.cwd()}/src/styles/tokens.css`, 'utf8');
+  const tokens = readText(`${SOURCE}styles/tokens.css`, 'utf8');
   const token = (name: string) => tokens.match(new RegExp(`--${name}: *(#[0-9a-f]{6})`, 'i'))?.[1];
 
   it('names SelectaDJ, opens standalone at the root, in the tokens’ colours', () => {

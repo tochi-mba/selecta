@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, fs, SOURCE } from '../test/sheets';
 
 /**
  * Flow SF-0202-07, the part a stylesheet can be checked for: running copy (dialog bodies, hints,
@@ -7,11 +8,7 @@ import { describe, expect, it } from 'vitest';
  * reading study's part.
  */
 // Same loader as spacing-tokens.test.ts: Vitest hands CSS ?raw imports back empty.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const FILES = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css')).map((name) => `styles/${name}`)];
+const FILES = APP_SHEETS;
 const read = (file: string) => fs.readFileSync(SOURCE + file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const tokens = read('styles/tokens.css');
 

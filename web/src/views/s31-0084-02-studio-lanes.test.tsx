@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBackend, songs } from '../test/backend';
 import { Shape } from '../studio';
 import { Studio } from './Studio';
+import { APP_SHEETS, fs, SOURCE } from '../test/sheets';
 
 /**
  * ADR-0084 (S31-0084-02): voice, drums, bass and melody lanes, and each square's on, off, now,
@@ -41,11 +42,7 @@ function open() {
   render(<Studio position={1} item={item} previous={previous} onClose={() => {}} onUsed={() => {}} onListen={() => {}} notify={() => {}} />);
 }
 
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const sheets = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css')).map((name) => `styles/${name}`)]
+const sheets = APP_SHEETS
   .map((file) => fs.readFileSync(SOURCE + file, 'utf8')).join('\n');
 /** The declarations of every rule whose selector includes `selector`. */
 const rulesFor = (selector: string) => [...sheets.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((rule) => rule[1].includes(selector)).map((rule) => rule[2]).join(';');

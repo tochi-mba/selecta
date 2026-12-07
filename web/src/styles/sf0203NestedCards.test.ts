@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { parseAst } from 'vite';
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, appSource, readSource } from '../test/sheets';
 
 /**
  * Flow SF-0203-04, the part code can check: music objects keep their hierarchy without box clutter,
@@ -12,23 +13,10 @@ import { describe, expect, it } from 'vitest';
  * result looks calm is the visual critique, which stays a person step.
  */
 // Same loader as spacing-tokens.test.ts: Vitest hands CSS ?raw imports back empty.
-type Dirent = { name: string; isDirectory(): boolean };
-type Fs = {
-  readFileSync(path: string, encoding: 'utf8'): string;
-  readdirSync(path: string, options: { withFileTypes: true }): Dirent[];
-};
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 
-const walk = (dir: string): string[] => fs.readdirSync(SOURCE + dir, { withFileTypes: true }).flatMap((entry) => {
-  const path = dir ? `${dir}/${entry.name}` : entry.name;
-  return entry.isDirectory() ? walk(path) : [path];
-});
-const ALL = walk('');
-const CSS = ALL.filter((path) => path === 'style.css' || (path.startsWith('styles/') && path.endsWith('.css')));
-const TSX = ALL.filter((path) => path.endsWith('.tsx') && !/\.test\.tsx$/.test(path) && !path.startsWith('test/'));
-const read = (path: string) => fs.readFileSync(SOURCE + path, 'utf8');
+const CSS = APP_SHEETS;
+const TSX = appSource(/\.tsx$/);
+const read = readSource;
 
 /** A declaration that draws something: not none, not zero, not transparent. */
 const drawn = (body: string, property: string) => {

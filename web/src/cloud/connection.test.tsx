@@ -185,13 +185,12 @@ describe('ConnectionBanner', () => {
     expect(screen.getByRole('status')).toHaveTextContent('You’re offline. Showing what this device knows; you’ll be signed in again when the connection is back.');
   });
 
-  it('never writes a raw browser error or an em dash', () => {
+  it('never writes a raw browser error', () => {
     render(<ConnectionBanner plays cachedAt={null} />);
     for (const step of [reportOffline, reportUnreachable]) {
       act(() => step());
       const text = screen.getByRole('status').textContent ?? '';
       expect(text).not.toMatch(/failed to fetch|networkerror/i);
-      expect(text.includes(String.fromCharCode(8212))).toBe(false);
     }
   });
 });

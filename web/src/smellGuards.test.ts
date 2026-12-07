@@ -70,11 +70,11 @@ const WEB = `${ROOT}web/`;
  * browser specs and the build's own config files. */
 function otherTexts(): string[] {
   const tests = SOURCE_FILES.filter((file) => /\.tsx?$/.test(file) && !APP.includes(file)).map(readSource);
-  const specs = ['e2e', 'e2e-cloud'].flatMap((dir) => (fs.existsSync(WEB + dir) ? fs.readdirSync(WEB + dir, { recursive: true }) : [])
+  const specs = ['e2e', 'e2e-cloud'].flatMap((dir) => (fs.existsSync(WEB + dir) ? fs.readdirSync(WEB + dir, { recursive: true, encoding: 'utf8' }) : [])
     .map((name) => `${dir}/${name.replace(/\\/g, '/')}`)
     .filter((name) => /\.tsx?$/.test(name))
     .map((name) => fs.readFileSync(WEB + name, 'utf8')));
-  const configs = (fs as unknown as { readdirSync(path: string): string[] }).readdirSync(WEB)
+  const configs = fs.readdirSync(WEB)
     .filter((name) => /\.m?ts$/.test(name))
     .map((name) => fs.readFileSync(WEB + name, 'utf8'));
   return [...tests, ...specs, ...configs];

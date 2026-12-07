@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Api } from '../api';
 import { memoryCopies } from './uploadCopies';
 import type { KeptList, KeptRow } from './uploadKeepStore';
+import { fs, SOURCE } from '../../test/sheets';
 
 // Uploads carry on after a reload (`cloud.upload_resume`): kept songs the browser still allows
 // reading come back by themselves however long ago, one press asks once for the rest and a refusal
@@ -381,9 +382,7 @@ describe('copies on the device, where the browser keeps no handles', () => {
   });
 
   it('never holds or touches a handle to the member’s own files', async () => {
-    const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-    const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
-    const code = fs.readFileSync(`${node.cwd()}/src/cloud/uploadPage/uploadCopies.ts`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    const code = fs.readFileSync(`${SOURCE}cloud/uploadPage/uploadCopies.ts`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     // it may ask whether a song has a handle, never reach through one
     expect(code).not.toMatch(/\.(handle|root)\s*(\.|\?\.|!|\(|\[)|requestPermission|queryPermission|showOpenFilePicker|showDirectoryPicker|getAsFileSystemHandle/);
     // every removal is in the copies' own folders, reached from the private file system's root

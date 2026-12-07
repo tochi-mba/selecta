@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import allowed from './layoutRules.allow.json' with { type: 'json' };
+import { fs, SOURCE, SOURCE_FILES } from '../test/sheets';
 
 /**
  * The layout rules (docs/engineering/css-ownership.md, "Layout rules"), held by a ratchet in the
@@ -11,11 +12,7 @@ import allowed from './layoutRules.allow.json' with { type: 'json' };
  * a listed one that is fixed must leave the list, so the list only shrinks.
  * `LAYOUT_RULES_WRITE=1` rewrites the list from the sheets, for the one-time baseline.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; writeFileSync(path: string, text: string): void; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; env: Record<string, string | undefined>; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const SHEETS = fs.readdirSync(SOURCE, { recursive: true }).map((name) => name.replace(/\\/g, '/')).filter((name) => name.endsWith('.css') && !name.startsWith('harness/')).sort();
+const SHEETS = SOURCE_FILES.filter((name) => name.endsWith('.css') && !name.startsWith('harness/')).sort();
 
 /** The widest window a phone query is for. */
 const PHONE_MAX = 760;
@@ -106,7 +103,7 @@ describe('layout rules ratchet', () => {
     expect(SHEETS.length).toBeGreaterThan(30);
   });
 
-  if (node.env.LAYOUT_RULES_WRITE === '1') {
+  if (process.env.LAYOUT_RULES_WRITE === '1') {
     it('writes the baseline', () => { fs.writeFileSync(`${SOURCE}styles/layoutRules.allow.json`, `${JSON.stringify(NOW, null, 2)}\n`); });
     return;
   }

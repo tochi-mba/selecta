@@ -59,11 +59,10 @@ describe('dueMoments', () => {
 });
 
 describe('offerWords', () => {
-  it('says SelectaDJ, makes no promise about speed, and has no em dash', () => {
+  it('says SelectaDJ and makes no promise about speed', () => {
     for (const moment of ['import', 'played', 'room'] as InstallMoment[]) {
       for (const how of ['prompt', 'home_screen'] as const) {
         const words = offerWords(moment, how);
-        expect(words).not.toContain(String.fromCharCode(0x2014));
         expect(words).not.toMatch(/not yet|faster|full speed/i);
         if (how === 'prompt') expect(words).toContain('Install SelectaDJ');
         else expect(words).toContain('Add to Home Screen');

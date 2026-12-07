@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RETRY_MS, RuntimeApp } from './RuntimeApp';
+import { fs, WEB } from './test/sheets';
 
 vi.mock('./App', () => ({ App: () => <p>The local app</p> }));
 
@@ -51,10 +52,8 @@ describe('before the app knows what it is', () => {
     expect(document.body.textContent).not.toMatch(/offline|keep(s)? playing|still play/i);
     expect(screen.queryByText('The local app')).toBeNull();
     // and nothing installs a service worker that could serve stale pages or audio without the server
-    const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-    const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
     for (const file of ['src/main.tsx', 'src/RuntimeApp.tsx', 'index.html']) {
-      expect(fs.readFileSync(`${node.cwd()}/${file}`, 'utf8'), file).not.toMatch(/serviceWorker/);
+      expect(fs.readFileSync(`${WEB}${file}`, 'utf8'), file).not.toMatch(/serviceWorker/);
     }
   });
 });

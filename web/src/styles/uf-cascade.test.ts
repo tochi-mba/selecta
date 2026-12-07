@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, fs, ROOT, SOURCE } from '../test/sheets';
 
 /** UF-0368-01, -02 and -07: the cascade is intentional. docs/adr/completion/css-ownership.md records
  * the load order with each sheet's owner and every `!important`; tokens.css is the one source of every
@@ -6,13 +7,9 @@ import { describe, expect, it } from 'vitest';
  * checked by css-ownership.test.ts. */
 
 // Vitest hands CSS ?raw imports back empty, so sheets are read from disk (as spacing-tokens.test.ts does).
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const doc = fs.readFileSync(`${SOURCE}../../docs/adr/completion/css-ownership.md`, 'utf8');
+const doc = fs.readFileSync(`${ROOT}docs/adr/completion/css-ownership.md`, 'utf8');
 const main = fs.readFileSync(`${SOURCE}main.tsx`, 'utf8');
-const SHEETS = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css')).map((name) => `styles/${name}`)];
+const SHEETS = APP_SHEETS;
 /** The Cloud, Rooms and Devices sheets joined the token regime (ADR-0462 BF-0462-07): they load with
  * their components, not from main.tsx, but take every colour and role from tokens.css. */
 const FEATURE_SHEETS = ['cloud/cloud.css', 'rooms/rooms.css', 'devices/devices.css'];

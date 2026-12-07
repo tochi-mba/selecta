@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { APP_SHEETS, fs, SOURCE } from '../test/sheets';
 
 /**
  * SF-0243-07 static guards: what a stylesheet can show about stylus and finger targets without a
  * device. A real stylus and touch-screen check is still a person's job (see the Flow checklist).
  */
 // Read from disk through Node's own loader, as optical-alignment.test.ts does.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const FILES = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css')).map((name) => `styles/${name}`)];
+const FILES = APP_SHEETS;
 const read = (file: string) => fs.readFileSync(SOURCE + file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The inside of every `@media` block whose query matches, with the file it came from. */

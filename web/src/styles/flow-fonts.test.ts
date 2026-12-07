@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fs, SOURCE, SOURCE_FILES } from '../test/sheets';
 
 /**
  * Flow SF-0202-06: type costs little to load and reads the same offline. Every family ends in a
@@ -7,11 +8,7 @@ import { describe, expect, it } from 'vitest';
  * from another host.
  */
 // Same loader as spacing-tokens.test.ts: Vitest hands CSS ?raw imports back empty.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
-const CSS = fs.readdirSync(SOURCE, { recursive: true }).map((name) => name.replace(/\\/g, '/')).filter((name) => name.endsWith('.css'));
+const CSS = SOURCE_FILES.filter((name) => name.endsWith('.css'));
 const read = (file: string) => fs.readFileSync(SOURCE + file, 'utf8');
 const GENERIC = /(?:^|,)\s*(?:system-ui|sans-serif|serif|monospace|ui-monospace|ui-sans-serif|ui-serif|inherit)\s*$/;
 

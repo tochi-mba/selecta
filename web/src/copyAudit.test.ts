@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BANNED_CLAIMS, PLAYBACK_STATUS, playbackStatusText } from './copy';
+import { fs, SOURCE, SOURCE_FILES } from './test/sheets';
 
 /**
  * BF-0463-03 and BF-0460-08: the copy audit. Every string literal and every piece of JSX text in
@@ -7,18 +8,13 @@ import { BANNED_CLAIMS, PLAYBACK_STATUS, playbackStatusText } from './copy';
  * honesty list in dsp/honesty.ts (ADR-0459) when that file exists. A banned promise cannot ship in
  * a page, even phrased as a heading or a toast.
  */
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 
 // The honesty list is optional: an eager glob answers {} when the file is not there.
 const honesty = import.meta.glob<{ BANNED_CLAIMS?: readonly string[] }>('./dsp/honesty.ts', { eager: true });
 const DSP_CLAIMS = Object.values(honesty).flatMap((module) => module.BANNED_CLAIMS ?? []);
 const ALL_CLAIMS = [...new Set([...BANNED_CLAIMS, ...DSP_CLAIMS].map((claim) => claim.toLowerCase()))];
 
-const FILES = fs.readdirSync(SOURCE, { recursive: true })
-  .map((file) => file.replace(/\\/g, '/'))
+const FILES = SOURCE_FILES
   .filter((file) => file.endsWith('.tsx') && !file.includes('.test.') && !file.includes('/test/'));
 
 /** Comments out, so a note explaining a rule is not read as copy. */
@@ -113,8 +109,7 @@ describe('playback status vocabulary (BF-0463-03)', () => {
  * a device or a list ("No mixes yet", "Not measured yet") is a fact and is not matched. Where
  * the product can't do something, the page says what the member can do instead.
  */
-const PROMISE_FILES = fs.readdirSync(SOURCE, { recursive: true })
-  .map((file) => file.replace(/\\/g, '/'))
+const PROMISE_FILES = SOURCE_FILES
   .filter((file) => /\.tsx?$/.test(file) && !file.endsWith('.d.ts') && !file.includes('.test.') && !file.includes('/test/'));
 
 const PROMISES: ReadonlyArray<[string, RegExp]> = [

@@ -186,7 +186,7 @@ def test_every_billing_notice_kind_has_plain_words():
     for kind in ("dunning.email.day3", "dunning.read_only", "dunning.stop_warning.24h",
                  "billing.vat.recheck_failed", "contract.expiry.14d"):
         subject, text = billing_emails.words(kind, "Acme Bars", {})
-        assert "SelectaDJ" in subject + text and "—" not in subject + text
+        assert "SelectaDJ" in subject + text
     assert billing_emails.words("dunning.playback_stopped", "Acme", {}) is None
 
 

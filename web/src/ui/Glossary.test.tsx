@@ -1,22 +1,13 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setPrefs } from '../state/prefs';
 import { closeGlossary } from '../state/glossaryRequests';
 import { GlossaryHost, TermHint } from './Glossary';
 import { GLOSSARY, glossaryTerm, searchGlossary } from './glossaryTerms';
+import { appSource, readSource } from '../test/sheets';
 
 /** GP-0256: contextual music terms. Words only: reading them never plays, changes or saves. */
 
-const SRC = join(process.cwd(), 'src');
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sources(path);
-    return /\.tsx$/.test(name) && !/\.test\./.test(name) ? [path] : [];
-  });
-}
 
 afterEach(() => {
   act(() => { closeGlossary(); setPrefs({ termHints: true }); });
@@ -25,7 +16,7 @@ afterEach(() => {
 
 describe('GP-0256 contextual music help', () => {
   it('GP-0256-01 every ? hint on every route names a term the glossary explains', () => {
-    const used = new Set(sources(SRC).flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/TermHint term="([a-z-]+)"/g)].map((match) => match[1])));
+    const used = new Set(appSource(/\.tsx$/).flatMap((file) => [...readSource(file).matchAll(/TermHint term="([a-z-]+)"/g)].map((match) => match[1])));
     expect(used.size).toBeGreaterThanOrEqual(10);
     for (const id of used) expect(GLOSSARY.some((entry) => entry.id === id), id).toBe(true);
     expect(new Set(GLOSSARY.map((entry) => entry.id)).size).toBe(GLOSSARY.length);

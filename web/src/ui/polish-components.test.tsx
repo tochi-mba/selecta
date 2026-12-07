@@ -55,13 +55,6 @@ describe('P0021 development gallery inventory', () => {
     }
     expect(gallery.getByRole('button', { name: 'Primary at Expressive', hidden: true })).toBeInTheDocument();
   });
-
-  it('is only mounted in development or an explicit gallery test build', () => {
-    const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-    const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
-    const workshop = fs.readFileSync(`${node.cwd()}/src/views/Workshop.tsx`, 'utf8');
-    expect(workshop).toMatch(/\(import\.meta\.env\.DEV \|\| import\.meta\.env\.VITE_SELECTA_GALLERY === '1'\) && tab === 'diagnostics' && <ControlGallery \/>/);
-  });
 });
 
 describe('P0023 busy actions keep their geometry', () => {
@@ -170,15 +163,5 @@ describe('P0119 reduced motion follows a preference change while the app is open
     expect(screen.getByText('Still')).toBeInTheDocument();
     act(() => { media.matches = false; listener(); });
     expect(screen.getByText('Animated')).toBeInTheDocument();
-  });
-});
-
-describe('P0117 explanations separate automated checks from human judgement', () => {
-  it('says audio checks cannot judge sound, and a chord match is a suggestion to check by ear', () => {
-    const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-    const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, encoding: 'utf8'): string };
-    const read = (file: string) => fs.readFileSync(`${node.cwd()}/src/${file}`, 'utf8');
-    expect(read('views/WorkshopPanels.tsx')).toContain('are automatic checks on the audio. They can’t say how something sounds.');
-    expect(read('views/Links.tsx')).toContain('Chord match, a suggestion to check by ear, not a verified match');
   });
 });

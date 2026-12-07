@@ -125,7 +125,6 @@ def ask(party, text: str, *, proposals_on: bool = True, why: str = WHY) -> Said:
     said = "".join(written)
     assert said.startswith(why + "\n\n") and said.count(why) == 1
     assert not FORBIDDEN.search(said), said
-    assert chr(0x2014) not in said  # never the long dash
     return Said(plans, said[len(why) + 2:])
 
 

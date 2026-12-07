@@ -6,6 +6,7 @@ import { RenameDraft } from './Drafts';
 import { Listening } from './Listening';
 import { LucySettings } from './LucySettings';
 import { Workshop } from './Workshop';
+import { fs, SOURCE, SOURCE_FILES } from '../test/sheets';
 
 /**
  * T0043 (docs/engineering/form-validation-audit.md): a field that is wrong says so on the field itself,
@@ -13,14 +14,10 @@ import { Workshop } from './Workshop';
  */
 
 // Vitest hands back no CSS, and these source checks read files from disk as css-ownership.test.ts does.
-type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
-const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
-const fs = node.getBuiltinModule('node:fs') as Fs;
-const SOURCE = `${node.cwd()}/src/`;
 
 describe('form validation audit (T0043)', () => {
   it('every control marked invalid in the app also points at the words that say why', () => {
-    const files = fs.readdirSync(SOURCE, { recursive: true }).map((name) => name.replace(/\\/g, '/'))
+    const files = SOURCE_FILES
       .filter((name) => name.endsWith('.tsx') && !name.includes('.test.'));
     const missing: string[] = [];
     for (const file of files) {
