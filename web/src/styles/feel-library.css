@@ -187,9 +187,10 @@
 .library-rows .song-name:has(.library-batch-check) > .lw-preview-at { inset-inline-start: calc(44px + var(--space-2)); }
 :root[data-density='compact'] .library-rows:not(.library-cards) .song-name > .lw-preview-at { inline-size: var(--space-5); }
 .library-rows.library-cards .lw-preview-at { display: none; }
-.library-rows :is(.lw-row, .song-row):focus-within .lw-preview-at,
+.library-rows .lw-row:focus-within .lw-preview-at,
+.library-rows .song-row:focus-within .lw-preview-at,
 .library-rows .lw-preview-at[data-previewing] { opacity: 1; }
-@media (hover: hover) and (pointer: fine) { .library-rows :is(.lw-row, .song-row):hover .lw-preview-at { opacity: 1; } }
+@media (hover: hover) and (pointer: fine) { .library-rows .lw-row:hover .lw-preview-at, .library-rows .song-row:hover .lw-preview-at { opacity: 1; } }
 @media (hover: none) { .library-rows .lw-preview-at { opacity: 1; } }
 .library-rows .lw-preview {
   display: grid;
