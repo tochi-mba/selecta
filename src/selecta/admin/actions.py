@@ -50,6 +50,8 @@ def action_json(action: delayed.DangerousAction) -> dict[str, Any]:
         "id": action.id,
         "kind": action.kind.value,
         "description": action.rule.description,
+        # what approving, cancelling or running it needs, so the console never keeps its own copy
+        "permission": action.rule.apply,
         "payload": action.payload,
         "payload_hash": action.payload_hash,
         "reason": action.reason,

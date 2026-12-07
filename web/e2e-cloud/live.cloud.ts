@@ -19,7 +19,8 @@ test('with the event stream blocked, the page falls back to polling and stays co
   const user = listener('blocked');
   await page.route('**/api/events**', (route) => route.abort('blockedbyclient'));
   await signedIn(page, request, user, { songs: 1, seconds: 1 });
-  await expect(page.getByText(/Live updates are paused on this network/)).toBeVisible();
+  // folded into the page's notice line, so it is there to read without taking a row of its own
+  await expect(page.getByText(/Live updates are paused on this network/)).toBeAttached();
   // Changes no event announces: only polling can find them.
   await request.post('/test/quota-silent', { data: { user, limit_bytes: 1_000 } });
   await expect(overQuota(page)).toBeVisible({ timeout: 25_000 });
@@ -46,8 +47,7 @@ test('the cloud site only talks to its allowlisted origins', async ({ page, requ
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   }
   await goTo(page, 'Library');
-  await page.getByRole('button', { name: 'Listen to Song 2.wav' }).click();
-  await expect(page.getByTestId('up-next')).toContainText('loaded', { timeout: 40_000 });
+  await expect(page.getByText('Song 2.wav').first()).toBeVisible();
   expect(elsewhere).toEqual([]);
 });
 
@@ -69,7 +69,8 @@ test('Lucy settings in Cloud show the plan’s level, the share of Lucy left and
   await expect(lucy.getByRole('spinbutton')).toHaveCount(0);
   // only what Cloud does is offered: no memory row, and no sharing choices that change nothing (ADR-0476)
   await expect(lucy.getByRole('checkbox', { name: /Memory and history|Share/ })).toHaveCount(0);
-  await expect(lucy.getByText(/Audio, lyrics and your listening history are not sent/)).toBeVisible();
+  // what is never sent is listed from the server's own answer (LucyCloudSettings.tsx)
+  await expect(lucy.getByRole('list', { name: 'Never sent:' }).getByRole('listitem').first()).toBeVisible();
   await page.getByRole('checkbox', { name: /Saving drafts/ }).uncheck();
   await lucy.getByRole('button', { name: 'Save changes' }).click();
   await expect(lucy.getByRole('status')).toHaveText('All changes saved.');

@@ -5,22 +5,24 @@ import { listener, signedIn } from './cloud';
 // boundary as the uploaded source. This deliberately compares decoded PCM rather than media
 // element currentTime, whose precision and scheduling differ between browsers.
 test('the lossless playback proxy begins on the source sample in every browser engine', async ({
+  baseURL,
   browserName,
   page,
   request,
 }) => {
-  const seeded = await signedIn(page, request, listener(`alignment-${browserName}`), {
-    songs: 1,
-    seconds: 2,
-    path: '/library',
-    realProxy: true,
-  });
-  await page.getByRole('button', { name: 'Listen to Song 1.wav' }).click();
-  const audio = page.locator('audio');
-  // Direct signed FLAC URLs and object URLs must decode to the same PCM below.
-  await expect.poll(() => audio.getAttribute('src')).toMatch(/^(blob:|https?:\/\/.*\/proxy\.flac(?:\?|$))/);
-  const proxyUrl = await audio.getAttribute('src');
-  expect(proxyUrl).toBeTruthy();
+  const user = listener(`alignment-${browserName}`);
+  const seeded = await signedIn(page, request, user, { songs: 1, seconds: 2, path: '/library', realProxy: true });
+  // the proxy as the player asks for it (routes/cloud_proxy.py): requested once, then read until ready
+  const asked = { headers: { Authorization: `Bearer e2e:${user}`, Origin: baseURL! } };
+  const at = `/api/assets/${encodeURIComponent(seeded.assets[0])}/playback-proxy`;
+  expect((await request.post(at, asked)).ok()).toBe(true);
+  let proxyUrl = '';
+  await expect.poll(async () => {
+    const answer = (await (await request.post(at, asked)).json()) as { status: string; url?: string };
+    proxyUrl = answer.url ?? '';
+    return answer.status;
+  }, { timeout: 60_000 }).toBe('ready');
+  expect(proxyUrl).toMatch(/proxy\.flac(?:\?|$)/);
 
   const result = await page.evaluate(async ({ assetId, proxy }) => {
     const [sourceBytes, proxyBytes] = await Promise.all([
@@ -58,7 +60,7 @@ test('the lossless playback proxy begins on the source sample in every browser e
     } finally {
       await context.close();
     }
-  }, { assetId: seeded.assets[0], proxy: proxyUrl! });
+  }, { assetId: seeded.assets[0], proxy: proxyUrl });
 
   expect(result.sourceRate).toBe(44_100);
   expect(result.proxyRate).toBe(44_100);

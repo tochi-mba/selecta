@@ -95,6 +95,8 @@
 .admin-checklist { max-width: 56rem; }
 .admin-checklist li > button:last-child { margin-inline-start: auto; }
 .admin-health li > span:first-child { min-width: 12rem; }
+/* a setting's or bucket's name is one long word: it breaks rather than widen a phone's page */
+.admin-health code, .admin-warning { overflow-wrap: anywhere; }
 .admin-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--space-2) var(--space-4); margin: 0; }
 .admin-numbers dt { font-size: var(--text-sm); color: var(--text-soft); }
 .admin-numbers dd { margin: 0; font-variant-numeric: tabular-nums; }

@@ -71,5 +71,5 @@ test('an Owner walks through the console pages', async ({ page, request }) => {
 test('a role sees only the pages it can read', async ({ page, request }) => {
   await asStaff(page, request, 'support');
   const nav = await enter(page, { changes: false });
-  await expect(nav.getByRole('link')).toHaveText(['Overview', 'Customers', 'Billing', 'Must-have survey', 'Jobs', 'Workers', 'Service health', 'Flags', 'Emergency', 'Communications', 'System']);
+  await expect(nav.getByRole('link')).toHaveText(['Overview', 'Customers', 'Billing', 'Must-have survey', 'Jobs', 'Workers', 'Service health', 'Flags', 'Emergency', 'Communications', 'System', 'To-do']);
 });

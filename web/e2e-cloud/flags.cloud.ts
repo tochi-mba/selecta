@@ -2,7 +2,7 @@ import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { rewriteJson, stickingOut } from '../e2e/helpers';
 import { layoutProblems } from '../e2e/layout';
 import { FLAG_IDS, REGISTRY, type FlagId } from '../src/flags';
-import { accountEntries, goTo, listener, mainNav, signedIn } from './cloud';
+import { goTo, listener, mainNav, navNames, signedIn, switchOff } from './cloud';
 
 // The Cloud reflow and teaser sweeps (SC-0414-05, SC-0414-10, SC-0406-03): the local sweep's
 // contract (web/e2e/flags.e2e.ts) held on the Cloud site, where flags are decided per account.
@@ -114,12 +114,6 @@ async function accountOf(request: APIRequestContext, user: string): Promise<Acco
   return answer.json();
 }
 
-async function switchOff(request: APIRequestContext, user: string, flags: FlagId[]) {
-  const answer = await request.post('/test/flags/off', { data: { user, flags } });
-  expect(answer.ok(), await answer.text()).toBeTruthy();
-  expect((await answer.json()).error).toBeUndefined();
-}
-
 /** A new person on `plan`, signed in on `page`; a Premium one also has a room open, so the room
  * panel's own parts (votes, big screen, the paused-music note) are on the page to check. `without`
  * switches features off for them before their first page opens. */
@@ -190,7 +184,9 @@ async function problems(page: Page, where: string, account: Account): Promise<st
   for (const [selector, id] of Object.entries(PARTS)) {
     if (off(account, id) && !teased(account, id) && (await page.locator(selector).count())) found.push(`${where}: shows ${selector}, but ${id} is off`);
   }
-  const menu = [...(await mainNav(page).getByRole('link').allInnerTexts()), ...(await accountEntries(page))].map((name) => name.trim());
+  // the Main navigation only: the account menu is behind a button that a narrow page folds away,
+  // and its upload entry has its own tests below
+  const menu = (await mainNav(page).getByRole('link').allInnerTexts()).map((name) => name.trim());
   for (const [label, id] of Object.entries(MENU)) {
     if (off(account, id) && menu.includes(label)) found.push(`${where}: the menu has ${label}, but ${id} is off`);
   }
@@ -309,7 +305,8 @@ test('a Free account sees each plan-locked feature as a teaser naming its plan, 
   const seen = watch(page);
   // rooms.first_free would give a new Free account its one free room, with Rooms on until it is
   // used; with it off for this person the plan locks Rooms, as it does once that room is spent
-  const user = await person(page, request, 'free', '/listen', {}, ['rooms.first_free']);
+  // Rooms is its own page (/rooms), which a plan without it still opens by its address
+  const user = await person(page, request, 'free', '/rooms', {}, ['rooms.first_free']);
   const account = await accountOf(request, user);
   const teasers = FLAG_IDS.filter((id) => spec(id).when_locked === 'teaser' && cloudSurfaces(id).length);
   expect(teasers).toContain('rooms');
@@ -317,7 +314,7 @@ test('a Free account sees each plan-locked feature as a teaser naming its plan, 
     expect(off(account, id), `${id} is on for Free`).toBe(true);
     expect(account.feature_locks[id], `${id} isn't teased for Free`).toBe('premium');
   }
-  // Listen: the room panel is a locked teaser, with the plan, and nothing about votes or screens.
+  // Rooms: the room panel is a locked teaser, with the plan, and nothing about votes or screens.
   const teaser = page.locator('.room-invite');
   await expect(teaser.getByRole('heading', { name: 'Rooms Premium' })).toBeVisible();
   await expect(teaser).toContainText('Rooms are part of Premium.');
@@ -347,7 +344,9 @@ test('a Free account sees each plan-locked feature as a teaser naming its plan, 
 
 test('a feature switched off while its page is open closes up at once, without a reload', async ({ page, request }) => {
   // Decisions reach an open page over the event stream (`flags.changed`), not only on the next load.
-  const user = await person(page, request, 'premium', '/listen');
+  // a song in the cloud library, so Upload music is in the navigation (experience.hosted); the
+  // room panel is on the Rooms page
+  const user = await person(page, request, 'premium', '/rooms', { songs: 1 });
   await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
   const panel = page.locator('.room-panel');
   await expect(panel.getByRole('heading', { name: 'Display screens' })).toBeVisible();
@@ -359,35 +358,35 @@ test('a feature switched off while its page is open closes up at once, without a
 
   await switchOff(request, user, ['rooms']);
   await expect(panel).toHaveCount(0, { timeout: 10_000 });
-  expect(await accountEntries(page)).toContain('Upload music');
+  expect(await navNames(page)).toContain('Upload music');
   await switchOff(request, user, ['cloud.uploads']);
-  await expect.poll(() => accountEntries(page), { timeout: 10_000 }).not.toContain('Upload music');
+  await expect.poll(() => navNames(page), { timeout: 10_000 }).not.toContain('Upload music');
   // The Library reads stored media (cloud.stored_media, ADR-0456), so it stays.
   await expect(mainNav(page).getByRole('link', { name: 'Library', exact: true })).toBeVisible();
 
   // Back on: everything comes back the same way.
   await switchOff(request, user, []);
-  await expect.poll(() => accountEntries(page), { timeout: 10_000 }).toContain('Upload music');
+  await expect.poll(() => navNames(page), { timeout: 10_000 }).toContain('Upload music');
   await expect(page.locator('.room-panel').getByRole('heading', { name: 'Display screens' })).toBeVisible({ timeout: 10_000 });
   expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
 });
 
 test('hosted media is an account grant: revoking it hides uploads but keeps stored-library access', async ({ page, request }) => {
-  const user = await person(page, request, 'premium', '/library');
-  expect(await accountEntries(page)).toContain('Upload music');
+  const user = await person(page, request, 'premium', '/library', { songs: 1 });
+  expect(await navNames(page)).toContain('Upload music');
   await expect(mainNav(page).getByRole('link', { name: 'Library', exact: true })).toBeVisible();
 
   // cloud.uploads requires this umbrella grant. The live flag event must remove every upload
   // entry without reloading, while cloud.stored_media remains independently reachable so an
   // existing customer's library never goes dark (ADR-0456).
   await switchOff(request, user, ['cloud.hosted_media']);
-  await expect.poll(() => accountEntries(page), { timeout: 10_000 }).not.toContain('Upload music');
+  await expect.poll(() => navNames(page), { timeout: 10_000 }).not.toContain('Upload music');
   await page.goto('/library');
   await expect(mainNav(page).getByRole('link', { name: 'Library', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText(/upload songs|add music/i)).toHaveCount(0);
 
   await switchOff(request, user, []);
-  await expect.poll(() => accountEntries(page), { timeout: 10_000 }).toContain('Upload music');
+  await expect.poll(() => navNames(page), { timeout: 10_000 }).toContain('Upload music');
 });
 
 // -- Browser-first Cloud (BF-0463-05, BF-0456-05) ----------------------------------------------
@@ -460,7 +459,7 @@ test('each Browser-first mark is real: shown with its flag on', async ({ page, r
   await page.addInitScript((name) => localStorage.setItem('selecta-e2e-user', name), user);
   await page.goto('/library');
   await expect(mainNav(page).getByRole('link', { name: 'Library', exact: true })).toBeVisible();
-  expect(await accountEntries(page)).toContain('Upload music');
+  expect(await navNames(page)).toContain('Upload music');
 
   await page.route('**/api/account', (route) => rewriteJson(route, (account) => ({
     ...account,

@@ -73,7 +73,8 @@
 .lw-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); min-width: 0; }
 .lw-toolbar .search-field { flex: 1 1 220px; max-width: 340px; }
 .lw-toolbar .search-field input { margin: 0; min-height: 40px; }
-.lw-chips { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+/* the filters wrap onto a second line when there are more than fit (a phone scrolls them instead) */
+.lw-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-width: 0; }
 .lw-chips button { flex: none; min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-pill); font-size: var(--text-sm); white-space: nowrap; }
 .lw-chips button:not([aria-pressed='true']) { background: none; color: var(--text-soft); }
 @media (hover: hover) and (pointer: fine) {
@@ -330,7 +331,7 @@
 @media (max-width: 768px) {
   .lw-toolbar .search-field { flex-basis: 100%; max-width: none; }
   .lw-toolbar .search-field input, .lw-sort select { min-height: var(--control-height); font-size: var(--text-md); }
-  .lw-chips { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--page-gutter)); padding-inline: var(--page-gutter); }
+  .lw-chips { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--page-gutter)); padding-inline: var(--page-gutter); }
   /* a finger's target, and slimmer sides so the four filters fit a 360px phone without scrolling */
   .lw-chips button { min-width: var(--control-height); min-height: var(--control-height); padding-inline: var(--space-snug); }
   .lw-toolbar-end { flex: 1 1 100%; justify-content: space-between; margin: 0; }

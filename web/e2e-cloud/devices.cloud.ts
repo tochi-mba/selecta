@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { listener } from './cloud';
-import { playingAudio, roomOption, startDevicesClean } from './helpers';
+import { playingAudio, roomCodeOf, roomOption, startDevicesClean } from './helpers';
 import { asLocalFirst, seeded } from './localFirst';
 
 // SC-0415-01, -03 and -05: devices are listed, renamed and signed out, the eleventh signs out
@@ -99,7 +99,7 @@ test('a Free account hosts its first room free, once, and is told so at each ste
   await page.getByLabel('Room name', { exact: true }).fill('First party');
   await page.getByRole('button', { name: 'Open my free room' }).click();
   // during: one calm line, and Close says that closing uses it up
-  await expect(page.getByTestId('room-code')).toHaveText(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/);
+  await expect.poll(() => roomCodeOf(page)).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/);
   await expect(page.getByTestId('free-room-note')).toContainText('This is your free room');
   expect((await (await request.get('/api/account', { headers })).json()).rooms.first_free).toBe('in_use');
   await roomOption(page, 'Close room');
@@ -159,6 +159,8 @@ test('Play on moves the music between two browsers, offers Move back, and notice
   await laptop.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library', exact: true }).click();
   const heading = laptop.getByRole('main').getByRole('heading', { level: 1 }).first();
   await expect(heading).toBeVisible();
+  // measured once the songs are in, so the page has stopped settling and only a notice could move it
+  await expect(laptop.locator('li.song-row').first()).toBeVisible();
   const before = await heading.boundingBox();
   await laptop.getByTestId('speaker-chip').click();
   const sheet = laptop.getByRole('dialog', { name: 'Play on' });

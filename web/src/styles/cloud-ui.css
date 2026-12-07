@@ -176,7 +176,8 @@
 @media (pointer: coarse), (max-width: 760px) {
   :where(:root[data-cloud='on']) .banner > :is(button, a.button) { min-height: var(--control-height); }
 }
-:where(:root[data-cloud='on']) .badge { --tone: var(--text-soft); display: inline-flex; align-items: center; gap: var(--icon-gap-dense); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--tone); font: var(--weight-label) var(--text-xs) / 1.83 var(--body); white-space: nowrap; }
+:where(:root[data-cloud='on']) .badge { --tone: var(--text-soft); display: inline-flex; align-items: center; gap: var(--icon-gap-dense); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--tone) 16%, transparent); color: color-mix(in srgb, var(--tone) 72%, var(--text)); font: var(--weight-label) var(--text-xs) / 1.83 var(--body); white-space: nowrap; }
+/* the words lean toward the page's text colour: a tone on its own tint was 4.1:1 in light (green) */
 :where(:root[data-cloud='on']) .badge:not([data-tone]) { background: var(--surface-control); color: var(--text); }
 :where(:root[data-cloud='on']) .badge[data-tone='accent'] { background: var(--primary-fill); color: var(--primary-ink); }
 :where(:root[data-cloud='on']) .badge[data-tone='ok'] { --tone: var(--status-ready); }

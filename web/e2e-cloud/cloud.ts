@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { APIRequestContext, expect, Page } from '@playwright/test';
+import type { FlagId } from '../src/flags';
 
 /** Each test signs in as its own listener, so tests never share a workspace. */
 export function listener(name: string) {
@@ -23,32 +24,46 @@ export async function signedIn(
 }
 
 /** The Main navigation of the one Cloud shell. The older Cloud rail ("Cloud workspace") was
- * retired with its pages; Account, Plan & billing and Upload music are in the account menu. */
+ * retired with its pages. Upload music, Rooms and Devices are links here; the account menu holds
+ * only Account and Plan & billing (web/src/shell/Shell.tsx ACCOUNT_PLACES). */
 export const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 
-const accountButton = (page: Page) => page.getByRole('button', { name: /^Account: / });
+/** The names of the Main navigation's links. */
+export async function navNames(page: Page): Promise<string[]> {
+  await expect(mainNav(page)).toBeVisible();
+  return (await mainNav(page).getByRole('link').allInnerTexts()).map((name) => name.trim());
+}
 
-/** Open a page of the Cloud site by its name: a link in the Main navigation, or else an entry in
- * the account menu. */
+/** Where pages are, for an account whose navigation leaves one out (Upload music is listed only
+ * for an account with a cloud library, web/src/shell/manifest.ts). */
+const ADDRESSES: Record<string, string> = { Account: '/account', 'Plan & billing': '/account/billing', 'Upload music': '/upload', Devices: '/account/devices' };
+
+/** Open a page of the Cloud site by its name: a link in the Main navigation, else an entry in the
+ * account menu, else its address. */
 export async function goTo(page: Page, name: string) {
   const link = mainNav(page).getByRole('link', { name, exact: true });
   if (await link.count()) {
     await link.first().click();
     return;
   }
-  await accountButton(page).click();
-  await page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name, exact: true }).click();
-}
-
-/** The names in the account menu, read by opening it and closing it again. */
-export async function accountEntries(page: Page): Promise<string[]> {
-  await accountButton(page).click();
+  await page.getByRole('button', { name: /^Account: / }).click();
   const menu = page.getByRole('menu', { name: 'Account' });
   await expect(menu).toBeVisible();
-  const names = (await menu.getByRole('menuitem').allInnerTexts()).map((name) => name.trim());
+  const entry = menu.getByRole('menuitem', { name, exact: true });
+  if (await entry.count()) {
+    await entry.click();
+    return;
+  }
   await page.keyboard.press('Escape');
-  await expect(menu).toHaveCount(0);
-  return names;
+  if (!ADDRESSES[name]) throw new Error(`no page called ${name} in the navigation or the account menu`);
+  await page.goto(ADDRESSES[name]);
+}
+
+/** Switch features off for one person, by a rule on the e2e server. */
+export async function switchOff(request: APIRequestContext, user: string, flags: FlagId[]) {
+  const answer = await request.post('/test/flags/off', { data: { user, flags } });
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  expect((await answer.json()).error).toBeUndefined();
 }
 
 /** A new test person given a staff role, signed in on `page`. */

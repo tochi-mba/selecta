@@ -41,13 +41,13 @@ test('a new member makes a mix from the songs on this device, and it is still th
   await expect(page.getByText('Bravo here').first()).toBeVisible();
 
   // the recipe is on the server: one recipe, the device songs only, ending where it was asked to
-  const listed = await page.evaluate(async () => {
+  // sent from the mix outbox a moment after Play, so read until it lands
+  await expect.poll(() => page.evaluate(async () => {
     const user = localStorage.getItem('selecta-e2e-user');
     const account = await (await fetch('/api/account', { headers: { authorization: `Bearer e2e:${user}` } })).json();
     const answer = await fetch('/api/local-media/recipes', { headers: { authorization: `Bearer e2e:${user}`, 'x-workspace-id': account.workspace.id } });
-    return (await answer.json()).recipes as { mix_id: string; songs: number }[];
-  });
-  expect(listed.map((recipe) => recipe.songs)).toEqual([2]);
+    return ((await answer.json()).recipes as { mix_id: string; songs: number }[]).map((recipe) => recipe.songs);
+  }), { timeout: 20_000 }).toEqual([2]);
 
   // a reload keeps the current mix: My Mixes reads it back from the recipe store
   await page.goto('/mixes/mine');
@@ -67,17 +67,16 @@ test('a grandfathered account mixes a device song with a hosted one, and the que
   // "Song 1.wav" is hosted; the catalogue's "Song 1" is that song by its exact name
   const made = await seeded(request, user, { songs: 1, seconds: 12, local_songs: 2, local_titles: ['Device song', 'Song 1'] });
   const [device] = made.local_songs;
-  // the one status chip is the row's look with library.places off
-  await asLocalFirst(page, user, { hosted: true, features: { 'library.places': false } });
+  await asLocalFirst(page, user, { hosted: true });
   await connectOnThisDevice(page, made.workspace_id, [{ songId: device, title: 'Device song', audio: true }]);
 
   await page.goto('/library');
-  // each row's one chip says it plays; its title says from where (LibraryRow.tsx, 02889fe5)
-  const chip = (title: string) => page.locator('li.song-row', { hasText: title }).locator('.lw-state .status');
-  await expect(chip('Device song')).toHaveText('Ready');
-  await expect(chip('Device song')).toHaveAttribute('title', 'The file is connected here and can play.');
-  await expect(chip('Song 1')).toHaveText('Ready');
-  await expect(chip('Song 1')).toHaveAttribute('title', 'Plays from your cloud library in SelectaDJ.');
+  // each row's place chip says where the song is kept (PlaceChip.tsx), and neither needs a line
+  // saying it cannot play here
+  const place = (title: string) => page.locator('li.song-row', { hasText: title }).locator('.place-chip');
+  await expect(place('Device song')).toHaveAttribute('title', /On this device/);
+  await expect(place('Song 1')).toHaveAttribute('title', /In your cloud library/);
+  await expect(page.locator('li.song-row .place-line[data-can-play="no"]')).toHaveCount(0);
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Make a Mix', exact: true }).click();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
@@ -89,12 +88,11 @@ test('a grandfathered account mixes a device song with a hosted one, and the que
   await expect(queue.locator('li', { hasText: 'Song 1' })).toContainText('From your cloud library', { timeout: 40_000 });
 });
 
-test('cloud.one_mixer: an account with songs in both places makes the current mix with the shared mixer', async ({ page, request }) => {
+test('an account with songs in both places makes the current mix with the shared mixer', async ({ page, request }) => {
   const user = listener('lf-one-mixer');
   const made = await seeded(request, user, { songs: 1, seconds: 12, local_songs: 2, local_titles: ['Device song', 'Song 1'] });
   const [device] = made.local_songs;
-  // the cloud studio is on, so with the flag off this account would get the separate card
-  await asLocalFirst(page, user, { hosted: true, features: { 'cloud.hosted_render': true, 'cloud.one_mixer': true } });
+  await asLocalFirst(page, user, { hosted: true });
   await connectOnThisDevice(page, made.workspace_id, [{ songId: device, title: 'Device song', audio: true }]);
 
   await page.goto('/mixes');

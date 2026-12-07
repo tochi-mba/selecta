@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { endRooms, hostWithRoom, refused, roomOption, said } from './helpers';
+import { endRooms, hostWithRoom, refused, roomCodeOf, roomOption, said } from './helpers';
 
 // SC-0416-05: a TV shows a pairing code; once the host types it, the TV shows the room's QR
 // code, what's playing and the requests coming up, and it keeps working when the host makes a
@@ -53,7 +53,7 @@ test('a paired display shows the room and survives a new code', async ({ browser
   await expect(ask).toContainText('The old QR code stops working the moment the new one exists.');
   await ask.getByRole('button', { name: 'Make a new code', exact: true }).click();
   await expect(said(host, 'New code made')).toBeVisible();
-  const fresh = (await host.getByTestId('room-code').textContent()) ?? '';
+  const fresh = await roomCodeOf(host);
   const freshPath = `/r/${fresh.replace('-', '')}`;
   expect(freshPath).not.toBe(joinPath);
   await expect(qr).toHaveAttribute('data-link', `${baseURL}${freshPath}`, { timeout: 15_000 });

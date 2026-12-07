@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { build } from 'vite';
+import { bundleOf, loadBundle } from './bundled';
 
 // T-20261124-846a: two open tabs when a deploy upgrades a browser database, in a real browser.
 //
@@ -16,19 +16,7 @@ import { build } from 'vite';
 let bundle = '';
 
 test.beforeAll(async () => {
-  const built = await build({
-    configFile: false,
-    logLevel: 'silent',
-    build: {
-      write: false,
-      minify: false,
-      lib: { entry: new URL('./twoTabsEntry.ts', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), formats: ['iife'], name: 'SelectaTabs' },
-    },
-  });
-  const outputs = (Array.isArray(built) ? built : [built]) as { output: { code?: string; isEntry?: boolean }[] }[];
-  bundle = outputs[0].output.filter((chunk) => chunk.isEntry).map((chunk) => chunk.code ?? '').join('\n');
-  // only the page's own script: a worker the code pulls in is its own file, and joined into the
-  // tag as module code it stopped the whole tag running
+  bundle = await bundleOf('./twoTabsEntry.ts', 'SelectaTabs');
   expect(bundle).toContain('selecta-mix-outbox');
 });
 
@@ -36,7 +24,7 @@ test.beforeAll(async () => {
 async function tab(page: Page) {
   await page.route('**/e2e/two-tabs', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>tab</title>' }));
   await page.goto('/e2e/two-tabs');
-  await page.addScriptTag({ content: bundle });
+  await loadBundle(page, bundle, 'SelectaTabs');
 }
 
 async function forget(page: Page, name: string) {

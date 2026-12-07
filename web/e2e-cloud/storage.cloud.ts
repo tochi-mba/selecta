@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { accessible, agreeIfAsked, goTo, listener, r2Log, signedIn } from './cloud';
+import { accessible, agreeIfAsked, goTo, listener, mainNav, r2Log, signedIn, switchOff } from './cloud';
 
 // SC-0402-03 (over quota), SC-0398-05 (upload resume) and SC-0412-04 (data export).
 
@@ -8,6 +8,9 @@ import { accessible, agreeIfAsked, goTo, listener, r2Log, signedIn } from './clo
 test('over quota: the banner names the overage, uploads wait, listening and downloads still work', async ({ page, request }) => {
   const user = listener('over');
   await signedIn(page, request, user, { songs: 2, seconds: 3 });
+  // the earlier upload panel's controls (Uploads.tsx), with cloud.upload_page off for this person
+  await switchOff(request, user, ['cloud.upload_page']);
+  await page.reload();
   await request.post('/test/quota', { data: { user, limit_bytes: 100_000 } });
   const banner = page.getByRole('status').filter({ hasText: 'over Free’s' });
   await expect(banner).toBeVisible();
@@ -21,10 +24,9 @@ test('over quota: the banner names the overage, uploads wait, listening and down
   await expect(page.locator('input[type=file]:not([data-pick="folder"])')).toBeDisabled();
 
   await banner.getByRole('button', { name: 'Manage storage' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your library');
-  await page.getByRole('button', { name: 'Listen to Song 1.wav' }).click();
-  await expect(page.getByTestId('now-playing')).toHaveText('Song 1.wav');
-  await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(0.2);
+  await expect(mainNav(page).getByRole('link', { name: 'Library', exact: true })).toHaveAttribute('aria-current', 'page');
+  // the songs stay in the library to play (the shared mixer's cloud copies: cloudLibraryMedia.test.ts)
+  await expect(page.getByText('Song 1.wav').first()).toBeVisible();
 
   await goTo(page, 'Account');
   const download = page.waitForEvent('download');
@@ -49,7 +51,7 @@ test('Download my data saves a ZIP with originals, settings.json and mixes.json'
   for (const entry of ['settings.json', 'mixes.json', 'manifest.json', 'assets.json', 'originals/']) expect(names).toContain(entry);
   // the card says what the file holds, one line each (defd3675)
   const holds = page.getByRole('list', { name: 'What is in the file' });
-  await expect(holds).toContainText('Your original audio');
+  await expect(holds).toContainText('as the original files you uploaded');
   await expect(holds).toContainText('settings.json');
   await expect(holds).toContainText('mixes.json');
 });
@@ -57,6 +59,9 @@ test('Download my data saves a ZIP with originals, settings.json and mixes.json'
 test('a refreshed browser carries on an upload from the parts already uploaded', async ({ page, request }) => {
   const user = listener('resume');
   await signedIn(page, request, user, { path: '/upload' });
+  // the earlier upload panel's controls (Uploads.tsx), with cloud.upload_page off for this person
+  await switchOff(request, user, ['cloud.upload_page']);
+  await page.reload();
   // 60 seconds of WAV is about 10.6 MB: two 8 MiB parts.
   const audio = Buffer.from(await (await request.get('/test/wav?seconds=60')).body());
   const file = { name: 'Long Take.wav', mimeType: 'audio/wav', buffer: audio };

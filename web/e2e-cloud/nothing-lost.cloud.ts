@@ -1,5 +1,5 @@
 import { BrowserContext, expect, Page, Route, test } from '@playwright/test';
-import { listener } from './cloud';
+import { goTo, listener } from './cloud';
 import { asLocalFirst, connectOnThisDevice, openLocalFirst, seeded } from './localFirst';
 
 // Plan "Nothing is lost when something interrupts SelectaDJ": one spec per row of its UX table.
@@ -265,7 +265,7 @@ test.describe('nothing is lost when something interrupts SelectaDJ', () => {
     await expect(page.getByText(/Showing what this device knows/)).toBeVisible();
     await expect(page.getByText('Offline one').first()).toBeVisible();
     // a server-only action says why it waits
-    await page.goto('/account').catch(() => undefined);
+    await goTo(page, 'Account');
     await expect(page.getByText(/needs the internet/).first()).toBeVisible({ timeout: 30_000 });
 
     await setOffline(page, context, false);
