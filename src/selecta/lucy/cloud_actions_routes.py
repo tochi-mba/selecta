@@ -32,6 +32,7 @@ from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
 from selecta.coded_error import refuse
+from selecta.flags.rules import app_rules
 from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.lucy import cloud_actions, cloud_cards, cloud_settings
@@ -70,14 +71,11 @@ def _missing() -> HTTPException:
 
 def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claims],
             principal_for: Callable[..., Any]) -> None:
-    def rules() -> Any:
-        return getattr(app.state, "flag_rules", None)
-
     def decided(workspace_id: str, flag_id: str) -> bool:
         from selecta.lucy.cloud_weft import flag_on
 
         with transaction(engine, workspace_id) as conn:
-            return flag_on(conn, workspace_id, rules(), flag_id)
+            return flag_on(conn, workspace_id, app_rules(app), flag_id)
 
     def opened(request: Request, claims: Claims, action_id: str) -> tuple[Any, Any]:
         """The person, and their own action: the workspace named first, then their settings
@@ -92,7 +90,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
                 raise refuse(403, "lucy_off", "Lucy is turned off in your settings.")
             from selecta.lucy.cloud_weft import flag_on
 
-            if not flag_on(conn, ws, rules(), cloud_actions.FLAG):
+            if not flag_on(conn, ws, app_rules(app), cloud_actions.FLAG):
                 raise refuse(403, "flag_off", "Lucy's actions are turned off here.")
             kept.sweep_stuck(conn, ws, action_id=action_id)  # a stopped claim is Try again
             row = kept.load(conn, ws, action_id)
@@ -123,7 +121,8 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
             tags=cloud_cansee.tags_for(lambda flag_id: decided(ws, flag_id)))
         return cloud_actions.ActionCtx(
             data=data, action_id=row.id, action_base=row.base, action_option=option,
-            rooms=lambda: getattr(app.state, "rooms", None), principal=principal, rules=rules())
+            rooms=lambda: getattr(app.state, "rooms", None), principal=principal,
+            rules=app_rules(app))
 
     def option_of(row: Any, asked: str | None) -> str | None:
         offered = [one.get("id") for one in row.options or [] if isinstance(one, dict)]

@@ -27,7 +27,7 @@ import json
 import logging
 import time
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import sqlalchemy as sa
@@ -80,14 +80,20 @@ class Env:
 
 def env_of(ctx: Any) -> Env:
     """The `Env` of a run context: a turn (`cloud_weft.PlanTurn`) or the accept route's
-    (`cloud_actions.ActionCtx`). Both hold a `CloudData` as `data`."""
+    (`cloud_actions.ActionCtx`). Both hold a `CloudData` as `data`; only the accept route's adds
+    the action, the person and the rules."""
+    # cloud_actions imports this module, so its context class is read when an action runs
+    from selecta.lucy.cloud_actions import ActionCtx
+
     data = ctx.data
     cloud = data.ctx
-    return Env(engine=cloud.engine, workspace_id=cloud.workspace_id, user_id=cloud.user_id,
-               conversation_id=cloud.conversation_id, action_id=getattr(ctx, "action_id", None),
-               base=getattr(ctx, "action_base", None), option=getattr(ctx, "action_option", None),
-               rooms=getattr(ctx, "rooms", None), principal=getattr(ctx, "principal", None),
-               rules=getattr(ctx, "rules", None), data=data)
+    env = Env(engine=cloud.engine, workspace_id=cloud.workspace_id, user_id=cloud.user_id,
+              conversation_id=cloud.conversation_id, data=data)
+    if isinstance(ctx, ActionCtx):
+        env = replace(env, action_id=ctx.action_id, base=ctx.action_base,
+                      option=ctx.action_option, rooms=ctx.rooms, principal=ctx.principal,
+                      rules=ctx.rules)
+    return env
 
 
 # The account mix --------------------------------------------------------------------------------

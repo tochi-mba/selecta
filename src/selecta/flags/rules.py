@@ -659,3 +659,10 @@ class RulesCache:
         with self._lock:
             self._snapshot = None
             self._checked_at = float("-inf")
+
+
+def app_rules(app) -> RulesCache | None:
+    """The app's rule cache, the one place routes read it from. The Cloud API and the worker
+    gateway set `app.state.flag_rules` when they start; Desktop and a test's bare app have none,
+    so their flags come from the build and the person's own settings."""
+    return getattr(app.state, "flag_rules", None)

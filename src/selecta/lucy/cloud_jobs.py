@@ -154,7 +154,8 @@ def _mix_songs(run: Any) -> tuple[MixSong, ...]:
 def _playing(run: Any) -> int | None:
     from selecta.lucy.cloud_seeds import playing_position
 
-    return playing_position(_data(run), getattr(getattr(run.ctx, "job", None), "page", None))
+    job = run.ctx.job  # an accepted action's context runs without the turn's job
+    return playing_position(_data(run), None if job is None else job.page)
 
 
 def _known_where(tracks: list[Track]) -> bool:

@@ -31,7 +31,7 @@ from selecta import persistence
 from selecta.ai import usage_mode, usage_units
 from selecta.ai.usage_schema import lucy_usage_state
 from selecta.billing import plans, stripe_sync
-from selecta.flags.rules import user_flag_preferences
+from selecta.flags.rules import app_rules, user_flag_preferences
 from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
 from selecta.persistence import transaction
@@ -147,7 +147,7 @@ def install_routes(
             "usage": meters.lucy_turns(conn, workspace_id, plan,
                                        usage_units.lucy_zone(conn, workspace_id)),
         }
-        rules = getattr(app.state, "flag_rules", None)
+        rules = app_rules(app)
         # What SelectaDJ's AI provider is sent and what it is not, worked out from the data
         # itself (`cloud_cansee`), so the settings page never keeps its own copy of the list.
         from selecta.lucy import cloud_cansee

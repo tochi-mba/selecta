@@ -76,8 +76,7 @@ _MIX_MEASURED = ("bpm", "key", "energy")
 
 def _mix_song_fields(ctx: Any) -> list[FieldSpec]:
     """The fields of the current mix's songs: tempo, key and energy as the catalogue has them."""
-    asked = getattr(getattr(ctx, "data", None), "track_fields", None)
-    names = asked() if callable(asked) else cloud_port.BASE_FIELDS
+    names = ctx.data.track_fields()
     fields = [
         FieldSpec("position", lambda s: s.position, aliases=("pos",)),
         FieldSpec("title", lambda s: s.title, aliases=("name", "song")),
@@ -93,8 +92,7 @@ def _mix_song_fields(ctx: Any) -> list[FieldSpec]:
 
 def _track_fields(ctx: Any) -> list[FieldSpec]:
     """The fields of this account's songs: the data port says whether tempo and key exist."""
-    asked = getattr(getattr(ctx, "data", None), "track_fields", None)
-    names = asked() if callable(asked) else cloud_port.BASE_FIELDS
+    names = ctx.data.track_fields()
     return [_TRACK_FIELDS[name] for name in names if name in _TRACK_FIELDS]
 
 

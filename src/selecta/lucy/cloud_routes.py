@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from selecta.ai import gateway, usage_units
 from selecta.authz.roles import WorkspaceAction
 from selecta.coded_error import refusal
+from selecta.flags.rules import app_rules
 from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.lucy import (
@@ -221,7 +222,7 @@ def install_routes(
         from selecta.lucy import cloud_actions, cloud_actions_store, cloud_weft
 
         if not cloud_weft.flag_on(conn, principal.workspace.id,
-                                  getattr(app.state, "flag_rules", None), cloud_actions.FLAG):
+                                  app_rules(app), cloud_actions.FLAG):
             return []
         return cloud_actions_store.for_conversation(conn, principal.workspace.id,
                                                     conversation_id)
@@ -232,7 +233,7 @@ def install_routes(
         from selecta.lucy import cloud_actions, cloud_weft
 
         if not cloud_weft.flag_on(conn, principal.workspace.id,
-                                  getattr(app.state, "flag_rules", None), cloud_actions.FLAG):
+                                  app_rules(app), cloud_actions.FLAG):
             return {}
         return cloud_actions.read_only(principal,
                                        cloud_settings.choices(conn, principal.user.id))
@@ -263,7 +264,7 @@ def install_routes(
 
     def can_see(conn, principal) -> cloud_cansee.CanSee:
         return cloud_cansee.account_view(conn, principal,
-                                         getattr(app.state, "flag_rules", None))
+                                         app_rules(app))
 
     @app.get("/api/lucy-cloud/status")
     def status(request: Request, claims: Claims = Depends(current_claims)):  # noqa: B008
@@ -427,7 +428,7 @@ def install_routes(
                 # plan tool holds, so admission pins the tool the turn is really given
                 plan = cloud_agent.admit(
                     conn, ws, conversation_id, text, timezone=zone,
-                    rules=getattr(app.state, "flag_rules", None),
+                    rules=app_rules(app),
                     proposals_on=bool(choices["phases"]["proposals"]), page=page,
                 )
                 turn = cloud_store.add_turn(conn, ws, conversation_id, client_id, text,
@@ -457,7 +458,7 @@ def install_routes(
             device_id=device, page=page, selection=selection if expected else None,
             expected_revision=expected,
             timezone=zone, proposals_on=choices["phases"]["proposals"],
-            rules=getattr(app.state, "flag_rules", None),
+            rules=app_rules(app),
             provider_factory=getattr(app.state, "lucy_cloud_provider", None)
             or cloud_agent.default_provider,
         ))
@@ -663,7 +664,7 @@ def install_routes(
         from selecta.taste.schema import lucy_cloud_memory as kept
 
         ws = principal.workspace.id
-        if not cloud_weft.flag_on(conn, ws, getattr(app.state, "flag_rules", None),
+        if not cloud_weft.flag_on(conn, ws, app_rules(app),
                                   cloud_seeds.MEMORY_FLAG):
             return []
         rows = conn.execute(

@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import Engine
 
 from selecta.authz.roles import WorkspaceAction
+from selecta.flags.rules import app_rules
 from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
 from selecta.lucy import cloud_plans, cloud_trace, hooks
@@ -53,7 +54,7 @@ def install(app: FastAPI, *, engine: Engine, current_claims: Callable[..., Claim
         from selecta.persistence import transaction
 
         with transaction(engine, principal.workspace.id) as conn:
-            return flag_on(conn, principal.workspace.id, getattr(app.state, "flag_rules", None),
+            return flag_on(conn, principal.workspace.id, app_rules(app),
                            flag_id)
 
     @app.post("/api/lucy-cloud/hooks")
