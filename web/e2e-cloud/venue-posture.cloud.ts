@@ -140,7 +140,7 @@ test('a deep link on a device that cannot run the player explains and offers the
 
 test('with cloud.venue_tablet off, the settings page closes up around the venue flow', async ({ page, request }) => {
   await signedIn(page, request, listener('venue-off'), { path: '/account#venue' });
-  await expect(page.getByRole('heading', { name: 'Account settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Account', exact: true })).toBeVisible();
   await expect(page.locator('#venue')).toHaveCount(0);
   await expect(page.getByText('Play a venue from this tablet')).toHaveCount(0);
 });

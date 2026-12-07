@@ -18,7 +18,7 @@ test('over quota: the banner names the overage, uploads wait, listening and down
   await goTo(page, 'Upload music');
   await expect(page.getByText(/new uploads and exports are paused/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start upload' })).toBeDisabled();
-  await expect(page.locator('input[type=file]')).toBeDisabled();
+  await expect(page.locator('input[type=file]:not([data-pick="folder"])')).toBeDisabled();
 
   await banner.getByRole('button', { name: 'Manage storage' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your library');
@@ -63,7 +63,7 @@ test('a refreshed browser carries on an upload from the parts already uploaded',
   await request.delete('/test/r2/log');
   await request.post('/test/r2/fail-parts', { data: { parts: [2] } });
 
-  await page.locator('input[type=file]').setInputFiles(file);
+  await page.locator('input[type=file]:not([data-pick="folder"])').setInputFiles(file);
   await agreeIfAsked(page);
   await page.getByRole('button', { name: 'Start upload' }).click();
   await expect(page.getByText('Needs attention', { exact: true })).toBeVisible({ timeout: 60_000 });
@@ -74,7 +74,7 @@ test('a refreshed browser carries on an upload from the parts already uploaded',
   await page.reload();
   const unfinished = page.getByRole('region', { name: 'Unfinished uploads' });
   await expect(unfinished).toContainText('Long Take.wav');
-  await page.locator('input[type=file]').setInputFiles(file);
+  await page.locator('input[type=file]:not([data-pick="folder"])').setInputFiles(file);
   await agreeIfAsked(page);
   await page.getByRole('button', { name: 'Start upload' }).click();
   await expect(page.getByText('Upload accepted')).toBeVisible({ timeout: 60_000 });

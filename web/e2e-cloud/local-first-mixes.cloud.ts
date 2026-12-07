@@ -26,11 +26,11 @@ test('a new member makes a mix from the songs on this device, and it is still th
   await expect(quick.locator('.quick-play-words')).toContainText('Your songs, in your browser');
   await expect(quick.locator('.quick-play-words')).toContainText('2 songs.');
 
-  // MixSetup: only what a browser mix can honour, the ending; no feel, energy or stem controls
+  // MixSetup: only what a browser mix can honour, the ending and no stem controls (the energy
+  // shape and feel come once the songs are measured, browserFlags.ts)
   await page.getByRole('button', { name: /Shape this mix/ }).click();
   const setup = page.getByRole('dialog', { name: 'Shape the next mix' });
   await expect(setup.getByLabel('Take me to')).toBeVisible();
-  await expect(setup.getByRole('region', { name: 'Energy arc controls' })).toHaveCount(0);
   await setup.getByLabel('Take me to').fill('Alpha');
   await setup.getByRole('option').getByRole('button', { name: /Alpha here/ }).click();
   await expect(setup.getByText('Mixes will try to finish on')).toBeVisible();
@@ -67,7 +67,8 @@ test('a grandfathered account mixes a device song with a hosted one, and the que
   // "Song 1.wav" is hosted; the catalogue's "Song 1" is that song by its exact name
   const made = await seeded(request, user, { songs: 1, seconds: 12, local_songs: 2, local_titles: ['Device song', 'Song 1'] });
   const [device] = made.local_songs;
-  await asLocalFirst(page, user, { hosted: true });
+  // the one status chip is the row's look with library.places off
+  await asLocalFirst(page, user, { hosted: true, features: { 'library.places': false } });
   await connectOnThisDevice(page, made.workspace_id, [{ songId: device, title: 'Device song', audio: true }]);
 
   await page.goto('/library');

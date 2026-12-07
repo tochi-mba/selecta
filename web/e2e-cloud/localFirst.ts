@@ -47,7 +47,7 @@ export async function asLocalFirst(page: Page, user: string, { hosted = false, f
 }
 
 /** Open `path` as `user`, with the local-first experience switched on for them. */
-export async function openLocalFirst(page: Page, user: string, path: string, options: { hosted?: boolean; noStorage?: boolean } = {}) {
+export async function openLocalFirst(page: Page, user: string, path: string, options: { hosted?: boolean; noStorage?: boolean; features?: Record<string, boolean> } = {}) {
   await asLocalFirst(page, user, options);
   await page.goto(path);
 }
