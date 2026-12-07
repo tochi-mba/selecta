@@ -55,6 +55,8 @@ const NOT_SHOWN: Record<string, string> = {
   GLOSSARY: 'the glossary words, shown through GlossaryDialog', glossaryOn: 'a flag check', glossaryTerm: 'a lookup', foldText: 'search folding', searchGlossary: 'search behind GlossaryDialog',
   // ui/Icon.tsx
   ICON_NAMES: 'the glyph list; docs/engineering/icon-inventory.md and icon-geometry.test.ts own it', ICON_SLOTS: 'the slot sizes, checked by icon-geometry.test.ts', ICON_STROKES: 'the slot strokes, checked by icon-geometry.test.ts',
+  // ui/softwarePaint.ts
+  markSoftwarePaint: 'marks a page drawn without a graphics card, started once by the app; it draws nothing',
   // ui/lowPower.ts
   SLOW_FRAME_MS: 'low-power tuning', WINDOW_FRAMES: 'low-power tuning', SLOW_SHARE: 'low-power tuning', REST_MS: 'low-power tuning', struggling: 'low-power detection',
   lowPowerActive: 'low-power state', useLowPower: 'low-power hook', keepFullMotion: 'low-power preference', watchLowPower: 'low-power watcher started by the app', resetLowPower: 'test reset',
