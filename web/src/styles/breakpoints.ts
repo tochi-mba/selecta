@@ -53,11 +53,9 @@ export const LEGACY_WIDTHS: Readonly<Record<number, { to: number; why: string }>
   599: { to: 640, why: 'business/forms.css, mirrored by ui/DataTable.tsx useMediaQuery' },
   620: { to: 640, why: 'timeline, Library and vibe cards; register rows and e2e at 620' },
   621: { to: 641, why: 'polish.css vibe skeleton band, pairs with 620' },
-  760: { to: 768, why: 'the shell: tokens.css and shell.css, mirrored by views/Now.tsx useMediaQuery. Kept on purpose: max-width 768 would put an upright 768px iPad on the phone layout (bottom bar, no rail), so the shell moves only with a tablet review of both layouts' },
+  760: { to: 768, why: 'the shell: tokens.css and shell.css, mirrored by views/Now.tsx useMediaQuery; Business forms and the HQ console use it too. Kept on purpose: max-width 768 would put an upright 768px iPad on the phone layout (bottom bar, no rail), so the shell moves only with a tablet review of both layouts' },
   761: { to: 769, why: 'the side rail above the shell breakpoint, pairs with 760' },
-  767: { to: 768, why: 'business/forms.css, mirrored by business/console/HqConsole.tsx' },
   850: { to: 900, why: 'polish.css Make a Mix paths; register row' },
-  1023: { to: 1100, why: 'business/console.css, mirrored by business/console/HqConsole.tsx' },
-  1024: { to: 1100, why: 'Library and timeline fold; register rows and e2e at 1024' },
+  1024: { to: 1100, why: 'Library and timeline fold, and the Business HQ console tablet edge (business/console.css, HqConsole.tsx); register rows and e2e at 1024' },
   1040: { to: 1100, why: 'vibe cards and Listen side column; register rows' },
 };
