@@ -149,11 +149,12 @@ export function PreviewButton({ songId, duration, name }: { songId: number; dura
   const preview = useContext(RowPreviewContext);
   if (!preview) return null;
   const playing = preview.playing === songId;
+  const label = playing ? `Stop the preview of ${name}` : `Preview ${name}`;
   // over the row's cover (feel-library.css places it), outside the row's own open button
   return (
     <span className="lw-preview-at" data-previewing={playing ? '' : undefined}>
       {playing && <PreviewBars />}
-      <button type="button" className="lw-preview" aria-pressed={playing} aria-label={playing ? `Stop the preview of ${name}` : `Preview ${name}`}
+      <button type="button" className="lw-preview" aria-pressed={playing} aria-label={label} title={label}
         onClick={(event) => { event.stopPropagation(); if (!playing) previewMeter(); preview.toggle(songId, duration, name); }}>
         <Icon name={playing ? 'pause' : 'play'} size="toolbar" />
       </button>
