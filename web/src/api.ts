@@ -1,3 +1,4 @@
+import { randomId } from './ids';
 export type SeamState = {
   status: 'none' | 'queued' | 'rendering' | 'ready' | 'failed';
   key: string;
@@ -296,9 +297,7 @@ export function setMutationRetryDelays(delays: readonly number[]) {
 
 /** A fresh id for one change, safe for the server to echo and list (`kind-random`). */
 function newOperationId(kind = 'op'): string {
-  const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const random = randomId();
   return `${kind}-${random}`;
 }
 
@@ -371,6 +370,13 @@ export function answerWithin<T>(work: Promise<T>, ms = ANSWER_LIMIT_MS, late?: (
  * bearer token and workspace header. Views receive one on `ViewProps.request` and never import the
  * local client directly (importBoundaries.test.ts holds them to it). */
 export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
+
+/** A JSON request's init: the method, then the body as JSON with its content type, and any extra
+ * headers. With no body it is the method alone. */
+export function jsonInit(method: string, body?: unknown, headers?: Record<string, string>): RequestInit {
+  if (body === undefined) return headers ? { method, headers } : { method };
+  return { method, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) };
+}
 
 /** The local client as a `Request`: what App injects, and what standalone local surfaces default to. */
 export const request: Request = (path, init) => send(path, init);

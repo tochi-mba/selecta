@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { useSyncExternalStore } from 'react';
 import { flagOn, onFlagsChange } from '../flags';
 import { onPrefsChange, prefs } from '../state/prefs';
@@ -39,7 +40,7 @@ export function struggling(deltas: readonly number[]): boolean {
 type LowPowerLevel = 'lite' | 'auto';
 
 let level: LowPowerLevel | null = null;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function set(next: LowPowerLevel | null) {
   if (level === next) return;
@@ -48,7 +49,7 @@ function set(next: LowPowerLevel | null) {
     if (next) document.documentElement.dataset.lowPower = next;
     else delete document.documentElement.dataset.lowPower;
   }
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** Which low-power step is on: `lite` (costly effects off), `auto` (as Still), or null. */
@@ -63,10 +64,7 @@ export function lowPowerActive(): boolean {
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.subscribe(listener);
 }
 
 export function useLowPower(): boolean {

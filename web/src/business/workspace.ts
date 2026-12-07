@@ -8,6 +8,7 @@
 // - A device holding a zone lease is a venue's speaker: it never leaves the workspace mid-service
 //   (ADR-0443). A device playing personal music asks first and switches only once confirmed.
 
+import { changes } from '../store';
 import type { Workspace } from './apiTypes';
 
 export type WorkspaceState = {
@@ -107,17 +108,16 @@ export function createWorkspaceStore(init: { userId: string | null; workspaces?:
     playingPersonal: false,
     online: init.online ?? true,
   };
-  const listeners = new Set<() => void>();
+  const listeners = changes();
   const set = (next: Partial<WorkspaceState>) => {
     state = { ...state, ...next };
-    for (const listener of listeners) listener();
+    listeners.emit();
   };
 
   return {
     getState: () => state,
     subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      return listeners.subscribe(listener);
     },
     /** A fresh list from the server; keeps the current workspace when it is still listed. */
     setWorkspaces(next: Workspace[]) {

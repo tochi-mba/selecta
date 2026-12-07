@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import type { Api } from '../cloud/api';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -69,19 +70,19 @@ type RoomLive = { id: string; name: string; code: string | null; inbox: RoomAsk[
 type RoomRead = { room: { id: string; name: string }; code: string | null; inbox: RoomAsk[]; coming_up: RoomAsk[] };
 const DONE_KEPT = 12;
 let liveRoom: RoomLive | null = null;
-const watchers = new Set<() => void>();
-const watch = (listener: () => void) => { watchers.add(listener); return () => { watchers.delete(listener); }; };
+const watchers = changes();
+const watch = watchers.subscribe;
 
-const roomClosers = new Set<() => void>();
+const roomClosers = changes();
 /** Hear the open room close (ended here, elsewhere or by time). Returns the unsubscribe. */
-export function onRoomClosed(listener: () => void): () => void { roomClosers.add(listener); return () => { roomClosers.delete(listener); }; }
+export function onRoomClosed(listener: () => void): () => void { return roomClosers.subscribe(listener); }
 
 /** Take in a read of the open room (or null: no room is open). The shell's session and the
  * Rooms page both read the room; whichever read is newest is what every list shows. */
 export function noteRoom(panel: RoomRead | null) {
   let next: RoomLive | null = null;
   // ADR-0475 D30: the room closing closes what was opened for it (the speaker picker)
-  if (!panel && openRoom) for (const closed of roomClosers) closed();
+  if (!panel && openRoom) roomClosers.emit();
   if (!panel) {
     openRoom = null;
     askers.clear();
@@ -102,7 +103,7 @@ export function noteRoom(panel: RoomRead | null) {
   }
   if (JSON.stringify(next) === JSON.stringify(liveRoom)) return;
   liveRoom = next;
-  for (const listener of watchers) listener();
+  watchers.emit();
 }
 
 /** The open room's requests, kept current by `noteRoom`; null when no room is open. */

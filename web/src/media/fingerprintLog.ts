@@ -1,3 +1,4 @@
+import { changes } from '../store';
 // The fingerprint log (ADR-0469 amendment): what each file of an import cost, and what was
 // reused, so the owner can watch "one song, one fingerprint" work.
 //
@@ -54,12 +55,12 @@ const MAX_LINES = 5000;
 const DEFAULT_BYTES_PER_MS = 150 * 1024;
 
 const runs = new Map<string, FingerprintRunLog>();
-const listeners = new Set<() => void>();
+const listeners = changes();
 let version = 0;
 
 function notify(): void {
   version += 1;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 function debugFingerprints(): boolean {
@@ -202,8 +203,7 @@ export function forgetFingerprintRun(workspaceId: string): void {
 }
 
 export function subscribeFingerprints(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 export function fingerprintVersion(): number {

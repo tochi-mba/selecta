@@ -1,3 +1,4 @@
+import { randomId } from '../ids';
 import { errorText } from '../errors';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, MixData, type Request } from '../api';
@@ -8,7 +9,7 @@ import { useApi } from '../requestContext';
 import { prefs } from '../state/prefs';
 import { anOverlayIsOpen, shortcutFor } from '../state/shortcuts';
 import { showProblem } from '../ui/toasts';
-import { lucy, lucyTransport, newId } from './client';
+import { lucy, lucyTransport } from './client';
 import { moodFromView, OUTCOME_MS, type FaceOutcome, type Mood } from './face/moods';
 import { serializePageContext, type LucyPageContext } from './pageStarters';
 import { EMPTY_VIEW, isRunActive, type LucyView } from './reducer';
@@ -256,7 +257,7 @@ export function LucyHostProvider({
         setConversationId(target);
       }
       await lucy.sendTurn(target, {
-        client_id: newId(),
+        client_id: randomId(),
         text: words,
         expected_revision: view.proposal?.currentId ?? null,
         page_context: serializePageContext(activeCtx),

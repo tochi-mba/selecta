@@ -286,7 +286,8 @@ export function beatBusSync() {
   else halt();
 }
 
-function median(values: readonly number[]): number {
+/** The upper of the two middle values (not an averaged median): a gap that really occurred. */
+function middleOf(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[sorted.length >> 1];
 }
@@ -345,7 +346,7 @@ function pulseAt(level: number, bands: readonly number[], now: number) {
   }
   lastEvent = now;
   beatCount += 1;
-  const beatMs = gaps.length >= 2 ? median(gaps) : null;
+  const beatMs = gaps.length >= 2 ? middleOf(gaps) : null;
   // a fast song pulses on every other beat, so the chrome never chatters
   if (beatMs !== null && 60000 / beatMs > FAST_BPM && beatCount % 2 === 1) return;
   if (now - lastPulse < PULSE_GAP_MS) return;

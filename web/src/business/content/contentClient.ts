@@ -2,6 +2,7 @@
 // undo, the CSV import, artist variants, clean edits and the "Worth checking" list. Every path is
 // a route the server registers (tests/test_business_client_routes.py reads this file).
 
+import { jsonInit } from '../../api';
 import type { Api } from '../../cloud/api';
 
 export type Explicit = 'explicit' | 'clean' | 'unknown';
@@ -20,7 +21,6 @@ type BlockRow = { id: string; kind: BlockKind; value: string; label: string; sco
 export type WorthChecking = { worth_checking: Hint[]; not_checked: Hint[]; checked: number; library: number };
 
 const enc = encodeURIComponent;
-const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
 
 export const CONTENT_ROUTES = {
   pool: (zone: string) => `/business/zones/${enc(zone)}/content/pool`,
@@ -45,20 +45,20 @@ export function contentClient(api: Api, workspaceId: string) {
   const call = <T,>(path: string, init?: RequestInit) => api<T>(path, init, workspaceId);
   return {
     pool: (zone: string) => call<ZonePool>(CONTENT_ROUTES.pool(zone)),
-    addOverride: (zone: string, body: { kind: 'song' | 'artist'; value: string; label?: string; reason: string; minutes: number }) => call<{ id: string; ends_at: number }>(CONTENT_ROUTES.overrides(zone), post(body)),
+    addOverride: (zone: string, body: { kind: 'song' | 'artist'; value: string; label?: string; reason: string; minutes: number }) => call<{ id: string; ends_at: number }>(CONTENT_ROUTES.overrides(zone), jsonInit('POST', body)),
     endOverride: (zone: string, id: string) => call<{ ended: string }>(CONTENT_ROUTES.override(zone, id), { method: 'DELETE' }),
     variants: async (name: string) => (await call<{ variants: string[] }>(CONTENT_ROUTES.variants(name))).variants,
     song: (song: string, venue?: string) => call<SongSheet>(CONTENT_ROUTES.song(song, venue)),
     setCleanLink: (song: string, clean: string | null, venue?: string) => call<{ version: number }>(CONTENT_ROUTES.cleanLink(song, venue), { method: 'PUT', body: JSON.stringify({ clean_song_id: clean }) }),
     setFlag: (song: string, explicit: Explicit, venue?: string) => call<{ version: number }>(CONTENT_ROUTES.songFlag(song), { method: 'PUT', body: JSON.stringify({ explicit, venue_id: venue ?? null }) }),
     blocklist: async () => (await call<{ entries: BlockRow[] }>(CONTENT_ROUTES.blocklist)).entries ?? [],
-    addBlock: (body: { kind: BlockKind; value: string; label?: string; scope: 'organisation' | 'venue'; scope_id: string; reason?: string | null; ends_at?: number | null }) => call<{ id: string; ended_overrides: string[] }>(CONTENT_ROUTES.blocklist, post(body)),
+    addBlock: (body: { kind: BlockKind; value: string; label?: string; scope: 'organisation' | 'venue'; scope_id: string; reason?: string | null; ends_at?: number | null }) => call<{ id: string; ended_overrides: string[] }>(CONTENT_ROUTES.blocklist, jsonInit('POST', body)),
     removeBlock: (id: string) => call<{ removed: string }>(CONTENT_ROUTES.blockEntry(id), { method: 'DELETE' }),
-    bulkPreview: (selection: Selection) => call<BulkPreview>(CONTENT_ROUTES.bulkPreview, post(selection)),
-    bulkApply: (selection: Selection) => call<BulkApplied>(CONTENT_ROUTES.bulkApply, post(selection)),
-    bulkUndo: (batch: string) => call<{ restored: number }>(CONTENT_ROUTES.bulkUndo(batch), post({})),
-    importPreview: (csv: string) => call<CsvMatch>(CONTENT_ROUTES.importPreview, post({ csv })),
-    importApply: (csv: string) => call<{ batches: BulkApplied[]; count: number }>(CONTENT_ROUTES.importApply, post({ csv })),
+    bulkPreview: (selection: Selection) => call<BulkPreview>(CONTENT_ROUTES.bulkPreview, jsonInit('POST', selection)),
+    bulkApply: (selection: Selection) => call<BulkApplied>(CONTENT_ROUTES.bulkApply, jsonInit('POST', selection)),
+    bulkUndo: (batch: string) => call<{ restored: number }>(CONTENT_ROUTES.bulkUndo(batch), jsonInit('POST', {})),
+    importPreview: (csv: string) => call<CsvMatch>(CONTENT_ROUTES.importPreview, jsonInit('POST', { csv })),
+    importApply: (csv: string) => call<{ batches: BulkApplied[]; count: number }>(CONTENT_ROUTES.importApply, jsonInit('POST', { csv })),
     worthChecking: () => call<WorthChecking>(CONTENT_ROUTES.worthChecking),
   };
 }

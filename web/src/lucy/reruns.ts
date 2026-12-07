@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { useSyncExternalStore } from 'react';
 import { lucy } from './client';
 import type { Card, CardFilter, RerunAnswer } from './types';
@@ -8,12 +9,11 @@ import type { Card, CardFilter, RerunAnswer } from './types';
  * conversation's own record is not changed: reopened later, the cards show what Lucy did. */
 
 const changed = new Map<string, Partial<Card>>();
-const listeners = new Set<() => void>();
+const listeners = changes();
 let version = 0;
 
 function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return listeners.subscribe(listener);
 }
 
 function rerunOf(plan: string, step: string): Partial<Card> | undefined {
@@ -31,7 +31,7 @@ export async function rerunCard(card: Card, filters: CardFilter[]): Promise<Reru
   const answer = await lucy.rerun(card.plan, card.step, filters);
   for (const [step, next] of Object.entries(answer.cards ?? {})) changed.set(`${answer.plan}/${step}`, next);
   version += 1;
-  for (const listener of listeners) listener();
+  listeners.emit();
   return answer;
 }
 

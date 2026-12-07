@@ -1,3 +1,4 @@
+import { randomId } from '../ids';
 import { ApiError, get as localGet, send, type Request } from '../api';
 import type {
   ActionOptionId, Approval, ApproveAction, CardFilter, ChatAction, Commit, Conversation, ConversationScope, Diff, EditOp, EventsPage,
@@ -7,11 +8,6 @@ import type {
 /** Every Lucy address, typed. Errors come back as the app's own ApiError, so a page can tell a stale
  * proposal (409 `stale_revision`) from Lucy being off (403 `lucy_off`) from a stopped server. Every
  * change is named with its own `x-operation-id`. */
-
-export function newId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-}
 
 const at = (id: string) => encodeURIComponent(id);
 
@@ -59,7 +55,7 @@ function get<T>(path: string): Promise<T> {
 function change<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const init = {
     method,
-    headers: { 'content-type': 'application/json', 'x-operation-id': newId() },
+    headers: { 'content-type': 'application/json', 'x-operation-id': randomId() },
     body: method === 'DELETE' && body === undefined ? undefined : JSON.stringify(body ?? {}),
   };
   return transport ? viaTransport<T>(path, init) : send<T>(path, init);

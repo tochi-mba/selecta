@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { errorText } from '../errors';
 import { Icon } from './Icon';
 import { CSSProperties, PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -44,10 +45,10 @@ let quiet = false;
 // every time a poll finishes. Errors and anything with Undo are never suppressed.
 const recentRoutine = new Map<string, { at: number; id: number }>();
 const ROUTINE_WINDOW_MS = 30000;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function changed() {
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 export function dismissToast(id: number) {
@@ -112,10 +113,7 @@ export function clearToasts() {
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.subscribe(listener);
 }
 
 /** How far a toast has to be dragged sideways, as a share of its width, or how fast it has to be

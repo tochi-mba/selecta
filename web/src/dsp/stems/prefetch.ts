@@ -20,7 +20,7 @@ import type { CacheScope } from '../../media/store';
 import type { StemSeparator } from '../workers/stemsSpawn';
 import { defaultStemCacheIo, readStemWindow, stemCacheKey, writeStemWindow, type StemCacheIo, type StemSet } from './cache';
 import { armCrashGuard, disarmCrashGuard, ThermalWatch } from './gate';
-import { observable, type Observable } from './observable';
+import { observable, type Observable } from '../../store';
 import { STEM_MODEL } from './model';
 import { cutStereoWindow, transitionWindows, type AudioLike, type PlannedWindow, type StemSongRef, type StemWindow } from './windows';
 

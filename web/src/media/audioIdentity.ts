@@ -1,3 +1,4 @@
+import { hex } from '../ids';
 import { breathe } from './breathe';
 import { fileSha256, WHOLE_DIGEST_MAX_BYTES } from './identity';
 
@@ -371,7 +372,6 @@ async function payloadRanges(source: Source): Promise<Range[] | null> {
   return ranges;
 }
 
-const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 type Options = { signal?: AbortSignal };
 

@@ -1,3 +1,4 @@
+import { pairKey } from '../ids';
 import { errorText } from '../errors';
 import { releaseAudio, takeAudio } from '../audio/focus';
 import { accountSeamPlanner, type AccountSeamAnswer, type AccountSeamAsk } from '../cloud/accountSeams';
@@ -159,7 +160,7 @@ export function createAuditionRoom({ workspaceId, resolve }: { workspaceId: stri
   const decoded = new Map<number, Promise<AudioBuffer>>();
   const prepared = new Map<string, Promise<Prepared>>();
   const measured = new Map<string, Promise<number>>();
-  const pairKey = (pair: Pair) => `${pair.from.songId}>${pair.to.songId}`;
+  const keyOf = (pair: Pair) => pairKey(pair.from.songId, pair.to.songId);
 
   const levelOf = (buffer: AudioBuffer): Promise<number> => {
     const key = levelKey(buffer);
@@ -317,7 +318,7 @@ export function createAuditionRoom({ workspaceId, resolve }: { workspaceId: stri
 
   const prepare = (pair: Pair, variants: readonly Variant[] = []): Promise<Prepared> => {
     const choosers = [...new Set(variants.flatMap((variant) => (variant.kind === 'live' && variant.chooser && variant.chooser !== 'device' ? [variant.chooser] : [])))];
-    const key = `${pairKey(pair)}|${choosers.join(',')}`;
+    const key = `${keyOf(pair)}|${choosers.join(',')}`;
     let found = prepared.get(key);
     if (!found) {
       found = (async () => {

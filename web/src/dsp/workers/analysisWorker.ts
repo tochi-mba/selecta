@@ -10,6 +10,7 @@
  * asynchronously (onnxruntime-web), for a `song` asked with `beatModel`.
  */
 
+import { hex } from '../../ids';
 import { errorText } from '../../errors';
 import { detectOnsets } from '../analysis/onsets';
 import { estimateKey, type KeyEstimate } from '../analysis/key';
@@ -120,7 +121,7 @@ export function keptBeatSource(kept: BeatEstimate | undefined): SyncBeatSource |
 
 async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return hex(digest);
 }
 
 /** The runtime over the verified model in private storage, checked again by hash here: a file

@@ -6,6 +6,8 @@
 // (X-Workspace-ID) so personal and business data never mix (ADR-0442); the organisation id is
 // its workspace id.
 
+import { jsonInit } from '../api';
+import { randomId } from '../ids';
 import type { Api } from '../cloud/api';
 import {
   applyParts, blocklistDiff, exceptionBody, hoursBody, membersOf, programmeBody, rulesBody, rulesOf, scheduleOf,
@@ -86,8 +88,7 @@ export const ROUTES = {
 } as const;
 
 function enc(value: string) { return encodeURIComponent(value); }
-const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
-const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+const newKey = () => (randomId());
 
 export type ZoneCommand =
   | { kind: 'skip' }
@@ -133,22 +134,22 @@ export function businessClient(api: Api, workspaceId?: string) {
     },
     org: async (org: string) => (await inOrg<Overview>(org, ROUTES.overview(org))).org,
     overview: (org: string) => inOrg<Overview>(org, ROUTES.overview(org)),
-    saveSetup: (org: string, progress: Partial<SetupProgress>) => inOrg<SetupProgress>(org, ROUTES.setup(org), json('PUT', progress)),
-    saveBusinessDetails: (org: string, body: { name: string; country: string; billing_email: string; vat_number?: string; po_number?: string }) => inOrg<Org>(org, ROUTES.org(org), json('PATCH', body)),
+    saveSetup: (org: string, progress: Partial<SetupProgress>) => inOrg<SetupProgress>(org, ROUTES.setup(org), jsonInit('PUT', progress)),
+    saveBusinessDetails: (org: string, body: { name: string; country: string; billing_email: string; vat_number?: string; po_number?: string }) => inOrg<Org>(org, ROUTES.org(org), jsonInit('PATCH', body)),
     createVenue: async (_org: string, body: Pick<Venue, 'name' | 'address' | 'time_zone' | 'phone'> & { country?: string }) => {
-      const answer = await call<{ venue: Venue }>(ROUTES.venues, json('POST', {
+      const answer = await call<{ venue: Venue }>(ROUTES.venues, jsonInit('POST', {
         name: body.name, timezone: body.time_zone, country: (body.country ?? 'GB').toUpperCase(), address: body.address ? { line1: body.address } : undefined,
       }));
       return answer.venue;
     },
     saveHours: async (_org: string, venue: string, hours: WeekHours, holidays: Holiday[]) => {
-      await call(ROUTES.hours(venue), json('PUT', hoursBody(hours)));
-      for (const holiday of holidays) await call(ROUTES.hourExceptions(venue), json('POST', exceptionBody(holiday)));
+      await call(ROUTES.hours(venue), jsonInit('PUT', hoursBody(hours)));
+      for (const holiday of holidays) await call(ROUTES.hourExceptions(venue), jsonInit('POST', exceptionBody(holiday)));
       return null;
     },
-    addZone: async (_org: string, venue: string, name: string) => (await call<{ zone: Zone }>(ROUTES.zones, json('POST', { venue_id: venue, name }))).zone,
-    renameZone: async (_org: string, _venue: string, zone: string, name: string) => (await call<{ zone: Zone }>(ROUTES.zone(zone), json('PATCH', { name }))).zone,
-    saveLicence: (_org: string, venue: string, licence: Licence & { rights_confirmed: true }) => call<{ venue_id: string }>(ROUTES.licence(venue), json('PUT', {
+    addZone: async (_org: string, venue: string, name: string) => (await call<{ zone: Zone }>(ROUTES.zones, jsonInit('POST', { venue_id: venue, name }))).zone,
+    renameZone: async (_org: string, _venue: string, zone: string, name: string) => (await call<{ zone: Zone }>(ROUTES.zone(zone), jsonInit('PATCH', { name }))).zone,
+    saveLicence: (_org: string, venue: string, licence: Licence & { rights_confirmed: true }) => call<{ venue_id: string }>(ROUTES.licence(venue), jsonInit('PUT', {
       kind: licence.kind, other_name: licence.other_name ?? null, number: licence.number, expires_on: licence.expires_on, rights_confirmed: licence.rights_confirmed,
     })),
     rules: async (_org: string, venue: string): Promise<ContentRules> => {
@@ -158,83 +159,83 @@ export function businessClient(api: Api, workspaceId?: string) {
     /** `confirm` saves past the server's "under 2 hours of music" warning (ADR-0450). */
     saveRules: async (_org: string, venue: string, rules: ContentRules, confirm = false): Promise<ContentRules> => {
       const [zones, current] = await Promise.all([call<{ zones: { id: string }[] }>(ROUTES.zonesOf(venue)), call<VenueRulesAnswer>(ROUTES.rules(venue))]);
-      await call(`${ROUTES.rules(venue)}${confirm ? '?confirm=true' : ''}`, json('PUT', rulesBody(rules, (zones.zones ?? []).map((zone) => zone.id), current)));
+      await call(`${ROUTES.rules(venue)}${confirm ? '?confirm=true' : ''}`, jsonInit('PUT', rulesBody(rules, (zones.zones ?? []).map((zone) => zone.id), current)));
       const change = blocklistDiff(rules.blocklist, await blocklist(), venue);
-      for (const entry of change.add) await call(ROUTES.blocklist, json('POST', entry));
-      for (const id of change.remove) await call(ROUTES.blocklistEntry(id), json('DELETE'));
+      for (const entry of change.add) await call(ROUTES.blocklist, jsonInit('POST', entry));
+      for (const id of change.remove) await call(ROUTES.blocklistEntry(id), jsonInit('DELETE'));
       return rules;
     },
-    stayOpenLate: (_org: string, venue: string, minutes: number) => call<unknown>(ROUTES.stayLate(venue), json('POST', { minutes })),
+    stayOpenLate: (_org: string, venue: string, minutes: number) => call<unknown>(ROUTES.stayLate(venue), jsonInit('POST', { minutes })),
     /** Opening hours and date exceptions as the server stores them (ADR-0444). */
     hours: (venue: string) => call<HoursAnswer>(ROUTES.hours(venue)),
-    saveWeek: (venue: string, hours: WeekHours) => call<HoursAnswer>(ROUTES.hours(venue), json('PUT', hoursBody(hours))),
-    addException: (venue: string, holiday: Holiday) => call<{ id: string }>(ROUTES.hourExceptions(venue), json('POST', exceptionBody(holiday))),
-    removeException: (venue: string, id: string) => call<{ deleted: string }>(ROUTES.hourException(venue, id), json('DELETE')),
+    saveWeek: (venue: string, hours: WeekHours) => call<HoursAnswer>(ROUTES.hours(venue), jsonInit('PUT', hoursBody(hours))),
+    addException: (venue: string, holiday: Holiday) => call<{ id: string }>(ROUTES.hourExceptions(venue), jsonInit('POST', exceptionBody(holiday))),
+    removeException: (venue: string, id: string) => call<{ deleted: string }>(ROUTES.hourException(venue, id), jsonInit('DELETE')),
     /** Public holidays as suggestions only: nothing changes until one is added as an exception. */
     holidaySuggestions: async (venue: string, country: string, year: number) => (await call<{ suggestions: HolidaySuggestion[] }>(ROUTES.holidaySuggestions(venue, country, year))).suggestions ?? [],
-    closeNow: (venue: string) => call<CloseNowAnswer>(ROUTES.closeNow(venue), json('POST')),
-    setClosingMode: (venue: string, mode: 'natural' | 'exact') => call<{ closing_mode: string }>(ROUTES.closingMode(venue), json('PUT', { closing_mode: mode })),
-    undoCloseNow: (venue: string, id: string) => call<{ id: string; undone: boolean }>(ROUTES.closeNowUndo(venue, id), json('POST')),
+    closeNow: (venue: string) => call<CloseNowAnswer>(ROUTES.closeNow(venue), jsonInit('POST')),
+    setClosingMode: (venue: string, mode: 'natural' | 'exact') => call<{ closing_mode: string }>(ROUTES.closingMode(venue), jsonInit('PUT', { closing_mode: mode })),
+    undoCloseNow: (venue: string, id: string) => call<{ id: string; undone: boolean }>(ROUTES.closeNowUndo(venue, id), jsonInit('POST')),
     zoneState: (zone: string) => call<ZoneDayState>(ROUTES.zoneState(zone)),
     /** Organisation and per-venue meters (ADR-0448); managers only, the server refuses others. */
     usage: () => call<UsageAnswer>(ROUTES.usage),
     slo: (month?: string) => call<SloAnswer>(ROUTES.slo(month)),
-    setAlwaysOpen: (confirmed: boolean) => call<{ always_open_confirmed: boolean }>(ROUTES.alwaysOpen, json('PUT', { confirmed })),
-    unpair: (device: string) => call<null>(ROUTES.unpair(device), json('DELETE')),
-    pair: (body: { code: string; zone_id: string; name: string; replace_device_id?: string }) => call<Device>(ROUTES.pair, json('POST', body)),
+    setAlwaysOpen: (confirmed: boolean) => call<{ always_open_confirmed: boolean }>(ROUTES.alwaysOpen, jsonInit('PUT', { confirmed })),
+    unpair: (device: string) => call<null>(ROUTES.unpair(device), jsonInit('DELETE')),
+    pair: (body: { code: string; zone_id: string; name: string; replace_device_id?: string }) => call<Device>(ROUTES.pair, jsonInit('POST', body)),
     /** The kiosk players this person may see, with their latest health (ADR-0445). */
     kiosks: async (venue?: string) => (await call<{ kiosks: Device[] }>(ROUTES.kiosks(venue))).kiosks,
     /** Open player alerts (ADR-0445 BZ-0445-10): silent, offline, needs a tap, needs pairing, refused copy. */
     zoneAlerts: async (venue?: string) => (await call<{ alerts: ZoneAlert[] }>(ROUTES.zoneAlerts(venue))).alerts,
-    acknowledgeZoneAlert: (id: string) => call<{ id: string }>(ROUTES.zoneAlertAck(id), json('POST')),
+    acknowledgeZoneAlert: (id: string) => call<{ id: string }>(ROUTES.zoneAlertAck(id), jsonInit('POST')),
     schedule: async (zone: string) => scheduleOf(zone, await call<ProgrammeAnswer>(ROUTES.schedule(zone))),
-    saveSchedule: async (zone: string, schedule: ZoneSchedule) => scheduleOf(zone, await call<ProgrammeAnswer>(ROUTES.schedule(zone), json('PUT', programmeBody(schedule.dayparts)))),
+    saveSchedule: async (zone: string, schedule: ZoneSchedule) => scheduleOf(zone, await call<ProgrammeAnswer>(ROUTES.schedule(zone), jsonInit('PUT', programmeBody(schedule.dayparts)))),
     previewApply: (_org: string, body: { venue_ids: string[]; template?: string; dayparts?: Daypart[] }) =>
-      call<ApplyPreview>(ROUTES.scheduleApply, json('POST', { venue_ids: body.venue_ids, dayparts: applyParts(templateParts(body.template, body.dayparts)), preview: true })),
+      call<ApplyPreview>(ROUTES.scheduleApply, jsonInit('POST', { venue_ids: body.venue_ids, dayparts: applyParts(templateParts(body.template, body.dayparts)), preview: true })),
     apply: (_org: string, body: { venue_ids: string[]; template?: string; dayparts?: Daypart[]; versions: Record<string, number> }) =>
-      call<{ applied: number }>(ROUTES.scheduleApply, json('POST', { venue_ids: body.venue_ids, dayparts: applyParts(templateParts(body.template, body.dayparts)), versions: body.versions })),
+      call<{ applied: number }>(ROUTES.scheduleApply, jsonInit('POST', { venue_ids: body.venue_ids, dayparts: applyParts(templateParts(body.template, body.dayparts)), versions: body.versions })),
     command: async (zone: string, command: ZoneCommand, idempotency: string = newKey()) => {
-      const answer = await call<{ applied?: string[]; duplicates?: string[] }>(ROUTES.commands(zone), json('POST', { commands: [commandBody(command, idempotency)] }));
+      const answer = await call<{ applied?: string[]; duplicates?: string[] }>(ROUTES.commands(zone), jsonInit('POST', { commands: [commandBody(command, idempotency)] }));
       return { id: idempotency, accepted: (answer?.applied ?? []).includes(idempotency) || (answer?.duplicates ?? []).includes(idempotency) };
     },
     requests: (zone: string) => call<GuestRequest[]>(ROUTES.requests(zone)),
-    decide: (zone: string, id: string, verdict: 'approve' | 'pass') => call<null>(ROUTES.request(zone, id, verdict), json('POST')),
+    decide: (zone: string, id: string, verdict: 'approve' | 'pass') => call<null>(ROUTES.request(zone, id, verdict), jsonInit('POST')),
     people: async (): Promise<People> => {
       const answer = await call<PeopleAnswer>(ROUTES.people);
       return { members: membersOf(answer), invitations: answer.invitations ?? [], seats: answer.seats };
     },
     invite: (_org: string, body: { email: string; role: Role; venue_ids: string[] | null }) =>
-      call<{ invitation: Invitation; accept_url: string; emailed: boolean }>(ROUTES.invitations, json('POST', body)),
-    setPaidSeats: (paidSeats: number) => call<PeopleAnswer['seats']>(ROUTES.seats, json('PUT', { paid_seats: paidSeats })),
-    revokeInvitation: (id: string) => call<{ revoked: string }>(ROUTES.revokeInvitation(id), json('POST')),
-    acceptInvitation: (token: string, name?: string) => api<{ org_id: string; workspace_id: string }>(ROUTES.acceptInvitation, json('POST', { token, name })),
-    removeMember: (_org: string, id: string) => call<{ removed: string }>(ROUTES.person(id), json('DELETE')),
+      call<{ invitation: Invitation; accept_url: string; emailed: boolean }>(ROUTES.invitations, jsonInit('POST', body)),
+    setPaidSeats: (paidSeats: number) => call<PeopleAnswer['seats']>(ROUTES.seats, jsonInit('PUT', { paid_seats: paidSeats })),
+    revokeInvitation: (id: string) => call<{ revoked: string }>(ROUTES.revokeInvitation(id), jsonInit('POST')),
+    acceptInvitation: (token: string, name?: string) => api<{ org_id: string; workspace_id: string }>(ROUTES.acceptInvitation, jsonInit('POST', { token, name })),
+    removeMember: (_org: string, id: string) => call<{ removed: string }>(ROUTES.person(id), jsonInit('DELETE')),
     isrcTracks: (venue: string) => call<{ tracks: { song_id: string; title: string; artist: string; isrc: string | null }[] }>(ROUTES.isrcTracks(venue)),
-    saveIsrc: (song: string, isrc: string) => call<{ song_id: string; isrc: string | null }>(ROUTES.songIsrc(song), json('PUT', { isrc: isrc.trim() || null })),
+    saveIsrc: (song: string, isrc: string) => call<{ song_id: string; isrc: string | null }>(ROUTES.songIsrc(song), jsonInit('PUT', { isrc: isrc.trim() || null })),
     isrcCoverage: (venue: string) => call<{ tracks: number; with_isrc: number; share: number }>(ROUTES.isrcCoverage(venue)),
     playLogRetention: () => call<{ days: number; default_days: number }>(ROUTES.playLogRetention),
-    setPlayLogRetention: (days: number) => call<{ days: number }>(ROUTES.playLogRetention, json('PUT', { days })),
+    setPlayLogRetention: (days: number) => call<{ days: number }>(ROUTES.playLogRetention, jsonInit('PUT', { days })),
     termsAccess: () => call<TermsAccess>(ROUTES.terms),
-    acceptTerms: () => call<TermsAccess>(`${ROUTES.terms}/accept`, json('POST')),
-    extendLicenceGrace: (venue: string, reason: string) => call<{ extended_until: number }>(ROUTES.licenceExtend(venue), json('POST', { reason })),
+    acceptTerms: () => call<TermsAccess>(`${ROUTES.terms}/accept`, jsonInit('POST')),
+    extendLicenceGrace: (venue: string, reason: string) => call<{ extended_until: number }>(ROUTES.licenceExtend(venue), jsonInit('POST', { reason })),
     exportPlayLog: (venue: string, from: string, to: string) => call<{ filename: string; csv: string }>(ROUTES.playLogExport(venue, from, to)),
-    checkPin: (_org: string, venue: string, pin: string) => call<{ ok: boolean; member_name?: string; role?: Role }>(ROUTES.pinCheck(venue), json('POST', { pin })),
+    checkPin: (_org: string, venue: string, pin: string) => call<{ ok: boolean; member_name?: string; role?: Role }>(ROUTES.pinCheck(venue), jsonInit('POST', { pin })),
     librarySongs: async (_org: string) => (await call<{ songs: LibrarySong[] }>(ROUTES.librarySongs)).songs ?? [],
-    copyFromPersonal: (songIds: string[]) => call<{ copied: number; skipped: number; refused: number; missing: number; song_ids: string[] }>(ROUTES.copyPersonal, json('POST', { song_ids: songIds })),
-    markExplicit: (_org: string, body: { song_ids: string[]; explicit: 'explicit' | 'clean' }) => call<{ updated: number }>(ROUTES.explicitBulk, json('POST', body)),
+    copyFromPersonal: (songIds: string[]) => call<{ copied: number; skipped: number; refused: number; missing: number; song_ids: string[] }>(ROUTES.copyPersonal, jsonInit('POST', { song_ids: songIds })),
+    markExplicit: (_org: string, body: { song_ids: string[]; explicit: 'explicit' | 'clean' }) => call<{ updated: number }>(ROUTES.explicitBulk, jsonInit('POST', body)),
     billingSummary: () => call<BillingSummary>(ROUTES.billing),
-    previewCost: (add: { venues: number; zones: number; seats: number }) => call<CostPreview>(ROUTES.billingPreview, json('POST', add)),
-    savePoNumber: (poNumber: string) => call<{ po_number: string | null }>(ROUTES.billingPoNumber, json('PUT', { po_number: poNumber })),
-    saveCostCentre: (venue: string, costCentre: string) => call<{ venue_id: string; cost_centre: string | null }>(ROUTES.billingCostCentre(venue), json('PUT', { cost_centre: costCentre })),
-    saveCollectionMethod: (method: 'charge_automatically' | 'send_invoice') => call<{ collection_method: string; net_days: number | null }>(ROUTES.billingCollection, json('PUT', { method })),
+    previewCost: (add: { venues: number; zones: number; seats: number }) => call<CostPreview>(ROUTES.billingPreview, jsonInit('POST', add)),
+    savePoNumber: (poNumber: string) => call<{ po_number: string | null }>(ROUTES.billingPoNumber, jsonInit('PUT', { po_number: poNumber })),
+    saveCostCentre: (venue: string, costCentre: string) => call<{ venue_id: string; cost_centre: string | null }>(ROUTES.billingCostCentre(venue), jsonInit('PUT', { cost_centre: costCentre })),
+    saveCollectionMethod: (method: 'charge_automatically' | 'send_invoice') => call<{ collection_method: string; net_days: number | null }>(ROUTES.billingCollection, jsonInit('PUT', { method })),
     costBreakdown: () => call<{ filename: string; csv: string }>(ROUTES.billingBreakdown),
-    startCheckout: (body: CheckoutRequest) => call<CheckoutAnswer>(ROUTES.billingCheckout, json('POST', body)),
-    downgrade: (keepVenueIds: string[], paidZones: Record<string, number> = {}, keepZoneIds: Record<string, string[]> = {}) => call<{ pausing: { venue_id: string; pause_at: number }[] }>(ROUTES.billingDowngrade, json('POST', { keep_venue_ids: keepVenueIds, paid_zones: paidZones, ...(Object.keys(keepZoneIds).length ? { keep_zone_ids: keepZoneIds } : {}) })),
-    resumeVenue: (venue: string) => call<{ venue_id: string; state: string }>(ROUTES.billingResume(venue), json('POST')),
+    startCheckout: (body: CheckoutRequest) => call<CheckoutAnswer>(ROUTES.billingCheckout, jsonInit('POST', body)),
+    downgrade: (keepVenueIds: string[], paidZones: Record<string, number> = {}, keepZoneIds: Record<string, string[]> = {}) => call<{ pausing: { venue_id: string; pause_at: number }[] }>(ROUTES.billingDowngrade, jsonInit('POST', { keep_venue_ids: keepVenueIds, paid_zones: paidZones, ...(Object.keys(keepZoneIds).length ? { keep_zone_ids: keepZoneIds } : {}) })),
+    resumeVenue: (venue: string) => call<{ venue_id: string; state: string }>(ROUTES.billingResume(venue), jsonInit('POST')),
     transfers: () => call<{ organisation_id: string; transfers: VenueTransfer[] }>(ROUTES.billingTransfers),
-    proposeTransfer: (venue: string, target: string) => call<{ transfer: { id: string; state: string } }>(ROUTES.billingTransfers, json('POST', { venue_id: venue, target_organisation_id: target })),
-    answerTransfer: (id: string, action: 'accept' | 'cancel') => call<unknown>(ROUTES.billingTransfer(id, action), json('POST')),
-    completeCheckout: (sessionId: string) => call<{ subscribed: boolean; status: string | null }>(ROUTES.billingCheckoutComplete, json('POST', { session_id: sessionId })),
+    proposeTransfer: (venue: string, target: string) => call<{ transfer: { id: string; state: string } }>(ROUTES.billingTransfers, jsonInit('POST', { venue_id: venue, target_organisation_id: target })),
+    answerTransfer: (id: string, action: 'accept' | 'cancel') => call<unknown>(ROUTES.billingTransfer(id, action), jsonInit('POST')),
+    completeCheckout: (sessionId: string) => call<{ subscribed: boolean; status: string | null }>(ROUTES.billingCheckoutComplete, jsonInit('POST', { session_id: sessionId })),
   };
 }
 

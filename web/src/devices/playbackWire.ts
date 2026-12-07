@@ -1,3 +1,4 @@
+import { randomId } from '../ids';
 import { flagOn } from '../flags';
 import { isOnline } from '../cloud/connection';
 // The playback session's wire shapes, the ADR-0461 envelope check and the small helpers the
@@ -153,7 +154,7 @@ export function neverReached(problem: unknown): boolean {
 /** Said when a press found nobody playing: the session answers `no_speaker` to Play. */
 export const NO_SPEAKER_WORDS = 'Nothing is playing on another device right now. Choose a device to play on.';
 
-export const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+export const newKey = () => (randomId());
 
 /** Where the music is now, worked out from the session's anchor and the server's clock. */
 export function extrapolate(session: SessionState, serverNow: number): number {

@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sayThisTabIsPlaying } from '../state/tabs';
 
@@ -24,10 +25,10 @@ let owner: AudioOwner | null = null;
 let resumeAfter = false;
 let pauseWork: Promise<void> | null = null;
 let intentGeneration = 0;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function changed() {
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** The mix player, once it exists. */

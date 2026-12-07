@@ -12,6 +12,7 @@
  * `expectedMs` is how long one take of a clip should take here, padded, so a seam whose wait is
  * shorter than one take is not started for nothing. */
 
+import { median } from '../analysis/numeric';
 import type { KeyValueStore } from '../stems/gate';
 
 const RENDER_SPEED_IMPLEMENTATION = 'render-speed-v1';
@@ -39,12 +40,6 @@ function defaultStore(): KeyValueStore | null {
     return null;
   }
 }
-
-const median = (values: readonly number[]): number => {
-  const sorted = [...values].sort((one, two) => one - two);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-};
 
 /** What a kept measurement says about this device and renderer now. */
 function renderSpeedState(speed: RenderSpeed | null | undefined, renderer: string, now = Date.now()): RenderSpeedState {

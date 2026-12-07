@@ -16,7 +16,7 @@
 import { errorText, isAbort, isQuota } from '../../errors';
 import { fileSha256 } from '../../media/identity';
 import record from './artefact.json';
-import { observable, type Observable } from './observable';
+import { observable, type Observable } from '../../store';
 import { SPLEETER_SEGMENT_SAMPLES } from './spleeter';
 
 export type StemName = 'drums' | 'bass' | 'other' | 'vocals';

@@ -1,3 +1,4 @@
+import { randomId } from '../ids';
 import { fetchBytes } from '../api';
 import { flagOn } from '../flags';
 import type { ListeningEventKind } from './types';
@@ -7,14 +8,7 @@ import type { ListeningEventKind } from './types';
  * audition or the Studio. Nothing here can throw, wait or change what's playing: each report is sent
  * and forgotten, and a server that doesn't collect it (off, or older) is simply ignored. */
 
-const SESSION = (() => {
-  try {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  } catch {
-    /* fall through */
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-})();
+const SESSION = randomId();
 
 const seconds = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.round(value * 10) / 10) : 0);
 

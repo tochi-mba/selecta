@@ -3,6 +3,7 @@
 // code and the zone planner's next approved request. Every path is a route the server registers
 // (tests/test_business_client_routes.py reads this file).
 
+import { jsonInit } from '../../api';
 import type { Api } from '../../cloud/api';
 
 export type RoomMode = 'staff_approve' | 'auto_accept' | 'off';
@@ -20,7 +21,6 @@ export type ScreenCode = { on: boolean; code: string | null; changes_at: number 
 export type NextRequest = { id: string; song_id: string; title: string; artist: string; votes: number; swapped: boolean; local_song_id: number | null };
 
 const enc = encodeURIComponent;
-const post = (body: unknown = {}): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
 
 export const ROOM_ROUTES = {
   room: (zone: string) => `/zones/${enc(zone)}/room`,
@@ -63,20 +63,20 @@ export function roomsClient(api: Api, workspaceId: string) {
   return {
     room: (zone: string) => call<RoomView>(ROOM_ROUTES.room(zone)),
     change: (zone: string, change: RoomChange) => call<RoomView>(ROOM_ROUTES.room(zone), { method: 'PATCH', body: JSON.stringify(change) }),
-    rotate: (zone: string) => call<{ code: string; join_path: string; warning: string }>(ROOM_ROUTES.rotate(zone), post()),
-    pause: (zone: string) => call<unknown>(ROOM_ROUTES.pause(zone), post()),
-    resume: (zone: string) => call<unknown>(ROOM_ROUTES.resume(zone), post()),
-    remove: (zone: string, guest: string) => call<unknown>(ROOM_ROUTES.remove(zone, guest), post()),
-    ban: (zone: string, guest: string, length: 'day' | 'week') => call<unknown>(ROOM_ROUTES.ban(zone, guest), post({ length })),
+    rotate: (zone: string) => call<{ code: string; join_path: string; warning: string }>(ROOM_ROUTES.rotate(zone), jsonInit('POST', {})),
+    pause: (zone: string) => call<unknown>(ROOM_ROUTES.pause(zone), jsonInit('POST', {})),
+    resume: (zone: string) => call<unknown>(ROOM_ROUTES.resume(zone), jsonInit('POST', {})),
+    remove: (zone: string, guest: string) => call<unknown>(ROOM_ROUTES.remove(zone, guest), jsonInit('POST', {})),
+    ban: (zone: string, guest: string, length: 'day' | 'week') => call<unknown>(ROOM_ROUTES.ban(zone, guest), jsonInit('POST', { length })),
     print: (venue: string) => call<PrintSheet>(ROOM_ROUTES.print(venue)),
     screenCode: (zone: string) => call<ScreenCode>(ROOM_ROUTES.screenCode(zone)),
     next: async (zone: string) => (await call<{ request: NextRequest | null }>(ROOM_ROUTES.next(zone))).request,
     social: (zone: string) => call<SocialView>(ROOM_ROUTES.social(zone)),
     changeSocial: (zone: string, change: Partial<SocialSettings>) => call<SocialView>(ROOM_ROUTES.social(zone), { method: 'PATCH', body: JSON.stringify(change) }),
-    startRound: (zone: string) => call<RoundView>(ROOM_ROUTES.rounds(zone), post()),
-    cancelRound: (zone: string, round: string) => call<RoundView>(ROOM_ROUTES.cancelRound(zone, round), post()),
+    startRound: (zone: string) => call<RoundView>(ROOM_ROUTES.rounds(zone), jsonInit('POST', {})),
+    cancelRound: (zone: string, round: string) => call<RoundView>(ROOM_ROUTES.cancelRound(zone, round), jsonInit('POST', {})),
     recap: (zone: string) => call<{ lines: string[] }>(ROOM_ROUTES.recap(zone)),
-    pairScreen: (zone: string, code: string) => call<{ screens: SocialScreen[] }>(ROOM_ROUTES.displays(zone), post({ pairing_code: code })),
+    pairScreen: (zone: string, code: string) => call<{ screens: SocialScreen[] }>(ROOM_ROUTES.displays(zone), jsonInit('POST', { pairing_code: code })),
     unpairScreen: (zone: string, display: string) => call<{ screens: SocialScreen[] }>(ROOM_ROUTES.display(zone, display), { method: 'DELETE' }),
     clearDedication: (zone: string, request: string) => call<unknown>(ROOM_ROUTES.dedication(zone, request), { method: 'DELETE' }),
   };

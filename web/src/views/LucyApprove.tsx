@@ -1,8 +1,9 @@
+import { randomId } from '../ids';
 import { countOf } from '../ui/format';
 import { errorText } from '../errors';
 import { useEffect, useRef, useState } from 'react';
 import { answerWithin, ApiError, problemKind } from '../api';
-import { lucy, lucyTransport, newId } from '../lucy/client';
+import { lucy, lucyTransport } from '../lucy/client';
 import type { CommitNote } from '../lucy/reducer';
 import type { Approval, ApproveAction, Commit, Revision } from '../lucy/types';
 import { success } from '../feel/haptics';
@@ -225,7 +226,7 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
     }
     const asked = pending.current?.token === chosen.token
       ? pending.current
-      : { key: newId(), token: chosen.token, action: chosen.action, revision: revision.id };
+      : { key: randomId(), token: chosen.token, action: chosen.action, revision: revision.id };
     pending.current = asked;
     writePending(asked);
     confirmedHere.current.add(asked.key);

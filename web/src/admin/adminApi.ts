@@ -1,3 +1,5 @@
+import { jsonInit } from '../api';
+import { randomId } from '../ids';
 import { relativeTime, userLocale } from '../ui/format';
 // The admin console's side of the admin API: an admin session, then requests that carry it.
 //
@@ -83,11 +85,11 @@ export function adminFetch(token: TokenSource, session: string, origin = apiOrig
 
 /** A fresh idempotency key: one per press, so a double press or a retry does one thing. */
 export function pressKey() {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return randomId();
 }
 
 export function post(body: unknown, key?: string): RequestInit {
-  return { method: 'POST', body: JSON.stringify(body), headers: { 'Idempotency-Key': key ?? pressKey() } };
+  return jsonInit('POST', body, { 'Idempotency-Key': key ?? pressKey() });
 }
 
 /** How old a number is, in the reader's language: "just now", "4 minutes ago", "2 hours ago". */

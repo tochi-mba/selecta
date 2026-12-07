@@ -1,6 +1,7 @@
+import { randomId } from '../ids';
 import { answerWithin, ApiError } from '../api';
 import type { PlayerLike } from '../playerContract';
-import { lucy, newId } from './client';
+import { lucy } from './client';
 import { runOnPage, type RunAnswer } from './runOnPage';
 import type { ActionOptionId, ActionRefusalCode, ChatAction } from './types';
 
@@ -99,7 +100,7 @@ async function sendHeld(id: string, held: Held, send: () => Promise<ChatAction>)
  * `fresh` starts a new one, for Try again after the server said it failed. */
 export async function sendAccept(action: ChatAction, option?: ActionOptionId, fresh = false): Promise<Sent> {
   const was = heldFor(action.id);
-  const held: Held = !fresh && was?.op === 'accept' && was.option === option ? was : { op: 'accept', key: newId(), option };
+  const held: Held = !fresh && was?.op === 'accept' && was.option === option ? was : { op: 'accept', key: randomId(), option };
   const sent = await sendHeld(action.id, held, () => lucy.acceptAction(action.id, option ? { idempotency_key: held.key, option } : { idempotency_key: held.key }));
   // the page still has its own part to do: the key stays until `/done` is answered
   if (sent.kind === 'done' && !needsPage(sent.action)) release(action.id);
@@ -108,7 +109,7 @@ export async function sendAccept(action: ChatAction, option?: ActionOptionId, fr
 
 export async function sendUndo(action: ChatAction): Promise<Sent> {
   const was = heldFor(action.id);
-  const held: Held = was?.op === 'undo' ? was : { op: 'undo', key: newId() };
+  const held: Held = was?.op === 'undo' ? was : { op: 'undo', key: randomId() };
   const sent = await sendHeld(action.id, held, () => lucy.undoAction(action.id, { idempotency_key: held.key }));
   if (sent.kind === 'done') release(action.id);
   return sent;
@@ -135,7 +136,7 @@ export async function finishOnPage(action: ChatAction, player: PlayerLike | null
   let ran = was?.ran;
   if (!ran) {
     ran = action.run_on_page ? await runOnPage(action.run_on_page, player) : { outcome: 'failed', message: 'There was nothing for this page to do.' };
-    hold(action.id, { ...(was ?? { op: 'accept', key: newId() }), ran });
+    hold(action.id, { ...(was ?? { op: 'accept', key: randomId() }), ran });
   }
   const told = ran;
   try {

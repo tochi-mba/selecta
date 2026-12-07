@@ -1,3 +1,4 @@
+import { randomId } from '../ids';
 import { isAbort } from '../errors';
 import { assertNoPath } from './identity';
 import { TAGS_READ } from './tags';
@@ -101,7 +102,7 @@ export const patientRetry: RetryPolicy = async (work, { signal, onWait } = {}) =
 type Pending = { name: string; key: string; ref: Candidate['ref']; entry: SongRegistration; sessionFile?: File; source?: SongSource };
 
 function newImportId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return randomId();
 }
 
 export async function runJournalled(options: ImportOptions & { journal: ImportJournal }): Promise<ImportSummary> {

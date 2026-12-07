@@ -11,6 +11,7 @@
  * the capability roster shows.
  */
 
+import { changes } from '../../../store';
 import { BROWSER_BEATS_IMPLEMENTATION, NEURAL_BEATS_IMPLEMENTATION } from '../deviceAnalysisIds';
 import type { StemModelManager } from '../../stems/model';
 import { BEAT_MODEL_ARTEFACT, BEATS_LICENCE_RECORD, beatModelManager, beatModelVerifiedHere } from './model';
@@ -136,17 +137,16 @@ interface ChooseOptions {
 }
 
 let shared: StemModelManager | null = null;
-const sharedListeners = new Set<() => void>();
+const sharedListeners = changes();
 /** The beat model's manager once the profiler has asked for it, for the Activity drawer. */
 export const beatModelNow = (): StemModelManager | null => shared;
 export function onBeatModel(listener: () => void): () => void {
-  sharedListeners.add(listener);
-  return () => { sharedListeners.delete(listener); };
+  return sharedListeners.subscribe(listener);
 }
 function sharedManager(): StemModelManager {
   if (!shared) {
     shared = beatModelManager();
-    for (const listener of [...sharedListeners]) listener();
+    sharedListeners.emit();
   }
   return shared;
 }

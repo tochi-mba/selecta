@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { errorText } from '../errors';
 import { useSyncExternalStore } from 'react';
 
@@ -28,10 +29,10 @@ const KEEP = 30;
 let nextId = 1;
 let entries: ActivityEntry[] = [];
 let unseen = 0;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function changed() {
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 export function recordActivity(message: string, options: { tone?: ActivityTone; scope?: string | null; undo?: ActivityEntry['undo'] } = {}): number {
@@ -158,10 +159,7 @@ export function activityEntries(): ActivityEntry[] {
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.subscribe(listener);
 }
 
 export function useActivity(): ActivityEntry[] {

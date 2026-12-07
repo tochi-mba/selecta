@@ -1,3 +1,4 @@
+import { hex } from '../../ids';
 // The kiosk's saved horizon (ADR-0446 "The kiosk cache"). Files are keyed by artifact key plus
 // checksum, never by URL, and live in IndexedDB; every access is wrapped so a browser without it
 // (or one that throws in a private window) falls back to memory. The device cap is enforced by
@@ -120,7 +121,7 @@ async function subtleSha256(blob: Blob): Promise<string | null> {
   try {
     if (typeof crypto === 'undefined' || !crypto.subtle || typeof blob.arrayBuffer !== 'function') return null;
     const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
-    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    return hex(digest);
   } catch {
     return null;
   }

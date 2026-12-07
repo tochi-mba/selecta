@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { bytesSha256 } from './identity';
 import { cacheRead, MediaStore, readSongBytes } from './store';
 import { TAGS_READ } from './tags';
@@ -167,19 +168,18 @@ export type SourceBook = {
 
 export function makeSourceBook(): SourceBook {
   const entries = new Map<number, SourceEntry>();
-  const watchers = new Set<() => void>();
+  const watchers = changes();
   return {
     get: (songId) => entries.get(songId),
     set(songId, entry) {
       const before = entries.get(songId);
       if (before && JSON.stringify(before) === JSON.stringify(entry)) return;
       entries.set(songId, entry);
-      for (const watch of watchers) watch();
+      watchers.emit();
     },
     all: () => entries,
     subscribe(watch) {
-      watchers.add(watch);
-      return () => { watchers.delete(watch); };
+      return watchers.subscribe(watch);
     },
   };
 }

@@ -1,3 +1,4 @@
+import { randomId } from '../ids';
 import { errorText } from '../errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { problemKind, ProblemKind } from '../api';
@@ -71,12 +72,10 @@ export function useLoaded<T>(
   return { ...(entry.key === key ? entry.value : INITIAL), retry: run };
 }
 
-let counter = 0;
 
 /** Names one press of a button. Sending the same name again gets the first answer back, so retrying
  * after a lost reply can't do the thing twice. */
 export function operationId(what: string): string {
-  counter += 1;
-  const unique = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${counter}`;
+  const unique = randomId();
   return `${what}-${unique}`;
 }

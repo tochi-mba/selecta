@@ -1,3 +1,4 @@
+import { randomId } from '../ids';
 // ADR-0475 F, one device, many tabs: the server decides which device plays, and this decides
 // which tab of that device makes the sound. Two tabs of one browser share one device id, so
 // without this both could take the speaker's part and play at once (an echo; reproduced with
@@ -25,7 +26,7 @@ export function tabLog(...words: unknown[]): void {
 
 /** This page, among the tabs of this browser: a take from this same page (the hosted mix taking
  * the sound from the browser mix beside it) is not "another tab". */
-const PAGE = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const PAGE = randomId();
 
 /** How recent a 'released' message must be to explain the lock coming free. */
 const RELEASED_WITHIN_MS = 10_000;

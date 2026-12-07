@@ -1,9 +1,10 @@
+import { randomId } from '../ids';
 import { errorText } from '../errors';
 import { KeyboardEvent, memo, ReactNode, RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { answerWithin, ApiError, MixData, problemKind, ProblemKind } from '../api';
 import { useApi } from '../requestContext';
 import { confirmExtraUsage, useLucyUsage } from '../cloud/lucyUsage';
-import { lucy, lucyTransport, newId } from '../lucy/client';
+import { lucy, lucyTransport } from '../lucy/client';
 import { useLucyHost } from '../lucy/LucyHost';
 import { isRunActive } from '../lucy/reducer';
 import type { ConversationScope, LucyStatus, Selection } from '../lucy/types';
@@ -280,7 +281,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
         navigate(`/mixes/lucy/${made.id}${window.location.search}`, { replace: true });
       }
       const again = attempt.current?.conversation === id && attempt.current.text === text ? attempt.current : null;
-      const mine = again ?? { conversation: id, clientId: newId(), text };
+      const mine = again ?? { conversation: id, clientId: randomId(), text };
       attempt.current = mine;
       // A send that never answers must not leave "Sending…" for ever: after the limit it reads as
       // "didn't answer" and Send works again with the same client id, so the server never takes it
@@ -346,7 +347,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
   const askLucy = useRef<(text: string) => Promise<void>>(async () => {});
   askLucy.current = async (text: string) => {
     if (!conversation) return;
-    const accepted = await answerWithin(lucy.sendTurn(conversation, { client_id: newId(), text, expected_revision: view.proposal?.currentId ?? null }));
+    const accepted = await answerWithin(lucy.sendTurn(conversation, { client_id: randomId(), text, expected_revision: view.proposal?.currentId ?? null }));
     sticky.sent();
     setPending({ conversation, text, state: 'sent', turn: accepted.turn.id });
   };

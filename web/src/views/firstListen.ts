@@ -1,3 +1,4 @@
+import { pairKey } from '../ids';
 import { useSyncExternalStore } from 'react';
 import type { MixItem } from '../api';
 import { onHandoffHeard, type HandoffHeard } from '../audio/handoffHeard';
@@ -113,7 +114,6 @@ export function noteBlendRated(seamKey: string | null | undefined, rating: strin
   tell();
 }
 
-const pairKey = (from: number, to: number) => `${from}>${to}`;
 
 /** The planner's own score for each hand-off of a mix it just planned (first_listen.py). */
 export function noteSeamScores(seams: readonly Partial<SeamScore>[] | null | undefined): void {

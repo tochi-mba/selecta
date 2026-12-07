@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { useSyncExternalStore } from 'react';
 
 /** Any page can ask for the music terms, optionally at one term. The app shell owns the one dialog,
@@ -13,10 +14,10 @@ type GlossaryRequest = {
 };
 
 let current: GlossaryRequest = { open: false, term: null, asked: 0 };
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function changed() {
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 export function openGlossary(term?: string | null) {
@@ -31,10 +32,7 @@ export function closeGlossary() {
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.subscribe(listener);
 }
 
 export function useGlossaryRequests(): GlossaryRequest {

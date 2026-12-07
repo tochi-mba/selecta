@@ -1,3 +1,4 @@
+import { jsonInit } from '../api';
 import { isAbort } from '../errors';
 import type { Request } from '../api';
 import { assertNoPath, fileSha256, normalise } from './identity';
@@ -147,11 +148,7 @@ export async function noteSource(store: MediaStore, songId: number, source: Song
 
 /** Metadata-only JSON mutation through the injected client. FastAPI must see JSON; relying on
  * the browser's text/plain default would turn an otherwise valid import into a 422. */
-export const postJson = <T>(request: Request, path: string, body: unknown): Promise<T> => request<T>(path, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify(body),
-});
+export const postJson = <T>(request: Request, path: string, body: unknown): Promise<T> => request<T>(path, jsonInit('POST', body));
 
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.');

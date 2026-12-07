@@ -1,3 +1,4 @@
+import { pairKey } from '../ids';
 import { countOf } from '../ui/format';
 import { errorText } from '../errors';
 import { flagOn } from '../flags';
@@ -794,8 +795,8 @@ function MixView(props: ViewProps) {
   const reviewNotice = (
     <RenderReviewNotice
       review={props.renderReview}
-      onPreviewAffected={(pairKey) => {
-        const idx = mix.findIndex((item, i) => i > 0 && `${mix[i - 1].song_id}>${item.song_id}` === pairKey);
+      onPreviewAffected={(affected) => {
+        const idx = mix.findIndex((item, i) => i > 0 && pairKey(mix[i - 1].song_id, item.song_id) === affected);
         if (idx > 0) { setInspectorTab('listen'); setHearNow(true); selectSeamAt(idx); }
       }}
       onDismiss={() => {
