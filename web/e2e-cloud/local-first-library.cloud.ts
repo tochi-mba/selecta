@@ -21,8 +21,8 @@ const CHIP = { 'library.places': false };
 
 test('a grandfathered account sees hosted copies, songs on its other devices and songs on none', async ({ page, request }) => {
   const user = listener('lf-library-hosted');
-  // "Song 1.wav" is a hosted copy; the catalogue's "Song 1" is that song by its exact name
-  await seeded(request, user, { songs: 1, local_songs: 3, local_titles: ['Song 1', 'Away song', 'Lost song'], local_absent: 1 });
+  // "Song 1.wav" is a hosted copy that joined the catalogue as an accepted upload does
+  await seeded(request, user, { songs: 1, catalogue: true, local_songs: 2, local_titles: ['Away song', 'Lost song'], local_absent: 1 });
   await openLocalFirst(page, user, '/library', { hosted: true });
 
   // each row's place chip (PlaceChip.tsx) names where the song is kept

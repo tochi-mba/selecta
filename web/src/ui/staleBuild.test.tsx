@@ -37,6 +37,30 @@ describe('a deploy under an open tab (gap 4)', () => {
     expect(await screen.findByText('SelectaDJ has been updated.', {}, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
   });
+
+  it('with no connection, says the page needs the internet, not that SelectaDJ was updated', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      const Page = lazyPage(() => Promise.reject(gone()));
+      render(<Suspense fallback={<p>Loading</p>}><Page /></Suspense>);
+      expect(await screen.findByText('This page needs the internet.', {}, { timeout: 3000 })).toBeTruthy();
+      expect(screen.queryByText('SelectaDJ has been updated.')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    } finally {
+      online.mockRestore();
+    }
+  });
+
+  it('treats an import that comes back empty as a page file that did not arrive, never a crash', async () => {
+    // Vite's preload helper resolves to nothing when its error event is cancelled
+    const load = vi.fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ default: () => <p>The page</p> });
+    const Page = lazyPage(load as unknown as () => Promise<{ default: () => null }>);
+    render(<Suspense fallback={<p>Loading</p>}><Page /></Suspense>);
+    expect(await screen.findByText('The page', {}, { timeout: 3000 })).toBeTruthy();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('a page that stops drawing (gap 5)', () => {

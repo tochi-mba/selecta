@@ -7,14 +7,15 @@ export function listener(name: string) {
   return `${name}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** Sign `user` up with `songs` ready songs, and open the site signed in as them. */
+/** Sign `user` up with `songs` ready songs, and open the site signed in as them. Each song joins
+ * the catalogue as an accepted upload does (`catalogue`), so the Library lists it. */
 export async function signedIn(
   page: Page,
   request: APIRequestContext,
   user: string,
-  { songs = 0, seconds = 4, path = '/', realProxy = false } = {},
+  { songs = 0, seconds = 4, path = '/', realProxy = false, catalogue = true } = {},
 ) {
-  const seeded = await request.post('/test/seed', { data: { user, songs, seconds, real_proxy: realProxy } });
+  const seeded = await request.post('/test/seed', { data: { user, songs, seconds, real_proxy: realProxy, catalogue } });
   expect(seeded.ok(), await seeded.text()).toBeTruthy();
   await page.addInitScript((name) => localStorage.setItem('selecta-e2e-user', name), user);
   await page.goto(path);

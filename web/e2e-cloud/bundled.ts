@@ -7,6 +7,8 @@ export async function bundleOf(entry: string, name: string): Promise<string> {
   const built = await build({
     configFile: false,
     logLevel: 'silent',
+    // a library build leaves process.env.NODE_ENV in place, and a page has no `process`
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     build: {
       write: false,
       minify: false,

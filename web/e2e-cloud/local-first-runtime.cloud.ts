@@ -72,7 +72,8 @@ test('the runtime plays a mixed-source set through a scheduled seam', async ({ p
   expect(seam.degraded.map((step) => step.instead)).toContain('fade');
   expect(seam.startSeconds).toBeGreaterThanOrEqual(30);
   expect(seam.events).toEqual(expect.arrayContaining(['b:start', 'a:gain', 'b:gain', 'a:stop']));
-  expect(seam.implementation).toContain('browser-seam-script-v1');
+  // the labelled fade is the seam windows' own equal-power crossfade (dsp/seams.ts), not a scripted move
+  expect(seam.implementation).toBe('scripted-seam-windows-v1+equal-power-crossfade-v1');
   expect(planned.nextReady).toBe(true);
   expect(planned.seamAt).toBe(seam.startSeconds);
 

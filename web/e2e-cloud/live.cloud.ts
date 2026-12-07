@@ -47,7 +47,7 @@ test('the cloud site only talks to its allowlisted origins', async ({ page, requ
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   }
   await goTo(page, 'Library');
-  await expect(page.getByText('Song 2.wav').first()).toBeVisible();
+  await expect(page.locator('li.song-row', { hasText: 'Song 2' }).first()).toBeVisible();
   expect(elsewhere).toEqual([]);
 });
 

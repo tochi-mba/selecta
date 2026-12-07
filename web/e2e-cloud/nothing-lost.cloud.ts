@@ -64,6 +64,18 @@ async function setOffline(page: Page, context: BrowserContext, offline: boolean)
   await context.setOffline(offline);
 }
 
+/** Waits until the app-shell worker keeps every script and style the build lists
+ * (shell-files.json), so a page never opened online still opens offline. */
+async function shellKept(page: Page) {
+  await expect.poll(() => page.evaluate(async () => {
+    const listed = ((await (await fetch('/shell-files.json')).json()).files as string[]);
+    const cache = await caches.open('selectadj-cloud-shell');
+    let missing = 0;
+    for (const file of listed) if (!(await cache.match(file, { ignoreVary: true }))) missing += 1;
+    return missing;
+  }), { timeout: 60_000 }).toBe(0);
+}
+
 /** Resolves once the account's holdings say a device holds songs: a first visit reports this
  * device's songs only after it registers, and Play before that finds no device to play on
  * (to-do T-20261125-de03). Start it before the page opens. */
@@ -257,6 +269,7 @@ test.describe('nothing is lost when something interrupts SelectaDJ', () => {
     // the app-shell worker took control and the catalogue is kept
     await expect.poll(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration('/'))?.active)), { timeout: 30_000 }).toBe(true);
     await page.reload();
+    await shellKept(page);
     await expect(page.getByText('Offline one').first()).toBeVisible();
 
     await setOffline(page, context, true);
@@ -300,7 +313,7 @@ test.describe('nothing is lost when something interrupts SelectaDJ', () => {
     await expect(page.getByRole('button', { name: 'Pause' }).first()).toBeVisible();
   });
 
-  test('make or edit a mix offline: My Mixes says Waiting to sync, and it is sent on reconnect', async ({ page, context, request }) => {
+  test('make a mix offline: it plays, My Mixes shows it as the current mix, and it is kept once back online', async ({ page, context, request }) => {
     const user = listener('nl-outbox');
     const made = await seeded(request, user, { local_songs: 2, local_titles: ['Queue one', 'Queue two'] });
     await asLocalFirst(page, user);
@@ -309,24 +322,23 @@ test.describe('nothing is lost when something interrupts SelectaDJ', () => {
     await page.goto('/mixes/mine');
     await expect(page.getByRole('heading', { name: 'My Mixes' })).toBeVisible();
     await held;
+    await shellKept(page);
 
     await setOffline(page, context, true);
     await page.goto('/mixes').catch(() => undefined);
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Make a Mix', exact: true }).click().catch(() => undefined);
     await page.getByRole('button', { name: 'Play', exact: true }).click();
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My Mixes' }).click().catch(async () => { await page.goto('/mixes/mine'); });
-    await expect(page.getByText('Waiting to sync').first()).toBeVisible({ timeout: 30_000 });
-    // the row says where the mix is kept until then (33031504's words)
-    await expect(page.getByText('Saved on this device', { exact: true }).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/listen$/);
+    // the one shell's mixer (cloud.one_shell): the mix made offline is the current mix
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My Mixes' }).click();
+    const current = page.getByRole('region', { name: 'Current mix' });
+    await expect(current.getByRole('heading', { name: 'Queue one to Queue two' })).toBeVisible({ timeout: 30_000 });
 
     await setOffline(page, context, false);
-    await expect(page.getByText('Waiting to sync')).toHaveCount(0, { timeout: 60_000 });
-    const recipes = await page.evaluate(async () => {
-      const user = localStorage.getItem('selecta-e2e-user');
-      const account = await (await fetch('/api/account', { headers: { authorization: `Bearer e2e:${user}` } })).json();
-      const answer = await fetch('/api/local-media/recipes', { headers: { authorization: `Bearer e2e:${user}`, 'x-workspace-id': account.workspace.id } });
-      return (await answer.json()).recipes as unknown[];
-    });
-    expect(recipes.length).toBeGreaterThanOrEqual(1);
+    await expect(page.getByRole('status').filter({ hasText: 'You’re offline.' })).toHaveCount(0, { timeout: 30_000 });
+    // nothing lost: a reload once back online still finds it, kept on the server (with nothing
+    // playing after the reload, it is listed with the drafts)
+    await page.reload();
+    await expect(page.getByRole('main').getByText('Queue one to Queue two').first()).toBeVisible({ timeout: 30_000 });
   });
 });

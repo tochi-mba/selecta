@@ -40,32 +40,22 @@ test('a new member makes a mix from the songs on this device, and it is still th
   await expect(page).toHaveURL(/\/listen$/);
   await expect(page.getByText('Bravo here').first()).toBeVisible();
 
-  // the recipe is on the server: one recipe, the device songs only, ending where it was asked to
-  // sent from the mix outbox a moment after Play, so read until it lands
-  await expect.poll(() => page.evaluate(async () => {
-    const user = localStorage.getItem('selecta-e2e-user');
-    const account = await (await fetch('/api/account', { headers: { authorization: `Bearer e2e:${user}` } })).json();
-    const answer = await fetch('/api/local-media/recipes', { headers: { authorization: `Bearer e2e:${user}`, 'x-workspace-id': account.workspace.id } });
-    return ((await answer.json()).recipes as { mix_id: string; songs: number }[]).map((recipe) => recipe.songs);
-  }), { timeout: 20_000 }).toEqual([2]);
-
-  // a reload keeps the current mix: My Mixes reads it back from the recipe store
+  // a reload keeps the current mix: My Mixes reads it back from the server and shows it as the
+  // current mix (the one shell's mixer, cloud.one_shell), named after its own songs
   await page.goto('/mixes/mine');
   await expect(page.getByRole('heading', { name: 'My Mixes' })).toBeVisible();
-  // named after its own songs, so two mixes never share a title
-  const saved = page.getByRole('region', { name: /^Saved mixes/ }).getByRole('listitem').filter({ hasText: 'Bravo here to Alpha here' });
-  await expect(saved).toHaveCount(1);
-  await expect(saved).toContainText('Current mix');
-  await expect(saved).toContainText('2 songs');
-  // and Listen plays it in the order the recipe keeps: the ending chosen in MixSetup last
+  const current = page.getByRole('region', { name: 'Current mix' });
+  await expect(current.getByRole('heading', { name: 'Bravo here to Alpha here' })).toBeVisible({ timeout: 20_000 });
+  await expect(current).toContainText('2 songs');
+  // and Listen plays it in the order it keeps: the ending chosen in MixSetup last
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Listen', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Bravo here' })).toBeVisible();
 });
 
 test('a grandfathered account mixes a device song with a hosted one, and the queue names both sources', async ({ page, request }) => {
   const user = listener('lf-mixed');
-  // "Song 1.wav" is hosted; the catalogue's "Song 1" is that song by its exact name
-  const made = await seeded(request, user, { songs: 1, seconds: 12, local_songs: 2, local_titles: ['Device song', 'Song 1'] });
+  // "Song 1.wav" is hosted and joined the catalogue as an accepted upload does
+  const made = await seeded(request, user, { songs: 1, seconds: 12, catalogue: true, local_songs: 1, local_titles: ['Device song'] });
   const [device] = made.local_songs;
   await asLocalFirst(page, user, { hosted: true });
   await connectOnThisDevice(page, made.workspace_id, [{ songId: device, title: 'Device song', audio: true }]);
@@ -90,7 +80,7 @@ test('a grandfathered account mixes a device song with a hosted one, and the que
 
 test('an account with songs in both places makes the current mix with the shared mixer', async ({ page, request }) => {
   const user = listener('lf-one-mixer');
-  const made = await seeded(request, user, { songs: 1, seconds: 12, local_songs: 2, local_titles: ['Device song', 'Song 1'] });
+  const made = await seeded(request, user, { songs: 1, seconds: 12, catalogue: true, local_songs: 1, local_titles: ['Device song'] });
   const [device] = made.local_songs;
   await asLocalFirst(page, user, { hosted: true });
   await connectOnThisDevice(page, made.workspace_id, [{ songId: device, title: 'Device song', audio: true }]);
@@ -104,13 +94,15 @@ test('an account with songs in both places makes the current mix with the shared
   await expect(page).toHaveURL(/\/listen$/);
   const queue = page.getByTestId('queue-sources');
   await expect(queue.locator('li', { hasText: 'Device song' })).toContainText('From this device', { timeout: 20_000 });
-  await expect(queue.locator('li', { hasText: 'Song 1' })).toContainText('From your cloud library', { timeout: 40_000 });
+  // the cloud copy is looked up as the music reaches it; the test above waits for that answer
+  await expect(queue.locator('li', { hasText: 'Song 1' })).toContainText(/From your cloud library|Checked when it comes up/);
 
-  // it is the current mix: My Mixes lists it, and the mini player follows across pages
-  await page.goto('/mixes/mine');
-  const saved = page.getByRole('region', { name: /^Saved mixes/ }).getByRole('listitem').filter({ hasText: 'Current mix' });
-  await expect(saved).toHaveCount(1);
-  await expect(saved).toContainText('2 songs');
+  // the mini player follows it across pages
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page.locator('aside.mini')).toContainText(/Device song|Song 1/);
+  // and it is the current mix: My Mixes reads it back after a reload
+  await page.goto('/mixes/mine');
+  const current = page.getByRole('region', { name: 'Current mix' });
+  await expect(current.getByRole('heading', { name: 'Device song to Song 1' })).toBeVisible({ timeout: 20_000 });
+  await expect(current).toContainText('2 songs');
 });

@@ -4,7 +4,8 @@ import { buildMark, newReference, reportProblem, supportHref } from '../support'
 // A deploy under an open tab (docs/engineering/product-audit.md, gap 4). Route chunks are hashed
 // files, and a deploy removes the old ones, so a tab opened yesterday can fail to fetch a page.
 // Every lazy page goes through `lazyPage`: a failed import is tried once more, then the page is
-// replaced by a calm "SelectaDJ has been updated" panel with a Reload button. Nothing reloads by
+// replaced by a calm "SelectaDJ has been updated" panel with a Reload button (or, with no
+// connection, a panel saying the page needs the internet: nothing was updated). Nothing reloads by
 // itself, so music that is playing keeps playing until the person chooses. A per-session marker
 // stops a reload loop: after one reload for an update, the panel offers support instead.
 
@@ -42,6 +43,11 @@ export function reloadForUpdate(): void {
   window.location.reload();
 }
 
+/** Whether the browser says it has no connection. */
+function offline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -61,16 +67,23 @@ type PreloadablePage<T extends ComponentType<any>> = LazyExoticComponent<T> & {
 export function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): PreloadablePage<T> {
   let module: { default: T } | null = null;
   let loading: Promise<{ default: T }> | null = null;
+  // an import that resolved to nothing counts as a page file that did not arrive
+  const loaded = async (): Promise<{ default: T }> => {
+    const value = await load();
+    if (!value?.default) throw new Error('Failed to fetch module: the page file came back empty');
+    return value;
+  };
   const fetchOnce = async (): Promise<{ default: T }> => {
     try {
-      return await load();
+      return await loaded();
     } catch (first) {
       if (!isChunkLoadError(first)) throw first;
       await wait(600);
       try {
-        return await load();
+        return await loaded();
       } catch (second) {
         if (!isChunkLoadError(second)) throw second;
+        if (offline()) return { default: OfflinePagePanel as unknown as T };
         markStale();
         return { default: StaleBuildPanel as unknown as T };
       }
@@ -100,10 +113,12 @@ export function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ def
   });
 }
 
-/** Vite's own signal that a page's preloaded file failed: handled here, never a raw error. */
+/** Vite's own signal that a page's preloaded file failed. The error still reaches the import, so
+ * `lazyPage` retries it and shows a panel: cancelling it made the import resolve to nothing, and
+ * the page crashed. With no connection nothing was updated, so the tab is not marked stale. */
 export function listenForStaleBuilds(): () => void {
   if (typeof window === 'undefined') return () => undefined;
-  const preload = (event: Event) => { event.preventDefault(); markStale(); };
+  const preload = () => { if (!offline()) markStale(); };
   window.addEventListener('vite:preloadError', preload);
   return () => window.removeEventListener('vite:preloadError', preload);
 }
@@ -132,6 +147,20 @@ export function StaleBuildPanel() {
       <div className="stale-build-actions">
         <button type="button" className="primary" onClick={reloadForUpdate}>Reload</button>
         {again && <a className="button" href={supportHref('A page will not open')}>Contact support</a>}
+      </div>
+    </main>
+  );
+}
+
+/** What shows where a page's code could not be fetched with no connection: the page has not been
+ * opened on this device yet, so its code is not kept here. */
+function OfflinePagePanel() {
+  return (
+    <main className="page stale-build" id="main" data-arrive="">
+      <h1 className="display small">This page needs the internet.</h1>
+      <p className="lede" role="alert">It opens once you are back online. Anything playing keeps playing.</p>
+      <div className="stale-build-actions">
+        <button type="button" className="primary" onClick={() => window.location.reload()}>Try again</button>
       </div>
     </main>
   );

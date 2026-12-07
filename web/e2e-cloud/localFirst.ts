@@ -16,6 +16,8 @@ export type Seed = {
   local_songs?: number;
   local_titles?: string[];
   local_absent?: number;
+  /** each hosted song also joins the catalogue, as an accepted upload does */
+  catalogue?: boolean;
 };
 
 export async function seeded(request: APIRequestContext, user: string, seed: Seed): Promise<{ workspace_id: string; local_songs: number[] }> {

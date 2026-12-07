@@ -26,7 +26,7 @@ test('over quota: the banner names the overage, uploads wait, listening and down
   await banner.getByRole('button', { name: 'Manage storage' }).click();
   await expect(mainNav(page).getByRole('link', { name: 'Library', exact: true })).toHaveAttribute('aria-current', 'page');
   // the songs stay in the library to play (the shared mixer's cloud copies: cloudLibraryMedia.test.ts)
-  await expect(page.getByText('Song 1.wav').first()).toBeVisible();
+  await expect(page.locator('li.song-row', { hasText: 'Song 1' }).first()).toBeVisible();
 
   await goTo(page, 'Account');
   const download = page.waitForEvent('download');
@@ -87,6 +87,9 @@ test('a refreshed browser carries on an upload from the parts already uploaded',
   // Part 1 went once, before the refresh; only part 2 was sent after it.
   expect(sent).toEqual([1, 2]);
   await expect(unfinished).toHaveCount(0);
-  await goTo(page, 'Library');
-  await expect(page.getByText('Long Take.wav')).toBeVisible();
+  // the upload is kept in the cloud library (an account whose only song arrived this way still
+  // opens on the welcome steps, so the server's own list is read)
+  const kept = await request.get('/api/assets?limit=50', { headers: { Authorization: `Bearer e2e:${user}` } });
+  expect(kept.ok(), await kept.text()).toBeTruthy();
+  expect(((await kept.json()).assets as { name: string }[]).map((asset) => asset.name)).toContain('Long Take.wav');
 });
