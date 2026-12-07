@@ -197,7 +197,7 @@ test('editor keeps full bidirectional identity and exact song occurrence', async
   const title = first.locator('.song-select b');
   await expect(title).toHaveAttribute('dir', 'auto');
   await expect(title).toHaveAttribute('title', /.+/);
-  const artist = first.locator('.song-name > span').first();
+  const artist = first.locator('.song-name > span[dir]').first();
   await expect(artist).toHaveAttribute('dir', 'auto');
 });
 
