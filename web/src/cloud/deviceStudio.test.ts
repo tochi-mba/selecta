@@ -202,7 +202,7 @@ describe('stems split on this device (the mashup and vocals out)', () => {
         asked.push({ song: song.songId, window, audio });
         return voice(window);
       }),
-      heard: vi.fn(async (song, part) => (part === 'head' ? { from: 0, to: 45, spans: [[1, 2]] as [number, number][] } : null)),
+      heard: vi.fn(async (_song, part) => (part === 'head' ? { from: 0, to: 45, spans: [[1, 2]] as [number, number][] } : null)),
       clear: vi.fn(),
     };
     const spans: unknown[] = [];

@@ -261,7 +261,7 @@ async function renderInside(options: RenderOptions): Promise<RenderResult> {
   };
 
   /** The clip from `from` into the next song, joined as the scheduler joins it (`clipFits` first). */
-  const joinWith = (from: Placed, buffer: AudioBuffer, level: number, clip: RenderedClip): { clip: Placed; next: Omit<Placed, 'end' | 'index' | 'buffer'> } => {
+  const joinWith = (from: Placed, level: number, clip: RenderedClip): { clip: Placed; next: Omit<Placed, 'end' | 'index' | 'buffer'> } => {
     const joins = renderedJoins(from.start - from.offset + (from.shift ?? 0), clip);
     const fromEnd = from.start + from.buffer.duration - from.offset;
     from.end = Math.min(fromEnd, joins.aStopAt);
@@ -293,7 +293,7 @@ async function renderInside(options: RenderOptions): Promise<RenderResult> {
     }
     const fits = from && clipFits(from, buffer, level, clip) ? clip : null;
     if (from) await editSong(from, fits);
-    const joined = from && fits ? joinWith(from, buffer, level, fits) : null;
+    const joined = from && fits ? joinWith(from, level, fits) : null;
     let placed: Placed;
     if (joined) {
       held.push(joined.clip);

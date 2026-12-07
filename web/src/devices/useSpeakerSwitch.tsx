@@ -65,7 +65,7 @@ export function useSpeakerSwitch({ enabled, facts, thisDeviceId, situation, play
 }): { on: boolean; now: SpeakerNow; chip: (variant: 'mini' | 'page') => ReactNode; sheet: ReactNode; choose: (note?: string | null) => void } {
   const kind = useMemo(thisKind, []);
   // an iPhone makes sound only with its screen on: said before it is chosen, not after
-  const warning = useMemo(() => (typeof navigator === 'undefined' ? null : speakerWarning(kind, capabilities(currentFacts()))), [kind]);
+  const warning = useMemo(() => (typeof navigator === 'undefined' ? null : speakerWarning(capabilities(currentFacts()))), []);
   const here = hereLabel(kind);
   const now = speakerNow(facts);
   const [open, setOpen] = useState(false);

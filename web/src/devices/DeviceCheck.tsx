@@ -33,7 +33,7 @@ export function deviceRecord(facts: CheckFacts, results: Record<string, 'pass' |
     `User agent: ${facts.userAgent}`,
     `Plays audio: ${caps.can_play_audio ? 'yes' : 'no'}; screen wake lock: ${caps.wake_lock ? 'yes' : 'no'}; iOS: ${caps.ios ? 'yes' : 'no'}; home-screen app: ${caps.ios_home_screen ? 'yes' : 'no'}`,
     `Audio sample rate: ${facts.sampleRate ?? 'unknown'}; offline copies (Cache Storage): ${facts.cacheStorage ? 'yes' : 'no'}`,
-    `Speaker note shown here: ${speakerWarning(kind, caps) ?? 'none'}`,
+    `Speaker note shown here: ${speakerWarning(caps) ?? 'none'}`,
     ...DEVICE_CHECK_STEPS.map((step) => `${step.task} ${step.id}: ${results[step.id] ?? 'not checked'}`),
   ];
   if (notes.trim()) lines.push(`Notes: ${notes.trim()}`);

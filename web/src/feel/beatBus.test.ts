@@ -56,7 +56,7 @@ function frame(at: number, features: Features | null = measured()) {
   run?.(at);
 }
 
-function target(kind: BeatKind, bars = false): HTMLElement {
+function target(bars = false): HTMLElement {
   const element = document.createElement('span');
   if (bars) for (let i = 0; i < 3; i += 1) element.append(document.createElement('i'));
   document.body.append(element);
@@ -110,8 +110,8 @@ function start() {
 
 describe('FL-0477-04 the beat bus only moves on measured music', () => {
   it('a measured kick plays one short animation on each registered target', () => {
-    const ring = target('ring');
-    const edge = target('edge');
+    const ring = target();
+    const edge = target();
     stops.push(registerBeatTarget(ring, 'ring'), registerBeatTarget(edge, 'edge'));
     start();
     frame(1000, kick());
@@ -155,7 +155,7 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
 
   it('plays nothing while paused, and asks for no frames', () => {
     player.state.phase = 'paused';
-    stops.push(registerBeatTarget(target('ring'), 'ring'));
+    stops.push(registerBeatTarget(target(), 'ring'));
     start();
     expect(requestAnimationFrame).not.toHaveBeenCalled();
     frame(1000, kick());
@@ -164,7 +164,7 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
 
   it('stops within one frame of a pause and settles a running pulse back to rest', () => {
     lasting = true;
-    const ring = target('ring');
+    const ring = target();
     stops.push(registerBeatTarget(ring, 'ring'));
     start();
     frame(1000, kick());
@@ -177,7 +177,7 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
   });
 
   it('plays nothing while the tab is hidden', () => {
-    stops.push(registerBeatTarget(target('ring'), 'ring'));
+    stops.push(registerBeatTarget(target(), 'ring'));
     start();
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
@@ -186,7 +186,7 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
   });
 
   it('plays nothing under Still, reduced motion or low power', () => {
-    stops.push(registerBeatTarget(target('ring'), 'ring'));
+    stops.push(registerBeatTarget(target(), 'ring'));
     start();
     setPrefs({ motion: 'still' });
     frame(1000, kick());
@@ -216,7 +216,7 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
   });
 
   it('silence pulses nothing, even with a kick in the frame', () => {
-    stops.push(registerBeatTarget(target('ring'), 'ring'));
+    stops.push(registerBeatTarget(target(), 'ring'));
     start();
     for (let at = 1000; at < 3000; at += 100) frame(at, measured({ silent: true, hits: [{ at, kind: 'kick', strength: 1, position: 0 }] }));
     expect(animations).toHaveLength(0);
@@ -225,7 +225,7 @@ describe('FL-0477-04 the beat bus only moves on measured music', () => {
   it('with nothing to measure and the song clock off, it stays still and looks again only after a long wait', () => {
     setFlags({ 'app.feel_ambient_clock': false });
     fake.input = false;
-    stops.push(registerBeatTarget(target('ring'), 'ring'));
+    stops.push(registerBeatTarget(target(), 'ring'));
     start();
     frame(1000, kick());
     expect(animations).toHaveLength(0);
@@ -249,7 +249,7 @@ describe('app.feel_ambient_clock with nothing to measure, the song clock (T-2026
   it('drifts the layer at the song’s own steady pace while it plays, and pulses nothing without a grid', () => {
     fake.input = false;
     const layer = washLayer();
-    const ring = target('ring');
+    const ring = target();
     stops.push(registerBeatTarget(ring, 'ring'));
     player.state.songTime = 10;
     start();
@@ -271,7 +271,7 @@ describe('app.feel_ambient_clock with nothing to measure, the song clock (T-2026
 
   it('pulses the chrome on each beat of the analysed grid as the clock passes it, a downbeat strongest, never across a seek', () => {
     fake.input = false;
-    const ring = target('ring');
+    const ring = target();
     // resting dim, so a downbeat's brighter peak shows against an ordinary beat's
     ring.style.opacity = '0.2';
     stops.push(registerBeatTarget(ring, 'ring'));
@@ -407,7 +407,7 @@ describe('app.feel_ambient_aurora the background pools answer the measured music
 
 describe('FL-0477-04 pacing', () => {
   it('never pulses more than three times a second, however many kicks arrive', () => {
-    const ring = target('ring');
+    const ring = target();
     stops.push(registerBeatTarget(ring, 'ring'));
     start();
     // a kick on every frame for three seconds
@@ -417,7 +417,7 @@ describe('FL-0477-04 pacing', () => {
   });
 
   it('a song at 160 BPM pulses on every beat, one above 180 BPM on every other', () => {
-    const ring = target('ring');
+    const ring = target();
     stops.push(registerBeatTarget(ring, 'ring'));
     start();
     for (let beat = 0; beat < 11; beat += 1) frame(1000 + beat * 375, kick());
@@ -425,7 +425,7 @@ describe('FL-0477-04 pacing', () => {
 
     resetBeatBus();
     animations = [];
-    const fast = target('ring');
+    const fast = target();
     stops.push(registerBeatTarget(fast, 'ring'));
     start();
     // 187.5 BPM: the three-a-second cap alone would allow six of these eleven
@@ -437,7 +437,7 @@ describe('FL-0477-04 pacing', () => {
 
   it('never starts a second animation on an element while one is running', () => {
     lasting = true;
-    const ring = target('ring');
+    const ring = target();
     stops.push(registerBeatTarget(ring, 'ring'));
     start();
     frame(1000, kick());
@@ -471,7 +471,7 @@ describe('FL-0477-04 what a pulse may touch', () => {
 
   it('the animations actually played keep to those properties, bars one per band', () => {
     const kinds: BeatKind[] = ['ring', 'edge', 'glow', 'bars'];
-    for (const kind of kinds) stops.push(registerBeatTarget(target(kind, kind === 'bars'), kind));
+    for (const kind of kinds) stops.push(registerBeatTarget(target(kind === 'bars'), kind));
     start();
     frame(1000, kick());
     // three bars and three single elements
@@ -486,7 +486,7 @@ describe('FL-0477-04 what a pulse may touch', () => {
 
   it('never writes a style property on the page root during frames', () => {
     const rootStyle = vi.spyOn(document.documentElement.style, 'setProperty');
-    const ring = target('ring');
+    const ring = target();
     stops.push(registerBeatTarget(ring, 'ring'));
     start();
     for (let at = 1000; at < 4000; at += 34) frame(at, kick());
@@ -497,8 +497,8 @@ describe('FL-0477-04 what a pulse may touch', () => {
 
   it('Subtle keeps only the player kinds', () => {
     setPrefs({ motion: 'subtle' });
-    const ring = target('ring');
-    const row = target('row');
+    const ring = target();
+    const row = target();
     stops.push(registerBeatTarget(ring, 'ring'), registerBeatTarget(row, 'row'));
     start();
     frame(1000, kick());
@@ -509,8 +509,8 @@ describe('FL-0477-04 what a pulse may touch', () => {
 
 describe('FL-0477-04 registered targets', () => {
   it('a replaced target returns when the newer one lets go', () => {
-    const mini = target('ring');
-    const listen = target('ring');
+    const mini = target();
+    const listen = target();
     stops.push(registerBeatTarget(mini, 'ring'));
     const letGo = registerBeatTarget(listen, 'ring');
     start();
@@ -524,9 +524,9 @@ describe('FL-0477-04 registered targets', () => {
   });
 
   it('a replaced target that left the page does not come back', () => {
-    const gone = target('ring');
+    const gone = target();
     stops.push(registerBeatTarget(gone, 'ring'));
-    const letGo = registerBeatTarget(target('ring'), 'ring');
+    const letGo = registerBeatTarget(target(), 'ring');
     gone.remove();
     letGo();
     start();
@@ -536,7 +536,7 @@ describe('FL-0477-04 registered targets', () => {
 
   it('holds four targets at most, letting the oldest go', () => {
     const elements = (['ring', 'edge', 'glow', 'row', 'bars'] as BeatKind[]).map((kind) => {
-      const element = target(kind, kind === 'bars');
+      const element = target(kind === 'bars');
       stops.push(registerBeatTarget(element, kind));
       return element;
     });
@@ -548,12 +548,12 @@ describe('FL-0477-04 registered targets', () => {
 
   it('a target the cap pushed out returns when a slot frees', () => {
     const shell = (['ring', 'edge', 'bars', 'row'] as BeatKind[]).map((kind) => {
-      const element = target(kind, kind === 'bars');
+      const element = target(kind === 'bars');
       stops.push(registerBeatTarget(element, kind));
       return element;
     });
     // Listen's glow is the fifth kind and pushes the mini player's ring out
-    const glow = target('glow');
+    const glow = target();
     const closeListen = registerBeatTarget(glow, 'glow');
     start();
     frame(1000, kick());
@@ -566,7 +566,7 @@ describe('FL-0477-04 registered targets', () => {
 
   it('T-20261125-6dc8: delays each pulse by the speakers’ reported lag, and not at all when unreported', () => {
     lasting = true;
-    const ring = target('ring');
+    const ring = target();
     stops.push(registerBeatTarget(ring, 'ring'));
     start();
     frame(1000, kick());
@@ -583,10 +583,10 @@ describe('FL-0477-04 registered targets', () => {
   });
 
   it('a pushed-out target that let go or left the page stays gone', () => {
-    const ring = target('ring');
+    const ring = target();
     const letRingGo = registerBeatTarget(ring, 'ring');
-    for (const kind of ['edge', 'row', 'bars'] as BeatKind[]) stops.push(registerBeatTarget(target(kind, kind === 'bars'), kind));
-    const closeListen = registerBeatTarget(target('glow'), 'glow');
+    for (const kind of ['edge', 'row', 'bars'] as BeatKind[]) stops.push(registerBeatTarget(target(kind === 'bars'), kind));
+    const closeListen = registerBeatTarget(target(), 'glow');
     letRingGo();
     closeListen();
     start();

@@ -423,7 +423,7 @@ describe('every press shows straight away', () => {
     let answer: (value: Response) => void = () => {};
     const slow = new Promise<Response>((resolve) => { answer = resolve; });
     let first = true;
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === 'DELETE') return new Response(JSON.stringify({ requests: [] }), { status: 200 });
       if (first) { first = false; return new Response(JSON.stringify({ requests: [row()] }), { status: 200 }); }
       return slow;

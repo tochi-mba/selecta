@@ -145,7 +145,7 @@ describe('stem prefetch', () => {
 
   it('cancels a running window that a new plan no longer needs', async () => {
     let seenSignal: AbortSignal | undefined;
-    const separate: StemSeparator = (channels, options) => new Promise((resolve, reject) => {
+    const separate: StemSeparator = (channels, options) => new Promise((_resolve, reject) => {
       seenSignal = options?.signal;
       options?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('stop'), { name: 'AbortError' })));
       void channels;

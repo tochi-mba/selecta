@@ -51,7 +51,7 @@ function wrote(query: URLSearchParams): [number, unknown] {
   return [200, { page: { feeling, plan, total: 0, answers: [], next_offset: null } }];
 }
 
-function answer(method: string, path: string): [number, unknown] {
+function answer(path: string): [number, unknown] {
   const [route, search = ''] = path.split('?');
   if (route === '/api/admin/session') return [201, { id: 'session-1', expires_at: 4_000_000_000 }];
   if (route.startsWith('/api/admin/me/preferences/')) return [200, {}];
@@ -73,7 +73,7 @@ beforeEach(() => {
     const path = url.replace(/^https?:\/\/[^/]+/, '');
     const method = init.method ?? 'GET';
     calls.push({ method, path });
-    const [status, body] = answer(method, path);
+    const [status, body] = answer(path);
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   }));
 });
@@ -214,10 +214,10 @@ describe('the Must-have survey page', () => {
   });
 
   it('says when the tally cannot be read, and offers to try again', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       const path = url.replace(/^https?:\/\/[^/]+/, '');
       if (path.startsWith('/api/admin/survey/')) return new Response(JSON.stringify({ detail: { code: 'forbidden' } }), { status: 403, headers: { 'Content-Type': 'application/json' } });
-      const [status, body] = answer(init.method ?? 'GET', path);
+      const [status, body] = answer(path);
       return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     }));
     await enter();

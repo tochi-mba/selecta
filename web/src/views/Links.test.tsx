@@ -80,7 +80,7 @@ describe('songs that might share chords', () => {
     const waiting = new Promise((resolve) => { finish = resolve; });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string, init?: RequestInit) => {
+      vi.fn(async (_url: string, init?: RequestInit) => {
         if (init?.method === 'POST') await waiting;
         const body = init?.method === 'POST' ? audition : [discovery(7, 'First', 'Second')];
         return new Response(JSON.stringify(body), { status: 200 });

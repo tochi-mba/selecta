@@ -193,7 +193,7 @@ describe('your drafts', () => {
     const after = list([draft(1, { place: 1, eta: { seconds: 100, low: 80, high: 120 } })]);
     let gets = 0;
     let releaseRead: (response: Response) => void = () => {};
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       if ((init?.method ?? 'GET') === 'POST') return new Response(JSON.stringify(after), { status: 200 });
       gets += 1;
       if (gets === 2) return new Promise<Response>((resolve) => { releaseRead = resolve; });

@@ -13,7 +13,7 @@ describe('device detection', () => {
     const caps = capabilities(facts);
     expect(caps).toEqual({ can_play_audio: true, wake_lock: true, ios: true, ios_home_screen: false });
     expect(deviceKind(facts)).toBe('phone');
-    expect(speakerWarning('phone', caps)).toBe(IOS_WARNING);
+    expect(speakerWarning(caps)).toBe(IOS_WARNING);
     expect(browserName(facts)).toBe('Safari on iPhone');
   });
 
@@ -28,19 +28,19 @@ describe('device detection', () => {
     expect(isIos({ userAgent: IPAD_AS_MAC, maxTouchPoints: 0 })).toBe(false);
     expect(deviceKind({ userAgent: IPAD_AS_MAC, maxTouchPoints: 0 })).toBe('laptop');
     const ipad = capabilities({ userAgent: IPAD_AS_MAC, maxTouchPoints: 5 });
-    expect(speakerWarning('tablet', ipad)).toBe(IOS_WARNING);
+    expect(speakerWarning(ipad)).toBe(IOS_WARNING);
   });
 
   it('gives Android and desktop browsers no warning', () => {
     const android = { userAgent: ANDROID_PHONE, wakeLock: true };
     expect(deviceKind(android)).toBe('phone');
-    expect(speakerWarning('phone', capabilities(android))).toBeNull();
+    expect(speakerWarning(capabilities(android))).toBeNull();
     expect(browserName({ userAgent: WINDOWS_EDGE })).toBe('Edge on Windows');
     expect(deviceKind({ userAgent: WINDOWS_EDGE })).toBe('laptop');
   });
 
   it('says a device without audio can only be a remote', () => {
-    expect(speakerWarning('tv', capabilities({ userAgent: 'SmartTV', audio: false }))).toMatch(/only be a remote/);
+    expect(speakerWarning(capabilities({ userAgent: 'SmartTV', audio: false }))).toMatch(/only be a remote/);
   });
 });
 

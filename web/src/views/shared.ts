@@ -47,8 +47,6 @@ export type ViewProps = {
   /** Whether this mode runs the local background audio-analysis pipeline. Browser-first Cloud
    * works transitions out while playing and must not offer the local-only Analyse action. */
   analysisAvailable?: boolean;
-  /** Whether this mode supports editing individual songs and transitions after building a mix. */
-  transitionEditingAvailable?: boolean;
   /** Whether this player's runtime exposes measured audio-frequency data for the visualizer. */
   visualizerAvailable?: boolean;
   /** Where songs aren't analysed (browser-first Cloud), a song's waveform drawn from its own file

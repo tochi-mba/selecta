@@ -785,7 +785,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     status, mix: data.mix, mixName: data.name, currentMixName: data.name, canUndo: data.can_undo, mixEta: data.eta,
     renderReview: data.render_review,
     refreshMix, setMixData, refreshStatus, request, player: shellPlayer, now, readyNeeded: BROWSER_MIX_NEEDS,
-    analysisAvailable: false, transitionEditingAvailable: false, visualizerAvailable: true, waveformOf,
+    analysisAvailable: false, visualizerAvailable: true, waveformOf,
     // cloud.listen_grid: the beat grid the cloud studio measured, for Listen's countdown
     gridOf,
     startedAMix: (savedMixes ?? 0) > 0,

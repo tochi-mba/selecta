@@ -70,7 +70,7 @@ describe('P0107 / P0111 storage controls reconcile to what the server confirmed'
     let release: (value: unknown) => void = () => {};
     const slow = new Promise((resolve) => { release = resolve; });
     let posts = 0;
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
       if (method === 'GET') return new Response(JSON.stringify(storage), { status: 200 });
       posts += 1;
