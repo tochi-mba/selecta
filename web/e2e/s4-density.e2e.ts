@@ -75,7 +75,9 @@ test('Compact text is the same size as Comfortable text, so density never shrink
   const condensed = await measure(page);
   expect(condensed.smallest).toBe(comfortable.smallest);
   expect(condensed.smallestMark).toBe(comfortable.smallestMark);
-  expect(condensed.words).toEqual(comfortable.words);
+  // Lucy's chips ("What needs tidying?") arrive after her state loads, so wait for the same words
+  // rather than reading them once 150ms in; a word Compact really drops still fails here
+  await expect.poll(async () => (await measure(page)).words).toEqual(comfortable.words);
 });
 
 test('with text at 200% in Compact, nothing on screen disappears or overflows sideways', async ({ page }, info) => {
