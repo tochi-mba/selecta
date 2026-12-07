@@ -180,7 +180,9 @@
       "modes": ["cloud"],
       "scope": "user",
       "kind": "release",
-      "owner": "business"
+      "owner": "business",
+      "cloud_surface_kind": "unreleased",
+      "cloud_surface_reason": "A SelectaDJ for Business venue feature, off while Business is not on sale; it shows only on a venue's own pages (its guest room, staff view or paired screen), which no Cloud account the sweep signs in can open"
     },
     "business.billing": {
       "label": "Business billing",
@@ -457,7 +459,9 @@
       "modes": ["cloud"],
       "scope": "global",
       "kind": "release",
-      "owner": "business"
+      "owner": "business",
+      "cloud_surface_kind": "unreleased",
+      "cloud_surface_reason": "A SelectaDJ for Business venue feature, off while Business is not on sale; it shows only on a venue's own pages (its guest room, staff view or paired screen), which no Cloud account the sweep signs in can open"
     },
     "business.rooms.reactions": {
       "label": "Venue rooms: reactions",
@@ -471,7 +475,9 @@
       "modes": ["cloud"],
       "scope": "global",
       "kind": "release",
-      "owner": "business"
+      "owner": "business",
+      "cloud_surface_kind": "unreleased",
+      "cloud_surface_reason": "A SelectaDJ for Business venue feature, off while Business is not on sale; it shows only on a venue's own pages (its guest room, staff view or paired screen), which no Cloud account the sweep signs in can open"
     },
     "business.rooms.rounds": {
       "label": "Venue rooms: pick the next song",
@@ -486,7 +492,9 @@
       "modes": ["cloud"],
       "scope": "global",
       "kind": "release",
-      "owner": "business"
+      "owner": "business",
+      "cloud_surface_kind": "unreleased",
+      "cloud_surface_reason": "A SelectaDJ for Business venue feature, off while Business is not on sale; it shows only on a venue's own pages (its guest room, staff view or paired screen), which no Cloud account the sweep signs in can open"
     },
     "business.rooms.dedications": {
       "label": "Venue rooms: dedications",
@@ -501,7 +509,9 @@
       "modes": ["cloud"],
       "scope": "global",
       "kind": "release",
-      "owner": "business"
+      "owner": "business",
+      "cloud_surface_kind": "unreleased",
+      "cloud_surface_reason": "A SelectaDJ for Business venue feature, off while Business is not on sale; it shows only on a venue's own pages (its guest room, staff view or paired screen), which no Cloud account the sweep signs in can open"
     },
     "business.rooms.recap": {
       "label": "Venue rooms: tonight in numbers",
@@ -515,7 +525,9 @@
       "modes": ["cloud"],
       "scope": "global",
       "kind": "release",
-      "owner": "business"
+      "owner": "business",
+      "cloud_surface_kind": "unreleased",
+      "cloud_surface_reason": "A SelectaDJ for Business venue feature, off while Business is not on sale; it shows only on a venue's own pages (its guest room, staff view or paired screen), which no Cloud account the sweep signs in can open"
     },
     "business.rooms.display": {
       "label": "Venue rooms: patron screen",
@@ -529,7 +541,9 @@
       "modes": ["cloud"],
       "scope": "global",
       "kind": "release",
-      "owner": "business"
+      "owner": "business",
+      "cloud_surface_kind": "unreleased",
+      "cloud_surface_reason": "A SelectaDJ for Business venue feature, off while Business is not on sale; it shows only on a venue's own pages (its guest room, staff view or paired screen), which no Cloud account the sweep signs in can open"
     }
   }
 }

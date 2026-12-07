@@ -683,7 +683,9 @@
       "about": "A cloud library account's first analysis of a song takes one of the plan's daily song analyses, and each new transition takes its measured seconds from the plan's daily transition time (selecta.hosted_caps). Off: nothing is counted or refused.",
       "modes": ["cloud"],
       "kind": "ops",
-      "owner": "playback"
+      "owner": "playback",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A server-side count against the plan's daily analyses; the refusal it causes is shown by the pages that start analysis, and the Python cap tests hold it"
     },
     "cloud.derived_gc": {
       "label": "Derived files collector",
@@ -691,14 +693,18 @@
       "modes": ["cloud"],
       "default": false,
       "kind": "ops",
-      "owner": "storage"
+      "owner": "storage",
+      "cloud_surface_kind": "operations",
+      "cloud_surface_reason": "The maintenance leader's sweep of derived files nothing names, with no person-facing page"
     },
     "cloud.operator_alerts": {
       "label": "Operator alert email",
       "about": "The maintenance leader emails SELECTA_ALERT_EMAIL when queued work is stuck, the worker gateway stops answering, the autoscaler fails or a pool reaches its daily spend ceiling: once an hour at most, and once when it clears (notify.operator_alerts).",
       "modes": ["cloud"],
       "kind": "ops",
-      "owner": "platform"
+      "owner": "platform",
+      "cloud_surface_kind": "operations",
+      "cloud_surface_reason": "Emails to the operator from the maintenance leader when work is stuck, with no person-facing page"
     },
     "cloud.autoscale": {
       "label": "Worker autoscaling",

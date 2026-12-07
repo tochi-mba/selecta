@@ -92,6 +92,9 @@ const ELSEWHERE: Partial<Record<FlagId, string>> = {
     'business.rooms.print', 'business.rooms.screen_code',
   ] as FlagId[]).map((id) => [id, BUSINESS_PAGES])),
   'cloud.browser_harmonic': `Make a Mix's Harmonic matches. ${LOCAL_FIRST_SHELL}`,
+  'cloud.harmonic_matches': `Make a Mix's Harmonic matches. ${LOCAL_FIRST_SHELL}`,
+  'cloud.harmonic_elsewhere': `Harmonic matches' songs held on another device. ${LOCAL_FIRST_SHELL}`,
+  'cloud.harmonic_both_keys': `Harmonic matches' both-songs-at-once stage. ${LOCAL_FIRST_SHELL}`,
   'lucy.cloud_conversation': `Lucy's conversation in the browser. ${LOCAL_FIRST_SHELL}`,
   ...Object.fromEntries(([
     'cloud.welcome_jobs', 'cloud.try_blend', 'cloud.welcome_prices', 'cloud.welcome_durability', 'cloud.welcome_promises',

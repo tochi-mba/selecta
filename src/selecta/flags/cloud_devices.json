@@ -161,7 +161,9 @@
       "modes": ["cloud"],
       "default": true,
       "kind": "ops",
-      "owner": "playback"
+      "owner": "playback",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "Runs in background maintenance; Harmonic matches only reads what it measured, so no part of a page belongs to this flag alone"
     },
     "cloud.harmonic_answers_shape_mixes": {
       "label": "Harmonic matches answers shape mixes",
@@ -171,7 +173,9 @@
       "modes": ["cloud"],
       "default": true,
       "kind": "release",
-      "owner": "playback"
+      "owner": "playback",
+      "cloud_surface_kind": "headless",
+      "cloud_surface_reason": "A member's answers in Harmonic matches weigh the planner's choices for the account's mixes; no part of a page belongs to this flag alone"
     },
     "cloud.key_moved_blend": {
       "label": "Key-moved blend for chord matches",
