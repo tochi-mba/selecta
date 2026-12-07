@@ -57,6 +57,7 @@ from selecta.planner_core.move_fit import (
 )
 from selecta.planner_core.moves import move_on, sense_on
 from selecta.planner_core.playbooks import Playbook, pair_playbook
+from selecta.planner_core.recipe_gates import beatmatch_fits, recipe_tried
 from selecta.planner_core.recipes import Recipe, Room, all_recipes
 from selecta.planner_core.recipes.timing import tempo_gap
 from selecta.planner_core.rhythm import (
@@ -394,7 +395,6 @@ def enumerate_candidates(
     (`planner_core.chord_answers`): every option says so, and the blend on those bars is offered
     and put ahead, with B moved to meet A while they overlap where that is what lines them up
     (`cloud.key_moved_blend`, `recipes.key_move`)."""
-    from selecta.planner_core.recipes.key_move import keyed
 
     gates = gates or gates_in_use()  # the Desktop's calibration, where it has one applied
     recipes = recipes or all_recipes()
@@ -430,31 +430,15 @@ def enumerate_candidates(
     confirmed = confirmed_words(chords, b)
     moving = moved_words(a, b, moves) if moves else None
     for recipe in recipes.values():
-        if style and recipe.name != style:
-            continue
-        if style is None and recipe.name in avoid:
-            continue
-        # Under smart routing, unlock tempo_ramp automatically in the 4.5%..8.5% tempo dead zone
-        # when tempo_bridge can't carry it (e.g. vocals unknown without vocal_bars).
-        ramp_unlocked = (
-            smart and recipe.name == "tempo_ramp" and gates.tempo < blend_gap <= 0.085 and full_grid
-        )
-        if recipe.on_request and recipe.name != style and not ramp_unlocked:
-            continue
-        if recipe.needs_vocal_info and not a.vocals_known:
+        if not recipe_tried(recipe, a, style, avoid, smart, gates, blend_gap, full_grid):
             continue
         lengths = _lengths_for(recipe, a, b)
         heard = _heard_length(chords, recipe, lengths)
         for bars in (*lengths, *heard):
-            if recipe.beatmatched:
-                effective = gap if recipe.max_gap is not None else blend_gap
-                max_allowed_gap = recipe.max_gap or (0.055 if smart else gates.tempo)
-                if not can_beatmatch or effective > max_allowed_gap:
-                    continue
-                # Moderate-confidence syncopated grids (0.62..0.80) cap at 8 bars so kick tightening
-                # can lock cleanly without long-horizon drift.
-                if smart and not full_grid and bars > 8:
-                    continue
+            if recipe.beatmatched and not beatmatch_fits(
+                recipe, bars, gap, blend_gap, can_beatmatch, smart, gates, full_grid
+            ):
+                continue
             for exit_cue in exits:
                 if recipe.beatmatched and exit_cue.bar < bars + 4:
                     continue
@@ -487,32 +471,34 @@ def enumerate_candidates(
                         if chords is not None:
                             # chords is None whenever the member hasn't said yes to these two
                             reasons = told(
-                                reasons,
-                                lined_up,
-                                exit_cue,
-                                entry_cue,
-                                confirmed,
+                                reasons, lined_up, exit_cue, entry_cue, confirmed,
                                 moving if moved else None,
                             )
-                        if delta != 0.0 or reasons != candidate.reasons or moved:
-                            candidate = Candidate(
-                                recipe=(
-                                    keyed(candidate.recipe, moved) if moved else candidate.recipe
-                                ),
-                                exit_cue=candidate.exit_cue,
-                                entry_cue=candidate.entry_cue,
-                                bars=candidate.bars,
-                                score=candidate.score + delta,
-                                reasons=reasons,
-                                options=candidate.options,
-                                key_move=moved,
-                            )
-                        candidates.append(candidate)
+                        candidates.append(_adjusted(candidate, delta, reasons, moved))
     if style is None:
         candidates = _bridge_first(candidates, own)
     if style is None and any(c.recipe.name == "loop_room" for c in candidates):
         candidates = _without_needless_loops(candidates)
     return sorted(candidates, key=lambda c: -c.score)
+
+
+def _adjusted(candidate: Candidate, delta: float, reasons, moved: int) -> Candidate:
+    """The candidate with its score moved by `delta`, its reasons, and B moved `moved` semitones;
+    the same object when nothing changes."""
+    from selecta.planner_core.recipes.key_move import keyed
+
+    if delta == 0.0 and reasons == candidate.reasons and not moved:
+        return candidate
+    return Candidate(
+        recipe=keyed(candidate.recipe, moved) if moved else candidate.recipe,
+        exit_cue=candidate.exit_cue,
+        entry_cue=candidate.entry_cue,
+        bars=candidate.bars,
+        score=candidate.score + delta,
+        reasons=reasons,
+        options=candidate.options,
+        key_move=moved,
+    )
 
 
 BRIDGE_FIRST_MARGIN = 0.001
@@ -657,20 +643,10 @@ def _score(
         if a.phrase_starts().get(b_enters, 0.0) >= 0.6:
             exit_quality = min(1.0, exit_quality + 0.1)
             reasons.append("B enters on A's phrase line")
-    vocal_checked = (a.vocals_known and b.vocals_known) or (
-        smart and a.has_vocal_signal() and b.has_vocal_signal()
-    )
-    if recipe.beatmatched and vocal_checked:
-        # a made room is clean bars of A by design, so only B can sing in it
-        clash = 0.0 if room else _vocal_clash_seconds(a, b, exit_cue, entry_cue, bars)
-        limit = 1.5 if (a.family == "hiphop" or b.family == "hiphop") else 2.5
-        if clash > limit:
+    if recipe.beatmatched:
+        vocal_term = _vocal_term(a, b, exit_cue, entry_cue, bars, room, together, smart, reasons)
+        if vocal_term is None:
             return None
-        vocal_term = 1.0 - clash / limit * 0.6
-        if clash == 0:
-            reasons.append("vocals take turns")
-        share = _hook_in_fade(a, b, entry_cue, together)
-        vocal_term *= 1.0 - HOOK_IN_FADE_PENALTY * share
     placed = _placement(
         recipe, a, b, exit_cue, entry_cue, bars, room, together, smart, entry_quality, reasons
     )
@@ -691,14 +667,12 @@ def _score(
     if key_penalty >= 0.75:
         return None
     if recipe.beatmatched and bars >= 4 and flags.on("planner.true_key"):
-        # hear the overlap's harmony from the stored chroma, not just the key labels
-        heard = bars if room is None else room.loop_bars
-        excess = _predicted_clash(a, b, exit_cue.bar, entry_cue.bar, heard, moved)
-        if excess is not None:
-            key_penalty = max(key_penalty, min(max(excess, 0.0) / HARMONY_LIMIT, 1.0))
-            clash_drop = HARMONY_LIMIT * 1.15 if smart else HARMONY_LIMIT * 0.75
-            if excess >= clash_drop:
-                return None
+        key_penalty = _heard_key_penalty(
+            a, b, exit_cue, entry_cue, bars if room is None else room.loop_bars, moved, smart,
+            key_penalty,
+        )
+        if key_penalty is None:
+            return None
     energy_step = _energy_step(a, b, exit_cue, entry_cue)
     energy_term = max(0.0, 1.0 - energy_step / 0.35)
     fit = _style_fit(recipe, a, b, bars, blend_gap if recipe.beatmatched else gap)
@@ -743,20 +717,63 @@ def _score(
             * motivation
             * phrase_term
         )
+    if recipe.beatmatched:
+        score = _overlap_costed(score, recipe, bars, gates, room, smart, rhythm_severity, reasons)
+    return Candidate(recipe, exit_cue, entry_cue, bars, round(score, 4), tuple(reasons))
+
+
+def _vocal_term(
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, bars: int, room, together: float,
+    smart: bool, reasons: list[str],
+) -> float | None:
+    """How well the vocals of a beatmatched overlap take turns (1.0 when they can't be checked),
+    or None when they clash past the limit."""
+    vocal_checked = (a.vocals_known and b.vocals_known) or (
+        smart and a.has_vocal_signal() and b.has_vocal_signal()
+    )
+    if not vocal_checked:
+        return 1.0
+    # a made room is clean bars of A by design, so only B can sing in it
+    clash = 0.0 if room else _vocal_clash_seconds(a, b, exit_cue, entry_cue, bars)
+    limit = 1.5 if (a.family == "hiphop" or b.family == "hiphop") else 2.5
+    if clash > limit:
+        return None
+    vocal_term = 1.0 - clash / limit * 0.6
+    if clash == 0:
+        reasons.append("vocals take turns")
+    share = _hook_in_fade(a, b, entry_cue, together)
+    return vocal_term * (1.0 - HOOK_IN_FADE_PENALTY * share)
+
+
+def _heard_key_penalty(
+    a: SongInfo, b: SongInfo, exit_cue: Cue, entry_cue: Cue, heard: int, moved: int, smart: bool,
+    key_penalty: float,
+) -> float | None:
+    """The key penalty raised by the overlap's harmony heard from the stored chroma, not just the
+    key labels; None when the clash is too strong to offer."""
+    excess = _predicted_clash(a, b, exit_cue.bar, entry_cue.bar, heard, moved)
+    if excess is None:
+        return key_penalty
+    clash_drop = HARMONY_LIMIT * 1.15 if smart else HARMONY_LIMIT * 0.75
+    if excess >= clash_drop:
+        return None
+    return max(key_penalty, min(max(excess, 0.0) / HARMONY_LIMIT, 1.0))
+
+
+def _overlap_costed(
+    score: float, recipe: Recipe, bars: int, gates: Gates, room, smart: bool,
+    rhythm_severity: float, reasons: list[str],
+) -> float:
+    """The score after what a beatmatched overlap's length and its drums cost it."""
     # with the hand-set gate, 4 bars or fewer; a calibrated one counts from its own length
     hand_set = gates.overlap == MIN_OVERLAP_BARS
     short = bars <= SHORT_OVERLAP_BARS if hand_set else bars < gates.overlap
-    if recipe.beatmatched and short:
+    if short:
         # all six rated overlaps this short were disliked, against 13 of 16 liked at 8 bars or more
         score *= SHORT_OVERLAP_COST
     # two drum patterns that fight: a bass-swap blend or filter sweep lets one song's drums
     # sound at a time (`recipes.blend`), which hides most of it; any other overlap can't
-    if (
-        recipe.beatmatched
-        and room is None
-        and flags.on("planner.rhythm_fit")
-        and rhythm_severity > 0.0
-    ):
+    if room is None and flags.on("planner.rhythm_fit") and rhythm_severity > 0.0:
         hidden = (
             recipe.name in {"bass_swap_blend", "filter_sweep"}
             if smart
@@ -764,7 +781,7 @@ def _score(
         )
         score *= 1.0 - (ONE_DRUMMER_COST if hidden else DRUM_CLASH_COST) * rhythm_severity
         reasons.append("one song's drums at a time" if hidden else "the drum patterns fight")
-    return Candidate(recipe, exit_cue, entry_cue, bars, round(score, 4), tuple(reasons))
+    return score
 
 
 def _placement(
