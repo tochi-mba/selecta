@@ -20,11 +20,12 @@ async function sideways(page: Page) {
 
 test('with the business flags off, /b/{org} opens no organisation', async ({ page, request }) => {
   const person = listener('biz-off');
-  await signedIn(page, request, person);
+  // a song in the library, so the page is the address's own and not the first-run welcome
+  await signedIn(page, request, person, { songs: 1 });
   const business: string[] = [];
   page.on('request', (sent) => { if (sent.url().includes('/api/business/')) business.push(sent.url()); });
   await page.goto('/b/not-an-org');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page');
   expect(business).toEqual([]);
 });
 

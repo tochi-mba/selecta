@@ -53,13 +53,14 @@ test('checkout needs all three consents, sends the consent version, and waits fo
 
   await expect(page.getByRole('heading', { name: 'Test checkout: premium' })).toBeVisible();
   await page.getByRole('button', { name: 'Pay' }).click();
-  // Back on Selecta before the "webhook" lands: never a premature "You're on Premium".
-  await expect(page.getByText('Confirming your payment…')).toBeVisible();
+  // Back on Selecta before the "webhook" lands: never a premature "You're on Premium". The purchase
+  // celebration (billing.purchase_celebration, on by default) says it is syncing meanwhile.
+  await expect(page.getByText('Syncing with Stripe. This takes a few seconds, and you can stay on this page.')).toBeVisible();
   await expect(page.getByText(/You’re on Premium/)).toHaveCount(0);
   // the plan is said on the side bar's account button, as it was on the older rail's chip
   const account = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Account: / });
   await expect(account).toContainText('Free plan');
-  await expect(page.getByText('You’re on Premium. Thanks for subscribing.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'You’re on Premium' })).toBeVisible({ timeout: 30_000 });
   await expect(account).toContainText('Premium plan');
   await expect(page.getByRole('region', { name: 'Cloud storage' })).toContainText('of 100.0 GB');
   expect(new URL(page.url()).search).toBe('');
