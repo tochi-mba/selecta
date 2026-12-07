@@ -127,7 +127,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   feedback?: ReactNode;
   /** Sign out of this device, from the side bar's account menu. */
   onSignOut?: () => void;
-  /** Open the staff console, passed only for staff with admin.console enabled (T-20261129-be9a). */
+  /** Open the staff console, passed only for staff with admin.console enabled. */
   onStaffConsole?: () => void;
   /** cloud.offline_shell: opened offline from the account this device last saw, before AuthKit
    * could sign in again. The banner says so; server-only actions wait with their reason. */
@@ -140,7 +140,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // said while drawing, as Lucy's transport is, so request code reads the same profile
   setShellHomes(musicHomes ?? null);
   useEffect(() => () => setShellHomes(null), []);
-  // the editor and My Mixes are their own downloads (T-20261130-78ca), fetched once the first page
+  // the editor and My Mixes are their own downloads, fetched once the first page
   // has painted and the browser is idle, so opening them is as quick as before
   useEffect(() => warmRouteChunks(['mix', 'myMixes']), []);
   const experience = musicHomes ? { local_first: musicHomes.device, hosted: account.experience?.hosted === true } : account.experience ?? null;
@@ -156,7 +156,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // readable gets the hosted path; every answer lands in the source book the queue shows.
   const book = useMemo(() => makeSourceBook(), []);
   // (cloud only: the cloud library is the account's one place, so its songs always play from it).
-  // Songs kept in the cloud library play from it, uploads on or not (T-20261129-5d34).
+  // Songs kept in the cloud library play from it, uploads on or not.
   const coexisting = (devicesHere ? holdsHostedStorage(account) : musicHomes?.cloud === true) && on('cloud.stored_media');
   // library.places: the Library says where songs are kept, for an account with a cloud library
   // (the grant, or songs still stored after it was taken away); nothing new for anyone else
@@ -165,7 +165,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // one shell (cloud.one_shell), always, since a song kept only in the cloud library has no file
   // on this device to be found by and a name can find the wrong one
   const cataloguePlay = coexisting && (flagListed('cloud.catalogue_play') || musicHomes !== undefined);
-  // BF-0462-04: the Library says where each song can play from, against this device's own
+  // The Library says where each song can play from, against this device's own
   // connected files and, for a grandfathered account, its hosted copies
   // Probing every handle means opening every file, which at thousands of songs cannot happen
   // inside each /status read. One sweep owns the lapsed map; reads stay cheap, and a file that
@@ -517,7 +517,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   const moreRoute = moreRouteOf(path);
   const route: ShellRoute = (moreRoute && !(workspacePage && moreRoute.id === 'workspace') ? moreRoute : null) ?? parseRoute(path);
   const moreItems = moreDestinationsFor({ mode: 'cloud', feature: on, experience }).filter((place) => !(workspacePage && place.id === 'workspace'));
-  // out of More, still opened by address: Rooms on a plan without them (T-20261129-2b49)
+  // out of More, still opened by address: Rooms on a plan without them
   const lockedPlaces = lockedMoreDestinations({ mode: 'cloud', feature: on, experience }, (flag) => !!account.feature_locks[flag]);
   const connected = status?.counts.music ?? 0;
   // library.places: what Workspace says about this account's Cloud storage, beside this browser's
@@ -660,7 +660,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     playing: () => player.playingSong(),
   });
   // ADR-0475: with nobody playing elsewhere, the one rule decides where Play makes the sound; when
-  // the person must choose, Play on opens to choose (T-20261130-8953; set once the control exists)
+  // the person must choose, Play on opens to choose (set once the control exists)
   const choosePlayOn = useRef<((note: string | null) => void) | null>(null);
   const where = useWhereToPlay({
     openPlayOn: (note) => { const open = choosePlayOn.current; if (!open) return false; open(note); return true; },
@@ -713,7 +713,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   // room stays live and the host hears about each request wherever they are (useRoomSession).
   const roomsPlace = [...moreItems, ...lockedPlaces].find((place) => place.id === 'rooms');
   const roomsOn = on('rooms') && !!roomsPlace && !account.feature_locks.rooms && !offlineReadOnly;
-  // a plan without Rooms keeps a room still open after a downgrade (T-20261129-2b49): read once,
+  // a plan without Rooms keeps a room still open after a downgrade: read once,
   // then only while it is open, with the line that leads back to it
   const roomKept = !roomsOn && !offlineReadOnly && lockedPlaces.some((place) => place.id === 'rooms');
   const roomPlayback = useRef({ mix: data.mix, player: shellPlayer });
@@ -762,7 +762,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
     }, requestsOn ? { label: 'Open requests', run: () => setRequesting(true) } : openRoom] });
   }, [api, workspaceId, request, setMixData, roomsPlace, requestsOn]);
   const room = useRoomSession({ api, workspaceId, enabled: roomsOn || roomKept, idle: roomsOn, onAsked });
-  // the room's recap counts the blends heard here while it was open (T-20261130-60e7)
+  // the room's recap counts the blends heard here while it was open
   const roomId = room?.id ?? null;
   useEffect(() => {
     if (!roomId) return undefined;

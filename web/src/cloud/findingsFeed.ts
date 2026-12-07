@@ -7,7 +7,7 @@ import { fitFor, mergeFindings, songFinding, type Finding, type SongFinding } fr
 import { songFacts } from './songFacts';
 import type { ProfileRecord } from './tonalProfiles';
 
-/** What this device has just measured, for the live findings list (T-20261126-7a23, flag
+/** What this device has just measured, for the live findings list (flag
  * `library.live_findings`).
  *
  * The background profiler (tonalProfiles.ts) measures one song at a time in spare time and keeps
@@ -90,7 +90,7 @@ export async function noteSongMeasured(workspaceId: string, song: StoredSong, pr
   publish(mergeFindings(showing, fit ? [fit, finding] : [finding]));
 }
 
-/** The account's harmonic matches, read once a visit for the list (T-20261129-50b5), with
+/** The account's harmonic matches, read once a visit for the list, with
  * `accountDiscoveriesOn`: `GET /discoveries` only lists what the account has found, so a passive
  * list never starts a sweep (Harmonic matches asks for those while it is open). Lyric links are
  * not read here: word links wait on the lyric licence (discover.word_links). */

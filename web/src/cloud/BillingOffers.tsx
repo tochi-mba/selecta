@@ -9,7 +9,7 @@ import { Consent, consentComplete, NO_CONSENT } from './checkout';
 import { formatPence, LUCY_PACK_OFFERS, PARTY_PASS, STORAGE_ADDONS, TRIAL_LOCKER, yearlySavingPence, type StorageAddonId } from './prices';
 import { receiptDate } from './PurchaseCelebration';
 
-// What Plan and billing sells beside the plans (PR #210 Phase 6), each its own card and its own
+// What Plan and billing sells beside the plans, each its own card and its own
 // flag, and each card gone until the server says it is on sale here:
 // - Cloud storage add-ons (billing.storage_addons): only for accounts with the hosted grant.
 // - The Party Night Pass (billing.party_pass): on Free or Plus, one Pro room within 24 hours.
@@ -36,7 +36,7 @@ type PacksView = {
   available: boolean;
   reason: string | null;
   consent_version: string | null;
-  /** `price`: Stripe's amount once the service read it, else the built-in one (T-20261130-f0dc). */
+  /** `price`: Stripe's amount once the service read it, else the built-in one. */
   catalogue: { price_id: string; units: number; label: string; price?: number | null }[];
 };
 

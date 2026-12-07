@@ -1,7 +1,7 @@
 /** Module worker that writes a song's device copy (`cloud.upload_resume`, uploadCopies.ts) where the
  * page itself cannot: Safari before 26 has no writable stream for this site's private storage
  * (`createWritable`), only the sync access handle a dedicated worker gets (`createSyncAccessHandle`,
- * Safari 15.2 and later) (T-20261130-d667).
+ * Safari 15.2 and later).
  *
  * Spawned by uploadCopies.ts with the Vite module-worker convention. Each request names the list's
  * folder, the copy's name and the File the browser gave when the song was chosen; the File is read a

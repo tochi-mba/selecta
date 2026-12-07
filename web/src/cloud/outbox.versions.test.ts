@@ -4,7 +4,7 @@ import { applyChange } from './outbox';
 import type { Recipe, RecipeSong } from './recipeStore';
 import { groupVersions, rememberGrouping } from './songVersions';
 
-// T-20261124-0bde: the editor sends songs (ADR-0469 amendment 2). A recipe made before grouping may
+// The editor sends songs (ADR-0469 amendment 2). A recipe made before grouping may
 // hold another version's id; an edit keeps that row's details and its chosen move, and writes the
 // song's id back.
 

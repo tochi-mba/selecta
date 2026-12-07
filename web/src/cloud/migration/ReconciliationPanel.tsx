@@ -6,12 +6,12 @@ import { Truncate } from '../../ui/format';
 import { navigate } from '../../router';
 import { EmptyState } from '../DeviceMusicEmpty';
 
-/** The migration reconciliation (ADR-0465 BF-0465-02): the member's hosted uploads side by side
+/** The migration reconciliation (ADR-0465): the member's hosted uploads side by side
  * with the songs added on their devices, matched by content hash and nothing else (ADR-0458:
  * identity is the hash or nothing; title and artist never merge two songs).
  *
  * An upload made from a device song (ADR-0489) names that song, so it is the same song in both
- * places, or played from the cloud library only once no device lists it (T-20261126-761a). The
+ * places, or played from the cloud library only once no device lists it. The
  * catalogue lists every upload as a song (storage.catalogue_link), so a song counts as on a device
  * only while a device lists it (`available_on`).
  *

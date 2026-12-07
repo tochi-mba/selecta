@@ -5,7 +5,7 @@ import { cloudAccount } from '../test/cloudAccount';
 import type { Account } from './api';
 import { CLOUD_ONLY_FOOTER } from './musicHomes';
 
-// cloud.one_shell (two-places plan phase 8): CloudApp mounts CloudShell for every Cloud account,
+// cloud.one_shell: CloudApp mounts CloudShell for every Cloud account,
 // and an account with no music on its devices gets it cloud only. With the flag off, the routing
 // is exactly as before (CloudShell.test.tsx and CloudApp.test.tsx hold that).
 
@@ -205,7 +205,7 @@ describe('the cloud-only profile', () => {
     window.history.replaceState({}, '', '/listen');
     render(<CloudApp />);
     await mainNav();
-    // the playback device the session commands reach (ADR-0461, T-20261125-dfa3)
+    // the playback device the session commands reach (ADR-0461)
     await waitFor(() => expect(requests.some((sent) => sent.method === 'POST' && sent.url === '/api/devices')).toBe(true));
     const registered = JSON.parse(requests.find((sent) => sent.method === 'POST' && sent.url === '/api/devices')!.body) as { capabilities?: unknown };
     expect(registered.capabilities).toBeTruthy();

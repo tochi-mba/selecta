@@ -37,7 +37,7 @@ export type Account = {
    * out by an older server, which means it can. */
   billing?: { consent_version: string; checkout_available?: boolean; standing?: BillingStanding | null };
   lucy?: { tier: string };
-  /** One server-decided answer for the two independent Cloud grants (BF-0455-03). */
+  /** One server-decided answer for the two independent Cloud grants. */
   experience?: {
     local_first: boolean;
     hosted: boolean;
@@ -155,7 +155,7 @@ export function planName(account: Account) {
   return account.entitlement.plan_label ?? `${id[0]?.toUpperCase() ?? ''}${id.slice(1)}`;
 }
 
-/** Whether this account holds hosted storage at all (ADR-0464, BF-0456-06): the hosted media
+/** Whether this account holds hosted storage at all (ADR-0464): the hosted media
  * grant, or bytes already stored. Browser-first accounts have none, so no storage amount, meter
  * or quota warning is ever shown to them. */
 export function holdsHostedStorage(account: Account | null): boolean {

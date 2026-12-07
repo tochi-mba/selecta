@@ -117,7 +117,7 @@ export function linksFamily(cloud: Request, store: RecipeStore | undefined, song
       return { ...asMixData(made), can_undo: true };
     }
     const recipe = await store.read(id);
-    // T-20261124-0bde: compared and written back as songs, as the editor shows them (ADR-0469
+    // Compared and written back as songs, as the editor shows them (ADR-0469
     // amendment 2), even when the recipe was made with another version's id
     const songOf = currentGrouping().primaryOf;
     const ids = recipe.songs.map((song) => songOf(song.song_id));

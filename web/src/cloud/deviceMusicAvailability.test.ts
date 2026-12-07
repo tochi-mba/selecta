@@ -4,7 +4,7 @@ import { capabilities } from '../state/capabilities';
 import { availabilityFacts } from '../state/availability';
 import { asLibrarySong, availabilityOf, libraryPage, deviceMusicRequest, type CatalogueSong } from './deviceMusicRequest';
 
-// BF-0462-04: the shared Library in local-first Cloud says where each catalogue song can play
+// The shared Library in local-first Cloud says where each catalogue song can play
 // from: here, needing permission again, a hosted copy, another device, or nowhere.
 
 const song = (id: number, title: string, available_on = 1): CatalogueSong => ({ id, title, artist: 'Artist', available_on, content_sha256: `${id}`.padStart(64, '0') });

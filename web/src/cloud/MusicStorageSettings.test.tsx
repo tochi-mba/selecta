@@ -151,7 +151,7 @@ describe('saving the cloud library to this device', () => {
     });
     const { container } = render(<MusicStorageSection api={api as unknown as Api} workspaceId="ws-1" />);
     expect(await screen.findByRole('heading', { name: 'Save your cloud library to this device' })).toBeInTheDocument();
-    // the most each route takes: a bigger page is refused by the server (T-20261129-744e)
+    // the most each route takes: a bigger page is refused by the server
     expect(api).toHaveBeenCalledWith(`/assets?limit=${ASSET_PAGE}`, undefined, 'ws-1');
     expect(api).toHaveBeenCalledWith(`/local-media/songs?limit=${SONG_PAGE}`, undefined, 'ws-1');
     expect([ASSET_PAGE, SONG_PAGE]).toEqual([100, 1000]);
@@ -189,7 +189,7 @@ describe('saving the cloud library to this device', () => {
   });
 });
 
-// The run itself (T-20261129-744e): the account hands out the songs still to save a few at a
+// The run itself: the account hands out the songs still to save a few at a
 // time, the chosen folder (and the folders in it) is searched before anything is downloaded, and a
 // download is read a piece at a time and checked before it is kept.
 

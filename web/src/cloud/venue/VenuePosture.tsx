@@ -11,13 +11,13 @@ import { freshPosture, Posture, PostureEvent, reduce, VENUE_STEP_TITLES, VENUE_S
 import { idleLongEnough } from './soundCheckTruth';
 import { VenueFallback } from './VenueFallback';
 
-/** The single-tablet venue posture flow behind `cloud.venue_tablet` (ADR-0460, BF-0460-02).
+/** The single-tablet venue posture flow behind `cloud.venue_tablet` (ADR-0460).
  *
  * Check this tablet, plug in, keep the screen on, choose the speaker, Start, hear the check tone,
  * then a status board that only says "Sound confirmed" while a person's confirmation still stands.
  * Every posture loss (hidden tab, wake lock released, battery, a call, a route change, idle) moves
  * the status down with the fix named, and a re-check is offered. A device that cannot play gets
- * the controller, guest and library fallbacks with the reason (BF-0460-07). `deps` is for tests.
+ * the controller, guest and library fallbacks with the reason. `deps` is for tests.
  */
 export function VenuePosture({ workspaceId, places, deps: given }: {
   workspaceId: string;

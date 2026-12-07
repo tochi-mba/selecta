@@ -15,7 +15,7 @@ import { cloudExportParts } from './cloudExport';
 // routes listed here, and no body carries audio, a file or folder name, or a path. Extend ALLOWED
 // with each new request a cloud library feature makes, and a case that makes it.
 //
-// Saving a mix with cloud songs as a file here (Phase 4, every account's since T-20261126-73f9)
+// Saving a mix with cloud songs as a file here (every account's)
 // asks the account for nothing (the songs are read through the player's resolver, which this file
 // stands in for); "Make the file in your cloud library" asks for the export by catalogue song id,
 // then its state.
@@ -117,7 +117,7 @@ describe('the cloud library’s requests (saving a mix as a file)', () => {
   });
 });
 
-// cloud.catalogue_play (Phase 3): a phone plays a cloud song found by its catalogue id. It reads
+// cloud.catalogue_play: a phone plays a cloud song found by its catalogue id. It reads
 // the catalogue, and the uploads only when the server does not say each song's copy; it asks for
 // a signed link by the upload's id; the bytes come from that link alone, with nothing sent.
 describe('the cloud library’s requests (cloud.catalogue_play)', () => {
@@ -166,7 +166,7 @@ describe('the cloud library’s requests (cloud.catalogue_play)', () => {
   });
 });
 
-// library.places (Phase 2): the Library reads where songs are kept from the catalogue alone, never
+// library.places: the Library reads where songs are kept from the catalogue alone, never
 // by listing the uploads, and removing songs from the cloud library sends catalogue ids only.
 describe('the cloud library’s requests (library.places)', () => {
   const rows: CatalogueSong[] = [
@@ -207,7 +207,7 @@ describe('the cloud library’s requests (library.places)', () => {
   });
 });
 
-// cloud.studio_seams (Phase 5): playing and saving a mix whose transitions are made in the cloud
+// cloud.studio_seams: playing and saving a mix whose transitions are made in the cloud
 // asks the seams route by catalogue song ids, a move and a lane, and fetches only the signed links
 // it answers with, sending nothing: no audio from this device, no file name, no path.
 describe('the cloud library’s requests (cloud.studio_seams)', () => {

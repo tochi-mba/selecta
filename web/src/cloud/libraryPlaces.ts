@@ -1,7 +1,7 @@
 import type { CloudCopy, PlaceCounts, SongPlacesInfo, Status } from '../api';
 import type { CatalogueSong, Places } from './deviceMusicRequest';
 
-/** library.places: the Library's filters, sorts and counts by where songs are kept (plan phase 2).
+/** library.places: the Library's filters, sorts and counts by where songs are kept.
  *
  * A song can be on this device, in the cloud library, and on other devices, all at once; each
  * place is its own question, so a song in both shows under both filters. The place filters and

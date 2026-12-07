@@ -312,7 +312,7 @@ describe('copies on the device, where the browser keeps no handles', () => {
   });
 
   it('keeps the copy of a song set aside as already in the library, so keeping it after a reload needs no choosing', async () => {
-    // T-20261130-772c: the reload dropped its copy, and "Upload a copy anyway" asked for the file
+    // The reload dropped its copy, and "Upload a copy anyway" asked for the file
     let page = await visit();
     const fake = server();
     fake.duplicates.add('a.mp3');

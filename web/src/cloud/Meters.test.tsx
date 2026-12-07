@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { cloudAccount, LUCY_WINDOWS } from '../test/cloudAccount';
 import { Meters, StorageMeter } from './Meters';
 
-/** BF-0464-02 / BF-0456-06: the meters read the payload's top-level `storage_mode`. */
+/** The meters read the payload's top-level `storage_mode`. */
 function withMode(mode: 'hosted' | 'none' | undefined, overrides: Parameters<typeof cloudAccount>[0] = {}) {
   const account = cloudAccount(overrides);
   if (mode !== undefined) (account.usage as unknown as Record<string, unknown>).storage_mode = mode;

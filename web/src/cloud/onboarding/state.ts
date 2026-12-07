@@ -1,4 +1,4 @@
-/** The local-first onboarding spine's state (ADR-0463 BF-0463-02).
+/** The local-first onboarding spine's state (ADR-0463).
  *
  * Connect music, check it on this device, check the device can play, choose where the sound
  * goes, start sound, hear the check tone, keep the screen awake, then optionally pair a remote.

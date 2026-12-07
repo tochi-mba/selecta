@@ -6,7 +6,7 @@ import { Badge, Notice, SettingsCard } from '../AccountLayout';
 import { messageOf } from '../api';
 
 /**
- * BF-0467-05: the Labs card for music on the member's devices. It asks the server where the member stands
+ * The Labs card for music on the member's devices. It asks the server where the member stands
  * (`GET /api/account/labs/local-first`) and offers exactly what is true: join while Labs is open,
  * leave whenever they are in (even after Labs closes), and a feedback box while they are in.
  * When Labs is closed and the member is not in, it renders nothing, so the settings page reflows.

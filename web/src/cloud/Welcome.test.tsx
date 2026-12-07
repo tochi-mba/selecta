@@ -189,12 +189,12 @@ describe('the landing page for a signed-out visitor', () => {
     open(ALL);
     const promises = within(screen.getByRole('region', { name: 'Three things SelectaDJ will not do' }));
     expect(promises.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(PROMISES.map((promise) => promise.fault));
-    // T-20261130-c85f: the key-moved blend moves a song's pitch on purpose, so the promise is the
+    // The key-moved blend moves a song's pitch on purpose, so the promise is the
     // pitch sliding with the tempo, and it says when a song is moved
     expect(PROMISES.map((promise) => promise.fault)).toEqual(['Play the same song twice', 'Play a song you ruled out', 'Let a song’s pitch slide with its tempo']);
     expect(PROMISES[2].rule).toMatch(/only moved higher or lower when you said two songs fit once one is moved, and only for that transition\.$/);
     for (const promise of PROMISES) expect(promises.getByText(promise.rule)).toBeInTheDocument();
-    // T-20261126-fd85: endings, first verses, keys and vocals were checked and are not guaranteed
+    // Endings, first verses, keys and vocals were checked and are not guaranteed
     const said = PROMISES.map((promise) => `${promise.fault} ${promise.rule}`).join(' ');
     expect(said).not.toMatch(/ending|verse|vocal|\bkeys?\b|clash/i);
   });
@@ -202,7 +202,7 @@ describe('the landing page for a signed-out visitor', () => {
   it('makes no claim it cannot keep, and uses no pressure', () => {
     const { container } = open(ALL);
     const text = container.textContent ?? '';
-    // T-20261124-8c73: VAT is only said when Stripe reports every price as tax inclusive, and
+    // VAT is only said when Stripe reports every price as tax inclusive, and
     // nothing has been read from Stripe here
     expect(text).not.toMatch(/VAT/i);
     expect(text).not.toMatch(/coming soon|not yet|limited time|ends in|\bwas £|% off|hurry/i);

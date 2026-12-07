@@ -65,7 +65,7 @@ type UploaderOptions = {
   idle?: () => Promise<void>;
 };
 
-/** What the uploader is doing, for the Activity drawer (T-20261126-36c7): a save in hand, and how
+/** What the uploader is doing, for the Activity drawer: a save in hand, and how
  * many songs' measurements it saved to the account in this visit. */
 export type UploadActivity = { saving: boolean; saved: number };
 const uploading = observable<UploadActivity>({ saving: false, saved: 0 });

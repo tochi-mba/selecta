@@ -7,7 +7,7 @@ import { reportingOn } from './seamReports';
 import { prepareRequestSeams } from './studioWiring';
 
 /** Where the account would put a waiting request, and its transitions made on this device
- * (T-20261126-a246; docs/engineering/engine-store-requests.md "What ready means in Cloud").
+ * (docs/engineering/engine-store-requests.md "What ready means in Cloud").
  *
  * With `cloud.brain`, `cloud.account_mixes` and `cloud.device_render`, the request look goes to
  * the account (`POST /requests/consider?device_id=`), which plans each waiting request's place

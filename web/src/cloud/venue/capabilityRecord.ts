@@ -4,7 +4,7 @@ import type { Capability, StorageSpace } from '../../media';
 import type { OutputRoute } from '../onboarding/state';
 import type { DeviceIdentity } from './deviceIdentity';
 
-/** One capability record per measured tuple (ADR-0460, BF-0460-01).
+/** One capability record per measured tuple (ADR-0460).
  *
  * A device's abilities come from runtime probes, never from who it says it is. The record is
  * filed under the full tuple the ADR names (`device_model + os_version + browser_engine/version +
@@ -137,7 +137,7 @@ type Qualification =
 /** May this device present itself as a player? Decided by the measured probes alone.
  *
  * It takes `Probes`, not the record, on purpose: the identity labels are out of reach here, so no
- * brand, model or browser name can tip the answer (BF-0460-01, asserted by test). A passing answer
+ * brand, model or browser name can tip the answer (asserted by test). A passing answer
  * is still not audibility; the venue flow then asks a person to hear the check tone. */
 export function qualification(probes: Probes): Qualification {
   const notes: string[] = [];

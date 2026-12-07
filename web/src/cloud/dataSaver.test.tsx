@@ -6,7 +6,7 @@ import { DATA_SAVER_KEY, dataSaverChoice, dataSaverNow, metered } from './dataSa
 import { DataSaverSetting } from './DataSaverSetting';
 import { PROBE_RATE, PROBE_SAMPLES, playsLite, probeBytes } from './liteProbe';
 
-// cloud.data_saver (T-20261125-5dc9): when the player plays compressed copies, the member's
+// cloud.data_saver: when the player plays compressed copies, the member's
 // choice under Settings, and the probe that keeps a browser which does not decode them exactly
 // on the lossless files.
 

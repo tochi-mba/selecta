@@ -21,7 +21,7 @@ export function tonalActivity(): TonalActivity {
 }
 
 /** Songs still waiting to be measured in this pass, and whether the next one also times the
- * neural beat finder on this device (the Activity drawer, T-20261126-36c7). */
+ * neural beat finder on this device (the Activity drawer). */
 let left = 0;
 let timing = false;
 export function setTonalLeft(count: number, timingBeats = timing): void {

@@ -1,7 +1,7 @@
 import type { MediaResolver } from '../media';
 import type { Api } from './api';
 
-/** The hosted fallback for coexisting accounts (ADR-0465, BF-0465-03).
+/** The hosted fallback for coexisting accounts (ADR-0465).
  *
  * A grandfathered account keeps its stored hosted media playable through the
  * `cloud.stored_media` routes: `GET /api/assets` lists it (with each file's sha256) and

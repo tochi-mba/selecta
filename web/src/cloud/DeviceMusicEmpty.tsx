@@ -6,7 +6,7 @@ import { Icon } from '../ui/Icon';
 import { BlendArt } from './BlendArt';
 import './cloudMusic.css';
 
-/** Designed empty and failure states for the local-first shell (ADR-0463 BF-0463-04).
+/** Designed empty and failure states for the local-first shell (ADR-0463).
  *
  * Every destination with nothing in it says what it will hold and points at the one thing that
  * fills it (Connect Music), never a blank table. A device that cannot play keeps a useful product:

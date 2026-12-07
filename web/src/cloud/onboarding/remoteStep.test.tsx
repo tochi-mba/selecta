@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../../flags';
 import { RemoteStep, type StepProps } from './steps';
 
-// T-20261125-6b8d (devices.remote_qr): the Remote step offers a QR code for this SelectaDJ, drawn in
+// devices.remote_qr: the Remote step offers a QR code for this SelectaDJ, drawn in
 // bands so the feel system can bring it in as an opacity-only wave; Finish is kept.
 
 const props = (): StepProps => ({ state: { capability: null } as unknown as StepProps['state'], onChange: vi.fn(), deps: {} as StepProps['deps'], session: () => null } as unknown as StepProps);

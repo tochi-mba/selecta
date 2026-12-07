@@ -76,8 +76,8 @@ async function mediaDatabases(): Promise<string[]> {
 
 /** localStorage prefixes "clear everything" removes. The sign-in itself is not here: clearing
  * device data must not be a way to lose the session mid-action, and signing out is its own
- * button. The requested songs and the mix feel per pair use a dash, so they are named too
- * (T-20261124-82ff); the mix outbox's keys are not, since they go with its queued changes. */
+ * button. The requested songs and the mix feel per pair use a dash, so they are named too;
+ * the mix outbox's keys are not, since they go with its queued changes. */
 const DEVICE_PREFIXES = ['selecta.', 'selecta-now', 'selecta-requests:', 'selecta-requests-room:', 'selecta-mix-feel:'];
 
 /** Clear everything SelectaDJ keeps in this browser: every account's song index and folder,

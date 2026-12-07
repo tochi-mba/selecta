@@ -151,7 +151,7 @@ async function oneAsset(api: Api, workspaceId: string, assetId: string): Promise
 
 const STOPPED = 'Saving stopped before every song was checked. Songs already saved are kept; choose the same folder to carry on.';
 
-/** Restore cloud originals to one chosen device folder (T-20261129-744e). The account says which
+/** Restore cloud originals to one chosen device folder. The account says which
  * songs are still to save, a few at a time, so a run stopped part way carries on where it was and
  * two devices never save the same song at once. A song already in the folder, or in a folder
  * inside it, is recognised and not downloaded again. A download is read a piece at a time, so a

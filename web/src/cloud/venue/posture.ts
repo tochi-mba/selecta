@@ -2,7 +2,7 @@ import { clockTime, PLAYBACK_STATUS } from '../../copy';
 import type { OutputRoute } from '../onboarding/state';
 import { atBoundary, fromEarlierVisit, heardByPerson, heardNothing, invalidate, NEVER_CHECKED, OFFER_WORDS, SoundCheckTruth } from './soundCheckTruth';
 
-/** The single-tablet venue posture (ADR-0460, BF-0460-02), as a pure model.
+/** The single-tablet venue posture (ADR-0460), as a pure model.
  *
  * The supported posture: one tablet, in front, awake, on power, after a person heard the check
  * tone. The flow walks those in order (check the tablet, power, keep awake, output, Start, sound

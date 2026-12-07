@@ -7,7 +7,7 @@ import { playedWords } from './playedSeams';
 // (engine/scheduler.ts clock()), not from the seam the provider planned. The two differ when the
 // scheduler could not use the planned seam and fell back to its own fade at the end of the song:
 // trusting the plan then showed "Transition in progress" while the old song played on, and
-// "0:00 until the hand-off" until the real fade at the song's end (T-20261125-37fe).
+// "0:00 until the hand-off" until the real fade at the song's end.
 //
 // The engine makes the next song current the moment it becomes audible. Listen keeps naming the
 // outgoing song until the hand-over has finished, as local mode does until its switch point, so

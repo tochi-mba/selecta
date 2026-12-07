@@ -20,7 +20,7 @@ import { everyRun, existingRun, patch, publish, subscribeRuns, type Entry, type 
 //   reads its copies (uploadKeep.ts), and anything in its folder that no song names is removed then.
 // - Which browsers: those that can write that storage from the page (`createWritable`: Chrome and
 //   Edge 86, Firefox 111, Safari 26), and Safari from 15.2, where a small module worker writes each
-//   copy with a sync access handle (uploadCopyWorker.ts, T-20261130-d667). Elsewhere, or where that
+//   copy with a sync access handle (uploadCopyWorker.ts). Elsewhere, or where that
 //   worker cannot write, nothing is copied and a reload asks for the songs again, as before.
 // - `persist()` is not asked for: a copy lives minutes to hours, Chrome and Safari give the same
 //   room either way, and Firefox would put a prompt in front of the member for it.

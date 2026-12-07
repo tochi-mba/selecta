@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import type { StudioActivity } from './deviceStudio';
 
-// Phase 4: Make a Mix is the shared mixer for every Cloud account, so the mix it makes is the
+// Make a Mix is the shared mixer for every Cloud account, so the mix it makes is the
 // current mix. The separate cloud library card is gone (c1c56d7b) and cloud.one_mixer is no longer
-// read (T-20261126-73f9). The mixers themselves are stood in by markers, so this file tests only
+// read. The mixers themselves are stood in by markers, so this file tests only
 // which one the page draws.
 
 vi.mock('../views/Mixes', () => ({ Mixes: () => <section aria-label="Shared mixer" /> }));

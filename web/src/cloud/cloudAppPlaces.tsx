@@ -14,7 +14,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { OverQuotaBanner } from './OverQuota';
 import type { NoticeGroups } from './NoticeStack';
 
-// Rooms and Devices load when More opens one (T-20261130-78ca), under the shell's page skeleton.
+// Rooms and Devices load when More opens one, under the shell's page skeleton.
 const DevicesPanel = lazy(() => import('../devices/DevicesPanel').then((m) => ({ default: m.DevicesPanel })));
 const RoomPanel = lazy(() => import('../rooms/RoomPanel').then((m) => ({ default: m.RoomPanel })));
 

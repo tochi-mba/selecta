@@ -6,7 +6,7 @@ import type { OutputRoute } from '../onboarding/state';
 import { BenchmarkResult, buildRecord, CapabilityRecord, CodecAnswer, MediaSourceKind, Probes, workletEvidence } from './capabilityRecord';
 import { deviceIdentity, DeviceIdentity } from './deviceIdentity';
 
-/** The probe suite (ADR-0460, BF-0460-01): every probe this device can run without a person,
+/** The probe suite (ADR-0460): every probe this device can run without a person,
  * gathered into one capability record. Each probe is feature detection or a measurement; none of
  * them asks who the device is. The worklet probe needs a running AudioContext, so the caller runs
  * it from a press (the venue flow's "Check this tablet") and passes the answer in. */

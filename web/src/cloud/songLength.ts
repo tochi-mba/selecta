@@ -2,7 +2,7 @@ import type { Request } from '../api';
 import { warnFailed } from '../errors';
 import type { CatalogueSong } from './deviceMusicRequest';
 
-// T-20261125-8ab8: a song whose length the import could not probe (some video rips) has none in
+// A song whose length the import could not probe (some video rips) has none in
 // the catalogue, so it showed 0:00 and could not be seeked. Once the browser engine has decoded it
 // for playback, that length is known for certain. It is saved through the catalogue's own
 // registration, an upsert by content hash (src/selecta/local_media/store.py register_songs), sent

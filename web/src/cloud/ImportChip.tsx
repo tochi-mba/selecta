@@ -12,7 +12,7 @@ import { useImportSession } from './importSession';
 import { checkedOf, checkedWords, formatCount, offerWords, progressWords } from './ImportStatus';
 import './libraryWorkspace.css';
 
-/** The import chip in the local-first shell's banner (ADR-0463 BF-0463-02, flag
+/** The import chip in the local-first shell's banner (ADR-0463, flag
  * `cloud.progressive_import`): while an import keeps checking in the background, it says how far
  * it has got from any page, with a way back to the full progress on More > This device. It shows
  * only while an import is running or paused; hiding it lasts until the import's phase changes.

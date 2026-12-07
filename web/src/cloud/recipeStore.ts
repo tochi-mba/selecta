@@ -4,7 +4,7 @@ import { withOutbox, type KnownSong, type RecipeChange } from './outbox';
 import { accountCurrent } from './currentMix';
 import { currentGrouping } from './songVersions';
 
-/** The local-first recipe store (ADR-0458 portable recipes, BF-0462-05).
+/** The local-first recipe store (ADR-0458 portable recipes).
  *
  * A mix made in the browser is a recipe on the server: the ordered catalogue identities and the
  * planned seams, saved as immutable revisions by `/api/local-media/recipes`, so it follows the
@@ -74,8 +74,8 @@ export type RecipeStore = {
   edit: (mixId: string, baseRevision: string, change: RecipeChange, known?: readonly KnownSong[]) => Promise<Recipe>;
   /** A saved copy under its own id, so "Save a copy" lands in My Mixes. */
   duplicate: (mixId: string, name?: string) => Promise<Recipe>;
-  /** Delete a saved recipe and all its revisions. Music files are never touched. */
-  /** 'queued': deleted here while offline and sent on reconnect; `restore` takes it back until then. */
+  /** Delete a saved recipe and all its revisions. Music files are never touched.
+   * 'queued': deleted here while offline and sent on reconnect; `restore` takes it back until then. */
   remove: (mixId: string) => Promise<void | 'queued'>;
   restore?: (mixId: string) => Promise<void>;
   /** Send changes made while offline (cloud.mix_outbox); resolves once this attempt is over. */

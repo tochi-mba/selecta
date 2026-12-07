@@ -12,7 +12,7 @@ export function CloudOnlyLibrary({ shared, connected, upload }: {
   /** how many songs the library lists */
   connected: number;
   /** the address of Upload music, or null when this account cannot upload; "connect" is what a
-   * device's folder does, and nothing is connected here (owner decision T-20261129-efe8) */
+   * device's folder does, and nothing is connected here (the owner's decision) */
   upload: string | null;
 }) {
   const add = upload ? <PageLink to={upload} className="button primary"><Icon name="cloud" size="toolbar" />Upload music</PageLink> : null;

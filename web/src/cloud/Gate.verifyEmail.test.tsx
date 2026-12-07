@@ -5,7 +5,7 @@ import { resetPrefs, setPrefs } from '../state/prefs';
 import { CloudError } from './api';
 import { VerifyEmail } from './Gate';
 
-// T-20261125-5557: the verify-email gate can send the email again (flag cloud.verify_email_resend).
+// The verify-email gate can send the email again (flag cloud.verify_email_resend).
 // The server answers the real seconds until the next is allowed; the button waits exactly that
 // long behind a ring that empties over it, and the gate says when the email went.
 const SENT_AT = new Date(2026, 11, 6, 14, 5, 0);

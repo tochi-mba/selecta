@@ -75,7 +75,7 @@ export function standingWords(standing: BillingStanding, timeZone?: string): { t
         ? `Your ${plan} plan ended on ${date} because payment failed. Your music and mixes are still here.`
         : `Your ${plan} plan ended because payment failed. Your music and mixes are still here.` };
     case 'pausing': {
-      // chosen in the portal, not started: the plan runs as it is until then (T-20261129-3f80)
+      // chosen in the portal, not started: the plan runs as it is until then
       const back = standing.resumes_at ? dateWords(standing.resumes_at, { timeZone }) : null;
       return { tone: 'info', action: 'Remove the pause', text: date && back
         ? `Your ${plan} plan pauses on ${date} and starts again on ${back}.`

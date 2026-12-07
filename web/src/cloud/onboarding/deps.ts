@@ -19,7 +19,7 @@ import { fingerprintOption, importRunnerFor } from '../importResume';
 export type AudioSession = {
   /** The capability probe: does an audio worklet really run on this device? */
   probe(): Promise<{ ok: boolean; reason?: string }>;
-  /** The same probe with its measured numbers, for the capability record (BF-0460-01). */
+  /** The same probe with its measured numbers, for the capability record. */
   probeDetail?(): Promise<ProbeResult>;
   /** The engine's own truthful state; downgrades (visibility, wake lock, route) arrive here. */
   engineState?(): EngineState;
@@ -154,7 +154,7 @@ function engineSession(engine: Engine, made: EngineContext): AudioSession {
 }
 
 /** Open the browser engine from inside a press; a string is why this device cannot. Shared by the
- * onboarding spine and the venue posture flow (BF-0460-02). */
+ * onboarding spine and the venue posture flow. */
 export function openEngineAudio(): AudioSession | string {
   const engine = createEngine();
   const made = engine.openContext({ fromUserGesture: true });

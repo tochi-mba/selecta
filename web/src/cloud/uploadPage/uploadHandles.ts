@@ -76,7 +76,7 @@ async function fromFileHandles(handles: readonly FileHandleLike[]): Promise<Chos
 }
 
 /** Every music file in a folder, all the way down, with its place in it, and how many other files
- * were passed over (T-20261130-1e0a). */
+ * were passed over. */
 async function walk(folder: DirectoryLike): Promise<{ found: { handle: FileHandleLike; path: string }[]; skipped: number }> {
   const found: { handle: FileHandleLike; path: string }[] = [];
   let skipped = 0;

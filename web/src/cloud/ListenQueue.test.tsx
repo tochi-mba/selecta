@@ -4,7 +4,7 @@ import type { MixItem } from '../api';
 import { setFlags } from '../flags';
 import { ListenQueue } from './ListenQueue';
 
-/** T-20261204-6ddf: a later song's edit isn't known until its own transition out is planned, so
+/** A later song's edit isn't known until its own transition out is planned, so
  * with song edits on the queue says its times are the songs as recorded. */
 
 const mix = [1, 2, 3, 4, 5].map((id, position) => ({

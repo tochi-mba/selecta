@@ -3,7 +3,7 @@ import { navigate } from '../../router';
 import { Icon } from '../../ui/Icon';
 import { FallbackContext, fallbacksFor } from './fallback';
 
-/** What a device that cannot be the venue player gets instead (ADR-0460, BF-0460-07): the recorded
+/** What a device that cannot be the venue player gets instead (ADR-0460): the recorded
  * reason, then the places it can still be useful. Never a dead end: when none of the places is
  * on for this account, it still says how to find a device that can play. */
 /** Follow a fallback link inside the app instead of reloading the page. A press with a modifier

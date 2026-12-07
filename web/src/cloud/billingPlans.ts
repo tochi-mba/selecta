@@ -11,7 +11,7 @@ export type Paid = 'standard' | 'premium';
 export type Axis = { name: string; words: string; flag?: FlagId };
 export type PlanCopy = { headline: string; eyebrow: string; axes: Axis[] };
 
-/** On for this account and named as on by the server. Every Phase 6 surface asks this, so a page
+/** On for this account and named as on by the server. Every surface of plan catalogue v3 and its extras asks this, so a page
  * whose account says nothing of a flag (an older server, a test's partial account) is unchanged. */
 export function listedOn(account: Pick<Account, 'features'>, id: FlagId): boolean {
   return accountFlagOn(id, account.features) && account.features?.[id] === true;

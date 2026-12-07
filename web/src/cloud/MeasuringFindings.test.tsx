@@ -6,7 +6,7 @@ import { clearDeviceFindings, noteSongMeasured } from './findingsFeed';
 import { MeasuringFindings } from './MeasuringFindings';
 import { setTonalActivity } from './tonalActivity';
 
-// T-20261129-50b5: Cloud's first run shows the live findings list where measuring happens: on Make
+// Cloud's first run shows the live findings list where measuring happens: on Make
 // a Mix while this device is still measuring, and on the getting-started finish.
 const sha = '1'.padStart(64, '0');
 const song: StoredSong = { songId: 1, identity: { content_sha256: sha, title: 'Night Drive', artist: 'Moon' }, ref: { kind: 'repick', name: 'night.mp3', size: 1 }, importedAt: 1 };

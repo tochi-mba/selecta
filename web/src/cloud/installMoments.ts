@@ -15,7 +15,7 @@ import { readPersistState, requestPersist } from './persistence';
 // button, since it has no install prompt):
 // - `import`: a long import is running, so an app window keeps it out of the way of other tabs.
 // - `played`: the first hand-off has been heard: a hand-over played to its end in this tab while it
-//   was on screen (audio/handoffHeard.ts, T-20261125-ebda), not a guess from how long it played.
+//   was on screen (audio/handoffHeard.ts), not a guess from how long it played.
 // - `room`: a room is open to host a party.
 // The Workspace's own offer (StorageCard, VenuePosture) stays as it was.
 //

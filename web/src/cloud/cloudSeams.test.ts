@@ -348,7 +348,7 @@ describe('the seam provider with a clip from the cloud', () => {
   });
 });
 
-// T-20261125-b2cd: what a first Play waited for. Before the seams are followed, a song's resolve
+// What a first Play waited for. Before the seams are followed, a song's resolve
 // waits up to LOSSLESS_WAIT_MS for them; the player now follows them in the press itself.
 describe('a first press does not wait for the seams to be followed', () => {
   it('waits the whole LOSSLESS_WAIT_MS before a follow, and nothing after one', async () => {

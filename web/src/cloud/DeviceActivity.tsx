@@ -10,7 +10,7 @@ import { uploadActivity, type UploadActivity } from './factsUploader';
 import { onStudios, studioOf } from './studioWiring';
 import { onTonalActivity, timingBeats, tonalActivity, tonalLeft, type TonalActivity } from './tonalActivity';
 
-/** The Activity drawer of the browser shell (T-20261126-36c7): what this device is doing, above
+/** The Activity drawer of the browser shell: what this device is doing, above
  * the changes that can be undone. Each line is read from the module doing the work (the song
  * measuring, the uploader, the studio making transitions, the beat finder's download), never by
  * asking the server, and shown only while there is something to say. */

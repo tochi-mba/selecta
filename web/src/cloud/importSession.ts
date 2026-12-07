@@ -6,7 +6,7 @@ import type { ImportWait } from '../media/importer';
 import { flagOn } from '../flags';
 import { askImportCancel, claimImport, followImport, type ImportClaim } from './importTabs';
 
-// The one import running on this device (ADR-0463 BF-0463-02).
+// The one import running on this device (ADR-0463).
 //
 // A folder import keeps going while the member moves on, so its progress cannot live in the
 // component that started it. This module-level store owns it: ConnectMusic, the onboarding

@@ -3,7 +3,7 @@ import type { MixData, Request } from '../api';
 import { navigate } from '../router';
 import { PageLink } from '../shell/PageLink';
 import { Skeleton } from '../ui/Skeleton';
-// the editor's own split page (routeChunks.ts), so it is not in the signed-in download (T-20261130-78ca)
+// the editor's own split page (routeChunks.ts), so it is not in the signed-in download
 import { Mix } from '../routeChunks';
 import { MixScope } from '../views/mixScope';
 import type { ViewProps } from '../views/shared';

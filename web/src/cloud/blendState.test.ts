@@ -4,7 +4,7 @@ import type { SeamRecord } from '../dsp/seamProvider';
 import type { SchedulerClock } from '../engine/scheduler';
 import { handoverWindow, seamShown } from './blendState';
 
-// T-20261125-5baf and T-20261125-37fe: Listen in Cloud follows the hand-over the engine really
+// Listen in Cloud follows the hand-over the engine really
 // scheduled, and keeps the outgoing song only while that hand-over lasts.
 
 const record = (fromIndex: number, startSeconds: number, windowSeconds: number): SeamRecord => ({

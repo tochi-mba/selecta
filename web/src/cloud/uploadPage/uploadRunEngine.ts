@@ -135,7 +135,7 @@ function judge(problem: unknown): Verdict {
   return { kind: 'fail', why: 'other', words: plainMessage(problem) };
 }
 
-/** An organisation's upload statement, from a refused plan (ADR-0449 BZ-0449-04). */
+/** An organisation's upload statement, from a refused plan (ADR-0449). */
 function attestationOf(problem: unknown): Attestation | null {
   const value = (problem ?? {}) as { code?: string; payload?: unknown };
   const payload = (value.payload ?? {}) as { detail?: unknown };

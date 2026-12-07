@@ -10,8 +10,8 @@ import { currentGrouping } from './songVersions';
 import { cloudLibraryInShell } from './musicHomes';
 import { tasteForMixes, type MixTaste } from './taste';
 
-/** The mix route family of the local-first adapter (ADR-0462 "one adapter per route family",
- * BF-0462-05): `/vibes`, `/vibes/{key}/build`, `/mix`, `/steer` and the destination search the
+/** The mix route family of the local-first adapter (ADR-0462 "one adapter per route family"):
+ * `/vibes`, `/vibes/{key}/build`, `/mix`, `/steer` and the destination search the
  * shared Make a Mix, MixSetup and My Mixes ask, answered from the recipe store.
  *
  * What a browser mix is, honestly: the songs this device can play (its own files, or a hosted
@@ -21,8 +21,8 @@ import { tasteForMixes, type MixTaste } from './taste';
  * card, not the analysed ideas local mode offers, and it says so.
  */
 
-/** A catalogue song as this family needs it: playable here or not. */
-/** `never`: "Never play" for the account. A mix SelectaDJ builds leaves it out; a person can
+/** A catalogue song as this family needs it: playable here or not.
+ * `never`: "Never play" for the account. A mix SelectaDJ builds leaves it out; a person can
  * still choose it as the start or ending, or add it by hand. */
 export type PlayableSong = { id: number; title: string; artist: string; duration: number; playable: boolean; never?: boolean };
 
@@ -148,19 +148,19 @@ type MixFamily = {
   steering: () => Status['steering'];
 };
 
-/** `everySong` (ADR-0475 R5): another device is playing, so Request a song looks through the
- * whole account library, not only what this device can play. */
 /** ADR-0475 R5: how a search result ranks (0 plays where it would play now, 1 is held on another
  * device, 2 is held nowhere right now) and the words for where it would play, when not here. */
 export type SongPlace = (songId: number, playableHere: boolean) => { rank: number; where: string | null };
 
-/** `lovedInRooms` (ADR-0488): song id to how many rooms loved it, from the account's crowd marks. */
-/** `planOrder` (docs/engineering/device-to-account.md): the account's planner orders the chosen
- * songs when it can; null from it, or none given, keeps today's order. */
-/** `account` (cloud.account_mixes): a new mix is kept with the account rather than as a recipe. */
-/** `ideas` (T-20261126-408d): the account's idea cards join the browser's own, and build as the
- * Desktop's do; none given, or none to be had, leaves the browser's card alone. */
-/** `suggestFit`: the account's planning brain ranks candidate songs for a slot (`before -> X -> after`)
+/** `everySong` (ADR-0475 R5): another device is playing, so Request a song looks through the
+ * whole account library, not only what this device can play.
+ * `lovedInRooms` (ADR-0488): song id to how many rooms loved it, from the account's crowd marks.
+ * `planOrder` (docs/engineering/device-to-account.md): the account's planner orders the chosen
+ * songs when it can; null from it, or none given, keeps today's order.
+ * `account` (cloud.account_mixes): a new mix is kept with the account rather than as a recipe.
+ * `ideas`: the account's idea cards join the browser's own, and build as the
+ * Desktop's do; none given, or none to be had, leaves the browser's card alone.
+ * `suggestFit`: the account's planning brain ranks candidate songs for a slot (`before -> X -> after`)
  * in the mix editor, giving Cloud the same musical fit ranking as Local mode. */
 export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[]>, everySong: () => boolean = () => false, placeOf?: SongPlace, lovedInRooms?: () => Promise<Map<number, number>>, planOrder?: OrderPlanner, account?: AccountMixes, ideas?: IdeasPlanner, suggestFit?: AccountSuggester): MixFamily {
   const current = async (): Promise<MixData | null> => {
@@ -205,7 +205,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
       throw refuse(`A mix needs at least ${BROWSER_MIX_NEEDS} songs you can play on this device. Connect more music first.`, 'not_enough_songs');
     }
     const never = new Set(all.filter((song) => song.never).map((song) => song.id));
-    // a member's very first mix (mixes.first_peak, T-20261129-0765) opens on the account planner's
+    // a member's very first mix (mixes.first_peak) opens on the account planner's
     // strongest hand-off. Asked only when the account's flags name the flag as on, which an API
     // too old to accept `first` never does, so a site deployed first never fails a first mix.
     const first = query.get('first') === 'true' && flagListed('mixes.first_peak');
@@ -514,7 +514,7 @@ export function mixFamily(store: RecipeStore, songs: () => Promise<PlayableSong[
             const expected = orderHeader(init);
             if (expected !== null) {
               const recipe = await store.read(id).catch(() => null); // a mix that will not read cannot be checked, so the clear goes ahead as asked
-              // T-20261124-0bde: the order the editor sent is of songs, not versions
+              // The order the editor sent is of songs, not versions
               if (recipe && expected !== recipe.songs.map((song) => currentGrouping().primaryOf(song.song_id)).join(',')) {
                 throw refuse('The mix changed under this press, so nothing was cleared. It has been redrawn.', 'mix_changed', 409);
               }

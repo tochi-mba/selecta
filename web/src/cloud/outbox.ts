@@ -191,7 +191,7 @@ const isLocalMix = (mixId: string) => mixId.startsWith('local-');
 function songFor(id: number, before: readonly RecipeSong[], known: readonly KnownSong[]): RecipeSong {
   const kept = before.find((song) => song.song_id === id);
   if (kept) return kept;
-  // T-20261124-0bde: the editor sends songs (ADR-0469 amendment 2); a recipe made before grouping
+  // The editor sends songs (ADR-0469 amendment 2); a recipe made before grouping
   // may hold another version's id, which keeps its details and is written back as the song
   const songOf = currentGrouping().primaryOf;
   const version = before.find((song) => songOf(song.song_id) === id);

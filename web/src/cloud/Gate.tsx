@@ -194,7 +194,7 @@ function CooldownRing({ ms }: { ms: number }) {
 export function VerifyEmail({ email, onSignOut, resend }: {
   email: string;
   onSignOut: () => unknown;
-  /** Asks the server to send the email again (flag `cloud.verify_email_resend`, T-20261125-5557);
+  /** Asks the server to send the email again (flag `cloud.verify_email_resend`);
    * it answers the whole seconds until the next is allowed. */
   resend?: () => Promise<{ retry_after_s: number }>;
 }) {

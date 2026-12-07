@@ -9,7 +9,7 @@ import {
 import type { SongFacts } from '../dsp/analysis/song';
 import { derivedStore, type DerivedStore } from '../media/derived';
 
-/** Song facts measured on this device (cloud.device_analysis, ADR-0479 phase 5).
+/** Song facts measured on this device (cloud.device_analysis, ADR-0479).
  *
  * The background profiler (tonalProfiles.ts) measures each song once, in the analysis worker,
  * and keeps the result here: in this browser's device-wide derived store (media/derived.ts),

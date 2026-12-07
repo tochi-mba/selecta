@@ -7,7 +7,7 @@ import { ACCOUNT_OFFER, accountPlacements, placingOn } from './accountPlacements
 import { bridgeWords, making, NO_BRIDGES, requestsFamily } from './deviceMusicRequests';
 import { browserFlags } from './browserFlags';
 
-// T-20261126-a246: the account plans where a request joins; this device makes the transitions it
+// The account plans where a request joins; this device makes the transitions it
 // needs and, once the account calls it ready here, the request joins through /requests/insert.
 
 const prepared = vi.hoisted(() => ({ calls: [] as { workspaceId: string; pairs: { a: number; b: number }[] }[] }));

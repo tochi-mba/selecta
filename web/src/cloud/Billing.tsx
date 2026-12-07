@@ -36,7 +36,7 @@ const DEFAULT_INTERVAL: Interval = 'month';
 // The prices come from the one list the landing page reads too (usePriceList: the built-in
 // prices.ts at once, Stripe's own when `billing.live_prices` is on and they differ), so the plan
 // cards, the checkout summary, the line beside Continue, the yearly comparison and the per-day
-// figure can never disagree with each other or with the landing page (T-20261124-797a).
+// figure can never disagree with each other or with the landing page.
 type PlanCard = { id: Paid; name: string; storage: string; month: string; year: string; about: string; featured?: boolean };
 function planCards(prices: PlanPrices, v3 = false): PlanCard[] {
   if (v3) {
@@ -52,7 +52,7 @@ function planCards(prices: PlanPrices, v3 = false): PlanCard[] {
   ];
 }
 
-/** The job each paid plan does, as its card's headline (T-20261126-2e99, flag `billing.plan_jobs`):
+/** The job each paid plan does, as its card's headline (flag `billing.plan_jobs`):
  * people buy what fits a job, not a list of allowances (docs/research/worth-paying-for.md §3). The
  * host stays in charge because a room's requests wait for the host to approve or pass on them. */
 export const PLAN_JOBS: Record<Paid, string> = {
@@ -72,17 +72,17 @@ export function everyPlanIncludes(account: Pick<Account, 'features'>): string {
 }
 
 /** Premium against the party budget, never against other apps and never against a made-up "was"
- * price (T-20261126-e3bb, owner 2026-11-26: Premium stays at £12.99; flag `billing.price_anchor`).
+ * price (owner 2026-11-26: Premium stays at £12.99; flag `billing.price_anchor`).
  * It names what the plan stands in for on a night, and one everyday cost beside the monthly price.
  * Shown only where the card sells Rooms, since a request app is one of the things it replaces. */
 export const PREMIUM_ANCHOR = 'It takes the place of a hired DJ for the night, a request app and a set planned by hand, for less than a round of drinks a month.';
 
-/** How cancelling works, by Continue (T-20261126-6a1b, flag `billing.cancel_terms`), exactly as
+/** How cancelling works, by Continue (flag `billing.cancel_terms`), exactly as
  * the code has it: cancelling is in the Stripe portal this page opens (billing/branding.py sets it
  * to cancel at the period end), the plan is kept until then and Free follows (stripe_sync.py,
  * docs/saas/08-billing.md §8.3), and going to Free deletes nothing. The 14-day right is said in
  * the consent form above. No refund terms are given: none exist until the refund policy is
- * published (T-20261124-c389), and this line is not part of the versioned consent wording. */
+ * published, and this line is not part of the versioned consent wording. */
 export const CANCEL_TERMS = 'Cancel any time from this page, in the Stripe billing portal. Your plan runs to the end of the period you paid for, then you’re on Free, and nothing in your library is deleted.';
 
 /** The first room is on us (flag `rooms.first_free`, the Rooms work's; owner 2026-11-26): said on
@@ -145,7 +145,7 @@ const lucyByLevel = (account: Account) => Boolean(account.usage?.lucy_windows);
 /** Whether this account's Cloud experience is local-first only, so storage is no part of its plan.
  * One that keeps songs in its cloud library is not, uploads on or not: switched to On this device
  * with songs still uploaded, its cards still say Cloud storage, as the meter beside them shows it
- * in use (T-20261129-5d34). */
+ * in use. */
 function sellsLocalFirst(account: Account) {
   return account.experience?.local_first === true && !holdsHostedStorage(account);
 }

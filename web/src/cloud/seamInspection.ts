@@ -11,7 +11,7 @@ import { reportingOn, seamKey } from './seamReports';
 import { prepareRequestSeams, studioOf } from './studioWiring';
 
 /** The Seam Inspector for a transition the account planned and this device made
- * (T-20261126-827e; docs/engineering/cloud-device-features.md).
+ * (docs/engineering/cloud-device-features.md).
  *
  * The shared inspector reads a seam's state from the mix (`GET /mix`) and plays its preview. Here
  * the state comes from what this device holds: the clip its studio made or kept in this visit,

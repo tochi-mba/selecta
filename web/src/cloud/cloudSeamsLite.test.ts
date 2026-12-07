@@ -4,7 +4,7 @@ import type { SeamAbilities } from '../dsp/seamScript';
 import type { AccountSeamAsk } from './accountSeams';
 import { CloudSeams, gainOf, type CloudPair, type SeamAnswer } from './cloudSeams';
 
-// cloud.data_saver (T-20261125-5dc9): on a phone plan the cloud seams player asks for compressed
+// cloud.data_saver: on a phone plan the cloud seams player asks for compressed
 // copies (`lite`), plays each song and clip from its copy where it has one and this browser
 // decodes copies at their sources' sample positions (liteProbe.ts), and lossless otherwise. A clip
 // plays next to a song from either of its files.

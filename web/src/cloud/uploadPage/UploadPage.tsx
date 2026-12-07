@@ -157,7 +157,7 @@ export function UploadPage({ api, workspaceId, venueId, blocked, onAccepted, acc
   const leftovers = useLeftovers(api, workspaceId, scope, run.running, resumes() ? run.kept : undefined);
   const storage = personal ? storageOf(account) : null;
   // songs waiting that match an upload the server holds open only carry on: their Cloud storage
-  // is set aside already, so the will-it-fit sum leaves them out (T-20261129-fd56)
+  // is set aside already, so the will-it-fit sum leaves them out
   const carrying = useMemo(() => {
     if (!leftovers.all.length) return { bytes: 0, count: 0 };
     const open = new Set(leftovers.all.map((session) => `${session.name}\0${session.size}`));

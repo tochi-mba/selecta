@@ -157,7 +157,7 @@ describe('Upload music (cloud.upload_page)', () => {
     expect(fake.calls.filter((call) => call.startsWith('DELETE /uploads/left-'))).toHaveLength(32);
   });
 
-  // storage.clear_uploads_together (T-20261129-96dc)
+  // storage.clear_uploads_together
   async function clearAll(count: number) {
     await userEvent.click(within(await screen.findByRole('region', { name: `${count} uploads did not finish` })).getByRole('button', { name: 'Clear them' }));
     await userEvent.click(screen.getAllByRole('button', { name: 'Clear them' }).at(-1)!);

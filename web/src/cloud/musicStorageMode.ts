@@ -70,7 +70,7 @@ export async function handleStorageModeEvent(payload: { mode?: string; revision?
  * copy is saved here, or found already here, and checked (RestoreCloudLibrary reports each one), so
  * the number goes down as the work is done. Songs that were never uploaded need nothing, and are
  * not counted. A switch to Cloud storage uploads nothing by itself, so since 2026-12-06 it starts
- * no migration at all and nothing is said for it (T-20261129-39ab). */
+ * no migration at all and nothing is said for it. */
 export function migrationProgressLine(migration: StorageMigrationSummary | null): string | null {
   if (!migration || migration.target_mode !== 'device' || migration.status !== 'active') return null;
   const left = migration.total - migration.verified;

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Pressing an upload notification on a phone (T-20261130-1405): the phone shows it through the
+// Pressing an upload notification on a phone: the phone shows it through the
 // service worker (public/cloud-sw.js), run here in a made-up worker, which brings SelectaDJ
 // forward at Upload music; the page moves itself when asked (uploadAway.ts openFromWorker).
 

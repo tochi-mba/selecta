@@ -92,7 +92,7 @@ export async function seamReport(made: MadeSeam, pair: Pair, answer: CandidatesA
     // the variation it was made with, which the account learns the member's ratings by
     ...(made.variation ? { variation: made.variation } : {}),
     // the audit's unjudged numbers (kick lag, switch step), read against ratings before either
-    // is made a gate (T-20261201-4fff)
+    // is made a gate
     ...(made.measures && Object.keys(made.measures).length ? { measures: made.measures } : {}),
   };
 }

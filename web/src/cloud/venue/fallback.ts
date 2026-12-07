@@ -1,4 +1,4 @@
-/** Controller fallbacks for devices that cannot be the player (ADR-0460, BF-0460-07).
+/** Controller fallbacks for devices that cannot be the player (ADR-0460).
  *
  * WebView and in-app browsers, TVs and anything whose probes fail still get somewhere useful:
  * controlling a player on another device, the room's guest request page, and the library. The

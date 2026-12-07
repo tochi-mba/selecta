@@ -14,7 +14,7 @@ import { deviceRenderOn, SEAM_BUDGET_MS, type DeviceStudio, type StudioSong } fr
 import { songEditsOn, songEditsProvider } from './songEdits';
 import { makeDeviceStudio, songsHere } from './studioWiring';
 
-/** Saving a mix as an audio file in the browser (ADR-0457 BF-0457-06, T-20261126-96d3).
+/** Saving a mix as an audio file in the browser (ADR-0457).
  *
  * The shared Export panel and job list ask the Desktop's export routes (`/exports/jobs`); here
  * they are answered on this device. A job freezes the mix as it is shown, then:

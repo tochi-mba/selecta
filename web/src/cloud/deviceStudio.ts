@@ -56,9 +56,9 @@ const SPLIT_AHEAD_OPTIONS = 3;
 export const SEAMS_AHEAD = 2;
 /** One seam's whole loop (every take, the cut) may take at most this long. */
 export const SEAM_BUDGET_MS = 120_000;
-/** Seams a waiting request needs (T-20261126-a246), prepared after the play order's own. */
+/** Seams a waiting request needs, prepared after the play order's own. */
 const REQUEST_SEAMS = 4;
-/** Clips made in this visit kept to be inspected (T-20261126-827e), newest last; their audio is
+/** Clips made in this visit kept to be inspected, newest last; their audio is
  * bounded by bytes besides (studioBook.ts). */
 const BOOK_KEPT = 16;
 /** A clip's length when a seam's own is not known yet, for whether one take fits a wait. */
@@ -171,7 +171,7 @@ type Job = {
   enteredUntil?: number | null;
 };
 
-/** What the studio is doing, for the Activity drawer (T-20261126-36c7): the seam in hand, how many
+/** What the studio is doing, for the Activity drawer: the seam in hand, how many
  * more are wanted, and how many this visit has made. */
 export type StudioActivity = { making: { a: number; b: number; forRequest: boolean } | null; waiting: number; made: number };
 
@@ -323,7 +323,7 @@ export class DeviceStudio {
     this.settle();
   }
 
-  /** The seams the waiting requests' placements need (T-20261126-a246), made after the play
+  /** The seams the waiting requests' placements need, made after the play
    * order's own so the music in hand always comes first. Replaces the last list given. */
   prepareFor(pairs: readonly { a: StudioSong; b: StudioSong }[], asker: Asker = 'requests'): void {
     if (this.disposed) return;

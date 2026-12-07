@@ -334,7 +334,7 @@ const restored = new Set<string>();
 const SETTLED_KEPT: ReadonlySet<FileState> = new Set(['added', 'already', 'skipped']);
 /** A kept song whose file may still be wanted: one not finished with, or one set aside as already
  * in the library while the member had not chosen skip or keep copies, whose copy uploadCopies.ts
- * keeps for "Upload a copy anyway" (until 2026-12-06 a reload dropped it, T-20261130-772c). */
+ * keeps for "Upload a copy anyway" (until 2026-12-06 a reload dropped it). */
 const wantsItsFile = (row: KeptRow) => !SETTLED_KEPT.has(row.state) || (row.state === 'already' && row.held);
 
 /** Bring back the list kept for `scope`, once per visit. Resolves true when it should carry on by

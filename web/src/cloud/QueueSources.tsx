@@ -5,7 +5,7 @@ import { PageLink } from '../shell/PageLink';
 import { countOf } from '../ui/format';
 import { Icon } from '../ui/Icon';
 
-/** Where each queued song plays from (ADR-0465, BF-0465-03): this device, the hosted library,
+/** Where each queued song plays from (ADR-0465): this device, the hosted library,
  * or not at all with the reason. Filled as the engine resolves songs, so a song not reached yet
  * says so instead of guessing. */
 

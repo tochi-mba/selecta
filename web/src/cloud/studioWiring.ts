@@ -49,11 +49,11 @@ const access = new Map<string, Request>();
 export const planningAccess = (workspaceId: string): Request | null => access.get(workspaceId) ?? null;
 
 // the studio of each workspace's player, so the requests adapter can ask it for a request's
-// transitions (T-20261126-a246) and the Activity drawer can show its work (T-20261126-36c7)
+// transitions and the Activity drawer can show its work
 type Kept = { studio: DeviceStudio; songHere: StudioWiring['songHere'] };
 const studios = new Map<string, Kept>();
 export const studioOf = (workspaceId: string): DeviceStudio | null => studios.get(workspaceId)?.studio ?? null;
-/** The player's way to a song on this device by catalogue id, for the export (T-20261126-96d3). */
+/** The player's way to a song on this device by catalogue id, for the export. */
 export const songsHere = (workspaceId: string): StudioWiring['songHere'] | null => studios.get(workspaceId)?.songHere ?? null;
 /** Subscribed to by the Activity drawer, told when a player makes or ends its studio. */
 const studioListeners = changes();

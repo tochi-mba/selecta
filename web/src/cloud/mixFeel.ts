@@ -1,4 +1,4 @@
-/** The transition feel a mix was made with, per pair of songs (T-20261126-6f97).
+/** The transition feel a mix was made with, per pair of songs.
  *
  * On the Desktop the feel (`steering.mix_language`) is kept for every new mix: the build picks
  * each move from that feel's family, and a mix already made keeps its transitions. Here the mix is

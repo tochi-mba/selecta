@@ -188,8 +188,8 @@ function EarlierUploadsPanel({ api, workspaceId, setError, setNotice, blocked, o
           // cloud.move_to_cloud: the workspace has not agreed to the current statement yet
           const asked = rightsAsked(problem);
           if (asked) { setStatement(asked); throw new Error('Agree to the upload statement above, then start the upload again.'); }
-          // A business organisation asks for the upload rights statement first (ADR-0449
-          // BZ-0449-04): confirm it for this batch, then plan again naming the batch.
+          // A business organisation asks for the upload rights statement first
+          // (ADR-0449): confirm it for this batch, then plan again naming the batch.
           const detail = attestationAsked(problem);
           if (!detail || !(await askRights(detail.statement))) throw problem;
           const batch = await api<{ batch_id: string }>('/business/uploads/attestation', { method: 'POST', body: JSON.stringify({ file_count: fresh.length, statement_version: detail.statement_version, attested: true }) }, workspaceId);

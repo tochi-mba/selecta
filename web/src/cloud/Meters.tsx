@@ -56,7 +56,7 @@ function allowanceParts(allowance: Pick<Allowance, 'used' | 'limit'>, unit: stri
 
 export function StorageMeter({ account }: { account: Account }) {
   // Music that stays on the member's own devices is not stored here, so there is nothing to
-  // meter: the storage line shows only for an account that holds hosted storage (BF-0464-02).
+  // meter: the storage line shows only for an account that holds hosted storage.
   if (!holdsHostedStorage(account)) return null;
   const storage = account.usage?.storage;
   const used = storage?.used_bytes ?? account.entitlement.storage_used_bytes;

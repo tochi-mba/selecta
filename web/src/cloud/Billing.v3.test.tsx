@@ -11,7 +11,7 @@ import { PLAN_PRICES_V3, STORAGE_ADDONS, yearlySavingPence } from './prices';
 import { setLandingFlags } from './welcome/landingFlags';
 import { fs, ROOT } from '../test/sheets';
 
-// Plan catalogue v3 on Plan and billing (PR #210 Phase 6): Plus and Pro behind billing.plans_v3,
+// Plan catalogue v3 on Plan and billing: Plus and Pro behind billing.plans_v3,
 // the yearly saving worked out from the real prices with no "was" price, Cancel plan that never
 // deletes a library (billing.one_click_cancel), and storage add-ons only for an account with the
 // hosted grant (billing.storage_addons). Each is checked at a phone's width and a desktop's: jsdom

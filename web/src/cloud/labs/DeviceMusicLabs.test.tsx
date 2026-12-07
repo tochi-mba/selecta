@@ -5,7 +5,7 @@ import { LABS_DRAFT_KEY, DeviceMusicLabs, type LabsStatus } from './DeviceMusicL
 
 afterEach(() => sessionStorage.removeItem(LABS_DRAFT_KEY));
 
-/** BF-0467-05: the Labs card shows only what is true, and opt-out never depends on Labs being open. */
+/** The Labs card shows only what is true, and opt-out never depends on Labs being open. */
 function server(initial: LabsStatus) {
   let status = { ...initial };
   const calls: { path: string; init?: RequestInit }[] = [];

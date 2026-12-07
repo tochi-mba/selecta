@@ -13,8 +13,8 @@ import { RENDER_WAIT_MS, renderedSchedule } from './renderedPlan';
 import { planStudios, type ConnectionLike } from './studioPlan';
 import { playedKey, type CloudPrepared } from '../views/liveTransitions';
 
-/** Transitions made in the cloud, played by the shared engine (cloud.studio_seams, two-places
- * plan Phase 5; docs/engineering/device-studio-playback.md, "Transitions made in the cloud").
+/** Transitions made in the cloud, played by the shared engine (cloud.studio_seams;
+ * docs/engineering/device-studio-playback.md, "Transitions made in the cloud").
  *
  * For each of the next two seams that studioPlan.ts gives the cloud studio, the seams route is
  * asked (`POST /api/hosted/seams`, catalogue song ids, the planned move, the interactive lane)
@@ -103,7 +103,7 @@ type Ready = SeamAnswer & { clip: ClipLink; levels: Levels; files: { a: FileLink
 export type CloudPair = { a: number; b: number; move: string | null; shape?: string | null; at?: number };
 /** One job per hand-off. With planner.mix_variety the second of the mix is part of the seam asked
  * for, so it is part of the job too: the same pair twice in a mix is two hand-offs, and a song
- * whose length comes in later moves every hand-off after it (T-20261204-5237). */
+ * whose length comes in later moves every hand-off after it. */
 export const pairKey = (pair: CloudPair, variety = mixVarietyOn()): string => `${pair.a}>${pair.b}|${pair.move ?? ''}${pair.shape ? `|${pair.shape}` : ''}${variety && pair.at !== undefined ? `@${roundHalfEven(pair.at)}` : ''}`;
 
 /** The clip's bytes with the answer they belong to and the hash of the file they are (its
@@ -480,8 +480,8 @@ export class CloudSeams {
    * hand-off answers first) and names the mix so far from the answers in (`mixSoFar`), as the
    * export and a hosted mix do, so all three ask for one seam. An earlier hand-off this player
    * has no answer for (the mix started after it, or it played before its answer came) is asked
-   * for its answer alone (`settleEarlier`), so it counts as the export counts it
-   * (T-20261204-5237). Without it, an automatic hand-off names the earlier moves chosen or
+   * for its answer alone (`settleEarlier`), so it counts as the export counts it.
+   * Without it, an automatic hand-off names the earlier moves chosen or
    * planned, as before. */
   private async contextFor(index: number, self: Job | null): Promise<MixVariety | undefined> {
     if (!mixVarietyOn()) return earlierMoves(index, this.seams, (at) => this.chosenMoves.get(at));

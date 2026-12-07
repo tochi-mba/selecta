@@ -8,7 +8,7 @@ import { FolderPermissionLine, folderPermissionWords } from './FolderPermissionL
 import { bindWatch, loadFolders } from './folderWatch';
 import { clearImportSession } from './importSession';
 
-// T-20261125-1343: a watched folder whose permission lapsed is said on every page, with Allow.
+// A watched folder whose permission lapsed is said on every page, with Allow.
 
 const WS = 'ws-lapse';
 let unbind: (() => void) | null = null;

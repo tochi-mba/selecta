@@ -22,8 +22,8 @@ import { QUIET_ROOM_REQUESTS_MS, quietPolls } from './quietPolls';
  * ahead are refused with that reason. The panel shows these rows as one short Waiting list
  * (views/BrowserRequests.tsx): who asked, Add next, Dismiss.
  *
- * With the account keeping the mix and this device making transitions (accountPlacements.ts,
- * T-20261126-a246), the account looks for a request's place from the songs it has measured, this
+ * With the account keeping the mix and this device making transitions (accountPlacements.ts),
+ * the account looks for a request's place from the songs it has measured, this
  * device makes the transitions that place needs, and the request joins there by itself once they
  * are made; Add next still plays it right away.
  *
@@ -147,7 +147,7 @@ export function requestsFamily({ cloud, workspaceId, songs, send, rooms: hasRoom
 
   const roomRequests = (): Promise<RoomRequest[]> => {
     if (hasRooms === false) return Promise.resolve([]);
-    // cloud.quiet_polls: read on each requests.room event, otherwise once a minute (T-20261130-8c24)
+    // cloud.quiet_polls: read on each requests.room event, otherwise once a minute
     const refreshMs = quietPolls() ? QUIET_ROOM_REQUESTS_MS : ROOM_REFRESH_MS;
     if (!rooms || roomsVersion !== roomVersion || performance.now() - roomsAt > refreshMs) {
       roomsVersion = roomVersion;
@@ -163,7 +163,7 @@ export function requestsFamily({ cloud, workspaceId, songs, send, rooms: hasRoom
   const roomChanged = () => { rooms = null; };
   // the member's own requests kept with the account; any failure leaves this browser's own list
   const account = accountRequests(cloud);
-  // T-20261126-a246: where the account would put each of them, from its last look
+  // Where the account would put each of them, from its last look
   const placing = accountPlacements(cloud, workspaceId);
   let planned = new Map<number, Placement>();
   const accountRows = async (): Promise<AccountRequest[]> => {
@@ -405,7 +405,7 @@ export function requestsFamily({ cloud, workspaceId, songs, send, rooms: hasRoom
     return list();
   };
 
-  /** Find a bridge (T-20261126-0ae3): the account searches its measured songs, only those that
+  /** Find a bridge: the account searches its measured songs, only those that
    * play on this device, so a bridge chosen is one this device can make. Its transitions are made
    * here once one is chosen, so none can be heard first (no `transitions` on an option). */
   const findBridges = async (id: number, init?: RequestInit) => {

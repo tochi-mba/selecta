@@ -52,8 +52,8 @@ import { CloudShell } from './CloudShell';
 const VenuePosture = lazy(() => import('./venue/VenuePosture').then((module) => ({ default: module.VenuePosture })));
 // The switcher is fetched only for an account with `business.workspaces` on (ADR-0453 D2).
 const PersonalSwitcher = lazy(() => import('../business/switcher/PersonalSwitcher'));
-// The account places behind More load when one is opened, under the shell's page skeleton
-// (T-20261130-78ca): Plan & billing, and the account page's data, storage, labs and danger parts.
+// The account places behind More load when one is opened, under the shell's page skeleton:
+// Plan & billing, and the account page's data, storage, labs and danger parts.
 const Billing = lazy(() => import('./Billing').then((module) => ({ default: module.Billing })));
 const AccountData = lazy(() => import('./AccountData').then((module) => ({ default: module.AccountData })));
 const AccountDanger = lazy(() => import('./AccountData').then((module) => ({ default: module.AccountDanger })));

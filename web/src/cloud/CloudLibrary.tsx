@@ -47,7 +47,7 @@ export function whereWords(cloudStorage: boolean, uploads = true): string | null
   if (!cloudStorage) return null;
   const device = 'Your songs live in two places. Songs from your music folder stay on this device: Connect music adds them.';
   // an account switched to On this device keeps the songs it uploaded, and they play, but it
-  // uploads no more, so nothing says Add music uploads (T-20261129-5d34)
+  // uploads no more, so nothing says Add music uploads
   return uploads
     ? `${device} Songs you upload are kept in Cloud storage and play on any of your devices: Add music uploads them.`
     : `${device} Songs kept in Cloud storage play on any of your devices.`;

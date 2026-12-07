@@ -3,7 +3,7 @@ import { flagListed } from '../flags';
 import { accountMeasured, type Measured } from './accountFacts';
 import type { AccountProgress, BrowserDiscovery, ChordAudition, DiscoverySong } from './deviceMusicDiscoveries';
 
-/** Harmonic matches the account finds (T-20261126-9a31; docs/engineering/engine-store-discovery.md).
+/** Harmonic matches the account finds (docs/engineering/engine-store-discovery.md).
  *
  * The account's harmonic discovery is the Desktop's chord-sequence sweep over stored song facts.
  *
@@ -45,7 +45,7 @@ export const harmonicBackgroundOn = (): boolean => harmonicMatchesOn() && flagLi
 export const answersShapeMixesOn = (): boolean => harmonicMatchesOn() && flagListed('cloud.harmonic_answers_shape_mixes');
 
 /** A chord match with a song held only on another device is listed to answer, with the device
- * named and Hear off (`cloud.harmonic_elsewhere`, T-20261130-14fb). */
+ * named and Hear off (`cloud.harmonic_elsewhere`). */
 const harmonicElsewhereOn = (): boolean => harmonicMatchesOn() && flagListed('cloud.harmonic_elsewhere');
 
 export const accountDiscoveriesOn = (): boolean =>

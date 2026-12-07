@@ -4,7 +4,7 @@ import type { ResolvedTrack } from '../media';
 import type { ChordAudition } from './deviceMusicDiscoveries';
 import { bothTempo, chordSteps, makeChordAudition } from './harmonicAudition';
 
-// cloud.harmonic_both_keys (T-20261130-507d): a chord match in two keys gets its fourth stage, both
+// cloud.harmonic_both_keys: a chord match in two keys gets its fourth stage, both
 // at once, with the second song fitted to the first's length and moved to the first one's key.
 
 const ON = { 'cloud.brain': true, 'discover.harmonic': true, 'cloud.harmonic_matches': true, 'cloud.harmonic_both_keys': true };

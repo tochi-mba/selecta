@@ -147,7 +147,7 @@ async function songIdsByFingerprint(api: Api, workspaceId: string): Promise<Map<
   return found;
 }
 
-/** Every upload in the cloud library, read to the end (T-20261129-744e: the list once stopped at
+/** Every upload in the cloud library, read to the end (the list once stopped at
  * 10,000, and asked for pages the server refuses). A cursor seen before stops it. */
 async function fetchRestoreAssets(api: Api, workspaceId: string): Promise<CloudRestoreAsset[]> {
   const collected: CloudRestoreAsset[] = [];

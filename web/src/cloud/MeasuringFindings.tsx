@@ -5,7 +5,7 @@ import { accountDiscoveriesOn } from './accountDiscoveries';
 import { noteAccountMatches, useDeviceFindings } from './findingsFeed';
 import { onTonalActivity, tonalActivity } from './tonalActivity';
 
-/** The live findings list where Cloud's first run measures songs (T-20261129-50b5, flag
+/** The live findings list where Cloud's first run measures songs (flag
  * `library.live_findings`): on Make a Mix while this device is still measuring songs (`during`),
  * and on the getting-started finish, which sits after the import, when measuring begins. Connect
  * music draws the same list in the Library and the Workspace.

@@ -117,7 +117,7 @@ function tell(body: string, scope: string): void {
 
 /** A notification pressed on a phone reaches the page through the service worker (cloud-sw.js),
  * which asks the tab to open the page it names: the page moves itself, so an upload going on in
- * it carries on, and says so, or the worker loads the page there instead (T-20261130-1405). */
+ * it carries on, and says so, or the worker loads the page there instead. */
 export function openFromWorker(event: Pick<MessageEvent, 'data' | 'ports'>): void {
   const data = event.data as { type?: unknown; path?: unknown } | null;
   if (data?.type !== 'cloud-open' || typeof data.path !== 'string' || !/^\/(?![/\\])/.test(data.path)) return;
