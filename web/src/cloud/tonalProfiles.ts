@@ -1,3 +1,4 @@
+import { writeLocal } from '../storage';
 import type { MediaResolver, MediaStore, StoredSong } from '../media';
 import { breathe } from '../media/breathe';
 import { TONAL_PROFILE_IMPLEMENTATION, type TonalProfile } from '../dsp/analysis/tonalProfile';
@@ -201,7 +202,7 @@ function sharedTonalStore(workspaceId: string, shared: SharedProfiles, local: To
       if (!held.has(record.sha) || (await derived.get('tonal', record.implementation, record.sha))) continue;
       if (!(await derived.put('tonal', record.implementation, record.sha, record))) return;
     }
-    try { localStorage.setItem(MIGRATED(workspaceId), '1'); } catch { /* copied again next visit */ }
+    writeLocal(MIGRATED(workspaceId), '1');
   })().catch(() => undefined)); // a copy that fails is tried again next visit, since the marker was not set
 
   return {

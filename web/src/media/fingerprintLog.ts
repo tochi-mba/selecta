@@ -1,3 +1,4 @@
+import { writeLocal } from '../storage';
 import { changes } from '../store';
 // The fingerprint log (ADR-0469 amendment): what each file of an import cost, and what was
 // reused, so the owner can watch "one song, one fingerprint" work.
@@ -185,7 +186,7 @@ export function finishFingerprintRun(workspaceId: string): void {
   run.totals.finishedAt = Date.now();
   const hashMs = hashMsByRun.get(workspaceId) ?? 0;
   if (run.totals.computed >= 3 && hashMs > 0) {
-    try { localStorage.setItem(RATE_KEY, String(run.totals.bytesRead / hashMs)); } catch { /* estimate from the default next time */ }
+    writeLocal(RATE_KEY, String(run.totals.bytesRead / hashMs));
   }
   say('import finished:', totalsWords(run.totals), `(${((run.totals.finishedAt - run.totals.startedAt) / 1000).toFixed(1)} s wall time)`);
   notify();

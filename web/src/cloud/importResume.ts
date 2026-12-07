@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../storage';
 import { changes } from '../store';
 import type { Request } from '../api';
 import { useEffect, useSyncExternalStore } from 'react';
@@ -7,7 +8,7 @@ import type { RetryPolicy } from '../media/importer';
 import { ImportJournal } from '../media/importJournal';
 import { IMPORT_RETRY_NOW } from '../media/journalledImport';
 import { askReadAccess } from '../media/withTimeout';
-import { mediaDeviceId, registeredDeviceId } from './ConnectMusic';
+import { mediaDeviceId } from './ConnectMusic';
 import {
   clearImportSession, followImportElsewhere, IMPORT_SUSPENDED, IMPORT_TAB_FREED, importRunningHere, importSnapshot, readImportMarker, startImportSession,
   type ImportMarker, type ImportRunner,
@@ -140,7 +141,7 @@ export function importRunnerFor({ request, openStore, workspaceId, importer = ru
     try {
       const summary = await importer({
         source, request, store, deviceId: mediaDeviceId(workspaceId), onProgress, signal,
-        journal, retry: importRetry, reportDevice: () => registeredDeviceId(workspaceId), importId, ...reuse, ...(folderId ? { folderId } : {}),
+        journal, retry: importRetry, reportDevice: () => thisDeviceId(workspaceId), importId, ...reuse, ...(folderId ? { folderId } : {}),
       });
       const putAside = signal.aborted && signal.reason === IMPORT_SUSPENDED;
       if (!summary.paused && !putAside) await journal.clear();

@@ -1,3 +1,4 @@
+import { deviceKey, thisDeviceId, writeLocal } from '../storage';
 import { randomId } from '../ids';
 import { errorText } from '../errors';
 import { ChangeEvent, forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -44,22 +45,15 @@ const REGRANT_WORDS: Record<RegrantOutcome['status'], string> = {
 /** This browser profile's stable id for the availability report: the same keys the onboarding
  * spine uses (cloud/onboarding/deps.ts), so both report one device, never a path or a name. */
 export function mediaDeviceId(workspaceId: string): string {
-  const shared = `selecta.device.${workspaceId}`;
+  const shared = deviceKey(workspaceId);
   const own = `selecta.media-profile.${workspaceId}`;
   try {
     const known = localStorage.getItem(shared) ?? localStorage.getItem(own);
     if (known) return known;
   } catch { /* fall through to a fresh id */ }
   const made = randomId();
-  try { localStorage.setItem(own, made); } catch { /* this visit only */ }
+  writeLocal(own, made);
   return made;
-}
-
-/** This browser's playback device id once it is registered with the server, else null.
- * Availability reports need it: the server accepts them only for the member's own registered
- * device, so reporting under the unregistered profile id is always refused (`unknown_device`). */
-export function registeredDeviceId(workspaceId: string): string | null {
-  try { return localStorage.getItem(`selecta.device.${workspaceId}`); } catch { return null; }
 }
 
 /** What a page's own button can ask Connect music to do (the Library header's main action). */
@@ -221,7 +215,7 @@ export const ConnectMusic = forwardRef<ConnectMusicHandle, {
       // must not undo the local recovery or replace its truthful confirmation.
       try {
         if (onAvailabilityChanged) await onAvailabilityChanged();
-        else { const device = registeredDeviceId(workspaceId); if (device) await refreshDeviceAvailability(request, await openStore(), device); }
+        else { const device = thisDeviceId(workspaceId); if (device) await refreshDeviceAvailability(request, await openStore(), device); }
       } catch { /* startup and the next periodic refresh can retry the catalogue report */ }
     }
   };

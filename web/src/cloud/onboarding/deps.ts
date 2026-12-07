@@ -1,3 +1,4 @@
+import { deviceKey } from '../../storage';
 import { randomId } from '../../ids';
 import type { Request } from '../../api';
 import { confirmDeviceOutput, createEngine, downgradeDeviceOutput, isUnsupported } from '../../engine';
@@ -203,7 +204,7 @@ export function defaultDeps(request: Request, workspaceId: string): SpineDeps {
 /** A stable, meaningless id for this browser profile, for the availability report (never a path
  * or a name). Shares the device key the Devices panel uses when one exists. */
 function browserProfileId(storage: KeyValue | null, workspaceId: string): string {
-  const shared = `selecta.device.${workspaceId}`;
+  const shared = deviceKey(workspaceId);
   const own = `selecta.media-profile.${workspaceId}`;
   try {
     const known = storage?.getItem(shared) ?? storage?.getItem(own);

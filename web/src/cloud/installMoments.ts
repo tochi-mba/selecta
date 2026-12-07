@@ -1,3 +1,4 @@
+import { writeLocal } from '../storage';
 import { flagOn } from '../flags';
 import { feelNeutral } from '../feel/root';
 import { showToast } from '../ui/toasts';
@@ -128,7 +129,7 @@ function readMemory(now: number): MomentMemory {
 }
 
 function writeRaw(memory: MomentMemory): void {
-  try { localStorage.setItem(MEMORY_KEY, JSON.stringify(memory)); } catch { /* no storage: it may offer again next visit */ }
+  writeLocal(MEMORY_KEY, JSON.stringify(memory));
 }
 
 /** Write this tab's change merged into what is stored now, and return the result. */

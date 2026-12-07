@@ -1,7 +1,8 @@
+import { thisDeviceId } from '../storage';
 import { jsonInit } from '../api';
 import type { MixData, Request } from '../api';
 import { accountRequestsOn } from './accountRequests';
-import { reportingOn, thisDevice } from './seamReports';
+import { reportingOn } from './seamReports';
 import { prepareRequestSeams } from './studioWiring';
 
 /** Where the account would put a waiting request, and its transitions made on this device
@@ -60,7 +61,7 @@ type AccountPlacements = {
 };
 
 export function accountPlacements(cloud: Request, workspaceId: string): AccountPlacements {
-  const device = () => (placingOn() ? thisDevice(workspaceId) : null);
+  const device = () => (placingOn() ? thisDeviceId(workspaceId) : null);
   const post = <T,>(path: string, body: unknown) => cloud<T>(path, jsonInit('POST', body));
   return {
     look: async (body) => {

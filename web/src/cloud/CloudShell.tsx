@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../storage';
 import { errorText } from '../errors';
 import { ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MixData, Request, SongGrid, Status } from '../api';
@@ -25,7 +26,7 @@ import type { View, ViewProps } from '../views/shared';
 import { holdsHostedStorage, planName, type Account, type Api } from './api';
 import { useLibraryPlaces } from './libraryPlacesChrome';
 import { LibraryPlacesContext } from '../views/LibraryPlaces';
-import { ConnectMusic, registeredDeviceId } from './ConnectMusic';
+import { ConnectMusic } from './ConnectMusic';
 import { forgetCloudLibraryAssets, LIBRARY_CHANGED_EVENT } from './cloudLibraryMedia';
 import { isHostedAccount } from './deviceMusicGate';
 import { cloudStorageFacts } from './cloudStorageFacts';
@@ -206,7 +207,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
           // Send a complete snapshot on startup and at most twice a day while active. The
           // report contains only catalogue ids and the same profile id used for playback-device
           // auth; no filename, handle, tag or audio bytes leave this browser.
-          const reportingDevice = registeredDeviceId(workspaceId);
+          const reportingDevice = thisDeviceId(workspaceId);
           if (on('cloud.local_media') && reportingDevice) {
             const snapshot = await deviceAvailabilitySnapshot(opened, lapsedItems);
             try {
@@ -341,7 +342,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
   }, [browserHarmonic, lucyHere, measuredHere, accountMixesHere, studioHere, exportHere, placingHere, devicesHere]);
   // ADR-0476: Lucy's page asks the account's API, and reads her events by asking. Set while
   // rendering, because the page's own first read runs in an effect before this shell's do.
-  const lucyTransport = useMemo(() => (lucyHere ? { request: cloud, base: '/lucy-cloud', pollMs: LUCY_POLL_MS, device: () => registeredDeviceId(workspaceId) } : null), [lucyHere, cloud, workspaceId]);
+  const lucyTransport = useMemo(() => (lucyHere ? { request: cloud, base: '/lucy-cloud', pollMs: LUCY_POLL_MS, device: () => thisDeviceId(workspaceId) } : null), [lucyHere, cloud, workspaceId]);
   setLucyTransport(lucyTransport);
   const lucyAlive = useRef(false);
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../storage';
 import { errorText } from '../errors';
 import type { Api } from '../cloud/api';
 import { CSSProperties, FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -93,7 +94,7 @@ export function DevicesPanel({ api, workspaceId, notice = '', titled = true }: {
   const [defaultId, setDefaultId] = useState<string | null>(null);
   const [songs, setSongs] = useState<Map<string, number> | null>(null);
   const speakerChoice = flagOn('devices.remote_control');
-  const [thisDevice, setThisDevice] = useState<string | null>(() => { try { return localStorage.getItem(`selecta.device.${workspaceId}`); } catch { return null; } });
+  const [thisDevice, setThisDevice] = useState<string | null>(() => { return thisDeviceId(workspaceId); });
   // ADR-0477: the row just renamed shows its new name arriving in place
   const [renamedNow, setRenamedNow] = useState<string | null>(null);
   // devices signed out from here, until the next read says whether they are still listed; and those

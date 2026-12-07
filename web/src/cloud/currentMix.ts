@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../storage';
 import { ApiError, type Request } from '../api';
 
 // ADR-0475 R8: the account's current mix. One recipe per account is the current mix on every
@@ -34,11 +35,6 @@ export function conflictWords(byDevice: string | null): string {
   return `${byDevice ?? 'Another device'} chose a different mix a moment ago. That one is now current; yours is saved in My Mixes.`;
 }
 
-/** This browser's playback device id, when it has registered (usePlaybackDevice keeps it). */
-export function deviceId(workspaceId: string): string | null {
-  try { return localStorage.getItem(`selecta.device.${workspaceId}`); } catch { return null; }
-}
-
 /** The account side of the current mix for one workspace: what was last seen, and the calls. */
 export function accountCurrent(cloud: Request, workspaceId: string, pointer: { read: () => string | null; write: (mixId: string | null) => void }) {
   // what this device last saw as the account's value; undefined until it has looked once
@@ -56,7 +52,7 @@ export function accountCurrent(cloud: Request, workspaceId: string, pointer: { r
       if (seen?.mix_id === mixId) return;
       seen = await cloud<AccountCurrent>('/local-media/current', {
         method: 'PUT', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mix_id: mixId, expected_mix_id: seen?.mix_id ?? null, device_id: deviceId(workspaceId) }),
+        body: JSON.stringify({ mix_id: mixId, expected_mix_id: seen?.mix_id ?? null, device_id: thisDeviceId(workspaceId) }),
       });
     } catch (problem) {
       if (!(problem instanceof ApiError) || problem.code !== 'current_mix_changed') return;
@@ -78,7 +74,7 @@ export function accountCurrent(cloud: Request, workspaceId: string, pointer: { r
         try {
           seen = await cloud<AccountCurrent>('/local-media/current', {
             method: 'PUT', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ mix_id: mine, expected_mix_id: null, device_id: deviceId(workspaceId) }),
+            body: JSON.stringify({ mix_id: mine, expected_mix_id: null, device_id: thisDeviceId(workspaceId) }),
           });
           return seen;
         } catch {

@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../storage';
 import { Suspense, useEffect, type Dispatch, type SetStateAction } from 'react';
 import type { useAuth } from '@workos-inc/authkit-react';
 import { lazyPage as lazy } from '../ui/staleBuild';
@@ -164,7 +165,7 @@ export function CloudSignedIn(props: CloudSignedInProps) {
     endUploadRuns();
     forgetAccountMeasured();
     resetTransport();
-    const here = account ? (() => { try { return localStorage.getItem(`selecta.device.${account.workspace.id}`); } catch { return null; } })() : null;
+    const here = account ? thisDeviceId(account.workspace.id) : null;
     // the device leaves the list when its lease runs out; signing out goes on
     if (here && account) await api(`/devices/${encodeURIComponent(here)}/sign-out`, { method: 'POST' }, account.workspace.id).catch(() => undefined);
     announceSignedOut(user.id);

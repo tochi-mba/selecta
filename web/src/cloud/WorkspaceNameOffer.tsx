@@ -1,3 +1,4 @@
+import { writeLocal } from '../storage';
 import { errorText } from '../errors';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { feelOn } from '../feel/root';
@@ -21,7 +22,7 @@ function offered(): boolean {
 }
 
 function remember() {
-  try { localStorage.setItem(SEEN, '1'); } catch { /* shown again next visit, nothing lost */ }
+  writeLocal(SEEN, '1');
 }
 
 export function WorkspaceNameOffer({ account, rename }: {

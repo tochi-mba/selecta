@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../storage';
 import { changes } from '../store';
 import type { Request } from '../api';
 import { useEffect, useSyncExternalStore } from 'react';
@@ -11,7 +12,6 @@ import { fillTags } from '../media/tagFill';
 import { askReadAccess } from '../media/withTimeout';
 import { showToast } from '../ui/toasts';
 import { countOf } from '../ui/format';
-import { registeredDeviceId } from './ConnectMusic';
 import { startImport, type WatchExtras } from './importResume';
 import { breathe } from '../media/breathe';
 import { cancelImportSession, IMPORT_TAB_FREED, importSnapshot, readImportMarker, subscribeImport } from './importSession';
@@ -163,7 +163,7 @@ async function persist(row: FolderRow): Promise<void> {
 async function told(): Promise<void> {
   try {
     if (extras.onAvailabilityChanged) { await extras.onAvailabilityChanged(); return; }
-    const device = parts ? registeredDeviceId(parts.workspaceId) : null;
+    const device = parts ? thisDeviceId(parts.workspaceId) : null;
     if (parts && device) await refreshDeviceAvailability(parts.request, await parts.openStore(), device);
   } catch { /* the shell's periodic report tries again */ }
 }

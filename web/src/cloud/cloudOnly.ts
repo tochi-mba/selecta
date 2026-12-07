@@ -1,3 +1,4 @@
+import { writeLocal } from '../storage';
 import type { CloudOnlyRecord, MediaStore } from '../media/store';
 import { countOf } from '../ui/format';
 
@@ -103,7 +104,7 @@ export async function otherDevicesQuestion(given: { store: MediaStore; workspace
 /** The member's answer, kept on this device; "Play them from your cloud library only" switches
  * each song and tells the account once. */
 export async function answerOtherDevices(workspaceId: string, answer: OtherDevicesAnswer, songIds: readonly number[] = [], parts: CloudOnlyParts | null = bound): Promise<number> {
-  try { localStorage.setItem(answerKey(workspaceId), answer); } catch { /* asked again next visit */ }
+  writeLocal(answerKey(workspaceId), answer);
   if (answer !== 'cloud_only' || !parts || !songIds.length) return 0;
   const store = await parts.openStore();
   let switched = 0;

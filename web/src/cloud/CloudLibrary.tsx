@@ -1,3 +1,4 @@
+import { writeLocal } from '../storage';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { HolderContext } from '../devices/controller';
 import { dirPicker, makeResolver, type ImportSummary } from '../media';
@@ -127,7 +128,7 @@ export function CloudLibrary({ shared, connected, connect, cloudStorage = false,
     void openStore().then((opened) => opened.all()).then((songs) => { if (live) setKeptHere(songs.length); }).catch(() => undefined);
     return () => { live = false; };
   }, [openStore, playable]);
-  const sayKept = () => { setKeepSaid(true); try { localStorage.setItem(KEEP_SAID, '1'); } catch { /* said for this visit */ } };
+  const sayKept = () => { setKeepSaid(true); writeLocal(KEEP_SAID, '1'); };
   const doneWords = (summary: ImportSummary) => {
     if (playable === 0 && summary.imported + summary.duplicates > 0) return summaryWords(summary);
     const failed = summary.failed ? ` ${countOf(summary.failed, 'file')} could not be read.` : '';

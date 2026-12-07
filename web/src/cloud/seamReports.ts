@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../storage';
 import { hex } from '../ids';
 import type { Request } from '../api';
 import { auditFactsToJson } from '../dsp/render/repair';
@@ -59,11 +60,6 @@ function noteSent(workspaceId: string, key: string): void {
   }
 }
 
-/** This browser's playback device id, when it has registered (usePlaybackDevice keeps it). */
-export function thisDevice(workspaceId: string): string | null {
-  try { return localStorage.getItem(`selecta.device.${workspaceId}`); } catch { return null; }
-}
-
 type Pair = { a: number; b: number };
 
 /** The report for one made clip: every field the account keeps, and nothing else. */
@@ -105,7 +101,7 @@ export async function seamReport(made: MadeSeam, pair: Pair, answer: CandidatesA
  * or kept. Returns the key when it was sent. */
 export async function reportSeam(request: Request, workspaceId: string, made: MadeSeam, pair: Pair, answer: CandidatesAnswer): Promise<string | null> {
   try {
-    const deviceId = thisDevice(workspaceId);
+    const deviceId = thisDeviceId(workspaceId);
     if (!reportingOn() || !deviceId || !answer.fingerprint) return null;
     const key = await seamKey(pair.a, pair.b, answer.fingerprint, made.option);
     if (sentKeys(workspaceId).includes(key)) return null;

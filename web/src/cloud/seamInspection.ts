@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../storage';
 import type { MixData, Request, SeamOptions, SeamState } from '../api';
 import { forgetVerdicts } from './pairVerdicts';
 import type { MadeSeam } from '../dsp/render/seamMaker';
@@ -6,7 +7,7 @@ import { flagOn } from '../flags';
 import { BROWSER_MOVE_WORDS, browserMoveNames } from './browserMoves';
 import { deviceRenderOn, type Booked } from './deviceStudio';
 import { moveName } from './hosted/hostedWords';
-import { reportingOn, seamKey, thisDevice } from './seamReports';
+import { reportingOn, seamKey } from './seamReports';
 import { prepareRequestSeams, studioOf } from './studioWiring';
 
 /** The Seam Inspector for a transition the account planned and this device made
@@ -110,7 +111,7 @@ async function ratingsOf(keys: string[], workspaceId: string, cloud: Request): P
   if (ratingsKept && ratingsKept.keys === asked && Date.now() - ratingsKept.at < RATINGS_FRESH_MS) return ratingsKept.ratings;
   const ratings = new Map<string, string | null>();
   try {
-    const device = thisDevice(workspaceId);
+    const device = thisDeviceId(workspaceId);
     const answer = await cloud<{ seams?: { key: string; rating?: string | null }[] }>(`/seams?keys=${asked}${device ? `&device_id=${encodeURIComponent(device)}` : ''}`);
     for (const seam of answer.seams ?? []) ratings.set(seam.key, seam.rating ?? null);
     ratingsKept = { keys: asked, at: Date.now(), ratings };

@@ -28,12 +28,6 @@ export function venueMinutes(epochSeconds: number, timeZone: string): number {
   return hour * 60 + minute;
 }
 
-/** The id this browser registered as a device in this workspace (the same key DevicesPanel reads),
- * so Play here can name it. Null when this browser never registered, and then Play here is not offered. */
-export function thisDeviceId(workspaceId: string): string | null {
-  try { return localStorage.getItem(`selecta.device.${workspaceId}`); } catch { return null; }
-}
-
 type VenueView = {
   ctx: BusinessCtx;
   venue: Venue | undefined;

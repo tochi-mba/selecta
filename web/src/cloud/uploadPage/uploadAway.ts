@@ -1,3 +1,4 @@
+import { writeLocal } from '../../storage';
 import { navigate } from '../../router';
 import { showTitle } from '../backgroundImport';
 import { endWords } from './uploadPageWords';
@@ -86,7 +87,7 @@ export function mayOfferNotifications(): boolean {
 /** The member pressed to be told (true) or said no thanks (false). Asking is the browser's prompt,
  * from that press. */
 export async function answerNotifications(yes: boolean): Promise<void> {
-  try { localStorage.setItem(NOTIFY_ASKED, yes ? 'asked' : 'no'); } catch { /* not kept: offered again next visit */ }
+  writeLocal(NOTIFY_ASKED, yes ? 'asked' : 'no');
   if (!yes || typeof Notification === 'undefined') return;
   try { await Notification.requestPermission(); } catch { /* an older browser that wants a callback: no prompt, no notification */ }
 }

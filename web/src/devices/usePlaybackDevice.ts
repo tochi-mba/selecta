@@ -1,3 +1,4 @@
+import { deviceKey, readLocal, writeLocal } from '../storage';
 import { errorText } from '../errors';
 import type { Api } from '../cloud/api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -36,12 +37,11 @@ import { changeWords } from './ChangedFromLine';
 import { awaitSpeaker, CONFIRMED_PRESSES, LATE_MS, pressFailedWords, unansweredWords, type Unconfirmed } from './pressConfirm';
 import type { AckResult, CommandEvent, Device, SessionState, SessionView, Speaker, StartAt } from './playbackWire';
 
-const storedKey = (workspaceId: string) => `selecta.device.${workspaceId}`;
 function stored(workspaceId: string): string | null {
-  try { return localStorage.getItem(storedKey(workspaceId)); } catch { return null; }
+  return readLocal(deviceKey(workspaceId));
 }
 function remember(workspaceId: string, id: string) {
-  try { localStorage.setItem(storedKey(workspaceId), id); } catch { /* the cookie still names it */ }
+  writeLocal(deviceKey(workspaceId), id);
 }
 
 /** `remoteControl` false (`devices.remote_control` off): the speaker keeps playing as it is and

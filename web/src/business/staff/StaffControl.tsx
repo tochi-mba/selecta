@@ -1,3 +1,4 @@
+import { thisDeviceId } from '../../storage';
 import { useEffect, useState } from 'react';
 import { businessOn, useBusiness } from '../context';
 import type { GuestRequest } from '../types';
@@ -15,7 +16,6 @@ import { PinKeypad } from './PinKeypad';
 import { ZoneSwitcher } from './ZoneSwitcher';
 import { usePinGate } from './usePinGate';
 import { useStaffCommands } from './useStaffCommands';
-import { thisDeviceId } from '../venue/useVenue';
 
 export function StaffControl({ venueId }: { venueId: string }) {
   const { org, venues, client, offline, readOnly, now, refresh, loading, api } = useBusiness();

@@ -1,3 +1,4 @@
+import { deviceKey, readLocal, writeLocal } from '../storage';
 import type { Api } from '../cloud/api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { claimFocus, releaseFocus, type FocusId } from '../cloud/cloudTransport';
@@ -25,12 +26,11 @@ export const SPEAKER_ROUTES = {
   segment: (zone: string) => `/business/zones/${enc(zone)}/speaker/segment-url`,
 } as const;
 
-const storedKey = (workspaceId: string) => `selecta.device.${workspaceId}`;
 function stored(workspaceId: string): string | null {
-  try { return localStorage.getItem(storedKey(workspaceId)); } catch { return null; }
+  return readLocal(deviceKey(workspaceId));
 }
 function remember(workspaceId: string, id: string) {
-  try { localStorage.setItem(storedKey(workspaceId), id); } catch { /* the cookie still names it */ }
+  writeLocal(deviceKey(workspaceId), id);
 }
 
 /** Where the session says the music is, for a heartbeat when the speaker can't say. */
