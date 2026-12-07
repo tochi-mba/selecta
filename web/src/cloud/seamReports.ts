@@ -1,3 +1,4 @@
+import { hex } from '../ids';
 import type { Request } from '../api';
 import { auditFactsToJson } from '../dsp/render/repair';
 import type { MadeSeam } from '../dsp/render/seamMaker';
@@ -20,7 +21,6 @@ export const reportingOn = (): boolean => flagListed('cloud.device_render') && f
 const SENT_KEPT = 500;
 const SENT_KEY = (workspaceId: string) => `selecta.seams.reported.${workspaceId}`;
 
-const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 /** The seam's key, as the account works it out (`cloud_brain.seams_routes.device_seam_key`). */
 export async function seamKey(a: number, b: number, fingerprint: string, option: number | 'fallback'): Promise<string> {

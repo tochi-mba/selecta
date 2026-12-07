@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { crashGuardState, noticeCrashOnLoad, observable, retryAfterCrash, stemDeviceReason, stemEvidenceChanges, StemModelManager, type PrefetchState, type Observable } from '../../dsp/stems';
+import { crashGuardState, noticeCrashOnLoad, retryAfterCrash, stemDeviceReason, stemEvidenceChanges, StemModelManager, type PrefetchState } from '../../dsp/stems';
+import { observable, type Observable } from '../../store';
 import { useFlags } from '../../flags';
 import type { StemSurfaces } from '../../views/liveTransitions';
 import { browserMovesOffered, BROWSER_STEM_MOVES } from '../browserMoves';

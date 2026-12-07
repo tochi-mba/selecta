@@ -5,7 +5,7 @@ import { seamWorkIdle } from '../dsp/seamWork';
 import type { StoredSong } from '../media';
 import { accountMeasured, askWithin, noteMeasured, sendingOn, type Measured } from './accountFacts';
 import { isOnline } from './connection';
-import { observable, type Observable } from '../dsp/stems/observable';
+import { observable, type Observable } from '../store';
 import { factsBody } from './factsWire';
 import { readCached, writeCached } from './offlineCache';
 import { backoffMs } from './resilientRequest';

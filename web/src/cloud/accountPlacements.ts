@@ -1,3 +1,4 @@
+import { jsonInit } from '../api';
 import type { MixData, Request } from '../api';
 import { accountRequestsOn } from './accountRequests';
 import { reportingOn, thisDevice } from './seamReports';
@@ -60,7 +61,7 @@ type AccountPlacements = {
 
 export function accountPlacements(cloud: Request, workspaceId: string): AccountPlacements {
   const device = () => (placingOn() ? thisDevice(workspaceId) : null);
-  const post = <T,>(path: string, body: unknown) => cloud<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const post = <T,>(path: string, body: unknown) => cloud<T>(path, jsonInit('POST', body));
   return {
     look: async (body) => {
       const id = device();

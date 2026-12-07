@@ -5,6 +5,7 @@
  * Sign-in uses S256 PKCE, one-time codes, and the actual local RS256 token
  * issuer; no test-only "e2e:*" identity can enter the Cloud API.
  */
+import { hex } from '../ids';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
 const REFRESH_KEY = 'selecta-cloud-dev:refresh';
@@ -39,7 +40,7 @@ let pendingReturn: string | null = null;
 
 function random(): string {
   const data = crypto.getRandomValues(new Uint8Array(32));
-  return Array.from(data, (number) => number.toString(16).padStart(2, '0')).join('');
+  return hex(data);
 }
 
 function base64url(buffer: ArrayBuffer): string {

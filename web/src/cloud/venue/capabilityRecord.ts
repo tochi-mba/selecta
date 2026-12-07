@@ -1,3 +1,4 @@
+import { hex } from '../../ids';
 import type { ProbeResult } from '../../engine';
 import type { Capability, StorageSpace } from '../../media';
 import type { OutputRoute } from '../onboarding/state';
@@ -126,7 +127,7 @@ export async function recordDigest(record: CapabilityRecord): Promise<string | n
   if (!subtle?.digest) return null;
   const bytes = new TextEncoder().encode(canonicalRecord(record));
   const hash = new Uint8Array(await subtle.digest('SHA-256', bytes));
-  return [...hash].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return hex(hash);
 }
 
 type Qualification =

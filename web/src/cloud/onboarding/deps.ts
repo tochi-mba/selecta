@@ -1,3 +1,4 @@
+import { randomId } from '../../ids';
 import type { Request } from '../../api';
 import { confirmDeviceOutput, createEngine, downgradeDeviceOutput, isUnsupported } from '../../engine';
 import type { Engine, EngineContext, EngineState, ProbeResult } from '../../engine';
@@ -210,7 +211,7 @@ function browserProfileId(storage: KeyValue | null, workspaceId: string): string
   } catch {
     // fall through to a fresh id
   }
-  const made = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const made = randomId();
   try {
     storage?.setItem(own, made);
   } catch {

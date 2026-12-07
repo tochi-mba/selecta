@@ -1,3 +1,5 @@
+import { changes } from '../store';
+import { jsonInit } from '../api';
 import { flagOn } from '../flags';
 import { fileSha256 } from '../media/identity';
 import type { MediaStore, StoredSong } from '../media/store';
@@ -105,7 +107,7 @@ export const IDLE_UPLOADS: UploadSnapshot = Object.freeze({
 let parts: UploadQueueParts | null = null;
 let journal: UploadJournal | null = null;
 let snapshot: UploadSnapshot = IDLE_UPLOADS;
-const listeners = new Set<() => void>();
+const listeners = changes();
 /** What only this tab knows while it runs the queue. */
 let live: { waiting: UploadWait | null; ask: UploadSnapshot['ask']; current: UploadSnapshot['current'] } = { waiting: null, ask: null, current: null };
 let running: { controller: AbortController; sending: AbortController | null } | null = null;
@@ -132,8 +134,7 @@ export function uploadSnapshot(): UploadSnapshot {
 }
 
 export function subscribeUploads(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 /** Every song in the queue, in order, for View. */
@@ -144,7 +145,7 @@ export function uploadRows(): readonly UploadRow[] {
 function publish(next: UploadSnapshot): void {
   snapshot = next;
   if (running && line && !next.elsewhere) share(next);
-  for (const listen of listeners) listen();
+  listeners.emit();
 }
 
 /** Work the snapshot out again from the journal and what this tab knows. */
@@ -223,7 +224,7 @@ function follow(workspaceId: string): void {
   heard.onmessage = (event: MessageEvent<Message>) => {
     if (event.data?.type === 'snapshot' && !running) {
       snapshot = { ...event.data.snapshot, elsewhere: true };
-      for (const listen of listeners) listen();
+      listeners.emit();
     }
   };
   try { heard.postMessage({ type: 'hello' } satisfies Message); } catch { /* closed */ }
@@ -444,8 +445,6 @@ async function readChecked(own: UploadQueueParts, j: UploadJournal, store: Media
 
 type PreviewAnswer = { files: { index: number; song_id: number | null; status: 'ok' | 'in_cloud_library' | 'refused'; reason: string | null }[] };
 
-const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-
 /** Read, preview and plan the next songs, at most PLAN_BATCH of them. */
 async function planBatch(own: UploadQueueParts, j: UploadJournal, signal: AbortSignal): Promise<void> {
   const store = await own.openStore();
@@ -470,7 +469,7 @@ async function planBatch(own: UploadQueueParts, j: UploadJournal, signal: AbortS
   if (!fresh.length) return;
   let preview: PreviewAnswer;
   try {
-    preview = await own.api<PreviewAnswer>('/uploads/preview', json({ files: fresh.map(({ row, file }) => ({
+    preview = await own.api<PreviewAnswer>('/uploads/preview', jsonInit('POST', { files: fresh.map(({ row, file }) => ({
       name: row.fileName, size: file.size, sha256: row.sha, song_id: row.songId, ...(row.duration ? { duration: row.duration } : {}),
     })) }), own.workspaceId);
   } catch (error) {
@@ -495,7 +494,7 @@ async function planBatch(own: UploadQueueParts, j: UploadJournal, signal: AbortS
 async function plan(own: UploadQueueParts, j: UploadJournal, list: { row: UploadRow; file: File }[]): Promise<void> {
   let answer: { uploads: UploadEntry[] };
   try {
-    answer = await own.api<{ uploads: UploadEntry[] }>('/uploads/plan', json({ files: list.map(({ row, file }) => ({
+    answer = await own.api<{ uploads: UploadEntry[] }>('/uploads/plan', jsonInit('POST', { files: list.map(({ row, file }) => ({
       name: row.fileName, size: file.size, sha256: row.sha, song_id: row.songId, ...(file.type ? { content_type: file.type } : {}),
     })) }), own.workspaceId);
   } catch (error) {
@@ -931,7 +930,7 @@ export async function endUploadQueue(): Promise<void> {
   plannedAgain.clear();
   live = { waiting: null, ask: null, current: null };
   snapshot = IDLE_UPLOADS;
-  for (const listen of listeners) listen();
+  listeners.emit();
 }
 
 /** Whether this tab is running the queue right now. */

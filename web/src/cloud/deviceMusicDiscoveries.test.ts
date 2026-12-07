@@ -1,7 +1,8 @@
+import { pairKey } from '../ids';
 import { describe, expect, it, vi } from 'vitest';
 import type { TonalProfile } from '../dsp/analysis/tonalProfile';
 import {
-  AUDITION_S, camelotCompatible, COUSIN_SIMILARITY, discoveriesFamily, findMatches, HEAR_STEP_REFUSAL, MOST_PER_SONG, pairId, pairKey,
+  AUDITION_S, camelotCompatible, COUSIN_SIMILARITY, discoveriesFamily, findMatches, HEAR_STEP_REFUSAL, MOST_PER_SONG, pairId,
   rotations, type BrowserAudition, type BrowserDiscovery, type DiscoverySong, type ProfileProgress,
 } from './deviceMusicDiscoveries';
 import type { Verdict } from './tonalProfiles';

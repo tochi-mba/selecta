@@ -1,3 +1,4 @@
+import { pairKey } from '../ids';
 import { ApiError } from '../api';
 import { seededRandom } from '../random';
 import type { TonalProfile } from '../dsp/analysis/tonalProfile';
@@ -130,7 +131,6 @@ export function pairId(a: number, b: number): number {
   return (hash >>> 0) % 2147483647 || 1;
 }
 
-export const pairKey = (a: number, b: number) => `${a}>${b}`;
 
 function shuffled<T>(values: T[], random: () => number): T[] {
   const out = [...values];

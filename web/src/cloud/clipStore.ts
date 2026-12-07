@@ -1,3 +1,4 @@
+import { hex } from '../ids';
 import type { MadeSeam } from '../dsp/render/seamMaker';
 import { derivedStore, type DerivedStore } from '../media/derived';
 
@@ -42,7 +43,7 @@ export type ClipStore = {
 async function sha256(text: string): Promise<string | null> {
   try {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    return hex(digest);
   } catch {
     return null;
   }

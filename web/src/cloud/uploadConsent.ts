@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import type { Request } from '../api';
 import type { MediaStore, StoredSong } from '../media/store';
 import { CloudError } from './api';
@@ -219,13 +220,13 @@ type UploadChoice = { keepHere: boolean };
 export type StartUploads = (songs: UploadCandidate[], choice: UploadChoice) => void | Promise<void>;
 
 let boundStart: StartUploads | null = null;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 /** The upload queue registers its start here once it can run, and null when it stops; the entry
  * points show only while one is bound, so nothing offers an upload this device can't run. */
 export function bindUploadStart(start: StartUploads | null): void {
   boundStart = start;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 export function uploadStart(): StartUploads | null {
@@ -233,8 +234,7 @@ export function uploadStart(): StartUploads | null {
 }
 
 export function onUploadStart(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 /** A refusal's code, for the sheet to say plainly what went wrong. */

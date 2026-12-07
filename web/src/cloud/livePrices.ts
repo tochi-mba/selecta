@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { useEffect, useSyncExternalStore } from 'react';
 import { apiOrigin } from './api';
 import { builtInPrices, LUCY_PACK_OFFERS, PARTY_PASS, PLAN_PRICES, PLAN_PRICES_V3, planPrices, STORAGE_ADDONS, type PaidPlanId, type PlanPrices, type StorageAddon } from './prices';
@@ -60,12 +61,12 @@ const PRICES_WAIT_MS = 4000;
 
 let shown: PriceList = BUILT_IN_PRICES;
 let asking: Promise<void> | null = null;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function show(next: PriceList) {
   if (next === shown) return;
   shown = next;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 const PAID: readonly PaidPlanId[] = ['standard', 'premium'];
@@ -124,8 +125,7 @@ export function setLivePrices(list: PriceList | null) {
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 const snapshot = () => shown;

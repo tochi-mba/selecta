@@ -1,3 +1,4 @@
+import { pairKey } from '../ids';
 import { errorText } from '../errors';
 import { makeSeam, type HeardSpans, type MadeSeam, type MakerRender, type MakerStems, type NoSeam, type RankedOption } from '../dsp/render/seamMaker';
 import { POCKET_REACH, POCKET_REACH_WIDE, rendererId, SIGNALSMITH_WARP_ID } from '../dsp/render/ids';
@@ -7,7 +8,7 @@ import { optionFromJson, MAX_REPAIRS } from '../dsp/render/repair';
 import { seamWorkStarted } from '../dsp/seamWork';
 import { STRETCH_IMPLEMENTATION } from '../dsp/stretchLimits';
 import { namedWindowsInJson, type NamedWindow, type Voice } from '../dsp/stems/named';
-import { observable, type Observable } from '../dsp/stems/observable';
+import { observable, type Observable } from '../store';
 import { flagListed } from '../flags';
 import { planningOn } from './accountFacts';
 import type { ClipKey, ClipStore } from './clipStore';
@@ -176,7 +177,7 @@ export type StudioActivity = { making: { a: number; b: number; forRequest: boole
 
 type Wanted = { key: string; a: StudioSong; b: StudioSong; fromIndex?: number; toIndex?: number; forRequest?: boolean };
 
-const pairKey = (a: StudioSong, b: StudioSong) => `${a.sha}>${b.sha}`;
+const shaPair = (a: StudioSong, b: StudioSong) => pairKey(a.sha, b.sha);
 const sameLevels = (one: { a: number; b: number }, two: { a: number; b: number }) => Math.fround(one.a) === Math.fround(two.a) && Math.fround(one.b) === Math.fround(two.b);
 const wait = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), Math.max(0, ms)));
 
@@ -298,7 +299,7 @@ export class DeviceStudio {
     if (!seam || seam.fromIndex === undefined || seam.fromIndex < 1) return null;
     const before = this.order[seam.fromIndex - 1];
     if (!before) return null;
-    const job = this.jobs.get(pairKey(before, seam.a))?.done;
+    const job = this.jobs.get(shaPair(before, seam.a))?.done;
     const made = job?.status === 'clip' ? job : this.book.get(`${before.songId}>${a}`)?.made;
     if (!made) return null;
     const until = made.rendered.bEndSample / made.rendered.sampleRate;
@@ -315,7 +316,7 @@ export class DeviceStudio {
       for (let step = 0; step < SEAMS_AHEAD; step += 1) {
         const a = order[playing + step];
         const b = order[playing + step + 1];
-        if (a && b && a.sha !== b.sha) wanted.push({ key: pairKey(a, b), fromIndex: playing + step, toIndex: playing + step + 1, a, b });
+        if (a && b && a.sha !== b.sha) wanted.push({ key: shaPair(a, b), fromIndex: playing + step, toIndex: playing + step + 1, a, b });
       }
     }
     this.ordered = wanted;
@@ -329,8 +330,8 @@ export class DeviceStudio {
     const wanted: Wanted[] = [];
     if (deviceRenderOn() && this.deps.songAudio && !this.refusal()) {
       for (const { a, b } of pairs) {
-        if (a.sha === b.sha || wanted.some((one) => one.key === pairKey(a, b))) continue;
-        wanted.push({ key: pairKey(a, b), a, b, forRequest: true });
+        if (a.sha === b.sha || wanted.some((one) => one.key === shaPair(a, b))) continue;
+        wanted.push({ key: shaPair(a, b), a, b, forRequest: true });
         if (wanted.length >= REQUEST_SEAMS) break;
       }
     }
@@ -402,7 +403,7 @@ export class DeviceStudio {
 
   /** Whether this device holds a finished clip for the pair, made in this visit. */
   holds(a: StudioSong, b: StudioSong): boolean {
-    const job = this.jobs.get(pairKey(a, b));
+    const job = this.jobs.get(shaPair(a, b));
     return job?.done?.status === 'clip' && !job.evicted;
   }
 
@@ -446,7 +447,7 @@ export class DeviceStudio {
     if (this.disposed || !deviceRenderOn()) return null;
     const slow = this.refusal();
     if (slow) return { status: 'none', reason: slow, attempts: [], tookMs: 0, implementation: studioImplementation() };
-    const key = pairKey(ask.a, ask.b);
+    const key = shaPair(ask.a, ask.b);
     let job = this.jobs.get(key);
     if (job?.done?.status === 'clip' && !sameLevels(job.done.rendered.levels, ask.levels)) job = undefined;
     if (job && job.levels && !sameLevels(job.levels, ask.levels)) job = undefined;

@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { useSyncExternalStore } from 'react';
 import { flagOn } from '../flags';
 import type { StoredSong } from '../media';
@@ -28,16 +29,15 @@ const NONE: readonly Finding[] = Object.freeze([]);
 let owner: string | null = null;
 let showing: readonly Finding[] = NONE;
 let recent: SongFinding[] = [];
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function publish(next: readonly Finding[]) {
   showing = next;
-  for (const listener of Array.from(listeners)) listener();
+  listeners.emit();
 }
 
 function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 /** The findings of this visit for one workspace, newest first. */

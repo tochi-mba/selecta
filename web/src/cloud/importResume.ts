@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import type { Request } from '../api';
 import { useEffect, useSyncExternalStore } from 'react';
 import { flagOn } from '../flags';
@@ -34,17 +35,16 @@ export type ResumeOffer =
 
 let offer: ResumeOffer | null = null;
 let offerWorkspace: string | null = null;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function setOffer(workspaceId: string | null, next: ResumeOffer | null) {
   offer = next;
   offerWorkspace = next ? workspaceId : null;
-  for (const listen of listeners) listen();
+  listeners.emit();
 }
 
 function subscribe(listen: () => void): () => void {
-  listeners.add(listen);
-  return () => { listeners.delete(listen); };
+  return listeners.subscribe(listen);
 }
 
 /** The interrupted import this workspace could carry on, if any (null while one runs). */

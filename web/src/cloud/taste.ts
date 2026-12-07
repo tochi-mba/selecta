@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import type { Request } from '../api';
 import { useSyncExternalStore } from 'react';
 import { flagListed, useFlags } from '../flags';
@@ -48,16 +49,15 @@ let learning = true;
 let waiting: ListeningEvent[] = [];
 let sendTimer: ReturnType<typeof setTimeout> | undefined;
 let version = 0;
-const listeners = new Set<() => void>();
+const listeners = changes();
 
 function told() {
   version += 1;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 const summaryOn = () => flagListed('learning.taste_graph');

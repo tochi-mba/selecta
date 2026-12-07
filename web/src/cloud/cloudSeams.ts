@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import type { Request } from '../api';
 import { roundHalfEven } from '../dsp/analysis/numeric';
 import type { RenderedClip, SeamSchedule, TrackTiming } from '../dsp/seams';
@@ -365,7 +366,7 @@ export class CloudSeams {
   private readonly decodedCache = new Map<string, Decoded>();
   private disposed = false;
   private readonly now: () => number;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = changes();
   private shown: Readonly<Record<string, CloudPrepared>> = {};
   /** cloud.data_saver: whether this browser plays the copies, once checked (liteProbe.ts). */
   private liteChecked: Promise<boolean> | null = null;
@@ -398,8 +399,7 @@ export class CloudSeams {
 
   /** Told whenever an upcoming transition's state changes (`prepared`). */
   onChange(listen: () => void): () => void {
-    this.listeners.add(listen);
-    return () => { this.listeners.delete(listen); };
+    return this.listeners.subscribe(listen);
   }
 
   /** The upcoming transitions the cloud studio is making or has made, by `playedKey`, so Up
@@ -421,7 +421,7 @@ export class CloudSeams {
       && Object.entries(next).every(([key, value]) => this.shown[key] === value);
     if (same) return;
     this.shown = next;
-    for (const listen of this.listeners) listen();
+    this.listeners.emit();
   }
 
   /** cloud.live_merge: the mix's order changed while it plays, so the seams held by position no

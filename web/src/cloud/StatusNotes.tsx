@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { useEffect, useSyncExternalStore } from 'react';
 import { countOf } from '../ui/format';
 import './statusLine.css';
@@ -11,8 +12,8 @@ import './statusLine.css';
 
 type Tally = { waiting: number; open: boolean };
 let tally: Tally = { waiting: 0, open: false };
-const listeners = new Set<() => void>();
-const tell = () => { for (const listener of listeners) listener(); };
+const listeners = changes();
+const tell = () => { listeners.emit(); };
 
 export function setNoticeTally(next: Partial<Tally>): void {
   const merged = { ...tally, ...next };
@@ -24,7 +25,7 @@ export function setNoticeTally(next: Partial<Tally>): void {
 }
 
 export function useNoticeTally(): Tally {
-  return useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => tally, () => tally);
+  return useSyncExternalStore(listeners.subscribe, () => tally, () => tally);
 }
 
 /** The count in the top bar of the notes set aside or waiting behind the one line; pressing it

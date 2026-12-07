@@ -1,3 +1,4 @@
+import { changes } from '../../store';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useVisiblePoll } from '../../ui/useVisiblePoll';
 import { CloudError, type Api } from '../api';
@@ -25,11 +26,11 @@ const books = new Map<string, Map<string, Readiness>>();
 const asking = new Set<string>();
 /** Places whose server has no cloud studio to ask (it answered 404): never asked again this visit. */
 const unanswerable = new Set<string>();
-const listeners = new Set<() => void>();
+const listeners = changes();
 const EMPTY: ReadyBook = new Map();
 
 function tell(): void {
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 /** What is known for one place. Replaced, never changed, on every answer, so React sees news. */
@@ -98,8 +99,7 @@ export async function askReadiness(api: Api, workspaceId: string, scope: string,
 }
 
 function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 /** Whether this place's server answers the question at all. */

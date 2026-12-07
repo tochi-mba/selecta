@@ -1,3 +1,4 @@
+import { randomId } from '../ids';
 import { errorText } from '../errors';
 import { ChangeEvent, forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { Request } from '../api';
@@ -49,7 +50,7 @@ export function mediaDeviceId(workspaceId: string): string {
     const known = localStorage.getItem(shared) ?? localStorage.getItem(own);
     if (known) return known;
   } catch { /* fall through to a fresh id */ }
-  const made = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const made = randomId();
   try { localStorage.setItem(own, made); } catch { /* this visit only */ }
   return made;
 }

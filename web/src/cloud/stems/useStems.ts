@@ -1,21 +1,15 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { changes } from '../../store';
+import { useEffect, useRef } from 'react';
+import { useObservable } from '../../state/useObservable';
 import { STEMS_COPY } from './stemsCopy';
 import type { SplitterState, StemsActions, StemsSnapshot, StemsStore } from './types';
 
 
 export { STEMS_FLAG, stemsFlagOn } from './flag';
 
-const NOTHING = () => () => {};
-const NO_SNAPSHOT = () => null;
-
-/** The store's latest snapshot, re-rendering when it changes. A null store reads as null, so a
- * surface can be handed nothing while the engine is not built or the flag is off. */
+/** The store's latest snapshot, re-rendering when it changes; a null store reads as null. */
 export function useStems(store: StemsStore | null | undefined): StemsSnapshot | null {
-  return useSyncExternalStore(
-    store ? store.subscribe : NOTHING,
-    store ? store.get : NO_SNAPSHOT,
-    store ? store.get : NO_SNAPSHOT,
-  );
+  return useObservable(store);
 }
 
 /** The toast to show when the splitter changes state, or null. Only a finished download is news
@@ -44,17 +38,16 @@ export function useSplitterNotices(store: StemsStore | null | undefined, notify:
  * adapter. `set` replaces the snapshot and tells every listener. */
 export function memoryStemsStore(initial: StemsSnapshot, actions: Partial<StemsActions> = {}): StemsStore & { set(next: Partial<StemsSnapshot>): void } {
   let current = initial;
-  const listeners = new Set<() => void>();
+  const listeners = changes();
   const noop = () => undefined;
   return {
     get: () => current,
     subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      return listeners.subscribe(listener);
     },
     set: (next) => {
       current = { ...current, ...next };
-      for (const listener of [...listeners]) listener();
+      listeners.emit();
     },
     actions: {
       download: actions.download ?? noop,

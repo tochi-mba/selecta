@@ -1,3 +1,4 @@
+import { hex } from '../ids';
 import { errorText } from '../errors';
 import { useState } from 'react';
 import { fileSha256 } from '../media/identity';
@@ -45,7 +46,6 @@ function restoreDeviceId(): string {
   }
 }
 
-const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 function uniqueFileName(base: string, taken: Set<string>): string {
   if (!taken.has(base)) {

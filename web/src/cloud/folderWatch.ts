@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import type { Request } from '../api';
 import { useEffect, useSyncExternalStore } from 'react';
 import { flagOn } from '../flags';
@@ -78,7 +79,7 @@ type Parts = { request: Request; openStore: () => Promise<MediaStore>; workspace
 
 const EMPTY: WatchSnapshot = Object.freeze({ workspaceId: null, rows: null, refused: false, checking: null, waiting: null, notice: null });
 let state: WatchSnapshot = EMPTY;
-const listeners = new Set<() => void>();
+const listeners = changes();
 let parts: Parts | null = null;
 let extras: WatchExtras = {};
 /** Folders waiting their turn, in order; one runs at a time. */
@@ -91,12 +92,11 @@ let deferred = false;
 
 function publish(next: Partial<WatchSnapshot>): void {
   state = { ...state, ...next };
-  for (const listen of listeners) listen();
+  listeners.emit();
 }
 
 function subscribe(listen: () => void): () => void {
-  listeners.add(listen);
-  return () => { listeners.delete(listen); };
+  return listeners.subscribe(listen);
 }
 
 /** The folder list as `workspaceId` may see it. EDGE CASE (a second account in the same

@@ -1,3 +1,4 @@
+import { randomId } from '../ids';
 import { errorText } from '../errors';
 import type { Recipe, RecipeSeam, RecipeSong, RecipeStore, RecipeSummary } from './recipeStore';
 import { currentGrouping } from './songVersions';
@@ -182,7 +183,7 @@ const changed = (workspaceId: string) => {
   try { window.dispatchEvent(new CustomEvent(MIX_OUTBOX_EVENT, { detail: workspaceId })); } catch { /* no window: nothing listens */ }
 };
 
-const localId = (prefix: string) => `local-${prefix}-${typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+const localId = (prefix: string) => `local-${prefix}-${randomId()}`;
 const isLocalMix = (mixId: string) => mixId.startsWith('local-');
 
 // ---------- applying a change in this browser ----------

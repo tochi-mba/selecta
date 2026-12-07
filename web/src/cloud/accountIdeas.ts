@@ -1,5 +1,5 @@
 import type { Request } from '../api';
-import { ApiError, type VibeCard } from '../api';
+import { ApiError, jsonInit, type VibeCard } from '../api';
 import { accountMeasured, answerWithin, askWithin, planningOn } from './accountFacts';
 import { ORDER_NEEDS, ORDER_WITHIN_MS, orderBody, planReplaced, type OrderChoices } from './accountOrder';
 import { rememberFeel } from './mixFeel';
@@ -37,7 +37,7 @@ export function ideaSongs(
 const LANGUAGES = new Set(['balanced', 'seamless', 'punchy', 'wordplay']);
 
 export function accountIdeas(request: Request, workspaceId: string, within = ORDER_WITHIN_MS): IdeasPlanner {
-  const post = <T,>(path: string, body: unknown, left: number) => askWithin<T>(request, path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }, left);
+  const post = <T,>(path: string, body: unknown, left: number) => askWithin<T>(request, path, jsonInit('POST', body), left);
   const sample = async (songs: readonly PlayableLike[], started: number, keep: readonly (number | null | undefined)[] = []) => {
     const measured = await answerWithin(accountMeasured(request, workspaceId), within);
     const totalEligible = songs.filter((song) => song.playable && !song.never && measured.has(song.id)).length;

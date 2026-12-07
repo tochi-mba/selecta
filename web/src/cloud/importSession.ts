@@ -1,3 +1,5 @@
+import { changes } from '../store';
+import { randomId } from '../ids';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import type { ImportEvent, ImportSource, ImportSummary } from '../media';
 import type { ImportWait } from '../media/importer';
@@ -105,7 +107,7 @@ type Session = {
 
 let snapshot: ImportSnapshot = IDLE_IMPORT;
 let session: Session | null = null;
-const listeners = new Set<() => void>();
+const listeners = changes();
 /** Whose import the snapshot describes, and which workspace is signed in on this page
  * (ADR-0469). A snapshot carries a folder name and file names, so one account's import is
  * never shown to another account that signs in to the same tab afterwards. */
@@ -115,7 +117,7 @@ let activeWorkspace: string | null = null;
 function publish(next: ImportSnapshot) {
   snapshot = next;
   session?.claim?.share(next);
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 export function importSnapshot(): ImportSnapshot {
@@ -128,14 +130,11 @@ export function importSnapshot(): ImportSnapshot {
 export function bindImportWorkspace(workspaceId: string | null): void {
   if (activeWorkspace === workspaceId) return;
   activeWorkspace = workspaceId;
-  for (const listener of listeners) listener();
+  listeners.emit();
 }
 
 export function subscribeImport(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return listeners.subscribe(listener);
 }
 
 /** The snapshot as one workspace may see it: another workspace's import reads as idle. */
@@ -393,7 +392,7 @@ let lastRun: Promise<ImportSummary> | null = null;
 const EMPTY_SUMMARY: ImportSummary = { imported: 0, duplicates: 0, failed: 0, skipped: 0, cancelled: false, paused: false };
 
 function newImportId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return randomId();
 }
 
 /** A stopped import in plain words: never a raw browser error. */

@@ -1,3 +1,4 @@
+import { changes } from '../store';
 import { ApiError, type ExportJob, type MixData, type Request } from '../api';
 import type { RenderedClip } from '../dsp/seams';
 import { exportFile } from '../engine/export';
@@ -58,7 +59,7 @@ type Song = { song: StudioSong | null; data(): Promise<ArrayBuffer> };
 type Running = { job: ExportJob; control: AbortController; frozen: MixData; url: string | null };
 
 const jobs = new Map<string, Running>();
-const listeners = new Set<() => void>();
+const listeners = changes();
 let levels: Levels | null = null;
 const levelOf = (buffer: AudioBuffer): Promise<number> => (flagOn('cloud.seam_lead') ? (levels ??= createLevels()).of(buffer) : Promise.resolve(1));
 // the same decode the playing context makes: its rate, the browser's own decoder
@@ -68,7 +69,7 @@ const refuse = (message: string, code: string, status = 409) => new ApiError(mes
 
 function changed(running: Running, next: Partial<ExportJob>): void {
   running.job = { ...running.job, ...next };
-  for (const listener of [...listeners]) listener();
+  listeners.emit();
 }
 
 /** A file name from the mix's name: letters, digits, spaces and dashes only. */

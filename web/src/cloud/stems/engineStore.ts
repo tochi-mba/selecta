@@ -1,4 +1,5 @@
-import { STEM_MODEL, type CrashGuardState, type Observable, type PrefetchState, type StemModelState } from '../../dsp/stems';
+import { STEM_MODEL, type CrashGuardState, type PrefetchState, type StemModelState } from '../../dsp/stems';
+import type { Observable } from '../../store';
 import { playedKey } from '../../views/liveTransitions';
 import type { PauseReason, SplitterState, StemsActions, StemsRole, StemsSnapshot, StemsStore, WindowStatus } from './types';
 
