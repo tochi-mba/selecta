@@ -1,4 +1,7 @@
-"""Repo smell scan (6 Dec 2026): duplicate code, unused code, swallowed errors, unused deps.
+"""Repo smell scan: duplicate code, unused code, swallowed errors, unused deps (6 Dec 2026), and
+the families that need more than hashing (7 Dec 2026): short copies, same-name helpers, complexity
+held by a few functions, quiet defaults, imports inside functions, task ids in comments, hand-rolled
+stores, copied test scaffolding and fixed waits.
 
 Run from the repo root: `python tools/smell_scan.py <out_dir>`. It reads the repo and writes
 its reports to out_dir; nothing is installed or fetched. What it found and what was done about
@@ -8,9 +11,12 @@ it: docs/engineering/code-smell-audit-2026-12.md.
 import ast
 import collections
 import hashlib
+import io
 import json
+import math
 import re
 import sys
+import tokenize
 import tomllib
 from pathlib import Path
 
@@ -291,6 +297,161 @@ for spec in deps:
         unused_py.append(spec)
 
 
+# ------------------------------------------------- second pass (7 Dec 2026): Python by AST ---
+BRANCHES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.IfExp, ast.Assert,
+            ast.comprehension, ast.match_case)
+FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+DEFAULTS = (ast.List, ast.Dict, ast.Tuple, ast.Set)
+
+
+def own_nodes(fn):
+    """The nodes of a function that are not inside a function nested in it."""
+    stack = list(ast.iter_child_nodes(fn))
+    while stack:
+        node = stack.pop()
+        yield node
+        if not isinstance(node, FUNCTIONS):
+            stack.extend(ast.iter_child_nodes(node))
+
+
+def own_complexity(fn):
+    """McCabe complexity of the function's own code, and its own lines (nested functions excluded),
+    and how many functions are nested in it."""
+    score, lines, nested = 1, (fn.end_lineno or fn.lineno) - fn.lineno + 1, 0
+    for node in own_nodes(fn):
+        if isinstance(node, BRANCHES):
+            score += 1
+        elif isinstance(node, ast.BoolOp):
+            score += len(node.values) - 1
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            nested += 1
+            lines -= (node.end_lineno or node.lineno) - node.lineno + 1
+    return score, max(lines, 1), nested
+
+
+def returns_a_default(handler):
+    """An except whose whole body is `continue`, or a return of None, a constant or an empty
+    container."""
+    if len(handler.body) != 1:
+        return False
+    only = handler.body[0]
+    if isinstance(only, ast.Continue):
+        return True
+    if not isinstance(only, ast.Return):
+        return False
+    value = only.value
+    if value is None or isinstance(value, ast.Constant):
+        return True
+    return isinstance(value, DEFAULTS) and not getattr(value, "elts", getattr(value, "keys", []))
+
+
+TRIVIAL_BODY = re.compile(r"^(return [\w.'\"]*|pass|\.\.\.|raise \w+(\(\))?)$")
+TASK_ID = re.compile(
+    r"\b(?:T-20\d{6}-[0-9a-f]{4}|BZ-\d{3,4}|BF-?\d{2,4}|SF-?\d{3,4}|PR #\d+|[Pp]hase \d+)\b"
+)
+DOCUMENTED = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def imports_selecta(node):
+    if isinstance(node, ast.ImportFrom):
+        return bool(node.level) or (node.module or "").startswith("selecta")
+    return node.names[0].name.startswith("selecta")
+
+short_bodies = collections.defaultdict(list)
+complexity, installers, quiet_defaults, inner_imports = [], [], [], collections.Counter()
+py_task_ids = 0
+for name, text in py_text.items():
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        continue
+    module_level = {id(node) for node in tree.body}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ExceptHandler) and returns_a_default(node):
+            kind = ast.unparse(node.type) if node.type else "bare"
+            quiet_defaults.append((name, node.lineno, kind))
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        score, lines, nested = own_complexity(node)
+        complexity.append((score, lines, name, node.lineno, node.name))
+        if nested >= 5:
+            installers.append((nested, lines, name, node.lineno, node.name))
+        for inner in own_nodes(node):
+            if isinstance(inner, (ast.Import, ast.ImportFrom)):
+                inner_imports["selecta" if imports_selecta(inner) else "other"] += 1
+        body = body_without_doc(node)
+        if id(node) in module_level and body and "migrations" not in name:
+            src = "\n".join(ast.unparse(b) for b in body)
+            if src.count("\n") < 3 and not TRIVIAL_BODY.match(src):
+                short_bodies[src].append((name, node.lineno, node.name))
+    try:
+        comments = [tok.string for tok in tokenize.generate_tokens(io.StringIO(text).readline)
+                    if tok.type == tokenize.COMMENT]
+    except (tokenize.TokenError, SyntaxError):
+        comments = []  # a file tokenize cannot read is already reported by ast.parse above
+    docstrings = [ast.get_docstring(n) or "" for n in ast.walk(tree) if isinstance(n, DOCUMENTED)]
+    py_task_ids += sum(len(TASK_ID.findall(c)) for c in comments + docstrings)
+
+short_copies = sorted(
+    (sorted(hits) for hits in short_bodies.values() if len({h[0] for h in hits}) >= 2),
+    key=lambda group: -len(group),
+)
+mass = sum(c[0] * math.sqrt(c[1]) for c in complexity) or 1
+over_ten = [c for c in complexity if c[0] > 10]
+complexity_summary = {
+    "functions": len(complexity),
+    "over_10": len(over_ten),
+    "over_30": sum(c[0] > 30 for c in complexity),
+    "share_of_mass_over_10": round(sum(c[0] * math.sqrt(c[1]) for c in over_ten) / mass, 3),
+}
+
+# ------------------------------------------------------- second pass (7 Dec 2026): web text ---
+TS_DEF = re.compile(
+    r"^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)"
+    r"|^(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::[^=]+)?=>",
+    re.M,
+)
+ts_defs = collections.defaultdict(set)
+for f, t in ts_text.items():
+    for m in TS_DEF.finditer(t):
+        ts_defs[m.group(1) or m.group(2)].add(f)
+ts_same_name = sorted(
+    ((len(v), k, sorted(v)) for k, v in ts_defs.items() if len(v) >= 3), reverse=True
+)
+
+TS_QUIET = re.compile(
+    r"catch\s*(?:\([^)]*\))?\s*\{\s*return\s+(?:null|undefined|\[\]|false|''|\"\"|0)\s*;?\s*\}"
+)
+TS_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
+ts_counts = {
+    "listener_stores": sum(t.count("new Set<() => void>()") for t in ts_text.values()),
+    "error_message_casts": sum(t.count("as Error).message") for t in ts_text.values()),
+    "catch_returns_default": sum(len(TS_QUIET.findall(t)) for t in ts_text.values()),
+    "task_ids_in_comments": sum(len(TASK_ID.findall(c)) for t in ts_text.values()
+                                for c in TS_COMMENT.findall(t)),
+}
+
+# ----------------------------------------------- second pass (7 Dec 2026): test copies, waits ---
+def read_all(paths):
+    return [p.read_text(encoding="utf-8", errors="replace") for p in paths]
+
+
+def count(texts, pattern):
+    return sum(len(re.findall(pattern, t)) for t in texts)
+
+
+py_tests = read_all((ROOT / "tests").rglob("*.py"))
+test_counts = {
+    "pytest_home_fixtures": count(py_tests, r"(?m)^def _?home\("),
+    "pytest_app_clients": count(py_tests, re.escape("TestClient(create_app(")),
+    "pytest_clock_classes": count(py_tests, r"(?m)^class _?Clock\b"),
+    "pytest_imports_from_tests": count(py_tests, r"(?m)^\s*from (?:tests\.)?test_\w+ import"),
+    "pytest_sleeps": count(py_tests, re.escape("time.sleep(")),
+    "vitest_node_preambles": sum("const node = (globalThis" in t for t in read_all(ts_tests)),
+    "e2e_fixed_waits": count(read_all(e2e), re.escape("waitForTimeout(")),
+}
+
+
 # ---------------------------------------------------------------------------- write out ---
 def dump(name, rows):
     (OUT / name).write_text("\n".join(map(str, rows)) + "\n", encoding="utf-8")
@@ -320,5 +481,16 @@ report = {
     "ts_swallowed": dump("ts_swallow.txt", ts_swallow),
     "web_deps_unused": dump("deps_web.txt", unused_web + ["(dev)"] + unused_web_dev),
     "py_deps_unused": dump("deps_py.txt", unused_py),
+    "py_short_copy_groups": dump("py_short_copies.txt", short_copies),
+    "py_short_copy_defs": sum(len(g) for g in short_copies),
+    "py_complexity": complexity_summary,
+    "py_top_complexity": dump("py_complexity.txt", sorted(complexity, reverse=True)[:200]),
+    "py_installers_5_plus_nested": dump("py_installers.txt", sorted(installers, reverse=True)),
+    "py_except_returns_default": dump("py_quiet_defaults.txt", quiet_defaults),
+    "py_imports_inside_functions": dict(inner_imports),
+    "py_task_ids_in_comments": py_task_ids,
+    "ts_same_name_3_plus_files": dump("ts_same_name.txt", ts_same_name),
+    "ts": ts_counts,
+    "tests": test_counts,
 }
 print(json.dumps(report, indent=1))

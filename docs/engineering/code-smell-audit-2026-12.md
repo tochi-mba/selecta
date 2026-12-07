@@ -216,3 +216,83 @@ Left as they are, because the copies differ on purpose or only look alike once n
 - `planner_core/recipes/mashup.py` script_for (159)
 - `routes/song_requests.py` consider_requests (156)
 - `routes/library.py` library_page (153)
+
+## Second pass, 7 Dec 2026
+
+The owner asked on 7 Dec 2026 for every smell that research reports in AI-written code, not only the ones hashing finds, and a plan to clean them up. The first pass held: on main `01e82b17` the scan found no exact copies, 5 renamed-copy groups and 1 unused Python function. The rest of the families need meaning, so this pass measured each one by hand and with new detectors in `tools/smell_scan.py`, then filed one to-do per cleanup.
+
+### What else the research says to look for
+
+- **The same job written again under another name**, rather than copied. Agent pull requests add functions that re-implement existing logic about 1.87 times as often as people ([More Code, Less Reuse](https://arxiv.org/html/2601.21276v1)); practitioners see "almost-duplicate helpers" and "reinvented helpers" most ([Builder.io](https://www.builder.io/blog/de-slop-ai-generated-codebase), [Anaconda](https://www.anaconda.com/blog/deslopping-ai-code)).
+- **Complexity piling into a few functions.** Agents patch new logic into existing functions, so the share of complexity held by functions above complexity 10 rises in 77% of agent runs and is about twice the human level ([SlopCodeBench](https://arxiv.org/html/2603.24755)). Averages hide it; measure the tail ([Tessl](https://tessl.io/blog/we-measured-what-agents-are-doing-to-our-code)).
+- **Files split without real separation**, the "modular mirage": related behaviour spread across files that import each other ([AI-Generated Smells](https://arxiv.org/html/2605.02741v1)).
+- **Failures turned into quiet defaults and guards for things that cannot happen**: `except` that returns `None` or `[]`, checks for inputs the callers never send ([Anaconda](https://www.anaconda.com/blog/deslopping-ai-code), [Signs of AI code](https://dev.to/funsize_engineer/signs-of-ai-code-48jd), [What is AI slop in code](https://dev.to/heavykenny/what-is-ai-slop-in-code-235a)).
+- **Old names and compatibility layers kept after a move**, which the next agent copies ([Pattern replication risk](https://agentpatterns.ai/patterns/anti-patterns/pattern-replication-risk/)); pass-through wrappers and abstractions with one user ([The 80% problem](https://augmentcode.com/guides/the-80-percent-problem-ai-agents-technical-debt)).
+- **Comments that narrate or name the task that wrote them** ([comment smells](https://arxiv.org/html/2504.18956v2)).
+- **Test smells**: tests that mirror the code, mocks everywhere, copied scaffolding, fixed waits ([test smells in LLM tests](https://arxiv.org/html/2410.10628v2), [over-mocked tests](https://arxiv.org/html/2602.00409v1)).
+- **Docs and tooling nobody owns**, and **no lint gate** for any of the above ([TianPan](https://tianpan.co/blog/2026-04-17-ai-generated-code-maintenance-trap), [Anaconda](https://www.anaconda.com/blog/deslopping-ai-code)).
+
+### What it found
+
+| Smell | Measured on `01e82b17` | Item |
+|---|---|---|
+| "Who is calling" written inline | `principal_for(engine, claims, request.headers.get("x-workspace-id"))` 52 times in 40 files, beside `identity/route_access.py:allowed_principal` used 6 times | T-20261207-a6b1 |
+| Other Python jobs done many ways | 12 refusal builders, 8 `_now`, about 8 "finite number", 5 byte-identical `_hash`, 16 one-line `flags.on_if_known` wrappers, 4 song-count words | T-20261207-d61b |
+| Short identical bodies under the guard's floor | 40 groups, 116 defs of 1 to 3 lines; 5 renamed-copy groups left | T-20261207-0dbb |
+| Web helpers and types done many ways | `type Request` x15 and `type Api` x10 beside their exports; `(e as Error).message` x130; `isAbort` x6; m:ss clock x11; `sizeWords` x5 with three outputs; `money` x3; `plural` x3 plus 52 inline; random-id fallback x12 | T-20261207-7d93 |
+| Web stores, storage and loading done many ways | about 65 hand-rolled listener stores; `openDb` x5; localStorage read directly in 58 files; three load hooks; four "load failed" components; 18 effects that only copy a prop | T-20261207-a10b |
+| Complexity in a few functions | 751 of 9,680 Python functions above complexity 10 hold 47% of the mass (complexity times the square root of length); 33 above 30; 68 route installers with 5 or more nested handlers, the largest 57 | T-20261207-1259, T-20261207-4a02 |
+| Long web functions | 15 above 300 lines (`usePlaybackDevice` 918); 9 files between 900 and 999 lines | T-20261207-688a |
+| Imports inside functions | 1,980, of which 1,827 import `selecta` modules (cycles); the Lucy cloud agent trio imports itself | T-20261207-ada2 |
+| Python failures turned into defaults | 175 `except` that return a default (19 catch `Exception`), 45 more `continue`; `begin_nested()` with catch-alls | T-20261207-5b30 |
+| Web failures turned into defaults | 139 catches that return a default; 4 in 10 sampled hide a server error | T-20261207-a40c |
+| Guards for what cannot happen | 1,150 `isinstance(`, 185 `getattr(x, name, None)`, 468 ` or {}`; worst in `lucy/`; `app.state.flag_rules` probed 19 times | T-20261207-d7fb |
+| Old names kept | 9 modules that only alias an old name; 5 "kept importable here" re-exports | T-20261207-7936 |
+| Wrappers, one-user Protocols, options nobody passes, web shims | 9, 6, 6 and 7 | T-20261207-f20e |
+| Comments naming a task, phase or PR | 377 in Python, about 600 in web; 40 stacked web doc comments | T-20261207-da4e |
+| Lint gates | Ruff runs unpinned with E, F, I, UP, B only, so 140 `noqa: BLE001` and 28 `noqa: S608` silence rules that are off; 283 `noqa` suppress nothing; web has `strict` and no unused checks | T-20261207-6bef, T-20261207-dc23, T-20261207-1a9b |
+| Web exports only their own file uses | 991 | T-20261207-113e |
+| Test scaffolding copied | home fixture x19, `TestClient(create_app(...))` x83, `class Clock` x11, 197 imports from other test modules, one vitest preamble x62, 41 em dash checks | T-20261207-43cf, T-20261207-78ee |
+| Tests that pin wording | about 35 | T-20261207-78ee |
+| Fixed waits and tests no workflow runs | 172 `waitForTimeout`, 72 `time.sleep`; 5 Playwright configs and 4 slow tests | T-20261207-ce6c |
+| Test code inside the app | 8 helper files; 3 test-mode branches in `App.tsx` | T-20261207-5cb0 |
+| Docs and tools | 57 stale paths in `docs/engineering`; 3 glossaries; 2 `css-ownership.md`; 2 tools for one job; 2 scripts nothing names | T-20261207-6247, T-20261207-4b28 |
+| CSS | about 15 dead rules in `cloud/cloud.css`; 6 duplicate `@keyframes`; phone width 760px in one place and 767px in another | T-20261207-49c6 |
+| Untyped payloads | `dict[str, Any]` 1,581 | T-20261207-3e92 |
+
+### Scan numbers before the cleanup
+
+`python tools/smell_scan.py <out_dir>` on `01e82b17` prints these for the new measures (its own definitions, so some differ slightly from the hand counts above; compare after with after):
+
+| Measure | Before |
+|---|---|
+| Python short copy groups (defs) | 42 (121) |
+| Python functions above complexity 10, above 30 | 751, 33 of 9,680 |
+| Share of complexity mass above 10 | 0.469 |
+| Route installers with 5 or more nested functions | 68 |
+| Python `except` returning a default or `continue` | 242 |
+| Python imports inside functions (`selecta`, other) | 1,650, 147 |
+| Python task ids in comments and docstrings | 344 |
+| Web function names defined in 3 or more files | 89 |
+| Web `new Set<() => void>()` stores | 46 |
+| Web `(e as Error).message` | 130 |
+| Web catch that only returns a default | 132 |
+| Web task ids in comments | 409 |
+| pytest home fixtures, app clients, clock classes | 23, 74, 11 |
+| pytest imports from other test modules | 263 |
+| pytest `time.sleep(`, e2e `waitForTimeout(` | 59, 167 |
+| vitest files with the `node` preamble | 68 |
+
+### Left as they are, on purpose
+
+- Feature flags: 415, all read somewhere; the "as before" paths are what runs when a flag is off.
+- ADR references in comments (928 in Python, 938 in web): the house way to say why.
+- ADRs, status reconciliations and implementation checklists: history and the owner's verification record, some read by tests.
+- The 833 web exports only tests use (deliberate, see `web/src/smellGuards.test.ts`).
+- `business/device_cookie.py:LEGACY_COOKIE`: despite the name it is the prefix of every live cookie.
+- `db.py:_legacy_kinds_renamed` and `homes.py`'s folder merge: they migrate data on a Desktop install.
+- `render/cache_key.py` and every canonical-JSON helper whose bytes feed a stored hash or signature (`lucy/ids.py`, `mix_contract.py`, `playback/envelope.py`, `authz/delayed.py`): their settings differ, and merging them would change stored hashes or signatures.
+- Imports inside functions that keep the Cloud API light (`tests/test_cloud_api_import_weight.py`).
+- Ruff `TRY003`, `PLR0913`, `PT018` and `C901`: the first three flag house style rather than defects; complexity gets a per-file ceiling instead.
+- Desktop/Cloud route twins (`routes/mixes.py` and `cloud_brain/mixes_routes.py`, the song-request pair, personal and business rooms): both sides already call one shared core, and the rest really differs.
+- Python narration comments (about none) and web `any` and `@ts-expect-error` (none).
