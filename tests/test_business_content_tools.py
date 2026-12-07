@@ -99,7 +99,17 @@ def test_tool_routes_answer_flag_off_one_flag_at_a_time(setup):
     assert checked == []
 
 
-def test_the_zone_pool_counts_blocks_unknown_and_unanalysed(setup, engine):
+class _Seven(datetime):
+    """07:00 UTC on a fixed day, outside the brunch window below wherever the venue is in the UK,
+    so "All day" counts the same whatever time the test runs."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 11, 16, 7, tzinfo=UTC)
+
+
+def test_the_zone_pool_counts_blocks_unknown_and_unanalysed(setup, engine, monkeypatch):
+    monkeypatch.setattr(api_tools, "datetime", _Seven)
     client, checked, _ = setup
     with transaction(engine) as conn:
         store.save_rule(conn, organisation_id=WS, workspace_id=WS, level="daypart",

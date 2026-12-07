@@ -24,8 +24,10 @@ def wait_for(check, timeout: float = WAIT) -> bool:
     return check()
 
 
-def test_the_flag_is_off_by_default_so_the_local_app_is_unchanged():
-    assert not flags.on(local_host.FLAG)
+def test_the_flag_is_on_by_default_since_its_proof():
+    # on since its proof on 6 Dec 2026 (its about in src/selecta/flags/core.json); the off path is
+    # still tested where a test names the flag off
+    assert flags.on(local_host.FLAG)
 
 
 def test_a_job_runs_through_the_home_job_database(tmp_path):
