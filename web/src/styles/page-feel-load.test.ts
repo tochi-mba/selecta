@@ -16,7 +16,7 @@ const PAGE_FEEL = ['feel-listen.css', 'feel-library.css', 'feel-rooms.css', 'fee
  * the Cloud root's own sheets (cloud/CloudRoot.tsx's static imports). */
 const NOW_BEFORE = ['styles/typography.css', 'cloud/connection.css', 'cloud/cloud.css', 'business/business.css'];
 /** The roots that draw pages, and the file that loads each. */
-const ROOTS: Array<[loader: string, root: string]> = [['RuntimeApp.tsx', 'App'], ['cloud/CloudApp.tsx', 'CloudShell'], ['cloud/CloudApp.tsx', 'CloudSignedIn']];
+const ROOTS: Array<[loader: string, root: string]> = [['RuntimeApp.tsx', 'LocalRoot'], ['cloud/CloudApp.tsx', 'CloudShell'], ['cloud/CloudApp.tsx', 'CloudSignedIn']];
 
 /** Every selector of every style rule, comments and at-rule preludes left out, spaces squashed. */
 function selectors(css: string): string[] {
@@ -46,7 +46,7 @@ describe('the feel system page sheets (T-20261130-0241)', () => {
       expect(text.split(`import('./${root}')`).length - 1, `${loader} loads ${root} only with the sheets`).toBe(1);
     }
     // a static import would put the sheets inside a shared chunk, after sheets that used to follow them
-    for (const file of ['App.tsx', 'cloud/CloudSignedIn.tsx', 'cloud/CloudShell.tsx']) expect(read(file)).not.toContain('styles/pageFeel');
+    for (const file of ['App.tsx', 'LocalRoot.tsx', 'cloud/CloudSignedIn.tsx', 'cloud/CloudShell.tsx']) expect(read(file)).not.toContain('styles/pageFeel');
   });
 
   it('restate no selector of the sheets that now load before them', () => {
