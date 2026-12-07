@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { KeyboardEvent, memo, PointerEvent, RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, Eta, MixData, MixItem, Request } from '../api';
 import { useApi } from '../requestContext';
@@ -355,7 +356,7 @@ export function Studio(props: {
       if (session?.key) setRetained(keepShape(session.key, answer.shape));
       setChanges(same ? [mine ? 'Nothing to change. This is as good as SelectaDJ can make it.' : 'This is already what SelectaDJ would make.'] : mine ? answer.changes : ['SelectaDJ arranged this from what’s in the stems.']);
     } catch (error) {
-      if (request === tuneAttempt.current && latestShape.current === sent) setProblem((error as Error).message);
+      if (request === tuneAttempt.current && latestShape.current === sent) setProblem(errorText(error));
     } finally {
       if (request === tuneAttempt.current) setAsking('');
     }
@@ -515,7 +516,7 @@ export function Studio(props: {
       }
     } catch (error) {
       // the shape stays right here, so nothing's lost by this going wrong
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       setSaving(false);
       if (error instanceof ApiError && error.code === 'mix_changed') onConflict?.();
     } finally { applying.current = false; }

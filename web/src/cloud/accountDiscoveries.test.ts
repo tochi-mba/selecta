@@ -1,6 +1,7 @@
+import type { Request } from '../api';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setFlags } from '../flags';
-import { forgetAccountMeasured, type Request } from './accountFacts';
+import { forgetAccountMeasured } from './accountFacts';
 import { ACCOUNT_BASE, accountDiscoveries, SWEEP_GAP_MS, SWEEP_SONGS } from './accountDiscoveries';
 import { pairSteps } from './BrowserHarmonicMatches';
 import { discoveriesFamily, type BrowserAudition, type BrowserDiscovery, type DiscoverySong } from './deviceMusicDiscoveries';

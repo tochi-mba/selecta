@@ -1,3 +1,4 @@
+import { isAbort } from '../../errors';
 import { captureArt } from '../../media/art';
 import { fileSha256 } from '../../media/identity';
 import { announce } from '../../ui/controls';
@@ -67,7 +68,6 @@ export const UPLOAD_TUNING: {
 /** The member said no to an organisation's upload statement. */
 class Declined extends Error {}
 
-const isAbort = (problem: unknown) => (problem as { name?: string } | null)?.name === 'AbortError';
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {

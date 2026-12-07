@@ -7,10 +7,11 @@
 // genre and year and changes nothing else, so a corrected title is never undone. Each song read is
 // marked with the reader's version, found or not, so it is read once.
 
+import type { Request } from '../api';
 import { breathe } from './breathe';
 import { assertNoPath } from './identity';
 import type { FileFacts } from './folderCheck';
-import { postJson, type Request } from './importer';
+import { postJson } from './importer';
 import type { MediaStore, StoredSong } from './store';
 import { readFileTags, TAGS_READ } from './tags';
 

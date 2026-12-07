@@ -1,8 +1,9 @@
+import type { Api } from '../cloud/api';
 import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { alternativeCommand, ControllerNotices } from './ControllerNotices';
-import { Api, CommandEvent, Notices, openEnvelope, SessionState, Speaker, usePlaybackDevice, verifyEnvelope } from './usePlaybackDevice';
+import { CommandEvent, Notices, openEnvelope, SessionState, Speaker, usePlaybackDevice, verifyEnvelope } from './usePlaybackDevice';
 
 // ADR-0461 protocol on the speaker and the controller: the speaker acts only on an envelope
 // signed with its lease key and scoped to it (BF-0461-01), says when a track is not here

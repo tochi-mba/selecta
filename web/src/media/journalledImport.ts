@@ -1,7 +1,8 @@
+import { isAbort } from '../errors';
 import { assertNoPath } from './identity';
 import { TAGS_READ } from './tags';
 import {
-  BATCH_SIZE, collect, defaultTagReader, FIRST_BATCH, isAbort, keptSources, noteSource, postJson, registrationOf, settleFingerprints, sourceOf,
+  BATCH_SIZE, collect, defaultTagReader, FIRST_BATCH, keptSources, noteSource, postJson, registrationOf, settleFingerprints, sourceOf,
   type Candidate, type ImportOptions, type ImportSummary, type ImportWait, type RegisteredSong, type RetryPolicy, type SongRegistration,
 } from './importer';
 import { fileKey, type ImportJournal, type JournalRow } from './importJournal';

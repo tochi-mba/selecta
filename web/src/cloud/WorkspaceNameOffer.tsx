@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { feelOn } from '../feel/root';
 import { accountFlagOn } from '../flags';
@@ -48,7 +49,7 @@ export function WorkspaceNameOffer({ account, rename }: {
         leaving.current = window.setTimeout(() => setGone(true), SAVED_MS);
       } else close();
     } catch (error) {
-      setProblem((error as Error).message || 'That did not save. Try again.');
+      setProblem(errorText(error) || 'That did not save. Try again.');
       return false; // reported here: the Rename button draws no tick
     }
   };

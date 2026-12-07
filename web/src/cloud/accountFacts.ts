@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { flagListed } from '../flags';
 import { TimeoutError } from './resilientRequest';
 
@@ -8,7 +9,6 @@ import { TimeoutError } from './resilientRequest';
  * notes each song it saves, so the list stays current without asking again. Kept in memory only.
  */
 
-export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 /** Who measured one song in the account (`facts_store.measured`), and, from a server that says
  * them, its tempo, key and energy and the member's own tempo and key. */

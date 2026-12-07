@@ -1,5 +1,6 @@
+import type { Api } from '../cloud/api';
 import { useEffect, useState } from 'react';
-import type { Api, OutputWire, SessionState, SessionView } from './usePlaybackDevice';
+import type { OutputWire, SessionState, SessionView } from './usePlaybackDevice';
 import { statusWords } from '../cloud/api';
 
 // Which zone this browser is the speaker for (ADR-0443, `GET /api/zones/holding`). A device that

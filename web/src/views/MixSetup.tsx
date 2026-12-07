@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { ApiError, SongRow, Status } from '../api';
 import { useApi } from '../requestContext';
@@ -177,7 +178,7 @@ export function MixSetup({ status, mix, refreshStatus, notify, onClose, songs, o
     } catch (error) {
       if (mine === languageVersion.current) {
         setMixLanguage(languageConfirmed.current);
-        setProblem((error as Error).message);
+        setProblem(errorText(error));
         if (changedElsewhere(error)) {
           const steering = await newerSteering();
           languageConfirmed.current = steering.mix_language;
@@ -199,7 +200,7 @@ export function MixSetup({ status, mix, refreshStatus, notify, onClose, songs, o
     } catch (error) {
       if (mine === stemsVersion.current) {
         setStemFrequency(stemsConfirmed.current);
-        setProblem((error as Error).message);
+        setProblem(errorText(error));
         if (changedElsewhere(error)) {
           const steering = await newerSteering();
           stemsConfirmed.current = steering.stems;
@@ -225,7 +226,7 @@ export function MixSetup({ status, mix, refreshStatus, notify, onClose, songs, o
     } catch (error) {
       if (mine === destinationVersion.current) {
         setDestination(destinationConfirmed.current);
-        setProblem((error as Error).message);
+        setProblem(errorText(error));
         if (changedElsewhere(error)) {
           const steering = await newerSteering();
           const newer = steering.target

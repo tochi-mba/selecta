@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { isOnline } from '../cloud/connection';
 import { onRoomClosed } from '../rooms/useRoomSession';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -14,7 +15,6 @@ import { becauseWords, defaultAwayWords, NOBODY_OPEN, playsHere, whereToPlay, ty
 // shell's player, whose playFrom asks `decide` first: play here, ask another device to play, open
 // "Where should the music play?", or say that no device with music is open.
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 type Device = { device_id: string; name: string };
 /** The one message about where the music is going, with its choices inline. */
 export type PlayNotice = { deviceId: string | null; text: string; actions: { label: string; run: () => void }[] };

@@ -3,6 +3,7 @@
 // library is untouched. The note says plainly that personal downloads are often licensed for
 // personal use only, so the venue checks it may play them in public.
 
+import { errorText } from '../../errors';
 import { useEffect, useState } from 'react';
 import type { Api } from '../../cloud/api';
 import { useBusiness } from '../context';
@@ -43,7 +44,7 @@ export function CopyFromPersonal({ api, personalWorkspaceId, onCopied }: { api: 
       setSaid(COPY_PERSONAL.done(result.copied, result.skipped) + (result.refused ? COPY_PERSONAL.refused(result.refused) : ''));
       setPicked(new Set());
       onCopied();
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
     finally { setWorking(false); }
   };
   return (

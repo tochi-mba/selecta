@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { useSyncExternalStore } from 'react';
 import { flagListed, useFlags } from '../flags';
 
@@ -16,7 +17,6 @@ import { flagListed, useFlags } from '../flags';
 // The signed-in Cloud app connects the account's own request (CloudSignedIn). Local mode never
 // does, so nothing here asks a server that has none of these routes, and no heart is drawn there.
 
-export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 type TasteSummary = {
   favourite_song_ids: number[];

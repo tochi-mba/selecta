@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useState } from 'react';
 import { when } from './adminApi';
 import { ActionButton, REASONS, useConsole, write } from './safety';
@@ -23,7 +24,7 @@ export function BulkGrant() {
     setError('');
     try {
       setDry(await ctx.api<DryRun>('/admin/overrides/mass/dry-run', { method: 'POST', body: JSON.stringify({ workspace_ids: list, plan_id: plan, expires_at: Math.round(Date.now() / 1000 + days * 86_400) }) }));
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
   };
   const queue = (run: DryRun) => ctx.ask({
     action: 'override.mass', title: `Grant ${words(run.plan_id)} to ${run.count} workspaces`, button: `Queue: ${words(run.plan_id)} for ${run.count} workspaces`,

@@ -5,6 +5,7 @@
 // about what the screen shows exist only once a screen is paired, because every feature works
 // on phones alone and a screen only adds a shared view.
 
+import { errorText } from '../../errors';
 import { useState } from 'react';
 import { Action } from '../../ui/controls';
 import { Select, TextField } from '../../ui/formControls';
@@ -32,7 +33,7 @@ export function ZoneSocial({ zone, rooms, off }: { zone: Zone; rooms: RoomsClien
   if (!anything && !displayOn) return null;
   const run = async (work: () => Promise<unknown>, done?: string) => {
     setError('');
-    try { await work(); if (done) showToast(done); } catch (problem) { setError((problem as Error).message || 'That didn’t work. Try again.'); }
+    try { await work(); if (done) showToast(done); } catch (problem) { setError(errorText(problem) || 'That didn’t work. Try again.'); }
   };
   const change = (body: Partial<SocialSettings>) => run(async () => { social.set(await rooms.changeSocial(zone.id, body)); });
   const screenLines = screens.length > 0;

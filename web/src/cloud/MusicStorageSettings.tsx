@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Skeleton } from '../ui/controls';
@@ -71,7 +72,7 @@ export function MusicStorageSettings({
       setSwitched(next.mode);
       onChanged(next);
     } catch (problem) {
-      setError((problem as Error).message || 'Could not update where your music is kept.');
+      setError(errorText(problem) || 'Could not update where your music is kept.');
     } finally {
       setBusy(false);
     }
@@ -224,7 +225,7 @@ export function MusicStorageSection({
         if (active) setRestoreAssets(items);
       })
       .catch((problem) => {
-        if (active) setRestoreError((problem as Error).message || 'Could not load your cloud library songs to save.');
+        if (active) setRestoreError(errorText(problem) || 'Could not load your cloud library songs to save.');
       });
     return () => { active = false; };
   }, [api, workspaceId, restoring]);

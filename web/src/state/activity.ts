@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useSyncExternalStore } from 'react';
 
 /** What's happened lately, and what can still be taken back. A toast says something once and goes
@@ -117,7 +118,7 @@ export async function runUndo(id: number): Promise<void> {
     if (reversed === false) throw new Error('There was no change to undo. Check the current mix before trying again.');
     patch(id, { undoState: 'undone' });
   } catch (error) {
-    const words = (error as Error).message || 'Couldn’t undo that.';
+    const words = errorText(error) || 'Couldn’t undo that.';
     patch(id, { undoState: 'failed', problem: words });
     throw error;
   } finally {

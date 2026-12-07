@@ -1,5 +1,6 @@
+import type { Request } from '../api';
 import type { Suggestion } from '../api';
-import { askWithin, planningOn, type Request } from './accountFacts';
+import { askWithin, planningOn } from './accountFacts';
 
 const SUGGEST_WITHIN_MS = 8_000;
 

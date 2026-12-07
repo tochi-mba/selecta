@@ -1,6 +1,7 @@
 // Play-log export for licensing returns (ADR-0449 BZ-0449-06): pick a venue and the days, and
 // the server answers that venue's log as CSV with totals per track. Behind `business.licensing`.
 
+import { errorText } from '../../errors';
 import { FormEvent, useState } from 'react';
 import { DrawnTick, useMotionOn } from '../../views/feelPieces';
 import { EXPORT_COPY as COPY } from '../copy/console';
@@ -40,7 +41,7 @@ export function PlayLogExport({ venueId }: { venueId?: string } = {}) {
       saveFile(file.filename, file.csv);
       setStatus(COPY.ready(file.filename));
     } catch (problem) {
-      setStatus((problem as Error).message);
+      setStatus(errorText(problem));
     } finally {
       setBusy(false);
     }
@@ -95,7 +96,7 @@ function IsrcEditor({ venueId, onSaved }: { venueId: string; onSaved: () => Prom
       await tracks.reload();
       await onSaved();
     } catch (problem) {
-      setStatus((problem as Error).message);
+      setStatus(errorText(problem));
       setSaved(0);
     }
   };

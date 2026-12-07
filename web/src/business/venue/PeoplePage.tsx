@@ -4,6 +4,7 @@
 // copy too; owners and admins can buy a paid seat when none is free (business billing on).
 // Removing someone ends their access to the organisation at once; their own SelectaDJ stays.
 
+import { errorText } from '../../errors';
 import { useState } from 'react';
 import { Skeleton } from '../../ui/controls';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
@@ -52,7 +53,7 @@ export function PeoplePage({ venueId }: { venueId?: string }) {
       setEmail('');
       await people.reload();
     } catch (problem) {
-      setError((problem as Error).message || "The invitation couldn't be made. Try again.");
+      setError(errorText(problem) || "The invitation couldn't be made. Try again.");
     } finally { setWorking(false); }
   };
   const revoke = async (id: string) => {
@@ -67,7 +68,7 @@ export function PeoplePage({ venueId }: { venueId?: string }) {
     if (!seats) return;
     setWorking(true); setError('');
     try { await client.setPaidSeats(seats.paid + 1); await people.reload(); }
-    catch (problem) { setError((problem as Error).message || "Couldn't add a seat. Try again."); }
+    catch (problem) { setError(errorText(problem) || "Couldn't add a seat. Try again."); }
     finally { setWorking(false); }
   };
   const members = (people.data?.members ?? []).filter((member) => !venueId || member.venue_ids === null || member.venue_ids.includes(venueId));

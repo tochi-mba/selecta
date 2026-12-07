@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { flagListed, flagOn } from '../flags';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { feelParts, onFeelChange } from '../feel/root';
@@ -145,7 +146,7 @@ export function HarmonicDiscoveries({ secondsToPrepare }: { onListen?: () => voi
       keepGoing.current = true;
       playStep(target.id, from);
     } catch (problem) {
-      if (request === preparingRequest.current) setError((problem as Error).message);
+      if (request === preparingRequest.current) setError(errorText(problem));
     } finally {
       if (request === preparingRequest.current) setGetting(false);
     }
@@ -384,7 +385,7 @@ const LinkCard = memo(function LinkCard({ link, onAdd, names, onRated, drafts, l
         if (request === renderRequest.current) setOverride(late);
       });
       if (request === renderRequest.current) { setOverride(result); setPlaying(true); }
-    } catch (error) { if (request === renderRequest.current) setCardError((error as Error).message); return false; }
+    } catch (error) { if (request === renderRequest.current) setCardError(errorText(error)); return false; }
     finally { if (request === renderRequest.current) setRendering(false); }
   };
   const rate = async (rating: string) => {

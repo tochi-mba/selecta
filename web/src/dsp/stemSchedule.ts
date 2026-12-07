@@ -16,6 +16,7 @@
  * nothing is recorded: the member asked SelectaDJ to pick, and it did.
  */
 
+import { errorText } from '../errors';
 import { stemDegradedReason, stemRefusal } from '../cloud/stems/stemsCopy';
 import { SEAM_EFFECTS_IMPLEMENTATION } from './seamEffects';
 import { SEAM_MOVES_IMPLEMENTATION } from './seamMoves';
@@ -278,6 +279,6 @@ export async function withStemMove(input: StemSeamInput): Promise<SeamSchedule> 
     return stemSchedule(plan, await stemBuffers(plan, aSet, bSet, input.stretch, abilities.stretch));
   } catch (problem) {
     if (problem instanceof StemRefused) return degrade(normal, plan.move, stemRefusal(plan.move, problem.message));
-    return degrade(normal, plan.move, `The next song’s stems couldn’t be stretched to match: ${problem instanceof Error ? problem.message : String(problem)}.`);
+    return degrade(normal, plan.move, `The next song’s stems couldn’t be stretched to match: ${errorText(problem)}.`);
   }
 }

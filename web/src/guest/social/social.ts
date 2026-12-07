@@ -11,6 +11,7 @@
 // is on screen. What only this guest sees (their own heart, their own vote) is drawn at once
 // when they tap, and confirmed by the page's own five-second read.
 
+import { errorText } from '../../errors';
 import { ApiError, call, h, Song, songLine } from '../../rooms/dom';
 import { icon } from '../parts';
 import { VIBE_ORDER, VIBE_WORDS, type VibeDirection, type VibePulse } from '../../rooms/vibeWords';
@@ -213,7 +214,7 @@ async function tap(view: RoomView, play: Play, kind: Kind, song: Song): Promise<
     view.my_taps = { ...view.my_taps, [play.play_id]: [...mine] };
   } catch (error) {
     // The song moved on under the tap: say nothing, and show the song that is on now.
-    if ((error as ApiError).code !== 'song_changed') host.say((error as Error).message);
+    if ((error as ApiError).code !== 'song_changed') host.say(errorText(error));
     soon();
   }
   tapping.delete(key);
@@ -276,7 +277,7 @@ async function sendVibe(direction: Direction, words: string): Promise<void> {
     host.say(`${words}: sent. The DJ sees which way the room leans, never who said it.`);
   } catch (error) {
     myVibe = before;
-    host.say((error as Error).message);
+    host.say(errorText(error));
   }
   sendingVibe = false;
   host.redraw();
@@ -351,7 +352,7 @@ async function castVote(round: Round, option: RoundOption): Promise<void> {
     adopt(answer.pulse);
     voted = { round_id: round.round_id, position: option.position };
   } catch (error) {
-    host.say((error as Error).message);
+    host.say(errorText(error));
     soon();
   }
   choosing = null;
@@ -467,7 +468,7 @@ async function dedicate(item: Asked, line: Line | null): Promise<void> {
     choosingFor = '';
     host.reread();
   } catch (error) {
-    host.say((error as Error).message);
+    host.say(errorText(error));
   }
   dedicating = '';
   host.redraw();

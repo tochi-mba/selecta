@@ -1,5 +1,6 @@
+import type { Request } from '../api';
 import { ApiError, type VibeCard } from '../api';
-import { accountMeasured, answerWithin, askWithin, planningOn, type Request } from './accountFacts';
+import { accountMeasured, answerWithin, askWithin, planningOn } from './accountFacts';
 import { ORDER_NEEDS, ORDER_WITHIN_MS, orderBody, planReplaced, type OrderChoices } from './accountOrder';
 import { rememberFeel } from './mixFeel';
 

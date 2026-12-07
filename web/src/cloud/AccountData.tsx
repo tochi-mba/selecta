@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useId, useState, useSyncExternalStore } from 'react';
 import { feelOn, onFeelChange } from '../feel/root';
 import { Action, Dialog } from '../ui/controls';
@@ -108,7 +109,7 @@ export function AccountData({ token, workspaceId, features, withAudio = true, de
       const size = await downloadExport(await token(), workspaceId, fetch, setProgress);
       setDone(size);
       showToast('Your export has downloaded.');
-    } catch (error) { setProblem((error as Error).message); }
+    } catch (error) { setProblem(errorText(error)); }
     finally { setBusy(false); setProgress(null); }
   };
   const label = !busy ? 'Download my data' : progress ? `Downloading${ELLIPSIS}` : `Preparing${ELLIPSIS}`;

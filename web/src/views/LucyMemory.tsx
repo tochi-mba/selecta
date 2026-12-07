@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { problemKind } from '../api';
@@ -77,7 +78,7 @@ export function LucyMemory({ onStatus }: { onStatus: (status: LucyStatus) => voi
       setMemory(await lucy.memory());
       setProblem('');
     } catch (error) {
-      setProblem(problemKind(error) === 'offline' ? 'Can’t reach SelectaDJ right now.' : (error as Error).message);
+      setProblem(problemKind(error) === 'offline' ? 'Can’t reach SelectaDJ right now.' : errorText(error));
     }
   }, []);
   useEffect(() => { void load(); }, [load]);

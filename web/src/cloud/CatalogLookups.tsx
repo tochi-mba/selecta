@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { useEffect, useState } from 'react';
 import { useFlag } from '../flags';
 import { Skeleton } from '../ui/controls';
@@ -8,7 +9,6 @@ import { Notice, SettingsCard } from './AccountLayout';
 // The switch only ever shows what the server last said, so it never claims a choice that was not
 // saved.
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 type Settings = { lookups: boolean };
 
 /** The words beside the switch: exactly what a lookup sends (ADR-0478 "What leaves"). */

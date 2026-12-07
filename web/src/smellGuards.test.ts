@@ -55,7 +55,14 @@ describe('empty catches', () => {
   });
 });
 
-const EXPORTED = /^export\s+(?:async\s+)?(?:const|let|function\*?|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/gm;
+describe('error text', () => {
+  it('reads a thrown value through errors.ts:errorText, never a cast that is wrong when something other than an Error is thrown (T-20261207-7d93)', () => {
+    const casts = APP.filter((file) => /as Error\)\.message/.test(readSource(file)));
+    expect(casts).toEqual([]);
+  });
+});
+
+const EXPORTED =/^export\s+(?:async\s+)?(?:const|let|function\*?|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/gm;
 const WORD = /[A-Za-z_$][\w$]*/g;
 const WEB = `${ROOT}web/`;
 

@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { MixData } from '../api';
 import { navigate } from '../router';
@@ -264,7 +265,7 @@ function RenameMix({ name, onSave, onCancel }: { name: string; onSave: (name: st
       await onSave(clean);
     } catch (error) {
       // a bare "Request failed (422)" tells nobody what to do next
-      const words = (error as Error).message ?? '';
+      const words = errorText(error);
       setProblem(!words || /^Request failed/i.test(words) ? 'Couldn’t save that name. Check your connection and try again.' : words);
       setBusy(false);
     }

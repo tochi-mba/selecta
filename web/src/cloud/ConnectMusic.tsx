@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { ChangeEvent, forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { Request } from '../api';
 import { flagListed, flagOn, useFlag } from '../flags';
@@ -182,7 +183,7 @@ export const ConnectMusic = forwardRef<ConnectMusicHandle, {
     } catch (error) {
       // closing the picker is a choice, not a failure
       if ((error as Error).name !== 'AbortError') {
-        setProblem(flagOn('cloud.resilient_import') ? 'SelectaDJ could not open that folder. Try again, or choose songs instead.' : (error as Error).message);
+        setProblem(flagOn('cloud.resilient_import') ? 'SelectaDJ could not open that folder. Try again, or choose songs instead.' : errorText(error));
       }
     }
   };

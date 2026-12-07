@@ -1,3 +1,5 @@
+import { errorText } from '../errors';
+import type { Api } from '../cloud/api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { browserName, capabilities, currentFacts, deviceKind } from './deviceInfo';
 import { followPlaying, holdWakeLock, WakeLockHold } from './wakeLock';
@@ -32,7 +34,7 @@ const RELOADED_WORDS = 'The music paused when this page reloaded. Press Play to 
 import { couldNotReach, extrapolate, LOCAL_PRESSES, MAX_PROGRAMME, MOVES_TRACK, neverReached, newKey, NO_SPEAKER_WORDS, offlinePlaybackOn, openEnvelope, outputReport, RETRY_CODES, SPEAKER_COMMANDS, commandStillValid, DEVICE_REGISTERED, HEARTBEAT_MS, SPEAKER_POLL_MS, REMOTE_POLL_MS, FADE_MS, VOLUME_RISE_MS, levelOf, START_DELAY_MS, TAKEN_OVER_WHILE_OFFLINE, PLAYBACK_COMMAND_EVENT } from './playbackWire';
 import { changeWords } from './ChangedFromLine';
 import { awaitSpeaker, CONFIRMED_PRESSES, LATE_MS, pressFailedWords, unansweredWords, type Unconfirmed } from './pressConfirm';
-import type { AckResult, Api, CommandEvent, Device, SessionState, SessionView, Speaker, StartAt } from './playbackWire';
+import type { AckResult, CommandEvent, Device, SessionState, SessionView, Speaker, StartAt } from './playbackWire';
 
 const storedKey = (workspaceId: string) => `selecta.device.${workspaceId}`;
 function stored(workspaceId: string): string | null {
@@ -429,7 +431,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       const status = (problem as { status?: number }).status;
       if (status === 403) becomeRemote('This device was signed out, so playback stopped.');
       // offline is said once by the connection banner, not as a raw error under the player
-      if (!(offlinePlaybackOn() && couldNotReach(problem))) setError((problem as Error).message);
+      if (!(offlinePlaybackOn() && couldNotReach(problem))) setError(errorText(problem));
       return null;
     } finally {
       looking.current -= 1;
@@ -696,7 +698,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
       }
       setMessage('');
     } catch (problem) {
-      setError((problem as Error).message);
+      setError(errorText(problem));
       setMessage('');
     } finally {
       claiming.current = false;

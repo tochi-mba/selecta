@@ -1,6 +1,6 @@
+import type { Request } from '../api';
 import type { RenderedClip } from '../dsp/seams';
 import { bytesSha256 } from '../media/identity';
-import type { Request } from './accountFacts';
 import {
   askOnce, askPair, clipFrom, cloudPairsOf, cloudSeamsOn, earlierMoves, gainOf, LINK_FRESH_MS, mixSoFar, mixVarietyOn, settledOf, STRAIGHT,
   type AskDeps, type CloudPair, type MixSong, type MixVariety, type SeamAnswer, type SettledSeam,

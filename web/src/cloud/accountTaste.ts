@@ -1,4 +1,5 @@
-import { askWithin, planningOn, type Request } from './accountFacts';
+import type { Request } from '../api';
+import { askWithin, planningOn } from './accountFacts';
 
 const TASTE_WITHIN_MS = 5_000;
 const TASTE_TTL_MS = 60_000;

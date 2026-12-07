@@ -1,7 +1,7 @@
+import type { Request } from '../api';
 import { auditFactsToJson } from '../dsp/render/repair';
 import type { MadeSeam } from '../dsp/render/seamMaker';
 import { flagListed } from '../flags';
-import type { Request } from './accountFacts';
 import type { CandidatesAnswer } from './deviceStudio';
 
 /** Telling the account about each transition this device rendered (cloud.device_render and

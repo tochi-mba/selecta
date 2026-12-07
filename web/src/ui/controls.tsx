@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { ButtonHTMLAttributes, cloneElement, Component, ErrorInfo, HTMLAttributes, KeyboardEvent, ReactElement, ReactNode, RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { returnFocus } from './focusReturn';
 import { createPortal } from 'react-dom';
@@ -103,7 +104,7 @@ export function Action({
       if ((await run()) === false) how = 'failed';
     } catch (error) {
       how = 'failed';
-      showProblem(failed ?? ((error as Error).message || 'That didn’t work. Try again.'));
+      showProblem(failed ?? (errorText(error) || 'That didn’t work. Try again.'));
     } finally {
       window.clearTimeout(giveUp);
       if (!gaveUp) {

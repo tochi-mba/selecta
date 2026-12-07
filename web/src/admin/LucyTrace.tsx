@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useId, useState } from 'react';
 import { DataTable } from '../ui/DataTable';
 import { AdminFetch } from './adminApi';
@@ -56,7 +57,7 @@ export function LucyTraceLookup({ api }: { api: AdminFetch }) {
       setTrace(await api<Trace>(`/admin/lucy/traces/${encodeURIComponent(id)}`));
     } catch (problem) {
       setTrace(null);
-      setError((problem as Error).message || 'That trace could not be read.');
+      setError(errorText(problem) || 'That trace could not be read.');
     } finally {
       setBusy(false);
     }

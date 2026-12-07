@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { FormEvent, useEffect, useState } from 'react';
 import { pressKey, when } from './adminApi';
 import { useLoad } from './parts';
@@ -106,7 +107,7 @@ function AddStaff({ onDone, connected }: { onDone: () => void; connected: boolea
       const person = answer.results.find((r) => r.kind === 'customer');
       if (!person) setError(`No SelectaDJ account uses that email. Ask them to sign in once first${connected ? ', or invite them to the staff organization above' : ''}, then search again.`);
       else setFound({ id: person.id, label: person.label });
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
   };
   const give = () => {
     if (!found) return;

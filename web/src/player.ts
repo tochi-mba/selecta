@@ -1,3 +1,4 @@
+import { errorText } from './errors';
 import { fetchBytes, MixItem, post, SeamState } from './api';
 import { mainPlayerTouched, stopPreviewsOnly } from './audio/focus';
 import { handoffWatcher, noteHandoffHeard, pageOnScreen } from './audio/handoffHeard';
@@ -467,7 +468,7 @@ export class SetPlayer {
       })]);
     } catch (error) {
       if (generation !== this.playGeneration) return;
-      this.update({ phase: 'idle', notice: (error as Error).message });
+      this.update({ phase: 'idle', notice: errorText(error) });
       return;
     } finally {
       window.clearTimeout(slow);

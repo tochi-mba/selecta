@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWorkProfile } from '../feel/workProfile';
 import { AdminError, adminFetch, Me, startAdminSession, TokenSource, when } from './adminApi';
@@ -88,7 +89,7 @@ export default function AdminArea({ token, onLeave, origin, email, features, onS
       const found = await fetcher<Me>('/admin/me');
       setMe(found); setSession(started.id); setChangesUntil(found.changes_until ?? null);
       setWelcome(!(found.preferences?.welcome));
-    } catch (problem) { if (!quiet) setError(problem instanceof AdminError ? problem : new AdminError((problem as Error).message, 0)); }
+    } catch (problem) { if (!quiet) setError(problem instanceof AdminError ? problem : new AdminError(errorText(problem), 0)); }
     finally { setBusy(false); }
   }, [token, origin]);
 
@@ -147,7 +148,7 @@ export default function AdminArea({ token, onLeave, origin, email, features, onS
   const savePref = (key: string, value: unknown) => { void api(`/admin/me/preferences/${key}`, { method: 'PUT', body: JSON.stringify({ value }) }).catch(() => undefined); };
   const makeChanges = async () => {
     try { const opened = await api<{ changes_until: number }>('/admin/session/changes', { method: 'POST' }); setChangesUntil(opened.changes_until); }
-    catch (problem) { toast({ text: (problem as Error).message, tone: 'bad' }); }
+    catch (problem) { toast({ text: errorText(problem), tone: 'bad' }); }
   };
   // the window closes here either way; the server's own window runs out by itself
   const stopChanges = async () => { await api('/admin/session/changes', { method: 'DELETE' }).catch(() => undefined); setChangesUntil(null); };

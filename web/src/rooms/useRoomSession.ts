@@ -1,3 +1,4 @@
+import type { Api } from '../cloud/api';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 // ADR-0488: the speaker's part in the room's vote for the next song, mounted beside the session
@@ -27,7 +28,6 @@ export { useRoomRounds } from './useRoomRounds';
  * `requests.room` event on the workspace stream, and by the Rooms page after the host acts. */
 export const ROOM_EVENT = 'selecta:room';
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Song = { song_id: number; title: string; artist: string };
 /** `dedication`: the listed line the guest put on it, in words (ADR-0488). */
 export type RoomAsk = { request_id: string; song: Song | null; nickname: string | null; votes: number; dedication?: string | null; room_pick?: boolean };

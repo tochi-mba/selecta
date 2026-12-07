@@ -1,8 +1,9 @@
+import type { Api } from '../cloud/api';
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PLAYBACK_STATUS } from '../copy';
 import { PlayingBar, speakerOutput } from './PlayingBar';
-import { Api, outputReport, SessionState, Speaker, usePlaybackDevice } from './usePlaybackDevice';
+import { outputReport, SessionState, Speaker, usePlaybackDevice } from './usePlaybackDevice';
 
 // BF-0457-03: the speaker reports what it knows about its sound output with each heartbeat, and
 // controllers show it in the shared PLAYBACK_STATUS words. 'playing' only ever comes with the

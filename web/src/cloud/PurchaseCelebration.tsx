@@ -1,3 +1,4 @@
+import type { Api } from './api';
 import { CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { feelOn, onFeelChange } from '../feel/root';
 import { flagOn } from '../flags';
@@ -153,7 +154,6 @@ export function PurchaseCelebration({ state, kind, planLabel, plan, receipt }: {
   );
 }
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 
 /** Reads the receipt once the purchase is active. A failed read leaves the summary out; the
  * headline, the cancel line and the tiles still show. */

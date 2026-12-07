@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useCallback, useEffect, useState } from 'react';
 import { Action } from '../ui/controls';
 import { CloudError, type Api } from './api';
@@ -51,7 +52,7 @@ export function CloudSongProblems({ api, workspaceId }: { api: Api; workspaceId:
       }
       setSongs((was) => was.filter((one) => one.asset_id !== song.asset_id));
     } catch (error) {
-      setProblem((error as Error).message || 'SelectaDJ could not try that song again.');
+      setProblem(errorText(error) || 'SelectaDJ could not try that song again.');
     }
   };
   return (

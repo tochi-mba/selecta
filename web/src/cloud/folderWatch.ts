@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { useEffect, useSyncExternalStore } from 'react';
 import { flagOn } from '../flags';
 import {
@@ -5,7 +6,6 @@ import {
   rememberFolder, removeWatchedFolder, saveWatchedFolder, songsIn, songsOnlyIn, walkFolder,
   type FileHandleLike, type FolderState, type ImportSummary, type MediaStore, type StoredFolderHandle, type StoredSong, type WatchedFolder,
 } from '../media';
-import type { Request } from '../media/importer';
 import { fillTags } from '../media/tagFill';
 import { askReadAccess } from '../media/withTimeout';
 import { showToast } from '../ui/toasts';

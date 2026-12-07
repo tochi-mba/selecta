@@ -1,3 +1,4 @@
+import type { Api } from '../cloud/api';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { audioSpeaker } from './audioSpeaker';
 import { ControllerNotices } from './ControllerNotices';
@@ -5,7 +6,7 @@ import { PlaybackStatus, playbackStatusText } from '../copy';
 import { Action } from '../ui/controls';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ELLIPSIS } from '../ui/format';
-import { Api, extrapolate, HEARTBEAT_MS, REMOTE_POLL_MS, SessionState, Speaker, usePlaybackDevice } from './usePlaybackDevice';
+import { extrapolate, HEARTBEAT_MS, REMOTE_POLL_MS, SessionState, Speaker, usePlaybackDevice } from './usePlaybackDevice';
 import { quietInBackground, whereWords } from './remoteNow';
 import { CoverArt } from '../views/CoverArt';
 import { useFeelPart } from '../rooms/feelHooks';

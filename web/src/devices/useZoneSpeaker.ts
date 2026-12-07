@@ -1,8 +1,9 @@
+import type { Api } from '../cloud/api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { claimFocus, releaseFocus, type FocusId } from '../cloud/cloudTransport';
 import { audioSpeaker } from './audioSpeaker';
 import { browserName, capabilities, currentFacts, deviceKind } from './deviceInfo';
-import { Api, extrapolate, FADE_MS, HEARTBEAT_MS, Speaker } from './usePlaybackDevice';
+import { extrapolate, FADE_MS, HEARTBEAT_MS, Speaker } from './usePlaybackDevice';
 import { holdWakeLock, WakeLockHold } from './wakeLock';
 import { toZoneError, zonePlayback, type ZoneSessionState } from './zonePlayback';
 

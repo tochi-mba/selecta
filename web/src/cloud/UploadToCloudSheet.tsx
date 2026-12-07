@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { useEffect, useId, useState } from 'react';
 import { PageLink } from '../shell/PageLink';
 import { Action, Sheet, Skeleton, Status } from '../ui/controls';
@@ -5,8 +6,15 @@ import { countOf } from '../ui/format';
 import { bytes } from './api';
 import { RightsStatement } from './RightsStatement';
 import {
-  agreeToRights, previewUploads, readUploadRights, refusalCode, REFUSAL_WORDS,
-  type Request, type StartUploads, type UploadCandidate, type UploadPreview, type UploadRights,
+  agreeToRights,
+  previewUploads,
+  readUploadRights,
+  refusalCode,
+  REFUSAL_WORDS,
+  type StartUploads,
+  type UploadCandidate,
+  type UploadPreview,
+  type UploadRights,
 } from './uploadConsent';
 import './uploadToCloud.css';
 

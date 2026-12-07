@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import type { CatalogueSong } from './deviceMusicRequest';
 
 // T-20261125-8ab8: a song whose length the import could not probe (some video rips) has none in
@@ -6,7 +7,6 @@ import type { CatalogueSong } from './deviceMusicRequest';
 // registration, an upsert by content hash (src/selecta/local_media/store.py register_songs), sent
 // with every field the row already has, so only the missing length changes.
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 type Row = CatalogueSong & { sample_rate?: number | null };
 
 /** Each song is tried once a visit: a refusal is not worth repeating on every render. */

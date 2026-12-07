@@ -1,10 +1,11 @@
+import type { Request } from '../api';
 import { ReactNode, useCallback, useState, useSyncExternalStore } from 'react';
 import type { LibrarySong } from '../api';
 import { useFlag } from '../flags';
 import type { MediaStore } from '../media/store';
 import { Icon } from '../ui/Icon';
 import { formatCount } from './ImportStatus';
-import { candidatesFrom, onUploadStart, uploadStart, type Request, type StartUploads, type UploadCandidate } from './uploadConsent';
+import { candidatesFrom, onUploadStart, uploadStart, type StartUploads, type UploadCandidate } from './uploadConsent';
 import { UploadToCloudSheet } from './UploadToCloudSheet';
 
 // Where "Upload to your cloud library" is offered (`cloud.move_to_cloud`, plan "two places" 6c):

@@ -1,5 +1,6 @@
+import type { Request } from '../api';
 import { flagListed } from '../flags';
-import { accountMeasured, type Measured, type Request } from './accountFacts';
+import { accountMeasured, type Measured } from './accountFacts';
 import type { AccountProgress, BrowserDiscovery, ChordAudition, DiscoverySong } from './deviceMusicDiscoveries';
 
 /** Harmonic matches the account finds (T-20261126-9a31; docs/engineering/engine-store-discovery.md).

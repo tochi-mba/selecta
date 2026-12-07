@@ -1,3 +1,4 @@
+import type { Request } from '../../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { showToast } from '../../ui/toasts';
@@ -15,7 +16,6 @@ import { messageOf } from '../api';
  * draft survives a failed send, a reload and a leave-and-rejoin.
  */
 export type LabsStatus = { enrolled: boolean; on: boolean; reason: string; labs_open: boolean };
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 // Cloud's request function prefixes `/api` itself (CloudApp `api`), so the path starts after it.
 const BASE = '/account/labs/local-first';

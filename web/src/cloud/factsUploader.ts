@@ -1,8 +1,9 @@
+import type { Request } from '../api';
 import { deviceRank, factsVersion } from '../dsp/analysis/deviceAnalysisIds';
 import type { SongFacts } from '../dsp/analysis/song';
 import { seamWorkIdle } from '../dsp/seamWork';
 import type { StoredSong } from '../media';
-import { accountMeasured, askWithin, noteMeasured, sendingOn, type Measured, type Request } from './accountFacts';
+import { accountMeasured, askWithin, noteMeasured, sendingOn, type Measured } from './accountFacts';
 import { isOnline } from './connection';
 import { observable, type Observable } from '../dsp/stems/observable';
 import { factsBody } from './factsWire';

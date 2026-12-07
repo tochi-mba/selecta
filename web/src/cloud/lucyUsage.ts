@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { useEffect, useRef, useState } from 'react';
 import { announce } from '../ui/controls';
 import { dateWords, userLocale } from '../ui/format';
@@ -22,7 +23,6 @@ export { LUCY_USAGE_EVENT };
 /** How many segments a ladder has (ADR-0484 rule 11). */
 export const LADDER_SEGMENTS = 5;
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 const whole = (value: unknown, top: number) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(top, Math.max(0, Math.round(value))) : 0);
 

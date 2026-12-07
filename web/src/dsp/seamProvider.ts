@@ -18,6 +18,8 @@
  * reason recorded.
  */
 
+import { errorText } from '../errors';
+import type { MusicSource } from '../media/resolve';
 import { detectOnsets } from './analysis/onsets';
 import { DEFAULT_HORIZON_S, WorkerBudget, workerCalibrationState, WORKER_CALIBRATION_IMPLEMENTATION, type WorkerCalibration } from './budget';
 import { estimateTempo } from './analysis/tempo';
@@ -54,7 +56,6 @@ export const CLIP_CONTEXT_SECONDS = 0.1;
 /** The clip must reach this far past the handover for the 30 ms crossfade into native B. */
 const HANDOVER_MARGIN_SECONDS = 0.05;
 
-export type MusicSource = 'device' | 'hosted';
 /** The seam settings a mix item carries (api.ts SeamSettings), as far as the browser reads them. */
 export type SeamSettingsLike = { move?: string | null; bars?: number | null; exit_bar?: number | null; entry_bar?: number | null };
 
@@ -241,7 +242,7 @@ export function recordable(schedule: SeamSchedule): SeamSchedule {
 
 /** The same seam scripted again without the stretch, saying why it could not be prepared. */
 function unstretched(request: ScriptRequest, problem: unknown): SeamSchedule {
-  const reason = `the stretch could not be prepared: ${problem instanceof Error ? problem.message : String(problem)}`;
+  const reason = `the stretch could not be prepared: ${errorText(problem)}`;
   const schedule = scriptSeam({ ...request, abilities: { ...request.abilities, stretch: { ok: false, reason } } });
   const instead = schedule.kind === 'fade' ? 'fade' : 'unstretched';
   return { ...schedule, degraded: [...(schedule.degraded ?? []), { wanted: 'stretch', instead, reason }] };
@@ -534,7 +535,7 @@ export function makeWorkerSeamProvider(options: WorkerSeamProviderOptions): Work
       }
       worker?.terminate();
       worker = null;
-      const reason = problem instanceof Error ? problem.message : String(problem);
+      const reason = errorText(problem);
       budgetState(reason);
       const schedule = {
         ...fadeSchedule(Math.max(30, request.from.duration - 5), 0, `seam analysis worker failed: ${reason}`),

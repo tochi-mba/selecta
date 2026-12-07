@@ -7,12 +7,12 @@
 // seam scheduled by the seam provider. The page prints what the runtime scheduled; it never
 // claims anything about sound (the tests run muted).
 
+import type { Api } from '../cloud/api';
 import { useEffect, useMemo, useState } from 'react';
 import type { MixItem } from '../api';
 import { cloudLibraryResolver } from '../cloud/cloudLibraryMedia';
 import { useLocalFirstPlayer } from '../cloud/deviceMusicPlayer';
 import { QueueSources } from '../cloud/QueueSources';
-import type { Api } from '../devices/usePlaybackDevice';
 import { makeCoexistingResolver, makeSourceBook, type MediaResolver } from '../media';
 import type { NowState } from '../player';
 

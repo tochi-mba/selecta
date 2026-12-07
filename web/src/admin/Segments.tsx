@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useState } from 'react';
 import { when } from './adminApi';
 import { Failure, useLoad } from './parts';
@@ -55,12 +56,12 @@ export function Segments() {
       ctx.toast({ text: `Saved “${saved.name}”: ${saved.count} accounts now.`, tone: 'ok' });
       setName(''); setAccounts('');
       await list.reload();
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
   };
   const preview = async () => {
     setError(''); setDry(null);
     try { setDry(await write<DryRun>(ctx.api, { path: `/admin/segments/${chosen}/configure/dry-run`, body: { flag_id: flagId.trim(), value } })); }
-    catch (problem) { setError((problem as Error).message); }
+    catch (problem) { setError(errorText(problem)); }
   };
   const queue = (run: DryRun) => ctx.ask({
     action: 'segment.configure', title: `Switch ${run.flag_id} ${VALUE_WORDS[run.value]} for ${run.count} accounts`, button: `Queue: ${run.flag_id} for ${run.count} accounts`,

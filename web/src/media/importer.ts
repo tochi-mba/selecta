@@ -1,3 +1,5 @@
+import { isAbort } from '../errors';
+import type { Request } from '../api';
 import { assertNoPath, fileSha256, normalise } from './identity';
 import { AUDIO_ID_PATTERN, fileIdentity } from './audioIdentity';
 import { flagOn } from '../flags';
@@ -18,7 +20,6 @@ import type { ImportFingerprints, ImportReuse } from './fingerprints';
 // event; everything registered before the pause is validly imported.
 
 /** The same injected request shape the Cloud views use: never fetch directly. */
-export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export const AUDIO_EXTENSIONS = new Set(['mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg', 'oga', 'opus', 'aiff', 'aif', 'wma']);
 
@@ -330,10 +331,6 @@ export async function collect(source: ImportSource, signal?: AbortSignal): Promi
     }
   }
   return { candidates, skipped };
-}
-
-export function isAbort(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError';
 }
 
 /** One file's registration: its content fingerprint and display tags, with blanks recovered

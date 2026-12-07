@@ -1,7 +1,8 @@
+import type { Request } from '../api';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { UploadToCloudSheet } from './UploadToCloudSheet';
-import { hasUploadConsent, previewUploads, PREVIEW_BATCH, type Request, type UploadCandidate, type UploadRights } from './uploadConsent';
+import { hasUploadConsent, previewUploads, PREVIEW_BATCH, type UploadCandidate, type UploadRights } from './uploadConsent';
 import { uploadActionsFor } from './uploadEntry';
 
 // "Upload to your cloud library" (cloud.move_to_cloud, plan 6c): the dry run's answer drawn

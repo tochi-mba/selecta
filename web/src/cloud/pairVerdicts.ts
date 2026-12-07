@@ -1,4 +1,4 @@
-import type { Request } from './accountFacts';
+import type { Request } from '../api';
 
 /** The member's Good and Bad for a pair's transitions, sent with each planning request (engine
  * audit D13), as the cloud library's planning reads them (`hosted_brain.pair_preferences`).

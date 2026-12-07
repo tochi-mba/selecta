@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { below } from '../styles/breakpoints';
 import { useMediaQuery } from '../ui/useMediaQuery';
@@ -51,7 +52,7 @@ export function WorkersPage() {
       if (mine !== latest.current) return;
       setData(next); setReadAt(Date.now() / 1000); setError('');
     } catch (problem) {
-      if (mine === latest.current) setError(problem instanceof AdminError ? problem.message : (problem as Error).message);
+      if (mine === latest.current) setError(problem instanceof AdminError ? problem.message : errorText(problem));
     }
   }, [api]);
   useEffect(() => { void load(); }, [load]);

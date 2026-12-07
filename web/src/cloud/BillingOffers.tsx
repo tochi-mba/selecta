@@ -1,3 +1,4 @@
+import type { Api } from './api';
 import { useEffect, useState } from 'react';
 import { accountFlagOn } from '../flags';
 import { Account, bytes, CloudError, idempotencyKey } from './api';
@@ -15,7 +16,6 @@ import { receiptDate } from './PurchaseCelebration';
 // - Lucy packs (billing.lucy_packs): Boost and Marathon on the existing prepaid path.
 // Every price shown is the whole price: no fee is added later.
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Interval = 'month' | 'year';
 
 type AddonView = {

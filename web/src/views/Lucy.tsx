@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { KeyboardEvent, memo, ReactNode, RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { answerWithin, ApiError, MixData, problemKind, ProblemKind } from '../api';
 import { useApi } from '../requestContext';
@@ -173,7 +174,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
       setStatusProblem(null);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) setStatusProblem({ kind: 'old', message: error.message });
-      else setStatusProblem({ kind: problemKind(error), message: (error as Error).message });
+      else setStatusProblem({ kind: problemKind(error), message: errorText(error) });
     }
   }, []);
   useEffect(() => { void readStatus(); }, [readStatus]);
@@ -314,7 +315,7 @@ export function Lucy({ conversation, setMixData, player, request, settingsPanel,
         // Sending again uses the same name, so the server won't take it twice if it did arrive.
         message = 'SelectaDJ didn’t answer, so it may not have arrived. Press Send to try again.';
       } else {
-        message = (error as Error).message;
+        message = errorText(error);
         attempt.current = null;
       }
       setPending({ conversation: id, text, state: 'failed', message });

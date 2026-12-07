@@ -1,6 +1,7 @@
 // Licensing settings (ADR-0449): how long play logs are kept (the owner decides), the business
 // terms acceptance, and the owner's one-off licence grace extension. Behind `business.licensing`.
 
+import { errorText } from '../../errors';
 import { FormEvent, ReactNode, useState } from 'react';
 import { DrawnTick, useMotionOn } from '../../views/feelPieces';
 import { EXPORT_COPY as COPY } from '../copy/console';
@@ -24,7 +25,7 @@ export function RetentionCard() {
   const save = async (event: FormEvent) => {
     event.preventDefault();
     try { setStatus(COPY.retentionSaved((await client.setPlayLogRetention(Number(days ?? kept.data!.days))).days)); setSaved((count) => (count ?? 0) + 1); await kept.reload(); }
-    catch (problem) { setStatus((problem as Error).message); setSaved(null); }
+    catch (problem) { setStatus(errorText(problem)); setSaved(null); }
   };
   return <form className="biz-card" onSubmit={save}>
     <label className="biz-field">{COPY.retentionLabel}
@@ -50,7 +51,7 @@ export function TermsCard({ initial, onAccepted }: { initial?: TermsAccess | nul
       onAccepted?.(next);
       setStatus('');
     } catch (problem) {
-      setStatus((problem as Error).message);
+      setStatus(errorText(problem));
     }
   };
   return <section className="biz-card" aria-labelledby="biz-terms">
@@ -72,7 +73,7 @@ export function ExtendGrace({ venue }: { venue: Venue }) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     try { setStatus(COPY.extended(dayWords((await client.extendLicenceGrace(venue.id, reason)).extended_until))); }
-    catch (problem) { setStatus((problem as Error).message); }
+    catch (problem) { setStatus(errorText(problem)); }
   };
   return <form className="biz-row" onSubmit={submit} aria-label={COPY.extendTitle(venue.name)}>
     <label className="biz-field">{COPY.extendReason}<input value={reason} required minLength={3} maxLength={500} onChange={(event) => setReason(event.target.value)} /></label>

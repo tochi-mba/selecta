@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { words } from '../copy';
 import { ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { HolderContext } from '../devices/controller';
@@ -487,7 +488,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
     } catch (error) {
       if (error instanceof ApiError && error.status < 500 && error.code !== 'answer_timeout') buildOperations.current.delete(signature);
       if (error instanceof ApiError && error.code === 'mix_changed') refreshMix();
-      if (hereNow.current) notify((error as Error).message || 'Couldn’t build that mix. Try again.');
+      if (hereNow.current) notify(errorText(error) || 'Couldn’t build that mix. Try again.');
     } finally {
       buildingNow.current = false;
       setBuilding(false);

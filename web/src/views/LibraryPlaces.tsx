@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { createContext, useState, type ReactNode } from 'react';
 import type { LibrarySong } from '../api';
 import { cloudOnlyOpen } from '../cloud/musicHomes';
@@ -199,7 +200,7 @@ export function RemoveFromCloudDialog({ songs, chrome, onClose, onDone }: {
       onClose();
       await onDone(answer, removedWords(inCloud, answer));
     } catch (error) {
-      setProblem((error as Error).message || 'That didn’t work. Nothing was removed.');
+      setProblem(errorText(error) || 'That didn’t work. Nothing was removed.');
     }
   };
   return (
@@ -265,7 +266,7 @@ export function RemoveFromLibraryDialog({ songs, chrome, onClose, onDone }: {
       onClose();
       await onDone(answer, removedWords(unbacked, answer));
     } catch (error) {
-      setProblem((error as Error).message || 'That didn’t work. Nothing was removed.');
+      setProblem(errorText(error) || 'That didn’t work. Nothing was removed.');
     }
   };
   return (

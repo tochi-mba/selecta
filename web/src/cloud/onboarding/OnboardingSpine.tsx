@@ -1,3 +1,4 @@
+import type { Request } from '../../api';
 import { CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { clockTime, playbackStatusText } from '../../copy';
 import { Moment } from '../../feel/moment';
@@ -19,7 +20,6 @@ const isFolder = (source: ImportSource): source is DirectoryHandleLike => (sourc
 
 export { onboardingFinished } from './state';
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 const MARKS: Record<StepOutcome | 'current' | 'ahead', { icon: IconName; words: string }> = {
   done: { icon: 'check', words: 'done' },

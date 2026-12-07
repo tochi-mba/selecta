@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { FormEvent, useMemo, useState } from 'react';
 import { DataTable } from '../ui/DataTable';
 import { DrawnTick, useMotionOn } from '../views/feelPieces';
@@ -117,7 +118,7 @@ function FlagDetail({ api, flag, can, onChanged }: { api: AdminFetch; flag: Flag
   const preview = async (event: FormEvent) => {
     event.preventDefault(); setError(''); setOutcome(''); setSavedNow(false);
     try { setImpact(await api<Impact>(`/admin/flags/${encodedId}/impact`, post(body()))); }
-    catch (problem) { setError((problem as Error).message); setImpact(null); }
+    catch (problem) { setError(errorText(problem)); setImpact(null); }
   };
   const apply = async (reason: string) => {
     const done = await api<Outcome>(`/admin/flags/${encodedId}/change`, post(body(reason)));
@@ -191,7 +192,7 @@ function Trace({ api }: { api: AdminFetch }) {
   const run = async (event: FormEvent) => {
     event.preventDefault(); setError('');
     try { setTrace(await api<Trace>(`/admin/flags/explain/${encodeURIComponent(userId.trim())}`)); }
-    catch (problem) { setError((problem as Error).message); setTrace(null); }
+    catch (problem) { setError(errorText(problem)); setTrace(null); }
   };
   const rows = (trace?.flags ?? []).filter((f) => !onlyOff || !f.on);
   return (

@@ -1,3 +1,4 @@
+import type { Request } from '../../api';
 import { confirmDeviceOutput, createEngine, downgradeDeviceOutput, isUnsupported } from '../../engine';
 import type { Engine, EngineContext, EngineState, ProbeResult } from '../../engine';
 import { dirPicker, directoryInput, MediaStore, runImport } from '../../media';
@@ -61,7 +62,6 @@ export type SpineDeps = {
   now(): number;
 };
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 const TONE_HZ = 440;
 const TONE_SECONDS = 1.2;

@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import type { Recipe, RecipeSeam, RecipeSong, RecipeStore, RecipeSummary } from './recipeStore';
 import { currentGrouping } from './songVersions';
 import { flagOn } from '../flags';
@@ -318,7 +319,7 @@ export function withOutbox(server: RecipeStore, workspaceId: string): RecipeStor
           await box.drop(op.id);
         } catch (problem) {
           if (unreachable(problem)) break;
-          note(workspaceId, `A mix deleted while offline couldn’t be deleted: ${(problem as Error).message || 'the server refused it'}.`);
+          note(workspaceId, `A mix deleted while offline couldn’t be deleted: ${errorText(problem) || 'the server refused it'}.`);
           await box.drop(op.id);
         }
         continue;
@@ -344,7 +345,7 @@ export function withOutbox(server: RecipeStore, workspaceId: string): RecipeStor
           folded.add(op.mixId);
           lastMade.delete(op.mixId);
         } else {
-          note(workspaceId, `A change made while offline couldn’t be saved: ${(problem as Error).message || 'the server refused it'}.`);
+          note(workspaceId, `A change made while offline couldn’t be saved: ${errorText(problem) || 'the server refused it'}.`);
         }
         await box.drop(op.id);
       }

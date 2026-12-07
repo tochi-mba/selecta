@@ -1,10 +1,11 @@
+import type { Request as RightsRequest } from '../../api';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { flagListed, useFlag } from '../../flags';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { Meter } from '../../ui/Meter';
 import type { Account, Api } from '../api';
 import { RightsStatement } from '../RightsStatement';
-import { agreeToRights, readUploadRights, type Request as RightsRequest, type UploadRights } from '../uploadConsent';
+import { agreeToRights, readUploadRights, type UploadRights } from '../uploadConsent';
 import { Icon } from '../../ui/Icon';
 import { storageOf, UploadFacts, UploadLeftovers, UploadNext, UploadStorage, useLeftovers } from './UploadAside';
 import { carryOnShown, phaseOf, UploadBatch } from './UploadBatch';

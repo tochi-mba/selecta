@@ -1,7 +1,8 @@
+import type { Request } from '../api';
 import { flagListed } from '../flags';
 import { playMapFrom, type PlayMap } from '../engine/playMap';
 import type { EditAsk, EditsProvider } from '../engine/schedulerEdits';
-import { askWithin, type Request } from './accountFacts';
+import { askWithin } from './accountFacts';
 
 /** Song edits from the account's planner, for the shared engine in both Cloud modes
  * (planner.song_edits; engine/playMap.ts, engine/schedulerEdits.ts).

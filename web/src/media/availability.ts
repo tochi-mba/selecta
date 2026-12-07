@@ -1,5 +1,5 @@
+import type { Request } from '../api';
 import { assertNoPath } from './identity';
-import type { Request } from './importer';
 import { findLapsed } from './reauth';
 import type { LapsedItem } from './reauth';
 import type { MediaStore } from './store';

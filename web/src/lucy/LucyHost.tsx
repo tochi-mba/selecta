@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, MixData, type Request } from '../api';
 import { flagOn, useFlags } from '../flags';
@@ -262,7 +263,7 @@ export function LucyHostProvider({
       });
       if (textOverride === undefined) setDraft('');
     } catch (error) {
-      setSendError(error instanceof ApiError ? error.message : (error as Error).message || 'Could not reach Lucy.');
+      setSendError(error instanceof ApiError ? error.message : errorText(error) || 'Could not reach Lucy.');
       setOutcome({ kind: 'failed', at: Date.now() });
     } finally {
       setSending(false);

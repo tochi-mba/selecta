@@ -1,9 +1,11 @@
+import { errorText } from '../errors';
+import type { Request } from '../api';
 import { PLANNED_TRANSITION_WHY } from '../copy';
 import { factsVersion } from '../dsp/analysis/deviceAnalysisIds';
 import type { SongFacts } from '../dsp/analysis/song';
 import { BEATS_PER_BAR, scriptSeam, type ScriptRequest, type SeamAbilities } from '../dsp/seamScript';
 import { LEAVE_AFTER_SECONDS, type SeamSchedule, type TrackTiming } from '../dsp/seams';
-import { accountMeasured, answerWithin, askWithin, planningOn, type Request } from './accountFacts';
+import { accountMeasured, answerWithin, askWithin, planningOn } from './accountFacts';
 import { moveWords } from './browserMoves';
 import { pairVerdicts } from './pairVerdicts';
 import { liveMoveFor } from './plannerMoves';
@@ -222,7 +224,7 @@ export function accountSeamPlanner(sources: AccountSeamSources): (ask: AccountSe
       if (live) return live;
       return decline(late ? 'the planned exit was too close to prepare' : 'no planned move plays here as planned');
     } catch (problem) {
-      return decline(`the account could not be asked: ${problem instanceof Error ? problem.message : String(problem)}`);
+      return decline(`the account could not be asked: ${errorText(problem)}`);
     }
   };
 }

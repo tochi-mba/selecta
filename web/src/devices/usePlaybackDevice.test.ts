@@ -1,7 +1,8 @@
+import type { Api } from '../cloud/api';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
-import { Api, extrapolate, FADE_MS, SessionState, Speaker, SPEAKER_POLL_MS, START_DELAY_MS, sameView, usePlaybackDevice } from './usePlaybackDevice';
+import { extrapolate, FADE_MS, SessionState, Speaker, SPEAKER_POLL_MS, START_DELAY_MS, sameView, usePlaybackDevice } from './usePlaybackDevice';
 
 const session = (over: Partial<SessionState>): SessionState => ({
   mix_revision_id: null, song_index: 2, offset_ms: 10_000, anchor_at: 1000, state: 'playing',

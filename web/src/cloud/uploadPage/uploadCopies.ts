@@ -1,3 +1,4 @@
+import { isQuota } from '../../errors';
 import { flagListed } from '../../flags';
 import { browserPacing } from '../cloudUploadPacing';
 import type { CopyAnswer, CopyRequest } from './uploadCopyWorker';
@@ -346,7 +347,6 @@ async function nextSong(): Promise<Song | null> {
   return next;
 }
 
-const isQuota = (problem: unknown) => (problem as { name?: string } | null)?.name === 'QuotaExceededError';
 
 async function copyOne(song: Song): Promise<void> {
   const { run, id, entry } = song;

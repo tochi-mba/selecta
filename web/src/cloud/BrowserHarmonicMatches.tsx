@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import './cloudMusic.css';
 import { musicHome, type MusicHome } from '../copy';
@@ -201,7 +202,7 @@ export function BrowserHarmonicMatches({ resolveTrack, hearTrack, home, upload =
       if (request !== asking.current || showing.current !== target.id) return;
       playPart(from);
     } catch (problem) {
-      if (request === asking.current) setError((problem as Error).message);
+      if (request === asking.current) setError(errorText(problem));
     } finally {
       if (request === asking.current) setGetting(false);
     }

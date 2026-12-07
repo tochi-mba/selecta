@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { FormEvent, ReactNode, useState } from 'react';
 import { AdminError, Reading, when } from './adminApi';
 import { ActionButton, careful, REASONS, useConsole, write } from './safety';
@@ -95,7 +96,7 @@ export function RetryFailed({ onChange }: { onChange: () => void }) {
   const count = async (event?: FormEvent) => {
     event?.preventDefault(); setError('');
     try { setFound(await ctx.api<Preview>(`/admin/hosted/preview?kind=retry_failed&type=${encodeURIComponent(type)}`)); }
-    catch (problem) { setFound(null); setError(problem instanceof AdminError ? problem.message : (problem as Error).message); }
+    catch (problem) { setFound(null); setError(problem instanceof AdminError ? problem.message : errorText(problem)); }
   };
   const retry = (preview: Preview) => careful(ctx, async () => {
     await write(ctx.api, { path: '/admin/hosted/jobs/retry-failed', body: { type, reason: `Retry failed ${type} jobs from the Workers page`, version: preview.version, read_at: Date.now() / 1000 } });
@@ -131,7 +132,7 @@ export function ExpireQueued({ pools, onChange }: { pools: string[]; onChange: (
   const count = async (event?: FormEvent) => {
     event?.preventDefault(); setError('');
     try { setFound(await ctx.api<Preview>(`/admin/hosted/preview?kind=expire_queued&hours=${hours}${pool ? `&pool=${pool}` : ''}`)); }
-    catch (problem) { setFound(null); setError(problem instanceof AdminError ? problem.message : (problem as Error).message); }
+    catch (problem) { setFound(null); setError(problem instanceof AdminError ? problem.message : errorText(problem)); }
   };
   const ask = (preview: Preview) => ctx.ask({
     action: 'jobs.expire_queued', title: `Cancel ${preview.count} jobs waiting over ${hours} h`,

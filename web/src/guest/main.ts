@@ -19,6 +19,7 @@
 // cookie, so the guest is back in the room by themselves. There's no leave-on-close beacon: a
 // reload or a phone switching apps fires the same events, and leaving would put them out.
 
+import { errorText } from '../errors';
 import { ApiError, call, h, patch, replace, Song, songLine, store } from '../rooms/dom';
 import { art, bars, chip, empty, icon, IconName, outlineRow, songText, Tone } from './parts';
 import * as social from './social/social';
@@ -227,7 +228,7 @@ async function join(button: HTMLButtonElement): Promise<void> {
     store(roomKey, roomId);
     await refresh();
   } catch (error) {
-    joinScreen((error as Error).message);
+    joinScreen(errorText(error));
   }
 }
 
@@ -336,7 +337,7 @@ async function act(path: string, method: string, body?: unknown, success = ''): 
     // a status change this answer brought has just been said: leave it up
     if (success || notice === before) say(success);
   } catch (error) {
-    say((error as Error).message);
+    say(errorText(error));
     if ((error as ApiError).status === 401) void refresh();
   }
 }
@@ -747,7 +748,7 @@ async function sendBasket(): Promise<void> {
   } catch (error) {
     sending = false;
     drawBar();
-    say(`Not sent. ${(error as Error).message}`);
+    say(`Not sent. ${errorText(error)}`);
     if ((error as ApiError).status === 401) void refresh();
   }
 }
@@ -762,7 +763,7 @@ async function search(query: string): Promise<void> {
   } catch (error) {
     if (seq !== searchSeq) return;
     found = [];
-    searchError = (error as Error).message;
+    searchError = errorText(error);
   }
   searching = false;
   drawResults();
@@ -788,7 +789,7 @@ async function nicknames(): Promise<void> {
     (root.querySelector('.g-choice') as HTMLElement | null)?.focus();
   } catch (error) {
     draw();
-    say((error as Error).message);
+    say(errorText(error));
   }
 }
 
@@ -834,7 +835,7 @@ async function saveNickname(name: string): Promise<void> {
   } catch (error) {
     savingName = false;
     nameEpoch += 1;
-    nameSave = { state: 'failed', name, error: (error as Error).message };
+    nameSave = { state: 'failed', name, error: errorText(error) };
     draw();
     if ((error as ApiError).status === 401) void refresh();
   }

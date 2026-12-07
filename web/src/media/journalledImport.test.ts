@@ -1,6 +1,7 @@
+import type { Request } from '../api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runImport } from './importer';
-import type { ImportEvent, ImportWait, Request, RetryPolicy, TagReader } from './importer';
+import type { ImportEvent, ImportWait, RetryPolicy, TagReader } from './importer';
 import { fileKey, ImportJournal } from './importJournal';
 import { failureKind, IMPORT_RETRY_NOW, patientRetry } from './journalledImport';
 import { MediaStore } from './store';

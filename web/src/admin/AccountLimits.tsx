@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useState } from 'react';
 import { AdminError, AdminFetch, bytes, pressKey, when } from './adminApi';
 import { Failure, useLoad } from './parts';
@@ -59,7 +60,7 @@ export function AccountLimits({ api, userId, canChange, ensureChanges }: { api: 
       setReason('');
       setTyped((all) => ({ ...all, [limit.kind]: '' }));
       await state.reload();
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
     finally { setBusy(false); }
   };
 

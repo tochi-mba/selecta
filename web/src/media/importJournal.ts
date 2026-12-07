@@ -1,3 +1,4 @@
+import { isQuota } from '../errors';
 import type { SongRegistration } from './importer';
 import { deleteDatabase, MEDIA_DB_PREFIX, StorageFullError } from './store';
 
@@ -45,10 +46,6 @@ export function journalDbName(workspaceId: string): string {
  * a byte of it. */
 export function fileKey(relativePath: string, size: number, lastModified: number): string {
   return `${relativePath}\u0000${size}\u0000${lastModified}`;
-}
-
-function isQuota(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'QuotaExceededError';
 }
 
 function openDb(name: string): Promise<IDBDatabase | null> {

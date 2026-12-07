@@ -10,6 +10,7 @@
  * 16, which Python reads as an int of the same value.
  */
 
+import { errorText } from '../../errors';
 import { Curve, EFFECTS, type Echo, type KeyMove, type LowDuck, type MetaValue, type Part, type SourceRef, STEM_NAMES, type StemName, type TransitionScript, type Wash, Warp } from './script';
 
 const SCHEMA_VERSION = 1;
@@ -95,7 +96,7 @@ function readWarp(data: unknown, where: string): Warp {
     return new Warp(Float64Array.from(output, (t) => readNumber(t, where)), Float64Array.from(source, (t) => readNumber(t, where)));
   } catch (problem) {
     if (problem instanceof ScriptJsonError) throw problem;
-    throw new ScriptJsonError(`${where}: ${problem instanceof Error ? problem.message : String(problem)}`);
+    throw new ScriptJsonError(`${where}: ${errorText(problem)}`);
   }
 }
 

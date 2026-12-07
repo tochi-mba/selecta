@@ -1,7 +1,15 @@
+import type { Api } from '../cloud/api';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  Api, CommandEvent, commandStillValid, HEARTBEAT_MS, PLAYBACK_COMMAND_EVENT, RETRY_CODES, SessionState, Speaker, usePlaybackDevice,
+  CommandEvent,
+  commandStillValid,
+  HEARTBEAT_MS,
+  PLAYBACK_COMMAND_EVENT,
+  RETRY_CODES,
+  SessionState,
+  Speaker,
+  usePlaybackDevice,
 } from './usePlaybackDevice';
 
 // ADR-0461 web client: fences on heartbeats, the three "here's where it is now" refusals, and

@@ -1,4 +1,5 @@
-import type { RegisteredSong, Request, SongRegistration } from './importer';
+import type { Request } from '../api';
+import type { RegisteredSong, SongRegistration } from './importer';
 import type { DirectoryHandleLike, FileHandleLike } from './store';
 
 // Small shims for the media tests: files, handles, directories and a capturing request. Kept

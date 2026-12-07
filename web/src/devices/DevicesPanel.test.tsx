@@ -1,7 +1,7 @@
+import type { Api } from '../cloud/api';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DevicesPanel, seen } from './DevicesPanel';
-import type { Api } from './usePlaybackDevice';
 import { clearToasts, Toaster } from '../ui/toasts';
 import devicesSource from './DevicesPanel.tsx?raw';
 import playingSource from './PlayingBar.tsx?raw';

@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { LinkIfThere } from '../shell/PageLink';
 import { FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -486,7 +487,7 @@ export function FoldersPanel({ status, refreshStatus, notify }: Pick<ViewProps, 
         old: relocate.old, new: relocate.target.trim(), confirmed: sameRecording,
       })));
     } catch (error) {
-      setRelinkProblem((error as Error).message);
+      setRelinkProblem(errorText(error));
       return false;
     } finally {
       setCheckingRelink(false);
@@ -503,7 +504,7 @@ export function FoldersPanel({ status, refreshStatus, notify }: Pick<ViewProps, 
       notify('Verified folder re-linked. Your recordings and song IDs have not been changed.');
     } catch (error) {
       setRelocation(null);
-      setRelinkProblem((error as Error).message);
+      setRelinkProblem(errorText(error));
       return false; // said here, so the button draws no tick
     }
   };
@@ -537,7 +538,7 @@ export function FoldersPanel({ status, refreshStatus, notify }: Pick<ViewProps, 
       setFolder('');
       refreshStatus();
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
     } finally { scanPending.current = false; setSubmitting(false); }
   };
   const stopWatching = async (path: string) => {

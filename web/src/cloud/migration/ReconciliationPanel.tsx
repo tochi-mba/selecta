@@ -1,3 +1,4 @@
+import type { Request } from '../../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Skeleton, Status } from '../../ui/controls';
 import { Truncate } from '../../ui/format';
@@ -18,7 +19,6 @@ import { EmptyState } from '../DeviceMusicEmpty';
 
 /** The workspace-authenticated Cloud client: it adds `/api`, the token and the workspace, so the
  * paths below start at the route (`/assets`, `/local-media/songs`). */
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 /** `from_device_song`: the device song the upload was made from (ADR-0489); null for a file added
  * with Add music. */

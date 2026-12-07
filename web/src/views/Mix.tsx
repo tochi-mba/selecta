@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { DragEvent, FormEvent, KeyboardEvent, memo, PointerEvent, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, DraftList, MixData, MixItem, Suggestion } from '../api';
@@ -365,7 +366,7 @@ function MixView(props: ViewProps) {
       setMixData(await post<MixData>(at('/mix/songs'), { song_id: song.song_id, position }, guard));
     } catch (error) {
       if (error instanceof ApiError && error.code === 'mix_changed') refreshMix();
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       return;
     }
     setAdding(null);
@@ -430,7 +431,7 @@ function MixView(props: ViewProps) {
       if (error instanceof ApiError && error.code === 'mix_changed') refreshMix();
       throw error;
     }
-    setProblem((error as Error).message);
+    setProblem(errorText(error));
     refreshMix();
   };
 
@@ -453,7 +454,7 @@ function MixView(props: ViewProps) {
       focusAfter.current = null;
       if (how === 'up' || how === 'down') throw error;
       // the row goes back where it was, because nothing actually moved
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       refreshMix();
     } finally {
       moving.current = false;
@@ -545,7 +546,7 @@ function MixView(props: ViewProps) {
       setNaming(false);
       notify(analysisAvailable ? `Saved a copy as a draft: ${made.name}. It’s in My Mixes.` : `Saved a copy: ${made.name}. It’s in My Mixes.`);
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
     } finally {
       savingCopyNow.current = false;
       setSavingCopy(false);

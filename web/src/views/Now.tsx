@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { ReactElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, MixData, SongDetail, SongGrid } from '../api';
 import { useApi } from '../requestContext';
@@ -628,7 +629,7 @@ export function Now(props: ViewProps) {
       notify(swapped ? `Next up: ${after?.title}.` : `Nothing else fits there, so ${before ?? 'the next song'} stays next.`, true);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'mix_changed') refreshMix();
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
     } finally {
       swapInFlight.current = false;
       setSwapBusy(false);

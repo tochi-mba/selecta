@@ -1,3 +1,4 @@
+import type { Api } from '../cloud/api';
 import { useEffect, useState } from 'react';
 import { Action } from '../ui/controls';
 import { CopyButton } from '../ui/CopyButton';
@@ -11,7 +12,6 @@ import { recapTitle } from './recapTitle';
 // ended screen and a paired screen all read the same sentences. Copy puts them on the
 // clipboard; Save image draws them on a canvas in this browser, so nothing is uploaded.
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Kept = { room_id: string; lines: string[] };
 type Tell = (words: string, problem?: boolean) => void;
 

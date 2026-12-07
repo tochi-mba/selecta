@@ -1,3 +1,4 @@
+import { isAbort } from '../errors';
 import { LoginRequiredError } from '@workos-inc/authkit-react';
 import type { Api } from './api';
 import { CloudError } from './api';
@@ -67,10 +68,6 @@ export class TimeoutError extends CloudError {
     super(message, 0, 'timeout');
     this.name = 'TimeoutError';
   }
-}
-
-function isAbort(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError';
 }
 
 /** Why a request failed, in one of a few kinds. */

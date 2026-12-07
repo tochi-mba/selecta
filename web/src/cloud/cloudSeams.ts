@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { roundHalfEven } from '../dsp/analysis/numeric';
 import type { RenderedClip, SeamSchedule, TrackTiming } from '../dsp/seams';
 import { RECENT_MOVES } from '../dsp/seamScript';
@@ -6,7 +7,6 @@ import { bytesSha256 } from '../media/identity';
 import { dataSaverNow } from './dataSaver';
 import { playsLite } from './liteProbe';
 import type { ResolvedTrack } from '../media/resolve';
-import type { Request } from './accountFacts';
 import { LATE_GUARD_SECONDS, type AccountSeamAnswer, type AccountSeamAsk } from './accountSeams';
 import { RENDER_WAIT_MS, renderedSchedule } from './renderedPlan';
 import { planStudios, type ConnectionLike } from './studioPlan';

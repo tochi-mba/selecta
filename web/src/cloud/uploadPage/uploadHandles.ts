@@ -1,3 +1,4 @@
+import { isAbort } from '../../errors';
 import { askReadAccess } from '../../media/withTimeout';
 import { AUDIO_ENDINGS, isAudioFile } from './uploadFiles';
 import { MOVED } from './uploadPageWords';
@@ -48,7 +49,6 @@ export function keepsHandles(): boolean {
   return Boolean(here && typeof here.showOpenFilePicker === 'function' && typeof here.showDirectoryPicker === 'function');
 }
 
-const isAbort = (problem: unknown) => (problem as { name?: string } | null)?.name === 'AbortError';
 
 /** One picker id, so the browser opens where the last choice was made. */
 const PICKER_ID = 'selecta-upload';

@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useState } from 'react';
 import { AdminError, AdminFetch, pressKey, when } from './adminApi';
 import { Failure, useLoad } from './parts';
@@ -37,7 +38,7 @@ export function PlatformSettings({ api, can, changing, ensureChanges }: { api: A
       }
       setSaid(words); setReason(''); setTyped((all) => ({ ...all, [setting.key]: '' }));
       await state.reload();
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
     finally { setBusy(false); }
   };
 

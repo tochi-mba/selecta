@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useState } from 'react';
 import { fileSha256 } from '../media/identity';
 import { Notice, SettingsCard } from './AccountLayout';
@@ -268,7 +269,7 @@ export function RestoreCloudLibrary({
         setError('Where your music is kept was changed again, so saving stopped. Songs already saved are kept.');
         return;
       }
-      setError((problem as Error).message || STOPPED);
+      setError(errorText(problem) || STOPPED);
     } finally {
       setRunning(false);
     }

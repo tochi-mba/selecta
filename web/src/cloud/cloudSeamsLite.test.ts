@@ -1,6 +1,6 @@
+import type { Request } from '../api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SeamAbilities } from '../dsp/seamScript';
-import type { Request } from './accountFacts';
 import type { AccountSeamAsk } from './accountSeams';
 import { CloudSeams, gainOf, type CloudPair, type SeamAnswer } from './cloudSeams';
 

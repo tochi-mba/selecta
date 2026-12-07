@@ -1,3 +1,4 @@
+import { isQuota } from '../errors';
 import { committed, settled } from './idb';
 import { bytesSha256, type TrackIdentity } from './identity';
 
@@ -95,8 +96,7 @@ export class StorageFullError extends Error {
 }
 
 export function isQuotaError(error: unknown): boolean {
-  if (error instanceof StorageFullError) return true;
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'QuotaExceededError';
+  return error instanceof StorageFullError || isQuota(error);
 }
 
 /** The pre-ADR-0469 index: one database for every account that ever signed in here. Its rows

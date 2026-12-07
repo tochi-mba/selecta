@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { answerWithin, ApiError, MixData, VibeCard } from '../api';
@@ -138,7 +139,7 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
     } catch (error) {
       if (error instanceof ApiError && error.status < 500 && error.code !== 'answer_timeout') operations.current.delete(signature);
       if (error instanceof ApiError && error.code === 'mix_changed') refreshMix();
-      if (hereNow.current) setProblem((error as Error).message);
+      if (hereNow.current) setProblem(errorText(error));
       return false; // said here, so the button draws no tick
     } finally {
       buildingNow.current = false;
@@ -170,7 +171,7 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
       if (hereNow.current) notify(`Saved ${made.name} as a draft: ${made.count} of ${songs} requested songs. Your current playback was not changed.`);
     } catch (error) {
       if (error instanceof ApiError && error.status < 500 && error.code !== 'answer_timeout') operations.current.delete(signature);
-      if (hereNow.current) setProblem((error as Error).message);
+      if (hereNow.current) setProblem(errorText(error));
       return false; // said here, so the button draws no tick
     } finally {
       buildingNow.current = false;

@@ -1,3 +1,4 @@
+import type { Api } from '../cloud/api';
 import { FormEvent, useState } from 'react';
 import { useFlag } from '../flags';
 import { Action } from '../ui/controls';
@@ -52,7 +53,6 @@ const POINTS: { icon: IconName; title: string; words: string }[] = [
   { icon: 'lock', title: 'You stay in charge', words: 'Approve requests, set limits, remove anyone.' },
 ];
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 
 export function RoomStart({ open, offline, free = null, api, workspaceId, tier = null }: {
   open: (name: string, settings?: Record<string, unknown>) => Promise<unknown>; offline: string; free?: FreeRoom | null;

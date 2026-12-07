@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { flagOn, useFlag, useFlagHeard } from '../flags';
 import { Icon } from '../ui/Icon';
 import { RouteDiagram, SongMotif } from '../ui/MusicObjects';
@@ -111,7 +112,7 @@ export function useRequests(playback?: Playback, notify?: Notify, override?: Req
     try {
       return await send();
     } catch (problem) {
-      const words = (problem as Error).message;
+      const words = errorText(problem);
       setRequests((rows) => undo(rows ?? []));
       setError(words && !['Not Found', SERVER_FAILED_WORDS].includes(words) ? words : failed);
       return null;
@@ -594,7 +595,7 @@ function TransitionPreviews({ request }: { request: RequestRow; playback?: Playb
       await post(`/requests/${request.id}/hear`, { keys: [item.key] });
     } catch (error) {
       setWanted('');
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       return false; // said here, so the button draws no tick
     }
   };

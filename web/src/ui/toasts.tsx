@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { Icon } from './Icon';
 import { CSSProperties, PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { playExit } from './exitMotion';
@@ -228,7 +229,7 @@ function ToastRow({ toast, closing = false, onGone, depth = 0 }: { toast: Toast;
       restoreFocus();
       dismissToast(toast.id);
     } catch (error) {
-      showProblem((error as Error).message || 'Couldn’t undo that.');
+      showProblem(errorText(error) || 'Couldn’t undo that.');
       setUndoing(false);
       start();
     } finally {

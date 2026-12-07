@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useEffect, useRef, useState } from 'react';
 import { answerWithin, ApiError, problemKind } from '../api';
 import { lucy, lucyTransport, newId } from '../lucy/client';
@@ -159,7 +160,7 @@ export function Approve({ revision, isCurrent, blocked, seen, onStale, startPlay
     } catch (error) {
       if (!alive.current || asked.revision !== revisionNow.current) return;
       if (error instanceof ApiError && error.status === 404) setOutcome({ state: 'not-received' });
-      else setOutcome({ state: 'unknown', message: problemKind(error) === 'offline' ? 'SelectaDJ can’t be reached right now.' : (error as Error).message });
+      else setOutcome({ state: 'unknown', message: problemKind(error) === 'offline' ? 'SelectaDJ can’t be reached right now.' : errorText(error) });
     }
   }
 

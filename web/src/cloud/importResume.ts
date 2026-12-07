@@ -1,7 +1,8 @@
+import type { Request } from '../api';
 import { useEffect, useSyncExternalStore } from 'react';
 import { flagOn } from '../flags';
 import { recallFolder, runImport, type ImportSource, type MediaStore, type StoredFolderHandle } from '../media';
-import type { Request, RetryPolicy } from '../media/importer';
+import type { RetryPolicy } from '../media/importer';
 import { ImportJournal } from '../media/importJournal';
 import { IMPORT_RETRY_NOW } from '../media/journalledImport';
 import { askReadAccess } from '../media/withTimeout';

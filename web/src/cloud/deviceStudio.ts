@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { makeSeam, type HeardSpans, type MadeSeam, type MakerRender, type MakerStems, type NoSeam, type RankedOption } from '../dsp/render/seamMaker';
 import { POCKET_REACH, POCKET_REACH_WIDE, rendererId, SIGNALSMITH_WARP_ID } from '../dsp/render/ids';
 import { SAMPLE_RATE } from '../dsp/render/script';
@@ -667,7 +668,7 @@ export class DeviceStudio {
       }
       return outcome;
     } catch (problem) {
-      return none(problem instanceof Error ? problem.message : String(problem));
+      return none(errorText(problem));
     } finally {
       done();
     }

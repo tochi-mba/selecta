@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { flagOn } from '../flags';
 import { copyPlace } from '../copy';
 import { SongPlaces } from './SongPlaces';
@@ -123,7 +124,7 @@ export function SongDetails({ song, onClose, onChanged, notify, onPriority, onNe
       notify(answer.redone ? `${said} ${answer.redone} transition${answer.redone === 1 ? '' : 's'} with this song will be made again.` : said);
       return true;
     } catch (error) {
-      setProblem((error as Error).message || 'That didn’t save. What you typed is still here.');
+      setProblem(errorText(error) || 'That didn’t save. What you typed is still here.');
       return false;
     }
   };

@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import type { MediaStore, StoredSong } from '../media/store';
 import { CloudError } from './api';
 
@@ -11,7 +12,6 @@ import { CloudError } from './api';
 // refuses without it. This module is never imported by the device-to-account modules.
 
 /** Plain fetch with full /api paths, as ConnectMusic's `request` is. */
-export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 const RIGHTS_PATH = '/api/uploads/rights';
 const PREVIEW_PATH = '/api/uploads/preview';

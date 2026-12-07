@@ -1,3 +1,5 @@
+import { errorText } from '../errors';
+import type { Api } from '../cloud/api';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Action, Menu, Problem, Skeleton, Status } from '../ui/controls';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -54,7 +56,6 @@ import '../cloud/connection.css';
 // and says plainly that the free room is used and which plan has Rooms. With the flag off the
 // server says none of this and the page is exactly as it was.
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Item = RoomAsk & { status: string };
 type Guest = { id: string; nickname: string; status: string; joined_at?: number; last_seen_at?: number; online?: boolean };
 type Screen = { id: string; label: string; paired_at: number | null; last_seen_at: number | null; online: boolean };
@@ -164,7 +165,7 @@ export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesO
       setPanel(answer.room); setFirst(answer.first_free ?? null); setLoaded(true); setLoadError('');
       // the Requests drawer and this page list the same requests from this one read
       noteRoom(answer.room);
-    } catch (problem) { setLoadError((problem as Error).message || 'Check your connection.'); setLoaded(true); }
+    } catch (problem) { setLoadError(errorText(problem) || 'Check your connection.'); setLoaded(true); }
   }, [api, workspaceId, freshOnly]);
   // A plan without Rooms still reads the current room: a host who downgraded mid-party keeps the
   // room that is open until it ends (the server lets every route after opening through)
@@ -186,7 +187,7 @@ export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesO
       // the shell's room session (useRoomSession) hears at once that the room opened, changed or ended
       window.dispatchEvent(new Event(ROOM_EVENT));
       return true;
-    } catch (problem) { showProblem((problem as Error).message || 'That didn’t work. Try again.'); return false; }
+    } catch (problem) { showProblem(errorText(problem) || 'That didn’t work. Try again.'); return false; }
   };
 
   const link = panel?.join_path ? `${origin}${panel.join_path}` : '';

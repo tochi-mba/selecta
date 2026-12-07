@@ -1,8 +1,9 @@
+import type { Api } from '../cloud/api';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureConnection } from '../cloud/connection';
 import { setFlags } from '../flags';
-import { Api, SessionState, Speaker, usePlaybackDevice } from './usePlaybackDevice';
+import { SessionState, Speaker, usePlaybackDevice } from './usePlaybackDevice';
 
 // devices.background_play: the speaker says at once when its page hides or shows, the session
 // hears "background" while it is hidden, and a lease that ran out while the page slept is asked

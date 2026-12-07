@@ -3,7 +3,6 @@ import { isOnline } from '../cloud/connection';
 // The playback session's wire shapes, the ADR-0461 envelope check and the small helpers the
 // playback hook and its controls share (split out of usePlaybackDevice.ts by concern).
 
-export type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Warning = { code: string; text: string };
 export type Device = { id: string; name: string; kind: string; signed_in: boolean; this_device: boolean; poor_speaker: boolean; last_seen_at: number; warnings: Warning[] };
 /** A programme entry as an ADR-0458 identity: resolved locally on the speaker, never a path. */

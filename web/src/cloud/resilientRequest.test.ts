@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { LoginRequiredError } from '@workos-inc/authkit-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Api } from './api';
@@ -247,7 +248,7 @@ describe('resilient', () => {
     const wrapped = resilient(api, { baseMs: 1, readTimeoutMs: 0 });
     const failure = await wrapped('/status').catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(OfflineError);
-    expect((failure as Error).message).not.toMatch(/failed to fetch/i);
+    expect(errorText(failure)).not.toMatch(/failed to fetch/i);
     expect(getConnection().status).not.toBe('online');
   });
 

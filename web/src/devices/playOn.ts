@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { houseTab } from './audioTab';
 import { extrapolate, type SessionState } from './playbackWire';
@@ -8,7 +9,6 @@ import { extrapolate, type SessionState } from './playbackWire';
 // action (ADR-0461) and answers. The asker shows exactly what it was told, and never says sound
 // started: that is believed only when the session shows the device as speaker and playing.
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 /** The ask as the workspace event stream delivers it (`playback.start_ask`). */
 /** `move`: ADR-0475 I85, take the music over from the device playing, not only start when free. */

@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { problemKind, ProblemKind } from '../api';
 
@@ -38,7 +39,7 @@ export function useLoaded<T>(
       if (mine === asked.current) setEntry({ key, value: { state: 'ready', data, problem: null, stale: false } });
     } catch (error) {
       if (mine !== asked.current) return;
-      const message = (error as Error).message;
+      const message = errorText(error);
       const kind = problemKind(error);
       setEntry((before) => {
         const previous = before.key === key ? before.value : INITIAL;

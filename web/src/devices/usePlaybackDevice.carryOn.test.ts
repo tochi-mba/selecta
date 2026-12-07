@@ -1,7 +1,8 @@
+import type { Api } from '../cloud/api';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { audioTab } from './audioTab';
-import { Api, SessionState, Speaker, usePlaybackDevice } from './usePlaybackDevice';
+import { SessionState, Speaker, usePlaybackDevice } from './usePlaybackDevice';
 
 // Staging, 2026-11-30, two tabs of one browser: "The tab that was playing closed. Carry on here"
 // stayed on screen while that same tab was playing. The line is the hook's `carryOn`; it must go

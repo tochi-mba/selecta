@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useContext, useRef, useState } from 'react';
 import { ApiError, ExportJob, MixData, MixItem } from '../api';
 import { useApi, useRequest } from '../requestContext';
@@ -89,7 +90,7 @@ export function ExportPanel(props: {
       if (error instanceof ApiError && error.status === 404 && error.code === '') {
         setProblem(error.message === 'Not Found' ? words().exportNeedsRestart : error.message);
       } else {
-        setProblem((error as Error).message);
+        setProblem(errorText(error));
       }
       return false; // said here, so the button draws no tick
     } finally {

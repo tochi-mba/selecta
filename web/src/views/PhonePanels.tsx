@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { ReactNode, useContext, useEffect, useState } from 'react';
 import type { MixItem } from '../api';
 import { useApi } from '../requestContext';
@@ -116,7 +117,7 @@ export function LiveTransitionPanel(props: {
       await post(at(`/mix/${item.position}/seam`), { move }, guard);
       refresh();
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       return false; // said here, so the button draws no tick
     }
   };

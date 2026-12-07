@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { LoginRequiredError, useAuth } from '@workos-inc/authkit-react';
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyPage as lazy } from '../ui/staleBuild';
@@ -210,7 +211,7 @@ export function CloudApp() {
   const operate = useCallback(async (operation: Operation, work: () => Promise<void>) => {
     setRunning((now) => new Set(now).add(operation));
     setError('');
-    try { await work(); } catch (problem) { setError((problem as Error).message); }
+    try { await work(); } catch (problem) { setError(errorText(problem)); }
     finally { setRunning((now) => { const next = new Set(now); next.delete(operation); return next; }); }
   }, []);
   const busy = (operation: Operation) => running.has(operation);
@@ -340,8 +341,8 @@ export function CloudApp() {
         accountMisses.current += 1;
         accountRetry.current = window.setTimeout(() => void refreshLatest.current(), wait);
       } else {
-        setError((problem as Error).message);
-        setProblem({ kind: accountProblem(problem), message: (problem as Error).message });
+        setError(errorText(problem));
+        setProblem({ kind: accountProblem(problem), message: errorText(problem) });
       }
     }
   }, [api, user, tokenFound]);

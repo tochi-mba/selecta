@@ -1,9 +1,9 @@
+import type { Request } from '../api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WORKER_CALIBRATION_IMPLEMENTATION } from '../dsp/budget';
 import { makeWorkerSeamProvider, type SeamRecord } from '../dsp/seamProvider';
 import type { SeamAbilities } from '../dsp/seamScript';
 import type { SeamSchedule, TrackTiming } from '../dsp/seams';
-import type { Request } from './accountFacts';
 import type { AccountSeamAsk } from './accountSeams';
 import {
   ALLOWANCE_USED_LINE, askPair, clipFrom, CLOUD_TRANSITION_WHY, CloudSeams, cloudWaitMs, ERRORS_TRIED, gainOf, LOSSLESS_WAIT_MS, POLL_FOR_MS,

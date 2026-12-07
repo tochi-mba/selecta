@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DeviceHolding, Holdings } from './controller';
 import { onReconnect } from '../cloud/connection';
@@ -8,7 +9,6 @@ import { QUIET_HOLDINGS_MS, useQuietPolls } from '../cloud/quietPolls';
 // GET /local-media/holdings: slowly while nothing changes, and again when the speaker changes or
 // reports a new set. Ids only; nothing about files or folders exists on that route.
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export const HOLDINGS_EVERY_MS = 15_000;
 /** Fired on window by the Cloud event stream when the default speaker changed (ADR-0475 C19). */

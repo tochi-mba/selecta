@@ -23,6 +23,7 @@
  * Pure apart from the injected renderer and script fetch, so it is tested with doubles.
  */
 
+import { errorText } from '../../errors';
 import type { RenderedClip } from '../seams';
 import { resample } from '../analysis/resample';
 import { STRETCH_MAX_WINDOW_SECONDS } from '../stretchLimits';
@@ -338,7 +339,7 @@ export async function makeSeam(input: MakerInput): Promise<MadeSeam | NoSeam> {
         ...(spans.a || spans.b ? { vocalSpans: spans } : {}),
       });
     } catch (problem) {
-      return { status: 'stopped', reason: input.signal?.aborted ? 'it was no longer wanted' : `it ran out of time (${problem instanceof Error ? problem.message : String(problem)})` };
+      return { status: 'stopped', reason: input.signal?.aborted ? 'it was no longer wanted' : `it ran out of time (${errorText(problem)})` };
     }
   };
 

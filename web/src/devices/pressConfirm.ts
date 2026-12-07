@@ -1,4 +1,5 @@
-import { couldNotReach, type Api, type SessionState } from './playbackWire';
+import type { Api } from '../cloud/api';
+import { couldNotReach, type SessionState } from './playbackWire';
 
 // ADR-0475 G3 (item 68): a remote shows a change only once the speaker has carried it out.
 //

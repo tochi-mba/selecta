@@ -1,3 +1,5 @@
+import type { MusicSource } from '../media/resolve';
+import type { Api } from './api';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { MixItem } from '../api';
 import * as provider from '../dsp/seamProvider';
@@ -8,12 +10,12 @@ import { isOnline } from './connection';
 import { stemWindow, type Observable, type PrefetchState, type StemPrefetcher } from '../dsp/stems';
 import type { StemReading } from '../dsp/stemSchedule';
 import { usePlayerStems } from './stems/usePlayerStems';
-import type { MusicSource, SeamRecord, SeamSettingsLike } from '../dsp/seamProvider';
+import type { SeamRecord, SeamSettingsLike } from '../dsp/seamProvider';
 
 /** A scheduled seam and the two songs (by id) it joined when it was planned. */
 export type PlayedRecord = SeamRecord & { pair?: readonly [number | null, number | null] };
 import { playbackStatusText, type PlaybackStatus } from '../copy';
-import { Api, extrapolate, levelOf, Position, SessionView, StartAt, usePlaybackDevice } from '../devices/usePlaybackDevice';
+import { extrapolate, levelOf, Position, SessionView, StartAt, usePlaybackDevice } from '../devices/usePlaybackDevice';
 import type { BrowserSpeaker, EngineState } from '../engine';
 import { workerCalibrationState, type WorkerCalibration } from '../dsp/budget';
 import { mediaDeviceId } from './ConnectMusic';

@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import type { Position, Speaker } from '../devices/usePlaybackDevice';
 import type { ResolvedTrack } from '../media/resolve';
 import { buildGraph, EngineGraph } from './graph';
@@ -196,7 +197,7 @@ export class BrowserSpeaker implements Speaker {
     try {
       source = await this.resolve(index);
     } catch (error) {
-      return { kind: 'failed', error: (error as Error).message || 'That song could not be found.' };
+      return { kind: 'failed', error: errorText(error) || 'That song could not be found.' };
     }
     if (this.disposed) return { kind: 'missing' };
     if (!source) {

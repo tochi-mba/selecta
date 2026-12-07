@@ -1,6 +1,7 @@
+import type { Api } from '../cloud/api';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Api, Speaker } from './usePlaybackDevice';
+import type { Speaker } from './usePlaybackDevice';
 import { SPEAKER_ROUTES, useZoneSpeaker } from './useZoneSpeaker';
 import { claimFocus, resetTransport, transportState } from '../cloud/cloudTransport';
 

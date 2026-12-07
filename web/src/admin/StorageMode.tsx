@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useState } from 'react';
 import { AdminError, AdminFetch, bytes, pressKey, when } from './adminApi';
 import { Failure, useLoad } from './parts';
@@ -42,7 +43,7 @@ export function StorageMode({ api, userId, canChange, ensureChanges }: { api: Ad
       setReason('');
       await state.reload();
       return result;
-    } catch (problem) { setError((problem as Error).message); return null; }
+    } catch (problem) { setError(errorText(problem)); return null; }
     finally { setBusy(false); }
   };
 

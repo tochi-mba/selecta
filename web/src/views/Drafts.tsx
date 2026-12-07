@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { Icon } from '../ui/Icon';
 import { FormEvent, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DraftInfo, DraftList } from '../api';
@@ -272,7 +273,7 @@ export function Drafts({ notify, openDraft, playDraft, lead = true }: Props) {
       await work();
       return true;
     } catch (error) {
-      setFailures((before) => ({ ...before, [draft.id]: `Couldn’t ${doing}: ${(error as Error).message || 'try again.'}` }));
+      setFailures((before) => ({ ...before, [draft.id]: `Couldn’t ${doing}: ${errorText(error) || 'try again.'}` }));
       return false;
     }
   };
@@ -282,7 +283,7 @@ export function Drafts({ notify, openDraft, playDraft, lead = true }: Props) {
       setProblem('');
       return true;
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       return false;
     }
   };
@@ -528,7 +529,7 @@ export function RenameDraft({ id, name, onDone }: { id: number; name: string; on
       const answer = await post<{ name: string }>(`/drafts/${id}/name`, { name: text });
       onDone(answer.name);
     } catch (error) {
-      setProblem((error as Error).message || 'Couldn’t save that name.');
+      setProblem(errorText(error) || 'Couldn’t save that name.');
       setSaving(false);
     }
   };

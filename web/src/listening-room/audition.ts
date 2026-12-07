@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { releaseAudio, takeAudio } from '../audio/focus';
 import { accountSeamPlanner, type AccountSeamAnswer, type AccountSeamAsk } from '../cloud/accountSeams';
 import { browserMovesAllowed, browserMovesOn } from '../cloud/browserMoves';
@@ -133,7 +134,7 @@ type AuditionRoom = {
   dispose(): void;
 };
 
-const words = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem || 'unknown reason'));
+const words = (problem: unknown) => (errorText(problem) || 'unknown reason');
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const levelKey = (buffer: AudioBuffer) => `${buffer.length}/${buffer.sampleRate}/${buffer.numberOfChannels}`;
 

@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { DragEvent, KeyboardEvent, memo, MouseEvent, PointerEvent, RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MixItem } from '../api';
 import { useApi } from '../requestContext';
@@ -99,7 +100,7 @@ const SeamRow = memo(function SeamRow({ item, previous, rowKey, seamKey, open, n
       await post(at(`/mix/${item.position}/seam`), { move }, guard);
       actions.current.refresh();
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
     } finally {
       setChoosing(false);
     }

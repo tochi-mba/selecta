@@ -10,6 +10,7 @@
  * asynchronously (onnxruntime-web), for a `song` asked with `beatModel`.
  */
 
+import { errorText } from '../../errors';
 import { detectOnsets } from '../analysis/onsets';
 import { estimateKey, type KeyEstimate } from '../analysis/key';
 import { estimateTempo, type TempoEstimate } from '../analysis/tempo';
@@ -97,7 +98,7 @@ export function analyse(request: AnalysisRequest): AnalysisResponse {
       response.profile = tonalProfile(request.pcm, request.sampleRate);
     }
   } catch (problem) {
-    response.error = problem instanceof Error ? problem.message : String(problem);
+    response.error = errorText(problem);
   }
   return response;
 }
@@ -160,7 +161,7 @@ export async function analyseRequest(
   } catch (problem) {
     runtime = null;
     const fallback = analyse({ ...request, beatModel: undefined });
-    fallback.beatFallback = problem instanceof Error ? problem.message : String(problem);
+    fallback.beatFallback = errorText(problem);
     return fallback;
   }
 }

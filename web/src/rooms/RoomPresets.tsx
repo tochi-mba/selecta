@@ -1,3 +1,5 @@
+import { errorText } from '../errors';
+import type { Api } from '../cloud/api';
 import { useEffect, useId, useState } from 'react';
 import { useFlag } from '../flags';
 import { Action } from '../ui/controls';
@@ -13,7 +15,6 @@ import { vibeLine, type VibePulse } from './vibeWords';
 // - RoomVibe: which way guests lean over the last ten minutes (Lift energy, Keep pace, Chill
 //   down), as counts that name nobody, read from the room's pulse.
 
-type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 export type RoomPreset = { id: string; name: string; builtin: boolean; settings: Record<string, unknown> };
 
 export function PresetPicker({ api, workspaceId, chosen, choose }: {
@@ -66,7 +67,7 @@ export function SavePreset({ api, workspaceId, settings, tell }: {
       setOpen(false);
       setName('');
     } catch (problem) {
-      tell((problem as Error).message || 'That preset was not saved. Try again.', true);
+      tell(errorText(problem) || 'That preset was not saved. Try again.', true);
     }
   };
   if (!open) return <button type="button" className="quiet room-preset-save" onClick={() => setOpen(true)}>Save as preset</button>;

@@ -15,6 +15,7 @@
  * device either way: the store is this browser's own.
  */
 
+import { errorText, isAbort } from '../../errors';
 import type { CacheScope } from '../../media/store';
 import type { StemSeparator } from '../workers/stemsSpawn';
 import { defaultStemCacheIo, readStemWindow, stemCacheKey, writeStemWindow, type StemCacheIo, type StemSet } from './cache';
@@ -94,10 +95,6 @@ function held(found: AudioLike | HeldAudio | null): HeldAudio | null {
 /** The same song keyed by this workspace alone: what a window falls back to. */
 function ownRef(song: Pick<StemSongRef, 'songId'>): Pick<StemSongRef, 'songId' | 'contentSha256'> {
   return { songId: song.songId, contentSha256: null };
-}
-
-function isAbort(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError';
 }
 
 export class StemPrefetcher {
@@ -325,7 +322,7 @@ export class StemPrefetcher {
         this.setStatus(id, { state: 'queued' });
         return;
       }
-      this.setStatus(id, { state: 'failed', why: 'separation_failed', detail: error instanceof Error ? error.message : String(error) });
+      this.setStatus(id, { state: 'failed', why: 'separation_failed', detail: errorText(error) });
       return;
     } finally {
       this.guard.disarm();

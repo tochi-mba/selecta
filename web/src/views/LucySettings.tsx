@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { Gate, visible } from '../flags';
 import { FormEvent, useId, useState } from 'react';
 import { success } from '../feel/haptics';
@@ -97,7 +98,7 @@ export function LucySettings({ status, onSaved }: { status: LucyStatus; onSaved:
       success();
       onSaved(next);
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
     } finally {
       setSaving(false);
     }

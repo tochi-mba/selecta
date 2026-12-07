@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { useMemo, useState } from 'react';
 import { AdminError, AdminFetch, pressKey, when } from './adminApi';
 import { Failure, useLoad } from './parts';
@@ -64,7 +65,7 @@ export function AccountFlags({ api, userId, canChange, ensureChanges }: { api: A
       setReason('');
       await state.reload();
       setReadAt(Date.now() / 1000);
-    } catch (problem) { setError((problem as Error).message); }
+    } catch (problem) { setError(errorText(problem)); }
     finally { setBusy(null); }
   };
 

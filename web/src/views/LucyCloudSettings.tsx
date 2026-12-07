@@ -1,3 +1,4 @@
+import type { Request } from '../api';
 import { accountFlagOn, flagOn, type FlagId } from '../flags';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { DataClass, PhaseName, Phases } from '../lucy/types';
@@ -38,7 +39,6 @@ export type CloudLucy = {
   usage_cutover?: { at: number; time_zone: string };
 };
 
-type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 /** A failure in words a person can use: a server's bare "Internal Server Error" (or no words at
  * all) said nothing, so it is said plainly; a reason the server gave on purpose is kept. */

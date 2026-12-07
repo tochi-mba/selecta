@@ -1,8 +1,9 @@
+import type { Request } from '../api';
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setFlags } from '../flags';
 import { fakeBackend } from '../test/backend';
-import { forgetAccountMeasured, type Request } from './accountFacts';
+import { forgetAccountMeasured } from './accountFacts';
 import { ACCOUNT_BASE, accountDiscoveries } from './accountDiscoveries';
 import { BrowserHarmonicMatches } from './BrowserHarmonicMatches';
 import { discoveriesFamily, type AccountProgress, type BrowserDiscovery, type DiscoverySong } from './deviceMusicDiscoveries';

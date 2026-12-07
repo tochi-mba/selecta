@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MixData, Request, SongGrid, Status } from '../api';
 import { accountFlagOn, flagListed, setFlags, useFlags } from '../flags';
@@ -728,7 +729,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
             window.dispatchEvent(new Event(ROOM_EVENT));
             void refreshRoomRequests.current?.();
             showToast(`${title} is approved and waiting in Requests.`);
-          } catch (problem) { showToast((problem as Error).message || 'Couldn’t approve that request.', { tone: 'problem' }); }
+          } catch (problem) { showToast(errorText(problem) || 'Couldn’t approve that request.', { tone: 'problem' }); }
         },
       }, openRoom] });
       return;
@@ -753,7 +754,7 @@ export function CloudShell({ api, account, more, notices, accountNotices, feedba
           void refreshRoomRequests.current?.();
           window.dispatchEvent(new Event(ROOM_EVENT));
           showToast(live ? `${title} plays after the current song.` : `${title} is in your mix.`);
-        } catch (problem) { showToast((problem as Error).message || 'Couldn’t add it. Try again.', { tone: 'problem' }); }
+        } catch (problem) { showToast(errorText(problem) || 'Couldn’t add it. Try again.', { tone: 'problem' }); }
       },
     }, requestsOn ? { label: 'Open requests', run: () => setRequesting(true) } : openRoom] });
   }, [api, workspaceId, request, setMixData, roomsPlace, requestsOn]);

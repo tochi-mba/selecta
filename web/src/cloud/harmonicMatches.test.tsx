@@ -1,9 +1,10 @@
+import type { Request } from '../api';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import type { MediaResolver, ResolvedTrack } from '../media';
 import { fakeBackend } from '../test/backend';
-import { forgetAccountMeasured, type Request } from './accountFacts';
+import { forgetAccountMeasured } from './accountFacts';
 import { ACCOUNT_BASE, accountDiscoveries } from './accountDiscoveries';
 import { BrowserHarmonicMatches } from './BrowserHarmonicMatches';
 import { discoveriesFamily, type AccountProgress, type BrowserDiscovery, type ChordAudition, type DiscoverySong, type ProfileProgress } from './deviceMusicDiscoveries';

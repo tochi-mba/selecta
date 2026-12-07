@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Api } from './api';
 import { configureConnection, getConnection } from './connection';
@@ -18,7 +19,7 @@ describe('one request that got no answer', () => {
     configureConnection({ reset: true, probe: async () => true });
     const failure = await resilient(blocked, { baseMs: 1, readTimeoutMs: 0 })('/account/lucy', { method: 'PUT', body: '{}' }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(NotReachedError);
-    expect((failure as Error).message).toBe(NOT_REACHED);
+    expect(errorText(failure)).toBe(NOT_REACHED);
     expect(plainMessage(failure)).toBe('SelectaDJ couldn’t be reached. Try again.');
     expect(plainMessage(failure)).not.toMatch(/offline/i);
     // the connection state is not flipped: nothing else on the page stops working
