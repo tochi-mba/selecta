@@ -8,7 +8,8 @@ import { carryOnCount, carryOnLabel, chipWords } from './uploadPageWords';
 import { pipelineChipRest, stagesOf } from './uploadStages';
 import { usePipeline } from './UploadPipeline';
 import { useReadiness } from './uploadReadiness';
-import { bindUploads, carryOn, markSeen, scopeOf, stopUploads, useUploadRun } from './uploadRun';
+import { bindUploads, carryOn, markSeen, stopUploads, useUploadRun } from './uploadRun';
+import { scopeOf } from './uploadRunState';
 import './uploadPage.css';
 
 /** Where Upload music lives (shell/manifest.ts). */

@@ -2,7 +2,8 @@
 // blocklist, with the server's empty-pool refusal named by zone.
 
 import { useState } from 'react';
-import { Problem, Skeleton } from '../../ui/controls';
+import { Problem } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { showToast } from '../../ui/toasts';
 import { businessOn, useBusiness } from '../context';
 import { VENUE_COPY } from '../copy/venue';

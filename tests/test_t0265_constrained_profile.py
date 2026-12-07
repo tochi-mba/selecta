@@ -43,7 +43,7 @@ from helpers import song_from_track
 from synth import make_track
 from selecta.analysis.song import Cue
 from selecta.render.engine import render
-from selecta.styles.blend import bass_swap_blend
+from selecta.planner_core.recipes.blend import bass_swap_blend
 work, stop, out = Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
 a = song_from_track(work, "a", make_track(bpm=120, bars=48, seed=1))
 b = song_from_track(work, "b", make_track(bpm=123, bars=48, seed=2))

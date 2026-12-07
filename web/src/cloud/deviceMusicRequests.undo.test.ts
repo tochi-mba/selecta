@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MixData, MixItem, Request } from '../api';
-import type { RequestRow } from '../views/Requests';
+import type { RequestRow } from '../views/requestWords';
 import type { PlayableSong } from './deviceMusicMixes';
 import { requestsFamily, type RoomRequest } from './deviceMusicRequests';
 

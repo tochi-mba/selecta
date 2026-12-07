@@ -50,7 +50,7 @@ export type StemStretcher = (channels: Float32Array[], sampleRate: number, ramp:
 const STEM_SEAM_MOVES: readonly StemMoveName[] = STEM_MOVE_NAMES;
 export const isStemMove = (move: string | null | undefined): move is StemMoveName => STEM_SEAM_MOVES.includes(move as StemMoveName);
 
-/** Local weights for the normal move a stem move competes with (src/selecta/planner/vibes.py
+/** Local weights for the normal move a stem move competes with (src/selecta/planner_core/vibes.py
  * MOVE_WEIGHTS, balanced vibe). Moves balanced leaves out take their weight from another vibe
  * (cut_on_one: punchy), or a small one (reverb_wash, a plain blend), so they can still win. */
 export const NORMAL_MOVE_WEIGHTS: Readonly<Record<string, number>> = {

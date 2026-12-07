@@ -1,8 +1,8 @@
 """A zone's weekly programme of dayparts, turned into inputs for the existing planner.
 
 This module is the only adapter between a programme and the planner (ADR-0444). It never plans
-a set itself: a block's arc becomes the `custom` curve given to `planner.arc.target_energy`, its
-vibe and crates choose the pool, and its mix language and stems go where `session.Steering`
+a set itself: a block's arc becomes the `custom` curve given to `planner_core.arc.target_energy`,
+its vibe and crates choose the pool, and its mix language and stems go where `session.Steering`
 carries them today. Block boundaries are energy targets reached over a lead-in, landed on the
 planned transition nearest the boundary, and joined by a direct pair, a bridge song or the echo
 out from `planner/choose.py`, never a hard cut.
@@ -19,17 +19,17 @@ from types import MappingProxyType
 from typing import Any
 
 from selecta.analysis.song import SongInfo
-from selecta.planner import arc
-from selecta.planner.beam import MOVE_NAMES
 from selecta.planner.choose import (
     Candidate,
     enumerate_candidates,
     fallback_candidate,
     styles_for_language,
 )
-from selecta.planner.vibes import BY_KEY as VIBES_BY_KEY
+from selecta.planner_core import arc
+from selecta.planner_core.beam import MOVE_NAMES
+from selecta.planner_core.recipes import all_recipes
+from selecta.planner_core.vibes import BY_KEY as VIBES_BY_KEY
 from selecta.session import Steering
-from selecta.styles import all_recipes
 
 # The values `session.steer` accepts. session.py keeps them inline, so they are mirrored here and
 # a test checks them against `steer` itself.
@@ -346,7 +346,7 @@ class PlannerInputs:
 
     @property
     def plan_set_kwargs(self) -> dict[str, Any]:
-        """Keyword arguments for `planner.beam.plan_set` (and `vibes.build_vibe`)."""
+        """Keyword arguments for `planner_core.beam.plan_set` (and `vibes.build_vibe`)."""
         return {
             "mix_language": self.mix_language,
             "stems": self.stems,
@@ -402,7 +402,7 @@ def planner_inputs(
 
 def target_at(inputs: PlannerInputs, progress: float) -> float:
     """The block's energy target at `progress` (0..1 through its window), from
-    `planner.arc.target_energy`, moved by staff steering."""
+    `planner_core.arc.target_energy`, moved by staff steering."""
     base = arc.target_energy(progress, inputs.arc_preset, inputs.custom_curve)
     return max(0.0, min(1.0, base + inputs.energy_offset * ENERGY_STEP))
 

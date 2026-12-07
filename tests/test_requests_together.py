@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 import selecta.request_planner as planner
-from selecta.planner.memory import SeamMemory
+from selecta.planner_core.memory import SeamMemory
 from selecta.request_planner import PairBook, bridge_options, proposals, same_song
 
 

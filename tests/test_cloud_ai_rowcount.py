@@ -1,6 +1,6 @@
 """Lucy's guarded writes answer from RETURNING, never from `rowcount` (ADR-0404).
 
-psycopg can report a statement's row count as -1 (`ai.schema.insert_ignore` met it under
+psycopg can report a statement's row count as -1 (`persistence.insert_ignore` met it under
 SQLAlchemy 2.1). Each guarded UPDATE here says whether it changed a row; with `rowcount` faked to
 -1 for every statement, they must still admit, refund, renew and close exactly as before.
 """

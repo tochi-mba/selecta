@@ -10,7 +10,7 @@ from mix_helpers import _two_songs
 from selecta import db, mix
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.mix import chain_with_room, settle_chain, with_room
-from selecta.planner.memory import SeamMemory
+from selecta.planner_core.memory import SeamMemory
 from selecta.seams import SeamRequest, SeamStore, _bar_cue_render, request_from
 
 
@@ -285,7 +285,7 @@ def test_not_having_room_says_nothing_about_whether_two_songs_work():
 
 
 def memory_rules():
-    from selecta.planner.memory import RULES_VERSION
+    from selecta.planner_core.memory import RULES_VERSION
 
     return RULES_VERSION
 

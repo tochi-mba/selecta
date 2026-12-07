@@ -16,8 +16,8 @@ What the server can't do, and the local app can, is said in the result (`skipped
   licence register keeps from loading in cloud mode while it is under review
   (`modes/model_allowlist.json`), and word moves also need synced lyrics, which Cloud doesn't
   fetch (doc 10 §10.5);
-- the local memory of rated seams (`planner.memory.SeamMemory`) and the moves the rest of the mix
-  already used: the server starts each seam with no ratings and an empty count.
+- the local memory of rated seams (`planner_core.memory.SeamMemory`) and the moves the rest of
+  the mix already used: the server starts each seam with no ratings and an empty count.
 """
 
 from __future__ import annotations

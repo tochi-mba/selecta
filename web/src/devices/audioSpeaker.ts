@@ -1,4 +1,4 @@
-import type { Position, Speaker } from './usePlaybackDevice';
+import type { Position, Speaker } from './playbackWire';
 
 // A speaker made from one <audio> element and a list of songs. `source(index)` gives the URL of
 // song `index` (or null past the end). Stopping fades the volume out over `fadeMs`, so a device

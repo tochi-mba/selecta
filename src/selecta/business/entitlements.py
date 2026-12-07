@@ -37,7 +37,6 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.business.commercial_audit import audit, notice
 from selecta.business.commercial_facts import (
     BILLING_ROLES,
@@ -52,7 +51,7 @@ from selecta.business.commercial_schema import (
     biz_usage_counters,
     biz_venue_billing,
 )
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 GB = 1_000_000_000
 BASE_STORAGE_BYTES = 250 * GB

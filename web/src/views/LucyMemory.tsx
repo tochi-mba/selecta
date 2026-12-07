@@ -6,7 +6,8 @@ import { problemKind } from '../api';
 import { lucy } from '../lucy/client';
 import type { LucyStatus, Memory, MemoryFact, MemoryKind } from '../lucy/types';
 import { humanize, valueWords, whenWords } from '../lucy/words';
-import { Action, Problem, Skeleton } from '../ui/controls';
+import { Action, Problem } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { words } from '../copy';
 
 /** What Lucy remembers, where each thing came from and how sure it is, and a way to change or forget

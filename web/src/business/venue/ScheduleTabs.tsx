@@ -3,7 +3,8 @@
 // someone else made is never overwritten silently.
 
 import { useEffect, useState } from 'react';
-import { Action, Skeleton, Status } from '../../ui/controls';
+import { Action, Status } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { showToast } from '../../ui/toasts';
 import { useBusiness } from '../context';
 import { VENUE_COPY } from '../copy/venue';

@@ -29,13 +29,12 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.business import isrc as isrc_mod
 from selecta.business.commercial_audit import audit
 from selecta.business.commercial_facts import MANAGER_ROLES, OrgFacts
 from selecta.business.commercial_schema import biz_org_settings, biz_play_log
 from selecta.business.errors import BusinessError
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 SOURCES = frozenset({"schedule", "staff", "request"})
 DEFAULT_RETENTION_DAYS = 1095

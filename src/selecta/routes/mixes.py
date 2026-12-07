@@ -164,7 +164,7 @@ def add_routes(app, ctx) -> None:
 
     @app.get("/api/vibes")
     def vibes() -> list[dict]:
-        from selecta.planner.vibes import candidate_vibes, describe
+        from selecta.planner_core.vibes import candidate_vibes, describe
 
         with connect() as conn:
             songs, traits = library_now(conn)
@@ -184,7 +184,7 @@ def add_routes(app, ctx) -> None:
         expected_order: str | None = None,
         first: bool = False,
     ) -> dict:
-        from selecta.planner.vibes import MIN_SONGS, build_vibe, eligible, resolve_vibe
+        from selecta.planner_core.vibes import MIN_SONGS, build_vibe, eligible, resolve_vibe
 
         vibe = resolve_vibe(key)
         if vibe is None:

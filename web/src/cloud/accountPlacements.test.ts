@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MixData, Request } from '../api';
 import { setFlags } from '../flags';
-import type { RequestRow } from '../views/Requests';
+import type { RequestRow } from '../views/requestWords';
 import type { PlayableSong } from './deviceMusicMixes';
 import { ACCOUNT_OFFER, accountPlacements, placingOn } from './accountPlacements';
 import { bridgeWords, making, NO_BRIDGES, requestsFamily } from './deviceMusicRequests';

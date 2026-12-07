@@ -21,7 +21,6 @@ from selecta.arrange import (
     listen,
     repair,
     taste_from,
-    why_it_cant,
 )
 from selecta.audit.checks import AuditReport, VocalSpans, audit, audit_facts, beat_offset
 from selecta.calibration import desktop_gates
@@ -29,8 +28,6 @@ from selecta.config import SAMPLE_RATE, Settings
 from selecta.lyrics.align import Aligner
 from selecta.lyrics.match import LyricLink, SongFacts, discover
 from selecta.planner.choose import enumerate_candidates, tempo_gap
-from selecta.planner.fit import MAX_FOLDED_GAP, folded_gap
-from selecta.planner.memory import SeamMemory
 from selecta.planner.wordreel import (
     line_window,
     locate_phrase,
@@ -41,9 +38,12 @@ from selecta.planner.wordreel import (
 )
 from selecta.planner_core.choose import exits_after
 from selecta.planner_core.chord_answers import Lined, leaving_after, on_the_chords
-from selecta.planner_core.recipes import Recipe
+from selecta.planner_core.fit import MAX_FOLDED_GAP, folded_gap
+from selecta.planner_core.memory import SeamMemory
+from selecta.planner_core.recipes import Recipe, all_recipes
 from selecta.planner_core.recipes.key_move import keyed
 from selecta.planner_core.repair import TIGHTEN, closer, take_step
+from selecta.planner_core.stem_gates import why_it_cant
 from selecta.render.engine import Rendered, SongCache, render
 from selecta.render.intertwine import can_intertwine, intertwine_windows, render_intertwined
 from selecta.render.script import Part, TransitionScript, Warp
@@ -68,7 +68,6 @@ from selecta.studio import (
     render_shape,
     why_no_studio,
 )
-from selecta.styles import all_recipes
 from selecta.styles.wordplay import phrase_roll, vocal_ride, word_blend, word_cut, word_exchange
 
 NAMED_STEM_MOVES = frozenset({"mashup", "acapella_out"})

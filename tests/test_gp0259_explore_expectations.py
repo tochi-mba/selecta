@@ -11,8 +11,8 @@ from helpers import song_from_track
 from mix_helpers import _vibe_library
 from synth import make_track
 
-from selecta.planner import vibes
-from selecta.planner.vibes import (
+from selecta.planner_core import vibes
+from selecta.planner_core.vibes import (
     BY_KEY,
     MIN_SONGS,
     MOVE_WORDS,
@@ -79,7 +79,7 @@ def test_gp0259_02_cards_share_the_same_comparable_fields(tmp_path):
 
 
 def _one_genre_library(tmp_path, count=6):
-    from selecta.planner.vibes import traits_of
+    from selecta.planner_core.vibes import traits_of
 
     track = make_track(bpm=118, bars=64, seed=3)
     songs = []

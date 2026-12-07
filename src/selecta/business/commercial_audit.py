@@ -14,9 +14,8 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.business.commercial_schema import biz_commercial_audit, biz_notices
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 CHANNELS = ("email", "in_app")
 

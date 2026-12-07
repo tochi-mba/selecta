@@ -20,12 +20,12 @@ from selecta import flags
 from selecta.analysis.vocal_sense import singing_spans
 from selecta.config import Settings
 from selecta.planner.choose import enumerate_candidates, fallback_candidate
-from selecta.planner.fit import CLOSE_TEMPO, fold_ratio, folded_gap
-from selecta.planner.memory import _traits_of_pair
 from selecta.planner.wordreel import roll_suits
+from selecta.planner_core.fit import CLOSE_TEMPO, fold_ratio, folded_gap
+from selecta.planner_core.memory import _traits_of_pair
+from selecta.planner_core.recipes.timing import beat_lock
 from selecta.seam_context import pair_facts as _pair_facts
 from selecta.stems import StemWindow
-from selecta.styles.timing import beat_lock
 
 
 def _pair(tmp_path, bpm_a=124.0, bpm_b=124.0, camelot_b="8A", confidence=0.95, bars=48):

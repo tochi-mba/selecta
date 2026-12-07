@@ -2,7 +2,8 @@ import { CSSProperties, useEffect, useState, useSyncExternalStore } from 'react'
 import { feelParts, onFeelChange } from '../feel/root';
 import { useFlags } from '../flags';
 import { storageSpace, type StorageSpace } from '../media';
-import { Skeleton, Status } from '../ui/controls';
+import { Status } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { Icon } from '../ui/Icon';
 import { Meter } from '../ui/Meter';
 import { InstallOffer } from './InstallOffer';

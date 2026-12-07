@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExportJobState } from '../api';
 import { seamStatusWords } from '../lib';
 import { exportStage } from '../views/ExportJobs';
-import { RequestRow, requestWords } from '../views/Requests';
+import { RequestRow, requestWords } from '../views/requestWords';
 import { fs, ROOT } from '../test/sheets';
 
 /**

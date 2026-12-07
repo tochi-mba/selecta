@@ -11,11 +11,11 @@ from synth import make_track
 
 from selecta import db, flags
 from selecta.config import Settings
-from selecta.planner.arc import target_energy
-from selecta.planner.beam import _Riders, handoff_quality
-from selecta.planner.vibes import BY_KEY, traits_of
 from selecta.planner_core import first_listen
+from selecta.planner_core.arc import target_energy
+from selecta.planner_core.beam import _Riders, handoff_quality
 from selecta.planner_core.first_listen import OPENERS, seam_strengths, strong_opening
+from selecta.planner_core.vibes import BY_KEY, traits_of
 
 
 @pytest.fixture(scope="module")
@@ -93,14 +93,14 @@ class _Planned:
 def _fake_planner(monkeypatch, library, asked):
     """A planner that records the start it was given and plans the library's two songs."""
     songs, _traits = library
-    monkeypatch.setattr("selecta.planner.vibes.eligible", lambda _v, _s, _t: songs[:8])
+    monkeypatch.setattr("selecta.planner_core.vibes.eligible", lambda _v, _s, _t: songs[:8])
 
     def build(_vibe, _songs, _traits, _phrases, _count, start, **_more):
         asked.append(start)
         # ids 2 then 1: the two songs the test library holds
         return [_Planned(songs[1]), _Planned(songs[0])], {}
 
-    monkeypatch.setattr("selecta.planner.vibes.build_vibe", build)
+    monkeypatch.setattr("selecta.planner_core.vibes.build_vibe", build)
     monkeypatch.setattr(first_listen, "strong_opening", lambda *_args, **_more: songs[1].id)
     return songs
 

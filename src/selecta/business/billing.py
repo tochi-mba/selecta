@@ -26,7 +26,6 @@ from typing import Any, Protocol
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.billing.stripe_sync import subscription_items
 from selecta.business import dunning
 from selecta.business.billing_catalogue import (
@@ -55,7 +54,7 @@ from selecta.business.commercial_schema import (
     biz_trials,
     biz_venue_billing,
 )
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 PRORATE = "create_prorations"
 NO_PRORATION = "none"

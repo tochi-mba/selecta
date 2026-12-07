@@ -1,4 +1,4 @@
-import type { Features, Hit } from './features';
+import type { Features, Hit } from '../../feel/musicFeatures';
 
 /** Theme colours read from the live tokens (forced colours swap in system colours). */
 export type Brush = {

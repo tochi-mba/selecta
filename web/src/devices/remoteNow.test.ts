@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clock } from '../lib';
 import { advancing, bookOf, entryAt, hasNext, previousTarget, remotePosition, remoteSession, sameProgramme, stateWords, upNext, whereWords, type RemoteSession } from './remoteNow';
-import type { SessionState, SessionView } from './usePlaybackDevice';
+import type { SessionState, SessionView } from './playbackWire';
 
 // The pure rules behind the remote on Listen (flag devices.remote_control).
 

@@ -35,8 +35,8 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.ai.registry import RequestClass, Tier
-from selecta.ai.schema import ai_usage, insert_ignore
-from selecta.persistence import db_now, new_id
+from selecta.ai.schema import ai_usage
+from selecta.persistence import db_now, insert_ignore, new_id
 
 Q, E, P, D = (RequestClass(name) for name in ("quick", "everyday", "planning", "deep_plan"))
 
@@ -166,7 +166,7 @@ def try_start_turn(
         return TurnStart(False, bucket, month, 0, 0)
     _ensure_row(conn, workspace_id, month, bucket)
     # Whether a row changed is read from RETURNING, not `rowcount`, which psycopg can report as
-    # -1 (as `ai.schema.insert_ignore` found).
+    # -1 (as `persistence.insert_ignore` found).
     admitted = (
         conn.execute(
             sa.update(ai_usage)

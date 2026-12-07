@@ -1,7 +1,7 @@
 import type { Request } from '../api';
 import { useEffect, useState } from 'react';
 import { useFlag } from '../flags';
-import { Skeleton } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { Notice, SettingsCard } from './AccountLayout';
 
 // Web lookups for covers and song details (ADR-0478, FL-0478-04, flag `library.art_lookup`). The

@@ -35,10 +35,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.engine import Connection, Engine
 
 from selecta import flags
-from selecta.billing.schema import insert_ignore
 from selecta.identity.route_access import principal_of
 from selecta.identity.tokens import Claims
-from selecta.persistence import db_now, new_id, transaction
+from selecta.persistence import db_now, insert_ignore, new_id, transaction
 from selecta.storage.rights_schema import upload_rights
 
 # Approved by the owner on 2026-11-26. A change of wording is a new version.

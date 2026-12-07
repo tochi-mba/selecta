@@ -10,7 +10,7 @@ import type { Remote } from './useRemote';
 import { askWords, stillAsking, type AskState } from './playOn';
 import { bestHolder, type DeviceHolding } from './controller';
 import { holdingWords } from './ControllerListen';
-import { levelOf, NO_SPEAKER_WORDS } from './usePlaybackDevice';
+import { levelOf, NO_SPEAKER_WORDS } from './playbackWire';
 import { countOf } from '../ui/format';
 import { PlayNoticeLine } from './PlayNoticeLine';
 import type { PlayNotice } from './useWhereToPlay';

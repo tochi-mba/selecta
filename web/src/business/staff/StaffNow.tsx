@@ -2,7 +2,8 @@
 // silent. Check the player is on", with Play here when this tablet can be a speaker) and plan
 // locked ("Terrace isn't playing today", no plan words). Skeleton while the state is unknown.
 
-import { Skeleton, Status } from '../../ui/controls';
+import { Status } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { STAFF_COPY, notTodayWords, pausedByWords, silentWords } from '../copy/staff';
 import { NowPlayingTile, ZoneStatus } from '../components/ZoneStatus';
 import { zoneShownState } from '../state';

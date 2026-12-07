@@ -3,7 +3,8 @@
 // its 5-minute undo. Every time is the venue's own; the server decides the state.
 
 import { useEffect, useState } from 'react';
-import { Action, Problem, Skeleton } from '../../ui/controls';
+import { Action, Problem } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { showToast } from '../../ui/toasts';
 import { useBusiness } from '../context';
 import { HOURS_TAB_COPY as COPY } from '../copy/hours';

@@ -1,7 +1,7 @@
 /** The seam script, ported to the browser tier (ADR-0459, BF-0459-04).
  *
  * The Python engine describes a transition as data (`src/selecta/render/script.py`
- * TransitionScript) and a recipe per move builds one (`src/selecta/styles/blend.py`,
+ * TransitionScript) and a recipe per move builds one (`src/selecta/planner_core/recipes/blend.py`,
  * `exits.py`). This module ports those recipes' semantics onto the bounded ahead-of-time
  * SeamSchedule the browser scheduler plays:
  *  - bass_swap_blend: equal-power gains over 65 percent of the overlap at each end, and one low
@@ -14,7 +14,7 @@
  *    (`exits.py`, with the returns of seamEffects.ts). Both need only A's beat, as in local mode;
  *  - blend: the plain equal-power beatmatched blend of seams.ts;
  *  - tempo_ramp: a short (4-bar) bass-trading overlap with B stretched to A's tempo, then eased
- *    back over 32 beats (styles/blend.py RAMP_LONG_BEATS). Local mode also drifts A toward the
+ *    back over 32 beats (planner_core/recipes/blend.py RAMP_LONG_BEATS). Local mode also drifts A toward the
  *    two songs' geometric mean; the browser keeps A native, as for every stretched seam below;
  *  - drop_swap, hp_tension_cut: a breath or a low-end sweep into a declicked cut on the one;
  *  - vinyl_brake: A's speed and pitch fall together over its last two beats (rate events, the
@@ -32,7 +32,7 @@
  *  - delay_throw needs vocal timing and stems (Tier 3, unsupported) -> a fade;
  *  - a beatmatched blend between songs whose tempos differ needs a stretch. With time_stretch
  *    ready, B enters as a clip stretched to A's tempo without changing its pitch, plays in time
- *    for the whole overlap and eases back to its own tempo over 16 beats (styles/timing.py
+ *    for the whole overlap and eases back to its own tempo over 16 beats (planner_core/recipes/timing.py
  *    beat_lock), then hands over to native B. Local mode splits gaps over 3 percent across both
  *    songs at their geometric mean; the browser stretches B alone to A's tempo for every gap up to
  *    the 8 percent limit, because stretching A would mean swapping the song already playing for
@@ -67,11 +67,11 @@ import {
 
 export const SEAM_SCRIPT_IMPLEMENTATION = 'browser-seam-script-v1';
 export const BEATS_PER_BAR = 4;
-/** `_FADE_SHARE` in src/selecta/styles/blend.py. */
+/** `_FADE_SHARE` in src/selecta/planner_core/recipes/blend.py. */
 export const BLEND_FADE_SHARE = 0.65;
 /** filter_sweep's gain share of the overlap. */
 const SWEEP_FADE_SHARE = 0.35;
-/** `_DECLICK` in src/selecta/styles/exits.py. */
+/** `_DECLICK` in src/selecta/planner_core/recipes/exits.py. */
 export const CUT_DECLICK_SECONDS = 0.008;
 /** Without a stretch the two beat grids drift apart; an overlap may drift at most this much. */
 const MAX_DRIFT_BEATS = 0.125;
@@ -215,11 +215,11 @@ export const AUTO_MIN_BARS = 8;
 /** Below this tempo gap the grids barely drift, so nothing is stretched. */
 const MIN_STRETCH_GAP = 0.0005;
 /** After the overlap, stretched B eases back to its own tempo over this many of its beats
- * (styles/timing.py RAMP_BEATS), or SETTLE_BEATS when the gap is within SETTLED_GAP. */
+ * (planner_core/recipes/timing.py RAMP_BEATS), or SETTLE_BEATS when the gap is within SETTLED_GAP. */
 const STRETCH_RAMP_BEATS = 16;
 const SETTLED_GAP = 0.002;
 const SETTLE_BEATS = 8;
-/** tempo_ramp's longer ease (styles/blend.py RAMP_LONG_BEATS). */
+/** tempo_ramp's longer ease (planner_core/recipes/blend.py RAMP_LONG_BEATS). */
 const TEMPO_RAMP_BEATS = 32;
 /** Native B must still have this much audio left after the handover. */
 const HANDOVER_ROOM_SECONDS = 1;
@@ -228,7 +228,7 @@ export const PHRASE_BARS = 8;
 /** `_next_vocal_room_beats` with vocals unknown (the browser has none) is half a beat, halved. */
 const VOCAL_ROOM = 0.25;
 
-/** The echo_out tail of src/selecta/styles/exits.py `_tail_echo`, with vocals unknown. */
+/** The echo_out tail of src/selecta/planner_core/recipes/exits.py `_tail_echo`, with vocals unknown. */
 export function echoFor(beat: number): EchoSpec {
   return { delaySeconds: beat, feedback: 0.22 + 0.28 * VOCAL_ROOM, wet: 0.16 + 0.24 * VOCAL_ROOM, returnHighpassHz: 300, dampLowpassHz: 6000 };
 }

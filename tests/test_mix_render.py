@@ -22,9 +22,9 @@ from mix_helpers import (
 from selecta import flags
 from selecta.config import Settings
 from selecta.lyrics.lrclib import Line
-from selecta.planner.beam import plan_set, suggest_next
 from selecta.planner.choose import enumerate_candidates
-from selecta.planner.memory import RULES_VERSION, SeamMemory
+from selecta.planner_core.beam import plan_set, suggest_next
+from selecta.planner_core.memory import RULES_VERSION, SeamMemory
 from selecta.seams import SeamRequest, SeamStore
 
 
@@ -61,7 +61,7 @@ def test_a_voice_edge_comes_from_the_singing_itself():
 def test_no_one_move_takes_over_a_mix_even_when_every_song_could_ride(tmp_path):
     from collections import Counter
 
-    from selecta.planner.vibes import BY_KEY, seam_choices
+    from selecta.planner_core.vibes import BY_KEY, seam_choices
 
     planned = _same_songs(tmp_path, 13)
     for item in planned:
@@ -77,7 +77,7 @@ def test_no_one_move_takes_over_a_mix_even_when_every_song_could_ride(tmp_path):
 
 
 def test_builds_of_a_mix_come_out_different(tmp_path):
-    from selecta.planner.vibes import BY_KEY, seam_choices
+    from selecta.planner_core.vibes import BY_KEY, seam_choices
 
     planned = _same_songs(tmp_path, 13)
     runs = {
@@ -133,7 +133,7 @@ def test_a_leftover_request_from_the_last_mix_waits_behind_the_active_one(tmp_pa
 
 
 def test_a_mix_from_a_few_artists_still_reaches_its_length(tmp_path):
-    from selecta.planner.vibes import BY_KEY, build_vibe
+    from selecta.planner_core.vibes import BY_KEY, build_vibe
 
     songs, traits = _vibe_library(tmp_path)
     for i, song in enumerate(songs):
@@ -224,8 +224,8 @@ def test_a_steady_beat_gap_is_closed_with_a_second_take(tmp_path):
 
 
 def test_a_warning_counts_against_a_move_and_its_songs(tmp_path):
-    from selecta.planner.memory import SeamMemory
-    from selecta.planner.vibes import BY_KEY, _moves_that_fit
+    from selecta.planner_core.memory import SeamMemory
+    from selecta.planner_core.vibes import BY_KEY, _moves_that_fit
 
     a, b = _two_songs(tmp_path)
     clean = dict(_moves_that_fit(BY_KEY["pick"], a, b, SeamMemory()))
@@ -235,7 +235,7 @@ def test_a_warning_counts_against_a_move_and_its_songs(tmp_path):
 
 
 def test_a_shaky_beat_grid_lowers_how_good_a_handoff_looks(tmp_path):
-    from selecta.planner.beam import _Riders, handoff_quality
+    from selecta.planner_core.beam import _Riders, handoff_quality
 
     a, b = _two_songs(tmp_path)
     a.grid_confidence = b.grid_confidence = 0.98
@@ -247,7 +247,7 @@ def test_a_shaky_beat_grid_lowers_how_good_a_handoff_looks(tmp_path):
 
 
 def test_a_song_is_recommended_for_how_it_hands_over_on_both_sides(tmp_path):
-    from selecta.planner.beam import rank_candidates
+    from selecta.planner_core.beam import rank_candidates
 
     before = _song(tmp_path, "before", "Before", bpm=120.0, camelot="8A")
     after = _song(tmp_path, "after", "After", bpm=120.0, camelot="8A")
@@ -258,7 +258,7 @@ def test_a_song_is_recommended_for_how_it_hands_over_on_both_sides(tmp_path):
 
 
 def test_recommendations_keep_to_the_mix_and_away_from_nearby_artists(tmp_path):
-    from selecta.planner.beam import rank_candidates
+    from selecta.planner_core.beam import rank_candidates
 
     before = _song(tmp_path, "before", "Before", bpm=120.0, camelot="8A")
     one = _song(tmp_path, "one", "One", bpm=120.0, camelot="8A")
@@ -285,7 +285,7 @@ def test_bigger_and_calmer_think_about_the_next_song_too(tmp_path):
 
 
 def test_suggestions_say_what_will_happen(tmp_path):
-    from selecta.planner.beam import rank_candidates
+    from selecta.planner_core.beam import rank_candidates
 
     now = _song(tmp_path, "now", "Now", bpm=120.0, camelot="8A")
     apart = _song(tmp_path, "apart", "Apart", bpm=100.0, camelot="8A")
@@ -298,7 +298,7 @@ def test_suggestions_say_what_will_happen(tmp_path):
 
 
 def test_what_went_well_is_wanted_more_and_what_didnt_not_at_all():
-    from selecta.planner.memory import SeamMemory
+    from selecta.planner_core.memory import SeamMemory
 
     known = SeamMemory(
         liked={(1, 2, "filter_sweep")},
@@ -317,7 +317,7 @@ def test_what_went_well_is_wanted_more_and_what_didnt_not_at_all():
 def test_taste_moves_slowly_with_ratings():
     from collections import Counter
 
-    from selecta.planner.memory import SeamMemory
+    from selecta.planner_core.memory import SeamMemory
 
     assert SeamMemory().taste("echo_out") == 1.0
     one = SeamMemory(bad_moves=Counter({"echo_out": 1})).taste("echo_out")
@@ -330,7 +330,7 @@ def test_taste_moves_slowly_with_ratings():
 def test_a_songs_record_rises_and_falls():
     from collections import Counter
 
-    from selecta.planner.memory import SeamMemory
+    from selecta.planner_core.memory import SeamMemory
 
     known = SeamMemory(
         clean_songs=Counter({1: 4, 3: 1}),
@@ -343,7 +343,7 @@ def test_a_songs_record_rises_and_falls():
 
 
 def test_a_plan_prefers_a_hand_over_it_knows_works(tmp_path):
-    from selecta.planner.memory import SeamMemory
+    from selecta.planner_core.memory import SeamMemory
 
     first = _song(tmp_path, "a", "First")
     usual = _song(tmp_path, "b", "Second")
@@ -355,7 +355,7 @@ def test_a_plan_prefers_a_hand_over_it_knows_works(tmp_path):
 
 
 def test_a_plan_avoids_a_hand_over_the_listener_rated_bad(tmp_path):
-    from selecta.planner.memory import SeamMemory
+    from selecta.planner_core.memory import SeamMemory
 
     first = _song(tmp_path, "a", "First")
     disliked = _song(tmp_path, "b", "Second")
@@ -366,7 +366,7 @@ def test_a_plan_avoids_a_hand_over_the_listener_rated_bad(tmp_path):
 
 
 def test_a_better_order_is_found_by_swapping_songs(tmp_path):
-    from selecta.planner.beam import PlannedSong, best_order
+    from selecta.planner_core.beam import PlannedSong, best_order
 
     songs = [_song(tmp_path, f"s{i}", f"Artist {i}") for i in range(4)]
     a, b, c, d = songs
@@ -385,7 +385,7 @@ def test_a_better_order_is_found_by_swapping_songs(tmp_path):
 
 
 def test_a_better_order_still_keeps_artists_apart(tmp_path):
-    from selecta.planner.beam import PlannedSong, best_order
+    from selecta.planner_core.beam import PlannedSong, best_order
 
     a = _song(tmp_path, "a", "One")
     b = _song(tmp_path, "b", "Two")
@@ -402,7 +402,7 @@ def test_a_better_order_still_keeps_artists_apart(tmp_path):
 
 
 def test_a_jump_nothing_can_bridge_counts_against_a_pair(tmp_path):
-    from selecta.planner.beam import _Riders, handoff_quality
+    from selecta.planner_core.beam import _Riders, handoff_quality
 
     worship = _song(tmp_path, "w", "Worship", bpm=96.0, camelot="7A")
     morale = _song(tmp_path, "m", "Morale", bpm=139.0, camelot="9A")
@@ -417,8 +417,8 @@ def test_a_jump_nothing_can_bridge_counts_against_a_pair(tmp_path):
 
 
 def test_suggestions_lead_with_what_is_known(tmp_path):
-    from selecta.planner.beam import rank_candidates
-    from selecta.planner.memory import SeamMemory
+    from selecta.planner_core.beam import rank_candidates
+    from selecta.planner_core.memory import SeamMemory
 
     now = _song(tmp_path, "now", "Now", bpm=120.0, camelot="8A")
     usual = _song(tmp_path, "usual", "Usual", bpm=120.0, camelot="8A")
@@ -440,7 +440,7 @@ def test_suggestions_lead_with_what_is_known(tmp_path):
 
 
 def test_bigger_and_calmer_use_what_is_known(tmp_path):
-    from selecta.planner.memory import SeamMemory
+    from selecta.planner_core.memory import SeamMemory
 
     current = _song(tmp_path, "now", "Now")
     usual = _song(tmp_path, "usual", "Usual")
@@ -451,7 +451,7 @@ def test_bigger_and_calmer_use_what_is_known(tmp_path):
 
 
 def test_the_render_skips_what_is_known_to_fail_and_starts_with_what_works(tmp_path, monkeypatch):
-    from selecta.planner.memory import SeamMemory
+    from selecta.planner_core.memory import SeamMemory
 
     store = SeamStore(Settings(tmp_path))
     a, b = _two_songs(tmp_path)
@@ -614,7 +614,7 @@ def test_a_clean_cut_is_kept_over_a_near_miss(tmp_path, monkeypatch):
 
 
 def test_the_ratings_steer_what_gets_planned(tmp_path):
-    from selecta.planner.beam import ratings_lean
+    from selecta.planner_core.beam import ratings_lean
 
     a = _song(tmp_path, "a", "A", bpm=120.0, camelot="8A")
     close = _song(tmp_path, "b", "B", bpm=122.0, camelot="9A")
@@ -638,7 +638,7 @@ def test_a_four_bar_overlap_is_a_last_choice(tmp_path):
 
 
 def test_rolls_only_go_where_they_were_liked(tmp_path):
-    from selecta.planner.vibes import _word_move_suits
+    from selecta.planner_core.vibes import _word_move_suits
 
     a = _song(tmp_path, "a", "A", bpm=120.0, camelot="8A")
     near = _song(tmp_path, "b", "B", bpm=128.0, camelot="9A")

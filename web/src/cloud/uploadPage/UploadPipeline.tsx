@@ -16,7 +16,8 @@ import {
   albumsOf, duplicatesOf, duplicateWords, goingIn, initialsOf, nowSending, pipelineHeadline, problemsOf, readyCount, readyWords, stagesOf, stageWords, timeLeftWords,
   tintOf, type Album, type Problem, type ReadyBook,
 } from './uploadStages';
-import { answerDuplicates, carryOn, clearList, removeItems, retryFailed, stopUploads, type RunSnapshot } from './uploadRun';
+import { answerDuplicates, carryOn, clearList, removeItems, retryFailed, stopUploads } from './uploadRun';
+import { type RunSnapshot } from './uploadRunState';
 
 // Upload music once a run has begun (`cloud.upload_pipeline`): one card that says what is being
 // added, about how long sending has left and that it carries on away from the page, with Pause and

@@ -1,16 +1,8 @@
 import type { Api } from '../cloud/api';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  CommandEvent,
-  commandStillValid,
-  HEARTBEAT_MS,
-  PLAYBACK_COMMAND_EVENT,
-  RETRY_CODES,
-  SessionState,
-  Speaker,
-  usePlaybackDevice,
-} from './usePlaybackDevice';
+import { usePlaybackDevice } from './usePlaybackDevice';
+import { CommandEvent, commandStillValid, HEARTBEAT_MS, PLAYBACK_COMMAND_EVENT, RETRY_CODES, SessionState, Speaker } from './playbackWire';
 
 // ADR-0461 web client: fences on heartbeats, the three "here's where it is now" refusals, and
 // acks that only ever report what this speaker actually did.

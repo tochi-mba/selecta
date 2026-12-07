@@ -4,7 +4,8 @@ import { Status, type StatusKind } from '../../ui/controls';
 import { Truncate } from '../../ui/format';
 import { IconButton } from '../../ui/primitives';
 import { memberWords, percentOf, stateOf } from './uploadPageWords';
-import { removeItem, retryItem, stopItem, type UploadItem } from './uploadRun';
+import { removeItem, retryItem, stopItem } from './uploadRun';
+import { type UploadItem } from './uploadRunState';
 
 // The chosen songs, one line each: name, size and where it is (`cloud.upload_page`). A long list
 // stays usable: it scrolls inside its own frame, a row that did not change is not drawn again, and

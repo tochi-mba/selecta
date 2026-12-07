@@ -5,7 +5,7 @@ import type { FlagId } from '../flags';
 import type { MediaResolver, MediaStore, SourceBook } from '../media';
 import type { NowState } from '../player';
 import { describeRoute, destinationOf, DESTINATIONS, type MoreDestination, type MoreDestinationId, type ShellRoute } from '../shell/manifest';
-import { Skeleton } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { Mixes } from '../views/Mixes';
 import { Now } from '../views/Now';
 import { CurrentMix } from '../views/CurrentMix';

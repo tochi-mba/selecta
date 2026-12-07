@@ -10,7 +10,7 @@ from synth import make_track
 from selecta import db, mix
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.lyrics.lrclib import Line
-from selecta.planner.memory import RULES_VERSION
+from selecta.planner_core.memory import RULES_VERSION
 from selecta.seams import CannotRender, SeamRequest, SeamStore
 
 
@@ -64,7 +64,7 @@ def client(tmp_path):
 
 
 def _vibe_library(tmp_path):
-    from selecta.planner.vibes import traits_of
+    from selecta.planner_core.vibes import traits_of
 
     track = make_track(bpm=120, bars=64, seed=1)
     songs = []
@@ -103,7 +103,7 @@ def _report(*checks):
 
 
 def _same_songs(tmp_path, count):
-    from selecta.planner.beam import PlannedSong
+    from selecta.planner_core.beam import PlannedSong
 
     track = make_track(bpm=120, bars=64, seed=1)
     songs = []

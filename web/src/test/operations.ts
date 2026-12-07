@@ -1,5 +1,5 @@
 import { ApiError, ExportJob, ExportJobState, Jobs, SeamState } from '../api';
-import type { RequestRow } from '../views/Requests';
+import type { RequestRow } from '../views/requestWords';
 
 /**
  * T0012: one shared set of operation fixtures for tests. Every kind of long-running work the app shows

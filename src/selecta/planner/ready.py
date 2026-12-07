@@ -18,7 +18,7 @@ import soundfile as sf
 
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE
 from selecta.mix import LAST_EXIT, SHORTEST_STAY, SHORTEST_STAY_LATE_ON
-from selecta.planner.memory import RULES_VERSION
+from selecta.planner_core.memory import RULES_VERSION
 from selecta.seam_kinds import STUDIO_SESSION, SeamRequest
 
 

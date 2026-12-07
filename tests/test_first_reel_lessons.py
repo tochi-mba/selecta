@@ -10,12 +10,12 @@ from selecta.analysis.song import Cue
 from selecta.audit import checks
 from selecta.lyrics.lrclib import Line
 from selecta.planner.choose import choose_transition, enumerate_candidates
-from selecta.planner.fit import TimbreSpace, folded_gap, level_step
+from selecta.planner_core.fit import TimbreSpace, folded_gap, level_step
+from selecta.planner_core.recipes.blend import bass_swap_blend, tempo_ramp
+from selecta.planner_core.recipes.exits import delay_throw, echo_out, reverb_wash
 from selecta.planner_core.shaping import shape_for
 from selecta.render import dsp
 from selecta.render.engine import render
-from selecta.styles.blend import bass_swap_blend, tempo_ramp
-from selecta.styles.exits import delay_throw, echo_out, reverb_wash
 
 
 def _cue(song, bar, kind="test"):

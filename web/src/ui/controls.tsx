@@ -12,7 +12,6 @@ import { INDICATOR_CLASS } from '../feel/indicator';
 import { growFrom, staggerIn, useListHighlight } from './primitives';
 import { dragToClose } from './sheetDrag';
 import { tick } from '../feel/haptics';
-export { Skeleton } from './Skeleton';
 
 /** How long the drawn tick shows after an Action finishes, before its label comes back (ADR-0477). */
 const DONE_MS = 900;

@@ -1,5 +1,5 @@
 import { errorText } from '../errors';
-import type { Position, Speaker } from '../devices/usePlaybackDevice';
+import type { Position, Speaker } from '../devices/playbackWire';
 import type { ResolvedTrack } from '../media/resolve';
 import { buildGraph, EngineGraph } from './graph';
 import { installLimiter, InstallLimiterOptions, LimiterInstall } from './limiter';

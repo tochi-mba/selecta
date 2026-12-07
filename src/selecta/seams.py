@@ -22,16 +22,16 @@ from pathlib import Path
 
 from selecta import db, flags, jobs, seam_mirror
 from selecta.analysis.song import SongInfo, load_song
-from selecta.arrange import can_arrange
 from selecta.audit.checks import AuditReport
 from selecta.cache_care import write_flac_atomically
 from selecta.config import SAMPLE_RATE, Settings
 from selecta.eta import JobClock, combine
 from selecta.lyrics.align import Aligner
 from selecta.planner.choose import choose_transition, heard_seam
-from selecta.planner.memory import RULES_VERSION, SeamMemory
 from selecta.planner.wordreel import CannotTrust, modes_for, ride_lines
 from selecta.planner_core.chord_answers import leaving_after
+from selecta.planner_core.memory import RULES_VERSION, SeamMemory
+from selecta.planner_core.stem_gates import can_arrange
 from selecta.render.engine import Rendered, SongCache, in_context
 from selecta.scheduling.policy import LATER, LINE, MIX, PREPARING, REQUEST, URGENT, Lane, from_rank
 from selecta.seam_context import pair_facts

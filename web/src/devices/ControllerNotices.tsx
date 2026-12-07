@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Sheet } from '../ui/controls';
-import type { Alternative, HeldPress, Notices, SessionState } from './usePlaybackDevice';
+import type { Alternative, HeldPress, Notices, SessionState } from './playbackWire';
 
 // What a controller is told about presses that did not simply happen (ADR-0461):
 // - presses waiting for an offline speaker, and the ones dropped instead of applied late

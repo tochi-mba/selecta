@@ -20,12 +20,7 @@ from selecta import flags
 from selecta.admin import state as emergency_state
 from selecta.authz.roles import WorkspaceAction
 from selecta.billing import live_prices, offers, stripe_sync
-from selecta.billing.schema import (
-    checkout_consents,
-    insert_ignore,
-    stripe_customers,
-    subscriptions,
-)
+from selecta.billing.schema import checkout_consents, stripe_customers, subscriptions
 from selecta.billing.stripe_sync import PricePlan, StripeRefused, parse_price_map
 from selecta.billing.webhooks import (
     HttpStripeClient,
@@ -37,7 +32,7 @@ from selecta.billing.webhooks import (
 )
 from selecta.identity.route_access import allowed_principal
 from selecta.identity.tokens import Claims
-from selecta.persistence import db_now, new_id, transaction
+from selecta.persistence import db_now, insert_ignore, new_id, transaction
 
 
 class CheckoutRequest(BaseModel):

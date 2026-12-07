@@ -15,10 +15,10 @@ from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.eval.ratings import results, save_rating
 from selecta.lyrics.lrclib import Line
 from selecta.lyrics.match import SongFacts, discover, normalise
-from selecta.planner.arc import feasible_curve, target_energy
 from selecta.planner.choose import styles_for_language
+from selecta.planner_core.arc import feasible_curve, target_energy
+from selecta.planner_core.recipes import all_recipes
 from selecta.session import get_steering, steer
-from selecta.styles import all_recipes
 
 
 def connection(path: Path) -> sqlite3.Connection:

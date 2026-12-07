@@ -1,4 +1,4 @@
-/** Choosing a stem move: src/selecta/planner/vibes.py `_moves_that_fit` and `_choose_move`.
+/** Choosing a stem move: src/selecta/planner_core/vibes.py `_moves_that_fit` and `_choose_move`.
  *
  * Each stem move that fits gets local mode's weight for the steering setting, then the mix's
  * history scales it: a move over its MAX_SHARE of the mix's seams drops to OVER_SHARE, each use

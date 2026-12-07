@@ -27,7 +27,6 @@ import { liveMergeOn } from './liveMergeFlag';
 //   seek and volume act on this device at once. When the connection is back it reconciles with
 //   /playback/reconnect; if another device took over meanwhile it stops here and says so.
 
-export * from './playbackWire';
 /** Said on a speaker whose page reloaded (or was discarded and came back) while it played. */
 /** The browser says this page has had no press since it loaded (where it can say at all). */
 const soundKnownBlocked = () => typeof navigator !== 'undefined' && 'userActivation' in navigator && !soundAllowedHere();

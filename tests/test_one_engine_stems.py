@@ -18,7 +18,7 @@ from selecta import seam_making as seam_module
 from selecta.audit.checks import AuditReport, Check
 from selecta.config import SAMPLE_RATE, Settings
 from selecta.lyrics.align import Word
-from selecta.planner.memory import SeamMemory
+from selecta.planner_core.memory import SeamMemory
 from selecta.render import dsp, limit_span
 from selecta.render.engine import SongCache
 from selecta.render.engine import render as engine_render

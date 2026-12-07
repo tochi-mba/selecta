@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createFeatureTracker, type Features } from './visualizer/features';
+import { createFeatureTracker, type Features } from '../feel/musicFeatures';
 import {
   createVisualState, migrateSpectrumShape, paintVisualFrame, RETIRED_SPECTRUM_SHAPES,
   SPECTRUM_MODES, type SpectrumShape,

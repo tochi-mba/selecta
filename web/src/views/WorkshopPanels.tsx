@@ -7,7 +7,8 @@ import { answerWithin, ApiError, Client, FolderCheck, Folders, Jobs, Storage } f
 import { useApi } from '../requestContext';
 import { gb, storageWords } from '../lib';
 import { PageLink } from '../shell/PageLink';
-import { Action, Dialog, Problem, Skeleton, Status } from '../ui/controls';
+import { Action, Dialog, Problem, Status } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { CopyButton } from '../ui/CopyButton';
 import { Field, Slider } from '../ui/primitives';
 import { useVisiblePoll } from '../ui/useVisiblePoll';

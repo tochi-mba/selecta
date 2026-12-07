@@ -2,7 +2,8 @@ import type { Api } from '../cloud/api';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
-import { SessionState, Speaker, usePlaybackDevice } from './usePlaybackDevice';
+import { usePlaybackDevice } from './usePlaybackDevice';
+import { SessionState, Speaker } from './playbackWire';
 
 // cloud.live_merge on a remote speaker: another device changes the session's programme (a song
 // removed before the playing one, or the playing one itself). The speaker follows the session by

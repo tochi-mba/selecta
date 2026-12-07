@@ -6,7 +6,7 @@
 
 import { errorText } from '../../errors';
 import { useState } from 'react';
-import { Skeleton } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { CopyButton } from '../../ui/CopyButton';
 import { LoadFailed } from '../components/LoadFailed';

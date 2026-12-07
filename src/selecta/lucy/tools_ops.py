@@ -303,7 +303,7 @@ def _evaluate(run) -> list[dict]:
 
 
 def _bridges(run) -> list[Track]:
-    from selecta.planner.beam import rank_candidates
+    from selecta.planner_core.beam import rank_candidates
 
     lib = run.ctx.lib()
     a_items, b_items = list(run.input["a"].items), list(run.input["b"].items)

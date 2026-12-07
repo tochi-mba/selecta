@@ -29,9 +29,9 @@ from selecta.planner.choose import (
     heard_seam,
     tempo_gap,
 )
-from selecta.planner.fit import MAX_FOLDED_GAP, TimbreSpace, folded_gap
 from selecta.planner.wordreel import WordTake
 from selecta.planner_core.first_listen import lead_artist
+from selecta.planner_core.fit import MAX_FOLDED_GAP, TimbreSpace, folded_gap
 from selecta.render.engine import SongCache, in_context
 
 DEFAULT_MIX = (

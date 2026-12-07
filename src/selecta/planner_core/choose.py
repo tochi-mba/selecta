@@ -49,11 +49,7 @@ from selecta.planner_core.fit import (
     timbre_window_similarity,
 )
 from selecta.planner_core.harmony import HARMONY_LIMIT, excess_roughness
-from selecta.planner_core.move_fit import (  # noqa: F401  kept importable from here
-    _MOVE_FAMILY,
-    LOOP_ROOM_FIT,
-    RAP_BLEND_COST,
-    TEMPO_BRIDGE_FIT,
+from selecta.planner_core.move_fit import (
     _context_move_bonus,
     _fresh_first,
     _style_fit,
@@ -63,7 +59,6 @@ from selecta.planner_core.moves import move_on, sense_on
 from selecta.planner_core.playbooks import Playbook, pair_playbook
 from selecta.planner_core.recipes import Recipe, Room, all_recipes
 from selecta.planner_core.recipes.timing import tempo_gap
-from selecta.planner_core.repair import MAX_REPAIRS  # noqa: F401  the loop's default, kept here
 from selecta.planner_core.rhythm import (
     DRUM_CLASH_COST,
     ONE_DRUMMER_COST,

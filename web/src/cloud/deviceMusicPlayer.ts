@@ -16,7 +16,8 @@ import type { SeamRecord, SeamSettingsLike } from '../dsp/seamProvider';
 /** A scheduled seam and the two songs (by id) it joined when it was planned. */
 export type PlayedRecord = SeamRecord & { pair?: readonly [number | null, number | null] };
 import { playbackStatusText, type PlaybackStatus } from '../copy';
-import { extrapolate, levelOf, Position, SessionView, StartAt, usePlaybackDevice } from '../devices/usePlaybackDevice';
+import { usePlaybackDevice } from '../devices/usePlaybackDevice';
+import { extrapolate, levelOf, Position, SessionView, StartAt } from '../devices/playbackWire';
 import type { BrowserSpeaker, EngineState } from '../engine';
 import { workerCalibrationState, type WorkerCalibration } from '../dsp/budget';
 import { mediaDeviceId } from './ConnectMusic';
@@ -514,8 +515,6 @@ export type EngineStarter = (
   /** Told each time the engine has decoded a song to play (engine/speakerAdapter.ts decoded). */
   decoded?: (id: number | string, buffer: AudioBuffer) => void,
 ) => Promise<{ speaker: BrowserSpeaker; refusal: string | null } | { speaker: null; refusal: string }>;
-
-export { startBrowserEngine } from './browserEngineStarter';
 
 /** How many scheduled seams the hook remembers for surfaces and tests. */
 const SEAMS_KEPT = 128;

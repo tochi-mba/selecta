@@ -126,7 +126,7 @@ def test_every_keyframe_animation_has_an_owner_states_and_interruption_rule():
 def test_start_a_mix_returns_a_set_that_opens_on_the_chosen_song(tmp_path):
     from mix_helpers import _vibe_library
 
-    from selecta.planner.vibes import BY_KEY, build_vibe, eligible
+    from selecta.planner_core.vibes import BY_KEY, build_vibe, eligible
 
     songs, traits = _vibe_library(tmp_path)
     vibe = BY_KEY["pick"]

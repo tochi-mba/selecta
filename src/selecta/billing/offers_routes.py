@@ -38,13 +38,13 @@ from selecta.authz.roles import WorkspaceAction
 from selecta.billing import live_prices, offers, party_pass, plans, stripe_sync
 from selecta.billing.api import _misconfigured, _stripe_idempotency
 from selecta.billing.lucy_packs_routes import PackStripeClient, stripe_key
-from selecta.billing.schema import insert_ignore, stripe_customers, subscriptions
+from selecta.billing.schema import stripe_customers, subscriptions
 from selecta.billing.stripe_sync import StripeRefused, StripeUnavailable, load_price_map
 from selecta.coded_error import refuse
 from selecta.flags import cloud_gate
 from selecta.identity.route_access import allowed_principal, principal_of
 from selecta.identity.tokens import Claims
-from selecta.persistence import db_now, transaction
+from selecta.persistence import db_now, insert_ignore, transaction
 
 SUB_ID = re.compile(r"^sub_[A-Za-z0-9]{1,250}$")
 

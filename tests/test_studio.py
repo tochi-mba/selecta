@@ -18,7 +18,7 @@ import selecta.seams as seams_module
 import selecta.studio as studio_module
 from selecta import db, flags
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE, Settings
-from selecta.planner.memory import SeamMemory
+from selecta.planner_core.memory import SeamMemory
 from selecta.planner_core.seam_baseline import SEAM_BASELINE
 from selecta.seams import (
     MOVES,

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from selecta.analysis.key import camelot_distance
 from selecta.analysis.song import SongInfo
-from selecta.planner.fit import folded_gap, level_step
+from selecta.planner_core.fit import folded_gap, level_step
 
 
 def pair_facts(script) -> dict:

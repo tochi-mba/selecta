@@ -11,8 +11,8 @@ import selecta.request_planner as planner
 import selecta.seam_worker as worker
 from selecta import db
 from selecta.config import Settings
-from selecta.planner.memory import SeamMemory
 from selecta.planner.prepare import best_transitions, next_transition
+from selecta.planner_core.memory import SeamMemory
 from selecta.request_planner import PairBook
 from selecta.seams import SeamRequest, SeamStore
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { problemKind } from '../api';
 import { mixReadiness } from '../state/readiness';
 import { analysisState, exportState, isSuccess, seamState, WorkState } from '../state/workState';
-import { requestWords } from '../views/Requests';
+import { requestWords } from '../views/requestWords';
 import { songs } from './backend';
 import { EXPORT, jobs, OPERATION_STATES, OperationState, RENDER, REQUEST, STEM, STORAGE_BLOCKED_JOBS } from './operations';
 

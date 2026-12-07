@@ -101,7 +101,8 @@ describe('ADR-0042 discovery auditions', () => {
 
 describe('P0089 one request vocabulary', () => {
   it('each stage has its own label from one shared source, and Listen and Edit share one tag', async () => {
-    const { requestWords, RequestTag } = await import('./Requests');
+    const { RequestTag } = await import('./Requests');
+    const { requestWords } = await import('./requestWords');
     const row = { id: 1, song_id: 5, title: 'Wanted', artist: 'X', status: 'waiting', available: 1, route: [{ id: 4, title: 'Bridge' }, { id: 5, title: 'Wanted' }], after: 'Song 1' };
     const labels = (['waiting', 'searching', 'approve', 'preparing', 'ready'] as const).map((stage) => requestWords(row, stage).label);
     expect(labels).toEqual(['Requested · waiting', 'Finding a place', 'Needs your choice', 'Getting ready', 'Ready for an opening']);

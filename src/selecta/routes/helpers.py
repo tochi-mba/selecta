@@ -286,7 +286,7 @@ def add_routes(app, ctx) -> None:
         """Every analysed song the person hasn't ruled out. Loading them takes a second or two, and
         they only change when more songs are analysed, so one copy is kept."""
         from selecta.planner.reel import load_library
-        from selecta.planner.vibes import traits_of
+        from selecta.planner_core.vibes import traits_of
 
         never = never_played(conn)
         counts = _counts(conn)

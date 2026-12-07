@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from mix_helpers import _vibe_library, client  # noqa: F401
 
-from selecta.planner.vibes import (
+from selecta.planner_core.vibes import (
     MIN_SONGS,
     VIBES,
     build_vibe,
@@ -77,13 +77,13 @@ def test_a_failed_build_changes_nothing_and_makes_no_empty_draft(client, monkeyp
     before = _order(client)
     drafts_before = client.get("/api/drafts").json()
     monkeypatch.setattr(
-        "selecta.planner.vibes.eligible", lambda _vibe, _songs, _traits: list(range(100))
+        "selecta.planner_core.vibes.eligible", lambda _vibe, _songs, _traits: list(range(100))
     )
 
     def fails(*_args, **_kwargs):
         raise ValueError("No valid transition route reaches that song in this mix.")
 
-    monkeypatch.setattr("selecta.planner.vibes.build_vibe", fails)
+    monkeypatch.setattr("selecta.planner_core.vibes.build_vibe", fails)
     for path in ("/api/vibes/pick/build", "/api/vibes/pick/build?as_draft=true"):
         failed = client.post(path)
         assert failed.status_code == 400
@@ -100,7 +100,7 @@ def test_a_second_click_on_a_changed_mix_is_refused_without_replacing_it(
 ):
     client.post("/api/mix/songs", json={"song_id": 1})
     monkeypatch.setattr(
-        "selecta.planner.vibes.eligible", lambda _vibe, _songs, _traits: list(range(100))
+        "selecta.planner_core.vibes.eligible", lambda _vibe, _songs, _traits: list(range(100))
     )
 
     class Planned:
@@ -108,7 +108,7 @@ def test_a_second_click_on_a_changed_mix_is_refused_without_replacing_it(
             self.song = type("Song", (), {"id": song_id})
 
     monkeypatch.setattr(
-        "selecta.planner.vibes.build_vibe",
+        "selecta.planner_core.vibes.build_vibe",
         lambda *_args, **_kwargs: ([Planned(2), Planned(1)], {}),
     )
     original_order = ",".join(str(song) for song in _order(client))

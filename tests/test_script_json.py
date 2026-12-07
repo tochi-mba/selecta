@@ -14,12 +14,12 @@ from selecta.analysis import vocal_sense
 from selecta.analysis.song import Cue
 from selecta.audit import checks
 from selecta.lyrics.align import Word
+from selecta.planner_core.recipes.blend import bass_swap_blend, filter_sweep
+from selecta.planner_core.recipes.exits import cut_on_one, echo_out, reverb_wash
 from selecta.render.engine import SongCache, in_context, render
 from selecta.render.script import Curve
 from selecta.render.script_json import ScriptJsonError, from_json, to_json
 from selecta.render.sources import LocalFiles, SourceRef
-from selecta.styles.blend import bass_swap_blend, filter_sweep
-from selecta.styles.exits import cut_on_one, echo_out, reverb_wash
 from selecta.styles.wordplay import Stem, word_cut
 
 MAX_POINTS = 2000

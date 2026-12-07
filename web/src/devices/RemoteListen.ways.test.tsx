@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RemoteListen, type PlayWays } from './RemoteListen';
 import { useRemote } from './useRemote';
-import { NO_SPEAKER_WORDS, type SessionView } from './usePlaybackDevice';
+import { NO_SPEAKER_WORDS, type SessionView } from './playbackWire';
 import type { DeviceHolding } from './controller';
 import { ControllerListen, holdingWords } from './ControllerListen';
 

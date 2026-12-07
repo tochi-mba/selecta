@@ -1,7 +1,7 @@
 import { errorText } from '../errors';
 import { useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { Skeleton } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { Badge, Notice, SettingsCard, SettingsRow } from './AccountLayout';
 import type { Api, Asset } from './api';
 import { useNeedsConnection } from './connection';

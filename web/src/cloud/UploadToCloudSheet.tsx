@@ -1,7 +1,8 @@
 import type { Request } from '../api';
 import { useEffect, useId, useState } from 'react';
 import { PageLink } from '../shell/PageLink';
-import { Action, Sheet, Skeleton, Status } from '../ui/controls';
+import { Action, Sheet, Status } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { countOf } from '../ui/format';
 import { bytes } from './api';
 import { RightsStatement } from './RightsStatement';

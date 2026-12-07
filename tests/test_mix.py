@@ -18,8 +18,8 @@ from selecta import db, mix
 from selecta.analysis.pipeline import features_path
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.lyrics.lrclib import Line
-from selecta.planner.beam import ARTIST_SEPARATION, WORDPLAY_LINK_BONUS, plan_set, suggest_next
-from selecta.planner.memory import SeamMemory
+from selecta.planner_core.beam import ARTIST_SEPARATION, WORDPLAY_LINK_BONUS, plan_set, suggest_next
+from selecta.planner_core.memory import SeamMemory
 from selecta.seams import SeamRequest, SeamStore, links_between, request_from, seam_options
 
 
@@ -321,7 +321,7 @@ def test_a_destination_cannot_also_be_the_explicit_start(tmp_path):
 
 
 def test_destination_planning_does_not_return_an_unfinished_route(tmp_path, monkeypatch):
-    from selecta.planner import beam
+    from selecta.planner_core import beam
 
     songs = [_song(tmp_path, f"unreachable-{i}", f"Artist {i}") for i in range(3)]
     # no pair has a playable move, however the planner asks (it now also names the move before)
@@ -536,7 +536,7 @@ def test_energy_is_measured_against_your_own_library(tmp_path):
 def test_sound_candidates_do_not_invent_genre_from_missing_tags_or_word_density():
     from types import SimpleNamespace
 
-    from selecta.planner.vibes import BY_KEY, Traits, _ranks, build_vibe, resolve_vibe
+    from selecta.planner_core.vibes import BY_KEY, Traits, _ranks, build_vibe, resolve_vibe
 
     traits = Traits(energy=0.8, felt=120, year=2020, wordy=1.0, english=True)
     unknown = SimpleNamespace(id=1, family="other")
@@ -552,7 +552,7 @@ def test_sound_candidates_do_not_invent_genre_from_missing_tags_or_word_density(
 
 
 def test_each_vibe_only_uses_songs_that_fit_it(tmp_path):
-    from selecta.planner.vibes import BY_KEY, build_vibe, eligible
+    from selecta.planner_core.vibes import BY_KEY, build_vibe, eligible
 
     songs, traits = _vibe_library(tmp_path)
     afro = eligible(BY_KEY["afro_heat"], songs, traits)
@@ -566,7 +566,7 @@ def test_each_vibe_only_uses_songs_that_fit_it(tmp_path):
 
 
 def test_journey_candidates_are_split_by_musical_family(tmp_path):
-    from selecta.planner.vibes import candidate_vibes, eligible, resolve_vibe
+    from selecta.planner_core.vibes import candidate_vibes, eligible, resolve_vibe
 
     songs, traits = _vibe_library(tmp_path)
     candidates = {vibe.key: vibe for vibe in candidate_vibes(songs, traits)}
@@ -588,7 +588,7 @@ def test_journey_candidates_are_split_by_musical_family(tmp_path):
 
 
 def test_family_candidate_rejects_an_unrelated_start_or_destination(tmp_path):
-    from selecta.planner.vibes import build_vibe, resolve_vibe
+    from selecta.planner_core.vibes import build_vibe, resolve_vibe
 
     songs, traits = _vibe_library(tmp_path)
     vibe = resolve_vibe("slow_burn__afro")
@@ -602,7 +602,7 @@ def test_family_candidate_rejects_an_unrelated_start_or_destination(tmp_path):
 
 
 def test_listener_transition_feel_overrides_the_vibes_default(tmp_path, monkeypatch):
-    from selecta.planner import vibes
+    from selecta.planner_core import vibes
 
     songs, traits = _vibe_library(tmp_path)
     seen = {}
@@ -640,7 +640,7 @@ def test_listener_transition_feel_overrides_the_vibes_default(tmp_path, monkeypa
 
 
 def test_building_a_vibe_ends_on_the_requested_song(tmp_path):
-    from selecta.planner.vibes import BY_KEY, build_vibe
+    from selecta.planner_core.vibes import BY_KEY, build_vibe
 
     songs, traits = _vibe_library(tmp_path)
     destination = songs[-1]
@@ -653,7 +653,7 @@ def test_building_a_vibe_ends_on_the_requested_song(tmp_path):
 
 
 def test_destination_does_not_break_seasonal_mix_rules(tmp_path):
-    from selecta.planner.vibes import BY_KEY, build_vibe
+    from selecta.planner_core.vibes import BY_KEY, build_vibe
 
     songs, traits = _vibe_library(tmp_path)
     with pytest.raises(ValueError, match="choose a Christmas song"):
@@ -661,7 +661,7 @@ def test_destination_does_not_break_seasonal_mix_rules(tmp_path):
 
 
 def test_a_vibe_with_too_few_songs_says_how_many_it_needs(tmp_path):
-    from selecta.planner.vibes import BY_KEY, describe
+    from selecta.planner_core.vibes import BY_KEY, describe
 
     songs, traits = _vibe_library(tmp_path)
     card = describe(BY_KEY["afro_heat"], songs[:6], traits)
@@ -673,8 +673,8 @@ def test_a_vibe_with_too_few_songs_says_how_many_it_needs(tmp_path):
 
 
 def test_word_handoffs_stay_rare_unless_the_mix_is_about_them(tmp_path):
-    from selecta.planner.beam import PlannedSong
-    from selecta.planner.vibes import BY_KEY, seam_choices
+    from selecta.planner_core.beam import PlannedSong
+    from selecta.planner_core.vibes import BY_KEY, seam_choices
 
     track = make_track(bpm=120, bars=64, seed=1)
     songs = []
@@ -694,7 +694,7 @@ def test_word_handoffs_stay_rare_unless_the_mix_is_about_them(tmp_path):
 
 
 def test_stem_preference_steers_vocal_ride_availability_and_weight(tmp_path, monkeypatch):
-    from selecta.planner import vibes
+    from selecta.planner_core import vibes
 
     a = _song(tmp_path, "stem-a", "First")
     b = _song(tmp_path, "stem-b", "Second")
@@ -767,7 +767,7 @@ def test_intertwined_stem_request_uses_the_shared_audited_seam_path(tmp_path, mo
 
 
 def test_building_a_vibe_starts_on_a_song_it_can_leave(tmp_path):
-    from selecta.planner.vibes import BY_KEY, build_vibe
+    from selecta.planner_core.vibes import BY_KEY, build_vibe
 
     songs, traits = _vibe_library(tmp_path)
     first_has_no_exit = songs[0]

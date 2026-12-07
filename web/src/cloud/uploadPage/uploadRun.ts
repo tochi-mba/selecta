@@ -18,10 +18,6 @@ import { attachFile, EMPTY_RUN, everyRun, existingRun, forgetRun, newId, patch, 
 // and clear the list. The page (UploadPage.tsx) and the line above every page (PageUploadChip.tsx)
 // both call these and read the same snapshot.
 
-export { scopeOf, EMPTY_RUN } from './uploadRunState';
-export type { FileState, RunSnapshot, Tally, UploadItem } from './uploadRunState';
-export type { Chosen } from './uploadHandles';
-
 /** The run for one place, as React reads it. */
 export function useUploadRun(scope: string): RunSnapshot {
   const read = () => snapshotOf(scope);

@@ -371,7 +371,6 @@ def reel(
     """Render a mix of transitions from your own songs for you to listen to and rate."""
     from selecta.discovery.search import lyric_links
     from selecta.lyrics.match import varied_links
-    from selecta.planner.fit import TimbreSpace
     from selecta.planner.reel import build_reel, load_library, word_entry, write_page
     from selecta.planner.wordreel import (
         DEFAULT_QUOTAS,
@@ -379,6 +378,7 @@ def reel(
         build_takes,
         rank_links,
     )
+    from selecta.planner_core.fit import TimbreSpace
     from selecta.render.engine import SongCache
 
     settings, conn = _open()
@@ -718,7 +718,7 @@ def plan(
 ) -> None:
     """Plan a steerable set with rolling beam search."""
     from selecta.analysis.song import load_song
-    from selecta.planner.beam import plan_set
+    from selecta.planner_core.beam import plan_set
 
     settings, conn = _open()
     rows = library_rows.fetch(

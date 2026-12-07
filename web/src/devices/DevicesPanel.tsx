@@ -9,7 +9,7 @@ import { ELLIPSIS, relativeTime, userLocale } from '../ui/format';
 import { Icon, IconName } from '../ui/Icon';
 import { showToast } from '../ui/toasts';
 import { useVisiblePoll } from '../ui/useVisiblePoll';
-import { Device, DEVICE_REGISTERED } from './usePlaybackDevice';
+import { Device, DEVICE_REGISTERED } from './playbackWire';
 import { flagOn } from '../flags';
 import { feelOn } from '../feel/root';
 import { FOLD_FALLBACK_MS } from '../rooms/feelHooks';

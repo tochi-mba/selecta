@@ -16,7 +16,9 @@ import { UploadPicker, usePageDrop, usePickers, type Pickers } from './UploadPic
 import { runBytesOf } from './uploadStages';
 import { UploadPipeline, usePipeline } from './UploadPipeline';
 import { useReadiness } from './uploadReadiness';
-import { addSongs, answerAttestation, bindUploads, carryOn, clearRights, markSeen, scopeOf, takeOver, useUploadRun, type Chosen, type RunSnapshot } from './uploadRun';
+import { addSongs, answerAttestation, bindUploads, carryOn, clearRights, markSeen, takeOver, useUploadRun } from './uploadRun';
+import { scopeOf, type RunSnapshot } from './uploadRunState';
+import { type Chosen } from './uploadHandles';
 import type { Elsewhere } from './uploadRunState';
 import './uploadPage.css';
 

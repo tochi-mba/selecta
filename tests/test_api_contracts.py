@@ -537,7 +537,7 @@ def test_guarded_replay_returns_original_response_after_its_own_mix_change(clien
 
 def test_slow_build_never_replaces_a_mix_changed_during_planning(client, conn, monkeypatch):
     """A stale-build guard must be checked after the expensive planner returns."""
-    from selecta.planner import vibes
+    from selecta.planner_core import vibes
 
     _fill(conn, 1, 2)
     database_path = conn.execute("PRAGMA database_list").fetchone()[2]

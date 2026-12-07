@@ -65,9 +65,9 @@ def planner(monkeypatch):
         return [Planned(3), Planned(1), Planned(5)], {1: {"move": "echo_out"}, 5: {"move": "cut"}}
 
     monkeypatch.setattr(
-        "selecta.planner.vibes.eligible", lambda _vibe, songs, _traits: list(range(100))
+        "selecta.planner_core.vibes.eligible", lambda _vibe, songs, _traits: list(range(100))
     )
-    monkeypatch.setattr("selecta.planner.vibes.build_vibe", build_vibe)
+    monkeypatch.setattr("selecta.planner_core.vibes.build_vibe", build_vibe)
     return asked
 
 
@@ -76,7 +76,7 @@ def _shape(mix):
 
 
 def test_play_shape_first_and_save_draft_make_the_same_mix(client, planner):
-    from selecta.planner.vibes import VIBES
+    from selecta.planner_core.vibes import VIBES
 
     key = VIBES[0].key
     client.post("/api/mix/songs", json={"song_id": 6})

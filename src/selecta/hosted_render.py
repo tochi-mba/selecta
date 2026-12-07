@@ -10,7 +10,7 @@ For an account with the `cloud.hosted_media` grant (ADR-0456), `cloud.hosted_ren
   reason, with totals and a time estimate (from this workspace's own finished jobs) only while
   something is moving.
 - **Server mixes.** `plan_mix` orders the analysed songs with the local planner
-  (`planner.beam.plan_set`), each recording once (`one_per_recording`: copies and versions of
+  (`planner_core.beam.plan_set`), each recording once (`one_per_recording`: copies and versions of
   one song are planned once), and its planned move per hand-off. `mix_state` then asks for what the
   mix needs: each song's lossless playback file (`work.proxies.prepare`, the same `play.proxy`
   the player uses) and a `seam.render` per hand-off once both analyses exist, with the planned
@@ -641,7 +641,7 @@ def plan_mix(engine: Engine, workspace_id: str, read_object: Callable[[str, Path
     kept (`hosted_facts`, `cloud.brain`), and with `cloud.hosted_brain` the order is the planner
     core's from those facts (`hosted_brain.plan_order`) whenever it can plan one."""
     from selecta import flags, hosted_facts
-    from selecta.planner.beam import plan_set
+    from selecta.planner_core.beam import plan_set
     from selecta.workers.analysis_file import song_from_analysis
 
     with transaction(engine, workspace_id) as conn:

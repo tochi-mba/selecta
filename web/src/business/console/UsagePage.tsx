@@ -3,7 +3,8 @@
 // admins and venue managers only; the server refuses everyone else, and the page says so.
 
 import { useState } from 'react';
-import { Action, Problem, Skeleton } from '../../ui/controls';
+import { Action, Problem } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { showToast } from '../../ui/toasts';
 import { useBusiness } from '../context';
 import { USAGE_COPY as COPY } from '../copy/hours';

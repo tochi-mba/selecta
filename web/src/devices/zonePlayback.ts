@@ -1,6 +1,6 @@
 import type { Api } from '../cloud/api';
 import { useEffect, useState } from 'react';
-import type { OutputWire, SessionState, SessionView } from './usePlaybackDevice';
+import type { OutputWire, SessionState, SessionView } from './playbackWire';
 import { statusWords } from '../cloud/api';
 import { warnFailed } from '../errors';
 

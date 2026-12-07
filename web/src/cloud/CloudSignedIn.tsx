@@ -10,7 +10,7 @@ import { SettingsLayout, settingsPlaces } from './AccountLayout';
 import { AccountPage, AccountStrip, dataGroupAbout } from './AccountPage';
 import { CatalogLookups } from './CatalogLookups';
 import type { AccountProblem } from './accountStates';
-import { Skeleton } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { Account, holdsHostedStorage, idempotencyKey, isOverQuota, Page, pageShown, planName } from './api';
 import { PrivacyNoticeDraft, showsPrivacyDraft } from './PrivacyNoticeDraft';
 import { checkoutBody, checkoutProblem, Consent, rememberPlanBeforeCheckout, type useCheckoutReturn } from './checkout';

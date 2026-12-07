@@ -25,9 +25,9 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
 from selecta.billing import offers
-from selecta.billing.schema import insert_ignore, party_passes, stripe_customers
+from selecta.billing.schema import party_passes, stripe_customers
 from selecta.billing.stripe_sync import payment_session_refs
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 log = logging.getLogger(__name__)
 

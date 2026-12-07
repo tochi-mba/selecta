@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SongDetail } from '../api';
-import { createFeatureTracker, bytesToDb, LEVEL_COUNT, type Features } from './visualizer/features';
-import { createFrameSource, gridOf } from './visualizer/source';
+import { createFeatureTracker, createFrameSource, gridOf, bytesToDb, LEVEL_COUNT, type Features } from '../feel/musicFeatures';
 import { createVisualState, paintVisualFrame, SPECTRUM_MODES, type SpectrumShape } from './spectrumVisuals';
 
 const METHODS = [

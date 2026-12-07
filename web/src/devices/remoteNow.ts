@@ -1,5 +1,5 @@
 import { quietInBackground } from './backgroundPlay';
-import { extrapolate, type SessionState, type SessionView } from './usePlaybackDevice';
+import { extrapolate, type SessionState, type SessionView } from './playbackWire';
 
 export { quietInBackground };
 

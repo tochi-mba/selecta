@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest';
 import { SetPlayer } from '../player';
 import { fakeBackend, songs } from '../test/backend';
-import { ComingSongs, RequestRow, RequestsContext, RequestsPanel, RequestsState, waitingRequestCount, Requests } from './Requests';
+import { ComingSongs, RequestsContext, RequestsPanel, RequestsState, Requests } from './Requests';
+import { RequestRow, waitingRequestCount } from './requestWords';
 
 /** GP-0262-03: a request keeps the exact recording that was picked. Two recordings with the same
  * title and artist are told apart by song number, and the one asked for is the one sent and listed.

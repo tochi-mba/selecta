@@ -7,7 +7,7 @@ import { ROOM_REQUEST_EVENT } from '../cloud/deviceMusicRequests';
 import { cloudLibraryInShell, cloudOnlyOpen } from '../cloud/musicHomes';
 import { AskRow, held, RoomRequests } from '../rooms/RoomRequests';
 import { roomControl, ROOM_EVENT, useRoomLive, waitingCount } from '../rooms/useRoomSession';
-import type { RequestRow, Stage } from './Requests';
+import type { RequestRow, Stage } from './requestWords';
 
 export { useRoomLive, waitingCount };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { playbackStatusText } from '../copy';
-import type { SessionState, SessionView } from '../devices/usePlaybackDevice';
+import type { SessionState, SessionView } from '../devices/playbackWire';
 import type { BrowserSpeaker } from '../engine';
 import { LocalFirstPlayer, NOTHING_TO_PLAY, nowStateFrom, PlayerActions, PlayerFacts, statusOf } from './deviceMusicPlayer';
 

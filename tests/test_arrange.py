@@ -26,18 +26,17 @@ from selecta.arrange import (
     arrangements,
     as_array,
     as_shape,
-    can_arrange,
     listen,
     repair,
     score,
     taste_from,
     tune,
     what_changed,
-    why_it_cant,
 )
 from selecta.config import SAMPLE_RATE, Settings
-from selecta.planner.memory import SeamMemory
-from selecta.planner.vibes import BY_KEY, MAX_SHARE, _moves_that_fit
+from selecta.planner_core.memory import SeamMemory
+from selecta.planner_core.stem_gates import can_arrange, why_it_cant
+from selecta.planner_core.vibes import BY_KEY, MAX_SHARE, _moves_that_fit
 from selecta.seams import MOVES, SeamRequest, SeamStore, _arranged, fallback_order, seam_options
 from selecta.studio import CELLS, LANES, SIDES, clean_shape, prepare_session
 

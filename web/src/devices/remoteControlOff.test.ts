@@ -1,7 +1,8 @@
 import type { Api } from '../cloud/api';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { usePlaybackDevice, type SessionState, type Speaker } from './usePlaybackDevice';
+import { usePlaybackDevice } from './usePlaybackDevice';
+import { type SessionState, type Speaker } from './playbackWire';
 
 // With `devices.remote_control` off the speaker applies no command from another device, even one
 // that reached the session before the switch (SC-0415, devices.remote_control).

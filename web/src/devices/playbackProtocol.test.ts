@@ -3,7 +3,8 @@ import { act, cleanup, render, renderHook, screen, waitFor, within } from '@test
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { alternativeCommand, ControllerNotices } from './ControllerNotices';
-import { CommandEvent, Notices, openEnvelope, SessionState, Speaker, usePlaybackDevice, verifyEnvelope } from './usePlaybackDevice';
+import { usePlaybackDevice } from './usePlaybackDevice';
+import { CommandEvent, Notices, openEnvelope, SessionState, Speaker, verifyEnvelope } from './playbackWire';
 
 // ADR-0461 protocol on the speaker and the controller: the speaker acts only on an envelope
 // signed with its lease key and scoped to it (BF-0461-01), says when a track is not here

@@ -536,7 +536,7 @@ def set_status(conn: Connection, deployment_id: str, status: DeploymentStatus | 
     if deployment_id == BUILTIN_ID and status is not DeploymentStatus.ACTIVE:
         raise RegistryError("The built-in planner is the last fallback and can't be turned off.")
     # Whether a row changed is read from RETURNING, not `rowcount`, which psycopg can report as
-    # -1 (as `ai.schema.insert_ignore` found).
+    # -1 (as `persistence.insert_ignore` found).
     return (
         conn.execute(
             sa.update(model_deployments)

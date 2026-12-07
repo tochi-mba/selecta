@@ -26,7 +26,6 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.business import dunning
 from selecta.business.billing import (
     EU_COUNTRIES,
@@ -62,7 +61,7 @@ from selecta.business.commercial_schema import (
     biz_terms_acceptances,
     biz_venue_billing,
 )
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 MAX_CUSTOM_FIELDS = 4
 CUSTOM_FIELD_NAME_MAX = 40

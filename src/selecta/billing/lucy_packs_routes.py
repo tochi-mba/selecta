@@ -28,14 +28,14 @@ from selecta.ai import usage_units
 from selecta.authz.roles import WorkspaceAction
 from selecta.billing import lucy_packs, stripe_sync
 from selecta.billing.api import _misconfigured, _stripe_idempotency
-from selecta.billing.schema import insert_ignore, stripe_customers
+from selecta.billing.schema import stripe_customers
 from selecta.billing.stripe_sync import StripeRefused, StripeUnavailable
 from selecta.billing.webhooks import HttpStripeClient
 from selecta.coded_error import refuse
 from selecta.flags import cloud_gate
 from selecta.identity.route_access import allowed_principal, principal_of
 from selecta.identity.tokens import Claims
-from selecta.persistence import db_now, transaction
+from selecta.persistence import db_now, insert_ignore, transaction
 
 
 class PackCheckoutRequest(BaseModel):

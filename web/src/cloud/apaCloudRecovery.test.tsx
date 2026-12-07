@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FADE_MS, Speaker, usePlaybackDevice } from '../devices/usePlaybackDevice';
+import { usePlaybackDevice } from '../devices/usePlaybackDevice';
+import { FADE_MS, Speaker } from '../devices/playbackWire';
 import type { Api } from './api';
 import { recoveringSpeaker } from './recoveringSpeaker';
 

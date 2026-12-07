@@ -9,7 +9,7 @@
 // bar and WorkspaceBand while that attribute is present.
 
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Skeleton } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { useMediaQuery } from '../../ui/useMediaQuery';
 import { useVisiblePoll } from '../../ui/useVisiblePoll';
 import { RollingCount } from '../../views/feelPieces';

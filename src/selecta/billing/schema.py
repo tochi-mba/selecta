@@ -17,7 +17,6 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from selecta.persistence import Epoch, Id, metadata
-from selecta.persistence import insert_ignore as insert_ignore  # kept importable here
 
 Json = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 

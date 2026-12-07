@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RemoteListen } from './RemoteListen';
 import type { SongDetails } from './remoteNow';
 import { useRemote } from './useRemote';
-import type { SessionState, SessionView } from './usePlaybackDevice';
+import type { SessionState, SessionView } from './playbackWire';
 
 // Listen on a device that is not the speaker (flag devices.remote_control): what it shows in
 // each state, and that every press is one command.

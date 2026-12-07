@@ -11,7 +11,8 @@ from pathlib import Path
 from selecta import api_common, mix, request_planner
 from selecta.discovery import search
 from selecta.lyrics import lrclib
-from selecta.planner import beam, prepare, vibes, wordreel
+from selecta.planner import prepare, wordreel
+from selecta.planner_core import beam, vibes
 from selecta.styles import wordplay
 
 ROOT = Path(__file__).resolve().parents[1]

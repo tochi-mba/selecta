@@ -21,14 +21,6 @@ import numpy as np
 import soundfile as sf
 
 from selecta.config import SAMPLE_RATE
-
-# whether two songs can be arranged at all is decided from song facts, in the planner core
-from selecta.planner_core.stem_gates import ARRANGE_CLOSE_TEMPO as CLOSE_TEMPO  # noqa: F401
-from selecta.planner_core.stem_gates import ARRANGE_MIN_GRID as MIN_GRID  # noqa: F401
-from selecta.planner_core.stem_gates import (  # noqa: F401
-    ARRANGE_SHORTEST_OVERLAP as SHORTEST_OVERLAP,
-)
-from selecta.planner_core.stem_gates import can_arrange, why_it_cant  # noqa: F401
 from selecta.studio import CELLS, LANES, SIDES, Shape, clean_shape
 
 STRIP_AND_LAND: Shape = {

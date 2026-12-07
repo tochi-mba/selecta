@@ -2,7 +2,8 @@ import { errorText } from '../errors';
 import { flagOn, useFlag, useFlagHeard } from '../flags';
 import { Icon } from '../ui/Icon';
 import { RouteDiagram, SongMotif } from '../ui/MusicObjects';
-import { Action, Problem, Skeleton } from '../ui/controls';
+import { Action, Problem } from '../ui/controls';
+import { Skeleton } from '../ui/Skeleton';
 import { AudioPreview } from '../ui/AudioPreview';
 import { createContext, Fragment, KeyboardEvent, useContext, useEffect, useRef, useState } from 'react';
 import { ApiError, SERVER_FAILED_WORDS, MixData, MixItem, Request, SongRow } from '../api';
@@ -19,9 +20,6 @@ import {
   EXTRA_WORDS, GROUP_ORDER, GROUP_WORDS, groupOf, mayJoinWhileHidden, playingNow, requestWords, stageOf, waitingRequestCount,
   type Playback, type RequestRow, type Stage, type Transition,
 } from './requestWords';
-
-export { playingNow, requestWords, stageOf, waitingRequestCount } from './requestWords';
-export type { RequestRow, Stage } from './requestWords';
 
 type RequestList = { requests: RequestRow[]; settled?: string[] };
 type BridgeOption = {

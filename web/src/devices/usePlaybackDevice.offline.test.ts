@@ -3,7 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 import { configureConnection, reportOffline, reportOk } from '../cloud/connection';
-import { couldNotReach, SessionState, Speaker, TAKEN_OVER_WHILE_OFFLINE, usePlaybackDevice } from './usePlaybackDevice';
+import { usePlaybackDevice } from './usePlaybackDevice';
+import { couldNotReach, SessionState, Speaker, TAKEN_OVER_WHILE_OFFLINE } from './playbackWire';
 
 // cloud.offline_playback: a dropped connection keeps the music going past the lease; the lease is
 // settled on return, and a refusal or another device taking over stops it with the message.

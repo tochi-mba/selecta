@@ -1,6 +1,7 @@
 import type { Request } from '../../api';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Skeleton, Status } from '../../ui/controls';
+import { Status } from '../../ui/controls';
+import { Skeleton } from '../../ui/Skeleton';
 import { Truncate } from '../../ui/format';
 import { navigate } from '../../router';
 import { EmptyState } from '../DeviceMusicEmpty';

@@ -8,7 +8,7 @@ from support.desktop_api import desktop_client
 
 from selecta import db, mix
 from selecta.config import Settings
-from selecta.planner.vibes import BY_KEY, build_vibe
+from selecta.planner_core.vibes import BY_KEY, build_vibe
 
 
 @pytest.fixture
@@ -81,7 +81,7 @@ def test_a_destination_that_has_left_the_library_stops_the_build_with_a_reason(h
     client.post("/api/steer", json={"action": "take_me_to", "value": 999})
     from unittest import mock
 
-    with mock.patch("selecta.planner.vibes.eligible", lambda *_: list(range(100))):
+    with mock.patch("selecta.planner_core.vibes.eligible", lambda *_: list(range(100))):
         refused = client.post("/api/vibes/pick/build")
     assert refused.status_code == 400
     assert "no longer mix-ready" in refused.json()["detail"]

@@ -233,7 +233,7 @@ def stocked(client, monkeypatch, tmp_path):
         for i in (1, 2, 3, 4, 5, 6)
     ]
     monkeypatch.setattr("selecta.planner.reel.load_library", lambda _conn, _settings: songs)
-    monkeypatch.setattr("selecta.planner.vibes.traits_of", lambda _songs, _years: {})
+    monkeypatch.setattr("selecta.planner_core.vibes.traits_of", lambda _songs, _years: {})
     # the library is kept until something about it changes, so something has to
     conn = db.connect(Settings(tmp_path).db_path)
     conn.execute("INSERT INTO lyrics(song_id,status) VALUES(1,'instrumental')")

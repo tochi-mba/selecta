@@ -4,7 +4,7 @@
 // what the host can act on.
 import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RequestRow, Stage } from '../views/Requests';
+import type { RequestRow, Stage } from '../views/requestWords';
 import { STILL_ARRIVING, RoomRequests, type RoomRequestsMix } from './RoomRequests';
 import { addable, noteRoom, type RoomAsk } from './useRoomSession';
 

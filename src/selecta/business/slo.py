@@ -27,11 +27,10 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
-from selecta.billing.schema import insert_ignore
 from selecta.business.commercial_audit import audit
 from selecta.business.commercial_facts import HoursSource, OrgFacts, VenueFacts
 from selecta.business.commercial_schema import biz_credit_proposals, biz_play_log, biz_slo_months
-from selecta.persistence import new_id
+from selecta.persistence import insert_ignore, new_id
 
 CONTINUITY_TARGET = 0.999
 READINESS_TARGET = 0.995
