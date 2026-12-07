@@ -35,18 +35,19 @@ describe('the import path never deletes or moves a member file', () => {
     expect(code(source('artStore.ts')).match(DESTRUCTIVE) ?? []).toEqual(['write(', 'write(', 'write(']);
     expect(code(source('artStore.ts'))).toMatch(/async function write\(key: string, row: ArtRow\)[^]*?transaction\.objectStore\(ART\)\.put\(row, key\)/);
     expect([...new Set([...code(source('art.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]))].sort()).toEqual(['../flags', './artStore', './artWorker', './breathe', './tags']);
-    // The importer reaches only identity, the tag reader and the store (never a file-system helper).
+    // The importer reaches only identity, the tag reader and the store (never a file-system helper);
+    // ../api, ../errors and ../ids are the JSON request shape, error words and byte text.
     expect([...code(source('tags.ts')).matchAll(/from '([^']+)'/g)]).toEqual([]);
     const imports = [...code(source('importer.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]);
-    expect([...new Set(imports)].sort()).toEqual(['../flags', './art', './audioIdentity', './fingerprints', './identity', './importJournal', './journalledImport', './store', './tags']);
+    expect([...new Set(imports)].sort()).toEqual(['../api', '../errors', '../flags', './art', './audioIdentity', './fingerprints', './identity', './importJournal', './journalledImport', './store', './tags']);
     // the audio id (library.audio_identity) reads the file once beside its hash
     const audio = [...code(source('audioIdentity.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]);
-    expect([...new Set(audio)].sort()).toEqual(['./breathe', './identity']);
+    expect([...new Set(audio)].sort()).toEqual(['../ids', './breathe', './identity']);
     const journalled = [...code(source('journalledImport.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]);
     // the tag reader's version (TAGS_READ) is the only thing it takes from tags.ts, checked above
-    expect([...new Set(journalled)].sort()).toEqual(['./identity', './importJournal', './importer', './store', './tags']);
+    expect([...new Set(journalled)].sort()).toEqual(['../errors', '../ids', './identity', './importJournal', './importer', './store', './tags']);
     const journal = [...code(source('importJournal.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]);
-    expect([...new Set(journal)].sort()).toEqual(['./importer', './store']);
+    expect([...new Set(journal)].sort()).toEqual(['../errors', './importer', './store']);
   });
 
   it('keeps the store\'s only file removal inside its own OPFS cache, never on a member handle', () => {
