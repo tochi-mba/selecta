@@ -20,7 +20,7 @@ What the code does today:
   - the self-contained `Approve` component (`LucyApprove.tsx`).
 - **WeftAI 0.7.0 cannot pause a plan for a person.**
   - A step ends only `ok | error | skipped`, and `beforeStep` can only veto, as an error. It also runs under the 10 s step timeout.
-  - `confirmWrites` is "planned" in `docs/design-notes.md:88` (idea #4).
+  - `confirmWrites` is "planned" in `agentweft/docs/design-notes.md:88` (idea #4).
   - The owner wants WeftAI improved and released, so any project can do this, and Selecta then plugs it in (owner, 2026-12-01). **Part A builds approvals into WeftAI 0.8.0; Part B uses it in Selecta.**
 
 Owner decisions (2026-12-01):
@@ -36,16 +36,16 @@ Owner decisions (2026-12-01):
 - **Checks to pass:**
   - Python: `just verify`, which runs ruff, basedpyright strict + `--verifytypes`, and pytest at 100% coverage.
   - TypeScript: vitest, biome and tsc.
-  - Both: the parity checks (`tools/parity.md`, `tools/surface.json`).
+  - Both: the parity checks (`weftai/tools/parity.md`, `weftai/tools/surface.json`).
 - **Files stay at 1,000 lines or fewer.**
 - **Leave the old checkouts alone.** Both main checkouts are 4 commits behind and hold someone's uncommitted em-dash edits. I leave them as they are and work in fresh worktrees from `origin/main`: `../weftai-python-approvals`, `../agentweft-approvals`.
 
-**ADR-0016 "Approvals: a write that waits for a person"** (Python `docs/adr`; TypeScript records it in `docs/design-notes.md` and marks idea #4 done). The API, mirrored in both languages:
+**ADR-0016 "Approvals: a write that waits for a person"** (Python `docs/adr`; TypeScript records it in `agentweft/docs/design-notes.md` and marks idea #4 done). The API, mirrored in both languages:
 - **Marking a write as needing approval.**
   - Operation option `approval`: `"always" | "never" | (args, ctx) -> bool`.
   - Runtime option `confirmWrites: bool | (step) -> bool`: the one-flag form, meaning every write asks unless its operation says `"never"`.
   - An optional read-only `preview(args, ctx)` on an operation describes the change for the person (for example: −21 songs, next up X). It runs inside limits, and its errors become a plain sentence.
-- **New step status `"waiting"`.** It is added to the four places the status is defined (`executor/types.py:55`, `plan/rerun.py:24`, `trace.py`, TS `executor/types.ts:19`).
+- **New step status `"waiting"`.** It is added to the four places the status is defined (`weftai/executor/types.py:55`, `weftai/plan/rerun.py:24`, `weftai/trace.py`, TS `agentweft/executor/types.ts:19`).
   - A waiting write does not run. Its `StepResult` carries `approval: {id, operation, args, fingerprint, note, preview?, expiresAt?}`. The fingerprint is a sha256 of the operation and its resolved args.
   - Steps that depend on it are `skipped` with "Waits for approval of step 'x'." (`_skip_if_blocked`).
   - Later writes are **held**, as `skipped` with "Held until step 'x' is decided", so writes still happen in plan order.
@@ -58,7 +58,7 @@ Owner decisions (2026-12-01):
   - Declined writes become `skipped` ("Declined by the person.") along with their dependents.
   - Steps with no decision stay `waiting`.
   - A write that already ran is never repeated (`rerun.write_would_repeat`).
-- **New issue codes**, documented in `docs/plan-format.md` in both repos:
+- **New issue codes**, documented in `weftai/docs/plan-format.md` and `agentweft/docs/plan-format.md`:
   - `approval.unknown`;
   - `approval.not_waiting`;
   - `approval.changed` (the args fingerprint differs from what was approved);
@@ -69,7 +69,7 @@ Owner decisions (2026-12-01):
   - `weftai-cli`: prints waiting steps.
   - `providers`: unchanged unless the surface check needs exports.
 - **Version 0.8.0 everywhere.**
-  - Python: the root and package `pyproject.toml` files, the exact pins, `VERSION`, `tools/surface.json`, `uv.lock`, and a towncrier fragment.
+  - Python: the root and package `pyproject.toml` files, the exact pins, `VERSION`, `weftai/tools/surface.json`, `uv.lock`, and a towncrier fragment.
   - TypeScript: a changeset, then `sync-version`.
 - **The npm 0.7.0 release never went out.** npm still says 0.6.0, and the "Version packages" PR #18 merged without a publish. I'll find out why from the release run (likely `NPM_TOKEN`). 0.8.0 then publishes cleanly (npm goes 0.6.0 → 0.8.0, explained in the changelog).
 - **Release.** One PR per repo. The owner merges them.
@@ -84,7 +84,7 @@ Owner decisions (2026-12-01):
   - Pin `weftai==0.8.0` in `pyproject.toml` and `uv.lock`.
   - Add tier `ask` to `policy.TIERS` (`src/selecta/lucy/policy.py`). It is not autonomous and not a never-tool.
   - `Builder.define` (`lucy/core/bundle.py:216-239`) maps `ask` to a WeftAI write with `approval` set and `idempotent: True`, and fills `note` and `preview` for the card.
-  - `core/cards.py:32-39` `status_of` gains `waiting`, shown as "Waiting for you", not "failed".
+  - `lucy/core/cards.py:32-39` `status_of` gains `waiting`, shown as "Waiting for you", not "failed".
 - **Each action is a real WeftAI operation** that does the change when it runs (§2). WeftAI holds it at `waiting` until the person decides, so Selecta writes no separate "pending" logic.
 - **End of turn.** For each `pending` request, Selecta stores a row in a new table `lucy_cloud_actions` and sends `action.proposed`.
   - Migration: Alembic on SQLite and PostgreSQL, with row-level security like the other `lucy_cloud_*` tables, and a tenant-isolation test.
@@ -171,17 +171,17 @@ Server kinds call the same store functions as the page's own routes (`cloud_brai
 
 ## Files (main ones)
 - **WeftAI Python** (`packages/weftai/src/weftai/`):
-  - `operation.py`, `executor/types.py`, `executor/runtime.py`, `plan/rerun.py`, `plan/validate.py`, `errors.py`, `format/step.py`, `format/formatter.py`, `trace.py`, `__init__.py`;
+  - `operation.py`, `weftai/executor/types.py`, `weftai/executor/runtime.py`, `weftai/plan/rerun.py`, `weftai/plan/validate.py`, `errors.py`, `weftai/format/step.py`, `weftai/format/formatter.py`, `trace.py`, `__init__.py`;
   - the `weftai-mcp`, `weftai-cli` and `weftai-testing` packages;
-  - `docs/adr/0016-*`, `docs/plan-format.md`, `docs/writing-operations.md`, `tools/surface.json`, `tools/parity.md`.
+  - in the weftai-python repo: `weftai/docs/adr/0016-*`, `weftai/docs/plan-format.md`, `weftai/docs/writing-operations.md`, `weftai/tools/surface.json`, `weftai/tools/parity.md`.
 - **WeftAI TypeScript** (`agentweft/packages/core/src/`): the same modules (`operation.ts`, `executor/*.ts`, `plan/*.ts`, `format/*.ts`, `index.ts`), `docs/`, and a changeset.
 - **Selecta server:**
-  - `src/selecta/lucy/`: `policy.py`, `core/bundle.py`, `cloud_ops.py` and a new `cloud_actions.py` (ops + executors).
+  - `src/selecta/lucy/`: `policy.py`, `lucy/core/bundle.py`, `cloud_ops.py` and a new `cloud_actions.py` (ops + executors).
   - `src/selecta/lucy/`: `cloud_port.py`, `cloud_tools.py`, `cloud_proposals.py`, `cloud_routes.py`, `cloud_seeds.py`, `cloud_prompt.py`, `cloud_cards.py`, `cloud_settings.py`, `cloud_schema.py`.
   - A new Alembic migration.
   - `engine_store/mix_import.py`, `cloud_brain/mix_current.py`, and the `flags/*.json` files.
 - **Web:**
-  - Player: `cloud/deviceMusicPlayer.ts`, `engine/scheduler.ts`, `cloud/useAccountMix.tsx`, `cloud/usePlaybackDevice.ts`, `cloud/CloudShell.tsx`.
+  - Player: `cloud/deviceMusicPlayer.ts`, `engine/scheduler.ts`, `cloud/useAccountMix.tsx`, `devices/usePlaybackDevice.ts`, `cloud/CloudShell.tsx`.
   - Lucy UI: `views/LucyCards.tsx` (+ a new `LucyActionCard.tsx`), `views/LucyTranscript.tsx`, `views/Lucy*.tsx`, `lucy/reducer.ts`, `lucy/client.ts`, `lucy/types.ts`.
 - **Docs:** an ADR for gated actions, the flag catalogue, and `docs/todo` for anything left.
 

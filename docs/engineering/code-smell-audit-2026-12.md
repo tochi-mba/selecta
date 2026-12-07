@@ -183,7 +183,7 @@ Left as they are, because the copies differ on purpose or only look alike once n
 - `kiosk/controller.ts` KioskController
 - `kiosk/state.ts` healthState
 - `shell/sceneTransition.ts` SHARED_NAMES
-- `views/DockTransport.tsx` DockTransport
+- views/DockTransport.tsx DockTransport (file since deleted)
 - `business/offline/commandQueue.ts` CommandQueue
 - `cloud/hosted/hostedWords.ts` songNames
 - `cloud/hosted/hostedWords.ts` MOVE_NAMES
