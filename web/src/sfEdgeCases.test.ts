@@ -1,4 +1,4 @@
-// SF-0245-06: tiny counts and missing values read as what they are. Long, right-to-left and zoomed
+// Tiny counts and missing values read as what they are. Long, right-to-left and zoomed
 // text is covered in the browser (finishing.e2e.ts, mp-0275-typography.e2e.ts).
 import { countOf } from './ui/format';
 import { describe, expect, it } from 'vitest';

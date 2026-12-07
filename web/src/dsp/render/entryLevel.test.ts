@@ -5,7 +5,7 @@ import type { Channels } from './filters';
 import { SAMPLE_RATE } from './script';
 import { scriptFromJson } from './scriptJson';
 
-// The entry level on cut-style moves (T-20261204-ce7f), as src/selecta/audit/checks.py reads it:
+// The entry level on cut-style moves, as src/selecta/audit/checks.py reads it:
 // tests/test_entry_level.py holds Python to the same scripts and numbers. A cut that thins A on
 // purpose before B slams in (filter drop, drop swap, loop roll) carries `meta.entry_from`, where
 // the thinning begins, and A's level is read before it.

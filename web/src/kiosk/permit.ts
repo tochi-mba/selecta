@@ -1,4 +1,4 @@
-// The kiosk's side of the signed offline bundle (ADR-0446 BZ-0446-05, BZ-0446-06). The server
+// The kiosk's side of the signed offline bundle (ADR-0446). The server
 // signs the exact JSON text with Ed25519 (src/selecta/business/permits.py); the player verifies
 // those bytes with a key it trusts before parsing them, and refuses a forged bundle or one older
 // than the one it holds. Trusted keys: any baked into the build (VITE_SELECTA_PERMIT_KEYS), the

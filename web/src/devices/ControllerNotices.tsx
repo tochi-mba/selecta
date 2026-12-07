@@ -4,9 +4,9 @@ import type { Alternative, HeldPress, Notices, SessionState } from './playbackWi
 
 // What a controller is told about presses that did not simply happen (ADR-0461):
 // - presses waiting for an offline speaker, and the ones dropped instead of applied late
-//   (BF-0461-04: expired, overtaken by a take-over, or by another press);
-// - a song the speaker could not play here, with alternatives from what it holds
-//   (BF-0461-05), never a silent skip.
+//   (expired, overtaken by a take-over, or by another press);
+// - a song the speaker could not play here, with alternatives from what it holds,
+//   never a silent skip.
 // Shown only with remote control on (`devices.remote_control`); with it off, nothing renders.
 
 const LABEL: Record<string, string> = {

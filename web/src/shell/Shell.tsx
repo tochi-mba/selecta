@@ -880,8 +880,8 @@ export function Shell({
   );
 }
 
-/** Who is signed in, for the side bar's account menu. */
-/** onStaffConsole is set only for staff with the console flag on (CloudApp's showsAdmin). */
+/** Who is signed in, for the side bar's account menu.
+ * onStaffConsole is set only for staff with the console flag on (CloudApp's showsAdmin). */
 type ShellAccount = { email: string; plan: string; onSignOut: () => void; onStaffConsole?: () => void };
 
 const ACCOUNT_PLACES: ReadonlySet<string> = new Set(['account', 'billing']);

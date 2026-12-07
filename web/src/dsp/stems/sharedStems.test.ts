@@ -6,7 +6,7 @@ import type { StemSeparator } from '../workers/stemsSpawn';
 import { ownFileSha } from '../../cloud/stems/usePlayerStems';
 import type { ResolvedTrack } from '../../media';
 
-// cloud.shared_stems (T-20261124-b3c7): two accounts on one browser share the player's stems by
+// cloud.shared_stems: two accounts on one browser share the player's stems by
 // the file's content hash, read only for a hash the account proved and written under it only
 // from bytes proven to be that file. One store stands for the browser's own storage.
 

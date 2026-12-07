@@ -44,7 +44,7 @@ type AudioTab = {
   /** Called when another player took the sound: stop now, synchronously. `here` is true when the
    * player that took it is on this same page (not another tab). */
   onTaken: (stop: (here: boolean) => void) => void;
-  /** T-20261125-13c6: the tab that held the sound last said it let go on purpose (it stopped
+  /** The tab that held the sound last said it let go on purpose (it stopped
    * playing), rather than closing; false when it closed, crashed or was discarded. */
   stoppedThere: () => boolean;
   close: () => void;
@@ -63,7 +63,7 @@ export function audioTab(workspaceId: string, deps: { locks?: Locks | null; chan
   // requests gets the lock first
   let pressWaiting: ((held: boolean) => void) | null = null;
 
-  // T-20261125-13c6: when another tab last said it let go on purpose (ms), so the one that
+  // When another tab last said it let go on purpose (ms), so the one that
   // carries on can say it stopped rather than closed
   let releasedAt = 0;
   const free = () => { const go = letGo; letGo = null; go?.(); };

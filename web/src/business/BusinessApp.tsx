@@ -1,4 +1,4 @@
-// The SelectaDJ for Business app (ADR-0453 D2, BZ-0453-01). CloudApp renders it, as its own lazy
+// The SelectaDJ for Business app (ADR-0453 D2). CloudApp renders it, as its own lazy
 // chunk, for `/b/{org}/...` when `business.workspaces` is on for the account (cloudRoutes.ts).
 //
 // It loads the organisation named in the route (its `workspace_id` then goes as X-Workspace-ID on

@@ -2,7 +2,7 @@ import { isQuota } from '../errors';
 import { committed, settled } from './idb';
 import { bytesSha256, type TrackIdentity } from './identity';
 
-// The local media index (ADR-0458, BF-0458-06): cache, not a second library.
+// The local media index (ADR-0458): cache, not a second library.
 //
 // IndexedDB holds which songs this device has and how to reach their files again; OPFS holds
 // derived bytes. Losing either loses time, never music: source files are never deleted, moved

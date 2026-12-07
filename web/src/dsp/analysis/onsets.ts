@@ -1,4 +1,4 @@
-/** Spectral-flux onset detection (ADR-0459 Tier 2, BF-0459-03).
+/** Spectral-flux onset detection (ADR-0459 Tier 2).
  *
  * Frames the signal (default 1024-sample Hann frames, 256-sample hop), takes the magnitude
  * spectrum from the dependency-free FFT, log-compresses it, and sums the positive per-bin

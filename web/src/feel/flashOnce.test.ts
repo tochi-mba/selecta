@@ -3,7 +3,7 @@ import { reloadPrefs, setPrefs } from '../state/prefs';
 import { flashOnce } from './flashOnce';
 import { resetFeel, startFeel } from './root';
 
-/** T-20261125-4001: a one-shot glow never outlives itself. Turning motion off mid-glow stops the
+/** A one-shot glow never outlives itself. Turning motion off mid-glow stops the
  * sheet's animation without an animationend, and a class left behind would glow again, unprompted,
  * when motion came back. */
 

@@ -9,7 +9,7 @@ import { APP_SHEETS, fs, ROOT, SOURCE } from '../test/sheets';
 // Vitest hands CSS ?raw imports back empty, and the app's tsconfig has no Node types, so the
 // sheets are read from disk through Node's own loader. Vitest runs from web/, so paths are taken from there.
 const doc = fs.readFileSync(`${ROOT}docs/engineering/spacing-token-map.md`, 'utf8');
-// The Cloud, Rooms and Devices sheets are under the same rule (ADR-0462 BF-0462-07).
+// The Cloud, Rooms and Devices sheets are under the same rule (ADR-0462).
 const FILES = [...APP_SHEETS.filter((name) => name !== 'styles/tokens.css'), 'cloud/cloud.css', 'rooms/rooms.css', 'devices/devices.css'];
 
 /** 0 and a 1px hairline (border compensation) are always allowed. */

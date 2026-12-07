@@ -144,7 +144,7 @@ export async function resolveByIndex(resolve: MediaResolver, programme: number[]
   return songId === undefined ? null : resolve(songId);
 }
 
-// Coexistence precedence (ADR-0465, BF-0465-03).
+// Coexistence precedence (ADR-0465).
 //
 // A grandfathered account holds both kinds of music. Each track in a programme resolves on the
 // playing device first (the device resolver above), and only where the device lacks the file

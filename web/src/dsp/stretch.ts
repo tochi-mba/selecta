@@ -9,7 +9,7 @@ import {
   StretchUnsupported,
 } from './stretchLimits';
 
-/** Bounded pitch-preserving time-stretch (ADR-0459, BF-0459-05), in plain TypeScript.
+/** Bounded pitch-preserving time-stretch (ADR-0459), in plain TypeScript.
  *
  * The method is WSOLA (waveform similarity overlap-add, Verhelst and Roelands 1993; as
  * described by Driedger and Mueller, "A Review of Time-Scale Modification of Music Signals",

@@ -1,4 +1,4 @@
-// SF-0241-04: preferences survive old to new to old. The older build here is the Flow baseline
+// Preferences survive old to new to old. The older build here is the Flow baseline
 // (c3715b14), whose prefs reader and writer are pinned below exactly as they were: it knows theme,
 // density and the rest, but not motion. The selected mix lives on the server and is covered by
 // tests/rollback_check.py.

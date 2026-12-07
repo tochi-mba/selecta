@@ -27,7 +27,7 @@ import './styles/feel-parts.css';
 import './styles/feel-components.css';
 import './styles/feel-shell.css';
 import './styles/feel-entry.css';
-// the feel system's page sheets load with the pages (styles/pageFeel.ts, T-20261130-0241)
+// the feel system's page sheets load with the pages (styles/pageFeel.ts)
 import './styles/typography.css';
 
 // The browser's install offer can arrive before any page has loaded, so it is kept from the start.

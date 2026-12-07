@@ -7,7 +7,7 @@ import { SetPlayer } from '../player';
 import { fakeBackend, songs, status } from '../test/backend';
 import { Now } from '../views/Now';
 
-/** SF-0209-02: the desktop transport on Listen. The song's identity (title and artist) is one group
+/** The desktop transport on Listen. The song's identity (title and artist) is one group
  * with the full name in it, and Previous, Play/Pause and Next are one named group whose single primary
  * is Play/Pause. Geometry at wide and shallow sizes is measured in web/e2e/sf0209-desktop-transport.e2e.ts. */
 

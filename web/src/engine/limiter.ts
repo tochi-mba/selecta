@@ -10,7 +10,7 @@ import {
 } from './worklet/limiterProcessor';
 import { loadWorkletModule } from './worklet/scope';
 
-/** Installing the Tier 1 limiter into the playback graph (ADR-0459 Tier 1, BF-0459-02).
+/** Installing the Tier 1 limiter into the playback graph (ADR-0459 Tier 1).
  *
  * When the capability probe passed, the graph's `insertLimiter` seam takes the worklet limiter
  * built from dsp/limiter.ts `limiterCoefficients` (the same design render.ts applies offline).

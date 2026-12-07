@@ -3,7 +3,7 @@ import type { RecipeStore } from '../cloud/recipeStore';
 import { fakeIndexedDb, type FakeIndexedDb } from './fakeIndexedDb';
 import { mediaDbName, type StoredSong } from './store';
 
-// T-20261124-846a: two tabs after a deploy that upgrades a browser database. An open tab (the old
+// Two tabs after a deploy that upgrades a browser database. An open tab (the old
 // code) holds a connection; the new tab opens the next version. A browser asks every other tab to
 // let go (versionchange) and holds the new tab's open, blocked, until they have. The stores close
 // on versionchange (product audit, area F), so the new tab upgrades at once and finds everything

@@ -10,7 +10,7 @@ import { APP_SHEETS, fs, ROOT, SOURCE } from '../test/sheets';
 const doc = fs.readFileSync(`${ROOT}docs/adr/completion/css-ownership.md`, 'utf8');
 const main = fs.readFileSync(`${SOURCE}main.tsx`, 'utf8');
 const SHEETS = APP_SHEETS;
-/** The Cloud, Rooms and Devices sheets joined the token regime (ADR-0462 BF-0462-07): they load with
+/** The Cloud, Rooms and Devices sheets joined the token regime (ADR-0462): they load with
  * their components, not from main.tsx, but take every colour and role from tokens.css. */
 const FEATURE_SHEETS = ['cloud/cloud.css', 'rooms/rooms.css', 'devices/devices.css'];
 const css = (sheet: string) => fs.readFileSync(`${SOURCE}${sheet}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

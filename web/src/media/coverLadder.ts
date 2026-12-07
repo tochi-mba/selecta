@@ -10,8 +10,8 @@ import { serverArtUrl } from './serverArt';
 // when none has a picture, so the caller keeps the generated tile's hue and no artwork.
 
 /** A cover found on the ladder. `sha` is set for a picture kept on this device, whose `blob:` URL
- * the page's small cache may later revoke; any other address stays good. */
-/** `catalog`: the cover came from SelectaDJ's catalogue, so staff may hide it later (T-20261125-cb9d). */
+ * the page's small cache may later revoke; any other address stays good.
+ * `catalog`: the cover came from SelectaDJ's catalogue, so staff may hide it later. */
 export type LadderCover = { src: string; type?: string; sha?: string; hue: number | null; catalog?: true };
 
 /** Decode a picture fully before it is trusted. A song with no picture of its own makes the local

@@ -21,14 +21,14 @@ export type ControllerLink = {
   send: (name: string, args?: Record<string, unknown>) => Promise<boolean>;
 };
 
-/** A device as the holdings route lists it: what it can open, and whether it is here now. */
-/** `kind` (devices.speaker_picker, T-20261130-d2d9): what sort of device it is, for its mark. */
+/** A device as the holdings route lists it: what it can open, and whether it is here now.
+ * `kind` (devices.speaker_picker): what sort of device it is, for its mark. */
 export type DeviceHolding = { device_id: string; name: string; last_seen_at: number; online: boolean; songs: number; reported_at: number | null; kind?: DeviceKind };
 export type Holdings = { devices: DeviceHolding[]; server_time: number; device_id?: string; song_ids?: number[]; default_speaker_id?: string | null };
 
 /** ADR-0475 R6: another of the person's devices that holds music, for the pages that say where a
- * song is. `ids` are the catalogue ids it reported; null when it has not said which. */
-/** `lastOpen`: seconds since a named device was last open (I86), when known. `speaking`: it is the
+ * song is. `ids` are the catalogue ids it reported; null when it has not said which.
+ * `lastOpen`: seconds since a named device was last open (I86), when known. `speaking`: it is the
  * session's speaker and open, so a row's tap goes into what it plays (I84, I87); set only on a
  * remote, where false means the speaker has gone. */
 export type MusicHolder = { deviceId: string; name: string; songs: number; online: boolean; ids: ReadonlySet<number> | null; places?: WhereHeld | null; lastOpen?: (name: string) => number | null; speaking?: boolean };

@@ -1,4 +1,4 @@
-/** Scripted seam windows: bounded ahead-of-time seam schedules (ADR-0459, BF-0459-04).
+/** Scripted seam windows: bounded ahead-of-time seam schedules (ADR-0459).
  *
  * Given two tracks' beat grids, tempo estimates and a seam spec, produce the timed event list
  * the engine's scheduler consumes. The honesty rules from the ADR are enforced here, not left

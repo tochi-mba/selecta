@@ -1,4 +1,4 @@
-// The kiosk's wiring with fakes and a fake clock (ADR-0445 BZ-0445-02, 04, 06, 11; ADR-0446).
+// The kiosk's wiring with fakes and a fake clock (ADR-0445, 04, 06, 11; ADR-0446).
 import { describe, expect, it, vi } from 'vitest';
 import { OfflineClock } from '../business/offline/offlineClock';
 import { createZoneCache, memoryBlobStore } from '../business/offline/zoneCache';

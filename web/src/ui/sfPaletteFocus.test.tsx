@@ -24,7 +24,7 @@ const openFrom = () => {
   return opener;
 };
 
-// SF-0244-06: opening puts focus in the search field; every way of closing gives it back to what opened it.
+// Opening puts focus in the search field; every way of closing gives it back to what opened it.
 describe('SF-0244-06 the palette returns focus predictably', () => {
   it('opening focuses the search field, and Escape gives focus back to the opener', () => {
     render(<Page commands={[command('First')]} />);

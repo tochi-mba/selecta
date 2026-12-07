@@ -3,7 +3,7 @@ import { loadGoldenSet, runGoldenSet } from '../golden';
 import goldenJson from './golden.json?raw';
 
 /**
- * BF-0459-02/03, BF-0457-08: the browser DSP against values the Python engine produced
+ * The browser DSP against values the Python engine produced
  * (tools/bf_golden.py). The tolerances are the ones ADR-0459 work recorded for the golden run;
  * a failing row names the metric so a regression is never hidden inside an average.
  */

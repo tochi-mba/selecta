@@ -1,4 +1,4 @@
-/** Bit-level plumbing shared by the FLAC encoder and its checking decoder (ADR-0457, BF-0457-06).
+/** Bit-level plumbing shared by the FLAC encoder and its checking decoder (ADR-0457).
  *
  * FLAC is big-endian and bit-packed: a growable bit writer, a bit reader, the frame header CRC-8
  * (polynomial x^8 + x^2 + x + 1) and the frame CRC-16 (polynomial x^16 + x^15 + x^2 + 1), all

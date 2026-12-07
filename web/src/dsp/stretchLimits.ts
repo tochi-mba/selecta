@@ -1,4 +1,4 @@
-/** The bounds of the browser time-stretch (ADR-0459, BF-0459-05), kept apart from the DSP so
+/** The bounds of the browser time-stretch (ADR-0459), kept apart from the DSP so
  * the capability record can name the implementation without loading it.
  *
  * The ratio bound matches the native engine's audit limit (src/selecta/audit/checks.py

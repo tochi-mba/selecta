@@ -1,4 +1,4 @@
-// Pure helpers for the schedule board (ADR-0453 D7, BZ-0453-10): venue-time clocks, overnight
+// Pure helpers for the schedule board (ADR-0453 D7): venue-time clocks, overnight
 // blocks split at midnight, the versions sent with an apply, and conflict choices.
 
 import type { ApplyPreview, BusinessClient } from '../client';

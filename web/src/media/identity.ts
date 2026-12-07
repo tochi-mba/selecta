@@ -1,4 +1,4 @@
-// Canonical track identity (ADR-0458, BF-0458-02).
+// Canonical track identity (ADR-0458).
 //
 // A track's identity is its content hash plus normalised metadata, computed locally. The same
 // file imported on two devices resolves to one catalogue entry; two encodings of the same song

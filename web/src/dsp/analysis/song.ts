@@ -1,6 +1,6 @@
 /** A whole song's facts, measured in the browser the way the Desktop measures them
  * (`analysis/pipeline.py::analyse_audio` and what `analyse_song` stores). Device studio,
- * ADR-0479 phase 5; the recipe and its measured agreement are docs/engineering/device-analysis.md.
+ * ADR-0479; the recipe and its measured agreement are docs/engineering/device-analysis.md.
  *
  * The steps, as in Python: fold to mono, resample to 22,050 Hz, take the onset envelope, build
  * the beat grid from the beat source's beats, extract the bar features, key the averaged chroma,

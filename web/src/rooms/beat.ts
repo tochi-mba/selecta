@@ -1,4 +1,4 @@
-// The playing marks on each beat of the song's measured tempo (T-20261125-3a03, flag
+// The playing marks on each beat of the song's measured tempo (flag
 // `rooms.feed_tempo`). The room's pulse says `beat`: the playing song's tempo and when its play
 // started on the server's clock. Nothing that follows the music loops in CSS (gp-0257), so this
 // marks each beat by script: every bar group with `data-beat` gets `data-hit` for a moment, at

@@ -1,4 +1,4 @@
-/** How far behind the analyser the speakers are (T-20261125-6dc8).
+/** How far behind the analyser the speakers are.
  *
  * The analyser sees samples before they reach the output, and the player's song clock is the
  * audio context's clock, not what is heard. On wired speakers the gap is a few milliseconds; on

@@ -1,4 +1,4 @@
-// The business state model (ADR-0453 D3, BZ-0453-02). One module derives every manager-facing
+// The business state model (ADR-0453 D3). One module derives every manager-facing
 // state from server data with the exact triggers in the ADR, orders them by severity, and splits
 // them into at most two banners and a Needs attention list. Customer-facing entries (kiosk,
 // guest, display) never import this file.

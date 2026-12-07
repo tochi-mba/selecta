@@ -19,7 +19,7 @@ export type ShellRoute = Route | MoreRoute | HomeRoute;
 /** The two independent Cloud grants the server decides per account (`experience` on /api/account). */
 export type Experience = { local_first: boolean; hosted: boolean };
 
-/** What a destination needs to be there at all (ADR-0462, BF-0462-01). Every part must hold.
+/** What a destination needs to be there at all (ADR-0462). Every part must hold.
  * `flag` is a registry flag id, `experience` one of the account's Cloud grants, `capability` a
  * measured device capability (the ADR-0460 probe), never a guess from the user agent. */
 type DestinationRequirements = {
@@ -72,7 +72,7 @@ export const MORE_DESTINATIONS: readonly MoreDestination[] = [
   { id: 'account', label: 'Account', path: '/account', about: 'Your sign-in, data and Lucy settings', requires: { modes: ['cloud'] } },
   { id: 'billing', label: 'Plan & billing', path: '/account/billing', about: 'Your plan, usage and payments', requires: { modes: ['cloud'] } },
   { id: 'devices', label: 'Devices', path: '/account/devices', about: 'The browsers signed in to play, and which one is the speaker', requires: { modes: ['cloud'], flag: 'devices' } },
-  // a plan without Rooms keeps /rooms (T-20261129-2b49): its page has the plan that has them, a
+  // a plan without Rooms keeps /rooms: its page has the plan that has them, a
   // room still open after a downgrade and the totals of the rooms hosted before
   { id: 'rooms', label: 'Rooms', path: '/rooms', about: 'Host a request room for your guests', requires: { modes: ['cloud'], flag: 'rooms' }, whenLocked: 'address' },
   { id: 'workspace', label: 'This device', path: '/workshop', about: 'The music connected on this device and the storage it uses', requires: { modes: ['cloud'], experience: 'local_first' } },

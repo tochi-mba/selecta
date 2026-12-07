@@ -1,4 +1,4 @@
-/** Worker scheduling budget (ADR-0459, BF-0459-06).
+/** Worker scheduling budget (ADR-0459).
  *
  * Analysis and seam preparation run in workers under a benchmark-calibrated budget that never
  * steals audio-callback time. The budget says how many milliseconds one work block may take

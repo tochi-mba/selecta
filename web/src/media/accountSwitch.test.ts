@@ -125,7 +125,7 @@ describe('forget this account and clear everything', () => {
     localStorage.setItem('selecta.prefs', '{}');
     localStorage.setItem('selecta-now', '{}');
     localStorage.setItem('selecta-cloud-dev:refresh', 'keep');
-    // the dash-named keys holding requested songs and mix feels go too (T-20261124-82ff)
+    // the dash-named keys holding requested songs and mix feels go too
     for (const key of ['selecta-requests:ws-z', 'selecta-requests-room:ws-z', 'selecta-mix-feel:ws-z']) localStorage.setItem(key, '[]');
     await clearEverythingOnDevice(['ws-a']);
     expect(['selecta-requests:ws-z', 'selecta-requests-room:ws-z', 'selecta-mix-feel:ws-z'].map((key) => localStorage.getItem(key))).toEqual([null, null, null]);

@@ -10,7 +10,7 @@
  * idle time where workers are unavailable, and tests can call them without a Worker runtime.
  * Its one import, `pictureHeader`, itself imports nothing, so the worker bundle stays small.
  *
- * The picture's size is read from its header before any decode (T-20261125-c6b3): a small file
+ * The picture's size is read from its header before any decode: a small file
  * can declare a picture whose decode alone would exhaust the tab's memory, music included. A
  * picture whose header does not read, or that is past the pixel budget, is refused quietly and
  * the song keeps its generated tile. Where the browser can, the decode itself is made at about

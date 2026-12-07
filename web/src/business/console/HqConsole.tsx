@@ -1,4 +1,4 @@
-// S2, the HQ multi-venue console (ADR-0453 D7, BZ-0453-08, BZ-0453-09 S2 side).
+// S2, the HQ multi-venue console (ADR-0453 D7, S2 side).
 //
 // Layout: desktop puts Needs attention (a complementary landmark) beside the health grid; tablet
 // (761 to 1024 px) folds it into a chip with a count above the grid; phone (760 px and under) shows a

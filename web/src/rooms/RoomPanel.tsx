@@ -90,7 +90,7 @@ const JUST_JOINED_S = 15;
 
 export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesOn = true, displayOn = true, playHereOn = true, freshOnly = false, origin = window.location.origin, onPlans }: {
   api: Api; workspaceId: string; locked?: string; votesOn?: boolean; displayOn?: boolean; playHereOn?: boolean; origin?: string;
-  /** A plan without Rooms keeps the totals of the rooms it hosted (T-20261129-2b49): true when
+  /** A plan without Rooms keeps the totals of the rooms it hosted: true when
    * `rooms.recap` is off only because the plan locks Rooms (the account names its plan). */
   pastRecaps?: boolean;
   /** ADR-0422 (rooms.nickname_confirm): a poll that overlapped one of the host's own changes is dropped. */
@@ -253,7 +253,7 @@ export function RoomPanel({ api, workspaceId, locked, pastRecaps = false, votesO
     // the free room is used: its totals stay, and the form that would open another gives way
     // to the plain line about it
     const start = used || <RoomStart api={api} workspaceId={workspaceId} offline={offline ?? ''} free={first?.state === 'available' ? first : null} tier={tier} open={(name, roomSettings) => act('/rooms', { method: 'POST', body: JSON.stringify({ name, settings: roomSettings ?? {} }) }, opened(name)).then((ok) => { if (ok) setJustOpened(true); return ok; })} />;
-    // T-20261130-60e7 (listen.mix_recap): the room that ended in this visit, in the blends heard
+    // listen.mix_recap: the room that ended in this visit, in the blends heard
     // here while it was open, with the measurements of the mix that played them
     const ended = lastRoom.current || lastRoomClosed();
     const played = ended ? <MixRecapCard kind="room" mix={requests?.playback?.mix ?? []} heard={blendsInRoom(ended, blendsThisVisit())} /> : null;

@@ -232,7 +232,7 @@ async function join(button: HTMLButtonElement): Promise<void> {
   }
 }
 
-// T-20261124-ea27: when each of this guest's requests was first seen accepted
+// When each of this guest's requests was first seen accepted
 const acceptedSince = new Map<string, number>();
 
 function schedule(): void {

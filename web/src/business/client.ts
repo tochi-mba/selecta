@@ -185,7 +185,7 @@ export function businessClient(api: Api, workspaceId?: string) {
     pair: (body: { code: string; zone_id: string; name: string; replace_device_id?: string }) => call<Device>(ROUTES.pair, jsonInit('POST', body)),
     /** The kiosk players this person may see, with their latest health (ADR-0445). */
     kiosks: async (venue?: string) => (await call<{ kiosks: Device[] }>(ROUTES.kiosks(venue))).kiosks,
-    /** Open player alerts (ADR-0445 BZ-0445-10): silent, offline, needs a tap, needs pairing, refused copy. */
+    /** Open player alerts (ADR-0445): silent, offline, needs a tap, needs pairing, refused copy. */
     zoneAlerts: async (venue?: string) => (await call<{ alerts: ZoneAlert[] }>(ROUTES.zoneAlerts(venue))).alerts,
     acknowledgeZoneAlert: (id: string) => call<{ id: string }>(ROUTES.zoneAlertAck(id), jsonInit('POST')),
     schedule: async (zone: string) => scheduleOf(zone, await call<ProgrammeAnswer>(ROUTES.schedule(zone))),

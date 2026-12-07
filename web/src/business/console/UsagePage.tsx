@@ -1,4 +1,4 @@
-// Usage (ADR-0448 BZ-0448-08, BZ-0448-09): the organisation's allowances as the server enforces
+// Usage (ADR-0448): the organisation's allowances as the server enforces
 // them, by venue, and this month's playback continuity per zone with any service credits. Owners,
 // admins and venue managers only; the server refuses everyone else, and the page says so.
 

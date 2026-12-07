@@ -37,8 +37,8 @@ export const OPTIMISTIC_MS = HEARTBEAT_MS + REMOTE_POLL_MS;
 
 /** `remoteControl` off (the `devices.remote_control` flag): play, pause and skip are playback
  * commands, which the server then refuses, so they're gone; the bar still shows where the music
- * is and offers Play here, so each device plays on its own (docs/saas/11b-feature-flags.md). */
-/** `speakerFor` builds the speaker from the bar's element; the Cloud dock passes one that
+ * is and offers Play here, so each device plays on its own (docs/saas/11b-feature-flags.md).
+ * `speakerFor` builds the speaker from the bar's element; the Cloud dock passes one that
  * recovers from media failures (ADR-0419). Left out, it is the plain speaker, as before. */
 export function PlayingBar({ api, workspaceId, source, songName, remoteControl = true, speakerFor = audioSpeaker }: { api: Api; workspaceId: string; source: (index: number) => Promise<string | null>; songName?: SongName; remoteControl?: boolean; speakerFor?: (audio: HTMLAudioElement, source: (index: number) => Promise<string | null>) => Speaker }) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -124,9 +124,9 @@ export function PlayingBar({ api, workspaceId, source, songName, remoteControl =
     }
   };
   // An offline speaker can still be steered: the press is held and reaches it if it comes back
-  // in time, or is shown as missed (BF-0461-04), so the buttons stay.
+  // in time, or is shown as missed, so the buttons stay.
   const remote = remoteControl && (view?.speaker === 'elsewhere' || view?.speaker === 'offline' || (here && Boolean(session)));
-  // What the speaker says about its sound output (BF-0457-03). Only a browser-engine speaker
+  // What the speaker says about its sound output. Only a browser-engine speaker
   // reports one, so with that player off nothing renders here.
   const output = !here ? speakerOutput(session) : null;
 

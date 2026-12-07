@@ -1,4 +1,4 @@
-// The SelectaDJ for Business pricing page (ADR-0441 BZ-0441-04, -05). CloudApp shows it at
+// The SelectaDJ for Business pricing page (ADR-0441). CloudApp shows it at
 // `/business/pricing` only when the server says `business.signups` is on for this account (named
 // pilots until Gate S); off, the address is not found and nothing here is fetched. It shows the
 // per-venue price ex VAT, extra zones and seats, the annual price, the volume discount, the

@@ -1,4 +1,4 @@
-// The business price list and its live total (ADR-0441 BZ-0441-05). The figures come from
+// The business price list and its live total (ADR-0441). The figures come from
 // `GET /api/business/pricing` (`plan_catalogue.pricing_view` on the server); this file only does
 // the sums the server's `billing_catalogue.estimate` does, so the page and the server agree.
 

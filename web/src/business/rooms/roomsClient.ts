@@ -46,7 +46,7 @@ export type SocialSettings = {
   keeps: boolean; reactions: boolean; rounds: boolean; round_seconds: number; round_every_songs: number;
   dedications: boolean; dedications_hidden: string[]; recap: boolean;
   screen_rounds: boolean; screen_reactions: boolean; screen_dedications: boolean; screen_recap: boolean;
-  /** T-20261125-1b96: catalogue covers on the patron screen; off until the venue turns it on. */
+  /** Catalogue covers on the patron screen; off until the venue turns it on. */
   screen_covers?: boolean;
 };
 type SocialScreen = { id: string; label: string; online: boolean };

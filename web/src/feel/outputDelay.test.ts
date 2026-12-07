@@ -3,7 +3,7 @@ import { setFlags } from '../flags';
 import { delayFrom, MAX_OUTPUT_DELAY_MS, outputDelayMs, readOutputDelay, resetOutputDelay } from './outputDelay';
 import { resetFeel } from './root';
 
-/** T-20261125-6dc8: the speakers' reported lag, read from the context the player's analyser taps
+/** The speakers' reported lag, read from the context the player's analyser taps
  * belong to, clamped, and nothing at all where the browser reports nothing. */
 
 const tapped = (context: unknown) => ({ getVisualTaps: () => ({ left: { context } }) });

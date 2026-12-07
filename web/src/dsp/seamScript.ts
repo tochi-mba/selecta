@@ -1,4 +1,4 @@
-/** The seam script, ported to the browser tier (ADR-0459, BF-0459-04).
+/** The seam script, ported to the browser tier (ADR-0459).
  *
  * The Python engine describes a transition as data (`src/selecta/render/script.py`
  * TransitionScript) and a recipe per move builds one (`src/selecta/planner_core/recipes/blend.py`,

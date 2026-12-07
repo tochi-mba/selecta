@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fs, SOURCE } from '../test/sheets';
 
 /**
- * T-20261130-0241: the feel system's page sheets load with the pages (styles/pageFeel.ts through
+ * The feel system's page sheets load with the pages (styles/pageFeel.ts through
  * ui/pageFeelLoad.ts), not with main.tsx, so the sign-in page does not wait for them. That moves
  * them after typography.css and the Cloud root's own sheets, and keeps them before every component
  * sheet a page brings. These checks hold both halves: every root that draws pages loads them first,

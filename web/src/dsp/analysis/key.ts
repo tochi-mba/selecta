@@ -1,5 +1,5 @@
 /** Key estimate: FFT chroma plus Krumhansl-Schmuckler template matching
- * (ADR-0459 Tier 2, BF-0459-03).
+ * (ADR-0459 Tier 2).
  *
  * Implementation 'lightweight-chroma-v1'. This is the chroma second opinion of the native
  * engine (`src/selecta/analysis/key.py::chroma_key`), never the neural S-KEY model, and no

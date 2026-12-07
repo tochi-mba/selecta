@@ -1,4 +1,4 @@
-// People (ADR-0452 BZ-0452-04/05/09, ADR-0453 D2): who works here, pending invitations and seats.
+// People (ADR-0452, ADR-0453 D2): who works here, pending invitations and seats.
 // Owners and admins manage everyone; a venue manager invites staff and viewers into free seats at
 // their venues. An invitation is emailed when email is set up, and the link is always shown to
 // copy too; owners and admins can buy a paid seat when none is free (business billing on).

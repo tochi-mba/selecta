@@ -1,6 +1,6 @@
 import { analyseInWorker, spawnAnalysisWorker } from '../dsp/workers/spawn';
 
-/** The level each song plays at in a browser mix (cloud.seam_lead, ADR-0479 phase 1).
+/** The level each song plays at in a browser mix (cloud.seam_lead, ADR-0479).
  *
  * Local mode plays every song at one loudness: `SongInfo.gain_db` is
  * `min(-14 LUFS - the song's loudness, -1 dB - its peak)` (src/selecta/analysis/song.py), so a
@@ -25,7 +25,7 @@ const LEVEL_TIMEOUT_MS = 20_000;
 /** Local mode's gain rule, in decibels, as `level_db` in src/selecta/analysis/song.py: held
  * inside `GAIN_RANGE_DB`, and 0 when the song's loudness or peak is not a finite number (silence
  * measures minus infinity). One rule: tests/test_level_rule.py and level.test.ts hold the two to
- * the same table (T-20261204-c3e4). */
+ * the same table. */
 export function gainDb(lufs: number, peakDb: number): number {
   if (!Number.isFinite(lufs) || !Number.isFinite(peakDb)) return 0;
   const [low, high] = GAIN_RANGE_DB;

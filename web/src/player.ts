@@ -321,7 +321,7 @@ export class SetPlayer {
 
   private update(changes: Partial<NowState>) {
     this.state = { ...this.state, ...changes };
-    // read only: says a hand-over played to its end here, on screen, once it has (T-20261125-ebda)
+    // read only: says a hand-over played to its end here, on screen, once it has
     this.heardWatch({ phase: this.state.phase, position: this.state.position, inSeam: this.state.inSeam, songId: this.current?.songId, seamKey: this.state.lastSeamKey }, pageOnScreen());
     this.onChange(this.state);
   }

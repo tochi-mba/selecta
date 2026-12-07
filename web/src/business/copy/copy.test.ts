@@ -1,4 +1,4 @@
-// BZ-0453-21: every business string lives in a copy module, says SelectaDJ and has no
+// Every business string lives in a copy module, says SelectaDJ and has no
 // exclamation marks (overhaulBans.test.ts holds the em dash rule for all source). Customer-facing copy (the kiosk) never names a cause; that list is held by
 // customerSeparation.test.ts. The owner's read of the copy deck is still a person step.
 import { readdirSync, readFileSync } from 'node:fs';

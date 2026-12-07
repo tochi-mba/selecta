@@ -11,7 +11,7 @@ import { createScheduler, LoadedTrack, MergeOutcome, Scheduler, SchedulerClock, 
 import type { EditsProvider } from './schedulerEdits';
 import { BACKGROUND_TAB_NOTICE, createEngineStore, downgradeDeviceOutput, EngineState, EngineStore, hidingCostsSound, noticeWhilePlaying, OUTPUT_CHANGED_NOTICE, UnsupportedHere } from './state';
 
-/** The browser engine as an ADR-0415 playback device (ADR-0457, BF-0457-05).
+/** The browser engine as an ADR-0415 playback device (ADR-0457).
  *
  * BrowserSpeaker implements the Speaker interface that usePlaybackDevice drives, so Rooms,
  * remote control and take-over treat this engine like any other speaker. It never finds its own

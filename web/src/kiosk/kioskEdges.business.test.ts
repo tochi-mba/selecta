@@ -1,4 +1,4 @@
-// ADR-0454 "Kiosk and offline" cases that live in the kiosk's own code (BZ-0454-02). Each test
+// ADR-0454 "Kiosk and offline" cases that live in the kiosk's own code. Each test
 // is named after its ADR-0454 entry.
 import { describe, expect, it } from 'vitest';
 import { createZoneCache, memoryBlobStore, type Manifest, type Segment } from '../business/offline/zoneCache';

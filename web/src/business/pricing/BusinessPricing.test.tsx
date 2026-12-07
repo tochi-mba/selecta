@@ -1,4 +1,4 @@
-// BZ-0441-04, -05: the business pricing page, its live total and the product boundary copy.
+// The business pricing page, its live total and the product boundary copy.
 import { money } from '../../ui/amounts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';

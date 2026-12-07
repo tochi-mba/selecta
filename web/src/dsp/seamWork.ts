@@ -1,4 +1,4 @@
-/** Whether a transition is being prepared right now (cloud.seam_lead, ADR-0479 phase 1).
+/** Whether a transition is being prepared right now (cloud.seam_lead, ADR-0479).
  *
  * Preparing a transition (analysis, a stretched entry, stems) is the work the listener is
  * waiting on. Background work that can wait, such as the whole-song key profiler, asks here and

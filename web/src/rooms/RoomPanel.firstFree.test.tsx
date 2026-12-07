@@ -76,7 +76,7 @@ describe('before the free room opens', () => {
     await settle();
     current = room();
     await press('Open my free room');
-    // the room opens with the host's answer to "Let guests' transition reactions shape my DJ engine", unticked to begin with (T-20261129-20f7)
+    // the room opens with the host's answer to "Let guests' transition reactions shape my DJ engine", unticked to begin with
     expect(calls).toContainEqual({ path: '/rooms', method: 'POST', body: JSON.stringify({ name: 'Party', settings: { learn_from_guests: false } }) });
     expect(screen.getByText('Party is open. This is your free room. Share the code to let guests in.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'First party' })).toBeInTheDocument();

@@ -1,5 +1,5 @@
 // The venue page's activity log reads `GET /api/business/venues/{id}/activity` through the typed
-// business routes (ADR-0452 BZ-0452-12), and settings and the library speak from the copy deck.
+// business routes (ADR-0452), and settings and the library speak from the copy deck.
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';

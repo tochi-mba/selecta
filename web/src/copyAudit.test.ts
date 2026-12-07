@@ -3,7 +3,7 @@ import { BANNED_CLAIMS, PLAYBACK_STATUS, playbackStatusText } from './copy';
 import { fs, SOURCE, SOURCE_FILES } from './test/sheets';
 
 /**
- * BF-0463-03 and BF-0460-08: the copy audit. Every string literal and every piece of JSX text in
+ * The copy audit. Every string literal and every piece of JSX text in
  * web/src/**\/*.tsx is checked against the banned-claims list in copy.ts, unioned with the DSP
  * honesty list in dsp/honesty.ts (ADR-0459) when that file exists. A banned promise cannot ship in
  * a page, even phrased as a heading or a toast.

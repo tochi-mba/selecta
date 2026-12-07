@@ -16,7 +16,7 @@ import { feelOn, onFeelChange } from './root';
  * It reads the same frames and runs the same feature tracker as the Listen visualizer
  * (feel/musicFeatures.ts), through the player's read-only taps or spectrum. Where the player has
  * none (the hosted dock's audio element, or the music playing on another device) it runs on the
- * song clock instead (flag `app.feel_ambient_clock`, T-20261203-e377): the ambient layer drifts at
+ * song clock instead (flag `app.feel_ambient_clock`): the ambient layer drifts at
  * a steady pace set by the song's analysed energy, and on each beat of the song's analysed grid,
  * when the Listen page has given it one, the chrome pulses and the layer swells. No beat is made
  * up: without a grid nothing pulses, and with the music stopped everything holds still.

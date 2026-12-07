@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandPalette } from './CommandPalette';
 
-// SF-0244-05: a slow answer for something typed earlier can never be shown or chosen once the box
+// A slow answer for something typed earlier can never be shown or chosen once the box
 // says something else, whatever order the answers arrive in.
 
 const song = (id: number, title: string) => ({ id, title, artist: 'Artist', bpm: null, readiness: { status: 'ready', reason: '' } });

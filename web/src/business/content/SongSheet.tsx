@@ -1,4 +1,4 @@
-// The song sheet (ADR-0450, BZ-0450-03): find a song in the organisation library, mark it
+// The song sheet (ADR-0450): find a song in the organisation library, mark it
 // explicit, clean or not checked, and link its clean edit. Venue managers and above may change
 // it; everyone else sees it read-only (the server checks `business.songs.flag` at this venue).
 

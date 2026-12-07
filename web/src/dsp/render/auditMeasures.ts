@@ -1,5 +1,5 @@
 /** The numbers the audit measures on a seam that no check judges yet: audit/checks.py
- * `kick_lag_ms` and `switch_step_lu` (T-20261201-4fff). Kept on the seam's record, as the Desktop
+ * `kick_lag_ms` and `switch_step_lu`. Kept on the seam's record, as the Desktop
  * keeps them, so ratings can be read against them before either is made a gate. */
 
 import { integratedLoudness } from '../loudness';

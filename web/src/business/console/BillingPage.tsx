@@ -1,4 +1,4 @@
-// The organisation billing page (ADR-0447 BZ-0447-14). The plan, invoices and usage come with the
+// The organisation billing page (ADR-0447). The plan, invoices and usage come with the
 // organisation; the billing details (prices, a cost check before adding, PO number, cost centres,
 // how you pay, the cost breakdown CSV and any planned dunning stop) come from the business
 // billing routes, which only owners and admins may read. The page sits behind `business.billing`.

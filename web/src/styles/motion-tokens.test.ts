@@ -9,7 +9,7 @@ import { APP_SHEETS, fs, ROOT, SOURCE } from '../test/sheets';
 // Vitest hands CSS ?raw imports back empty, so the sheets are read from disk (as spacing-tokens.test.ts does).
 const doc = fs.readFileSync(`${ROOT}docs/engineering/motion-inventory.md`, 'utf8');
 const tokens = fs.readFileSync(`${SOURCE}styles/tokens.css`, 'utf8');
-// The Cloud, Rooms and Devices sheets are under the same rule (ADR-0462 BF-0462-07), and so is every
+// The Cloud, Rooms and Devices sheets are under the same rule (ADR-0462), and so is every
 // sheet that carries feel rules (ADR-0477): styles/feel*.css, and the feature sheets that scope their own
 // feel rules to <html data-feel>.
 const FEEL_FEATURE_SHEETS = ['admin/admin.css', 'business/business.css', 'business/staff/staff.css'];

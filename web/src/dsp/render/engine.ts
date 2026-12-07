@@ -288,7 +288,7 @@ function sum(left: Channels, right: Channels): Channels {
 /** `in_context`: native A, the clip, then native B, joined by 30 ms linear crossfades, limited.
  * Returns the audio and the second where the clip begins. `asPlayed` is Python's
  * `render.limit_span_everywhere`: nothing is limited again, since the clip was limited where it
- * mixes and the songs play as they are, as the player joins them (T-20261204-49de). */
+ * mixes and the songs play as they are, as the player joins them. */
 export function inContext(rendered: Rendered, before: number, after: number, sources: SourceProvider, options: { asPlayed?: boolean } = {}): { audio: Channels; clipAt: number } {
   const script = rendered.script;
   const mix = (part: Part): SourceRef => ({ song: part.source.song, role: 'mix', stem: null, start: 0, duration: 0 });

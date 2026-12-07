@@ -26,7 +26,7 @@ export function KioskPlayers({ venue, disabled }: { venue: Venue; disabled: bool
   const [kiosks, setKiosks] = useState<Device[]>([]);
   const [error, setError] = useState('');
   const [replacing, setReplacing] = useState<Device | null>(null);
-  // T-20261129-50ea: a player's QR opened /pair?code=, which led here with the code; it is taken
+  // A player's QR opened /pair?code=, which led here with the code; it is taken
   // out of the address at once, so a reload or a shared screen does not offer it again
   const [fromLink] = useState(() => {
     const code = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('code');

@@ -3,7 +3,7 @@ import { parseRoute } from '../router';
 import { reloadPrefs } from '../state/prefs';
 import { buildCommands, type CommandContext } from './commands';
 
-// SF-0244-01: every palette command maps to something real. A "Go to" lands on a page the router
+// Every palette command maps to something real. A "Go to" lands on a page the router
 // knows (never the "page not found" page), every other command runs the app's own handler or saves a
 // local preference, and a command that can't run right now says why instead of pretending.
 

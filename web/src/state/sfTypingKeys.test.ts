@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { shortcutFor } from './shortcuts';
 
-// SF-0244-03: no shortcut ever takes a key press from someone typing. Every single-key and chord
+// No shortcut ever takes a key press from someone typing. Every single-key and chord
 // shortcut is tried in each kind of text editor; each one still works from the page itself.
 const KEYS = [
   { key: ' ', code: 'Space' },

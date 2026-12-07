@@ -1,4 +1,4 @@
-/** The audit's unjudged seam measures, ported (T-20261201-4fff), on the numbers
+/** The audit's unjudged seam measures, ported, on the numbers
  * tests/test_seam_measures_port.py pins from the Python: the golden blend-8 script's overlap, each
  * side a kick and click every half second, B's a few milliseconds late, and the clip A at half
  * level up to the switch, then B. */

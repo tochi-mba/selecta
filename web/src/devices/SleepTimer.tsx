@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { SessionState } from './playbackWire';
 
-// devices.sleep_timer (ADR-0475 G2 64, T-20261125-f25b): any device sets a deadline on the
+// devices.sleep_timer (ADR-0475 G2 64): any device sets a deadline on the
 // session with `set_sleep`; the server stores it and every device sees it. The speaker pauses
 // once the server clock passes it, and its pause fades the music out as every pause does. Pause
 // and Stop clear the deadline, so a timer never outlives the music it was set for.

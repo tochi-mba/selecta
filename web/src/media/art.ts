@@ -53,7 +53,7 @@ export function captureArt(file: File, sha: string): void {
   }
 }
 
-// ---------- covers arriving while someone watches (cloud.connect_covers, T-20261125-c52a) ----------
+// ---------- covers arriving while someone watches (cloud.connect_covers) ----------
 // Onboarding's check step shows real covers pouring in as files are checked. The queue above still
 // waits for a quiet import, so this takes one file's picture at a time, at most one every
 // PREVIEW_GAP_MS and only while a page is watching: a light trickle beside the import, never a

@@ -3,7 +3,7 @@ import type { UnsupportedHere } from './state';
 import { PROBE_PROCESSOR, PROBE_PROCESSOR_SOURCE } from './worklet/probeProcessor';
 import { loadWorkletModule, MODULE_WAIT_MS } from './worklet/scope';
 
-/** The capability probe (ADR-0457, BF-0457-02; ADR-0460 "capability by measured probe").
+/** The capability probe (ADR-0457; ADR-0460 "capability by measured probe").
  *
  * Before this device may present itself as a player, the probe loads a test worklet and proves
  * that process() actually executes: a counter comes back over the port, with the sample rate and

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fs, SOURCE, SOURCE_FILES } from './test/sheets';
 
 /**
- * BF-0460-01: capability by measured probe, never identity (ADR-0460). No feature gate may read
+ * Capability by measured probe, never identity (ADR-0460). No feature gate may read
  * the user agent: not `navigator.userAgent`, not Client Hints (`userAgentData`), not
  * `navigator.vendor` or `navigator.platform`. Every source file in web/src is scanned; the only
  * files allowed to read them are listed below, each with the reason it is a label and not a gate.

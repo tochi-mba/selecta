@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ControllerListen } from './ControllerListen';
 
-// T-20261130-911f: with the speaker line (devices.speaker_picker) the devices are listed once, in
+// With the speaker line (devices.speaker_picker) the devices are listed once, in
 // Play on; the page keeps only the suggestion
 
 vi.mock('../shell/PageLink', () => ({ PageLink: ({ children }: { children: unknown }) => <a href="#">{children as string}</a> }));

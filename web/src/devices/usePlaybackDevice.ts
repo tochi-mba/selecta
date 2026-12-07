@@ -83,7 +83,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
   // ADR-0461: the newest fence this device has seen, sent with heartbeats and checked on commands.
   const fence = useRef<number | null>(null);
   const acked = useRef(new Set<string>());
-  // BF-0461-01: the key this device verifies command envelopes with while it holds the lease.
+  // The key this device verifies command envelopes with while it holds the lease.
   const envelopeKey = useRef<string | null>(null);
   const learnKey = (key: string | null | undefined) => { if (key) envelopeKey.current = key; };
   const adopt = (session: SessionState | null | undefined) => {
@@ -115,7 +115,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
   const [otherTab, setOtherTab] = useState(false);
   // F39: the audio tab went away and this tab may carry on, but only with a press here
   const [carryOn, setCarryOn] = useState(false);
-  // T-20261125-13c6: that tab only stopped playing (it let go on purpose), rather than closing
+  // That tab only stopped playing (it let go on purpose), rather than closing
   const [carryOnStopped, setCarryOnStopped] = useState(false);
   // G70: the last change made from another device, said briefly on the speaker's own screen
   const [changedFrom, setChangedFrom] = useState<{ deviceId: string; command: string; at: number } | null>(null);
@@ -454,7 +454,7 @@ export function usePlaybackDevice({ api, workspaceId, speaker, remoteControl = t
         return;
       }
       tabLog('offering Carry on here');
-      // T-20261125-ecab: no tab makes the sound now (it closed, or a reloaded page's old lock only
+      // No tab makes the sound now (it closed, or a reloaded page's old lock only
       // outlived it a moment): the session is told it is paused here, as the reload path does,
       // rather than saying Playing until the lease lapses
       if (now.session.state === 'playing') {

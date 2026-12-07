@@ -1,4 +1,4 @@
-// The recap's name (T-20261125-6260). The server says each recap in words, its first line
+// The recap's name. The server says each recap in words, its first line
 // "<room>: tonight in numbers", or "<room>: the party in numbers" for a room that ran wholly in
 // daylight hours (src/selecta/roomsocial/recap.py `title`). Every page names it from that line.
 

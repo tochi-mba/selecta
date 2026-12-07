@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decodeOptions, makeArt } from './artWorker';
 import { MAX_PICTURE_PIXELS, pictureHeader, withinPixelBudget } from './pictureHeader';
 
-/** T-20261125-c6b3 and T-20261125-4054: a picture's size and motion are read from its header
+/** A picture's size and motion are read from its header
  * bytes, made by hand here, so a giant or animated picture is refused before any decode. */
 
 const bytes = (...parts: (number[] | string)[]) =>

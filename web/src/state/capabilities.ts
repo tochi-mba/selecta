@@ -3,7 +3,7 @@ import type { StatusKind } from '../ui/controls';
 import { availabilityFacts } from './availability';
 import { trackReadiness } from './readiness';
 
-/** SF-0227-03: one song can be ready for one thing and not another. Playing needs only the file;
+/** One song can be ready for one thing and not another. Playing needs only the file;
  * joining a mix needs analysis; stems are split per transition, only when one asks for them; and
  * timed lyrics come from a separate lookup. Each gets its own answer, so none borrows another's. */
 export type Capability = { name: 'Play' | 'Mixes' | 'Stems' | 'Lyrics'; kind: StatusKind; words: string };

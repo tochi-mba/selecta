@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fs, SOURCE } from '../test/sheets';
 
-// T-20261206-66fc: polish.css resets a pressed button's transform (button:active { transform:
+// Polish.css resets a pressed button's transform (button:active { transform:
 // none }). A build-moment song placed with transform lost its centring while held, jumping half
 // its size, so a release near its edge missed it. Placed with the translate property, the press
 // reset leaves it where it is.

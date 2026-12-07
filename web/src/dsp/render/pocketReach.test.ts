@@ -1,4 +1,4 @@
-/** How far the pocket nudge searches (T-20261204-d98f), on the same hits as
+/** How far the pocket nudge searches, on the same hits as
  * tests/test_pocket_reach.py: 20 ms each way by default, 45 ms with `render.pocket_reach` on. */
 import { describe, expect, it } from 'vitest';
 import { onsetOffset } from './envelope';

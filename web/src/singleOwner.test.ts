@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fs, SOURCE, SOURCE_FILES } from './test/sheets';
 
 /**
- * SF-0241-05: during a phased rollout there is still one player and one edit model. A redesigned
+ * During a phased rollout there is still one player and one edit model. A redesigned
  * page can't bring its own player or its own copy of the mix: the set player is made once (App.tsx),
  * previews share one element (audio/focus.ts), the Studio's own preview context is the only other
  * audio context, and every mix change goes through api.ts to the server, which owns the revision.

@@ -1,4 +1,4 @@
-/** The seam provider the browser scheduler asks for each transition (ADR-0459, BF-0459-04).
+/** The seam provider the browser scheduler asks for each transition (ADR-0459).
  *
  * For one transition it is handed the two decoded songs. It runs the lightweight analysis
  * (onsets, tempo) on a bounded slice of each, the tail of the outgoing song and the head of the
@@ -7,7 +7,7 @@
  * the local player reads it). Every schedule it hands out is recorded, so a surface and the
  * browser tests can name what was scheduled, never what was heard.
  *
- * Stretched entries (BF-0459-05): when the script asks for B to be stretched to A's tempo, the
+ * Stretched entries: when the script asks for B to be stretched to A's tempo, the
  * provider renders that clip (B's entry window, along the schedule's ramp) before handing the
  * schedule over, off-thread in the worker provider. If the stretch fails or runs out of time, the
  * seam is scripted again without it and the schedule says why, so nothing claims a stretch that

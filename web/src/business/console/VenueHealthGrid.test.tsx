@@ -5,7 +5,7 @@ import type { Venue } from '../types';
 import { arrangeVenues, DEFAULT_OPTIONS } from './consoleLogic';
 import { ROW_HEIGHT, VenueHealthGrid } from './VenueHealthGrid';
 
-// 500 venues (ADR-0453 BZ-0453-08): sort and search stay under 100 ms, and the grid draws only
+// 500 venues (ADR-0453): sort and search stay under 100 ms, and the grid draws only
 // the rows in view (fixed-height windowing), with the full count in aria-rowcount.
 
 function many(count: number): Venue[] {

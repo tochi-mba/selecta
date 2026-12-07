@@ -3,7 +3,7 @@ import { feelCalm } from '../feel/root';
 import { flagOn } from '../flags';
 import { prefs } from '../state/prefs';
 
-/** Moving between pages (SF-0208-07, ADR-0477 FL-0477-03), using the browser's View Transitions API.
+/** Moving between pages (ADR-0477 FL-0477-03), using the browser's View Transitions API.
  *
  * It stays out of the way: it only runs when the browser has the API, the motion choice is
  * Expressive, the computer hasn't asked for reduced motion, the device is not in low power and

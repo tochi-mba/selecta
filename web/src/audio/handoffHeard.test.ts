@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handoffsHeard, handoffWatcher, lastHandoffHeard, noteHandoffHeard, onHandoffHeard, resetHandoffHeard } from './handoffHeard';
 
-// T-20261125-ebda: a hand-over counts as heard only once it has played to its end here, on screen.
+// A hand-over counts as heard only once it has played to its end here, on screen.
 
 const playing = (position: number, inSeam: boolean) => ({ phase: 'playing', position, inSeam });
 

@@ -2,7 +2,7 @@ import { md5 } from '@noble/hashes/legacy.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { BitReader, crc16, crc8 } from './flacBits';
 
-/** A small FLAC reader that checks the exporter's own files (ADR-0457, BF-0457-06).
+/** A small FLAC reader that checks the exporter's own files (ADR-0457).
  *
  * It decodes everything flac.ts writes (CONSTANT, VERBATIM and FIXED subframes, wasted bits,
  * RICE and RICE2 residuals with escapes, all stereo decorrelation modes) and refuses LPC

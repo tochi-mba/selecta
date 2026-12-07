@@ -1,4 +1,4 @@
-/** Module worker running the lightweight analysis off-thread (ADR-0459, BF-0459-06).
+/** Module worker running the lightweight analysis off-thread (ADR-0459).
  *
  * Spawned by `spawn.ts` with the Vite module-worker convention. PCM arrives as a transferred
  * Float32Array (zero copy), the onset/tempo/key estimates run here, and a small result goes
@@ -24,9 +24,9 @@ import { beatThisSource } from '../analysis/beatThis/source';
 import { FEATURE_SR } from '../analysis/features';
 import { measureSong, measureSongAsync, type SongFacts } from '../analysis/song';
 
-/** `profile` (whole-song tonal profile, cloud.browser_harmonic) is only run when asked for. */
-/** `loudness` (the whole song's level, cloud.seam_lead) reads `channels`, not `pcm`. */
-/** `song` (whole-song facts, cloud.device_analysis) reads `channels` at `sampleRate`; asked
+/** `profile` (whole-song tonal profile, cloud.browser_harmonic) is only run when asked for.
+ * `loudness` (the whole song's level, cloud.seam_lead) reads `channels`, not `pcm`.
+ * `song` (whole-song facts, cloud.device_analysis) reads `channels` at `sampleRate`; asked
  * with `profile` and an empty `pcm`, the profile is made from the same signal. */
 export type AnalysisTask = 'onsets' | 'tempo' | 'key' | 'profile' | 'loudness' | 'song';
 

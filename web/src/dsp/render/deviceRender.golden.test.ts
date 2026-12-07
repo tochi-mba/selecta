@@ -21,7 +21,7 @@ import { wsolaStretcher } from './warpStretch';
 // verdicts and perceptual measures are compared, with the tolerances measured on these fixtures.
 // A family-b script stretching more than WSOLA's minute of song (long-blend-126) is refused by
 // WSOLA and stepped over by the seam maker; deviceStretch.golden.test.ts holds Signalsmith
-// Stretch to Rubber Band on it (T-20261204-c3e4, T-20261126-afe7).
+// Stretch to Rubber Band on it.
 
 /** Every family-a stage and the clip: largest sample difference measured 1.2e-7 (float32 rounding
  * in the nudge's sinc and the sweep's bank); the brief allows 1e-4. */
@@ -144,7 +144,7 @@ describe('scripts that stretch nothing (family a): the same samples as Python', 
         report.checks.forEach((item, index) => {
           // quiet time counts 50 ms blocks under 22% of the clip's mean level, so a block at the bar
           // can land either side of it: stem-seam's block 86 reads 0.2208 with the browser's
-          // resampler and 0.2198 with soxr (T-20261204-a652's gains put it there)
+          // resampler and 0.2198 with soxr (the stem gains put it there)
           const tolerance = item.name === 'true peak' ? SOXR_TRUE_PEAK_DB : item.name === 'quiet time' ? QUIET_BLOCK_SECONDS : 0.01 * scale(desktop[index].limit);
           expect(Math.abs(item.value - desktop[index].value), item.name).toBeLessThanOrEqual(tolerance);
           expect(item.passed, item.name).toBe(desktop[index].passed);
@@ -167,9 +167,9 @@ describe('scripts that stretch nothing (family a): the same samples as Python', 
 const nearLimit = (item: Check) => Math.abs(item.value - item.limit) <= 0.1 * scale(item.limit);
 
 /** Checks where the two engines are known to land apart, each with its to-do: WSOLA renders
- * sweep-128 21.8 ms off the beat, where Rubber Band renders it 14.5 ms and Signalsmith 2.9
- * (T-20261126-afe7). Rubber Band's 37.7 ms was the audit timing beats on the sweep's filtered
- * sides (T-20261204-8246). */
+ * sweep-128 21.8 ms off the beat, where Rubber Band renders it 14.5 ms and Signalsmith 2.9.
+ * Rubber Band's 37.7 ms was the audit timing beats on the sweep's filtered
+ * sides. */
 const KNOWN_APART: Record<string, readonly string[]> = { 'sweep-128': ['beat alignment'] };
 
 /** Family b as WSOLA takes it: a minute of song at most (stretchLimits.ts). */

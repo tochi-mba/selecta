@@ -1,4 +1,4 @@
-// The kiosk entry's fence (ADR-0453 D1, ADR-0445 BZ-0445-01): the kiosk bundle must hold no
+// The kiosk entry's fence (ADR-0453 D1, ADR-0445): the kiosk bundle must hold no
 // React and no manager code. `rooms.vite.ts` runs `forbiddenModules` over the real build and
 // fails it on any hit; kioskBundle.test.ts runs the same rule over the kiosk's source imports.
 // The only files from web/src/business the kiosk may load are the offline zone cache and the

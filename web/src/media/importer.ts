@@ -12,7 +12,7 @@ import type { ImportJournal } from './importJournal';
 import { runJournalled } from './journalledImport';
 import type { ImportFingerprints, ImportReuse } from './fingerprints';
 
-// The import pipeline (ADR-0458, BF-0458-01 and BF-0458-02).
+// The import pipeline (ADR-0458).
 //
 // Files are hashed and registered incrementally, in batches, with honest per-file progress and
 // a working cancel, because a 5,000-track library must neither freeze the page nor lie about

@@ -29,7 +29,7 @@ function onceOnly(key: string): boolean {
   } catch { return true; }
 }
 
-/** T-20261125-45b5: whether "none of your devices with music is open" contradicts this device,
+/** Whether "none of your devices with music is open" contradicts this device,
  * which can play its own music or is already the one playing. */
 function nobodyOpenWrong(playableHere: boolean, speakingHere: boolean): boolean {
   return playableHere || speakingHere;
@@ -59,7 +59,7 @@ export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay,
   playableHere?: boolean;
   /** This device is the session's speaker: its own tab makes the sound. */
   speakingHere?: boolean;
-  /** devices.speaker_picker (T-20261130-8953): open Play on to choose, with Make this my default,
+  /** devices.speaker_picker: open Play on to choose, with Make this my default,
    * in place of the older dialog; false when it can't be opened (the dialog is used then). */
   openPlayOn?: (note: string | null) => boolean;
 }): { decide: () => boolean; picker: ReactNode; choice: Choice | null; notice: PlayNotice | null; clearNotice: () => void; say: (deviceId: string | null, text: string) => void; chose: (device: Device, makeDefault: boolean) => void } {

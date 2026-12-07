@@ -2,7 +2,7 @@ import { fileSha256 } from './identity';
 import type { FileHandleLike, MediaStore, StoredSong } from './store';
 import { askReadAccess } from './withTimeout';
 
-// Re-authorisation (ADR-0458, BF-0458-07).
+// Re-authorisation (ADR-0458).
 //
 // Browser handles and permissions are not durable: a browser may ask again, a file may move.
 // Every lapse surfaces as one consistent item, {songId, why, regrant()}, so the UI shows one

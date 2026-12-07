@@ -13,7 +13,7 @@ import record from './artefact.json';
 
 export const BEAT_MODEL_IMPLEMENTATION = NEURAL_BEATS_IMPLEMENTATION;
 
-/** The Tier 3 record this model is evaluated under (ADR-0459, BF-0459-07). */
+/** The Tier 3 record this model is evaluated under (ADR-0459). */
 export const BEATS_TIER3_RECORD_ID = 'bf-tier3-beat-this-2026-11-26';
 
 /** The signed Tier 3 record (docs/verification/bf-tier3-beat-this-2026-11-26.md: MIT code and

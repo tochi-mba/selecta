@@ -114,7 +114,7 @@ export function setPrefs(change: Partial<Prefs>) {
   if ('motion' in change) motionChosen = true;
   if ('railCollapsed' in change) railChosen = true;
   try {
-    // SF-0241-04: keep choices this build doesn't know (a newer build's), so rolling back and
+    // Keep choices this build doesn't know (a newer build's), so rolling back and
     // forward again loses none of them
     let stored: unknown = null;
     try {

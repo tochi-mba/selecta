@@ -1,4 +1,4 @@
-// ZoneSwitcher (ADR-0453 D10, ADR-0443 BZ-0443-07): a segmented control for 2 to 4 zones, a Menu
+// ZoneSwitcher (ADR-0453 D10, ADR-0443): a segmented control for 2 to 4 zones, a Menu
 // above that; one zone needs no switcher. The deck steers the zone chosen here.
 
 import { useRef } from 'react';

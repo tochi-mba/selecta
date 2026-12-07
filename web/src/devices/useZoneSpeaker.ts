@@ -8,7 +8,7 @@ import { extrapolate, FADE_MS, HEARTBEAT_MS, Speaker } from './playbackWire';
 import { holdWakeLock, WakeLockHold } from './wakeLock';
 import { toZoneError, zonePlayback, type ZoneSessionState } from './zonePlayback';
 
-// "Play here" for a business zone (ADR-0443 BZ-0443-05): a staff member's browser becomes the
+// "Play here" for a business zone (ADR-0443): a staff member's browser becomes the
 // zone's speaker. It registers as a device in the organisation, takes the zone lease (asking
 // first when a kiosk is playing: the server answers `confirm_needed`), plays the zone's
 // programme from `/business/zones/{zone}/speaker/...`, heartbeats every 5 s with the fence it

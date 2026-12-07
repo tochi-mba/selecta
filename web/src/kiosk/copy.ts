@@ -5,7 +5,7 @@
 
 export const KIOSK_COPY = {
   pairTitle: 'Pair this player',
-  // there is no /pair page yet (T-20261129-50ea); pairing is on the venue's page, under Players
+  // there is no /pair page yet; pairing is on the venue's page, under Players
   pairAt: 'Scan the QR code with your phone, or in SelectaDJ open this venue, choose Players, then Pair a player',
   pairHow: 'Type the code shown on the player, then choose the zone it plays in.',
   pairRenews: 'The code changes every 10 minutes.',
@@ -52,7 +52,7 @@ export const KIOSK_COPY = {
   offlineWords: { ready: 'Yes', newer: 'No, it needs a newer browser', not_yet: 'Once music is saved ahead', off: 'Not switched on' },
 } as const;
 
-/** What a manager's phone opens from the QR, with the code (T-20261129-50ea, business.pair_page):
+/** What a manager's phone opens from the QR, with the code (business.pair_page):
  * it finds the venue and fills the code in. With that flag off it opens SelectaDJ itself. */
 const PAIR_PATH = '/pair';
 /** The QR's address for a code. */

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PilotsPage, type PilotRow } from './PilotsPage';
 
-// S8 (ADR-0453 BZ-0453-18): every pilot with its use against its allowance; each change asks for
+// S8 (ADR-0453): every pilot with its use against its allowance; each change asks for
 // a reason and goes to the pilot's action route.
 
 const NOW = Date.now() / 1000;

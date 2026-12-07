@@ -1,4 +1,4 @@
-// The WorkspaceSwitcher (ADR-0453 D9, BZ-0453-17, S7 state matrix). Built on BZ-1's workspace
+// The WorkspaceSwitcher (ADR-0453 D9, S7 state matrix). Built on the workspace
 // store (`useWorkspaces`, `workspace.ts`): the list, the remembered per-tab choice and the guards
 // (offline, zone lease, personal music playing) all live there; this file draws them.
 //

@@ -454,7 +454,7 @@ export type LibrarySong = {
   match?: string | null;
   readiness: { status: string; reason: string };
   /** Where this song can play from, in a shell whose music lives on the member's devices
-   * (local-first Cloud, BF-0462-04). The local server never sends it: its files are on this computer. */
+   * (local-first Cloud). The local server never sends it: its files are on this computer. */
   availability?: SongAvailability;
   /** ADR-0469 amendment 2: the files of this one song, when the person has more than one (two
    * folders with the same song, an MP3 and a FLAC). Shown in the song's details; never as rows. */
@@ -469,8 +469,8 @@ export type SongVersion = { id: number; length: number; format: string | null; h
 
 /** here: a file on this device that opens; reauth: on this device, but the browser needs the
  * member's permission again; hosted: a hosted copy in SelectaDJ Cloud plays it; elsewhere: on
- * another of the member's devices, not this one; nowhere: on none of their devices right now. */
-/** `reconnect`: connected on this device before, by files picked for one visit; picking them
+ * another of the member's devices, not this one; nowhere: on none of their devices right now.
+ * `reconnect`: connected on this device before, by files picked for one visit; picking them
  * again plays them (the browser keeps no lasting access to picked files). */
 export type SongAvailability = 'here' | 'reauth' | 'reconnect' | 'hosted' | 'elsewhere' | 'nowhere';
 

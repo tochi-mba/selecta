@@ -120,7 +120,7 @@ export function App({ initialMix = null }: { initialMix?: MixData | null } = {})
   const [stageFallback, setStageFallback] = useState(false);
   const preferences = usePrefs();
   useEffect(() => readFlagFromAddress(window.location.search), []);
-  // SF-0235-08: lower decorative motion on a device that can't keep up (not under unit tests,
+  // Lower decorative motion on a device that can't keep up (not under unit tests,
   // where a frame loop would only spin).
   useEffect(() => (import.meta.env.MODE === 'test' ? undefined : watchLowPower()), []);
   // ADR-0478 FL-0478-02: this computer reads each song's own cover from its file and serves it, so

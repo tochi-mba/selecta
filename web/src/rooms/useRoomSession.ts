@@ -171,7 +171,7 @@ export function useRoomSession({ api, workspaceId, enabled, idle = true, onAsked
   api: Api;
   workspaceId: string;
   /** The `rooms` flag is on for this account and Rooms is not locked to another plan, or the
-   * plan locks Rooms and a room may still be open from before (T-20261129-2b49). */
+   * plan locks Rooms and a room may still be open from before. */
   enabled: boolean;
   /** Read again every minute while no room is open, for one opened on another device. False for
    * a plan without Rooms, which cannot open one: the room is read once, then only while it is

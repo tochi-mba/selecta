@@ -1,4 +1,4 @@
-/** K-weighted integrated loudness and true peak (ADR-0459 Tier 1, BF-0459-02).
+/** K-weighted integrated loudness and true peak (ADR-0459 Tier 1).
  *
  * Integrated loudness follows ITU-R BS.1770-4 as the Python reference (pyloudnorm in
  * `src/selecta/analysis/features.py::loudness`) does: a two-stage K-weighting filter whose

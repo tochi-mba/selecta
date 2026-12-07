@@ -104,7 +104,7 @@ export function ControllerListen({ mixName, mixSongs, mixIds = [], ids, devices,
           {notice ? <PlayNoticeLine notice={notice} onDismiss={() => onDismissNotice?.()} /> : asking && <p className="controller-asking" role="status" data-testid="play-on-status" data-phase={asking.phase}>{askWords(asking.phase, asking.device)}</p>}
         </section>
         <div className="remote-side">
-          {/* T-20261130-911f: with the speaker line (devices.speaker_picker) every device is in its
+          {/* With the speaker line (devices.speaker_picker) every device is in its
               Play on list, so the page keeps only the suggestion, not a second list */}
           {!speaker && (able.length > 1 || away.length > 0) && (
             <section className="controller-devices" aria-label="Your devices with music">

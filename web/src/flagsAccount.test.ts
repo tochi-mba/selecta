@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flagOn, gateOpen, onFlagsChange, setAccountFeatures, setFlags } from './flags';
 
-// BF-0462-03: one flag read in both modes. Local feeds /api/status; Cloud feeds the account's
+// One flag read in both modes. Local feeds /api/status; Cloud feeds the account's
 // features snapshot; flagOn, Gate and the shell read the merge.
 
 afterEach(() => {

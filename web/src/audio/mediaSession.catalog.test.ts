@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MixItem } from '../api';
 import type { NowState } from '../player';
 
-// T-20261125-cb9d: a catalogue cover staff hide leaves the lock screen while its song still plays.
+// A catalogue cover staff hide leaves the lock screen while its song still plays.
 
 let listener: ((songId: number) => void) | null = null;
 let known: { url: string; hue: number | null } | null | undefined;

@@ -1,4 +1,4 @@
-// BZ-0453-02: each D3 trigger and the severity order, from fixtures.
+// Each D3 trigger and the severity order, from fixtures.
 import { describe, expect, it } from 'vitest';
 import { NOW, org, scenario, venue, zone } from './fixtures';
 import { deriveStates, isSilent, OfflineTracker, readOnly, SEVERITY, splitBanners, zoneShownState } from './state';

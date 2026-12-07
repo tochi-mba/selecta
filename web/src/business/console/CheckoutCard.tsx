@@ -1,4 +1,4 @@
-// The business checkout (ADR-0447 BZ-0447-04, -06): the owner confirms they buy for a business,
+// The business checkout (ADR-0447): the owner confirms they buy for a business,
 // accepts the versioned business terms, gives the invoice details and VAT number, picks monthly
 // or yearly and whether to start with the trial, then enters the card on Stripe's own page.
 // Coming back with `?checkout=done&session_id=...` finishes the subscription on the server.

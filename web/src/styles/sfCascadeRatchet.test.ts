@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { APP_SHEETS, fs, ROOT, SOURCE } from '../test/sheets';
 
 /**
- * SF-0236-04: the CSS consolidation plan in docs/adr/completion/css-ownership.md ("Consolidation plan")
+ * The CSS consolidation plan in docs/adr/completion/css-ownership.md ("Consolidation plan")
  * records how many selectors are restated across sheets and how many brittle `!important`s remain.
  * This recounts both from the real sheets and holds them under the ceilings in that table, so
  * consolidation can only move one way. When a step lands, lower the ceiling there.

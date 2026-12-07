@@ -1,4 +1,4 @@
-// Plan changes on the billing page (ADR-0447 BZ-0447-10, -11): pay for fewer venues (the owner
+// Plan changes on the billing page (ADR-0447): pay for fewer venues (the owner
 // picks which stay; the rest pause at their close, nothing is deleted), bring a paused venue
 // back, and move a venue to another organisation with both owners' consent.
 

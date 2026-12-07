@@ -1,7 +1,7 @@
 import { randomId } from '../ids';
 import type { DirectoryHandleLike } from './store';
 
-// The folders this browser keeps (ADR-0463 BF-0463-02; `cloud.music_folders`).
+// The folders this browser keeps (ADR-0463; `cloud.music_folders`).
 //
 // Two stores in their OWN IndexedDB database, so they never touch the `selecta-media` song index
 // or its version:

@@ -6,7 +6,7 @@ import { CommandPalette } from './CommandPalette';
 
 const make = (id: string, label: string, group: Command['group']): Command => ({ id, label, group, run: vi.fn() });
 
-// SF-0244-02: songs, mixes (your drafts), routes (pages) and actions are told apart by a named group
+// Songs, mixes (your drafts), routes (pages) and actions are told apart by a named group
 // and by a kind said before each result's name, so the same word can't be mistaken for another kind.
 describe('SF-0244-02 the palette tells songs, mixes, routes and actions apart', () => {
   it('shows each kind under its own named group, songs first, and says the kind before each name', async () => {

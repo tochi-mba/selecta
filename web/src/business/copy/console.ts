@@ -1,5 +1,5 @@
 import { countOf } from '../../ui/format';
-// HQ console copy (ADR-0453 D7, BZ-0453-08 to -11). Manager-only: the kiosk, guest and display
+// HQ console copy (ADR-0453 D7). Manager-only: the kiosk, guest and display
 // bundles never import this module. Plain words, no blame, no exclamation marks, SelectaDJ.
 
 
@@ -249,7 +249,7 @@ export const EXPORT_COPY = {
   extended: (day: string) => `Grace extended to ${day}`,
 } as const;
 
-// ADR-0449 BZ-0449-08: what each kind of music licence is, in plain words, with the bodies' own
+// ADR-0449: what each kind of music licence is, in plain words, with the bodies' own
 // sites. General information only, never legal advice; the licensing bodies decide what a
 // venue needs.
 export const LICENCE_GUIDE = {

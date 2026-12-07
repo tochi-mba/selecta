@@ -1,4 +1,4 @@
-// S2 Schedules (ADR-0453 D7, BZ-0453-10; ADR-0444): the ScheduleBoard. Venues are rows, the day
+// S2 Schedules (ADR-0453 D7; ADR-0444): the ScheduleBoard. Venues are rows, the day
 // in each venue's own time runs across, dayparts are blocks. Choose venues, apply a template or
 // edit one block, check the ScheduleDiffPreview (how many venues, how many are open now), settle
 // any conflict with another editor per venue, then apply. Viewers, read-only organisations and an

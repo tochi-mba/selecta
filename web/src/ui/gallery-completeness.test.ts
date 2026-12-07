@@ -8,7 +8,7 @@ import { GALLERY_KINDS, GALLERY_SKELETONS } from './gallery/specimens';
  * VITE_SELECTA_GALLERY=1 build) or the cloud harness gallery (harness/CloudGallery.tsx,
  * `/harness?page=gallery`), or is named below with the reason it is not a specimen. A component
  * has to be drawn (`<Name`), not just imported. A new ui/ export fails here until it is shown or
- * explained, so the gallery cannot quietly fall behind the components (the gap ADR-0462 BF-0462-07
+ * explained, so the gallery cannot quietly fall behind the components (the gap ADR-0462
  * used to claim was closed).
  */
 const GALLERIES = [

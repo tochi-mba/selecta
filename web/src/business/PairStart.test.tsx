@@ -6,7 +6,7 @@ import { PAIR_COPY } from './copy/onboarding';
 import { pairLink } from '../kiosk/copy';
 import type { Api } from '../cloud/api';
 
-// T-20261129-50ea: /pair?code= finds the venue and fills the code in; an expired code is said plainly.
+// /pair?code= finds the venue and fills the code in; an expired code is said plainly.
 
 const place = (org: string, venue: string): PairPlace => ({ org: { id: org, name: `Org ${org}` } as PairPlace['org'], venue: { id: venue, name: `Venue ${venue}`, status: 'active' } as PairPlace['venue'] });
 const api = (() => Promise.resolve({})) as unknown as Api;

@@ -1,4 +1,4 @@
-/** The browser's EQ and filter moves for scripted seams (ADR-0459 Tier 1, BF-0459-04).
+/** The browser's EQ and filter moves for scripted seams (ADR-0459 Tier 1).
  *
  * The reference engine (`src/selecta/render/dsp.py`) splits a song into three zero-phase bands
  * that sum back to the input exactly: low is a 2nd-order Butterworth low-pass at 200 Hz run forwards

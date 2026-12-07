@@ -149,7 +149,7 @@ export type Device = {
   warning?: string | null;
 };
 
-/** An open kiosk alert as the server words it (ADR-0445 BZ-0445-10). */
+/** An open kiosk alert as the server words it (ADR-0445). */
 export type ZoneAlert = {
   id: string;
   kind: 'silent' | 'unreachable' | 'needs_tap' | 'needs_pairing' | 'key_mismatch';
@@ -218,7 +218,7 @@ export type CostPreview =
   | { source: 'stripe'; currency: string; charged_now_minor: number; next_invoice_minor: number }
   | { source: 'estimate'; currency: string; interval: 'month' | 'year'; period_total_minor: number };
 
-/** The B2B checkout answers (ADR-0447 BZ-0447-06); the card itself is entered on Stripe. */
+/** The B2B checkout answers (ADR-0447); the card itself is entered on Stripe. */
 export type CheckoutRequest = {
   business_confirmed: boolean; terms_version: string; company_name: string;
   billing_address: { line1: string; line2?: string; city: string; postal_code: string; country: string };
@@ -226,8 +226,8 @@ export type CheckoutRequest = {
 };
 export type CheckoutAnswer = { blocked: boolean; url?: string; message?: string | null };
 
-/** A venue moving between organisations (ADR-0447 BZ-0447-11). */
+/** A venue moving between organisations (ADR-0447). */
 export type VenueTransfer = { id: string; venue_id: string; source_organisation_id: string; target_organisation_id: string; state: 'proposed' | 'agreed'; effective_at: number | null };
 
-/** The business terms (ADR-0449 BZ-0449-09): playback never waits on them. */
+/** The business terms (ADR-0449): playback never waits on them. */
 export type TermsAccess = { current_version: string; accepted: boolean; management_blocked: boolean; playback_allowed: boolean; terms_path: string; can_accept?: boolean };

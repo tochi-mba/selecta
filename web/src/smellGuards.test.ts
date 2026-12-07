@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { appSource, fs, readSource, ROOT, SOURCE_FILES } from './test/sheets';
 
 /**
- * Guards for the 6 Dec 2026 smell audit (docs/engineering/code-smell-audit-2026-12.md,
- * T-20261206-6b90), so what it cleared does not come back:
+ * Guards for the 6 Dec 2026 smell audit (docs/engineering/code-smell-audit-2026-12.md),
+ * so what it cleared does not come back:
  * - an empty catch hides a failure unless it says why nothing should happen, so every one in app
- *   source has a comment on its line or the line above (T-20261206-c991);
- * - an export that no other file names is either dead code (T-20261206-7502) or a name only its
- *   own file uses, which hides the module's real surface (T-20261207-113e). A name a test, a browser
+ *   source has a comment on its line or the line above;
+ * - an export that no other file names is either dead code or a name only its
+ *   own file uses, which hides the module's real surface. A name a test, a browser
  *   spec or a config file uses counts as named, since state seams and registers read only by tests
  *   are kept on purpose.
  * No list of entry points or files loaded by name is needed: an entry point exports nothing, and a

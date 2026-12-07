@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlags } from '../flags';
 
-// cloud.connect_covers (T-20261125-c52a): while a page watches, a file's own cover is made at once
+// cloud.connect_covers: while a page watches, a file's own cover is made at once
 // now and then as the import checks files; nobody watching, nothing is made early.
 
 const made = vi.hoisted(() => ({ put: [] as string[] }));

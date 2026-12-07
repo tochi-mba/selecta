@@ -101,7 +101,7 @@ export type MakerInput = {
    * with `render.device_stretch` named on, which takes any length of song, so a long blend is
    * rendered; else WSOLA, which takes a minute at most, so an option stretching more is stepped
    * over before anything is sent. A worker that cannot load Signalsmith stretches with WSOLA and
-   * refuses the longer stretch itself (T-20261126-afe7). */
+   * refuses the longer stretch itself. */
   stretch?: 'signalsmith';
   /** Epoch milliseconds by which a clip must be made. */
   deadline: number;
@@ -171,7 +171,7 @@ export function longestStretch(script: TransitionScript): number {
  * device splits itself, its voice or the band under it; a key move is the renderer's to play or
  * refuse (engine.ts PLAYS). WSOLA stretches a minute of song at most, so a longer stretch is
  * stepped over unless the render is asked for Signalsmith Stretch, which takes any length
- * (`MakerInput.stretch`; T-20261126-afe7). */
+ * (`MakerInput.stretch`). */
 export function cannotRender(script: TransitionScript, move: string, a: SongAudio, b: SongAudio, stems?: MakerStems | null, stretch?: MakerInput['stretch']): string | null {
   const parts = [script.a, script.b, ...script.extras];
   const stemParts = parts.filter((part) => part.source.role === 'stem');

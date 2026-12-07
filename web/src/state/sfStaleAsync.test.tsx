@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useLoaded } from './async';
 
-// SF-0232-07: an old success that lands late can never cover up a newer failure, for the same
+// An old success that lands late can never cover up a newer failure, for the same
 // read retried or for a read that has moved on to something else.
 function deferred<T>() {
   let resolve!: (value: T) => void;

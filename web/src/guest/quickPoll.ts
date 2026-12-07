@@ -1,4 +1,4 @@
-// T-20261124-ea27: a guest saw "Accepted" for about 15 seconds after the host pressed Add to
+// A guest saw "Accepted" for about 15 seconds after the host pressed Add to
 // mix. The page read the room every five seconds, so the host's browser putting the song in the
 // mix and the next read could be a whole poll apart. While one of this guest's requests has just
 // been accepted (it is about to go into the mix), the page reads every QUICK_MS instead, for at

@@ -7,7 +7,7 @@ import { resetArtStoreForTests } from './artStore';
 import { catalogCoverFor, forgetCatalogArt } from './catalogArt';
 import { fakeIndexedDb } from './fakeIndexedDb';
 
-/** T-20261125-7375: catalogue answers expire and are read again, an image that will not load drops
+/** Catalogue answers expire and are read again, an image that will not load drops
  * its song to the generated tile at once, and a failed read is retried later with growing waits.
  * Recorded answers stand in for the server. */
 

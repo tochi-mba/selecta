@@ -6,7 +6,7 @@ import { PlayingBar, speakerOutput } from './PlayingBar';
 import { usePlaybackDevice } from './usePlaybackDevice';
 import { outputReport, SessionState, Speaker } from './playbackWire';
 
-// BF-0457-03: the speaker reports what it knows about its sound output with each heartbeat, and
+// The speaker reports what it knows about its sound output with each heartbeat, and
 // controllers show it in the shared PLAYBACK_STATUS words. 'playing' only ever comes with the
 // time a person confirmed the check tone.
 

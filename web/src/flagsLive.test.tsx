@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { accountFlagOn, decidedOn, Flag, setAccountFeatures, setFlags, useFlags } from './flags';
 import { fs, SOURCE } from './test/sheets';
 
-// BF-0462-03: one gating interface with two sources, and live reflow in both modes. Local mode's
+// One gating interface with two sources, and live reflow in both modes. Local mode's
 // source is /api/status (App's poll hands each answer to setFlags); Cloud's is the account
 // snapshot (CloudApp hands every account read, including the one after each `flags.changed`
 // event, to setAccountFeatures). The same Gate, Flag and useFlags reflow from either.

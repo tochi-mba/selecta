@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { releaseAudio, takeAudio } from '../audio/focus';
 import { useShellPreviews } from './useShellPreviews';
 
-// ADR-0475 F44 (T-20261124-2629): previews and the Cloud shell's mix share one sound per device.
+// ADR-0475 F44: previews and the Cloud shell's mix share one sound per device.
 
 const toasts = vi.hoisted(() => ({ show: vi.fn() }));
 vi.mock('../ui/toasts', () => ({ showToast: toasts.show }));

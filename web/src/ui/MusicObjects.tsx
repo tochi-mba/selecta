@@ -178,7 +178,7 @@ export function RouteDiagram({ songs, requestedId, state, compact = false }: {
 export function EnergyHorizon({ values, source, provisional = false, trail, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture }: {
   values: number[];
   source: 'intention' | 'measured';
-  /** SF-0243-02: being drawn right now, so not yet the saved shape. */
+  /** Being drawn right now, so not yet the saved shape. */
   provisional?: boolean;
   /** ADR-0477: the glowing stroke left while drawing (views/arcTrail.tsx), drawn under the curve. */
   trail?: import('react').ReactNode;

@@ -1,4 +1,4 @@
-// The invitation page (`/business/join#token`, ADR-0452 BZ-0452-05). The token rides in the
+// The invitation page (`/business/join#token`, ADR-0452). The token rides in the
 // address's hash, so it never reaches a server log or a referrer; the page sends it once to
 // `POST /api/business/invitations/accept` and then opens the organisation. A link sent to a
 // different email address, an expired one or a revoked one says so plainly.

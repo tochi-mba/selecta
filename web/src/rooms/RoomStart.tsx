@@ -16,7 +16,7 @@ import { PresetPicker, SavePreset, type RoomPreset } from './RoomPresets';
 //
 // `rooms.presets`: "Start from" a ready-made preset or one of the host's own, and "Save as
 // preset" for what is chosen here. `rooms.learn_from_guests`: the box that lets guests' reactions
-// shape the host's DJ engine, unticked to begin with (T-20261129-20f7); with that flag off the box
+// shape the host's DJ engine, unticked to begin with; with that flag off the box
 // is gone and the room learns as rooms always did.
 
 /** The terms of the host's free room, as `GET /rooms/current` gives them. */

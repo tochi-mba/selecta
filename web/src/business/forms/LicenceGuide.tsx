@@ -1,5 +1,5 @@
 // What music licence a venue needs, in plain words with the licensing bodies' own sites
-// (ADR-0449 BZ-0449-08). Shown with the licence form in onboarding and on the venue's Licence tab.
+// (ADR-0449). Shown with the licence form in onboarding and on the venue's Licence tab.
 
 import { LICENCE_GUIDE as COPY } from '../copy/console';
 

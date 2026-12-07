@@ -82,7 +82,7 @@ export function ExtendGrace({ venue }: { venue: Venue }) {
   </form>;
 }
 
-/** Management waits while changed business terms are unaccepted (ADR-0449 BZ-0449-09); playback
+/** Management waits while changed business terms are unaccepted (ADR-0449); playback
  * and the staff control page never do. While the answer loads, or if it can't be read, the
  * page shows as normal: the server stays the judge of every change. */
 export function TermsGate({ children, skip = false }: { children: ReactNode; skip?: boolean }) {

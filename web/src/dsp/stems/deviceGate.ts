@@ -1,4 +1,4 @@
-/** This device's own stem evidence, gathered in one place (ADR-0459 Tier 3, BF-0459-07).
+/** This device's own stem evidence, gathered in one place (ADR-0459 Tier 3).
  *
  * The signed licence record (capability.ts STEMS_LICENCE_RECORD) clears the model for every
  * device; each device still proves itself before it splits a song:

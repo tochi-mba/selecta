@@ -4,7 +4,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { BitWriter, crc16, crc8 } from './flacBits';
 import type { PcmChunk } from './wav';
 
-/** A lossless FLAC encoder in plain TypeScript (ADR-0457, BF-0457-06; behind cloud.local_export
+/** A lossless FLAC encoder in plain TypeScript (ADR-0457; behind cloud.local_export
  * at the caller).
  *
  * What it writes, per the FLAC format (RFC 9639): the `fLaC` marker, one STREAMINFO block with

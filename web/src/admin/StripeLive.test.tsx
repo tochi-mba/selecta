@@ -37,7 +37,7 @@ describe('the plan prices line in the customer’s Stripe section', () => {
   });
 });
 
-// T-20261206-c991: the portal link works once, so a copy the browser refuses shows the link
+// The portal link works once, so a copy the browser refuses shows the link
 describe('Copy a billing portal link', () => {
   afterEach(() => { vi.restoreAllMocks(); Reflect.deleteProperty(navigator, 'clipboard'); });
 

@@ -66,7 +66,7 @@ export const FLAG_IDS = Object.keys(REGISTRY) as FlagId[];
 let current: Readonly<Record<string, boolean>> | null = null;
 /** Whether the server has said yet. Until it has, anything that would ask it about a feature waits. */
 let heard = false;
-/** Cloud only (ADR-0462, BF-0462-03): this account's decided features from /api/account, or null.
+/** Cloud only (ADR-0462): this account's decided features from /api/account, or null.
  * Local mode never sets it, so local flags read exactly as before. */
 let account: Readonly<Record<string, boolean>> | null = null;
 const listeners = changes();
@@ -115,7 +115,7 @@ export function flagListed(id: FlagId): boolean {
   return flagOn(id) && (current?.[id] === true || account?.[id] === true);
 }
 
-/** The account source of the one read (BF-0462-03): what this account's plan and rules decide,
+/** The account source of the one read: what this account's plan and rules decide,
  * without what the open shell can run here. For a Cloud page that describes the account (plan
  * cards, allowance meters) or is handed an account snapshot: pass that snapshot's `features`, or
  * nothing to read the one the store holds. It replaced Cloud's private `featureOn`, so Cloud and

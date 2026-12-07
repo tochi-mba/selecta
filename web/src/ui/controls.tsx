@@ -233,7 +233,7 @@ const overlayStack: HTMLElement[] = [];
 const chromeInert = new Set<Element>();
 const KEPT_CHROME = '.nav, .mini';
 /** Only the top overlay can be reached. Everything underneath it is inert: the page, and any overlay
- * this one opened on top of. A sheet that keeps the shell's chrome (SF-0203-06) leaves the tab bar and
+ * this one opened on top of. A sheet that keeps the shell's chrome leaves the tab bar and
  * the mini-player live: everything else in the page goes inert, one branch at a time. */
 function syncInert() {
   const top = overlayStack[overlayStack.length - 1];
@@ -389,7 +389,7 @@ function Overlay({
       onClose();
       return;
     }
-    // A sheet that keeps the chrome (SF-0203-06) leaves the tab bar and mini-player reachable, so Tab
+    // A sheet that keeps the chrome leaves the tab bar and mini-player reachable, so Tab
     // may leave it for them; only the rest of the page is inert.
     if (event.key !== 'Tab' || !panel.current || keepsChrome) return;
     const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((node) => canFocusInOverlay(node, panel.current));
@@ -451,8 +451,8 @@ function windowRoom() {
 
 /** A menu's list hangs under its button from the button's right edge, as the stylesheet puts it, and
  * moves along only as far as keeps all of it inside the window. Flipping it to the button's left
- * edge instead ran it off the other side when the button sat near the middle of a 320 px screen
- * (T-20261201-bd41). It opens upwards when there is no room below. Measured with offsets, which
+ * edge instead ran it off the other side when the button sat near the middle of a 320 px screen.
+ * It opens upwards when there is no room below. Measured with offsets, which
  * leave out the opening animation's scale. */
 export function keepMenuInWindow(list: HTMLElement, holder: HTMLElement) {
   for (const side of ['left', 'right', 'top', 'bottom', 'marginTop', 'marginBottom', 'minWidth', 'maxWidth'] as const) list.style[side] = '';
@@ -480,7 +480,7 @@ export function keepMenuInWindow(list: HTMLElement, holder: HTMLElement) {
 
 /** A tooltip starts at its control's left edge and above it, as the stylesheet puts it, and moves
  * along (or under the control) only as far as keeps all of it inside the window: the Next button's
- * ran 111 px off a 320 px screen (T-20261201-b1a1). Measured as it will be drawn, so it is right
+ * ran 111 px off a 320 px screen. Measured as it will be drawn, so it is right
  * even before the hover or focus that shows it has been applied. */
 export function keepTipInWindow(tip: HTMLElement) {
   const anchor = tip.parentElement;

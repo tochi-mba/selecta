@@ -13,9 +13,9 @@ export type StartAt = { song_index: number; offset_ms: number };
 export type SessionState = { mix_revision_id: string | null; song_index: number; offset_ms: number; anchor_at: number | null; state: 'playing' | 'paused' | 'stopped'; active_device_id: string | null; lease_expires_at: number | null; seq: number; fence?: number; state_confidence?: 'fresh' | 'uncertain'; programme?: ProgrammeRef[]; track?: ProgrammeRef | null; output_status?: OutputWire; output_verified_at?: number | null; volume?: number | null; sleep_at?: number | null;
   /** devices.background_play: the speaker said its page is hidden (screen locked, another app or tab in front). */
   speaker_background?: boolean };
-/** The speaker's sound-output status as it reaches controllers (ADR-0457 truthful states, BF-0457-03). */
+/** The speaker's sound-output status as it reaches controllers (ADR-0457 truthful states). */
 export type OutputWire = 'playing' | 'output_unverified' | 'uncertain' | 'interrupted';
-/** A press held for an offline speaker (BF-0461-04): `reason` is deferred while it waits, or why it was dropped. */
+/** A press held for an offline speaker: `reason` is deferred while it waits, or why it was dropped. */
 export type HeldPress = { command_id: string; command: string; args?: Record<string, unknown>; issued_by: string; reason: 'deferred' | 'expired' | 'superseded' | 'stale'; created_at: number; expires_at: number | null; resolved_at: number | null };
 export type Alternative = { song_id: number; title: string; artist: string; programme_index: number | null; same_song: boolean };
 export type Unavailable = { command_id: string; command: string; issued_by: string; acked_at: number; song_id: number | null; alternatives: Alternative[] };
@@ -24,7 +24,7 @@ export type SessionView = { session: SessionState | null; speaker: 'here' | 'els
 export type Position = { song_index: number; offset_ms: number; state: 'playing' | 'paused' };
 /** The ADR-0461 envelope a speaker receives as a `playback.command` event and checks before acking. */
 export type CommandEvent = { device_id: string | null; command: string; args?: Record<string, unknown>; seq: number; command_id: string; fence?: number | null; expires_at?: number | null; issued_by?: string; zone_id?: string | null; envelope?: string; signature?: string | null };
-/** The signed fields inside `envelope` (BF-0461-01). */
+/** The signed fields inside `envelope`. */
 type SignedEnvelope = { v: number; workspace_id: string; zone_id: string | null; device_id: string | null; issued_by: string; command: string; args: Record<string, unknown>; seq: number; command_id: string; fence: number; expires_at: number };
 export type AckResult = 'applied' | 'unavailable_here';
 
@@ -56,7 +56,7 @@ const hexBytes = (hex: string) => {
   return out;
 };
 
-/** Check an envelope's HMAC-SHA256 against this speaker's lease key (BF-0461-01). The HMAC is
+/** Check an envelope's HMAC-SHA256 against this speaker's lease key. The HMAC is
  * over the exact text received, so no re-encoding can disagree with the server. */
 export async function verifyEnvelope(keyHex: string, text: string, signature: string | null | undefined): Promise<boolean> {
   if (!signature || !/^[0-9a-f]{64}$/.test(signature) || !/^[0-9a-f]+$/.test(keyHex) || typeof crypto === 'undefined' || !crypto.subtle) return false;

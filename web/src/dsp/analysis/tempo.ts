@@ -1,5 +1,5 @@
 /** Tempo from onset-flux autocorrelation, with honest half/double-time handling
- * (ADR-0459 Tier 2, BF-0459-03).
+ * (ADR-0459 Tier 2).
  *
  * The flux envelope is autocorrelated over lags covering 50 to 210 BPM. Candidates are scored
  * by autocorrelation times a log-normal tempo prior centred on 120 BPM (one octave sigma),

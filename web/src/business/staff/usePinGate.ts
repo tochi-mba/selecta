@@ -1,4 +1,4 @@
-// Shared tablets and PINs (ADR-0453 D10, BZ-0453-14). With staff PINs on, the first action after
+// Shared tablets and PINs (ADR-0453 D10). With staff PINs on, the first action after
 // 2 minutes idle (or the first action at all) asks for a PIN; the action then runs, attributed to
 // the PIN holder. With PINs off, actions go straight through and are attributed to the tablet.
 //

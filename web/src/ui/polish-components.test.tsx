@@ -47,7 +47,7 @@ describe('P0021 development gallery inventory', () => {
 
   it('names each specimen the browser specs look up once, the motion levels naming theirs by level', () => {
     // mp-0279-component-gallery.e2e.ts and polish-p0022-state-themes.e2e.ts find these by exact
-    // name; the motion gallery's Primary and Save were three more of each (T-20261129-eede)
+    // name; the motion gallery's Primary and Save were three more of each
     const { container } = render(<ControlGallery />);
     const gallery = within(container.querySelector('details.control-gallery') as HTMLElement);
     for (const name of ['Default', 'Primary', 'Disabled', 'Toggle selection', 'Working', 'Busy and disabled', 'Save', 'Tooltip', 'More actions', 'Delete example']) {

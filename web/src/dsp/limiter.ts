@@ -1,4 +1,4 @@
-/** Lookahead brick-wall limiter (ADR-0459 Tier 1, BF-0459-02).
+/** Lookahead brick-wall limiter (ADR-0459 Tier 1).
  *
  * A port of the Python reference `src/selecta/render/dsp.py::limit`: anything already under the
  * ceiling comes back sample-identical; anything over is pulled down by a gain curve built from

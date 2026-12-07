@@ -1,4 +1,4 @@
-// The guest's one link (flag `rooms.guest_invite`, T-20261126-ec51): "Host your own night with
+// The guest's one link (flag `rooms.guest_invite`): "Host your own night with
 // SelectaDJ" shows only once a request of this guest's has been accepted, never before, and only
 // when the server says the room may show it. It is a plain link to the front page: nothing is
 // added to the address, the room's address is not passed along, and the room stays open.

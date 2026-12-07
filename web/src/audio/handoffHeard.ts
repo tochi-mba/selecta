@@ -1,4 +1,4 @@
-// "A hand-over was heard here" (T-20261125-ebda): told once for each hand-over that really finished
+// "A hand-over was heard here": told once for each hand-over that really finished
 // playing in this tab while the tab was on screen, so the moments that celebrate or follow the first
 // one (the first hand-off note, the install offer) wait for the real thing instead of guessing from
 // how long something has played.

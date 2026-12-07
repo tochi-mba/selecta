@@ -1,4 +1,4 @@
-// S8 Pilot administration (ADR-0453 D1, ADR-0452 BZ-0452-13): REX Technologies staff see every
+// S8 Pilot administration (ADR-0453 D1, ADR-0452): REX Technologies staff see every
 // pilot organisation, its use against its allowance and its end date, and extend, change the
 // allowance, convert or end one. Each change asks for a reason, which the server audits. Shown
 // only to staff holding `business.pilots.create`; the server checks again and refuses while
