@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { audioClock, resetMix, soundsRestarted, spyOnAudio, rewriteJson } from './helpers';
 import { browserLine, installProbe, interactionsSince, mark } from './perf-probe';
-import { traceBreakdown } from './trace-breakdown';
+import { painted, traceBreakdown } from './trace-breakdown';
 
 /**
  * S3-0057-08 and S3-0059-08: two lab profiles in Edge on the e2e server's synthetic library, held to the
@@ -157,7 +157,7 @@ test('S3-0059-08 the Studio grid answers within budget during a background rende
   if (reading.next_paint_worst_ms > BUDGET.interactionMs) {
     // over budget: a toggle and a step under a trace, so the log says where a key press's time goes
     await first.focus();
-    const press = (key: string) => ({ name: key, run: async () => { await page.keyboard.press(key); await page.waitForTimeout(400); } });
+    const press = (key: string) => ({ name: key, run: async () => { await page.keyboard.press(key); await painted(page); } });
     const breakdown = await traceBreakdown(browser, page, [press('Space'), press('ArrowRight'), press('Space')]);
     console.log(`S3-TRACE ${JSON.stringify({ test: 'S3-0059-08', breakdown })}`);
   }

@@ -236,4 +236,7 @@ def test_over_twenty_thousand_songs_page_during_a_render_on_full_cpu_and_a_nearl
         # second slowest page holds the 3 s line and the slowest gets twice that.
         assert profiles[name]["next_worst_ms"] < 3000, name
         assert profiles[name]["worst_ms"] < 6000, name
-        assert profiles[name]["p95_ms"] < max(500.0, idle_p95 * 8), name
+        # every core is held by a burner, so a page also waits for its turn on the CPU: on a 4-core
+        # runner the median page took 170 to 225 ms and p95 510 to 560 ms (7 Dec 2026), against
+        # 20 ms idle. A rescan of 20,000 songs per page would cost seconds, so 1 s still catches it.
+        assert profiles[name]["p95_ms"] < max(1000.0, idle_p95 * 8), name

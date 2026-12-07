@@ -15,6 +15,9 @@ const CATEGORIES = ['devtools.timeline', 'disabled-by-default-devtools.timeline'
 const SHOWN = 12;
 const FLOOR_MS = 3;
 
+/** Two frames painted after now: what a step waits for, so its drawing lands in its own step. */
+export const painted = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
 export async function traceBreakdown(browser: Browser, page: Page, steps: Step[]): Promise<Record<string, Record<string, number>>> {
   const stamp = (name: string) => page.evaluate((label) => console.timeStamp(label), name);
   await browser.startTracing(page, { categories: CATEGORIES });

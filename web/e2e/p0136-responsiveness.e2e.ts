@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { resetMix } from './helpers';
 import { browserLine, installProbe, vitalsSince } from './perf-probe';
-import { traceBreakdown } from './trace-breakdown';
+import { painted, traceBreakdown } from './trace-breakdown';
 import { BUDGETS, LAB_KIND, overBudget, type Reading } from './vitals';
 
 /**
@@ -57,10 +57,10 @@ const SURFACES: Surface[] = [
 test.beforeEach(async ({ request }) => resetMix(request));
 
 /** The same keyboard interactions everywhere: the command palette, then a few Tab presses. The
- * measured pass presses them back to back; the traced pass waits `settle` after each, so every
- * press's paint lands in its own step. */
-const KEYS = (page: Page, settle = 0) => {
-  const after = () => (settle ? page.waitForTimeout(settle) : Promise.resolve());
+ * measured pass presses them back to back; the traced pass waits for the paint after each, so
+ * every press's drawing lands in its own step. */
+const KEYS = (page: Page, traced = false) => {
+  const after = () => (traced ? painted(page) : Promise.resolve());
   return [
     { name: 'Control+K opens the palette', run: async () => { await page.keyboard.press('Control+k'); await expect(page.getByRole('dialog', { name: 'Search and commands' })).toBeVisible(); await after(); } },
     { name: 'Escape closes it', run: async () => { await page.keyboard.press('Escape'); await after(); } },
@@ -114,8 +114,8 @@ test('P0136 / SF-0235-02 lab INP stays at most 200 ms and CLS at most 0.1 on eac
     const surface = SURFACES.find((one) => one.route === reading.surface)!;
     await page.goto(surface.route);
     await surface.ready(page);
-    await page.waitForTimeout(500);
-    const breakdown = await traceBreakdown(browser, page, KEYS(page, 400));
+    await painted(page);
+    const breakdown = await traceBreakdown(browser, page, KEYS(page, true));
     console.log(`P0136-TRACE ${JSON.stringify({ surface: surface.route, breakdown })}`);
   }
   // every surface was really used, so an INP of 0 ms means every interaction was under 16 ms
