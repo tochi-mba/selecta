@@ -129,8 +129,6 @@ jobs:
       - run: uvx ruff check .
       - name: No file over 1,000 lines, and no live secret committed
         run: uvx pytest --noconftest tests/test_file_length.py tests/test_no_committed_secrets.py -q
-      - name: No user-agent capability gates in frontend code
-        run: python3 tools/check_no_user_agent_gates.py
 
   python:
     # Every pytest case is assigned to exactly one isolated Windows runner. Four shards: with

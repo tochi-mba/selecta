@@ -95,6 +95,10 @@ button with dark ink, the footer naming REX Technologies, a text version, and
 `branded-surfaces/email-payment-failed-light.png` (the logo shows once the site is live at
 `app.selectadj.app`). Not checked in real mail clients yet.
 
+The error-page and email screenshots on this page are made by `web/scripts/brand-mocks.mjs`: run it
+from `web/` after `uv run python infra/cloudflare/error-pages/build.py` and after writing
+`docs/engineering/branded-surfaces/sample-email.html`; it uses Playwright's Chromium and downloads nothing.
+
 Sender: `SelectaDJ <support@selectadj.app>` or a `notifications.selectadj.app` subdomain. DNS:
 Postmark wants a DKIM TXT and a Return-Path CNAME (`pm_bounces` to `pm.mtasv.net`); Resend gives
 DKIM and SPF records (TXT and MX or CNAME, not proxied on Cloudflare). Add DMARC (`p=none` to

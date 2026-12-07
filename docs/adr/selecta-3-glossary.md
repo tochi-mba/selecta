@@ -1,5 +1,7 @@
 # Selecta 3.0: words, explanations and motion
 
+> This page is the Selecta 3.0 record of state names, explanations and motion, kept as history. The words we use now are in the one glossary, [engineering/glossary.md](../engineering/glossary.md).
+
 Covers S3-0070-01 to S3-0070-05, S3-0060-02 and S3-0050-07. A state has one name everywhere, and the name comes from what the server says. Pages get these through `web/src/state/readiness.ts` and `web/src/ui/seam.ts`, never from a single field of their own.
 
 ## Things

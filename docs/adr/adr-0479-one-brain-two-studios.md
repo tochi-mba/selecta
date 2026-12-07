@@ -5,7 +5,7 @@
 - **Independent verification:** None.
 - **Programme/date/baseline:** One brain (OB); 2026-11-25; `main` at `f5b6a4ab`.
 - **Existing ADR owners, narrowed or amended here:** ADR-0391 and ADR-0455 (what may change on Desktop, and what Cloud may hold), ADR-0393 and ADR-0394 (tenancy and durable jobs, extended to the engine), ADR-0405 (stem model), ADR-0418 (cloud mixing parity), ADR-0456 and ADR-0457 (the hosted plane and its player), ADR-0459 (browser tiers and honesty), ADR-0465 (device and hosted copies of one song), ADR-0469 (device results stay private). Each keeps its own status; the section "What this changes in earlier ADRs" says exactly what.
-- **Research:** [transition-craft-2.md](../research/transition-craft-2.md), [browser-studio.md](../research/browser-studio.md). **Words:** [glossary.md](../glossary.md).
+- **Research:** [transition-craft-2.md](../research/transition-craft-2.md), [browser-studio.md](../research/browser-studio.md). **Words:** [glossary.md](../engineering/glossary.md).
 
 ## The problem
 
@@ -107,7 +107,7 @@ uses the cloud studio.
 ### 4. One Cloud shell and plain names
 
 One Cloud shell renders the Desktop pages for every Cloud account. The words are in
-[glossary.md](../glossary.md): Desktop, Cloud, on this device, in your cloud library, device
+[glossary.md](../engineering/glossary.md): Desktop, Cloud, on this device, in your cloud library, device
 studio, cloud studio, song facts. Identifiers are renamed mechanically at the end.
 
 ## What this changes in earlier ADRs
@@ -169,7 +169,7 @@ Each audio phase ends at a listening stop. Only the owner can judge sound.
 
 ## What is built
 
-- 2026-11-25, `feat/one-brain`: this ADR, [glossary.md](../glossary.md), the two research notes,
+- 2026-11-25, `feat/one-brain`: this ADR, [glossary.md](../engineering/glossary.md), the two research notes,
   and the other programmes' Not started tasks filed to `docs/todo`.
 - 2026-11-25, phase 2b, behind `render.one_engine`: the Seam Studio, strip and land and
   intertwined stems are scripts rendered by `render()` and audited with vocal spans from their

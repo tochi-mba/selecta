@@ -4,6 +4,10 @@ Guarded by `web/src/styles/mp-css-register.test.ts` (ADR-278): every stylesheet,
 selector and every width or height breakpoint below must match the source, so a new file, a new
 overlap or a new breakpoint fails the test until it is given an owner here.
 
+This is the selector-level register. The load order, token ownership, layout rules and `!important`
+exceptions are in [engineering/css-ownership.md](../../engineering/css-ownership.md); tests read both
+pages by path, so they stay two pages with one job each.
+
 ## Files and owners
 
 | File | Owns | Loaded by |
