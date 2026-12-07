@@ -55,7 +55,10 @@ test('MP-0297-01 loading placeholders take the real layout’s place, with no ma
     const loaded = await page.evaluate(() => {
       const rows = document.querySelector('.library-rows')!;
       const first = rows.querySelector('li')!.getBoundingClientRect();
-      return { box: rows.getBoundingClientRect().toJSON(), row: first.toJSON() };
+      // the placeholder stands for the songs and what heads them once loaded: the selection bar
+      // and the column heads sit above the list itself, so its top is the first of those
+      const start = document.querySelector('.library-batch, .library-column-head, .library-rows')!.getBoundingClientRect();
+      return { box: { ...rows.getBoundingClientRect().toJSON(), top: start.top }, row: first.toJSON() };
     });
     const at = `${width}px`;
     expect(placeholder.text, `${at}: placeholder shows words`).toBe('');
@@ -64,7 +67,7 @@ test('MP-0297-01 loading placeholders take the real layout’s place, with no ma
     expect(placeholder.units).toBe(6);
     expect(Math.abs(placeholder.box.left - loaded.box.left), `${at}: left edge`).toBeLessThanOrEqual(1);
     expect(Math.abs(placeholder.box.width - loaded.box.width), `${at}: width`).toBeLessThanOrEqual(1);
-    // the placeholder starts within a row's height of where the list starts
+    // the placeholder starts within a row's height of where the songs start
     expect(Math.abs(placeholder.box.top - loaded.box.top), `${at}: top`).toBeLessThanOrEqual(loaded.row.height);
   }
 });

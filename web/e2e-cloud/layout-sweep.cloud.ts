@@ -44,6 +44,13 @@ const HOSTED_SHELL: [id: string, path: string][] = [
 /** Surfaces not swept here, and why. The staff console and the business app are swept in
  * layout-sweep-sites.cloud.ts. */
 const SKIPPED: Record<string, string> = {
+  'site.cloud.home': 'The older Cloud page at / was retired with its rail (T-20261126-fefe); the one shell draws / above, as site.cloud.hosted-shell',
+  'site.cloud.listen': 'The older Cloud page at /listen was retired with its rail (T-20261126-fefe); the one shell draws /listen above, as site.cloud.local.listen and cloud.hosted.listen',
+  'site.cloud.library': 'The older Cloud page at /library was retired with its rail (T-20261126-fefe); the one shell draws /library above, as site.cloud.local.library and cloud.hosted.library',
+  'site.cloud.uploads': 'The older Cloud page at /upload was retired with its rail (T-20261126-fefe); the one shell draws /upload above, as cloud.local.uploads and cloud.hosted.uploads',
+  'site.cloud.settings': 'The older Cloud page at /account was retired with its rail (T-20261126-fefe); the one shell draws /account above, as cloud.local.account and cloud.hosted.account',
+  'site.cloud.billing': 'The older Cloud page at /account/billing was retired with its rail (T-20261126-fefe); the one shell draws /account/billing above, as cloud.local.billing and cloud.hosted.billing',
+  'site.cloud.not-found': 'The older Cloud page at /an-old-link was retired with its rail (T-20261126-fefe); the one shell draws /an-old-link above, as cloud.local.missing',
 };
 
 /** A short real WAV, so the upload plan sees an audio file. */
