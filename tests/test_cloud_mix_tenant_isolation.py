@@ -169,7 +169,7 @@ def test_new_mix_manifest_is_valid_and_records_its_actual_source_hashes(alice_mi
                     assets.c.id.in_(alice_mix["assets"]),
                     assets.c.workspace_id == workspace_id,
                 )
-            ).tuples())
+            ).all())
     assert row.provenance["inputs"] == {
         "songs": [hashes[asset_id] for asset_id in alice_mix["assets"]],
     }
