@@ -6,8 +6,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from selecta import flags, library
+from selecta import flags
 from selecta.config import Settings
+from selecta.engine_store import library
 
 
 def desktop_home(tmp_path, monkeypatch) -> Iterator[Settings]:

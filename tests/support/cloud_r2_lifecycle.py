@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-LIFECYCLE = Path(__file__).resolve().parents[1] / "infra" / "r2" / "lifecycle.tf.json"
+LIFECYCLE = Path(__file__).resolve().parents[2] / "infra" / "r2" / "lifecycle.tf.json"
 
 
 def config() -> dict:
