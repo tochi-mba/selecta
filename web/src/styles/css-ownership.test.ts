@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 /**
- * ADR-278 CSS ownership. docs/adr/completion/css-ownership.md is the register: every stylesheet has a
- * named owner, every sheet that styles one of the seven shared class names is listed against it, every
- * width or height breakpoint has an owning sheet, and CSS changes follow the review rules. These checks
- * read the real files, so the register cannot drift from the source. Bleed between views is measured
- * in the browser by web/e2e/mp-0278-css-ownership.e2e.ts.
+ * ADR-0278 CSS ownership. docs/adr/completion/css-ownership.md is the one CSS ownership page: every
+ * stylesheet has a named owner and the component that loads it, every sheet that styles one of the
+ * seven shared class names is listed against it, every width or height breakpoint has an owning sheet,
+ * and CSS changes follow the review rules. These checks read the real files, so the page cannot drift
+ * from the source. The load order itself and the `!important` exceptions are uf-cascade.test.ts's.
+ * Bleed between views is measured in the browser by web/e2e/mp-0278-css-ownership.e2e.ts.
  */
 // Same loader as spacing-tokens.test.ts: Vitest hands CSS ?raw imports back empty.
 type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(path: string, options: { recursive: true }): string[] };
@@ -49,10 +50,14 @@ function breakpoints(): string[] {
 
 describe('stylesheet owners (MP-0278-02)', () => {
   it('every stylesheet in web/src has a named owner and the component that loads it', () => {
-    const owned = [...table('## Files and owners'), ...table('Feature-local sheets')].map((row) => ticked(row[0])[0]);
+    // the load order table is Order | Sheet | Owns, and main.tsx loads every sheet in it
+    const loadOrder = table('## Load order').map(([, sheet, owns]) => [sheet, owns, '`main.tsx`']);
+    const rows = [...loadOrder, ...table('## Sheets loaded by their components')];
+    const owned = rows.map((row) => ticked(row[0])[0]);
     for (const file of ALL_CSS) expect(owned, `${file} has no owner in css-ownership.md`).toContain(file);
     for (const file of owned) expect(ALL_CSS, `css-ownership.md names ${file}, which is gone`).toContain(file);
-    for (const row of [...table('## Files and owners'), ...table('Feature-local sheets')]) {
+    expect(new Set(owned).size, 'each sheet has one row').toBe(owned.length);
+    for (const row of rows) {
       expect(row[1].length, `${row[0]} says what it owns`).toBeGreaterThan(10);
       for (const loader of ticked(row[2])) {
         const name = ticked(row[0])[0];
@@ -60,13 +65,6 @@ describe('stylesheet owners (MP-0278-02)', () => {
         expect(read(loader), `${loader} loads ${name}`).toContain(relative);
       }
     }
-  });
-
-  it('the documented load order is the order main.tsx imports the shared sheets', () => {
-    const imports = [...read('main.tsx').matchAll(/import '\.\/(.+\.css)';/g)].map((match) => match[1].replace(/^styles\//, '').replace(/\.css$/, ''));
-    const sentence = doc.match(/Load order \(`web\/src\/main\.tsx`\): ([\s\S]+?)\. Later/)![1].replace(/\s+/g, ' ');
-    const documented = sentence.split(', ').map((name) => name.replace(/\.css$/, ''));
-    expect(documented).toEqual(imports);
   });
 });
 

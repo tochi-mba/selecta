@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 /**
- * SF-0236-04: the CSS consolidation plan in docs/engineering/css-ownership.md ("Consolidation plan")
+ * SF-0236-04: the CSS consolidation plan in docs/adr/completion/css-ownership.md ("Consolidation plan")
  * records how many selectors are restated across sheets and how many brittle `!important`s remain.
  * This recounts both from the real sheets and holds them under the ceilings in that table, so
  * consolidation can only move one way. When a step lands, lower the ceiling there.
@@ -11,7 +11,7 @@ type Fs = { readFileSync(path: string, encoding: 'utf8'): string; readdirSync(pa
 const node = (globalThis as unknown as { process: { cwd(): string; getBuiltinModule(id: string): unknown } }).process;
 const fs = node.getBuiltinModule('node:fs') as Fs;
 const SOURCE = `${node.cwd()}/src/`;
-const doc = fs.readFileSync(`${SOURCE}../../docs/engineering/css-ownership.md`, 'utf8');
+const doc = fs.readFileSync(`${SOURCE}../../docs/adr/completion/css-ownership.md`, 'utf8');
 const SHEETS = ['style.css', ...fs.readdirSync(`${SOURCE}styles/`).filter((name) => name.endsWith('.css')).map((name) => `styles/${name}`)];
 const SYSTEM_COLOUR = /\b(Canvas|CanvasText|Highlight|HighlightText|ButtonText|ButtonFace|LinkText|GrayText|Mark|MarkText)\b/;
 
