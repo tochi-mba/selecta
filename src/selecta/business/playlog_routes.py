@@ -12,6 +12,7 @@ memory (ADR-0454 ST8).
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta
@@ -29,6 +30,8 @@ from selecta.identity.route_access import NOT_FOUND, business_principal, role_na
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, transaction
 
+log = logging.getLogger(__name__)
+
 FLAG = "business.licensing"
 MAX_DAYS = 366
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -36,12 +39,16 @@ _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 def _managed_venues(conn, workspace_id: str, user_id: str) -> list[str]:
     """The venues a venue manager manages (BZ-5 venue roles); none when that is unknown."""
-    try:
-        from selecta.business.access.guard import actor_for
+    from selecta.business.access import BusinessNotFound
+    from selecta.business.access.guard import actor_for
 
+    try:
         actor = actor_for(conn, user_id=user_id, organisation_id=workspace_id,
                           workspace_id=workspace_id)
-    except Exception:  # noqa: BLE001 - no venue roles means no venues, never more
+    except BusinessNotFound:
+        return []  # not a member: no venues
+    except Exception:  # noqa: BLE001 - unknown venue roles mean no venues, never more
+        log.warning("venue roles read failed in workspace %s", workspace_id, exc_info=True)
         return []
     return [venue for venue, role in actor.venue_roles.items() if role == "venue_manager"]
 

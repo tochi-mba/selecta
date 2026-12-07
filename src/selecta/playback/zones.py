@@ -19,6 +19,7 @@ from typing import Protocol
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 
+from selecta.persistence import missing_table
 from selecta.playback.zone_schema import zone_playback_settings
 
 ZONE_ACTIVE = "active"
@@ -260,8 +261,7 @@ class SqlZones:
         try:
             return zone_clock.compute(conn, ref, now).state in OPEN_STATES
         except Exception as error:
-            msg = str(error).lower()
-            if "no such table" in msg or "does not exist" in msg or "undefinedtable" in msg:
+            if missing_table(error):
                 return True
             logging.getLogger(__name__).warning(
                 "zone_clock.compute failed for zone %s; failing closed", zone.id, exc_info=True
@@ -276,8 +276,7 @@ class SqlZones:
         try:
             cap = zone_volume_cap(conn, zone.workspace_id, zone.venue_id, zone.id, now)
         except Exception as error:
-            msg = str(error).lower()
-            if "no such table" in msg or "does not exist" in msg or "undefinedtable" in msg:
+            if missing_table(error):
                 return MAX_VOLUME
             logging.getLogger(__name__).warning(
                 "zone_volume_cap failed for zone %s; failing safe", zone.id, exc_info=True

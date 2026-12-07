@@ -26,7 +26,7 @@ from sqlalchemy.engine import Connection
 
 from selecta.business.access.directory import Directory
 from selecta.business.rooms.schema import business_staff_presence
-from selecta.persistence import new_id
+from selecta.persistence import missing_table, new_id
 
 log = logging.getLogger(__name__)
 
@@ -163,7 +163,9 @@ class ContentDayparts:
         try:
             with conn.begin_nested():
                 snapshot = service.zone_snapshot(conn, zone_id, directory=self.directory, at=at)
-        except Exception:  # noqa: BLE001 - no rules tables or no such zone: no daypart
+        except Exception as error:  # noqa: BLE001 - a room still runs without a daypart
+            if not missing_table(error):  # no rules tables: no daypart
+                log.warning("daypart read failed for zone %s", zone_id, exc_info=True)
             return None
         return daypart_at(snapshot, at)
 

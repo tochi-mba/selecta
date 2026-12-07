@@ -6,6 +6,7 @@ in `music_override` always wins and survives a rescan.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import sqlite3
@@ -23,6 +24,8 @@ from selecta import db, longpaths
 from selecta.engine_store import library_rows, library_writes
 from selecta.library import moved
 from selecta.planner_core.names import ARTIST_SPLIT
+
+log = logging.getLogger(__name__)
 
 AUDIO_EXTENSIONS = {".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".aiff", ".aif"}
 LOSSLESS_EXTENSIONS = {".flac", ".wav", ".aiff", ".aif"}
@@ -100,7 +103,8 @@ def read_file(path: Path) -> dict | None:
     """Read tags and stream info, or return None if the file can't be read as audio."""
     try:
         audio = mutagen.File(longpaths.os_path(path), easy=True)
-    except Exception:  # noqa: BLE001 - mutagen raises many kinds on a broken file: skip it
+    except Exception as error:  # noqa: BLE001 - mutagen raises many kinds on a broken file: skip it
+        log.warning("skipped %s: it does not read as audio (%s)", path, error)
         return None
     if audio is None or audio.info is None:
         return None

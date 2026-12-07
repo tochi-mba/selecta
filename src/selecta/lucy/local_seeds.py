@@ -54,7 +54,10 @@ def _scope_ids(ctx: Any) -> list[int]:
 
     try:
         items, _name = scope_ops._items(ctx)
-    except Exception:  # noqa: BLE001 - a conversation with no mix has no transitions
+    except ValueError:
+        return []  # a conversation with no mix has no transitions
+    except Exception:  # noqa: BLE001 - the seed is optional: the conversation goes on without it
+        log.warning("reading the mix for Lucy's transitions failed", exc_info=True)
         return []
     return [int(item["song_id"]) for item in items]
 

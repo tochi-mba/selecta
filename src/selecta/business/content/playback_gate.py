@@ -21,17 +21,13 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from selecta.business.content import gate
+from selecta.persistence import missing_table
 
 log = logging.getLogger(__name__)
 
 DOESNT_FIT = "{title} doesn't fit this zone's music rules right now."
 UNKNOWN = "A song in that list isn't in the organisation library, so the rules can't check it."
 UNAVAILABLE = "This zone's music rules couldn't be checked right now."
-
-
-def _is_missing_table_error(error: Exception) -> bool:
-    message = str(error).lower()
-    return "no such table" in message or "does not exist" in message or "undefinedtable" in message
 
 
 def refused_in_programme(conn: Connection, workspace_id: str, zone_id: str,
@@ -49,7 +45,7 @@ def refused_in_programme(conn: Connection, workspace_id: str, zone_id: str,
         with conn.begin_nested():
             zone = directory.zone(conn, zone_id)
     except (OperationalError, ProgrammingError) as error:
-        if _is_missing_table_error(error):
+        if missing_table(error):
             return None  # local/minimal DB without organisation tables
         log.warning(
             "zone lookup failed while checking content rules for %s", zone_id, exc_info=True

@@ -1,12 +1,14 @@
 """Guards so the smells the 6 Dec 2026 scan found (docs/engineering/code-smell-audit-2026-12.md)
 do not come back: a module writing its own "flag on, unknown means off" instead of calling
 `flags.on_if_known`, its own CHECK `IN (...)` builder instead of `persistence.one_of`, or a
-function with the same body as one in another module. One parse of src/selecta, shared by every
-check, so the file stays fast."""
+function with the same body as one in another module; and from the 7 Dec pass, a catch-all
+`except` that returns a default without a log call or a reason. One parse of src/selecta,
+shared by every check, so the file stays fast."""
 
 from __future__ import annotations
 
 import ast
+import re
 from collections import defaultdict
 from functools import cache
 from pathlib import Path
@@ -284,3 +286,82 @@ def test_the_copy_guard_catches_one_line_module_functions_but_not_trivial_ones()
     }
     trees = {name: ast.parse(text) for name, text in sources.items()}
     assert same_bodies(sources, _walk(trees)) == [{"a.py:total", "b.py:add_up"}]
+
+
+def _blind(handler: ast.ExceptHandler) -> bool:
+    """A bare `except:`, or one that catches `Exception` or `BaseException`."""
+    caught = handler.type
+    if caught is None:
+        return True
+    names = caught.elts if isinstance(caught, ast.Tuple) else [caught]
+    return any(isinstance(name, ast.Name) and name.id in {"Exception", "BaseException"}
+               for name in names)
+
+
+def _only_a_default(handler: ast.ExceptHandler) -> bool:
+    """The handler's whole body is `continue`, or a return of nothing, a constant or an empty
+    container: the failure turns into a default with nothing said about it."""
+    if len(handler.body) != 1:
+        return False
+    only = handler.body[0]
+    if isinstance(only, ast.Continue):
+        return True
+    if not isinstance(only, ast.Return):
+        return False
+    value = only.value
+    if value is None or isinstance(value, ast.Constant):
+        return True
+    if isinstance(value, (ast.List, ast.Tuple, ast.Set)):
+        return not value.elts
+    return isinstance(value, ast.Dict) and not value.keys
+
+
+def _says_why(lines: list[str]) -> bool:
+    """A comment on these lines that gives a reason, not only a `noqa` code."""
+    for line in lines:
+        if "#" not in line:
+            continue
+        words = re.sub(r"noqa(:\s*[A-Z]+\d+(,\s*[A-Z]+\d+)*)?", "", line.split("#", 1)[1])
+        if re.search(r"[A-Za-z]{2}", words):
+            return True
+    return False
+
+
+def quiet_defaults(sources: dict[str, str], nodes: list[tuple[str, ast.AST]]) -> list[str]:
+    """`module:line` of each blind except that only returns a default and says nothing: no log
+    call and no comment saying why the default is right."""
+    lines = {name: text.splitlines() for name, text in sources.items()}
+    return [
+        f"{name}:{node.lineno}"
+        for name, node in nodes
+        if isinstance(node, ast.ExceptHandler) and _blind(node) and _only_a_default(node)
+        and not _says_why(lines[name][node.lineno - 1 : node.end_lineno])
+    ]
+
+
+def test_no_blind_except_turns_a_failure_into_a_default_unexplained():
+    found = quiet_defaults(_sources(), _nodes())
+    assert not found, (
+        "A catch-all that returns a default hides real failures: log it with the module's "
+        "logger, catch the exception you expect, or say on the except line why the default is "
+        f"right: {found}"
+    )
+
+
+def test_the_quiet_default_guard_wants_a_reason_or_a_log():
+    sources = {
+        "a.py": "def f():\n    try:\n        return g()\n    except Exception:\n"
+                "        return None\n",
+        "b.py": "def f():\n    try:\n        return g()\n    except Exception:  # noqa: BLE001\n"
+                "        return []\n",
+        "c.py": "def f():\n    for x in xs:\n        try:\n            g(x)\n        except:\n"
+                "            continue\n",
+        "fine.py": "def f():\n    try:\n        return g()\n"
+                   "    except Exception:  # noqa: BLE001 - a broken tag is no cover\n"
+                   "        return None\n    try:\n        return g()\n    except Exception:\n"
+                   "        log.warning('g failed', exc_info=True)\n        return None\n"
+                   "    try:\n        return g()\n    except KeyError:\n        return None\n",
+    }
+    trees = {name: ast.parse(text) for name, text in sources.items()}
+    found = quiet_defaults(sources, _walk(trees))
+    assert [hit.split(":")[0] for hit in found] == ["a.py", "b.py", "c.py"]

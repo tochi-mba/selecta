@@ -38,6 +38,7 @@ once per timeline, and only when an edit is asked.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -46,6 +47,8 @@ from selecta.analysis.song import SongInfo
 from selecta.config import SAMPLE_RATE
 from selecta.planner_core import song_edits
 from selecta.render.edited_native import FADE_RAMP_SECONDS as FADE
+
+log = logging.getLogger(__name__)
 
 BRAIN = "cloud.brain"
 TOO_SOON = ("This transition would start before the one into this song ends, so the two songs "
@@ -101,6 +104,8 @@ def _read_facts(engine, workspace_id: str, songs, client, buckets) -> dict[str, 
         by_id = dict(zip([one for one in wanted if one not in set(missing)], found, strict=True))
         return {sha: by_id[song_id] for sha, song_id in ids.items() if song_id in by_id}
     except Exception:  # noqa: BLE001 - an edit is never worth an export: the songs play straight
+        log.warning("song facts for the export's edits failed in workspace %s", workspace_id,
+                    exc_info=True)
         return {}
 
 

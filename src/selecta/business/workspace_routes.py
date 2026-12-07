@@ -20,6 +20,7 @@ venue with `guard.require`, so a venue outside the caller's scope answers 404.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, time
@@ -38,9 +39,12 @@ from selecta.business.access import BusinessActor, BusinessError, BusinessInvali
 from selecta.business.access import guard as business_guard
 from selecta.business.errors import BusinessError as DomainError
 from selecta.business.errors import NotFound as DomainNotFound
+from selecta.business.hours import HoursError
 from selecta.identity.route_access import NOT_FOUND, business_principal
 from selecta.identity.tokens import Claims
 from selecta.persistence import db_now, new_id, transaction
+
+log = logging.getLogger(__name__)
 
 ENERGY = {"calm": 25, "steady": 50, "lifted": 70, "peak": 90}
 WORDS = sorted(ENERGY.items(), key=lambda item: item[1])
@@ -140,7 +144,10 @@ def _open_now(conn: Connection, workspace_id: str, venue: dict, zone_id: str, no
                              tz=venue["timezone"])
     try:
         return zone_clock.compute(conn, ref, now).state in OPEN
-    except Exception:  # noqa: BLE001 - no hours yet reads as closed
+    except HoursError:
+        return False  # no hours yet reads as closed
+    except Exception:  # noqa: BLE001 - a fault reads as closed too, and is logged
+        log.warning("zone clock failed for zone %s", zone_id, exc_info=True)
         return False
 
 
