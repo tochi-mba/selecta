@@ -26,7 +26,7 @@ const faults = {
   estimates: '',
 };
 
-// SF-0230-02: what someone can fix sits above the passive counts, each with the action that fixes it.
+// What someone can fix sits above the passive counts, each with the action that fixes it.
 describe('SF-0230-02 health summary order', () => {
   it('puts every known fault, with its fix, above the metrics and the job list', async () => {
     fakeBackend({
@@ -51,7 +51,7 @@ const storage = (cache: number, budget = 3) => ({
   largest_budget_bytes: 13 * GB, smallest_budget_bytes: 0.5 * GB, total_bytes: 200 * GB,
 });
 
-// SF-0230-05: lowering the limit below what's kept previews the removal, waits for a yes, and reports
+// Lowering the limit below what's kept previews the removal, waits for a yes, and reports
 // what actually went, or that nothing did.
 describe('SF-0230-05 storage maintenance', () => {
   it('previews, and Keep cancels without sending anything', async () => {

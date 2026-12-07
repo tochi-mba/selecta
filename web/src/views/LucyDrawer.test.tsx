@@ -35,7 +35,7 @@ afterEach(() => {
   view = EMPTY_VIEW;
 });
 
-// to-do T-20261201-4e46: on a phone the sheet's header gives the chat its room
+// On a phone the sheet's header gives the chat its room
 describe('the Lucy drawer’s header', () => {
   it('on a phone, once the talk has begun, shows no face, and the tools stay', () => {
     phone(true);

@@ -131,7 +131,7 @@ export function StoragePanel() {
   const [problem, setProblem] = useState('');
   const problemId = useId();
   const [wanted, setWanted] = useState<number | null>(null);
-  // SF-0230-05: a limit below what's already kept removes files, so it waits for a yes
+  // A limit below what's already kept removes files, so it waits for a yes
   const [pending, setPending] = useState<number | null>(null);
   const [reclaimed, setReclaimed] = useState('');
 
@@ -395,7 +395,7 @@ export function JobsPanel({ status, onJobs }: { status: ViewProps['status']; onJ
           <Status kind="planned">Trying out the best transitions across your library, once everything above is done{status.transitions_ready ? `. ${status.transitions_ready} clean so far` : ''}</Status>
         </li>}
       </ul>
-      {/* T-20261126-7a23: while songs are still being analysed, what was just measured */}
+      {/* While songs are still being analysed, what was just measured */}
       {flagOn('library.live_findings') && jobs.analysis.left > 0 && <LibraryFindings counts={status.counts} />}
       {jobs.storage_full && <p className="hint">Rendering waits until there’s room. <LinkIfThere to="/workshop/storage">Change the limit</LinkIfThere>.</p>}
       {!!jobs.failed_seams.length && (

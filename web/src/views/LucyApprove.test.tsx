@@ -82,7 +82,7 @@ describe('Lucy approval revision identity', () => {
     expect(startPlaying).not.toHaveBeenCalled();
   });
 
-  // T-20261206-c991: a Save and play whose start fails never says the mix is playing
+  // A Save and play whose start fails never says the mix is playing
   it('says the mix is current, not playing, when starting it fails', async () => {
     vi.spyOn(lucy, 'approve').mockResolvedValue(approval('draft_and_play'));
     vi.spyOn(lucy, 'commit').mockResolvedValue({

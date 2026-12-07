@@ -242,7 +242,7 @@ export function Studio(props: {
   const grid = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLElement>(null);
   useStickyClearance(head);
-  // SF-0243-03: a stroke remembers the grid from before it started, so a cancelled pointer, Escape
+  // A stroke remembers the grid from before it started, so a cancelled pointer, Escape
   // or leaving the page mid-stroke puts every square it touched back
   const paintStroke = useRef<{ id: number; value: 0 | 1; visited: Set<string>; before: Shape; key?: string } | null>(null);
   const at = useMixPath();

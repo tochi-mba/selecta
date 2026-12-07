@@ -35,7 +35,7 @@ export function CoverArt({ seed, songId, size = 'row', songKey, artUrl, artHue }
   // the rungs below the device's own copy, each asked only while everything above has no picture:
   // the local app's server reading the file (FL-0478-02), then Cloud's catalogue (FL-0478-04)
   const ownAny = own.small ?? own.large;
-  // redrawn at display size, first frame only (T-20261125-4054)
+  // redrawn at display size, first frame only
   const served = useServerArt(artUrl || ownAny ? null : songId, hero ? 'large' : 'small');
   const catalog = useCatalogArt(artUrl || ownAny || served ? null : songId);
   const full = artUrl ?? (hero ? own.large : own.small) ?? served ?? catalog?.url ?? null;
@@ -58,7 +58,7 @@ export function CoverArt({ seed, songId, size = 'row', songKey, artUrl, artHue }
 
 /** One picture over the tile: decoded off-screen first, then faded in (`--motion-reveal`). A
  * picture that will not decode is simply not shown, leaving the tile. `onBroken` tells the
- * catalogue's answer book, so every cover of that image drops to the tile (T-20261125-7375). */
+ * catalogue's answer book, so every cover of that image drops to the tile. */
 function ArtLayer({ src, layer, onBroken }: { src: string; layer: 'preview' | 'full'; onBroken?: () => void }) {
   const [state, setState] = useState<'loading' | 'ready' | 'broken'>('loading');
   const brokenRef = useRef(onBroken);

@@ -180,7 +180,7 @@ export function recapOf(mix: readonly MixItem[], heardNow: readonly HeardBlend[]
   for (const one of named) {
     const seam = one.pair.into.seam;
     const state = seam?.state;
-    // as on Listen (SF-0213-05): only a finished word move that did not fall back shares words
+    // as on Listen: only a finished word move that did not fall back shares words
     if (seam && state?.status === 'ready' && !state.fell_back && seamFamily(state.style) === 'words' && seam.settings.phrase) {
       links.push({ phrase: seam.settings.phrase, from: one.pair.from.title, into: one.pair.into.title });
     }

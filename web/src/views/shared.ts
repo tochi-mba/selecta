@@ -38,7 +38,7 @@ export type ViewProps = {
   /** Take back the newest change in this mix: `null` is the current mix, a number is that draft. */
   undo?: (scope: number | null) => Promise<void>;
   /** How many ready songs Make a Mix needs before it offers a mix. Local mode leaves it to the
-   * page's own number; a browser mix needs only two songs it can play (BF-0462-05). */
+   * page's own number; a browser mix needs only two songs it can play. */
   readyNeeded?: number;
   /** ADR-0475 R8: a new mix makes its sound on another device. `now`: Play starts it there at
    * once (this device holds none of the music); otherwise that device is playing and is asked
@@ -64,6 +64,6 @@ export type ViewProps = {
   startedAMix?: boolean;
   /** The name of the current mix, whatever is being edited, for saying what a change will or won't touch. */
   currentMixName?: string;
-  /** Phase 6: set when a rerender changed one or more transitions in this saved mix. */
+  /** Set when a rerender changed one or more transitions in this saved mix. */
   renderReview?: RenderReview | null;
 };

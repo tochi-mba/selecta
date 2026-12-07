@@ -139,7 +139,7 @@ export function useRequests(playback?: Playback, notify?: Notify, override?: Req
     const consider = async () => {
       // A hidden tab is not the active listener. It must not autonomously
       // change the current mix based on an audio position no one can hear, unless it is the
-      // tab making the sound (T-20261125-4891): then the room's pick joins without the host.
+      // tab making the sound: then the room's pick joins without the host.
       if (document.visibilityState === 'hidden' && !mayJoinWhileHidden(latest.current, flagOn('requests.join_while_hidden'))) return;
       // a check already under way was for how things were, so one more follows it
       if (working) { again = true; return; }
@@ -218,7 +218,7 @@ export function useRequests(playback?: Playback, notify?: Notify, override?: Req
     return () => { mounted.current = false; };
   }, [on]);
   // the saved list only; looking for a spot above stays its own, already visibility-aware loop
-  // (cloud.quiet_polls: a slow look while Cloud's event stream is live, T-20261130-8c24)
+  // (cloud.quiet_polls: a slow look while Cloud's event stream is live)
   const quiet = useQuietPolls();
   useVisiblePoll(refreshList, quiet ? QUIET_REQUESTS_MS : 4000, on);
 

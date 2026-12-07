@@ -4,7 +4,7 @@ import { audioOwner } from '../audio/focus';
 import { setFlags } from '../flags';
 import { PreviewButton, previewFragment, RowPreviewProvider, type PreviewSource } from './rowPreview';
 
-// library.row_preview (T-20261125-2dad): Play over a row's cover plays a short stretch of the song,
+// library.row_preview: Play over a row's cover plays a short stretch of the song,
 // takes the sound like every other preview, and is gone when the flag is off.
 
 const played: string[] = [];

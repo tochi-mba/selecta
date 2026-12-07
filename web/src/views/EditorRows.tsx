@@ -219,7 +219,7 @@ type SongRowProps = {
   playing: boolean;
   selected: boolean;
   over: boolean;
-  /** SF-0243-02: this song's move has been sent and the server hasn't answered yet. The row stays
+  /** This song's move has been sent and the server hasn't answered yet. The row stays
    * where it was, marked as moving, until the answer says where it really is. */
   moving?: boolean;
   actions: RefObject<RowActions>;
@@ -283,7 +283,7 @@ export const SongLine = memo(function SongLine({ item, rowKey, total, playing, s
       void actions.current.move(item.position, Number(target.dataset.position), 'drag');
     }
   };
-  // SF-0243-03: Escape during a finger or pen drag drops nothing: the song stays where it was
+  // Escape during a finger or pen drag drops nothing: the song stays where it was
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
     if (!dragging) return;

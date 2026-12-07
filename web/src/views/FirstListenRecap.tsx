@@ -6,7 +6,7 @@ import { blendsBeforeVisit, blendsThisVisit, FIRST_BLENDS_OPEN, recapLines, reca
 import type { View, ViewProps } from './shared';
 import { useFeelPart } from './feelBits';
 
-/** The first-listen recap (T-20261126-aa2d, flag `listen.first_recap`). People remember a session by
+/** The first-listen recap (flag `listen.first_recap`). People remember a session by
  * its best moment and its ending, so a member's first listen ends on what it really was: the best
  * blend, any lyric links heard and how many songs flowed, with a way to keep listening.
  *

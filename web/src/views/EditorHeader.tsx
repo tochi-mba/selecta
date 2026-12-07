@@ -115,7 +115,7 @@ export function EditorHeader(props: {
   viewName?: string;
   /** a moved song is on its way to the server */
   saving?: boolean;
-  /** T-20261125-1935 (plan 3.7): the draft's name field while it is being renamed, shown in the
+  /** The draft's name field while it is being renamed, shown in the
    * name's own place and type; Mix.tsx owns the form and its save */
   renaming?: ReactNode;
 }) {

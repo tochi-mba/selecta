@@ -272,7 +272,7 @@ export function SongDetails({ song, onClose, onChanged, notify, onPriority, onNe
         </div>
       </section>
       )}
-      {/* in a browser library the mark is the member's alone, kept by the account (T-20261126-3f92) */}
+      {/* in a browser library the mark is the member's alone, kept by the account */}
       {flagOn('library.corrections') && (
       <section className="stack">
         <h3>Is it music?</h3>

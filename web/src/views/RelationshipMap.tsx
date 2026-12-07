@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { feelParts, onFeelChange } from '../feel/root';
 import type { Link } from '../api';
 
-/** SF-0218-03: an optional map of the word connections the server actually returned. A song is a dot
+/** An optional map of the word connections the server actually returned. A song is a dot
  * only if a returned connection touches it, and a line is drawn only for a returned connection, keyed
  * by the two songs' library IDs in playing order. Nothing is inferred: no line between two songs that
  * merely share an artist, a key or a word nobody returned. The cards stay the full, readable list. */

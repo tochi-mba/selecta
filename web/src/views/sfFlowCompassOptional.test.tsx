@@ -6,7 +6,7 @@ import { SetPlayer } from '../player';
 import { fakeBackend, songs, status } from '../test/backend';
 import { Mixes } from './Mixes';
 
-// SF-0217-06: the Listening Compass (the optional "Shape this mix" controls) never stands between an
+// The Listening Compass (the optional "Shape this mix" controls) never stands between an
 // idea and Play. The findability task with people stays with a person.
 
 const card: VibeCard = {

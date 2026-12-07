@@ -3,7 +3,7 @@ import { releaseAudio, takeAudio } from '../audio/focus';
 import { useFlag } from '../flags';
 import { Icon } from '../ui/Icon';
 
-/** library.row_preview (T-20261125-2dad): Play over a Library row's cover plays a short stretch of
+/** library.row_preview: Play over a Library row's cover plays a short stretch of
  * the song, and bars over the cover move with what is actually playing. It takes the sound like
  * every other preview (audio/focus.ts): starting it pauses the mix, which carries on when the
  * preview ends, and any other preview stops. It has its own element, so the meter on it never

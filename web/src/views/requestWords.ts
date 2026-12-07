@@ -26,11 +26,11 @@ export type RequestRow = {
 
 export type Playback = {
   mix: MixItem[]; player: PlayerLike; onMix: (data: MixData) => void;
-  /** T-20261125-4891: this tab's own player makes the sound (not a remote for another speaker). */
+  /** This tab's own player makes the sound (not a remote for another speaker). */
   audible?: boolean;
 };
 
-/** T-20261125-4891: a hidden tab may join a ready request only while it is the tab people hear:
+/** A hidden tab may join a ready request only while it is the tab people hear:
  * its own player, playing (`requests.join_while_hidden`). A remote or a paused tab waits. */
 export function mayJoinWhileHidden(playback: Playback | undefined, flagged: boolean): boolean {
   return flagged && Boolean(playback?.audible) && playback?.player.state.phase === 'playing';

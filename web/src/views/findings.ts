@@ -1,6 +1,6 @@
 import { camelotCompatible } from '../cloud/deviceMusicDiscoveries';
 
-/** What SelectaDJ just measured, as short lines for the live list (T-20261126-7a23, flag
+/** What SelectaDJ just measured, as short lines for the live list (flag
  * `library.live_findings`; docs/research/worth-paying-for.md 3.3, "showing the work").
  *
  * A finding is one real measurement: a song's tempo and key as the analysis stored them, a lyric

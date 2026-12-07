@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBackend } from '../test/backend';
 import { Listening } from './Listening';
 
-/** SF-0240-05: nothing on a blind comparison's screen tells the two versions apart except their
+/** Nothing on a blind comparison's screen tells the two versions apart except their
  * neutral letters. The server's public study list carries only trial ids
  * (tests/test_ex_0129_study_integrity.py); this holds the page to the same rule even if a server ever
  * sent more, and checks the two versions are drawn identically. */

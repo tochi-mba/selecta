@@ -5,7 +5,7 @@ import { fakeBackend, status } from '../test/backend';
 import { feelOff } from '../test/feel';
 import { Workshop } from './Workshop';
 
-// SF-0232-03: background work says what it really knows. A job with a count says "N to go" or
+// Background work says what it really knows. A job with a count says "N to go" or
 // "N in line"; nothing invents a percentage or a progress bar the server never reported.
 
 function show() {

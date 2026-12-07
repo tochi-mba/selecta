@@ -8,7 +8,7 @@ import { countOf } from '../ui/format';
 import { Icon } from '../ui/Icon';
 
 /** library.places: what the Library knows about where songs are kept, given by a Cloud shell
- * with a cloud library (plan phase 2). Null everywhere else, and then the Library draws exactly
+ * with a cloud library. Null everywhere else, and then the Library draws exactly
  * as before: local mode and an account without a cloud library never see any of this. */
 export type LibraryPlacesChrome = {
   /** the signed-in person, so a note they put away stays away for them in this browser */
@@ -24,7 +24,7 @@ export type LibraryPlacesChrome = {
   removeFromCloud: (songIds: readonly number[], options?: { dropUnbacked?: boolean }) => Promise<RemovedFromCloud>;
   /** Opens Add music's uploads. */
   upload: () => void;
-  /** Phase 6 (cloud.move_to_cloud): the upload actions in a song's details. Nothing is given
+  /** cloud.move_to_cloud: the upload actions in a song's details. Nothing is given
    * yet, so nothing is drawn. */
   uploadActions?: (song: LibrarySong) => ReactNode;
   /** cloud.move_to_cloud: "Upload to your cloud library" for a selection, or "Upload all N

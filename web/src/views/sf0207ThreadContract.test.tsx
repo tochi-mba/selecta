@@ -4,7 +4,7 @@ import type { MixItem } from '../api';
 import { SeamDiagram, SongMotif } from '../ui/MusicObjects';
 import { fs, SOURCE } from '../test/sheets';
 
-/** SF-0207-07: the Thread's song and seam objects are one component contract, reused across every
+/** The Thread's song and seam objects are one component contract, reused across every
  * route that shows them, with no state shared between the places they appear. */
 
 // Same disk access as importBoundaries.test.ts: the app's tsconfig has no Node types.

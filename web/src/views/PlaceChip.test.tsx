@@ -4,7 +4,7 @@ import type { CloudCopy, LibrarySong, SongPlacesInfo } from '../api';
 import type { MusicHolder } from '../devices/controller';
 import { PlaceChip, placeParts, playLine } from './PlaceChip';
 
-// library.places (T-20261125-67ba): the chip says where a song is kept, with an icon for each
+// library.places: the chip says where a song is kept, with an icon for each
 // place, and opens its details; a separate line says only when it cannot play here.
 
 const CLOUD: CloudCopy = { asset_id: 'a1', bytes: 5_000_000, format: 'flac', copies: 1 };

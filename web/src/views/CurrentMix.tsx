@@ -17,7 +17,7 @@ import { useFeelOn } from './feelPieces';
  * from its songs being saved, so it says which. */
 export function CurrentMix({ mix, mixName, now, player, setView, prominent, lead, analysisAvailable = true }: Pick<ViewProps, 'mix' | 'mixName' | 'now' | 'player' | 'setView' | 'analysisAvailable'> & {
   prominent?: boolean;
-  /** whether Play/Open is the page's one primary action (SF-0204-02); on My Mixes the drafts usually lead */
+  /** whether Play/Open is the page's one primary action; on My Mixes the drafts usually lead */
   lead?: boolean;
 }) {
   const facts = mixReadiness(mix);

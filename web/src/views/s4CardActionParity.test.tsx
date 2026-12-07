@@ -14,7 +14,7 @@ import { rememberStartedAMix } from './Setup';
  * backend half (same planner call, same order and seams whether current or draft) is
  * tests/test_s4_card_action_parity.py.
  *
- * One request is different on purpose (mixes.first_peak, T-20261126-aa2d): a member's very first Play
+ * One request is different on purpose (mixes.first_peak): a member's very first Play
  * also asks the planner to open on its strongest hand-off (`first=true`). Shape first and Save draft
  * never ask for that. So the parity is stated for a member who has started a mix before, which is
  * every build but that one, and the first Play has its own case at the end.

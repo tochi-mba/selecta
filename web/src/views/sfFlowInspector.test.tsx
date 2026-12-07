@@ -25,7 +25,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const writes = () => calls.filter((call) => call.method === 'POST' && call.url.endsWith('/seam'));
 
-// SF-0221-05: cues are always times (m:ss) with their musical kind, lengths are always bars, and every
+// Cues are always times (m:ss) with their musical kind, lengths are always bars, and every
 // edit, made from the keyboard, lands on this one transition, guarded by the mix it was made on.
 describe('SF-0221-05 exact cue and length', () => {
   it('shows cue choices and their range in one unit, and length in bars', async () => {

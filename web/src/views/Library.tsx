@@ -311,7 +311,7 @@ export function Library({ mix, now, player, setMixData, setView, notify, status,
       const page = await get<LibraryPage>(url(cursor));
       if (mine !== asked.current) return;
       // The last page removes "Show more songs". If it had focus, hand focus to the first song that
-      // just arrived, so a keyboard user carries on from where the new songs start (SF-0226-05).
+      // just arrived, so a keyboard user carries on from where the new songs start.
       const fromMore = !page.next && !!document.activeElement?.closest('.library-more');
       const firstNew = page.songs.find((song) => !pageBySong.current.has(song.id));
       const pageIndex = pageCursors.current.length;

@@ -12,7 +12,7 @@ import { recapOf, resetFirstListenForTests, watchFirstListen, type HeardBlend } 
 import { Mixes } from './Mixes';
 import { Now } from './Now';
 
-/** T-20261126-aa2d: only a member's very first mix asks the planner to open on a strong hand-off,
+/** Only a member's very first mix asks the planner to open on a strong hand-off,
  * and the planner's own scores are what the recap reads. */
 
 const pick: VibeCard = { key: 'pick', name: 'SelectaDJ’s pick', group: '', family: null, blurb: 'A pick', songs: 40, ready: true, needs: 0, artists: ['Someone'], tempo: [100, 124], moves: 'Blends', seconds: 3900 };

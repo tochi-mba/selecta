@@ -55,7 +55,7 @@ function laneOf(peaks: readonly number[], duration: number, from: number, to: nu
 /** The shared timeline of one hand-over, in the outgoing song's seconds: where the hand-over starts
  * (`seamAt`), the lead-in before it (`start`), its end (`end`) and the line for now (`head`).
  *
- * T-20261125-1110: the engine's clock for the outgoing song keeps counting past that song's own end
+ * The engine's clock for the outgoing song keeps counting past that song's own end
  * while the next song is still being read. A mix resumed at 5:05 of a 5:05 song starts its late fade
  * some seconds after the song has stopped, so the hand-over's start lay past the song's length, every
  * bar of the lead-in read beyond the peaks, and the lane drew flat. That gap is silence the move does
@@ -128,7 +128,7 @@ export function LiveBlend({ now, leaving, entering, detail, peaksOf }: {
   const at = across(head).toFixed(2);
   // only an answer of "none" is said; while the next song's peaks are still on their way, its lane waits
   const missing = read && !inShape;
-  // T-20261125-0e45: in Cloud the move is the one the engine really scheduled (NowState.blend.move),
+  // In Cloud the move is the one the engine really scheduled (NowState.blend.move),
   // never the plan on the mix item; where it played no planned move there is no name to show
   const move = now.blend ? now.blend.move : entering.seam?.state?.label;
   // decoration: the hand-over section around it already says, in words, what is happening

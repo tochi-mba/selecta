@@ -333,7 +333,7 @@ export function SeamInspector(props: {
   const pair = pairKey(scope, previous.song_id, item.song_id, item.position);
   const cleanLabel = state.label ? cleanMoveName(state.label, names) : undefined;
   const stems = useContext(StemSurfacesContext);
-  // SF-0221-06: every finished render seen here, so a later one can be compared with it
+  // Every finished render seen here, so a later one can be compared with it
   useEffect(() => {
     if (state.status === 'ready' && state.key) rememberRender(pair, { key: state.key, label: cleanLabel ?? layers.heard });
   }, [pair, state.status, state.key, cleanLabel, layers.heard]);

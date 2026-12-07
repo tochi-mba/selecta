@@ -135,7 +135,7 @@ function KeptPlaces({ song, chrome, holder, onPlayNext, onChanged, notify }: {
           </div>
         </div>
       )}
-      {/* Phase 6 (cloud.move_to_cloud): uploading this song from this device goes here */}
+      {/* cloud.move_to_cloud: uploading this song from this device goes here */}
       {chrome.uploadActions?.(song)}
       <PlayNext song={song} holder={holder} places={places.other} onPlayNext={onPlayNext} />
     </section>

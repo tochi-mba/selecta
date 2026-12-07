@@ -3,7 +3,7 @@ import { INDICATOR_CLASS, useSlidingIndicator } from '../feel/indicator';
 import { AudioPreview } from '../ui/AudioPreview';
 import { BytesRequest, useBytes } from '../requestContext';
 
-/** SF-0221-06: A/B only between two real, finished renders of the same transition. A render's key is
+/** A/B only between two real, finished renders of the same transition. A render's key is
  * a hash of exactly what was made, so a key is an immutable clip. Each render this browser has seen
  * finished is remembered per pair; a comparison appears only once there is an earlier, different key
  * for this pair AND the server has confirmed that earlier clip still exists. Nothing is synthesised,

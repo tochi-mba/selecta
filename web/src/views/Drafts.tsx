@@ -19,7 +19,7 @@ import { foldAway, useFeelOn, useMotionOn } from './feelPieces';
 import { MixArt } from './MixArt';
 
 type Props = Pick<ViewProps, 'notify' | 'openDraft' | 'playDraft' | 'setView'> & {
-  /** SF-0204-02: My Mixes has one primary action, and the drafts own it (the first draft's Edit, or
+  /** My Mixes has one primary action, and the drafts own it (the first draft's Edit, or
    * starting the first draft) unless the page leads with something else. */
   lead?: boolean;
 };
@@ -114,7 +114,7 @@ const DraftRow = memo(function DraftRow({ draft, twin, failure, renaming, editor
   renaming: boolean;
   editor: boolean;
   line: boolean;
-  /** SF-0204-02: this row's Edit is the page's one primary action */
+  /** This row's Edit is the page's one primary action */
   primary: boolean;
   actions: RowActions;
   /** ADR-0477: the draft wears its own face (the feel is on) */

@@ -99,7 +99,7 @@ export function Mixes({ status, mix, mixName, player, setMixData, setView, notif
       // A build that never answers frees Play after the limit; pressing again sends the same operation
       // id, so the server answers with the mix it made rather than making a second. One that answers
       // late only brings the current mix up to date: it never steals playback.
-      // T-20261126-aa2d (mixes.first_peak): a member's very first mix asks the planner to open on
+      // mixes.first_peak: a member's very first mix asks the planner to open on
       // the song with its strongest hand-off; every later build is asked for exactly as before
       const firstEver = !open && !mix.length && !startedAMix && !hasStartedAMix() && flagOn('mixes.first_peak');
       const data = await answerWithin(post<MixData>(`/vibes/${key}/build?count=${songs}${firstEver ? '&first=true' : ''}`, undefined, {

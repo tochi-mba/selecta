@@ -8,7 +8,7 @@ const link = (a: number, b: number, phrase: string, titles: [string, string] = [
   moves: [], move: 'word_blend', state: { status: 'none', key: `${a}-${b}`, passed: true }, worked: true,
 } as unknown as Link);
 
-// SF-0218-03: the optional map draws only returned connections, keyed by stable library IDs.
+// The optional map draws only returned connections, keyed by stable library IDs.
 describe('SF-0218-03 sparse relationship map', () => {
   it('has a dot only for songs a returned connection touches, and a line only per returned pair', () => {
     const { nodes, edges } = relationshipGraph([link(3, 9, 'night'), link(9, 14, 'love'), link(3, 9, 'night again'), link(5, 5, 'self')]);
