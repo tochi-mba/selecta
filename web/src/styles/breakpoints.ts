@@ -22,7 +22,7 @@ export const BREAKPOINTS = {
   wide: 1400,
 } as const;
 
-export type Breakpoint = keyof typeof BREAKPOINTS;
+type Breakpoint = keyof typeof BREAKPOINTS;
 
 /** The canonical widths, smallest first. */
 export const BREAKPOINT_WIDTHS: readonly number[] = Object.values(BREAKPOINTS);

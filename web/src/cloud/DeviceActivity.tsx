@@ -56,7 +56,7 @@ export function deviceWorkLines(work: DeviceWork, titleOf: (songId: number) => s
 }
 
 /** The work as it stands, kept current from each module's own state. */
-export function useDeviceWork(workspaceId: string): DeviceWork {
+function useDeviceWork(workspaceId: string): DeviceWork {
   const read = (): DeviceWork => {
     const model = beatModelNow()?.state.get();
     return {

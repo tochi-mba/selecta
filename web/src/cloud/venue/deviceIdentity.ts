@@ -36,7 +36,7 @@ type Hints = {
   }>;
 };
 
-export type IdentitySource = { description?: string; hints?: Hints | null };
+type IdentitySource = { description?: string; hints?: Hints | null };
 
 function browserSource(): IdentitySource {
   if (typeof navigator === 'undefined') return {};

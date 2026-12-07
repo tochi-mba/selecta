@@ -19,7 +19,7 @@
 
 import { MAX_PICTURE_PIXELS, pictureHeader, withinPixelBudget, type PictureHeader } from './pictureHeader';
 
-export const ART_EDGES = { small: 96, large: 512 } as const;
+const ART_EDGES = { small: 96, large: 512 } as const;
 export type ArtSize = keyof typeof ART_EDGES;
 
 /** What one picture becomes. `hue` is 0 to 359, or null for a picture with no clear colour. */

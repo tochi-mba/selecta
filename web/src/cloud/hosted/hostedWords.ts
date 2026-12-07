@@ -4,9 +4,9 @@ import { cleanMoveName } from '../../lib';
 // plain words, kept apart from the card so each rule has a test. Both shapes of the songs answer
 // are read: the first (`analysis`, `counts`) and the current one (`status`, `totals`, `moving`).
 
-export type SongStatusNow = { state: 'waiting' | 'running' | 'done' | 'failed'; reason?: string | null; can_retry?: boolean; job_id?: string | null };
+type SongStatusNow = { state: 'waiting' | 'running' | 'done' | 'failed'; reason?: string | null; can_retry?: boolean; job_id?: string | null };
 export type Analysis = { state: string; bpm?: number | null; camelot?: string | null; why?: string };
-export type HostedSong = {
+type HostedSong = {
   asset_id: string; name: string; title?: string | null; artist?: string | null; duration_s?: number | null; analysis: Analysis; status?: SongStatusNow;
   /** Other uploads of the same bytes, and of the same recording (the planner keeps one of each). */
   same_file_as?: string[]; same_recording_as?: string[];
@@ -23,7 +23,7 @@ export type SongsStatus = {
 };
 
 /** A daily cloud-studio allowance that is used up (hosted_caps.used_up): `why` is the server's sentence. */
-export type AllowanceUsed = { kind: string; limit: number; used: number; resets_at: number; why: string };
+type AllowanceUsed = { kind: string; limit: number; used: number; resets_at: number; why: string };
 
 export type Totals = { waiting: number; running: number; done: number; failed: number; total: number };
 
@@ -161,7 +161,7 @@ export function downloadWords(state: ExportState, phone: boolean): { label: stri
 }
 
 /** From this size a phone is told to use Wi-Fi first. */
-export const LARGE_DOWNLOAD = 100e6;
+const LARGE_DOWNLOAD = 100e6;
 
 /** "About 3 minutes left.", only for a real estimate. */
 function leftWords(estimate: number | null | undefined): string | null {

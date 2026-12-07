@@ -4,7 +4,7 @@ import { Failure, useLoad } from './parts';
 import { Section } from './ui';
 
 type Change = { id: string; value: string | number | null; reason: string; actor: string; created_at: number };
-export type PlatformSetting = {
+type PlatformSetting = {
   key: string; label: string; kind: 'text' | 'number'; permission: string; env: string | null; env_set: boolean;
   default: string | number | null; value: string | number | null; applies: string | number | null; source: string;
   version: string; history: Change[];

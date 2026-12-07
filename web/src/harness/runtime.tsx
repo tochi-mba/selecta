@@ -18,7 +18,7 @@ import type { NowState } from '../player';
 
 const SECONDS = 40;
 
-export const RUNTIME_MIX: MixItem[] = [
+const RUNTIME_MIX: MixItem[] = [
   { position: 0, song_id: 1, artist: '', title: 'Device song', duration: SECONDS, bpm: null, key: null, locked: false, seam: null },
   {
     position: 1, song_id: 2, artist: '', title: 'Song 1', duration: SECONDS, bpm: null, key: null, locked: false,

@@ -26,7 +26,7 @@ export type CloudLibraryAsset = { id: string; name: string; sha256: string | nul
 /** `available_on`: how many of the account's devices list the song now. */
 export type LocalSong = { id: number; content_sha256: string; title: string; artist: string; duplicate_of?: number | null; available_on?: number };
 
-export type ReconciledRow =
+type ReconciledRow =
   /** A file added to the cloud library whose audio is a song on a device. */
   | { kind: 'matched'; asset: CloudLibraryAsset; song: LocalSong; reason: string }
   /** Uploaded from a device that still lists it: one song in both places. */

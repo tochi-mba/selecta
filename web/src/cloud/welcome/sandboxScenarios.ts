@@ -29,7 +29,7 @@ export const percent = (gap: number) => `${(Math.round(gap * 1000) / 10).toFixed
 
 export const beatmatched = (from: SandboxSong, to: SandboxSong) => tempoGap(from, to) <= BEATMATCH_GAP;
 
-export const keysSit = (from: SandboxSong, to: SandboxSong) => camelotCompatible(from.key, to.key);
+const keysSit = (from: SandboxSong, to: SandboxSong) => camelotCompatible(from.key, to.key);
 
 /** How one song goes into the next, in words: the move, the tempo gap and the keys. */
 export function seamWords(from: SandboxSong, to: SandboxSong): string {
@@ -48,7 +48,7 @@ export const CLIMBED: SandboxSong = { name: 'Funk workout', bpm: 110, key: '9A' 
 
 // ---------- A two-hour party arc ----------
 
-export type ArcBlock = { at: string; energy: number; key: string; bpm: number; part: string };
+type ArcBlock = { at: string; energy: number; key: string; bpm: number; part: string };
 
 /** Eight quarter hours: warm up, build, peak, land. Energy is 0 to 1. */
 export const ARC: readonly ArcBlock[] = [
@@ -114,7 +114,7 @@ export type SandboxView =
   | { kind: 'arc'; shown: number }
   | { kind: 'requests'; woven: number };
 
-export type SandboxStep = { mood: Mood; says: string; view: SandboxView };
+type SandboxStep = { mood: Mood; says: string; view: SandboxView };
 
 export type Scenario = { id: ScenarioId; label: string; ask: string; steps: readonly SandboxStep[] };
 

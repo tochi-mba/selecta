@@ -11,7 +11,7 @@ import { outcomeWords } from './cloudUploadWords';
 import './libraryWorkspace.css';
 
 /** The upload queue as one workspace may see it: another workspace's queue reads as idle. */
-export function useUploadQueue(workspaceId: string): UploadSnapshot {
+function useUploadQueue(workspaceId: string): UploadSnapshot {
   const read = () => {
     const state = uploadSnapshot();
     return state.workspaceId === workspaceId ? state : IDLE_UPLOADS;

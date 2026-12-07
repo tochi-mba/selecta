@@ -19,7 +19,7 @@ export const HEAR_LEAD = 35;
 
 /** The moves a person can choose here, "Let SelectaDJ pick" first, as the timeline's own picker
  * offers them (cloud.browser_moves), with any stem moves this device can or can't play. */
-export function usePickable(live: boolean, names: Record<string, string>): [string, string, string?][] {
+function usePickable(live: boolean, names: Record<string, string>): [string, string, string?][] {
   const on = useFlags();
   const stems = useContext(StemSurfacesContext);
   if (!live || !on('cloud.browser_moves')) return [];
@@ -32,7 +32,7 @@ export function usePickable(live: boolean, names: Record<string, string>): [stri
 /** The end of one song and the start of the next, drawn from their real waveforms where this device
  * has them, overlapping the way the chosen move overlaps them. Without waveforms it is the timeline's
  * own transition drawing. It is a picture: what it says is said in words beside it. */
-export function TransitionPicture({ previous, item, names, live, waveformOf }: {
+function TransitionPicture({ previous, item, names, live, waveformOf }: {
   previous: MixItem;
   item: MixItem;
   names: Record<string, string>;

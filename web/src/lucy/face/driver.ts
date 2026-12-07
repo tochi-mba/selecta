@@ -16,13 +16,13 @@ export interface AvatarElement extends HTMLElement {
   stopWaiting(): unknown;
 }
 
-export interface FaceDriver {
+interface FaceDriver {
   set(mood: Mood): void;
   trick(action: string): void;
   destroy(): void;
 }
 
-export interface Timers {
+interface Timers {
   set(callback: () => void, ms: number): unknown;
   clear(handle: unknown): void;
 }

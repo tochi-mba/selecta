@@ -9,7 +9,7 @@ import { feelOn } from '../feel/root';
  * way back: anything that can be undone is also kept in Activity, so its Undo is still there after
  * the message has gone. Each Undo knows exactly what it undoes, whatever is on screen by then. */
 
-export type ToastTone = 'info' | 'problem';
+type ToastTone = 'info' | 'problem';
 export type Toast = {
   id: number;
   message: string;
@@ -29,7 +29,7 @@ export type Toast = {
   onDismiss?: () => void;
 };
 /** `primary` draws the action the toast is for as the main button (an install offer's Install). */
-export type ToastAction = { label: string; run: () => Promise<unknown> | void; primary?: boolean };
+type ToastAction = { label: string; run: () => Promise<unknown> | void; primary?: boolean };
 
 const SHOWN = 3;
 const PLAIN_MS = 4500;

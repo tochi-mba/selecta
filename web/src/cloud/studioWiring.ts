@@ -18,11 +18,11 @@ import { studioStems } from './studioStems';
  * (deviceToAccount.egress.test.ts). */
 
 /** Options sent with their scripts: the rule renders at most five takes (cloud-planning.md). */
-export const STUDIO_SCRIPTS = 8;
+const STUDIO_SCRIPTS = 8;
 /** One planning request may take this long; the seam is prepared minutes ahead. */
-export const PLANNING_WITHIN_MS = 20_000;
+const PLANNING_WITHIN_MS = 20_000;
 
-export type StudioWiring = {
+type StudioWiring = {
   request: Request;
   workspaceId: string;
   /** The decoded song at a mix position, from the speaker that will play it. */

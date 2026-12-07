@@ -23,18 +23,18 @@ import { observable, type Observable } from './observable';
 import { STEM_MODEL } from './model';
 import { cutStereoWindow, transitionWindows, type AudioLike, type PlannedWindow, type StemSongRef, type StemWindow } from './windows';
 
-export type StemWindowFailure = 'not_connected' | 'separation_failed' | 'storage_full' | 'cache_unavailable';
+type StemWindowFailure = 'not_connected' | 'separation_failed' | 'storage_full' | 'cache_unavailable';
 
-export type StemWindowStatus =
+type StemWindowStatus =
   | { state: 'queued' }
   | { state: 'running'; progress: number }
   | { state: 'ready' }
   | { state: 'failed'; why: StemWindowFailure; detail?: string }
   | { state: 'skipped'; why: string };
 
-export type PrefetchPauseReason = 'hidden' | 'battery' | 'thermal' | 'manual';
+type PrefetchPauseReason = 'hidden' | 'battery' | 'thermal' | 'manual';
 
-export interface PrefetchWindowEntry {
+interface PrefetchWindowEntry {
   id: string;
   songId: number;
   window: StemWindow;
@@ -49,7 +49,7 @@ export interface PrefetchState {
 
 export const HIDDEN_MESSAGE = 'Stems are prepared while this tab is open';
 /** A device that slowed down to stay cool gets this long before splitting resumes. */
-export const THERMAL_COOL_MS = 5 * 60 * 1000;
+const THERMAL_COOL_MS = 5 * 60 * 1000;
 
 /** Audio decoded from bytes this device proved are the file with content hash `sha` (its own
  * file, checked against the hash it computed); `sha` null for a hosted copy or bytes not proven. */
@@ -82,7 +82,7 @@ export interface StemPrefetcherOptions {
   clock?: () => number;
 }
 
-export function windowId(songId: number, window: Pick<StemWindow, 'startMs' | 'endMs'>): string {
+function windowId(songId: number, window: Pick<StemWindow, 'startMs' | 'endMs'>): string {
   return `${songId}:${window.startMs}-${window.endMs}`;
 }
 

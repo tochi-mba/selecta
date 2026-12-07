@@ -9,7 +9,7 @@ import { AdminRoute, adminPath, go, setQuery } from './route';
 import { useConsole } from './safety';
 import { AdminTable, Badge, Empty, Problem, Section, Time, words } from './ui';
 
-export type CustomerRow = {
+type CustomerRow = {
   id: string; email: string | null; workspace_id: string | null; plan_id: string; status: string; created_at: number;
   committed_bytes: number | null; limit_bytes: number | null; recent_failures: number; mode: 'hosted' | 'browser';
   device_songs: number | null; devices: number | null; staff: boolean;

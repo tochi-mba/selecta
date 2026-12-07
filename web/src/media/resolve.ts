@@ -35,7 +35,7 @@ export type MediaResolver = (songId: number) => Promise<ResolvedTrack | null>;
 
 /** Told whether a song's exact registered bytes could be read here (true) or not (false), so the
  * shell can keep the catalogue's device availability honest without a separate sweep. */
-export type AvailabilityObserver = (songId: number, present: boolean, why?: 'changed' | 'permission' | 'missing') => void;
+type AvailabilityObserver = (songId: number, present: boolean, why?: 'changed' | 'permission' | 'missing') => void;
 
 const VERIFIED_HANDLES = new Set<string>();
 const MAX_VERIFIED_HANDLES = 2000;

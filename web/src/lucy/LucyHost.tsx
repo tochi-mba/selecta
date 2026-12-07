@@ -15,9 +15,9 @@ import type { StreamState } from './stream';
 import type { ChatAction, LucyStatus, Revision } from './types';
 import { useConversation, type LoadState } from './useConversation';
 
-export type LucyOverlayMode = 'closed' | 'spotlight' | 'drawer' | 'booth';
+type LucyOverlayMode = 'closed' | 'spotlight' | 'drawer' | 'booth';
 
-export type LucyHostValue = {
+type LucyHostValue = {
   /** Whether omnipresent Lucy is enabled in this build and shell mode. */
   available: boolean;
   mode: LucyOverlayMode;

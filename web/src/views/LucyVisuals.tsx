@@ -265,7 +265,7 @@ const Generic: Renderer = ({ visual }) => {
   );
 };
 
-export const VISUALS: Partial<Record<Family, Renderer>> = {
+const VISUALS: Partial<Record<Family, Renderer>> = {
   search: Search,
   analysis: Analysis,
   transition: Transition,

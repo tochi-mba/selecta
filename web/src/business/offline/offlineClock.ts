@@ -3,8 +3,8 @@
 // elapsed time, never the device wall clock, so a kiosk whose clock is hours wrong still opens
 // and closes on time. All times here are epoch seconds.
 
-export const CLOCK_SUSPECT_S = 120;
-export const OFFSET_SAMPLES = 10;
+const CLOCK_SUSPECT_S = 120;
+const OFFSET_SAMPLES = 10;
 
 /** Last server time plus monotonic seconds elapsed since that sync (never negative). */
 export function kioskNow(lastServerTime: number, monotonicAtSync: number, monotonicNow: number): number {
@@ -28,7 +28,7 @@ export type ClockSource = {
   wall: () => number;
 };
 
-export const browserClockSource: ClockSource = {
+const browserClockSource: ClockSource = {
   monotonic: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000,
   wall: () => Date.now() / 1000,
 };

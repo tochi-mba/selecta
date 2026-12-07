@@ -19,14 +19,14 @@ import { hasArt, songKeyFor } from './artStore';
 // it fails. A read that failed (offline, a deploy) is retried with growing waits, sooner when the
 // browser comes back online, and never more than two reads at once for a page.
 
-export type CatalogImage = { id: string; url: string | null; sizes: Record<string, string>; hue: number | null; source: string };
-export type CatalogDetails = {
+type CatalogImage = { id: string; url: string | null; sizes: Record<string, string>; hue: number | null; source: string };
+type CatalogDetails = {
   recording_id: string | null; release_id: string | null; title: string | null; artist: string | null;
   album: string | null; year: number | null; isrc: string | null;
 };
 /** none: never looked up; pending: being looked up; matched: a confident match (with or without a
  * stored cover); generated: the person chose the generated tile. */
-export type CatalogSong = {
+type CatalogSong = {
   song_id: number;
   state: 'none' | 'pending' | 'matched' | 'generated';
   chosen?: boolean;

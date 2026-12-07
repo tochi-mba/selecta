@@ -20,7 +20,7 @@ export type SocialSettings = {
   screen_rounds: boolean; screen_reactions: boolean; screen_dedications: boolean; screen_recap: boolean;
 };
 export type SocialGroup = 'together' | 'rounds' | 'screen';
-export type SocialOn = { keeps: boolean; reactions: boolean; rounds: boolean; dedications: boolean; recap: boolean };
+type SocialOn = { keeps: boolean; reactions: boolean; rounds: boolean; dedications: boolean; recap: boolean };
 
 type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
 type Option = { song_id: number; votes: number; song?: { title?: string; artist?: string } | null };

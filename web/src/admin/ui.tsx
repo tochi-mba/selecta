@@ -82,7 +82,7 @@ export function Section({ title, children, actions, tour, help }: { title: strin
   );
 }
 
-export type Col<T> = {
+type Col<T> = {
   key: string; label: string; render?: (row: T) => ReactNode; sort?: (row: T) => string | number;
   numeric?: boolean; help?: string; optional?: boolean;
 };

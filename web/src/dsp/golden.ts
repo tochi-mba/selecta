@@ -24,7 +24,7 @@ import { timeStretch } from './stretch';
 
 // --- Synthesis spec: the shared contract with tools/bf_golden.py ------------------------------
 
-export interface ToneElement {
+interface ToneElement {
   type: 'tone';
   freqHz: number;
   amplitude: number;
@@ -32,7 +32,7 @@ export interface ToneElement {
   durS: number;
 }
 
-export interface ToneStackElement {
+interface ToneStackElement {
   type: 'toneStack';
   freqsHz: number[];
   amplitude: number;
@@ -40,7 +40,7 @@ export interface ToneStackElement {
   durS: number;
 }
 
-export interface ClicksElement {
+interface ClicksElement {
   type: 'clicks';
   bpm: number;
   startS?: number;
@@ -50,15 +50,15 @@ export interface ClicksElement {
   clickMs?: number;
 }
 
-export type SynthElement = ToneElement | ToneStackElement | ClicksElement;
+type SynthElement = ToneElement | ToneStackElement | ClicksElement;
 
-export interface GoldenSeamCase {
+interface GoldenSeamCase {
   a: TrackTiming;
   b: TrackTiming;
   spec: SeamSpec;
 }
 
-export interface GoldenExpected {
+interface GoldenExpected {
   lufs?: number;
   truePeakDb?: number;
   tempoBpm?: number;
@@ -69,7 +69,7 @@ export interface GoldenExpected {
   seamKind?: 'beatmatch' | 'fade';
 }
 
-export interface GoldenFixture {
+interface GoldenFixture {
   name: string;
   sampleRate: number;
   durationS: number;
@@ -93,7 +93,7 @@ export interface GoldenTolerances {
   seamSeconds: number;
 }
 
-export interface GoldenRow {
+interface GoldenRow {
   name: string;
   metric: string;
   expected: number | string | boolean;
@@ -148,7 +148,7 @@ export function synthesize(
 }
 
 /** Decode base64 little-endian float32 mono PCM without any DOM dependency. */
-export function decodePcmBase64(encoded: string): Float32Array {
+function decodePcmBase64(encoded: string): Float32Array {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
   const clean = encoded.replace(/[=\s]/g, '');
   const bytes = new Uint8Array(Math.floor((clean.length * 3) / 4));
@@ -284,7 +284,7 @@ export interface StretchReference {
   dominantHz: number;
 }
 
-export interface StretchTolerances {
+interface StretchTolerances {
   /** How far each hit may land from the Python engine's, in ms. */
   onsetMs: number;
   /** How far the dominant pitch may sit from the Python engine's, as a share (0.005 = 0.5%). */
@@ -293,8 +293,8 @@ export interface StretchTolerances {
   spreadMs: number;
 }
 
-export const STRETCH_CLICKS: SynthElement[] = [{ type: 'clicks', bpm: 120, durS: 8, amplitude: 0.8 }];
-export const STRETCH_TONE: SynthElement[] = [{ type: 'tone', freqHz: 220, amplitude: 0.3, durS: 8 }];
+const STRETCH_CLICKS: SynthElement[] = [{ type: 'clicks', bpm: 120, durS: 8, amplitude: 0.8 }];
+const STRETCH_TONE: SynthElement[] = [{ type: 'tone', freqHz: 220, amplitude: 0.3, durS: 8 }];
 
 function envelopeMs(signal: Float32Array, sampleRate: number): Float32Array {
   const width = Math.floor(sampleRate / 1000);

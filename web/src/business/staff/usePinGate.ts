@@ -9,9 +9,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BusinessClient } from '../client';
 import type { Role } from '../types';
 
-export const PIN_IDLE_MS = 2 * 60 * 1000;
+const PIN_IDLE_MS = 2 * 60 * 1000;
 
-export type PinHolder = { name: string; role: Role | null };
+type PinHolder = { name: string; role: Role | null };
 
 export function usePinGate({ pinsOn, client, orgId, venueId }: { pinsOn: boolean; client: BusinessClient; orgId: string; venueId: string }) {
   const [holder, setHolder] = useState<PinHolder | null>(null);

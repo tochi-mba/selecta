@@ -16,7 +16,7 @@ import { isFirst, measureFirst, measureInTurn, measuringPaused, setMeasuringPaus
  * (deviceMusicPlayer.ts, the art index), its waveform from the device (Now's `waveformOf`), and
  * folders, relinking and checking them are the Workspace's Music folders (folderWatch.ts). */
 
-export type LibrarySources = {
+type LibrarySources = {
   /** Every song as a Library row, unfiltered. */
   rows: () => Promise<LibrarySong[]>;
   /** Whether this device measures songs (the profiler runs here). */

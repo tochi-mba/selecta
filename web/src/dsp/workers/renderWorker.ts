@@ -76,7 +76,7 @@ function key(ref: SourceRef): string {
 }
 
 /** A provider over the windows the request carried; a reference it was not given is an error. */
-export function windowProvider(sources: RenderSeamSource[]): SourceProvider {
+function windowProvider(sources: RenderSeamSource[]): SourceProvider {
   const byRef = new Map<string, SourceAudio>();
   for (const source of sources) {
     byRef.set(key(readSourceRef(source.ref)), { channels: source.channels, sampleRate: SAMPLE_RATE, offset: source.offset, length: source.length });

@@ -22,7 +22,7 @@ export function rememberRender(pair: string, render: Render) {
   seen.set(pair, [...list, render].slice(-4));
 }
 
-export function earlierRender(pair: string, now: string): Render | null {
+function earlierRender(pair: string, now: string): Render | null {
   const list = (seen.get(pair) ?? []).filter((one) => one.key !== now);
   return list[list.length - 1] ?? null;
 }

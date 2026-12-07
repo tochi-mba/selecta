@@ -18,7 +18,7 @@ import { useFeelPart } from './feelBits';
  * is rooms/RoomRecap.tsx: a title and plain lines. */
 
 /** Paused after this many blends counts as stopping after some. */
-export const PAUSE_AFTER = 2;
+const PAUSE_AFTER = 2;
 
 export function FirstListenRecap({ now, mix, player, setView }: {
   now: NowState;

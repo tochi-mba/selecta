@@ -107,7 +107,7 @@ const BOTH_WORK: Record<DeviceWork, string> = {
 };
 
 /** The readiness sentence for music on this device, for what this device does ahead. */
-export function readyMeaning(where: 'device' | 'both', work: DeviceWork): string {
+function readyMeaning(where: 'device' | 'both', work: DeviceWork): string {
   return where === 'device' ? `${PLAYS_HERE} ${DEVICE_WORK[work]}` : `${PLAYS_IN_A_MIX} ${BOTH_WORK[work]}`;
 }
 
@@ -226,7 +226,7 @@ export function words(): Record<CopyKey, string> {
  * here can say a sound is audible without that confirmation.
  * ---------------------------------------------------------------------------------------------- */
 
-export type PlaybackState = 'playing' | 'output_unverified' | 'interrupted' | 'uncertain' | 'unsupported_here';
+type PlaybackState = 'playing' | 'output_unverified' | 'interrupted' | 'uncertain' | 'unsupported_here';
 
 export type PlaybackStatus =
   | { state: 'playing'; verifiedAt: number }

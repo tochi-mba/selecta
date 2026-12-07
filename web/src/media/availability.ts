@@ -7,7 +7,7 @@ import type { MediaStore } from './store';
 /** Incremental mismatch reports are chunked to 5,000 ids per list. */
 export const AVAILABILITY_REPORT_BATCH = 5000;
 /** Full replacement snapshots are one atomic request, capped to the catalogue's page ceiling. */
-export const AVAILABILITY_SNAPSHOT_MAX_IDS = 20_000;
+const AVAILABILITY_SNAPSHOT_MAX_IDS = 20_000;
 
 export type DeviceAvailabilitySnapshot = {
   present: number[];

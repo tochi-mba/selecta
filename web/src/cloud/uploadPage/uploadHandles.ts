@@ -226,7 +226,7 @@ async function grantedNow(handles: readonly RootHandleLike[]): Promise<Set<RootH
 
 /** A kept song read again: its file, or why not. 'ask' the browser has not allowed it (yet): a
  * press can ask again, and nothing has to be chosen again. 'gone' the file moved or was removed. */
-export type ReadBack = { file: File | null; why: 'read' | 'ask' | 'gone' };
+type ReadBack = { file: File | null; why: 'read' | 'ask' | 'gone' };
 
 const notAllowed = (problem: unknown) => ['NotAllowedError', 'SecurityError'].includes((problem as { name?: string } | null)?.name ?? '');
 

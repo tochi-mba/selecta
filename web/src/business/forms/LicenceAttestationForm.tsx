@@ -12,10 +12,10 @@ import type { Licence } from '../types';
 import './forms.css';
 import { LicenceGuide } from './LicenceGuide';
 
-export type LicenceCheck = { ok: true; soon: boolean } | { ok: false; error: string };
+type LicenceCheck = { ok: true; soon: boolean } | { ok: false; error: string };
 
 /** Past dates refuse; within 30 days warns (D6 S1 matrix). */
-export function checkExpiry(isoDate: string, now: number): LicenceCheck {
+function checkExpiry(isoDate: string, now: number): LicenceCheck {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return { ok: false, error: LICENCE_COPY.needDate };
   const days = daysUntil(isoDate, now);
   if (days < 0) return { ok: false, error: LICENCE_COPY.past };

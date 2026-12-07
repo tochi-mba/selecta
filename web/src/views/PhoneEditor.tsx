@@ -17,7 +17,7 @@ import { feelOn } from '../feel/root';
 import { DrawnTick } from './feelPieces';
 import './phoneEditor.css';
 
-export type PhoneEditorProps = {
+type PhoneEditorProps = {
   layout: Exclude<EditorLayout, 'classic'>;
   mix: MixItem[];
   keys: string[];

@@ -32,7 +32,7 @@ const DEVICE_KEY = 'selecta.restore-device';
 
 /** This browser's name in the account's list of songs to save, kept so a run it stopped part way
  * takes back at once the songs it held (the account lets a device carry on with its own). */
-export function restoreDeviceId(): string {
+function restoreDeviceId(): string {
   try {
     const kept = localStorage.getItem(DEVICE_KEY);
     if (kept && /^[A-Za-z0-9-]{8,64}$/.test(kept)) return kept;

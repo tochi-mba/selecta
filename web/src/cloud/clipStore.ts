@@ -16,7 +16,7 @@ import { derivedStore, type DerivedStore } from '../media/derived';
 export const CLIP_VERSION = 'seam-clip-1';
 const INDEX_VERSION = 'seam-clip-index-1';
 /** At most this much rendered audio is kept: about eleven 30-second transitions. */
-export const CLIP_BUDGET_BYTES = 128 * 1024 * 1024;
+const CLIP_BUDGET_BYTES = 128 * 1024 * 1024;
 
 export type ClipKey = { shaA: string; shaB: string; fingerprint: string; levels: { a: number; b: number }; implementation: string };
 

@@ -32,7 +32,7 @@ export type RoomTier = {
 
 /** One line on what the next room can be, from the server's numbers only. Null when there is
  * nothing to say (a plan before v3, or a plan without Rooms and no pass). */
-export function tierWords(tier: RoomTier | null): string | null {
+function tierWords(tier: RoomTier | null): string | null {
   if (!tier) return null;
   if (tier.party_pass?.state === 'ready') return 'Your Party Night Pass is ready: this room opens on Pro’s terms, for up to 100 guests and 12 hours.';
   if (tier.max_guests == null || tier.max_hours == null) return null;

@@ -21,7 +21,7 @@ export const PERSIST_COPY: Record<PersistState, string> = {
 export const MUSIC_NEVER_STORED = 'Your music files are never in browser storage, so clearing it never touches them.';
 /** The same promise for an account with Cloud storage (library.places): its songs are in two
  * places, and clearing this browser touches neither. */
-export const MUSIC_NEVER_STORED_CLOUD = 'Your music files are never in browser storage, so clearing it never touches them or your cloud library.';
+const MUSIC_NEVER_STORED_CLOUD = 'Your music files are never in browser storage, so clearing it never touches them or your cloud library.';
 
 const megabytes = (bytes?: number) => (bytes === undefined ? '?' : bytes >= 1_000_000_000 ? `${(bytes / 1_000_000_000).toFixed(1)} GB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 

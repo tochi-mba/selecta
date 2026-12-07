@@ -7,7 +7,7 @@ import type { StatusKind } from '../ui/controls';
  * and the buttons beside it can't disagree. Anything the server says that isn't recognised is shown
  * as unknown. It never gets promoted to ready. */
 
-export type TrackReadiness = {
+type TrackReadiness = {
   kind: StatusKind;
   words: string;
   reason: string;

@@ -10,10 +10,10 @@ import { pyRound } from './npy';
 import { SAMPLE_RATE } from './script';
 
 export const KICK_BAND_HZ = 150.0;
-export const KICK_HOP_SECONDS = 0.001;
-export const KICK_MAX_LAG_MS = 80;
-export const KICK_MIN_MATCH = 0.3;
-export const SWITCH_WINDOW_SECONDS = 3.0;
+const KICK_HOP_SECONDS = 0.001;
+const KICK_MAX_LAG_MS = 80;
+const KICK_MIN_MATCH = 0.3;
+const SWITCH_WINDOW_SECONDS = 3.0;
 
 const slice = (audio: Channels, from: number, to: number): Channels => audio.map((channel) => channel.subarray(from, to));
 

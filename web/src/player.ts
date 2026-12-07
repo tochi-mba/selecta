@@ -54,7 +54,7 @@ const RESTART_WITHIN = 4;
 const SOUND_KEY = 'selecta.sound';
 const WAKE_WAIT_MS = 3000;
 /** Play waits this long for a song's audio before it says so and lets Play ask again. */
-export const FIRST_SONG_WAIT_MS = 45_000;
+const FIRST_SONG_WAIT_MS = 45_000;
 const SEAM_POLL_FIRST = 1000;
 const SEAM_POLL_MOST = 5000;
 const SEAM_POLL_NEAR_END = 30;

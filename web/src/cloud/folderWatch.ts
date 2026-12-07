@@ -38,9 +38,9 @@ export const WATCH_INTERVAL_MS = 30 * 60_000;
 /** The first check waits this long after the shell opens, then for an idle moment. */
 export const START_DELAY_MS = 4_000;
 /** An automatic check waits for the music to pause, looking again this often. */
-export const MUSIC_PAUSE_POLL_MS = 30_000;
+const MUSIC_PAUSE_POLL_MS = 30_000;
 
-export type RowState = FolderState | 'visit';
+type RowState = FolderState | 'visit';
 
 /** One folder as the page shows it. */
 export type FolderRow = {
@@ -58,7 +58,7 @@ export type FolderRow = {
   kept: boolean;
 };
 
-export type CheckProgress = { folderId: string; stage: 'looking' | 'reading' | 'adding'; done: number; total: number | null };
+type CheckProgress = { folderId: string; stage: 'looking' | 'reading' | 'adding'; done: number; total: number | null };
 
 export type WatchSnapshot = {
   workspaceId: string | null;
@@ -433,7 +433,7 @@ export function bindWatch(mine: Parts, given?: { extras?: WatchExtras; firstChec
 
 // --- What the member does -------------------------------------------------------------------
 
-export type AddOutcome =
+type AddOutcome =
   | { kind: 'added'; id: string }
   | { kind: 'same'; name: string }
   | { kind: 'inside'; name: string; parent: string }
@@ -572,7 +572,7 @@ export async function allowFolder(id: string): Promise<boolean> {
 
 /** Choose it again: a folder that was moved or renamed (or never kept) is chosen afresh and
  * takes the place of the old one, keeping its songs (by place, size and time, then content hash). */
-export async function relinkFolder(id: string, handle: StoredFolderHandle): Promise<void> {
+async function relinkFolder(id: string, handle: StoredFolderHandle): Promise<void> {
   const row = state.rows?.find((one) => one.id === id);
   if (!row) return;
   const next = setRow(id, { handle, name: handle.name, state: 'unchecked', kept: true });
@@ -581,7 +581,7 @@ export async function relinkFolder(id: string, handle: StoredFolderHandle): Prom
   void checkFolders([id], { relink: true });
 }
 
-export type StopResult = { removed: number; undo: () => Promise<void> };
+type StopResult = { removed: number; undo: () => Promise<void> };
 
 /** Stop watching a folder. `removeSongs`: also take out of the library the songs that came only
  * from it (a song also in another watched folder stays), through the library's own remove; the

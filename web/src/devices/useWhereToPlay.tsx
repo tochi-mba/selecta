@@ -20,7 +20,7 @@ type Device = { device_id: string; name: string };
 export type PlayNotice = { deviceId: string | null; text: string; actions: { label: string; run: () => void }[] };
 
 /** B16: a one-time offer or note is shown once on this device, then never again. */
-export function onceOnly(key: string): boolean {
+function onceOnly(key: string): boolean {
   try {
     const name = `selecta.once.${key}`;
     if (localStorage.getItem(name)) return false;
@@ -31,12 +31,12 @@ export function onceOnly(key: string): boolean {
 
 /** T-20261125-45b5: whether "none of your devices with music is open" contradicts this device,
  * which can play its own music or is already the one playing. */
-export function nobodyOpenWrong(playableHere: boolean, speakingHere: boolean): boolean {
+function nobodyOpenWrong(playableHere: boolean, speakingHere: boolean): boolean {
   return playableHere || speakingHere;
 }
 
 /** A5: after this long unseen, the default speaker's note offers to forget it. */
-export const GHOST_AFTER_SECONDS = 30 * 24 * 3600;
+const GHOST_AFTER_SECONDS = 30 * 24 * 3600;
 
 export function useWhereToPlay({ enabled, situation, cloud, playHere, askToPlay, refreshHoldings, asking: told, playingOn = null, playHereInstead, playableHere = false, speakingHere = false, openPlayOn }: {
   enabled: boolean;

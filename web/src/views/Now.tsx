@@ -427,7 +427,7 @@ export function MusicVisualizer({ player, active, stage, intensity, spectrumShap
   return <canvas ref={canvas} className={`music-visualizer ${stage ? 'large' : ''} ${intensity === 'focused' ? 'focused' : ''}`} data-active={active ? 'on' : 'off'} role="img" aria-label={active ? `${SPECTRUM_MODES.find((mode) => mode.id === spectrumShape)?.label ?? 'Frequency'} - actual mixed-audio frequency levels` : 'Audio frequency visualizer paused'} />;
 }
 
-export const CLOUD_MADE_WORDS = 'Made ahead by SelectaDJ from both songs in your cloud library, and ready to play as one finished piece.';
+const CLOUD_MADE_WORDS = 'Made ahead by SelectaDJ from both songs in your cloud library, and ready to play as one finished piece.';
 export const CLOUD_MAKING_WORDS = 'SelectaDJ is making it from both songs in your cloud library. If it is not ready in time, it is worked out in your browser.';
 
 /** What's coming, what was asked for, and what will really play, kept apart. Whether it exists as

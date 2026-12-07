@@ -6,8 +6,8 @@ import type { Link } from '../api';
  * only if a returned connection touches it, and a line is drawn only for a returned connection, keyed
  * by the two songs' library IDs in playing order. Nothing is inferred: no line between two songs that
  * merely share an artist, a key or a word nobody returned. The cards stay the full, readable list. */
-export type MapNode = { id: number; title: string; x: number; y: number };
-export type MapEdge = { key: string; from: number; into: number; phrase: string };
+type MapNode = { id: number; title: string; x: number; y: number };
+type MapEdge = { key: string; from: number; into: number; phrase: string };
 
 /** CI-0176-02: the map stays readable however dense the library's connections get. It draws at most this
  * many songs, keeping the most connected ones, and only the returned connections between songs it keeps.

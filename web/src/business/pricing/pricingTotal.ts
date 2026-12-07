@@ -21,7 +21,7 @@ export type Pricing = {
   vat: 'excluded';
 };
 
-export type Quote = {
+type Quote = {
   enterprise: boolean;
   extraZones: number;
   extraSeats: number;
@@ -62,7 +62,7 @@ export function money(minor: number, currency: Currency): string {
   return `${SYMBOL[currency]}${text}`;
 }
 
-export const BUSINESS_PRICING_PATH = '/business/pricing';
+const BUSINESS_PRICING_PATH = '/business/pricing';
 
 export function isBusinessPricingPath(pathname: string): boolean {
   const trimmed = pathname.replace(/\/+$/, '');

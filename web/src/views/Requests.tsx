@@ -23,7 +23,7 @@ export { playingNow, requestWords, stageOf, waitingRequestCount } from './reques
 export type { RequestRow, Stage } from './requestWords';
 
 type RequestList = { requests: RequestRow[]; settled?: string[] };
-export type BridgeOption = {
+type BridgeOption = {
   best: boolean;
   songs: { id: number; title: string; artist?: string | null; bridge: boolean }[];
   song_ids: number[];
@@ -33,7 +33,7 @@ export type BridgeOption = {
   words: string;
   transitions: Transition[];
 };
-export type BridgeSearch = { options: BridgeOption[]; looked_at: number; direct: boolean; unsteady?: boolean; capped?: boolean };
+type BridgeSearch = { options: BridgeOption[]; looked_at: number; direct: boolean; unsteady?: boolean; capped?: boolean };
 type Notify = (message: string, undo?: boolean | (() => Promise<void>)) => void;
 
 const WORKING = new Set<Stage>(['adding', 'preparing', 'ready', 'analysing']);

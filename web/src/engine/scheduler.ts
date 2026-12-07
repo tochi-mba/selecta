@@ -58,7 +58,7 @@ export const TICK_MS = 50;
 export const NOTHING_PLAYABLE_NOTICE = 'None of the songs left in this mix can play on this device right now. Connect your music in Library, then press Play.';
 export const LOAD_NEXT_WITHIN = 45;
 /** With `planAhead`, the next transition is planned once this much of a song has played. */
-export const PLAN_AHEAD_AFTER = 1;
+const PLAN_AHEAD_AFTER = 1;
 /** The first song of a start waits at most this long for its level, so Play stays quick. */
 export const FIRST_LEVEL_WAIT_MS = 2500;
 

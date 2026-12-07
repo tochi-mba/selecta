@@ -16,7 +16,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function rerunOf(plan: string, step: string): Partial<Card> | undefined {
+function rerunOf(plan: string, step: string): Partial<Card> | undefined {
   return changed.get(`${plan}/${step}`);
 }
 

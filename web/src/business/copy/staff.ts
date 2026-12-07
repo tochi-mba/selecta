@@ -118,7 +118,7 @@ export function requestedBy(nickname: string): string {
 }
 
 /** The word a command reads as in "That skip was too late" and in toasts. */
-export function commandWord(command: ZoneCommand): string {
+function commandWord(command: ZoneCommand): string {
   switch (command.kind) {
     case 'skip': return 'skip';
     case 'steer': return STEER_LABEL[command.word];

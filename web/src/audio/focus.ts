@@ -7,7 +7,7 @@ import { sayThisTabIsPlaying } from '../state/tabs';
  * played or moved on themselves, in which case what they did stands. The states and rules are written
  * out in docs/adr/selecta-3-audio.md. */
 
-export type AudioOwner = {
+type AudioOwner = {
   id: string;
   label: string;
   stop: () => void;

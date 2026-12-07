@@ -18,7 +18,7 @@ import { asConfirmed, type Unconfirmed } from './pressConfirm';
 // With the flag off, or on the speaker itself, the hook answers null and nothing changes.
 
 /** What this hook needs from usePlaybackDevice. */
-export type RemoteDevice = {
+type RemoteDevice = {
   view: SessionView | null;
   send: (name: string, args?: Record<string, unknown>) => Promise<boolean>;
   /** The session state the last press made (its seq); 0 when unknown. */

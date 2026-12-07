@@ -20,7 +20,7 @@ function part(song: number, sourceStart: number, duration: number, gain: [number
   };
 }
 
-export type ScriptShape = {
+type ScriptShape = {
   a?: number;
   b?: number;
   duration?: number;

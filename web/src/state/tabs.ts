@@ -12,7 +12,7 @@ function open(): BroadcastChannel | null {
 
 /** `kind` (ADR-0475 F44): the mix, or a preview; a preview pauses the mix in every other tab, a
  * mix start in the Cloud shell only stops previews (which tab plays the mix is audioTab.ts's). */
-export type TabSound = 'mix' | 'preview';
+type TabSound = 'mix' | 'preview';
 
 export function sayThisTabIsPlaying(kind: TabSound = 'mix') {
   open()?.postMessage({ playing: tab, kind });

@@ -39,7 +39,7 @@ export const NOT_IN_THE_BROWSER = {
 } as const;
 
 /** What the account can do in this browser, from flags its server named (flagListed). */
-export type BrowserReach = {
+type BrowserReach = {
   /** cloud.brain and cloud.device_analysis: corrections and the energy shape work here. */
   measured?: boolean;
   /** cloud.brain and cloud.account_mixes: the account keeps the mix, so locks work here. */

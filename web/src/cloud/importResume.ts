@@ -53,7 +53,7 @@ export function useResumeOffer(workspaceId: string): ResumeOffer | null {
 }
 
 /** The import's patient retry, through the shared request layer where it is present. */
-export const importRetry: RetryPolicy = (work, { signal, onWait } = {}) => {
+const importRetry: RetryPolicy = (work, { signal, onWait } = {}) => {
   let waited = false;
   // the shared retry waits quietly while the connection store already knows it is offline
   if (getConnection().status === 'offline') { waited = true; onWait?.({ why: 'offline', retryAt: null }); }
@@ -164,7 +164,7 @@ export function startImport(parts: RunnerParts, source: ImportSource, options: {
 let registered: RunnerParts | null = null;
 
 /** Look for an interrupted import and carry it on where that needs no press. */
-export async function checkForInterruptedImport(parts: RunnerParts): Promise<void> {
+async function checkForInterruptedImport(parts: RunnerParts): Promise<void> {
   if (!flagOn('cloud.resilient_import') || importRunningHere()) return;
   const live = importSnapshot();
   if (live.phase === 'running') return;

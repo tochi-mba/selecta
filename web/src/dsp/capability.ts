@@ -31,7 +31,7 @@ import { BEAT_MODEL_IMPLEMENTATION, BEATS_LICENCE_RECORD } from './analysis/beat
 import { neuralBeatsState } from './analysis/beatThis/gate';
 
 /** How a seam meets a track from either music path: the whole file decoded before planning. */
-export const WHOLE_FILE_DECODE_IMPLEMENTATION = 'whole-file-decode-v1';
+const WHOLE_FILE_DECODE_IMPLEMENTATION = 'whole-file-decode-v1';
 
 export type Tier = 1 | 2 | 3;
 

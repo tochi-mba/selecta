@@ -34,7 +34,7 @@ export function thisDeviceId(workspaceId: string): string | null {
   try { return localStorage.getItem(`selecta.device.${workspaceId}`); } catch { return null; }
 }
 
-export type VenueView = {
+type VenueView = {
   ctx: BusinessCtx;
   venue: Venue | undefined;
   states: BusinessState[];

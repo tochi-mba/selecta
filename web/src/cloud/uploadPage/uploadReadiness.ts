@@ -17,7 +17,7 @@ import type { UploadItem } from './uploadRunState';
  * this is gentle on purpose. */
 export const READY_EVERY_MS = 10_000;
 /** Songs one question names, as the server allows (hosted_ready.MOST). */
-export const READY_MOST = 300;
+const READY_MOST = 300;
 
 type Answer = { id: string; state: ReadyState; title?: string; artist?: string; album?: string; song_id?: number };
 
@@ -103,7 +103,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** Whether this place's server answers the question at all. */
-export const answerable = (scope: string) => !unanswerable.has(scope);
+const answerable = (scope: string) => !unanswerable.has(scope);
 
 /** The answers for one place, as React reads them, and the asking while `on` and any added song
  * is still being analysed. Null while there is nothing to follow (`on` false, or no cloud studio). */

@@ -81,7 +81,7 @@ export type TonalStore = {
 
 /** Shared mode (`cloud.content_cache`): the hashes this workspace's own song index holds and has
  * proven from the bytes, which are the only ones it may read from the device-wide store. */
-export type SharedProfiles = { held: () => Promise<Iterable<string>>; open?: () => Promise<DerivedStore> };
+type SharedProfiles = { held: () => Promise<Iterable<string>>; open?: () => Promise<DerivedStore> };
 
 /** The hashes a song index has proven: imported by reading the bytes, or checked since. A hash
  * from the fingerprint memo, or a file found changed, proves nothing yet. */
@@ -281,7 +281,7 @@ async function asTheMeasuringTab(pass: () => Promise<void>): Promise<void> {
   await locks.request(PROFILER_LOCK, { ifAvailable: true }, async (lock) => { if (lock) await pass(); });
 }
 
-export type ProfilerOptions = {
+type ProfilerOptions = {
   store: TonalStore;
   openMedia: () => Promise<MediaStore>;
   resolve: MediaResolver;

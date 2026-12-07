@@ -48,7 +48,7 @@ export function accountProblem(error: unknown, online: boolean = typeof navigato
 
 /** The words for a refusal that replaces the app. With distinct states on, an expired sign-in
  * and an invalid one each say what happened; off, both keep the shared "Sign in again". */
-export const DISTINCT_BLOCKED: Partial<Record<BlockedCode, { title: string; detail: string }>> = {
+const DISTINCT_BLOCKED: Partial<Record<BlockedCode, { title: string; detail: string }>> = {
   token_expired: {
     title: 'Your session expired',
     detail: 'Sign-ins end after a while to keep your account safe. Nothing was lost: sign in again to carry on.',

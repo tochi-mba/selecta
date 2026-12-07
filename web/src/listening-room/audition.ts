@@ -43,9 +43,9 @@ import type { Chooser, Label, LiveVariant, Played, Variant } from './session';
 
 export const LEAD_SECONDS = 15;
 export const TAIL_SECONDS = 12;
-export const SWITCH_FADE_MS = 250;
+const SWITCH_FADE_MS = 250;
 export const STOP_FADE_MS = 600;
-export const LEVEL_CHECK_SECONDS = 8;
+const LEVEL_CHECK_SECONDS = 8;
 export const FOLLOW_MS = 100;
 /** An audition that has not reached its transition this long after it should have is stopped. */
 const OVERRUN_SECONDS = 20;
@@ -53,7 +53,7 @@ const PREPARED_KEPT = 3;
 const DECODED_KEPT = 4;
 const OWNER = 'listening-room';
 
-export type PairSong = { songId: number; title: string };
+type PairSong = { songId: number; title: string };
 export type Pair = { from: PairSong; to: PairSong; settings: SeamSettingsLike | null };
 
 export type Progress = {
@@ -118,7 +118,7 @@ export function scheduledSpan(transition: Transition | null, record: SeamRecord 
   }
 }
 
-export type AuditionRoom = {
+type AuditionRoom = {
   /** Open the sound from inside a press; a sentence when this device cannot. */
   open(): Promise<string | null>;
   /** Decode both songs, measure their levels and plan the transition once. */

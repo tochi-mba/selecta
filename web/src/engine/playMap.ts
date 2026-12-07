@@ -21,11 +21,11 @@
  * maths is tested without audio. */
 
 /** Each join's crossfade, centred on the downbeat. */
-export const EDIT_RAMP_SECONDS = 0.01;
+const EDIT_RAMP_SECONDS = 0.01;
 /** A join closer than this to now when the edit arrives is not played: the song carries on. */
 export const EDIT_LEAD_SECONDS = 3;
 /** Most spans an edit may have (the planner makes at most three joins). */
-export const MOST_SPANS = 8;
+const MOST_SPANS = 8;
 
 /** Seconds of the song itself. */
 export type Span = { from: number; to: number };

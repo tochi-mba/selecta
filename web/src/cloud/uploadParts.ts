@@ -22,7 +22,7 @@ export type UploadStatus = { upload: { id: string; name: string; size: number; s
 export type UploadDone = { status: string; error?: string | null; asset_id?: string | null; rejection_code?: string; upload?: { song_id?: number } };
 
 /** How `sendParts` paces itself (`cloud.move_to_cloud`); left out, one part at a time as always. */
-export type SendOptions = {
+type SendOptions = {
   /** How many parts may be on their way at once, asked before each part starts. */
   inFlight?: () => number;
   /** Stops sending: parts on their way are dropped and nothing is completed. */
@@ -55,7 +55,7 @@ export function resumableFor(sessions: UploadSession[], file: { size: number; sh
 
 /** How long one part may take to send: two minutes, or the time at about 25 KB a second for a big
  * part, whichever is longer. */
-export function partLimitMs(bytes: number): number {
+function partLimitMs(bytes: number): number {
   return Math.max(120_000, Math.ceil(bytes / 25_000) * 1000);
 }
 

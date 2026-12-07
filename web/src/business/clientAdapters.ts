@@ -36,8 +36,8 @@ export function exceptionBody(holiday: Holiday) {
   };
 }
 
-export type ServerPerson = { id: string; name: string | null; email: string; role: Role; venue_ids: string[] | null; pin_set?: boolean };
-export type ServerInvite = { id: string; email: string; role: Role; venue_ids: string[] | null; created_at: number; expires_at: number };
+type ServerPerson = { id: string; name: string | null; email: string; role: Role; venue_ids: string[] | null; pin_set?: boolean };
+type ServerInvite = { id: string; email: string; role: Role; venue_ids: string[] | null; created_at: number; expires_at: number };
 export type PeopleAnswer = { people: ServerPerson[]; invitations: ServerInvite[]; seats: { included: number; paid: number; held: number } };
 
 export function membersOf(answer: PeopleAnswer): Member[] {
@@ -104,7 +104,7 @@ export type BlockEntry = { id: string; kind: string; value: string; label: strin
 /** "Block explicit in the daytime" is a daypart rule on every zone: no explicit songs from 06:00
  * to 21:00 venue time, every day, with the venue itself allowing them. */
 export const DAYTIME_PART = 'explicit-daytime';
-export const DAYTIME = { start: 6 * 60, end: 21 * 60 };
+const DAYTIME = { start: 6 * 60, end: 21 * 60 };
 const RULE_KEYS: (keyof RuleValues)[] = ['filter_mode', 'crate_ids', 'bpm_min', 'bpm_max', 'energy_min', 'energy_max', 'song_spacing_hours', 'artist_spacing_minutes', 'half_double'];
 
 function kept(values: RuleValues | null | undefined): RuleValues {

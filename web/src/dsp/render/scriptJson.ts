@@ -12,7 +12,7 @@
 
 import { Curve, EFFECTS, type Echo, type KeyMove, type LowDuck, type MetaValue, type Part, type SourceRef, STEM_NAMES, type StemName, type TransitionScript, type Wash, Warp } from './script';
 
-export const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 1;
 const TAG = '$type';
 const CURVES = ['gain', 'low', 'mid', 'high'] as const;
 const OPTIONAL_CURVES = [
@@ -22,7 +22,7 @@ const OPTIONAL_CURVES = [
   ['wash_send', 'washSend'],
 ] as const;
 /** Every field a part may have (`script_json.PART_KEYS`); anything else is refused. */
-export const PART_KEYS: ReadonlySet<string> = new Set([
+const PART_KEYS: ReadonlySet<string> = new Set([
   'source', 'window_origin', 'facts', 'warp', ...CURVES, ...OPTIONAL_CURVES.map(([key]) => key),
   'echo', 'wash', 'render_from', 'render_until', 'follows_b', 'key_move', 'low_duck',
 ]);

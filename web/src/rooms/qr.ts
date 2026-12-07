@@ -15,7 +15,7 @@ const ERROR_CORRECTION_BLOCKS_M = [
 ];
 const FORMAT_BITS_M = 0; // L=1, M=0, Q=3, H=2
 
-export type QrCode = { size: number; modules: boolean[][] };
+type QrCode = { size: number; modules: boolean[][] };
 
 function rawDataModules(version: number): number {
   let result = (16 * version + 128) * version + 64;
@@ -303,7 +303,7 @@ export function encodeQr(text: string): QrCode {
 
 /** The code as an SVG path, one unit per module, with a four-module quiet zone. */
 /** How many diagonal bands a waved code is drawn in; few, so the wave stays short. */
-export const QR_WAVE_BANDS = 10;
+const QR_WAVE_BANDS = 10;
 
 /** `wave`: the modules are drawn as diagonal bands, top-left first, each a path carrying its
  * place in `--i`, so the host's Rooms page can bring the code in as a wave (styles/feel-rooms.css).

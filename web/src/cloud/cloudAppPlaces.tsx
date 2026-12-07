@@ -19,7 +19,7 @@ const DevicesPanel = lazy(() => import('../devices/DevicesPanel').then((m) => ({
 const RoomPanel = lazy(() => import('../rooms/RoomPanel').then((m) => ({ default: m.RoomPanel })));
 
 /** Said while a lapsed sign-in renews in the background. */
-export const RENEWING_WORDS = 'Renewing your sign-in. Everything on this page is kept.';
+const RENEWING_WORDS = 'Renewing your sign-in. Everything on this page is kept.';
 
 /** The account places behind More, one drawing for both shared shells (CloudShell and
  * HostedShell). Kept out of CloudApp.tsx so it stays under the file-length cap. */

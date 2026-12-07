@@ -112,7 +112,7 @@ function bodyOf<T>(init?: RequestInit): T {
 
 type Where = { order?: number[]; position?: number };
 
-export type RequestsFamily = {
+type RequestsFamily = {
   /** The family's answer, or undefined when the request is not one of its routes. */
   answer: (method: string, route: string, query: URLSearchParams, init?: RequestInit) => Promise<unknown> | undefined;
 };

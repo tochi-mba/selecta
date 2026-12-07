@@ -138,7 +138,7 @@ export function StorageAddons({ account, api, workspaceId, offline }: { account:
   );
 }
 
-export function PartyPassCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
+function PartyPassCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
   const on = listedOn(account, 'billing.party_pass');
   const view = useOffer<PassView>(api, workspaceId, '/billing/party-pass', on);
   const [consent, setConsent] = useState<Consent>(NO_CONSENT);
@@ -185,7 +185,7 @@ function packPrice(pack: { label: string; price?: number | null }): number | nul
   return LUCY_PACK_OFFERS.find((offer) => offer.label.toLowerCase() === pack.label.trim().toLowerCase())?.pence ?? null;
 }
 
-export function LucyPacksCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
+function LucyPacksCard({ account, api, workspaceId, offline }: { account: Account; api: Api; workspaceId: string; offline?: string }) {
   const on = listedOn(account, 'billing.lucy_packs');
   const view = useOffer<PacksView>(api, workspaceId, '/billing/lucy-packs', on);
   const [chosen, setChosen] = useState('');

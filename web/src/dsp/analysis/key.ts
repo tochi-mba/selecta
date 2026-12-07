@@ -16,7 +16,7 @@ import { realMagnitudeSpectrum } from '../fft';
 export const KEY_IMPLEMENTATION = 'lightweight-chroma-v1';
 
 export const KEY_FRAME_SIZE = 4096;
-export const KEY_HOP_SIZE = 1024;
+const KEY_HOP_SIZE = 1024;
 
 /** Pitch-class names, matching `_NAMES` in src/selecta/analysis/key.py (index 0 = C). */
 export const PITCH_NAMES = [

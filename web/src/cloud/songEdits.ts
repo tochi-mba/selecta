@@ -18,9 +18,9 @@ import { askWithin, type Request } from './accountFacts';
 /** On, and named on by the server: the edits route answers, and the account has song facts. */
 export const songEditsOn = (): boolean => flagListed('planner.song_edits') && flagListed('cloud.brain');
 /** How long one ask may take; the scheduler bounds it again (schedulerEdits.ts EDITS_WITHIN_MS). */
-export const EDIT_WITHIN_MS = 3500;
+const EDIT_WITHIN_MS = 3500;
 
-export type SongEditsSources = {
+type SongEditsSources = {
   request: Request;
   /** The catalogue song id playing at a mix position, or null when it is not known. */
   songIdAt(index: number): number | null;

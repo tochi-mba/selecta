@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
  * so asking twice never opens two. Asking only shows words: it never touches music, mixes or the
  * server. */
 
-export type GlossaryRequest = {
+type GlossaryRequest = {
   open: boolean;
   /** The term to show first, by its id in the glossary. */
   term: string | null;

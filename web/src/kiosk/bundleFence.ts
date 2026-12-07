@@ -4,7 +4,7 @@
 // The only files from web/src/business the kiosk may load are the offline zone cache and the
 // offline clock, which import nothing themselves.
 
-export const KIOSK_ALLOWED_BUSINESS = ['src/business/offline/zoneCache.ts', 'src/business/offline/offlineClock.ts'] as const;
+const KIOSK_ALLOWED_BUSINESS = ['src/business/offline/zoneCache.ts', 'src/business/offline/offlineClock.ts'] as const;
 
 const FORBIDDEN: RegExp[] = [
   /[\\/]node_modules[\\/]react[\\/]/,
@@ -23,7 +23,7 @@ export function allowedInKiosk(path: string): boolean {
   return !FORBIDDEN.some((pattern) => pattern.test(normal));
 }
 
-export type FenceChunk = { type: 'chunk'; fileName: string; isEntry: boolean; name: string; imports: string[]; dynamicImports: string[]; moduleIds?: string[]; modules?: Record<string, unknown> };
+type FenceChunk = { type: 'chunk'; fileName: string; isEntry: boolean; name: string; imports: string[]; dynamicImports: string[]; moduleIds?: string[]; modules?: Record<string, unknown> };
 export type FenceItem = FenceChunk | { type: 'asset'; fileName: string };
 
 /** Every module the entry loads (its chunk and every chunk it imports) that breaks the fence. */

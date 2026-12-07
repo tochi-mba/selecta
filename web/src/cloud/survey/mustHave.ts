@@ -16,7 +16,7 @@ export const SURVEY_PATH = '/account/survey';
 export const MAX_ANSWER = 1000;
 
 export type Feeling = 'very_disappointed' | 'somewhat_disappointed' | 'not_disappointed' | 'no_longer_use';
-export type WrittenQuestion = 'who_benefits' | 'main_benefit' | 'improve';
+type WrittenQuestion = 'who_benefits' | 'main_benefit' | 'improve';
 
 export const FEELING_QUESTION = 'How would you feel if you could no longer use SelectaDJ?';
 export const FEELINGS: readonly { id: Feeling; label: string }[] = [
@@ -49,7 +49,7 @@ export const WORDS = {
   thanks: 'Thank you. Your answers are in.',
 } as const;
 
-export type SurveyState = 'due' | 'answered' | 'closed' | 'later' | 'not_yet' | 'busy';
+type SurveyState = 'due' | 'answered' | 'closed' | 'later' | 'not_yet' | 'busy';
 export type Standing = { survey: string; ask: boolean; state: SurveyState };
 export type Draft = { feeling: Feeling | ''; who_benefits: string; main_benefit: string; improve: string };
 export const EMPTY_DRAFT: Draft = { feeling: '', who_benefits: '', main_benefit: '', improve: '' };

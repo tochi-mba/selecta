@@ -21,7 +21,7 @@ export type Permit = {
   valid_until: number;
 };
 
-export type Bundle = {
+type Bundle = {
   v: number;
   time_zone: string | null;
   periods: { opens_at: number; closes_at: number }[];

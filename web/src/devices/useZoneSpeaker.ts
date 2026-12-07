@@ -14,7 +14,7 @@ import { toZoneError, zonePlayback, type ZoneSessionState } from './zonePlayback
 // out without a renewal), and hands back at the person's word with where the music is.
 // While it holds the lease the server refuses personal playback on this browser.
 
-export type ZoneSpeakerPhase = 'idle' | 'confirm' | 'starting' | 'speaking';
+type ZoneSpeakerPhase = 'idle' | 'confirm' | 'starting' | 'speaking';
 export type Segment = { key: string; song_index: number; title?: string; artist?: string };
 type SpeakerFor = (audio: HTMLAudioElement, source: (index: number) => Promise<string | null>) => Speaker;
 

@@ -30,7 +30,7 @@ const PAGE = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.ra
 /** How recent a 'released' message must be to explain the lock coming free. */
 const RELEASED_WITHIN_MS = 10_000;
 
-export type AudioTab = {
+type AudioTab = {
   /** Make this the audio tab. `takeOver`: the person pressed here, so another tab is asked to
    * stop first; otherwise only a free lock is taken. True when this tab may make sound. */
   claim: (takeOver: boolean) => Promise<boolean>;

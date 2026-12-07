@@ -15,7 +15,7 @@ import { cleanCode, codeOk } from './forms/PairingCodeEntry';
 export type PairPlace = { org: OrgRecord; venue: VenueRecord };
 
 /** Every venue this person can see, by organisation. */
-export async function pairPlaces(api: Api): Promise<PairPlace[]> {
+async function pairPlaces(api: Api): Promise<PairPlace[]> {
   const orgs = await businessApi(api, '').listOrgs();
   const found = await Promise.all(orgs.map(async (org) => {
     const venues = await businessApi(api, org.workspace_id ?? org.id).listVenues();

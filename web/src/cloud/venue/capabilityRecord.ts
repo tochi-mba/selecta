@@ -25,7 +25,7 @@ export const RECORD_SCHEMA = 'selectadj/capability-record/1';
 export type MediaSourceKind = 'local_file' | 'opfs_cache' | 'hosted_stream';
 
 /** The full key, exactly the ADR's fields. Unknown parts are 'unknown', never guessed. */
-export type CapabilityTuple = {
+type CapabilityTuple = {
   device_model: string;
   os_version: string;
   browser_engine: string;
@@ -129,7 +129,7 @@ export async function recordDigest(record: CapabilityRecord): Promise<string | n
   return [...hash].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export type Qualification =
+type Qualification =
   | { player: true; notes: string[] }
   | { player: false; reason: string; notes: string[] };
 

@@ -15,7 +15,7 @@ import { everyRun, publish, subscribeRuns, type Run } from './uploadRunState';
 //   time left away rather than leave a stale figure counting.
 
 /** A run that went on this long is worth a notification when it ends out of sight. */
-export const LONG_RUN_MS = 60_000;
+const LONG_RUN_MS = 60_000;
 /** Bytes still for this long, with the run going: no time left is said. */
 export const STALL_MS = 12_000;
 const LOOK_EVERY_MS = 4_000;

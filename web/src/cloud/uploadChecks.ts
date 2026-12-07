@@ -24,7 +24,7 @@ export const POLL_MS = 8_000;
 export const MOST_AT_ONCE = 100;
 
 /** One upload's answer, as the live update and the status read both say it. */
-export type CheckedUpload = {
+type CheckedUpload = {
   upload: string; status: string; asset_id?: string | null; rejection_code?: string | null; error?: string | null; song_id?: number;
 };
 
@@ -38,7 +38,7 @@ let listening = false;
 const keyOf = (workspaceId: string, sessionId: string) => `${workspaceId} ${sessionId}`;
 
 /** A server's answer in the shape `/complete` gives. */
-export function doneOf(checked: CheckedUpload): UploadDone {
+function doneOf(checked: CheckedUpload): UploadDone {
   return {
     status: checked.status,
     error: checked.error ?? null,

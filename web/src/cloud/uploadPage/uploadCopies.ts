@@ -29,7 +29,7 @@ export const resumes = (): boolean => flagListed('cloud.upload_keeps_going') && 
 
 /** Where copies are kept. The real one is the origin private file system; tests and the harness
  * give one in memory. */
-export type CopyStore = {
+type CopyStore = {
   /** Room left for this site in bytes, as the browser reports it, or null when it does not say. */
   room: () => Promise<number | null>;
   /** The copies in one list's folder, by name; null for one that cannot be read. */
@@ -246,7 +246,7 @@ function hashOf(text: string): string {
   return (4294967296 * (2097151 & two) + (one >>> 0)).toString(36);
 }
 
-export const copyFolder = (scope: string) => `list-${hashOf(scope)}`;
+const copyFolder = (scope: string) => `list-${hashOf(scope)}`;
 export const copyName = (key: string) => `song-${hashOf(key)}`;
 
 // --- which songs keep a copy -------------------------------------------------------------------------
@@ -446,7 +446,7 @@ export function watchCopies(mine: (scope: string) => boolean): void {
 
 // --- after a reload, and letting go --------------------------------------------------------------------
 
-export type CopyRow = { key: string; name: string; size: number; lastModified: number; type?: string };
+type CopyRow = { key: string; name: string; size: number; lastModified: number; type?: string };
 
 /** The copies kept for a list that came back, as files named as the songs were, by song key.
  * Anything else in the list's folder (a song no longer listed, a copy a reload cut short) goes. */

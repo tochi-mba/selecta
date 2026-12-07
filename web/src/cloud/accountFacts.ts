@@ -34,7 +34,7 @@ export const planningOn = sendingOn;
 /** The account's largest page (`facts_store.MAX_PAGE`). */
 const PAGE = 1000;
 /** A session's list is asked again after this long, for songs measured on another device. */
-export const MEASURED_KEEP_MS = 10 * 60_000;
+const MEASURED_KEEP_MS = 10 * 60_000;
 
 type Kept = { at: number; list: Promise<Map<number, Measured>> };
 const kept = new Map<string, Kept>();

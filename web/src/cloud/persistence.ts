@@ -15,7 +15,7 @@ import { importSnapshot, subscribeImport } from './importSession';
  * - `unsupported`: this browser has no way to ask. */
 export type PersistState = 'granted' | 'not_granted' | 'refused' | 'unsupported';
 
-export type PersistStorage = { persist?: () => Promise<boolean>; persisted?: () => Promise<boolean> } | undefined;
+type PersistStorage = { persist?: () => Promise<boolean>; persisted?: () => Promise<boolean> } | undefined;
 
 const ASKED_KEY = 'selecta.persist.asked';
 const listeners = new Set<(state: PersistState) => void>();

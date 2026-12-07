@@ -70,7 +70,7 @@ export function peaksDb(peaks: Float32Array): number {
 
 /** scipy.ndimage.minimum_filter1d(values, size, mode="nearest") for odd `size`, by a running
  * window of candidates (exact: a minimum has no rounding). */
-export function minimumFilter(values: Float32Array, size: number): Float32Array {
+function minimumFilter(values: Float32Array, size: number): Float32Array {
   const n = values.length;
   const half = size >> 1;
   const out = new Float32Array(n);
@@ -95,7 +95,7 @@ export function minimumFilter(values: Float32Array, size: number): Float32Array 
 
 /** scipy.ndimage.uniform_filter1d(values, size, mode="nearest") on float32: scipy's running
  * double sum (each step adds the difference over the size), stored as float32. */
-export function uniformFilter(values: Float32Array, size: number): Float32Array {
+function uniformFilter(values: Float32Array, size: number): Float32Array {
   const n = values.length;
   const before = size >> 1;
   const at = (k: number): number => values[Math.min(n - 1, Math.max(0, k - before))];
@@ -113,7 +113,7 @@ export function uniformFilter(values: Float32Array, size: number): Float32Array 
 
 /** Where `limit` may act (limitSpan.ts): `span` is [first sample, one past the last], and the
  * gain is exactly 1 on the first and last `edge` samples. */
-export interface LimitOptions {
+interface LimitOptions {
   span?: readonly [number, number];
   edge?: number;
 }

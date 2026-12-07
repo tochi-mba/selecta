@@ -5,13 +5,13 @@ import { ActionButton, careful, useConsole, write } from './safety';
 import { adminPath } from './route';
 import { AdminTable, Badge, Section, Time, words } from './ui';
 
-export type Mfa = { factors: number; types: string[] } | { error: string } | null;
+type Mfa = { factors: number; types: string[] } | { error: string } | null;
 export type Member = {
   id: string; user_id: string | null; email: string | null; status: string | null; role: string | null; created_at: number | null;
   selecta_user_id: string | null; roles: string[]; staff: boolean; you: boolean; mfa: Mfa;
 };
 type Invitation = { id: string; email: string | null; state: string | null; role: string | null; expires_at: number | null; created_at: number | null };
-export type StaffOrg =
+type StaffOrg =
   | { connected: false; needs: string[]; link: string }
   | { connected: true; organization_id: string; error: string }
   | { connected: true; organization_id: string; error?: undefined; members: Member[]; invitations: Invitation[]; missing: { user_id: string; email: string | null; roles: string[] }[]; no_role: number; mfa: { staff: number; with_factor: number; policy: string } };

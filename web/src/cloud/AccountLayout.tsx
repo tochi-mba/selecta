@@ -9,7 +9,7 @@ import './account.css';
 // tabs on a phone), and each section a titled card with one line about it and its actions at the
 // right. Account, Plan & billing and Devices all sit in it, so the three pages read as one place.
 
-export type SettingsPlaceId = 'profile' | 'billing' | 'devices' | 'lucy' | 'data' | 'advanced';
+type SettingsPlaceId = 'profile' | 'billing' | 'devices' | 'lucy' | 'data' | 'advanced';
 export type SettingsPlace = { id: SettingsPlaceId; label: string; icon: IconName; path: string; anchor?: string };
 
 const ACCOUNT_PATH = '/account';

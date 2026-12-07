@@ -1,9 +1,9 @@
 import type { Suggestion } from '../api';
 import { askWithin, planningOn, type Request } from './accountFacts';
 
-export const SUGGEST_WITHIN_MS = 8_000;
+const SUGGEST_WITHIN_MS = 8_000;
 
-export type SuggestQuery = {
+type SuggestQuery = {
   before: number | null;
   after: number | null;
   inMix: readonly number[];

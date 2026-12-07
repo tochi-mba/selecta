@@ -11,7 +11,7 @@ import { importOrtWasm } from '../../stems/runtime';
 import { BEAT_MELS } from './spectrogram';
 import type { RunChunk } from './track';
 
-export type BeatBackend = 'wasm';
+type BeatBackend = 'wasm';
 
 export interface BeatRuntime {
   backend: BeatBackend;

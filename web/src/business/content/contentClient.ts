@@ -5,18 +5,18 @@
 import type { Api } from '../../cloud/api';
 
 export type Explicit = 'explicit' | 'clean' | 'unknown';
-export type PoolBlock = { daypart_id: string | null; label: string; songs: number; hours: number; unknown: number; relaxed: string[]; messages: string[] };
-export type ZoneOverride = { id: string; kind: 'song' | 'artist'; value: string; reason: string | null; ends_at: number };
+type PoolBlock = { daypart_id: string | null; label: string; songs: number; hours: number; unknown: number; relaxed: string[]; messages: string[] };
+type ZoneOverride = { id: string; kind: 'song' | 'artist'; value: string; reason: string | null; ends_at: number };
 export type ZonePool = { zone_id: string; version: number; library: number; unanalysed: number; blocks: PoolBlock[]; overrides: ZoneOverride[] };
 export type Selection = { explicit: Explicit; query?: string | null; unknown_only?: boolean; artist?: string | null; crate_id?: string | null; song_ids?: string[] | null };
-export type BulkPreview = { count: number; changing: number; explicit: Explicit; summary: string; songs: { id: string; title: string; artist: string }[] };
+type BulkPreview = { count: number; changing: number; explicit: Explicit; summary: string; songs: { id: string; title: string; artist: string }[] };
 export type BulkApplied = { batch_id: string; count: number; version: number; summary: string };
-export type CsvRow = { line: string; isrc?: string; artist?: string; title?: string; explicit?: string; why?: string; by?: string };
+type CsvRow = { line: string; isrc?: string; artist?: string; title?: string; explicit?: string; why?: string; by?: string };
 export type CsvMatch = { matched: CsvRow[]; ambiguous: CsvRow[]; unmatched: CsvRow[]; invalid: CsvRow[]; counts: Record<'matched' | 'ambiguous' | 'unmatched' | 'invalid', number> };
-export type Hint = { song_id: string; title: string; artist: string; explicit: Explicit; words?: string[]; why?: string };
+type Hint = { song_id: string; title: string; artist: string; explicit: Explicit; words?: string[]; why?: string };
 export type SongSheet = { song_id: string; title: string; artist: string; explicit: Explicit; source: string | null; clean_song_id: string | null };
 export type BlockKind = 'song' | 'artist' | 'album' | 'tag';
-export type BlockRow = { id: string; kind: BlockKind; value: string; label: string; scope: 'organisation' | 'venue' | 'zone'; scope_id: string; reason: string | null; ends_at: number | null };
+type BlockRow = { id: string; kind: BlockKind; value: string; label: string; scope: 'organisation' | 'venue' | 'zone'; scope_id: string; reason: string | null; ends_at: number | null };
 export type WorthChecking = { worth_checking: Hint[]; not_checked: Hint[]; checked: number; library: number };
 
 const enc = encodeURIComponent;

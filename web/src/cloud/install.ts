@@ -12,7 +12,7 @@ import { useSyncExternalStore } from 'react';
 // offline is separate, behind `cloud.offline_shell` (offlineShell.ts).
 
 /** The Chromium event, which is not in the DOM typings. */
-export type InstallPromptEvent = Event & {
+type InstallPromptEvent = Event & {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
@@ -24,7 +24,7 @@ export type InstallPromptEvent = Event & {
  * - `none`: nothing to offer (not installable here, or the browser has not offered yet). */
 export type InstallState = 'installed' | 'prompt' | 'home_screen' | 'none';
 
-export type InstallEnv = {
+type InstallEnv = {
   matchMedia?: (query: string) => { matches: boolean };
   navigator?: { standalone?: boolean; userAgent?: string } & object;
 };
@@ -62,7 +62,7 @@ const IN_APP_TOKENS = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|musical_ly|BytedanceWebv
  * be told to use it. The API cannot tell them apart, so this one question reads the user agent,
  * and it reads it conservatively: a known app's token, or an iOS web view that leaves out Safari's
  * own token (Safari, Chrome and Firefox on iOS all carry it). Anything unsure counts as a browser. */
-export function inAppBrowser(env: InstallEnv = defaultEnv()): boolean {
+function inAppBrowser(env: InstallEnv = defaultEnv()): boolean {
   const agent = env.navigator?.userAgent ?? '';
   if (!agent) return false;
   if (IN_APP_TOKENS.test(agent)) return true;

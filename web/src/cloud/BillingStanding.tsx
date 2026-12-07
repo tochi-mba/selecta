@@ -10,7 +10,7 @@ import { Notice } from './AccountLayout';
 // server decides the moment (billing/standing.py); this only words it. Dismissing hides that one
 // event in this browser for good; a new event (a new state or date) has a new key and shows again.
 
-export const STANDING_FLAG = 'billing.standing';
+const STANDING_FLAG = 'billing.standing';
 /** Pausing a plan in the Stripe portal (docs/saas/08-billing.md §8.8). Off, a paused plan is said
  * nowhere, as before there was a pause. */
 export const PAUSE_FLAG = 'billing.pause';

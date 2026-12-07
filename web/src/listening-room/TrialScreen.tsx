@@ -20,7 +20,7 @@ export type Listening = {
   last: Label | null;
 };
 
-export type TrialScreenProps = {
+type TrialScreenProps = {
   trial: Trial;
   answer: Answer;
   number: number;

@@ -58,7 +58,7 @@ export function cloudHeld(situation: Pick<Situation, 'mixIds' | 'cloud'>): numbe
 
 /** How many songs of what is about to play a device holds; its whole count when nothing is named
  * or it has not said which; null when it has said nothing at all. */
-export function heldOf(device: Candidate, situation: Pick<Situation, 'mixIds' | 'ids' | 'cloud'>): number | null {
+function heldOf(device: Candidate, situation: Pick<Situation, 'mixIds' | 'ids' | 'cloud'>): number | null {
   if (situation.cloud) return heldWithCloud(device, situation, situation.cloud);
   if (device.needsFolder) return 0;
   const songs = situation.ids.get(device.device_id);

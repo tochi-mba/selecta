@@ -8,7 +8,7 @@
 const f32 = Math.fround;
 
 /** librosa.hz_to_mel, Slaney scale. */
-export function hzToMel(hz: number): number {
+function hzToMel(hz: number): number {
   const fSp = 200 / 3;
   let mel = hz / fSp;
   const minLogHz = 1000;
@@ -19,7 +19,7 @@ export function hzToMel(hz: number): number {
 }
 
 /** librosa.mel_to_hz, Slaney scale. */
-export function melToHz(mel: number): number {
+function melToHz(mel: number): number {
   const fSp = 200 / 3;
   let hz = fSp * mel;
   const minLogHz = 1000;

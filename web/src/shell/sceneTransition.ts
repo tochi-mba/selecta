@@ -23,7 +23,7 @@ export type NavDirection = 'forward' | 'back' | 'up' | 'down' | 'jump';
 /** An element on the page being left, and the name it shares with one on the page being opened. */
 export type SharedElement = readonly [Element, string];
 
-export type SceneOptions = {
+type SceneOptions = {
   direction?: NavDirection;
   /** Asked only when a transition will run: null when the new page can be drawn at once, or a
    * promise for its code. The swap waits for it, but never longer than READY_WAIT_MS. */

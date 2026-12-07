@@ -18,14 +18,14 @@ export type Pool = {
   autoscale_size: Reading; verdict: Verdict;
   retry_scheduled?: number; retry_overdue?: number; oldest_job_type?: string | null; stuck?: boolean;
 };
-export type ScaleRequest = { pool: string; workers: number; until: number; by: string; at: number; reason: string };
+type ScaleRequest = { pool: string; workers: number; until: number; by: string; at: number; reason: string };
 export type Autoscaler = { running: boolean; healthy: boolean; last_tick: Reading; token_on_api: boolean; settings: string[]; sizes: Record<string, Reading>; requests: ScaleRequest[] };
 
 export function failed<T>(value: T | Fail | undefined): value is Fail {
   return !!value && typeof value === 'object' && !Array.isArray(value) && 'error' in (value as object);
 }
 
-export const POOL_NAMES: Record<string, string> = { 'cpu-light': 'CPU light', 'cpu-heavy': 'CPU heavy', export: 'Export', gpu: 'GPU' };
+const POOL_NAMES: Record<string, string> = { 'cpu-light': 'CPU light', 'cpu-heavy': 'CPU heavy', export: 'Export', gpu: 'GPU' };
 export const poolName = (pool: string) => POOL_NAMES[pool] ?? pool;
 
 /** "4 min", "2 h 10 min", "3 days": how long something has waited, in words. */

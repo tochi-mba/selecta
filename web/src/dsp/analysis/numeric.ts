@@ -200,7 +200,7 @@ export function polyfit(x: ArrayLike<number>, y: ArrayLike<number>, degree: numb
 }
 
 /** Evaluate a highest-power-first polynomial (np.polyval). */
-export function polyval(coefficients: number[], x: number): number {
+function polyval(coefficients: number[], x: number): number {
   let total = 0;
   for (const coefficient of coefficients) total = total * x + coefficient;
   return total;

@@ -54,7 +54,7 @@ export const BLEND_TO = 306 / HEAD_SPAN;
 /** How long after the last key press the loop takes over again, in ms. */
 const KEY_IDLE_MS = 2000;
 
-export type BlendVariant = 'blend' | 'missing';
+type BlendVariant = 'blend' | 'missing';
 
 /** The loop's own animations inside the card (the playhead, the ring, the tags and the bars), not
  * the card's arrival. Empty where the browser has no animation API. */

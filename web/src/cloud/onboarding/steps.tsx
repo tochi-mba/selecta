@@ -95,7 +95,7 @@ export function ConnectStep({ state, onChange, deps, onPick, workspaceId, onUplo
 
 /* ---------- verify ---------- */
 
-export type VerifyProps = StepProps & {
+type VerifyProps = StepProps & {
   /** The import session's live snapshot (cloud/importSession.ts). */
   live: ImportSnapshot;
   /** `cloud.progressive_import`: the member may carry on while checking continues. */

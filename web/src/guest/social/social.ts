@@ -38,7 +38,7 @@ export type Line = { id: string; words: string };
 /** One of this guest's requests, as far as a dedication needs to know it. */
 export type Asked = { request_id: string; status: string; dedication?: string | null; dedication_words?: string | null };
 export type Kind = 'love' | 'blend';
-export type RoundOption = { position: number; song_id: number; votes: number; song?: Song | null };
+type RoundOption = { position: number; song_id: number; votes: number; song?: Song | null };
 export type Round = {
   round_id: string; state: 'open' | 'closed' | 'cancelled' | 'void'; opened_at: number; closes_at: number;
   total: number; options: RoundOption[]; winner: number | null; outcome: string | null;
@@ -98,7 +98,7 @@ export const features = (view: RoomView | null): Features => view?.social ?? {};
 export const currentPulse = (): Pulse | null => pulse;
 
 /** Is a big screen showing now? The pulse knows soonest; the page's own read is the fallback. */
-export const screenOn = (view: RoomView | null): boolean => pulse?.screen ?? view?.screen ?? false;
+const screenOn = (view: RoomView | null): boolean => pulse?.screen ?? view?.screen ?? false;
 
 function needsPulse(on: Features): boolean {
   return Boolean(on.reactions || on.rounds || on.dedications);

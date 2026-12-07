@@ -34,7 +34,7 @@ export type HeardBlend = {
   rating?: 'good' | 'bad';
 };
 
-export type SeamScore = { from: number; to: number; score: number };
+type SeamScore = { from: number; to: number; score: number };
 
 function read(key: string): string | null {
   try { return window.localStorage.getItem(key); } catch { return null; }
@@ -128,7 +128,7 @@ export function noteSeamScores(seams: readonly Partial<SeamScore>[] | null | und
 export const recapSeen = (): boolean => read(FIRST_RECAP_KEY) === '1';
 export const rememberRecapSeen = (): void => write(FIRST_RECAP_KEY, '1');
 
-export type Recap = {
+type Recap = {
   /** Different blends heard to their end in this visit. */
   blends: number;
   /** Different songs those blends joined. */

@@ -16,8 +16,8 @@ import { Notice } from './AccountLayout';
 // The tiles arrive one after another once, only with the feel's motion on (data-stagger, the
 // same arrival the plan lines use); in Still, or with reduced motion, nothing moves at all.
 
-export type PurchaseKind = 'plan' | 'pass' | 'addon' | 'pack';
-export type LaunchTile = { title: string; words: string; href: string; icon: IconName };
+type PurchaseKind = 'plan' | 'pass' | 'addon' | 'pack';
+type LaunchTile = { title: string; words: string; href: string; icon: IconName };
 export type Receipt = {
   plan: string;
   plan_label: string;

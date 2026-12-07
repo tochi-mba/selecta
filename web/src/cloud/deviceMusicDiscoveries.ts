@@ -17,7 +17,7 @@ import { harmonicMatchesOn, type AccountDiscoveries } from './accountDiscoveries
  * bar-by-bar chord sequence search, and the page says so.
  */
 
-export const COMPARED_PER_SONG = 80;
+const COMPARED_PER_SONG = 80;
 export const MOST_PER_SONG = 3;
 /** The cousin threshold `audio_search` uses. */
 export const COUSIN_SIMILARITY = 0.93;
@@ -247,7 +247,7 @@ export type DiscoveriesSources = {
   account?: AccountDiscoveries;
 };
 
-export type DiscoveriesFamily = {
+type DiscoveriesFamily = {
   /** The family's answer, or undefined when the request is not one of its routes. */
   answer: (method: string, route: string, query: URLSearchParams, init?: RequestInit) => Promise<unknown> | undefined;
 };

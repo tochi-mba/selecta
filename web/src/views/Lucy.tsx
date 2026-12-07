@@ -106,7 +106,7 @@ function savedHistoryOpen(): boolean {
 
 /** Only what Lucy needs from the app, all of it stable, so the player's once-a-second updates don't
  * redraw the conversation. */
-export type LucyProps = {
+type LucyProps = {
   conversation: string | null; setMixData: ViewProps['setMixData']; player: ViewProps['player']; request?: ViewProps['request'];
   /** Cloud (ADR-0476): the account's own settings card in place of the bring-your-own-AI one. */
   settingsPanel?: ReactNode;

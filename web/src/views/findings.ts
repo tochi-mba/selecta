@@ -9,9 +9,9 @@ import { camelotCompatible } from '../cloud/deviceMusicDiscoveries';
  * finding is, how it reads, and how a list of them grows. Nothing here waits, retries or guesses. */
 
 export type SongFinding = { kind: 'song'; key: string; songId: number; title: string; artist?: string; bpm: number | null; camelot: string | null; chorusBar?: number | null };
-export type LinkFinding = { kind: 'link'; key: string; phrase: string; from: string; into: string };
-export type HarmonicFinding = { kind: 'harmonic'; key: string; from: string; into: string };
-export type FitFinding = { kind: 'fit'; key: string; from: string; into: string; camelotA: string; camelotB: string };
+type LinkFinding = { kind: 'link'; key: string; phrase: string; from: string; into: string };
+type HarmonicFinding = { kind: 'harmonic'; key: string; from: string; into: string };
+type FitFinding = { kind: 'fit'; key: string; from: string; into: string; camelotA: string; camelotB: string };
 export type Finding = SongFinding | LinkFinding | HarmonicFinding | FitFinding;
 
 /** How many lines the list holds. Older ones leave as newer ones arrive. */
@@ -46,7 +46,7 @@ export function findingWords(finding: Finding): string {
 }
 
 /** A song row as `/songs` answers it, or the same facts measured on this device. */
-export type MeasuredSong = { id: number; title: string | null; artist?: string | null; bpm: number | null; camelot: string | null; chorusBar?: number | null };
+type MeasuredSong = { id: number; title: string | null; artist?: string | null; bpm: number | null; camelot: string | null; chorusBar?: number | null };
 
 /** A measured song as a finding, or null when nothing was measured for it (never a blank line). */
 export function songFinding(song: MeasuredSong): SongFinding | null {

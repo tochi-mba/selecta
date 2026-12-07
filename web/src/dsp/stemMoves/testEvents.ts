@@ -3,7 +3,7 @@
 
 import type { StemName, StemSeamPlan, StemSide } from './types';
 
-export interface StemEvent {
+interface StemEvent {
   deck: StemSide;
   stem: StemName | 'mix';
   kind: 'start' | 'gain' | 'stop' | 'eq' | 'filter' | 'send';

@@ -9,7 +9,7 @@
 
 export type SegmentRunner = (left: Float32Array, right: Float32Array) => Promise<Float32Array[]>;
 
-export interface ChunkOptions {
+interface ChunkOptions {
   segmentSamples: number;
   overlap: number;
   /** Output planes per segment (stems x 2). */

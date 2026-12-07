@@ -5,14 +5,14 @@
  * cause is a likely reason, said as such. No repair here deletes or redoes other work. */
 
 export type FaultArea = 'environment' | 'scan' | 'worker' | 'export';
-export type Certainty = 'verified' | 'possible';
-export type FaultId =
+type Certainty = 'verified' | 'possible';
+type FaultId =
   | 'ffmpeg_missing' | 'data_readonly' | 'disk_low'
   | 'scan_failed' | 'folders_missing'
   | 'storage_full' | 'worker_stopped' | 'analysis_failed'
   | 'export_no_room' | 'export_failed' | 'export_interrupted';
 
-export type FaultSpec = {
+type FaultSpec = {
   area: FaultArea;
   /** what stopped or can't happen */
   operation: string;
@@ -82,7 +82,7 @@ export const FAULT_CATALOGUE: Record<FaultId, FaultSpec> = {
   },
 };
 
-export type DetectedFault = FaultSpec & { id: FaultId; count?: number };
+type DetectedFault = FaultSpec & { id: FaultId; count?: number };
 
 const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
 const record = (value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {});

@@ -11,7 +11,7 @@ import { words } from './ui';
 // the server's refusal shown in the dialog, and one request per press.
 
 /** The server's range for a factor, in thousandths: 0 to 100 times the plan's allowance. */
-export const MAX_FACTOR_MILLI = 100_000;
+const MAX_FACTOR_MILLI = 100_000;
 const NEEDS = 'billing.overrides.create';
 
 /** "1.5" becomes 1500 thousandths. Null unless it is a number from 0 to 100 with at most three

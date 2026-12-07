@@ -22,19 +22,19 @@ import { f32, interp, roundHalfEven } from './npy';
 import { type Curve, type LowDuck, SAMPLE_RATE, type Warp } from './script';
 
 /** Seconds: beats this close after the nudge let both low ends sound together. */
-export const ALIGNED = 0.002;
+const ALIGNED = 0.002;
 /** The shortest stretch the alignment is measured over, as the pocket nudge's. */
-export const MEASURE_SECONDS = 4.0;
+const MEASURE_SECONDS = 4.0;
 /** Seconds each way the alignment is searched over, as the audit's beat check reaches. */
-export const MEASURE_REACH = 0.045;
+const MEASURE_REACH = 0.045;
 /** Samples each side of a predicted kick searched for its rise: 15 ms. */
-export const SNAP_REACH = 662;
+const SNAP_REACH = 662;
 /** Samples of low-band energy compared before and after a point: 5 ms. */
-export const RISE_WINDOW = 220;
+const RISE_WINDOW = 220;
 /** Seconds from no dip to the full dip, which is reached `lead` before the kick. */
 export const ATTACK = 0.003;
 /** Seconds the outright swap takes, ending `lead` before the downbeat, so it never clicks. */
-export const SWAP_RAMP = 0.008;
+const SWAP_RAMP = 0.008;
 /** `render.script.LOW_DUCK_MOST_DB`: past this a duck is heard as pumping. */
 export const LOW_DUCK_MOST_DB = 6.0;
 
@@ -52,7 +52,7 @@ export function aligned(duck: LowDuck, placedA: Channels, placedB: Channels): bo
 
 /** Each predicted kick (seconds of song B) as an output second of the clip: through B's warp,
  * then moved by B's nudge (`slide` reads B `nudge` seconds ahead). */
-export function placedHits(duck: LowDuck, bWarp: Warp, nudge: number): number[] {
+function placedHits(duck: LowDuck, bWarp: Warp, nudge: number): number[] {
   return duck.hits.map((hit) => interp(hit, bWarp.source, bWarp.output) - nudge);
 }
 

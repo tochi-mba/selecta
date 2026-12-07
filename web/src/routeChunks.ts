@@ -16,7 +16,7 @@ import { lazyPage as lazy } from './ui/staleBuild';
  * transition there waits on the same code, and it warms only the editor and My Mixes.
  */
 
-export const ROUTE_CHUNKS = {
+const ROUTE_CHUNKS = {
   mix: () => import('./views/Mix'),
   myMixes: () => import('./views/MyMixes'),
   links: () => import('./views/Links'),

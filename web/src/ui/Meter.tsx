@@ -16,7 +16,7 @@ const percentWords = (value: number) => `${value} percent`;
  * unless `tone` says outright. */
 export type MeterTone = 'neutral' | 'ready' | 'warning' | 'danger';
 
-export type MeterProps = {
+type MeterProps = {
   label: string;
   value?: number;
   max?: number;

@@ -16,13 +16,13 @@ import { f32, pairwiseSum64 } from './npy';
 import { SAMPLE_RATE } from './script';
 
 export const HARMONY_LIMIT = 0.16;
-export const ROUGHNESS_BY_INTERVAL = [0.0, 1.0, 0.45, 0.12, 0.1, 0.03, 0.6, 0.03, 0.1, 0.12, 0.45, 1.0];
+const ROUGHNESS_BY_INTERVAL = [0.0, 1.0, 0.45, 0.12, 0.1, 0.03, 0.6, 0.03, 0.1, 0.12, 0.45, 1.0];
 const CHROMA_RATE = 22_050;
 const N_FFT = 4096;
 const HOP = 2048;
 
 /** `_chroma_frames`: 12 rows of float32 chroma, one value per frame, with no normalisation. */
-export function chromaFrames(audio: Channels, from: number, to: number): Float32Array[] {
+function chromaFrames(audio: Channels, from: number, to: number): Float32Array[] {
   const mono = resample(monoOf(audio, from, Math.min(to, audio[0].length)), SAMPLE_RATE, CHROMA_RATE);
   const frames = stftFrameCount(mono.length, HOP);
   const stft = new PowerFrames(N_FFT, HOP);
@@ -58,7 +58,7 @@ function shares(chroma: Float32Array[]): Float32Array[] {
 }
 
 /** `_roughness`: the mean over frames of a's chroma, the interval kernel, and b's chroma. */
-export function roughness(chromaA: Float32Array[], chromaB: Float32Array[]): number {
+function roughness(chromaA: Float32Array[], chromaB: Float32Array[]): number {
   const a = shares(chromaA);
   const b = shares(chromaB);
   const frames = a[0].length;

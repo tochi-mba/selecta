@@ -7,8 +7,8 @@ import { useSyncExternalStore } from 'react';
  * scope only the newest entry can be undone, and the older ones say why they can't yet. That is what
  * stops pressing an old Undo from quietly taking back something else. */
 
-export type ActivityTone = 'info' | 'problem';
-export type UndoState = 'available' | 'running' | 'undone' | 'failed';
+type ActivityTone = 'info' | 'problem';
+type UndoState = 'available' | 'running' | 'undone' | 'failed';
 
 export type ActivityEntry = {
   id: number;

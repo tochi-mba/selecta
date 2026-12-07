@@ -51,7 +51,7 @@ export const wsolaStretcher: Stretcher = {
   },
 };
 
-export type StretchedPart = { status: 'ready'; audio: Channels; drift: number } | StretchUnsupported;
+type StretchedPart = { status: 'ready'; audio: Channels; drift: number } | StretchUnsupported;
 
 /** A Python `int(round(x))`. */
 const intRound = roundHalfEven;

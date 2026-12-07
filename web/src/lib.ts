@@ -62,7 +62,7 @@ export function storageWords(storage: Storage): { summary: string; detail: strin
 }
 
 /** Canonical human-readable move names so raw snake_case IDs never leak into the UI. */
-export const CLEAN_MOVE_NAMES: Record<string, string> = {
+const CLEAN_MOVE_NAMES: Record<string, string> = {
   auto: 'Let SelectaDJ pick',
   blend: 'Plain blend',
   beatmatch: 'Blend',

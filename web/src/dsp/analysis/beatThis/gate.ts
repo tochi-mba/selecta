@@ -18,7 +18,7 @@ import { BEAT_MODEL_ARTEFACT, BEATS_LICENCE_RECORD, beatModelManager, beatModelV
 export const BEAT_CALIBRATION_IMPLEMENTATION = 'beat-model-song-v1';
 /** Work per second of audio this device must stay under. */
 export const BEAT_MAX_MS_PER_AUDIO_SECOND = 500;
-export const BEAT_CALIBRATION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const BEAT_CALIBRATION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** After a failed fetch or a failed run, wait this long before trying the model again. */
 export const BEAT_RETRY_MS = 24 * 60 * 60 * 1000;
 
@@ -27,11 +27,11 @@ const FAILURE_KEY = 'selecta.dsp.beats.failure';
 
 export const BEATS_NOT_SIGNED_REASON = "the neural beat tracker's licence and device review is open, so SelectaDJ uses its lighter beat finder";
 export const BEATS_TOO_SLOW_REASON = 'this device measures beats too slowly for the neural tracker, so SelectaDJ uses its lighter beat finder here';
-export const BEATS_NOT_HERE_REASON = 'the neural beat tracker is not on this device, so SelectaDJ uses its lighter beat finder here';
+const BEATS_NOT_HERE_REASON = 'the neural beat tracker is not on this device, so SelectaDJ uses its lighter beat finder here';
 export const BEATS_FAILED_REASON = 'the neural beat tracker could not be fetched or run here, so SelectaDJ tries again tomorrow';
 export const BEATS_SAVE_DATA_REASON = 'data saver is on, so SelectaDJ does not fetch the neural beat tracker';
 
-export interface BeatCalibration {
+interface BeatCalibration {
   implementation: typeof BEAT_CALIBRATION_IMPLEMENTATION;
   sha256: string;
   msPerAudioSecond: number;
@@ -125,7 +125,7 @@ function saveData(): boolean {
 
 const interim = (reason: string): BeatSourceChoice => ({ kind: 'interim', implementation: BROWSER_BEATS_IMPLEMENTATION, reason });
 
-export interface ChooseOptions {
+interface ChooseOptions {
   manager?: StemModelManager;
   store?: KeyValue | null;
   now?: number;

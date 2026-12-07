@@ -152,7 +152,7 @@ export const postJson = <T>(request: Request, path: string, body: unknown): Prom
   body: JSON.stringify(body),
 });
 
-export function extensionOf(name: string): string {
+function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.');
   return dot < 0 ? '' : name.slice(dot + 1).toLowerCase();
 }
@@ -168,7 +168,7 @@ export function stemOf(name: string): string {
 
 /** Names from the filename alone: "Artist - Title" patterns, with a leading track number
  * ("01." or "001 - ") dropped from either slot, else the stem as the title. */
-export function namesFromFilename(name: string): { artist: string; title: string } {
+function namesFromFilename(name: string): { artist: string; title: string } {
   const trackNumber = /^\s*\d{1,4}\s*[.)-]?\s*$/;
   const split = stemOf(name).split(' - ').filter((part) => part.trim());
   if (split.length && trackNumber.test(split[0])) split.shift();
@@ -182,7 +182,7 @@ export function namesFromFilename(name: string): { artist: string; title: string
 /** A tagged title without the file's track number or a repeat of its own artist: "019 - Tiesto -
  * Beautiful Places" by Tiesto is "Beautiful Places" (the server's catalogue_link.tidy_title does
  * the same for older devices and uploads). A title that is only a number or the artist stays. */
-export function tidyTitle(title: string, artist: string): string {
+function tidyTitle(title: string, artist: string): string {
   const original = title.trim();
   let cleaned = original.replace(/^(?:\d{1,3}(?:\.\s*|_\s*|\)\s*|\s+[-\u2013]\s+))+/, '').trim();
   const name = artist.trim().toLowerCase();

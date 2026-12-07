@@ -46,7 +46,7 @@ export type SpeakerFacts = {
 };
 
 /** The line for a tab that carries on where another left off: it closed, or only stopped. */
-export const carriedWords = (stopped: boolean | undefined): string => (stopped ? 'The other tab stopped playing' : 'The tab that was playing closed');
+const carriedWords = (stopped: boolean | undefined): string => (stopped ? 'The other tab stopped playing' : 'The tab that was playing closed');
 
 export function speakerNow({ view, speakingHere, starting, otherTab, carryOn, carryOnStopped }: SpeakerFacts): SpeakerNow {
   // this tab's own sound comes first: nothing said about another tab can stand over it
@@ -137,7 +137,7 @@ export type PlayOnRow = {
   kind?: DeviceKind;
 };
 
-export type RowsInput = {
+type RowsInput = {
   now: SpeakerNow;
   /** the devices and what they hold; null until the holdings are read */
   situation: Situation | null;

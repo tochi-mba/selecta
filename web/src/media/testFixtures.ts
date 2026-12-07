@@ -9,7 +9,7 @@ export function bytesFile(content: string | Uint8Array, name: string): File {
   return new File([content as BlobPart], name, { type: 'audio/mpeg' });
 }
 
-export type FakeHandleState = { permission: string; broken: boolean };
+type FakeHandleState = { permission: string; broken: boolean };
 
 export type FakeHandle = FileHandleLike & { state: FakeHandleState };
 
@@ -46,7 +46,7 @@ export function fakeDirectory(name: string, entries: (FileHandleLike | Directory
 
 export type CapturedCall = { path: string; method: string; body?: unknown; headers?: HeadersInit };
 
-export type CaptureOptions = {
+type CaptureOptions = {
   /** Mark a registration as a likely duplicate by its title: title -> duplicate_of id. */
   duplicates?: Record<string, number>;
   /** Replace the answer for a path entirely (to fake failures, odd replies). */

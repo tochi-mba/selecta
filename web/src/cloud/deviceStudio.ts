@@ -48,19 +48,19 @@ import { keepable, mayRetry, nextFailure, retryable, type Failure } from './stud
  */
 
 /** The studio's options whose stem windows start splitting when the planner answers. */
-export const SPLIT_AHEAD_OPTIONS = 3;
+const SPLIT_AHEAD_OPTIONS = 3;
 
 /** Seams prepared ahead of the playing song: the next one, then the one after. */
 export const SEAMS_AHEAD = 2;
 /** One seam's whole loop (every take, the cut) may take at most this long. */
 export const SEAM_BUDGET_MS = 120_000;
 /** Seams a waiting request needs (T-20261126-a246), prepared after the play order's own. */
-export const REQUEST_SEAMS = 4;
+const REQUEST_SEAMS = 4;
 /** Clips made in this visit kept to be inspected (T-20261126-827e), newest last; their audio is
  * bounded by bytes besides (studioBook.ts). */
-export const BOOK_KEPT = 16;
+const BOOK_KEPT = 16;
 /** A clip's length when a seam's own is not known yet, for whether one take fits a wait. */
-export const TYPICAL_CLIP_SECONDS = 30;
+const TYPICAL_CLIP_SECONDS = 30;
 
 /** A clip this device holds, with the planner's answer it was made from, for the Seam Inspector. */
 export type Booked = { made: MadeSeam; answer: CandidatesAnswer };
@@ -73,7 +73,7 @@ export const deviceRenderOn = (): boolean => flagListed('cloud.device_render') &
 /** The same with the warp stretcher in use now: Signalsmith Stretch's id with
  * `render.device_stretch` named on (warpSignalsmith.ts), so a clip kept with one stretcher is never
  * served as the other's. */
-export const studioImplementation = (): string => {
+const studioImplementation = (): string => {
   // the wider pocket nudge (`render.pocket_reach`) names itself after the renderer, as the worker does
   const renderer = rendererId(flagListed('render.pocket_reach') ? POCKET_REACH_WIDE : POCKET_REACH);
   return `${renderer}+${flagListed('render.device_stretch') ? SIGNALSMITH_WARP_ID : STRETCH_IMPLEMENTATION}`;
@@ -89,7 +89,7 @@ export type CandidatesAnswer = { max_repairs?: number; fingerprint?: string; opt
 export type StudioSong = { songId: number; sha: string };
 type Audio = AudioBuffer;
 /** What `clipFor` is handed by the seam provider: the pair, decoded, and the levels it plays at. */
-export type ClipAsk = {
+type ClipAsk = {
   a: StudioSong; b: StudioSong; from: Audio; to: Audio; levels: { a: number; b: number };
   /** Where native A takes over from the clip before this one, in A's seconds, when the asker knows
    * it (the export joins its own clips); otherwise the studio reads it from the play order. */
@@ -180,7 +180,7 @@ const sameLevels = (one: { a: number; b: number }, two: { a: number; b: number }
 const wait = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), Math.max(0, ms)));
 
 /** The answer's options as the seam maker takes them, scripts as JSON text. */
-export function rankedFrom(answer: CandidatesAnswer): { options: RankedOption[]; fallback: { option: ReturnType<typeof optionFromJson>; script: string | null } | null } {
+function rankedFrom(answer: CandidatesAnswer): { options: RankedOption[]; fallback: { option: ReturnType<typeof optionFromJson>; script: string | null } | null } {
   const text = (entry: Entry): string | null | undefined => {
     if (entry.has_script === false) return null;
     if (entry.script && typeof entry.script === 'object') return JSON.stringify(entry.script);

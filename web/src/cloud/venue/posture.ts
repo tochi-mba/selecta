@@ -25,8 +25,8 @@ export const VENUE_STEP_TITLES: Record<VenueStep, string> = {
   ready: 'Venue status',
 };
 
-export type PowerFact = 'charging' | 'on_battery' | 'unknown';
-export type WakeFact = 'not_asked' | 'held' | 'released' | 'unsupported' | 'refused';
+type PowerFact = 'charging' | 'on_battery' | 'unknown';
+type WakeFact = 'not_asked' | 'held' | 'released' | 'unsupported' | 'refused';
 
 export type Posture = {
   step: VenueStep;
@@ -123,16 +123,16 @@ export function reduce(posture: Posture, event: PostureEvent): Posture {
   }
 }
 
-export type VenueStatusId = 'verified' | 'output_unverified' | 'uncertain' | 'interrupted' | 'unsupported_here';
+type VenueStatusId = 'verified' | 'output_unverified' | 'uncertain' | 'interrupted' | 'unsupported_here';
 
 /** A posture element that is missing, what that means and what to do about it. `downgrades` says
  * whether it lowers the status or is advice only (a browser with no wake lock, for example, is
  * still fine once auto-lock is off, which SelectaDJ cannot see). */
-export type PostureProblem = { id: 'power' | 'wake' | 'visible' | 'interrupted' | 'started' | 'check'; what: string; fix: string; downgrades: boolean };
+type PostureProblem = { id: 'power' | 'wake' | 'visible' | 'interrupted' | 'started' | 'check'; what: string; fix: string; downgrades: boolean };
 
 export type VenueStatus = { status: VenueStatusId; label: string; detail: string; problems: PostureProblem[] };
 
-export function postureProblems(posture: Posture): PostureProblem[] {
+function postureProblems(posture: Posture): PostureProblem[] {
   const problems: PostureProblem[] = [];
   if (posture.interrupted) {
     problems.push({ id: 'interrupted', what: 'Something else took the sound, like a call or another app.', fix: 'End the call or close the other app, then press Start sound again.', downgrades: true });

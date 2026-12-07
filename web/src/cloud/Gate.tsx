@@ -83,7 +83,7 @@ export function GateButton({ run, working, hold = false, kind = 'secondary', dis
 }
 
 /** Who is signed in on a screen with no frame, and the way out. */
-export function SignedInAs({ email, onSignOut }: { email: string; onSignOut: () => unknown }) {
+function SignedInAs({ email, onSignOut }: { email: string; onSignOut: () => unknown }) {
   return (
     <p className="gate-account">
       <span>Signed in as <strong>{email}</strong></span>
@@ -96,7 +96,7 @@ function GateActionsInline({ children }: { children: ReactNode }) {
 }
 
 /** The frame of every gate screen: brand, one card, the account line, the credit. */
-export function GateScreen({ eyebrow, icon, tone, title, children, actions, account, alert = false, kind }: {
+function GateScreen({ eyebrow, icon, tone, title, children, actions, account, alert = false, kind }: {
   eyebrow?: string;
   icon?: IconName;
   tone?: 'problem';
@@ -307,7 +307,7 @@ export function AccountProblemPage({ kind, onRetry, onSignOut, retrying, email }
  * and fades. The copy is inert and hidden from assistive technology, and it goes when it is done,
  * with a timer in case the animation never ends. Only with the feel's motion on and nothing asking
  * for calm. Transform and opacity only. */
-export function collapseIntoApp(card: HTMLElement | null) {
+function collapseIntoApp(card: HTMLElement | null) {
   if (!card?.isConnected || !feelOn('motion') || feelCalm() || typeof card.animate !== 'function') return;
   const from = card.getBoundingClientRect();
   if (!from.width || !from.height) return;

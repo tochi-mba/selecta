@@ -14,7 +14,7 @@ import { BitReader, crc16, crc8 } from './flacBits';
  * (tests/test_bf_flac_decode.py), so this reader is not the only judge of its own encoder.
  */
 
-export type FlacStreamInfo = {
+type FlacStreamInfo = {
   minBlockSize: number;
   maxBlockSize: number;
   minFrameSize: number;
@@ -151,10 +151,10 @@ function readSubframe(read: BitReader, blockSize: number, bps: number, out: Int3
   if (wasted > 0) for (let index = 0; index < blockSize; index += 1) out[index] *= 2 ** wasted;
 }
 
-export type FlacFrame = { number: number; blockSize: number; channels: Int32Array[] };
+type FlacFrame = { number: number; blockSize: number; channels: Int32Array[] };
 
 /** Walks the frames of one FLAC stream, checking every CRC as it goes. */
-export class FlacReader {
+class FlacReader {
   readonly info: FlacStreamInfo;
   private at: number;
   private nextNumber = 0;

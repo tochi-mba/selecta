@@ -7,7 +7,7 @@
  * milliseconds of audio by default, so a 5,000 byte ArrayBuffer is a cheap five-second song.
  */
 
-export type ParamEvent = { type: 'set' | 'ramp' | 'cancel'; value?: number; at: number };
+type ParamEvent = { type: 'set' | 'ramp' | 'cancel'; value?: number; at: number };
 
 export class FakeAudioParam {
   value = 1;
@@ -56,7 +56,7 @@ export class FakeGainNode extends FakeNode {
   }
 }
 
-export class FakeAnalyserNode extends FakeNode {
+class FakeAnalyserNode extends FakeNode {
   fftSize = 2048;
   smoothingTimeConstant = 0.8;
   get frequencyBinCount() {

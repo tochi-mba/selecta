@@ -14,7 +14,7 @@ export type RoomView = {
   welcome?: string | null; accent?: string | null; logo_url?: string | null; accent_used?: boolean; accent_reason?: string | null;
   screen_code_on?: boolean;
 };
-export type RoomChange = Partial<Pick<RoomView, 'requests_on' | 'mode' | 'daypart_modes' | 'welcome' | 'accent' | 'logo_url' | 'screen_code_on'>> & { limits?: Partial<RoomLimits> };
+type RoomChange = Partial<Pick<RoomView, 'requests_on' | 'mode' | 'daypart_modes' | 'welcome' | 'accent' | 'logo_url' | 'screen_code_on'>> & { limits?: Partial<RoomLimits> };
 export type PrintSheet = { venue_id: string; venue_name: string; logo_url: string | null; zones: { zone_id: string; zone_name: string; code: string; join_url: string; view_only: boolean }[] };
 export type ScreenCode = { on: boolean; code: string | null; changes_at: number | null };
 export type NextRequest = { id: string; song_id: string; title: string; artist: string; votes: number; swapped: boolean; local_song_id: number | null };
@@ -49,14 +49,14 @@ export type SocialSettings = {
   /** T-20261125-1b96: catalogue covers on the patron screen; off until the venue turns it on. */
   screen_covers?: boolean;
 };
-export type SocialScreen = { id: string; label: string; online: boolean };
-export type SocialView = {
+type SocialScreen = { id: string; label: string; online: boolean };
+type SocialView = {
   zone_id: string; settings: SocialSettings; on: Record<'keeps' | 'reactions' | 'rounds' | 'dedications' | 'recap', boolean>;
   lines: { id: string; words: string }[]; screens: SocialScreen[]; display_on: boolean;
   /** `rooms.display_covers`: whether the venue may choose covers on its screen at all. */
   covers_on?: boolean;
 };
-export type RoundView = { round_id: string; state: string };
+type RoundView = { round_id: string; state: string };
 
 export function roomsClient(api: Api, workspaceId: string) {
   const call = <T,>(path: string, init?: RequestInit) => api<T>(path, init, workspaceId);

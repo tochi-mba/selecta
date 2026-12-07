@@ -9,9 +9,9 @@ export const SIGNED_PREFIX = 'selecta-kiosk-heartbeat:';
 const DB_NAME = 'selectadj-kiosk';
 const STORE = 'device';
 
-export type DeviceRecord = { keys: CryptoKeyPair; publicKey: string; machineId: string };
+type DeviceRecord = { keys: CryptoKeyPair; publicKey: string; machineId: string };
 
-export type KeyStore = {
+type KeyStore = {
   get(): Promise<DeviceRecord | null>;
   put(record: DeviceRecord): Promise<void>;
   clear(): Promise<void>;

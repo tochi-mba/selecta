@@ -16,7 +16,7 @@ import { apiOrigin } from './api';
 // 30 s), straight away on the browser's `online` event, and on `probeNow()` (the banner's Try now).
 // A probe that gets any answer below 500 means the service is back.
 
-export type ConnectionStatus = 'online' | 'offline' | 'unreachable';
+type ConnectionStatus = 'online' | 'offline' | 'unreachable';
 
 export type ConnectionState = {
   status: ConnectionStatus;

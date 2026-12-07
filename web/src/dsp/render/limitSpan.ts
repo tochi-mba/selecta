@@ -18,9 +18,9 @@ import { type Curve, heardWarp, type Part, SAMPLE_RATE, samplesOf, type Transiti
 /** Seconds added at each end of the stretch for filter ringing and the pocket nudge. */
 export const PAD = 0.05;
 /** The player's join at each end of a clip: the limiter's gain is exactly 1 over it. */
-export const JOIN_SECONDS = 0.03;
+const JOIN_SECONDS = 0.03;
 /** peakLimit's release: its look-ahead, and its ease back to 1 near the edges. */
-export const RELEASE_MS = 80;
+const RELEASE_MS = 80;
 const FLAT = 1e-9;
 /** effects.ts echoTail makes repeats while their level is above this. */
 const ECHO_QUIET = 0.01;

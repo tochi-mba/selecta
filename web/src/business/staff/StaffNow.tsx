@@ -10,9 +10,9 @@ import type { Venue, Zone } from '../types';
 import { BigAction } from './BigAction';
 import './staff.css';
 
-export type ZoneLook = 'normal' | 'silent' | 'not_today';
+type ZoneLook = 'normal' | 'silent' | 'not_today';
 
-export function zoneLook(zone: Zone, venue: Venue, now: number): ZoneLook {
+function zoneLook(zone: Zone, venue: Venue, now: number): ZoneLook {
   if (!zone.paid) return 'not_today';
   const shown = zoneShownState(zone, venue, now);
   if (venue.open_now && (shown === 'silent' || shown === 'not_paired')) return 'silent';

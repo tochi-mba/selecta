@@ -28,7 +28,7 @@ const VIEW_WIDTH = 480;
 
 /** The visitor's blend, passed from TryBlend to the stage without drawing the whole page again on
  * every progress report. */
-export type PlaybackFeed = {
+type PlaybackFeed = {
   tell: (progress: PlayProgress | null) => void;
   listen: (listener: (progress: PlayProgress | null) => void) => () => void;
 };

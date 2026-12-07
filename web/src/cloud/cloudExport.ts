@@ -20,14 +20,14 @@ import { browserConnection, type ConnectionLike } from './studioPlan';
 
 type Decoded = { length?: number; duration: number; sampleRate: number; numberOfChannels: number; getChannelData(channel: number): Float32Array };
 
-export type CloudExportParts = {
+type CloudExportParts = {
   /** Song `index` of the file from its lossless file, at its level. */
   songs: Map<number, { data: () => Promise<ArrayBuffer>; level: number }>;
   /** The clip from song `index` into the next. */
   clips: Map<number, RenderedClip>;
 };
 
-export type CloudExportDeps = AskDeps & {
+type CloudExportDeps = AskDeps & {
   request: Request;
   /** Of these song ids, those with their own cloud copy. */
   inCloud: (songIds: readonly number[]) => Promise<ReadonlySet<number>>;

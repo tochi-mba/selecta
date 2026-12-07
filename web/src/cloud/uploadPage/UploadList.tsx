@@ -10,7 +10,7 @@ import { removeItem, retryItem, stopItem, type UploadItem } from './uploadRun';
 // only so many rows are drawn at once.
 
 /** Rows drawn before "Show more", and how many more each press adds. */
-export const LIST_STEP = 200;
+const LIST_STEP = 200;
 
 const NEEDS_SOMETHING = new Set(['failed', 'stopped']);
 

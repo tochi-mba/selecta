@@ -10,7 +10,7 @@
 
 export type Hidden = 'pauses' | 'continues';
 
-export type PollRule = {
+type PollRule = {
   /** Source file under web/src. */
   file: string;
   /** What it asks the server for, or `null` when the timer never touches the server. */

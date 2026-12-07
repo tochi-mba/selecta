@@ -31,7 +31,7 @@ import { RESUMABLE, resumableFor, sendParts, TRANSFERRED, unfinishedUploads, typ
 // (uploadChecks.ts). The queue ends once every check has answered.
 
 export const PLAN_BATCH = 100;
-export const PARTS_IN_FLIGHT = 3;
+const PARTS_IN_FLIGHT = 3;
 /** A plan's storage hold lasts two days (storage/uploads.py SESSION_TTL). */
 export const HOLD_MS = 2 * 24 * 3600_000;
 /** A hold this close to lapsing is planned again rather than raced. */
@@ -43,7 +43,7 @@ const REPORT_EVERY_MS = 15_000;
 /** A song planned again this many times is refused rather than tried for ever. */
 const PLAN_AGAIN_MAX = 4;
 /** An upload that ran this long is worth a notification when it finishes out of sight. */
-export const LONG_UPLOAD_MS = 60_000;
+const LONG_UPLOAD_MS = 60_000;
 
 export type UploadQueueParts = {
   workspaceId: string;
@@ -66,10 +66,10 @@ export type UploadQueueParts = {
   retryDelay?: (tries: number) => number;
 };
 
-export type UploadPhase = 'idle' | 'running' | 'paused' | 'asking' | 'stopped' | 'finished';
+type UploadPhase = 'idle' | 'running' | 'paused' | 'asking' | 'stopped' | 'finished';
 /** Why the queue waits: the member paused it, the battery is low, there is no connection, it
  * waits for Wi-Fi, or a failed part is being tried again. */
-export type UploadWait = 'member' | 'battery' | 'offline' | 'wifi' | 'server';
+type UploadWait = 'member' | 'battery' | 'offline' | 'wifi' | 'server';
 
 export type UploadSnapshot = {
   workspaceId: string | null;

@@ -20,7 +20,7 @@ import type { ArtSize, MadeArt } from './artWorker';
  * deletes it with the other media databases. */
 export const ART_DB = 'selecta-media-art';
 /** Bumped when what a stored cover is changes (sizes, encoding), so an old row is a miss. */
-export const ART_VERSION = 'art-v1';
+const ART_VERSION = 'art-v1';
 const DB_VERSION = 1;
 const ART = 'art';
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -32,7 +32,7 @@ const URL_CACHE = 400;
 
 type ArtRow = { sha: string; version: string; small: Blob; large: Blob; hue: number | null; at: number; used: number };
 
-export type ArtImage = { src: string; type: string };
+type ArtImage = { src: string; type: string };
 
 let db: IDBDatabase | null = null;
 let opening: Promise<IDBDatabase | null> | null = null;

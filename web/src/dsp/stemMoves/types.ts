@@ -52,7 +52,7 @@ export interface StemPair {
   leaveAfterSeconds?: number;
 }
 
-export type FilterPoint = readonly [timeSeconds: number, hz: number];
+type FilterPoint = readonly [timeSeconds: number, hz: number];
 
 /** One stem of one song, played from `sourceFrom` at output time `from` until `until`.
  * Curves use the SeamEvent semantics of seams.ts: gain and eq ramp linearly to each point,
@@ -107,7 +107,7 @@ export interface StemSeamPlan {
   why: string;
 }
 
-export type StemRefusal = { refused: string };
+type StemRefusal = { refused: string };
 export type StemRecipe = StemSeamPlan | StemRefusal;
 
 /** A refusal from a recipe or from `gate`: the one check every move and the chooser make. */
@@ -120,7 +120,7 @@ export const HANDOVER_SECONDS = SEAM_FADE_SECONDS;
 /** `_CONTEXT` in wordplay.py: a stretched stem reads this far either side of a warp. */
 export const STRETCH_CONTEXT_SECONDS = 0.5;
 /** When no key is known, a move's tempo limit is scaled by this. */
-export const KEY_UNKNOWN_TEMPO_SCALE = 0.5;
+const KEY_UNKNOWN_TEMPO_SCALE = 0.5;
 
 export function windowRange(window: StemWindow): [number, number] {
   const seconds = window.seconds ?? window.vocals.length / window.sampleRate;
@@ -270,7 +270,7 @@ export function valueAt(points: ReadonlyArray<GainPoint>, time: number): number 
   return points[points.length - 1][1];
 }
 
-export function nativeGains(start: number, end: number): StemSeamPlan['native'] {
+function nativeGains(start: number, end: number): StemSeamPlan['native'] {
   return {
     a: [[start - HANDOVER_SECONDS, 1], [start + HANDOVER_SECONDS, 0]],
     b: [[end - HANDOVER_SECONDS, 0], [end + HANDOVER_SECONDS, 1]],

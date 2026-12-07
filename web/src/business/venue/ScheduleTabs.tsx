@@ -37,7 +37,7 @@ export function TodayTab({ venue }: { venue: Venue }) {
 
 type Conflict = { who: string; at: number | null };
 
-export function ScheduleZone({ zone, disabled }: { zone: Zone; disabled: string | null }) {
+function ScheduleZone({ zone, disabled }: { zone: Zone; disabled: string | null }) {
   const { client, now } = useBusiness();
   const { data, loading, reload, set } = useSchedule(zone);
   const [draft, setDraft] = useState<Daypart[] | null>(null);

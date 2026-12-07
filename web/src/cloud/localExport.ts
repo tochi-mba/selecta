@@ -241,7 +241,7 @@ function start(frozen: MixData, scope: 'current' | 'draft', draft: number | null
   return job;
 }
 
-export type ExportFamily = {
+type ExportFamily = {
   answer: (method: string, route: string, query: URLSearchParams, init?: RequestInit) => Promise<unknown> | undefined;
 };
 

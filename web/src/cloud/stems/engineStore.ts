@@ -76,7 +76,7 @@ export function windowsFrom(prefetch: PrefetchState | null, programme: readonly 
   return windows;
 }
 
-export function snapshotFrom(facts: EngineFacts): StemsSnapshot {
+function snapshotFrom(facts: EngineFacts): StemsSnapshot {
   return { splitter: splitterFrom(facts), windows: windowsFrom(facts.prefetch, facts.programme), metered: facts.metered, role: facts.role };
 }
 

@@ -4,7 +4,7 @@
 // a file that isn't listed here with the same count. Adding one means deciding, here, who owns
 // its sound and how it yields to the one Cloud player (cloudTransport.ts).
 
-export type MediaContext = {
+type MediaContext = {
   /** Path under web/src. */
   file: string;
   /** How many media elements or audio contexts the file creates. */
@@ -42,7 +42,7 @@ export const CLOUD_MEDIA_CONTEXTS: MediaContext[] = [
 ];
 
 /** What counts as making a media context, matched against source with comments removed. */
-export const MEDIA_PATTERNS: RegExp[] = [
+const MEDIA_PATTERNS: RegExp[] = [
   /<audio\b/g,
   /<video\b/g,
   /new\s+Audio\s*\(/g,

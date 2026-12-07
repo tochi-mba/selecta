@@ -15,7 +15,7 @@ import './speakerSwitch.css';
 
 /** Each device's own mark (T-20261130-d2d9): a phone, a tablet, a computer, or a speaker when the
  * holdings do not say (or it is a TV, which plays to a room like one). */
-export function markFor(kind: DeviceKind | undefined): IconName {
+function markFor(kind: DeviceKind | undefined): IconName {
   if (kind === 'phone' || kind === 'tablet') return kind;
   if (kind === 'laptop' || kind === 'desktop') return 'system';
   return 'speaker';

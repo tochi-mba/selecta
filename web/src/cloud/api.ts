@@ -5,7 +5,7 @@ import type { LucyWindows } from './lucyUsage';
 // and the few formatting helpers every Cloud page shares.
 
 export type Allowance = { used: number; limit: number | null; resets_at: number; period: 'day' | 'month' };
-export type LucyTurns = Allowance & { fair_use: boolean; classes: (Allowance & { purpose: string })[] };
+type LucyTurns = Allowance & { fair_use: boolean; classes: (Allowance & { purpose: string })[] };
 export type Usage = {
   storage: { used_bytes: number; committed_bytes: number; reserved_bytes: number; limit_bytes: number; over_by_bytes: number; state: string; over_since: number | null };
   analysis_today: Allowance;
@@ -82,7 +82,7 @@ export function pageShown(account: Pick<Account, 'features'> | null, page: Page)
 }
 
 export const apiOrigin =(import.meta.env.VITE_SELECTA_API_ORIGIN ?? '').replace(/\/$/, '');
-export const OVER_QUOTA = 'over_quota_read_only';
+const OVER_QUOTA = 'over_quota_read_only';
 
 export class CloudError extends Error {
   /** `payload` is the refusal's JSON body, for callers that read more than the message (a crate

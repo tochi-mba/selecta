@@ -4,8 +4,8 @@ import { Icon } from '../ui/Icon';
 import { setNoticeTally, useNoticeTally } from './StatusNotes';
 
 /** The kinds of notice above a Cloud page, most pressing first. */
-export const NOTICE_GROUPS = ['blocking', 'playback', 'progress', 'info'] as const;
-export type NoticeGroup = (typeof NOTICE_GROUPS)[number];
+const NOTICE_GROUPS = ['blocking', 'playback', 'progress', 'info'] as const;
+type NoticeGroup = (typeof NOTICE_GROUPS)[number];
 export type NoticeGroups = Partial<Record<NoticeGroup, ReactNode>>;
 
 /** cloud.page_layout: the notices above a Cloud page, one open at a time.

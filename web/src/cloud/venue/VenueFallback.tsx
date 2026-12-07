@@ -9,7 +9,7 @@ import { FallbackContext, fallbacksFor } from './fallback';
 /** Follow a fallback link inside the app instead of reloading the page. A press with a modifier
  * (new tab, new window) is left to the browser. The router tells the local-first shell; the
  * popstate tells the hosted Cloud shell, which follows the address the same way as Back. */
-export function followInApp(event: MouseEvent<HTMLAnchorElement>, href: string) {
+function followInApp(event: MouseEvent<HTMLAnchorElement>, href: string) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   navigate(href);

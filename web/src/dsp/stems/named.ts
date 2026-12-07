@@ -27,7 +27,7 @@ export type Voice = { startMs: number; endMs: number; sampleRate: number; channe
 /** The stems a device can play from a voice alone: the voice, and the band under it. */
 export const NAMED_STEMS: ReadonlySet<string> = new Set(['vocals', 'band']);
 /** Voices kept in memory at once: both songs of the seam in hand, and one more. */
-export const VOICES_KEPT = 3;
+const VOICES_KEPT = 3;
 
 type StemSource = { song: number | string; role: string; start?: number; duration?: number };
 
@@ -93,7 +93,7 @@ export function voiceSpans(voice: Voice): Span[] {
   return stereoSingingSpans(voice.channels, voice.startMs / 1000, voice.sampleRate);
 }
 
-export type NamedStemsOptions = {
+type NamedStemsOptions = {
   separate: StemSeparator;
   /** The device gate (dsp/stems/deviceGate.ts `stemsRunHere`): no split runs while it says no. */
   canRun: () => { ok: true } | { ok: false; why: string };

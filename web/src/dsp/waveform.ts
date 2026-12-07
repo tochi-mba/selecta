@@ -3,10 +3,10 @@
  * (`analysis/features.py` waveform_peaks): RMS per bin, scaled so the loudest bin is 1. It is a
  * picture of loudness over time, never a claim about sections, beats or energy. */
 
-export const WAVEFORM_BINS = 400;
+const WAVEFORM_BINS = 400;
 /** Samples per channel read between two turns the page gets back, in peaksInSlices. A few
  * milliseconds of work on a slow laptop, so playback's own page work is never held up. */
-export const SLICE_SAMPLES = 1 << 18;
+const SLICE_SAMPLES = 1 << 18;
 
 export type PcmChannels = { numberOfChannels: number; length: number; getChannelData(channel: number): Float32Array };
 

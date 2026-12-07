@@ -7,7 +7,7 @@ import { AvatarDriver, isAvatarUpgraded, type AvatarElement } from './driver';
 import { faceColor, MOOD_TEXT, trickAnnouncement, trickAt, type Mood } from './moods';
 import './lucyFace.css';
 
-export type FaceSize = 'pill' | 'compact' | 'card' | 'peek' | 'stage';
+type FaceSize = 'pill' | 'compact' | 'card' | 'peek' | 'stage';
 
 const PX_BY_SIZE: Record<FaceSize, number> = {
   pill: 24,

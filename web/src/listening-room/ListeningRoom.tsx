@@ -23,7 +23,7 @@ import './listeningRoom.css';
  * server anything. The shell's player keeps the sound while it plays: the room asks for it to be
  * paused first, and stops its own audition if the mix starts again. */
 
-export type ListeningRoomProps = {
+type ListeningRoomProps = {
   workspaceId: string;
   mix: readonly (MixSong & { seam?: { settings: Pair['settings'] } | null })[];
   mixName: string;

@@ -40,7 +40,7 @@ function NumberField({ label, value, min, onChange }: { label: string; value: nu
   );
 }
 
-export function Calculator({ pricing }: { pricing: Pricing }) {
+function Calculator({ pricing }: { pricing: Pricing }) {
   const [venues, setVenues] = useState(1);
   const [zones, setZones] = useState(1);
   const [seats, setSeats] = useState(3);

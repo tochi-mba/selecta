@@ -67,7 +67,7 @@ const MUTED: ReadonlySet<Shown> = new Set(['declined', 'replaced', 'undone', 'ex
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
 /** A song as the card names it: "Rihanna - Umbrella". */
-export function songWords(song: ActionSong | null | undefined): string {
+function songWords(song: ActionSong | null | undefined): string {
   if (!song) return '';
   const title = (song.title ?? '').trim();
   const artist = (song.artist ?? '').trim();
@@ -77,7 +77,7 @@ export function songWords(song: ActionSong | null | undefined): string {
 /** The result's words without their closing "Next up: A - T." when the card says the next song
  * on its own line, so it is named once (`cloud_actions_run._said_next` ends a message with it,
  * for the model). */
-export function withoutNextUp(message: string | null | undefined, next: string): string {
+function withoutNextUp(message: string | null | undefined, next: string): string {
   const said = (message ?? '').trim();
   if (!next) return said;
   const tail = ` Next up: ${next}.`;

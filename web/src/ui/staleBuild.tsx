@@ -48,7 +48,7 @@ function wait(ms: number) {
 
 /** A lazy page that can also be fetched ahead of time. `preload` resolves once the page's code is
  * here; it never rejects, because a page that fails to load says so itself when it is shown. */
-export type PreloadablePage<T extends ComponentType<any>> = LazyExoticComponent<T> & {
+type PreloadablePage<T extends ComponentType<any>> = LazyExoticComponent<T> & {
   preload: () => Promise<void>;
   loaded: () => boolean;
 };

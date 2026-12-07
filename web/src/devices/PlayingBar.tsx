@@ -16,7 +16,7 @@ import './devices.css';
 // pause and skip, and offers Play here (asking first while the other device is online). An
 // iPhone is told plainly to keep the screen on.
 
-export type SongName = (index: number) => string | null;
+type SongName = (index: number) => string | null;
 
 /** The speaker's reported output as the shared PLAYBACK_STATUS vocabulary, or null. */
 export function speakerOutput(session: SessionState | null): PlaybackStatus | null {

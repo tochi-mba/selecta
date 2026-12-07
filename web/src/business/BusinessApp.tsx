@@ -30,14 +30,14 @@ import type { Overview } from './types';
 import { rememberedWorkspace, rememberWorkspace } from './workspace';
 import './business.css';
 
-export const BUSINESS_TOPICS = ['zone.', 'venue.', 'entitlement.', 'business.'];
+const BUSINESS_TOPICS = ['zone.', 'venue.', 'entitlement.', 'business.'];
 const TICK_MS = 10_000;
 const REVEAL_MS = 120;
 const noToken = async () => '';
 
 type Load = 'loading' | 'ready' | 'missing' | 'failed';
 
-export type BusinessAppProps = {
+type BusinessAppProps = {
   api: Api;
   route: BusinessRoute;
   account: Account;

@@ -41,7 +41,7 @@ export type FlagId =
   | keyof typeof cloudAdmin.flags | keyof typeof cloudShell.flags | keyof typeof billing.flags | keyof typeof autopilot.flags
   | keyof typeof business.flags | keyof typeof cloudDevices.flags;
 
-export type FlagSpec = {
+type FlagSpec = {
   area: string;
   label: string;
   about: string;

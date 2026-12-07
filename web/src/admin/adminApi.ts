@@ -11,7 +11,7 @@ export type Reading = { value: number | null; as_of: number | null; age_s: numbe
 export type Metric = Reading & { name: string; labels: Record<string, string> };
 export type Tier = 'safe' | 'careful' | 'dangerous' | 'delayed';
 export type ActionSpec = { id: string; permission: string; tier: Tier; label: string; per_hour: number | null; reverse: string | null; confirm: string | null; reversible: boolean };
-export type RoleInfo = { role: string; title: string; scope: string; expires_at?: number | null; purpose?: string; cannot?: string; issued_by?: string; reason?: string; since?: number };
+type RoleInfo = { role: string; title: string; scope: string; expires_at?: number | null; purpose?: string; cannot?: string; issued_by?: string; reason?: string; since?: number };
 export type Me = {
   user_id: string; email?: string; roles: RoleInfo[]; permissions: string[];
   session: { id: string; expires_at: number; mfa_at?: number };

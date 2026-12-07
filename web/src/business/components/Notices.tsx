@@ -92,7 +92,7 @@ export function SilentZoneAlert({ silent, venues, now, scope, onOpenVenue, steps
 }
 
 /** The single assertive announcement allowed on business pages (D5). */
-export function announceAssertive(words: string) {
+function announceAssertive(words: string) {
   const region = document.getElementById('biz-assertive');
   if (region) { region.textContent = ''; window.setTimeout(() => { region.textContent = words; }, 30); }
   else announce(words);

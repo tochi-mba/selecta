@@ -14,9 +14,9 @@ import { playedWords } from './playedSeams';
 // the From and Into pair, the hand-over bar and the live blend drawing have a song to come from.
 
 /** A hand-over the engine scheduled within this many seconds of a planned seam's start is it. */
-export const SAME_SEAM_S = 0.1;
+const SAME_SEAM_S = 0.1;
 
-export type SeamShown = {
+type SeamShown = {
   position: number;
   songTime: number;
   duration: number;
@@ -50,7 +50,7 @@ export function handoverWindow(records: readonly SeamRecord[], fromIndex: number
 
 /** The name of the move that hand-over really plays, in Up Next's words (playedSeams.ts), or null
  * where the engine fell back to its own fade with no planned seam: no name is made up for that. */
-export function handoverMove(records: readonly SeamRecord[], fromIndex: number, toIndex: number, at: number): string | null {
+function handoverMove(records: readonly SeamRecord[], fromIndex: number, toIndex: number, at: number): string | null {
   const record = playedSeam(records, fromIndex, toIndex, at);
   return record ? playedWords(record.schedule).label : null;
 }

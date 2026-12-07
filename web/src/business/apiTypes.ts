@@ -30,7 +30,7 @@ export type ActivityLine = { id: string; at: number; venue_id: string; zone_id: 
 
 export type VenueStatus = 'active' | 'paused' | 'archived';
 
-export type VenueAddress = { line1?: string; line2?: string; city?: string; postcode?: string; region?: string; [field: string]: string | undefined };
+type VenueAddress = { line1?: string; line2?: string; city?: string; postcode?: string; region?: string; [field: string]: string | undefined };
 
 export type VenueRecord = {
   id: string;

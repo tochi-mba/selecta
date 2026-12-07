@@ -14,7 +14,7 @@ import { askImportCancel, claimImport, followImport, type ImportClaim } from './
 
 export type ImportRunner = (source: ImportSource, onProgress: (e: ImportEvent) => void, signal: AbortSignal) => Promise<ImportSummary>;
 
-export type ImportPhase = 'idle' | 'running' | 'paused' | 'finished' | 'failed';
+type ImportPhase = 'idle' | 'running' | 'paused' | 'finished' | 'failed';
 
 export type ImportSnapshot = {
   phase: ImportPhase;
@@ -152,7 +152,7 @@ export function useImportSession(workspaceId?: string): ImportSnapshot {
 }
 
 /** What the whole app shell reads of the import. */
-export type ImportShellView = Pick<ImportSnapshot, 'phase' | 'batches' | 'summary' | 'registered' | 'total'>;
+type ImportShellView = Pick<ImportSnapshot, 'phase' | 'batches' | 'summary' | 'registered' | 'total'>;
 /** The shell's song count moves at most this often while an import runs. */
 const SHELL_VIEW_EVERY_MS = 1_000;
 

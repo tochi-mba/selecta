@@ -65,7 +65,7 @@ type Discovery = { id?: number; title_a?: string; title_b?: string; status?: str
 /** The newest findings the Selecta server holds, read again whenever its counts change: the songs
  * analysed most recently with their tempo and key, the word connections it returned, and the
  * harmonic matches it kept. A read that fails adds nothing and is not shown as work. */
-export function useLibraryFindings(counts: { analysed?: number; lyrics?: number; ready?: number }): readonly Finding[] {
+function useLibraryFindings(counts: { analysed?: number; lyrics?: number; ready?: number }): readonly Finding[] {
   const { get } = useApi();
   const on = useFlag('library.live_findings');
   const [found, setFound] = useState<readonly Finding[]>([]);

@@ -36,7 +36,7 @@ export function setDataSaverChoice(choice: DataSaverChoice): void {
 
 /** What the browser says of its connection (the Network Information API, which Chrome has and
  * Safari and Firefox do not). */
-export type ConnectionInfo = { saveData?: boolean; effectiveType?: string; type?: string };
+type ConnectionInfo = { saveData?: boolean; effectiveType?: string; type?: string };
 const SLOW = new Set(['slow-2g', '2g', '3g']);
 
 /** A connection to save data on: the browser's own data saver, mobile data, or a slow link. */

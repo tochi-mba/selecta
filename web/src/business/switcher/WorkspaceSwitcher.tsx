@@ -33,7 +33,7 @@ export type SwitcherDevice = {
 type Marks = NonNullable<WorkspaceSummary['marks']>;
 
 /** The light marks per workspace id, from the business list. Never throws. */
-export function useSwitcherMarks(api: Api, enabled: boolean) {
+function useSwitcherMarks(api: Api, enabled: boolean) {
   const [marks, setMarks] = useState<Record<string, { marks: Marks; role?: string }>>({});
   useEffect(() => {
     if (!enabled) { setMarks({}); return; }
@@ -51,7 +51,7 @@ export function useSwitcherMarks(api: Api, enabled: boolean) {
 
 /** Which marks this role may see (S7 matrix): silent counts for managers and above, Needs you for
  * owners and admins, Read only and Pilot for everyone. */
-export function visibleMarks(role: string | undefined, marks: Marks | undefined): string[] {
+function visibleMarks(role: string | undefined, marks: Marks | undefined): string[] {
   if (!marks) return [];
   const manager = role === 'owner' || role === 'admin' || role === 'venue_manager';
   const out: string[] = [];

@@ -19,9 +19,9 @@ import { outputMeter } from './meter';
 /** `from_s`: where in its file this segment starts playing (a song cut by a rendered seam). */
 export type PlayableSegment = Segment & { title?: string; artist?: string; song_index?: number; song_id?: number; from_s?: number };
 
-export const CROSSFADE_S = 8;
-export const DRIFT_S = 2;
-export const FALLBACK_SPACING_S = 3600;
+const CROSSFADE_S = 8;
+const DRIFT_S = 2;
+const FALLBACK_SPACING_S = 3600;
 
 export type LogEntry = {
   kind: 'play' | 'offline_fallback' | 'urgent_update';
@@ -74,7 +74,7 @@ type Deck = {
   startedAt: number;
 };
 
-export type PlayerOptions = {
+type PlayerOptions = {
   /** The saved file for a segment, or null when it isn't saved. */
   blob: (segment: PlayableSegment) => Promise<Blob | null>;
   saved: (segment: PlayableSegment) => boolean;

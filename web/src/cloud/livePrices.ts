@@ -18,7 +18,7 @@ import { useLandingFlags } from './welcome/landingFlags';
  * - "Prices include VAT" is said only when the service says so, which it does only when Stripe
  *   reports every price as tax inclusive.
  * The request carries no sign-in: the route is open to everyone and holds no account data. */
-export type PriceList = {
+type PriceList = {
   prices: PlanPrices;
   /** True only when Stripe reports every price as tax inclusive. */
   includeVat: boolean;
@@ -31,7 +31,7 @@ export type PriceList = {
 };
 
 /** Every extra's built-in amount in pence, by the key the service uses. */
-export const EXTRAS_BUILT_IN: Readonly<Record<string, number>> = Object.fromEntries([
+const EXTRAS_BUILT_IN: Readonly<Record<string, number>> = Object.fromEntries([
   ...STORAGE_ADDONS.flatMap((addon) => [[`${addon.id}.month`, addon.monthPence], [`${addon.id}.year`, addon.yearPence]]),
   ['party_pass', PARTY_PASS.pence],
   ...LUCY_PACK_OFFERS.map((pack) => [`pack.${pack.id}`, pack.pence]),
@@ -48,15 +48,15 @@ export function addonsAt(list: PriceList): StorageAddon[] {
 }
 
 export const BUILT_IN_PRICES: PriceList = { prices: PLAN_PRICES, includeVat: false, source: 'catalogue' };
-export const BUILT_IN_PRICES_V3: PriceList = { prices: PLAN_PRICES_V3, includeVat: false, source: 'catalogue', version: 3 };
+const BUILT_IN_PRICES_V3: PriceList = { prices: PLAN_PRICES_V3, includeVat: false, source: 'catalogue', version: 3 };
 
 /** The built-in list of a catalogue version. */
-export function builtInList(version: number): PriceList {
+function builtInList(version: number): PriceList {
   return version >= 3 ? BUILT_IN_PRICES_V3 : BUILT_IN_PRICES;
 }
 
 /** How long the request may take before the built-in prices are kept. */
-export const PRICES_WAIT_MS = 4000;
+const PRICES_WAIT_MS = 4000;
 
 let shown: PriceList = BUILT_IN_PRICES;
 let asking: Promise<void> | null = null;

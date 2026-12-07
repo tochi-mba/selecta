@@ -19,7 +19,7 @@ export type RemoteSession = SessionState & { programme: NonNullable<SessionState
 export type RemoteEntry = { index: number; songId: number; title: string; artist: string; durationMs: number | null; known: boolean };
 
 /** Previous restarts the song once it is this far in; before that it goes back one. */
-export const PREVIOUS_RESTARTS_AFTER_MS = 3000;
+const PREVIOUS_RESTARTS_AFTER_MS = 3000;
 export const UP_NEXT_SHOWN = 5;
 
 /** The session to steer from here, or null: remote control must be on, another device must be the

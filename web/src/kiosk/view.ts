@@ -10,7 +10,7 @@
 // screen_sleep -> screen_sleep_when_closed.
 
 /** The zone states the server may send. Anything else is dropped. */
-export const ZONE_STATES = [
+const ZONE_STATES = [
   'unpaired', // the manager unpaired this player
   'closed', // outside opening hours
   'empty', // paired zone with no playable songs (D3 Empty)
@@ -25,7 +25,7 @@ export const ZONE_STATES = [
 ] as const;
 export type ZoneState = (typeof ZONE_STATES)[number];
 
-export type KioskSong = { title: string; artist: string };
+type KioskSong = { title: string; artist: string };
 
 export type KioskView = {
   venue_name?: string;
@@ -50,7 +50,7 @@ export type KioskView = {
   closing_fade_s?: number | null;
 };
 
-export const VIEW_FIELDS = [
+const VIEW_FIELDS = [
   'venue_name', 'zone_name', 'state', 'now', 'next', 'opens_at', 'theme', 'screen_sleep_when_closed',
   'burn_in', 'diagnostic_code', 'saved_hours_ahead', 'last_sync_at', 'device_name', 'network',
   'version', 'pins_on', 'closing_fade_s',

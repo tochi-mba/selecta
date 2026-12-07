@@ -50,7 +50,7 @@ function playbackOf(body: Partial<Playback>): Playback | null {
   return { order, position: Number(position), phase, seconds_left: left };
 }
 
-export type AccountPlacements = {
+type AccountPlacements = {
   /** The account's look for this playback, with each placement's transitions asked of this
    * device's studio; null when it is off or can't be had. */
   look: (body: Partial<Playback>) => Promise<Look | null>;

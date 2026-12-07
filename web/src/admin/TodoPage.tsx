@@ -4,7 +4,7 @@ import { AdminRoute, setQuery } from './route';
 import { useConsole } from './safety';
 import { Badge, Problem, Section, Skeleton, words } from './ui';
 
-export type TodoItem = { id: string; title: string; area: string; status: string; priority: string; who: string; created: string; source: string; commit: string; body: string; cut: boolean };
+type TodoItem = { id: string; title: string; area: string; status: string; priority: string; who: string; created: string; source: string; commit: string; body: string; cut: boolean };
 type Answer = { found: boolean; items: TodoItem[]; total: number; counts: Record<string, number>; areas: string[] };
 
 const STATUSES = [['', 'Not done yet'], ['open', 'Open'], ['doing', 'Doing'], ['blocked', 'Blocked'], ['done', 'Done'], ['dropped', 'Dropped']] as const;
@@ -12,7 +12,7 @@ const WHO = [['', 'Anyone'], ['claude', 'Claude'], ['owner', 'The owner'], ['eit
 const TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = { now: 'bad', high: 'warn', normal: 'neutral', later: 'neutral' };
 
 /** The address for the filters, with empty ones left out. */
-export function todoQuery(values: { status?: string; area?: string; who?: string; q?: string }) {
+function todoQuery(values: { status?: string; area?: string; who?: string; q?: string }) {
   return new URLSearchParams(Object.entries(values).filter(([, value]) => value) as [string, string][]).toString();
 }
 

@@ -95,7 +95,7 @@ type Placed = { status: 'ready'; audio: Channels; drift: number } | StretchUnsup
 
 /** `_part_audio`: the part's song placed on the output timeline, before any mixing moves, moved
  * to another key where the part says so (scriptFx.ts `keyMoved`, with `pitch`). */
-export function partAudio(part: Part, source: SourceAudio, count: number, stretcher: Stretcher, pitch?: PitchShifter): Placed {
+function partAudio(part: Part, source: SourceAudio, count: number, stretcher: Stretcher, pitch?: PitchShifter): Placed {
   const placed = placedPart(part, source, count, stretcher);
   if (placed.status !== 'ready' || !part.keyMove) return placed;
   if (!pitch) return { status: 'unsupported_here', reason: EFFECT_WORDS.key_move, implementation: `${rendererId()}+${stretcher.id}` };
@@ -179,7 +179,7 @@ export function applyMoves(part: Part, placed: Channels, lowGain: Float32Array |
 }
 
 /** `_pocket_lag`: the last few milliseconds between the two grids, heard over the overlap. */
-export function pocketLag(script: TransitionScript, placedA: Channels, placedB: Channels, reach = POCKET_REACH): number {
+function pocketLag(script: TransitionScript, placedA: Channels, placedB: Channels, reach = POCKET_REACH): number {
   const lo = Math.trunc(script.overlap[0] * SAMPLE_RATE);
   const hi = Math.trunc(script.overlap[1] * SAMPLE_RATE);
   const count = placedB[0].length;

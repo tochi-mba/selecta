@@ -13,7 +13,7 @@
 
 import { seededRandom } from '../random';
 
-export const SESSION_SCHEMA = 1;
+const SESSION_SCHEMA = 1;
 export const RESULTS_SCHEMA = 'selectadj.listening-room.results/1';
 /** At most this many transitions in one session. */
 export const MAX_TRIALS = 8;
@@ -30,7 +30,7 @@ export type Chooser = 'device' | 'planner_live' | 'planner_made';
 /** The browser engine plays the transition here with these options (cloud.seam_lead's three). */
 export type LiveVariant = { kind: 'live'; id: string; name: string; planAhead: boolean; levels: boolean; patient: boolean; chooser?: Chooser };
 /** A finished recording of the transition at an address. Not played by version 1. */
-export type ClipVariant = { kind: 'clip'; id: string; name: string; url: string; transitionAt?: number };
+type ClipVariant = { kind: 'clip'; id: string; name: string; url: string; transitionAt?: number };
 export type Variant = LiveVariant | ClipVariant;
 
 /** Before cloud.seam_lead: planned 45 s from the end, every song at its own level, impatient analysis. */
@@ -46,7 +46,7 @@ export const PLANNER_LIVE: LiveVariant = { ...AFTER, id: 'planner_live', name: '
 export const PLANNER_MADE: LiveVariant = { ...AFTER, id: 'planner_made', name: 'The planner’s choice, made ahead', chooser: 'planner_made' };
 export const MADE_AHEAD_PAIRS: readonly (readonly [Variant, Variant])[] = [[PLANNER_MADE, DEVICE_CHOICE], [PLANNER_MADE, PLANNER_LIVE]];
 
-export type SongRef = { songId: number; position: number; title: string; artist: string; duration: number };
+type SongRef = { songId: number; position: number; title: string; artist: string; duration: number };
 export type Trial = {
   id: string;
   from: SongRef;
@@ -150,7 +150,7 @@ export function dealLabels(seed: number, variantIds: readonly (readonly [string,
   });
 }
 
-export function newSeed(random: () => number = Math.random): number {
+function newSeed(random: () => number = Math.random): number {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     const made = new Uint32Array(1);
     crypto.getRandomValues(made);
@@ -175,7 +175,7 @@ export function chooseTransitions(mix: readonly MixSong[], playable: (songId: nu
   return [...picked].sort((left, right) => left - right);
 }
 
-export const mixSignature = (mix: readonly { song_id: number }[]): string => mix.map((item) => item.song_id).join(',');
+const mixSignature = (mix: readonly { song_id: number }[]): string => mix.map((item) => item.song_id).join(',');
 
 const songRef = (mix: readonly MixSong[], position: number): SongRef => ({
   songId: mix[position].song_id,
@@ -185,11 +185,11 @@ const songRef = (mix: readonly MixSong[], position: number): SongRef => ({
   duration: mix[position].duration,
 });
 
-export function emptyAnswer(): Answer {
+function emptyAnswer(): Answer {
   return { verdict: null, reasons: [], note: '', replays: { A: 0, B: 0 }, played: {}, failed: null, startSeconds: null, answeredAt: null };
 }
 
-export type NewSession = {
+type NewSession = {
   workspaceId: string;
   mixId: string | null;
   mixName: string;
@@ -362,7 +362,7 @@ export function tally(session: Session): Tally {
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 const PREFIX = 'selecta.listeningRoom';
 export const sessionKey = (workspaceId: string, sessionId: string) => `${PREFIX}.${workspaceId}.session.${sessionId}`;
-export const currentKey = (workspaceId: string) => `${PREFIX}.${workspaceId}.current`;
+const currentKey = (workspaceId: string) => `${PREFIX}.${workspaceId}.current`;
 
 export function saveSession(storage: StorageLike | null, session: Session): boolean {
   if (!storage) return false;
@@ -453,7 +453,7 @@ export function levelWords(played: Played | undefined): string {
   return `Level: ${part('first song', played.levels.from)}, ${part('second song', played.levels.to)}${played.levelLate ? ' (the first song began before its level was ready)' : ''}`;
 }
 
-export type ResultsMeta = { build: string | null; exportedAt?: number };
+type ResultsMeta = { build: string | null; exportedAt?: number };
 
 /** The whole session as a versioned JSON document, A and B resolved. */
 export function resultsJson(session: Session, meta: ResultsMeta) {

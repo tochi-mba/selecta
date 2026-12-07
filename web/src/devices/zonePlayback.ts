@@ -47,8 +47,7 @@ export function heldZoneName(zoneId: string | null, zones: { id: string; name: s
 // Typed calls to the zone playback routes (ADR-0443). A business workspace has one playback
 // session per zone; these mirror the personal /playback routes with the zone in the path. Every
 // call names the organisation's workspace (X-Workspace-ID) through the injected `Api`, the same
-// helper the rest of the cloud app uses. `fetchApi` builds such an `Api` over any fetch, so tests
-// (and pages outside CloudApp) can inject one.
+// helper the rest of the cloud app uses.
 
 export type ZoneSessionState = SessionState & {
   zone_id: string;
@@ -57,8 +56,8 @@ export type ZoneSessionState = SessionState & {
   /** Set while a stand-in speaker (a staff phone or the standby) should hand back. */
   hand_back_to_device_id: string | null;
 };
-export type ZoneSessionView = Omit<SessionView, 'session'> & { session: ZoneSessionState | null };
-export type ZoneSummary = {
+type ZoneSessionView = Omit<SessionView, 'session'> & { session: ZoneSessionState | null };
+type ZoneSummary = {
   zone_id: string;
   zone_name: string;
   venue_id: string;
@@ -68,21 +67,21 @@ export type ZoneSummary = {
   speaker_name: string | null;
   speaker_is_person: boolean;
 };
-export type HeartbeatBody = { device_id: string; song_index: number; offset_ms: number; state?: 'playing' | 'paused' | 'stopped'; seq?: number; mix_revision_id?: string; fence?: number; output_status?: OutputWire; output_verified_at?: number };
+type HeartbeatBody = { device_id: string; song_index: number; offset_ms: number; state?: 'playing' | 'paused' | 'stopped'; seq?: number; mix_revision_id?: string; fence?: number; output_status?: OutputWire; output_verified_at?: number };
 export type HeartbeatAnswer = { outcome: string; position_accepted?: boolean; previous_device_id?: string | null; hand_back_to_device_id?: string | null; playing_zone_id?: string | null; playing_zone_name?: string | null; session: ZoneSessionState; server_time: number; envelope_key?: string | null; delivered?: string[]; missed?: unknown[] };
-export type TakeOverAnswer = { session: ZoneSessionState; previous_device: { id: string; name: string } | null; server_time: number; envelope_key?: string | null; missed?: unknown[] };
-export type ReconnectAnswer = { action: string; session: ZoneSessionState | null; message: string | null; server_time: number; envelope_key?: string | null; delivered?: string[]; missed?: unknown[] };
-export type CommandBody = { device_id: string; command: string; args?: Record<string, unknown>; based_on_seq: number; idempotency_key: string; fence?: number; ttl_seconds?: number };
-export type AckBody = { device_id: string; result: 'applied' | 'unavailable_here'; signature?: string; song_id?: number };
+type TakeOverAnswer = { session: ZoneSessionState; previous_device: { id: string; name: string } | null; server_time: number; envelope_key?: string | null; missed?: unknown[] };
+type ReconnectAnswer = { action: string; session: ZoneSessionState | null; message: string | null; server_time: number; envelope_key?: string | null; delivered?: string[]; missed?: unknown[] };
+type CommandBody = { device_id: string; command: string; args?: Record<string, unknown>; based_on_seq: number; idempotency_key: string; fence?: number; ttl_seconds?: number };
+type AckBody = { device_id: string; result: 'applied' | 'unavailable_here'; signature?: string; song_id?: number };
 
 /** Refusal codes the zone routes answer with. */
-export type ZoneErrorCode =
+type ZoneErrorCode =
   | 'device_in_other_zone' | 'person_speaker_off' | 'zone_paused' | 'stale_command' | 'confirm_needed'
   | 'not_found' | string;
 
 /** A refused zone call. `code` is the server's code (404 with none becomes `not_found`);
  * `zoneId` is the other zone for `device_in_other_zone`. */
-export class ZonePlaybackError extends Error {
+class ZonePlaybackError extends Error {
   constructor(message: string, readonly status: number, readonly code: ZoneErrorCode | undefined, readonly zoneId: string | null = null, readonly payload?: unknown) {
     super(message);
     this.name = 'ZonePlaybackError';
@@ -90,7 +89,7 @@ export class ZonePlaybackError extends Error {
 }
 
 const enc = encodeURIComponent;
-export const ZONE_ROUTES = {
+const ZONE_ROUTES = {
   list: '/zones/playback',
   session: (zoneId: string, deviceId: string) => `/zones/${enc(zoneId)}/playback/session?device_id=${enc(deviceId)}`,
   action: (zoneId: string, name: 'heartbeat' | 'take-over' | 'reconnect' | 'commands' | 'hand-back') => `/zones/${enc(zoneId)}/playback/${name}`,
@@ -114,26 +113,6 @@ export function toZoneError(problem: unknown): ZonePlaybackError {
   const zoneId = typeof detail.zone_id === 'string' ? detail.zone_id : null;
   const message = typeof detail.message === 'string' ? detail.message : (raw.message || statusWords(status));
   return new ZonePlaybackError(message, status, code, zoneId, raw.payload);
-}
-
-/** An `Api` over a given fetch: JSON in and out, X-Workspace-ID set, refusals thrown with
- * `status`, `code` and `payload` like CloudApp's helper. */
-export function fetchApi(fetchImpl: typeof fetch, base = '/api', headers: Record<string, string> = {}): Api {
-  return async <T,>(path: string, init: RequestInit = {}, workspaceId?: string): Promise<T> => {
-    const sent = new Headers(init.headers);
-    for (const [name, value] of Object.entries(headers)) sent.set(name, value);
-    if (workspaceId) sent.set('X-Workspace-ID', workspaceId);
-    if (init.body && !sent.has('Content-Type')) sent.set('Content-Type', 'application/json');
-    const response = await fetchImpl(`${base}${path}`, { ...init, headers: sent });
-    const payload = response.status === 204 ? null : await response.json().catch(() => null); // a body that is not JSON reads as empty; the status below decides
-    if (!response.ok) {
-      const detail = detailOf(payload);
-      const code = typeof detail.code === 'string' ? detail.code : undefined;
-      const message = typeof detail.message === 'string' ? detail.message : statusWords(response.status);
-      throw new ZonePlaybackError(message, response.status, code ?? (response.status === 404 ? 'not_found' : undefined), typeof detail.zone_id === 'string' ? detail.zone_id : null, payload);
-    }
-    return payload as T;
-  };
 }
 
 /** The zone playback calls for one organisation workspace. Every refusal is a ZonePlaybackError. */

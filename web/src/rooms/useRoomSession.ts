@@ -64,8 +64,8 @@ let openRoom: string | null | undefined;
 /** The open room's requests as last read, for every place that lists them (the Rooms page and
  * the Requests drawer show the same rows from this one copy). `done` is what left the accepted
  * list since this browser started watching, newest first: added to the mix or let go. */
-export type RoomDone = RoomAsk & { at: number };
-export type RoomLive = { id: string; name: string; code: string | null; inbox: RoomAsk[]; coming: RoomAsk[]; done: RoomDone[] };
+type RoomDone = RoomAsk & { at: number };
+type RoomLive = { id: string; name: string; code: string | null; inbox: RoomAsk[]; coming: RoomAsk[]; done: RoomDone[] };
 type RoomRead = { room: { id: string; name: string }; code: string | null; inbox: RoomAsk[]; coming_up: RoomAsk[] };
 const DONE_KEPT = 12;
 let liveRoom: RoomLive | null = null;
@@ -128,7 +128,7 @@ type Countable = { room_name?: string; room_request_id?: string; browser_note?: 
  * holds the song (the browser family marks that `searching`). A row waiting on another device
  * (its file is elsewhere, or a folder needs choosing again) is counted apart. Rows without a
  * browser note (local mode) are always actionable. */
-export const actionableHere = (row: Countable) => !row.browser_note || row.stage === 'searching';
+const actionableHere = (row: Countable) => !row.browser_note || row.stage === 'searching';
 
 /** The accepted room requests, split by whether the host can add them now. A request can be
  * added once the browser's own Requests list holds its row (matched by the room request's id)

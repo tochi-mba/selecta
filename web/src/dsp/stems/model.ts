@@ -87,7 +87,7 @@ export function stemPartUrl(url: string, index: number): string {
   return `${url}.part${index}`;
 }
 
-export type StemModelFailure = 'not_published' | 'checksum' | 'storage_full' | 'network' | 'unavailable';
+type StemModelFailure = 'not_published' | 'checksum' | 'storage_full' | 'network' | 'unavailable';
 
 export type StemModelState =
   | { kind: 'absent'; partialBytes?: number }

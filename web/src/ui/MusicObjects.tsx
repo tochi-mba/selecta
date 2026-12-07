@@ -84,7 +84,7 @@ export function MixSignature({ items, compact = false }: { items: Pick<MixItem, 
   );
 }
 
-export type SeamFamily = 'cut' | 'overlap' | 'effect' | 'words' | 'stems' | 'unknown';
+type SeamFamily = 'cut' | 'overlap' | 'effect' | 'words' | 'stems' | 'unknown';
 
 /** The type of a *known* musical move, never inferred from its title or from arbitrary analysis. */
 export function seamFamily(move: string | null | undefined): SeamFamily {

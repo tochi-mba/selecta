@@ -69,7 +69,7 @@ export function encodeStems(planes: Float32Array[], sampleRate: number): Uint8Ar
   return bytes;
 }
 
-export interface DecodedStems {
+interface DecodedStems {
   sampleRate: number;
   planes: Float32Array[];
 }
@@ -112,7 +112,7 @@ export interface StemSet {
   stems: Record<StemName, [Float32Array, Float32Array]>;
 }
 
-export function toStemSet(planes: Float32Array[], sampleRate: number, window: Pick<StemWindow, 'startMs' | 'endMs'>, implementation = STEM_MODEL.implementation): StemSet | null {
+function toStemSet(planes: Float32Array[], sampleRate: number, window: Pick<StemWindow, 'startMs' | 'endMs'>, implementation = STEM_MODEL.implementation): StemSet | null {
   if (planes.length !== STEM_MODEL.stems.length * 2) return null;
   const stems = {} as Record<StemName, [Float32Array, Float32Array]>;
   STEM_MODEL.stems.forEach((name, index) => {

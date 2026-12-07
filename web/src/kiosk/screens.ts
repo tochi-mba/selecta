@@ -13,9 +13,9 @@ function clamp(tag: string, className: string, text: string, props: Record<strin
   return h(tag, { className: `${className} k-clamp`, title: text, ...props }, text);
 }
 
-export type PairingProps = { code: string | null; deviceName: string; origin?: string; onDone?: () => void };
+type PairingProps = { code: string | null; deviceName: string; origin?: string; onDone?: () => void };
 
-export function KioskPairing({ code, deviceName, origin, onDone }: PairingProps): HTMLElement {
+function KioskPairing({ code, deviceName, origin, onDone }: PairingProps): HTMLElement {
   const qr = h('div', { className: 'k-qr' });
   if (code) {
     const link = pairLink(origin ?? (typeof location === 'undefined' ? '' : location.origin), code);
@@ -34,7 +34,7 @@ export function KioskPairing({ code, deviceName, origin, onDone }: PairingProps)
     code ? qr : null);
 }
 
-export function KioskTapToStart(onTap: () => void): HTMLElement {
+function KioskTapToStart(onTap: () => void): HTMLElement {
   return h('section', { className: 'k-screen k-tap', 'data-screen': 'needs_tap' },
     h('h1', { className: 'k-visually-hidden' }, C.tapToStart),
     h('button', { type: 'button', className: 'k-tap-button', id: 'k-tap', onclick: onTap }, C.tapToStart),
@@ -45,25 +45,25 @@ function message(kind: string, words: string, ...extra: (Node | null)[]): HTMLEl
   return h('section', { className: `k-screen k-message k-${kind}`, 'data-screen': kind }, h('h1', { className: 'k-big' }, words), ...extra);
 }
 
-export function KioskClosed(opensAt: string | null, sleep: boolean): HTMLElement {
+function KioskClosed(opensAt: string | null, sleep: boolean): HTMLElement {
   const node = message('closed', opensAt ? C.closedAt(opensAt) : C.closedSoon);
   if (sleep) node.dataset.sleep = 'allowed';
   return node;
 }
 
-export function KioskStarting(): HTMLElement {
+function KioskStarting(): HTMLElement {
   return message('starting', C.starting, h('div', { className: 'k-progress', role: 'progressbar', 'aria-label': C.starting }, h('span', {})));
 }
 
-export function KioskPaused(): HTMLElement {
+function KioskPaused(): HTMLElement {
   return message('paused', C.paused);
 }
 
-export function KioskProblem(code: string): HTMLElement {
+function KioskProblem(code: string): HTMLElement {
   return message('problem', C.backShortly, h('p', { className: 'k-code-small', 'data-code': code }, C.codeFor(code)));
 }
 
-export function KioskUpdating(): HTMLElement {
+function KioskUpdating(): HTMLElement {
   return message('updating', C.updating);
 }
 
@@ -75,7 +75,7 @@ function savedMark(): HTMLElement {
 }
 
 /** `roomCode`: the zone's rotating on-screen request code (ADR-0451), when on-screen mode is on. */
-export function KioskPlaying(view: KioskView, saved: boolean, roomCode: string | null = null): HTMLElement {
+function KioskPlaying(view: KioskView, saved: boolean, roomCode: string | null = null): HTMLElement {
   const where = [view.venue_name, view.zone_name].filter(Boolean).join(' · ');
   const now = view.now;
   const next = view.next;
@@ -91,7 +91,7 @@ export function KioskPlaying(view: KioskView, saved: boolean, roomCode: string |
     saved ? savedMark() : null);
 }
 
-export type RenderContext = { deviceName: string; pairingCode: string | null; onTap: () => void; onDonePairing?: () => void; roomCode?: string | null };
+type RenderContext = { deviceName: string; pairingCode: string | null; onTap: () => void; onDonePairing?: () => void; roomCode?: string | null };
 
 export function renderScreen(screen: KioskScreen, view: KioskView, ctx: RenderContext): HTMLElement {
   switch (screen.kind) {

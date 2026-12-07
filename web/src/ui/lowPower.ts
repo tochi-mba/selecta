@@ -36,7 +36,7 @@ export function struggling(deltas: readonly number[]): boolean {
   return slow / real.length >= SLOW_SHARE;
 }
 
-export type LowPowerLevel = 'lite' | 'auto';
+type LowPowerLevel = 'lite' | 'auto';
 
 let level: LowPowerLevel | null = null;
 const listeners = new Set<() => void>();

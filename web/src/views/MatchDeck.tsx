@@ -7,7 +7,7 @@ import { CoverArt } from './CoverArt';
  * chords share and how far one is moved, the chord pills that light bar by bar while the audition
  * plays, and the Yes, Skip and No bar. Each page keeps its own audio and its own requests. */
 
-export type DeckSong = { id: number; title: string; artist: string; camelot?: string | null; bpm?: number | null };
+type DeckSong = { id: number; title: string; artist: string; camelot?: string | null; bpm?: number | null };
 
 /** A transposition as the fewest semitones up or down, as the audition plays it (chord_answers.signed). */
 export function signedShift(transpose: number): number {

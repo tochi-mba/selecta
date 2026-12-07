@@ -23,7 +23,7 @@ export const BEATS_TIER3_RECORD_ID = 'bf-tier3-beat-this-2026-11-26';
 export const BEATS_LICENCE_RECORD: string | null = BEATS_TIER3_RECORD_ID;
 
 /** Where the file is served on SelectaDJ's own site: `/models/beat-this/<id>/<sha256>.onnx`. */
-export function beatModelUrl(origin = typeof location !== 'undefined' ? location.origin : ''): string {
+function beatModelUrl(origin = typeof location !== 'undefined' ? location.origin : ''): string {
   return `${origin.replace(/\/+$/, '')}${record.path}`;
 }
 

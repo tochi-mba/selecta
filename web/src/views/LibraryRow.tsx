@@ -32,7 +32,7 @@ export type LibraryRowActions = {
   removeUnbacked?: (song: LibrarySong) => void;
 };
 
-export type LibraryRowProps = {
+type LibraryRowProps = {
   song: LibrarySong;
   page: number;
   actions: LibraryRowActions;

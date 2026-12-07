@@ -27,7 +27,7 @@ type Trace = {
   free_room?: { state: 'available' | 'in_use' | 'used'; room_id: string | null; ended_at: number | null; words: string } | null;
 };
 
-export type FlagAction = 'kill_switch' | 'off_for_tier' | 'off_for_users' | 'rollout' | 'schedule';
+type FlagAction = 'kill_switch' | 'off_for_tier' | 'off_for_users' | 'rollout' | 'schedule';
 const ACTIONS: { id: FlagAction; label: string }[] = [
   { id: 'kill_switch', label: 'Off for everyone' },
   { id: 'off_for_tier', label: 'Off for a tier' },

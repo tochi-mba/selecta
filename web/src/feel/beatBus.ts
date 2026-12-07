@@ -30,7 +30,7 @@ export type BeatKind = 'ring' | 'edge' | 'row' | 'glow' | 'bars';
 
 type Animated = 'transform' | 'opacity';
 
-export type MusicMotion = {
+type MusicMotion = {
   /** The only properties the keyframes touch (a test holds this to transform and opacity). */
   properties: readonly Animated[];
   /** The longest the pulse lasts; it is also held under one beat. */
@@ -47,7 +47,7 @@ const fixed = (value: number) => String(Math.round(value * 1000) / 1000);
  * the same scaleY at rest, so a cancelled pulse lands exactly where the sheet already is. */
 export const BAR_REST = 0.3;
 /** The most an edge or glow may brighten on a beat. */
-export const MAX_LIFT = 0.5;
+const MAX_LIFT = 0.5;
 
 /** Each kind's pulse. Transform and opacity only, so every one is compositor work. */
 export const MUSIC_MOTIONS: Record<BeatKind, MusicMotion> = {
@@ -586,7 +586,7 @@ export function startBeatBus(next: PlayerLike): () => void {
 }
 
 /** Halt the bus and let the player go; registered targets stay registered and at rest. */
-export function stopBeatBus() {
+function stopBeatBus() {
   halt();
   player = null;
   source = null;

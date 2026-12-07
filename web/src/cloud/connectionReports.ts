@@ -20,16 +20,16 @@ import { ConnectionState, getConnection, subscribe } from './connection';
 // carry the sign-in header every Cloud API route needs. A refusal (the flag off for the account,
 // or the rate limit) drops that batch; a 403 stops reports for this page.
 
-export const CONNECTION_REPORTS_FLAG = 'cloud.connection_reports';
+const CONNECTION_REPORTS_FLAG = 'cloud.connection_reports';
 export const BATCH_WAIT_MS = 10_000;
-export const MAX_EPISODES = 20;
+const MAX_EPISODES = 20;
 const MAX_HELD = MAX_EPISODES * 2;
 
 type Kind = 'unreachable' | 'offline';
 export type Episode = { kind: Kind; lasted_ms: number; ended: 'back' | 'open'; ago_s: number };
 type Held = { kind: Kind; lasted_ms: number; ended: 'back' | 'open'; at: number };
 /** Sends one report body; `keepalive` when the page is going away. */
-export type SendReport = (body: string, keepalive: boolean) => Promise<unknown>;
+type SendReport = (body: string, keepalive: boolean) => Promise<unknown>;
 
 /** Start reporting this tab's connection episodes. Returns the stop. */
 export function startConnectionReports(send: SendReport, now: () => number = Date.now): () => void {

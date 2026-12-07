@@ -13,9 +13,9 @@ import { noteListening, type ListeningEvent } from './taste';
 // device could not play (it never started), or another device taking over. "Heard" is the time
 // that really played: the song's clock moving with the wall clock, never a jump.
 
-export const EARLY_SKIP_SECONDS = 30;
+const EARLY_SKIP_SECONDS = 30;
 /** The share of a song that counts as heard to the end; mixes blend out before the last bar. */
-export const COMPLETE_SHARE = 0.6;
+const COMPLETE_SHARE = 0.6;
 /** A song's clock may run this far ahead of the wall clock and still be listening. */
 const SLACK_SECONDS = 1.5;
 /** Ahead by more than this at once, and it is a jump. */
@@ -23,7 +23,7 @@ const JUMP_SECONDS = 5;
 /** A song with no known length counts as complete after this long. */
 const UNKNOWN_LENGTH_SECONDS = 120;
 
-export type HeardState = { phase: string; position: number; songTime: number; duration: number };
+type HeardState = { phase: string; position: number; songTime: number; duration: number };
 
 type Following = {
   position: number; songId: number; nextId: number | null; heard: number; last: number; at: number;

@@ -16,14 +16,14 @@ const DRAG_FROM = 6;
 /** The band at the top and bottom of the screen where a carried song scrolls the list. */
 const EDGE = 72;
 
-export type StoryDrag = { from: number; to: number; offset: number };
+type StoryDrag = { from: number; to: number; offset: number };
 
 /** Safari doesn't focus a button it was pressed with, so the sheet wouldn't know where to send focus
  * back to when it closes. The button takes focus itself first. */
 export const takeFocus = (event: { currentTarget: HTMLElement }) => event.currentTarget.focus({ preventScroll: true });
 
 /** What a transition says on the list: what will happen, in a few words, and its state. */
-export function connectorWords(item: MixItem, previous: MixItem, names: Record<string, string>, live: boolean, played: PlayedSeam | undefined, cloudStatus?: CloudPrepared) {
+function connectorWords(item: MixItem, previous: MixItem, names: Record<string, string>, live: boolean, played: PlayedSeam | undefined, cloudStatus?: CloudPrepared) {
   const seam = item.seam;
   const words = storySeamWords(seam, names, previous.title, live, played, cloudStatus);
   const chosen = seam?.settings.move ?? 'auto';

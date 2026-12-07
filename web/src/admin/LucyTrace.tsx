@@ -13,7 +13,7 @@ type TraceStep = {
   output: { kind: string | null; type: string | null; count: number | null } | null;
   notices: number; error: boolean; skipped: boolean; reused: boolean; started_ms: number; duration_ms: number;
 };
-export type TracePlan = {
+type TracePlan = {
   plan: number; kind: string; deployment: string | null; tier: string | null; request_class: string | null;
   slice: string; ok: boolean; duration_ms: number; tokens_in: number; tokens_out: number; cost_usd: number;
   steps: TraceStep[]; issues: { code: string }[];
@@ -24,7 +24,7 @@ export const TRACE_NEEDS = 'support.diagnostics.read';
 
 const KIND_WORDS: Record<string, string> = { plan: 'written by the model', builtin: 'built-in planner, no model', rerun: 'card rerun, no model' };
 
-export function planLine(plan: TracePlan): string {
+function planLine(plan: TracePlan): string {
   const parts = [
     KIND_WORDS[plan.kind] ?? plan.kind,
     plan.deployment ? `model ${plan.deployment}` : '',

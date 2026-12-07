@@ -145,7 +145,7 @@ export const PICKED_LIVE = 'SelectaDJ picks the move from the audio as the mix p
 
 /** A seam's move and the words the editor shows before it plays: the member's chosen move, or
  * SelectaDJ picking, or (with cloud.browser_moves off) the browser's plain blend. */
-export function seamPlan(recipe: Recipe, position: number): { move: string; label: string; why: string } {
+function seamPlan(recipe: Recipe, position: number): { move: string; label: string; why: string } {
   if (!browserMovesOn()) return { move: 'blend', label: 'Browser blend', why: WORKED_OUT_LIVE };
   const chosen = recipe.seams.find((seam) => seam.into === position)?.settings?.move;
   const move = chosen && chosen in BROWSER_MOVE_WORDS ? chosen : defaultBrowserMove();

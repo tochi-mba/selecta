@@ -27,7 +27,7 @@ import './uploadPage.css';
 // workspace agrees to the current wording once, before anything is sent, and the server refuses a
 // plan without it. An organisation confirms its own statement for each batch (ADR-0449).
 
-export type UploadPageProps = {
+type UploadPageProps = {
   api: Api;
   workspaceId: string;
   /** A business venue the songs are for; none for the member's own library. */

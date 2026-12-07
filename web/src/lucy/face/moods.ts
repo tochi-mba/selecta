@@ -22,8 +22,8 @@ export type Mood =
   | 'failed'
   | 'disconnected';
 
-export const TRICKS = ['surprise', 'love', 'random', 'inspect', 'angry'] as const;
-export type Trick = (typeof TRICKS)[number];
+const TRICKS = ['surprise', 'love', 'random', 'inspect', 'angry'] as const;
+type Trick = (typeof TRICKS)[number];
 
 /** How long a finished turn outcome stays lit before settling back to idle. */
 export const OUTCOME_MS = 4000;
@@ -37,7 +37,7 @@ export function faceColor(root: Element | null = typeof document === 'undefined'
 
 export type FaceOutcome = { kind: 'done' | 'failed' | 'blocked'; at: number };
 
-export interface MoodInput {
+interface MoodInput {
   enabled: boolean;
   awake: boolean;
   stream: StreamState | 'idle';

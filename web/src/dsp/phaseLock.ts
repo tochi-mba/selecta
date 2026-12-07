@@ -30,13 +30,13 @@ export const KICK_BAND_HZ = 150;
 /** One envelope frame. */
 const HOP_SECONDS = 0.001;
 /** Lags searched each way. Past this the grids disagree by more than a phase error can explain. */
-export const MAX_LAG_MS = 80;
+const MAX_LAG_MS = 80;
 /** A normalised correlation below this means no shared kick to lock on (a break, no drums). */
 export const MIN_MATCH = 0.3;
 /** Bars read at each edge of the overlap, at most. */
 const WINDOW_BARS = 4;
 
-export const PHASE_LOCK_IMPLEMENTATION = 'phase-lock-v1';
+const PHASE_LOCK_IMPLEMENTATION = 'phase-lock-v1';
 
 /** What was measured on a seam, kept on its record so ratings can be read against real timing. */
 export interface PhaseNote {
@@ -151,7 +151,7 @@ export function measureSeam(schedule: SeamSchedule, from: PcmLike, to: PcmLike, 
 
 /** B's timing moved by `shiftSeconds` (its own seconds) at `pivot` and its tempo scaled by
  * `tempoScale`, so the scripted seam lands where the audio says. */
-export function correctedTiming(b: TrackTiming, pivot: number, shiftSeconds: number, tempoScale: number): TrackTiming {
+function correctedTiming(b: TrackTiming, pivot: number, shiftSeconds: number, tempoScale: number): TrackTiming {
   const spacing = 1 / tempoScale;
   return {
     ...b,

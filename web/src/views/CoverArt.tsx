@@ -99,7 +99,7 @@ export function decodes(src: string): Promise<boolean> {
   });
 }
 
-export type SongArt = { small: string | null; large: string | null; hue: number | null };
+type SongArt = { small: string | null; large: string | null; hue: number | null };
 const NO_ART: SongArt = { small: null, large: null, hue: null };
 
 /** A song's own cover from this device, for any component: `song` is its content hash, or its

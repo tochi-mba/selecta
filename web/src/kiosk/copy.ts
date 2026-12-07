@@ -54,7 +54,7 @@ export const KIOSK_COPY = {
 
 /** What a manager's phone opens from the QR, with the code (T-20261129-50ea, business.pair_page):
  * it finds the venue and fills the code in. With that flag off it opens SelectaDJ itself. */
-export const PAIR_PATH = '/pair';
+const PAIR_PATH = '/pair';
 /** The QR's address for a code. */
 export const pairLink = (origin: string, code: string) => `${origin}${PAIR_PATH}?code=${encodeURIComponent(code)}`;
 /** The kiosk-flags guide for managers (ADR-0445 setup guide), linked from Tap to start. */

@@ -17,13 +17,13 @@ import type { RenderedClip } from '../dsp/seams';
 export const joinSamples = (rate: number): number => Math.trunc(SEAM_FADE_SECONDS * rate);
 /** A join whose clip side differs from the native side by more than this share of the native
  * level is not the same audio: a different decode, or a clip placed in the wrong spot. */
-export const JOIN_TOLERANCE = 0.5;
+const JOIN_TOLERANCE = 0.5;
 /** Below this level a join is quiet enough that nothing can click there. */
 const QUIET = 1e-4;
 
 /** Context times of everything a rendered seam schedules, from A's origin (`base`: the time A's
  * sample 0 plays, `startedAt - offset`). */
-export type RenderedJoins = {
+type RenderedJoins = {
   /** The clip's first sample plays here, over A's sample `aStartSample`. */
   clipAt: number;
   /** A fades from 1 here to 0 at `clipAt + ramp`, and stops just after. */
@@ -75,7 +75,7 @@ type Song = { length: number; sampleRate: number; numberOfChannels: number; getC
 
 /** How far the clip's side of a join is from the native song's side, as a share of the native
  * level; 0 for two quiet sides, Infinity for a quiet native side under a loud clip. */
-export function joinMismatch(clip: readonly Float32Array[], clipFrom: number, song: Song, songFrom: number, level: number, count: number): number {
+function joinMismatch(clip: readonly Float32Array[], clipFrom: number, song: Song, songFrom: number, level: number, count: number): number {
   let error = 0;
   let native = 0;
   let loud = 0;

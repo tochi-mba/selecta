@@ -34,11 +34,11 @@ import { deviceRenderOn, type DeviceStudio } from './deviceStudio';
  */
 
 /** The account's list and the candidates together may take this long; a slower answer is late. */
-export const PAIR_WITHIN_MS = 10_000;
+const PAIR_WITHIN_MS = 10_000;
 /** A planned exit this close to where A is playing is too late to prepare well. */
 export const LATE_GUARD_SECONDS = 8;
 /** How far down the ranked list to look for a move the live engine plays as planned. */
-export const CANDIDATES_TRIED = 24;
+const CANDIDATES_TRIED = 24;
 /** A schedule must start this close to the planner's exit to count as the planner's. */
 const AT_EXIT_SECONDS = 0.15;
 
@@ -74,7 +74,7 @@ export type AccountSeamAsk = {
   toLevel?: number;
 };
 
-export type AccountSeamSources = {
+type AccountSeamSources = {
   request: Request;
   workspaceId: string;
   /** The account's song id of the file playing at a mix position from this device's own files,
@@ -92,7 +92,7 @@ export type AccountSeamSources = {
 
 /** A song's timing from its measured beat grid, for the live engine, which counts bars in fours:
  * null for a song in another meter. */
-export function measuredTiming(facts: SongFacts, seconds: number): TrackTiming | null {
+function measuredTiming(facts: SongFacts, seconds: number): TrackTiming | null {
   if (!facts.row || !facts.arrays || facts.row.beats_per_bar !== BEATS_PER_BAR) return null;
   return {
     beats: Array.from(facts.arrays.beats),

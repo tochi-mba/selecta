@@ -4,7 +4,7 @@ import { bytes } from './api';
 import { clock } from './hosted/hostedWords';
 
 /** One finished export the account still keeps (GET /api/stored/exports, hosted_export.py). */
-export type StoredExport = { id: string; created_at: number; size_bytes: number | null; seconds: number | null; expires_at: number | null; url: string | null };
+type StoredExport = { id: string; created_at: number; size_bytes: number | null; seconds: number | null; expires_at: number | null; url: string | null };
 
 const day = (epochSeconds: number) => new Date(epochSeconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 

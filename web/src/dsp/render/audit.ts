@@ -17,19 +17,19 @@ import { arange, argmax, f32, interp, meanF32, percentile, pyRound } from './npy
 import type { AuditFacts } from './repair';
 import { Curve, type Part, SAMPLE_RATE, type TransitionScript } from './script';
 
-export const BEAT_LIMIT_MS = 20.0;
-export const MIN_BEATS_MEASURED = 4;
-export const MIN_NUDGE_MS = 5.0;
-export const MAX_NUDGE_SPREAD_MS = 30.0;
-export const VOCAL_OVERLAP_LIMIT = 2.0;
-export const QUIET_LIMIT_SECONDS = 1.2;
-export const MIN_ENERGY_RATIO = 0.22;
-export const ENTRY_LEVEL_LIMIT_DB = 2.5;
+const BEAT_LIMIT_MS = 20.0;
+const MIN_BEATS_MEASURED = 4;
+const MIN_NUDGE_MS = 5.0;
+const MAX_NUDGE_SPREAD_MS = 30.0;
+const VOCAL_OVERLAP_LIMIT = 2.0;
+const QUIET_LIMIT_SECONDS = 1.2;
+const MIN_ENERGY_RATIO = 0.22;
+const ENTRY_LEVEL_LIMIT_DB = 2.5;
 /** `ENTRY_SHAPED_LEAST_SECONDS`: the least of A, read before a shaped exit, the entry level measures. */
 export const ENTRY_SHAPED_LEAST_SECONDS = 0.4;
-export const LEVEL_FALL_LIMIT_DB = 3.5;
-export const TRUE_PEAK_LIMIT_DB = -1.0;
-export const LOW_CLASH_LIMIT = 0.15;
+const LEVEL_FALL_LIMIT_DB = 3.5;
+const TRUE_PEAK_LIMIT_DB = -1.0;
+const LOW_CLASH_LIMIT = 0.15;
 export const STRETCH_LIMIT = 0.08;
 
 export interface Check {
@@ -61,7 +61,7 @@ const check = (name: string, passed: boolean, value: number, limit: number, unit
   detail,
 });
 
-export const reportPassed = (report: AuditReport): boolean => report.checks.every((item) => item.passed);
+const reportPassed = (report: AuditReport): boolean => report.checks.every((item) => item.passed);
 
 /** `audit_facts`: whether it passed, and each failed check's name, value, limit and fix. */
 export function auditFacts(report: AuditReport): AuditFacts {
@@ -85,7 +85,7 @@ function sliceMax(values: Float32Array, from: number, to: number): number {
 }
 
 /** `_beat_differences`: how many ms later A's beats land than B's, beat by beat. */
-export function beatDifferences(rendered: Rendered): number[] {
+function beatDifferences(rendered: Rendered): number[] {
   const script = rendered.script;
   const period = script.meta.period as number;
   const [start, end] = script.overlap;

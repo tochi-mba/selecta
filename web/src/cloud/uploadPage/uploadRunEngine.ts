@@ -136,7 +136,7 @@ function judge(problem: unknown): Verdict {
 }
 
 /** An organisation's upload statement, from a refused plan (ADR-0449 BZ-0449-04). */
-export function attestationOf(problem: unknown): Attestation | null {
+function attestationOf(problem: unknown): Attestation | null {
   const value = (problem ?? {}) as { code?: string; payload?: unknown };
   const payload = (value.payload ?? {}) as { detail?: unknown };
   const detail = (payload.detail ?? payload) as { code?: string; statement?: unknown; statement_version?: unknown };

@@ -18,7 +18,7 @@ const SESSION = (() => {
 
 const seconds = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.round(value * 10) / 10) : 0);
 
-export function recordListening(songId: number, event: ListeningEventKind, heard: number, position: number): void {
+function recordListening(songId: number, event: ListeningEventKind, heard: number, position: number): void {
   try {
     if (typeof fetch !== 'function' || !Number.isFinite(songId) || !flagOn('lucy.listening_history')) return;
     void fetchBytes('/listening/events', {

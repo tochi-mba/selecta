@@ -7,8 +7,8 @@
 // nothing is marked and the bars stand still.
 
 export type Beat = { bpm: number; since: number };
-export type BeatTiming = { period: number; delay: number };
-export const MOST_PER_SECOND = 3;
+type BeatTiming = { period: number; delay: number };
+const MOST_PER_SECOND = 3;
 const HIT_SHARE = 0.3;
 const RESYNC_S = 0.04;
 

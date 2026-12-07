@@ -30,8 +30,8 @@ export { ConsentForm };
 type Interval = 'month' | 'year';
 type Paid = 'standard' | 'premium';
 /** What the plan picker starts on: the cheaper plan, billed monthly. */
-export const DEFAULT_PLAN: Paid = 'standard';
-export const DEFAULT_INTERVAL: Interval = 'month';
+const DEFAULT_PLAN: Paid = 'standard';
+const DEFAULT_INTERVAL: Interval = 'month';
 
 // The prices come from the one list the landing page reads too (usePriceList: the built-in
 // prices.ts at once, Stripe's own when `billing.live_prices` is on and they differ), so the plan
@@ -146,7 +146,7 @@ const lucyByLevel = (account: Account) => Boolean(account.usage?.lucy_windows);
  * One that keeps songs in its cloud library is not, uploads on or not: switched to On this device
  * with songs still uploaded, its cards still say Cloud storage, as the meter beside them shows it
  * in use (T-20261129-5d34). */
-export function sellsLocalFirst(account: Account) {
+function sellsLocalFirst(account: Account) {
   return account.experience?.local_first === true && !holdsHostedStorage(account);
 }
 
@@ -337,7 +337,7 @@ function CheckoutSummary({ plan, price, interval, headline }: { plan: PlanCard; 
   );
 }
 
-export function CheckoutStatus({ phase, account }: { phase: CheckoutPhase; account: Account }) {
+function CheckoutStatus({ phase, account }: { phase: CheckoutPhase; account: Account }) {
   if (phase === 'idle') return null;
   const words = {
     confirming: 'Confirming your payment…',

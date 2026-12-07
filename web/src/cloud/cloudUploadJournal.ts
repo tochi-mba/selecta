@@ -17,7 +17,7 @@ export type UploadOutcome =
   | 'permission_again'
   | 'removed';
 
-export type UploadRowState = 'waiting' | 'planned' | 'done';
+type UploadRowState = 'waiting' | 'planned' | 'done';
 
 export type UploadRow = {
   songId: number;
@@ -54,7 +54,7 @@ export type UploadRow = {
 
 export type UploadStopWhy = 'quota' | 'grant' | 'consent';
 
-export type UploadMeta = {
+type UploadMeta = {
   key: 'run';
   paused: boolean;
   /** "Upload now on mobile data" was pressed for this run. */
@@ -66,13 +66,13 @@ export type UploadMeta = {
   cancelled: boolean;
 };
 
-export const EMPTY_META: UploadMeta = Object.freeze({ key: 'run', paused: false, meteredOk: false, wifiWait: false, stopped: null, startedAt: null, cancelled: false });
+const EMPTY_META: UploadMeta = Object.freeze({ key: 'run', paused: false, meteredOk: false, wifiWait: false, stopped: null, startedAt: null, cancelled: false });
 
 const VERSION = 1;
 const SONGS = 'songs';
 const META = 'meta';
 
-export function uploadJournalName(workspaceId: string): string {
+function uploadJournalName(workspaceId: string): string {
   if (!workspaceId) throw new Error('An upload journal needs the workspace it belongs to.');
   return `selecta-cloud-uploads-${encodeURIComponent(workspaceId)}`;
 }

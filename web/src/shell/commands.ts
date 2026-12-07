@@ -123,7 +123,7 @@ export type CommandPlace = { id: string; label: string; path: string; about?: st
  * own places, help, the glossary, theme and motion, and, when it has a player of its own, play and
  * pause and the next song. Nothing here reads or changes a mix, a draft, a request or the library on
  * a server, so no command is offered that would fail for want of one. */
-export type ServerFreeContext = {
+type ServerFreeContext = {
   places: readonly CommandPlace[];
   theme: Theme;
   motion: Motion;

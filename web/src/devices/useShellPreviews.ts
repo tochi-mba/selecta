@@ -15,7 +15,7 @@ import { showToast } from '../ui/toasts';
 
 type ShellPlayer = { state: { phase: string }; togglePause: () => Promise<void> };
 
-export const PREVIEW_ELSEWHERE_WORDS = 'A preview is playing in another tab, so the mix paused here. Press Play to carry on.';
+const PREVIEW_ELSEWHERE_WORDS = 'A preview is playing in another tab, so the mix paused here. Press Play to carry on.';
 
 export function useShellPreviews({ player, speaking, playing }: {
   player: ShellPlayer;

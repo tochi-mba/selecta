@@ -15,7 +15,7 @@ import type { Position, Speaker } from '../devices/usePlaybackDevice';
 //
 // The next heartbeat carries the new position, so every remote follows what really plays.
 
-export type SpeakerProblem = (message: string) => void;
+type SpeakerProblem = (message: string) => void;
 
 export function recoveringSpeaker(
   audio: HTMLAudioElement,

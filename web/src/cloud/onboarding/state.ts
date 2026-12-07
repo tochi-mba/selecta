@@ -40,7 +40,7 @@ export type SpineState = {
 
 export const FRESH: SpineState = { version: 1, step: 'connect', outcomes: {} };
 
-export const STORAGE_PREFIX = 'selecta.onboarding.';
+const STORAGE_PREFIX = 'selecta.onboarding.';
 export const storageKey = (workspaceId: string) => `${STORAGE_PREFIX}${workspaceId}`;
 
 export type KeyValue = { getItem(key: string): string | null; setItem(key: string, value: string): void };

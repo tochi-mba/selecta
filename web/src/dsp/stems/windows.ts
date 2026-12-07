@@ -5,11 +5,11 @@
  * well under two minutes of audio. Windows are whole milliseconds so cache keys are stable.
  */
 
-export const TAIL_WINDOW_S = 60;
+const TAIL_WINDOW_S = 60;
 export const HEAD_WINDOW_S = 45;
 
 /** `named`: a window a transition script names for a stem part (named.ts). */
-export type StemWindowRole = 'tail' | 'head' | 'named';
+type StemWindowRole = 'tail' | 'head' | 'named';
 
 export interface StemWindow {
   role: StemWindowRole;

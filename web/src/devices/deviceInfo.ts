@@ -5,7 +5,7 @@
 // iPadOS 13+ reports itself as a Mac, so a Mac with a touch screen counts as an iPad.
 
 export type DeviceKind = 'laptop' | 'desktop' | 'phone' | 'tablet' | 'tv';
-export type Capabilities = { can_play_audio: boolean; wake_lock: boolean; ios: boolean; ios_home_screen: boolean };
+type Capabilities = { can_play_audio: boolean; wake_lock: boolean; ios: boolean; ios_home_screen: boolean };
 export type BrowserFacts = {
   userAgent: string;
   platform?: string;

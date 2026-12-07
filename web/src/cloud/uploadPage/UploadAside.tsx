@@ -85,7 +85,7 @@ function nextBatch<T>(left: T[], size: number): T[] {
   return left.splice(Math.max(0, left.length - size), size);
 }
 
-export type Leftovers = {
+type Leftovers = {
   sessions: UploadSession[];
   /** Every upload the server holds open, this list's own included: a chosen song that matches
    * one only carries on, and its Cloud storage is already set aside (T-20261129-fd56). */

@@ -18,7 +18,7 @@ const ORG_ROLES: Role[] = ['admin', 'venue_manager', 'staff', 'viewer'];
 const MANAGER_ROLES: Role[] = ['staff', 'viewer'];
 
 /** The roles this person may hand out (nobody grants a role broader than their own). */
-export function invitableRoles(role: Role): Role[] {
+function invitableRoles(role: Role): Role[] {
   if (role === 'owner' || role === 'admin') return ORG_ROLES;
   if (role === 'venue_manager') return MANAGER_ROLES;
   return [];

@@ -13,7 +13,7 @@ import { useFeelPart } from '../rooms/feelHooks';
 /** How long the move stays said on the remote before the line goes back to the speaker alone. */
 export const MOVED_MS = 3200;
 
-export type SpeakerMove = { from: string; to: string; at: number };
+type SpeakerMove = { from: string; to: string; at: number };
 
 /** The last real change of speaker, for MOVED_MS; null otherwise. The first read only learns
  * where the music is, and a speaker going away (no speaker) is not a move. */

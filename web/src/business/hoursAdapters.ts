@@ -6,7 +6,7 @@ import type { OpeningSpan, WeekHours } from './types';
 
 const DAYS: (keyof WeekHours)[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
-export type HoursPeriod = { id: string; zone_id: string | null; weekday: number; opens: string; closes: string; all_day: boolean };
+type HoursPeriod = { id: string; zone_id: string | null; weekday: number; opens: string; closes: string; all_day: boolean };
 export type HourException = { id: string; zone_id: string | null; date: string; until: string | null; closed: boolean; periods: [string, string][]; repeat_yearly: boolean; note: string };
 export type HoursAnswer = { time_zone: string; closing_mode?: 'natural' | 'exact'; periods: HoursPeriod[]; exceptions: HourException[] };
 export type HolidaySuggestion = { date: string; closed: boolean; note: string };
@@ -58,12 +58,12 @@ export type UsageAnswer = {
   lucy: Record<string, Meter & { remaining: number; resets_at: number }>;
   venues: { venue_id: string; name: string; entitled: boolean; pilot: boolean; storage_bytes: number; zones: Meter; render: { zone_id: string; cpu_used_s: number; cpu_budget_s: number; skipped: number }[] }[];
 };
-export type ZoneMonthRow = {
+type ZoneMonthRow = {
   venue_id: string; venue_name: string; zone_id: string;
   scheduled_minutes: number; playing_minutes: number; silent_minutes: number; unknown_minutes: number; excluded_minutes: number;
   transitions: number; transitions_ready: number; continuity: number | null; readiness: number | null; credit_percent: number; computed_at: number;
 };
-export type CreditProposal = { id: string; venue_id: string; month: string; percent: number; amount_minor: number; currency: string; state: 'proposed' | 'approved' | 'rejected' };
+type CreditProposal = { id: string; venue_id: string; month: string; percent: number; amount_minor: number; currency: string; state: 'proposed' | 'approved' | 'rejected' };
 export type SloAnswer = { organisation_id: string; month: string; targets: { continuity: number; readiness: number }; zones: ZoneMonthRow[]; credits: CreditProposal[] };
 
 /** Decimal gigabytes as people read them: "18.4 GB". */

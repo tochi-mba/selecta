@@ -46,7 +46,7 @@ export interface StretchReady {
   outputFrames: number;
 }
 
-export type StretchResult = StretchReady | StretchUnsupported;
+type StretchResult = StretchReady | StretchUnsupported;
 
 /** Frame geometry for a sample rate: half frame (synthesis hop), frame and search tolerance. */
 export function stretchGeometry(sampleRate: number): { hop: number; frame: number; tolerance: number } {
@@ -92,7 +92,7 @@ function bestShift(guide: Float32Array, nominal: number, natural: number, hop: n
 }
 
 /** A tempo ratio that changes over the output: `outputSeconds` from the start of the result. */
-export type TempoCurve = (outputSeconds: number) => number;
+type TempoCurve = (outputSeconds: number) => number;
 
 /** The curve of a held-then-eased ramp (stretchLimits.ts StretchRamp). */
 export function rampCurve(ramp: StretchRamp): TempoCurve {

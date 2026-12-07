@@ -81,7 +81,7 @@ export function Durability() {
 /** What each plan is for, in one line (cloud.welcome_prices, T-20261126-012b). The paid lines are
  * the plan cards' own (Billing.tsx PLAN_JOBS); Free is the whole auto DJ, because no plan gates the
  * transitions (billing/plans.py lists only Rooms and Lucy's deep plan as Premium's own). */
-export const PLAN_FOR: Record<PlanId, { icon: IconName; line: string }> = {
+const PLAN_FOR: Record<PlanId, { icon: IconName; line: string }> = {
   free: { icon: 'music', line: 'The full auto DJ on your own music.' },
   standard: { icon: 'mic', line: 'Your own DJ, planning with you.' },
   premium: { icon: 'users', line: 'Host the night: guests request, you stay in charge.' },
@@ -133,7 +133,7 @@ export type Period = 'month' | 'year';
 
 /** What each v3 plan is for, in one line: Free's is the strip's own, Plus and Pro the plan cards'
  * job lines (cloud/billingPlans.ts V3_JOBS), so the two pages say the same thing. */
-export const DUAL_PLAN_FOR: Record<PlanId, { icon: IconName; line: string }> = {
+const DUAL_PLAN_FOR: Record<PlanId, { icon: IconName; line: string }> = {
   free: PLAN_FOR.free,
   standard: { icon: 'mic', line: `${V3_JOBS.standard}.` },
   premium: { icon: 'users', line: `${V3_JOBS.premium}.` },

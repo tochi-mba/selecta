@@ -31,17 +31,17 @@ import { voiceLoudnessAround } from './voice';
 
 export const CELLS = 8;
 /** `CLOSE_TEMPO`, `MIN_GRID` and word_blend's key reach in arrange.py `why_it_cant`. */
-export const ARRANGE_RULE: MoveRule = { label: 'strip and land', maxTempoGap: 0.045, minGrid: 0.8, maxKeyDistance: 2 };
+const ARRANGE_RULE: MoveRule = { label: 'strip and land', maxTempoGap: 0.045, minGrid: 0.8, maxKeyDistance: 2 };
 /** studio.py `OVERLAP_BARS`, at least arrange.py `SHORTEST_OVERLAP`. */
-export const ARRANGE_BARS = [16, 12] as const;
+const ARRANGE_BARS = [16, 12] as const;
 /** studio.py `EDGE_SECONDS`: each square change ramps this far either side of its boundary. */
-export const CELL_EDGE_SECONDS = 0.012;
-export const VOICE_STOPS = [3, 4, 5, 6] as const;
-export const FAR_FROM_MIDDLE_COST = 0.15;
+const CELL_EDGE_SECONDS = 0.012;
+const VOICE_STOPS = [3, 4, 5, 6] as const;
+const FAR_FROM_MIDDLE_COST = 0.15;
 
 export type Shape = Record<StemSide, Record<StemName, readonly number[]>>;
 
-export const STRIP_AND_LAND: Shape = {
+const STRIP_AND_LAND: Shape = {
   a: {
     vocals: [1, 1, 1, 1, 0, 0, 0, 0],
     drums: [1, 1, 0, 0, 0, 0, 0, 0],
@@ -57,7 +57,7 @@ export const STRIP_AND_LAND: Shape = {
 };
 
 /** studio.py `_lane_gain`: a lane's level over the overlap, with short edges at each change. */
-export function cellPoints(cells: readonly number[], start: number, seconds: number): GainPoint[] {
+function cellPoints(cells: readonly number[], start: number, seconds: number): GainPoint[] {
   const step = seconds / CELLS;
   const points: GainPoint[] = [[start, cells[0]]];
   for (let index = 1; index < CELLS; index += 1) {

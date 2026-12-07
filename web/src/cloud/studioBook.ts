@@ -26,7 +26,7 @@ const SMALL_HEAP_BYTES = 1.5 * 1024 * 1024 * 1024;
 
 /** What the browser measures of its own memory, where it says: `navigator.deviceMemory` and
  * Chromium's `performance.memory.jsHeapSizeLimit`. Never who the browser is. */
-export type MemorySignals = { deviceMemory?: number; heapLimit?: number };
+type MemorySignals = { deviceMemory?: number; heapLimit?: number };
 
 function measuredSignals(): MemorySignals {
   const nav = typeof navigator !== 'undefined' ? (navigator as unknown as { deviceMemory?: number }) : undefined;

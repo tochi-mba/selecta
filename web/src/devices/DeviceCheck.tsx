@@ -13,7 +13,7 @@ export function showsDeviceCheck(features: Record<string, boolean> | undefined) 
   return features?.[DEVICE_CHECK_FLAG] === true;
 }
 
-export type DeviceCheckStep = { id: string; task: string; text: string };
+type DeviceCheckStep = { id: string; task: string; text: string };
 
 export const DEVICE_CHECK_STEPS: DeviceCheckStep[] = [
   { id: 'transfer', task: 'SC-0415-03', text: 'With a laptop and a phone on this account, press Play here on the other device, including mid-crossfade. Only one plays at any moment.' },
@@ -23,7 +23,7 @@ export const DEVICE_CHECK_STEPS: DeviceCheckStep[] = [
   { id: 'seams', task: 'SC-0399-02', text: 'Play a mix across at least three seams in this browser. Each hand-off sounds tight, with no echo, gap or flam.' },
 ];
 
-export type CheckFacts = BrowserFacts & { sampleRate?: number; cacheStorage?: boolean };
+type CheckFacts = BrowserFacts & { sampleRate?: number; cacheStorage?: boolean };
 
 export function deviceRecord(facts: CheckFacts, results: Record<string, 'pass' | 'fail' | undefined>, notes: string, when: Date) {
   const kind = deviceKind(facts);

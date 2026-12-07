@@ -20,7 +20,7 @@ export const PEAK_CEILING_DB = -1;
  * a near-silent file is raised at most 24 dB, never by its whole distance from the target. */
 export const GAIN_RANGE_DB = [-60, 24] as const;
 /** A measurement that takes longer than this is given up on; the song plays at 1. */
-export const LEVEL_TIMEOUT_MS = 20_000;
+const LEVEL_TIMEOUT_MS = 20_000;
 
 /** Local mode's gain rule, in decibels, as `level_db` in src/selecta/analysis/song.py: held
  * inside `GAIN_RANGE_DB`, and 0 when the song's loudness or peak is not a finite number (silence

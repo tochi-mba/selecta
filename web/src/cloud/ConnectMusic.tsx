@@ -77,7 +77,7 @@ export type ConnectMusicHandle = {
  * empty Library's first step; `status` shows only what is happening or needs the member (progress,
  * an interrupted import, results, files that failed, lapsed permissions), for a page whose header
  * holds the buttons. */
-export type ConnectMusicVariant = 'card' | 'hero' | 'status';
+type ConnectMusicVariant = 'card' | 'hero' | 'status';
 
 export const ConnectMusic = forwardRef<ConnectMusicHandle, {
   /** Asks with full /api paths, as the media importer does. */

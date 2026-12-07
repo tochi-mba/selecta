@@ -70,15 +70,15 @@ export const BEATS_PER_BAR = 4;
 /** `_FADE_SHARE` in src/selecta/styles/blend.py. */
 export const BLEND_FADE_SHARE = 0.65;
 /** filter_sweep's gain share of the overlap. */
-export const SWEEP_FADE_SHARE = 0.35;
+const SWEEP_FADE_SHARE = 0.35;
 /** `_DECLICK` in src/selecta/styles/exits.py. */
 export const CUT_DECLICK_SECONDS = 0.008;
 /** Without a stretch the two beat grids drift apart; an overlap may drift at most this much. */
-export const MAX_DRIFT_BEATS = 0.125;
+const MAX_DRIFT_BEATS = 0.125;
 /** A default exit leaves this much of A after the overlap ends. */
-export const TAIL_GUARD_SECONDS = 2;
+const TAIL_GUARD_SECONDS = 2;
 /** An overlap ends at least this long before A's own end. */
-export const SEAM_ROOM_GUARD_SECONDS = 0.5;
+const SEAM_ROOM_GUARD_SECONDS = 0.5;
 const BAR_CHOICES = [32, 16, 8, 4, 2, 1];
 
 /** Every move a recipe can name (src/selecta/styles/__init__.py all_recipes), plus 'blend'. */
@@ -136,7 +136,7 @@ export interface ScriptRequest {
 }
 
 /** Half/double time: tempos an octave apart within this share play on the slower song's pulse. */
-export const FOLD_TOLERANCE = 0.03;
+const FOLD_TOLERANCE = 0.03;
 /** Tempos this close are one pulse, whatever octave either song's estimate doubts. */
 const SAME_PULSE = 0.08;
 
@@ -213,14 +213,14 @@ export const LOOP_ROLL_LIVE_REASON = 'this device cannot repeat a song while it 
 /** No family in local mode gets an overlap shorter than this: every rated 4-bar one was disliked. */
 export const AUTO_MIN_BARS = 8;
 /** Below this tempo gap the grids barely drift, so nothing is stretched. */
-export const MIN_STRETCH_GAP = 0.0005;
+const MIN_STRETCH_GAP = 0.0005;
 /** After the overlap, stretched B eases back to its own tempo over this many of its beats
  * (styles/timing.py RAMP_BEATS), or SETTLE_BEATS when the gap is within SETTLED_GAP. */
-export const STRETCH_RAMP_BEATS = 16;
-export const SETTLED_GAP = 0.002;
-export const SETTLE_BEATS = 8;
+const STRETCH_RAMP_BEATS = 16;
+const SETTLED_GAP = 0.002;
+const SETTLE_BEATS = 8;
 /** tempo_ramp's longer ease (styles/blend.py RAMP_LONG_BEATS). */
-export const TEMPO_RAMP_BEATS = 32;
+const TEMPO_RAMP_BEATS = 32;
 /** Native B must still have this much audio left after the handover. */
 const HANDOVER_ROOM_SECONDS = 1;
 /** Exits sit on a phrase line of the beat grid, this many bars apart. */
@@ -413,7 +413,7 @@ function stretchable(request: ScriptRequest): boolean {
 /** B's stretched entry for an overlap from `start` to `end` that B enters at `entry`: held at
  * A's tempo through the overlap, eased back over `rampBeats` of B's own beats, then handed to
  * native B. Null when B's window is past the stretch limits or B ends before the handover. */
-export function entryStretch(a: TrackTiming, b: TrackTiming, start: number, end: number, entry: number, rampBeats: number): SeamStretch | null {
+function entryStretch(a: TrackTiming, b: TrackTiming, start: number, end: number, entry: number, rampBeats: number): SeamStretch | null {
   const ratio = a.tempo.bpm / b.tempo.bpm;
   const beatB = 60 / b.tempo.bpm;
   const hold = end - start;

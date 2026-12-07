@@ -4,11 +4,11 @@
 // everyone is away until their pages reconnect. Times are measured against the server's `now`,
 // so a host whose clock is off still reads "last seen 5 min ago" correctly.
 
-export type PresenceGuest = { id: string; nickname: string; status: string; last_seen_at?: number; online?: boolean };
-export type PresenceScreen = { id: string; label: string; last_seen_at: number | null; online: boolean };
+type PresenceGuest = { id: string; nickname: string; status: string; last_seen_at?: number; online?: boolean };
+type PresenceScreen = { id: string; label: string; last_seen_at: number | null; online: boolean };
 
 /** Away longer than this and a guest moves into the collapsed "Left or away" group. */
-export const GONE_AFTER_S = 30 * 60;
+const GONE_AFTER_S = 30 * 60;
 
 export function ago(seconds: number): string {
   const s = Math.max(0, seconds);
@@ -24,7 +24,7 @@ export function clockTime(epoch: number): string {
   return `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
 }
 
-export type GuestGroups<G extends PresenceGuest> = { here: G[]; away: G[]; gone: G[] };
+type GuestGroups<G extends PresenceGuest> = { here: G[]; away: G[]; gone: G[] };
 
 /** Guests still in the room (active or waiting to be let in), split by presence. */
 export function groupGuests<G extends PresenceGuest>(guests: G[], now: number): GuestGroups<G> {

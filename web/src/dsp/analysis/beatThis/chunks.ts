@@ -12,7 +12,7 @@ export const BEAT_CHUNK = 1500;
 export const BEAT_BORDER = 6;
 export const UNPREDICTED = -1000;
 
-export interface BeatChunk {
+interface BeatChunk {
   /** First frame of the chunk in song frames; negative for the first chunk's zero padding. */
   start: number;
   /** Frames the model sees: real frames, plus zero frames where the chunk passes either end. */

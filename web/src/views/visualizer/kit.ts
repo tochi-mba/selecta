@@ -11,7 +11,7 @@ export type Brush = {
   ink?: string;
 };
 
-export type Particle = { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number; colour: 0 | 1 | 2 };
+type Particle = { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number; colour: 0 | 1 | 2 };
 
 /** Per-style memory between frames. Every entry is built from measured features only. */
 export type VisualState = {

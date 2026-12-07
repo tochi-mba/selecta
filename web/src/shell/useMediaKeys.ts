@@ -5,7 +5,7 @@ import { bindMediaSession, syncMediaSession } from '../audio/mediaSession';
 import type { NowState } from '../player';
 
 /** The transport the keyboard's and the OS's media keys drive. */
-export type MediaKeysPlayer = Parameters<typeof bindMediaSession>[1];
+type MediaKeysPlayer = Parameters<typeof bindMediaSession>[1];
 
 /** The media keys (play/pause, next, previous, seek) and what the OS shows as playing, for whichever
  * shell owns the player: the local app, the local-first shell, or hosted Cloud with a player of its

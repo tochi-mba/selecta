@@ -41,11 +41,11 @@ import { neededWindows } from './windows';
  * (cloud/plannerMoves.ts: exits.py throws A's last sung word into a delay). */
 export const NEEDS_WORDS: ReadonlySet<string> = new Set(['delay_throw']);
 /** A script's stems may take the time left less this, so the fallback cut can still be made. */
-export const STEM_RESERVE_MS = 20_000;
+const STEM_RESERVE_MS = 20_000;
 /** A clip may be at most this much louder than the louder of the songs around it. */
-export const LOUDER_ALLOWED_DB = 2;
+const LOUDER_ALLOWED_DB = 2;
 /** ...and at least this much as loud as the quieter, or it is close to silence. */
-export const QUIETER_ALLOWED_DB = 20;
+const QUIETER_ALLOWED_DB = 20;
 /** How much native song either side of the clip its loudness is compared with. */
 const NEIGHBOUR_SECONDS = 10;
 
@@ -80,7 +80,7 @@ export type MakerStems = {
 export type HeardSpans = { from: number; to: number; spans: readonly Span[] };
 
 /** The windows a take split, by `windowKey`, with the voice of each. */
-export type SplitVoices = ReadonlyMap<string, { window: NamedWindow; voice: Voice }>;
+type SplitVoices = ReadonlyMap<string, { window: NamedWindow; voice: Voice }>;
 
 export type MakerInput = {
   options: readonly RankedOption[];
@@ -109,7 +109,7 @@ export type MakerInput = {
 };
 
 /** One option as it went: rendered (its kept take's facts), or stepped over and why. */
-export type TakeRecord = { option: number | 'fallback'; move: string; facts: AuditFacts | null; skipped?: string; tightened?: boolean; ms: number };
+type TakeRecord = { option: number | 'fallback'; move: string; facts: AuditFacts | null; skipped?: string; tightened?: boolean; ms: number };
 
 export type MadeSeam = {
   status: 'clip';
@@ -189,7 +189,7 @@ export function cannotRender(script: TransitionScript, move: string, a: SongAudi
 }
 
 /** The script with each part at the level its song plays at here. */
-export function atLevels(script: TransitionScript, a: SongAudio, b: SongAudio): TransitionScript {
+function atLevels(script: TransitionScript, a: SongAudio, b: SongAudio): TransitionScript {
   const level = (part: Part): Part => ({ ...part, facts: { ...part.facts, gainDb: dbOf(part.source.song === a.songId ? a.level : b.level) } });
   return { ...script, a: level(script.a), b: level(script.b), extras: script.extras.map(level) };
 }
@@ -205,7 +205,7 @@ export function tightened(script: TransitionScript, offset: number): TransitionS
 /** The windows of the two decoded songs this script reads, stereo at 44,100 Hz, made for this
  * call alone. Decoded songs at another device rate (e.g. 48,000 Hz) have only the needed windows
  * cleanly resampled into 44,100 Hz so rendering works on every sound card. */
-export function sourcesFor(script: TransitionScript, a: SongAudio, b: SongAudio, voices?: SplitVoices): RenderSeamSource[] {
+function sourcesFor(script: TransitionScript, a: SongAudio, b: SongAudio, voices?: SplitVoices): RenderSeamSource[] {
   return neededWindows(script).map(({ ref, from, to }) => {
     const song = ref.song === a.songId ? a.audio : b.audio;
     if (ref.role === 'stem') {
@@ -297,7 +297,7 @@ const songChannels = (song: SongAudio['audio']): Float32Array[] => Array.from({ 
 const decibels = (value: number): number => 20 * Math.log10(Math.max(value, 1e-9));
 
 /** Whether the clip is much louder or quieter than the native songs it joins, at their levels. */
-export function loudnessProblem(clip: readonly Float32Array[], a: SongAudio, aStart: number, b: SongAudio, bEnd: number): string | null {
+function loudnessProblem(clip: readonly Float32Array[], a: SongAudio, aStart: number, b: SongAudio, bEnd: number): string | null {
   const rate = a.audio.sampleRate || SAMPLE_RATE;
   const span = Math.round(NEIGHBOUR_SECONDS * rate);
   const before = decibels(rms(songChannels(a.audio), aStart - span, aStart, a.level));

@@ -3,10 +3,10 @@
  * and this browser decide the same way from the same ranked options and audit facts. */
 
 export const MAX_REPAIRS = 4;
-export const MAX_PER_MOVE = 2;
+const MAX_PER_MOVE = 2;
 
 /** How far past its limit a check may land and still count as a near miss. */
-export const NEAR_MISS: Readonly<Record<string, number>> = { 'beat alignment': 20.0, 'level fall': 3.0, 'entry level': 1.5 };
+const NEAR_MISS: Readonly<Record<string, number>> = { 'beat alignment': 20.0, 'level fall': 3.0, 'entry level': 1.5 };
 
 export const BEAT_CHECK = 'beat alignment';
 
@@ -16,7 +16,7 @@ export const TIGHTEN = 'tighten';
 export const KEEP = 'keep';
 export const FALLBACK = 'fallback';
 
-export const RULE_SCHEMA = 1;
+const RULE_SCHEMA = 1;
 const TAG = '$type';
 
 type NumberJson = number | { [TAG]: 'float'; value: string };
@@ -46,7 +46,7 @@ function readInt(value: unknown): number {
 }
 
 /** One check that did not pass. */
-export interface FailedCheck {
+interface FailedCheck {
   name: string;
   value: number;
   limit: number;
@@ -59,7 +59,7 @@ export interface AuditFacts {
 }
 
 /** A cue: bar, time, kind, quality, vocal-free bars (every field of `Cue`, in order). */
-export type CueFields = [number, number, string, number, number];
+type CueFields = [number, number, string, number, number];
 
 export interface Option {
   move: string;
@@ -75,7 +75,7 @@ export interface Attempted {
   audit: AuditFacts | null;
 }
 
-export interface RepairStep {
+interface RepairStep {
   action: string;
   option: number | null;
   take: number | null;
@@ -176,11 +176,11 @@ export function takeStep(first: AuditFacts, second: AuditFacts | null = null): R
 
 // --- JSON forms, as repair.py writes and reads them ---------------------------------------
 
-export function failedCheckToJson(check: FailedCheck): object {
+function failedCheckToJson(check: FailedCheck): object {
   return { name: check.name, value: writeNumber(check.value), limit: writeNumber(check.limit), fix: check.fix };
 }
 
-export function failedCheckFromJson(data: Record<string, unknown>): FailedCheck {
+function failedCheckFromJson(data: Record<string, unknown>): FailedCheck {
   return { name: String(data.name), value: readNumber(data.value), limit: readNumber(data.limit), fix: data.fix === undefined || data.fix === null ? null : (data.fix as string) };
 }
 

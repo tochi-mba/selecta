@@ -3,7 +3,7 @@ import { accountMeasured, answerWithin, askWithin, planningOn, type Request } fr
 import { ORDER_NEEDS, ORDER_WITHIN_MS, orderBody, planReplaced, type OrderChoices } from './accountOrder';
 import { rememberFeel } from './mixFeel';
 
-export type PlayableLike = { id: number; title: string; playable: boolean; never?: boolean };
+type PlayableLike = { id: number; title: string; playable: boolean; never?: boolean };
 
 export type IdeasPlanner = {
   /** The account's cards for these songs; none when planning is off or can't be had. */
@@ -13,7 +13,7 @@ export type IdeasPlanner = {
 };
 
 /** The most song ids named explicitly before letting the server scan the full workspace catalogue. */
-export const IDEAS_MOST = 5_000;
+const IDEAS_MOST = 5_000;
 
 /** The songs an idea is planned over: playable here, measured in the account, keeping pinned start/end. */
 export function ideaSongs(

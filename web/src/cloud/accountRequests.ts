@@ -16,7 +16,7 @@ export const accountRequestsOn = accountMixesOn;
 /** A waiting request as the account's `GET /requests` lists it (the fields used here). */
 export type AccountRequest = { id: number; song_id: number; available: number };
 
-export type AccountRequests = {
+type AccountRequests = {
   /** Every waiting request of the account, oldest first. */
   list: () => Promise<AccountRequest[]>;
   /** Ask for a song; asking again for a waiting one changes nothing. */

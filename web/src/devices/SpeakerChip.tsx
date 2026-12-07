@@ -8,7 +8,7 @@ import './speakerSwitch.css';
 // away. Its words come from speakerSwitch.ts; it never says anything the session has not.
 
 /** What a screen reader hears after the sentence: what the button does. */
-export const CHOOSE = 'Choose where the music plays';
+const CHOOSE = 'Choose where the music plays';
 
 export function SpeakerChip({ words, variant, open, underWay, onOpen }: {
   words: ChipWords;

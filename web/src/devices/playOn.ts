@@ -25,7 +25,7 @@ export const START_ANSWER_EVENT = 'selecta-start-answer';
  * usable for this attempt; the rule moves on. */
 export const START_ASK_WAIT_MS = 8_000;
 /** How long "Starting on {device}" may stand before the asker stops claiming even that. */
-export const STARTING_WAIT_MS = 20_000;
+const STARTING_WAIT_MS = 20_000;
 /** B14: how long the asker waits for that tap before saying the device didn't answer. */
 export const TAP_WAIT_MS = 60_000;
 

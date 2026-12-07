@@ -29,12 +29,12 @@ export interface StemSeparateRequest {
   model: StemModelRef;
 }
 
-export interface StemCancelRequest {
+interface StemCancelRequest {
   type: 'cancel';
   id: number;
 }
 
-export type StemWorkerRequest = StemSeparateRequest | StemCancelRequest;
+type StemWorkerRequest = StemSeparateRequest | StemCancelRequest;
 
 export type StemWorkerResponse =
   | { type: 'progress'; id: number; done: number; total: number }

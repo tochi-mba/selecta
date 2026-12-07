@@ -45,7 +45,7 @@ export type OfferFacts = {
 };
 
 export const FIRST_VISIT_QUIET_MS = 60_000;
-export const MAX_DISMISSALS = 2;
+const MAX_DISMISSALS = 2;
 /** A long import: it has run this long, or has this many files. */
 export const LONG_IMPORT_MS = 90_000;
 export const LONG_IMPORT_FILES = 300;
@@ -63,7 +63,7 @@ export function decideOffer(moment: InstallMoment, facts: OfferFacts, memory: Mo
   return 'show';
 }
 
-export type MomentSignals = { importHere: boolean; importMs: number; importTotal: number | null; handoffHeard: boolean; roomOpen: boolean };
+type MomentSignals = { importHere: boolean; importMs: number; importTotal: number | null; handoffHeard: boolean; roomOpen: boolean };
 
 /** The moments that have arrived, most pressing first. */
 export function dueMoments(signals: MomentSignals): InstallMoment[] {
@@ -94,7 +94,7 @@ export function offerWords(moment: InstallMoment, how: 'prompt' | 'home_screen')
   return WORDS[moment][how];
 }
 
-export const NOT_INSTALLED_WORDS = 'Not installed. You can install SelectaDJ later from the browser menu.';
+const NOT_INSTALLED_WORDS = 'Not installed. You can install SelectaDJ later from the browser menu.';
 
 const MEMORY_KEY = 'selecta.install.moments';
 const MOMENTS: readonly InstallMoment[] = ['import', 'played', 'room'];

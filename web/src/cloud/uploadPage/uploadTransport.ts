@@ -11,7 +11,7 @@ export type Put = (url: string, body: Blob, signal: AbortSignal | undefined, onP
 
 const aborted = () => new DOMException('The upload was stopped.', 'AbortError');
 
-export const xhrPut: Put = (url, body, signal, onProgress) => new Promise((resolve, reject) => {
+const xhrPut: Put = (url, body, signal, onProgress) => new Promise((resolve, reject) => {
   if (signal?.aborted) { reject(aborted()); return; }
   const request = new XMLHttpRequest();
   const stop = () => request.abort();

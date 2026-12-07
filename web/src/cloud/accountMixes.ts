@@ -18,7 +18,7 @@ import { currentGrouping } from './songVersions';
 export const accountMixesOn = (): boolean => flagListed('cloud.brain') && flagListed('cloud.account_mixes');
 
 /** The calls the account answers, by method and route (paths without /api). */
-export const ACCOUNT_ROUTES: ReadonlyArray<[string, RegExp]> = [
+const ACCOUNT_ROUTES: ReadonlyArray<[string, RegExp]> = [
   ['GET', /^\/mix$/],
   ['GET', /^\/drafts$/],
   ['GET', /^\/drafts\/names$/],

@@ -16,9 +16,9 @@ import { applyFilterbank, melFilterbank, powerToDbInPlace, type SparseFilterbank
 import { medianInPlaceF32 } from './numeric';
 
 export const ONSET_SR = 22050;
-export const ONSET_HOP = 128;
-export const ONSET_N_FFT = 1024;
-export const ONSET_MELS = 128;
+const ONSET_HOP = 128;
+const ONSET_N_FFT = 1024;
+const ONSET_MELS = 128;
 export const ONSET_HOP_TIME = ONSET_HOP / ONSET_SR;
 
 let bank: SparseFilterbank | null = null;

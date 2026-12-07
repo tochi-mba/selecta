@@ -64,7 +64,7 @@ const PATHS: Record<Page, string> = { home: '/', listen: '/listen', library: '/l
 
 type Auth = ReturnType<typeof useAuth>;
 
-export type CloudSignedInProps = {
+type CloudSignedInProps = {
   account: Account;
   user: { id: string; email: string };
   api: <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;

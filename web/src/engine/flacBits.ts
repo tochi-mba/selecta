@@ -31,7 +31,7 @@ export function crc16(bytes: Uint8Array, start: number, end: number): number {
 }
 
 /** Two's complement of `value` in `bits` bits, as a non-negative number (bits <= 32). */
-export function toUnsigned(value: number, bits: number): number {
+function toUnsigned(value: number, bits: number): number {
   return value < 0 ? value + 2 ** bits : value;
 }
 

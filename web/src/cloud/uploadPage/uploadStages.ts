@@ -43,11 +43,11 @@ export function goingIn(item: UploadItem): boolean {
 }
 
 /** Every byte of it reached storage: on its way to the check, checked, or refused by the check. */
-export function wasSent(item: UploadItem): boolean {
+function wasSent(item: UploadItem): boolean {
   return SENT.has(item.state) || (item.state === 'skipped' && item.size > 0 && item.sent >= item.size);
 }
 
-export type StageKey = 'sent' | 'checked' | 'ready';
+type StageKey = 'sent' | 'checked' | 'ready';
 export type Stage = { key: StageKey; label: string; count: number; of: number };
 
 /** The strip: how many of the songs going in are sent, checked and (with the cloud studio) ready
@@ -136,7 +136,7 @@ const NOT_AUDIO_CODES: ReadonlySet<string> = new Set(['not_audio', 'unsupported_
 const ORDER: readonly ProblemKind[] = ['retry', 'no_room', 'not_audio', 'too_big', 'too_long', 'plan_length', 'over_limit', 'not_analysed', 'other'];
 
 /** Which card a song's trouble goes in, or null for a song with none. */
-export function problemOf(item: UploadItem, book: ReadyBook | null): ProblemKind | null {
+function problemOf(item: UploadItem, book: ReadyBook | null): ProblemKind | null {
   if (item.state === 'failed') return item.why === 'room' ? 'no_room' : 'retry';
   if (item.state === 'skipped') {
     const code = item.code ?? '';

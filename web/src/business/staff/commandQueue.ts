@@ -20,11 +20,11 @@ import {
 
 export { STAFF_QUEUE_MAX_AGE_S };
 
-export type StaffSend = (zoneId: string, command: ZoneCommand, idempotencyKey: string) => Promise<unknown>;
+type StaffSend = (zoneId: string, command: ZoneCommand, idempotencyKey: string) => Promise<unknown>;
 
 export type Dropped = { id: string; zone_id: string; command: ZoneCommand; words: string };
 
-export type StaffQueueOptions = {
+type StaffQueueOptions = {
   deviceId: string;
   send: StaffSend;
   /** Device wall clock, epoch seconds. */
@@ -41,7 +41,7 @@ export type StaffQueueOptions = {
 
 /** The base queue names a kind for its own batch route; S4 sends one command at a time, so the
  * kind is a label for the stored entry and the exact command rides in the payload. */
-export function kindLabel(command: ZoneCommand): CommandKind {
+function kindLabel(command: ZoneCommand): CommandKind {
   switch (command.kind) {
     case 'skip': return 'skip';
     case 'steer': return 'steer';
@@ -53,14 +53,14 @@ export function kindLabel(command: ZoneCommand): CommandKind {
   }
 }
 
-export function commandOf(entry: QueuedCommand): ZoneCommand {
+function commandOf(entry: QueuedCommand): ZoneCommand {
   return (entry.payload as { command: ZoneCommand }).command;
 }
 
 const PREFIX = 'staff:';
 
 /** A namespaced view of localStorage (memory if storage is blocked). */
-export function staffStore(backing?: KeyValueStore): KeyValueStore {
+function staffStore(backing?: KeyValueStore): KeyValueStore {
   const memory = new Map<string, string>();
   return {
     get(key) {

@@ -4,7 +4,7 @@ import type { StatusKind } from './controls';
 
 /** The four things that are easy to mix up about a transition, kept apart: what the person chose, what
  * is being made right now, what exists, and what they'd actually hear. */
-export type SeamLayers = {
+type SeamLayers = {
   requested: string;
   inProgress: string | null;
   rendered: string | null;
@@ -48,7 +48,7 @@ export function seamLayers(seam: MixItem['seam'] | undefined, names: Record<stri
   };
 }
 
-export type SeamFacts = {
+type SeamFacts = {
   kind: StatusKind;
   /** What's true of it right now, in a few words. */
   words: string;

@@ -11,7 +11,7 @@ import './business.css';
 
 type State = { kind: 'joining' } | { kind: 'joined'; org: string } | { kind: 'problem'; words: string };
 
-export function joinProblem(problem: unknown): string {
+function joinProblem(problem: unknown): string {
   const code = (problem as { code?: string })?.code;
   if (code === 'wrong_email') return 'This invitation was sent to a different email address. Sign in with that address, or ask for a new invitation.';
   if (code === 'expired') return 'This invitation has expired. Ask the person who invited you for a new one.';

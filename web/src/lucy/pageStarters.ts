@@ -3,7 +3,7 @@
  * (Header Pill, Spotlight Quick-Ask, Co-Pilot Drawer, and inline page hooks).
  */
 
-export type LucySurface =
+type LucySurface =
   | 'listen'
   | 'edit'
   | 'library'
@@ -39,7 +39,7 @@ export type LucyPageContext = {
   unbackedCount?: number;
 };
 
-export type StarterChip = {
+type StarterChip = {
   label: string;
   prompt: string;
 };

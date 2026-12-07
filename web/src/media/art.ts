@@ -62,7 +62,7 @@ export function captureArt(file: File, sha: string): void {
 /** The least time between two covers made while the import runs. */
 export const PREVIEW_GAP_MS = 1_200;
 /** How many arrived covers are remembered for a page that starts watching. */
-export const ARRIVED_KEPT = 8;
+const ARRIVED_KEPT = 8;
 let previewing = false;
 let lastPreviewAt = 0;
 const arrived: string[] = [];

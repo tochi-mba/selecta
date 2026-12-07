@@ -18,7 +18,7 @@ const at = (id: string) => encodeURIComponent(id);
 /** Where Lucy's requests go. Local mode asks this computer's server at `/api/lucy`; browser-first
  * Cloud (ADR-0476) installs its authenticated request and its own prefix, and reads events by
  * asking every `pollMs` (a bearer token can't ride on an EventSource). */
-export type LucyTransport = {
+type LucyTransport = {
   request: Request; base: string; pollMs: number;
   /** The device this page runs on, sent with each message so Lucy knows what "here" means. */
   device?: () => string | null;

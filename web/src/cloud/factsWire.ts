@@ -14,9 +14,9 @@ import type { SongFacts } from '../dsp/analysis/song';
  * a path, a folder or a file name.
  */
 
-export type WireArray = { dtype: '<f8' | '<f4' | '<i4'; shape: number[]; data: string };
+type WireArray = { dtype: '<f8' | '<f4' | '<i4'; shape: number[]; data: string };
 
-export type FactsBody = {
+type FactsBody = {
   content_sha256: string;
   implementation: string;
   bpm: number;
@@ -41,7 +41,7 @@ export const FACTS_FIELDS = [
   'key_confidence', 'key_agrees_chroma', 'lufs', 'peak_db', 'energy', 'sections', 'arrays',
 ] as const;
 export const FACTS_ARRAYS = ['beats', 'bar_starts', 'energy_bars', 'low_share_bars', 'rms_db_bars', 'chroma_bars', 'mfcc_bars'] as const;
-export const OPTIONAL_FACTS_ARRAYS = [
+const OPTIONAL_FACTS_ARRAYS = [
   'pattern_bars', 'swing_bars', 'vocal_bars', 'keyness_bars', 'centroid_bars', 'sub_bass_bars', 'tone_low_bars', 'tone_high_bars',
 ] as const;
 /** The one-number-per-bar arrays among them, each sent on its own when it fits the bars. */
@@ -62,7 +62,7 @@ function littleEndian(values: ArrayLike<number>, dtype: WireArray['dtype']): Uin
   return bytes;
 }
 
-export function base64Of(bytes: Uint8Array): string {
+function base64Of(bytes: Uint8Array): string {
   let text = '';
   // in slices, so a long song never passes a huge argument list
   for (let start = 0; start < bytes.length; start += 0x8000) text += String.fromCharCode(...bytes.subarray(start, start + 0x8000));

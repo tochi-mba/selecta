@@ -31,7 +31,7 @@ export const PICK_NAME = 'Your songs, in your browser';
  * play from there, so nothing is said about this device. */
 export const PLAYS_HERE_REASONS: readonly string[] = ['Plays on this device', 'Plays here'];
 export const playsHereReason = (): string => PLAYS_HERE_REASONS[cloudLibraryInShell() ? 1 : 0];
-export const PICK_BLURB = `A run through the songs you can play on this device, starting and ending where you choose. ${WORKED_OUT_LIVE}`;
+const PICK_BLURB = `A run through the songs you can play on this device, starting and ending where you choose. ${WORKED_OUT_LIVE}`;
 /** A browser mix needs this many playable songs: one transition is the least a mix is. */
 export const BROWSER_MIX_NEEDS = 2;
 
@@ -142,7 +142,7 @@ export function chooseSongs(songs: readonly PlayableSong[], count: number, { sta
   return [...first, ...middle.slice(0, Math.max(0, room)), ...(ending === null ? [] : [ending])];
 }
 
-export type MixFamily = {
+type MixFamily = {
   /** The family's answer, or undefined when the request is not one of its routes. */
   answer: (method: string, route: string, query: URLSearchParams, init?: RequestInit) => Promise<unknown> | undefined;
   steering: () => Status['steering'];

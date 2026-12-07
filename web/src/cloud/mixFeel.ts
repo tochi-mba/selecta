@@ -8,7 +8,7 @@
  * `/planning/candidates`). A pair no mix was made with in a feel (an edit, an older mix) asks with
  * none, as the Desktop's edited seams do. Kept in this browser: song ids and a word, nothing more. */
 
-export const FEELS = new Set(['balanced', 'seamless', 'punchy', 'wordplay']);
+const FEELS = new Set(['balanced', 'seamless', 'punchy', 'wordplay']);
 /** Pairs remembered per workspace; the oldest go first. */
 export const FEEL_PAIRS_KEPT = 2_000;
 

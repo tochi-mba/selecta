@@ -16,10 +16,10 @@ import type { OnsetResult } from './onsets';
 
 export const TEMPO_IMPLEMENTATION = 'onset-autocorrelation-tempo-v1';
 
-export const MIN_BPM = 50;
-export const MAX_BPM = 210;
+const MIN_BPM = 50;
+const MAX_BPM = 210;
 /** Octave candidates within this score ratio of the winner make the estimate ambiguous. */
-export const OCTAVE_AMBIGUITY_RATIO = 0.85;
+const OCTAVE_AMBIGUITY_RATIO = 0.85;
 /** The ceiling an ambiguous estimate's confidence is capped to. */
 export const AMBIGUOUS_CONFIDENCE_CAP = 0.35;
 const PRIOR_CENTRE_BPM = 120;

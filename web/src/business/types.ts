@@ -22,7 +22,7 @@ export type Pilot = {
   allowance: { venues: number; zones: number } | null;
 };
 
-export type BillingState = {
+type BillingState = {
   /** `ok`, a failed payment inside the 14-day grace, or grace ended (read-only management). */
   status: 'ok' | 'grace' | 'grace_ended';
   /** Epoch seconds when grace ends (and playback stops at that venue's next close). */
@@ -195,7 +195,7 @@ export type Overview = { org: Org; venues: Venue[]; devices?: Device[]; activity
 
 /** The billing page's server summary (`GET /business/billing`, ADR-0447). Items are
  * `business_venue`, `business_extra_zone` and `business_extra_seat`; amounts are minor units. */
-export type BillingItem = 'business_venue' | 'business_extra_zone' | 'business_extra_seat';
+type BillingItem = 'business_venue' | 'business_extra_zone' | 'business_extra_seat';
 export type BillingSummary = {
   currency: 'GBP' | 'USD' | 'EUR';
   interval: 'month' | 'year';

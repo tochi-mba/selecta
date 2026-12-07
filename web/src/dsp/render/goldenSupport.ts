@@ -34,7 +34,7 @@ export interface Perceptual {
 }
 
 /** Little-endian float32 values from base64. */
-export function decodeF32(text: string): Float32Array {
+function decodeF32(text: string): Float32Array {
   const bytes = Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
   const view = new DataView(bytes.buffer);
   return Float32Array.from({ length: bytes.length / 4 }, (_, index) => view.getFloat32(index * 4, true));
@@ -73,7 +73,7 @@ export function goldenProvider(songs: GoldenSong[]): SourceProvider {
   };
 }
 
-export interface SummaryDifference {
+interface SummaryDifference {
   lengthMatches: boolean;
   /** Largest absolute difference over the stored samples and windows. */
   samples: number;

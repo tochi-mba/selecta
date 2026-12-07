@@ -27,7 +27,7 @@ export type CloudLink = {
   artist_a: string; title_a: string; artist_b: string; title_b: string;
   line_a: string; line_b: string; score: number; moves: string[];
 };
-export type CloudLinks = {
+type CloudLinks = {
   links: CloudLink[];
   found: number;
   lyrics: { songs: number; checked: number; synced: number; waiting: number; looked_up: number; looking_up: boolean };
@@ -73,7 +73,7 @@ export function pairInto(ids: readonly number[], a: number, b: number): number[]
 /** What one pair changed, so Undo can take back exactly that and nothing after it. */
 type PairUndo = { mixId: string; before: number[] | null; after: string };
 
-export type LinksFamily = {
+type LinksFamily = {
   /** The family's answer, or undefined when the request is not one of its routes. */
   answer: (method: string, route: string, query: URLSearchParams, init?: RequestInit) => Promise<unknown> | undefined;
 };

@@ -15,9 +15,9 @@ import type { NowState } from '../player';
 import { useFeelPart } from './feelBits';
 
 /** How close the seam is, in seconds, when the next song's card rises and its peaks are fetched. */
-export const NEAR_SEAM_S = 20;
+const NEAR_SEAM_S = 20;
 /** The most seconds of the outgoing song drawn before the hand-over starts. */
-export const LEAD_S = 20;
+const LEAD_S = 20;
 /** Bars across the whole drawing; a lane that covers part of it gets its share. */
 const BARS = 72;
 /** The drawing's own units: 100 wide, two lanes of LANE high with a gap between. */
@@ -35,7 +35,7 @@ export function nearSeam(now: Pick<NowState, 'phase' | 'inSeam' | 'seamAt' | 'so
  * between two places across the drawing (`left`, `right`, 0 to 100). Each bar is the loudest peak
  * its stretch of the song covers, so a short loud moment is not lost between two bars. Empty when
  * the song's length is unknown. */
-export function laneOf(peaks: readonly number[], duration: number, from: number, to: number, left: number, right: number, middle: number): string {
+function laneOf(peaks: readonly number[], duration: number, from: number, to: number, left: number, right: number, middle: number): string {
   if (!peaks.length || !(duration > 0) || !(to > from) || !(right > left)) return '';
   const count = Math.max(1, Math.round(((right - left) / 100) * BARS));
   const step = (right - left) / count;

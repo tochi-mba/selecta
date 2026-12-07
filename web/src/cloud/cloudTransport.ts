@@ -12,9 +12,9 @@
 // shows the truth.
 
 export type FocusId = 'library' | 'device' | `zone:${string}`;
-export type FocusHolder = { id: FocusId; pause: () => void };
+type FocusHolder = { id: FocusId; pause: () => void };
 
-export type TransportState = {
+type TransportState = {
   /** Which source holds the sound now, if any. */
   focus: FocusId | null;
   /** Set when one source was paused because the other started, so the dock can say so. */

@@ -5,7 +5,7 @@ export interface Observable<T> {
   subscribe: (listener: () => void) => () => void;
 }
 
-export interface WritableObservable<T> extends Observable<T> {
+interface WritableObservable<T> extends Observable<T> {
   set: (next: T) => void;
 }
 

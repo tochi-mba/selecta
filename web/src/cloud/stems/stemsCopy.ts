@@ -69,7 +69,7 @@ export const SPLITTING_PAUSED: Record<PauseReason, string> = {
 
 /** Listen: the notice while stems are still being prepared. */
 export const TAB_NOTICE = 'Stems are prepared while this tab is open.';
-export const TAB_NOTICE_RESUMED = 'Stems carry on being prepared now this tab is open again.';
+const TAB_NOTICE_RESUMED = 'Stems carry on being prepared now this tab is open again.';
 
 /** Per-transition readiness, for the editor seam row and Listen Up next. */
 export const READINESS = {
@@ -109,7 +109,7 @@ export const STEM_DEGRADED: Record<StemDegradeCode, (detail?: string) => string>
 export const stemDegradedReason = (code: StemDegradeCode, detail?: string): string => STEM_DEGRADED[code](detail);
 
 /** What each stem move needs that this pair did not have, finishing "Vocal ride needs ...". */
-export const STEM_REFUSAL_NEEDS: Record<StemRefusalCode, string> = {
+const STEM_REFUSAL_NEEDS: Record<StemRefusalCode, string> = {
   tempo: 'two songs closer in tempo',
   grid: 'a steadier beat in both songs',
   room: 'more time before the next song starts',

@@ -15,7 +15,7 @@ import { FoundCovers, MomentLayer, plainCount, StageRing, useReachedMoment } fro
 /** Getting from nothing to a first mix takes three steps. Which one you're on comes from what the
  * server says is true, so it can't claim more than has happened. */
 
-export type SetupStage = 'connect' | 'prepare' | 'listen';
+type SetupStage = 'connect' | 'prepare' | 'listen';
 
 const STAGES: { id: SetupStage; label: string }[] = [
   { id: 'connect', label: 'Connect music' },

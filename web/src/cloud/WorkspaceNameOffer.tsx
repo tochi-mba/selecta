@@ -9,7 +9,7 @@ import { SettingsCard } from './AccountLayout';
 // 5). This offers the rename once, quietly: answered or dismissed, it does not come back in this
 // browser. Only the owner sees it, and only while the name is still the starting one.
 
-export const STARTING_NAME = 'Personal';
+const STARTING_NAME = 'Personal';
 const SEEN = 'selecta.workspaceNameOffered';
 /** With the feel system's motion on, how long the offer stays after a rename, so the Rename
  * button's drawn tick (ui/controls.tsx, about 900ms) is seen before the card goes. */

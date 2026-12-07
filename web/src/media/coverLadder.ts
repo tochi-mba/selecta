@@ -28,7 +28,7 @@ function decoded(src: string): Promise<HTMLImageElement | null> {
 /** The picture's main hue, 0 to 359, measured from a small copy: each pixel's hue weighted by how
  * colourful it is, so a grey border or a black background does not decide it. Null for a picture
  * with no real colour, or where the browser cannot read the pixels. */
-export function measuredHue(image: CanvasImageSource): number | null {
+function measuredHue(image: CanvasImageSource): number | null {
   try {
     const canvas = document.createElement('canvas');
     canvas.width = 16;

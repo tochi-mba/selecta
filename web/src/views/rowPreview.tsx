@@ -11,8 +11,8 @@ import { Icon } from '../ui/Icon';
  * on this computer; browser-first Cloud plays the file on this device, never anything uploaded. */
 
 /** How long a preview plays, and how far into the song it starts. */
-export const PREVIEW_SECONDS = 15;
-export const PREVIEW_FROM = 0.35;
+const PREVIEW_SECONDS = 15;
+const PREVIEW_FROM = 0.35;
 
 /** Where a song's preview plays from, as an address the preview element can open, or null when it
  * cannot be previewed here. */

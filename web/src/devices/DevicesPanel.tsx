@@ -33,7 +33,7 @@ const KINDS: Record<string, string> = { laptop: 'Computer', desktop: 'Computer',
 const KIND_ICONS: Record<string, IconName> = { phone: 'phone', tablet: 'tablet' };
 
 /** This device first, then the most recently active. */
-export function inOrder<T extends Pick<Device, 'this_device' | 'last_seen_at'>>(devices: T[]): T[] {
+function inOrder<T extends Pick<Device, 'this_device' | 'last_seen_at'>>(devices: T[]): T[] {
   return [...devices].sort((a, b) => Number(b.this_device) - Number(a.this_device) || b.last_seen_at - a.last_seen_at);
 }
 

@@ -57,7 +57,7 @@ const chooseAgain = (connected: number) => `This browser lets go of your music w
 /** library.places, for an account that keeps songs on its devices and in its cloud library: how
  * many of its songs are kept on devices and still need choosing in this browser (songs in the
  * cloud library never do), and where it uploads (null when it cannot upload). */
-export type BothPlacesEmpty = { toChoose: number; upload: string | null };
+type BothPlacesEmpty = { toChoose: number; upload: string | null };
 
 /** The two ways in, said together to an account that can upload as well as connect. */
 export const EITHER_WAY = 'Choose songs on this device, or upload them to your cloud library so they play on all your devices.';
@@ -113,7 +113,7 @@ function MusicEmpty({ page, title, lead, at, heading, children, actions, current
  * `current` is the current mix's card, when there is one: it stays in view even while too few
  * songs can play here to make a new mix. */
 /** cloud.one_shell, cloud only: songs come from uploading, never from a folder on this device. */
-export type CloudOnlyEmpty = { upload: string | null };
+type CloudOnlyEmpty = { upload: string | null };
 
 /** Uploading as the way to fill an empty page, for an account with no music on its devices. */
 function CloudOnlyMusicEmpty({ shared, cloudOnly, connected, starting }: {

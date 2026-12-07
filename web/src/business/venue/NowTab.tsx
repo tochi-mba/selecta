@@ -32,7 +32,7 @@ function useNowAnnouncements(zones: Zone[], now: number) {
   }, [zones, now]);
 }
 
-export function StayOpenLate({ venue, disabled }: { venue: Venue; disabled: string | null }) {
+function StayOpenLate({ venue, disabled }: { venue: Venue; disabled: string | null }) {
   const { client, org, now, refresh } = useBusiness();
   const late = venue.stay_open_late;
   const allowance = late?.allowance_minutes ?? 0;
@@ -50,7 +50,7 @@ export function StayOpenLate({ venue, disabled }: { venue: Venue; disabled: stri
   </div>;
 }
 
-export function ZoneCard({ venue, zone, disabled }: { venue: Venue; zone: Zone; disabled: string | null }) {
+function ZoneCard({ venue, zone, disabled }: { venue: Venue; zone: Zone; disabled: string | null }) {
   const { client, now, org, go } = useBusiness();
   const shown = zoneShownState(zone, venue, now);
   const cap = zone.volume_cap ?? 100;

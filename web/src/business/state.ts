@@ -29,13 +29,13 @@ export type BusinessState = {
   until?: number | null;
 };
 
-export const SILENT_AFTER_S = 60;
-export const HEALTH_STALE_S = 120;
-export const LONG_PAUSE_S = 30 * 60;
+const SILENT_AFTER_S = 60;
+const HEALTH_STALE_S = 120;
+const LONG_PAUSE_S = 30 * 60;
 export const LICENCE_WARN_DAYS = 30;
-export const LICENCE_GRACE_DAYS = 14;
-export const PILOT_WARN_DAYS = 14;
-export const GRACE_FINAL_S = 72 * 3600;
+const LICENCE_GRACE_DAYS = 14;
+const PILOT_WARN_DAYS = 14;
+const GRACE_FINAL_S = 72 * 3600;
 const DAY = 86_400;
 
 /** Offline: the browser says so, or three reads failed within 30 seconds (D3). */
@@ -73,11 +73,11 @@ export function isSilent(zone: Zone, venue: Venue, now: number): boolean {
   return now - since >= SILENT_AFTER_S;
 }
 
-export function isLongPause(zone: Zone, venue: Venue, now: number): boolean {
+function isLongPause(zone: Zone, venue: Venue, now: number): boolean {
   return venue.open_now && zone.state === 'paused_by_staff' && zone.state_since != null && now - zone.state_since >= LONG_PAUSE_S;
 }
 
-export type DeriveInput = { org: Org; venues: Venue[]; health?: Health | null; offline?: boolean; now: number };
+type DeriveInput = { org: Org; venues: Venue[]; health?: Health | null; offline?: boolean; now: number };
 
 /** Every D3 state that applies right now, highest severity first. */
 export function deriveStates({ org, venues, health, offline, now }: DeriveInput): BusinessState[] {
@@ -114,7 +114,7 @@ export function deriveStates({ org, venues, health, offline, now }: DeriveInput)
   return sortBySeverity(out);
 }
 
-export function sortBySeverity(states: BusinessState[]): BusinessState[] {
+function sortBySeverity(states: BusinessState[]): BusinessState[] {
   return [...states].sort((a, b) => SEVERITY.indexOf(a.kind) - SEVERITY.indexOf(b.kind) || (a.since ?? 0) - (b.since ?? 0));
 }
 

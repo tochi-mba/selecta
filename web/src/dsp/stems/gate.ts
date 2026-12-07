@@ -17,13 +17,13 @@ import type { StemBackend } from './runtime';
 
 export const STEM_CALIBRATION_IMPLEMENTATION = 'stem-worker-roundtrip-v1';
 /** Seconds of compute per second of audio this device must beat. */
-export const STEM_MAX_SECONDS_PER_AUDIO_SECOND = 0.5;
+const STEM_MAX_SECONDS_PER_AUDIO_SECOND = 0.5;
 export const STEM_CALIBRATION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-export const LOW_BATTERY_LEVEL = 0.2;
+const LOW_BATTERY_LEVEL = 0.2;
 /** A job counts as slow at this multiple of the benchmarked speed. */
-export const THERMAL_SLOW_FACTOR = 1.5;
+const THERMAL_SLOW_FACTOR = 1.5;
 /** This many slow jobs in a row pause separation. */
-export const THERMAL_SLOW_RUN = 3;
+const THERMAL_SLOW_RUN = 3;
 
 const GUARD_KEY = 'selecta.dsp.stems.crashGuard';
 const TRIPPED_KEY = 'selecta.dsp.stems.crashTripped';
@@ -124,7 +124,7 @@ export interface StemCalibration {
   secondsPerAudioSecond: number;
 }
 
-export type StemCalibrationState = { supported: true } | { supported: false; reason: string };
+type StemCalibrationState = { supported: true } | { supported: false; reason: string };
 
 export function stemCalibrationState(
   calibration: StemCalibration | null | undefined,
@@ -153,7 +153,7 @@ export function stemCalibrationState(
 }
 
 /** A short synthetic stereo window: tones plus noise, so every stem path does real work. */
-export function syntheticStemWindow(samples = STEM_SEGMENT_SAMPLES, sampleRate = STEM_MODEL.sampleRate): [Float32Array, Float32Array] {
+function syntheticStemWindow(samples = STEM_SEGMENT_SAMPLES, sampleRate = STEM_MODEL.sampleRate): [Float32Array, Float32Array] {
   const left = new Float32Array(samples);
   const right = new Float32Array(samples);
   let seed = 12345;
@@ -168,7 +168,7 @@ export function syntheticStemWindow(samples = STEM_SEGMENT_SAMPLES, sampleRate =
   return [left, right];
 }
 
-export interface MeasureOptions {
+interface MeasureOptions {
   separate: (channels: [Float32Array, Float32Array]) => Promise<{ backend: StemBackend }>;
   deviceId: string;
   modelSha256: string;

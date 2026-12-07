@@ -295,7 +295,7 @@ export function setMutationRetryDelays(delays: readonly number[]) {
 }
 
 /** A fresh id for one change, safe for the server to echo and list (`kind-random`). */
-export function newOperationId(kind = 'op'): string {
+function newOperationId(kind = 'op'): string {
   const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -347,7 +347,7 @@ export async function send<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** How long a page waits for a change's answer before it frees its controls and says so. */
-export const ANSWER_LIMIT_MS = 45_000;
+const ANSWER_LIMIT_MS = 45_000;
 
 /** Waits for `work`, but not for ever: with no answer after `ms` it rejects with the same 408 a slow
  * read gets, so the page can offer another go. The work itself is never cancelled (a change may

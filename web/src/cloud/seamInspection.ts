@@ -23,7 +23,7 @@ import { prepareRequestSeams, studioOf } from './studioWiring';
 export const inspectorOn = (): boolean => deviceRenderOn() && reportingOn();
 
 /** What each audit check is called, passed and not (src/selecta/seam_kinds.py CHECK_WORDS). */
-export const CHECK_WORDS: Record<string, [string, string]> = {
+const CHECK_WORDS: Record<string, [string, string]> = {
   'beat alignment': ['Beats line up', 'Beats drift apart'],
   'vocal overlap': ['Vocals take turns', 'Two voices clash'],
   'phrase integrity': ['Nothing cut mid-line', 'A line gets cut off'],
@@ -80,7 +80,7 @@ const PREVIEWS_KEPT = 8;
 const previews = new Map<string, string>();
 
 /** The clip as a WAV in memory, for the inspector's player. Never sent anywhere. */
-export function previewUrl(key: string, made: MadeSeam): string | null {
+function previewUrl(key: string, made: MadeSeam): string | null {
   const kept = previews.get(key);
   if (kept) return kept;
   if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return null;

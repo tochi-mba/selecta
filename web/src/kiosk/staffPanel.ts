@@ -9,7 +9,7 @@ import { KIOSK_COPY as C } from './copy';
 
 export const HOLD_MS = 3000;
 
-export type PanelInfo = {
+type PanelInfo = {
   deviceName: string;
   zone: string;
   network: 'online' | 'offline' | 'unknown';
@@ -20,7 +20,7 @@ export type PanelInfo = {
   offline?: 'ready' | 'newer' | 'not_yet' | 'off';
 };
 
-export type StaffPanelOptions = {
+type StaffPanelOptions = {
   host: HTMLElement;
   pinsOn: () => boolean;
   checkPin: (pin: string) => Promise<boolean>;
@@ -31,7 +31,7 @@ export type StaffPanelOptions = {
   timeWords?: (at: number) => string;
 };
 
-export type StaffPanel = { corner: HTMLElement; open(): void; close(): void; isOpen(): boolean; destroy(): void };
+type StaffPanel = { corner: HTMLElement; open(): void; close(): void; isOpen(): boolean; destroy(): void };
 
 const defaultTime = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 

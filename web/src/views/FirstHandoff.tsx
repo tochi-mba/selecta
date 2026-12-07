@@ -36,7 +36,7 @@ function remember() {
 type Joined = { from: string; into: string; seam?: MixItem['seam'] };
 
 /** The two songs of this mix a heard hand-over joined, or null when it is not one of this mix's. */
-export function joinedIn(mix: readonly MixItem[], heard: HandoffHeard): Joined | null {
+function joinedIn(mix: readonly MixItem[], heard: HandoffHeard): Joined | null {
   const from = mix[heard.fromIndex];
   const into = mix[heard.intoIndex];
   if (!from || !into || heard.intoIndex !== heard.fromIndex + 1) return null;

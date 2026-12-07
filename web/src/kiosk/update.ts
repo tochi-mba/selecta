@@ -7,7 +7,7 @@
 
 import type { DayState } from './startup';
 
-export type UpdateInput = {
+type UpdateInput = {
   running: string;
   latest: { version: string; urgent: boolean } | null;
   day: DayState;
@@ -17,7 +17,7 @@ export type UpdateInput = {
   ready: boolean;
 };
 
-export type UpdateDecision = { activate: boolean; urgent: boolean };
+type UpdateDecision = { activate: boolean; urgent: boolean };
 
 export function updateDecision(input: UpdateInput): UpdateDecision {
   const wanted = input.latest !== null && input.latest.version !== input.running && input.ready;

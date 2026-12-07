@@ -8,7 +8,7 @@
 
 export type HashHow = 'memo' | 'computed';
 
-export type FingerprintLine = {
+type FingerprintLine = {
   name: string;
   /** The first 8 characters of the SHA-256, enough to tell files apart in a log. */
   hash: string;
@@ -23,7 +23,7 @@ export type FingerprintLine = {
   registered: 'new' | 'known' | 'failed' | 'pending';
 };
 
-export type FingerprintTotals = {
+type FingerprintTotals = {
   files: number;
   reused: number;
   computed: number;
@@ -46,7 +46,7 @@ export type FingerprintTotals = {
   kept: boolean;
 };
 
-export type FingerprintRunLog = { totals: FingerprintTotals; lines: FingerprintLine[] };
+type FingerprintRunLog = { totals: FingerprintTotals; lines: FingerprintLine[] };
 
 /** Lines kept per run: the totals count every file, the list keeps the latest. */
 const MAX_LINES = 5000;
@@ -62,7 +62,7 @@ function notify(): void {
   for (const listener of listeners) listener();
 }
 
-export function debugFingerprints(): boolean {
+function debugFingerprints(): boolean {
   try { return typeof localStorage !== 'undefined' && localStorage.getItem('selecta.debug.fingerprint') === '1'; } catch { return false; }
 }
 

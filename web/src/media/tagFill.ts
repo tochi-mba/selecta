@@ -15,7 +15,7 @@ import type { MediaStore, StoredSong } from './store';
 import { readFileTags, TAGS_READ } from './tags';
 
 /** Files read again in one folder check at most, so a check stays short; the rest go next time. */
-export const FILL_PER_CHECK = 400;
+const FILL_PER_CHECK = 400;
 const BATCH = 100;
 
 type Filled = { content_sha256: string; title: string; artist: string; genre?: string; release_year?: number; fill_only: true };

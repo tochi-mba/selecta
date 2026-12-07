@@ -13,14 +13,14 @@ import type { BusinessClient, ZoneCommand } from '../client';
 import { doneWords, queuedWords, STAFF_COPY } from '../copy/staff';
 import { createStaffQueue, type StaffQueue } from './commandQueue';
 
-export const UNDO_WINDOW_MS = 10_000;
-export const SLOW_ROUND_TRIP_MS = 2_000;
+const UNDO_WINDOW_MS = 10_000;
+const SLOW_ROUND_TRIP_MS = 2_000;
 const SWEEP_MS = 10_000;
 
 export const undoable = (command: ZoneCommand) => command.kind === 'skip' || command.kind === 'steer';
 
 /** A failure that means "no network", not "the server said no". */
-export function isNetworkFailure(error: unknown): boolean {
+function isNetworkFailure(error: unknown): boolean {
   if (error instanceof CloudError) return false;
   return true;
 }

@@ -10,7 +10,7 @@ const count = (value: number, one: string, many: string) => `${value.toLocaleStr
 /** What an answer on a chord match does with cloud.harmonic_answers_shape_mixes on: the planner
  * pulls a Yes pair together when both songs are in a mix, and a No pair's keys stop counting for
  * them (planner_core/chord_answers.py). Never a song added to a mix. */
-export const SHAPES_MIXES = 'A Yes brings the two songs together when both are in a mix, and a No stops SelectaDJ pairing them for harmony.';
+const SHAPES_MIXES = 'A Yes brings the two songs together when both are in a mix, and a No stops SelectaDJ pairing them for harmony.';
 
 /** The page's first paragraph: what SelectaDJ compares, and where the answers are kept. `shapes`:
  * the account's planner follows the answers on chord matches (cloud.harmonic_answers_shape_mixes). */

@@ -25,11 +25,11 @@ export type Pickers = {
 };
 
 /** A plain chosen file, with its place in a chosen folder where the browser says it. */
-export const chosenOf = (file: File): Chosen => ({ file, path: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name });
+const chosenOf = (file: File): Chosen => ({ file, path: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name });
 
 /** Songs chosen, and how many files a folder read through the browser's own picker passed over
  * because they are not music (the plain picker gives those and the list counts them itself). */
-export type OnChosen = (chosen: Chosen[], skipped?: number) => void;
+type OnChosen = (chosen: Chosen[], skipped?: number) => void;
 
 /** The browser's own file and folder pickers, opened by any button on the page. */
 export function usePickers(onChosen: OnChosen, disabled: boolean): Pickers {

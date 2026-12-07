@@ -10,7 +10,7 @@ import { clientForRequest, useRequest } from '../requestContext';
  * server, so closing a panel or reloading loses nothing: this only has to ask again. It only asks
  * while something is showing, and more often while something's under way. */
 
-export type ExportsNow = {
+type ExportsNow = {
   jobs: ExportJob[] | null;
   /** The last check failed, so what's shown may be out of date. */
   stale: boolean;

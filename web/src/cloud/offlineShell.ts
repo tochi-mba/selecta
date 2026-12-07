@@ -32,7 +32,7 @@ function isCloudWorker(registration: RegistrationLike): boolean {
 }
 
 /** The same-origin shell files this page has loaded (scripts, styles, icons, the manifest). */
-export function loadedShellFiles(): string[] {
+function loadedShellFiles(): string[] {
   try {
     const entries = typeof performance !== 'undefined' && performance.getEntriesByType ? performance.getEntriesByType('resource') : [];
     const origin = window.location.origin;

@@ -12,7 +12,7 @@
  */
 
 /** Why a confirmed check no longer counts. */
-export type StaleReason =
+type StaleReason =
   | 'route_changed'
   | 'hidden'
   | 'wake_released'

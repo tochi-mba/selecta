@@ -12,7 +12,7 @@ import { deviceIdentity, DeviceIdentity } from './deviceIdentity';
  * it from a press (the venue flow's "Check this tablet") and passes the answer in. */
 
 /** The common formats a music library holds, with the MIME type the browser is asked about. */
-export const CODECS: Readonly<Record<string, string>> = {
+const CODECS: Readonly<Record<string, string>> = {
   mp3: 'audio/mpeg',
   aac: 'audio/mp4; codecs="mp4a.40.2"',
   flac: 'audio/flac',
@@ -36,7 +36,7 @@ export function codecAnswers(element: CanPlay | null = typeof Audio === 'undefin
   return answers;
 }
 
-export const BENCHMARK_IMPLEMENTATION = 'synthetic-biquad-main-thread-v1';
+const BENCHMARK_IMPLEMENTATION = 'synthetic-biquad-main-thread-v1';
 const BLOCK = 128;
 
 /** A calibrated-shape synthetic DSP benchmark: a stereo biquad over 128-frame blocks, timed per
@@ -84,7 +84,7 @@ export function runBenchmark(options: { batches?: number; blocksPerBatch?: numbe
 
 /** Whether output selection exists here (`setSinkId`), by feature detection. Its presence is not a
  * tested route: ADR-0460 uses it only on tuples where the route test passed. */
-export function outputSelectionApi(): boolean {
+function outputSelectionApi(): boolean {
   try {
     return typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
   } catch {

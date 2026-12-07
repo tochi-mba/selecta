@@ -98,7 +98,7 @@ const periodicHann = new Map<number, Float64Array>();
 
 /** scipy.signal.get_window('hann', n, fftbins=True), built the way scipy builds it: the
  * symmetric n+1 window 0.5 + 0.5 cos(x) on linspace(-pi, pi), last point dropped. */
-export function hannPeriodic(size: number): Float64Array {
+function hannPeriodic(size: number): Float64Array {
   const cached = periodicHann.get(size);
   if (cached) return cached;
   const window = new Float64Array(size);

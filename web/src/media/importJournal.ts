@@ -16,7 +16,7 @@ import { deleteDatabase, MEDIA_DB_PREFIX, StorageFullError } from './store';
 // path inside the folder the member picked, and nothing in it is sent anywhere. Where IndexedDB
 // is missing or failing it keeps working in memory for this visit (`degraded`).
 
-export type JournalState = 'fingerprinted' | 'registered' | 'saved';
+type JournalState = 'fingerprinted' | 'registered' | 'saved';
 
 export type JournalRow = {
   /** `fileKey(...)`: relative path, size and last-modified time. */

@@ -1,9 +1,9 @@
 import { askWithin, planningOn, type Request } from './accountFacts';
 
-export const TASTE_WITHIN_MS = 5_000;
+const TASTE_WITHIN_MS = 5_000;
 const TASTE_TTL_MS = 60_000;
 
-export type AccountTaste = {
+type AccountTaste = {
   taste: Record<string, number>;
   summary?: {
     tried: number;

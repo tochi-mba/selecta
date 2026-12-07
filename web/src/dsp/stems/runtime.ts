@@ -17,7 +17,7 @@ import { MODEL_BINS, SEGMENT_FRAMES, separateSpleeter, SPLEETER_STEMS } from './
 
 export type StemBackend = 'webgpu' | 'wasm';
 
-export interface SeparateCallbacks {
+interface SeparateCallbacks {
   onProgress?: (done: number, total: number) => void;
   isCancelled?: () => boolean;
 }
@@ -30,7 +30,7 @@ export interface StemRuntime {
   release: () => Promise<void>;
 }
 
-export interface StemRuntimeOptions {
+interface StemRuntimeOptions {
   importOrt?: () => Promise<OrtLike>;
   /** Defaults to whether `navigator.gpu` exists in this context. */
   webgpu?: boolean;
@@ -50,12 +50,12 @@ export async function importOrtWasm(): Promise<OrtLike> {
   return (await import('onnxruntime-web/wasm')) as unknown as OrtLike;
 }
 
-export const SPLEETER_INPUT_NAME = 'magnitude';
-export const SPLEETER_OUTPUT_NAME = 'masks';
+const SPLEETER_INPUT_NAME = 'magnitude';
+const SPLEETER_OUTPUT_NAME = 'masks';
 
 /** One Spleeter segment through the session: [1, 2, 512, 1536] in, [1, 4, 2, 512, 1536] out.
  * Anything else from the session is refused rather than reinterpreted. */
-export async function spleeterMasks(ort: OrtLike, session: OrtSessionLike, magnitude: Float32Array): Promise<Float32Array> {
+async function spleeterMasks(ort: OrtLike, session: OrtSessionLike, magnitude: Float32Array): Promise<Float32Array> {
   const input: OrtTensorLike = new ort.Tensor('float32', magnitude, [1, 2, SEGMENT_FRAMES, MODEL_BINS]);
   const outputs = await session.run({ [SPLEETER_INPUT_NAME]: input });
   const tensor = outputs[SPLEETER_OUTPUT_NAME];

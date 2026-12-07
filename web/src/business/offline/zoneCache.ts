@@ -42,7 +42,7 @@ export type BlobStore = {
 };
 
 export const DEFAULT_CAP_BYTES = 4 * 1024 ** 3;
-export const QUOTA_SHARE = 0.5;
+const QUOTA_SHARE = 0.5;
 
 /** The smaller of 4 GB and half the browser's reported quota. */
 export function capFromEstimate(estimate?: { quota?: number } | null): number {
@@ -126,9 +126,9 @@ async function subtleSha256(blob: Blob): Promise<string | null> {
   }
 }
 
-export type PutResult = { ok: true } | { ok: false; reason: 'checksum' | 'no_room' };
+type PutResult = { ok: true } | { ok: false; reason: 'checksum' | 'no_room' };
 
-export type ZoneCacheOptions = {
+type ZoneCacheOptions = {
   store?: BlobStore;
   capBytes?: number;
   /** Epoch seconds; used for stored and played times. */

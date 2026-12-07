@@ -18,7 +18,7 @@ import { supportEmail } from '../support';
 export const EXPORT_FILE = 'selectadj-account-export.zip';
 
 /** How far a download has got: bytes so far, and the whole size when the server says it. */
-export type ExportProgress = { received: number; total: number | null };
+type ExportProgress = { received: number; total: number | null };
 
 async function readAll(response: Response, onProgress?: (progress: ExportProgress) => void): Promise<Blob> {
   const reader = onProgress && response.body?.getReader ? response.body.getReader() : null;
@@ -83,7 +83,7 @@ export async function downloadExport(token: string, workspaceId: string, fetchIm
 
 /** The settings the export names: only features this account has on (a feature that's off isn't
  * mentioned anywhere, ADR-0390), though whatever was saved before is still in the file. */
-export function settingsWords(features: Record<string, boolean> = {}) {
+function settingsWords(features: Record<string, boolean> = {}) {
   const parts = ['account', 'plan', ...(features.lucy !== false ? ['Lucy choices'] : []), ...(features.devices !== false ? ['devices'] : [])];
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
 }

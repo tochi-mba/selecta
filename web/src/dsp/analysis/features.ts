@@ -20,8 +20,8 @@ import { findSections, type Section } from './sections';
 export const N_FFT = 2048;
 export const HOP = 512;
 export const FEATURE_SR = 22050;
-export const N_MELS = 64;
-export const N_MFCC = 20;
+const N_MELS = 64;
+const N_MFCC = 20;
 
 const f32 = Math.fround;
 
@@ -354,7 +354,7 @@ function bandOnsets(levelDb: Float32Array): Float32Array {
 }
 
 /** Port of Python `features.rhythm_bars`: 16-step low+high onset grid and off-beat swing per bar. */
-export function rhythmBars(
+function rhythmBars(
   lowBandDb: Float32Array,
   highBandDb: Float32Array,
   barTimes: Float64Array,
@@ -438,7 +438,7 @@ export function rhythmBars(
 }
 
 /** Fast per-bar vocal-activity probability in [0, 1] matching Python `vocal_activity_bars`. */
-export function vocalActivityBars(
+function vocalActivityBars(
   vocalRatio: Float32Array,
   vocalTonality: Float32Array,
   vocalEnvDb: Float32Array,
@@ -490,7 +490,7 @@ export function vocalActivityBars(
 }
 
 /** Per-bar tonal clarity in [0, 1], matching Python `key.keyness_from_chroma`. */
-export function keynessFromChroma(chromaBars: ArrayLike<number>, bars: number): Float32Array {
+function keynessFromChroma(chromaBars: ArrayLike<number>, bars: number): Float32Array {
   const out = new Float32Array(bars);
   const log12 = Math.log(12);
   for (let bar = 0; bar < bars; bar += 1) {

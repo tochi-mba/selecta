@@ -5,10 +5,10 @@ import { CloudError, type Api } from './api';
 // sessions keep the parts they were sent, so a queue carried on after a reload is seen to skip
 // what already went.
 
-export type ServerCall = { method: string; path: string; body: unknown };
-export type PutCall = { url: string; size: number };
+type ServerCall = { method: string; path: string; body: unknown };
+type PutCall = { url: string; size: number };
 
-export type FakeSession = {
+type FakeSession = {
   id: string; songId: number | null; size: number; sha: string; partSize: number; partCount: number;
   parts: Set<number>; status: string; expiresAt: number;
 };

@@ -8,7 +8,7 @@
 
 import { mean, percentile, pyRound } from './numeric';
 
-export const MAX_SECTION_BARS = 48;
+const MAX_SECTION_BARS = 48;
 
 export interface Section {
   start_bar: number;
@@ -19,7 +19,7 @@ export interface Section {
   chorus_prob: number;
 }
 
-export interface SectionInput {
+interface SectionInput {
   bars: number;
   /** bars x 20 and bars x 12, row-major. */
   mfccBars: Float64Array;
@@ -120,7 +120,7 @@ export function segment(sim: Float64Array, bars: number): Array<[number, number]
 }
 
 /** A group per block: a block joins an earlier one it resembles bar for bar, if any does. */
-export function groupRepeats(blocks: Array<[number, number]>, sim: Float64Array, bars: number): number[] {
+function groupRepeats(blocks: Array<[number, number]>, sim: Float64Array, bars: number): number[] {
   const groups: number[] = [];
   let nextGroup = 0;
   blocks.forEach(([start, end], i) => {

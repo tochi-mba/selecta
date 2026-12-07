@@ -17,7 +17,7 @@ import type { CandidatesAnswer } from './deviceStudio';
 export const reportingOn = (): boolean => flagListed('cloud.device_render') && flagListed('cloud.brain');
 
 /** Keys remembered as sent, per workspace; the oldest are let go past this many. */
-export const SENT_KEPT = 500;
+const SENT_KEPT = 500;
 const SENT_KEY = (workspaceId: string) => `selecta.seams.reported.${workspaceId}`;
 
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');

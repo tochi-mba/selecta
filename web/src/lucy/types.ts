@@ -2,7 +2,7 @@
  * page reads these and says only what they hold. */
 
 export type ProviderKind = 'builtin' | 'anthropic' | 'openai';
-export type ProviderMode = 'full' | 'constrained' | 'unavailable';
+type ProviderMode = 'full' | 'constrained' | 'unavailable';
 
 export type Phases = { chat: boolean; proposals: boolean; commit: boolean; memory: boolean; voice: boolean };
 export type PhaseName = keyof Phases;
@@ -48,7 +48,7 @@ export type SettingsChange = {
   privacy?: Partial<{ share_lyrics: boolean; share_history: boolean }>;
 };
 
-export type ScopeKind = 'current' | 'draft';
+type ScopeKind = 'current' | 'draft';
 export type ConversationScope = { kind: ScopeKind; draft?: number; occurrence?: number; seam?: number };
 
 /** Times may come back as ISO text or as epoch numbers, so nothing assumes which. */
@@ -145,7 +145,7 @@ export type RerunAnswer = {
   ms: number;
 };
 
-export type RevisionKind = 'plan' | 'revise' | 'restore' | 'branch' | 'variant';
+type RevisionKind = 'plan' | 'revise' | 'restore' | 'branch' | 'variant';
 
 export type PSong = {
   occurrence: string;
@@ -159,7 +159,7 @@ export type PSong = {
   locked: boolean;
 };
 
-export type ReadyStatus = 'already_rendered' | 'ready' | 'queued' | 'rendering' | 'failed' | 'none';
+type ReadyStatus = 'already_rendered' | 'ready' | 'queued' | 'rendering' | 'failed' | 'none';
 
 export type PSeam = {
   a_occ: string;
@@ -195,7 +195,7 @@ export type Rule = {
   label: string;
 };
 
-export type DiffCounts = { added: number; removed: number; replaced: number; moved: number; kept: number };
+type DiffCounts = { added: number; removed: number; replaced: number; moved: number; kept: number };
 
 export type Diff = {
   songs: { occurrence: string; song_id: number; status: 'added' | 'replaced' | 'moved' | 'kept' }[];
@@ -330,7 +330,7 @@ export type TurnAccepted = { turn: { id: string; seq: number; status: string }; 
 
 /** A Lucy event's body: an object whose fields depend on the event's `type`, so each field is
  * checked where it is read. `null` when the server sent none. */
-export type EventPayload = Record<string, unknown> | null;
+type EventPayload = Record<string, unknown> | null;
 
 export type LucyEvent = {
   id: number;

@@ -60,7 +60,7 @@ const COMBINES = ['here', 'cloud', 'other', 'none'];
 const FAVOURITES = { name: 'favourites', label: 'Favourites' };
 const KNOWN = [...PLACE_CHIPS.map((chip) => chip.name), ...Object.keys(LINK_ONLY), FAVOURITES.name];
 
-export type PlaceFilter = { place: string; aside: boolean; state: string };
+type PlaceFilter = { place: string; aside: boolean; state: string };
 
 /** The filter an address asks for: `show` and `aside=1`. The adapter's state for it is the
  * place, `set_aside`, or `set_aside:<place>` when both. */
@@ -117,7 +117,7 @@ export function sizeWords(bytes: number): string {
 }
 
 /** Whether removing its cloud copy leaves the song with no copy anywhere. */
-export function lastCopy(song: LibrarySong): boolean {
+function lastCopy(song: LibrarySong): boolean {
   const places = song.places;
   return !!places?.cloud && places.device === null && places.other.devices === 0
     && !places.other.online.length && !places.other.before.length;
@@ -151,7 +151,7 @@ export function removalWords(songs: readonly LibrarySong[], devices = true): { t
 }
 
 /** What the member hears once a removal is done. */
-export function removedWords(songs: readonly LibrarySong[], answer: RemovedFromCloud): string {
+function removedWords(songs: readonly LibrarySong[], answer: RemovedFromCloud): string {
   const gone = answer.songs.filter((song) => (song.removed ?? 0) > 0);
   const dropped = answer.songs.filter((song) => song.removed_from_library).length;
   const leftNowhere = answer.songs.filter((song) => song.left_nowhere && !song.removed_from_library).length;

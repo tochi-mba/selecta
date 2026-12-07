@@ -32,7 +32,7 @@ export function remoteLineWords(playable: number, connected: number, holder: { n
 }
 
 /** R7: said once, on a browser that cannot keep folder access between visits. */
-export const KEEP_WORDS = 'This browser can’t keep access to your music between visits. When a song is needed again, SelectaDJ asks you to choose it.';
+const KEEP_WORDS = 'This browser can’t keep access to your music between visits. When a song is needed again, SelectaDJ asks you to choose it.';
 
 type ConnectProps = Omit<Parameters<typeof ConnectMusic>[0], 'variant' | 'ref'>;
 

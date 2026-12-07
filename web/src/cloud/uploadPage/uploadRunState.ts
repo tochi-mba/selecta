@@ -322,7 +322,7 @@ export function tellEveryone(): void {
 const SETTLED: ReadonlySet<FileState> = new Set(['added', 'already', 'skipped']);
 const TO_GO: ReadonlySet<FileState> = new Set(['waiting', 'checking', 'uploading', 'finishing', 'verifying']);
 
-export function tallyOf(items: readonly UploadItem[]): Tally {
+function tallyOf(items: readonly UploadItem[]): Tally {
   const tally = { ...NO_TALLY };
   for (const item of items) {
     tally.total += 1;
@@ -381,7 +381,7 @@ export function publish(run: Run, change: Partial<Omit<RunSnapshot, 'items' | 't
 const PROGRESS_EVERY_MS = 120;
 
 /** Tell everyone soon: for bytes moving, which arrive far more often than anyone can read. */
-export function publishSoon(run: Run): void {
+function publishSoon(run: Run): void {
   run.flushTimer ??= setTimeout(() => { run.flushTimer = null; publish(run); }, PROGRESS_EVERY_MS);
 }
 

@@ -124,7 +124,7 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 
 /** The runtime over the verified model in private storage, checked again by hash here: a file
  * changed on disk since it was verified is refused. */
-export async function loadVerifiedBeatRuntime(sha256: string): Promise<BeatRuntime> {
+async function loadVerifiedBeatRuntime(sha256: string): Promise<BeatRuntime> {
   const bytes = await readBeatModelBytes();
   if (!bytes) throw new Error('the beat model is not in this browser\'s storage');
   if ((await sha256Hex(bytes)) !== sha256) throw new Error('the beat model in storage does not match its fingerprint');
@@ -173,7 +173,7 @@ type WorkerScope = {
 const scope = globalThis as unknown as Partial<WorkerScope> & { window?: unknown };
 
 /** The message body as an AnalysisRequest, or null when it is not a well-formed one. */
-export function trustedRequest(event: MessageEvent<AnalysisRequest>): AnalysisRequest | null {
+function trustedRequest(event: MessageEvent<AnalysisRequest>): AnalysisRequest | null {
   const request: unknown = event.data;
   if (typeof request !== 'object' || request === null) return null;
   const { id, sampleRate, pcm } = request as Partial<AnalysisRequest>;

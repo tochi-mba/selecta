@@ -81,7 +81,7 @@ export { CATALOGUE_CHANGED_EVENT };
 let catalogueChanges = 0;
 if (typeof window !== 'undefined') window.addEventListener(CATALOGUE_CHANGED_EVENT, () => { catalogueChanges += 1; });
 
-export function onlyInTheApp(path: string): ApiError {
+function onlyInTheApp(path: string): ApiError {
   return new ApiError(ONLY_IN_THE_APP, 404, 'flag_off', `device-music:${path.split('?')[0]}`);
 }
 
@@ -160,7 +160,7 @@ export type Availability = {
    * which is how the Library page and status know to answer by place. */
   cloud?: ReadonlyMap<number, CloudCopy>;
 };
-export const NO_AVAILABILITY: Availability = { here: new Map(), hosted: new Set() };
+const NO_AVAILABILITY: Availability = { here: new Map(), hosted: new Set() };
 
 /** Every place a song is kept, each on its own: a song can be on this device and in the cloud
  * library at once, and on other devices too. */
@@ -256,7 +256,7 @@ function measuredOf(facts: Measured | undefined) {
 
 /** library.album_year: by album (then title), or by year oldest first (then album); a song with
  * no album or year goes after every one that has one. Null for any other sort. */
-export function albumYearSorter(sort: string): ((one: CatalogueSong, other: CatalogueSong) => number) | null {
+function albumYearSorter(sort: string): ((one: CatalogueSong, other: CatalogueSong) => number) | null {
   const byName = (one: CatalogueSong, other: CatalogueSong) => one.title.localeCompare(other.title) || one.id - other.id;
   const album = (song: CatalogueSong) => (song.album ?? '').trim();
   const byAlbum = (one: CatalogueSong, other: CatalogueSong) => {

@@ -32,7 +32,7 @@ export type Pacing = {
 };
 
 /** Below this share of battery, and not charging, uploads pause. */
-export const LOW_BATTERY = 0.2;
+const LOW_BATTERY = 0.2;
 
 export const browserPacing: Pacing = {
   connection: () => (typeof navigator !== 'undefined' ? (navigator as Navigator & { connection?: ConnectionLike }).connection ?? null : null),

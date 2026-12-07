@@ -10,16 +10,16 @@ import { couldNotReach, type Api, type SessionState } from './playbackWire';
 // was before the press, so it never shows a state the speaker is not in.
 
 /** How long a remote waits for the speaker to carry out a press before saying it didn't. */
-export const CONFIRM_MS = 7000;
+const CONFIRM_MS = 7000;
 /** How often the sender asks what became of its press while it waits. */
-export const CONFIRM_POLL_MS = 500;
+const CONFIRM_POLL_MS = 500;
 /** After saying it didn't answer, the remote keeps an ear out this long (within the press's
  * 60-second life) in case the speaker carries it out late. */
 export const LATE_MS = 54_000;
 /** The presses a remote waits on the speaker for (volume and the programme settle by themselves). */
 export const CONFIRMED_PRESSES = new Set(['play', 'pause', 'skip', 'seek', 'stop']);
 
-export type PressOutcome = 'applied' | 'unavailable_here' | 'superseded' | 'expired' | 'unanswered';
+type PressOutcome = 'applied' | 'unavailable_here' | 'superseded' | 'expired' | 'unanswered';
 
 /** A press the speaker has not carried out: the session state the press made, and the one before. */
 export type Unconfirmed = { command: string; seq: number; before: SessionState; speakerName: string | null };

@@ -4,10 +4,10 @@ import { isOnline } from '../cloud/connection';
 // playback hook and its controls share (split out of usePlaybackDevice.ts by concern).
 
 export type Api = <T>(path: string, init?: RequestInit, workspaceId?: string) => Promise<T>;
-export type Warning = { code: string; text: string };
+type Warning = { code: string; text: string };
 export type Device = { id: string; name: string; kind: string; signed_in: boolean; this_device: boolean; poor_speaker: boolean; last_seen_at: number; warnings: Warning[] };
 /** A programme entry as an ADR-0458 identity: resolved locally on the speaker, never a path. */
-export type ProgrammeRef = { song_id: number; sha256: string };
+type ProgrammeRef = { song_id: number; sha256: string };
 /** Where a new speaker's first sound begins. */
 export type StartAt = { song_index: number; offset_ms: number };
 export type SessionState = { mix_revision_id: string | null; song_index: number; offset_ms: number; anchor_at: number | null; state: 'playing' | 'paused' | 'stopped'; active_device_id: string | null; lease_expires_at: number | null; seq: number; fence?: number; state_confidence?: 'fresh' | 'uncertain'; programme?: ProgrammeRef[]; track?: ProgrammeRef | null; output_status?: OutputWire; output_verified_at?: number | null; volume?: number | null; sleep_at?: number | null;
@@ -120,7 +120,7 @@ export const SPEAKER_POLL_MS = 1000;
 export const REMOTE_POLL_MS = 2000;
 export const FADE_MS = 1000;
 /** ADR-0475 G1: the mix level a session starts at before anyone sets one (comfortable, not full). */
-export const DEFAULT_VOLUME = 80;
+const DEFAULT_VOLUME = 80;
 /** A new speaker rises to the session's level over this long, so a hand-over never jumps loud. */
 export const VOLUME_RISE_MS = 1000;
 /** The session's level as the speaker plays it: its own value, or the comfortable default. */

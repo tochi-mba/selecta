@@ -10,8 +10,8 @@
 
 import type { ClockStatus } from '../business/offline/offlineClock';
 
-export const FADE_IN_S = 5;
-export const WARMING_LEAD_S = 45 * 60;
+const FADE_IN_S = 5;
+const WARMING_LEAD_S = 45 * 60;
 
 export type DayState = 'open' | 'warming' | 'closed';
 export type Period = { opens_at: number; closes_at: number };
@@ -27,8 +27,8 @@ export function dayStateAt(periods: readonly Period[] | undefined, now: number):
   return { state: 'closed', closeAt: null, opensAt };
 }
 
-export type StartupInput = { paired: boolean; clock: ClockStatus; day: DayState; autoplayAllowed: boolean };
-export type StartupAction =
+type StartupInput = { paired: boolean; clock: ClockStatus; day: DayState; autoplayAllowed: boolean };
+type StartupAction =
   | { kind: 'pair' }
   | { kind: 'closed' }
   | { kind: 'resume'; fadeInS: number }

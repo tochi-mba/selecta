@@ -482,7 +482,7 @@ export class LocalFirstPlayer implements PlayerLike {
 }
 
 /** What the seam provider is told about the programme (BF-0459-04, BF-0465-03). */
-export type SeamWiring = {
+type SeamWiring = {
   /** The seam settings for the transition into the song at `toIndex` (mix[toIndex].seam). */
   settingsFor(toIndex: number): SeamSettingsLike | null | undefined;
   /** Which music path a resolved song came from. */
@@ -515,9 +515,9 @@ export type EngineStarter = (
 export { startBrowserEngine } from './browserEngineStarter';
 
 /** How many scheduled seams the hook remembers for surfaces and tests. */
-export const SEAMS_KEPT = 128;
+const SEAMS_KEPT = 128;
 /** A jump to the transition lands this long before the seam starts. */
-export const JUMP_LEAD_SECONDS = 4;
+const JUMP_LEAD_SECONDS = 4;
 
 const offlinePlaybackOn = () => flagOn('cloud.offline_playback');
 /** An idle page stops redrawing its player position (see the timer in useLocalFirstPlayer). */

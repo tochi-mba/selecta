@@ -9,7 +9,7 @@ import { Icon } from '../ui/Icon';
  * or not at all with the reason. Filled as the engine resolves songs, so a song not reached yet
  * says so instead of guessing. */
 
-export const SOURCE_WORDS = {
+const SOURCE_WORDS = {
   device: 'From this device',
   hosted: 'From your cloud library',
   pending: 'Checked when it comes up',

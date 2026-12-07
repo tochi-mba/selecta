@@ -17,7 +17,7 @@ const EMPTY_RULES: ContentRules = { explicit: 'block', blocklist: [], allowed_cr
 const EMPTY_POOL_CODES = new Set(['rules_empty_pool', 'empty_pool', 'no_allowed_songs', 'block_empty']);
 
 /** The words for a refused rules save: the ADR-0450 empty-pool refusal names the zone. */
-export function rulesRefusalWords(error: unknown, venue: Venue): string {
+function rulesRefusalWords(error: unknown, venue: Venue): string {
   const { code, detail } = refusal(error);
   if (code && EMPTY_POOL_CODES.has(code)) {
     const zone = venue.zones.find((item) => item.id === detail.zone_id)?.name ?? (typeof detail.zone_name === 'string' ? detail.zone_name : venue.zones[0]?.name ?? venue.name);

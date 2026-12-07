@@ -21,7 +21,7 @@ import { LucyMonthMeter, LucyUsageMeter } from './LucyUsageMeter';
 
 /** Cloud's phases: the shared ones, and `auto_apply` (lucy.actions), which the server sends when
  * Lucy's actions are on: "Apply my mix changes without asking", off unless chosen. */
-export type CloudPhases = Phases & { auto_apply?: boolean };
+type CloudPhases = Phases & { auto_apply?: boolean };
 
 export type CloudLucy = {
   enabled: boolean;

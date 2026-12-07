@@ -23,7 +23,7 @@ export const LANDING_FLAGS = ['cloud.welcome_jobs', 'cloud.try_blend', 'cloud.we
 export type LandingFlag = (typeof LANDING_FLAGS)[number];
 
 /** How long the status request may take before the registry defaults are used instead. */
-export const STATUS_WAIT_MS = 4000;
+const STATUS_WAIT_MS = 4000;
 
 type Answers = Readonly<Record<string, boolean>>;
 type Heard = { answers: Answers } | null;
