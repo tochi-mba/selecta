@@ -335,7 +335,8 @@ def upsert_song(conn: sqlite3.Connection, song: dict[str, Any]) -> None:
             f"OR songs.mtime IS NOT excluded.mtime THEN NULL ELSE songs.{column} END"
         )
     conn.execute(
-        f"INSERT INTO songs ({', '.join(columns)}) VALUES ({placeholders}) "
+        # column names come from the code; values are bound
+        f"INSERT INTO songs ({', '.join(columns)}) VALUES ({placeholders}) "  # noqa: S608
         f"ON CONFLICT(path) DO UPDATE SET {updates}",
         song,
     )
@@ -373,7 +374,8 @@ def save_analysis(conn: sqlite3.Connection, song_id: int, values: dict[str, Any]
     placeholders = ", ".join(f":{c}" for c in columns)
     updates = ", ".join(f"{c}=excluded.{c}" for c in columns if c != "song_id")
     conn.execute(
-        f"INSERT INTO analysis ({', '.join(columns)}) VALUES ({placeholders}) "
+        # column names come from the code; values are bound
+        f"INSERT INTO analysis ({', '.join(columns)}) VALUES ({placeholders}) "  # noqa: S608
         f"ON CONFLICT(song_id) DO UPDATE SET {updates}",
         record,
     )

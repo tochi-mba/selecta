@@ -40,7 +40,7 @@ def _race(count: int, work: Callable[[int], Any]) -> list[Any]:
         try:
             barrier.wait(timeout=60)
             results[index] = work(index)
-        except BaseException as problem:  # reported below, once every thread is done
+        except BaseException as problem:  # noqa: BLE001 - reported once every thread is done
             errors.append(problem)
 
     threads = [threading.Thread(target=run, args=(index,)) for index in range(count)]

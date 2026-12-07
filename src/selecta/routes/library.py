@@ -434,7 +434,9 @@ def add_routes(app, ctx) -> None:
                     conn.execute("BEGIN IMMEDIATE")
                 params = ",".join("?" for _ in ids)
                 selected = conn.execute(
-                    f"SELECT id,processing_priority FROM songs WHERE id IN ({params}) "
+                    # only ? marks are joined in
+                    f"SELECT id,processing_priority FROM songs "  # noqa: S608
+                    f"WHERE id IN ({params}) "
                     "AND is_music=1 AND duplicate_of IS NULL",
                     ids,
                 ).fetchall()
@@ -493,7 +495,8 @@ def add_routes(app, ctx) -> None:
     def songs(q: str = "", state: str = "all", limit: int = 100, order: str = "name") -> list[dict]:
         with connect() as raw, library_rows.reading(raw) as conn:
             sql = (
-                "SELECT s.id,s.artist,s.title,s.genre,s.duration,s.is_music,"
+                # fixed clauses; the search text is bound
+                "SELECT s.id,s.artist,s.title,s.genre,s.duration,s.is_music,"  # noqa: S608
                 "COALESCE(o.bpm,a.bpm) bpm,COALESCE(o.camelot,a.camelot) camelot,"
                 "a.energy,a.grid_confidence,l.status lyric_status,s.processing_priority "
                 "FROM songs s LEFT JOIN analysis a ON a.song_id=s.id "

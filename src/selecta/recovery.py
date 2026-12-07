@@ -35,15 +35,20 @@ def recover(source: Path, destination: Path) -> dict[str, int]:
             selected = [i for i, column in enumerate(columns) if column in available]
             names = ",".join('"' + columns[i] + '"' for i in selected)
             placeholders = ",".join("?" for _ in selected)
-            statement = f'INSERT OR IGNORE INTO "{table}" ({names}) VALUES ({placeholders})'
+            # table and column names come from the old database's own schema
+            statement = (
+                f'INSERT OR IGNORE INTO "{table}" ({names}) VALUES ({placeholders})'  # noqa: S608
+            )
             try:
-                rows = old.execute(f'SELECT * FROM "{table}"').fetchall()
+                # table names come from the old database's own schema
+                rows = old.execute(f'SELECT * FROM "{table}"').fetchall()  # noqa: S608
             except sqlite3.DatabaseError:
                 rows = []
                 for rowid in range(0, 10001):
                     try:
                         row = old.execute(
-                            f'SELECT * FROM "{table}" WHERE rowid=?', (rowid,)
+                            # table names come from the old database's own schema
+                            f'SELECT * FROM "{table}" WHERE rowid=?', (rowid,)  # noqa: S608
                         ).fetchone()
                         if row:
                             rows.append(row)

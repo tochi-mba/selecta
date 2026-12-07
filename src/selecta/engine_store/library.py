@@ -94,7 +94,8 @@ ADOPTED = (
 # every column added since, and of these tables only an adopted one's names `workspace_id`. One
 # statement on the schema SQLite already holds, so `db.connect`'s fast path can ask it each time.
 _ADOPTED_THERE = (
-    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' "
+    # only ? marks are joined in
+    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' "  # noqa: S608
     f"AND name IN ({', '.join('?' * len(ADOPTED))}) AND instr(sql, 'workspace_id') > 0"
 )
 

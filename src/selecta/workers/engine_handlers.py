@@ -199,7 +199,7 @@ def _reuse_shared(
         with ctx.open_input(str(shared_hit["shared_key"])) as local_shared:
             if _sha256_of(local_shared, ctx) == str(shared_hit["blob_sha256"]):
                 cached_path.write_bytes(local_shared.read_bytes())
-    except Exception:
+    except Exception:  # noqa: BLE001 - an unreadable shared copy is analysed afresh
         # a shared copy that can't be read or checked is analysed afresh, never trusted
         cached_path.unlink(missing_ok=True)
     if cached_path.is_file():

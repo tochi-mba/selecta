@@ -363,7 +363,7 @@ def install_routes(
                     reason=sessions.REASON_ACCOUNT_DELETION,
                     actor_id=principal.user.id,
                 )
-            except Exception as problem:  # the deletion itself succeeded; just say so
+            except Exception as problem:  # noqa: BLE001 - deletion succeeded; logged below
                 logger.warning(
                     "WorkOS sessions not revoked on deletion (%s)", type(problem).__name__
                 )

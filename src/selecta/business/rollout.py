@@ -396,17 +396,18 @@ def _phase_dict(phase: Phase) -> dict[str, str]:
 
 
 def main(argv: Iterable[str] | None = None) -> int:
+    """The command's report; it prints, so each print carries a T201 noqa."""
     del argv
     found = report()
-    print(f"Phase {found['phase']['id']}: {found['phase']['title']}")
+    print(f"Phase {found['phase']['id']}: {found['phase']['title']}")  # noqa: T201
     for name in ("gate_p", "gate_s"):
         decision = found[name]
-        print(f"Gate {name[-1].upper()}: {decision['verdict']} ({len(decision['reasons'])} "
-              "reasons)")
+        reasons = len(decision["reasons"])
+        print(f"Gate {name[-1].upper()}: {decision['verdict']} ({reasons} reasons)")  # noqa: T201
         for reason in decision["reasons"]:
-            print(f"  - {reason}")
+            print(f"  - {reason}")  # noqa: T201
     refusals = found["signups"]["refusals"]
-    print("Selling switch: " + ("refused" if refusals else "no broad opening"))
+    print("Selling switch: " + ("refused" if refusals else "no broad opening"))  # noqa: T201
     return 1 if refusals else 0
 
 

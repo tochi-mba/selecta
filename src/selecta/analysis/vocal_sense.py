@@ -42,7 +42,7 @@ def singing_spans(
     try:
         stems = separate_window(settings, source, start, seconds)
         voice, rate = sf.read(stems.vocals, dtype="float32")
-    except Exception:
+    except Exception:  # noqa: BLE001 - any separation or read fault means no voice spans
         return None
     return spans_in(voice, rate, start)
 

@@ -526,7 +526,7 @@ def create_cloud_app(
         # threads (as /api/status above); the migrations it compares with are read once.
         try:
             state, applied = await asyncio.to_thread(schema_state, engine)
-        except Exception:
+        except Exception:  # noqa: BLE001 - any database fault reads as not ready
             return JSONResponse({"status": "not_ready", "reason": "database_unavailable"}, 503)
         if state == "behind":
             return JSONResponse(

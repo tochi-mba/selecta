@@ -546,7 +546,7 @@ def install_routes(
                                     "retry_after_s": busy.retry_after_s},
                             headers={"Retry-After": str(busy.retry_after_s)},
                         ) from busy
-                    except Exception as error:
+                    except Exception as error:  # noqa: BLE001 - a generic refusal, not a 500
                         # A sandbox refusal carries its own code and words; anything else
                         # the probe raised is a generic refusal, never a 500.
                         verdict = upload_checks.verdict_of_error(error)

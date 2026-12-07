@@ -659,7 +659,7 @@ def _anchor_affinity(candidate, anchors: list) -> float:
         if anchor.camelot and candidate.camelot:
             try:
                 dist = camelot_distance(anchor.camelot, candidate.camelot)
-            except Exception:
+            except (ValueError, IndexError, TypeError):  # a Camelot code that can't be read
                 dist = 6
             score += max(0.0, 1.0 - dist / 4.0) * 1.8
         # Energy proximity.

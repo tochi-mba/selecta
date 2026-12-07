@@ -190,7 +190,8 @@ def add_routes(app, ctx) -> None:
             if text:
                 with library_rows.reading(conn) as source:
                     rows = source.execute(
-                        "SELECT s.id,s.artist,s.title,s.duration FROM songs s "
+                        # a fixed clause; the search text is bound
+                        "SELECT s.id,s.artist,s.title,s.duration FROM songs s "  # noqa: S608
                         "LEFT JOIN analysis a ON a.song_id=s.id "
                         "WHERE s.is_music=1 AND s.duplicate_of IS NULL AND a.song_id IS NULL "
                         f"AND {db.SEARCHING_NAMES} ORDER BY s.artist,s.title LIMIT 8",

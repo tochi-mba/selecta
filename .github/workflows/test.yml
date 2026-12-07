@@ -126,7 +126,7 @@ jobs:
           python-version: "3.12"
           version: "0.12.15" # matches infra/docker/service.Dockerfile
           enable-cache: true
-      - run: uvx ruff check .
+      - run: uvx ruff@0.17.6 check .
       - name: No file over 1,000 lines, and no live secret committed
         run: uvx pytest --noconftest tests/test_file_length.py tests/test_no_committed_secrets.py -q
 

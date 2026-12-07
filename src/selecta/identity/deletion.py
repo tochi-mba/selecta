@@ -284,7 +284,7 @@ def run_once(
     try:
         index = claim.plan.steps.index(claim.step)
         effects.apply(claim.step, claim.plan, f"{claim.workflow_id}:{index}")
-    except Exception as problem:
+    except Exception as problem:  # noqa: BLE001 - every step fault is retried and recorded
         with transaction(engine) as conn:
             retry_step(conn, claim, problem)
         return True

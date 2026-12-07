@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
                 opset_version=OPSET,
                 dynamo=True,
             )
-    except Exception as problem:
+    except Exception as problem:  # noqa: BLE001 - any export fault is reported, file removed
         args.out.unlink(missing_ok=True)
         print(f"export failed: {problem}")
         print("see the module docstring: the STFT may need to move out of the graph")

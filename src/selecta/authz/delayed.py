@@ -591,7 +591,7 @@ def execute(
     try:
         with conn.begin_nested():
             result = executor(conn, action)
-    except Exception as exc:  # the executor's own work rolled back with the savepoint
+    except Exception as exc:  # noqa: BLE001 - recorded as failed; the savepoint rolled back
         # Errors often carry request URLs and headers, so the note is scrubbed like an audit row.
         note = audit.scrub_text(f"{type(exc).__name__}: {exc}")
         action = _finish(conn, action, ActionStatus.FAILED, note, executed_by)

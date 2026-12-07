@@ -432,7 +432,7 @@ def plan_turn(
                     conn, workspace_id=workspace_id, run_id=run_id,
                     plan_id=entitlement.plan_id, tier=tier.value, now=now,
                 )
-        except Exception:
+        except Exception:  # noqa: BLE001 - a shadow ledger fault never fails the turn; counted
             _usage_error("record")
     elif enforced and not chosen.deployment.is_builtin:
         emit_usage_for_enforced_run(conn, workspace_id, run_id, now=now)
@@ -553,7 +553,7 @@ def _close(
                 answered_deployment_id=answered_id, now=now,
             ):
                 emit_usage_for_enforced_run(conn, run.workspace_id, run.id, now=now)
-    except Exception:
+    except Exception:  # noqa: BLE001 - a ledger fault never fails the turn; it is counted
         _usage_error("settle")
     return TurnSummary(run.id, outcome, platform_cost, alerts, False, account_cost, answered_id)
 

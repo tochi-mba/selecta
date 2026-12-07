@@ -70,7 +70,7 @@ class NotShareable(ValueError):
 def _enabled() -> bool:
     try:
         return flags.on(FLAG)
-    except Exception:  # an unknown or unreadable flag means no sharing, never sharing
+    except (KeyError, ValueError):  # an unknown or unreadable flag means no sharing
         return False
 
 

@@ -101,7 +101,9 @@ class LiveSeams:
         """seam key -> ("queued" or "rendering", the ranks asking for it)."""
         found: dict[str, tuple[str, list[int]]] = {}
         rows = self._rows(
-            "SELECT idempotency_key, state, base_urgency FROM jobs WHERE type=? AND workspace_id=?"
+            # only ? marks are joined in
+            "SELECT idempotency_key, state, base_urgency FROM jobs "  # noqa: S608
+            "WHERE type=? AND workspace_id=?"
             " AND state IN (" + ",".join("?" * len(RENDERING | WAITING)) + ")",
             (SEAM_JOB, local_host.LOCAL_WORKSPACE, *sorted(RENDERING | WAITING)),
         )

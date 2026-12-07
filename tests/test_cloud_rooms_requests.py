@@ -302,7 +302,7 @@ def _same_song_at_once(engine, guests: int) -> None:
         barrier.wait(timeout=60)
         try:
             rooms.request(token, 42)
-        except BaseException as problem:  # reported below
+        except BaseException as problem:  # noqa: BLE001 - reported below
             errors.append(problem)
 
     threads = [threading.Thread(target=ask, args=(token,)) for token in tokens]

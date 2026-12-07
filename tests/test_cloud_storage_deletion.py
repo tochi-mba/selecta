@@ -266,7 +266,7 @@ def test_two_connections_deleting_one_song_make_one_tombstone(postgres_engine):
             with transaction(postgres_engine, WS) as conn:
                 barrier.wait(timeout=10)
                 results.append(tombstone(conn, WS, "song", "song-1"))
-        except Exception as exc:  # pragma: no cover - reported below
+        except Exception as exc:  # noqa: BLE001  # pragma: no cover - reported below
             errors.append(exc)
 
     threads = [threading.Thread(target=worker) for _ in range(2)]

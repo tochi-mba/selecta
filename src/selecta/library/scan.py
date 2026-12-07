@@ -100,7 +100,7 @@ def read_file(path: Path) -> dict | None:
     """Read tags and stream info, or return None if the file can't be read as audio."""
     try:
         audio = mutagen.File(longpaths.os_path(path), easy=True)
-    except Exception:
+    except Exception:  # noqa: BLE001 - mutagen raises many kinds on a broken file: skip it
         return None
     if audio is None or audio.info is None:
         return None

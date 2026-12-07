@@ -523,7 +523,7 @@ def main() -> int:
         answer = {"ok": False, "code": rejected.code}
     except MemoryError:
         answer = {"ok": False, "code": FAILED}
-    except Exception:
+    except Exception:  # noqa: BLE001 - the sandbox answers corrupt for any decoder fault
         answer = {"ok": False, "code": CORRUPT}
     sys.stdout.write(json.dumps(answer) + "\n")
     sys.stdout.flush()
