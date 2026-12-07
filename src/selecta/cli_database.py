@@ -3,7 +3,7 @@
 `selecta db upgrade` is every Cloud release's pre-deploy step, and the whole deploy waits on it.
 With nothing to migrate it reads the database's revision and stops, without starting Alembic's
 migration environment, and every step says when it started, so a slow one shows what it waited
-on (T-20261201-dc25: a release whose step took minutes with nothing to migrate).
+on (a release's step once took minutes with nothing to migrate).
 """
 
 from __future__ import annotations

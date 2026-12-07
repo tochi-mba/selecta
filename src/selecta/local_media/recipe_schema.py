@@ -1,4 +1,4 @@
-"""Portable recipes over the metadata-only catalogue (ADR-0458, BF-0462-05).
+"""Portable recipes over the metadata-only catalogue (ADR-0458).
 
 A recipe is a mix made in the member's browser from songs on their own devices: the ordered
 catalogue identities (content hash plus display metadata) and the planned seams, frozen in the

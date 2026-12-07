@@ -1,4 +1,4 @@
-"""The grandfather population, its grant rules and their audit (ADR-0465, BF-0465-01).
+"""The grandfather population, its grant rules and their audit (ADR-0465).
 
 ADR-0465 grants `cloud.hosted_media` to every workspace that ever completed an upload, by
 ADR-0414 targeting rules created and verified before `cloud.local_first` defaults on

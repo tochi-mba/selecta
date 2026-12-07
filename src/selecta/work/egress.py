@@ -3,7 +3,7 @@
 Every output upload is egress from the worker's host, so the cost model needs bytes per job type.
 Each published artifact records its size and the job that made it (`work/artifacts.py`); this
 module sums them by job type over a time window and compares the averages with the per-type
-model in `infra/workers/egress_model.json`, whose numbers the Phase 0 benchmark sets. A type
+model in `infra/workers/egress_model.json`, whose numbers the first worker benchmark set. A type
 the model has no number for yet is reported as unmodelled rather than passing.
 
 An artifact republished for the same inputs replaces its row, so a window counts each output

@@ -95,7 +95,7 @@ class Rendered:
     b_beats: np.ndarray | None = None
     """Each side as the audit times its beats: the dry side before its sweep filters, which move
     no beat but take a side's attacks away, so the strongest onset near a beat is often another
-    one (a filter sweep at one tempo read 15 ms apart; T-20261204-8246). None where the side has
+    one (a filter sweep at one tempo read 15 ms apart). None where the side has
     no sweep filter: it is the dry side."""
 
     @property
@@ -236,7 +236,7 @@ def _moved(
 
 POCKET_REACH = 0.02
 """Seconds each way the nudge searches: grids further apart read as no lag, or lock onto a
-wrong peak nearby (T-20261204-d98f)."""
+wrong peak nearby."""
 POCKET_REACH_WIDE = 0.045
 """With `render.pocket_reach` on: as far as the audit's beat check and the low duck reach."""
 
@@ -438,7 +438,7 @@ def in_context(
     crossfades, because each side holds the same song at the same position. With
     `render.limit_span_everywhere` on, nothing is limited again: the clip was limited where it
     mixes (`limit_span`) and the songs play as they are, as the player joins them; off, the whole
-    preview runs through the limiter, as it always did (T-20261204-49de).
+    preview runs through the limiter, as it always did.
     """
     cache = cache or SongCache()
     resolver = resolver or LocalFiles()

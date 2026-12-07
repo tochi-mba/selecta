@@ -1,4 +1,4 @@
-"""Stateless cross-worker cache index for deterministic Cloud transition clips (Phase 6)."""
+"""Stateless cross-worker cache index for deterministic Cloud transition clips."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import sqlalchemy as sa
 
 from selecta.persistence import metadata
 
-# Possession-proof rule (ADR-0469 + Phase 6): `shared_seam_renders` holds ONLY deterministic
+# Possession-proof rule (ADR-0469): `shared_seam_renders` holds ONLY deterministic
 # machine-rendered transition audio references and raw numeric audit measurements derived from
 # two verified original audio files `(a_sha256, b_sha256)` under a canonical resolved render spec
 # and never anything a person typed, never any workspace_id, never full songs or private mixes.

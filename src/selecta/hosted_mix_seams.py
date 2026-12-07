@@ -16,7 +16,7 @@ plans inside (`planner_core.finish.in_mix`). That context is part of the seam's 
 hand-off is asked for only once every hand-off before it has its answer (ready, failed or
 refused); until then it waits its turn, queued with no job and marked `in_turn`, so the page
 says what it waits for and the estimate counts the mix's transitions back to back
-(`hosted_estimate.mix_estimate`, T-20261204-5237). Each second of the mix is counted from the
+(`hosted_estimate.mix_estimate`). Each second of the mix is counted from the
 songs' own lengths, as if each played whole, so it is known before any seam is made.
 """
 

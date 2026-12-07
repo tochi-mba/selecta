@@ -59,8 +59,8 @@ class FactsRequest(BaseModel):
 
 
 class CorrectionRequest(BaseModel):
-    """The member's tempo and key for a song; null leaves that one as measured. `is_music`
-    (T-20261126-3f92): false sets the song aside, true says it is music, null clears the mark.
+    """The member's tempo and key for a song; null leaves that one as measured. `is_music`:
+    false sets the song aside, true says it is music, null clears the mark.
     A body naming only `is_music` leaves tempo and key as they are."""
 
     model_config = ConfigDict(extra="forbid")

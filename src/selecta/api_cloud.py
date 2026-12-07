@@ -575,7 +575,7 @@ def create_cloud_app(
                     .limit(100)
                 )
                 batch = [dict(row._mapping) for row in rows]
-                # ADR-0443 BZ-0443-09: a person scoped to some venues never hears another
+                # ADR-0443: a person scoped to some venues never hears another
                 # venue's zone events; hidden rows still move the replay cursor.
                 from selecta.business.event_scope import zone_filter
 
@@ -717,7 +717,7 @@ def create_cloud_app(
             },
             "lucy": {"tier": meters.lucy_tier(plan)},
             "features": decisions.snapshot(),
-            # BF-0455-03: the decided Cloud experience, so the web shell renders from one answer.
+            # The decided Cloud experience, so the web shell renders from one answer.
             "experience": {
                 "local_first": decisions.snapshot().get("cloud.local_first") is not False,
                 "hosted": hosted,
@@ -855,7 +855,7 @@ def create_cloud_app(
     local_media_routes.install_routes(
         app, engine=engine, current_claims=current_claims, principal_for=_principal
     )
-    # Portable recipes over that catalogue (BF-0462-05); refused while cloud.local_media is off.
+    # Portable recipes over that catalogue; refused while cloud.local_media is off.
     local_recipe_routes.install_routes(
         app, engine=engine, current_claims=current_claims, principal_for=_principal
     )
@@ -973,12 +973,12 @@ def create_cloud_app(
     # The staff console, its controls, unit economics and the work queue read (admin.wiring).
     admin_wiring.install(app, engine=engine, current_claims=current_claims,
                          emergency_cache=emergency_cache, rule_cache=rule_cache)
-    # Business pricing behind business.signups, and the release-gate readout (BZ-0441, BZ-0454).
+    # Business pricing behind business.signups, and the release-gate readout.
     business_rollout_routes.install_routes(
         app, engine=engine, current_claims=current_claims, principal_for=_principal,
         rules=rule_cache,
     )
-    # The Labs opening for browser-first Cloud (BF-0467-05).
+    # The Labs opening for browser-first Cloud.
     local_first_labs_routes.install_routes(
         app, engine=engine, current_claims=current_claims, principal_for=_principal,
         rules=rule_cache,

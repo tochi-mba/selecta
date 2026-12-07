@@ -1,5 +1,5 @@
 """One hand-off between two songs of the cloud library, rendered by the cloud studio
-(`cloud.studio_seams`, two-places plan Phase 5).
+(`cloud.studio_seams`).
 
 `pair_state` is the seam half of `hosted_render.mix_state` for one pair named by catalogue song
 ids. Each song is found by its cloud copy (`local_media.store.cloud_copies`: the oldest live

@@ -1,4 +1,4 @@
-"""One account's own limits, set by staff on the customer page (doc 07b, T-20261124-22ca).
+"""One account's own limits, set by staff on the customer page (doc 07b).
 
 A plan sets every account's storage and daily or monthly allowances. Staff can give one account
 its own number for one of them (a pilot with more storage, a customer whose analyses ran out on

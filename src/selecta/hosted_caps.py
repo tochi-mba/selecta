@@ -1,4 +1,4 @@
-"""Per-account daily caps on hosted processing (T-20261125-ea6b). The numbers live here.
+"""Per-account daily caps on hosted processing. The numbers live here.
 
 Each pool has a daily spend ceiling (`infra/workers/pools.json`, cpu-heavy $60), but without a
 cap per account one account could take a whole pool's day. Two daily allowances, counted at the
@@ -33,8 +33,8 @@ What each cap costs at most, at the repo's cpu-heavy rate ($0.24 an hour, 4 vCPU
 | Premium | 3 hours | $0.72 | nine mixes |
 
 Analysis at $0.002 to $0.006 a song (walkthrough section 5): Free 150 songs is at most $0.90 a
-day, Standard 1,500 is $9, Premium 5,000 is $30. These are the owner's to confirm
-(T-20261126-9223); an unknown plan gets Free's.
+day, Standard 1,500 is $9, Premium 5,000 is $30. These are the owner's to confirm;
+an unknown plan gets Free's.
 """
 
 from __future__ import annotations

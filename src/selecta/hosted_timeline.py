@@ -12,7 +12,7 @@ The helpers it reads (`_cues`, `gain_db`, `_sign`, `_first_key`) stay in `hosted
 through the module when the timeline is made.
 
 A seam clip's part is as long as the clip itself, in whole samples (`clip_seconds`): the worker
-records the clip's own length (`cues.frames`, T-20261125-2813), so the parts after it start
+records the clip's own length (`cues.frames`), so the parts after it start
 where it really ends. A clip made before that has only its length to 4 decimals, which can be 2
 samples longer than the clip; the player and the export never play past a file's last sample,
 so nothing is heard either way.
@@ -24,7 +24,7 @@ ready seam's clip (the player's 30 ms linear crossfade, the song carrying on pas
 starting before it by the join's samples), `"edit"` between two spans of one song, and `"fade"`
 between two songs whose hand-off failed: the player's three-second fallback fade
 (`engine/scheduler.ts fadeInto`), centred on the cut, so the song before ends `FADE / 2` early
-and the song after starts `FADE / 2` in, each read on through the fade (T-20261204-d395).
+and the song after starts `FADE / 2` in, each read on through the fade.
 
 With `planner.song_edits` (and `cloud.brain`, whose song facts it reads) the export's timeline
 (`files`) plays each song that leaves the mix's next song as its edit: one song part per span,

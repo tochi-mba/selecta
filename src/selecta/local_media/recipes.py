@@ -1,4 +1,4 @@
-"""Portable recipes: mixes over the metadata-only catalogue (ADR-0458, BF-0462-05).
+"""Portable recipes: mixes over the metadata-only catalogue (ADR-0458).
 
 A recipe is the shared mix contract (`selecta.mix_contract`) whose songs are this workspace's
 catalogue entries: each carries its content hash and display metadata, so a recipe made on one
@@ -14,7 +14,7 @@ reorder and is let go of when they are no longer next to each other. No move mea
 Revisions are insert-only rows: an edit names the revision it was made from and is refused as
 stale when that is no longer the latest, so a change made from an older view never overwrites a
 newer one. Songs deleted from the catalogue later stay in the revisions that hold them and read
-back as unavailable, which is the repair flow's starting point (ADR-0458, BF-0458-05).
+back as unavailable, which is the repair flow's starting point (ADR-0458).
 """
 
 from __future__ import annotations

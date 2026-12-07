@@ -1,4 +1,4 @@
-"""Saved segments and bulk configuration from the console (doc 07b, T-20261124-c58a).
+"""Saved segments and bulk configuration from the console (doc 07b).
 
 A segment is a saved list of accounts (emails or workspace ids, kept as workspace ids only) or a
 saved filter (plan, joined between two dates, has a cloud library). It is resolved each time it

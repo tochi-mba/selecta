@@ -1,4 +1,4 @@
-"""Compressed copies to play on a phone plan (`cloud.data_saver`, T-20261125-5dc9).
+"""Compressed copies to play on a phone plan (`cloud.data_saver`).
 
 A song next to a cloud seam plays from its lossless playback file (`hosted_pairs`: 24-bit FLAC at
 44.1 kHz, about 12 MB a minute), so an hour's mix is about 700 MB on a phone plan.

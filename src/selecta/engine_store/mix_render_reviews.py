@@ -1,4 +1,4 @@
-"""Saved-mix render reviews & listening notices (Phase 6).
+"""Saved-mix render reviews & listening notices.
 
 Tracks the accepted rendered transition clip digest per `(workspace_id, mix_key, pair_key)`.
 When a rerender produces a DIFFERENT rendered clip digest than what was previously saved/heard

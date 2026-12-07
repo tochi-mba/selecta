@@ -1,4 +1,4 @@
-"""The derived-files collector: deletes worker outputs nothing uses (T-20261125-7e14).
+"""The derived-files collector: deletes worker outputs nothing uses.
 
 Workers write every output under their own attempt folder before they complete
 (`w/<workspace>/<kind>/<input_hash>/attempts/<attempt_id>/<name>`, `storage.keys`), and the

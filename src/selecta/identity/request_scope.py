@@ -4,7 +4,7 @@ The account middleware (`api_cloud.account_feature_flags`) resolves the principa
 account's plan, rules and flag choices on every signed-in request. Routes then asked again: the
 principal two or three times (users, session revocations, workspaces and staff roles, each in
 its own transaction) and the plan and choices once more for a route that gates itself. Both are
-kept here for the rest of the request (T-20261130-252a) and reused:
+kept here for the rest of the request and reused:
 
 - the principal is reused only for the same verified claims object and the same workspace
   header, and a suspended account is still refused wherever the route asks for that

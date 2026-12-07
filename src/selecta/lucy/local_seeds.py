@@ -1,4 +1,4 @@
-"""Names seeded into a local Lucy turn from what the page shows (to-do T-20261130-50a8).
+"""Names seeded into a local Lucy turn from what the page shows.
 
 Cloud seeds a plan-path turn from the page (`cloud_seeds`); this is the desktop's side, over
 the local library and the mix the conversation was opened from. Before the model starts, with

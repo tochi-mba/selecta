@@ -1,4 +1,4 @@
-"""Record the machine a performance number came from (Flow SF-0199-06, automatable part).
+"""Record the machine a performance number came from (the automatable part of the Flow check).
 
 Run on the machine being measured:
 

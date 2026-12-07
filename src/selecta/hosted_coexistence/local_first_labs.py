@@ -1,4 +1,4 @@
-"""The Labs opening for music on the member's devices (ADR-0467 step 3, BF-0467-05).
+"""The Labs opening for music on the member's devices (ADR-0467 step 3).
 
 `cloud.local_first` is a release flag, so the generic Labs page (which lists `beta` flags and
 stores a preference) cannot open it. ADR-0467 allows a companion instead: `cloud.local_first_labs`

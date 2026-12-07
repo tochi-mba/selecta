@@ -60,7 +60,7 @@ class TurnBody(BaseModel):
     text: str
     expected_revision: str | None = None
     selection: dict | None = None
-    # what the page shows (ADR-0490 phase 4); the page's word, typed but never trusted
+    # what the page shows (ADR-0490); the page's word, typed but never trusted
     page_context: PageContext | None = None
 
 

@@ -1,4 +1,4 @@
-"""The WorkOS staff organization from the console (doc 07b, T-20261124-911c).
+"""The WorkOS staff organization from the console (doc 07b).
 
 To enter the console a person needs a staff role here and an active membership of the WorkOS
 staff organization (`SELECTA_STAFF_ORGANIZATION_ID`), whose sign-in policy requires MFA. The

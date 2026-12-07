@@ -42,7 +42,7 @@ def clean_leading_track(value: str) -> str:
 
 def tidy_title(title: str, artist: str) -> str:
     """A tagged title without the file's track number or a repeat of its own artist:
-    "019 - Tiesto - Beautiful Places" by Tiesto is "Beautiful Places" (T-20261201-cb91). A title
+    "019 - Tiesto - Beautiful Places" by Tiesto is "Beautiful Places". A title
     that is only the artist, or only a number, is kept as it was."""
     original = title.strip()
     cleaned = clean_leading_track(original)

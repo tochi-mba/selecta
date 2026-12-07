@@ -198,7 +198,7 @@ class LibraryConnection(sqlite3.Connection):
     """A library connection `connect` opened. It keeps the file it reads and, once it is at the
     engine chain's head, the file's engine stamp (`engine_store.library.path_of` and
     `stamp_of`), so a store call does not ask the file again for either: one ask per
-    connection, where every store call asked twice (T-20261126-3582). A plain `sqlite3`
+    connection, where every store call asked twice. A plain `sqlite3`
     connection keeps nothing and is asked each time."""
 
     library_path: Path | None = None

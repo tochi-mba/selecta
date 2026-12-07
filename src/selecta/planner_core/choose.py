@@ -301,7 +301,7 @@ def _heard_length(
 ) -> tuple[int, ...]:
     """The overlap the member heard on Harmonic matches (the shared bars alone), when the pair's
     usual blend lengths leave it out: a family that blends longer still gets the blend they said
-    yes to, and a key-moved one is never moved over bars they did not hear (T-20261204-7673).
+    yes to, and a key-moved one is never moved over bars they did not hear.
     Only that blend may use it, and never where a playbook keeps songs apart (no lengths)."""
     if chords is None or not chords.can_overlap or not lengths:
         return ()
@@ -523,7 +523,7 @@ def _bridge_first(candidates: list[Candidate], own: Sequence[float]) -> list[Can
     bars of blend where the listener liked 8-bar-or-longer overlaps 16 times in 19, and called an
     echo out "probably the worst" and a delay throw "horrible" (transition-craft-2.md section 5:
     the bridge ranked first on its 6% design pair). Its fit kept it there until 9896ef60 raised
-    every tempo-free move's own fit past it (T-20261201-2f11), so it is a rule now.
+    every tempo-free move's own fit past it, so it is a rule now.
 
     Each move is held to its own score (`own`, in the order of `candidates`), before the mix's
     variety, the member's preferred moves and the shared chords, so a mix that has just bridged

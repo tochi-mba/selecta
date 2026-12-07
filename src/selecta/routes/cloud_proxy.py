@@ -59,7 +59,7 @@ def install_routes(
                     or not isinstance(rate, int) or not 8000 <= rate <= 192000):
                 raise HTTPException(409, detail={"code": "playback_metadata_unavailable"})
             # the worker's versioned PCM conversion identity, at the engine's rate whatever the
-            # upload's (proxies.PLAYBACK_RATE, T-20261125-9144)
+            # upload's (proxies.PLAYBACK_RATE)
             _, input_hash = proxies.identity(source_hash, proxies.PLAYBACK_RATE)
             artifact = artifacts.find(conn, workspace_id, "playback", input_hash, db_now(conn))
             recent = conn.execute(select(jobs.c.id, jobs.c.state).where(

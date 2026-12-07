@@ -103,7 +103,7 @@ def install_routes(
                     )
                 # the current wording, whose hash was just checked (until 2026-12-06 this call
                 # passed the version and hash as arguments record() does not take, so the
-                # one-step switch failed with a server error: T-20261129-911d)
+                # one-step switch failed with a server error)
                 personal_rights.record(
                     conn, principal.workspace.id, principal.user.id, now=float(db_now(conn))
                 )

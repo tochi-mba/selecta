@@ -254,7 +254,7 @@ def install(
         found, missing = load_songs(store, artifacts(), ids)
         if playable and found:
             # Desktop's planner reads only songs that are music (`db.load_library`); a song the
-            # member set aside here is left out the same way (T-20261126-3f92)
+            # member set aside here is left out the same way
             ids_found = [song.id for song in found]
             out = _never(store, ids_found) | facts_store.set_aside(store, ids_found)
             found = [song for song in found if song.id not in out]

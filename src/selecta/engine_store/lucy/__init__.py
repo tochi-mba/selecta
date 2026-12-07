@@ -1,6 +1,6 @@
 """Lucy's tables on the Desktop, read and written only through an `EngineStore`.
 
-ADR-0479, Phase 7 (docs/engineering/engine-store-lucy.md). `selecta.lucy` keeps every rule about
+ADR-0479 (docs/engineering/engine-store-lucy.md). `selecta.lucy` keeps every rule about
 what a conversation, a proposal or a commit means; with `core.engine_store` on, what it reads and
 writes goes through the functions here, each given a `Tx`: one SQLAlchemy connection the caller
 opened with `store.read()` or `store.write()` (`selecta.lucy.backing`). SQLAlchemy Core only: no

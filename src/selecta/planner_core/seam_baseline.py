@@ -66,7 +66,7 @@ SEAM_BASELINE = MappingProxyType(
         "render.limit_span_everywhere": False,
         "render.low_duck": False,
         "render.one_engine": True,
-        # a nudge searched 20 ms each way before it reached 45 (T-20261204-d98f)
+        # a nudge searched 20 ms each way before it reached 45
         "render.pocket_reach": False,
         "render.repair": True,
         "render.tone_match": False,

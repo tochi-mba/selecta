@@ -237,7 +237,7 @@ def install_routes(
                 versions.ensure_regrouped(conn, workspace_id)
             songs, next_after = store.list_songs(conn, workspace_id, after=after, limit=limit)
             counts = store.availability_counts(conn, workspace_id, [s["id"] for s in songs])
-            # the member's "Is it music?" (T-20261126-3f92), said only for a song set aside
+            # the member's "Is it music?", said only for a song set aside
             aside = store.set_aside_of(conn, workspace_id, [s["id"] for s in songs])
             # library.places (needs cloud.stored_media): each song's copy in the cloud library,
             # one query for the page; the hosted grant gates uploads, not reading (ADR-0456)
@@ -328,7 +328,7 @@ def install_routes(
                         or row["id"] == hidden_speaker,
                         "songs": counts.get(row["id"], {}).get("songs", 0),
                         "reported_at": counts.get(row["id"], {}).get("reported_at"),
-                        # T-20261130-d2d9: Play on draws each device's own mark
+                        # Play on draws each device's own mark
                         **({"kind": row["kind"]} if with_kind else {}),
                     }
                     for row in mine

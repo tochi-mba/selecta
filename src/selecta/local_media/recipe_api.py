@@ -1,4 +1,4 @@
-"""Tenant-scoped routes for portable recipes (ADR-0458, BF-0462-05, `cloud.local_media`).
+"""Tenant-scoped routes for portable recipes (ADR-0458, `cloud.local_media`).
 
 The browser's Make a Mix saves each mix here as an immutable revision of the shared mix
 contract over catalogue songs; My Mixes reads them back on any of the member's devices. Request

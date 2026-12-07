@@ -127,7 +127,7 @@ def load_library(conn: sqlite3.Connection, settings: Settings) -> list[SongInfo]
 
 def _load_together(conn, settings: Settings, song_ids: list[int]) -> dict | None:
     """With core.engine_store, the songs that changed read in one store transaction rather than
-    one per song (T-20261125-ecd7); None for the old path, one song at a time."""
+    one per song; None for the old path, one song at a time."""
     if not song_ids or not flags.on("core.engine_store"):
         return None
     through = getattr(conn, "store", None)

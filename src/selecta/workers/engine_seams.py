@@ -72,7 +72,7 @@ def best_seam(
     `deadline`: the `time.monotonic()` second the job's render budget ends (C9). Each move can
     take eight renders (four placements, each tightened), so a pair that no move suits could
     take about a hundred; past the deadline no further move is tried and the clean cut, or the
-    best take so far, plays (T-20261203-2e7b)."""
+    best take so far, plays."""
     import time
 
     from selecta.planner.choose import choose_transition

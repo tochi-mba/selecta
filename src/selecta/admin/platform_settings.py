@@ -1,4 +1,4 @@
-"""Console-wide settings held in the database, with history and roll back (07b, T-20261124-a859).
+"""Console-wide settings held in the database, with history and roll back (07b).
 
 Each setting is declared here with its default, the permission that changes it, and the
 environment variable that also sets it, if any. Every value it has had is a row in
@@ -18,8 +18,8 @@ the default, and the rows stay):
   analyses, transition rendering, work done ahead, mix files), read by `usage.allowances` after
   an account's own limit (`admin.account_limits`); `billing.overrides.approve`.
 
-The rest of the title (Lucy allowances, rate limits, room defaults, session length) is to-do
-T-20261206-4b65.
+The rest of the title (Lucy allowances, rate limits, room defaults, session length) is still to
+come.
 """
 
 from __future__ import annotations

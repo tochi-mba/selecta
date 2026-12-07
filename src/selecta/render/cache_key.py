@@ -1,4 +1,4 @@
-"""Exact resolved-spec cache key for deterministic Cloud transition clips (Phase 6).
+"""Exact resolved-spec cache key for deterministic Cloud transition clips.
 
 The key is computed strictly AFTER the musical planner has chosen a candidate and resolved its
 complete `TransitionScript`. Candidate generation, ranking, variety, and repair loops never

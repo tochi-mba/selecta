@@ -10,7 +10,7 @@ at; only their "Save" writes a recipe revision (`cloud_proposals.commit`).
 
 Since 2026-11-29 Cloud Lucy writes plans by default (ADR-0490, `lucy.cloud_plans`), and these
 six tools are the way back: a turn uses them only with that flag off for the account or the
-build. They are deleted after one release with no rollback (to-do T-20261129-91b0). `CloudCtx`
+build. They are deleted after one release with no rollback. `CloudCtx`
 and the catalogue helpers below stay, since the plan path's data port reads through them.
 """
 

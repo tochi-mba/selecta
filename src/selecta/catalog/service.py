@@ -15,13 +15,13 @@ in every workspace. Network calls happen outside any database transaction. A mis
 remembered with a retry time (`RETRY_*`), so it is not asked again at once. Running it twice is
 harmless: a key that is not due is skipped, and a cover already stored is reused.
 
-**Retries happen on view, by decision (T-20261125-238e).** Nothing sweeps due retries in the
+**Retries happen on view, by decision.** Nothing sweeps due retries in the
 background. A due key is queued again the next time a page shows that song, which is when a cover
 is wanted. A sweep would spend the shared MusicBrainz allowance on songs nobody is looking at, and
 would ask on behalf of people who may have turned lookups off since (`allowed` is checked at each
 ask, with the person present).
 
-**Consent is checked again at the moment of sending (T-20261125-c9ae).** A job can wait in the
+**Consent is checked again at the moment of sending.** A job can wait in the
 queue, or be retried by the work system, long after the person asked. So the job checks, in the
 same transaction that claims the key and before anything leaves, that the person who queued it
 still allows lookups, still has a live account, has not signed out everywhere since, and still

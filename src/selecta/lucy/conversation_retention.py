@@ -1,4 +1,4 @@
-"""Lucy conversations unused for 24 months are removed (T-20261129-ef04).
+"""Lucy conversations unused for 24 months are removed.
 
 docs/saas/12-security-privacy-legal.md section 12.4 keeps a Lucy conversation until the member
 deletes it, or until it has gone 24 months without use. "Use" is the conversation's

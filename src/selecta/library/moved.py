@@ -1,6 +1,6 @@
 """Songs whose file moved: a new path whose audio id matches exactly one song whose file has gone
 takes that song's row, so its analysis, corrections and ratings follow it
-(`library.moved_files`, T-20261125-48ce).
+(`library.moved_files`).
 
 A scan that finds new files and misses others reads each new file that could be one of the missing
 songs (the same kind of file, about as long) once, for its audio id and file hash

@@ -60,7 +60,7 @@ class TurnBody(BaseModel):
     selection: dict[str, Any] | None = Field(default=None, max_length=4)
     # the playback device this was typed on (ADR-0476 item 22); unknown ids are ignored
     device_id: str | None = Field(default=None, max_length=36)
-    # what the page shows (ADR-0490 phase 4): the page's word, checked before it is used
+    # what the page shows (ADR-0490): the page's word, checked before it is used
     page_context: PageContext | None = None
 
 
@@ -208,7 +208,7 @@ def install_routes(
 ) -> None:
     runner = runner or cloud_agent.RUNNER
     _check_at_startup(app, engine)
-    from selecta.lucy import cloud_jobs_routes  # hooks, card reruns, the staff trace (phase 5)
+    from selecta.lucy import cloud_jobs_routes  # hooks, card reruns, the staff trace
 
     cloud_jobs_routes.install(app, engine=engine, current_claims=current_claims,
                               principal_for=principal_for)

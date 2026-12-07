@@ -47,7 +47,7 @@ NEEDS = ("mix", "preview", "request")
 PROXY_VERSION = 2
 DIRECT_FORMATS = frozenset({"flac", "wav"})
 ANALYSIS_RATE = 44_100
-# Every playback file is made at the engine's rate, whatever the upload's (T-20261125-9144): seams
+# Every playback file is made at the engine's rate, whatever the upload's: seams
 # and cue points are at 44.1 kHz, so the player and the export (workers/export_join.py) read the
 # same samples rather than each resampling a 48 kHz file its own way. The rate is one of the
 # file's hashed inputs (`identity`), so a file already at 44.1 kHz keeps its key and is not made

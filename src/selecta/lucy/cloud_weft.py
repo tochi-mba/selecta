@@ -20,7 +20,7 @@ of that:
   (`cloud_cards.for_person`): a step's result is written for the model, a card for a person.
 
 Off, none of this runs: `cloud_agent` and `cloud_turns` take their old path unchanged, which is
-the way back for one release (to-do T-20261129-91b0).
+the way back for one release.
 """
 
 from __future__ import annotations
@@ -234,7 +234,7 @@ def binding(*, proposals_on: bool, dialect: str | None = None, ops: str | None =
     `slice` adds a page's own operations (`cloud_jobs.slices`); "" offers the common ones only,
     the tool every turn had before page slices. `jobs` offers each page's jobs on its page and
     `memory` the memory operations on every page; with both off the tool is exactly the one
-    before phase 5. `actions` offers the one-click actions (`cloud_actions`), only with
+    without page jobs. `actions` offers the one-click actions (`cloud_actions`), only with
     proposals on; off, the tool is exactly the one before them. `account` False (no account
     mix) offers only the actions that leave the mix alone."""
     dialect = dialect if dialect in DIALECTS else _asked(DIALECT_ENV, DIALECTS)

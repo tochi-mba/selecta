@@ -3,7 +3,7 @@
 Derived data (features, playback files, stems, seam clips, waveforms) can always be made again,
 so it lives under a per-workspace budget, and the least recently used goes first when it's over.
 The budget is the larger of 15% of the plan's storage (§5.1) and the plan's floor: room for the
-playback files of the songs a member mixes (`MIX_SONGS`, T-20261126-0ac7). A playback file is a
+playback files of the songs a member mixes (`MIX_SONGS`). A playback file is a
 24-bit FLAC, about 40 MB a song, so 15% alone held 18 songs on a 5 GB trial locker (750 MB) and
 37 on the 10 GB Free plan: every mix evicted the last one's files and remade its own. What each
 choice costs is written beside `MIX_SONGS`. Some of it must stay whatever the budget says. An
@@ -62,7 +62,7 @@ each playback file evicted and remade costs 15 to 35 s of cpu-light (about $0.00
 that plays from its original while it is remade, and keeping one a month costs about the same
 ($0.0006), so a file is worth keeping while it is likely to play again within the month. Where
 15% of the plan's storage is more (v2 Plus and Pro, and large storage add-ons), the share stands.
-Sized from these sums, not from measured libraries: T-20261206-64eb measures staging's."""
+Sized from these sums, not from measured libraries; staging's are still to be measured."""
 PLAYBACK_FILE_BYTES = 45_000_000
 """A four-minute song's derived files: its playback file (24-bit FLAC at 44.1 kHz, about 11.7 MB a
 minute), its compressed copy, its analysis and its share of its transitions' clips."""
@@ -91,7 +91,7 @@ def floor_for(plan_id: str) -> int:
 def budget_for(connection: Connection, workspace_id: str) -> int:
     """The workspace's derived-data budget: its share of the storage limit it's on, or its plan's
     floor where that is more (module notes). A business organisation's is 15% of its pooled
-    storage for its paid venues (ADR-0449 BZ-0449-10)."""
+    storage for its paid venues (ADR-0449)."""
     from selecta.business.derived_limits import business_budget_bytes
 
     business = business_budget_bytes(connection, workspace_id)
@@ -204,7 +204,7 @@ def protected_ids(
 
 
 def _horizon_artifacts(connection: Connection, workspace_id: str) -> set[str]:
-    """Seams and analyses a business zone's kiosk horizon uses (ADR-0446 BZ-0446-11)."""
+    """Seams and analyses a business zone's kiosk horizon uses (ADR-0446)."""
     from selecta.business.horizon import protected_artifact_ids
 
     return protected_artifact_ids(connection, workspace_id)

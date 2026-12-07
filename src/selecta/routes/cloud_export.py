@@ -136,7 +136,7 @@ def _kept_library(conn: Any, workspace_id: str) -> dict[str, Any]:
         .where(crowd_marks.c.workspace_id == workspace_id)
         .order_by(crowd_marks.c.song_id, crowd_marks.c.next_song_id)
     )
-    # T-20261129-a616: the workspace's free room (rooms.first_free), when and which room. The
+    # The workspace's free room (rooms.first_free), when and which room. The
     # keyed hash of the owner's email stays out: it is derived with a server secret and means
     # nothing outside it.
     from selecta.rooms.schema import room_free_grants
@@ -383,7 +383,7 @@ def install_routes(
                     "schema_version": 1,
                     "workspace_id": workspace.id,
                     "asset_count": len(exported_assets),
-                    # BF-0456-07: a workspace with no stored originals still gets a complete
+                    # A workspace with no stored originals still gets a complete
                     # metadata, settings and recipes archive; the loop above never touched the
                     # object client because the assets query returned no rows.
                     "originals": (

@@ -1,6 +1,6 @@
 """A small WorkOS User Management client: look up users, list and end sessions, delete users,
 send a verification email again, and the staff organization's memberships, invitations and
-each member's MFA factors (checked against WorkOS's API reference, T-20261124-911c).
+each member's MFA factors (checked against WorkOS's API reference).
 
 Selecta keeps its own account records in step with WorkOS (§7A), and these are the only WorkOS
 calls it needs. The client is plain httpx with an injectable transport, so tests pass an

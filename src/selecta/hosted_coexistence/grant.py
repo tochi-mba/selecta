@@ -1,7 +1,7 @@
 """Whether one workspace holds the `cloud.hosted_media` grant, without a signed-in principal.
 
 ADR-0456 makes hosted media a per-account grant decided by ADR-0414 targeting rules (WORKSPACES
-and USERS grants followed by a catch-all off rule); ADR-0464 (BF-0464-02) makes storage limits
+and USERS grants followed by a catch-all off rule); ADR-0464 makes storage limits
 bind only where the grant or stored bytes exist. Quota enforcement and the account meters run
 inside a request or maintenance transaction that has a workspace id but not always a principal,
 so this module answers the grant the same way the job scheduler does

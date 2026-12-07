@@ -579,7 +579,7 @@ def title_artist(display_name: str | None) -> tuple[str, str]:
 
 
 def one_per_recording(ready: Sequence[tuple[dict, Any]]) -> list[tuple[dict, Any]]:
-    """The first upload of each recording, in upload order (to-do T-20261125-ed08).
+    """The first upload of each recording, in upload order.
 
     The duplicate-songs rule of the local catalogue (ADR-0469 amendment 2,
     `local_media.versions`): identical bytes are always one recording; a different file is the
@@ -731,8 +731,7 @@ def gain_db(loudness: tuple[float, float] | None) -> float:
     given positive gain can't clip. A near-silent file (a loudness of -70 LUFS, a peak of -60 dB)
     would ask for over 50 dB of gain; the level is held inside `GAIN_RANGE_DB`, the range an
     export accepts, so such a song plays at most 24 dB up and its mix can still be exported. A
-    silent one, whose loudness measures minus infinity, plays at 0, as on a device
-    (T-20261204-c3e4)."""
+    silent one, whose loudness measures minus infinity, plays at 0, as on a device."""
     from selecta.analysis.song import level_db  # the source's own rule and range (C16)
 
     if loudness is None:
@@ -889,7 +888,7 @@ def mix_state(engine: Engine, work: Work, workspace_id: str, order: Sequence[dic
                              facts=facts)
     with transaction(engine) as system:
         # the other accounts' work on the pool, which the workspace's own read cannot see: only
-        # how many jobs each has reaches the estimate (hosted_estimate, T-20261125-7aac)
+        # how many jobs each has reaches the estimate (hosted_estimate)
         others = hosted_estimate.others_on_pool(system, "cpu-heavy", workspace_id)
     with transaction(engine, workspace_id) as conn:
         # after the jobs above are made, so they count; hand-offs still waiting for analysis

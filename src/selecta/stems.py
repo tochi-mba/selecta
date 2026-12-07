@@ -147,7 +147,7 @@ def mark_used(path: Path) -> None:
 
 
 def _covers(settings: Settings) -> tuple[list[tuple[Path, int, float]], int]:
-    """The song files' own covers (`<home>/art/v1/`, T-20261125-344a): each picture with its size
+    """The song files' own covers (`<home>/art/v1/`): each picture with its size
     and when it was last shown, and the bytes of the small per-file markers. A picture is its own
     item in the cache's least-recently-used trim, since a cover read again from its file is
     whole on its own; the markers are only counted (cache_care tidies them)."""

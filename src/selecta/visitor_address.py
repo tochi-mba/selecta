@@ -3,7 +3,7 @@
 Behind Cloudflare the API's socket peer is Render's own proxy, and the visitor's address is in
 the header Cloudflare sets, named by `SELECTA_CLIENT_IP_HEADER` (`cf-connecting-ip` in the
 Blueprint). Anyone who reaches the bare onrender.com address can set that header to anything, and
-so pick their own rate-limit bucket or empty someone else's (T-20261124-18b2).
+so pick their own rate-limit bucket or empty someone else's.
 
 With `cloud.cloudflare_visitor_address` on, the header is believed only when the request reached
 the platform from Cloudflare. The **edge** is the nearest public address on the request's path:

@@ -2,7 +2,7 @@
 
 Each song plays from where the transition into it hands over to where the transition out of it
 begins, and each rendered transition plays whole between them, its few seconds of B included, as
-the player plays it (T-20261204-d395: the set once cut that preview short where the next
+the player plays it (the set once cut that preview short where the next
 transition came soon after, so a song's edit was asked from another second). The joins are the
 player's (`web/src/engine/renderedSeam.ts renderedJoins`): native A carries on `trunc(0.03 * rate)`
 samples past the clip's first sample, fading out as the clip fades in, and native B starts that

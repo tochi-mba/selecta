@@ -1,4 +1,4 @@
-"""Tenant-isolated table for saved-mix render review & listening notices (Phase 6)."""
+"""Tenant-isolated table for saved-mix render review & listening notices."""
 
 from __future__ import annotations
 

@@ -2,8 +2,7 @@
 
 - `admin.routes`: the console itself (and, through it, `routes_console` and `routes_workers`);
 - `admin.routes_controls`: emergency controls, flags and takedowns;
-- `admin.routes_economics`: unit economics and the step-4 readiness check (BF-0464-04/05,
-  BF-0467-04);
+- `admin.routes_economics`: unit economics and the step-4 readiness check;
 - `routes.work_queue`: whether queued work is being picked up, per worker pool
   (`work.queue_health`);
 - `survey.routes`: the must-have survey, both its staff tally and the three routes a member

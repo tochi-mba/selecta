@@ -1,4 +1,4 @@
-"""The playing song's measured tempo, in the room's pulse (T-20261125-3a03, flag
+"""The playing song's measured tempo, in the room's pulse (flag
 `rooms.feed_tempo`).
 
 The playing marks on the big screen and the guest page stood still because the feed carried

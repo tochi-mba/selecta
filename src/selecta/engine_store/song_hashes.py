@@ -168,7 +168,7 @@ def fill_missing(
             if changed and was and audio_id and audio_id != was:
                 # other audio at the same path: what analysis measured describes audio that is
                 # gone, so its row goes, in this same write, and analysis runs again from the
-                # start. Corrections stay in `song_overrides` (T-20261125-7491).
+                # start. Corrections stay in `song_overrides`.
                 connection.execute(
                     sa.delete(analysis).where(store.mine(analysis), analysis.c.song_id == row.id)
                 )

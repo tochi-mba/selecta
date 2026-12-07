@@ -320,7 +320,7 @@ def _orphans(
 def _stored_features(
     settings: Settings, conn: sqlite3.Connection, now: float, swept: Swept
 ) -> None:
-    """Features the engine store keeps by content in the home's `artifacts` (T-20261125-e103):
+    """Features the engine store keeps by content in the home's `artifacts`:
     one folder per key (`engine_store.songs.features_key` and `audio_features_key`), named by a
     hash of what it was made from, so the folders still wanted are worked out from the library's
     rows: each analysed song's file hash and audio id at its analysis version. While an analysed

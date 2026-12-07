@@ -301,7 +301,7 @@ def metered_class(requested: RequestClass) -> RequestClass:
     """The class a metered turn (`lucy.usage_windows`) is routed as: everyday, as always,
     unless the build routes by kind of message (`registry.hybrid_routing_on`). Then the turn's
     own class picks the model exactly as it does off the meter, so a Premium deep plan reaches
-    the deep model on either meter (to-do T-20261130-88ce)."""
+    the deep model on either meter."""
     from selecta.ai import registry
 
     return requested if registry.hybrid_routing_on() else RequestClass.EVERYDAY

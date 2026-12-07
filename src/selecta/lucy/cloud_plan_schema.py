@@ -1,4 +1,4 @@
-"""Cloud Lucy's kept plans and staff traces (ADR-0490 phase 5, LR-0490-09).
+"""Cloud Lucy's kept plans and staff traces (ADR-0490, LR-0490-09).
 
 - `lucy_cloud_plans`: each plan a turn ran, as WeftAI's plan store keeps it (its steps as
   written and how each ended), plus the ids of the songs its seeded names held. A card's

@@ -1,4 +1,4 @@
-"""The signed command envelope (ADR-0461, BF-0461-01).
+"""The signed command envelope (ADR-0461).
 
 A delivered command is metadata only: who issued it, which session it is scoped to (workspace,
 zone, target device), the fence it was issued under, its operation id, sequence and server-time

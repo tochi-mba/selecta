@@ -254,7 +254,7 @@ def change(
     proposed = proposed_rules(conn, flag_id, action, params)
     _validated(flag_id, proposed)
     if flag_id == flip_guard.LOCAL_FIRST:
-        # Dashboards before percentage (BF-0467-04): raising the rollout waits for them.
+        # Dashboards before percentage: raising the rollout waits for them.
         refusals = flip_guard.check_percentage_step_now(conn, proposed, reason=reason)
         if refusals:
             raise flag_rules.RuleError(refusals)
@@ -264,7 +264,7 @@ def change(
         if refusals:
             raise flag_rules.RuleError(refusals)
     if flag_id == "business.signups":
-        # Selling stays with named pilots until Gate S and the signed GO (BZ-0441-09).
+        # Selling stays with named pilots until Gate S and the signed GO.
         from selecta.business import rollout as business_rollout
 
         refusals = business_rollout.check_signups_rules_now(conn, proposed)

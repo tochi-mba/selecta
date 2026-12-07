@@ -11,7 +11,7 @@ which is the same for every profile:
 - `abort`: the one import of WeftAI's private abort controller.
 
 - `routing`: which page slice of a bundle a turn is shown and which kind of model answers it,
-  on `weftai.decisions` (ADR-0490 phase 4).
+  on `weftai.decisions` (ADR-0490).
 
 Nothing in this package keeps state at module level. There is no shared tier table: each
 profile's tiers are its bundle's own (local `tools.bundle()`, Cloud `cloud_ops.bundle()`, venue

@@ -231,7 +231,7 @@ def install_routes(
             except LookupError:
                 raise HTTPException(status_code=404, detail={"code": "asset_not_found"}) from None
             if result.created:
-                # A deleted song leaves every crate of an organisation at once (BZ-0442-06).
+                # A deleted song leaves every crate of an organisation at once.
                 crates.tombstone_song(conn, workspace_id, asset_id, now=int(db_now(conn)))
         return {
             "id": asset_id,
@@ -282,7 +282,7 @@ def remove_songs(
             released += result.bytes_to_release
             first = first or result.deletion.id
             removed[song_id] = removed.get(song_id, 0) + 1
-            # a deleted song leaves every crate of an organisation at once (BZ-0442-06)
+            # a deleted song leaves every crate of an organisation at once
             crates.tombstone_song(conn, workspace_id, asset_id, now=now)
     if released:
         quota.release_deleted(conn, workspace_id, released, ref=f"deletions:{len(removed)}:{first}")

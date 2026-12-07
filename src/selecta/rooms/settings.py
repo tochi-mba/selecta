@@ -111,10 +111,10 @@ class RoomSettings:
     host_invite: bool = True
     # Whether guests' song/blend reactions feed into this account's long-term DJ engine memory.
     # Off keeps the room isolated (live counts & recap still work, zero effect on personal engine).
-    # Unticked for a new room (T-20261129-20f7); `host_features.learns_from_guests` reads it, and
+    # Unticked for a new room; `host_features.learns_from_guests` reads it, and
     # with `rooms.learn_from_guests` off rooms learn as they always did.
     learn_from_guests: bool = False
-    # T-20261130-b4c0: the Rooms flags this room opened with, set from the plan at opening
+    # The Rooms flags this room opened with, set from the plan at opening
     # (`within`) and never by the host (`keeping_limits_of` keeps them). While the room runs the
     # host keeps them even if the plan drops (`rooms.keep_opening_features`).
     opened_with: tuple[str, ...] = ()

@@ -36,7 +36,7 @@ NOTE_CHARS = 700
 # A length is a number and a unit that ends there: "2 hours", "90min", "2h30", never "2 house
 # tracks" or "10 minor-key songs" (the unit must not run on into another word). The words are
 # English and, for the languages people most often write to Lucy in besides it, Spanish, French,
-# Portuguese, German and Italian (to-do T-20261125-0eb4); in any other language a turn is an
+# Portuguese, German and Italian; in any other language a turn is an
 # everyday one, which never refuses anyone (a used-up allowance steps down).
 _HOURS = r"(?:hours?|hrs?|h|horas?|heures?|stunden?|std|ore|ora)(?![^\W\d_])"
 _MINUTES = r"(?:minutes?|mins?|minutos?|minuten?|minuti)(?![^\W\d_])"

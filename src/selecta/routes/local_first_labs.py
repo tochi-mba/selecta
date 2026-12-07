@@ -1,4 +1,4 @@
-"""Labs opt-in routes for browser-first Cloud (ADR-0467 step 3, BF-0467-05).
+"""Labs opt-in routes for browser-first Cloud (ADR-0467 step 3).
 
 Installed by `api_cloud.py`. Ownership (src/selecta/flags/cloud.json):
 

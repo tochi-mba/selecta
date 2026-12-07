@@ -1,4 +1,4 @@
-"""Which "Ask Lucy here" hooks a page shows (ADR-0490 phase 5, flag `lucy.page_hooks`).
+"""Which "Ask Lucy here" hooks a page shows (ADR-0490, flag `lucy.page_hooks`).
 
 Each hook is one closed question about the page ("is something playing to steer from?"),
 answered from the page's context by the host's own rules, never a model, in one round

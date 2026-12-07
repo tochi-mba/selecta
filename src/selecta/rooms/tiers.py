@@ -1,4 +1,4 @@
-"""Room quotas and caps by plan (plan catalogue v3, PR #210 Phase 6).
+"""Room quotas and caps by plan (plan catalogue v3).
 
 What a host may open is read from the plan catalogue, never copied here:
 

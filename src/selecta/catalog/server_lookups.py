@@ -1,4 +1,4 @@
-"""Catalogue lookups run by the maintenance service, never by a fleet worker (T-20261125-cf58).
+"""Catalogue lookups run by the maintenance service, never by a fleet worker.
 
 A `catalog.lookup` job reads and writes the database (the shared `catalog_*` tables, every
 workspace's links) and stores covers with the server's own storage client. A Modal worker has

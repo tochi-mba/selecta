@@ -357,7 +357,7 @@ def install_routes(
         auth = kiosk_auth(request)
         with transaction(engine) as conn:
             now = db_now(conn)
-        # the venue network for Rooms (ADR-0451 BZ-0451-07), as a keyed hash only
+        # the venue network for Rooms (ADR-0451), as a keyed hash only
         try:
             kiosk_rooms.record_network(
                 engine, pepper, auth, request.cookies.get(kiosk.TOKEN_COOKIE), address(request)

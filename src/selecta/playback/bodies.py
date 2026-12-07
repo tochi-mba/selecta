@@ -42,7 +42,7 @@ class HeartbeatBody(DeviceBody):
     # ADR-0461: the fence this device last saw. A device claiming a lapsed lease with an older
     # one is refused; None keeps the old behaviour for clients that don't send it.
     fence: int | None = Field(default=None, ge=0)
-    # ADR-0457 BF-0457-03: what the speaker knows about its sound output, for controllers.
+    # ADR-0457: what the speaker knows about its sound output, for controllers.
     # "playing" needs the time a person confirmed the check tone; without it, it is unverified.
     output_status: Literal["playing", "output_unverified", "uncertain", "interrupted"] | None = None
     output_verified_at: float | None = Field(default=None, ge=0)
@@ -94,7 +94,7 @@ class CommandBody(DeviceBody):
 
 class AckBody(DeviceBody):
     result: str = Field(max_length=32)  # "applied" or "unavailable_here"
-    # BF-0461: the envelope signature the speaker verified, and for unavailable_here the
+    # The envelope signature the speaker verified, and for unavailable_here the
     # ADR-0458 song id it could not resolve (default: the session's current programme entry).
     signature: str | None = Field(default=None, max_length=64)
     song_id: int | None = Field(default=None, ge=0)

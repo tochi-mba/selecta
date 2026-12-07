@@ -1,4 +1,4 @@
-"""Lucy's phase 5 routes in Cloud (ADR-0490): page hooks, card reruns and the staff trace.
+"""Lucy's page routes in Cloud (ADR-0490): page hooks, card reruns and the staff trace.
 
 - `POST /api/lucy-cloud/hooks` (flag `lucy.page_hooks`): which "Ask Lucy here" hooks the page
   shows, by id (`hooks.shown`). Needs `mixes.read`.

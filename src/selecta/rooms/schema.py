@@ -175,7 +175,7 @@ display_pairings = sa.Table(
     sa.Column("last_seen_at", Epoch, nullable=True),
 )
 
-# The first room is on us (flag `rooms.first_free`, to-do T-20261126-528f): a workspace whose plan
+# The first room is on us (flag `rooms.first_free`): a workspace whose plan
 # has no Rooms may open one room on the Rooms plan's terms, once, ever. A row here is that room
 # spent. It is not tied to the room's own row by a foreign key, so nothing that happens to the
 # room (ended early, purged) gives the free room back. Each of the three unique columns is one

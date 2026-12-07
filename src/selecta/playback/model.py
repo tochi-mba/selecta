@@ -258,7 +258,7 @@ class Position:
 @dataclass(frozen=True)
 class ProgrammeRef:
     """One programme entry as an ADR-0458 identity: the workspace's catalogue id and the
-    content hash the speaker resolves locally. Never a path or a URL (BF-0461-05)."""
+    content hash the speaker resolves locally. Never a path or a URL."""
 
     song_id: int
     sha256: str

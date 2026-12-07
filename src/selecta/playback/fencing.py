@@ -20,7 +20,7 @@ a command that was actually delivered (status "applied"). What is recorded is th
 verdict, not just the device's claim: a command from an older fence is recorded "superseded",
 one acked after its expiry "expired". A repeated ack gets the first answer again.
 
-An ack may echo the envelope signature it verified (BF-0461-01); one that does not match the
+An ack may echo the envelope signature it verified; one that does not match the
 signature recorded for that command is refused `bad_signature` and records nothing. An
 `unavailable_here` ack names the song the speaker could not resolve (ADR-0458 id, defaulting to
 the session's current programme entry); the server records the alternatives the speaker holds

@@ -1,4 +1,4 @@
-"""Uploaded-music mixes on the same brain and store as everything else (ADR-0479, Phase 6).
+"""Uploaded-music mixes on the same brain and store as everything else (ADR-0479).
 
 Three things the hosted session (`hosted_render`) asks of the engine store:
 
@@ -290,7 +290,7 @@ def keep_seams(engine, workspace_id: str, ready: Sequence[dict[str, Any]]) -> in
             log.exception("Hosted seam %s was not kept", item["digest"])
             continue
         kept += key is not None
-    # Phase 6: record rendered clip digests against any saved mixes using these transitions
+    # Record rendered clip digests against any saved mixes using these transitions
     # so only mixes whose rendered sound actually changed receive a listen-through notice.
     from selecta.engine_store import mix_render_reviews
 

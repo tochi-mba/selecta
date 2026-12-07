@@ -1,4 +1,4 @@
-"""The local identity provider's staff organization calls (development only, T-20261124-911c).
+"""The local identity provider's staff organization calls (development only).
 
 The console's Staff page reads the WorkOS staff organization (`admin.workos_staff`); locally it
 reads this instead, shaped like WorkOS's API reference: organization memberships (the store's

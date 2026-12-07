@@ -1,4 +1,4 @@
-"""A big screen left on for days, and the playing song's cover on it (T-20261125-1b96, -2eb8).
+"""A big screen left on for days, and the playing song's cover on it.
 
 Two flags, decided for the host as every guest-facing flag is (`host_features`):
 

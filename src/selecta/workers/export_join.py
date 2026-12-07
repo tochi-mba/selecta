@@ -33,7 +33,7 @@ arrays; `writer` streams it). A part's `join` says how it meets the part before:
 - `"fade"`, two songs where the hand-off between them failed: the player's three-second
   equal-power fallback fade (`web/src/engine/scheduler.ts fadeInto`, `edited_native.fade_samples`),
   centred on the cut as an edit's join is, so the song before plays to its end while the song
-  after rises from its first sample (T-20261204-d395: such songs were once butt-joined, a click
+  after rises from its first sample (such songs were once butt-joined, a click
   and three seconds the player never plays).
 - none: straight after, as before.
 

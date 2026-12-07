@@ -1,4 +1,4 @@
-"""Names seeded into a Cloud Lucy turn from what the person is looking at (ADR-0490 phase 4).
+"""Names seeded into a Cloud Lucy turn from what the person is looking at (ADR-0490).
 
 Before the model starts, a plan-path turn already holds `$mix` (`cloud_ops.seed`). With
 `lucy.dj_tools` on for the account it also holds, when each is known:

@@ -14,7 +14,7 @@ them:
 By default each plan answers every class on its own model (owner, 2026-11-24: Free on Haiku,
 Standard on Sonnet, Premium on Opus; `registry.DEFAULT_ROUTING`), so a class decides which
 allowance a turn counts against, not which model answers it. A build with `lucy.hybrid_routing`
-on routes by class as well (`registry.HYBRID_ROUTING`, ADR-0490 phase 4): quick turns on Haiku,
+on routes by class as well (`registry.HYBRID_ROUTING`, ADR-0490): quick turns on Haiku,
 everyday and planning turns on Sonnet, and Premium's deep plans on Opus, so a Premium account
 whose 25 deep plans are used steps down to planning on Sonnet (`STEP_DOWN`).
 

@@ -634,7 +634,7 @@ def add_routes(app, ctx) -> None:
                 "LEFT JOIN song_overrides o ON o.song_id=s.id "
             )
             where = " AND ".join(conditions)
-            # SF-0235-05: only the analysis filters read the joined tables, so every other count
+            # Only the analysis filters read the joined tables, so every other count
             # is answered from the songs_listed index alone.
             counted = (
                 joins
@@ -886,7 +886,7 @@ def add_routes(app, ctx) -> None:
         except OSError:
             return none
         # Checked before the 304 too, so a moving or oversized picture kept before the rule (and
-        # still held by a browser) is replaced by the generated tile (T-20261125-4054).
+        # still held by a browser) is replaced by the generated tile.
         if not art.servable(data):
             return none
         if _matches(request.headers.get("if-none-match"), headers["ETag"]):

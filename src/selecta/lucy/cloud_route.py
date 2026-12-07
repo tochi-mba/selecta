@@ -1,4 +1,4 @@
-"""How a Cloud Lucy turn is routed when it is admitted (ADR-0490 phase 4).
+"""How a Cloud Lucy turn is routed when it is admitted (ADR-0490).
 
 `core.routing` asks two questions of every turn; this is Cloud's side of them:
 

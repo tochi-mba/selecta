@@ -1,4 +1,4 @@
-"""One name for the engine versions every hosted output hash carries (T-20261125-184c).
+"""One name for the engine versions every hosted output hash carries.
 
 The API declares each job's output namespace from its own `ANALYSIS_VERSION`, `RENDER_VERSION`,
 `PROXY_VERSION` and `EXPORT_VERSION`; a worker computes the hash it publishes under from its

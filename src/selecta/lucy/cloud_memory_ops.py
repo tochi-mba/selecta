@@ -1,4 +1,4 @@
-"""What Lucy remembers in Cloud, as two operations over `lucy_cloud_memory` (ADR-0490 phase 5).
+"""What Lucy remembers in Cloud, as two operations over `lucy_cloud_memory` (ADR-0490).
 
 - `memory.facts` (read): the workspace's house rules, newest first, in the member's own words.
 - `memory.remember` (save): keep one rule, only when the message itself asks Lucy to remember

@@ -1,4 +1,4 @@
-"""Marginal cost per account mode, computed from the real meters (ADR-0464, BF-0464-05).
+"""Marginal cost per account mode, computed from the real meters (ADR-0464).
 
 ADR-0464 asks for unit economics as a dashboard, not a sketch: what one default (local-first)
 account costs at the margin compared with one hosted (`cloud.hosted_media`) account, from the
@@ -360,7 +360,7 @@ def cost_report(
     return {"month": month, **summarise(gather(conn, month, rules=rules), rates)}
 
 
-# --- What each offering earns: live rates and margins (PR #210 Phase 6) ------------------------
+# --- What each offering earns: live rates and margins ------------------------------------------
 #
 # The plan's margin table was written by hand. `offer_margins` recomputes it from the code: the
 # v3 prices in `billing.live_prices` and `billing.offers`, Lucy's allowance table sized for the
@@ -379,7 +379,7 @@ class LiveRates:
     stripe_fixed_gbp: float = 0.20  # per payment, so once per invoice however many items it has
     billing_percent: float = 0.007  # Stripe Billing, on recurring payments only
     tax_percent: float = 0.005  # Stripe Tax, per transaction
-    vat_rate: float = 0.20  # UK prices to consumers include VAT (T-20261124-8c73)
+    vat_rate: float = 0.20  # UK prices to consumers include VAT
     usd_per_gbp: float = 1.27  # the rate `usage.lucy_ceiling` sized the existing ceilings with
     r2_usd_per_gb_month: float = 0.015  # Cloudflare R2 Standard
     r2_backup_usd_per_gb_month: float = 0.01  # the Infrequent Access backup copy (`Rates`)

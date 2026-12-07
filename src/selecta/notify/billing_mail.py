@@ -23,7 +23,7 @@ thing does go later: mix files the cloud studio made and kept (`artifacts` of ki
 removed once Free's export retention has run from the day of the drop (`storage.export_expiry`,
 `shortened_at`). So an account that has any is told how many, the day they go and to download any
 it wants (`SavedExports`). Accounts whose music is on their devices have none and get no such
-line; with `cloud.export_expiry` off nothing is removed, so nothing is said (T-20261129-b076).
+line; with `cloud.export_expiry` off nothing is removed, so nothing is said.
 """
 
 from __future__ import annotations

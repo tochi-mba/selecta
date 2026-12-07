@@ -1,6 +1,6 @@
 """Saved Host Room Presets (`room_host_presets`) + built-in starter templates.
 
-The built-in ones leave "Learn from guests" unticked, as a new room does (T-20261129-20f7): a
+The built-in ones leave "Learn from guests" unticked, as a new room does: a
 host who wants it ticks it, and can save that as a preset of their own."""
 
 from __future__ import annotations

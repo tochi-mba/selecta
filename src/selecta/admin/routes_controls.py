@@ -166,8 +166,8 @@ def install_routes(
 
     @app.get("/api/admin/flags/cloud.hosted_media/grandfather-audit")
     def admin_hosted_media_grandfather_audit(request: Request, claims: SignedIn):
-        """The completed-upload population compared with the live grant rules (ADR-0465,
-        BF-0465-01): who is grandfathered, which rule decided each, what is missing or stale.
+        """The completed-upload population compared with the live grant rules (ADR-0465):
+        who is grandfathered, which rule decided each, what is missing or stale.
 
         Read-only, `flags.read`, ids and counts only. Operators save rules through the reviewed
         flag-change path; this view is the runbook step 4 evidence before the

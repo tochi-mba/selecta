@@ -13,7 +13,7 @@
   It also sets how old a backup may be in this environment (`selecta_backup_max_age_seconds`,
   `BACKUP_MAX_AGE_S`), which the alert compares against: staging's backups run on weekdays only
   while it sleeps at weekends (infra/backup/render-cron.yaml), so its newest dump is about 72
-  hours old every Monday (T-20261204-4c8b).
+  hours old every Monday.
 """
 
 from __future__ import annotations

@@ -98,7 +98,7 @@ class HeartbeatResult:
     session: Session
     position_accepted: bool
     previous_device_id: str | None = None
-    # BF-0461-04: held presses delivered on this check-in, and the ones dropped (missed).
+    # Held presses delivered on this check-in, and the ones dropped (missed).
     delivered: tuple[str, ...] = ()
     missed: tuple[dict[str, Any], ...] = ()
 
@@ -153,7 +153,7 @@ class SessionView:
     speaker_device_id: str | None
     speaker_name: str | None
     ask_before_playing_here: bool
-    # BF-0461: recent missed and waiting presses and unavailable-here acks, for controllers;
+    # Recent missed and waiting presses and unavailable-here acks, for controllers;
     # and, for the speaker only, the key it verifies command envelopes with.
     notices: dict[str, list[dict[str, Any]]] | None = None
     envelope_key: str | None = None
@@ -210,7 +210,7 @@ def heartbeat_in(
     owner's position with its own.
 
     A check-in that keeps or takes the lease then reconciles presses held while the speaker
-    was away (BF-0461-04): delivered if still current, dropped and reported if not."""
+    was away: delivered if still current, dropped and reported if not."""
     workspace_id = session.workspace_id
     session = envelope.ensure_salt(conn, session)
     previous = None
@@ -241,7 +241,7 @@ def heartbeat_in(
     if accepted:
         session = _record(session, position, now)
     if position.output is not None:
-        # Whatever the sequence, the holder's word on its own output is current (BF-0457-03).
+        # Whatever the sequence, the holder's word on its own output is current.
         session = replace(
             session,
             speaker_output=SpeakerOutput(
@@ -310,7 +310,7 @@ def take_over_in(
     volume_cap: int = 100,
 ) -> TakeOverResult:
     """`take_over` on a locked session. Presses held for the previous speaker are fenced to it,
-    so a take-over drops them as superseded and reports them missed (BF-0461-04)."""
+    so a take-over drops them as superseded and reports them missed."""
     workspace_id = session.workspace_id
     session = envelope.ensure_salt(conn, session)
     # The Cloud browser sends the owner it actually displayed to the person. Under the
@@ -455,7 +455,7 @@ def submit_command_in(
 
     A speaker press (play aside) for a speaker whose lease has lapsed is held "deferred" and
     changes nothing now; `deferred.reconcile` delivers or drops it when the speaker is heard
-    from again (BF-0461-04). Play with an offline speaker stays "no_speaker" (offer Play here).
+    from again. Play with an offline speaker stays "no_speaker" (offer Play here).
     Delivered envelopes are signed for the speaker (`envelope`)."""
     workspace_id = session.workspace_id
     key = _clean_key(idempotency_key)
@@ -605,7 +605,7 @@ def on_reconnect_in(
     events: PlaybackEvents = NO_EVENTS,
 ) -> ReconnectResult:
     """A speaker that carries on reconciles what was pressed while it was away: still-current
-    presses are delivered, expired or overtaken ones dropped and reported (BF-0461-04)."""
+    presses are delivered, expired or overtaken ones dropped and reported."""
     device = load_device(conn, workspace_id, device_id)
     session = load_session(conn, workspace_id, zone_id)
     if device is None or not device.signed_in:

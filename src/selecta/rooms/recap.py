@@ -105,7 +105,7 @@ def _counts(conn: Connection, room: Room, ended_at: float) -> dict[str, Any]:
         },
         "rounds": len(closed),
         "landslide": landslide,
-        # T-20261125-6260: a daytime room's recap is "The party in numbers", in the host's zone
+        # A daytime room's recap is "The party in numbers", in the host's zone
         "timezone": _host_timezone(conn, room.workspace_id),
     }
 

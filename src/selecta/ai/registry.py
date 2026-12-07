@@ -297,7 +297,7 @@ to it needs the paid evaluation and a fresh measurement first: Premium's move to
 class had both on 2026-11-30. With the flag on, Standard routes by turn class too."""
 
 HYBRID_ROUTING: dict[str, dict[str, list[str]]] = {
-    # By turn class (ADR-0490 phase 4, `selecta.lucy.core.routing`): a quick lookup on Haiku at
+    # By turn class (ADR-0490, `selecta.lucy.core.routing`): a quick lookup on Haiku at
     # low effort for every plan; mixing, steering and whole-mix planning on Sonnet where the
     # plan has it; a deep plan on Opus for Premium. Thinking stays on for every model (Sonnet
     # 5.5 and Opus 5.5 refuse a request with it off): a quick route is cheap by its model and

@@ -116,7 +116,7 @@ def _context(principal, plan: plans.Plan, now: float) -> Context:
 def _read(conn: Connection, principal, rules: RulesCache) -> tuple[Context, dict, plans.Plan]:
     """The account as the layers need it, with the plan's own flags as what it is entitled to."""
     # The account middleware read this account moments ago in a request that only reads:
-    # nothing since can have changed its plan or choices, so reuse it (T-20261130-252a).
+    # nothing since can have changed its plan or choices, so reuse it.
     held = request_scope.account_read_for(principal)
     if held is not None:
         context, inputs, plan = held

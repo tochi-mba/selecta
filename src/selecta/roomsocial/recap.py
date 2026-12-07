@@ -74,7 +74,7 @@ def build(
     return recap
 
 
-# T-20261125-6260 (owner decision delegated 2026-12-06): a room that ran in daylight hours is
+# A room that ran in daylight hours is
 # "The party in numbers"; every other room keeps "Tonight in numbers".
 DAY_STARTS_HOUR = 6
 DAY_ENDS_HOUR = 18

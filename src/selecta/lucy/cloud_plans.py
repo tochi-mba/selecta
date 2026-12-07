@@ -1,4 +1,4 @@
-"""Cloud Lucy's kept plans and the card rerun that needs no model (ADR-0490 phase 5).
+"""Cloud Lucy's kept plans and the card rerun that needs no model (ADR-0490).
 
 `TurnPlans` is WeftAI's plan store for one turn (`weftai.PlanStore`): plans are kept in memory
 for a rerun inside the turn, and, with `lucy.reruns` on, each plan is also written to

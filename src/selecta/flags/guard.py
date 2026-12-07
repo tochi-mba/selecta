@@ -15,7 +15,7 @@ from starlette.routing import Match
 from selecta import flags
 
 # Where one request keeps its route's owner, so the build guard, the account middleware and
-# the strict check walk the route list once between them (T-20261130-13d6). Starlette passes
+# the strict check walk the route list once between them. Starlette passes
 # the same scope dict through every middleware to the router.
 _SCOPE_KEY = "selecta.flag_route"
 

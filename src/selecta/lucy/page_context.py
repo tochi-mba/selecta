@@ -1,4 +1,4 @@
-"""What the page says the person is looking at when they send Lucy a message (ADR-0490 phase 4).
+"""What the page says the person is looking at when they send Lucy a message (ADR-0490).
 
 Every Lucy entry point (the header pill, the spotlight, the drawer, an inline hook) sends the
 page's context with a turn (`web/src/lucy/pageStarters.ts`, `serializePageContext`). This is its

@@ -1,4 +1,4 @@
-"""Lucy's page jobs in Cloud: DJ, librarian, room and storage operations (ADR-0490 phase 5).
+"""Lucy's page jobs in Cloud: DJ, librarian, room and storage operations (ADR-0490).
 
 Each page offers its own few operations beside the common ones, so a message from Listen can
 steer what plays next and one from the Library can tidy the mix, while every other message is

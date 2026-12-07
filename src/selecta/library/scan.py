@@ -513,7 +513,7 @@ def _scan(
             moved.carry(song, move)
             if moved.repoint(conn, song["path"], move):
                 moved_from.add(move.old)
-    # a re-tagged or replaced file keeps the person's choice too (T-20261126-05d1)
+    # a re-tagged or replaced file keeps the person's choice too
     chosen = _music_choices(conn, [song["path"] for song in songs if "id" not in song])
 
     for song in songs:

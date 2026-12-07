@@ -173,7 +173,7 @@ def rank(implementation: str) -> int:
     """Where `implementation` stands in `RANK`; -1 for one it doesn't know. A Python analysis
     newer than this code's (a worker already on the next release, during a rolling deploy) ranks
     above every known one, by its version and revision, rather than below them, so its facts
-    are kept and not taken for outdated until this API catches up (T-20261204-3a5c)."""
+    are kept and not taken for outdated until this API catches up."""
     if implementation in RANK:
         return RANK.index(implementation)
     found = _PYTHON.match(implementation)

@@ -1,4 +1,4 @@
-"""Sending the verification email again (flag `cloud.verify_email_resend`, T-20261125-5557).
+"""Sending the verification email again (flag `cloud.verify_email_resend`).
 
 A person signed in with an email that isn't verified yet meets the verify-email gate
 (web/src/cloud/Gate.tsx `VerifyEmail`). It offers Resend email, which asks WorkOS to send the

@@ -35,7 +35,7 @@ from selecta.workers.runner import WorkerRunner
 IDLE_POLL_S = 2.0
 """How long an idle Cloud worker waits between claims. Every poll is a request to the gateway
 (the runner's own 0.5 s suits a worker beside its database); a job waits at most this long
-more to start (T-20261129-6848)."""
+more to start."""
 LIFE_MARGIN_S = 120.0
 """Kept free at the end of the worker's life for the last job's uploads and its release."""
 MIN_CLAIM_S = 60.0

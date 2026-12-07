@@ -207,7 +207,7 @@ def add_routes(app, ctx) -> None:
             "to_render": round(own),
             "missing": max(stored - len(items), 0),
             # The returned song order makes a draft's Mix Sleeve reflect what it
-            # really holds (SF-0206-04).
+            # really holds.
             "song_ids": [item["song_id"] for item in items],
         }
 

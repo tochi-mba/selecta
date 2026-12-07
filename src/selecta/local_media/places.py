@@ -1,4 +1,4 @@
-"""Where each catalogue song is kept, for the Library (`library.places`, plan phase 2).
+"""Where each catalogue song is kept, for the Library (`library.places`).
 
 A song's cloud copy is `store.cloud_copies`: a live upload of this workspace under one of the
 song's hashes, never a venue's upload or another workspace's. This module adds what the Library

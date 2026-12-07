@@ -1,4 +1,4 @@
-"""The first room is on us (owner decision 2026-11-26, to-do T-20261126-528f).
+"""The first room is on us (owner decision 2026-11-26).
 
 A workspace whose plan has no Rooms may open ONE room on the Rooms plan's own terms (the same
 guest cap, length and request rate, read from the plan catalogue, never copied here), free, with
@@ -28,7 +28,7 @@ How it stays honest and hard to game:
 With `rooms.first_free_memory` on (off by default), the email's keyed hash is also kept in
 `room_free_spent`, which outlives the account: someone who erases their account and signs up
 again with the same email has still had their free room. That keeps something after erasure, so
-it waits for the privacy notice to say so (to-do T-20261129-7a91).
+it waits for the privacy notice to say so.
 
 While the free room is available or open, the workspace is entitled to the Rooms plan's `rooms`
 flags (`extra_flags`), so every gate, every guest feature and every page treats it as a host with
@@ -163,7 +163,7 @@ def extra_flags(
     gated (`plans.grandfathered_flags`, so v2 Premium keeps what v3 gives only to Pro), and
     Pro's room flags while a Party Night Pass is live (`tiers.pass_flags`), and the Rooms
     flags the workspace's running room opened with (`opened_with`), so a plan that drops while
-    a room runs takes nothing from that room until it ends (T-20261130-b4c0).
+    a room runs takes nothing from that room until it ends.
 
     `flag_on` says whether `rooms.first_free` is on for this account; it is only asked when the
     plan has no Rooms, and the ledger is only read when it says yes."""

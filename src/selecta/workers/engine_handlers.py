@@ -55,7 +55,7 @@ from selecta.workers.export_join import EXPORT_VERSION, render_export  # noqa: F
 
 if TYPE_CHECKING:
     # The pipeline loads torch, librosa and the beat model: only `analyse.song` runs it, so
-    # it is imported there and an export or seam worker never pays for it (T-20261130-3b7b).
+    # it is imported there and an export or seam worker never pays for it.
     from selecta.analysis.pipeline import Analysers, Earlier
 
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -226,7 +226,7 @@ def _reuse_shared(
             "peak_db": summary.get("peak_db"),
             "checksum": artifact.checksum,
             "reused_shared_analysis": True,
-            # the song's audio id, as an analysis of its own file would say (T-20261203-2e7b)
+            # the song's audio id, as an analysis of its own file would say
             **(
                 {"audio_id": shared_hit["audio_id"]}
                 if isinstance(shared_hit.get("audio_id"), str) and shared_hit["audio_id"]

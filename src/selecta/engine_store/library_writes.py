@@ -123,7 +123,7 @@ def save_scanned(
 ) -> None:
     """The scan's last step, `SCAN_BATCH` songs per write. Each file's override is read inside
     the write that saves it, so a choice made while the scan ran is never lost, and a re-tagged or
-    replaced file keeps it too (T-20261126-05d1); `settle(record, override)` applies the
+    replaced file keeps it too; `settle(record, override)` applies the
     scanner's rule before the row is written. `unchanged` is kept for the callers' shape."""
     del unchanged
     for start in range(0, len(records), SCAN_BATCH):
