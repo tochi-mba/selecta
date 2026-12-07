@@ -20,6 +20,8 @@ import tokenize
 import tomllib
 from pathlib import Path
 
+from complexity import own_complexity, own_nodes  # tools/complexity.py, beside this script
+
 ROOT = Path.cwd()
 OUT = Path(sys.argv[1])
 OUT.mkdir(parents=True, exist_ok=True)
@@ -298,35 +300,7 @@ for spec in deps:
 
 
 # ------------------------------------------------- second pass (7 Dec 2026): Python by AST ---
-BRANCHES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.IfExp, ast.Assert,
-            ast.comprehension, ast.match_case)
-FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 DEFAULTS = (ast.List, ast.Dict, ast.Tuple, ast.Set)
-
-
-def own_nodes(fn):
-    """The nodes of a function that are not inside a function nested in it."""
-    stack = list(ast.iter_child_nodes(fn))
-    while stack:
-        node = stack.pop()
-        yield node
-        if not isinstance(node, FUNCTIONS):
-            stack.extend(ast.iter_child_nodes(node))
-
-
-def own_complexity(fn):
-    """McCabe complexity of the function's own code, and its own lines (nested functions excluded),
-    and how many functions are nested in it."""
-    score, lines, nested = 1, (fn.end_lineno or fn.lineno) - fn.lineno + 1, 0
-    for node in own_nodes(fn):
-        if isinstance(node, BRANCHES):
-            score += 1
-        elif isinstance(node, ast.BoolOp):
-            score += len(node.values) - 1
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            nested += 1
-            lines -= (node.end_lineno or node.lineno) - node.lineno + 1
-    return score, max(lines, 1), nested
 
 
 def returns_a_default(handler):
