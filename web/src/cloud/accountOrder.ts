@@ -1,5 +1,6 @@
 import type { Request } from '../api';
 import { ApiError, type Status } from '../api';
+import { warnFailed } from '../errors';
 import { accountMeasured, answerWithin, askWithin, planningOn } from './accountFacts';
 import { rememberFeel } from './mixFeel';
 import { groupingFor } from './songVersions';
@@ -116,7 +117,8 @@ export function accountOrderPlanner(request: Request, workspaceId: string, withi
     let account: ReadonlyMap<number, unknown>;
     try {
       account = await answerWithin(accountMeasured(request, workspaceId), within);
-    } catch {
+    } catch (error) {
+      warnFailed('reading the measured songs for an order', error);
       return null;
     }
     // T-20261126-71c5: asked as the versions the account measured, answered under the mix's ids

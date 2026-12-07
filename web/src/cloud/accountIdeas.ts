@@ -1,5 +1,6 @@
 import type { Request } from '../api';
 import { ApiError, jsonInit, type VibeCard } from '../api';
+import { warnFailed } from '../errors';
 import { accountMeasured, answerWithin, askWithin, planningOn } from './accountFacts';
 import { ORDER_NEEDS, ORDER_WITHIN_MS, orderBody, planReplaced, type OrderChoices } from './accountOrder';
 import { rememberFeel } from './mixFeel';
@@ -56,7 +57,8 @@ export function accountIdeas(request: Request, workspaceId: string, within = ORD
         const answer = await post<{ ideas?: VibeCard[] }>('/planning/ideas', payload, left);
         // the browser's own "pick" card stands for a run through every song here
         return (answer?.ideas ?? []).filter((card) => card && typeof card.key === 'string' && card.key !== 'pick');
-      } catch {
+      } catch (error) {
+        warnFailed('mix ideas', error);
         return [];
       }
     },
@@ -65,7 +67,8 @@ export function accountIdeas(request: Request, workspaceId: string, within = ORD
       let sampled: { ids: number[]; totalEligible: number; left: number };
       try {
         sampled = await sample(songs, Date.now(), [choices.start, choices.end]);
-      } catch {
+      } catch (error) {
+        warnFailed('reading the measured songs for an idea', error);
         return null;
       }
       if (sampled.ids.length < ORDER_NEEDS) return null;

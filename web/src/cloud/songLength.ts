@@ -1,4 +1,5 @@
 import type { Request } from '../api';
+import { warnFailed } from '../errors';
 import type { CatalogueSong } from './deviceMusicRequest';
 
 // T-20261125-8ab8: a song whose length the import could not probe (some video rips) has none in
@@ -42,7 +43,8 @@ export async function saveSongLength(request: Request, songId: number, seconds: 
       body: JSON.stringify({ songs: [registrationOf(row, Math.round(seconds * 1000) / 1000)] }),
     });
     return true;
-  } catch {
+  } catch (error) {
+    warnFailed('saving a song length', error);
     return false;
   }
 }

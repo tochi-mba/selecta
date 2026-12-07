@@ -1,5 +1,6 @@
 import type { Request } from '../api';
 import type { Suggestion } from '../api';
+import { warnFailed } from '../errors';
 import { askWithin, planningOn } from './accountFacts';
 
 const SUGGEST_WITHIN_MS = 8_000;
@@ -40,7 +41,8 @@ export function accountSuggester(request: Request, within = SUGGEST_WITHIN_MS): 
         body: JSON.stringify(body),
       }, within);
       return Array.isArray(answer?.songs) ? answer.songs : null;
-    } catch {
+    } catch (error) {
+      warnFailed('song suggestions', error);
       return null;
     }
   };

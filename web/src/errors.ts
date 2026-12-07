@@ -12,6 +12,12 @@ export function errorText(error: unknown): string {
 
 const named = (error: unknown, name: string) => typeof error === 'object' && error !== null && (error as { name?: unknown }).name === name;
 
+/** Say in the console that `what` failed and the page carried on without it, so a failure that
+ * turns into a default is never silent. Work stopped on purpose (an abort) says nothing. */
+export function warnFailed(what: string, error: unknown): void {
+  if (!isAbort(error)) console.warn(`SelectaDJ: ${what} failed: ${errorText(error)}`);
+}
+
 /** True when the work was stopped on purpose (an AbortSignal fired), not when it failed. */
 export function isAbort(error: unknown): boolean {
   return named(error, 'AbortError');

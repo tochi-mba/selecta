@@ -2,6 +2,7 @@ import type { Api } from '../cloud/api';
 import { useEffect, useState } from 'react';
 import type { OutputWire, SessionState, SessionView } from './usePlaybackDevice';
 import { statusWords } from '../cloud/api';
+import { warnFailed } from '../errors';
 
 // Which zone this browser is the speaker for (ADR-0443, `GET /api/zones/holding`). A device that
 // holds a zone's playback lease is that venue's speaker, so the workspace switcher refuses to
@@ -18,7 +19,8 @@ export async function heldZone(api: Api, workspaceId: string): Promise<string | 
   try {
     const answer = await api<{ zone_id?: unknown }>(HOLDING_ROUTE, {}, workspaceId);
     return typeof answer?.zone_id === 'string' && answer.zone_id ? answer.zone_id : null;
-  } catch {
+  } catch (error) {
+    warnFailed('reading the zone this browser holds', error);
     return null;
   }
 }

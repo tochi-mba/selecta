@@ -1,6 +1,7 @@
 import { thisDeviceId } from '../storage';
 import { jsonInit } from '../api';
 import type { MixData, Request } from '../api';
+import { warnFailed } from '../errors';
 import { accountRequestsOn } from './accountRequests';
 import { reportingOn } from './seamReports';
 import { prepareRequestSeams } from './studioWiring';
@@ -77,7 +78,8 @@ export function accountPlacements(cloud: Request, workspaceId: string): AccountP
           .flatMap((row) => (row.seams_needed ?? []).map(({ a, b }) => ({ a, b })));
         void prepareRequestSeams(workspaceId, pairs).catch(() => 0);
         return { requests, settled: Array.isArray(answer.settled) ? answer.settled : [] };
-      } catch {
+      } catch (error) {
+        warnFailed('placing requests in the mix', error);
         return null;
       }
     },

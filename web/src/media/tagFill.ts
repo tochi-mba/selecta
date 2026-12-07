@@ -8,6 +8,7 @@
 // marked with the reader's version, found or not, so it is read once.
 
 import type { Request } from '../api';
+import { warnFailed } from '../errors';
 import { breathe } from './breathe';
 import { assertNoPath } from './identity';
 import type { FileFacts } from './folderCheck';
@@ -96,7 +97,8 @@ export async function fillTagsFromFile(request: Request, store: MediaStore, song
     const now = await store.get(songId);
     if (now) await store.put({ ...now, tagsRead: TAGS_READ });
     return true;
-  } catch {
+  } catch (error) {
+    warnFailed('filling song tags', error);
     return false;
   }
 }

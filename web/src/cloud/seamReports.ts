@@ -1,4 +1,5 @@
 import { thisDeviceId } from '../storage';
+import { warnFailed } from '../errors';
 import { hex } from '../ids';
 import type { Request } from '../api';
 import { auditFactsToJson } from '../dsp/render/repair';
@@ -109,7 +110,8 @@ export async function reportSeam(request: Request, workspaceId: string, made: Ma
     await request(`/seams/${key}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     noteSent(workspaceId, key);
     return key;
-  } catch {
+  } catch (error) {
+    warnFailed('sending a transition report', error);
     return null;
   }
 }
