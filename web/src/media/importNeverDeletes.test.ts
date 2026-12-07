@@ -47,7 +47,7 @@ describe('the import path never deletes or moves a member file', () => {
     // the tag reader's version (TAGS_READ) is the only thing it takes from tags.ts, checked above
     expect([...new Set(journalled)].sort()).toEqual(['../errors', '../ids', './identity', './importJournal', './importer', './store', './tags']);
     const journal = [...code(source('importJournal.ts')).matchAll(/from '([^']+)'/g)].map((found) => found[1]);
-    expect([...new Set(journal)].sort()).toEqual(['../errors', './importer', './store']);
+    expect([...new Set(journal)].sort()).toEqual(['../errors', './idb', './importer', './store']);
   });
 
   it('keeps the store\'s only file removal inside its own OPFS cache, never on a member handle', () => {

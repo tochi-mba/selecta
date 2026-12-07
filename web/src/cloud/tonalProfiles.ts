@@ -1,3 +1,4 @@
+import { openDatabase } from '../media/idb';
 import { writeLocal } from '../storage';
 import type { MediaResolver, MediaStore, StoredSong } from '../media';
 import { breathe } from '../media/breathe';
@@ -93,22 +94,7 @@ export function provenHashes(songs: readonly StoredSong[]): string[] {
 const MIGRATED = (workspaceId: string) => `selecta.derived.migrated.tonal.${workspaceId}`;
 
 function openDb(workspaceId: string): Promise<IDBDatabase | null> {
-  try {
-    if (typeof indexedDB === 'undefined' || !indexedDB) return Promise.resolve(null);
-    const opening = indexedDB.open(`${DB_PREFIX}-${workspaceId}`, DB_VERSION);
-    opening.onupgradeneeded = () => {
-      const db = opening.result;
-      if (!db.objectStoreNames.contains(PROFILES)) db.createObjectStore(PROFILES);
-      if (!db.objectStoreNames.contains(REVIEWS)) db.createObjectStore(REVIEWS);
-    };
-    return new Promise((resolve) => {
-      opening.onsuccess = () => resolve(opening.result);
-      opening.onerror = () => resolve(null);
-      opening.onblocked = () => resolve(null);
-    });
-  } catch {
-    return Promise.resolve(null);
-  }
+  return openDatabase(`${DB_PREFIX}-${workspaceId}`, DB_VERSION, { [PROFILES]: undefined, [REVIEWS]: undefined });
 }
 
 function asPromise<T>(request: IDBRequest<T>): Promise<T> {

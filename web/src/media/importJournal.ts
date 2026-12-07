@@ -1,3 +1,4 @@
+import { openDatabase } from './idb';
 import { isQuota } from '../errors';
 import type { SongRegistration } from './importer';
 import { deleteDatabase, MEDIA_DB_PREFIX, StorageFullError } from './store';
@@ -49,20 +50,7 @@ export function fileKey(relativePath: string, size: number, lastModified: number
 }
 
 function openDb(name: string): Promise<IDBDatabase | null> {
-  try {
-    if (typeof indexedDB === 'undefined' || !indexedDB) return Promise.resolve(null);
-    const opening = indexedDB.open(name, JOURNAL_VERSION);
-    opening.onupgradeneeded = () => {
-      if (!opening.result.objectStoreNames.contains(FILES)) opening.result.createObjectStore(FILES, { keyPath: 'key' });
-    };
-    return new Promise((resolve) => {
-      opening.onsuccess = () => resolve(opening.result);
-      opening.onerror = () => resolve(null);
-      opening.onblocked = () => resolve(null);
-    });
-  } catch {
-    return Promise.resolve(null);
-  }
+  return openDatabase(name, JOURNAL_VERSION, { [FILES]: { keyPath: 'key' } });
 }
 
 function readAll(db: IDBDatabase): Promise<JournalRow[]> {

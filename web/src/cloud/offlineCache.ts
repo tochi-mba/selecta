@@ -1,3 +1,4 @@
+import { openDatabase } from '../media/idb';
 import type { Account } from './api';
 
 // What this browser remembers so Cloud still opens offline (`cloud.offline_shell`).
@@ -17,20 +18,7 @@ const ACCOUNT_KEY = 'selecta.account-snapshot';
 export type Cached<T> = { at: number; value: T };
 
 function openDb(workspaceId: string): Promise<IDBDatabase | null> {
-  try {
-    if (typeof indexedDB === 'undefined' || !indexedDB) return Promise.resolve(null);
-    const opening = indexedDB.open(`${CATALOGUE_DB_PREFIX}-${workspaceId}`, 1);
-    opening.onupgradeneeded = () => {
-      if (!opening.result.objectStoreNames.contains(STORE)) opening.result.createObjectStore(STORE);
-    };
-    return new Promise((resolve) => {
-      opening.onsuccess = () => resolve(opening.result);
-      opening.onerror = () => resolve(null);
-      opening.onblocked = () => resolve(null);
-    });
-  } catch {
-    return Promise.resolve(null);
-  }
+  return openDatabase(`${CATALOGUE_DB_PREFIX}-${workspaceId}`, 1, { [STORE]: undefined });
 }
 
 const opened = new Map<string, Promise<IDBDatabase | null>>();

@@ -7,6 +7,8 @@
 // byte of audio, and nothing in it is sent anywhere. Where IndexedDB is missing or failing it
 // keeps working in memory for this visit (`degraded`).
 
+import { openDatabase } from '../media/idb';
+
 /** What happened to one song. */
 export type UploadOutcome =
   | 'uploaded'
@@ -78,22 +80,7 @@ function uploadJournalName(workspaceId: string): string {
 }
 
 function openDb(name: string): Promise<IDBDatabase | null> {
-  try {
-    if (typeof indexedDB === 'undefined' || !indexedDB) return Promise.resolve(null);
-    const opening = indexedDB.open(name, VERSION);
-    opening.onupgradeneeded = () => {
-      const made = opening.result;
-      if (!made.objectStoreNames.contains(SONGS)) made.createObjectStore(SONGS, { keyPath: 'songId' });
-      if (!made.objectStoreNames.contains(META)) made.createObjectStore(META, { keyPath: 'key' });
-    };
-    return new Promise((resolve) => {
-      opening.onsuccess = () => resolve(opening.result);
-      opening.onerror = () => resolve(null);
-      opening.onblocked = () => resolve(null);
-    });
-  } catch {
-    return Promise.resolve(null);
-  }
+  return openDatabase(name, VERSION, { [SONGS]: { keyPath: 'songId' }, [META]: { keyPath: 'key' } });
 }
 
 function readAll<T>(db: IDBDatabase, name: string): Promise<T[]> {
