@@ -6,10 +6,9 @@ sweeps: Free keeps an export 7 days, Standard 30 and Premium 90. Runs on SQLite 
 
 from __future__ import annotations
 
-import hashlib
-
 import pytest
 import sqlalchemy as sa
+from support.cloud_export_expiry import DAY, MB, NOW, _export
 
 from selecta import maintain
 from selecta.billing.schema import entitlement_snapshots
@@ -21,10 +20,6 @@ from selecta.storage.schema import deletions
 from selecta.usage import quota
 from selecta.work.provenance import build
 from selecta.work.schema import artifacts, revision_artifacts
-
-NOW = 1_800_000_000.0
-DAY = export_expiry.DAY_S
-MB = 1_000_000
 
 
 def _plan(conn, workspace: str, plan_id: str | None) -> None:
@@ -43,30 +38,6 @@ def _plan(conn, workspace: str, plan_id: str | None) -> None:
             verified_at=NOW,
         )
     )
-
-
-def _export(
-    conn, workspace: str, age_days: float, size: int = 5 * MB, *, charged: bool = True
-) -> str:
-    artifact_id = new_id()
-    input_hash = hashlib.sha256(artifact_id.encode()).hexdigest()
-    conn.execute(
-        artifacts.insert().values(
-            id=artifact_id,
-            workspace_id=workspace,
-            kind="export",
-            input_hash=input_hash,
-            keys=[f"w/{workspace}/export/{input_hash}/attempts/{artifact_id}/mix.flac"],
-            checksum="c" * 64,
-            size_bytes=size,
-            provenance=build({"songs": ["a" * 64]}, {"export": 1}),
-            created_at=NOW - age_days * DAY,
-            last_used_at=NOW,
-        )
-    )
-    if charged:  # as publishing an export does: kept exports count against storage
-        export_expiry.charge_export(conn, workspace, artifact_id, size)
-    return artifact_id
 
 
 @pytest.fixture

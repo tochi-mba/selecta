@@ -7,10 +7,9 @@ from collections import Counter
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db, mix
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.eta import JobClock, mix_time_left, time_ahead
 
@@ -780,7 +779,7 @@ def client(tmp_path, monkeypatch):
         return {"status": "queued", "key": request.key}
 
     monkeypatch.setattr(SeamStore, "submit", submit)
-    test_client = TestClient(create_app(settings, tmp_path / "no-web"))
+    test_client = desktop_client(settings, tmp_path / "no-web")
     test_client.sent = sent
     return test_client
 

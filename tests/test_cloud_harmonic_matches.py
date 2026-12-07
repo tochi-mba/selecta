@@ -11,27 +11,30 @@ table's fail-closed policy are PostgreSQL's (tests/test_engine_store_discovery_p
 the discovery policy there in CI).
 """
 
-# ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
 from __future__ import annotations
 
 import json
 from itertools import combinations
 
-import numpy as np
 import pytest
-from brain_helpers import arrays_for, facts_body, scalars
-from test_cloud_brain_mixes import _workspace
-from test_cloud_brain_routes import ALICE, BOB, SEEDS, TEMPOS, _auth, cloud  # noqa: F401
+from brain_helpers import arrays_for, scalars
+from support.cloud_brain_mixes import _workspace
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    SEEDS,
+    TEMPOS,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
+from support.cloud_harmonic_matches import _add_songs, _chroma, _measure
 
 from selecta import flags
 from selecta.analysis.song import build_song
 from selecta.discovery.search import audio_links
 from selecta.engine_store import EngineStore, harmonic
-from selecta.engine_store import facts as song_facts
 from selecta.engine_store.schema import seam_book
 from selecta.persistence import transaction
-
-RUNS = 3
 
 
 @pytest.fixture(autouse=True)
@@ -39,55 +42,6 @@ def _the_page_drives_the_sweep():
     """These tests cover the sweep the page drives (`cloud.harmonic_background` off);
     `test_harmonic_background.py` covers the background one."""
     flags.use("-cloud.harmonic_background")
-
-
-def _chord(root: int, minor: bool) -> np.ndarray:
-    bar = np.full(12, 0.05)
-    for step in (0, 3, 7) if minor else (0, 4, 7):
-        bar[(root + step) % 12] = 1.0
-    return bar
-
-
-def _chroma(seed: int, bars: int) -> np.ndarray:
-    """Random bars with one of a few eight-bar chord runs somewhere in them, transposed."""
-    rng = np.random.default_rng(seed)
-    runs = np.random.default_rng(42)
-    shared = [
-        [_chord(int(root), bool(minor)) for root, minor in zip(runs.integers(0, 12, 8),
-                                                               runs.integers(0, 2, 8),
-                                                               strict=True)]
-        for _ in range(RUNS)
-    ]
-    chroma = rng.random((bars, 12)) ** 3
-    run = shared[seed % RUNS]
-    at, shift = int(rng.integers(0, bars - 8)), int(rng.integers(0, 12))
-    for step in range(8):
-        chroma[at + step] = np.roll(run[step], shift) + rng.random(12) * 0.05
-    return (chroma / chroma.max(axis=1, keepdims=True)).astype(np.float32)
-
-
-def _sha(seed: int) -> str:
-    return f"{seed + 7000:064x}"
-
-
-def _add_songs(client, seeds: list[int]) -> list[int]:
-    """Songs whose chroma shares chord runs, registered and measured for Alice."""
-    songs = [{"content_sha256": _sha(seed), "title": f"Run {seed}", "artist": f"Band {seed}",
-              "duration_s": 200.0} for seed in seeds]
-    registered = client.post("/api/local-media/songs", headers=_auth(ALICE), json={"songs": songs})
-    assert registered.status_code == 200, registered.text
-    ids = [answer["song_id"] for answer in registered.json()["songs"]]
-    for song_id, seed in zip(ids, seeds, strict=True):
-        _measure(client, song_id, seed)
-    return ids
-
-
-def _measure(client, song_id: int, seed: int) -> None:
-    body = facts_body(seed, sha=_sha(seed))
-    bars = arrays_for(seed, 120.0, 200.0)[0]["chroma_bars"].shape[0]
-    body["arrays"]["chroma_bars"] = song_facts.encode_array("chroma_bars", _chroma(seed, bars))
-    saved = client.put(f"/api/song-facts/{song_id}", headers=_auth(ALICE), json=body)
-    assert saved.status_code == 200, saved.text
 
 
 def _info(song_id: int, seed: int, *, title: str, artist: str, bpm: float, crafted: bool):

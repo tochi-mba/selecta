@@ -20,9 +20,9 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.homes import fixture_home_for_every_test  # noqa: F401
 
 from selecta import backup, db, flags
-from selecta.config import Settings
 from selecta.discovery import search, sweep
 from selecta.engine_store import discovery as stored
 from selecta.engine_store import library
@@ -32,16 +32,6 @@ FLAG_ON = "+core.engine_store"
 TABLES = ("seam_book", "discovery_comparisons")
 LRC = "[00:10.00]we dance all night until the morning light\n[00:20.00]morning comes again"
 LRC_B = "[00:05.00]light up the sky tonight\n[00:15.00]and we dance"
-
-
-@pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 def _songs(count: int = 7) -> list[SimpleNamespace]:

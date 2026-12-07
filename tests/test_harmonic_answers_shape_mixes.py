@@ -9,15 +9,20 @@ answers reach her planning answers and the uploaded-music seam context, Bob's st
 the flag off an answer changes nothing.
 """
 
-# ruff: noqa: F811  (the route tests take the `cloud` fixture imported below)
 from __future__ import annotations
 
 import json
 
 import pytest
-from brain_helpers import sha_for, song_info
-from test_cloud_brain_mixes import _workspace
-from test_cloud_brain_routes import ALICE, BOB, _auth, cloud  # noqa: F401
+from brain_helpers import sha_for
+from support.cloud_brain_mixes import _workspace
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
+from support.harmonic_answers_shape_mixes import AS_RECORDED, MOVED, _songs
 
 from selecta import flags
 from selecta.engine_store import EngineStore
@@ -34,18 +39,6 @@ from selecta.planner_core.chord_answers import (
     lined_from,
 )
 from selecta.planner_core.memory import SeamMemory
-
-TEMPOS = (120.0, 121.0, 119.0, 122.0, 120.5, 118.5, 121.5, 120.0)
-# song 1's shared bars end at bar 40 (80 s in, an "after chorus" line); song 2's start at bar 8
-AS_RECORDED = {"a_bar": 32, "b_bar": 8, "bars": 8, "transpose": 0}
-MOVED = {"a_bar": 32, "b_bar": 8, "bars": 8, "transpose": 5}
-
-
-def _songs():
-    return [
-        song_info(number, seed, title=f"Song {seed}", artist=f"Artist {seed}", bpm=bpm)
-        for number, (seed, bpm) in enumerate(zip(range(1, 9), TEMPOS, strict=True), start=1)
-    ]
 
 
 def _answered(*answers) -> SeamMemory:

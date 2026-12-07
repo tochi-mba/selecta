@@ -13,14 +13,14 @@ from __future__ import annotations
 
 import pytest
 from helpers import song_from_track
-from synth import make_track
-from test_api_contracts import (  # noqa: F401 - pytest fixtures shared with the contract tests
+from support.api_contracts import (
     _fill,
-    _somewhere_for_files,
-    client,  # pytest fixtures used by test function parameters
-    conn,  # pytest fixtures used by test function parameters
-    settings,
+    fixture_client,  # noqa: F401
+    fixture_conn,  # noqa: F401
+    fixture_settings,  # noqa: F401
+    fixture_somewhere_for_files,  # noqa: F401
 )
+from synth import make_track
 
 from selecta.routes.edit import MOST_OVERLAP_BARS
 from selecta.seam_kinds import MOVES, NOT_IN_THE_CHOOSER, moves_on
@@ -49,7 +49,7 @@ BEFORE_4 = {
 BARS_IN_A_SONG = 2
 
 
-def _settings(client, draft=None):  # noqa: F811
+def _settings(client, draft=None):
     query = f"?draft={draft}" if draft is not None else ""
     saved = client.get(f"/api/mix{query}").json()["mix"][1]["seam"]["settings"]
     # every choice made here is the person's own, which the server records beside it as soft=False
@@ -78,7 +78,7 @@ def test_every_move_offered_before_4_is_still_offered_with_its_words(tmp_path, b
 
 
 @pytest.mark.parametrize("name", sorted(BEFORE_4))
-def test_every_move_before_4_can_still_be_saved(client, conn, name):  # noqa: F811
+def test_every_move_before_4_can_still_be_saved(client, conn, name):
     _fill(conn, 1, 2)
     conn.commit()
     answer = client.post("/api/mix/1/seam", json={"move": name})
@@ -97,7 +97,7 @@ CHOICES = [
 
 
 @pytest.mark.parametrize("choice", CHOICES)
-def test_each_setting_is_saved_exactly_at_its_edges(client, conn, choice):  # noqa: F811
+def test_each_setting_is_saved_exactly_at_its_edges(client, conn, choice):
     _fill(conn, 1, 2)
     conn.commit()
     answer = client.post("/api/mix/1/seam", json=choice)
@@ -106,8 +106,8 @@ def test_each_setting_is_saved_exactly_at_its_edges(client, conn, choice):  # no
 
 
 def test_settings_are_saved_exactly_in_a_draft_too_and_never_reach_the_current_mix(
-    client,  # noqa: F811
-    conn,  # noqa: F811
+    client,
+    conn,
 ):
     _fill(conn, 1, 2)
     conn.commit()
@@ -118,7 +118,7 @@ def test_settings_are_saved_exactly_in_a_draft_too_and_never_reach_the_current_m
     assert _settings(client).get("exit_bar") is None
 
 
-def test_a_cue_sent_empty_goes_back_to_wherever_is_best(client, conn):  # noqa: F811
+def test_a_cue_sent_empty_goes_back_to_wherever_is_best(client, conn):
     _fill(conn, 1, 2)
     conn.commit()
     client.post("/api/mix/1/seam", json={"move": "echo_out", "exit_bar": 1, "entry_bar": 1})
@@ -139,8 +139,8 @@ def test_a_cue_sent_empty_goes_back_to_wherever_is_best(client, conn):  # noqa: 
     ],
 )
 def test_a_setting_outside_the_songs_is_refused_and_changes_nothing(
-    client,  # noqa: F811
-    conn,  # noqa: F811
+    client,
+    conn,
     choice,
     words,
 ):
@@ -155,8 +155,8 @@ def test_a_setting_outside_the_songs_is_refused_and_changes_nothing(
 
 
 def test_a_cue_for_a_song_whose_bars_are_unknown_is_kept_for_the_render_to_place(
-    client,  # noqa: F811
-    conn,  # noqa: F811
+    client,
+    conn,
     monkeypatch,
 ):
     _fill(conn, 1, 2)

@@ -10,18 +10,19 @@ states), never stronger than the lease behind it.
   old speaker's report is no longer shown.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 import pytest
-from cloud_party import ALICE, auth, party  # noqa: F401
-from test_cloud_playback_fakes import USER, WORKSPACE, RecordingEvents, follow_clock
+from cloud_party import ALICE, auth
+from support.cloud_playback_fakes import USER, WORKSPACE, RecordingEvents, follow_clock
 
 from selecta.playback import devices, ports, session
 from selecta.playback.model import LEASE_SECONDS, OutputReport, Position
 from selecta.playback.session import HeartbeatOutcome
 from selecta.playback.store import session_payload
+
+pytest_plugins = ("cloud_party",)
 
 
 @pytest.fixture

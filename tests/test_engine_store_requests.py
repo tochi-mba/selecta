@@ -18,25 +18,15 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from support.homes import fixture_home_for_every_test  # noqa: F401
 
 from selecta import backup, db, flags, mix
 from selecta import requests as song_requests
-from selecta.config import Settings
 from selecta.engine_store import library
 
 FLAG_ON = "+core.engine_store"
 TABLES = ("song_requests", "request_bridge_approvals", "request_routes", "request_marks")
 AUTO = {"move": "auto", "from_request": True}
-
-
-@pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 def _synthetic(path: Path) -> None:

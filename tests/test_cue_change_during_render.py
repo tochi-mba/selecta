@@ -7,20 +7,20 @@ from __future__ import annotations
 
 import json
 
-from test_api_contracts import (  # noqa: F401 - pytest fixtures shared with the contract tests
+from support.api_contracts import (
     _fill,
-    _somewhere_for_files,
-    client,
-    conn,
-    settings,
+    fixture_client,  # noqa: F401
+    fixture_conn,  # noqa: F401
+    fixture_settings,  # noqa: F401
+    fixture_somewhere_for_files,  # noqa: F401
 )
 
 
-def _seam(client):  # noqa: F811
+def _seam(client):
     return client.get("/api/mix").json()["mix"][1]["seam"]
 
 
-def _report(settings, key, state):  # noqa: F811
+def _report(settings, key, state):
     """What the render worker leaves behind for a seam."""
     folder = settings.renders_dir / "seams" / key
     folder.mkdir(parents=True, exist_ok=True)
@@ -30,9 +30,9 @@ def _report(settings, key, state):  # noqa: F811
 
 
 def test_a_cue_moved_while_the_old_render_finishes_never_plays_the_old_one(
-    client,  # noqa: F811
-    conn,  # noqa: F811
-    settings,  # noqa: F811
+    client,
+    conn,
+    settings,
 ):
     _fill(conn, 1, 2)
     conn.commit()
@@ -79,7 +79,7 @@ def test_a_cue_moved_while_the_old_render_finishes_never_plays_the_old_one(
     assert done["state"]["style"] == "bass_swap_blend"
 
 
-def test_moving_the_cue_back_picks_the_old_render_up_again(client, conn, settings):  # noqa: F811
+def test_moving_the_cue_back_picks_the_old_render_up_again(client, conn, settings):
     _fill(conn, 1, 2)
     conn.commit()
     client.post("/api/mix/1/seam", json={"move": "echo_out", "exit_bar": 0}).raise_for_status()

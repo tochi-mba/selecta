@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from test_cloud_jobs_support import make_store, output, worker
+from support.cloud_jobs import make_store, output, worker
 
 from selecta.persistence import new_id, transaction
 from selecta.storage.keys import derived_key

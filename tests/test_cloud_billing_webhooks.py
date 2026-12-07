@@ -16,7 +16,7 @@ import pytest
 import sqlalchemy as sa
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from test_cloud_billing_fakes import (
+from support.cloud_billing_fakes import (
     PRICE_MAP,
     WEBHOOK_SECRET,
     FakeStripe,

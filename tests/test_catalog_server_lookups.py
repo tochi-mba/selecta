@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from test_cloud_jobs_support import make_store
+from support.cloud_jobs import make_store
 
 from selecta import maintain_hosted
 from selecta.catalog import server_lookups, service

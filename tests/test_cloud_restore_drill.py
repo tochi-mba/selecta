@@ -15,9 +15,9 @@ from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_jobs_support import make_store, worker
-from test_cloud_storage_fakes import FakeS3
-from test_cloud_storage_offsite import BUCKET, OTHER, WS, _commit_bytes, add_asset
+from support.cloud_jobs import make_store, worker
+from support.cloud_storage_fakes import FakeS3
+from support.cloud_storage_offsite import BUCKET, OTHER, WS, _commit_bytes, add_asset
 
 from selecta.ops import restore_drill
 from selecta.persistence import transaction

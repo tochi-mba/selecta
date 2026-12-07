@@ -1,7 +1,7 @@
 """BZ-0451-02 to -09: codes, the screen code, the staff queue, content rules, limits, venue
 networks, guest payloads, abuse handling and the zone planner's slot, on `ZoneRooms`.
 
-The content engine is the planted checker from `test_business_rooms_support` (blocked, explicit
+The content engine is the planted checker from `support/business_rooms.py` (blocked, explicit
 and out-of-range songs refused); one test runs the real engine through `EngineContent`.
 """
 
@@ -11,20 +11,31 @@ import json
 
 import pytest
 import sqlalchemy as sa
-from test_business_rooms_support import (
+from support.business_rooms import (
     BAR,
-    TERRACE,
-    Clock,
+    IP,
+    START,
     Flags,
     activity_kinds,
+    ask,
+    check_a_refused_song_is_refused_when_placed_and_withdrawn_when_its_slot_comes,
+    check_an_unanswered_request_expires_after_twenty_minutes,
+    check_code_guessing_on_the_venue_network_locks_the_visitor_not_the_venue,
+    check_five_hundred_guests_join_from_the_venue_network,
+    check_guest_payloads_carry_no_staff_device_billing_or_licence_words,
+    check_requests_pause_when_no_staff_device_was_seen_for_ten_minutes,
     code_of,
     configure,
+    joined,
     kiosk,
     manager,
     seen,
     staff,
+    staffed,
+    status_of,
     tablet,
 )
+from support.clocks import Clock
 
 from selecta.business.access import BusinessConflict, BusinessInvalid
 from selecta.business.rooms import screen_code, settings
@@ -33,34 +44,22 @@ from selecta.business.rooms.schema import business_zone_room_guests as guests_t
 from selecta.business.rooms.schema import business_zone_room_requests as requests_t
 from selecta.persistence import transaction
 
-pytest_plugins = ("test_business_rooms_support",)
+pytest_plugins = ("support.business_rooms",)
 
-IP = "203.0.113.7"
 
 
 @pytest.fixture
 def clock():
     """The callable room-service clock, not the database clock fixture of the same name."""
-    return Clock()
+    return Clock(START)
 
 
-def joined(svc, zone_id=BAR, ip=IP):
-    return svc.join(code_of(svc, zone_id), ip)
 
 
-def ask(svc, guest, song_id, **extra):
-    return svc.place(guest.token, song_id, **extra)
 
 
-def status_of(svc, request_id):
-    with svc.engine.connect() as conn:
-        return conn.execute(sa.select(requests_t.c.status).where(
-            requests_t.c.id == request_id)).scalar_one()
 
 
-def staffed(svc):
-    """Staff open the queue, so the room isn't 'paused for now'."""
-    seen(svc)
 
 
 # ---- codes, rotation and the screen code -----------------------------------------------------
@@ -127,27 +126,11 @@ def test_approve_and_pass_are_attributed_and_double_approval_resolves_to_one(mak
 
 
 def test_an_unanswered_request_expires_after_twenty_minutes(make, clock):
-    svc = make()
-    staffed(svc)
-    request_id = ask(svc, joined(svc), "s1")["request_id"]
-    clock.advance(19 * 60)
-    staffed(svc)
-    assert status_of(svc, request_id) == "sent"
-    clock.advance(2 * 60)
-    staffed(svc)
-    assert status_of(svc, request_id) == "expired"
+    check_an_unanswered_request_expires_after_twenty_minutes(make, clock)
 
 
 def test_requests_pause_when_no_staff_device_was_seen_for_ten_minutes(make, clock):
-    svc = make()
-    guest = joined(svc)
-    assert svc.guest_state(guest.token)["text"] == settings.TEXT_PAUSED
-    staffed(svc)
-    assert svc.guest_state(guest.token)["state"] == "open"
-    clock.advance(settings.STAFF_ABSENT_S + 1)
-    assert svc.guest_state(guest.token)["text"] == settings.TEXT_PAUSED
-    configure(svc, {"mode": settings.AUTO_ACCEPT})
-    assert svc.guest_state(guest.token)["state"] == "open"  # nobody needs to approve
+    check_requests_pause_when_no_staff_device_was_seen_for_ten_minutes(make, clock)
 
 
 # ---- content rules -------------------------------------------------------------------------
@@ -166,20 +149,7 @@ def test_search_shows_only_allowed_songs_and_never_why(make, content):
 
 
 def test_a_refused_song_is_refused_when_placed_and_withdrawn_when_its_slot_comes(make, content):
-    svc = make()
-    staffed(svc)
-    guest = joined(svc)
-    with pytest.raises(Refused) as refused:
-        ask(svc, guest, "explicit")
-    assert refused.value.message == settings.TEXT_DOESNT_FIT
-    request_id = ask(svc, guest, "s1")["request_id"]
-    with transaction(svc.engine) as conn:
-        svc.decide(conn, staff(), BAR, request_id, "approve")
-    content.blocked.add("s1")  # the rules changed after approval
-    assert svc.slot_up(BAR) is None
-    assert status_of(svc, request_id) == "withdrawn"
-    mine = svc.guest_state(guest.token)["my_requests"][0]
-    assert mine["text"] == settings.TEXT_DOESNT_FIT
+    check_a_refused_song_is_refused_when_placed_and_withdrawn_when_its_slot_comes(make, content)
 
 
 def test_the_slot_gives_the_next_approved_request_and_marks_it_played(make):
@@ -260,56 +230,19 @@ def test_a_daypart_can_turn_requests_off(make):
 # ---- venue networks ------------------------------------------------------------------------
 
 def test_five_hundred_guests_join_from_the_venue_network(make):
-    svc = make(plan_guest_max=lambda conn, org: 600)  # a plan that allows 500 at once
-    with transaction(svc.engine) as conn:
-        svc.record_kiosk_address(conn, BAR, IP)
-    code = code_of(svc)
-    configure(svc, {"limits": {"guests_at_once": 500}})
-    tokens = {svc.join(code, IP).token for _ in range(500)}
-    assert len(tokens) == 500
-    elsewhere = make()
-    for _ in range(10):
-        elsewhere.join(code_of(elsewhere, TERRACE), "192.0.2.50")
-    with pytest.raises(Refused) as limited:
-        elsewhere.join(code_of(elsewhere, TERRACE), "192.0.2.50")
-    assert limited.value.status == 429
+    check_five_hundred_guests_join_from_the_venue_network(make)
 
 
 def test_code_guessing_on_the_venue_network_locks_the_visitor_not_the_venue(make, engine):
-    svc = make()
-    with transaction(svc.engine) as conn:
-        svc.record_kiosk_address(conn, BAR, IP)
-    visitor = None
-    for _ in range(12):
-        try:
-            svc.join("ZZZZZZZZ", IP, visitor=visitor)
-        except Refused as error:
-            visitor = visitor or error.visitor
-    with pytest.raises(Refused) as locked:
-        svc.join(code_of(svc), IP, visitor=visitor)
-    assert locked.value.status == 429
-    assert svc.join(code_of(svc), IP).token  # everyone else on the Wi-Fi still joins
-    assert "rooms.code_guessing" in activity_kinds(engine)
+    check_code_guessing_on_the_venue_network_locks_the_visitor_not_the_venue(make, engine)
 
 
 # ---- guest payloads, branding and abuse ----------------------------------------------------
 
-FORBIDDEN = ("Maya", "Sam", "Bar tablet", "dev-", "billing", "licence", "device", "user-")
 
 
 def test_guest_payloads_carry_no_staff_device_billing_or_licence_words(make):
-    svc = make(flag_on=Flags())
-    staffed(svc)
-    guest = joined(svc)
-    request_id = ask(svc, guest, "s1")["request_id"]
-    with transaction(svc.engine) as conn:
-        svc.decide(conn, tablet(), BAR, request_id, "approve")
-    payloads = [svc.guest_state(guest.token), svc.search(guest.token, "Song")]
-    text = json.dumps(payloads)
-    for word in FORBIDDEN:
-        assert word not in text, word
-    branding = payloads[0]["branding"]
-    assert branding["footer"] == "Powered by SelectaDJ" and branding["zone_name"] == "Bar"
+    check_guest_payloads_carry_no_staff_device_billing_or_licence_words(make)
 
 
 def test_an_accent_that_fails_contrast_is_not_used_and_the_manager_is_told(make):

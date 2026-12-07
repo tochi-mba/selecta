@@ -18,7 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_upload_api import HEADERS, ClosingS3, _cloud_app, _plan, _send, _wav
+from support.cloud_upload_api import HEADERS, ClosingS3, _cloud_app, _plan, _send, _wav
 from upload_hostile_files import HOSTILE
 
 from selecta import flags

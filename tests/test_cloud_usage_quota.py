@@ -25,6 +25,7 @@ from hypothesis.stateful import (
     run_state_machine_as_test,
 )
 from sqlalchemy.engine import Engine
+from support.cloud_usage_quota import FREE, WS, commit, reserve, run, set_plan, usage
 
 from selecta.billing.plans import GB, MB, plan_for
 from selecta.persistence import transaction
@@ -32,31 +33,8 @@ from selecta.usage import ledger, quota
 from selecta.usage.quota import QuotaExceeded, QuotaStatus, ReservationClosed, ReservationState
 from selecta.usage.schema import storage_reservations
 
-FREE = plan_for("free")
 STANDARD = plan_for("standard")
 PREMIUM = plan_for("premium")
-WS = "ws-quota"
-
-
-def run(engine, action, *args, workspace=WS, **kwargs):
-    with transaction(engine, workspace) as conn:
-        return action(conn, *args, **kwargs)
-
-
-def reserve(engine, size, session="upload-1", workspace=WS, **kwargs) -> quota.Reservation:
-    return run(engine, quota.reserve, workspace, size, session, workspace=workspace, **kwargs)
-
-
-def usage(engine, workspace=WS) -> quota.Usage:
-    return run(engine, quota.usage, workspace, workspace=workspace)
-
-
-def set_plan(engine, plan, workspace=WS, **kwargs) -> quota.Usage:
-    return run(engine, quota.set_limit, workspace, plan, workspace=workspace, **kwargs)
-
-
-def commit(engine, reservation, workspace=WS) -> quota.Reservation:
-    return run(engine, quota.commit, reservation.id, workspace=workspace)
 
 
 def release(engine, reservation, workspace=WS) -> quota.Reservation:

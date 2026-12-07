@@ -8,23 +8,11 @@ Temporary home and made-up text only.
 
 from __future__ import annotations
 
-import pytest
+from support.homes import fixture_home  # noqa: F401
 
 from selecta import db, flags
-from selecta.config import Settings
-from selecta.engine_store import library
 from selecta.lucy import backing, conversations, events
 from selecta.lucy import schema as lucy_schema
-
-
-@pytest.fixture
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 def test_since_reads_through_the_store_and_answers_as_the_old_path(home, monkeypatch):

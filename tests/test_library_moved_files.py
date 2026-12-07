@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 from mutagen.flac import FLAC
+from support.homes import fixture_home  # noqa: F401
 
 from selecta import db, flags
 from selecta.config import ANALYSIS_VERSION, Settings
@@ -24,16 +25,6 @@ from selecta.library.scan import ScanReport, scan_folder
 
 STORE = "+core.engine_store"
 PLAIN = "-core.engine_store"
-
-
-@pytest.fixture
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 def _song(path: Path, seed: int, title: str) -> None:

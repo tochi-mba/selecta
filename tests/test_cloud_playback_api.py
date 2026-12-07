@@ -4,19 +4,20 @@ Each test signs people up through the real routes. Devices are the caller's own:
 account's device id, or another person's, looks exactly like one that doesn't exist.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 import pytest
-from cloud_party import ALICE, BOB, CAROL, auth, made_up, party  # noqa: F401
-from test_cloud_playback_fakes import follow_clock
+from cloud_party import ALICE, BOB, CAROL, auth, made_up
+from support.cloud_playback_fakes import follow_clock
 
 from selecta import flags
 from selecta.business import device_cookie
 from selecta.persistence import transaction
 from selecta.playback.model import MAX_SIGNED_IN_DEVICES
 from selecta.work.schema import outbox_events
+
+pytest_plugins = ("cloud_party",)
 
 
 def test_register_list_rename_and_sign_out(party):

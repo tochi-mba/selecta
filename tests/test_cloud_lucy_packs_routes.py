@@ -18,7 +18,7 @@ import pytest
 import sqlalchemy as sa
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from test_cloud_billing_fakes import (
+from support.cloud_billing_fakes import (
     PACK_CATALOGUE,
     PACKS_JSON,
     PRICES_JSON,

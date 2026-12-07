@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlalchemy as sa
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_storage_fakes import FakeS3
 
 from selecta import cloud_mixes, flags, hosted_render
 from selecta.engine_store.schema import analysis

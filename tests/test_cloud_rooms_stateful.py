@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, rule, run_state_machine_as_test
-from test_cloud_rooms_fakes import follow_clock, make_rooms
+from support.cloud_rooms_fakes import follow_clock, make_rooms
 
 from selecta.persistence import new_id, transaction
 from selecta.rooms import planning

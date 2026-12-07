@@ -27,15 +27,15 @@ from selecta.identity.schema import session_revocations, users
 from selecta.persistence import db_now, new_id
 
 
-@pytest.fixture
-def db(cloud_engine, clock) -> Iterator[Connection]:
+@pytest.fixture(name="db")
+def fixture_db(cloud_engine, clock) -> Iterator[Connection]:
     """One transaction, committed at the end, on SQLite (frozen time) and on PostgreSQL in CI."""
     with cloud_engine.begin() as conn:
         yield conn
 
 
-@pytest.fixture
-def sdb(sqlite_engine, clock) -> Iterator[Connection]:
+@pytest.fixture(name="sdb")
+def fixture_sdb(sqlite_engine, clock) -> Iterator[Connection]:
     """One SQLite transaction whose time moves only with `clock.advance()`."""
     with sqlite_engine.begin() as conn:
         yield conn

@@ -12,12 +12,13 @@ import math
 
 import pytest
 import sqlalchemy as sa
-import test_cloud_authz_kit as kit
-from test_cloud_authz_kit import (
+from support.cloud_authz import (
     RecordingNotifier,
     add_user,
     audit_rows,
     delete_user,
+    fixture_db,  # noqa: F401
+    fixture_sdb,  # noqa: F401
     give,
     revoke_before,
     session,
@@ -47,9 +48,6 @@ from selecta.authz.roles import StaffRole
 from selecta.authz.schema import dangerous_actions, role_assignments
 from selecta.authz.scopes import Scope
 from selecta.persistence import db_now
-
-db = kit.db
-sdb = kit.sdb
 
 WEIGHTS = {"tiers": {"free": 1, "standard": 3, "premium": 6}}
 

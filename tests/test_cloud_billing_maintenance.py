@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_billing_fakes import PRICE_MAP, FakeStripe, event, subscription
+from support.cloud_billing_fakes import PRICE_MAP, FakeStripe, event, subscription
 
 from selecta.authz.schema import audit_events
 from selecta.billing import maintenance

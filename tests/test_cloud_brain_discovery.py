@@ -7,13 +7,18 @@ owner flag off the routes answer flag_off. Synthetic catalogue rows only. Postgr
 in tests/test_engine_store_discovery_postgres.py.
 """
 
-# ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
 from __future__ import annotations
 
 from itertools import combinations
 
-from test_cloud_brain_mixes import _workspace
-from test_cloud_brain_routes import ALICE, BOB, _auth, _infos, cloud  # noqa: F401  (the fixture)
+from support.cloud_brain_mixes import _workspace
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    _auth,
+    _infos,
+    fixture_cloud,  # noqa: F401
+)
 
 from selecta import flags
 from selecta.discovery.search import audio_links

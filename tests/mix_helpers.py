@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
 from helpers import song_from_track
+from support.desktop_api import desktop_client
 from synth import make_track
 
 from selecta import db, mix
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.lyrics.lrclib import Line
 from selecta.planner.memory import RULES_VERSION
@@ -61,7 +60,7 @@ def client(tmp_path):
         _song_row(conn, song_id, f"Artist {song_id}", f"Song {song_id}")
     conn.commit()
     conn.close()
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 def _vibe_library(tmp_path):

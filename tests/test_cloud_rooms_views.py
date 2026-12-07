@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_rooms_fakes import (
+from support.cloud_rooms_fakes import (
     HOST,
     OTHER_HOST,
     PEPPER,

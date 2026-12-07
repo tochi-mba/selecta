@@ -16,13 +16,12 @@ import time
 
 import numpy as np
 import soundfile as sf
-from fastapi.testclient import TestClient
 from helpers import song_from_track
 from mix_helpers import _song_row
+from support.desktop_api import desktop_client
 from synth import make_track
 
 from selecta import db, mix
-from selecta.api import create_app
 from selecta.config import SAMPLE_RATE, Settings
 from selecta.export_validation import pcm_checksum, verify_export
 from selecta.render.engine import SongCache
@@ -100,7 +99,7 @@ def test_the_saved_flac_decodes_to_exactly_the_frozen_revision(tmp_path, monkeyp
     monkeypatch.setattr(SeamStore, "status", status)
     monkeypatch.setattr(SeamStore, "submit", lambda _store, _request: None)
     monkeypatch.setattr(exports, "CHECK_EVERY_SECONDS", 0.01)
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
 
     job = client.post("/api/exports/jobs").json()
     assert job["state"] == "preparing"

@@ -7,7 +7,7 @@ import json
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_admin_routes import admin_world  # noqa: F401
+from support.cloud_admin_routes import fixture_admin_world  # noqa: F401
 
 from selecta.ai import usage_units
 from selecta.ai.usage_schema import lucy_usage_state
@@ -42,7 +42,7 @@ def audits(world) -> list[dict]:
     return [dict(row) for row in rows]
 
 
-def test_a_higher_factor_raises_the_weeks_limit_at_once_and_is_audited(admin_world):  # noqa: F811
+def test_a_higher_factor_raises_the_weeks_limit_at_once_and_is_audited(admin_world):
     answer = put(admin_world, 3_000)
 
     assert answer.status_code < 300, answer.text
@@ -55,13 +55,13 @@ def test_a_higher_factor_raises_the_weeks_limit_at_once_and_is_audited(admin_wor
     assert "a customer asked for more" in recorded and "3000" in recorded
 
 
-def test_zero_switches_lucy_off_for_the_account(admin_world):  # noqa: F811
+def test_zero_switches_lucy_off_for_the_account(admin_world):
     assert put(admin_world, 0, "abuse report").status_code < 300
     row = state(admin_world)
     assert (row["override_multiplier_milli"], row["week_limit"]) == (0, 0)
 
 
-def test_clearing_the_factor_puts_the_plans_own_limit_back(admin_world):  # noqa: F811
+def test_clearing_the_factor_puts_the_plans_own_limit_back(admin_world):
     put(admin_world, 5_000)
     undone = put(admin_world, None, "back to the plan")
 
@@ -72,7 +72,7 @@ def test_clearing_the_factor_puts_the_plans_own_limit_back(admin_world):  # noqa
     assert len(before) == 2 and "5000" in before[1]  # the undo records what it replaced
 
 
-def test_what_was_used_is_kept_when_the_factor_changes(admin_world):  # noqa: F811
+def test_what_was_used_is_kept_when_the_factor_changes(admin_world):
     put(admin_world, 2_000)
     with transaction(admin_world.engine) as conn:
         conn.execute(sa.update(lucy_usage_state).where(
@@ -82,18 +82,18 @@ def test_what_was_used_is_kept_when_the_factor_changes(admin_world):  # noqa: F8
     assert state(admin_world)["week_used"] == 1_234
 
 
-def test_a_reason_is_required(admin_world):  # noqa: F811
+def test_a_reason_is_required(admin_world):
     assert put(admin_world, 2_000, reason=None).status_code == 422
     assert put(admin_world, 2_000, reason="   ").status_code >= 400
     assert audits(admin_world) == [] or all(e["result"] != "success" for e in audits(admin_world))
 
 
 @pytest.mark.parametrize("bad", [-1, 100_001, 1.5, "2000", True])
-def test_a_factor_outside_the_range_or_not_a_whole_number_is_refused(admin_world, bad):  # noqa: F811
+def test_a_factor_outside_the_range_or_not_a_whole_number_is_refused(admin_world, bad):
     assert put(admin_world, bad).status_code == 422
 
 
-def test_staff_without_the_permission_are_refused_and_nothing_changes(admin_world):  # noqa: F811
+def test_staff_without_the_permission_are_refused_and_nothing_changes(admin_world):
     refused = put(admin_world, 9_000, headers=admin_world.denied_headers)
 
     assert refused.status_code == 403
@@ -103,11 +103,11 @@ def test_staff_without_the_permission_are_refused_and_nothing_changes(admin_worl
     assert all(row[0] is None for row in rows)
 
 
-def test_staff_cannot_change_their_own_workspace(admin_world):  # noqa: F811
+def test_staff_cannot_change_their_own_workspace(admin_world):
     assert put(admin_world, 9_000, workspace=admin_world.workspace_id).status_code >= 400
 
 
-def test_an_unknown_workspace_is_not_created(admin_world):  # noqa: F811
+def test_an_unknown_workspace_is_not_created(admin_world):
     assert put(admin_world, 2_000, workspace="no-such-workspace").status_code >= 400
 
 
@@ -118,7 +118,7 @@ def cutover(world, when, reason="testing the new allowance", headers=None):
     )
 
 
-def test_staff_can_switch_one_account_now_and_take_it_back_with_an_audit_trail(admin_world):  # noqa: F811
+def test_staff_can_switch_one_account_now_and_take_it_back_with_an_audit_trail(admin_world):
     on = cutover(admin_world, "now")
     assert on.status_code < 300, on.text
     switched = state(admin_world)
@@ -133,13 +133,13 @@ def test_staff_can_switch_one_account_now_and_take_it_back_with_an_audit_trail(a
     assert [tuple(row) for row in actions] == [("admin.lucy.cutover", "success")] * 2
 
 
-def test_the_switch_needs_a_reason_the_permission_and_a_known_word(admin_world):  # noqa: F811
+def test_the_switch_needs_a_reason_the_permission_and_a_known_word(admin_world):
     assert cutover(admin_world, "tomorrow").status_code == 422
     assert cutover(admin_world, "now", reason="  ").status_code >= 400
     assert cutover(admin_world, "now", headers=admin_world.denied_headers).status_code == 403
 
 
-def test_the_customer_record_shows_the_factor_and_the_switch(admin_world):  # noqa: F811
+def test_the_customer_record_shows_the_factor_and_the_switch(admin_world):
     from selecta.admin import customers
 
     def shown() -> dict:

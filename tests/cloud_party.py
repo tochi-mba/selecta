@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import pytest
 from cloud_helpers import cloud_settings
 from fastapi.testclient import TestClient
-from test_cloud_rooms_fakes import PEPPER, FakeNowPlaying, FakeRequestPlanner, FakeSongCatalog
+from support.cloud_rooms_fakes import PEPPER, FakeNowPlaying, FakeRequestPlanner, FakeSongCatalog
 
 from selecta.api_cloud import create_cloud_app
 from selecta.billing import stripe_sync

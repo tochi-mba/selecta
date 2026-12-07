@@ -11,10 +11,9 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.seams import SeamStore
 
@@ -50,7 +49,7 @@ def client(tmp_path, monkeypatch):
             "status": "queued", "key": request.key,
         },
     )
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 @pytest.fixture

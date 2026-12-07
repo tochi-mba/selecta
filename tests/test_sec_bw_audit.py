@@ -7,8 +7,17 @@ from types import SimpleNamespace
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from test_cloud_billing_api import ACCEPTED, ORIGIN, rows, stripe, with_customer  # noqa: F401
-from test_worker_gateway_api import BOOTSTRAP, gateway  # noqa: F401
+from support.cloud_billing_api import (
+    ACCEPTED,
+    ORIGIN,
+    fixture_stripe,  # noqa: F401
+    rows,
+    with_customer,
+)
+from support.worker_gateway_api import (
+    BOOTSTRAP,
+    fixture_gateway,  # noqa: F401
+)
 
 from selecta.authz.roles import WorkspaceRole, workspace_allows
 from selecta.billing import api as billing_api
@@ -38,7 +47,7 @@ def _billing_client(engine, role: WorkspaceRole) -> TestClient:
 
 @pytest.mark.parametrize("role", [WorkspaceRole.VIEWER, WorkspaceRole.EDITOR])
 def test_sec_bw_1_only_a_billing_manager_may_open_checkout_or_the_portal(
-    stripe, cloud_engine, role  # noqa: F811
+    stripe, cloud_engine, role
 ):
     with_customer(cloud_engine)
     client = _billing_client(cloud_engine, role)
@@ -56,7 +65,7 @@ def test_sec_bw_1_only_a_billing_manager_may_open_checkout_or_the_portal(
 
 
 def test_sec_bw_2_a_non_ascii_bootstrap_header_is_refused_not_a_server_error(
-    gateway  # noqa: F811
+    gateway
 ):
     app, _store = gateway
     with TestClient(app, raise_server_exceptions=False) as client:

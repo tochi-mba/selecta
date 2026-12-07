@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
 from mix_helpers import _song_row, _vibe_library
+from support.desktop_api import desktop_client
 
 from selecta import db, mix
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.planner.vibes import BY_KEY, build_vibe
 
@@ -24,7 +23,7 @@ def home(tmp_path):
 
 
 def _app(settings, tmp_path):
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 @pytest.mark.parametrize("arc", [[0, 0, 0, 0, 0], [100, 100, 100, 100, 100], [0, 100, 0, 100, 0]])

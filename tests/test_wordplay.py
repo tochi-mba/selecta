@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 from helpers import song_from_track
+from support.wordplay import LATE, _facts, _song
 from synth import SR, make_track
 
 from selecta.audit.checks import BEAT_LIMIT_MS, audit
@@ -20,7 +21,7 @@ from selecta.lyrics.align import (
     words_from_path,
 )
 from selecta.lyrics.lrclib import Line
-from selecta.lyrics.match import LyricLink, SongFacts, discover
+from selecta.lyrics.match import LyricLink, discover
 from selecta.planner.wordreel import modes_for, rank_links, ride_lengths, ride_lines
 from selecta.render.engine import _part_audio, render
 from selecta.render.script import Part, Warp
@@ -38,19 +39,6 @@ from selecta.styles.wordplay import (
     word_cut,
     word_exchange,
 )
-
-LATE = 60.0
-
-
-def _song(*lines):
-    filler = [
-        Line(LATE + 30 + i * 3, LATE + 32 + i * 3, f"filler words number {i}") for i in range(6)
-    ]
-    return [Line(LATE + i * 4, LATE + 3 + i * 4, text) for i, text in enumerate(lines)] + filler
-
-
-def _facts(artist, title="Untitled", duration=240.0):
-    return SongFacts(artist, title, duration)
 
 
 def _find(links, phrase):

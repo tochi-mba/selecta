@@ -9,15 +9,28 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-import test_business_people_routes as pr
-from test_business_people_routes import OWNER, SAM, _join, _sso
+
+# Each test runs on SQLite and again on PostgreSQL with row-level security (ADR-0454 gate P2).
+from support.business_db import fixture_sqlite_and_postgres_engine  # noqa: F401
+from support.business_people_routes import (
+    ALEX,
+    EMAILS,
+    OWNER,
+    SAM,
+    _join,
+    _sso,
+    check_directory_sync_deactivation_offboards_the_member,
+    check_pin_names_the_person_and_locks_after_five_wrong_tries,
+    check_removing_someone_signs_them_out_and_keeps_kiosks,
+    check_the_last_owner_cannot_be_removed,
+)
 
 from selecta.business import orgs
 from selecta.business.access import BusinessActor, BusinessNotFound, guard, roles
 from selecta.business.access import permissions as perms
 from selecta.persistence import transaction
 
-pytest_plugins = ("test_business_people_routes",)
+pytest_plugins = ("support.business_people_routes",)
 VENUE, OTHER_VENUE, ZONE = "v-camden", "v-soho", "z-bar"
 
 
@@ -75,11 +88,11 @@ def test_manager_cannot_self_promote(client_for, world, sqlite_engine):
     assert not roles.outranks(roles.VENUE_MANAGER, roles.VENUE_MANAGER)
     assert not roles.outranks(roles.VENUE_MANAGER, roles.ADMIN)
     assert roles.outranks(roles.VENUE_MANAGER, roles.STAFF)
-    _join(sqlite_engine, world["crown"], pr.ALEX, venue_roles={world["camden"]: "venue_manager"})
-    manager = client_for(pr.ALEX)
+    _join(sqlite_engine, world["crown"], ALEX, venue_roles={world["camden"]: "venue_manager"})
+    manager = client_for(ALEX)
     for role, venues in (("venue_manager", [world["camden"]]), ("admin", None)):
         refused = manager.post("/api/business/invitations", json={
-            "email": pr.EMAILS[pr.ALEX], "role": role, "venue_ids": venues})
+            "email": EMAILS[ALEX], "role": role, "venue_ids": venues})
         assert refused.status_code == 403, role
 
 
@@ -97,12 +110,12 @@ def test_removed_member_loses_access_within_thirty_seconds(client_for, world, sq
 
 def test_kiosk_survives_its_pairing_person_leaving(client_for, world, sqlite_engine, clock):
     """Removing a person signs out their phone and keeps the venue's kiosk (BZ-0452 check)."""
-    pr.test_removing_someone_signs_them_out_and_keeps_kiosks(client_for, world, sqlite_engine,
+    check_removing_someone_signs_them_out_and_keeps_kiosks(client_for, world, sqlite_engine,
                                                              clock)
 
 
 def test_scim_deactivation_offboards(world, sqlite_engine):
-    pr.test_directory_sync_deactivation_offboards_the_member(world, sqlite_engine)
+    check_directory_sync_deactivation_offboards_the_member(world, sqlite_engine)
 
 
 def test_sso_user_without_mapped_group_gets_no_role(world, sqlite_engine):
@@ -119,7 +132,7 @@ def test_last_owner_cannot_leave(client_for, world, sqlite_engine):
     assert refused.status_code in (403, 409)
     with transaction(sqlite_engine, world["crown"]) as conn:
         assert orgs.is_member(conn, world["crown"], OWNER)
-    pr.test_the_last_owner_cannot_be_removed(client_for, world, sqlite_engine)
+    check_the_last_owner_cannot_be_removed(client_for, world, sqlite_engine)
 
 
 def test_personal_workspace_untouched_by_leaving(client_for, world, sqlite_engine):
@@ -140,5 +153,5 @@ def test_personal_workspace_untouched_by_leaving(client_for, world, sqlite_engin
 
 
 def test_wrong_pin_five_times_locks_that_pin(client_for, world, sqlite_engine):
-    pr.test_pin_names_the_person_and_locks_after_five_wrong_tries(client_for, world,
+    check_pin_names_the_person_and_locks_after_five_wrong_tries(client_for, world,
                                                                   sqlite_engine)

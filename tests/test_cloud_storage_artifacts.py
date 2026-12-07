@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_storage_fakes import FakeS3
 
 from selecta.storage.artifacts import (
     DEFAULT_BUCKETS,

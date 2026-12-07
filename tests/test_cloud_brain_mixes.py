@@ -8,12 +8,17 @@ answer flag_off. Synthetic catalogue rows only. PostgreSQL's policy is in
 tests/test_engine_store_mixes_postgres.py.
 """
 
-# ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
 from __future__ import annotations
 
 import pytest
 from cloud_helpers import grant_hosted_media
-from test_cloud_brain_routes import ALICE, BOB, _auth, cloud  # noqa: F401  (the fixture)
+from support.cloud_brain_mixes import _workspace
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
 
 from selecta import flags
 from selecta.engine_store import EngineStore, mix_import
@@ -25,13 +30,6 @@ def account_mixes_on(cloud):
     grant_hosted_media(cloud["engine"], cloud["app"])
     yield
     flags.use(None)
-
-
-def _workspace(cloud) -> str:
-    with cloud["engine"].connect() as connection:
-        return connection.exec_driver_sql(
-            "SELECT workspace_id FROM local_songs WHERE id = ?", (cloud["ids"][0],)
-        ).scalar_one()
 
 
 def _order(answer) -> list[int]:

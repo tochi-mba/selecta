@@ -19,7 +19,7 @@ from pathlib import Path
 from cloud_helpers import GOOD_TOKEN, make_cloud_app
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_storage_fakes import FakeS3
 
 from selecta.persistence import db_now, new_id, transaction
 from selecta.storage import api as storage_api

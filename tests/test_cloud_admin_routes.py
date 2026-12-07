@@ -4,115 +4,23 @@ from __future__ import annotations
 
 import re
 import time
-from dataclasses import dataclass
 
 import pytest
 import sqlalchemy as sa
-from cloud_helpers import cloud_settings
 from fastapi.routing import APIRoute
-from fastapi.testclient import TestClient
+from support.cloud_admin_routes import (
+    EVERY_FIELD,
+    _staff_without_roles,
+    fixture_admin_world,  # noqa: F401
+)
 
 from selecta import flags
-from selecta.admin.schema import staff_change_windows
-from selecta.api_cloud import create_cloud_app
-from selecta.authz.schema import audit_events, role_assignments
-from selecta.identity import accounts, privileged
-from selecta.identity.tokens import BadSignature, Claims
-from selecta.persistence import db_now, new_id, transaction
+from selecta.authz.schema import audit_events
+from selecta.identity import accounts
+from selecta.persistence import transaction
 from selecta.scheduling.policy import WorkerCaps
 from selecta.work.enqueue import JobSpec
 from selecta.work.model import ErrorClass
-from selecta.work.store import JobStore
-
-
-class Tokens:
-    def __init__(self) -> None:
-        self.claims: dict[str, Claims] = {}
-
-    def add(self, token: str, subject: str, *, session_id: str) -> Claims:
-        now = time.time()
-        claims = Claims(
-            subject,
-            now,
-            now + 600,
-            email=f"{subject}@example.test",
-            email_verified=True,
-            session_id=session_id,
-            organization_id="staff-org",
-        )
-        self.claims[token] = claims
-        return claims
-
-    def verify(self, token: str) -> Claims:
-        try:
-            return self.claims[token]
-        except KeyError:
-            raise BadSignature("unknown test token") from None
-
-
-@dataclass
-class AdminWorld:
-    http: TestClient
-    engine: object
-    headers: dict[str, str]
-    denied_headers: dict[str, str]
-    workspace_id: str
-    customer_workspace_id: str
-    store: JobStore
-    tokens: Tokens
-
-
-def _staff(conn, claims: Claims, role: str) -> tuple[str, str]:
-    principal = accounts.provision(conn, claims, age_confirmed=True)
-    now = db_now(conn)
-    conn.execute(
-        role_assignments.insert().values(
-            id=new_id(),
-            user_id=principal.user.id,
-            role=role,
-            scope_type="platform",
-            scope_id="*",
-            issued_by=principal.user.id,
-            reason="route test",
-            created_at=now,
-        )
-    )
-    session = privileged.start(conn, claims, staff_organization_id="staff-org", lifetime=3600)
-    # These tests act, so the session has pressed "Make changes" (doc 07b §7B.7).
-    conn.execute(staff_change_windows.insert().values(
-        session_id=session.id, user_id=session.user_id, opened_at=now, until=session.expires_at))
-    return principal.workspace.id, session.id
-
-
-@pytest.fixture
-def admin_world(cloud_engine):
-    tokens = Tokens()
-    owner_claims = tokens.add("owner", "staff-owner", session_id="owner-workos-session")
-    auditor_claims = tokens.add("auditor", "staff-auditor", session_id="audit-workos-session")
-    customer_claims = tokens.add("customer", "customer", session_id="customer-session")
-    with transaction(cloud_engine) as conn:
-        workspace_id, owner_session = _staff(conn, owner_claims, "owner")
-        _, auditor_session = _staff(conn, auditor_claims, "auditor")
-        customer = accounts.provision(conn, customer_claims, age_confirmed=True)
-    app = create_cloud_app(cloud_settings(), engine=cloud_engine, verifier=tokens)
-    store = JobStore(cloud_engine)
-    with TestClient(app) as http:
-        yield AdminWorld(
-            http=http,
-            engine=cloud_engine,
-            headers={
-                "Authorization": "Bearer owner",
-                "X-Admin-Session": owner_session,
-            },
-            denied_headers={
-                "Authorization": "Bearer auditor",
-                "X-Admin-Session": auditor_session,
-            },
-            workspace_id=workspace_id,
-            customer_workspace_id=customer.workspace.id,
-            store=store,
-            tokens=tokens,
-        )
 
 
 def test_every_installed_admin_route_is_owned_by_the_admin_flag(admin_world):
@@ -273,54 +181,6 @@ COMMANDS = {
                                                  "release"),
     "/api/admin/catalog/art/{art_id}/{command}": ("hide", "unhide"),
 }
-# One body that satisfies every admin request model, so validation never answers first.
-EVERY_FIELD = {
-    "reason": "permission sweep",
-    "workspace_id": "w-none",
-    "workspace_ids": ["w-1", "w-2"],
-    "plan_id": "standard",
-    "expires_at": time.time() + 3600,
-    "user_id": "u-none",
-    "role": "support",
-    "version": 1,
-    "on": True,
-    "action": "kill_switch",
-    "params": {},
-    "asset_id": "a-none",
-    "complainant": "A label",
-    "work": "A song",
-    "payload_hash": "0" * 64,
-    "owner_user_id": "u-none",
-    "org_name": "Permission sweep pilot",
-    "venues": [{"name": "Test venue", "timezone": "Europe/London", "country": "GB"}],
-    "amount_minor": 100,
-    "charge_id": "ch_none",
-    "term_start": 0,
-    "term_end": 1,
-    "venue_count": 1,
-    "zone_count": 1,
-    "seat_count": 1,
-    "price_minor": 0,
-    "currency": "GBP",
-    "invoice_terms": "net 30",
-    "multiplier_milli": 1000,  # the Lucy usage multiplier and cutover (ADR-0477 to ADR-0484)
-    "when": "cancel",
-    "name": "Permission sweep segment",  # segments, settings and the WorkOS staff organization
-    "definition": {"all": []},
-    "flag_id": "requests",
-    "to": "row-none",
-    "email": "sweep@example.test",
-    # the redesigned console (doc 07b)
-    "body": "A staff note",
-    "text": "A status banner",
-    "mode": "hosted",
-    "value": "default",
-    "why": "requested_by_customer",
-    # the Workers page
-    "type": "analyse.song",
-    "hours": 24,
-    "monthly_usd": 100,
-}
 # Routes any signed-in staff member may call: starting the admin session and reading who you are.
 SELF_ONLY = {"POST /api/admin/session", "GET /api/admin/me",
              # Leaving change mode only ever narrows what the session may do.
@@ -332,15 +192,6 @@ APPEND_ONLY = {"PATCH /api/admin/audit/{event_id}", "DELETE /api/admin/audit/{ev
 # Every required query field, as EVERY_FIELD is for bodies. `feeling` is not one of the survey's
 # answers on purpose: the permission must be refused before the route looks at what was asked for.
 EVERY_QUERY = {"reason": "permission sweep", "feeling": "not-one-of-the-answers"}
-
-
-def _staff_without_roles(admin_world) -> dict[str, str]:
-    claims = admin_world.tokens.add("roleless", "staff-roleless", session_id="roleless-session")
-    with transaction(admin_world.engine) as conn:
-        accounts.provision(conn, claims, age_confirmed=True)
-        session = privileged.start(conn, claims, staff_organization_id="staff-org", lifetime=3600)
-    return {"Authorization": "Bearer roleless", "X-Admin-Session": session.id}
-
 
 
 def test_business_pilot_requires_staff_permission_before_rollout_flag(admin_world):

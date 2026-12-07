@@ -7,23 +7,22 @@ delivery, never audibility. Service-level tests use the shared clock; route test
 app through `cloud_party`.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 from dataclasses import replace
 
 import pytest
-from cloud_party import ALICE, BOB, auth, party  # noqa: F401
+from cloud_party import ALICE, BOB, auth
 from pydantic import ValidationError
-from test_cloud_playback_fakes import (
+from support.cloud_playback_fakes import (
     OTHER_WORKSPACE,
     USER,
     WORKSPACE,
     RecordingEvents,
     follow_clock,
 )
-from test_cloud_playback_races import _race
+from support.cloud_playback_races import _race
 
 from selecta.persistence import new_id, transaction
 from selecta.playback import api as playback_api
@@ -45,6 +44,8 @@ from selecta.playback.ports import NO_EVENTS
 from selecta.playback.schema import playback_commands, playback_sessions
 from selecta.playback.session import CommandStatus, HeartbeatOutcome
 from selecta.playback.store import lock_session, session_payload
+
+pytest_plugins = ("cloud_party",)
 
 
 @pytest.fixture

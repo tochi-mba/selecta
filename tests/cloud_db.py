@@ -167,7 +167,7 @@ def check_invariants(request: pytest.FixtureRequest, engine: Engine) -> None:
         )
 
 
-def _checked_postgres(request: pytest.FixtureRequest) -> Iterator[Engine]:
+def checked_postgres_engine(request: pytest.FixtureRequest) -> Iterator[Engine]:
     url = postgres_url()
     if url is None:
         pytest.skip(f"PostgreSQL not configured ({POSTGRES_ENV})")
@@ -180,7 +180,7 @@ def _checked_postgres(request: pytest.FixtureRequest) -> Iterator[Engine]:
         drop_postgres_schema(url, schema)
 
 
-def _checked_sqlite(request: pytest.FixtureRequest, path: Path) -> Iterator[Engine]:
+def checked_sqlite_engine(request: pytest.FixtureRequest, path: Path) -> Iterator[Engine]:
     engine = sqlite_migrated(path)
     try:
         yield engine
@@ -189,22 +189,27 @@ def _checked_sqlite(request: pytest.FixtureRequest, path: Path) -> Iterator[Engi
         engine.dispose()
 
 
+def either_engine(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Engine]:
+    """The engine for a fixture parametrized over ENGINE_KINDS."""
+    if request.param == "sqlite":
+        yield from checked_sqlite_engine(request, tmp_path / "cloud.sqlite")
+    else:
+        yield from checked_postgres_engine(request)
+
+
 @pytest.fixture(params=ENGINE_KINDS)
 def cloud_engine(request, tmp_path) -> Iterator[Engine]:
-    if request.param == "sqlite":
-        yield from _checked_sqlite(request, tmp_path / "cloud.sqlite")
-    else:
-        yield from _checked_postgres(request)
+    yield from either_engine(request, tmp_path)
 
 
 @pytest.fixture
 def sqlite_engine(request, tmp_path) -> Iterator[Engine]:
-    yield from _checked_sqlite(request, tmp_path / "cloud.sqlite")
+    yield from checked_sqlite_engine(request, tmp_path / "cloud.sqlite")
 
 
 @pytest.fixture
 def postgres_engine(request) -> Iterator[Engine]:
-    yield from _checked_postgres(request)
+    yield from checked_postgres_engine(request)
 
 
 class Clock:

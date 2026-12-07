@@ -4,7 +4,7 @@ limit, renaming, signing out, and the honest speaker warnings."""
 from __future__ import annotations
 
 import pytest
-from test_cloud_playback_fakes import (
+from support.cloud_playback_fakes import (
     OTHER_USER,
     OTHER_WORKSPACE,
     USER,

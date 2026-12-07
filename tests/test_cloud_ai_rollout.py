@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
-from test_cloud_ai_evaluation import GoodLucy
+from support.cloud_ai_evaluation import GoodLucy
 
 from selecta.ai import eval_subject, evaluation, registry, rollout, runs
 from selecta.ai.eval_subject import ProviderSubject, provider_for

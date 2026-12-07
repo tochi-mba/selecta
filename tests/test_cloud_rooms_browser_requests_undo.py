@@ -4,17 +4,16 @@ Adding a guest's song to the mix reports it `played`, so the guest's page says s
 the song back out of the mix but left the request played: the guest was told a song played
 that never did, and the host could no longer add it."""
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 from cloud_party import ALICE, BOB, auth
-from test_cloud_rooms_browser_requests import (  # noqa: F401
+from support.cloud_rooms_browser_requests import (
     WAITING,
     ask,
+    fixture_party,  # noqa: F401
     join,
     my_request,
-    party,
     waiting,
 )
 

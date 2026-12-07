@@ -10,7 +10,7 @@ from collections import Counter
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from test_cloud_rooms_fakes import HOST, follow_clock, make_rooms, play, request_rows
+from support.cloud_rooms_fakes import HOST, follow_clock, make_rooms, play, request_rows
 
 from selecta.persistence import new_id, transaction
 from selecta.rooms import ordering, planning

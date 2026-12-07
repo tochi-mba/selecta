@@ -21,7 +21,7 @@ import pytest
 from cloud_helpers import cloud_settings, grant_hosted_media
 from cloud_world import CloudObjects, add_asset, use_fake_storage
 from fastapi.testclient import TestClient
-from test_cloud_jobs_support import make_store
+from support.cloud_jobs import make_store
 
 from selecta.api_cloud import create_cloud_app
 from selecta.identity.tokens import BadSignature, Claims

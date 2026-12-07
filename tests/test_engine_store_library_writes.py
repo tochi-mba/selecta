@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 from mutagen.flac import FLAC
+from support.homes import desktop_home
 
 from selecta import backup, db, flags
 from selecta.analysis import pipeline
@@ -34,12 +35,7 @@ FLAG_ON = "+core.engine_store"
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
+    yield from desktop_home(tmp_path, monkeypatch)
     library.forget(tmp_path / "copy.sqlite")
 
 

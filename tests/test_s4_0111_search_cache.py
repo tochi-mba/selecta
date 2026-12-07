@@ -6,10 +6,9 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.library import search_cache
 from selecta.library.relevance import rank_songs
@@ -114,7 +113,7 @@ def test_the_library_page_uses_one_ranking_for_its_count_page_and_refresh(tmp_pa
         return real(query, songs)
 
     monkeypatch.setattr(search_cache, "rank_songs", counted)
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     first = client.get("/api/library", params={"q": "golden", "limit": 20}).json()
     assert first["total"] == 75
     following = client.get(

@@ -13,8 +13,8 @@ import hashlib
 from pathlib import Path
 
 import pytest
-from test_cloud_jobs_support import made_provenance, make_store, worker
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_jobs import made_provenance, make_store, worker
+from support.cloud_storage_fakes import FakeS3
 
 from selecta.storage.artifacts import (
     ArtifactMissing,

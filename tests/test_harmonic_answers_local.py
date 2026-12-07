@@ -19,7 +19,7 @@ import sqlite3
 from types import SimpleNamespace
 
 import pytest
-from test_harmonic_answers_shape_mixes import AS_RECORDED, MOVED, _songs
+from support.harmonic_answers_shape_mixes import AS_RECORDED, MOVED, _songs
 
 from selecta import flags, seam_making
 from selecta import seams as seams_module

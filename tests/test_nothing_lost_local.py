@@ -16,12 +16,11 @@ import threading
 import time
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
-import soundfile as sf
 from fastapi.testclient import TestClient
 from mix_helpers import _song_row
-from mutagen.flac import FLAC
+from support.desktop_api import desktop_client
+from support.songs import tagged_flac
 
 from selecta import api, db, flags
 from selecta.api import create_app
@@ -44,11 +43,7 @@ def wait_for(check, timeout: float = WAIT) -> bool:
 
 
 def _song(path, title):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(path, np.zeros((6000, 2)), 100, format="FLAC", subtype="PCM_16")
-    tags = FLAC(path)
-    tags["title"], tags["artist"], tags["genre"] = title, f"Artist {title}", "Pop"
-    tags.save()
+    tagged_flac(path, title, f"Artist {title}", "Pop")
 
 
 def _music(tmp_path, count=6):
@@ -201,7 +196,7 @@ def local_app(tmp_path, monkeypatch):
     )
 
     def build():
-        client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+        client = desktop_client(Settings(tmp_path))
         ctx = captured["ctx"]
         ctx.background.analyse = lambda *_songs: SimpleNamespace(poll=lambda: 0)
         return client, ctx
@@ -344,7 +339,7 @@ def test_an_interrupted_export_is_offered_once_and_starts_from_its_frozen_order(
         raise ValueError("stopped here by the test")
 
     monkeypatch.setattr("selecta.mix.export_snapshot", export_snapshot)
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     listed = {shown["id"]: shown for shown in client.get("/api/exports/jobs").json()["jobs"]}
     assert listed[job["id"]]["state"] == "interrupted"
     assert listed[job["id"]]["can_start_again"] is True
@@ -369,7 +364,7 @@ def test_an_interrupted_export_is_offered_once_and_starts_from_its_frozen_order(
 def test_with_the_flag_off_an_interrupted_export_is_not_offered(tmp_path):
     job = _interrupted_export(tmp_path)
     flags.use("-library.scan_resume")
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     shown = client.get(f"/api/exports/jobs/{job['id']}").json()
     assert shown["state"] == "interrupted" and shown["can_start_again"] is False
     assert client.post(f"/api/exports/jobs/{job['id']}/again").status_code == 403

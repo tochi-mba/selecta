@@ -17,9 +17,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 import sqlalchemy as sa
-from test_cloud_runner_audio import Context, job
-from test_cloud_tenant_isolation import ALICE, _auth, world  # noqa: F401
-from test_hosted_pairs import (
+from support.cloud_runner_audio import Context, job
+from support.cloud_tenant_isolation import (
+    ALICE,
+    _auth,
+    fixture_world,  # noqa: F401
+)
+from support.hosted_pairs import (
     USER,
     WS,
     Objects,
@@ -30,9 +34,9 @@ from test_hosted_pairs import (
     seam_made,
     sha,
 )
-from test_hosted_pairs import ask as ask_pair
-from test_hosted_pairs import make_world as pairs_world
-from test_hosted_seams_route import _alice_pair
+from support.hosted_pairs import ask as ask_pair
+from support.hosted_pairs import make_world as pairs_world
+from support.hosted_seams_route import _alice_pair
 
 from selecta import flags, hosted_lite
 from selecta.storage.artifacts import Buckets
@@ -201,7 +205,7 @@ def test_with_the_flag_off_lite_changes_nothing(pair):
     assert "lite" not in answer["files"]["a"] and lite_jobs(pair.engine) == {}
 
 
-def test_the_route_asks_for_copies_only_when_the_player_says_lite(world, monkeypatch):  # noqa: F811
+def test_the_route_asks_for_copies_only_when_the_player_says_lite(world, monkeypatch):
     pair = _alice_pair(world)
     monkeypatch.setattr(hosted_lite, "on", lambda: True)
     ask = {"a": pair["a"], "b": pair["b"], "lane": "interactive"}

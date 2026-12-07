@@ -16,8 +16,8 @@ import pytest
 import sqlalchemy as sa
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
-from test_cloud_billing_fakes import PRICE_MAP, FakeStripe, event, subscription
-from test_cloud_jobs_support import make_store, worker
+from support.cloud_billing_fakes import PRICE_MAP, FakeStripe, event, subscription
+from support.cloud_jobs import make_store, worker
 
 from selecta import maintain
 from selecta.authz import audit

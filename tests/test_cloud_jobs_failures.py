@@ -8,7 +8,7 @@ from __future__ import annotations
 import random
 
 import pytest
-from test_cloud_jobs_support import drift, expire_lease, make_store, run_to_success, worker
+from support.cloud_jobs import drift, expire_lease, make_store, run_to_success, worker
 
 from selecta.scheduling.policy import PolicyConfig
 from selecta.work import model, retrying

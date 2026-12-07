@@ -11,12 +11,13 @@ import dataclasses
 
 import pytest
 import sqlalchemy as sa
-import test_cloud_authz_kit as kit
-from test_cloud_authz_kit import (
+from support.cloud_authz import (
     add_grant,
     add_user,
     audit_rows,
     delete_user,
+    fixture_db,  # noqa: F401
+    fixture_sdb,  # noqa: F401
     give,
     revoked_before,
     session,
@@ -59,8 +60,6 @@ from selecta.persistence import db_now
 
 REASON = "covering the support rota"
 
-db = kit.db
-sdb = kit.sdb
 
 
 def roles_of(conn, user_id):

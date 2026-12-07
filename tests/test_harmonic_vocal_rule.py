@@ -8,7 +8,7 @@ both listings follow it, while answered pairs stay listed as they are. Numbers o
 from __future__ import annotations
 
 import numpy as np
-from test_discovery_search import _song
+from support.discovery_search import _song
 
 from selecta.discovery.chord_index import (
     QUIET_SAFE,

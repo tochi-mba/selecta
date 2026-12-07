@@ -7,17 +7,16 @@ timeouts; nothing depends on how long a sleep lasts.
 from __future__ import annotations
 
 import threading
-from collections import Counter
 from pathlib import Path
 
 import pytest
-from test_cloud_jobs_support import (
-    Outputs,
-    expire_lease,
-    made_provenance,
-    make_store,
-    output,
-    worker,
+from support.cloud_jobs import Outputs, expire_lease, made_provenance, make_store, output, worker
+from support.cloud_runner import (
+    WAIT,
+    Spy,
+    fixture_store,  # noqa: F401
+    until_stopped,
+    wait_for,
 )
 
 from selecta import jobs as engine_jobs
@@ -38,40 +37,6 @@ from selecta.workers.context import (
 from selecta.workers.giveway import GIVE_WAY
 from selecta.workers.runner import WorkerRunner
 
-WAIT = 10.0
-
-
-def wait_for(condition, timeout: float = WAIT) -> None:
-    pause = threading.Event()
-    for _ in range(int(timeout / 0.005)):
-        if condition():
-            return
-        pause.wait(0.005)
-    raise AssertionError("The condition never came true.")
-
-
-class Spy:
-    """The real store, counting calls and failing the ones a test names (once each)."""
-
-    def __init__(self, store):
-        self.store = store
-        self.calls: Counter = Counter()
-        self.failures: dict[str, BaseException] = {}
-
-    def __getattr__(self, name):
-        value = getattr(self.store, name)
-        if not callable(value):
-            return value
-
-        def call(*args, **kwargs):
-            self.calls[name] += 1
-            problem = self.failures.pop(name, None)
-            if problem is not None:
-                raise problem
-            return value(*args, **kwargs)
-
-        return call
-
 
 class FakeClock:
     def __init__(self) -> None:
@@ -81,23 +46,10 @@ class FakeClock:
         return self.now
 
 
-@pytest.fixture
-def store(cloud_engine):
-    return make_store(cloud_engine)
-
-
 def runner(store, handlers, **values) -> WorkerRunner:
     values.setdefault("heartbeat_s", 0.01)
     values.setdefault("idle_s", 0.01)
     return WorkerRunner(store, worker(), handlers, **values)
-
-
-def until_stopped(ctx: JobContext) -> None:
-    """A long engine step: calls `selecta.jobs.check_in()` until something stops it."""
-    for _ in range(int(WAIT / 0.005)):
-        engine_jobs.check_in()
-        threading.Event().wait(0.005)
-    raise AssertionError("The attempt was never stopped.")
 
 
 # --- Running and completing --------------------------------------------------------------------

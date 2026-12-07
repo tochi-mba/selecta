@@ -7,10 +7,9 @@ import statistics
 import time
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 
 TOTAL = 20_000
@@ -44,7 +43,7 @@ def library(tmp_path):
 
 @pytest.fixture
 def client(tmp_path, library):
-    return TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    return desktop_client(Settings(tmp_path))
 
 
 def _plan(conn, sql, params=()):

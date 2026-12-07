@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import sqlalchemy as sa
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_storage_fakes import FakeS3
 
 from selecta import flags, hosted_analysis_cache
 from selecta.engine_store import EngineStore, facts_store

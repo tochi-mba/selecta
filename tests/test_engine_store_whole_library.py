@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 from e2e_server import build
 from fastapi.testclient import TestClient
-from test_engine_store_seams import _ready
+from support.engine_store_seams import _ready
 
 from selecta import db, flags, listening, mix
 from selecta import requests as song_requests

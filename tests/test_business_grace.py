@@ -13,6 +13,9 @@ from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
 
+# Each test runs on SQLite and again on PostgreSQL with row-level security (ADR-0454 gate P2).
+from support.business_db import fixture_sqlite_and_postgres_engine  # noqa: F401
+
 from selecta.business import dunning, pilot
 from selecta.business.commercial_facts import FixedHours, OrgFacts, VenueFacts
 from selecta.business.commercial_schema import biz_notices, biz_subscriptions

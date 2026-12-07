@@ -378,7 +378,7 @@ def test_memory_only_reads_what_has_changed(tmp_path, monkeypatch):
 
 
 def _local_room(cloud_engine, clock, monkeypatch):
-    from test_cloud_playback_fakes import USER, WORKSPACE, follow_clock
+    from support.cloud_playback_fakes import USER, WORKSPACE, follow_clock
 
     from selecta.local_media import store as local_store
     from selecta.persistence import transaction
@@ -436,7 +436,7 @@ def test_a_requested_song_joins_the_programme_by_identity(cloud_engine, clock, m
 
 
 def test_a_song_missing_on_the_speaker_offers_what_it_holds(cloud_engine, clock, monkeypatch):
-    from test_cloud_playback_fakes import RecordingEvents
+    from support.cloud_playback_fakes import RecordingEvents
 
     from selecta.playback import fencing, ports, session
 

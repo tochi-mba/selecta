@@ -8,7 +8,6 @@ duplicate, any order ends at what Stripe says now, and an outage is caught up by
 The run against Stripe test mode itself still needs the staging account.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
@@ -20,8 +19,11 @@ from pathlib import Path
 import httpx
 import pytest
 import sqlalchemy as sa
-from test_cloud_billing_api import client, stripe  # noqa: F401
-from test_cloud_billing_fakes import PRICE_MAP, WEBHOOK_SECRET, subscription
+from support.cloud_billing_api import (
+    fixture_client,  # noqa: F401
+    fixture_stripe,  # noqa: F401
+)
+from support.cloud_billing_fakes import PRICE_MAP, WEBHOOK_SECRET, subscription
 
 from selecta.billing.maintenance import drain_stripe_events
 from selecta.billing.schema import stripe_events

@@ -15,7 +15,7 @@ import pytest
 import sqlalchemy as sa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from test_bz_billing_routes import ORG, FakeStripe, _Principal, _Workspace, make_org
+from support.bz_billing_routes import ORG, FakeStripe, _Principal, _Workspace, make_org
 
 from selecta import flags
 from selecta.business import billing_checkout_routes, billing_ops, billing_routes, playlog

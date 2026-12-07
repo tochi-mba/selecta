@@ -38,7 +38,7 @@ import sqlalchemy as sa
 sys.path.insert(0, str(Path(__file__).parent))
 
 from cloud_rehearsal import Rehearsal
-from test_cloud_jobs_support import make_store, worker
+from support.cloud_jobs import make_store, worker
 
 from selecta import flags
 from selecta.flags import rules as flag_rules

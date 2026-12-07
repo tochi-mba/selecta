@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from test_wordplay import _facts, _song
+from support.wordplay import _facts, _song
 
 from selecta.lyrics.match import discover
 from selecta.seam_making import links_between

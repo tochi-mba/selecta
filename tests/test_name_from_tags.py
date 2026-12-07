@@ -18,8 +18,11 @@ from types import SimpleNamespace
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_runner_audio import Context, job
-from test_hosted_stuck_jobs import finish, hosted  # noqa: F401 - the shared hosted fixture
+from support.cloud_runner_audio import Context, job
+from support.hosted_stuck_jobs import (
+    finish,
+    fixture_hosted,  # noqa: F401
+)
 from upload_hostile_files import flac
 
 from selecta import flags, hosted_render, maintain_hosted
@@ -70,7 +73,7 @@ def stored(engine, ws: str, body: bytes, file_name: str, *, tags=None,
 
 
 @pytest.fixture
-def world(hosted):  # noqa: F811 - the shared hosted fixture: an engine, its work and a workspace
+def world(hosted):
     return hosted
 
 

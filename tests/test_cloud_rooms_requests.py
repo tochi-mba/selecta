@@ -7,7 +7,7 @@ from __future__ import annotations
 import threading
 
 import pytest
-from test_cloud_rooms_fakes import HOST, follow_clock, make_rooms, play, request_rows
+from support.cloud_rooms_fakes import HOST, follow_clock, make_rooms, play, request_rows
 
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.ports import SongSummary

@@ -7,7 +7,8 @@ from __future__ import annotations
 import json
 
 import pytest
-from test_cloud_live_prices import Clock, PriceStripe, price
+from support.clocks import Clock
+from support.cloud_live_prices import PriceStripe, price
 
 from selecta import flags
 from selecta.billing import live_prices
@@ -28,7 +29,7 @@ def one_off(price_id: str, amount: int, **changed) -> dict:
 
 @pytest.fixture
 def stripe(monkeypatch) -> PriceStripe:
-    from test_cloud_live_prices import PRICES_JSON
+    from support.cloud_live_prices import PRICES_JSON
 
     monkeypatch.setenv("SELECTA_STRIPE_PRICES", PRICES_JSON)
     monkeypatch.setenv("SELECTA_STRIPE_OFFER_PRICES", json.dumps(OFFERS))

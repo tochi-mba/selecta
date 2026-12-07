@@ -1,4 +1,3 @@
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 """Room social edge cases the browser walk did not reach (T-20261125-304d).
 
 Each case from the audit has a test here, or a note naming the test that already holds it:
@@ -22,8 +21,13 @@ Each case from the audit has a test here, or a note naming the test that already
 from __future__ import annotations
 
 import pytest
-from test_cloud_rooms_fakes import HOST
-from test_cloud_rooms_social import _pulse, _refused, engine, party  # noqa: F401
+from support.cloud_rooms_fakes import HOST
+from support.cloud_rooms_social import (
+    _pulse,
+    _refused,
+    fixture_engine,  # noqa: F401
+    fixture_party,  # noqa: F401
+)
 
 from selecta.persistence import transaction
 from selecta.rooms import limits, reactions, rounds

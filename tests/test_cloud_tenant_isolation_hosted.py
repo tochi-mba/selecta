@@ -7,12 +7,18 @@ answer is the one a made-up id gets, while nothing of hers changes.
 from __future__ import annotations
 
 import sqlalchemy as sa
-from test_cloud_tenant_isolation import ALICE, BOB, _auth, _rows_of, world  # noqa: F401
+from support.cloud_tenant_isolation import (
+    ALICE,
+    BOB,
+    _auth,
+    _rows_of,
+    fixture_world,  # noqa: F401
+)
 
 from selecta.persistence import db_now, new_id, transaction
 
 
-def test_hosted_processing_never_reaches_another_accounts_songs(world):  # noqa: F811
+def test_hosted_processing_never_reaches_another_accounts_songs(world):
     """Bob, in his own workspace, names Alice's song and her job: every hosted route answers as
     it does for made-up ids, queues nothing for her and touches none of her files."""
     from selecta.work.schema import jobs
@@ -58,7 +64,7 @@ def test_hosted_processing_never_reaches_another_accounts_songs(world):  # noqa:
     assert not set(world["objects"].touched) & world["alice_keys"]
 
 
-def test_the_export_by_catalogue_song_never_reaches_another_accounts_songs(world):  # noqa: F811
+def test_the_export_by_catalogue_song_never_reaches_another_accounts_songs(world):
     """cloud.one_mixer: Bob names Alice's catalogue song for an export. Her upload is no cloud
     copy of his, so it is refused exactly as a made-up song id is, and nothing of hers is queued,
     read or changed; with the flag off the route reads songs by upload alone, as before."""
@@ -106,7 +112,7 @@ def test_the_export_by_catalogue_song_never_reaches_another_accounts_songs(world
     assert (off.status_code, off.json()["detail"]["code"]) == (400, "invalid_songs")
 
 
-def test_stored_exports_list_only_the_callers_own(world):  # noqa: F811
+def test_stored_exports_list_only_the_callers_own(world):
     """Alice's finished export is listed, with a link, for Alice alone: Bob's list is empty
     and nothing of hers is signed or changed (T-20261125-d37b)."""
     from selecta.storage.keys import derived_key
@@ -132,7 +138,7 @@ def test_stored_exports_list_only_the_callers_own(world):  # noqa: F811
     assert key not in set(world["objects"].touched)
 
 
-def _alice_catalogued_song(world) -> int:  # noqa: F811
+def _alice_catalogued_song(world) -> int:
     """Alice's library song, matched to a release with a stored cover, lookups on."""
     from selecta.catalog import match, service
     from selecta.catalog.schema import (
@@ -176,7 +182,7 @@ def _alice_catalogued_song(world) -> int:  # noqa: F811
     return int(song_id)
 
 
-def test_catalog_never_reaches_another_accounts_songs(world):  # noqa: F811
+def test_catalog_never_reaches_another_accounts_songs(world):
     """Bob, in his own workspace, names Alice's catalogued song: covers, candidates and a
     choice answer exactly as for a song that doesn't exist, and nothing of hers changes."""
     from selecta.flags.rules import user_flag_preferences
@@ -222,7 +228,7 @@ def test_catalog_never_reaches_another_accounts_songs(world):  # noqa: F811
     assert _rows_of(world["engine"], world["alice_ws"]) == before
 
 
-def test_which_songs_are_ready_reads_only_the_callers_own(world):  # noqa: F811
+def test_which_songs_are_ready_reads_only_the_callers_own(world):
     """Upload music asks which of its songs are ready to mix (`cloud.upload_pipeline`). Alice's
     own song comes back with its state; Bob naming it gets what a made-up id gets, and asking
     changes nothing of hers."""

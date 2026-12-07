@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 import sqlalchemy as sa
 from cloud_party import CAROL, auth
-from test_lucy_cloud_seeds import conversation
+from support.lucy_cloud_seeds import conversation
 
 from selecta import flags
 from selecta.lucy import cloud_ops, cloud_plans, cloud_port, cloud_seeds

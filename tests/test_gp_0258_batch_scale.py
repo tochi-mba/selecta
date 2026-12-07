@@ -11,10 +11,9 @@ from __future__ import annotations
 import statistics
 import time
 
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import Settings
 
 SONGS = 20000
@@ -28,7 +27,7 @@ def test_gp_0258_08_a_full_batch_in_a_twenty_thousand_song_library(tmp_path):
         [(n, f"song-{n}.flac", f"Artist {n % 700}", f"Song {n}") for n in range(1, SONGS + 1)],
     )
     connection.commit()
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
 
     # page through the Library the way the list does, by its cursor, before and after the batch
     def browse() -> list[float]:

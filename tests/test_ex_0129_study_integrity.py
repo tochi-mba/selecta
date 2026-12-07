@@ -7,16 +7,15 @@ import sqlite3
 import time
 
 import httpx
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 import selecta.listening as listening
-from selecta.api import create_app
 from selecta.config import Settings
 
 
 def study(tmp_path):
     settings = Settings(tmp_path)
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     with sqlite3.connect(settings.db_path) as conn:
         trials = listening.create_trials(
             conn,

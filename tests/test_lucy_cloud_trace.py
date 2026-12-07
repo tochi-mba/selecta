@@ -14,7 +14,10 @@ import time
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_admin_routes import _staff_without_roles, admin_world  # noqa: F401
+from support.cloud_admin_routes import (
+    _staff_without_roles,
+    fixture_admin_world,  # noqa: F401
+)
 
 from selecta import flags
 from selecta.lucy import cloud_ops, cloud_trace
@@ -103,7 +106,7 @@ def test_seeded_names_keep_their_product_name_and_kept_ones_do_not():
     assert "burna" not in json.dumps(shaped)
 
 
-def test_a_trace_is_written_read_back_and_kept_thirty_days(admin_world):  # noqa: F811
+def test_a_trace_is_written_read_back_and_kept_thirty_days(admin_world):
     ws, turn = admin_world.customer_workspace_id, new_id()
     cloud_trace.write(admin_world.engine, ws, turn_id=turn, trace=a_trace(),
                       known_ops=[op.name for op in cloud_ops.bundle().operations],
@@ -129,7 +132,7 @@ def test_a_trace_never_fails_its_turn():
     cloud_trace.write(None, "w", turn_id="t", trace={"steps": "not a list"}, known_ops=[])
 
 
-def test_staff_read_one_turn_with_the_diagnostics_permission(admin_world):  # noqa: F811
+def test_staff_read_one_turn_with_the_diagnostics_permission(admin_world):
     flags.use("+cloud.local_media +lucy.cloud_conversation +lucy.cloud_plans +lucy.staff_trace")
     try:
         ws, turn = admin_world.customer_workspace_id, new_id()

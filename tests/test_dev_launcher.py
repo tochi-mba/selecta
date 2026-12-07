@@ -8,6 +8,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
+from support.desktop_api import desktop_client
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -186,12 +187,10 @@ def test_process_diagnostics_include_pid_age_and_silence(launcher):
 
 
 def test_local_api_health_route_is_lightweight(tmp_path):
-    from fastapi.testclient import TestClient
 
-    from selecta.api import create_app
     from selecta.config import Settings
 
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json() == {"service": "selecta-local", "status": "ok"}
@@ -254,14 +253,12 @@ def test_check_reports_a_slow_full_status_as_failure(launcher, monkeypatch):
 
 
 def test_database_ready_requires_initialized_schema(tmp_path):
-    from fastapi.testclient import TestClient
 
     from selecta import db
-    from selecta.api import create_app
     from selecta.config import Settings
 
     settings = Settings(tmp_path)
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     first = client.get("/api/ready")
     assert first.status_code == 503
     connection = db.connect(settings.db_path)

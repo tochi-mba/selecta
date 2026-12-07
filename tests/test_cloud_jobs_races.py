@@ -15,7 +15,7 @@ from collections import Counter
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_jobs_support import UNLIMITED, Plans, drift, make_store, worker
+from support.cloud_jobs import UNLIMITED, Plans, drift, make_store, worker
 
 from selecta.audit.invariants import assert_clean
 from selecta.persistence import transaction

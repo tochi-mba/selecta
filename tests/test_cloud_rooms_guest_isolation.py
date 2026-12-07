@@ -11,7 +11,6 @@ Also here: Premium gating, the rate limits in front of joins and guest actions, 
 pepper is configured, and that codes and tokens never reach a log line.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
@@ -20,14 +19,16 @@ import logging
 import pytest
 import sqlalchemy as sa
 from cloud_helpers import cloud_settings
-from cloud_party import ALICE, BOB, CAROL, ORIGIN, People, auth, made_up, party  # noqa: F401
+from cloud_party import ALICE, BOB, CAROL, ORIGIN, People, auth, made_up
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from test_cloud_tenant_isolation import CAPABILITY_ONLY
+from support.cloud_tenant_isolation import CAPABILITY_ONLY
 
 from selecta.api_cloud import create_cloud_app
 from selecta.persistence import metadata
 from selecta.rooms.cloud_ports import RoomPorts
+
+pytest_plugins = ("cloud_party",)
 
 GUEST: dict[tuple[str, str], dict | None] = {
     ("GET", "/api/guest/rooms/{room_id}"): None,

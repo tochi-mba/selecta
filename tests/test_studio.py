@@ -10,14 +10,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import soundfile as sf
-from fastapi.testclient import TestClient
 from helpers import song_from_track
+from support.desktop_api import desktop_client
 from synth import make_track
 
 import selecta.seams as seams_module
 import selecta.studio as studio_module
 from selecta import db, flags
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, SAMPLE_RATE, Settings
 from selecta.planner.memory import SeamMemory
 from selecta.planner_core.seam_baseline import SEAM_BASELINE
@@ -363,7 +362,7 @@ def _mix_client(tmp_path, monkeypatch, bpm_b=120):
         return state
 
     monkeypatch.setattr(SeamStore, "submit", submit)
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     return client, settings, sent
 
 

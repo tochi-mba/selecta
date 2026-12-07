@@ -7,7 +7,6 @@ import shutil
 import time
 
 import pytest
-from fastapi.testclient import TestClient
 from helpers import song_from_track
 from mix_helpers import (
     HELPER_WHILE_WAITING,
@@ -19,6 +18,7 @@ from mix_helpers import (
     _vibe_library,
     fake_separator,
 )
+from support.desktop_api import desktop_client
 from synth import make_track
 
 from selecta import db, jobs, mix
@@ -114,7 +114,7 @@ def test_cache_pruning_keeps_stems_for_priority_songs_even_over_budget(tmp_path)
 
 def test_storage_says_what_can_be_remade_and_keeps_the_limit_possible(tmp_path):
     settings = Settings(tmp_path)
-    client = TestClient(create_app(settings, tmp_path / "no-web"))
+    client = desktop_client(settings, tmp_path / "no-web")
     (tmp_path / "exports").mkdir()
     (tmp_path / "exports" / "kept.flac").write_bytes(b"0" * 2000)
     folder = tmp_path / "stems" / "window"

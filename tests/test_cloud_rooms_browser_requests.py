@@ -12,7 +12,15 @@ import logging
 import pytest
 import sqlalchemy as sa
 from cloud_party import ALICE, BOB, auth, make_party
-from test_cloud_rooms_fakes import HOST, follow_clock, make_rooms, request_rows
+from support.cloud_rooms_browser_requests import (
+    WAITING,
+    ask,
+    fixture_party,  # noqa: F401
+    join,
+    my_request,
+    waiting,
+)
+from support.cloud_rooms_fakes import HOST, follow_clock, make_rooms, request_rows
 
 from selecta.persistence import transaction
 from selecta.rooms.cloud_ports import (
@@ -25,8 +33,6 @@ from selecta.rooms.cloud_ports import (
 from selecta.rooms.ports import PlannerUnavailable
 from selecta.rooms.store import RequestStatus
 from selecta.work.schema import outbox_events
-
-WAITING = "/api/room-requests"
 
 
 def announced(engine, workspace_id: str) -> list[dict]:
@@ -41,39 +47,6 @@ def announced(engine, workspace_id: str) -> list[dict]:
             .order_by(outbox_events.c.id)
         ).all()
     return [dict(row.payload) for row in rows]
-
-
-@pytest.fixture
-def party(cloud_engine):
-    """The usual party, with the cloud app's own planner instead of the fake one."""
-    built = make_party(cloud_engine, planner=BrowserPlanner(cloud_engine))
-    yield built
-    built.client.__exit__(None, None, None)
-
-
-def join(party, code: str):
-    client = party.guest_client()
-    answer = client.post("/api/guest/join", json={"code": code})
-    assert answer.status_code == 201, answer.text
-    return client
-
-
-def ask(guest, room_id: str, song_id: int) -> str:
-    answer = guest.post(f"/api/guest/rooms/{room_id}/requests", json={"song_id": song_id})
-    assert answer.status_code == 201, answer.text
-    assert answer.json()["status"] == "accepted"
-    return answer.json()["request_id"]
-
-
-def waiting(party, token: str = ALICE) -> list[dict]:
-    answer = party.client.get(WAITING, headers=auth(token))
-    assert answer.status_code == 200, answer.text
-    return answer.json()["requests"]
-
-
-def my_request(guest, room_id: str, request_id: str) -> dict:
-    view = guest.get(f"/api/guest/rooms/{room_id}").json()
-    return next(item for item in view["my_requests"] if item["request_id"] == request_id)
 
 
 # ---- the host's list and the event that announces it

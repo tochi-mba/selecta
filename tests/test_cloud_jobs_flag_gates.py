@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_jobs_support import Flags, drift, head, make_store, outbox, worker
+from support.cloud_jobs import Flags, drift, head, make_store, outbox, worker
 
 from selecta.persistence import transaction
 from selecta.work import flag_gates

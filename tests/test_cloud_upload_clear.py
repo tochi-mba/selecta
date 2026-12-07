@@ -5,7 +5,7 @@ in its own transaction, and names only the ones it let go."""
 from __future__ import annotations
 
 import pytest
-from test_cloud_upload_api import HEADERS, ClosingS3, _cloud_app, _plan
+from support.cloud_upload_api import HEADERS, ClosingS3, _cloud_app, _plan
 
 from selecta import flags
 from selecta.flags import guard

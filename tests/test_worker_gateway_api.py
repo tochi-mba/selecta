@@ -3,34 +3,17 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from test_cloud_jobs_support import made_provenance
+from support.cloud_jobs import made_provenance
+from support.worker_gateway_api import (
+    BOOTSTRAP,
+    TOKEN_SECRET,
+    fixture_gateway,  # noqa: F401
+)
 
 from selecta.persistence import make_engine, migrate
 from selecta.work.enqueue import JobSpec
 from selecta.work.gateway_api import install_routes
 from selecta.work.store import JobStore
-
-TOKEN_SECRET = "test-worker-token-secret-that-is-long-enough"
-BOOTSTRAP = "test-worker-bootstrap-token-that-is-long-enough"
-
-
-@pytest.fixture
-def gateway(tmp_path):
-    engine = make_engine(f"sqlite:///{tmp_path / 'gateway.sqlite'}")
-    migrate.upgrade(engine)
-    store = JobStore(engine)
-    app = FastAPI()
-    install_routes(
-        app,
-        store=store,
-        token_secret=TOKEN_SECRET,
-        bootstrap_token=BOOTSTRAP,
-        allowed_pools=frozenset({"cpu-light"}),
-    )
-    try:
-        yield app, store
-    finally:
-        engine.dispose()
 
 
 def enroll(client: TestClient) -> tuple[str, str]:

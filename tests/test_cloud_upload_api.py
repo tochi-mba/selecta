@@ -1,15 +1,21 @@
 from __future__ import annotations
 
 import hashlib
-import wave
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 import sqlalchemy as sa
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_upload_api import (
+    HEADERS,
+    ClosingS3,
+    _cloud_app,
+    _plan,
+    _send,
+    _wav,
+    fixture_the_api_checks_uploads,  # noqa: F401
+)
 
 from selecta.billing.plans import plan_for
 from selecta.identity.tokens import Claims
@@ -23,16 +29,6 @@ from selecta.storage.r2 import R2Client
 from selecta.storage.schema import assets as assets_table
 from selecta.storage.uploads import BatchTooLarge, Probe, Uploads
 from selecta.usage import quota
-
-
-@pytest.fixture(autouse=True)
-def _the_api_checks_uploads():
-    """These tests cover the API's own check (`storage.upload_check_worker` off);
-    `test_upload_check_worker.py` covers a worker's."""
-    from selecta import flags
-
-    flags.use("-storage.upload_check_worker")
-
 
 
 class FakeObjects:
@@ -172,63 +168,8 @@ def test_upload_completion_checks_object_and_accepts_audio_asset(tmp_path):
 # -- more of the upload API (test plan 18.15), on both databases ------------------------------
 
 
-HEADERS = {"Authorization": "Bearer test"}
 DIGEST = hashlib.sha256(b"x" * 10).hexdigest()
 R2_ENV = ("SELECTA_R2_ACCOUNT_ID", "SELECTA_R2_ACCESS_KEY_ID", "SELECTA_R2_SECRET_ACCESS_KEY")
-
-
-class ClosingS3(FakeS3):
-    def __init__(self) -> None:
-        super().__init__()
-        self.closed = 0
-
-    def close(self) -> None:
-        self.closed += 1
-
-
-def _good_probe(path, _known=None):
-    return Probe(
-        "mp3", 90.0, 44_100, 2, hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_size
-    )
-
-
-def _cloud_app(engine, objects, probe=_good_probe):
-    def claims():
-        return Claims("user-test", 1_000, 10_000, email="a@example.test", email_verified=True)
-
-    def principal(_engine, _claims, workspace_id=None):
-        return SimpleNamespace(workspace=SimpleNamespace(id=workspace_id or "workspace-a"))
-
-    app = FastAPI()
-    install_routes(
-        app,
-        engine=engine,
-        current_claims=claims,
-        principal_for=principal,
-        object_client_factory=lambda: objects,
-        probe=probe,
-    )
-    return TestClient(app)
-
-
-def _plan(client, *files, headers=HEADERS):
-    response = client.post("/api/uploads/plan", headers=headers, json={"files": list(files)})
-    assert response.status_code == 201, response.text
-    return response.json()["uploads"]
-
-
-def _send(objects: FakeS3, data: bytes) -> None:
-    (upload_id,) = list(objects.uploads)
-    objects.upload_part(upload_id, 1, data=data)
-
-
-def _wav(path: Path, seconds: int = 1) -> Path:
-    with wave.open(str(path), "wb") as handle:
-        handle.setnchannels(2)
-        handle.setsampwidth(2)
-        handle.setframerate(44_100)
-        handle.writeframes(b"\0\0\0\0" * 44_100 * seconds)
-    return path
 
 
 def test_the_probe_reads_real_audio_and_hashes_it(tmp_path):

@@ -8,8 +8,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from helpers import song_from_track
+from support.dj_craft_mashup import _cue
+from support.reel import _vocals_out
 from synth import make_track
-from test_dj_craft_mashup import _cue, _pair
 from typer.testing import CliRunner
 
 from selecta import cli
@@ -20,8 +21,6 @@ from selecta.config import Settings
 from selecta.planner import reel
 from selecta.planner.choose import heard_seam
 from selecta.planner.reel import _pick_pairs, lead_artist
-from selecta.planner_core.recipes.acapella import acapella_out
-from selecta.render.engine import Rendered
 from selecta.seam_kinds import SeamRequest
 
 
@@ -63,16 +62,6 @@ def test_a_reel_never_pairs_an_artist_with_itself_or_reuses_one(tmp_path):
 
 
 # --- where the dev tools say the seam is (T-20261204-1543) ---------------------------------------
-
-
-def _vocals_out():
-    """Vocals out, rendered as silence: its overlap starts where A's band falls away, a bar or
-    two before its cut, where B lands on A's exit cue (bar 24)."""
-    a, b = _pair()
-    script = acapella_out(a, b, _cue(a, 24), _cue(b, 16, "chorus"), 0)
-    assert script is not None
-    quiet = np.zeros((4800, 2), dtype=np.float32)
-    return a, b, Rendered(script, quiet, quiet, quiet)
 
 
 def test_vocals_out_is_heard_at_its_cut_and_a_move_without_one_where_its_overlap_starts():

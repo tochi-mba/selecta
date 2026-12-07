@@ -7,8 +7,13 @@ import time
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_brain_mixes import _workspace
-from test_cloud_brain_routes import ALICE, BOB, _auth, cloud  # noqa: F401
+from support.cloud_brain_mixes import _workspace
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
 
 from selecta import db
 from selecta.cloud_brain.planning_routes import _crowd_blend_marks, _memory
@@ -28,7 +33,7 @@ from selecta.taste.graph import (
 )
 
 
-def test_crowd_blend_marks_strictly_isolates_personal_from_venue_zones(cloud):  # noqa: F811
+def test_crowd_blend_marks_strictly_isolates_personal_from_venue_zones(cloud):
     engine, ids = cloud["engine"], cloud["ids"]
     workspace = _workspace(cloud)
     now = time.time()
@@ -55,7 +60,7 @@ def test_crowd_blend_marks_strictly_isolates_personal_from_venue_zones(cloud):  
     assert (ids[2], ids[3]) not in mem.crowd_loved_pairs
 
 
-def test_cloud_lucy_honors_song_overrides_set_aside(cloud):  # noqa: F811
+def test_cloud_lucy_honors_song_overrides_set_aside(cloud):
     engine, ids = cloud["engine"], cloud["ids"]
     workspace = _workspace(cloud)
     with transaction(engine, workspace) as conn:
@@ -77,7 +82,7 @@ def test_cloud_lucy_honors_song_overrides_set_aside(cloud):  # noqa: F811
     assert by_id[ids[1]]["artist"] in kept_artists
 
 
-def test_taste_routes_favourites_listening_affinity_and_memory(cloud):  # noqa: F811
+def test_taste_routes_favourites_listening_affinity_and_memory(cloud):
     client, engine, ids = cloud["client"], cloud["engine"], cloud["ids"]
     workspace = _workspace(cloud)
 
@@ -138,7 +143,7 @@ def test_vibe_pulse_is_positive_only_and_expires_after_window():
     assert store.summary("r1", now=900.0)["total"] == 0
 
 
-def test_room_host_presets_crud_and_isolation(cloud):  # noqa: F811
+def test_room_host_presets_crud_and_isolation(cloud):
     engine = cloud["engine"]
     alice_ws = _workspace(cloud)
     initial = list_presets(engine, alice_ws)

@@ -14,6 +14,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from support.homes import fixture_home_for_every_test  # noqa: F401
 
 from selecta import db, flags, local_upgrade, requests
 from selecta.backup import (
@@ -29,16 +30,6 @@ from selecta.engine_store import ratings as stored
 from selecta.eval.ratings import results, save_rating
 
 FLAG_ON = "+core.engine_store"
-
-
-@pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 def _library(path: Path) -> None:

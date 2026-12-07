@@ -22,9 +22,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from support.homes import fixture_home_for_every_test  # noqa: F401
 
 from selecta import backup, db, flags, mix
-from selecta.config import Settings
 from selecta.engine_store import library
 from selecta.engine_store import mixes as store_mixes
 from selecta.engine_store.library_migrations.versions import lib0011lucy
@@ -51,16 +51,6 @@ NOW = 1_795_000_000.0
 NOW_ISO_USERS = ("conversations", "events", "memory", "permissions", "proposals", "commit",
                  "agent", "runs", "commit_store")
 NEW_ID_USERS = ("conversations", "memory", "permissions", "proposals", "agent")
-
-
-@pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("SELECTA_HOME", str(tmp_path / "home"))
-    settings = Settings(tmp_path / "home")
-    settings.home.mkdir(parents=True)
-    yield settings
-    flags.use(None)
-    library.forget(settings.db_path)
 
 
 @pytest.fixture(autouse=True)

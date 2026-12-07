@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 import pytest
-from test_cloud_jobs_support import Plans, make_store, worker
+from support.cloud_jobs import Plans, make_store, worker
 
 from selecta.scheduling import admission
 from selecta.scheduling.admission import SpeculativeLedger, Verdict

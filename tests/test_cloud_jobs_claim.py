@@ -7,16 +7,7 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_jobs_support import (
-    UNLIMITED,
-    Flags,
-    Plans,
-    drift,
-    head,
-    make_store,
-    outbox,
-    worker,
-)
+from support.cloud_jobs import UNLIMITED, Flags, Plans, drift, head, make_store, outbox, worker
 
 from selecta.persistence import transaction
 from selecta.scheduling.policy import PolicyConfig

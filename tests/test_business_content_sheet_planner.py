@@ -12,7 +12,7 @@ import pytest
 import sqlalchemy as sa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from test_business_content_tools import BAR, HEADERS, VENUE, WS, directory, plant_library
+from support.business_content_tools import BAR, HEADERS, VENUE, WS, directory, plant_library
 
 from selecta.business.access import BusinessActor
 from selecta.business.content import api as content_api

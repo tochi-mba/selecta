@@ -11,6 +11,7 @@ import pytest
 from cloud_helpers import make_cloud_app
 from fastapi.testclient import TestClient
 from mix_helpers import _same_songs, _song_row, _takes
+from support.desktop_api import desktop_client
 
 from selecta import db, flags
 from selecta.api import create_app
@@ -37,7 +38,7 @@ def app_client(tmp_path):
         _song_row(conn, song_id, f"Artist {song_id}", f"Song {song_id}")
     conn.commit()
     conn.close()
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 def _call(client: TestClient, route: str):

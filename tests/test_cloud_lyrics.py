@@ -3,24 +3,12 @@
 from __future__ import annotations
 
 import httpx
+from support.clocks import Clock
 
 from selecta import flags
 from selecta.flags import targeting
 from selecta.flags.matching import Context, RuleSnapshot
 from selecta.lyrics import lrclib
-
-
-class Clock:
-    def __init__(self) -> None:
-        self.now = 0.0
-        self.slept: list[float] = []
-
-    def __call__(self) -> float:
-        return self.now
-
-    def sleep(self, seconds: float) -> None:
-        self.slept.append(seconds)
-        self.now += seconds
 
 
 class Client:
@@ -40,7 +28,7 @@ class Client:
 
 def test_cloud_lookup_spacing_is_shared_by_different_users(monkeypatch):
     monkeypatch.setenv("SELECTA_MODE", "cloud")
-    clock = Clock()
+    clock = Clock(0.0)
     original = lrclib.cloud_lookup_queue()
     lrclib.use_cloud_lookup_queue(lrclib.LookupQueue(2.0, clock=clock, sleep=clock.sleep))
     try:
@@ -57,7 +45,7 @@ def test_cloud_lookup_spacing_is_shared_by_different_users(monkeypatch):
 
 def test_local_lookup_instances_keep_the_existing_independent_behavior(monkeypatch):
     monkeypatch.setenv("SELECTA_MODE", "local")
-    clock = Clock()
+    clock = Clock(0.0)
     queue = lrclib.LookupQueue(100.0, clock=clock, sleep=clock.sleep)
     original = lrclib.cloud_lookup_queue()
     lrclib.use_cloud_lookup_queue(queue)

@@ -11,7 +11,16 @@ a kiosk moves between zones of its venue now, never across venues. The zones com
 from __future__ import annotations
 
 import pytest
-from test_cloud_playback_fakes import USER, WORKSPACE, follow_clock
+from support.business_zone_sessions import (
+    BAR,
+    ELSEWHERE,
+    TERRACE,
+    fixture_engine,  # noqa: F401
+    fixture_phone,  # noqa: F401
+    fixture_tablet,  # noqa: F401
+    fixture_zones,  # noqa: F401
+)
+from support.cloud_playback_fakes import USER, WORKSPACE
 
 from selecta.persistence import transaction
 from selecta.playback import devices, zone_session
@@ -22,48 +31,8 @@ from selecta.playback.model import (
     Position,
     UnknownZone,
 )
-from selecta.playback.schema import devices as device_table
 from selecta.playback.session import HeartbeatOutcome
-from selecta.playback.zones import StaticZones, ZoneInfo, set_allow_person_speakers
-
-BAR, TERRACE, ELSEWHERE = "zone-bar", "zone-terrace", "zone-elsewhere"
-
-
-@pytest.fixture
-def engine(cloud_engine, clock, monkeypatch):
-    follow_clock(monkeypatch, clock)
-    return cloud_engine
-
-
-def _kiosk(engine, clock, device_id: str, zone_id: str) -> str:
-    with transaction(engine, WORKSPACE) as conn:
-        conn.execute(device_table.insert().values(
-            id=device_id, workspace_id=WORKSPACE, user_id=None, principal="kiosk",
-            zone_id=zone_id, name=f"Player {device_id}", kind="desktop", capabilities={},
-            created_at=clock.now, last_seen_at=clock.now))
-    return device_id
-
-
-@pytest.fixture
-def zones(engine, clock):
-    found = StaticZones(caps={BAR: 60})
-    found.add(ZoneInfo(BAR, WORKSPACE, "venue-camden", "Bar", venue_name="Camden",
-                       home_device_id="kiosk-home", standby_device_id="kiosk-standby"))
-    found.add(ZoneInfo(TERRACE, WORKSPACE, "venue-camden", "Terrace", venue_name="Camden"))
-    found.add(ZoneInfo(ELSEWHERE, WORKSPACE, "venue-soho", "Lounge", venue_name="Soho"))
-    _kiosk(engine, clock, "kiosk-home", BAR)
-    _kiosk(engine, clock, "kiosk-standby", BAR)
-    return found
-
-
-@pytest.fixture
-def phone(engine):
-    return devices.register(engine, WORKSPACE, USER, name="Phone", kind="phone").device
-
-
-@pytest.fixture
-def tablet(engine):
-    return devices.register(engine, WORKSPACE, USER, name="Tablet", kind="tablet").device
+from selecta.playback.zones import set_allow_person_speakers
 
 
 def test_two_zones_keep_independent_leases(engine, zones, phone, tablet):

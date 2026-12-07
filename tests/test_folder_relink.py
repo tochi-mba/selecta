@@ -10,62 +10,13 @@ import hashlib
 import json
 from pathlib import Path
 
-import numpy as np
 import pytest
-import soundfile as sf
-from fastapi.testclient import TestClient
-from mutagen.flac import FLAC
+from support.desktop_api import desktop_client
+from support.folder_relink import _library, _song
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.library.relink import RelinkError, commit_relink, preview_relink
-
-
-def _song(path: Path, title: str, artist: str = "Someone", seconds: float = 30.0) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(path, np.zeros((int(seconds * 100), 2)), 100, format="FLAC", subtype="PCM_16")
-    tags = FLAC(path)
-    tags["title"], tags["artist"] = title, artist
-    tags.save()
-
-
-def _record(conn, song_id: int, path: Path) -> None:
-    tags = FLAC(path)
-    conn.execute(
-        "INSERT INTO songs(id,path,folder,size,mtime,duration,artist,title,is_music) "
-        "VALUES(?,?,?,?,?,?,?,?,1)",
-        (
-            song_id,
-            str(path),
-            str(path.parent),
-            path.stat().st_size,
-            1.0,
-            tags.info.length,
-            tags["artist"][0],
-            tags["title"][0],
-        ),
-    )
-
-
-def _library(tmp_path: Path):
-    """Two recordings in Music/old, recorded and rated, then the folder is moved to Music/new."""
-    old = tmp_path / "Music" / "old"
-    new = tmp_path / "Music" / "new"
-    _song(old / "a.flac", "Café del Mar")
-    _song(old / "Album" / "b.flac", "Second", artist="Other")
-    conn = db.connect(tmp_path / "selecta.sqlite")
-    _record(conn, 7, old / "a.flac")
-    _record(conn, 9, old / "Album" / "b.flac")
-    conn.execute("INSERT INTO ratings(song_a,song_b,method,rating) VALUES(7,9,'blend',5)")
-    conn.execute(
-        "INSERT INTO drafts(name,items) VALUES('Set',?)",
-        (json.dumps([{"song_id": 7}, {"song_id": 9}]),),
-    )
-    db.set_preference(conn, "library_folders", [str(old)])
-    conn.commit()
-    old.rename(new)
-    return conn, old, new
 
 
 def _hashes(root: Path) -> dict[str, str]:
@@ -188,7 +139,7 @@ def client_and_paths(tmp_path):
     conn, old, new = _library(tmp_path)
     conn.close()
     settings = Settings(tmp_path)
-    return TestClient(create_app(settings, tmp_path / "no-web")), old, new
+    return desktop_client(settings, tmp_path / "no-web"), old, new
 
 
 def test_the_api_previews_and_relinks_from_this_computer(client_and_paths):

@@ -11,7 +11,7 @@ import pytest
 import sqlalchemy as sa
 from catalog_kit import ALBUM, ISRC, SINGLE, add_song, isrc_replay, musicbrainz, tiny_jpeg
 from cloud_admin_kit import audit_actions, make_world
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_storage_fakes import FakeS3
 
 from selecta import flags
 from selecta.catalog import client, service

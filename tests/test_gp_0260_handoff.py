@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import json
 
-from test_api_contracts import (  # noqa: F401 - pytest fixtures shared with the contract tests
-    _somewhere_for_files,
-    client,
-    conn,
-    settings,
+from support.api_contracts import (
+    fixture_client,  # noqa: F401
+    fixture_conn,  # noqa: F401
+    fixture_settings,  # noqa: F401
+    fixture_somewhere_for_files,  # noqa: F401
 )
 
 from selecta import mix

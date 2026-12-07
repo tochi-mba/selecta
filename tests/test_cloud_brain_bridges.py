@@ -7,12 +7,17 @@ songs a browser names as playing on it, never Bob's, and refused with its flags 
 catalogue rows and facts only.
 """
 
-# ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
 from __future__ import annotations
 
 import pytest
 from cloud_helpers import grant_hosted_media
-from test_cloud_brain_routes import ALICE, BOB, _auth, _infos, cloud  # noqa: F401  (the fixture)
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    _auth,
+    _infos,
+    fixture_cloud,  # noqa: F401
+)
 
 from selecta import flags
 from selecta.cloud_brain import bridge_routes

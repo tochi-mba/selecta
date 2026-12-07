@@ -5,14 +5,17 @@ entitlement are all blocking calls. Run inside the `async` handler they held the
 so every other request and every open event stream on that worker stalled until Stripe
 answered. The WorkOS webhook already hands its work to a worker thread; this one does too."""
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 import asyncio
 
-from test_cloud_billing_api import client, post_event, stripe  # noqa: F401
-from test_cloud_billing_fakes import event, subscription
+from support.cloud_billing_api import (
+    fixture_client,  # noqa: F401
+    fixture_stripe,  # noqa: F401
+    post_event,
+)
+from support.cloud_billing_fakes import event, subscription
 
 from selecta.billing import api as billing_api
 

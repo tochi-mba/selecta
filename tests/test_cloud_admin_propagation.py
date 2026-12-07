@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from cloud_admin_kit import make_due, make_world
 from cloud_helpers import cloud_settings
 from fastapi.testclient import TestClient
-from test_cloud_authz_kit import session, staff
+from support.cloud_authz import session, staff
 
 from selecta.admin import actions, emergency
 from selecta.admin import state as emergency_state

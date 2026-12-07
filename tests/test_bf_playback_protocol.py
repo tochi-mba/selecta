@@ -12,7 +12,6 @@ device-resolved programme with unavailable_here alternatives (BF-0461-05), on bo
   holds, published to controllers and kept on the session view.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
@@ -21,8 +20,8 @@ from dataclasses import replace
 
 import pytest
 import sqlalchemy as sa
-from cloud_party import ALICE, auth, party  # noqa: F401
-from test_cloud_playback_fakes import (
+from cloud_party import ALICE, auth
+from support.cloud_playback_fakes import (
     OTHER_WORKSPACE,
     USER,
     WORKSPACE,
@@ -44,6 +43,8 @@ from selecta.playback.model import (
 from selecta.playback.schema import playback_commands, playback_sessions
 from selecta.playback.session import CommandStatus, HeartbeatOutcome
 from selecta.playback.store import session_payload
+
+pytest_plugins = ("cloud_party",)
 
 
 @pytest.fixture

@@ -14,102 +14,23 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.applications import Starlette
 from starlette.routing import Mount
+from support.api_contracts import (
+    _a_real_file,
+    _add,
+    _fill,
+    fixture_client,  # noqa: F401
+    fixture_conn,  # noqa: F401
+    fixture_settings,  # noqa: F401
+    fixture_somewhere_for_files,  # noqa: F401
+)
+from support.desktop_api import desktop_client
 
 from selecta import db, mix
 from selecta.analysis.song import EXTRA_BAR_ARRAYS, _at_corrected_tempo, _extra_bars
-from selecta.api import FreshFiles, create_app
-from selecta.config import ANALYSIS_VERSION, Settings
+from selecta.api import FreshFiles
+from selecta.config import ANALYSIS_VERSION
 from selecta.planner import reel
 from selecta.seams import SeamStore
-
-
-def _add(
-    conn, song_id, title=None, artist="Someone", music=1, lyrics="synced", analysed=True, path=None
-):
-    conn.execute(
-        "INSERT INTO songs(id,path,folder,size,mtime,duration,artist,title,is_music) "
-        "VALUES(?,?,?,?,?,?,?,?,?)",
-        (
-            song_id,
-            path or _a_real_file(song_id),
-            "f",
-            1,
-            1.0,
-            200.0,
-            artist,
-            title or f"Song {song_id:03d}",
-            music,
-        ),
-    )
-    if analysed:
-        conn.execute(
-            "INSERT INTO analysis(song_id,version,bpm,camelot) VALUES(?,?,?,?)",
-            (song_id, ANALYSIS_VERSION, 100.0 + song_id, "8A"),
-        )
-    if lyrics:
-        conn.execute("INSERT INTO lyrics(song_id,status) VALUES(?,?)", (song_id, lyrics))
-
-
-_files: dict[str, Path] = {}
-
-
-def _a_real_file(song_id):
-    made = _files["folder"] / f"{song_id}.flac"
-    made.write_bytes(b"x")
-    return str(made)
-
-
-@pytest.fixture(autouse=True)
-def _somewhere_for_files(tmp_path):
-    _files["folder"] = tmp_path
-
-
-@pytest.fixture
-def settings(tmp_path):
-    return Settings(tmp_path)
-
-
-@pytest.fixture
-def conn(settings):
-    connection = db.connect(settings.db_path)
-    yield connection
-    connection.close()
-
-
-@pytest.fixture
-def client(settings, conn, tmp_path, monkeypatch):
-    for song_id in range(1, 8):
-        _add(conn, song_id)
-    conn.commit()
-
-    def load_song(_conn, _settings, song_id):
-        return SimpleNamespace(
-            id=song_id,
-            artist="Someone",
-            title=f"Song {song_id}",
-            vocals_known=True,
-            bpm=120.0,
-            camelot="8A",
-            duration=200.0,
-            bar_times=np.array([0.0, 2.0]),
-            beats=np.array([0.0, 0.5, 1.0, 1.5, 2.0]),
-            beats_per_bar=4,
-            sections=[],
-            lines=[],
-        )
-
-    monkeypatch.setattr("selecta.analysis.song.load_song", load_song)
-    monkeypatch.setattr(
-        "selecta.analysis.pipeline.load_features",
-        lambda _settings, _song_id, _features=None: {
-            "peaks": np.array([0, 128, 255], dtype=np.uint8)
-        },
-    )
-    monkeypatch.setattr("selecta.planner.reel.load_library", lambda _conn, _settings: [])
-    monkeypatch.setattr(
-        SeamStore, "submit", lambda self, request, **_k: {"status": "queued", "key": request.key}
-    )
-    return TestClient(create_app(settings, tmp_path / "no-web"))
 
 
 def _titles(page):
@@ -495,11 +416,6 @@ def _order(client, draft=None):
     return [item["song_id"] for item in client.get("/api/mix", params=params).json()["mix"]]
 
 
-def _fill(conn, *songs, draft=None):
-    for song in songs:
-        mix.add_song(conn, song, None, draft)
-
-
 def test_a_pair_goes_in_together_with_the_transition_between_them(client):
     answer = client.post(
         "/api/mix/pair", json={"a": 4, "b": 5, "move": "echo_out", "phrase": "night"}
@@ -824,7 +740,7 @@ def test_real_files_are_still_served_and_always_checked(site):
 def test_an_api_route_that_does_not_exist_is_not_the_app(settings, tmp_path, monkeypatch):
     (tmp_path / "web").mkdir()
     (tmp_path / "web/index.html").write_text("the app", "utf-8")
-    client = TestClient(create_app(settings, tmp_path / "web"))
+    client = desktop_client(settings, tmp_path / "web")
     assert client.get("/api/nope").status_code == 404
     assert client.get("/listen").text == "the app"
 

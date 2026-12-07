@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_business_rooms_support import BAR, PEPPER, Clock, WeekHours, code_of, manager, staff
+from support.business_rooms import BAR, PEPPER, START, WeekHours, code_of, manager, staff
+from support.clocks import Clock
 
 from selecta.authz.schema import audit_events
 from selecta.business.access import BusinessConflict, BusinessInvalid
@@ -24,13 +25,13 @@ from selecta.rooms.schema import rooms as party_rooms
 from selecta.rooms.social_schema import crowd_marks
 
 # Share the canonical fixtures without shadowing them in test parameters.
-pytest_plugins = ("test_business_rooms_support",)
+pytest_plugins = ("support.business_rooms",)
 
 
 @pytest.fixture
 def clock():
     """The callable room-service clock, not the database clock fixture of the same name."""
-    return Clock()
+    return Clock(START)
 
 
 @pytest.fixture

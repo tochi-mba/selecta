@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from test_cloud_jobs_support import UNLIMITED
+from support.cloud_jobs import UNLIMITED
 
 from selecta.scheduling import simulator
 from selecta.scheduling.policy import PolicyConfig

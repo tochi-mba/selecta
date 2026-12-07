@@ -7,10 +7,9 @@ and only while the song still shows the state the batch left it in.
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db
-from selecta.api import create_app
 from selecta.config import Settings
 
 
@@ -22,7 +21,7 @@ def _client(tmp_path):
         [(1, "a.flac", "A", 0), (2, "b.flac", "B", 50), (3, "c.flac", "C", 100)],
     )
     connection.commit()
-    return connection, TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    return connection, desktop_client(Settings(tmp_path))
 
 
 def _priorities(connection):

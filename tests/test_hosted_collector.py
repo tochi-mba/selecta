@@ -10,8 +10,8 @@ from __future__ import annotations
 import datetime as dt
 
 import sqlalchemy as sa
-from test_cloud_storage_fakes import FakeS3
-from test_hosted_stuck_jobs import hosted  # noqa: F401 - the shared hosted fixture
+from support.cloud_storage_fakes import FakeS3
+from support.hosted_stuck_jobs import fixture_hosted  # noqa: F401
 
 from selecta.authz.schema import audit_events
 from selecta.persistence import db_now, new_id, transaction
@@ -85,7 +85,7 @@ def now_of(engine) -> float:
         return db_now(conn)
 
 
-def test_only_unnamed_files_of_long_ended_attempts_go(hosted):  # noqa: F811
+def test_only_unnamed_files_of_long_ended_attempts_go(hosted):
     engine, _work, mine = hosted
     store, now = DatedS3(), now_of(engine)
     old = now - 7 * HOUR
@@ -114,7 +114,7 @@ def test_only_unnamed_files_of_long_ended_attempts_go(hosted):  # noqa: F811
     assert again.deleted == 0, "safe to run twice"
 
 
-def test_a_superseded_file_waits_until_its_replacement_is_old_too(hosted):  # noqa: F811
+def test_a_superseded_file_waits_until_its_replacement_is_old_too(hosted):
     engine, _work, mine = hosted
     store, now = DatedS3(), now_of(engine)
     first = attempt(engine, mine, ended_ago=30 * HOUR, outcome="succeeded")
@@ -131,7 +131,7 @@ def test_a_superseded_file_waits_until_its_replacement_is_old_too(hosted):  # no
     assert not store.has(old_file) and store.has(new_file)
 
 
-def test_a_file_a_live_job_names_is_kept(hosted):  # noqa: F811
+def test_a_file_a_live_job_names_is_kept(hosted):
     """A queued export names a playback file by key; it stays even with no row naming it."""
     engine, _work, mine = hosted
     store, now = DatedS3(), now_of(engine)
@@ -147,7 +147,7 @@ def test_a_file_a_live_job_names_is_kept(hosted):  # noqa: F811
     assert store.has(held) and report.kept_named == 1
 
 
-def test_another_workspace_is_never_touched(hosted):  # noqa: F811
+def test_another_workspace_is_never_touched(hosted):
     engine, _work, mine = hosted
     theirs = new_id()
     store, now = DatedS3(), now_of(engine)
@@ -172,7 +172,7 @@ def test_another_workspace_is_never_touched(hosted):  # noqa: F811
     assert leaky.has(their_file) and report.kept_foreign == 1
 
 
-def test_a_dry_run_deletes_nothing_and_says_what_it_would(hosted):  # noqa: F811
+def test_a_dry_run_deletes_nothing_and_says_what_it_would(hosted):
     engine, _work, mine = hosted
     store, now = DatedS3(), now_of(engine)
     lost = attempt(engine, mine, ended_ago=9 * HOUR, outcome="failed")
@@ -185,7 +185,7 @@ def test_a_dry_run_deletes_nothing_and_says_what_it_would(hosted):  # noqa: F811
         assert derived_gc.last_run(conn)["dry_run"] is True
 
 
-def test_a_run_is_bounded_and_the_next_carries_on(hosted):  # noqa: F811
+def test_a_run_is_bounded_and_the_next_carries_on(hosted):
     engine, _work, mine = hosted
     store, now = DatedS3(), now_of(engine)
     lost = attempt(engine, mine, ended_ago=9 * HOUR, outcome="failed")
@@ -199,7 +199,7 @@ def test_a_run_is_bounded_and_the_next_carries_on(hosted):  # noqa: F811
     assert not any(store.has(k) for k in files)
 
 
-def test_an_idle_playback_file_is_expired_and_a_used_one_stays(hosted):  # noqa: F811
+def test_an_idle_playback_file_is_expired_and_a_used_one_stays(hosted):
     engine, _work, mine = hosted
     store, now = DatedS3(), now_of(engine)
     won = attempt(engine, mine, ended_ago=40 * 24 * HOUR, outcome="succeeded")

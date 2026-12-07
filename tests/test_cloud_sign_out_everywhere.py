@@ -7,7 +7,6 @@ server), and a stream re-checks its sign-in on every wake-up and closes with `se
 once the session, the cut-off, the account or the membership says it may not go on.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
@@ -19,7 +18,10 @@ import pytest
 import sqlalchemy as sa
 from cloud_helpers import cloud_settings
 from fastapi.testclient import TestClient
-from test_cloud_auth import onboard, world  # noqa: F401
+from support.cloud_auth import (
+    fixture_world,  # noqa: F401
+    onboard,
+)
 
 from selecta.api_cloud import create_cloud_app
 from selecta.business import event_scope

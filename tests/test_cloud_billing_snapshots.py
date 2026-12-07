@@ -11,7 +11,7 @@ import pytest
 import sqlalchemy as sa
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from test_cloud_billing_fakes import PRICE_MAP, PRICES_JSON, FakeStripe, subscription
+from support.cloud_billing_fakes import PRICE_MAP, PRICES_JSON, FakeStripe, subscription
 
 from selecta.billing import stripe_sync
 from selecta.billing.schema import entitlement_overrides, entitlement_snapshots, subscriptions

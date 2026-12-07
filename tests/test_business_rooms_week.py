@@ -3,18 +3,21 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
 
 import pytest
 import sqlalchemy as sa
-from test_business_rooms_support import (
+from support.business_rooms import (
     BAR,
+    LONDON,
+    START,
     TERRACE,
     WeekHours,
+    check_overnight_close_is_open_after_midnight_and_closed_at_two,
     code_of,
     seen,
+    state_of,
 )
-from test_business_rooms_support import Clock as WeekClock
+from support.clocks import Clock as WeekClock
 
 from selecta.business.rooms import ports
 from selecta.business.rooms.schema import business_zone_rooms
@@ -22,19 +25,16 @@ from selecta.persistence import transaction
 from selecta.rooms.schema import rooms as personal_rooms
 
 # Share the canonical fixtures without shadowing them in test parameters.
-pytest_plugins = ("test_business_rooms_support",)
+pytest_plugins = ("support.business_rooms",)
 
-LONDON = ZoneInfo("Europe/London")
 
 
 @pytest.fixture
 def clock():
     """Use the callable room-service clock instead of the database clock fixture."""
-    return WeekClock()
+    return WeekClock(START)
 
 
-def state_of(svc, token):
-    return svc.guest_state(token)
 
 
 def test_one_standing_room_per_zone_and_no_expiry_over_a_week(make, clock):
@@ -66,25 +66,7 @@ def test_one_standing_room_per_zone_and_no_expiry_over_a_week(make, clock):
 
 
 def test_overnight_close_is_open_after_midnight_and_closed_at_two(make, clock):
-    # Wednesday at 01:30 belongs to Tuesday's overnight opening. Make Tuesday
-    # an opening day in this test; the default fixture intentionally closes Tuesdays.
-    hours = WeekHours(closed_weekday=0)
-    svc = make(hours=hours)
-    token = svc.join(code_of(svc), "10.0.0.2").token
-    for day, hour, minute in (
-        (20, 23, 59),  # Tuesday night
-        (21, 0, 0),    # Wednesday midnight
-        (21, 1, 30),   # the reported regression
-        (21, 1, 59),   # just before the scheduled close
-    ):
-        clock.now = datetime(2026, 10, day, hour, minute, tzinfo=LONDON).timestamp()
-        seen(svc)  # staff must still be present for staff-approved requests
-        assert state_of(svc, token)["state"] == "open", (day, hour, minute)
-    for hour, minute in ((2, 0), (2, 30)):
-        clock.now = datetime(2026, 10, 21, hour, minute, tzinfo=LONDON).timestamp()
-        shown = state_of(svc, token)
-        assert shown["state"] == "closed"
-        assert shown["text"] == "Requests open at 17:00"
+    check_overnight_close_is_open_after_midnight_and_closed_at_two(make, clock)
 
 
 def test_closed_tuesday_keeps_monday_overnight_but_not_tuesday_night(make, clock):
@@ -161,7 +143,7 @@ def test_personal_party_rooms_are_untouched(make):
 
 
 def test_default_hours_without_any_hours_set_is_open(engine):
-    from test_business_rooms_support import directory
+    from support.business_rooms import directory
 
     adapter = ports.DefaultZoneHours(directory())
     now = datetime(2026, 10, 20, 4, 0, tzinfo=UTC)

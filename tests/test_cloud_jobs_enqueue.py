@@ -6,7 +6,7 @@ docs/saas/18-test-plan.md §18.7 "Enqueue" (SC-0394), plus priority inheritance 
 from __future__ import annotations
 
 import pytest
-from test_cloud_jobs_support import drift, head, make_store, outbox, run_to_success, worker
+from support.cloud_jobs import drift, head, make_store, outbox, run_to_success, worker
 
 from selecta.persistence import db_now, transaction
 from selecta.scheduling.policy import URGENT, Lane

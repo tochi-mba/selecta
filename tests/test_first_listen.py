@@ -4,13 +4,12 @@ own score, and the server says what it just analysed, newest first."""
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
 from helpers import song_from_track
-from mix_helpers import _song_row, client  # noqa: F401
+from mix_helpers import _song_row
+from support.desktop_api import desktop_client
 from synth import make_track
 
 from selecta import db, flags
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.planner.arc import target_energy
 from selecta.planner.beam import _Riders, handoff_quality
@@ -107,7 +106,7 @@ def _fake_planner(monkeypatch, library, asked):
 
 
 def test_a_first_build_opens_on_the_strong_song_and_says_each_hand_offs_score(
-    client, monkeypatch, library  # noqa: F811
+    client, monkeypatch, library
 ):
     asked: list = []
     songs = _fake_planner(monkeypatch, library, asked)
@@ -129,7 +128,7 @@ def test_a_first_build_opens_on_the_strong_song_and_says_each_hand_offs_score(
 
 
 def test_every_other_build_is_asked_for_and_answered_as_before(
-    client, monkeypatch, library  # noqa: F811
+    client, monkeypatch, library
 ):
     asked: list = []
     _fake_planner(monkeypatch, library, asked)
@@ -146,7 +145,7 @@ def test_every_other_build_is_asked_for_and_answered_as_before(
 
 
 def test_with_the_flag_off_a_first_build_is_an_ordinary_build(
-    client, monkeypatch, library  # noqa: F811
+    client, monkeypatch, library
 ):
     asked: list = []
     _fake_planner(monkeypatch, library, asked)
@@ -166,7 +165,7 @@ def test_songs_can_be_listed_most_recently_analysed_first(tmp_path):
         conn.execute("UPDATE analysis SET analysed_at=? WHERE song_id=?", (when, song_id))
     conn.commit()
     conn.close()
-    app = TestClient(create_app(settings, tmp_path / "no-web"))
+    app = desktop_client(settings, tmp_path / "no-web")
     newest = app.get("/api/songs?state=ready&order=analysed&limit=2").json()
     assert [row["id"] for row in newest] == [2, 3]
     assert newest[0]["bpm"] == 120.0 and newest[0]["camelot"] == "8A"

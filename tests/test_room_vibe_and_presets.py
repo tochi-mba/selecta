@@ -1,18 +1,19 @@
 """Room vibe from a guest's phone, presets over HTTP, and Learn from guests (rooms.vibe_pulse,
 rooms.presets, rooms.learn_from_guests)."""
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 import pytest
-from cloud_party import ALICE, BOB, auth, party  # noqa: F401
+from cloud_party import ALICE, BOB, auth
 
 from selecta import flags
 from selecta.rooms.host_features import learns_from_guests, offered, on_screen
 from selecta.rooms.presets import BUILTIN_PRESETS
 from selecta.rooms.settings import RoomSettings
 from selecta.rooms.vibe_pulse import VIBE_PULSES
+
+pytest_plugins = ("cloud_party",)
 
 
 def _join(party, code: str):

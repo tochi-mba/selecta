@@ -1,13 +1,14 @@
 """Lost acknowledgement retries are scoped to an exact action, not a key alone."""
 
-from fastapi.testclient import TestClient
+
+from support.desktop_api import desktop_client
 
 from selecta.api import create_app
 from selecta.config import Settings
 
 
 def test_operation_id_deduplicates_only_the_exact_command(tmp_path):
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     headers = {"x-operation-id": "test-scope-123"}
     first = client.post("/api/drafts", json={}, headers=headers)
     assert first.status_code == 200

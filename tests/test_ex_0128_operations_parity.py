@@ -5,9 +5,8 @@ song name."""
 import json
 import time
 
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
-from selecta.api import create_app
 from selecta.config import Settings
 
 # Each operation the Workspace offers, and the route its control calls
@@ -31,7 +30,7 @@ OPERATIONS = {
 
 
 def app(tmp_path):
-    return TestClient(create_app(Settings(tmp_path / "home"), tmp_path / "no-web"))
+    return desktop_client(Settings(tmp_path / "home"), tmp_path / "no-web")
 
 
 def test_every_workspace_operation_has_its_route(tmp_path):

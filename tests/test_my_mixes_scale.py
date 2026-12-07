@@ -11,13 +11,12 @@ import statistics
 import time
 
 import pytest
-from fastapi.testclient import TestClient
 from mix_scale import MIXES, REVISIONS, make_mixes
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+from support.desktop_api import desktop_client
 
 from selecta import db, mix
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.eta import JobClock, time_ahead
 from selecta.seams import SeamStore
@@ -43,7 +42,7 @@ def home(tmp_path_factory):
 @pytest.fixture(scope="module")
 def client(home):
     path, _ids = home
-    app = TestClient(create_app(Settings(path), path / "no-web"))
+    app = desktop_client(Settings(path))
     # the first look settles each draft's seams once, which writes;
     # what's measured comes after
     assert app.get("/api/drafts").status_code == 200

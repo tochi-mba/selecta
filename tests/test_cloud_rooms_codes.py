@@ -13,7 +13,7 @@ import pytest
 import sqlalchemy as sa
 from hypothesis import given
 from hypothesis import strategies as st
-from test_cloud_rooms_fakes import HOST, OTHER_HOST, PEPPER, follow_clock, make_rooms
+from support.cloud_rooms_fakes import HOST, OTHER_HOST, PEPPER, follow_clock, make_rooms
 
 from selecta.persistence import transaction
 from selecta.rooms import codes, lifecycle

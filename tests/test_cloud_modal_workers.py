@@ -17,6 +17,7 @@ import types
 
 import httpx
 import pytest
+from support.clocks import Clock
 
 from selecta.scheduling.policy import WorkerCaps
 from selecta.work import autoscale_leader, modal_launcher
@@ -83,14 +84,6 @@ class FakeModal:
                 return call
 
         return Function()
-
-
-class Clock:
-    def __init__(self):
-        self.now = 1_000.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 def _launcher(fake, clock=None, **options) -> ModalLauncher:

@@ -9,10 +9,9 @@ import hashlib
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db, mix
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 
 
@@ -47,7 +46,7 @@ def conn(home):
 
 @pytest.fixture
 def client(home, conn):
-    return TestClient(create_app(Settings(home), home / "no-web"))
+    return desktop_client(Settings(home))
 
 
 def _song(client, song_id):

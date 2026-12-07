@@ -8,13 +8,17 @@ as the current mix. Account mixes are on for an account with the cloud library a
 without, with no setting anywhere. Synthetic catalogue rows only.
 """
 
-# ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
 from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
 from cloud_helpers import grant_hosted_media
-from test_cloud_brain_routes import ALICE, BOB, _auth, cloud  # noqa: F401  (the fixture)
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
 
 from selecta import flags
 from selecta.flags.matching import Rule, RuleKind

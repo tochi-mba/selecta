@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from test_cloud_jobs_support import make_store
+from support.cloud_jobs import make_store
 
 from selecta.persistence import transaction
 from selecta.work import autoscale, catalogue

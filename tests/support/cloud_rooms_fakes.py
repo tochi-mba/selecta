@@ -18,9 +18,17 @@ from selecta.rooms.schema import room_requests
 from selecta.rooms.service import Rooms
 
 PEPPER = b"test-pepper-for-rooms-0123456789"
+
+
 HOST = "ws-host"
+
+
 OTHER_HOST = "ws-other-host"
+
+
 HOST_EMAIL = "tochi@example.com"
+
+
 HOST_NAME = "Tochi Host"
 
 

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import sqlalchemy as sa
-from test_cloud_billing_fakes import PRICE_MAP, FakeStripe, event, subscription
+from support.cloud_billing_fakes import PRICE_MAP, FakeStripe, event, subscription
 
 from selecta.billing.schema import stripe_events, subscriptions
 from selecta.billing.stripe_sync import current_snapshot, snapshot_from_subscription

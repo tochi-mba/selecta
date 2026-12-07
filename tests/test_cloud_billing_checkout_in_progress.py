@@ -6,12 +6,17 @@ customer, and paying it made a second subscription. The server now refuses with
 `checkout_in_progress` while this workspace has a Checkout from the last half hour that has
 not become a subscription, from its own records and without asking Stripe about it."""
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 import sqlalchemy as sa
-from test_cloud_billing_api import ACCEPTED, checkout, client, rows, stripe  # noqa: F401
+from support.cloud_billing_api import (
+    ACCEPTED,
+    checkout,
+    fixture_client,  # noqa: F401
+    fixture_stripe,  # noqa: F401
+    rows,
+)
 
 from selecta.billing import api as billing_api
 from selecta.billing.schema import checkout_consents

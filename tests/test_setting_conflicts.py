@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
-from selecta.api import create_app
 from selecta.config import Settings
 
 GB = 1024**3
 
 
 def _client(tmp_path):
-    return TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    return desktop_client(Settings(tmp_path))
 
 
 def test_a_storage_limit_changed_elsewhere_is_refused_with_the_newer_value(tmp_path, monkeypatch):

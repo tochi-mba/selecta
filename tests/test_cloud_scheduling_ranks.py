@@ -10,7 +10,7 @@ from __future__ import annotations
 import random
 
 import pytest
-from test_cloud_jobs_support import make_store, worker
+from support.cloud_jobs import make_store, worker
 
 from selecta import seams
 from selecta.scheduling import policy

@@ -13,7 +13,6 @@ The Rooms stress scenarios, on the real cloud app with the rate limiter on a vir
   million simulated attempts reach the code lookup only a bounded number of times.
 """
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
@@ -21,7 +20,8 @@ import time
 
 import pytest
 import sqlalchemy as sa
-from cloud_party import ALICE, party  # noqa: F401
+from cloud_party import ALICE
+from support.clocks import Clock
 
 from selecta.admin.schema import platform_alerts
 from selecta.authz.schema import audit_events
@@ -30,18 +30,9 @@ from selecta.rooms.codes import generate
 from selecta.rooms.schema import room_guests, room_requests
 from selecta.rooms.settings import RoomSettings
 
+pytest_plugins = ("cloud_party",)
+
 IP_HEADER = "x-test-client-ip"
-
-
-class Clock:
-    def __init__(self) -> None:
-        self.now = 1_000.0
-
-    def __call__(self) -> float:
-        return self.now
-
-    def advance(self, seconds: float) -> None:
-        self.now += seconds
 
 
 @pytest.fixture

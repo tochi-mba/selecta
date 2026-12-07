@@ -12,20 +12,28 @@ from typing import Any
 from selecta.billing.stripe_sync import PricePlan, StripeUnavailable
 
 WEBHOOK_SECRET = "whsec_test_secret"
+
+
 PRICE_MAP = {
     "price_standard_month": PricePlan("standard", 1, "month"),
     "price_standard_year": PricePlan("standard", 1, "year"),
     "price_premium_month": PricePlan("premium", 1, "month"),
 }
+
+
 PRICES_JSON = json.dumps({
     price_id: {"plan": plan.plan_id, "version": plan.plan_version, "interval": plan.interval}
     for price_id, plan in PRICE_MAP.items()
 })
+
+
 # Packs of extra Lucy usage (ADR-0486). The sizes are test figures, not prices on sale.
 PACK_CATALOGUE = {
     "price_pack_small": {"units": 5_000_000, "label": "Small pack"},
     "price_pack_large": {"units": 20_000_000, "label": "Large pack"},
 }
+
+
 PACKS_JSON = json.dumps(PACK_CATALOGUE)
 
 

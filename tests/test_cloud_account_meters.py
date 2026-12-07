@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 from cloud_world import HEADERS, add_asset, signed_up
-from test_cloud_billing_fakes import PRICES_JSON
+from support.cloud_billing_fakes import PRICES_JSON
 
 from selecta.ai import allowance as lucy_allowance
 from selecta.billing import stripe_sync

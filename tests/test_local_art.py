@@ -14,14 +14,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 import soundfile as sf
-from fastapi.testclient import TestClient
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import APIC
 from mutagen.oggvorbis import OggVorbis
 from mutagen.wave import WAVE
+from support.desktop_api import desktop_client
 
 from selecta import db, flags
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.library import art
 
@@ -247,7 +246,7 @@ def client(tmp_path):
         )
     conn.commit()
     conn.close()
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 def test_the_route_serves_the_cover_with_a_tag_and_a_304(client):

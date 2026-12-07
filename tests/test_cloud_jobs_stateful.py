@@ -37,7 +37,7 @@ from hypothesis.stateful import (
     rule,
     run_state_machine_as_test,
 )
-from test_cloud_jobs_support import Outputs, Plans, make_store, output
+from support.cloud_jobs import Outputs, Plans, make_store, output
 
 from selecta.audit import invariants
 from selecta.persistence import make_engine, migrate, transaction

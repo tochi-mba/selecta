@@ -10,7 +10,7 @@ import threading
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_jobs_support import drift, expire_lease, head, make_store, outbox, worker
+from support.cloud_jobs import drift, expire_lease, head, make_store, outbox, worker
 
 from selecta.persistence import transaction
 from selecta.scheduling.policy import PolicyConfig

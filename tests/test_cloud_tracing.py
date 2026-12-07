@@ -16,8 +16,8 @@ from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from test_cloud_jobs_support import Outputs, made_provenance, make_store
-from test_cloud_runner_remote import BOOTSTRAP, HASH, STORAGE, TOKEN_SECRET, bridge, enroll
+from support.cloud_jobs import Outputs, made_provenance, make_store
+from support.cloud_runner_remote import BOOTSTRAP, HASH, STORAGE, TOKEN_SECRET, bridge, enroll
 
 from selecta import flags
 from selecta.observability import tracing

@@ -6,10 +6,9 @@ from __future__ import annotations
 import json
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import db, self_service
-from selecta.api import create_app
 from selecta.config import Settings
 from selecta.routes.exports import NO_ROOM
 
@@ -17,7 +16,7 @@ from selecta.routes.exports import NO_ROOM
 @pytest.fixture
 def made(tmp_path):
     settings = Settings(tmp_path / "home")
-    return TestClient(create_app(settings, tmp_path / "no-web")), settings
+    return desktop_client(settings, tmp_path / "no-web"), settings
 
 
 def _job(home, name, state, error=None):

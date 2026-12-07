@@ -9,7 +9,12 @@ import json
 import numpy as np
 import soundfile as sf
 import sqlalchemy as sa
-from test_cloud_tenant_isolation import ALICE, BOB, _auth, world  # noqa: F401
+from support.cloud_tenant_isolation import (
+    ALICE,
+    BOB,
+    _auth,
+    fixture_world,  # noqa: F401
+)
 
 from selecta import flags, hosted_render, studio
 from selecta.local_media.schema import local_songs
@@ -77,7 +82,7 @@ def _artifact(conn, workspace: str, kind: str, digest: str, name: str, settings=
     return key
 
 
-def _setup_mix(world) -> dict:  # noqa: F811
+def _setup_mix(world) -> dict:
     alice = world["alice_ws"]
     first_sha = _sha(b"alice's song")
     second_sha = _sha(OTHER)
@@ -120,7 +125,7 @@ def _setup_mix(world) -> dict:  # noqa: F811
     return {"a_id": a_id, "b_id": b_id, "a_sha": first_sha, "b_sha": second_sha, "headers": headers}
 
 
-def _seed_ready_studio(world, a_sha: str, b_sha: str) -> str:  # noqa: F811
+def _seed_ready_studio(world, a_sha: str, b_sha: str) -> str:
     alice = world["alice_ws"]
     digest = engine_studio.session_hash(a_sha, b_sha)
     stems: dict[str, str] = {}
@@ -156,7 +161,7 @@ def test_studio_session_registered_in_worker_and_catalogue():
     assert "studio.session" in engine_handlers.handlers(ffmpeg="ffmpeg")
 
 
-def test_cloud_studio_queues_then_serves_cached_stems_and_enforces_tenant_isolation(world):  # noqa: F811
+def test_cloud_studio_queues_then_serves_cached_stems_and_enforces_tenant_isolation(world):
     flags.use(
         "+cloud.brain +cloud.account_mixes +cloud.hosted_media "
         "+stem_studio +stem_studio.auto_arrange"

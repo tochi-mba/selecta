@@ -14,8 +14,11 @@ import time
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_admin_routes import _staff, admin_world  # noqa: F401 - the shared fixture
-from test_cloud_autoscale_leader import POOLS, FakeLauncher
+from support.cloud_admin_routes import (
+    _staff,
+    fixture_admin_world,  # noqa: F401
+)
+from support.cloud_autoscale_leader import POOLS, FakeLauncher
 
 from selecta import flags
 from selecta.admin import hosted_status, read_models
@@ -45,7 +48,7 @@ def _post(world, path: str, body: dict | None = None, headers=None):
                            json={"reason": "workers test", **(body or {})})
 
 
-def test_queued_work_with_no_worker_reads_as_waiting_for_a_worker(admin_world):  # noqa: F811
+def test_queued_work_with_no_worker_reads_as_waiting_for_a_worker(admin_world):
     for i in range(3):
         admin_world.store.enqueue(JobSpec(admin_world.workspace_id, "analyse.song",
                                           idempotency_key=f"wait-{i}"))
@@ -74,7 +77,7 @@ def test_verdicts_worst_first():
     assert hosted_status.verdict(failing, True)["state"] == "paused"
 
 
-def test_a_section_that_fails_says_so_and_the_rest_still_reads(admin_world, monkeypatch):  # noqa: F811
+def test_a_section_that_fails_says_so_and_the_rest_still_reads(admin_world, monkeypatch):
     def broken(*_args, **_kwargs):
         raise RuntimeError("boom")
 
@@ -84,7 +87,7 @@ def test_a_section_that_fails_says_so_and_the_rest_still_reads(admin_world, monk
     assert len(status["pools"]) == 4
 
 
-def test_pause_stops_claims_and_resume_undoes_it(admin_world):  # noqa: F811
+def test_pause_stops_claims_and_resume_undoes_it(admin_world):
     # The store as the worker gateway builds it: it reads the emergency controls on each claim.
     store = JobStore(admin_world.engine, controls=DbWorkControls())
     store.enqueue(JobSpec(admin_world.workspace_id, "analyse.song"))
@@ -101,7 +104,7 @@ def test_pause_stops_claims_and_resume_undoes_it(admin_world):  # noqa: F811
     assert done == {"admin.pool.pause", "admin.pool.resume"}
 
 
-def test_a_drain_from_emergency_is_not_resumed_from_the_workers_page(admin_world):  # noqa: F811
+def test_a_drain_from_emergency_is_not_resumed_from_the_workers_page(admin_world):
     engaged = _post(admin_world, "/api/admin/emergency/workers.drained/engage",
                     {"target": "cpu-heavy", "confirm": "workers.drained"})
     assert engaged.status_code < 300, engaged.text
@@ -111,7 +114,7 @@ def test_a_drain_from_emergency_is_not_resumed_from_the_workers_page(admin_world
     assert (answer.status_code, answer.json()["detail"]["code"]) == (409, "emergency_drain")
 
 
-def test_retry_failed_jobs_of_a_type_needs_the_count_it_showed(admin_world):  # noqa: F811
+def test_retry_failed_jobs_of_a_type_needs_the_count_it_showed(admin_world):
     store = admin_world.store
     job = store.enqueue(JobSpec(admin_world.workspace_id, "analyse.song")).job
     claim = store.claim("cpu-heavy", WorkerCaps(pool="cpu-heavy", worker_id="w-2"))
@@ -131,7 +134,7 @@ def test_retry_failed_jobs_of_a_type_needs_the_count_it_showed(admin_world):  # 
     assert done.json()["retried"] == 1
 
 
-def test_cancelling_long_waits_is_a_delayed_action_confirmed_by_the_count(admin_world):  # noqa: F811
+def test_cancelling_long_waits_is_a_delayed_action_confirmed_by_the_count(admin_world):
     from selecta.work.schema import jobs
 
     job = admin_world.store.enqueue(JobSpec(admin_world.workspace_id, "analyse.song")).job
@@ -153,7 +156,7 @@ def test_cancelling_long_waits_is_a_delayed_action_confirmed_by_the_count(admin_
     assert state == "queued"  # nothing happens until the delay has passed
 
 
-def test_autoscaler_requests_need_a_running_autoscaler_and_are_applied_by_its_pass(admin_world):  # noqa: F811
+def test_autoscaler_requests_need_a_running_autoscaler_and_are_applied_by_its_pass(admin_world):
     refused = _post(admin_world, "/api/admin/hosted/pools/cpu-heavy/start-test")
     assert (refused.status_code, refused.json()["detail"]["code"]) == (
         409, "autoscaler_not_running")
@@ -173,7 +176,7 @@ def test_autoscaler_requests_need_a_running_autoscaler_and_are_applied_by_its_pa
         assert admin_state.scale_requests(conn, time.time()) == {}
 
 
-def test_the_budget_needs_a_billing_permission(admin_world):  # noqa: F811
+def test_the_budget_needs_a_billing_permission(admin_world):
     body = {"monthly_usd": 50, "warn_percent": 75}
     denied = admin_world.http.put("/api/admin/hosted/budget", headers=admin_world.denied_headers,
                                   json={"reason": "test", **body})
@@ -188,7 +191,7 @@ def test_the_budget_needs_a_billing_permission(admin_world):  # noqa: F811
     assert (budget["monthly_usd"], budget["warn_percent"], budget["status"]) == (50, 75, "ok")
 
 
-def test_support_reads_the_page_but_cannot_pause_a_pool(admin_world):  # noqa: F811
+def test_support_reads_the_page_but_cannot_pause_a_pool(admin_world):
     claims = admin_world.tokens.add("support", "staff-support", session_id="support-session")
     with transaction(admin_world.engine) as conn:
         _, session = _staff(conn, claims, "support")
@@ -198,7 +201,7 @@ def test_support_reads_the_page_but_cannot_pause_a_pool(admin_world):  # noqa: F
     assert (answer.status_code, answer.json()["detail"]["permission"]) == (403, "workers.drain")
 
 
-def test_the_page_is_off_with_its_flag(admin_world):  # noqa: F811
+def test_the_page_is_off_with_its_flag(admin_world):
     try:
         flags.use("-admin.workers")
         off = admin_world.http.get("/api/admin/hosted/status", headers=admin_world.headers)
@@ -240,7 +243,7 @@ def test_the_autoscaler_pass_reports_that_it_ran(cloud_engine):
     assert {"health.modal", "autoscale.workers"} <= names
 
 
-def test_delayed_console_actions_record_their_audit_row(admin_world):  # noqa: F811
+def test_delayed_console_actions_record_their_audit_row(admin_world):
     """Make Owner once failed with a TypeError: its audit row named the delayed action with a
     keyword `safety.record` already takes positionally. Found while building Workers."""
     from selecta.identity.schema import users

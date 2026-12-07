@@ -12,7 +12,16 @@ from dataclasses import dataclass, field
 
 import pytest
 from cloud_party import CAROL
-from test_lucy_cloud_ops import LIBRARY, Turn, a_mix, cloud, run, songs, step, turn  # noqa: F401
+from support.lucy_cloud_ops import (
+    LIBRARY,
+    Turn,
+    a_mix,
+    fixture_cloud,  # noqa: F401
+    run,
+    songs,
+    step,
+    turn,
+)
 
 from selecta.lucy import cloud_cards, cloud_facts_ops, cloud_ops, cloud_port
 from selecta.lucy.core import cards
@@ -158,7 +167,7 @@ def test_the_two_sentences_written_here_are_plain_too():
 
 
 def test_every_notice_and_refusal_of_the_cloud_operations_has_plain_words_for_the_card(
-        cloud):  # noqa: F811
+        cloud):
     ids = songs(cloud, CAROL, [*LIBRARY, ("Black Coffee", "Someone")])
     cloud.client.post("/api/local-media/songs/never", headers={
         "Authorization": f"Bearer {CAROL}", "Origin": "https://app.test"},
@@ -232,7 +241,7 @@ def test_every_notice_and_refusal_of_the_cloud_operations_has_plain_words_for_th
     assert "one name per entry of queries" in told["halves"]["notices"][0]
 
 
-def test_a_turn_that_keeps_no_words_is_not_asked_to(cloud):  # noqa: F811
+def test_a_turn_that_keeps_no_words_is_not_asked_to(cloud):
     """The ops tests' own `Turn` has nowhere to keep them, and its steps run as before."""
     songs(cloud, CAROL, LIBRARY)
     one = turn(cloud, CAROL)

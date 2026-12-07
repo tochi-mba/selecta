@@ -14,13 +14,13 @@ import time
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_upload_api import (
+from support.cloud_upload_api import (
     HEADERS,
     ClosingS3,
     _cloud_app,
     _plan,
     _send,
-    _the_api_checks_uploads,  # noqa: F401 (autouse)
+    fixture_the_api_checks_uploads,  # noqa: F401
 )
 from upload_hostile_files import GOOD
 

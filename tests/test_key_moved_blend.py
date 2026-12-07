@@ -11,7 +11,6 @@ move only with the flag, the worker moves B only when the context says so, and t
 and answer say what it did.
 """
 
-# ruff: noqa: F811  (the route tests take the `cloud` fixture imported below)
 from __future__ import annotations
 
 import dataclasses
@@ -21,8 +20,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from brain_helpers import sha_for, song_info
-from test_cloud_brain_mixes import _workspace
-from test_cloud_brain_routes import cloud  # noqa: F401
+from support.cloud_brain_mixes import _workspace
+from support.cloud_brain_routes import fixture_cloud  # noqa: F401
 
 from selecta import flags
 from selecta.analysis.key import camelot_distance, camelot_moved

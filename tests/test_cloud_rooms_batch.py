@@ -2,20 +2,20 @@
 /api/guest/rooms/{id}/requests/batch`): each song gets its own answer, the room's limits hold
 across the batch, and the library is asked about every song before the room is locked."""
 
-# ruff: noqa: F811 -- imported pytest fixtures are intentionally requested by test arguments.
 
 from __future__ import annotations
 
 from contextlib import contextmanager
 
 import pytest
-from cloud_party import party  # noqa: F401
-from test_cloud_rooms_fakes import HOST, follow_clock, make_rooms, request_rows
+from support.cloud_rooms_fakes import HOST, follow_clock, make_rooms, request_rows
 
 from selecta.rooms import requesting
 from selecta.rooms.errors import Refusal, RoomError
 from selecta.rooms.requesting import BATCH_MAX
 from selecta.rooms.store import RequestStatus
+
+pytest_plugins = ("cloud_party",)
 
 
 @pytest.fixture

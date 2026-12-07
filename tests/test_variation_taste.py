@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from test_move_variations import _at, _cue, _song
-from test_reel import _vocals_out
+from support.move_variations import _at, _cue, _song
+from support.reel import _vocals_out
 
 from selecta import flags
 from selecta import seams as seams_module

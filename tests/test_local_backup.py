@@ -16,10 +16,9 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from support.desktop_api import desktop_client
 
 from selecta import backup, db, flags
-from selecta.api import create_app
 from selecta.backup import (
     ACTIVATING,
     PENDING,
@@ -348,7 +347,7 @@ def test_a_staged_restore_that_lost_its_history_folder_replaces_nothing(tmp_path
 def client(tmp_path):
     settings = _home(tmp_path)
     _fill(settings, tmp_path / "music")
-    return TestClient(create_app(settings, tmp_path / "no-web"))
+    return desktop_client(settings, tmp_path / "no-web")
 
 
 def test_downloading_a_backup_is_a_private_zip(client):

@@ -9,19 +9,22 @@ person's action answers like a made-up id, and the flag or Lucy off refuses. Wit
 mix in use, Lucy reads the mix that plays, not the browser's recipes. Synthetic songs only.
 """
 
-# ruff: noqa: F811  (each test takes the `cloud` fixture imported below)
 from __future__ import annotations
 
-import asyncio
 import json
-from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 import sqlalchemy as sa
 from cloud_helpers import grant_hosted_media
-from test_cloud_brain_routes import ALICE, BOB, _auth, cloud  # noqa: F401  (the fixture)
+from support.cloud_brain_routes import (
+    ALICE,
+    BOB,
+    _auth,
+    fixture_cloud,  # noqa: F401
+)
+from support.lucy_cloud_actions import Events, Turn, _plan
 
 from selecta import flags, mix
 from selecta.lucy import cloud_actions, cloud_cards, cloud_ops, cloud_port
@@ -87,40 +90,6 @@ def _press(cloud, action: str, what: str, token: str = ALICE, **body: Any):
                                 headers=_auth(token), json=body or None)
 
 
-class Events:
-    def __init__(self) -> None:
-        self.seen: list[tuple[str, dict]] = []
-
-    def emit(self, kind: str, payload: dict, *, plan: str | None = None,
-             step: str | None = None) -> None:
-        self.seen.append((kind, payload))
-
-
-@dataclass
-class Turn:
-    """What `cloud_actions.after_plan` and the card hooks ask of a turn (`cloud_weft.PlanTurn`)."""
-
-    job: Any
-    data: Any
-    runtime: Any
-    bundle: Any
-    events: Events
-    session: str = "s"
-    plan_id: str | None = None
-    attempt: int = 1
-    steps_run: int = 0
-    auto_apply: bool = False
-    finished_steps: set[str] = field(default_factory=set)
-    said: dict[str, list[str]] = field(default_factory=dict)
-    refusals: dict[str, str] = field(default_factory=dict)
-    action_results: dict[str, dict] = field(default_factory=dict)
-    action_outcomes: dict[str, dict] = field(default_factory=dict)
-    cards: list[tuple[str, dict]] = field(default_factory=list)
-
-    def emit(self, type: str, payload: dict, step: str | None = None) -> None:
-        self.cards.append((type, payload))
-
-
 def _turn(cloud, talk: str, token: str = ALICE, *, auto: bool = False) -> Turn:
     ws, user = _who(cloud, token)
     ctx = CloudCtx(cloud["engine"], ws, user, talk, new_id(), account=True)
@@ -133,14 +102,6 @@ def _turn(cloud, talk: str, token: str = ALICE, *, auto: bool = False) -> Turn:
                 events=Events(), plan_id=new_id(), auto_apply=auto)
     cloud_ops.seed(runtime.store, made.session, data)
     return made
-
-
-def _plan(turn: Turn, steps: list[dict]) -> tuple[dict, str]:
-    before = len(turn.data.ctx.proposed)
-    result = asyncio.run(turn.runtime.execute({"steps": steps}, {
-        "ctx": turn, "session": {"id": turn.session}, "allowWrites": True}))
-    said = asyncio.run(cloud_actions.after_plan(turn, result, steps, before))
-    return result, said
 
 
 def _items(cloud, token: str = ALICE) -> list[tuple]:

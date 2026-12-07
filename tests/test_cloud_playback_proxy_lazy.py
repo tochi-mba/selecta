@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_jobs_support import count_jobs, make_store, worker
+from support.cloud_jobs import count_jobs, make_store, worker
 
 from selecta.persistence import transaction
 from selecta.playback.schema import playback_sessions

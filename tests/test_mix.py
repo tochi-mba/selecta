@@ -9,14 +9,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 import soundfile as sf
-from fastapi.testclient import TestClient
 from helpers import song_from_track
 from mix_helpers import _order, _song, _song_row, _vibe_library
+from support.desktop_api import desktop_client
 from synth import SR, make_track
 
 from selecta import db, mix
 from selecta.analysis.pipeline import features_path
-from selecta.api import create_app
 from selecta.config import ANALYSIS_VERSION, Settings
 from selecta.lyrics.lrclib import Line
 from selecta.planner.beam import ARTIST_SEPARATION, WORDPLAY_LINK_BONUS, plan_set, suggest_next
@@ -54,7 +53,7 @@ def test_prepared_request_requires_ready_audio_fresh_mix_and_bridge_consent(
         "status",
         lambda self, key: dict(key=key, status="ready" if ready else "queued", passed=ready),
     )
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     request_id = client.post("/api/requests", json={"song_id": 4}).json()["id"]
     playback = dict(order=[1, 2, 3], position=0, phase="playing", seconds_left=100)
     offer = client.post("/api/requests/consider", json=playback).json()["requests"][0]
@@ -87,7 +86,7 @@ def test_prepared_request_requires_ready_audio_fresh_mix_and_bridge_consent(
 def test_song_request_routes_keep_unanalysed_intent_without_changing_mix(conn, tmp_path):
     conn.execute("DELETE FROM analysis WHERE song_id=1")
     conn.commit()
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     added = client.post("/api/requests", json={"song_id": 1})
     assert added.status_code == 200
     request_id = added.json()["id"]
@@ -106,7 +105,7 @@ def test_discovery_review_persists_without_changing_the_mix(conn, tmp_path):
         ("harmonic_sequence_candidate", payload),
     )
     conn.commit()
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     candidate = client.get("/api/discoveries").json()[0]
     assert candidate["payload"]["b_at"] == 8
     route = f"/api/discoveries/{candidate['id']}/review"
@@ -123,7 +122,7 @@ def test_listening_routes_hide_mapping_and_persist_responses(conn, tmp_path):
     trial = create_trials(
         conn, "study-1", [{"pair": "1-2", "conditions": ["first-render", "second-render"]}], 42
     )[0]
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     public = client.get("/api/listening?study=study-1")
     assert "first-render" not in public.text
     assert public.json()[0]["id"] == trial
@@ -146,7 +145,7 @@ def test_listening_routes_hide_mapping_and_persist_responses(conn, tmp_path):
 
 
 def test_skip_feedback_preserves_exposure_and_does_not_edit_queue(conn, tmp_path):
-    client = TestClient(create_app(Settings(tmp_path), tmp_path / "no-web"))
+    client = desktop_client(Settings(tmp_path))
     payload = {"song_id": 1, "heard_seconds": 16.9, "source_position": 84.95}
     assert client.post("/api/playback/skip", json=payload).json() == {"saved": True}
     row = conn.execute("SELECT * FROM playback_skips").fetchone()
@@ -826,7 +825,7 @@ def test_song_details_include_line_estimated_word_focus_times(tmp_path):
     db.save_lyrics(conn, 1, "synced", "[00:01.00]Hello bright city lights", None)
     conn.close()
 
-    response = TestClient(create_app(settings, tmp_path / "no-web")).get("/api/songs/1")
+    response = desktop_client(settings, tmp_path / "no-web").get("/api/songs/1")
     assert response.status_code == 200
     detail = response.json()
     words = detail["lines"][0]["words"]

@@ -7,7 +7,7 @@ import threading
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_rooms_fakes import HOST, follow_clock, make_rooms, request_rows
+from support.cloud_rooms_fakes import HOST, follow_clock, make_rooms, request_rows
 
 from selecta.persistence import transaction
 from selecta.rooms import codes, nicknames

@@ -11,11 +11,11 @@ import json
 
 import pytest
 import sqlalchemy as sa
-from test_cloud_storage_fakes import FakeS3
+from support.cloud_storage_fakes import FakeS3
+from support.cloud_storage_offsite import BUCKET, OTHER, T0, WS, _commit_bytes, add_asset
 
 from selecta.persistence import transaction
 from selecta.storage.deletion import mark_backup_done, mark_physical_done, tombstone
-from selecta.storage.keys import original_key
 from selecta.storage.objects import PutResult, R2Error
 from selecta.storage.offsite_ledger import (
     MAX_EVENT_BYTES,
@@ -30,25 +30,7 @@ from selecta.storage.offsite_ledger import (
 from selecta.storage.schema import assets, deletion_mirror_outbox, deletions
 from selecta.usage import quota
 
-WS = "ws-a"
-OTHER = "ws-b"
-BUCKET = "sel-tombstones"
-T0 = 1_800_000_000.0
 DAY = 24 * 3600
-
-
-def add_asset(conn, workspace: str, asset_id: str, size: int) -> None:
-    conn.execute(
-        sa.insert(assets).values(
-            id=asset_id,
-            workspace_id=workspace,
-            original_key=original_key(workspace, asset_id),
-            size=size,
-            sha256="a" * 64,
-            format="mp3",
-            created_at=T0,
-        )
-    )
 
 
 @pytest.fixture
@@ -316,11 +298,6 @@ def test_an_empty_mirror_reads_as_no_tombstones():
 
 
 # -- replay after a restore, end to end -------------------------------------------------------
-
-
-def _commit_bytes(engine, workspace: str, size: int, session: str) -> None:
-    with transaction(engine, workspace) as conn:
-        quota.commit(conn, quota.reserve(conn, workspace, size, session).id)
 
 
 def test_replay_after_restore_re_applies_every_mirrored_deletion(library):
