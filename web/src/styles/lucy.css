@@ -780,11 +780,11 @@
   animation: feel-lucy-rise var(--motion-spring-snappy) var(--spring-snappy) both;
 }
 :where(:root[data-feel~='motion']) .lucy-msg.is-fade {
-  animation: feel-lucy-fade var(--motion-slow) var(--motion-ease) both;
+  animation: feel-fade-in var(--motion-slow) var(--motion-ease) both;
 }
 /* only the newest streamed chunk is wrapped, so earlier words never fade again */
 :where(:root[data-feel~='motion']) .lucy-chunk {
-  animation: feel-lucy-fade var(--motion-slow) var(--motion-ease) both;
+  animation: feel-fade-in var(--motion-slow) var(--motion-ease) both;
 }
 /* the name of the step Lucy is running: one pass of light across the words, again only when the
    server names a new step; it ends in the words' own quiet colour */
@@ -891,9 +891,6 @@
 
 @keyframes feel-lucy-rise {
   from { opacity: 0; translate: 0 var(--space-5); }
-}
-@keyframes feel-lucy-fade {
-  from { opacity: 0; }
 }
 @keyframes feel-lucy-shimmer {
   to { background-position: 0 0; }

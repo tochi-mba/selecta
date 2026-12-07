@@ -71,7 +71,7 @@
     transition: width var(--motion-spring-snappy) var(--spring-gentle);
   }
   :root[data-feel~='motion'] .shell .nav[data-rail-move='opening'] :is(.nav-label, .brand-word) {
-    animation: feel-rail-label var(--motion-spring-snappy) var(--motion-ease) both;
+    animation: feel-fade-in var(--motion-spring-snappy) var(--motion-ease) both;
   }
 }
 
@@ -337,9 +337,6 @@
   :where(:root[data-feel]) :is(.context-bar, .context-bar .count) { box-shadow: none; }
 }
 
-@keyframes feel-rail-label {
-  from { opacity: 0; }
-}
 @keyframes feel-menu-grow {
   from { opacity: 0; scale: 0.92; }
 }

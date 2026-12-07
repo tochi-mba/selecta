@@ -92,21 +92,18 @@ const INVENTORY: Record<string, Severity> = {
   'feel-moment-ray': 'arrives', // the celebration at a rare moment
   // pages (styles/feel-scene.css)
   'feel-scene-leave': 'answers-you', // the page being left
-  'feel-scene-enter': 'answers-you', // the page arriving from the side it was asked from
   'feel-scene-travel': 'answers-you', // a shared thing gliding between its two places
   // shared components (styles/feel-components.css)
   'feel-panel-in': 'answers-you', // a tab panel from the side of the chosen tab
-  'feel-item-in': 'answers-you', // a menu's items the first time it opens
-  'feel-fade-in': 'answers-you', // a dialog's scrim
+  'feel-item-in': 'answers-you', // a menu's items the first time it opens, and a field's warning after what was typed
+  'feel-fade-in': 'answers-you', // the one plain fade: a dialog's scrim, the rail's words, a new page, a room's QR code, Lucy's words
   'feel-countdown': 'waiting', // a toast's ring showing the time it has left
-  'feel-nudge': 'answers-you', // a field's warning after what was typed
   'feel-check': 'answers-you', // a check or radio just taken
   'feel-skeleton-sweep': 'waiting', // one band of light across a placeholder, three times at most
   'feel-bloom': 'arrives', // progress that reached done while on screen
   'feel-bloom-in': 'answers-you', // an icon button's hover fill, from where the mouse came in
   'feel-scroll-edge': 'answers-you', // a scroll box's edge fade, tied to its own scroll position, never a clock
   // the Shell (styles/feel-shell.css)
-  'feel-rail-label': 'answers-you', // the rail's words as it opens
   'feel-menu-grow': 'answers-you', // a menu growing from its button
   'feel-crumb-in': 'arrives', // the page's name when the page changes
   'feel-ring': 'arrives', // the bell, once, when new activity arrives
@@ -136,14 +133,12 @@ const INVENTORY: Record<string, Severity> = {
   'bm-node-ignite': 'arrives', // a node's cover lighting once as its arc reaches it
   'bm-pill-in': 'arrives', // the move's name over an arc
   // Rooms and devices (styles/feel-rooms.css)
-  'feel-qr-wave': 'arrives', // the room's QR code, opacity only, so it scans as drawn
   'feel-beacon': 'arrives', // this device's edge lights once
   'feel-speaker-pulse': 'arrives', // one pulse from the old speaker to the new, when the sound really moved
   // the local app (styles/feel-local.css)
   'feel-word-light': 'arrives', // a word the first scan found
   // Lucy (styles/lucy.css)
   'feel-lucy-rise': 'answers-you', // your message rising from the box
-  'feel-lucy-fade': 'arrives', // Lucy's words and each streamed chunk
   'feel-lucy-shimmer': 'arrives', // one pass of light when the server names a new step
   'feel-lucy-edge': 'arrives', // a song a revision added
   // the staff deck (business/staff/staff.css)

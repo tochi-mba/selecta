@@ -61,8 +61,8 @@ exists. Each animation runs once, ends at the element's resting look, and answer
 | What | Trigger (real) | How | Tokens |
 |---|---|---|---|
 | Your message rises | the stand-in under the box after Send, or words sent from another device | `.lucy-msg.is-rise article`, `feel-lucy-rise` (arrives) | `--motion-spring-snappy`, `--spring-snappy`, `--space-5` |
-| Lucy's message fades in | a reply that started while the page was open | `.lucy-msg.is-fade`, `feel-lucy-fade` (arrives) | `--motion-slow`, `--motion-ease` |
-| Streamed chunk fades in | each `message.delta` that grew the reply; only the newest chunk is wrapped | `.lucy-chunk`, `feel-lucy-fade` (arrives) | `--motion-slow`, `--motion-ease` |
+| Lucy's message fades in | a reply that started while the page was open | `.lucy-msg.is-fade`, `feel-fade-in` (arrives) | `--motion-slow`, `--motion-ease` |
+| Streamed chunk fades in | each `message.delta` that grew the reply; only the newest chunk is wrapped | `.lucy-chunk`, `feel-fade-in` (arrives) | `--motion-slow`, `--motion-ease` |
 | The running step's name | the title of the step card Lucy is running for that turn, from `step.*` events; "Thinking…" when there is none | `.lucy-thinking-words`, `feel-lucy-shimmer`, one pass, replayed only when the step changes (answers you) | `--text-soft`, `--text`, `--motion-slow`, `--motion-ease` |
 | The box lights while written in | focus inside the composer | `transition` on `box-shadow` (depth) | `--shadow-lift`, `--edge-light`, `--motion-fast`, `--motion-ease` |
 | A step's result draws in | a card seen running that reached `completed` | `.lucy-visual.is-drawn > *`, shared `feel-arrive` | `--motion-spring-snappy`, `--spring-snappy` |

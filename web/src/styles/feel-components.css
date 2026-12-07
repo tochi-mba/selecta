@@ -115,6 +115,8 @@
 :where(:root[data-feel~='motion']) :is(.overlay-drawer, .overlay-sheet):not([data-closing]) > .overlay-panel {
   animation: drawer-appear var(--motion-spring-glide) var(--spring-gentle) both;
 }
+/* The one plain fade-in: a dialog's scrim, a Lucy message, the rail's words, a room's QR code and
+   the page arriving in a scene change all use it. */
 @keyframes feel-fade-in {
   from { opacity: 0; }
 }
@@ -211,13 +213,10 @@
   outline-offset: var(--space-2);
 }
 :where(:root[data-feel~='motion']) .field > .warn[role='alert'] {
-  animation: feel-nudge var(--motion-reveal) var(--motion-ease) both;
+  animation: feel-item-in var(--motion-reveal) var(--motion-ease) both;
 }
 :where(:root[data-feel~='motion']) .field > label > .field-valid {
   color: var(--status-ready);
-}
-@keyframes feel-nudge {
-  from { opacity: 0; translate: 0 calc(-1 * var(--space-1)); }
 }
 /* A check or a radio choice springs as it is taken. Only the one just pressed (it holds focus), so a
    page full of checked boxes never pops as it is drawn. */

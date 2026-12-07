@@ -9,7 +9,7 @@
    the finished code scans exactly as the plain one. The delay stops growing after the tenth band. */
 /* The onboarding Remote step's QR (cloud/onboarding/steps.tsx, T-20261125-6b8d) arrives the same way. */
 :where(:root[data-feel~='moments']) :is(.room-qr, .onboarding-remote-qr)[data-qr-wave] path {
-  animation: feel-qr-wave var(--motion-spring-snappy) var(--motion-ease) both;
+  animation: feel-fade-in var(--motion-spring-snappy) var(--motion-ease) both;
   animation-delay: calc(min(var(--i, 0), 10) * var(--motion-stagger) * 2);
 }
 
@@ -170,9 +170,6 @@
   margin: 0;
 }
 
-@keyframes feel-qr-wave {
-  from { opacity: 0; }
-}
 @keyframes feel-speaker-pulse {
   from { transform: translateX(calc(-100% * var(--feel-pulse-dir, 1))); }
   to { transform: translateX(0); }
